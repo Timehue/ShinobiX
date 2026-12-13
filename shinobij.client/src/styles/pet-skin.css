@@ -53,7 +53,6 @@
     letter-spacing: 0.22em !important;
     text-transform: uppercase !important;
     color: var(--bsv2-gold-bright) !important;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 20px rgba(196,162,90,0.2);
     margin: 0 !important;
 }
 .pet-yard-screen h3,
@@ -73,11 +72,11 @@
 
 .pet-yard-screen .pet-starter-note {
     align-items: center;
-    background: linear-gradient(135deg, rgba(78,168,255,0.16), rgba(196,162,90,0.12)), rgba(8,12,24,0.92);
+    background: var(--sj-surface);
     border: 1px solid rgba(78,168,255,0.38);
     border-left: 4px solid var(--bsv2-player);
     border-radius: 8px;
-    color: #dbeafe;
+    color: var(--sj-text-primary);
     display: flex;
     gap: 12px;
     justify-content: space-between;
@@ -135,13 +134,12 @@
 .pet-yard-screen .pet-training-panel,
 .pet-yard-screen .pet-loadout-panel,
 .pet-yard-screen .pet-feed-panel {
-    background: linear-gradient(180deg, rgba(8,12,24,0.45), rgba(5,9,18,0.55)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 6px !important;
     padding: 14px !important;
     margin-bottom: 12px;
     color: #e8edf5 !important;
-    backdrop-filter: blur(4px);
 }
 .pet-yard-screen .pet-detail-avatar {
     width: 120px; height: 120px;
@@ -216,7 +214,7 @@
     margin: 8px 0;
 }
 .pet-yard-screen .pet-stats-grid > * {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 4px !important;
     padding: 8px 6px !important;
@@ -270,7 +268,7 @@
     text-overflow: ellipsis;
 }
 .pet-yard-screen .pet-jutsu-stat {
-    background: linear-gradient(90deg, rgba(20,28,46,0.85), rgba(12,18,34,0.85)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     color: rgba(232,212,150,0.85) !important;
     padding: 2px 6px !important;
@@ -307,7 +305,7 @@
 }
 .pet-yard-screen .pet-2v2-tag {
     background: rgba(232,121,249,0.15) !important;
-    color: #f0abfc !important;
+    color: var(--sj-gold-bright) !important;
     border: 1px solid rgba(232,121,249,0.5) !important;
 }
 .pet-yard-screen .pet-ready-tag {
@@ -317,7 +315,7 @@
 }
 .pet-yard-screen .pet-training-tag {
     background: rgba(167,139,250,0.15) !important;
-    color: #c4b5fd !important;
+    color: var(--sj-gold-bright) !important;
     border: 1px solid rgba(167,139,250,0.5) !important;
 }
 .pet-yard-screen .pet-trait-display {
@@ -343,8 +341,7 @@
 }
 .pet-yard-screen .pet-happiness-meter span,
 .pet-yard-screen .pet-happiness-track > * {
-    background: linear-gradient(90deg, #d35a2a, #f97316) !important;
-    box-shadow: 0 0 6px rgba(249,115,22,0.4);
+    background: linear-gradient(90deg, #d35a2a, var(--sj-gold-bright)) !important;
 }
 
 /* ----- Feed grid ----- */
@@ -354,7 +351,7 @@
     gap: 8px !important;
 }
 .pet-yard-screen .pet-feed-grid > button {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 4px !important;
     color: var(--bsv2-gold-bright) !important;
@@ -391,7 +388,7 @@
     gap: 2px;
     padding: 10px 8px !important;
     min-height: 80px;
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px dashed var(--bsv2-gold-faint) !important;
     border-radius: 6px !important;
 }
@@ -457,7 +454,7 @@
 }
 .pet-yard-screen .pet-gear-picker select {
     width: 100%;
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 6px !important;
     color: #e8edf5 !important;
@@ -520,7 +517,7 @@
 .pet-yard-screen .pet-care-actions button,
 .pet-yard-screen .menu button,
 .pet-yard-screen .admin-button {
-    background: linear-gradient(180deg, #1e3a8a 0%, #1e40af 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid rgba(78,168,255,0.55) !important;
     color: #fff !important;
     padding: 6px 14px !important;
@@ -529,14 +526,13 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
     cursor: pointer;
-    box-shadow: 0 0 10px rgba(78,168,255,0.25);
     transition: transform 80ms, box-shadow 120ms;
 }
 @media (hover: hover) {
     .pet-yard-screen .pet-care-actions button:hover:not(:disabled),
     .pet-yard-screen .menu button:hover:not(:disabled) {
         transform: translateY(-1px);
-        box-shadow: 0 0 16px rgba(78,168,255,0.45) !important;
+        box-shadow: none !important;
     }
 }
 /* The enabled gradient above is !important, so it beat the generic disabled
@@ -547,7 +543,7 @@
    shipped (Set as Active / Release under a breeding lock) in a change that is
    supposed to alter behaviour, not appearance. */
 .pet-yard-screen .pet-care-actions button:disabled {
-    background: linear-gradient(180deg, #1b2334 0%, #131a28 100%) !important;
+    background: var(--sj-surface-high) !important;
     border-color: rgba(148,163,184,0.3) !important;
     color: rgba(203,213,225,0.55) !important;
     box-shadow: none !important;
@@ -557,7 +553,7 @@
 .pet-yard-screen .back-btn,
 .pet-arena-screen .back-btn,
 .pet-arena-screen .danger-button {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     color: var(--bsv2-gold-bright) !important;
     box-shadow: none !important;
@@ -565,7 +561,7 @@
 
 /* ----- Training panel state ----- */
 .pet-yard-screen .training-in-progress {
-    color: #c4b5fd !important;
+    color: var(--sj-gold-bright) !important;
     font: 500 12px var(--font-display) !important;
     letter-spacing: 0.08em;
 }
@@ -602,7 +598,7 @@
     }
 }
 .pet-arena-screen .summary-box {
-    background: linear-gradient(180deg, rgba(20,28,46,0.85), rgba(12,18,34,0.85)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-left: 3px solid var(--bsv2-player) !important;
     border-radius: 4px !important;
@@ -611,12 +607,12 @@
 
 /* Pet arena card (shared component) — tighten in arena context */
 .pet-arena-screen .pet-arena-card {
-    background: linear-gradient(180deg, rgba(15,22,40,0.92), rgba(8,12,24,0.96)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 6px !important;
     padding: 12px !important;
     color: #e8edf5 !important;
-    box-shadow: 0 2px 0 rgba(0,0,0,0.6), inset 0 0 16px rgba(0,0,0,0.4);
+    box-shadow: 0 2px 0 rgba(0,0,0,0.6);
     transition: border-color 120ms, transform 120ms;
 }
 @media (hover: hover) {
@@ -635,7 +631,7 @@
     min-width: 0 !important;
 }
 .pet-arena-screen .pet-arena-jutsu-chip {
-    background: linear-gradient(90deg, rgba(20,28,46,0.85), rgba(12,18,34,0.85)) !important;
+    background: var(--sj-surface) !important;
     border-radius: 3px !important;
     padding: 3px 8px !important;
     font: 600 9px var(--font-display) !important;
@@ -663,7 +659,7 @@
     justify-items: center;
     gap: 7px;
     padding: 14px 8px 11px !important;
-    background: linear-gradient(180deg, rgba(20,28,46,0.9), rgba(9,14,27,0.94)) !important;
+    background: var(--sj-surface) !important;
     border: 2px solid var(--bsv2-gold-faint) !important;
     border-radius: 12px !important;
     color: #d7deeb !important;
@@ -678,8 +674,8 @@
     }
 }
 .pet-arena-screen .pet-pick.selected {
-    border-color: #22d3ee !important;
-    background: linear-gradient(180deg, rgba(14,116,144,0.32), rgba(8,40,52,0.5)) !important;
+    border-color: #b8975a !important;
+    background: var(--sj-surface-high) !important;
     box-shadow: 0 0 0 1px rgba(34,211,238,0.35), 0 0 16px rgba(34,211,238,0.28);
 }
 .pet-arena-screen .pet-pick-role {
@@ -699,17 +695,15 @@
     height: 17px;
     object-fit: contain;
     flex-shrink: 0;
-    filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5));
 }
 
 /* Framed sub-panel wrapping a picker grid (gives the team / pet selection a
    defined container over the arena backdrop instead of floating in the void). */
 .pet-arena-screen .pet-pick-panel {
-    background: linear-gradient(180deg, rgba(10,15,28,0.62), rgba(6,10,20,0.72)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 12px !important;
     padding: 12px !important;
-    box-shadow: inset 0 0 22px rgba(0,0,0,0.45);
 }
 /* Battle-view pickers can list many pets — cap height + scroll so the panel
    doesn't push the fight off-screen. */
@@ -731,8 +725,7 @@
     border: 1px solid rgba(78,168,255,0.28);
     border-radius: 8px;
     background:
-        radial-gradient(circle at 88% 0%, rgba(124,58,237,0.16), transparent 42%),
-        linear-gradient(145deg, rgba(8,18,34,0.97), rgba(6,11,24,0.95));
+        var(--sj-surface);
     box-shadow: inset 0 1px rgba(255,255,255,0.035), 0 14px 36px rgba(0,0,0,0.18);
 }
 .pet-arena-screen .wf-pregame-readout-title {
@@ -742,7 +735,7 @@
     align-items: center;
     padding: 9px 11px;
     border-bottom: 1px solid rgba(78,168,255,0.18);
-    background: linear-gradient(90deg, rgba(14,116,144,0.14), transparent);
+    background: var(--sj-surface);
 }
 .pet-arena-screen .wf-pregame-readout-title span,
 .pet-arena-screen .wf-pregame-readout-grid span,
@@ -832,7 +825,6 @@
 .pet-arena-screen .pet-battle-plan .bp-role.empty { opacity: 0.42; border-style: dashed; }
 .pet-arena-screen .pet-battle-plan .bp-role img {
     width: 20px; height: 20px; object-fit: contain;
-    filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5));
 }
 .pet-arena-screen .pet-battle-plan .bp-role-name { color: #e8edf5; }
 .pet-arena-screen .pet-battle-plan .bp-role-count {
@@ -878,7 +870,7 @@
     padding: 7px 10px;
     border: 1px solid var(--bsv2-gold-faint);
     border-radius: 8px;
-    background: linear-gradient(180deg, rgba(20,28,46,0.6), rgba(10,15,28,0.7));
+    background: var(--sj-surface);
 }
 .pet-arena-screen .pet-challenge-row strong { color: #e8edf5; }
 .pet-arena-screen .pet-challenge-row .hint { margin: 0; }
@@ -890,7 +882,7 @@
     display: grid; gap: 7px;
     margin-top: 10px; padding: 12px 13px;
     border-radius: 10px;
-    background: linear-gradient(180deg, rgba(0,0,0,0.3), rgba(0,0,0,0.16));
+    background: var(--sj-surface);
     border: 1px solid var(--bsv2-gold-faint);
     border-left: 2px solid var(--bsv2-gold-soft);
     font: 400 11.5px "Source Sans 3", sans-serif !important;
@@ -918,7 +910,7 @@
     content: "";
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, var(--bsv2-gold-soft), transparent);
+    background: transparent;
 }
 
 /* The post-duel verdict line. It used to borrow the entry-door class; now that
@@ -941,7 +933,7 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: linear-gradient(180deg, #5eead4, #0e7490) !important;
+    background: var(--sj-gold) !important;
     color: #03222b !important;
     font: 800 13px "Source Sans 3", sans-serif !important;
     border: 2px solid #04161c;
@@ -951,7 +943,6 @@
 /* ----- Modal overlay (e.g. pet yard popups) ----- */
 .pet-yard-overlay {
     background: rgba(5,9,18,0.85) !important;
-    backdrop-filter: blur(6px);
 }
 /* ===== Pet Expedition Result Modal ===================================== */
 .expedition-result-backdrop {
@@ -959,7 +950,6 @@
     inset: 0;
     z-index: var(--z-modal);
     background: rgba(2, 6, 23, 0.82);
-    backdrop-filter: blur(6px);
     /* Scroll when the inner result modal is taller than the viewport
        (long story text + rewards on phones). */
     overflow-y: auto;
@@ -970,13 +960,13 @@
 }
 
 .expedition-result-modal {
-    background: radial-gradient(ellipse at 50% -20%, rgba(214, 183, 123, 0.08), transparent 60%), #0f1317;
+    background: #211e1b;
     border: 1px solid rgba(214, 183, 123, 0.45);
-    border-radius: 6px;
+    border-radius: 0;
     padding: 28px 24px 22px;
     width: 100%;
     max-width: 420px;
-    box-shadow: 0 8px 48px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(230, 196, 119, 0.12);
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -1003,13 +993,13 @@
     color: #c4bca8;
     line-height: 1.6;
     padding: 12px 14px;
-    background: #141a1f;
+    background: var(--sj-surface);
     border-radius: 4px;
     border-left: 3px solid rgba(230, 196, 119, 0.5);
 }
 .expedition-level-up {
     text-align: center;
-    background: linear-gradient(90deg, rgba(230, 196, 119, 0.18), rgba(251,146,60,0.18));
+    background: var(--sj-surface-low);
     border: 1px solid rgba(230, 196, 119, 0.55);
     border-radius: 10px;
     padding: 10px 14px;
@@ -1025,7 +1015,7 @@
     gap: 10px;
     padding: 8px 12px;
     border-radius: 4px;
-    background: #141a1f;
+    background: var(--sj-surface);
     border: 1px solid rgba(214, 183, 123, 0.16);
 }
 .expedition-reward-row.expedition-reward-rare {
@@ -1042,7 +1032,7 @@
 @media (max-width: 480px) {
     .expedition-result-modal {
         padding: 20px 16px 18px;
-        border-radius: 14px;
+        border-radius: 0;
         gap: 12px;
     }
     .expedition-result-title { font-size: 1rem; }

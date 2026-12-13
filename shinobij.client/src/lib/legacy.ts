@@ -329,7 +329,13 @@ export const TITLE_STYLES: ReadonlyArray<{ id: string; label: string; color: str
     { id: "royal", label: "Royal", color: "#818cf8" },
     { id: "crimson", label: "Crimson", color: "#f87171" },
 ];
-export const TITLE_ICONS: readonly string[] = ["", "⚔️", "🌙", "🔥", "❄️", "🍃", "👑", "🐺", "⭐"];
+// Persisted title IDs must stay compatible with the server.
+export const TITLE_ICON_LABELS = new Map([
+    ["", "None"], ["\u2694\uFE0F", "Crossed swords"], ["\u{1F319}", "Moon"],
+    ["\u{1F525}", "Fire"], ["\u2744\uFE0F", "Snow"], ["\u{1F343}", "Leaf"],
+    ["\u{1F451}", "Crown"], ["\u{1F43A}", "Wolf"], ["\u2B50", "Star"],
+]);
+export const TITLE_ICONS: readonly string[] = [...TITLE_ICON_LABELS.keys()];
 export function titleStyleColor(styleId: string | undefined | null): string {
     return TITLE_STYLES.find((s) => s.id === (styleId ?? ""))?.color ?? "#fde68a";
 }

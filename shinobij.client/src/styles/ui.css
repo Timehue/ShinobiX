@@ -45,7 +45,7 @@
 .ui-btn--primary {
   color: var(--text-on-accent);
   border-color: rgba(230, 196, 119, .55);
-  background: linear-gradient(180deg, var(--gold-400), var(--gold-600));
+  background: var(--sj-gold);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35), var(--shadow-sm);
 }
 @media (hover: hover) {
@@ -55,7 +55,7 @@
 .ui-btn--secondary {
   color: var(--text);
   border-color: rgba(230, 196, 119, .28);
-  background: linear-gradient(180deg, rgba(255,255,255,.12), transparent 45%), linear-gradient(#244aa0, #142761);
+  background: var(--sj-surface-high);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--shadow-sm);
 }
 @media (hover: hover) {
@@ -65,7 +65,7 @@
 .ui-btn--danger {
   color: #fff;
   border-color: rgba(248, 113, 113, .4);
-  background: linear-gradient(180deg, var(--red-500), var(--red-700));
+  background: var(--sj-surface-high);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), var(--shadow-sm);
 }
 @media (hover: hover) {
@@ -84,7 +84,7 @@
 .ui-btn--success {
   color: #fff;
   border-color: rgba(74, 222, 128, .4);
-  background: linear-gradient(180deg, var(--green-500), var(--green-600));
+  background: var(--sj-surface-high);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.2), var(--shadow-sm);
 }
 @media (hover: hover) {
@@ -94,7 +94,7 @@
 .ui-btn--info {
   color: #06202e;
   border-color: rgba(56, 189, 248, .45);
-  background: linear-gradient(180deg, var(--cyan-400), var(--cyan-500));
+  background: var(--sj-gold);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--shadow-sm);
 }
 @media (hover: hover) {
@@ -135,8 +135,6 @@
     max(var(--dialog-viewport-margin), env(safe-area-inset-right, 0px))
     max(var(--dialog-viewport-margin), env(safe-area-inset-bottom, 0px))
     max(var(--dialog-viewport-margin), env(safe-area-inset-left, 0px));
-  background: rgba(2, 6, 23, .72);
-  backdrop-filter: blur(3px);
   animation: ui-fade-in .14s ease;
 }
 .ui-modal-card {
@@ -148,10 +146,7 @@
   width: 100%;
   max-height: calc(100dvh - max(var(--dialog-viewport-margin), env(safe-area-inset-top, 0px)) - max(var(--dialog-viewport-margin), env(safe-area-inset-bottom, 0px)));
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(255,255,255,.035), transparent 120px), linear-gradient(135deg, var(--panel), var(--panel-2));
   border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-lg);
   animation: ui-pop-in .16s cubic-bezier(.2,.9,.3,1);
 }
 .ui-modal-card--sm { max-width: 360px; }
@@ -175,7 +170,7 @@
   font-family: var(--font-display);
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
-  color: var(--gold);
+  color: #f4efe4;
 }
 .ui-modal-header > button {
   flex-shrink: 0;
@@ -232,7 +227,7 @@ body.ui-scroll-locked .onboarding-coach-banner {
   color: var(--text-dim);
 }
 .ui-empty-icon { font-size: 32px; opacity: .7; line-height: 1; }
-.ui-empty-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--text); }
+.ui-empty-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); color: #f4efe4; }
 .ui-empty-msg { margin: 0; font-size: var(--fs-sm); max-width: 42ch; }
 
 .ui-spinner {

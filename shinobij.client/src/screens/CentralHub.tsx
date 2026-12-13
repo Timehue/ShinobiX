@@ -1,3 +1,5 @@
+import { jutsuArtSrc } from "../lib/jutsu-art";
+import { GameLettering } from "../components/GameLettering";
 import { FIRST_PACT_MIN_LEVEL } from "../../../shared/first-pact-entry";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
 import "../styles/jutsu-frames.css";
@@ -22,7 +24,7 @@ import { craftChecklistRows, type CraftChecklistRow } from "../lib/craft-ingredi
 // Compact local location and material glyphs shared with the rest of the game.
 import {
     GiCrossedSwords, GiDragonHead, GiBookshelf,
-    GiCrystalBall, GiBlacksmith, GiDungeonGate, GiStoneTower, GiScrollUnfurled,
+    GiCrystalBall, GiBlacksmith, GiDungeonGate, GiScrollUnfurled,
     GiTempleGate, GiSparkles, GiStoneStack, GiFlame, GiBreastplate,
     // Craft-material + recipe glyphs (forge tab).
     GiSwapBag, GiAnimalHide, GiFeather, GiFangs, GiHornInternal, GiMeat, GiSnowflake1,
@@ -1110,7 +1112,7 @@ export function CentralHub({
             {showCelestialPanel && (
                 <Modal open={showCelestialPanel} onClose={() => setShowCelestialPanel(false)} bare ariaLabel="Celestial Tower" size="lg" className="central-dialog-shell">
                     <div className="celestial-panel">
-                        <h2><GiStoneTower style={HDR_ICON} />Celestial Tower</h2>
+                        <h2><GameLettering text="Celestial Tower" /></h2>
                         <p className="celestial-panel-sub">Three ways to climb: the Battle Towers (the solo Endless Tower, the squad Spire and the story floors), the tower's preserved memories, or a crossing into the living past.</p>
                         <div className="celestial-panel-options">
                             <button
@@ -1186,15 +1188,18 @@ export function CentralHub({
                                             }
                                             <div className="archives-jutsu-list">
                                                 <strong>Techniques ({bl.jutsus.length})</strong>
-                                                {bl.jutsus.map((j) => (
-                                                    <div key={j.id} className="archives-jutsu-row">
-                                                        {j.image && <span className="archives-jutsu-art"><img src={j.image} alt={j.name} className="archives-jutsu-img" loading="lazy" decoding="async" /></span>}
-                                                        <div>
-                                                            <span className="archives-jutsu-name">{j.name}</span>
-                                                            <span className="archives-jutsu-meta">{j.type} · {j.element} · {j.ap} AP</span>
+                                                {bl.jutsus.map((j) => {
+                                                    const art = jutsuArtSrc(j.id, j.image);
+                                                    return (
+                                                        <div key={j.id} className="archives-jutsu-row">
+                                                            {art && <span className="archives-jutsu-art"><img src={art} alt={j.name} className="archives-jutsu-img" loading="lazy" decoding="async" /></span>}
+                                                            <div>
+                                                                <span className="archives-jutsu-name">{j.name}</span>
+                                                                <span className="archives-jutsu-meta">{j.type} · {j.element} · {j.ap} AP</span>
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                ))}
+                                                    );
+                                                })}
                                             </div>
                                         </div>
                                     </div>
@@ -1645,7 +1650,7 @@ export function CentralHub({
                                     }
                                 }
                                 return (
-                                    <div className="cf-card cf-special" style={{ borderColor: "#22d3ee", boxShadow: "0 0 10px rgba(34,211,238,0.22)" }}>
+                                    <div className="cf-card cf-special" style={{ borderColor: "var(--sj-gold)" }}>
                                         <strong><GameIcon name="shard" size={14} style={COST_ICON} />Elemental Core</strong>
                                         <small>Fuse Hollow Gate elemental shards into a core that attunes a legendary or mythic weapon to one of your awakened elements.</small>
                                         <small>Shards: <strong>{shardCount}</strong> · Cores: <strong>{coreCount}</strong></small>
@@ -1856,7 +1861,7 @@ export function CentralHub({
                                                 Required: <strong>{NW_COST} Fate Shards</strong>
                                             </div>
                                             {namedForgeLocked && (
-                                                <div className="nw-total" style={{ color: "#ef4444", fontWeight: "bold" }}>
+                                                <div className="nw-total" style={{ color: "var(--red-300)", fontWeight: "bold" }}>
                                                     <GameArtIcon kind="key" size={15} /> Unlocks at Level {NAMED_ITEM_LEVEL_REQ} (you are Level {character.level})
                                                 </div>
                                             )}
@@ -2021,7 +2026,7 @@ export function CentralHub({
                                                 Required: <strong>{NW_COST} Fate Shards</strong>
                                             </div>
                                             {namedForgeLocked && (
-                                                <div className="nw-total" style={{ color: "#ef4444", fontWeight: "bold" }}>
+                                                <div className="nw-total" style={{ color: "var(--red-300)", fontWeight: "bold" }}>
                                                     <GameArtIcon kind="key" size={15} /> Unlocks at Level {NAMED_ITEM_LEVEL_REQ} (you are Level {character.level})
                                                 </div>
                                             )}

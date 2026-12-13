@@ -1,11 +1,12 @@
+import type { GameArtIconKind } from "../components/GameArtIcon";
 /*
  * Hollow Gate Shrine flavor pool, intro VN pages, and the pure
- * helpers that pick a flavor string + emoji icon from a tile kind.
+ * helpers that pick a flavor string + fallback label from a tile kind.
  *
  * The flavor pool is the per-tile-kind "you stepped on this" prose
  * shown when the player reveals a tile. The intro pages run once
  * the first time a character enters the shrine. The icon helper
- * returns the emoji used when no atlas sprite is assigned.
+ * returns a short label when no atlas sprite is assigned.
  *
  * Pure data + two pure helpers. Extracted from App.tsx.
  */
@@ -157,29 +158,10 @@ export function hollowGateFlavorFor(kind: HollowGateTileKind): string {
     return pool[Math.floor(Math.random() * pool.length)];
 }
 
-/**
- * Emoji glyph for a tile kind. Used when the renderer can't find an atlas
- * sprite under `shrine:icon-<id>` for the assigned variant. Pure lookup.
- */
-export function hollowGateTileIconForKind(kind: HollowGateTileKind): string {
-    switch (kind) {
-        case "battle": return "⚔";
-        case "elite": return "☠";
-        case "trap": return "▲";
-        case "chest": return "▣";
-        case "pet_event": return "🐾";
-        case "pet_battle": return "🐺";
-        case "tile_game": return "🀄";
-        case "shard_vein": return "💎";
-        case "shrine": return "⛩";
-        case "story": return "📜";
-        case "boss": return "👹";
-        case "exit": return "🚪";    // Leave tile — exit to world map (distinct from ▼ descend)
-        case "locked": return "🔒";
-        case "npc": return "👤";      // Shrine Keeper
-        case "descend": return "▼";   // Staircase to next floor
-        case "wall": return "";       // walls render as solid stone, no icon
-        case "empty": return "·";
-        default: return "·";
-    }
-}
+/** Painted fallback for an unassigned atlas tile. */
+export const HOLLOW_GATE_TILE_ART: Partial<Record<HollowGateTileKind, GameArtIconKind>> = {
+    battle: "attack", elite: "roleAssassin", trap: "warning", chest: "reward",
+    pet_event: "petTamer", pet_battle: "petTamer", tile_game: "dice", shard_vein: "fateShard",
+    shrine: "gate", story: "scroll", boss: "attack", exit: "worldMap", locked: "key",
+    npc: "healer", descend: "worldMap",
+};

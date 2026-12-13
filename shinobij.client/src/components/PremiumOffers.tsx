@@ -236,7 +236,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                         {isSupporter && (
                             <span style={{
                                 position: "absolute", top: 6, right: 6, background: "rgba(9,12,24,0.86)",
-                                color: "#86efac", border: "1px solid rgba(134,239,172,0.55)", borderRadius: 999,
+                                color: "var(--green-300)", border: "1px solid rgba(134,239,172,0.55)", borderRadius: 999,
                                 padding: "2px 8px", fontSize: "0.72rem", fontWeight: 700,
                             }}>Active</span>
                         )}

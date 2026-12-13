@@ -45,7 +45,7 @@ export function buildGatherVn(find: PendingGatherFind, repeat: boolean): Creator
     const inspection = [text.common, find.rareTrace ? text.trace : text.noTrace];
     return {
         id: `sys-the-find-${find.biome}`, name: 'The Find', vnTitle: 'The Find', biome: find.biome,
-        icon: '✦', eventKind: 'visualNovel', image, vnSpeaker: 'Narrator',
+        icon: 'scroll', eventKind: 'visualNovel', image, vnSpeaker: 'Narrator',
         levelReq: 1, xpReward: 0, ryoReward: 0, staminaReward: 0, dialogue: opening,
         cinematic: { mode: 'cinematic', backgroundImage: image, actorEntrance: 'none', ambience: 'road',
             atmosphere: text.atmosphere, tone: text.tone, focus: 'center', backgroundMotion: 'push' },

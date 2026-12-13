@@ -5,7 +5,7 @@
  */
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { classifyBattleLogLine, tokenizeBattleLogLine, interpolateFlavor, glyphForBattleLogLine, groupBattleLogActions } from "./battle-log-format";
+import { battleLogText, classifyBattleLogLine, tokenizeBattleLogLine, interpolateFlavor, glyphForBattleLogLine, groupBattleLogActions } from "./battle-log-format";
 
 describe("classifyBattleLogLine — core categories (user-mandated)", () => {
     it("heal numbers → green/heal", () => {
@@ -213,5 +213,14 @@ describe("interpolateFlavor — %user / %target substitution", () => {
     it("leaves token-free flavor untouched", () => {
         const text = "A spear of compressed water lances forward with crushing force.";
         assert.equal(interpolateFlavor(text, "Raiko", "Mira"), text);
+    });
+});
+
+describe("battle log display text", () => {
+    it("keeps the words and values from decorated session lines", () => {
+        const intro = "\u2694\ufe0f A vs B. Battle begins! \u{1fa99} B wins the coin flip.";
+        assert.equal(classifyBattleLogLine(intro), "system");
+        assert.equal(battleLogText(intro), "A vs B. Battle begins! B wins the coin flip.");
+        assert.equal(battleLogText("A recovered 15 HP."), "A recovered 15 HP.");
     });
 });

@@ -199,7 +199,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                     <div className="cc-copy-stack cc-gate">
                         <div className="cc-gate-art" aria-hidden="true" />
                         <p className="cc-kicker">Academy Gate</p>
-                        <h2>Begin as a Shinobi</h2>
+                        <h2>Begin as a shinobi</h2>
                         <p>
                             This is the first record in your journey: the village you answer to,
                             the name other players see, and the starter look that follows you into the world.
@@ -216,8 +216,8 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
             case "village":
                 return (
                     <div className="cc-copy-stack">
-                        <p className="cc-kicker">Choose Your Village</p>
-                        <h2>Where Your Record Begins</h2>
+                        <p className="cc-kicker">Choose your village</p>
+                        <h2>Where your record begins</h2>
                         <p>Village choice defines your origin and story flavor. It does not add hidden stat bonuses.</p>
                         <CreatorPanelSelect
                             label="Village choices"
@@ -245,8 +245,8 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
             case "identity":
                 return (
                     <div className="cc-copy-stack">
-                        <p className="cc-kicker">Shape Your Identity</p>
-                        <h2>Name and Enter the World</h2>
+                        <p className="cc-kicker">Shape your identity</p>
+                        <h2>Name and enter the world</h2>
                         <p>
                             Your village, bloodline, and portrait are set. Add the name other players see
                             {wantsPassword ? " and the password that protects this save." : "."}
@@ -351,8 +351,8 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
             case "bloodline":
                 return (
                     <div className="cc-copy-stack">
-                        <p className="cc-kicker">Choose Your Bloodline</p>
-                        <h2>Your First Jutsu Kit</h2>
+                        <p className="cc-kicker">Choose your bloodline</p>
+                        <h2>Your first jutsu kit</h2>
                         <p>Each starter bloodline has its own element and begins with four learned jutsu. Open one to see what its jutsu do.</p>
                         <CreatorPanelSelect
                             tall
@@ -396,8 +396,8 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
             case "avatar":
                 return (
                     <div className="cc-copy-stack">
-                        <p className="cc-kicker">Choose Your Look</p>
-                        <h2>Two Starter Shinobi Portraits</h2>
+                        <p className="cc-kicker">Choose your look</p>
+                        <h2>Two starter shinobi portraits</h2>
                         <p>Pick how your shinobi looks. The choice is only about looks, so it changes nothing about your stats or jutsu.</p>
                         <div className="cc-avatar-grid" aria-label="Starter avatar choices">
                             {STARTER_AVATARS.map((avatar) => {
@@ -428,8 +428,8 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
             case "preview":
                 return (
                     <div className="cc-copy-stack">
-                        <p className="cc-kicker">Preview Your Shinobi</p>
-                        <h2>Check the First Record</h2>
+                        <p className="cc-kicker">Preview your shinobi</p>
+                        <h2>Check the first record</h2>
                         <p>This is your shinobi so far. Go back to change anything before you name them.</p>
                         <CreatorPreviewScene
                             villageArt={(VILLAGE_PANELS[village] ?? VILLAGE_PANELS["Stormveil Village"]).art}

@@ -54,7 +54,7 @@ test("Ready Room exposes a semantic ready gate and resilient sync recovery", () 
     assert.match(panel, /Restoring squad connection/);
     assert.match(panel, /onClick=\{\(\) => roomRefreshRef\.current\(\)\}/);
     assert.match(css, /\.tower-ready-room-other-invitations > summary\s*\{[\s\S]{0,180}?min-height:\s*44px/);
-    assert.match(css, /\.tower-ready-room-readiness progress\s*\{[\s\S]{0,180}?accent-color:\s*#2dd4bf/);
+    assert.match(css, /\.tower-ready-room-readiness progress\s*\{[\s\S]{0,180}?accent-color:\s*var\(--sj-gold-bright\);/);
 });
 
 test("Story briefing copy treats round budgets as objective-aware pace and combatants as starting count", () => {

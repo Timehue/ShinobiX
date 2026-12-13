@@ -65,7 +65,7 @@ function milestone(village: string, level: number, title: string, bossName: stri
 
 export const storylines: Record<string, StoryStep[]> = {
     "Stormveil Village": [
-        milestone("Stormveil Village", 4, "First Thunder", "Stormveil Training Scout", "⚡", [
+        milestone("Stormveil Village", 4, "First Thunder", "Stormveil Training Scout", "elementLightning", [
             { ...storyPage("The Challenge Board", "The arena rim at dusk, chalk odds on slate, banner cables humming", "Mira Volt", [
                 "You're new. Stand over here. The ground on that side is wet, and those cables are live.",
                 "I'm Mira. I take care of the rigging around the arena.",
@@ -144,7 +144,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Circle him. Watch the feet, not the hands.", conclusion: "The scout feints twice, but his weight shifts back only when he means to strike. You watch his feet and move as he commits. At the rail, Mira leans forward to see whether you can get past his guard.", trait: "suspicious" },
             { text: "Tell the clerk to announce your name before the bout.", conclusion: "You insist on an introduction before you step into the ring. The clerk calls your name, and the crowd cheers your nerve. Everyone at the arena knows who you are now. This time, the board even spells your name correctly.", trait: "ambitious" },
         ]),
-        milestone("Stormveil Village", 15, "The Riot Bell", "Tempest Guard Captain", "⚡", [
+        milestone("Stormveil Village", 15, "The Riot Bell", "Tempest Guard Captain", "elementLightning", [
             { ...storyPage("The Market Breaks", "The market square mid-riot, stalls going over, the riot bell hammering", "Mira Volt", [
                 "Stay on the wall side. Don't swing unless something swings at you.",
                 "This didn't spread from one fight. Everybody started at once.",
@@ -187,7 +187,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Challenge the Captain, by name, in the open square.", conclusion: "The oldest law in Stormveil says a posted challenge outranks an arrest. The crowd chalks your challenge on the nearest wall before the clerk arrives. The Captain takes off his cloak, folds it, and says he was hoping somebody would do this. The square turns into an arena.", trait: "reckless" },
             { text: "Hold up the riot order. Ask loudly who counts riots before they happen.", conclusion: "The square goes still. The Captain reads the route lines, the tower's wax seal, and the tally marks. For one long moment he looks like a man who doesn't like his own orders. 'The arrests stand,' he says. He folds the order into his own coat, then signals the arrest himself.", trait: "suspicious" },
         ]),
-        milestone("Stormveil Village", 25, "Orders Written in Lightning", "Lightning-Sealed Informant", "⚡", [
+        milestone("Stormveil Village", 25, "Orders Written in Lightning", "Lightning-Sealed Informant", "elementLightning", [
             { ...storyPage("The Lifted Scroll", "Mira's rooftop, rain coming, a stolen scroll between you", "Mira Volt", [
                 "I took it from a Guard clerk. He thinks he lost it during the riot.",
                 "The tower wax is real. The route was drawn a week early, and there are eleven marks down the side.",
@@ -236,7 +236,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Put the scroll in Vanta's hands and stand between him and the sealed informant.", conclusion: "Vanta folds the scroll into his ledgers, where it vanishes among ten thousand other pages. You plant yourself on the wet slate between the old man and the thing with counting hands. 'You're insane,' Mira says, taking your flank. 'Good. Stay that way.'", trait: "honorable" },
             { text: "Copy the tally. Burn the rest, and let it watch you do it.", conclusion: "You chalk the eleven marks onto your own slate while the original curls in the rain barrel. The sealed informant ignores the ash and reaches for the only copy left. If the tower wants the count now, it has to take it from you.", trait: "suspicious" },
         ]),
-        milestone("Stormveil Village", 35, "The Storm Engine", "Storm Engine Warden", "⚡", [
+        milestone("Stormveil Village", 35, "The Storm Engine", "Storm Engine Warden", "elementLightning", [
             { ...storyPage("Under the Arena", "The maintenance shaft under the arena, rungs slick, a hum below", "Mira Volt", [
                 "Loose rung at the third landing. Vanta, are you still with us? Say something.",
                 "That vibration is coming from below. I've felt it in the roof cables for years. I thought it was the wind.",
@@ -285,7 +285,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Go for the crystal reserve now, while it's still asking.", conclusion: "You climb over the pipework toward the reserve. Mira shouts for you to stop. The crystals flare and an alarm sounds; the Warden turns to block your way.", trait: "reckless" },
             { text: "Read the chalked figures at the junctions first. All of them.", conclusion: "A maintenance worker chalked the draw rate at each junction. The intake has doubled every decade, but the flow to the storm shield hasn't risen in forty years. Nothing shows where the surplus goes. You memorize it as the Warden closes in. Vanta whispers that you read figures like a man he once feared.", trait: "suspicious" },
         ]),
-        milestone("Stormveil Village", 50, "Jonin of the Unchained Sky", "Jonin Rank Trial: Twin Tempest Duelists", "⚡", [
+        milestone("Stormveil Village", 50, "Jonin of the Unchained Sky", "Jonin Rank Trial: Twin Tempest Duelists", "elementLightning", [
             { ...storyPage("The Rite of the Posted Rival", "The arena at noon, banners up, the board scrubbed clean for the rite", "Ledger Clerk", [
                 "Stand on the chalk and face the board. Everyone's family comes to watch this part, so smile. Or at least stop scowling.",
                 "Jonin of Stormveil post a lifetime rival. One name, on the board, forever. The village watches your whole career against one other name. It's how we make ambition public and keep it honest. That's the speech, anyway.",
@@ -329,7 +329,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Write Raiko's name on the board.", conclusion: "The crowd roars as you write RAIKO VEYR on the slate. The board registers your lifetime rivalry. Beneath the arena, light surges through the eleven intake pipes. Raiko laughs, keeps hold of the brush, and rings the Twin Tempest into your trial himself.", trait: "reckless" },
             { text: "Post a rival who died years ago. Watch what the board does.", conclusion: "You post a dead name. The board accepts it without checking the living register and begins chalking schedules beneath it. Mira goes pale. Now you both know how her mother's line kept fighting. The Twin Tempest steps between you and the board before you can wipe the dead name off.", trait: "suspicious" },
         ]),
-        milestone("Stormveil Village", 65, "The Mission That Should Not Exist", "Tempest Execution Squad", "⚡", [
+        milestone("Stormveil Village", 65, "The Mission That Should Not Exist", "Tempest Execution Squad", "elementLightning", [
             { ...storyPage("The Ravine Order", "The tower gatehouse, an order with fresh wax and no clerk's initials", "Tempest Guard Captain", [
                 "Jonin. I have an order from the tower, and I don't like it.",
                 "There's a camp in the north ravine. About forty people. They're charged with treason because they refuse to post their grievances on the board.",
@@ -380,7 +380,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Accept the camp's surrender out loud, on your own record and your own terms.", conclusion: "You take the camp into custody under your seal, pending a hearing. The medic demands you enter the rescued slates as evidence. The squad leader says the tower's execution order outranks your arrest. He refuses to leave the prisoners with you and orders his soldiers to attack.", trait: "honorable" },
             { text: "Signal compliance. Then walk the squad into the wrong ravine.", conclusion: "You confirm the order and point the squad toward a scree fork while the camp starts striking tents behind you. Their leader checks the route against fresh tower wax and catches the false turn. Nobody wants to explain an empty ravine. He blocks the path and draws before your delay can become an escape.", trait: "suspicious" },
         ]),
-        milestone("Stormveil Village", 75, "Kesa's Bout", "Mira Volt, Estate Bout Rigger", "⚡", [
+        milestone("Stormveil Village", 75, "Kesa's Bout", "Mira Volt, Estate Bout Rigger", "elementLightning", [
             { ...storyPage("The Estate Closure", "The board at dawn, a new slate in the estate column, Mira staring at it", "Mira Volt", [
                 "They posted this this morning.",
                 "It's a closure bout for my mother's account. Because I'm her daughter, I have to fight it.",
@@ -417,7 +417,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Tear the estate slate off the board mid-bout, in front of everyone.", conclusion: "You break from the exchange and run the rail for KESA VOLT. The crowd rises. Clerks rush the board. Mira follows with both gloves up. Founders' law may void a torn posting, but first you have to reach it through everyone paid to keep it hanging.", trait: "reckless" },
             { text: "Offer to take responsibility for Kesa's debt and close her account.", conclusion: "You invoke the old rule that lets an open account be purchased and put your own name against Kesa's debt. The clerk's brush hesitates above the slate. Mira stops across the chalk, waiting to see whether you mean to free her mother's reason or own it. The officials close around the unratified sale.", trait: "ambitious" },
         ]),
-        milestone("Stormveil Village", 85, "The Kage's True Storm", "Hollow Tempest General", "⚡", [
+        milestone("Stormveil Village", 85, "The Kage's True Storm", "Hollow Tempest General", "elementLightning", [
             { ...storyPage("Fees Waived", "The square under a bruise-green sky, clerks posting free bouts as fast as chalk allows", "Tempest Guard Captain", [
                 "The tower waived every posting fee at dawn. The line reaches around the square, and the clerks are running out of slate.",
                 "I've watched this sky for thirty years. I've never seen it turn like that.",
@@ -469,7 +469,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Walk into the square alone and take the General now.", conclusion: "You say nothing. You cross the open chalk with the whole village watching and strike the General where it stands. The crowd's roar drowns out the storm bell, and the odds-runners tear up their slates. The payment falters while the General defends the valve. For one breath, the sky stops turning.", trait: "reckless" },
             { text: "Shear the junction cables feeding the square first.", conclusion: "Using Mira's maps, you cut the junctions in order, fast. The people in the queues take you for a maintenance crew. By the time the General notices the valve under it has gone quiet, the square is cut off from the Engine. The payment comes up short, and uphill a collection ledger records the shortfall.", trait: "suspicious" },
         ]),
-        milestone("Stormveil Village", 100, "Break the False Thunder", "Kage Raiko Veyr, Hollow Storm Tyrant", "⚡", [
+        milestone("Stormveil Village", 100, "Break the False Thunder", "Kage Raiko Veyr, Hollow Storm Tyrant", "elementLightning", [
             { ...storyPage("The Village Climbs", "The tower road at dusk, the whole village walking up to watch", "Narrator", [
                 "Word went out at the noon bell, and nobody knows who sent it. The last bout is tonight at the top of the tower, and everyone is invited.",
                 "So Stormveil climbs. Soup carts and grandmothers go up the road, along with odds-runners who have nothing chalked. The Captain wears his best coat. The camp has come down from the ravine, carrying their slates like lanterns.",
@@ -634,7 +634,7 @@ export const storylines: Record<string, StoryStep[]> = {
         ]),
     ],
     "Ashen Leaf Village": [
-        milestone("Ashen Leaf Village", 4, "Roots of the Shinobi", "Wooden Root Guardian", "🌿", [
+        milestone("Ashen Leaf Village", 4, "Roots of the Shinobi", "Wooden Root Guardian", "biomeForest", [
             { ...storyPage("The Register Hall", "Register hall, morning light through cedar smoke", "Toma Reed", [
                 "First time signing? Stand here, next to me. If you stand in the middle of the hall, the clerks think you have something to hide.",
                 "I'm Toma. Toma Reed, grove squad. I've done this four times, so you're in good hands.",
@@ -714,7 +714,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Watch the Guardian before choosing your first move.", conclusion: "You wait as the Guardian rises and turns toward you. Mori falls quiet. You watch its wooden arms, ready to react to its first attack.", trait: "suspicious" },
             { text: "Strike before the Guardian finishes rising.", conclusion: "Toma yelps as you rush forward. The Guardian catches your first blow. The yard shakes, and more roots break through the soil around you.", trait: "reckless" },
         ]),
-        milestone("Ashen Leaf Village", 15, "The Forbidden Seed", "Rootbound Guard Initiate", "🌿", [
+        milestone("Ashen Leaf Village", 15, "The Forbidden Seed", "Rootbound Guard Initiate", "biomeForest", [
             { ...storyPage("The Blessing", "Ash-house row at dawn, neighbors gathering", "Narrator", [
                 "Overnight, black flowers opened along a fence in ash-house row. There are eleven of them, glossy as beetle shells, in a straight, tidy line.",
                 "The neighbors are bringing honey bread and congratulations. Flowers on a fence mean the same thing as a flower on the Register wall: someone in that house could become something extraordinary.",
@@ -788,7 +788,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Stand between Imera's gate and the survey.", conclusion: "The chant falters. Initiates are not trained for a person who simply will not move. Behind you, Imera whispers thank you, and then she whispers run.", trait: "honorable" },
             { text: "Tear the big flower out, roots and all, in the open.", conclusion: "The bloom comes up with a sound like a struck bell, and every root in the row wakes at once. Toma shouts your name. At least nobody can pretend it was an accident.", trait: "reckless" },
         ]),
-        milestone("Ashen Leaf Village", 25, "The Cut Branches", "Archive Spirit of the Root", "🌿", [
+        milestone("Ashen Leaf Village", 25, "The Cut Branches", "Archive Spirit of the Root", "biomeForest", [
             { ...storyPage("After Hours", "The archive, one lamp between the stacks", "Toma Reed", [
                 "Everything from the Register is copied here. Letters and drawings too.",
                 "I have a key because I repair the shelves. I took the job because I wanted the key.",
@@ -842,7 +842,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Hold the keeper off Toma. He copies faster.", conclusion: "You step into the aisle while Toma drops to the page. The Spirit hits like a falling shelf. Behind you, he scribbles, swears, and keeps scribbling, but the copy is only half finished when the roots reach for him again.", trait: "reckless" },
             { text: "Set the slat down and face the Spirit with open hands.", conclusion: "You set Aren's slat down and show the Spirit your empty hands. It stops one root-length away and reads you twice, then closes its roots across the only path to the door. Toma reaches for the lamp as the aisle tightens.", trait: "honorable" },
         ]),
-        milestone("Ashen Leaf Village", 35, "The Rootfire Chamber", "First Flame Sentinel", "🌿", [
+        milestone("Ashen Leaf Village", 35, "The Rootfire Chamber", "First Flame Sentinel", "biomeForest", [
             { ...storyPage("The Kiln Stair", "Beneath the ancestral kiln, heat rising", "Elder Mori", [
                 "Stay on the stairs. The floor down here is older than the village, and I do not trust it.",
                 "I decided you needed to see this. If anyone objects, they can come to me.",
@@ -908,7 +908,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Count the stamps, every household and every season.", conclusion: "You reach forty one households before the Sentinel closes the distance. Forty one, in this season alone. Mori watches you count, and every rack seems to age him another year.", trait: "suspicious" },
             { text: "Demand that Mori tell you who signs the approvals.", conclusion: "'Hoshina,' Mori says, still looking at the fire. 'She's signed them for thirty years.' The Sentinel raises its blade, forcing you to turn from him.", trait: "honorable" },
         ]),
-        milestone("Ashen Leaf Village", 50, "The Branch That Rises", "Jonin Trial: Rootbound Master", "🌿", [
+        milestone("Ashen Leaf Village", 50, "The Branch That Rises", "Jonin Trial: Rootbound Master", "biomeForest", [
             { ...storyPage("The Measuring", "The graft hall, ribbons and calipers", "Registry Duty Clerk", [
                 "Arm out, please. Now the other one. Chin level, eyes on the wall mark.",
                 "Height, reach, span of hand. The tailors want your measurements for the Jonin grays, and the Register wants them for the record. Between you and me, the Register asks for more measurements than any tailor I've ever met.",
@@ -967,7 +967,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Fight openly. Let them see what you can do.", conclusion: "Your opening is loud, untidy, and entirely yours. The old Master catches the blow, then laughs like the sound surprised him. Above the trial floor, the black flower on the Register glows brighter. He waves you in again before Hoshina can call the exchange.", trait: "honorable" },
             { text: "Attack aggressively. Try to break the Master's stance.", conclusion: "Your opening attacks force the Master out of his stance. The hall gasps. Up close, the old Master's face shows relief before discipline shuts it away. He rebuilds his stance around the grafted roots. Retirement is not among the choices the Register gave him.", trait: "reckless" },
         ]),
-        milestone("Ashen Leaf Village", 65, "The Mission of Quiet Ash", "Rootbound Retrieval Squad", "🌿", [
+        milestone("Ashen Leaf Village", 65, "The Mission of Quiet Ash", "Rootbound Retrieval Squad", "biomeForest", [
             { ...storyPage("Escort Orders", "The register annex, crates on a wagon", "Registry Duty Clerk", [
                 "Jonin. Good, you're punctual. Escort assignment: six crates of seasoned offerings, from this annex to the kiln, before the frost arrives. Signed by the Kage's own office.",
                 "The crates are sealed and blessed. That means nobody opens them. The last escort who opened one has spent a season pulling weeds on the terraces, and he was lucky.",
@@ -1045,7 +1045,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Hide two crates. Let the squad recover the rest, and keep the manifest.", conclusion: "You and Toma drag two crates under the road roots and fold the manifest inside his coat. The retrieval squad finds four crates still lashed to the wagon and counts six spaces. Their leader looks from the empty bindings to the ash on your sleeves and orders a search before either crate can be moved.", trait: "suspicious" },
             { text: "Send Toma into the dark with the crates. Face the squad alone.", conclusion: "Toma takes the wagon into the trees while you remain in the road. The retrieval squad spreads across it, listening to the wheels fade behind you. Their leader asks where he went. You give no answer, and the first rank draws before Toma is safely out of hearing.", trait: "loyal" },
         ]),
-        milestone("Ashen Leaf Village", 75, "The Ancestors Speak", "Ancestor-Bound Flame Beast", "🌿", [
+        milestone("Ashen Leaf Village", 75, "The Ancestors Speak", "Ancestor-Bound Flame Beast", "biomeForest", [
             { ...storyPage("Ash on the Wind", "The kiln yard at dusk, ash falling upward", "Elder Mori", [
                 "The Rootfire changed at noon. An hour later, every founder's token turned face-down.",
                 "The survey wants an exorcist. Hoshina wants the yard closed. I want you.",
@@ -1097,7 +1097,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Shatter the chain and deal with whatever comes next.", conclusion: "The chain snaps. The Beast charges for the exit, straight toward you. Behind it, the bellows fall still and the Rootfire drops.", trait: "reckless" },
             { text: "Ask the Avatar what it hasn't told you. Then fight.", conclusion: "The Avatar admits the founders' gifts protected the village for only two winters each generation. Later keepers used that weakness to justify stealing additional futures and falsely claimed the founders approved. They never did. Then the Flame Beast attacks.", trait: "suspicious" },
         ]),
-        milestone("Ashen Leaf Village", 85, "The Kage Burns the Future", "Rootbound Elder Champion", "🌿", [
+        milestone("Ashen Leaf Village", 85, "The Kage Burns the Future", "Rootbound Elder Champion", "biomeForest", [
             { ...storyPage("The Detainment Lists", "The village square, notices in fresh ink", "Toma Reed", [
                 "They posted this at dawn. 'Seasonal custodianship of promising branches.' It means detention.",
                 "Fourteen names. The weaver who petitioned for a school. Jorun's apprentice. Two names from the mill whose only crime is planning a wedding their families forbid.",
@@ -1168,7 +1168,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Challenge the Champion at the gate, in daylight, before everyone.", conclusion: "The square fills fast. Three hundred people watch the old Champion leave the detention gate and plant itself in the road before you. Nobody behind you moves. There is no second plan. It lowers its staff and takes the first step.", trait: "reckless" },
             { text: "Let the transfer start, and shadow the crates to her private room.", conclusion: "You let the first wagon roll and fall in behind it. The Elder Champion leaves the gate to inspect the shadow keeping pace with the wheels. Past it, you glimpse the private orchard road and the lit room where Sena's machines are kept. The guard bars that road before the wagon reaches the turn.", trait: "suspicious" },
         ]),
-        milestone("Ashen Leaf Village", 100, "The Tree Must Choose", "Kage Hoshina Enju, First Flame Vessel", "🌿", [
+        milestone("Ashen Leaf Village", 100, "The Tree Must Choose", "Kage Hoshina Enju, First Flame Vessel", "biomeForest", [
             { ...storyPage("Frost-Fall", "The Register hall, every line glowing faint", "Narrator", [
                 "It is frost-fall, and the Register wall is lit from inside. All forty strides of names glow like banked coals. The hall is empty. Hoshina sent everyone home warm.",
                 "Your black flower has grown all season. Tonight its petals are fully open, and for the first time, the whole bloom is leaning in one clear direction: toward the kiln stair.",
@@ -1339,7 +1339,7 @@ export const storylines: Record<string, StoryStep[]> = {
         ]),
     ],
     "Frostfang Village": [
-        milestone("Frostfang Village", 4, "The Pack Survives", "Snow Warden Pup", "❄", [
+        milestone("Frostfang Village", 4, "The Pack Survives", "Snow Warden Pup", "biomeSnow", [
             { ...storyPage("First Bell", "The training yard at first bell, breath-fog in rows, lantern lines overhead", "Captain Yura", [
                 "New recruits, take your places on the worn spots. Leave enough room to move your arms.",
                 "I'm Captain Yura. You'll freeze in that coat. Find something warmer before you head into the mountains.",
@@ -1419,7 +1419,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Advance into the square and meet it head-on.", conclusion: "You stride toward the pup before Yura finishes her instructions. Half the yard calls for you to slow down. The other half leans forward. The animal lowers its head as you approach.", trait: "reckless" },
             { text: "Watch its paws. Herd it toward the open pen instead.", conclusion: "The animal is not attacking. It is cornered. You open a path toward the pen with two short feints, but the frozen latch sticks halfway. The pup sees the gate narrowing, wheels toward you, and you have to face it after all.", trait: "suspicious" },
         ]),
-        milestone("Frostfang Village", 15, "The Missing Patrol", "Oathbound Soldier", "❄", [
+        milestone("Frostfang Village", 15, "The Missing Patrol", "Oathbound Soldier", "biomeSnow", [
             { ...storyPage("Five Names Unanswered", "The roll stone at third bell, snow starting, five names hanging", "Captain Yura", [
                 "Ruven's patrol missed roll call. Five people. Their ridge camp is empty, but the fires were banked and their packs are still there.",
                 "Kael called it desertion and struck their names from the Count.",
@@ -1458,7 +1458,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Block the road. Keep him away from the village.", conclusion: "You plant yourself in the road. Dain advances, reciting the Count with every step. Yura clears the path behind you. He does not look at her when he raises his hands.", trait: "honorable" },
             { text: "Answer in its rhythm. See whether it will keep talking.", conclusion: "You repeat the Echo's questions in its flat rhythm. It pauses to answer each one, giving you time to learn the sequence. Then it asks for your number again. When you fail to give it one, it lunges.", trait: "suspicious" },
         ]),
-        milestone("Frostfang Village", 25, "The Loyalty Seal", "Frost Seal Guardian", "❄", [
+        milestone("Frostfang Village", 25, "The Loyalty Seal", "Frost Seal Guardian", "biomeSnow", [
             { ...storyPage("Cut From the Ice", "A ravine north of the line, three figures standing in cut ice like specimens", "Captain Yura", [
                 "There. Snow take me. There they are.",
                 "They're frozen upright. I can see them through the ice.",
@@ -1499,7 +1499,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Watch the Guardian while Yura gets the soldiers clear.", conclusion: "You keep your eyes on the Guardian while Yura leads the rescued soldiers toward the road. They keep stopping for orders, and she cannot help all of you at once. The Guardian turns toward you, blocking your way out.", trait: "suspicious" },
             { text: "Go through it. Kessa is out there and this thing is the door.", conclusion: "You drive straight at the old ice because Kessa may be somewhere beyond it. The first impact splits one white plate and costs you skin. The Guardian closes over the breach before you can see what lies beyond it, and shifts its stance to meet your charge.", trait: "reckless" },
         ]),
-        milestone("Frostfang Village", 35, "The Pale Pack", "Oathbound Ice Captain", "❄", [
+        milestone("Frostfang Village", 35, "The Pale Pack", "Oathbound Ice Captain", "biomeSnow", [
             { ...storyPage("The Struck Names", "A rebel cavern in the glacier, forty-one people, no marks, warm fires", "Pale Pack Runner", [
                 "Leave your weapons on the rack by the entrance. There are children in here.",
                 "Welcome to the Pale Pack. There are forty-one of us, and the Count struck every name. Deserters, doubters, one woman who missed a check nursing her sick mother. Struck all the same.",
@@ -1543,7 +1543,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Negotiate: the children and the willing go down warm, the rest stay free.", conclusion: "You offer the captain nine willing names, fed and blanketed, and sign the remaining thirty-two under your protection. He reads the split twice. Then he says the Count ordered forty-one recoveries, not a bargain, and reaches for the signed page while the unit closes around you.", trait: "merciful" },
             { text: "Let the deadline bell pass. Then follow the captain to see where he goes.", conclusion: "You refuse the recovery order and let the deadline bell finish. The captain starts the detail downhill, then orders all twelve soldiers to seize you before you can follow. If you want his route home, you first have to break through his formation.", trait: "suspicious" },
         ]),
-        milestone("Frostfang Village", 50, "Jonin of the Frozen Oath", "Jonin Rank Trial: Glacier Twins", "❄", [
+        milestone("Frostfang Village", 50, "Jonin of the Frozen Oath", "Jonin Rank Trial: Glacier Twins", "biomeSnow", [
             { ...storyPage("Both or Neither", "The oath hall, a two-page scroll flat on the stone table", "Elder Sova", [
                 "Read before you sign. Both pages. I'll wait.",
                 "Page one is your rank: Jonin of Frostfang. You earned it, and the book agrees.",
@@ -1586,7 +1586,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Sign both pages. Rank now, and the binding's secrets from inside it.", conclusion: "The deep script spreads up your arm like ice over a lake. At once you hear it in your head, listing rotations and tallies. Across the floor, the Glacier Twins move to the same rhythm before the bell. You wanted the system's secrets. Now you have to fight with its voice in your head.", trait: "ambitious" },
             { text: "Ask Sova why the intake words never mention leaving.", conclusion: "The hall goes silent. Checked, counted, kept, warm: none of the four words means being let go. Sova looks down at the book. Kael tells you to sign or step back. You step onto the proving floor instead, and the marked Twins close ranks against you.", trait: "suspicious" },
         ]),
-        milestone("Frostfang Village", 65, "Orders in White Blood", "Oathbound Purge Unit", "❄", [
+        milestone("Frostfang Village", 65, "Orders in White Blood", "Oathbound Purge Unit", "biomeSnow", [
             { ...storyPage("The Removal Order", "The muster yard before dawn, an order pinned under a lamp", "Captain Yura", [
                 "Read this.",
                 "The order says there are nineteen Pale Pack fighters in the old quarry. I'm assigned the sweep, and you're the ranking witness.",
@@ -1639,7 +1639,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Escort the camp down the mountain yourself, under pack law.", conclusion: "You invoke the drill-book rule that lets a pack walk home together. The captain refuses: struck names are no longer Pack. Yura reads the rule and all nineteen names aloud. Two soldiers step out rather than deny it. The captain, his blade fighter and his seal caster move in anyway.", trait: "loyal" },
             { text: "Burn the order in front of the sealed unit and see who salutes.", conclusion: "Paper burns fast at altitude. One soldier salutes your rank. Another says the order was copied into their marks before the march. The unit splits between two commands. Its captain draws on you with the blade fighter and seal caster beside him. The camp has an opening if you can hold all three.", trait: "reckless" },
         ]),
-        milestone("Frostfang Village", 75, "Yura Breaks the Oath", "Frostfang Oathbreaker Hunter", "❄", [
+        milestone("Frostfang Village", 75, "Yura Breaks the Oath", "Frostfang Oathbreaker Hunter", "biomeSnow", [
             { ...storyPage("Drill Fashion", "The north tower before first light, Yura's kit laid out in perfect rows", "Captain Yura", [
                 "You came. Good. I wrote this down last night so I couldn't change my mind.",
                 "The blade is clean. The bandages are ready. The kettle is hot. I need you to witness this.",
@@ -1680,7 +1680,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Fight beside Yura in her first battle since removing the mark.", conclusion: "You fight shoulder to shoulder. No mark forces Yura to follow orders now, so every flank she covers is her own choice. The Hunter reaches for the command that used to control her wrist, finds nothing, and changes its grip. 'First landing,' Yura says, calling the count herself.", trait: "loyal" },
             { text: "Let it enter, then bar the door. See how it responds to Yura.", conclusion: "You let the Hunter enter the room and bar the door behind it. Yura gives her old rank and asks who sent it. The Hunter pauses for a second, as if waiting for an order, then lunges before she can ask again.", trait: "suspicious" },
         ]),
-        milestone("Frostfang Village", 85, "The Kage Freezes Dissent", "Oathbound Alpha Guard", "❄", [
+        milestone("Frostfang Village", 85, "The Kage Freezes Dissent", "Oathbound Alpha Guard", "biomeSnow", [
             { ...storyPage("The White Silence", "The central square at dawn, forty-three citizens standing frozen in perfect rows", "Narrator", [
                 "They stand in rows in the square, forty-three of them, frost-sealed upright with their eyes open. They are neighbors. One is a baker still dusted with flour. Another is a boy of maybe sixteen with his fists still clenched.",
                 "People walk around them quietly with their eyes down.",
@@ -1723,7 +1723,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Post yourself at the rows. Nobody freezes, nobody vanishes, on your watch.", conclusion: "You take the post in front of the frozen rows and call the first name. A villager answers for the person who cannot. Another voice answers the second. The White Silence Guard steps into the roll and raises its weapon. Keeping all forty-three visible starts with holding this post.", trait: "honorable" },
             { text: "Map the rows against the vault's intake schedule. Find the payment date.", conclusion: "Forty-three names, forty-three freezing dates, and the meter's record of what the vault takes all point to one day, three weeks away. The vault is short of fuel, and Kael is using the White Silence to cover the payment. The Guard sweeps the figures aside before you can copy the final column.", trait: "suspicious" },
         ]),
-        milestone("Frostfang Village", 100, "The Oath Must Break", "Kage Kael Whitefang, Hollow Oath Tyrant", "❄", [
+        milestone("Frostfang Village", 100, "The Oath Must Break", "Kage Kael Whitefang, Hollow Oath Tyrant", "biomeSnow", [
             { ...storyPage("The Open Ledgers", "The vault stair, Sova's records room standing open, lamps lit, no keeper", "Narrator", [
                 "The records room door stands open. Nobody forced it; someone opened it on purpose. Every vault ledger is laid out on the reading tables, squared to the edges, and the lamps are trimmed and burning.",
                 "Sova is nowhere in the room. Her chair is pushed in. The Count book is gone from its stand, and on the bare wood where it sat for forty years, dead center, lies her pen.",
@@ -1904,7 +1904,7 @@ export const storylines: Record<string, StoryStep[]> = {
         ]),
     ],
     "Moonshadow Village": [
-        milestone("Moonshadow Village", 4, "No One Saves You", "Hidden Blade Trainee", "🌙", [
+        milestone("Moonshadow Village", 4, "No One Saves You", "Hidden Blade Trainee", "biomeShadow", [
             { ...storyPage("Two Names", "The registry booth at moonrise, violet lanterns on the canal", "Shade Master Iro", [
                 "Welcome to Moonshadow. Sit down. And don't lean on the curtain. It falls if you look at it too hard.",
                 "Most people here use two names. The day name is for ordinary life. The night name is for work you don't want following you home.",
@@ -1981,7 +1981,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Let the veteran come within reach, then counter.", conclusion: "You hold your ground as the veteran approaches. Their blade is ready. You raise your guard and prepare to counter the first attack.", trait: "reckless" },
             { text: "Fight where the watchers can see you. Make sure they remember your name.", conclusion: "You drive the veteran toward the center of the yard, where the watching trainees can see. The veteran notices the open windows too. They lower their stance and counter, determined to make you regret the choice.", trait: "ambitious" },
         ]),
-        milestone("Moonshadow Village", 15, "The Sold Secret", "Veiled Hand Collector", "🌙", [
+        milestone("Moonshadow Village", 15, "The Sold Secret", "Veiled Hand Collector", "biomeShadow", [
             { ...storyPage("Inside a Locked Room", "Your quarters, door still bolted, a cipher scroll on the pillow", "Narrator", [
                 "The door was bolted from inside. The window latch is unbroken. The dust on the sill is undisturbed, and you checked, because this village has already taught you to check.",
                 "On your pillow lies a folded scroll written in a cipher once used by a disbanded spy network.",
@@ -2017,7 +2017,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Use the lamp and the curtain against it.", conclusion: "You kill the lamp and pull down the curtain. The room is dark now, and you know its layout better than the Collector does. The Collector's first sweep cuts empty cloth. Its second finds your shoulder. Outside, Nyx whispers that the Collector is not used to people fighting back.", trait: "suspicious" },
             { text: "Break through it and take the fight into the open street.", conclusion: "You go through the veils and out the door, dragging the confrontation onto the canal walk where lanterns burn and windows watch. Several curtains open. The Collector flinches from the audience, then seals the street behind you. It has already been seen, so finishing the assessment now costs it less than backing out.", trait: "ambitious" },
         ]),
-        milestone("Moonshadow Village", 25, "Masks Beneath Masks", "Masked Auction Enforcer", "🌙", [
+        milestone("Moonshadow Village", 25, "Masks Beneath Masks", "Masked Auction Enforcer", "biomeShadow", [
             { ...storyPage("The Cellar Auction", "Under the whisper market: a lantern-lit cellar, lots on velvet, buyers in masks", "Nyx", [
                 "Keep your hood up and look bored. I bribed the stair guard, but that only gets us so far.",
                 "Watch the lots. I used to move contraband through here: weapons, relics, private letters.",
@@ -2058,7 +2058,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Stand on the auction table and say what's being sold, mask off.", conclusion: "You unmask and name the lots plainly: work schedules, medicine, a person's name, gossip on neighbors. Several bidders leave before their names reach the record. The sellers bar the doors. The other buyers stay behind the Enforcer, because losing their deposits would cost more than being named. It comes for you in front of everyone.", trait: "honorable" },
             { text: "Throw the Enforcer into the empty chair. Let the circle's account pay for the damage.", conclusion: "You drive the Enforcer toward the proxy chair. The auctioneer orders it to protect the standing account, and the masked buyers clear the floor rather than be named in its damage claim. It plants itself between you and the chair. You'll have to get past it before the circle's account pays for anything.", trait: "reckless" },
         ]),
-        milestone("Moonshadow Village", 35, "The Hollow Moon Contract", "Contract-Bound Shadow", "🌙", [
+        milestone("Moonshadow Village", 35, "The Hollow Moon Contract", "Contract-Bound Shadow", "biomeShadow", [
             { ...storyPage("The Bleeding Page", "A safe room over the canal, a contract that darkens in moonlight", "Nyx", [
                 "I took the rider attached to lot eleven. Read it under the moon.",
                 "In lamplight it looks like a purchase memo. The real text only appears out here.",
@@ -2093,7 +2093,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Destroy the contract's binding to try to free all eleven people.", conclusion: "You strike the binding instead of the guard. Eleven names flare across the page, each one still held by the contract. Nyx snatches up a pen to preserve them before the paper burns. The shadow folds around the contract, forcing you to break its defense before you can free anyone.", trait: "honorable" },
             { text: "Keep the rider intact. A contract with her name on it is leverage.", conclusion: "You slide a protected case beneath the rider without tearing Sable's seal. The shadow clamps both hands over the page. Nyx warns that every moment spent preserving the evidence is another moment its eleven claims remain active. You will have to contain the guard without destroying what it guards.", trait: "ambitious" },
         ]),
-        milestone("Moonshadow Village", 50, "Jonin of the Hidden Knife", "Jonin Trial: Mirror Assassin", "🌙", [
+        milestone("Moonshadow Village", 50, "Jonin of the Hidden Knife", "Jonin Trial: Mirror Assassin", "biomeShadow", [
             { ...storyPage("The Mirrored Chamber", "The tower's mirrored chamber, a hundred reflections, one Kage", "Kage Sable Nocturne", [
                 "Come in. Ignore the mirrors.",
                 "I know about the cellar, the rider, and the thing you saw in the lamp. I've read every report on you.",
@@ -2130,7 +2130,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Study its stance. Find out how it fights before you commit.", conclusion: "You watch the reflection settle into its stance. You wait to see which technique it will use. Sable notices your caution and orders it forward.", trait: "suspicious" },
             { text: "Refuse to fight yourself. Stand still and let it choose.", conclusion: "You lower your weapon. The reflection follows half a beat later. Sable orders it to attack, and it raises its blade again. You have a moment to brace before it reaches you.", trait: "honorable" },
         ]),
-        milestone("Moonshadow Village", 65, "Mission to Kill a Witness", "Veiled Hand Executioner", "🌙", [
+        milestone("Moonshadow Village", 65, "Mission to Kill a Witness", "Veiled Hand Executioner", "biomeShadow", [
             { ...storyPage("The Unwritten Order", "The tower's night office, an errand delivered as a whisper, nothing on paper", "Narrator", [
                 "The order arrives the way the worst ones do here. Someone repeats it to you thirdhand, so it is easy to deny. There is no seal and nothing on paper. This is what the small errands were preparing you for.",
                 "The order says a shrine witness on the eastern canal has been copying names, and the witness dies tonight. You, the Jonin of the Hidden Knife, are to handle it personally. Officially, the tower never asked.",
@@ -2176,7 +2176,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Expose the order. Shout it to the whole canal.", conclusion: "You shout the tower's order across the canal. Windows open, and people gather on the opposite bank. Adaza steps in front of the shrine keeper. The Executioner turns toward your voice and attacks.", trait: "reckless" },
             { text: "Let Adaza engage first. Read the Executioner's contract as it fights.", conclusion: "As Adaza holds it off, you read the script flashing along the Executioner's seal. You call out the phrase that ends its assignment. It pauses, but a fresh order burns across the seal and sends it forward again. Adaza reaches your side. 'It bought us a breath. Ready?'", trait: "suspicious" },
         ]),
-        milestone("Moonshadow Village", 75, "Nyx Chooses a Side", "Shadow Network Hunter", "🌙", [
+        milestone("Moonshadow Village", 75, "Nyx Chooses a Side", "Shadow Network Hunter", "biomeShadow", [
             { ...storyPage("The Red Moon Ledger", "A rooftop over the whisper market, red moon, Nyx's ledger open to a page of shame", "Nyx", [
                 "Sit down. Have a drink. I need to tell you something.",
                 "Six months ago, people working for Hollow Gate offered to buy information about you. I accepted.",
@@ -2218,7 +2218,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Stay at Nyx's side. Keep the Hunter away from her.", conclusion: "You take Nyx's shoulder and give the Hunter no contract, debt, or hidden exchange to exploit. It stops searching for one and drives both of you toward the roof edge by force. Nyx refuses the envelope it offers her. Neither of you looks away from the next rush.", trait: "honorable" },
             { text: "Offer the Hollow Moon a deal: call off the Hunter, and you keep the agent's name quiet.", conclusion: "You shout your offer over the Hunter's shoulder: call it off, and the envelope's name stays private one more season. The moonlight pauses long enough to log the terms, then marks them PENDING SETTLEMENT. The Hunter closes again. Nyx swears once. 'You opened an account. Try living long enough to dispute it.'", trait: "ambitious" },
         ]),
-        milestone("Moonshadow Village", 85, "The Kage Owns Every Secret", "Veiled Hand Grandmaster", "🌙", [
+        milestone("Moonshadow Village", 85, "The Kage Owns Every Secret", "Veiled Hand Grandmaster", "biomeShadow", [
             { ...storyPage("The Night of Open Files", "The whisper market at dawn, forty years of intake dumped on every doorstep", "Narrator", [
                 "It happens in one night. Every original file on the archive shelves is unsealed and returned to the person it describes. Files turn up on doorsteps and stall counters, and some are nailed to the shrine door. The Mirror keeps its copies in the tank, but the paper files all come back at once.",
                 "Arguments break out in homes along the canal. Three brokers flee before the fish carts arrive. A moneylender weeps over his file on the steps while people hurry past, clutching their own returned records.",
@@ -2262,7 +2262,7 @@ export const storylines: Record<string, StoryStep[]> = {
             { text: "Go through the Grandmaster now. The Mirror doesn't change hands tonight.", conclusion: "You take the tower stairs before the transfer bell. The Grandmaster gives no warning and no speech. It simply blocks the landing, the Hand's oldest contract given a body. Above it, the Mirror's transfer of ownership has begun. Reaching the chamber in time means going through now.", trait: "reckless" },
             { text: "Examine the unsigned lease for a way to challenge the transfer.", conclusion: "You open Moonshadow's founding lease to the required signature that was never made. An unsigned debt cannot be collected under the contract's own terms. The Grandmaster reaches for the page as soon as you read the clause aloud. Keeping the blank line for the final confrontation means keeping it out of those hands.", trait: "suspicious" },
         ]),
-        milestone("Moonshadow Village", 100, "The Moon Belongs to No One", "Kage Sable Nocturne, Hollow Moon Sovereign", "🌙", [
+        milestone("Moonshadow Village", 100, "The Moon Belongs to No One", "Kage Sable Nocturne, Hollow Moon Sovereign", "biomeShadow", [
             { ...storyPage("The Black Moon", "The tower summit stair, the moon overhead gone black as the Mirror", "Narrator", [
                 "The moon goes black at dusk, and nobody in the market needs it explained. The buyer's collection date has arrived, and its payment is already waiting. Tonight the buyer either collects everything Moonshadow owes or goes without.",
                 "The village does not follow you up the tower. People stay home with every lamp lit and place their returned files in the windows, where Sable can see them.",

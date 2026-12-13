@@ -6,30 +6,30 @@
   max-width: 920px;
   margin: 2rem auto;
   padding: clamp(20px, 4vw, 42px);
-  background: radial-gradient(circle at 15% 20%, #25434baa, transparent 45%), linear-gradient(145deg, #121c29, #101521);
+  background: var(--sj-surface);
   border: 1px solid #91c6a455;
   box-shadow: 0 24px 70px #0307119c, inset 0 1px #e0ffe22b;
 }
-.wild-binding-intro-art { display: grid; place-items: center; min-height: 260px; border-radius: 18px; background: radial-gradient(circle, #88e4aa33, #0e1a24 65%); }
-.wild-binding-intro-art img { max-width: 90%; max-height: 320px; object-fit: contain; filter: drop-shadow(0 18px 28px #0009); }
+.wild-binding-intro-art { display: grid; place-items: center; min-height: 260px; border-radius: 18px; background: var(--sj-surface); }
+.wild-binding-intro-art img { max-width: 90%; max-height: 320px; object-fit: contain; }
 .wild-binding-intro-copy { color: #e9f4f0; }
 .wild-binding-intro-copy h2 { margin: 6px 0 14px; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.05; }
 .wild-binding-intro-copy p { line-height: 1.6; }
 .wild-binding-eyebrow { color: #9beac0; text-transform: uppercase; letter-spacing: .18em; font-size: .72rem; font-weight: 800; }
 .wild-binding-intro-copy label { display: block; margin: 18px 0 6px; font-weight: 700; }
-.wild-binding-intro-copy select { width: 100%; min-height: 42px; padding: 9px 12px; color: #f4fff8; background: #0d1520; border: 1px solid #99c9b280; border-radius: 8px; }
+.wild-binding-intro-copy select { width: 100%; min-height: 42px; padding: 9px 12px; color: #f4fff8; background: var(--sj-surface); border: 1px solid #99c9b280; border-radius: 8px; }
 .wild-binding-loaner-note { padding: 12px 14px; border-left: 3px solid #a4e4bd; background: #8bd8ac18; }
 .wild-binding-intro-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
-.wild-binding-intro-actions button, .wild-binding-tutorial button { padding: 10px 16px; border: 1px solid #8dafab80; border-radius: 8px; color: #e9fbf0; background: #223240; cursor: pointer; }
-.wild-binding-primary { padding: 11px 16px; border: 1px solid #ffdb85; border-radius: 8px; color: #221808; background: linear-gradient(150deg, #ffe3a1, #d99a46); font-weight: 800; cursor: pointer; box-shadow: 0 4px 18px #d99a4647; }
+.wild-binding-intro-actions button, .wild-binding-tutorial button { padding: 10px 16px; border: 1px solid #8dafab80; border-radius: 8px; color: #e9fbf0; background: var(--sj-surface-high); cursor: pointer; }
+.wild-binding-primary { padding: 11px 16px; border: 1px solid #ffdb85; border-radius: 8px; color: #221808; background: var(--sj-gold); font-weight: 800; cursor: pointer; box-shadow: 0 4px 18px #d99a4647; }
 .wild-binding-primary:disabled { opacity: .5; cursor: not-allowed; }
-.wild-binding-error { color: #ffd8ca; background: #7c2d2775; border: 1px solid #e4907d88; border-radius: 8px; padding: 9px 11px; font-size: .82rem; }
+.wild-binding-error { color: #f3ae99; background: #331c17; border: 1px solid #e4907d88; border-radius: 0; padding: 9px 11px; font-size: .82rem; }
 
 .wild-binding-overlay { position: fixed; z-index: 2200; right: max(12px, env(safe-area-inset-right)); top: calc(58px + env(safe-area-inset-top)); width: min(330px, calc(100vw - 24px)); pointer-events: none; color: #f1fff9; font-family: inherit; }
 .wild-binding-overlay > * { pointer-events: auto; }
 .wild-binding-toggle { display: flex; align-items: center; gap: 7px; margin-left: auto; padding: 5px 11px 5px 5px; border-radius: 999px; color: #f8f2d9; background: #13232deb; border: 1px solid #bce9bf88; box-shadow: 0 4px 18px #0009; cursor: pointer; font-weight: 800; }
 .wild-binding-toggle img { width: 30px; height: 30px; object-fit: contain; }
-.wild-binding-panel { margin-top: 7px; max-height: calc(100dvh - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; border: 1px solid #b4e8bf80; border-radius: 16px; padding: 12px; background: linear-gradient(160deg, #14232af7, #0a121af8); box-shadow: 0 20px 50px #000b, inset 0 1px #d9ffe72e; backdrop-filter: blur(14px); }
+.wild-binding-panel { margin-top: 7px; max-height: calc(100dvh - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; border: 1px solid #b4e8bf80; border-radius: 16px; padding: 12px; background: var(--sj-surface); box-shadow: 0 20px 50px #000b, inset 0 1px #d9ffe72e; }
 .wild-binding-panel-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 9px; padding-bottom: 10px; border-bottom: 1px solid #a9d9bd2c; }
 .wild-binding-panel-head p { width: 100%; margin: 0; color: #98dfb4; font-size: .66rem; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; }
 .wild-binding-panel-head strong { font-size: 1.2rem; }
@@ -66,7 +66,7 @@
 .wild-binding-capture-scene { position: relative; isolation: isolate; }
 .wild-binding-capture-pet { position: absolute; left: 50%; display: grid; place-items: center; border-radius: 50%; color: #fff1cf; font-size: 3rem; font-weight: 900; transform: translateX(-50%); will-change: transform, opacity; }
 .wild-binding-capture-pet img, .wild-binding-magic-ring img { object-fit: contain; }
-.wild-binding-capture-beam { position: absolute; border-radius: 50%; opacity: 0; box-shadow: 0 0 20px #fff1cf, 0 0 65px #d1a758; transform-origin: bottom center; }
+.wild-binding-capture-beam { position: absolute; border-radius: 50%; opacity: 0; transform-origin: bottom center; }
 .wild-binding-magic-ring { position: absolute; left: 50%; display: grid; place-items: center; aspect-ratio: 1; border: 1px solid #f6dda8; border-radius: 50%; transform: translateX(-50%); will-change: transform, box-shadow; }
 /* The binding, success and failure animations live in WildPetBindingCinematic.css. */
 @media (max-width: 700px) {

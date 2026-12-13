@@ -28,6 +28,7 @@ test('distant landing artwork loads when the reader reaches its section', async 
     const story = page.locator('.landing-clan-media img');
     await expect(story).toBeAttached();
     expect(await story.getAttribute('src')).toBeNull();
-    await story.scrollIntoViewIfNeeded();
+    // The art drifts continuously inside its stationary frame.
+    await page.locator('.landing-clan-media').scrollIntoViewIfNeeded();
     await expect.poll(() => story.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });

@@ -33,7 +33,7 @@ const HINTS: Partial<Record<Screen, string>> = {
 const bannerStyle: React.CSSProperties = {
     position: "fixed", right: 16, bottom: 16,
     width: "auto", maxWidth: 96, padding: 0,
-    display: "flex", alignItems: "center", color: "#e0f2fe",
+    display: "flex", alignItems: "center", color: "var(--sj-gold-bright)",
     zIndex: 8500,
     // Ambient guidance is a compact help affordance, not a modal. Keeping the
     // wrapper click-through avoids intercepting input outside the trigger.
@@ -43,9 +43,7 @@ const bannerStyle: React.CSSProperties = {
 const triggerStyle: React.CSSProperties = {
     display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7,
     minWidth: 44, minHeight: 44, maxWidth: "100%", padding: "7px 11px",
-    overflow: "hidden", border: "1px solid rgba(103, 232, 249, 0.72)",
-    borderRadius: 9, background: "linear-gradient(180deg, rgba(14, 35, 53, 0.97), rgba(4, 14, 27, 0.98))",
-    color: "#e0f2fe", boxShadow: "0 8px 22px rgba(0, 0, 0, 0.52)",
+    overflow: "hidden",
     font: "700 12px/1.15 var(--font-display)", letterSpacing: "0.035em",
     whiteSpace: "nowrap", cursor: "pointer", pointerEvents: "auto",
 };

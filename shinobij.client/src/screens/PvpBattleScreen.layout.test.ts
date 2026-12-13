@@ -282,7 +282,7 @@ test("combat cards use consistent art crops and separated overlay metadata", () 
     );
     assert.match(
         battleSkinCss,
-        /html\[data-vp\] body > \.arena-fullscreen\.shinobi-combat-shell \.combat-jutsu-name\s*\{[^}]*position:\s*absolute\s*!important;[^}]*inset:\s*auto 0 17px\s*!important;[^}]*-webkit-line-clamp:\s*2\s*!important;[^}]*background:\s*linear-gradient/s,
+        /html\[data-vp\] body > \.arena-fullscreen\.shinobi-combat-shell \.combat-jutsu-name\s*\{[^}]*position:\s*absolute\s*!important;[^}]*inset:\s*auto 0 17px\s*!important;[^}]*-webkit-line-clamp:\s*2\s*!important;[^}]*background:\s*var\(--sj-surface\)\s*!important;/s,
         "the jutsu name needs its own readable bottom nameplate",
     );
     assert.match(

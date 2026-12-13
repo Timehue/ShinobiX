@@ -38,7 +38,7 @@ test('fresh mobile landing keeps its complete brand and entry action usable with
             title: rect('.landing-title'), logo: rect('.landing-logo--hero .landing-logo-art'),
             entry: rect('[data-testid="start-create"]'), notice: rect('.storage-notice'),
             explore: rect('.landing-hero-actions .landing-cta--ghost'),
-            background: getComputedStyle(document.querySelector('.landing-hero')!).backgroundImage,
+            background: getComputedStyle(document.querySelector('.landing-hero')!, '::before').backgroundImage,
             horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1,
         };
     });
@@ -57,7 +57,7 @@ test('fresh mobile landing keeps its complete brand and entry action usable with
     expect(hit, 'the storage notice must not cover the entry action after scrolling it into view').toBe(true);
     await page.screenshot({ path: info.outputPath('mobile-landing-entry.png') });
     await enter.click();
-    await expect(page.getByRole('heading', { name: 'Begin as a Shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
 });
 
 test('restored player skips landing CSS and opens the saved game screen', async ({ page, request }) => {

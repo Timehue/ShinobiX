@@ -338,10 +338,10 @@ test('landing story sections - mobile', async ({ page }) => {
 test('landing entry points open the connected creator, account, guides, and leaderboard', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     const entries = [
-        ['.landing-nav-play', 'Begin as a Shinobi', 'Back to landing'],
-        ['[data-testid="start-create"]', 'Begin as a Shinobi', 'Back to landing'],
-        ['.landing-begin button', 'Begin as a Shinobi', 'Back to landing'],
-        ['.landing-footer-links button:nth-child(1)', 'Begin as a Shinobi', 'Back to landing'],
+        ['.landing-nav-play', 'Begin as a shinobi', 'Back to landing'],
+        ['[data-testid="start-create"]', 'Begin as a shinobi', 'Back to landing'],
+        ['.landing-begin button', 'Begin as a shinobi', 'Back to landing'],
+        ['.landing-footer-links button:nth-child(1)', 'Begin as a shinobi', 'Back to landing'],
         ['.landing-utility button', 'Enter the Village', 'Back'],
         ['.landing-desktop-login', 'Enter the Village', 'Back'],
         ['.landing-footer-links button:nth-child(4)', 'Enter the Village', 'Back'],
@@ -486,7 +486,7 @@ test('landing play buttons respect an explicit registration pause', async ({ pag
 test('character creator entry', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await page.getByTestId('start-create').click();
-    await expect(page.getByRole('heading', { name: 'Begin as a Shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
     await screenshot(page, 'character-creator-desktop.png');
 });
 

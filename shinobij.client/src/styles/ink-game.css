@@ -1,0 +1,205 @@
+@import "./ink-facilities.css";
+@import "./ink-council.css";
+@import "./ink-records.css";
+@import "./ink-combat.css";
+@import "./ink-world.css";
+@import "./ink-companions.css";
+
+/* Signed-in paint. Adaptive sheets own sizing, hit areas and battle positioning. */
+:root {
+  .app-shell:not(.screen-start), .ui-modal-backdrop, .game-alert-backdrop,
+  .game-toast-stack, .item-popup-modal, .mobile-menu-overlay {
+    --sj-void: #0e0d0d;
+    --sj-background: #0e0d0d;
+    --sj-surface-low: #171514;
+    --sj-surface: #211e1b;
+    --sj-surface-high: #302a23;
+    --sj-border-faint: rgb(184 151 90 / 16%);
+    --sj-border-soft: rgb(184 151 90 / 32%);
+    --sj-border-strong: #b8975a;
+    --sj-text-primary: #f4efe4;
+    --sj-text-secondary: #cfc9c0;
+    --sj-text-muted: #9a938a;
+    --sj-gold-bright: #d0b17b;
+    --sj-spirit: #b8975a;
+    --sj-spirit-bright: #d0b17b;
+    --sj-seal: #8a2a1e;
+    --sj-seal-bright: #c4705f;
+    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
+    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+    --paper-ink: #17120e;
+    --paper-tag: url("/creator/jutsu-tag.webp?v=20261212") 74 70 fill / 20px 19px;
+    --village-accent: #b8975a !important;
+    --village-accent-soft: #d0b17b !important;
+    --facility-accent: #d0b17b !important;
+    --slate-50: #f4efe4;
+    --slate-100: #f4efe4;
+    --slate-200: #cfc9c0;
+    --slate-300: #cfc9c0;
+    --slate-400: #b9ad9b;
+    --slate-500: #9a938a;
+    --slate-600: #62533d;
+    --slate-700: #43382a;
+    --slate-800: #211e1b;
+    --slate-900: #171514;
+    --slate-950: #0e0d0d;
+    --sky-300: #d0b17b;
+    --sky-400: #d1a758;
+    color: var(--sj-text-primary);
+    font-family: var(--font-body);
+    scrollbar-color: #927749 #171514;
+  }
+
+  .app-shell:not(.screen-start) {
+    background: var(--sj-void) !important;
+    &::after { background: none !important; }
+    &:not(.screen-village) .center-game { background: transparent !important; }
+    :is(h1, h2, h3, h4, button, label, p, strong, small, a, span):not(.stormveil-village-screen *) { text-shadow: none !important; }
+    :is(h1, h2, h3, h4) {
+      font-family: var(--font-display) !important;
+      font-weight: 400 !important;
+      text-transform: none !important;
+      letter-spacing: .015em !important;
+    }
+    :is(button, input, textarea, select) { font-family: var(--font-body); }
+    :focus-visible { outline-color: var(--sj-gold-bright) !important; }
+    :is(.card, .summary-box, .ui-panel, .admin-subpanel, .settings-page) {
+      border-radius: 0 !important;
+      border-color: var(--sj-border-soft) !important;
+      background: var(--sj-surface-low) !important;
+      box-shadow: none !important;
+    }
+    :is(.card, .settings-page) > h1 {
+      color: var(--sj-text-primary) !important;
+      font-size: clamp(2rem, 3.3vw, 3rem) !important;
+    }
+    :is(.settings-page, .summary-box) label { color: var(--sj-text-secondary) !important; }
+    :is(.settings-section, .settings-eyebrow, .settings-section h2) { border-color: var(--sj-border-soft) !important; }
+    .settings-section h2 { color: var(--sj-gold-bright) !important; }
+    :is(.left-profile-card, .right-menu-panel, .mobile-top-hud, .mobile-bottom-nav, .mobile-menu-overlay,
+        .mobile-menu-header, .launch-notice, .mobile-char-card, .left-currencies, .next-goal-pin-compact) {
+      color: var(--sj-text-primary) !important;
+      background: var(--sj-surface-low) !important;
+      border-color: var(--sj-border-soft) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    :is(.left-profile-card, .right-menu-panel) {
+      background: #292626 url("/creator/stormveil/bg.webp") center / cover no-repeat !important;
+      background-blend-mode: multiply !important;
+      &::before { background: none !important; }
+      & :is(div, span, button, a, h3) {
+        text-shadow: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        border-color: var(--sj-border-soft) !important;
+      }
+    }
+    .right-menu-panel { background-position: 85% center !important; }
+    :is(.left-profile-avatar, .left-profile-name, .left-currency-value, .mobile-char-name,
+        .mthd-resource, .mobile-menu-title, .right-menu-section h3, .launch-notice a) {
+      color: var(--sj-gold-bright) !important;
+      text-shadow: none !important;
+    }
+    :is(.left-profile-rank, .left-profile-stat, .left-caps-label, .left-currency-label, .right-menu-action-label,
+        .launch-notice p, .mobile-char-sub) { color: var(--sj-text-secondary) !important; }
+    :is(.left-xp-bar-track, .mobile-xp-bar-track, .mthd-bar, .mobile-char-avatar, .mthd-avatar) {
+      border-color: var(--sj-border-soft) !important;
+      background-color: var(--sj-surface) !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+    }
+    .launch-notice { border-left-color: #a8402f !important; }
+    :is(.right-menu-action-icon, .mobile-nav-btn, .mobile-menu-btn, .mobile-menu-close, .mthd-back,
+        .right-menu-buttons button, .right-menu-header-row button) {
+      background: transparent !important;
+      border-radius: 0 !important;
+      border-color: transparent !important;
+      color: var(--sj-text-secondary) !important;
+      box-shadow: none !important;
+      text-shadow: none !important;
+      filter: none !important;
+    }
+    :is(.right-menu-buttons button, .mobile-menu-btn) { border-bottom-color: var(--sj-border-faint) !important; }
+    :is(.right-menu-header-row button, .right-menu-buttons button[aria-current="page"],
+        .mobile-nav-btn[aria-current="page"], .mobile-menu-btn[aria-current="page"]) {
+      border-image: var(--ink-stroke) !important;
+      color: var(--sj-gold-bright) !important;
+    }
+    @media (hover: hover){
+      :is(.mobile-nav-btn, .mobile-menu-btn, .right-menu-buttons button):hover {
+        background-color: var(--sj-surface) !important;
+        color: var(--sj-text-primary) !important;
+      }
+    }
+    :is(.right-menu-logout, .right-menu-logout .right-menu-action-label) { color: #c4705f !important; }
+    .mthd-bar-fill { background: #8a2a1e !important; border-radius: 0 !important; }
+    .mthd-bar-chakra .mthd-bar-fill { background: #755930 !important; }
+    .mthd-bar-stamina .mthd-bar-fill { background: #455e4a !important; }
+    .mobile-menu-overlay { background: var(--sj-void); }
+    :is(.mobile-menu-overlay, .right-menu-panel, .mobile-nav-btn, .mobile-bottom-nav)::before,
+    :is(.mobile-menu-overlay, .right-menu-panel, .mobile-nav-btn, .mobile-bottom-nav)::after {
+      background: none !important;
+      box-shadow: none !important;
+    }
+    .mobile-menu-section h3 { color: var(--sj-gold-bright) !important; }
+  }
+
+  :is(.app-shell:not(.screen-start), .game-alert-card, .ui-modal-card, .item-popup-modal) {
+    :is(input, select, textarea) { accent-color: #d1a758 !important; }
+    :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"]), select, textarea) {
+      background-color: #0e0d0d !important;
+      border-color: var(--sj-border-soft) !important;
+      border-radius: 0 !important;
+      color: #f4efe4 !important;
+      caret-color: #d0b17b !important;
+      box-shadow: none !important;
+      &:focus { border-color: #b8975a !important; }
+      &::placeholder { color: #9a938a !important; }
+    }
+    :is(.ui-btn, .ui-close-btn, .item-action-secondary, .back-btn, .back-button, .ui-button) {
+      color: #f4efe4 !important;
+      background: none !important;
+      border-color: transparent !important;
+      border-image: var(--ink-stroke) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    @media (hover: hover) {
+      .village-back-button:hover {
+        border-color: var(--sj-gold-bright) !important;
+        color: #fff1bd !important;
+      }
+    }
+    :is(.ui-btn--primary, .ui-button--primary, .item-action-primary, .btn-primary) {
+      background: none !important;
+      border-color: transparent !important;
+      border-image: var(--gold-stroke) !important;
+      font-family: var(--font-display) !important;
+      color: #17120e !important;
+      text-shadow: none !important;
+      box-shadow: none !important;
+    }
+    :is(.ui-btn--ghost, .item-action-ghost) {
+      background: none !important;
+      border-image: none !important;
+      color: #d0b17b !important;
+      text-decoration: underline !important;
+      text-underline-offset: .2em;
+    }
+  }
+  :is(.ui-modal-backdrop, .item-popup-modal) {
+    background: rgb(14 13 13 / 82%) !important;
+  }
+  :is(.ui-modal-card, .item-popup-card, .ui-tooltip, [role="tooltip"]) {
+    background: #211e1b !important;
+    color: #f4efe4 !important;
+    border-color: rgb(184 151 90 / 52%) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .ui-modal-title { color: #d0b17b !important; font-family: var(--font-display) !important; }
+  .app-shell:not(.screen-start) ::-webkit-scrollbar-thumb { background: #927749 !important; border-radius: 0 !important; }
+  .app-shell:not(.screen-start) ::-webkit-scrollbar-track { background: #171514 !important; }
+}

@@ -72,7 +72,8 @@ html body.ui-scroll-locked {
 }
 
 .app-shell:not(.screen-start) .app-background {
-  filter: saturate(0.72) contrast(1.06) brightness(0.66);
+  opacity: .16;
+  filter: grayscale(.85);
 }
 
 .app-shell:not(.screen-start)::after {
@@ -181,7 +182,7 @@ html body.ui-scroll-locked {
   font-family: var(--font-body);
   font-weight: 650;
   letter-spacing: 0.01em;
-  background: linear-gradient(180deg, rgba(41, 55, 68, 0.78), rgba(18, 24, 32, 0.9));
+  background: var(--sj-surface-high);
   border: 1px solid var(--sj-border-soft);
   border-radius: var(--r-xs);
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.045);
@@ -232,8 +233,7 @@ html body.ui-scroll-locked {
 ) {
   color: var(--sj-text-primary);
   background:
-    linear-gradient(145deg, rgba(255,255,255,0.022), transparent 42%),
-    color-mix(in srgb, var(--sj-surface-low) 96%, transparent);
+    var(--sj-surface-high);
   border: 1px solid var(--sj-border-soft);
   border-radius: var(--r-md);
   box-shadow: inset 0 1px var(--sj-border-faint), 0 12px 26px rgba(0, 0, 0, 0.16);
@@ -246,27 +246,24 @@ html body.ui-scroll-locked {
 
 .ui-panel--steel {
   background:
-    repeating-linear-gradient(105deg, transparent 0 9px, rgba(255,255,255,0.012) 9px 10px),
-    linear-gradient(145deg, var(--sj-surface-high), var(--sj-surface-low));
+    var(--sj-surface);
 }
 
 .ui-panel--scroll {
   color: #28251f;
-  background: linear-gradient(135deg, #d2c4a5, #b9aa8a);
+  background: #d3c7ac;
   border-color: rgba(63, 50, 32, 0.32);
 }
 
 .ui-panel--spirit {
   background:
-    radial-gradient(circle at 18% 0%, rgba(116, 173, 189, 0.13), transparent 44%),
-    linear-gradient(145deg, #18232b, #10161d);
+    var(--sj-surface);
   border-color: rgba(116, 173, 189, 0.34);
 }
 
 .ui-panel--prestige {
   background:
-    linear-gradient(125deg, rgba(209, 167, 88, 0.08), transparent 38%),
-    linear-gradient(145deg, #1b1a18, #0d1014);
+    var(--sj-surface);
   border-color: rgba(209, 167, 88, 0.38);
 }
 
@@ -308,20 +305,20 @@ html body.ui-scroll-locked {
 .ui-btn--primary {
   color: #17130d;
   border-color: var(--sj-gold-bright);
-  background: linear-gradient(180deg, var(--sj-gold-bright), var(--sj-gold));
+  background: var(--sj-gold);
   box-shadow: inset 0 1px rgba(255,255,255,0.35), 0 5px 12px rgba(0,0,0,0.2);
 }
 
 .ui-btn--secondary {
   color: var(--sj-text-primary);
   border-color: var(--sj-border-strong);
-  background: linear-gradient(180deg, var(--sj-surface-raised), var(--sj-surface));
+  background: var(--sj-surface-high);
 }
 
 .ui-btn--danger {
   color: #fff;
   border-color: var(--sj-seal-bright);
-  background: linear-gradient(180deg, var(--sj-seal-bright), var(--sj-seal));
+  background: var(--sj-surface-high);
 }
 
 .ui-btn:active:not(:disabled) {
@@ -408,7 +405,6 @@ html body.ui-scroll-locked {
 .ui-modal-backdrop,
 .achievement-detail-overlay {
   background: rgba(8, 11, 15, 0.84);
-  backdrop-filter: blur(4px);
 }
 
 .ui-modal-card,
@@ -416,14 +412,13 @@ html body.ui-scroll-locked {
 .achievement-detail-card {
   color: var(--sj-text-primary);
   background:
-    linear-gradient(145deg, rgba(255,255,255,0.025), transparent 38%),
-    linear-gradient(150deg, var(--sj-surface), var(--sj-background));
+    var(--sj-surface);
   border-color: var(--sj-border-strong);
   border-radius: var(--r-md);
   box-shadow: 0 28px 70px rgba(0,0,0,0.52), inset 0 1px var(--sj-border-faint);
 }
 
-.ui-modal-title { color: var(--sj-text-primary); }
+.ui-modal-title { color: #f4efe4; }
 
 .item-popup-modal {
   padding: 0;
@@ -461,13 +456,13 @@ html body.ui-scroll-locked {
 
 .item-popup-modal .item-action-primary {
   color: #17130d;
-  background: linear-gradient(180deg, var(--sj-gold-bright), var(--sj-gold));
+  background: var(--sj-gold);
   border-color: var(--sj-gold-bright);
 }
 
 .item-popup-modal .item-action-secondary {
   color: var(--sj-text-primary);
-  background: linear-gradient(180deg, var(--sj-surface-raised), var(--sj-surface));
+  background: var(--sj-surface-high);
   border-color: var(--sj-border-strong);
 }
 
@@ -510,7 +505,7 @@ html body.ui-scroll-locked {
 
 .app-shell:not(.screen-start) .profile-mobile-tabs .pmtab-active {
   color: var(--sj-spirit-bright);
-  background: linear-gradient(180deg, rgba(116, 173, 189, 0.13), rgba(116, 173, 189, 0.045));
+  background: var(--sj-surface-high);
   border-color: rgba(116, 173, 189, 0.38);
   box-shadow: inset 0 -2px var(--sj-spirit);
 }
@@ -547,8 +542,7 @@ html body.ui-scroll-locked {
 
 .app-shell:not(.screen-start) .inventory-equipped-panel {
   background:
-    radial-gradient(ellipse at center, rgba(116, 173, 189, 0.075), transparent 54%),
-    linear-gradient(145deg, var(--sj-surface), var(--sj-background));
+    var(--sj-surface-high);
 }
 
 .app-shell:not(.screen-start) .character-equip-slot,
@@ -557,8 +551,7 @@ html body.ui-scroll-locked {
   border-color: var(--sj-border-soft);
   border-radius: var(--r-xs);
   background:
-    linear-gradient(145deg, rgba(255,255,255,0.025), transparent 48%),
-    var(--sj-surface-low);
+    var(--sj-surface-high);
   box-shadow: inset 0 1px var(--sj-border-faint);
   transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
@@ -669,8 +662,7 @@ html body.ui-scroll-locked {
 .app-shell:not(.screen-start) .training-guide-panel {
   color: var(--sj-text-secondary);
   background:
-    linear-gradient(90deg, rgba(116, 173, 189, 0.08), transparent 74%),
-    var(--sj-surface-low);
+    var(--sj-surface);
   border: 1px solid var(--sj-border-soft);
   border-left: 3px solid var(--sj-spirit);
   border-radius: var(--r-sm);
@@ -690,7 +682,7 @@ html body.ui-scroll-locked {
 .app-shell:not(.screen-start) .location-button {
   min-height: 74px;
   color: var(--sj-text-secondary);
-  background: linear-gradient(145deg, var(--sj-surface-high), var(--sj-surface-low));
+  background: var(--sj-surface-high);
   border: 1px solid var(--sj-border-soft);
   border-radius: var(--r-sm);
   box-shadow: inset 0 1px var(--sj-border-faint);
@@ -710,14 +702,13 @@ html body.ui-scroll-locked {
   color: var(--sj-text-primary);
   border-color: var(--sj-spirit-bright);
   background:
-    linear-gradient(135deg, rgba(116, 173, 189, 0.16), transparent 62%),
     var(--sj-surface-high);
   box-shadow: inset 3px 0 var(--sj-spirit), inset 0 1px var(--sj-border-faint);
 }
 
 .app-shell:not(.screen-start) .danger-button {
   color: #f6e7e7;
-  background: linear-gradient(180deg, #a94349, #762e33);
+  background: var(--sj-surface-high);
   border-color: var(--sj-seal-bright);
 }
 
@@ -726,8 +717,7 @@ html body.ui-scroll-locked {
 .mobile-bottom-nav,
 .mobile-menu-overlay {
   background:
-    linear-gradient(180deg, rgba(255,255,255,0.025), transparent 35%),
-    var(--sj-background);
+    rgb(14 13 13 / 92%);
   border-color: var(--sj-border-soft);
   box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.38), inset 0 1px var(--sj-border-faint);
 }
@@ -778,7 +768,7 @@ html body.ui-scroll-locked {
 
 @media (max-width: 979px) {
   .app-shell:not(.screen-start)::after {
-    background: linear-gradient(180deg, rgba(8, 11, 15, 0.54), rgba(8, 11, 15, 0.74));
+    background: transparent;
   }
 
   .app-shell:not(.screen-start) .center-game {
@@ -816,7 +806,7 @@ html body.ui-scroll-locked {
     border-right: 0;
     border-bottom: 0;
     border-left: 0;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-radius: 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
@@ -1011,7 +1001,6 @@ html body.ui-scroll-locked {
   object-fit: contain;
   border: 0;
   border-radius: 0;
-  filter: drop-shadow(0 7px 8px rgba(0, 0, 0, 0.48));
 }
 
 .app-shell:not(.screen-start) .realm-wayfinder__label {
@@ -1019,7 +1008,6 @@ html body.ui-scroll-locked {
   font: 800 0.56rem/1.2 var(--font-display);
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
 }
 
 @media (max-width: 1100px) {
@@ -1299,7 +1287,6 @@ html body.ui-scroll-locked {
   align-items: center;
   justify-content: center;
   color: currentColor;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
 }
 
 /* Focused layout cleanup: the shared top banners are no longer rendered, so the
@@ -1328,9 +1315,7 @@ html body.ui-scroll-locked {
   max-height: none !important;
   border-color: rgba(230, 196, 119, 0.72) !important;
   box-shadow:
-    inset 0 0 80px rgba(0, 0, 0, 0.38),
-    0 16px 38px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(209, 167, 88, 0.28) !important;
+    0 16px 38px rgba(0, 0, 0, 0.42) !important;
 }
 
 /* Scoped to the world atlas on purpose. The sector board reuses .atlas-landmark
@@ -1342,9 +1327,8 @@ html body.ui-scroll-locked {
 .generated-world-map .atlas-landmark {
   border-color: rgba(230, 196, 119, 0.92) !important;
   background:
-    linear-gradient(180deg, rgba(255,255,255,0.08), transparent 54%),
-    rgba(16, 13, 8, 0.82) !important;
-  box-shadow: 0 3px 0 rgba(2, 6, 23, 0.82), 0 0 18px rgba(209, 167, 88, 0.28) !important;
+    var(--sj-surface) !important;
+  box-shadow: 0 3px 0 rgba(2, 6, 23, 0.82) !important;
 }
 
 .atlas-landmark strong {
@@ -1361,14 +1345,12 @@ html body.ui-scroll-locked {
   display: block;
   width: 18px;
   height: 18px;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.8));
 }
 
 .atlas-central {
   border-color: rgba(230, 196, 119, 0.95) !important;
   background:
-    linear-gradient(180deg, rgba(209, 167, 88, 0.28), rgba(30, 22, 10, 0.86)),
-    rgba(22, 101, 52, 0.84) !important;
+    var(--sj-surface-low) !important;
 }
 
 .wm-topbar {
@@ -1456,12 +1438,10 @@ body.coach-banner-open .coach-guide-bubble {
   border-bottom-left-radius: 4px;
   padding: 8px 10px 9px;
   background:
-    linear-gradient(180deg, rgba(37, 30, 15, 0.96), rgba(8, 12, 22, 0.97)),
-    rgba(6, 10, 18, 0.96);
+    var(--sj-surface-low);
   border-color: rgba(209, 167, 88, 0.62);
   box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(255, 241, 199, 0.06);
+    0 12px 30px rgba(0, 0, 0, 0.5);
 }
 
 body.coach-banner-open .coach-guide-bubble::before {
@@ -1509,7 +1489,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
   color: var(--gold-100) !important;
   font-size: 11px !important;
   letter-spacing: 0.05em !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 241, 199, 0.05), 0 8px 18px rgba(0, 0, 0, 0.25) !important;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25) !important;
 }
 
 @media (min-width: 980px) {
@@ -1544,18 +1524,6 @@ body.coach-banner-open .coach-guide-actions .location-button {
     -12px 0 40px rgba(0, 0, 0, 0.24);
 }
 
-.app-shell:not(.screen-start) .right-menu-panel::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  content: "";
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025), transparent 1px),
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 7px),
-    linear-gradient(180deg, rgba(5, 9, 14, 0.06), rgba(5, 9, 14, 0.52));
-}
-
 .app-shell:not(.screen-start) .right-menu-header-row {
   position: relative;
   z-index: 1;
@@ -1571,8 +1539,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
   letter-spacing: 0.09em;
   text-transform: uppercase;
   background:
-    linear-gradient(100deg, color-mix(in srgb, var(--sj-gold) 10%, transparent), transparent 58%),
-    linear-gradient(180deg, var(--sj-surface-high), var(--sj-surface-low));
+    var(--sj-surface-high);
   border-color: color-mix(in srgb, var(--village-accent-soft) 35%, var(--sj-border-soft));
   border-radius: 3px;
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.055), 0 8px 20px rgba(0, 0, 0, 0.2);
@@ -1601,7 +1568,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
   flex: 1 1 auto;
   height: 1px;
   content: "";
-  background: linear-gradient(90deg, color-mix(in srgb, var(--village-accent-soft) 30%, transparent), transparent);
+  background: transparent;
 }
 
 .app-shell:not(.screen-start) .right-menu-section h4 small {
@@ -1628,8 +1595,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
   font-size: 0.73rem !important;
   line-height: 1;
   background:
-    linear-gradient(112deg, rgba(255, 255, 255, 0.035), transparent 45%),
-    linear-gradient(180deg, var(--sj-surface), var(--sj-surface-low));
+    var(--sj-surface-high);
   border: 1px solid rgba(143, 164, 181, 0.19);
   border-radius: 3px !important;
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.04), 0 5px 12px rgba(0, 0, 0, 0.16);
@@ -1648,7 +1614,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
   content: "";
   background: var(--village-accent-soft);
   opacity: 0;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--village-accent-soft) 58%, transparent);
+  box-shadow: none;
   transition: opacity 140ms ease;
 }
 
@@ -1673,22 +1639,18 @@ body.coach-banner-open .coach-guide-actions .location-button {
 
 .app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="envelope"] {
   color: #86e4ee;
-  filter: drop-shadow(0 0 3px rgba(91, 218, 231, 0.34));
 }
 
 .app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="discord"] {
   color: #a8bdff;
-  filter: drop-shadow(0 0 3px rgba(133, 154, 255, 0.36));
 }
 
 .app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="admin"] {
   color: #f0cb76;
-  filter: drop-shadow(0 0 3px rgba(240, 203, 118, 0.32));
 }
 
 .app-shell:not(.screen-start) .right-menu-action-icon > svg[data-game-icon="settings"] {
   color: #add4df;
-  filter: drop-shadow(0 0 3px rgba(122, 192, 206, 0.34));
 }
 
 .app-shell:not(.screen-start) .right-menu-action-label {
@@ -1704,8 +1666,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
     color: var(--sj-text-primary);
     border-color: color-mix(in srgb, var(--village-accent-soft) 48%, var(--sj-border-soft));
     background:
-      linear-gradient(104deg, color-mix(in srgb, var(--sj-gold) 10%, transparent), transparent 52%),
-      linear-gradient(180deg, var(--sj-surface-high), var(--sj-surface-low));
+      var(--sj-surface-high);
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.055), 0 7px 16px rgba(0, 0, 0, 0.22);
     transform: translateY(-1px);
   }
@@ -1723,8 +1684,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
   color: var(--sj-text-primary);
   border-color: color-mix(in srgb, var(--village-accent-soft) 68%, var(--sj-border-strong));
   background:
-    linear-gradient(100deg, color-mix(in srgb, var(--sj-gold) 18%, transparent), transparent 68%),
-    linear-gradient(180deg, var(--sj-surface), var(--sj-background));
+    var(--sj-surface-high);
   box-shadow:
     inset 0 1px rgba(255, 255, 255, 0.075),
     0 0 0 1px color-mix(in srgb, var(--village-accent-soft) 13%, transparent),
@@ -1747,17 +1707,16 @@ body.coach-banner-open .coach-guide-actions .location-button {
 
 @media (hover: hover) {
   .app-shell:not(.screen-start) .right-menu-buttons .right-menu-logout:hover {
-    color: #fee2e2;
+    color: #f0c3ab;
     border-color: rgba(248, 113, 113, 0.52);
     background:
-      linear-gradient(105deg, rgba(127, 29, 29, 0.25), transparent 62%),
-      linear-gradient(180deg, rgba(48, 42, 46, 0.96), rgba(25, 17, 22, 0.98));
+      var(--sj-surface-high);
   }
 }
 
 @media (hover: hover) {
   .app-shell:not(.screen-start) .right-menu-buttons .right-menu-logout:hover .right-menu-action-icon {
-    color: #fca5a5;
+    color: #df9782;
     background: rgba(127, 29, 29, 0.22);
   }
 }
@@ -1871,7 +1830,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
 .screen-facility :where(.clan-tabs,.town-tabs) {
   display:flex; flex-wrap:nowrap; gap:5px; margin-bottom:4px; padding:5px; overflow-x:auto;
   border:1px solid var(--facility-accent);
-  border-radius:9px; background:linear-gradient(var(--sj-surface),var(--sj-background));
+  border-radius:9px; background:var(--sj-surface);
 }
 .screen-facility :where(.clan-tabs,.town-tabs)>button {
   flex:1 0 auto; min-height:36px; padding:7px 15px; border:1px solid transparent; border-radius:7px; background:transparent;

@@ -8,14 +8,14 @@
     z-index: 100;
     overflow: auto;
     color: var(--wbe-ink);
-    background: #07111f;
+    background: var(--sj-void);
     font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
 }
 .world-boss-event-backdrop {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse at 50% 0%, rgba(41, 94, 117, .24), transparent 56%), linear-gradient(180deg, #07111f 0%, #0a1627 100%);
+    background: rgb(14 13 13 / 92%);
 }
 .world-boss-event-topbar,
 .world-boss-hero,
@@ -63,7 +63,6 @@
     height: 8px;
     border-radius: 50%;
     background: var(--wbe-teal);
-    box-shadow: 0 0 12px rgba(86, 226, 207, .8);
 }
 .world-boss-live {
     justify-self: end;
@@ -109,7 +108,7 @@
 }
 .world-boss-hero h1 {
     margin: 14px 0 9px;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-display);
     font-size: clamp(39px, 6vw, 72px);
     line-height: .98;
     letter-spacing: -.035em;
@@ -135,7 +134,6 @@
     border: 1px solid rgba(255, 205, 131, .34);
     border-radius: 8px;
     background: rgba(9, 15, 25, .72);
-    backdrop-filter: blur(8px);
 }
 .world-boss-hero-tag strong { color: var(--wbe-amber); font-size: 25px; line-height: 1; }
 .world-boss-hero-tag span { color: #e9edf3; font-size: 8px; font-weight: 900; line-height: 1.18; letter-spacing: .12em; }
@@ -148,12 +146,12 @@
 .world-boss-standings {
     border: 1px solid rgba(170, 197, 224, .12);
     border-radius: 13px;
-    background: linear-gradient(145deg, rgba(19, 34, 54, .96), rgba(13, 25, 42, .96));
+    background: var(--sj-surface);
     box-shadow: 0 12px 32px rgba(0, 0, 0, .14);
 }
 .world-boss-empty { padding: 36px; text-align: center; }
 .world-boss-empty-icon { color: var(--wbe-amber); font-size: 30px; }
-.world-boss-empty h2 { margin: 6px 0; font: 700 23px Georgia, serif; }
+.world-boss-empty h2 { margin: 6px 0; font: 700 23px var(--font-display); }
 .world-boss-empty p { margin: 0; color: var(--wbe-muted); }
 .world-boss-vitals { padding: 20px 22px 17px; }
 .world-boss-vitals-head { display: flex; justify-content: space-between; align-items: end; gap: 18px; }
@@ -164,7 +162,7 @@
 .world-boss-clock span,.world-boss-hop span { color: #8fa4bd; font-size: 9px; font-weight: 900; letter-spacing: .15em; }
 .world-boss-clock strong { color: var(--wbe-amber); font-variant-numeric: tabular-nums; font-size: 18px; }
 .world-boss-hp-track { height: 9px; margin-top: 16px; overflow: hidden; border-radius: 99px; background: #07101d; box-shadow: inset 0 1px 3px #000; }
-.world-boss-hp-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #d14b48, #ff9865); box-shadow: 0 0 14px rgba(238, 95, 81, .48); transition: width .4s ease; }
+.world-boss-hp-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #d14b48, #ff9865); transition: width .4s ease; }
 .world-boss-location { display: flex; align-items: center; gap: 12px; margin-top: 15px; }
 .world-boss-location-icon { display: grid; place-items: center; flex: 0 0 33px; height: 33px; border: 1px solid rgba(86, 226, 207, .3); border-radius: 9px; color: var(--wbe-teal); background: rgba(86, 226, 207, .08); font-size: 20px; }
 .world-boss-location > div:nth-child(2) { display: grid; gap: 3px; }
@@ -177,7 +175,7 @@
 .world-boss-crystal-summary { min-width: 0; }
 .world-boss-tier-meter { display: grid; grid-template-columns: repeat(10, minmax(8px, 1fr)); gap: 4px; min-height: 15px; }
 .world-boss-tier { display: block; overflow: hidden; height: 12px; border: 1px solid rgba(237, 172, 126, .24); border-radius: 3px; background: rgba(4, 11, 20, .75); }
-.world-boss-tier i { display: block; height: 100%; background: linear-gradient(90deg, #b54d49, #ffc06d); box-shadow: 0 0 8px rgba(255, 155, 104, .3); transition: width .28s ease; }
+.world-boss-tier i { display: block; height: 100%; background: var(--sj-surface-low); transition: width .28s ease; }
 .world-boss-tier.is-filled { border-color: rgba(255, 195, 117, .62); }
 .world-boss-crystal-effects { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 7px 18px; color: #c3d4e4; font-size: 11px; }
 .world-boss-crystal-effects b { color: #ffd2c1; font-variant-numeric: tabular-nums; }
@@ -194,11 +192,11 @@
 .world-boss-hop small { color: #82bbae; font-size: 9px; font-variant-numeric: tabular-nums; }
 .world-boss-play-grid { display: grid; grid-template-columns: 1.3fr .7fr; gap: 13px; margin-top: 13px; }
 .world-boss-queue-card,.world-boss-contribution-card { padding: 21px; }
-.world-boss-queue-card h2 { margin: 7px 0 6px; font: 700 24px Georgia, serif; }
+.world-boss-queue-card h2 { margin: 7px 0 6px; font: 700 24px var(--font-display); }
 .world-boss-queue-card > p { max-width: 660px; margin: 0; color: #aebed0; font-size: 12px; line-height: 1.6; }
 .world-boss-party-slots { display: flex; align-items: center; gap: 8px; margin: 16px 0 15px; }
 .world-boss-party-slots > span:not(.world-boss-party-caption) { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid rgba(153, 179, 207, .22); border-radius: 50%; color: #8499b0; font-size: 11px; font-weight: 800; }
-.world-boss-party-slots > span.filled { border-color: rgba(86, 226, 207, .65); background: rgba(86, 226, 207, .13); color: var(--wbe-teal); box-shadow: 0 0 12px rgba(86, 226, 207, .12); }
+.world-boss-party-slots > span.filled { border-color: rgba(86, 226, 207, .65); background: rgba(86, 226, 207, .13); color: var(--wbe-teal); }
 .world-boss-party-caption { margin-left: 3px; color: #7990a9; font-size: 9px; font-weight: 850; letter-spacing: .13em; }
 .world-boss-queue-countdown { display: flex; align-items: center; gap: 11px; margin: 12px 0; padding: 12px; border: 1px solid rgba(86, 226, 207, .18); border-radius: 9px; background: rgba(9, 26, 39, .62); }
 .world-boss-queue-countdown > div { display: grid; gap: 3px; }
@@ -207,7 +205,7 @@
 .world-boss-spinner { width: 18px; height: 18px; border: 2px solid rgba(86, 226, 207, .24); border-top-color: var(--wbe-teal); border-radius: 50%; animation: wbe-spin .8s linear infinite; }
 @keyframes wbe-spin { to { transform: rotate(360deg); } }
 .world-boss-primary,.world-boss-secondary { min-height: 42px; padding: 0 16px; font-size: 12px; }
-.world-boss-primary { display: flex; width: 100%; justify-content: space-between; align-items: center; background: linear-gradient(100deg, #087c79, #0aa99a); box-shadow: 0 5px 18px rgba(0, 155, 145, .2); }
+.world-boss-primary { display: flex; width: 100%; justify-content: space-between; align-items: center; background: var(--sj-surface-low); box-shadow: 0 5px 18px rgba(0, 155, 145, .2); }
 @media (hover: hover) { .world-boss-primary:hover:not(:disabled) { filter: brightness(1.13); } }
 .world-boss-primary:disabled { opacity: .48; cursor: not-allowed; }
 .world-boss-primary span { font-size: 18px; }
@@ -229,14 +227,14 @@
 .world-boss-reward-heading { display: flex; align-items: center; gap: 11px; flex: 0 0 auto; }
 .world-boss-reward-heading > span { color: var(--wbe-amber); font-size: 23px; }
 .world-boss-reward-heading div { display: grid; gap: 3px; }
-.world-boss-reward-heading strong { font: 700 16px Georgia, serif; }
+.world-boss-reward-heading strong { font: 700 16px var(--font-display); }
 .world-boss-reward-heading small { color: #8fa4bd; font-size: 9px; }
 .world-boss-reward-list { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
 .world-boss-reward-list span { padding: 6px 8px; border: 1px solid rgba(171, 198, 224, .12); border-radius: 99px; color: #c4d1df; background: rgba(255, 255, 255, .035); font-size: 9px; font-weight: 700; }
 .world-boss-reward-list span.chance { border-color: rgba(255, 188, 98, .2); color: #f6cc91; }
 .world-boss-standings { margin-top: 13px; padding: 18px; }
 .world-boss-standings-title { display: flex; align-items: end; justify-content: space-between; }
-.world-boss-standings-title h2 { margin: 4px 0 0; font: 700 22px Georgia, serif; }
+.world-boss-standings-title h2 { margin: 4px 0 0; font: 700 22px var(--font-display); }
 .world-boss-standings-title > span { color: #8fa4bd; font-size: 9px; font-weight: 850; letter-spacing: .14em; }
 .world-boss-standings-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 15px; }
 .world-boss-standings-grid > div { padding: 12px; border-radius: 9px; background: rgba(5, 13, 23, .42); }

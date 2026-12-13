@@ -261,11 +261,11 @@ test('creator step changes settle before the next interaction with reduced motio
     await page.goto('/');
     await page.getByTestId('start-create').click();
     for (const [label, heading] of [
-        ['Choose village', 'Where Your Record Begins'],
-        ['Choose bloodline', 'Your First Jutsu Kit'],
-        ['Choose avatar', 'Two Starter Shinobi Portraits'],
-        ['Preview shinobi', 'Check the First Record'],
-        ['Name and password', 'Name and Enter the World'],
+        ['Choose village', 'Where your record begins'],
+        ['Choose bloodline', 'Your first jutsu kit'],
+        ['Choose avatar', 'Two starter shinobi portraits'],
+        ['Preview shinobi', 'Check the first record'],
+        ['Name and password', 'Name and enter the world'],
     ]) {
         await page.getByRole('button', { name: label, exact: true }).click();
         const title = page.getByRole('heading', { name: heading, exact: true });

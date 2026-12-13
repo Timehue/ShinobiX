@@ -2,12 +2,7 @@
   min-height: 100%;
   color: #e8edf5;
   background:
-    radial-gradient(
-      circle at 50% -10%,
-      rgba(166, 124, 62, 0.18),
-      transparent 34rem
-    ),
-    linear-gradient(145deg, var(--sj-background), var(--sj-surface-low));
+    var(--sj-surface);
   padding: clamp(10px, 2vw, 24px);
 }
 .chronicle-encounter {
@@ -31,8 +26,7 @@
 .chronicle-header h1 {
   margin: 0;
   font:
-    800 clamp(1.15rem, 3vw, 2rem)/1.05 Georgia,
-    serif;
+    800 clamp(1.15rem, 3vw, 2rem)/1.05 var(--font-display);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #f0d197;
@@ -51,7 +45,7 @@
   max-width: 1420px;
   margin: -4px auto 14px;
   color: #8795a8;
-  font: italic 400 0.8rem/1.45 Georgia, serif;
+  font: italic 400 0.8rem/1.45 var(--font-body);
 }
 .chronicle-tabs {
   display: flex;
@@ -106,10 +100,7 @@ button.chronicle-card {
   max-width: 1420px;
   margin: 0 auto;
   border: 1px solid #303c49;
-  border-radius: 12px;
-  background: rgba(9, 16, 23, 0.86);
   padding: clamp(12px, 2vw, 22px);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
 }
 .chronicle-card {
   --chronicle-frame: #b85f35;
@@ -147,12 +138,7 @@ button.chronicle-card {
     );
   color: #f4f6f8;
   text-align: left;
-  box-shadow:
-    inset 0 0 0 2px #020406,
-    inset 0 0 0 6px color-mix(in srgb, var(--chronicle-frame) 42%, #111923),
-    inset 0 0 24px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(0, 0, 0, 0.86),
-    0 13px 32px rgba(0, 0, 0, 0.58);
+  box-shadow: none;
   cursor: pointer;
 }
 .chronicle-card.magic {
@@ -198,10 +184,7 @@ button.chronicle-card {
 }
 .chronicle-card.selected {
   transform: translateY(-7px);
-  box-shadow:
-    inset 0 0 0 2px #070b0f,
-    0 0 0 3px #f5cc7f,
-    0 10px 25px rgba(0, 0, 0, 0.55);
+  box-shadow: none;
 }
 /* A physical foil finish over the illustration. Text panels retain their
    higher stacking layer; the spectrum never changes the painting itself.
@@ -343,10 +326,7 @@ button.chronicle-card {
     color-mix(in srgb, var(--chronicle-element) 26%, #04060a)
   );
   color: #fff;
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7))
-    drop-shadow(
-      0 0 7px color-mix(in srgb, var(--chronicle-element) 62%, transparent)
-    );
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
 }
 /* Faceted gem inset — the bezel shows as a thin rim around it. */
 .chronicle-card__element::before {
@@ -460,9 +440,7 @@ button.chronicle-card {
     39% 36%
   );
   background: var(--chronicle-element);
-  filter: drop-shadow(
-    0 0 3px color-mix(in srgb, var(--chronicle-element) 72%, transparent)
-  );
+  filter: none;
 }
 .chronicle-card__limit {
   color: #d9e2ec;
@@ -541,9 +519,7 @@ button.chronicle-card {
   inset: 9%;
   border: 1px solid color-mix(in srgb, var(--chronicle-element) 42%, transparent);
   border-radius: 50%;
-  box-shadow:
-    0 0 22px color-mix(in srgb, var(--chronicle-element) 25%, transparent),
-    inset 0 0 18px rgba(0, 0, 0, 0.9);
+  box-shadow: none;
   content: "";
 }
 .chronicle-card__art-frame.emblem-art .chronicle-card__art {
@@ -582,9 +558,7 @@ button.chronicle-card {
   );
   padding: 5px 7px;
   color: #111820;
-  box-shadow:
-    inset 0 0 0 1px rgba(16, 23, 29, 0.14),
-    0 3px 12px rgba(0, 0, 0, 0.55);
+  box-shadow: none;
 }
 .chronicle-card__line {
   display: flex;
@@ -772,9 +746,7 @@ button.chronicle-card {
   background-size: cover;
   color: #f0d18c;
   text-align: center;
-  text-shadow:
-    0 2px 5px #000,
-    0 0 12px #000;
+  text-shadow: none;
   font:
     900 0.68rem/1.45 Georgia,
     serif;
@@ -787,7 +759,7 @@ button.chronicle-card {
   border: 1px solid rgba(238, 202, 132, 0.62);
   background: rgba(3, 7, 11, 0.62);
   padding: 10px 9px;
-  box-shadow: 0 0 18px #000;
+  box-shadow: none;
 }
 .chronicle-card.back small {
   color: #a99168;
@@ -799,19 +771,8 @@ button.chronicle-card {
   margin: auto;
   border: 1px solid #3b4651;
   border-radius: 14px;
-  /* Neutral arena art keeps the table painted even before a Field Card
-     resolves — same treatment the elemental fields get, dimmed deeper so
-     the playmat still pops. */
-  background:
-    radial-gradient(
-      ellipse at center,
-      rgba(24, 36, 40, 0.32),
-      rgba(6, 11, 16, 0.88) 74%
-    ),
-    url("/chronicle/fields/neutral.webp") center / cover no-repeat,
-    linear-gradient(#1a232a, #0b1117);
+  background: var(--sj-surface-low);
   box-shadow:
-    inset 0 0 70px rgba(0, 0, 0, 0.65),
     0 20px 60px rgba(0, 0, 0, 0.4);
   transition: background-image 0.3s ease;
 }
@@ -828,14 +789,6 @@ button.chronicle-card {
   align-items: center;
   gap: 12px;
   border: 1px solid rgba(212, 172, 101, 0.34);
-  border-radius: 8px;
-  background: linear-gradient(
-    90deg,
-    rgba(8, 15, 22, 0.94),
-    rgba(30, 34, 30, 0.91),
-    rgba(8, 15, 22, 0.94)
-  );
-  box-shadow: inset 0 0 24px rgba(218, 176, 100, 0.06);
 }
 .chronicle-room-banner span,
 .chronicle-room-banner small {
@@ -846,7 +799,7 @@ button.chronicle-card {
 }
 .chronicle-room-banner strong {
   color: #f3d398;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: clamp(0.72rem, 1.8vw, 1rem);
   letter-spacing: 0.08em;
   text-align: center;
@@ -876,13 +829,9 @@ button.chronicle-card {
     linear-gradient(145deg, #17242d, #070c12);
   color: #efd39b;
   font:
-    900 1.05rem/1 Georgia,
-    serif;
+    900 1.05rem/1 var(--font-display);
   letter-spacing: 0.08em;
-  box-shadow:
-    inset 0 0 18px rgba(0, 0, 0, 0.72),
-    0 0 0 2px rgba(5, 10, 15, 0.82),
-    0 6px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: none;
 }
 .chronicle-duelist-avatar.opponent {
   border-color: rgba(177, 89, 83, 0.84);
@@ -938,6 +887,7 @@ button.chronicle-card {
   width: var(--chronicle-health);
   border-radius: inherit;
   background: linear-gradient(90deg, #ab302f, #e78b38 58%, #f3cf63);
+  box-shadow: none;
 }
 .chronicle-opponent-hand {
   display: flex;
@@ -948,7 +898,6 @@ button.chronicle-card {
 }
 .chronicle-opponent-hand__card {
   width: 48px;
-  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.65));
 }
 .chronicle-opponent-hand__card:first-child {
   margin-left: 0;
@@ -1035,11 +984,7 @@ button.chronicle-card {
 }
 .chronicle-phase-rail li.active {
   border-color: #d4aa62;
-  background: linear-gradient(
-    145deg,
-    rgba(74, 62, 33, 0.84),
-    rgba(20, 30, 36, 0.94)
-  );
+  background: var(--sj-surface-high);
   color: #ffe0a3;
 }
 .chronicle-phase-rail b {
@@ -1065,12 +1010,8 @@ button.chronicle-card {
 .chronicle-pile-rail {
   border: 1px solid rgba(119, 147, 166, 0.3);
   border-radius: 10px;
-  background: linear-gradient(
-    160deg,
-    rgba(9, 18, 26, 0.9),
-    rgba(3, 8, 13, 0.82)
-  );
-  box-shadow: inset 0 0 28px rgba(38, 86, 111, 0.08);
+  background: var(--sj-surface);
+  box-shadow: none;
 }
 .chronicle-card-detail-panel {
   display: flex;
@@ -1122,7 +1063,7 @@ button.chronicle-card {
 }
 .chronicle-card-detail-panel > strong {
   color: #efd39b;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 0.72rem;
   text-align: center;
   text-transform: uppercase;
@@ -1141,19 +1082,13 @@ button.chronicle-card {
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(87, 154, 172, 0.38);
+  border: 1px solid var(--sj-border-soft);
   border-radius: 12px;
   /* One knob drives every zone/card size on the mat so the board scales as a
      unit with the viewport instead of leaving dead space around tiny cards. */
   --chron-zone-w: clamp(72px, 11.2vmin, 138px);
-  background:
-    linear-gradient(rgba(4, 11, 17, 0.52), rgba(4, 11, 17, 0.7)),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 19%,
-      rgba(75, 151, 166, 0.05) 19% 20%
-    ),
-    url("/chronicle/fields/neutral.webp") center / cover no-repeat;
+  background: var(--sj-surface-low) url("/chronicle/fields/neutral.webp") center / cover no-repeat;
+  background-blend-mode: luminosity;
 }
 .chronicle-table.has-field .chronicle-playmat {
   background-image:
@@ -1181,9 +1116,9 @@ button.chronicle-card {
   position: relative;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(115, 144, 162, 0.28);
+  border: 1px solid var(--sj-border-soft);
   border-radius: 7px;
-  background: rgba(2, 7, 11, 0.62);
+  background: var(--sj-surface-low);
   color: #8092a2;
   text-align: center;
 }
@@ -1195,13 +1130,13 @@ button.chronicle-card {
 }
 .chronicle-pile-zone--open:focus-visible {
   border-color: rgba(240, 196, 99, 0.55);
-  background: rgba(18, 28, 38, 0.72);
+  background: var(--sj-surface);
   color: #c3d2df;
 }
 @media (hover: hover) {
   .chronicle-pile-zone--open:hover {
     border-color: rgba(240, 196, 99, 0.55);
-    background: rgba(18, 28, 38, 0.72);
+    background: var(--sj-surface);
     color: #c3d2df;
   }
 }
@@ -1241,12 +1176,10 @@ button.chronicle-card {
   place-items: center;
   border-color: #425263;
   background:
-    radial-gradient(circle, rgba(93, 125, 141, 0.18), transparent 58%), #071018;
+    var(--sj-surface);
   color: #5f7281;
   font:
-    900 1rem/1 Georgia,
-    serif;
-  box-shadow: inset 0 0 14px #000;
+    900 1rem/1 var(--font-display);
 }
 .chronicle-zone-row {
   display: grid;
@@ -1264,22 +1197,17 @@ button.chronicle-card {
   border: 1px solid rgba(143, 165, 178, 0.28);
   border-radius: 8px;
   background: rgba(4, 9, 13, 0.56);
-  backdrop-filter: blur(2px);
   color: #627282;
   font-size: 0.62rem;
   cursor: pointer;
 }
 .chronicle-zone.selected {
   border-color: #f1c671;
-  box-shadow:
-    0 0 0 2px rgba(241, 198, 113, 0.35),
-    inset 0 0 24px rgba(241, 198, 113, 0.12);
+  box-shadow: none;
 }
 .chronicle-zone.legal-target:not(.selected) {
   border-color: rgba(107, 202, 169, 0.82);
-  box-shadow:
-    0 0 0 1px rgba(107, 202, 169, 0.22),
-    inset 0 0 22px rgba(64, 154, 124, 0.1);
+  box-shadow: none;
 }
 /* An empty zone the card in hand can be placed into — breathes so "where does
    this go?" is answered at a glance, before any slot is committed. */
@@ -1293,16 +1221,11 @@ button.chronicle-card {
   0%,
   100% {
     border-color: rgba(107, 202, 169, 0.72);
-    box-shadow:
-      0 0 0 1px rgba(107, 202, 169, 0.2),
-      inset 0 0 22px rgba(64, 154, 124, 0.1);
+    box-shadow: none;
   }
   50% {
     border-color: rgba(140, 233, 199, 0.95);
-    box-shadow:
-      0 0 0 2px rgba(107, 202, 169, 0.4),
-      0 0 18px rgba(87, 191, 156, 0.32),
-      inset 0 0 26px rgba(64, 154, 124, 0.22);
+    box-shadow: none;
   }
 }
 .chronicle-zone:disabled {
@@ -1328,15 +1251,11 @@ button.chronicle-card {
   .chronicle-playmat .chronicle-zone.inspectable:hover:not(:disabled) {
     border-color: rgba(124, 200, 255, 0.65);
     box-shadow:
-      0 0 0 1px rgba(124, 200, 255, 0.22),
-      inset 0 0 20px rgba(74, 141, 178, 0.14);
+      none;
   }
 }
 .chronicle-zone.inspected {
   border-color: #7cc8ff;
-  box-shadow:
-    0 0 0 2px rgba(124, 200, 255, 0.3),
-    inset 0 0 22px rgba(124, 200, 255, 0.12);
 }
 .chronicle-playmat .chronicle-zone > span {
   max-width: 70px;
@@ -1384,21 +1303,15 @@ button.chronicle-card {
   gap: 8px;
   border: 1px dashed rgba(91, 151, 121, 0.5);
   border-radius: 8px;
-  background: rgba(6, 18, 16, 0.62);
-  box-shadow: inset 0 0 24px rgba(58, 127, 93, 0.08);
+  background: var(--sj-surface);
 }
 .chronicle-field-zone.active {
   border-style: solid;
   border-color: #80ba8e;
-  box-shadow:
-    inset 0 0 24px rgba(58, 127, 93, 0.14),
-    0 0 16px rgba(77, 157, 101, 0.14);
+  box-shadow: none;
 }
 .chronicle-field-zone.ready {
   border-color: #f2cf7a;
-  box-shadow:
-    inset 0 0 24px rgba(222, 180, 83, 0.12),
-    0 0 0 2px rgba(226, 185, 91, 0.16);
 }
 .chronicle-field-zone__label {
   display: flex;
@@ -1516,14 +1429,14 @@ button.chronicle-card {
   }
 }
 .chronicle-table.ai-acting .chronicle-duelist-avatar.opponent {
-  animation: chronicle-foe-glow 1.3s ease-in-out infinite;
+  border-color: var(--sj-gold);
 }
 /* Two-step forfeit: armed state must look unmistakably different. */
 .chronicle-actions button.danger.armed {
   border-color: #e4666e;
   background: #4a1519;
   color: #ffd7d9;
-  box-shadow: 0 0 0 2px rgba(228, 102, 110, 0.35);
+  box-shadow: none;
 }
 /* Sound toggle chip in the room banner. */
 
@@ -1610,6 +1523,7 @@ button.chronicle-card {
   35% {
     transform: scale(1.1);
     filter: brightness(2.4) saturate(0.55);
+    box-shadow: none;
   }
   100% {
     transform: scale(1);
@@ -1622,9 +1536,7 @@ button.chronicle-card {
 @keyframes chronicle-fx-destroyed {
   0% {
     transform: scale(1.06);
-    box-shadow:
-      inset 0 0 0 44px rgba(255, 199, 138, 0.6),
-      0 0 30px rgba(255, 148, 88, 0.75);
+    box-shadow: none;
   }
   45% {
     transform: scale(0.97) rotate(-1.2deg);
@@ -1686,8 +1598,7 @@ button.chronicle-card {
     monospace;
   white-space: nowrap;
   text-shadow:
-    0 2px 5px #000,
-    0 0 12px rgba(0, 0, 0, 0.9);
+    0 2px 5px #000;
   animation: chronicle-float-rise 1.3s ease-out forwards;
 }
 .chronicle-float.heal {
@@ -1734,12 +1645,10 @@ button.chronicle-card {
 .chronicle-splash b {
   color: #f3d79f;
   font:
-    900 clamp(2.4rem, 7vw, 4.8rem)/1 Georgia,
-    serif;
+    900 clamp(2.4rem, 7vw, 4.8rem)/1 var(--font-display);
   letter-spacing: 0.18em;
   text-shadow:
-    0 4px 18px #000,
-    0 0 48px rgba(240, 196, 99, 0.55);
+    0 4px 18px #000;
   animation: chronicle-splash-slam 0.55s cubic-bezier(0.2, 1.6, 0.35, 1)
     backwards;
 }
@@ -1784,25 +1693,10 @@ button.chronicle-card {
     opacity: 0;
   }
 }
-@keyframes chronicle-foe-glow {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 0 18px rgba(0, 0, 0, 0.72),
-      0 0 0 2px rgba(5, 10, 15, 0.82),
-      0 6px 16px rgba(0, 0, 0, 0.4);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 18px rgba(0, 0, 0, 0.72),
-      0 0 0 2px rgba(5, 10, 15, 0.82),
-      0 0 22px rgba(216, 106, 92, 0.6);
-  }
-}
 .chronicle-hand {
   display: flex;
   margin-top: 8px;
-  border: 1px solid rgba(114, 91, 151, 0.28);
+  border: 1px solid var(--sj-border-soft);
   border-radius: 9px;
   background: rgba(11, 7, 18, 0.44);
   overflow-x: auto;
@@ -1843,12 +1737,12 @@ button.chronicle-card {
 }
 .chronicle-actions button.summon-attack {
   border-color: #ad5c43;
-  background: linear-gradient(145deg, #392017, #151d24);
+  background: var(--sj-surface-high);
   color: #ffc0a3;
 }
 .chronicle-actions button.summon-defense {
   border-color: #4f87a8;
-  background: linear-gradient(145deg, #142a38, #151d24);
+  background: var(--sj-surface-high);
   color: #bce5ff;
 }
 .chronicle-actions.response {
@@ -1865,9 +1759,9 @@ button.chronicle-card {
 .chronicle-error {
   margin: 8px 0;
   border-left: 3px solid #e4666e;
-  background: rgba(155, 48, 55, 0.18);
+  background: #331c17;
   padding: 8px 10px;
-  color: #ffc0c3;
+  color: #f3ae99;
 }
 .chronicle-spar-challenge {
   display: grid;
@@ -1904,7 +1798,7 @@ button.chronicle-card {
   min-height: 42px;
   border: 1px solid #46586a;
   border-radius: 7px;
-  background: #0a121b;
+  background: var(--sj-surface);
   padding: 8px 10px;
   color: #f2f6fa;
 }
@@ -1917,7 +1811,7 @@ button.chronicle-card {
   gap: 8px;
   border: 1px solid rgba(123, 177, 203, 0.3);
   border-radius: 9px;
-  background: linear-gradient(110deg, rgba(20, 48, 61, 0.65), rgba(11, 22, 31, 0.72));
+  background: var(--sj-surface);
   padding: 12px;
 }
 .chronicle-spar-invite {
@@ -1934,7 +1828,6 @@ button.chronicle-card {
 }
 .chronicle-log {
   margin-top: 12px;
-  color: #9faaba;
   font-size: 0.75rem;
 }
 .chronicle-log p {
@@ -1990,20 +1883,12 @@ button.chronicle-card {
    shelf rather than the catalog. */
 .chronicle-card-inspect-trigger:focus-visible .chronicle-card {
   transform: translateY(-5px);
-  box-shadow:
-    inset 0 0 0 2px #020406,
-    inset 0 0 0 6px color-mix(in srgb, var(--chronicle-frame) 42%, #111923),
-    0 0 0 3px rgba(240, 196, 99, 0.58),
-    0 18px 40px rgba(0, 0, 0, 0.66);
+  box-shadow: none;
 }
 @media (hover: hover) {
   .chronicle-card-inspect-trigger:hover .chronicle-card {
     transform: translateY(-5px);
-    box-shadow:
-      inset 0 0 0 2px #020406,
-      inset 0 0 0 6px color-mix(in srgb, var(--chronicle-frame) 42%, #111923),
-      0 0 0 3px rgba(240, 196, 99, 0.58),
-      0 18px 40px rgba(0, 0, 0, 0.66);
+    box-shadow: none;
   }
 }
 .chronicle-mobile-card-zoom {
@@ -2018,12 +1903,7 @@ button.chronicle-card {
   max-width: min(470px, 94vw);
   border-color: rgba(225, 188, 116, 0.38);
   background:
-    radial-gradient(
-      circle at 50% 16%,
-      rgba(117, 87, 49, 0.24),
-      transparent 46%
-    ),
-    #080e14;
+    var(--sj-surface-low);
 }
 .chronicle-card-zoom {
   display: grid;
@@ -2147,7 +2027,7 @@ button.chronicle-card {
 }
 .chronicle-card-zoom__actions button.primary {
   border-color: rgba(240, 196, 99, 0.62);
-  background: linear-gradient(160deg, #3c3018, #191510);
+  background: var(--sj-surface-high);
   color: #f2d79a;
 }
 /* Graveyard pile reader — opened from the pile rail during a duel. Reuses the
@@ -2163,9 +2043,7 @@ button.chronicle-card {
 }
 .chronicle-graveyard-modal__grid .chronicle-card-inspect-trigger.legal-target
   .chronicle-card {
-  box-shadow:
-    0 0 0 3px rgba(126, 233, 168, 0.72),
-    0 14px 34px rgba(0, 0, 0, 0.6);
+  box-shadow: none;
 }
 .chronicle-graveyard-modal__empty {
   margin: 0;
@@ -2229,7 +2107,7 @@ button.chronicle-card {
 .chronicle-toolbar select {
   border: 1px solid #3d4a58;
   border-radius: 5px;
-  background: #111b25;
+  background: var(--sj-surface);
   color: #e4e9ef;
   padding: 7px;
 }
@@ -2248,9 +2126,7 @@ button.chronicle-card {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   border: 1px solid #34414f;
-  border-radius: 9px;
   padding: 12px;
-  background: #0d151e;
 }
 .chronicle-deck__row {
   display: grid;
@@ -2268,7 +2144,7 @@ button.chronicle-card {
 .chronicle-rules h2,
 .chronicle-rules h3 {
   color: #edcf95;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
 }
 @media (max-width: 1100px) {
   .chronicle-duel-stage {
@@ -2748,7 +2624,7 @@ button.chronicle-card {
 }
 .chronicle-tutorial__body h2 {
   color: #edcf95;
-  font-family: Georgia, serif;
+  font-family: var(--font-body);
 }
 .chronicle-tutorial__body p {
   line-height: 1.65;
@@ -2762,7 +2638,7 @@ button.chronicle-card {
 .chronicle-tutorial__foot button {
   border: 1px solid #596878;
   border-radius: 6px;
-  background: #14212d;
+  background: var(--sj-surface-high);
   color: #ecf1f6;
   padding: 8px 14px;
   font-weight: 700;
@@ -2874,20 +2750,18 @@ button.chronicle-card {
   left: 0;
   width: var(--chronicle-phase-progress);
   height: 1px;
-  background: linear-gradient(90deg, #65502c, #efc36d);
+  background: transparent;
+  box-shadow: none;
   transition: width 0.45s ease;
 }
 .chronicle-phase-rail li {
   justify-content: center;
   min-height: 24px;
   padding: 3px 6px;
-  backdrop-filter: blur(8px);
 }
 .chronicle-phase-rail li.active {
   transform: translateY(-1px);
-  box-shadow:
-    0 0 0 1px rgba(255, 224, 163, 0.2),
-    0 0 18px rgba(222, 178, 95, 0.25);
+  box-shadow: none;
 }
 .chronicle-phase-rail span {
   font-size: 0.62rem;
@@ -2910,8 +2784,6 @@ button.chronicle-card {
   padding: 3px clamp(4px, 0.7vw, 9px);
   perspective: 1000px;
   box-shadow:
-    inset 0 0 90px rgba(0, 0, 0, 0.7),
-    inset 0 0 0 1px rgba(153, 210, 220, 0.08),
     0 12px 28px rgba(0, 0, 0, 0.42);
 }
 .chronicle-playmat .chronicle-zone-row {
@@ -2929,7 +2801,6 @@ button.chronicle-card {
       rgba(102, 191, 204, 0.045) 10px 11px
     );
   box-shadow:
-    inset 0 0 18px rgba(42, 101, 117, 0.11),
     0 5px 10px rgba(0, 0, 0, 0.3);
   transition:
     opacity 0.2s ease,
@@ -2941,19 +2812,12 @@ button.chronicle-card {
 .chronicle-playmat .chronicle-zone-row.backrow .chronicle-zone {
   min-height: calc(var(--chron-zone-w) * 0.72);
 }
-.chronicle-zone-row.opponent {
-  filter: drop-shadow(0 -5px 8px rgba(0, 0, 0, 0.24));
-}
-.chronicle-zone-row.player {
-  filter: drop-shadow(0 6px 9px rgba(0, 0, 0, 0.34));
-}
 .chronicle-field-divider {
   grid-template-columns: minmax(150px, 0.9fr) minmax(160px, 1.1fr);
   min-height: 48px;
   gap: 6px;
   margin: 2px -2px;
   padding: 4px;
-  backdrop-filter: blur(6px);
 }
 .chronicle-field-zone {
   min-height: 42px;
@@ -3019,12 +2883,9 @@ button.chronicle-card {
   overflow: auto;
   border-color: rgba(222, 190, 125, 0.54);
   background:
-    radial-gradient(circle at 50% 12%, rgba(118, 87, 46, 0.22), transparent 42%),
-    rgba(4, 10, 15, 0.94);
-  backdrop-filter: blur(14px);
+    var(--sj-surface);
   box-shadow:
-    18px 0 42px rgba(0, 0, 0, 0.62),
-    inset 0 0 35px rgba(73, 123, 145, 0.1);
+    none;
   animation: chronicle-inspector-in 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
   scrollbar-color: #765c42 #09121a;
   scrollbar-width: thin;
@@ -3079,14 +2940,7 @@ button.chronicle-card {
   gap: 6px;
   min-height: 112px;
   border: 1px solid rgba(157, 126, 78, 0.34);
-  border-radius: 10px;
-  background:
-    radial-gradient(circle at 50% 0, rgba(89, 58, 112, 0.14), transparent 54%),
-    linear-gradient(100deg, rgba(6, 13, 18, 0.96), rgba(10, 8, 17, 0.97));
   padding: 5px;
-  box-shadow:
-    0 -12px 30px rgba(0, 0, 0, 0.34),
-    inset 0 1px rgba(255, 225, 168, 0.06);
 }
 .chronicle-player-bar {
   grid-column: 1;
@@ -3133,6 +2987,15 @@ button.chronicle-card {
   padding: 5px 5px 3px;
   overscroll-behavior-x: contain;
 }
+.chronicle-table .chronicle-hand > .chronicle-card {
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
+.chronicle-table .chronicle-hand > .chronicle-card:is(.selected, :focus-visible) {
+  outline: 1px solid var(--sj-gold-bright);
+  outline-offset: -1px;
+}
 .chronicle-hand .chronicle-card {
   width: clamp(68px, 9.6vmin, 104px);
 }
@@ -3178,7 +3041,7 @@ button.chronicle-card {
 .chronicle-command-context strong {
   overflow: hidden;
   color: #f3d69c;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 0.72rem;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -3198,8 +3061,7 @@ button.chronicle-card {
   flex: 1 1 132px;
   border-color: #d7a957;
   background:
-    linear-gradient(145deg, rgba(116, 79, 29, 0.94), rgba(31, 37, 35, 0.98)),
-    #2b2519;
+    var(--sj-surface-high);
   color: #ffe4aa;
   box-shadow:
     inset 0 1px rgba(255, 240, 196, 0.13),
@@ -3236,10 +3098,7 @@ button.chronicle-card {
   min-height: 40px;
   overflow: hidden;
   border: 1px solid rgba(117, 139, 154, 0.45);
-  border-radius: 8px;
-  background: rgba(8, 17, 24, 0.9);
   padding: 0;
-  color: transparent;
   font-size: 0;
   cursor: pointer;
 }
@@ -3262,20 +3121,19 @@ button.chronicle-card {
   background: rgba(5, 11, 17, 0.97);
   padding: 10px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.68);
-  backdrop-filter: blur(14px);
 }
 .chronicle-utility-menu[hidden] {
   display: none;
 }
 .chronicle-utility-menu strong {
   color: #f1d39a;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
 }
 .chronicle-utility-menu button {
   min-height: 38px;
   border: 1px solid #455565;
   border-radius: 7px;
-  background: #111e29;
+  background: var(--sj-surface-high);
   padding: 7px 9px;
   color: #dbe5ec;
   font-weight: 800;
@@ -3301,7 +3159,6 @@ button.chronicle-card {
   background: rgba(5, 11, 17, 0.97);
   padding: 8px;
   box-shadow: 0 18px 60px #000;
-  backdrop-filter: blur(14px);
 }
 .chronicle-graveyards.is-open {
   display: grid;
@@ -3316,10 +3173,7 @@ button.chronicle-card {
   margin: 0;
   overflow: auto;
   border: 1px solid rgba(109, 137, 153, 0.36);
-  border-radius: 7px;
-  background: rgba(5, 11, 17, 0.88);
   padding: 5px 7px;
-  backdrop-filter: blur(12px);
 }
 .chronicle-log:not([open]) {
   width: auto;
@@ -3336,9 +3190,6 @@ button.chronicle-card {
 .chronicle-playmat .chronicle-zone.attack-candidate {
   z-index: 5;
   border-color: #79cceb;
-  box-shadow:
-    0 0 0 2px rgba(121, 204, 235, 0.3),
-    0 0 20px rgba(65, 169, 211, 0.28);
   /* Keep the hit area stationary while the player chooses. */
   animation: none;
 }
@@ -3351,17 +3202,12 @@ button.chronicle-card {
   z-index: 7;
   transform: translateY(-7px) scale(1.055);
   border-color: #75d7ff;
-  box-shadow:
-    0 0 0 2px rgba(117, 215, 255, 0.45),
-    0 0 28px rgba(80, 183, 230, 0.48);
+  box-shadow: none;
 }
 .chronicle-playmat.targeting .chronicle-zone.legal-target {
   z-index: 6;
   border-color: #f0c26d;
-  box-shadow:
-    0 0 0 2px rgba(240, 194, 109, 0.34),
-    0 0 22px rgba(240, 160, 68, 0.34),
-    inset 0 0 22px rgba(240, 194, 109, 0.13);
+  box-shadow: none;
   animation: none;
 }
 .chronicle-targeting-lane {
@@ -3379,7 +3225,7 @@ button.chronicle-card {
     rgba(244, 194, 100, 0.9) 70%,
     transparent
   );
-  filter: drop-shadow(0 0 8px #6dd8ff);
+  filter: none;
   pointer-events: none;
   animation: chronicle-target-lane 0.75s ease-in-out infinite alternate;
 }
@@ -3419,14 +3265,13 @@ button.chronicle-card {
 @keyframes chronicle-target-lane {
   to {
     opacity: 0.62;
-    filter: drop-shadow(0 0 15px #6dd8ff);
+    filter: none;
   }
 }
 
 /* Field cards now tint motion and light, not only the background image. */
 .chronicle-table {
   --chronicle-particle: rgba(177, 213, 226, 0.72);
-  --chronicle-particle-glow: rgba(120, 195, 220, 0.52);
   --chronicle-attack-column: 50%;
 }
 .chronicle-table[data-attacker="0"] {
@@ -3446,23 +3291,18 @@ button.chronicle-card {
 }
 .chronicle-table[data-field="volcano"] {
   --chronicle-particle: rgba(255, 157, 69, 0.9);
-  --chronicle-particle-glow: rgba(255, 70, 25, 0.7);
 }
 .chronicle-table[data-field="ocean"] {
   --chronicle-particle: rgba(116, 224, 255, 0.78);
-  --chronicle-particle-glow: rgba(53, 149, 255, 0.62);
 }
 .chronicle-table[data-field="desert"] {
   --chronicle-particle: rgba(238, 203, 133, 0.76);
-  --chronicle-particle-glow: rgba(196, 132, 53, 0.52);
 }
 .chronicle-table[data-field="sky"] {
   --chronicle-particle: rgba(224, 247, 255, 0.72);
-  --chronicle-particle-glow: rgba(144, 213, 255, 0.52);
 }
 .chronicle-table[data-field="lightning-storm"] {
   --chronicle-particle: rgba(204, 163, 255, 0.9);
-  --chronicle-particle-glow: rgba(128, 89, 255, 0.72);
 }
 .chronicle-atmosphere {
   position: absolute;
@@ -3480,7 +3320,6 @@ button.chronicle-card {
   height: 3px;
   border-radius: 50%;
   background: var(--chronicle-particle);
-  box-shadow: 0 0 8px 2px var(--chronicle-particle-glow);
   opacity: 0;
   animation: chronicle-field-particle 4.2s linear infinite;
 }
@@ -3601,11 +3440,9 @@ button.chronicle-card {
 .chronicle-resolution-fx b {
   margin-top: 8px;
   color: #fff0c8;
-  font: 900 clamp(1.15rem, 3vw, 2.15rem)/1 Georgia, serif;
+  font: 900 clamp(1.15rem, 3vw, 2.15rem)/1 var(--font-display);
   letter-spacing: 0.22em;
-  text-shadow:
-    0 3px 12px #000,
-    0 0 28px rgba(239, 182, 85, 0.78);
+  text-shadow: none;
   animation: chronicle-resolution-title 0.62s cubic-bezier(0.16, 0.9, 0.25, 1)
     forwards;
 }
@@ -3615,9 +3452,7 @@ button.chronicle-card {
 }
 .chronicle-resolution-fx.activate b {
   color: #d6c2ff;
-  text-shadow:
-    0 3px 12px #000,
-    0 0 30px rgba(158, 103, 255, 0.8);
+  text-shadow: none;
 }
 @keyframes chronicle-resolution-slash {
   45% {
@@ -3698,8 +3533,7 @@ button.chronicle-card {
   overflow: hidden;
   border: 1px solid rgba(229, 188, 111, 0.7);
   background:
-    linear-gradient(110deg, rgba(8, 14, 20, 0.98), rgba(67, 26, 25, 0.9)),
-    #0a1118;
+    var(--sj-surface);
   padding: 8px 14px;
   box-shadow: 0 18px 52px rgba(0, 0, 0, 0.72);
   pointer-events: none;
@@ -3739,7 +3573,7 @@ button.chronicle-card {
 }
 .chronicle-duelist-cut-in strong {
   color: #fff0cf;
-  font: 900 1rem/1.1 Georgia, serif;
+  font: 900 1rem/1.1 var(--font-display);
 }
 .chronicle-duelist-cut-in > span > b {
   color: #ff8d7f;
@@ -3896,7 +3730,6 @@ button.chronicle-card {
     radial-gradient(circle at 100% 0, rgba(182, 95, 221, 0.2), transparent 54%),
     rgba(38, 18, 50, 0.84);
   padding: 8px 10px;
-  box-shadow: inset 0 0 20px rgba(153, 76, 184, 0.12);
 }
 .chronicle-response-waiting span {
   grid-column: 1 / -1;
@@ -3908,7 +3741,7 @@ button.chronicle-card {
 .chronicle-response-waiting strong {
   overflow: hidden;
   color: #f0d8f7;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 0.76rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3923,7 +3756,6 @@ button.chronicle-card {
   align-self: center;
   border-radius: 50%;
   background: #cf8de8;
-  box-shadow: 0 0 12px #bd65d9;
   animation: chronicle-priority-pulse 1s ease-in-out infinite alternate;
 }
 @keyframes chronicle-priority-pulse {
@@ -4020,9 +3852,7 @@ button.chronicle-card {
   min-height: 100dvh;
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% -12%, rgba(229, 180, 92, 0.14), transparent 34%),
-    radial-gradient(circle at 50% 112%, rgba(44, 119, 145, 0.12), transparent 38%),
-    #030609;
+    var(--sj-surface-high);
 }
 .chronicle-shell--duel-active > div {
   width: 100%;
@@ -4035,11 +3865,7 @@ button.chronicle-card {
   max-width: none;
   max-height: none;
   border-color: rgba(209, 168, 94, 0.5);
-  box-shadow:
-    inset 0 0 110px rgba(0, 0, 0, 0.72),
-    inset 0 0 0 1px rgba(121, 192, 208, 0.07),
-    0 0 0 1px #020406,
-    0 24px 80px rgba(0, 0, 0, 0.66);
+  box-shadow: none;
 }
 .chronicle-shell--duel-active .chronicle-table::before {
   content: "";
@@ -4048,9 +3874,7 @@ button.chronicle-card {
   inset: 1px;
   border: 1px solid rgba(255, 224, 165, 0.08);
   border-radius: inherit;
-  box-shadow:
-    inset 0 0 32px rgba(0, 0, 0, 0.7),
-    inset 0 0 0 4px rgba(3, 8, 12, 0.32);
+  box-shadow: none;
   pointer-events: none;
 }
 
@@ -4067,7 +3891,7 @@ button.chronicle-card {
     0 5px 18px rgba(0, 0, 0, 0.3);
 }
 .chronicle-shell--duel-active .chronicle-room-banner strong {
-  text-shadow: 0 1px 0 #000;
+  text-shadow: none;
 }
 .chronicle-shell--duel-active .chronicle-room-banner__actions button,
 .chronicle-shell--duel-active .chronicle-utility-trigger {
@@ -4097,21 +3921,20 @@ button.chronicle-card {
 }
 .chronicle-shell--duel-active .chronicle-table[data-active-side="opponent"] .chronicle-duel-status .chronicle-combatant {
   border-color: rgba(217, 99, 82, 0.34);
-  background: linear-gradient(90deg, rgba(80, 26, 24, 0.4), transparent 82%);
-  box-shadow: inset 3px 0 rgba(228, 111, 86, 0.72), 0 0 18px rgba(124, 43, 35, 0.14);
+  background: var(--sj-surface-high);
+  box-shadow: none;
 }
 .chronicle-shell--duel-active .chronicle-table[data-active-side="player"] .chronicle-player-bar .chronicle-combatant {
   border-color: rgba(221, 178, 91, 0.32);
-  background: linear-gradient(90deg, rgba(89, 63, 21, 0.34), transparent 88%);
-  box-shadow: inset 3px 0 rgba(232, 187, 92, 0.76), 0 0 18px rgba(166, 116, 37, 0.12);
+  background: var(--sj-surface-high);
+  box-shadow: none;
 }
 .chronicle-shell--duel-active .chronicle-turn {
   min-width: 116px;
   border: 1px solid rgba(214, 174, 99, 0.32);
   border-radius: 8px;
   background:
-    radial-gradient(circle at 50% 0, rgba(211, 167, 85, 0.14), transparent 72%),
-    rgba(5, 12, 17, 0.82);
+    var(--sj-surface-high);
   padding: 4px 9px;
   box-shadow: inset 0 1px rgba(255, 229, 176, 0.06);
 }
@@ -4151,6 +3974,7 @@ button.chronicle-card {
   background:
     linear-gradient(180deg, rgba(255,255,255,0.42), transparent 34%),
     linear-gradient(90deg, #9f302f, #e88637 56%, #f1cb61);
+  box-shadow: none;
   transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -4178,26 +4002,20 @@ button.chronicle-card {
 }
 .chronicle-shell--duel-active .chronicle-phase-rail li {
   border-color: rgba(96, 134, 151, 0.34);
-  background: linear-gradient(180deg, rgba(13, 27, 35, 0.88), rgba(4, 10, 15, 0.91));
+  background: var(--sj-surface-high);
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.025);
 }
 .chronicle-shell--duel-active .chronicle-phase-rail li.active {
   border-color: #dcb56d;
   background:
-    linear-gradient(180deg, rgba(118, 83, 30, 0.82), rgba(24, 31, 32, 0.96));
-  box-shadow:
-    inset 0 1px rgba(255, 235, 192, 0.15),
-    0 0 0 1px rgba(245, 202, 119, 0.12),
-    0 0 18px rgba(221, 172, 77, 0.24);
+    var(--sj-surface-high);
+  box-shadow: none;
 }
 
 .chronicle-shell--duel-active .chronicle-playmat {
   border: 1px solid rgba(111, 181, 196, 0.2);
   border-radius: 9px;
-  box-shadow:
-    inset 0 0 120px rgba(0, 0, 0, 0.66),
-    inset 0 0 0 1px rgba(153, 210, 220, 0.06),
-    0 12px 32px rgba(0, 0, 0, 0.48);
+  box-shadow: none;
 }
 @media (min-width: 761px) {
   .chronicle-shell--duel-active .chronicle-playmat {
@@ -4218,17 +4036,14 @@ button.chronicle-card {
 .chronicle-shell--duel-active .chronicle-playmat .chronicle-zone:has(.chronicle-card) {
   border-color: rgba(154, 211, 220, 0.5);
   background: rgba(4, 12, 18, 0.72);
-  box-shadow:
-    inset 0 0 16px rgba(58, 137, 153, 0.1),
-    0 6px 13px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(0, 0, 0, 0.42);
+  box-shadow: none;
 }
 .chronicle-shell--duel-active .chronicle-playmat .chronicle-zone.inspectable:focus-visible {
   z-index: 8;
   border-color: rgba(150, 218, 233, 0.85);
   filter: brightness(1.16) saturate(1.08);
   transform: translateY(-3px) scale(1.025);
-  box-shadow: 0 10px 24px rgba(0,0,0,0.52), 0 0 18px rgba(85, 183, 207, 0.22);
+  box-shadow: none;
 }
 @media (hover: hover) {
   .chronicle-shell--duel-active .chronicle-playmat .chronicle-zone.inspectable:hover:not(:disabled) {
@@ -4236,14 +4051,14 @@ button.chronicle-card {
     border-color: rgba(150, 218, 233, 0.85);
     filter: brightness(1.16) saturate(1.08);
     transform: translateY(-3px) scale(1.025);
-    box-shadow: 0 10px 24px rgba(0,0,0,0.52), 0 0 18px rgba(85, 183, 207, 0.22);
+    box-shadow: none;
   }
 }
 .chronicle-shell--duel-active .chronicle-field-divider {
   grid-template-columns: minmax(210px, 0.75fr) minmax(240px, 1.25fr);
   border-color: rgba(157, 192, 188, 0.2);
   background:
-    linear-gradient(90deg, rgba(8, 30, 28, 0.82), rgba(5, 12, 17, 0.92) 48%, rgba(13, 10, 9, 0.88));
+    var(--sj-surface-high);
   box-shadow: inset 0 1px rgba(255,255,255,0.035), 0 5px 15px rgba(0,0,0,0.32);
 }
 .chronicle-shell--duel-active .chronicle-battle-message {
@@ -4258,12 +4073,8 @@ button.chronicle-card {
 .chronicle-shell--duel-active .chronicle-player-console {
   border-color: rgba(205, 160, 84, 0.48);
   background:
-    radial-gradient(circle at 53% -40%, rgba(128, 86, 35, 0.16), transparent 56%),
-    linear-gradient(100deg, rgba(5, 12, 17, 0.98), rgba(10, 8, 17, 0.98));
-  box-shadow:
-    0 -14px 35px rgba(0, 0, 0, 0.4),
-    inset 0 1px rgba(255, 225, 168, 0.09),
-    inset 0 0 30px rgba(62, 105, 122, 0.05);
+    var(--sj-surface-high);
+  box-shadow: none;
 }
 .chronicle-shell--duel-active .chronicle-hand {
   overflow-x: auto;
@@ -4271,8 +4082,7 @@ button.chronicle-card {
   border-inline: 1px solid rgba(113, 139, 157, 0.15);
   border-radius: 8px;
   background:
-    radial-gradient(ellipse at 50% 112%, rgba(112, 78, 40, 0.14), transparent 64%),
-    rgba(2, 7, 12, 0.34);
+    var(--sj-surface-high);
   scrollbar-width: none;
 }
 .chronicle-shell--duel-active .chronicle-hand::-webkit-scrollbar {
@@ -4295,34 +4105,23 @@ button.chronicle-card {
   overflow: hidden;
   border-color: #e2b65f;
   background:
-    linear-gradient(180deg, rgba(154, 108, 38, 0.95), rgba(70, 48, 20, 0.98)),
-    #3a2c16;
+    var(--sj-surface-high);
   color: #fff0c7;
   text-shadow: 0 1px 2px #271500;
-  box-shadow:
-    inset 0 1px rgba(255, 239, 196, 0.22),
-    inset 0 -1px rgba(0, 0, 0, 0.5),
-    0 6px 18px rgba(0, 0, 0, 0.34),
-    0 0 16px rgba(210, 151, 52, 0.08);
+  box-shadow: none;
 }
 .chronicle-shell--duel-active .chronicle-command-dock button.primary:focus-visible {
   border-color: #ffd98a;
   filter: brightness(1.1);
   transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px rgba(255, 247, 215, 0.3),
-    0 8px 22px rgba(0, 0, 0, 0.42),
-    0 0 20px rgba(232, 180, 81, 0.2);
+  box-shadow: none;
 }
 @media (hover: hover) {
   .chronicle-shell--duel-active .chronicle-command-dock button.primary:hover:not(:disabled) {
     border-color: #ffd98a;
     filter: brightness(1.1);
     transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px rgba(255, 247, 215, 0.3),
-      0 8px 22px rgba(0, 0, 0, 0.42),
-      0 0 20px rgba(232, 180, 81, 0.2);
+    box-shadow: none;
   }
 }
 .chronicle-shell--duel-active .chronicle-command-dock button:active:not(:disabled) {
@@ -4443,7 +4242,7 @@ button.chronicle-card {
   pointer-events: none;
   transform: perspective(1180px) rotateX(62deg);
   transform-origin: center 10%;
-  background-color: rgba(6, 13, 19, 0.22);
+  background-color: rgba(24, 22, 20, 0.22);
   background-image:
     repeating-linear-gradient(
       90deg,
@@ -4479,12 +4278,7 @@ button.chronicle-card {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(
-      74% 34% at 50% 18%,
-      rgba(152, 202, 226, 0.13),
-      transparent 62%
-    ),
-    radial-gradient(125% 82% at 50% 44%, transparent 50%, rgba(2, 6, 10, 0.52) 100%);
+    transparent;
 }
 
 /* Opponent monsters/support stand upright and readable (like the
@@ -4517,14 +4311,13 @@ button.chronicle-card {
   min-width: 100px;
   padding: 4px 13px;
   border-color: rgba(240, 196, 105, 0.62);
-  background: linear-gradient(180deg, rgba(13, 21, 29, 0.94), rgba(6, 11, 17, 0.94));
+  background: var(--sj-surface-low);
   font-size: 1.24rem;
   font-weight: 900;
   letter-spacing: 0.01em;
   color: #ffe6b0;
+  text-shadow: none;
   box-shadow:
-    inset 0 0 14px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(0, 0, 0, 0.55),
     0 4px 14px rgba(0, 0, 0, 0.42);
 }
 .chronicle-combatant b small {
@@ -4535,19 +4328,13 @@ button.chronicle-card {
 }
 .chronicle-turn {
   border: 1px solid rgba(240, 196, 99, 0.5);
-  border-radius: 9px;
-  background:
-    radial-gradient(120% 140% at 50% 0%, rgba(240, 196, 99, 0.17), transparent 62%),
-    linear-gradient(180deg, rgba(21, 27, 21, 0.96), rgba(8, 12, 10, 0.96));
   padding: 6px 18px;
-  box-shadow:
-    inset 0 0 20px rgba(240, 196, 99, 0.08),
-    0 0 20px rgba(240, 196, 99, 0.1);
 }
 .chronicle-turn b {
   color: #f7d99d;
   font-size: 0.94rem;
   letter-spacing: 0.14em;
+  text-shadow: none;
 }
 .chronicle-turn span {
   color: #d9c69c;
@@ -4565,7 +4352,7 @@ button.chronicle-card {
   transform: translateX(-50%);
   border: 1px solid rgba(240, 196, 99, 0.44);
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(18, 13, 4, 0.95), rgba(6, 5, 2, 0.95));
+  background: var(--sj-surface);
   padding: 2px 10px;
   font-size: 0.74rem;
   font-weight: 900;
@@ -4712,7 +4499,6 @@ button.chronicle-card {
     border-radius: 10px;
     border: 1px solid rgba(189, 153, 91, 0.24);
     background: rgba(3, 7, 11, 0.46);
-    backdrop-filter: blur(5px);
   }
 }
 
@@ -4743,51 +4529,11 @@ button.chronicle-card {
 
   /* Lighting hierarchy: the battlefield is the brightest plane on
      screen; the arena backdrop behind it falls away. */
-  .chronicle-table {
-    background:
-      radial-gradient(
-        ellipse at center,
-        rgba(14, 22, 26, 0.55),
-        rgba(3, 6, 9, 0.94) 76%
-      ),
-      url("/chronicle/fields/neutral.webp") center / cover no-repeat,
-      linear-gradient(#141a20, #070b10);
-  }
-  .chronicle-table.has-field {
-    background-image:
-      linear-gradient(rgba(3, 7, 11, 0.6), rgba(3, 7, 11, 0.82)),
-      var(--chronicle-field-art);
-  }
-  .chronicle-playmat {
-    background:
-      linear-gradient(rgba(6, 14, 20, 0.28), rgba(4, 11, 17, 0.44)),
-      repeating-linear-gradient(
-        90deg,
-        transparent 0 19%,
-        rgba(95, 171, 186, 0.07) 19% 20%
-      ),
-      url("/chronicle/fields/neutral.webp") center / cover no-repeat;
-  }
-  .chronicle-table.has-field .chronicle-playmat {
-    background-image:
-      linear-gradient(rgba(3, 9, 13, 0.16), rgba(3, 9, 13, 0.4)),
-      var(--chronicle-field-art);
-  }
-  /* Warm stage pool where the action lives + a deeper outer falloff. */
-  .chronicle-playmat::after {
-    background:
-      radial-gradient(58% 52% at 50% 50%, rgba(255, 194, 128, 0.1), transparent 64%),
-      radial-gradient(74% 34% at 50% 16%, rgba(152, 202, 226, 0.12), transparent 62%),
-      radial-gradient(128% 85% at 50% 46%, transparent 44%, rgba(2, 5, 9, 0.66) 100%);
-  }
-
   /* Vitals with mass: LP numerals dominate their plates. */
   /* The live phase chip is a lit medallion, not a strip entry. */
   .chronicle-phase-rail li.active {
     transform: scale(1.07);
-    box-shadow:
-      inset 0 0 18px rgba(240, 196, 99, 0.18),
-      0 0 16px rgba(240, 196, 99, 0.28);
+    box-shadow: none;
   }
   .chronicle-phase-rail li.active b {
     font-size: 0.78rem;
@@ -4856,8 +4602,7 @@ button.chronicle-card {
 
 /* ==============================================================
    AAA DEPTH PASS v5 — the board center reads from across the room.
-   Standees half again bigger, stat plates at readable weight, and
-   a colored summon aura pooling under every fielded monster.
+   Standees half again bigger, stat plates at readable weight.
    ============================================================== */
 @media (min-width: 1024px) {
   .chronicle-playmat .chronicle-zone.monster-zone.attack-position .chronicle-card:not(.back) {
@@ -4900,18 +4645,10 @@ button.chronicle-card {
     width: 84px;
     height: 84px;
     border-width: 2px;
-    box-shadow:
-      inset 0 0 18px rgba(0, 0, 0, 0.72),
-      0 0 0 2px rgba(5, 10, 15, 0.82),
-      0 0 22px rgba(217, 175, 98, 0.22),
-      0 8px 20px rgba(0, 0, 0, 0.5);
+    box-shadow: none;
   }
   .chronicle-duelist-avatar.opponent {
-    box-shadow:
-      inset 0 0 18px rgba(0, 0, 0, 0.72),
-      0 0 0 2px rgba(5, 10, 15, 0.82),
-      0 0 22px rgba(181, 67, 58, 0.26),
-      0 8px 20px rgba(0, 0, 0, 0.5);
+    box-shadow: none;
   }
 
   /* The monster rows own the stage: sockets grow, backrows shrink
@@ -5059,7 +4796,7 @@ button.chronicle-card {
     drop-shadow(0 6px 7px rgba(0, 0, 0, 0.7));
 }
 /* Once the creature is up, the framed card yields the stage (the
-   zone keeps its aura, plate, and hit area). */
+   zone keeps its plate and hit area). */
 .chronicle-playmat .chronicle-zone:has(.chronicle-figure-wrap.loaded) .chronicle-card.compact {
   opacity: 0;
 }
@@ -5250,49 +4987,13 @@ button.chronicle-card {
   font-size: clamp(3.2rem, 10vw, 7rem);
   font-style: italic;
   letter-spacing: 0.1em;
-  background: linear-gradient(
-    173deg,
-    #fdf2cd 12%,
-    #f0ca82 38%,
-    #a9791f 52%,
-    #f6dc9c 66%,
-    #caa14a 88%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
-  filter:
-    drop-shadow(0 3px 0 rgba(32, 22, 6, 0.95))
-    drop-shadow(0 10px 30px rgba(0, 0, 0, 0.9));
+  color: var(--sj-text-primary);
 }
 .chronicle-splash.outcome.defeat b {
-  background: linear-gradient(
-    173deg,
-    #e9eff6 10%,
-    #9fb3c8 40%,
-    #46586e 54%,
-    #c3d2e2 70%,
-    #677b93 90%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
-  filter:
-    drop-shadow(0 3px 0 rgba(10, 14, 20, 0.95))
-    drop-shadow(0 10px 30px rgba(0, 0, 0, 0.9))
-    drop-shadow(0 0 40px rgba(120, 150, 190, 0.5));
+  color: var(--sj-text-primary);
 }
 .chronicle-splash.outcome.draw b {
-  background: linear-gradient(173deg, #e8e8e8 12%, #b9bec6 42%, #6d7480 56%, #d5dae0 72%, #8a929e 90%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
-  filter:
-    drop-shadow(0 3px 0 rgba(14, 16, 20, 0.95))
-    drop-shadow(0 8px 24px rgba(0, 0, 0, 0.85));
+  color: var(--sj-text-primary);
 }
 @keyframes chronicle-outcome-rays {
   0% {
@@ -5333,11 +5034,6 @@ button.chronicle-card {
   filter:
     drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
   animation: chronicle-splash-slam 0.55s cubic-bezier(0.2, 1.6, 0.35, 1) 0.12s backwards;
-}
-.chronicle-splash.outcome.defeat .chronicle-splash__face {
-  filter:
-    drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85))
-    drop-shadow(0 0 26px rgba(120, 150, 190, 0.5));
 }
 
 /* ==============================================================
@@ -5454,7 +5150,7 @@ button.chronicle-card {
 .chronicle-card-search input, .chronicle-card-search select {
   min-height: 44px;
   min-width: 0;
-  background: #101c25;
+  background: var(--sj-surface);
   color: #f2dfb8;
   border: 1px solid #77603f;
   border-radius: 6px;
@@ -5654,7 +5350,7 @@ button.chronicle-card {
   }
   .chronicle-shell--duel-active .chronicle-zone.legal-target {
     border: 2px solid #efd087;
-    box-shadow: inset 0 0 8px #d3aa5260;
+    box-shadow: none;
   }
   .chronicle-shell--duel-active .chronicle-zone.legal-target::after {
     content: "✓";
@@ -5824,7 +5520,7 @@ button.chronicle-card {
     height: auto;
     min-height: 48px;
     padding: 8px;
-    background: #081119;
+    background: var(--sj-void);
     border-top: 1px solid #d2b67f;
     box-sizing: border-box;
   }
@@ -5963,7 +5659,6 @@ button.chronicle-card {
     z-index: 25;
     display: grid;
     grid-template-columns: 1fr auto;
-    background: #081119f5;
     padding: 12px 4px;
     border-bottom: 1px solid #d2b67f;
   }
@@ -6093,9 +5788,8 @@ button.chronicle-card {
   border: 1px solid var(--effect-color);
   border-radius: 5px;
   background: radial-gradient(ellipse, color-mix(in srgb, var(--effect-color) 40%, transparent), transparent 70%);
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--effect-color) 40%, transparent), 0 0 18px color-mix(in srgb, var(--effect-color) 24%, transparent);
 }
-.chronicle-effect-source i { width: 10px; height: 10px; transform: rotate(45deg); background: #fff0d5; box-shadow: 0 0 14px 4px var(--effect-color); animation: chronicle-source-flare .65s ease-out both; }
+.chronicle-effect-source i { width: 10px; height: 10px; transform: rotate(45deg); background: #fff0d5; animation: chronicle-source-flare .65s ease-out both; }
 .chronicle-effect-target b {
   position: absolute;
   bottom: 3px;
@@ -6104,7 +5798,7 @@ button.chronicle-card {
   box-sizing: border-box;
   padding: 5px 8px;
   border-bottom: 1px solid var(--effect-color);
-  background: linear-gradient(90deg, #0a101aee, #18202af7, #0a101aee);
+  background: var(--sj-surface-low);
   box-shadow: 0 3px 10px #0008;
   text-align: center;
   z-index: 2;
@@ -6167,7 +5861,7 @@ button.chronicle-card {
   border-left: 3px solid var(--effect-color);
   border-radius: 4px 14px 14px 4px;
   color: #f5f2ed;
-  background: linear-gradient(115deg, #191629fa, #080f18f5);
+  background: var(--sj-surface);
   box-shadow: 0 12px 36px #0009, inset 0 1px #ffffff12;
   animation: chronicle-effect-enter .3s ease-out both;
 }
@@ -6177,13 +5871,13 @@ button.chronicle-card {
   width: 78px;
   min-width: 0;
   transform: rotate(-5deg);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--effect-color) 25%, transparent);
+  box-shadow: none;
   animation: chronicle-effect-reveal .55s ease-out both;
 }
 .chronicle-effect-copy { min-width: 0; flex: 1; }
 .chronicle-effect-kicker { display: block; margin-bottom: 5px; color: var(--effect-color); font: 800 10px/1.4 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .chronicle-effect-kicker i { font-style: normal; color: #c4c3d2; }
-.chronicle-effect-copy > strong { display: block; font: 700 clamp(16px, 1.6vw, 22px)/1.15 Georgia, serif; }
+.chronicle-effect-copy > strong { display: block; font: 700 clamp(16px, 1.6vw, 22px)/1.15 var(--font-body); }
 .chronicle-effect-copy p { margin: 8px 0; font: 12px/1.5 system-ui, sans-serif; color: #d6dbe4; }
 .chronicle-effect-result { display: grid; gap: 3px; margin-top: 9px; padding-top: 8px; border-top: 1px solid #ffffff24; }
 .chronicle-effect-result > b { font: 800 9px/1.4 system-ui, sans-serif; color: var(--effect-color); letter-spacing: .12em; }
@@ -6197,7 +5891,7 @@ button.chronicle-card {
   padding: 3px 8px;
   border: 1px solid #9faab452;
   border-radius: 4px;
-  background: #101a24;
+  background: var(--sj-surface);
   color: #f1d7a7;
   font: 700 11px/1.3 system-ui, sans-serif;
   cursor: pointer;
@@ -6223,10 +5917,10 @@ button.chronicle-card {
   overflow-y: auto;
   border: 1px solid #d9a0ed;
   border-top: 3px solid #d9a0ed;
-  background: linear-gradient(130deg, #23172cfb, #0b111afb);
+  background: var(--sj-surface-low);
   box-shadow: 0 12px 36px #000b;
 }
-.chronicle-response-context strong { color: #f3c5ff; font: 700 17px/1.3 Georgia, serif; }
+.chronicle-response-context strong { color: #f3c5ff; font: 700 17px/1.3 var(--font-display); }
 .chronicle-response-context p, .chronicle-response-explanation { margin: 6px 0; color: #f0f1f5; font: 12px/1.45 system-ui, sans-serif; }
 .chronicle-response-context small { display: block; color: #c6becf; font: 12px/1.5 system-ui, sans-serif; }
 .chronicle-response-waiting .chronicle-response-explanation { grid-column: 1/-1; }
@@ -6236,14 +5930,14 @@ button.chronicle-card {
 .chronicle-response-choice b { display: block; font: 750 13px/1.4 system-ui, sans-serif; }
 .chronicle-response-choice small { display: block; margin-top: 4px; color: #fff1d9; font: 12px/1.5 system-ui, sans-serif; }
 .chronicle-log-detail { display: block; color: #d0d9e1; padding-top: 4px; font-size: 11px; line-height: 1.45; }
-.chronicle-recap-modal { color: #e0e8ee; }
-.chronicle-recap-entry { padding: 16px; margin: 12px 0; border: 1px solid #8995aa55; border-left: 3px solid #87c5de; background: #101b26; border-radius: 6px; }
+.chronicle-recap-modal { color: #f4efe4; }
+.chronicle-recap-entry { padding: 16px; margin: 12px 0; border: 1px solid #8995aa55; border-left: 3px solid #87c5de; background: var(--sj-surface); border-radius: 6px; }
 .chronicle-recap-entry.snare { border-left-color: #eda6ff; }
 .chronicle-recap-entry header { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; color: #bac8d7; font-size: 11px; margin-bottom: 8px; }
-.chronicle-recap-entry > strong { font: 700 20px/1.3 Georgia, serif; color: #fff0d1; }
+.chronicle-recap-entry > strong { font: 700 20px/1.3 var(--font-display); color: #fff0d1; }
 .chronicle-recap-entry p, .chronicle-recap-entry li { font-size: 14px; line-height: 1.6; }
 .chronicle-recap-entry ul { margin: 8px 0; padding-left: 20px; }
-.chronicle-recap-entry button { min-height: 44px; padding: 8px 16px; border: 1px solid #98b4c1; background: #1b3041; color: #fff; border-radius: 4px; cursor: pointer; }
+.chronicle-recap-entry button { min-height: 44px; padding: 8px 16px; border: 1px solid #98b4c1; background: var(--sj-surface-high); color: #fff; border-radius: 4px; cursor: pointer; }
 @media (max-width: 900px), (max-height: 500px) {
   .chronicle-effect-callout { top: 6px; left: 6px; width: min(440px, calc(100% - 12px)); gap: 10px; padding: 10px; }
   .chronicle-effect-card { flex-basis: 56px; }
@@ -6288,7 +5982,7 @@ button.chronicle-card {
 /* Departures keep their rules meaning: return to hand, consumed seal, or loss. */
 .chronicle-card-ghost.returned {
   border-color: #b9def6;
-  box-shadow: 0 0 20px #97cbe766;
+  box-shadow: none;
   animation: chronicle-return-to-hand .8s ease-in both;
   --return-y: 120%;
 }
@@ -6402,7 +6096,7 @@ button.chronicle-card {
 }
 .chronicle-combatant.fx-direct-hit .chronicle-duelist-avatar {
   border-color: #ff9f93;
-  box-shadow: 0 0 22px #ff5a46bf;
+  box-shadow: none;
 }
 
 /* A Monster offered for a Tribute Summon says so on the board, so an offer

@@ -55,7 +55,7 @@ export function storyToCreatorEvent(step: StoryStep, village: string, index: num
     };
 }
 
-export function interludeToCreatorEvent(interlude: StoryInterlude, bossIcon = "📜"): CreatorEvent {
+export function interludeToCreatorEvent(interlude: StoryInterlude, bossIcon = "scroll"): CreatorEvent {
     return {
         id: interlude.id,
         name: `${interlude.village}: ${interlude.title}`,

@@ -3,12 +3,12 @@
   "scope": "All 161 scenic companion portrait masters and delivered images",
   "forbidden": "Single inward spiral village insignia, including pointed spiral-leaf, spiral-centered flame and carved-stone variations on banners, lanterns, headplates and scenery.",
   "retained": "Unrelated three-comma, flower, bird, throwing-star and geometric crests; natural creature markings and elemental effects.",
-  "method": "Manual visual inspection of every delivered portrait, full-size review of every edited output, and magnified review of ambiguous background details. Hash checks bind the review to files; they do not detect symbols.",
-  "auditedAt": "2026-10-15T23:34:52.585Z",
+  "method": "Full-size visual review of the ink and gold masters, including gear, scenery and natural markings. Delivery hashes link each export to the reviewed artwork.",
+  "auditedAt": "2026-12-13T05:44:52.021Z",
   "inspected": 161,
   "corrected": 52,
   "unchanged": 109,
-  "provider": "51 corrections through built-in image_gen; Brook Newt direct pixel repair explicitly authorized by the user after three service rejections.",
+  "provider": "Built-in image_gen. The correction counts and original findings describe the preceding symbol cleanup. All 161 scenic paintings have since been replaced.",
   "entries": [
     {
       "id": "starter-earth",
@@ -17,9 +17,9 @@
       "originalFinding": "Plain wrap and unmarked monastery scenery; no single-spiral village crest.",
       "beforeSourceSha256": "c0f474b77f3365d44d4c9a308d6983221066389f4a13d1a60f545bec9aa10fc0",
       "beforeOutputSha256": "d15db3206cee91e816519fa599539a99bd0f120fa6b2fdb3976c8bc847d46993",
-      "sourceSha256": "c0f474b77f3365d44d4c9a308d6983221066389f4a13d1a60f545bec9aa10fc0",
-      "outputSha256": "d15db3206cee91e816519fa599539a99bd0f120fa6b2fdb3976c8bc847d46993",
-      "review": "Plain wrap and unmarked monastery scenery; no single-spiral village crest."
+      "sourceSha256": "0d7e24621c3e8ff56cd01f98eff44fe913d8d0fe2d83c94e477e6e04b18e790b",
+      "outputSha256": "e3984dde64fab9b1ed1ea336c0ffcdc880df762831fd9ea62476cd52e1c86746",
+      "review": "Unmarked blue wraps, segmented shell, and an undecorated garden lantern."
     },
     {
       "id": "starter-earth-l",
@@ -28,9 +28,9 @@
       "originalFinding": "Bare woodland torii, plain band and rock shell; no village spiral motif.",
       "beforeSourceSha256": "1b03953b345c0b16a0803ef74e18b0c851a69e5d866504bf8369e8f85658b0ab",
       "beforeOutputSha256": "dcf33eb5f52b96d8f34723261e2dfc3faa528b97f6145912defadf8cd24d93b2",
-      "sourceSha256": "1b03953b345c0b16a0803ef74e18b0c851a69e5d866504bf8369e8f85658b0ab",
-      "outputSha256": "dcf33eb5f52b96d8f34723261e2dfc3faa528b97f6145912defadf8cd24d93b2",
-      "review": "Bare woodland torii, plain band and rock shell; no village spiral motif."
+      "sourceSha256": "f14f4c72e8b5168875cb32cc485f9bbd55a60285fc0835886e1440bb530663c2",
+      "outputSha256": "5afb24ea80b71cfdb3f8f7be25623f5a4add9908ea3b6aaf12f81ea41a00ca4b",
+      "review": "No insignia on the blue tie, stone lantern or distant gate."
     },
     {
       "id": "starter-earth-r",
@@ -39,9 +39,9 @@
       "originalFinding": "Pointed spiral relief on the upper-right stone panel remains; clear the entire relief.",
       "beforeSourceSha256": "bf882fe5de9e290057b1dd7488a690a23065eda258fd1e8263c6af5400165f0f",
       "beforeOutputSha256": "f021d3e857fb3cc5ab994543ea743ec8a764153b1b449c5a6652e9d2d42ffcce",
-      "sourceSha256": "74f3213016a340c34ad0069097691219e116e02d5a86d13f2b68cc5ee6c34704",
-      "outputSha256": "3b493a43f1e5fdc272a5823f2753804f08106c7e259670889d8f79187fedb101",
-      "review": "Upper-right carved stone is completely unmarked, all red banners are plain, and no spiral motif remains. The tortoise's face, four limbs, sword, shell, tail and sunset composition remain intact."
+      "sourceSha256": "cd3e7eaa6d56030da026f50c8ba79a663206cd6c7eba889a5f47eb1f80f11b87",
+      "outputSha256": "b1663b917c6d157d078b083ef9b5b12e8eb88318d1fc577e2e405d288304a11d",
+      "review": "The two hanging flags and the slate blue headband are plain."
     },
     {
       "id": "starter-fire",
@@ -50,9 +50,9 @@
       "originalFinding": "Three-comma crests on lantern/banner are unrelated and retained; no village spiral.",
       "beforeSourceSha256": "cdca68efb37fdce304b52ce6175e3e6ebc2d0d91e9afc63f3d2f233b18f8fed2",
       "beforeOutputSha256": "f3b20620a6ab075f5c75c5275ed255303f6e4dc52ce96998620c84a1a3e33c25",
-      "sourceSha256": "cdca68efb37fdce304b52ce6175e3e6ebc2d0d91e9afc63f3d2f233b18f8fed2",
-      "outputSha256": "f3b20620a6ab075f5c75c5275ed255303f6e4dc52ce96998620c84a1a3e33c25",
-      "review": "Three-comma crests on lantern/banner are unrelated and retained; no village spiral."
+      "sourceSha256": "4fd522b23bf25bbde1a303851a63af1018fd98b78167581e2dadba3a815efc55",
+      "outputSha256": "54f4c62d2cba6640d7f3263eae4f7a87fbe538ed2c65e3203da1d41205a0c915",
+      "review": "The blue cloth is plain and the red accents form free brush flames, with no insignia."
     },
     {
       "id": "starter-fire-l",
@@ -61,9 +61,9 @@
       "originalFinding": "Torii, forest and clothing are unmarked; flames are natural elemental effects.",
       "beforeSourceSha256": "29abd38a85346c130a5416ecfb4b2d7d04a7b97305197660bd749f28a4d1561d",
       "beforeOutputSha256": "d66d0bfd35c4c2d6210be47889754e7f84437bf9126753fad1d50f9916558090",
-      "sourceSha256": "29abd38a85346c130a5416ecfb4b2d7d04a7b97305197660bd749f28a4d1561d",
-      "outputSha256": "d66d0bfd35c4c2d6210be47889754e7f84437bf9126753fad1d50f9916558090",
-      "review": "Torii, forest and clothing are unmarked; flames are natural elemental effects."
+      "sourceSha256": "80233f2d61c4f4db6fa80baaadafbe75670402d4aac045ee4a4064ca26af1d12",
+      "outputSha256": "c49067d65098203331ac91669ac9e842b58edb62a885613cfa8f60be1c53d4a8",
+      "review": "Unmarked cloth, open gates and lanterns. Red leaves are natural scenery."
     },
     {
       "id": "starter-fire-r",
@@ -72,9 +72,9 @@
       "originalFinding": "Single-spiral flame crest on large upper-left red banner; clear this background print.",
       "beforeSourceSha256": "4f040083f257ff396898693585dbc62601f876bc655a6bfb05cd118b02bdf9ed",
       "beforeOutputSha256": "6ae399eb826ce087b31b18b3a1e78aba87c48c5a7e04a4ce79527895fb6ce644",
-      "sourceSha256": "57f50e52c482ff8736438b8c530c2625cc16e691566f17dc0108505bfafa8641",
-      "outputSha256": "6963fd5af6a02533a9b2783139ab92f6e641b9d6f88a1a9d03cc032a0afc8995",
-      "review": "Large red banner is plain with no spiral crest; distant flags are unmarked. Four-legged wolf, single flame tail, face, wrap and lighting retain their established design."
+      "sourceSha256": "7b85256cab8133a73c07a210511aeae7d4b97bf3b6fb8186ee436d56c2c29cee",
+      "outputSha256": "f220736513b7bc19c4a70f9494b63efa12584e040527ec18d8ce4c57fef266e2",
+      "review": "The white banner and blue cloth are both free of crests."
     },
     {
       "id": "starter-lightning",
@@ -83,9 +83,9 @@
       "originalFinding": "Exact spiral-leaf mark on blue banner behind the right ear.",
       "beforeSourceSha256": "e1c5ee29787a949c6892dacca813581e12c16ba4d51fdb032b43fb4d37490cf0",
       "beforeOutputSha256": "8526411403bea754e3be6150f6c1b4b137f09310e7a16f5d521ee5d9055c22c8",
-      "sourceSha256": "6a404072e7a2fcf550dfa8d198965831d703bcf4e2d18f3c749f8886fa8d1126",
-      "outputSha256": "ea9738c0242e2d445d930d141d0515acae536c06026e89d55b2c1215b5f94762",
-      "review": "Blue banner behind the ear is plain with no leaf or spiral remnant. Metal forehead plate stays blank; puppy face, four limbs, single tail and wet courtyard remain clean and coherent."
+      "sourceSha256": "4320621eb55dde5dc2e6a652235c681f099cab4fb0aaaf25a306a8a23e777b5a",
+      "outputSha256": "c58f2ac5abccfbde9bed41c734a3b69fdb69f3274c2464865b5171d2e39fd8f5",
+      "review": "Plain silver plate with rivets, clean scarf and no marked stones or banners."
     },
     {
       "id": "starter-lightning-l",
@@ -94,9 +94,9 @@
       "originalFinding": "Plain wraps and armor; medallion uses three-comma pattern, no village spiral.",
       "beforeSourceSha256": "0149807e5908445c1794c25bb72e3f5b167d4b5155d02ce015201071fd9a59c0",
       "beforeOutputSha256": "612b5d48fbd4c9329dec7b96e97d8ffdf9fb004333f65874f7f3ed440b6460b0",
-      "sourceSha256": "0149807e5908445c1794c25bb72e3f5b167d4b5155d02ce015201071fd9a59c0",
-      "outputSha256": "612b5d48fbd4c9329dec7b96e97d8ffdf9fb004333f65874f7f3ed440b6460b0",
-      "review": "Plain wraps and armor; medallion uses three-comma pattern, no village spiral."
+      "sourceSha256": "7338162a1526825e2e82fd44de52e58ca389933161246ea25f8e5992679da214",
+      "outputSha256": "4ba3a95cb7b3922aa1bcb5ad07a08904549de13fd09faba1e333b77bc4fb6e5d",
+      "review": "The chest disc, shoulder plates, lanterns and arch have no insignia."
     },
     {
       "id": "starter-lightning-r",
@@ -105,9 +105,9 @@
       "originalFinding": "Exact spiral-leaf on left lantern and several distant roof flags; plate mark also needs clearing.",
       "beforeSourceSha256": "f651236a1165e29492a98ac6c8800a33e737716b8c0b8f8eb00218a24f385248",
       "beforeOutputSha256": "fc51e3adb3f09166adc48c47bd86fa715a461d2ee503ba8be3c63ecbb6d298ca",
-      "sourceSha256": "78c917ff2c3e7eb240b97bd26cf88305fc91e70e4c0469c56ea969ffd28cd19a",
-      "outputSha256": "20ceb19469daf1274fdd22cb1dd5e478ab6c013fc2bdec1ed017712649d7e093",
-      "review": "Visually reviewed full native correction: Blank headplate, lantern and all rooftop flags verified; lightning jackal identity and four paws preserved."
+      "sourceSha256": "011142cb78076d1fc75e7d78fb2c36cda5aa3b95f14467d8e44d98ef4542bc2f",
+      "outputSha256": "92a689a74b2a384015521246e914011f268610e7b09b5a3cebae5bd93e03e632",
+      "review": "The metal plate and navy muzzle wrap are blank. Gold bolts are in the sky."
     },
     {
       "id": "starter-water",
@@ -116,9 +116,9 @@
       "originalFinding": "Spiral-leaf crests on blue banners along the garden bridge.",
       "beforeSourceSha256": "efc203b6d0df27073852610dc353e8652bc196564bc54b6f71fed09da2c2fcc6",
       "beforeOutputSha256": "1da4506bb7ed8d00f013a5b6456ef0d7b72ab8c595958ebcfde7f65435c8337f",
-      "sourceSha256": "4cee2e558ebb5efdf3b35b375863faf535c1cca0a1a5c0628ba8af92ad9fc5d8",
-      "outputSha256": "c3a2b265704c0ffa8b1be5b66dd020d2176062bb0566c14fbde7c44bdc78f6e2",
-      "review": "Visually reviewed full native correction: Blank silver plate and plain background banners verified; seal flippers, rear fins and water effects preserved."
+      "sourceSha256": "681b8b13265b515557956ab9743c0786f3ef735bee55a3fa7a3101be6634ffbb",
+      "outputSha256": "a580b2b4abfcdc511268a7ab0bd92b134eac368faed461ccc2f1b1774ed9dd63",
+      "review": "Blank riveted forehead plate. The waves and bamboo carry no village crest."
     },
     {
       "id": "starter-water-l",
@@ -127,9 +127,9 @@
       "originalFinding": "Circular multi-part torii-banner crests have no single spiral; retain them and the plain head wrap.",
       "beforeSourceSha256": "f5eba4d1fd5a2233935dd2467e04b517055806235108fa9a082c3c4d599f3450",
       "beforeOutputSha256": "166f1fdc61c0d518e7373b8aa49fa2c9a1c3c7ed399d132af9d591e3cb7108eb",
-      "sourceSha256": "f5eba4d1fd5a2233935dd2467e04b517055806235108fa9a082c3c4d599f3450",
-      "outputSha256": "166f1fdc61c0d518e7373b8aa49fa2c9a1c3c7ed399d132af9d591e3cb7108eb",
-      "review": "Circular multi-part torii-banner crests have no single spiral; retain them and the plain head wrap."
+      "sourceSha256": "48d7a853fc7d490877de409fcd55478a93d88429e2373d92fee3718648ec2254",
+      "outputSha256": "e6d9b4ecdcf0cd71726432a6389132cf03badab1502784625f0bf1643ac99a15",
+      "review": "The forehead plate is blank and neither gate nor lamps show a crest."
     },
     {
       "id": "starter-water-r",
@@ -138,9 +138,9 @@
       "originalFinding": "Blank forehead plate, unmarked torii and natural water effects; no village spiral.",
       "beforeSourceSha256": "1899d8d0098d075f56d9fab8218dccd2e4e8448341df6d848471aae8def54f9a",
       "beforeOutputSha256": "7e68e9f9cac6bb157226d411b5135f7079d266ab1b54b9fbb9c4dd7dac75445d",
-      "sourceSha256": "1899d8d0098d075f56d9fab8218dccd2e4e8448341df6d848471aae8def54f9a",
-      "outputSha256": "7e68e9f9cac6bb157226d411b5135f7079d266ab1b54b9fbb9c4dd7dac75445d",
-      "review": "Blank forehead plate, unmarked torii and natural water effects; no village spiral."
+      "sourceSha256": "d46871da8ee7c0b8f73965361267f83c2a80cecc479ad92805e6062f6bec72cd",
+      "outputSha256": "36cf6d48175fa68043510970a08f6bf301733aa6d89045afc5faef1d3c3d8dc8",
+      "review": "Scattered turquoise flecks are natural markings. The metal band and gate are plain."
     },
     {
       "id": "starter-wind",
@@ -149,9 +149,9 @@
       "originalFinding": "Three-comma crests on blue flags are unrelated; plain head wrap and gear.",
       "beforeSourceSha256": "bcf4132b6828d7540964d78f578e8e93dd4ec4cee0334b397700294991dab90d",
       "beforeOutputSha256": "e8297e254523f7e74e4263a864f5ffc897f61e4607e99f3c3df66c6ef37d3dc8",
-      "sourceSha256": "bcf4132b6828d7540964d78f578e8e93dd4ec4cee0334b397700294991dab90d",
-      "outputSha256": "e8297e254523f7e74e4263a864f5ffc897f61e4607e99f3c3df66c6ef37d3dc8",
-      "review": "Three-comma crests on blue flags are unrelated; plain head wrap and gear."
+      "sourceSha256": "9004ec788c0a9e5b79ab03f2caa5d4ea16090f81a2b5bb866f7397de90bec99c",
+      "outputSha256": "d6b97ac828ebc3bdb58a4da1e589c05e887a6c855f265f69c9a2daab363111fc",
+      "review": "Blue fabric headband and neckerchief have no marks. The green gust has no emblem."
     },
     {
       "id": "starter-wind-l",
@@ -160,9 +160,9 @@
       "originalFinding": "Plain torii and bamboo trail, unmarked clothing, no village spiral crest.",
       "beforeSourceSha256": "c59b07421a99f3f4c139b007f07c489ecefbde2b3dd44e7544675f15184836ca",
       "beforeOutputSha256": "b615ed6c49f3a12917cf8994e63f02c3bf94743d5ca2b392962f4544720812b1",
-      "sourceSha256": "c59b07421a99f3f4c139b007f07c489ecefbde2b3dd44e7544675f15184836ca",
-      "outputSha256": "b615ed6c49f3a12917cf8994e63f02c3bf94743d5ca2b392962f4544720812b1",
-      "review": "Plain torii and bamboo trail, unmarked clothing, no village spiral crest."
+      "sourceSha256": "87f59b0215a9f376c98e2d0821e0d89f6ad026d845ce39e24326ec63b4c063e2",
+      "outputSha256": "3bc6ff72ee10420253c325ea843d801eaad7e86c863bce00addaf7dd509412cd",
+      "review": "Plain blue brow and scarf. The only airborne shapes are leaves and wind lines."
     },
     {
       "id": "starter-wind-r",
@@ -171,9 +171,9 @@
       "originalFinding": "Single-spiral village crests on large left banner and distant watchtower flags.",
       "beforeSourceSha256": "9dee0430492b4f786309bfaa545572828f3818451bd5c3006e39744aac7750bb",
       "beforeOutputSha256": "d5729aa9696f2d5759aedacdea0915e3bae3cad9d1ea9b1fd3b8ad41b1f1d1f1",
-      "sourceSha256": "8d4fa140c399dd54a0a9178a701937acf11365ab7762e0fd6dbd992112966c4c",
-      "outputSha256": "7f22bf3d716a349b4348f8cdc0bf81058da5724435cf2d2a03f6b5477c734e34",
-      "review": "Visually reviewed full native correction: Plain left and distant watchtower banners verified; golden hawk wings, headplate and mountain scene preserved."
+      "sourceSha256": "61a0eb70898a76e92cd3acd6a157d6c54e50692ac65d8af7d36ca31a23091ee4",
+      "outputSha256": "3509ea49506f572c7977cb591c942e16eff9a7ff10786bcbbf7b34b899f1ef3c",
+      "review": "The scarf and headband are plain and both distant banners remain blank."
     },
     {
       "id": "legendary-0",
@@ -182,9 +182,9 @@
       "originalFinding": "Four-point throwing-star banner crest, plain scarf and band; no single village spiral.",
       "beforeSourceSha256": "1d91b9f2102ff742708ee5801ece34e38a3bc2c1a360f35b40e5b9dcc3b8c5f8",
       "beforeOutputSha256": "b7df0fb7a2075b46091826537c38b3a415a5fdcb06afdfb33981d3cffd5994c0",
-      "sourceSha256": "1d91b9f2102ff742708ee5801ece34e38a3bc2c1a360f35b40e5b9dcc3b8c5f8",
-      "outputSha256": "b7df0fb7a2075b46091826537c38b3a415a5fdcb06afdfb33981d3cffd5994c0",
-      "review": "Four-point throwing-star banner crest, plain scarf and band; no single village spiral."
+      "sourceSha256": "9403918976bf9c00f2f9af207e0b66ccccf18cdfa1fc9caf128b090fa757e404",
+      "outputSha256": "b2f71ff41b28a69e38fe5758590b635e659f372f23a9a44977d1d4a57c4b8d5e",
+      "review": "The wrap, scarf and stone lantern are unmarked."
     },
     {
       "id": "legendary-1",
@@ -193,9 +193,9 @@
       "originalFinding": "Single-spiral crest on the upper-right watchtower flag.",
       "beforeSourceSha256": "6ea677c0b3644d9c43e97f732ef2712fbec9f03b5d07b8410906ebe917ad6bbb",
       "beforeOutputSha256": "c0403fa1dcf4138b35ace8e8501e18b7cb352c97339069a24aa774ca1ecb7a66",
-      "sourceSha256": "7a0fd99f646459d45359a0a7c97d1ef69a21f15ef9fbf3a293d84955c0dcfa9a",
-      "outputSha256": "e233fdc40f7a76ccbfae4132306707253b6d2c7be46b56cb3c21b88dce63f1c9",
-      "review": "Visually reviewed full native correction: Plain distant watchtower flag verified; hawk blue feathers, blank headplate and complete talons preserved."
+      "sourceSha256": "7ee9a4cfce90fdbccb665b8bd0c79ac3c2e6f9effba598cae265d85273cb84c0",
+      "outputSha256": "005cbe94a3dee825a919bc8098b148ca9b06d5d659227fbe92633fb486058210",
+      "review": "Blank metal plate with four rivets and a plain watchtower flag."
     },
     {
       "id": "legendary-2",
@@ -204,9 +204,9 @@
       "originalFinding": "Single inward spiral within flame-ring on upper-left red flag and distant watchtower flags.",
       "beforeSourceSha256": "63e8f380ff53d4271548b05479a0ad08bcb65f99a344d1917a9537b1837d3a9d",
       "beforeOutputSha256": "2cc5c11923e38bdf2ec4cebf550a8831401f9e2e3d338052a832939363c90e81",
-      "sourceSha256": "4653ea1350e0d2b11eef7e8a531e80c3ffa13d4ac0e5e7002eb7986673bb2f65",
-      "outputSha256": "d4bcb9040d6a3a15297e4ab5a659859d9432849b02c28f5986b0cb2f04cefaff",
-      "review": "Full-size native output visually checked: Large left red banner and distant flags are plain, with wolf blue tail flame, limbs and scene preserved."
+      "sourceSha256": "3a5045ec20160977c8324ee6841c16bbd4ce197df8c06365ffa9ac5266096ef6",
+      "outputSha256": "44944e467ef4922f10cd6b98a664c23ecb337dad335b0af53c00717244aefa59",
+      "review": "The dark cowl and three visible flags are free of emblems."
     },
     {
       "id": "legendary-3",
@@ -215,9 +215,9 @@
       "originalFinding": "Right banner has three-comma crest; antlers, wraps and shrine surfaces have no village spiral.",
       "beforeSourceSha256": "110c2e58ae6f8ef4d2253255fd8c0ab2f447ad171e76a0c418d45af49edb6439",
       "beforeOutputSha256": "46bcc3b3565db9703d53742b540606671102ab65c4430e3f54e446c9785502b8",
-      "sourceSha256": "110c2e58ae6f8ef4d2253255fd8c0ab2f447ad171e76a0c418d45af49edb6439",
-      "outputSha256": "46bcc3b3565db9703d53742b540606671102ab65c4430e3f54e446c9785502b8",
-      "review": "Right banner has three-comma crest; antlers, wraps and shrine surfaces have no village spiral."
+      "sourceSha256": "e71e4fab65817e6a336ba78b3e56fb923e22381244ffd5f3430e1ec95133f777",
+      "outputSha256": "dcc8b7bb3028c4ac80fd41ad10f8755f2e96562cd9031affebf1f568c2d4ae5c",
+      "review": "The scarf, gate and nearby stone lantern have no crest."
     },
     {
       "id": "legendary-4",
@@ -226,9 +226,9 @@
       "originalFinding": "Plain hood, woodland torii and training path; no village spiral crest.",
       "beforeSourceSha256": "7eb06655e910732dea017e1867476b37c9623698baaf209fe08d0c684023aa11",
       "beforeOutputSha256": "1ad592821edd946e7fbe48cf0156a9375fc59605db5703998dc3d419dadaa2b2",
-      "sourceSha256": "7eb06655e910732dea017e1867476b37c9623698baaf209fe08d0c684023aa11",
-      "outputSha256": "1ad592821edd946e7fbe48cf0156a9375fc59605db5703998dc3d419dadaa2b2",
-      "review": "Plain hood, woodland torii and training path; no village spiral crest."
+      "sourceSha256": "be8a807b2e0163eefe555d1f9884d1d33fc0fb504ceb156508c65e1fc18faad3",
+      "outputSha256": "8ea581fa18de99a28fb843b2a191d1877686001a0b74c1ac132c94e59afb2263",
+      "review": "Plain hood, sash clasp, lanterns and shrine lintel."
     },
     {
       "id": "legendary-5",
@@ -237,9 +237,9 @@
       "originalFinding": "Unmarked waterfall torii and stone trail; body effects are natural flame patterns.",
       "beforeSourceSha256": "1d54c9b80658d5002bca95ce4c21799720c4da0b198cb832a0bc05769bd315f9",
       "beforeOutputSha256": "4fea1b2cc081d0797b30dba9b6a75e20d9dcb1971b8aa2316f76978d401baa39",
-      "sourceSha256": "1d54c9b80658d5002bca95ce4c21799720c4da0b198cb832a0bc05769bd315f9",
-      "outputSha256": "4fea1b2cc081d0797b30dba9b6a75e20d9dcb1971b8aa2316f76978d401baa39",
-      "review": "Unmarked waterfall torii and stone trail; body effects are natural flame patterns."
+      "sourceSha256": "601545cac7b479b17b4b2aac302ad2290a10f68f9b9138cc3c10208b35706c88",
+      "outputSha256": "798aa4c916735bb0acbaa2d00e05f6447229bee1fddd318b26b867264b4f4f46",
+      "review": "The cyan flank strokes are open, and the gate bears no mark."
     },
     {
       "id": "legendary-6",
@@ -248,9 +248,9 @@
       "originalFinding": "Exact spiral-leaf emblem on large tan upper-left banner.",
       "beforeSourceSha256": "c6481fba2ac9a58f4804fd252a5e815588c4a79861793472e8275796d6c48f13",
       "beforeOutputSha256": "1eab7c475035dde821086937aaba5d430dc90fceb119fe0509a896cead99e0df",
-      "sourceSha256": "e1ff3863a930fe63629ed4b0a07f4aedf3b48b9086088aef495faee8d1421247",
-      "outputSha256": "f5d1fca1cfcbf1a6608f89c55af593f5feede67f50ede4e5d869ab3ab8000eab",
-      "review": "Full-size native output visually checked: Upper-left tan banner is plain, with phoenix feather structure, flames, beak and talons retained."
+      "sourceSha256": "2f3ca02afc0d25b5beb66527df81a9ec6dec1ed584d609aa73a515112891bd7a",
+      "outputSha256": "2b8aabee815c4708693ae7b9292f0a18fa8c8043a7bc12afdd86af5453caf4e5",
+      "review": "Only small flame motifs appear in the air. The gate banner is blank."
     },
     {
       "id": "legendary-7",
@@ -259,9 +259,9 @@
       "originalFinding": "Bare torii and woodland, geometric natural scale pattern; no village spiral crest.",
       "beforeSourceSha256": "3889c6bf565d613342b8f9c27ba31d1b5cc9f5873ac26a9b18a6ea19b871a0db",
       "beforeOutputSha256": "20212db35ec6c66468f3a125721fd9bdc11e9a6741f8243adbcbd10433215dcb",
-      "sourceSha256": "3889c6bf565d613342b8f9c27ba31d1b5cc9f5873ac26a9b18a6ea19b871a0db",
-      "outputSha256": "20212db35ec6c66468f3a125721fd9bdc11e9a6741f8243adbcbd10433215dcb",
-      "review": "Bare torii and woodland, geometric natural scale pattern; no village spiral crest."
+      "sourceSha256": "67473d9a5c48c5b75b21f780acdfc1484b02abdd8590c90bfd6b2f109d1351a1",
+      "outputSha256": "574b2c461c4e4050cfc70647e53feec0edf77dea9e2f68238b576104fa9173d3",
+      "review": "No markings on the gate, lanterns or white chest plates."
     },
     {
       "id": "legendary-8",
@@ -270,9 +270,9 @@
       "originalFinding": "Three-comma crest on blue banner and plain wraps; no single-spiral village emblem.",
       "beforeSourceSha256": "d4ea5360eb281f92b3a943cb949fcc84d2a702060a9a6c8c1e67de627114cef6",
       "beforeOutputSha256": "3f3a707b6e7d7d1d5e34559acf79b96dc8b9cb9a8bc7ed0a7bb4ee90cb0fd139",
-      "sourceSha256": "d4ea5360eb281f92b3a943cb949fcc84d2a702060a9a6c8c1e67de627114cef6",
-      "outputSha256": "3f3a707b6e7d7d1d5e34559acf79b96dc8b9cb9a8bc7ed0a7bb4ee90cb0fd139",
-      "review": "Three-comma crest on blue banner and plain wraps; no single-spiral village emblem."
+      "sourceSha256": "ae5bfef44f7afd7c0ba537aeb9888f121a201e60c0bbaa2a41b665850a40331f",
+      "outputSha256": "49010a4e0dd9c51cc2fd5699de7a73cb5133d4c3df44d4621f52e844daeb885f",
+      "review": "Headband, hanging cloth and lantern are all plain."
     },
     {
       "id": "legendary-9",
@@ -281,9 +281,9 @@
       "originalFinding": "Spiral-centered flame-ring crest on upper-left blue banner.",
       "beforeSourceSha256": "5c6c5c693706afa1839d9a4820cd38e55bed500f96ce42911ba0a177484c0386",
       "beforeOutputSha256": "ddca62b7791e0d2e4c445861a886bb6a56ad3b487d7cf760b351409bffaf7455",
-      "sourceSha256": "6c0322fe5849c96a618946802af01f14844f565aacb4edb89d05ad72b64ce94c",
-      "outputSha256": "42ea98f0ae8d1689b3c1f470d636eef23d09cf9cbebe44ff6b2577f75567cd37",
-      "review": "Full-size native output visually checked: Left banner is blank; crystalline bear's spikes, paws, face, scarf and lighting retained."
+      "sourceSha256": "eb6eec3cc913368be9cea99c945045083daee08b12afbd64361339870712f17a",
+      "outputSha256": "a6a345cc8f6822c1e0190e6cc56cf514b6d25bac326a71a81332260092260e0c",
+      "review": "No emblem on red fabric, background cloth or garden lamp."
     },
     {
       "id": "legendary-10",
@@ -292,9 +292,9 @@
       "originalFinding": "Right banner has three-comma crest, not a single village spiral; wraps are plain.",
       "beforeSourceSha256": "ca877c821ea76f02e7fb06462ae59b6141b9423e7677cf815099d77fdafeeb75",
       "beforeOutputSha256": "57702c82c97d87689e3858b1745880aa8a43576f8fa17f8f062286442251aaab",
-      "sourceSha256": "ca877c821ea76f02e7fb06462ae59b6141b9423e7677cf815099d77fdafeeb75",
-      "outputSha256": "57702c82c97d87689e3858b1745880aa8a43576f8fa17f8f062286442251aaab",
-      "review": "Right banner has three-comma crest, not a single village spiral; wraps are plain."
+      "sourceSha256": "685dcd80e5433e4afdcdf062610c201019e995bd846d2733cb5574a9203bc881",
+      "outputSha256": "228cc558f1903aec84a889cca4423ccd20d24727951bb9044d184fd83756f7c3",
+      "review": "Only broken lightning strokes, with no symbol on the tie or masonry."
     },
     {
       "id": "legendary-11",
@@ -303,9 +303,9 @@
       "originalFinding": "Spiral-centered flame crest on upper-left banner; clean printed headplate as well.",
       "beforeSourceSha256": "82e34b4b4f4b3f85390dd860c0173f954b76d9648fc1e86b80a9883050bb0797",
       "beforeOutputSha256": "ae0aa22f9bbd0b66d7bea64dc5a31c3bc3fd4a7aad16841043239f2534ed52b5",
-      "sourceSha256": "1be1446ec0bbd38d90900fc3a6009faa30e2a5df37eb9dcd6c07c06bf3f7883c",
-      "outputSha256": "945295c74b58651a15688220c94dc42eda3b1b3f0b421f87ab64ab1c5d7d1442",
-      "review": "Full-size native output visually checked: Upper-left blue banner is blank; dragon wings, tail, headplate and four limbs are coherent."
+      "sourceSha256": "e117c5ed8913af14128c586102d44f30c768c0b77d20f8ee410bc6de2ce0addb",
+      "outputSha256": "6083595f4beed4a06e142ffbb177cf05d97b75921f1c012118ba48441cd0e5d5",
+      "review": "Plain riveted guard and a blank hanging flag behind the tail."
     },
     {
       "id": "legendary-12",
@@ -314,9 +314,9 @@
       "originalFinding": "Four-point star crest on distant blue banner, plain wraps; no village spiral.",
       "beforeSourceSha256": "433ccac03285bf774780df806f4aad91ad824104d96b77ec15200068cea8132b",
       "beforeOutputSha256": "11dd8d194885ee17cab877c32bec18123f0940b6d6eb56c238a889fc63e890c7",
-      "sourceSha256": "433ccac03285bf774780df806f4aad91ad824104d96b77ec15200068cea8132b",
-      "outputSha256": "11dd8d194885ee17cab877c32bec18123f0940b6d6eb56c238a889fc63e890c7",
-      "review": "Four-point star crest on distant blue banner, plain wraps; no village spiral."
+      "sourceSha256": "f0f7dd7aa8e1b0e2130aeb09f5fa26071e05f44c4a7f569a16dd55b027500129",
+      "outputSha256": "a97aa27954f03447d8851a4690b77b7c92aaf51ca460c68bc71c1c08134295d5",
+      "review": "The cuffs, knot, lantern and scarf are unmarked."
     },
     {
       "id": "legendary-13",
@@ -325,9 +325,9 @@
       "originalFinding": "Full master inspection confirms distant gold banners use a multi-part geometric wheel crest, with no inward village spiral. Armor starbursts are unrelated.",
       "beforeSourceSha256": "d13f11f63036e03bec537ec18b8afac741409482dc586ab4157cc9a8f080782d",
       "beforeOutputSha256": "d5e30401981a59c943f3b64b1fd12bd9b5ec51ee3d8e0726755e3a484bd457d2",
-      "sourceSha256": "d13f11f63036e03bec537ec18b8afac741409482dc586ab4157cc9a8f080782d",
-      "outputSha256": "d5e30401981a59c943f3b64b1fd12bd9b5ec51ee3d8e0726755e3a484bd457d2",
-      "review": "Full master inspection confirms distant gold banners use a multi-part geometric wheel crest, with no inward village spiral. Armor starbursts are unrelated."
+      "sourceSha256": "c9954570cc04c3cb0dcf133f0e597ee4fc38e0769e086ebf3e317c7de97c5fb1",
+      "outputSha256": "0876915a983d96300040dfebf3ce765a9e388148a40c7ba95c9903d6f8fba025",
+      "review": "Plain geometric armor panels with no printed symbols or stars."
     },
     {
       "id": "legendary-14",
@@ -336,9 +336,9 @@
       "originalFinding": "Large single-spiral village crest on left blue banner.",
       "beforeSourceSha256": "c289b5cea20ffe07f5bac639422ee084dcac938a23c59dbf0b45c61a0e78cb48",
       "beforeOutputSha256": "55c607310658bc6b4e78528fbb1712ef8b7fda7a4b669b616ab732c3d100068d",
-      "sourceSha256": "24c87ccec8e4f1172ed66b479403ac21d0e07ca0dbc94d901c8acb608433433f",
-      "outputSha256": "78d8e6907aa3632bb0cc1353ced2f04eab4d66ca3d1a298daaa9397038672041",
-      "review": "Full-size native output visually checked: Left blue banner is plain, with crane plumage, beak, blue clothing and complete legs retained."
+      "sourceSha256": "ab242330d4a300e2d9dd59dd0f481c4a7d5caaba4c16badee6c1f7f1c50926db",
+      "outputSha256": "bc09e023cbc84850c25a68622d4dcd7704e2a62f4c223c5d9131ca5aeb8e72c0",
+      "review": "No symbols on the hanging banner, vest or towers."
     },
     {
       "id": "legendary-15",
@@ -347,9 +347,9 @@
       "originalFinding": "Exact spiral-leaf crest on upper-right blue banner. Fresh revision also needed for previously rejected crowded anatomy and flame silhouette.",
       "beforeSourceSha256": "1c4543ce354fd23072e4033efbddd3674d5fb13315b9814bacc1299adc30611c",
       "beforeOutputSha256": "3595cd96d033d52a382daa828045ee91fc4eb9780e89befe2da52e95553174c4",
-      "sourceSha256": "d21b7a4aeac181ce90defd14361e8ef6e9676039fae5111a25e3c6ef1af8bfd2",
-      "outputSha256": "e96a410119bb3097c7b9121d939561799101a9be91264717633f06195d18d9f6",
-      "review": "Full native output visually inspected: Right banner is plain. Chimera now has one head, two dark horns, exactly four separated ground-contact paws, one thin tail with a tip flame, and a shorter attached upper-back flame mane matching model identity."
+      "sourceSha256": "f17385a4233159f49a81346988d7c5d483b7cc3e6bba21fd03a16a854bd51d08",
+      "outputSha256": "e9cd0491d1536bd8dd3fe9647015aaa46f9070fc4a94b3f64745ae986d0ef633",
+      "review": "The hanging cloth and chest plates have no insignia."
     },
     {
       "id": "legendary-16",
@@ -358,9 +358,9 @@
       "originalFinding": "Unmarked forest torii, plain red scarf; no village spiral motif.",
       "beforeSourceSha256": "3ff6438a4c5dc9c232b15d808b25a8b19a33a1887285e916e5475348b42923f3",
       "beforeOutputSha256": "4ea4ea6d02cd9bc12924a202618726e4573664c906ce78ee28de910bbcbf19de",
-      "sourceSha256": "3ff6438a4c5dc9c232b15d808b25a8b19a33a1887285e916e5475348b42923f3",
-      "outputSha256": "4ea4ea6d02cd9bc12924a202618726e4573664c906ce78ee28de910bbcbf19de",
-      "review": "Unmarked forest torii, plain red scarf; no village spiral motif."
+      "sourceSha256": "895fc1b016b0dc14df6ebbccab9fc36708cea905ca55e3978de5f0968f27b998",
+      "outputSha256": "a14fe5f4a0e0f34e6b142aad3baf8862a5bf9f11a079040309883fcb79cfc5de",
+      "review": "A solid red scarf sits under the indigo beak. Both gates remain bare."
     },
     {
       "id": "legendary-17",
@@ -369,9 +369,9 @@
       "originalFinding": "Exact spiral-leaf mark on large left red banner.",
       "beforeSourceSha256": "ac903964d265eacf60e735106a5022912c8e94c985dd48983e5e406aab2a261c",
       "beforeOutputSha256": "ad6c05cab2b7f905ca71f16afa0b2de07f0a738590adc2639195da993038d543",
-      "sourceSha256": "00b555a25ca89fe8d7568d8149a5eda45e3803d421882f73bc89a57c6d460feb",
-      "outputSha256": "e53b0c093b04a7fc01ea16ee4005824272ab970adc3e98a963d9f4836b09d394",
-      "review": "Full-size native output visually checked: Left red banner is blank; lava-beast rock plates, natural fire mane, gold cuffs and full quadruped retained."
+      "sourceSha256": "1f25390a0d0f4efbc67e0d1a76993c59acdbf2136ca57ffe91fe979e023d04f4",
+      "outputSha256": "58cc9aad252f59b9d79f6ecb5612d334050902b8631af52ebefe620bf02e6293",
+      "review": "The orange fissures and dorsal flames are natural shapes. Blank banner."
     },
     {
       "id": "legendary-18",
@@ -380,9 +380,9 @@
       "originalFinding": "Distant blue banners have multi-point circular wheel crests, not single village spirals.",
       "beforeSourceSha256": "ebe66dd60f859f2d0c6fc7200d9e67357c366f6262076d78bf773809ba899a30",
       "beforeOutputSha256": "1586e122d5020d7ccecf95c66f63f0db3c8809673ebd27fe47ad0845b52212bd",
-      "sourceSha256": "ebe66dd60f859f2d0c6fc7200d9e67357c366f6262076d78bf773809ba899a30",
-      "outputSha256": "1586e122d5020d7ccecf95c66f63f0db3c8809673ebd27fe47ad0845b52212bd",
-      "review": "Distant blue banners have multi-point circular wheel crests, not single village spirals."
+      "sourceSha256": "7dd7ddc0f10ddc47322265722d9a0584e6da3c005331a471265924d270c4bd39",
+      "outputSha256": "70aab7c6924220970f59fb35d338188fd08a1cbabe5eec92e3366e41d3912b4b",
+      "review": "The curls belong to the whiskers and tail. No insignia on the lantern or bridge."
     },
     {
       "id": "legendary-19",
@@ -391,9 +391,9 @@
       "originalFinding": "Both gate banners use three-comma crests; body and shrine are free of village spirals.",
       "beforeSourceSha256": "c4bc878ad1843938444c4c966babf5e120b4306546025cdcc5551c1ec07534e9",
       "beforeOutputSha256": "740f81f76f294dd9586b23ee5b2bb3980878e5d539be837e7aafbff24aacf0ba",
-      "sourceSha256": "c4bc878ad1843938444c4c966babf5e120b4306546025cdcc5551c1ec07534e9",
-      "outputSha256": "740f81f76f294dd9586b23ee5b2bb3980878e5d539be837e7aafbff24aacf0ba",
-      "review": "Both gate banners use three-comma crests; body and shrine are free of village spirals."
+      "sourceSha256": "fcdd337d7bfad6e305e7f8325d74b83762cdace730128aac4392f9f0acedd7cb",
+      "outputSha256": "4f301f1738512b7175b326ed095d0b7d8eaed997e6191950b4c06c242254a8d5",
+      "review": "The two dark banners and both lamps are unmarked."
     },
     {
       "id": "legendary-20",
@@ -402,9 +402,9 @@
       "originalFinding": "Unmarked head wrap and waterfall torii; tentacle curls are creature anatomy, not insignias.",
       "beforeSourceSha256": "81ac13203e75240a7d9dd034e4b4a1377dd88968a98aef8db10e02ea620c63c4",
       "beforeOutputSha256": "27a8c4b0244aee732c4521e25f7ed9f735041c837e17f57b261b450fa499fcd7",
-      "sourceSha256": "81ac13203e75240a7d9dd034e4b4a1377dd88968a98aef8db10e02ea620c63c4",
-      "outputSha256": "27a8c4b0244aee732c4521e25f7ed9f735041c837e17f57b261b450fa499fcd7",
-      "review": "Unmarked head wrap and waterfall torii; tentacle curls are creature anatomy, not insignias."
+      "sourceSha256": "3ac97fddb9a49511a6fc4226c28141bcd81d7f150dbd7c11320efa152bede8fe",
+      "outputSha256": "9ef340a51053a204f4b77e63fa0fc1d3a4b456406e0b1c0193abccbd9e114a4b",
+      "review": "The curls are tentacle tips. Plain cloth and unmarked gate."
     },
     {
       "id": "legendary-21",
@@ -413,9 +413,9 @@
       "originalFinding": "Spiral-centered flame-ring crest on large left red banner.",
       "beforeSourceSha256": "340c8448cdbae56e6a824aa71794c0a5ad75c5c24c6707ee595b1a14dcb97f87",
       "beforeOutputSha256": "ea1fb2f4f869e794a8e15f5d46d63537dd709a149d0cdcabf22d941a732cbe08",
-      "sourceSha256": "edb1c867d24a85916b27dd8908d03c6481714fd00a24de36683450e3d1c24f27",
-      "outputSha256": "a7a410ac61de55e8f74451315488a0d2922eb1a2da5f86c22b832566d6077454",
-      "review": "Left red banner is plain textured cloth with no spiral remaining. Roc keeps two full wings, two separately planted feet, feather patterns, purple scarf and safe scenic margins."
+      "sourceSha256": "f7ec3388cc28ff22b1ae85cee84c3bd2bcbf46d1451de0abd7827703362d2be4",
+      "outputSha256": "0130b0128351c13b040db03123106d6cd8742450f979e7b27e60b98da38cab1d",
+      "review": "No designs on the hanging fabric or scarf. Open wing zigzags."
     },
     {
       "id": "legendary-22",
@@ -424,9 +424,9 @@
       "originalFinding": "Unmarked torii and stone lanterns; natural mane and tail flame curls are retained.",
       "beforeSourceSha256": "b47d300d0f95e3d8ec2a3fb1227a457018f074f45d8d8b32b9519d04fb79a7fd",
       "beforeOutputSha256": "ebca3e47dbea31267afb9327b86a57c8132c65a37fb31cf9352860a56df085f3",
-      "sourceSha256": "b47d300d0f95e3d8ec2a3fb1227a457018f074f45d8d8b32b9519d04fb79a7fd",
-      "outputSha256": "ebca3e47dbea31267afb9327b86a57c8132c65a37fb31cf9352860a56df085f3",
-      "review": "Unmarked torii and stone lanterns; natural mane and tail flame curls are retained."
+      "sourceSha256": "fd67c5632ed2ffed1ef8e6ade8a59e6515e87f7142aee1bd7d574d1f22ac363a",
+      "outputSha256": "0e1e07353540cc66a4bcfb65872d2d4eb95a7e68fff5fed41bb9af9c2a3957d5",
+      "review": "The cyan fork on the chest is the natural marking. The gate plaque has no text."
     },
     {
       "id": "legendary-23",
@@ -435,9 +435,9 @@
       "originalFinding": "Single spiral insignia on high hanging flag beside watchtower at upper right.",
       "beforeSourceSha256": "c015096226a3391589b9eb6b26d026b88951f022cbdf140c75fc26db98c84ecc",
       "beforeOutputSha256": "51e31b09781f419f0f48c33baf6f13bfdf0278ee186109185f7d03b39f573349",
-      "sourceSha256": "6e3029d35c46fd0e2cb288a4ba523b9f05cecedf6f6f75474ca2ef20ffb0d900",
-      "outputSha256": "ebeb765253fa0f44e671ae4c7402689a91b5ed3ce3ae9a5ab8e3dcdeb96fcc6e",
-      "review": "High hanging watchtower flag is completely blank. Sphinx retains two wings, four clear legs, one curled tail, face, hair and original mountain terrace lighting."
+      "sourceSha256": "1f7c32a60c8b65df56b9d95f3d9e3b38522094113cd6a1d8f617d5fc0efe64e8",
+      "outputSha256": "60d0d8c89da73da27963467dc7b965be41611557abe647776402a0fd1e660105",
+      "review": "No insignia on the mask, tower or tattered flag."
     },
     {
       "id": "legendary-24",
@@ -446,9 +446,9 @@
       "originalFinding": "Single-spiral crest inside pointed medallion on blue banner at upper left.",
       "beforeSourceSha256": "c8c9fccd119dbe9834c8c8ca2866918cf80e09b4a547486b323cb969d6382e13",
       "beforeOutputSha256": "eaec7ea7c3612e4682b4554daf0fbba44b3148abc81479d55827d614878f4ddc",
-      "sourceSha256": "d56e599197c77c37e9864875707b59190b1c2b193fdb0605cec825e1434a3dc1",
-      "outputSha256": "e8279feedf6dd732cc6c75e561ab0b0cb20e106cccd279cfadb34232dadff208",
-      "review": "Upper-left blue flag is blank with no spiral medallion remnants. Blue-white fur markings, four paws, single tail and night shrine reflections remain unchanged."
+      "sourceSha256": "6d8781f71a100f3f26ceade68ed27e36e281a796a08775cf74ad7115e0036593",
+      "outputSha256": "20cccb08fbace6a0977926fc9cfb1296a2e0065e3dd611f9bb7d7099947da119",
+      "review": "The open lightning markings and plain gate flag contain no crest."
     },
     {
       "id": "legendary-25",
@@ -457,9 +457,9 @@
       "originalFinding": "Three-comma crest on upper-left flag; unmarked torii and creature, no single village spiral.",
       "beforeSourceSha256": "dc70f31a0121f4ad1ba3ece82bb9a6ddded82e87738abbb482c05d7d711ea016",
       "beforeOutputSha256": "fd0b1ee1a9c13d5df4a263f34562ee093bc1761c5f7e32c128f02e5c15ede631",
-      "sourceSha256": "dc70f31a0121f4ad1ba3ece82bb9a6ddded82e87738abbb482c05d7d711ea016",
-      "outputSha256": "fd0b1ee1a9c13d5df4a263f34562ee093bc1761c5f7e32c128f02e5c15ede631",
-      "review": "Three-comma crest on upper-left flag; unmarked torii and creature, no single village spiral."
+      "sourceSha256": "c01a4c7d1d02d122a3bf945a06a5f3851e01a6d6e8f0eb904ed82178cb9d574b",
+      "outputSha256": "e1ec119c3f0011ef5dfc2f0805717569d20f1dac7596519febcd7b8c53e0a3da",
+      "review": "The two lanterns and chest segments have no symbol."
     },
     {
       "id": "legendary-26",
@@ -468,9 +468,9 @@
       "originalFinding": "Single spiral at center of gold pinwheel crest on upper-left blue flag.",
       "beforeSourceSha256": "b8b9204c79a34a4811ba4c070eb3ddf168ec4344c974bd504d2d4982cab4787e",
       "beforeOutputSha256": "5cf656dd13bd3b2d864fef070c949068e6d363f15d68e94afccde4a257cd0b8b",
-      "sourceSha256": "34294cdb7cf4293a211501fcdd099cd2d7f9a52bc99ddb1214c695651224b4d4",
-      "outputSha256": "5d3d28412e38731c1569ba1032a600dad2f96f325f432c68a80bba36c9822cb2",
-      "review": "Upper-left blue flag is completely plain, without the spiral-centered pinwheel. Four connected legs, gold mane/claws, single tail, lightning and moonlit rooftop detail remain intact."
+      "sourceSha256": "3eaf2148f020f274b8d6188e556c6dd4079dd22018464aa69707c21fe7bac723",
+      "outputSha256": "4a187cd10dbf8419cf6d3997b8a1ef3911099f4735089d65706b783b606c3c32",
+      "review": "Simple gold leg streaks and plain rooftop banner."
     },
     {
       "id": "legendary-27",
@@ -479,9 +479,9 @@
       "originalFinding": "Three-comma banner and skull-like plate ornament are unrelated and retained.",
       "beforeSourceSha256": "2c5c7ab5f0dbfec60b224cee5864eedf03f7fbe89d886455972dec6ee4bd5a8f",
       "beforeOutputSha256": "6498cc4212eeab609cb1634b05859beee4186e056301fb88a2e8cad5f2663da4",
-      "sourceSha256": "2c5c7ab5f0dbfec60b224cee5864eedf03f7fbe89d886455972dec6ee4bd5a8f",
-      "outputSha256": "6498cc4212eeab609cb1634b05859beee4186e056301fb88a2e8cad5f2663da4",
-      "review": "Three-comma banner and skull-like plate ornament are unrelated and retained."
+      "sourceSha256": "abd2aaecf9e0d250426c694aaf220b979c02ce8dc76edb147947406bb2ae1fdd",
+      "outputSha256": "14a8b8c64d6ec4c452e7fa5f9b01bc96fde4fe6053a1770803b3c464a7029108",
+      "review": "The plate has four rivets only. The hanging flag is blank."
     },
     {
       "id": "legendary-28",
@@ -490,9 +490,9 @@
       "originalFinding": "Plain scarf and bare forest torii; no village spiral motif.",
       "beforeSourceSha256": "96bb882cb4747cb6efdc1455b889d506bfcc2fd3db3a6879ae08043ed0f16ad3",
       "beforeOutputSha256": "8f2ffbcddeaf16f95732b6da7dc9f8d951fd5b58b139c23b114182052affdeba",
-      "sourceSha256": "96bb882cb4747cb6efdc1455b889d506bfcc2fd3db3a6879ae08043ed0f16ad3",
-      "outputSha256": "8f2ffbcddeaf16f95732b6da7dc9f8d951fd5b58b139c23b114182052affdeba",
-      "review": "Plain scarf and bare forest torii; no village spiral motif."
+      "sourceSha256": "bf8392d124c4baa86d9cf1083fa1b5ad1a074d7e0465defdff344e7958b1d99e",
+      "outputSha256": "bcb7cae3b1e03f688886736ec299c1eb1b3fc1cd0e17ad013578acb09c98ef4f",
+      "review": "Unmarked scarf, stone surfaces, gate and lantern."
     },
     {
       "id": "legendary-29",
@@ -501,9 +501,9 @@
       "originalFinding": "Single spiral in pointed stone relief at upper right and matching crests on blue banners.",
       "beforeSourceSha256": "d734acd9709d46b3ed2192e0942f100bdce1c65c61344e6156171df3df8c8b64",
       "beforeOutputSha256": "6d20f108a5871894b516cf2b623f101fc4250bde321d4282abb7ac28b310a90c",
-      "sourceSha256": "778d4772d92939550446a786b498df069eff52adecc2e8e760a33c609d30ed78",
-      "outputSha256": "0f7ef2bf71433b892f98da9206b40a40b2bce33691f665eb28b4a8b1302384eb",
-      "review": "Upper-right stone panel and both nearby blue banners are plain and free of spiral crests. Treant's leafy head, two arms, two legs, cloth wraps and fortress scene are preserved."
+      "sourceSha256": "2cf89a8433c11199c18a0aa8fb103580730e85908cca2b9eae929a7dcf15ddad",
+      "outputSha256": "8826f52b7f9d19142c09969aedb63ccb220d732f3f0d35fce0b7e5c5801ea123",
+      "review": "The sash, face ties and training flag have no emblems."
     },
     {
       "id": "mythic-0",
@@ -512,9 +512,9 @@
       "originalFinding": "Blank paper charms and unmarked torii; no village spiral emblem.",
       "beforeSourceSha256": "7668f82563cbe2d1277b48744850952b50750f3ee77243aedb137e6cc780e362",
       "beforeOutputSha256": "d1fd2fa66095ac6415e072802b28ac2fc8aeb636c5bc7e8e48426d233a358105",
-      "sourceSha256": "7668f82563cbe2d1277b48744850952b50750f3ee77243aedb137e6cc780e362",
-      "outputSha256": "d1fd2fa66095ac6415e072802b28ac2fc8aeb636c5bc7e8e48426d233a358105",
-      "review": "Blank paper charms and unmarked torii; no village spiral emblem."
+      "sourceSha256": "c551a2c35fe9a4fc7910e2f52f91b494d06ce2d27b6ef8c3672cc8d729ad327a",
+      "outputSha256": "67a3c2c4df9d18b9a6dd7b1cec29ad9475a22f893ed16b9d1b78fe41ccfeee1c",
+      "review": "Blue crescents match the coat markings. Floating paper and the gates are blank."
     },
     {
       "id": "mythic-1",
@@ -523,9 +523,9 @@
       "originalFinding": "Storm shrine with plain torii, lanterns and natural dragon coloration; no village spiral.",
       "beforeSourceSha256": "9bc913f9a7784db26d791ccf622d7c9a8c5d1ae0e33ae1a1d23fd2e8fda64012",
       "beforeOutputSha256": "5cb6d0f6731a8757b01da8b908cdd497adf332d5531846ae64e04e74e5d4d7b4",
-      "sourceSha256": "9bc913f9a7784db26d791ccf622d7c9a8c5d1ae0e33ae1a1d23fd2e8fda64012",
-      "outputSha256": "5cb6d0f6731a8757b01da8b908cdd497adf332d5531846ae64e04e74e5d4d7b4",
-      "review": "Storm shrine with plain torii, lanterns and natural dragon coloration; no village spiral."
+      "sourceSha256": "718014efdeef8f3557f5ee61108aa1dc1b7f711e13d4ebcd4c975491b693b0f4",
+      "outputSha256": "de04bf756801673184c1fc3cc7e1374be88cc7d83c9170f8ea9d40dccb6695d5",
+      "review": "The two blue chest bars are model markings. Lanterns and gate are clear of emblems."
     },
     {
       "id": "mythic-2",
@@ -534,9 +534,9 @@
       "originalFinding": "Unmarked waterfall shrine and ice body facets; no village spiral motif.",
       "beforeSourceSha256": "eb113bab3a12e7e41ae03750546d60a80953e00eb30a7ef10f220c05d072f574",
       "beforeOutputSha256": "b7368d0483fb116a0f0b1430a3020df72890c84d5b308d8ee70b0cf0a66dc332",
-      "sourceSha256": "eb113bab3a12e7e41ae03750546d60a80953e00eb30a7ef10f220c05d072f574",
-      "outputSha256": "b7368d0483fb116a0f0b1430a3020df72890c84d5b308d8ee70b0cf0a66dc332",
-      "review": "Unmarked waterfall shrine and ice body facets; no village spiral motif."
+      "sourceSha256": "8bbc32cd2670c70e5d6848995bca70882c60b60a0eaf98e85f45522050e1a98b",
+      "outputSha256": "49be675c925460bc171f75af530e57ed08fee1b40297f269cd9aa943f27aa9c1",
+      "review": "The angular ice and stone surfaces carry no crest or text."
     },
     {
       "id": "mythic-3",
@@ -545,9 +545,9 @@
       "originalFinding": "Exact spiral-leaf crest on large upper-left blue banner.",
       "beforeSourceSha256": "91d6f6e8d44fe4905a9bfc3c6097a1b2ebab45f5978ac189741a17164c79ea83",
       "beforeOutputSha256": "d9b9a9385054c1568e605daee270a73dee47e35d6bbb02b8f46e530d144f2c65",
-      "sourceSha256": "0a8f6d5832c1a98b8fcf7c03a512c633c8d890c61c1afeda46b99882dd037c07",
-      "outputSha256": "dd797467d857dddb5b3b205a3606525a996837c84fbe3557c015d03422419b59",
-      "review": "Large upper-left blue flag is plain with no spiral-leaf remnant. Stag's four legs, branched flame antlers, single tail, scarf and courtyard lighting remain coherent."
+      "sourceSha256": "7c3ee64195d731cd08aad9cf86bf8dc6bdf250817875e4f71a0b693622de291c",
+      "outputSha256": "5f35fcefd543446172f6695f656fd5a7025ca83df70e2812584c9e1dea91f095",
+      "review": "Blue cowl and white cloth banner have no insignia or lettering."
     },
     {
       "id": "mythic-4",
@@ -556,9 +556,9 @@
       "originalFinding": "Spiral-centered sealing emblems on red side banners and the central gate; remove single-spiral insignias without changing red cracks or the hound's natural markings.",
       "beforeSourceSha256": "6aae44cde9b385b93ec9faf4f188db543b6f0e4e1ecdbaeee7d449c33a7541db",
       "beforeOutputSha256": "db07d3220a3149f3ac2e2a1d5451b233a5292d6303efe7ca976fc67cd832ba93",
-      "sourceSha256": "ea82843b62f007a79082a34935a9426b44d46c9eadeb1d699c6c2f7460b5d15a",
-      "outputSha256": "9f095a1e8922d46750b8e0c477992353123c39d69ada4b5e24ec4e0e15912d5b",
-      "review": "Visually checked full native output: side banners and gate are unmarked; hound horns, natural red markings, four legs and single tail retained."
+      "sourceSha256": "b5afb2e33604cc3a8c458f7a9ba0ee32c87e2273dc1ffb82e2639ca7d1e3eb8f",
+      "outputSha256": "734326ef9e5f551291f2e0a3f141c7181882dca7aa977be64c76064cfd0a0ca4",
+      "review": "Red coat accents match the model and both hanging banners are plain."
     },
     {
       "id": "mythic-5",
@@ -567,9 +567,9 @@
       "originalFinding": "Single-spiral flame-shaped crest on large left red banner; remove matching spiral lantern print if present.",
       "beforeSourceSha256": "fb3646bf45ab848e02503fe646f4d7b2f8b6670fce3102f5bd49383ee1c3d87a",
       "beforeOutputSha256": "536cfb9b02625d2b3c49158bbef732d4f5837bb67c4d3a314052dd0d5669482a",
-      "sourceSha256": "02f7f59edf918b3a41a121c1cf9af050d40481e6267c433942d92ca57c432294",
-      "outputSha256": "4acd6a75fa7108950633d156d689f49a55b5ba8c1fb7b227b48afddfd93e7b98",
-      "review": "Left red banner and nearby lantern are unmarked. Bird retains two legs, folded wings, single tail fan, orange feather detail and sunset watchtower composition."
+      "sourceSha256": "574d4258c27246c4881c33f9fb6485ee471d042bf484bb5a0d4096b48847d0e0",
+      "outputSha256": "077e7362d225012c8387dd4e0049a7d265b5adaeb747ba3af04540b0561f0695",
+      "review": "The pale banner, wood posts and lantern panels are free of crests."
     },
     {
       "id": "mythic-6",
@@ -578,9 +578,9 @@
       "originalFinding": "Plain garden lanterns and bridge, no single village spiral on creature or environment.",
       "beforeSourceSha256": "a8205c5b64c10e87acfbf7407b8113e90d12287e8f71d26528d0a8085fd61e6a",
       "beforeOutputSha256": "858bc5cb1ea6ad1f8b2a85d2d7f556257d82950cc93ca84c28d87293d44febe8",
-      "sourceSha256": "a8205c5b64c10e87acfbf7407b8113e90d12287e8f71d26528d0a8085fd61e6a",
-      "outputSha256": "858bc5cb1ea6ad1f8b2a85d2d7f556257d82950cc93ca84c28d87293d44febe8",
-      "review": "Plain garden lanterns and bridge, no single village spiral on creature or environment."
+      "sourceSha256": "d7a77abd58c6790fdc39c2689d7527c9a49ce77f04d953dfe1f392fff53d9533",
+      "outputSha256": "3cb4ca4f5a08697f13260fa9cbe36ddd7a31fe0549f2863b03bc436a8e4dd5b7",
+      "review": "The white belly plates are plain and the bridge has no inscriptions."
     },
     {
       "id": "mythic-7",
@@ -589,9 +589,9 @@
       "originalFinding": "Single-spiral prints on both foreground lanterns and central blue banner.",
       "beforeSourceSha256": "ef4c4c4c1160b13544722b6850a849b831487ee46671109d8b90807bacfaaffb",
       "beforeOutputSha256": "672bda251928851eccd7bd1f6a556dce41f6c94f73a76ea57bad79f8d2140e9d",
-      "sourceSha256": "424fba8598242d410ddddefd736a8859c59e41e679a973752970190bd6e444b6",
-      "outputSha256": "1f88c2d8900705616104556a631127919d203f8b1810dc53c4051816f850e9ca",
-      "review": "Visually checked full native output: lantern paper and central gate banner are blank; duck shell, bandana, two wings and two webbed feet retained."
+      "sourceSha256": "a5270433ffdaad6798bc7663c9f8a3a6cebd283272e128853adf3c72f9a61024",
+      "outputSha256": "60894f7544f430a241f382cebe20999b1a524378996a408abfed7d188b942249",
+      "review": "The head wrap remains solid blue and the gate curtains are blank."
     },
     {
       "id": "mythic-8",
@@ -600,9 +600,9 @@
       "originalFinding": "Three-comma banner crest, plain crown plate and scarf; no village spiral motif.",
       "beforeSourceSha256": "127c12eb2c6ba0b23bdf1e0ac3e76606c08ffb4ebe6db61534432cd624fc7f8c",
       "beforeOutputSha256": "ed8b5b42d6db0f63c818fe610272af1283d063d39ca1facad9daa7612714ef9a",
-      "sourceSha256": "127c12eb2c6ba0b23bdf1e0ac3e76606c08ffb4ebe6db61534432cd624fc7f8c",
-      "outputSha256": "ed8b5b42d6db0f63c818fe610272af1283d063d39ca1facad9daa7612714ef9a",
-      "review": "Three-comma banner crest, plain crown plate and scarf; no village spiral motif."
+      "sourceSha256": "4c31073690169c8525fc576ca719aa052f5e14d7fd36a9b418f4ae5a1b9c318c",
+      "outputSha256": "cdf7088aaf5cae4408ed66ea2000865e8bc3b9a399cc33114be67be8f79d6194",
+      "review": "The gold circlet has a plain silver panel and no banner hangs on the roof."
     },
     {
       "id": "mythic-9",
@@ -611,9 +611,9 @@
       "originalFinding": "Three-comma banner crest, natural bark patterns and plain cloth; no single village spiral.",
       "beforeSourceSha256": "2d1450fa2bfbdcbf89d48f8aef37de8dbdabe07fe618a2a53b7c7ed3a55bfa7b",
       "beforeOutputSha256": "c229ccffd49b4c720f4d6efd013c81204a27b552a221a90a81687a60c5bc7fb2",
-      "sourceSha256": "2d1450fa2bfbdcbf89d48f8aef37de8dbdabe07fe618a2a53b7c7ed3a55bfa7b",
-      "outputSha256": "c229ccffd49b4c720f4d6efd013c81204a27b552a221a90a81687a60c5bc7fb2",
-      "review": "Three-comma banner crest, natural bark patterns and plain cloth; no single village spiral."
+      "sourceSha256": "8081c1a11e02327ad410dc1badf7d65bc2b03a9b8fc5c46f66caad4e675dbd7f",
+      "outputSha256": "f47e06de299ea23d1155d3516d9370cfacc48c35f9e2b579c0bb0eba0abdcd16",
+      "review": "The stairway and tree bark show natural texture without insignia."
     },
     {
       "id": "mythic-10",
@@ -622,9 +622,9 @@
       "originalFinding": "Full master inspection shows gold feather ornament curls are natural character markings; distant banners use small stacked geometric shapes without village leaf spirals.",
       "beforeSourceSha256": "b6ea51855baf7ec4bd0bb6a3e9f737524b400211c79a17202ea5f5bf136c1799",
       "beforeOutputSha256": "a4575ecaa6a7981edf1a91f4744706270bba56e112d1a18d5d946cbab81c3123",
-      "sourceSha256": "b6ea51855baf7ec4bd0bb6a3e9f737524b400211c79a17202ea5f5bf136c1799",
-      "outputSha256": "a4575ecaa6a7981edf1a91f4744706270bba56e112d1a18d5d946cbab81c3123",
-      "review": "Full master inspection shows gold feather ornament curls are natural character markings; distant banners use small stacked geometric shapes without village leaf spirals."
+      "sourceSha256": "ae151de3bdccebd1c183284206c8d070c5f8c668150202fc2750a38c2f9cecbb",
+      "outputSha256": "e8f804f351f604d0c851cd2ae34df39c25a27bcc799c4b6315d51bcaa3ad99d4",
+      "review": "The wing has gold flecks along the edge with no spiral emblem or lettering."
     },
     {
       "id": "mythic-11",
@@ -633,9 +633,9 @@
       "originalFinding": "Natural silver scale scrollwork is not a village emblem; shrine and lanterns are unmarked.",
       "beforeSourceSha256": "eef8e208d1ae1eeaa3b665563d5c4bbc9d77602ae556721f736ec43e5aa195d7",
       "beforeOutputSha256": "9c037bb0066571b49a0245b8debc3caf39fb66985e9b41e371b379ec1f82492b",
-      "sourceSha256": "eef8e208d1ae1eeaa3b665563d5c4bbc9d77602ae556721f736ec43e5aa195d7",
-      "outputSha256": "9c037bb0066571b49a0245b8debc3caf39fb66985e9b41e371b379ec1f82492b",
-      "review": "Natural silver scale scrollwork is not a village emblem; shrine and lanterns are unmarked."
+      "sourceSha256": "da3b35acac8de8bb5b8845f88f47db7fb186e3e6ed5cf3acd1b68382cf30137d",
+      "outputSha256": "7f24b1d0bddc538d5dab356d0aea9db273d9bd505c7d9c162668dc707a07ae73",
+      "review": "The white crescent horns are part of the head. All stone lanterns are plain."
     },
     {
       "id": "mythic-12",
@@ -644,9 +644,9 @@
       "originalFinding": "Three-comma banner crest and geometric lantern decoration, no single village spiral.",
       "beforeSourceSha256": "6b017cdb56078e442748ac37833ba7b9e31a872ec019c76316c865177a22f1b1",
       "beforeOutputSha256": "dd2b533a914d988231fa05b3206873e62e968392a5c4dfee5e0d3dd0ee653f50",
-      "sourceSha256": "6b017cdb56078e442748ac37833ba7b9e31a872ec019c76316c865177a22f1b1",
-      "outputSha256": "dd2b533a914d988231fa05b3206873e62e968392a5c4dfee5e0d3dd0ee653f50",
-      "review": "Three-comma banner crest and geometric lantern decoration, no single village spiral."
+      "sourceSha256": "9553844b4d1764d4d75f6ef32c2e007bb45fceb065f91ffb32132b210730dda8",
+      "outputSha256": "ae7da71691e744beb742198d3427b337dd896dabfedabf0501eaca628e9146cd",
+      "review": "Silver tack has plain metal faces and gems. No flags are present."
     },
     {
       "id": "mythic-13",
@@ -655,9 +655,9 @@
       "originalFinding": "Three-comma purple banner crest; natural lightning and mane curls are retained.",
       "beforeSourceSha256": "00d9adfa71edac39af5e2f4036ceacb81ca2a1f0998d70f0d2e6d6fa0d42f0f8",
       "beforeOutputSha256": "5e08c77e6486b43525f4d096c7c755a6a642eafeb5b066ee4c52159bb3a4c5b1",
-      "sourceSha256": "00d9adfa71edac39af5e2f4036ceacb81ca2a1f0998d70f0d2e6d6fa0d42f0f8",
-      "outputSha256": "5e08c77e6486b43525f4d096c7c755a6a642eafeb5b066ee4c52159bb3a4c5b1",
-      "review": "Three-comma purple banner crest; natural lightning and mane curls are retained."
+      "sourceSha256": "2c21fa7ece4ef4f2e4f718bfdaa17eb92129de9e98eae01d909782a48d0aabdb",
+      "outputSha256": "cafc1ab5f44b9f513ec8124325a83fd643e626274b3c04af4398ad306c6532c9",
+      "review": "The lattice coat and gold fittings follow the model. No village crest appears."
     },
     {
       "id": "mythic-14",
@@ -666,9 +666,9 @@
       "originalFinding": "Three-comma crests on gold banners; concentric armor rings do not form village spirals.",
       "beforeSourceSha256": "e5398297cf6d4dd174b37be08ecb5cd6e863c56a4633b0eb5c71031e999c8b47",
       "beforeOutputSha256": "07e23716490272855c704025135387f29805286e4591ffeb06ee7b6d3b4a8d86",
-      "sourceSha256": "e5398297cf6d4dd174b37be08ecb5cd6e863c56a4633b0eb5c71031e999c8b47",
-      "outputSha256": "07e23716490272855c704025135387f29805286e4591ffeb06ee7b6d3b4a8d86",
-      "review": "Three-comma crests on gold banners; concentric armor rings do not form village spirals."
+      "sourceSha256": "696fecd754dfa85e1b5d7a929876b8124298dc84930d36590a2e058a9a892dae",
+      "outputSha256": "53960f1c08d601f4dd6d20ba4838988795fbb8348c7b0ea1811c62e5a1488354",
+      "review": "Gold veins follow cracks in the stone. No badges or banners appear."
     },
     {
       "id": "mythic-15",
@@ -677,9 +677,9 @@
       "originalFinding": "Three-comma gold banner crest and original solar body markings, no single village spiral.",
       "beforeSourceSha256": "3b57881dd4e30b5cd9a3c395c018ca8af930830d8d1753e924e89b301f185279",
       "beforeOutputSha256": "690ca07479689069fc904c1e87c8425dd99631bc6f76121048e0c5c39d327642",
-      "sourceSha256": "3b57881dd4e30b5cd9a3c395c018ca8af930830d8d1753e924e89b301f185279",
-      "outputSha256": "690ca07479689069fc904c1e87c8425dd99631bc6f76121048e0c5c39d327642",
-      "review": "Three-comma gold banner crest and original solar body markings, no single village spiral."
+      "sourceSha256": "e23952086228e836aa5d3689c315bd2621166b79737090c37bc50b834dcf6bf2",
+      "outputSha256": "5214b567d448a9821006abf7d80a219aef78bdae9d2d700635b6bfdd24e0b4bf",
+      "review": "The small star matches the chest detail. The railing and buildings have no banners."
     },
     {
       "id": "rare-0",
@@ -688,9 +688,9 @@
       "originalFinding": "Full master inspection of distant gate banner shows small stacked decorative shapes, without a single-spiral village insignia.",
       "beforeSourceSha256": "2df4d3c5b8735ac30bde76b342b96c6a920242ec4e8c3aeaadd827be41fb40ee",
       "beforeOutputSha256": "2d4fa047a730c896a37e91b8b1259a52a7d332c3bb0c6f2b8362840b1f4893b9",
-      "sourceSha256": "2df4d3c5b8735ac30bde76b342b96c6a920242ec4e8c3aeaadd827be41fb40ee",
-      "outputSha256": "2d4fa047a730c896a37e91b8b1259a52a7d332c3bb0c6f2b8362840b1f4893b9",
-      "review": "Full master inspection of distant gate banner shows small stacked decorative shapes, without a single-spiral village insignia."
+      "sourceSha256": "f427d183e3ba97ebfdfd0e21e709b3da2a4549158a55b844a0c16026025aed3f",
+      "outputSha256": "50726652728a25b5378e697e1373da9225ef3b2b8b296966cc35a9b8cbf06e31",
+      "review": "The dark headband and neckerchief have no marks or symbols."
     },
     {
       "id": "rare-1",
@@ -699,9 +699,9 @@
       "originalFinding": "Unmarked waterfall torii, plain blue wraps and sword; no single village spiral.",
       "beforeSourceSha256": "973e7cb0aaa89b7be4ebfa03d2a2516e4cdf3ed38c70eb4a7fb2dbc2ca19fd40",
       "beforeOutputSha256": "2f3230777b89a234e7675e6cbf0d2686c1e7627093e094a2a3a3d2de5ebf54fc",
-      "sourceSha256": "973e7cb0aaa89b7be4ebfa03d2a2516e4cdf3ed38c70eb4a7fb2dbc2ca19fd40",
-      "outputSha256": "2f3230777b89a234e7675e6cbf0d2686c1e7627093e094a2a3a3d2de5ebf54fc",
-      "review": "Unmarked waterfall torii, plain blue wraps and sword; no single village spiral."
+      "sourceSha256": "74c8ee7f1351b83bc7693a907d2511328127bbd9973d1f04a7f8d440a012d231",
+      "outputSha256": "a54c1ac108d44c83830df5b6725f09ae21276ca028f36bed7ae884047db6c56f",
+      "review": "The blue ties, wrist wraps and gold fittings are free of marks."
     },
     {
       "id": "rare-2",
@@ -710,9 +710,9 @@
       "originalFinding": "Three-comma crest on upper-right blue banner and plain wraps; no village spiral motif.",
       "beforeSourceSha256": "cf98edaea453e0b253958c6eae91c8bfcd71731fb74002d49a5828ccecd03aa1",
       "beforeOutputSha256": "123dde136d105f754b6909c0da5b8a8023ac72a8b9131f41f6ced8ffa0d4219b",
-      "sourceSha256": "cf98edaea453e0b253958c6eae91c8bfcd71731fb74002d49a5828ccecd03aa1",
-      "outputSha256": "123dde136d105f754b6909c0da5b8a8023ac72a8b9131f41f6ced8ffa0d4219b",
-      "review": "Three-comma crest on upper-right blue banner and plain wraps; no village spiral motif."
+      "sourceSha256": "9906dd7a47254187f2cb4150135c28b9dc5ff42d1e3f60187e5e784022e02dd4",
+      "outputSha256": "3ba75005d8602f9ebcae570eb54b1a076bacebb8ae27a7242390e6bdeab49eb4",
+      "review": "Plain headband, red scarf and bamboo clearing show no crest."
     },
     {
       "id": "rare-3",
@@ -721,9 +721,9 @@
       "originalFinding": "Skull-like forehead plate ornament and bare torii; no village spiral.",
       "beforeSourceSha256": "ca14d4265805cd45bc85365329fd667ed5ffa0e14e12893c6468631e063efc54",
       "beforeOutputSha256": "886d296ce31dc4a7270dc16ac48b0aa2db2c3e1221be9df02a692589bc035687",
-      "sourceSha256": "aa090b89cba1066221752fc587aad2dbbf97d698e18f5a9a89249068f0081b06",
-      "outputSha256": "46dd9b0d4ee8c55e050f7cc4fb556660595e3ea945c95ad9e79276d5287cf49a",
-      "review": "Full-size scene inspected: silver headplate is entirely blank, cloth wrap and tie ends are plain, and shrine lantern, torii, stone ledge and background surfaces carry no village spiral or substitute crest. Natural breast spots remain character markings.",
+      "sourceSha256": "28c0ff66942f7e29b75517adbf4790f852beb48b12e8f7595961904d661c3be6",
+      "outputSha256": "dd09945330cccaef05bf10b8daece02740c79361c6ba41bc6911cab4ad3c1acb",
+      "review": "The silver panel shows only highlights and rivets. The gate is clear.",
       "subsequentRemake": {
         "reason": "User-requested remake: replace swollen humanoid thighs and separate lower wing-like feather pad with compact coherent falcon anatomy, exactly two natural taloned legs and two folded wings; clean blank headplate.",
         "reviewedAt": "2026-10-15T23:53:15.076Z"
@@ -736,9 +736,9 @@
       "originalFinding": "Blank metal plate and unmarked waterfall shrine; no single village spiral.",
       "beforeSourceSha256": "d91170fcd834ccffd31d4384cbecce6c02772b536460b6063c4092a501ba3c57",
       "beforeOutputSha256": "4438032c3331a93e677b7a7c3c2c12505700006eefddfab259e42701778fe33d",
-      "sourceSha256": "d91170fcd834ccffd31d4384cbecce6c02772b536460b6063c4092a501ba3c57",
-      "outputSha256": "4438032c3331a93e677b7a7c3c2c12505700006eefddfab259e42701778fe33d",
-      "review": "Blank metal plate and unmarked waterfall shrine; no single village spiral."
+      "sourceSha256": "f738599b3639ed2c833efdbdc4306e9d151b12f75b00130cdd85f3eabbd52800",
+      "outputSha256": "1dca94548aa066c79e42415f041589af6073c0ddeee83f93193a7ffc23592795",
+      "review": "Metal brow plate has four rivets and the blue wraps are plain."
     },
     {
       "id": "rare-5",
@@ -747,9 +747,9 @@
       "originalFinding": "Three-comma banner crest and plain block-like band accent; no village spiral.",
       "beforeSourceSha256": "2953e9464af90465e0bde83ee4020c31a1350565b6dc5d7ebb82b86e066b5fda",
       "beforeOutputSha256": "d6e8f734eb2cba4128229450ea1543cf0728ba5bb8d25b76d872d58278844676",
-      "sourceSha256": "2953e9464af90465e0bde83ee4020c31a1350565b6dc5d7ebb82b86e066b5fda",
-      "outputSha256": "d6e8f734eb2cba4128229450ea1543cf0728ba5bb8d25b76d872d58278844676",
-      "review": "Three-comma banner crest and plain block-like band accent; no village spiral."
+      "sourceSha256": "df98f95133d597cd9ae0068b0a69f78dad2978e4f0cb9289230d9cf48e227a4d",
+      "outputSha256": "c9e4bafb404eb631fe17205f5a8c65a2d33132a05d9b6bd69882915cea47b7e3",
+      "review": "The grey band and red scarf are unmarked. Green spots follow the skin."
     },
     {
       "id": "rare-6",
@@ -758,9 +758,9 @@
       "originalFinding": "Unmarked forest torii and plain head wrap; natural scale pattern retained.",
       "beforeSourceSha256": "e53f74c676caabac0daafeb189f34507cd05af500bb41d02ea4cf8f8d9be35c9",
       "beforeOutputSha256": "135e24941b39aa47ed5b04ab22506a6199a44327961cb93bf800dcf836e9b20f",
-      "sourceSha256": "e53f74c676caabac0daafeb189f34507cd05af500bb41d02ea4cf8f8d9be35c9",
-      "outputSha256": "135e24941b39aa47ed5b04ab22506a6199a44327961cb93bf800dcf836e9b20f",
-      "review": "Unmarked forest torii and plain head wrap; natural scale pattern retained."
+      "sourceSha256": "5f274fd339a486cda7b32e65215442f2a9929b64b4d97e3af0b27f3157eafdd8",
+      "outputSha256": "834a85af395155f51507915849061173f8faca141bcb17d478bdd5c25ed154d6",
+      "review": "The dark brow wrap and stone gate carry no lettering or emblem."
     },
     {
       "id": "rare-7",
@@ -769,9 +769,9 @@
       "originalFinding": "Spiral/flame carving around right wooden support post. Preserve the unrelated three-comma banner crest above.",
       "beforeSourceSha256": "62ef035a33b011b51355de8f160e2e646e2364c3ef125f2ed1d2fe49f851e301",
       "beforeOutputSha256": "948d2532b2e0a0782de0981f6dd639a271f384eae5b88b939ea9bfec091221f8",
-      "sourceSha256": "3a878542754eec1290fee5ed60f716bffcf6940920dc92418cd5de0aa693fa43",
-      "outputSha256": "66bc511ffd2cea87be05384f1527608e1132d2584b43a9812510eee0f9a4ea50",
-      "review": "Visually checked full native output: right timber carving is removed; unrelated three-comma flag remains, with raven silhouette, feathers and talons intact."
+      "sourceSha256": "2378e66653e197afe7865ebae60944077d33896d77d503b2126bfbdd57812361",
+      "outputSha256": "0ca6348f46ed912433112cef88577ef987983607b5b69edcd7243a2cd5f1f1d1",
+      "review": "The navy band is plain and the wooden eaves have no flag."
     },
     {
       "id": "rare-8",
@@ -780,9 +780,9 @@
       "originalFinding": "Small spiral-like village mark on metal forehead plate; make this plate blank without changing the toad or gear.",
       "beforeSourceSha256": "644f9dbfa44e0f539031b7cb414cab8036334920a36a57a1909b5a1f3d537c88",
       "beforeOutputSha256": "f9445912ee7884b1fb99aea8c230e314a3789e1d746a8c2543daa6519c2f6407",
-      "sourceSha256": "a27ec11431346e476b3fc40ed9e93b05938d8e8768a2c943bf35c0239363e009",
-      "outputSha256": "7265855427c376ada74fe5f628ea94c7002144f3ae83764a9469b9ad021f485a",
-      "review": "Visually checked full native output: headplate is plain silver, no residual spiral; toad spots, clothing, sword and clear four-limb anatomy preserved."
+      "sourceSha256": "e045655da0e89c2e5a2c21732f25daf0a358da291386e855809b4f16c8eebcf7",
+      "outputSha256": "34833056e2db361a48a576729d91b963ef1d6b04d0ad10d21ee910b8f1ce3b2e",
+      "review": "The silver brow plate has only rivets and the belt has a simple round buckle."
     },
     {
       "id": "rare-9",
@@ -791,9 +791,9 @@
       "originalFinding": "Plain band plate and bare woodland torii, no village spiral.",
       "beforeSourceSha256": "fa79dd6908df7879428430653af1abad87fff0d2f29643330cdda374e4f24687",
       "beforeOutputSha256": "707d9a50fedae22d5f4262c07ff879bb95c9dc142f8d881f4341a53e089a73b2",
-      "sourceSha256": "fa79dd6908df7879428430653af1abad87fff0d2f29643330cdda374e4f24687",
-      "outputSha256": "707d9a50fedae22d5f4262c07ff879bb95c9dc142f8d881f4341a53e089a73b2",
-      "review": "Plain band plate and bare woodland torii, no village spiral."
+      "sourceSha256": "0846cddb4239d31b037915226ab1350d7ab9fe7b74cddbee8b4921eeef91e535",
+      "outputSha256": "4cd7041aeaacb54b2239349d5f78cd3d814a083d5d0047739a9e3576c09010fc",
+      "review": "The blue plate, buckle and scarf show no lettering or crest."
     },
     {
       "id": "rare-10",
@@ -802,9 +802,9 @@
       "originalFinding": "Mountain silhouette in circular banner crest is unrelated; no village spiral.",
       "beforeSourceSha256": "a79258cd933d0bf6e266ba64bff2e5181441fd662dbb397fff1ac69ccd516dea",
       "beforeOutputSha256": "fdb793ecf3783bf50b0e2b0ad9219f366a9428f2a92856045c8424e3fb3cec27",
-      "sourceSha256": "a79258cd933d0bf6e266ba64bff2e5181441fd662dbb397fff1ac69ccd516dea",
-      "outputSha256": "fdb793ecf3783bf50b0e2b0ad9219f366a9428f2a92856045c8424e3fb3cec27",
-      "review": "Mountain silhouette in circular banner crest is unrelated; no village spiral."
+      "sourceSha256": "08c732562e86ce99429c2e6e7aa1c7913b727ac89d7ca1ffa76dc0e34934e6ab",
+      "outputSha256": "03f0ad276d51f86a4420c9bad89c3deb5dfc5486efeff18ca8c8016d8f735440",
+      "review": "The dark scarf and headband are plain with no flag on the balcony."
     },
     {
       "id": "rare-11",
@@ -813,9 +813,9 @@
       "originalFinding": "Right banner carries a multi-part circular creature/wheel crest without a single inward spiral.",
       "beforeSourceSha256": "240a3a1ffc444079437ebc95091871bc2d0bfbec7d12efbbd723623c74768421",
       "beforeOutputSha256": "9061bc89ee6d0025b0b3516746d0e2a8af0442f65de897392615383a772625e6",
-      "sourceSha256": "240a3a1ffc444079437ebc95091871bc2d0bfbec7d12efbbd723623c74768421",
-      "outputSha256": "9061bc89ee6d0025b0b3516746d0e2a8af0442f65de897392615383a772625e6",
-      "review": "Right banner carries a multi-part circular creature/wheel crest without a single inward spiral."
+      "sourceSha256": "fa6883d2291be1a580f148394594e011e084da45b2df7c2b487c65534932fd67",
+      "outputSha256": "081eb4f30463604eef1b6f45f22f8de79de5ee37dc0a16894aa0ca520c1b1143",
+      "review": "Blue scales and courtyard wall are free of seals or writing."
     },
     {
       "id": "rare-12",
@@ -824,9 +824,9 @@
       "originalFinding": "Three-comma gate-banner crests, unmarked wraps; natural curled tail retained.",
       "beforeSourceSha256": "ad44d651f17b82729e8e589021beda01a8878747386e91696b1641ae43efc3fe",
       "beforeOutputSha256": "6b8d0d11954109c015723075299b9f7657e481a08a073b814206b194c3d35947",
-      "sourceSha256": "ad44d651f17b82729e8e589021beda01a8878747386e91696b1641ae43efc3fe",
-      "outputSha256": "6b8d0d11954109c015723075299b9f7657e481a08a073b814206b194c3d35947",
-      "review": "Three-comma gate-banner crests, unmarked wraps; natural curled tail retained."
+      "sourceSha256": "8338ff6445e917f4b5e564d0a211ab2515ef113a6d0439ff169cb1bd0c8e1d4d",
+      "outputSha256": "5922c2f4774800e6bb8324bbd77c7adbe9874e2e19d4d4edfa0ea5a9f470eda2",
+      "review": "The spots match the front legs and the blue scarf has no crest."
     },
     {
       "id": "rare-13",
@@ -835,9 +835,9 @@
       "originalFinding": "Three-comma watchtower flag; beetle shell and rooftop surfaces unmarked.",
       "beforeSourceSha256": "047d1fdc919d9c91cfe29ad238987b54592ac556b09fb3c1a541ae99b52c2372",
       "beforeOutputSha256": "6689061b12639ba854700938f221bd6eb42c8d2eaa9f91ab038e85b0f2875cd0",
-      "sourceSha256": "047d1fdc919d9c91cfe29ad238987b54592ac556b09fb3c1a541ae99b52c2372",
-      "outputSha256": "6689061b12639ba854700938f221bd6eb42c8d2eaa9f91ab038e85b0f2875cd0",
-      "review": "Three-comma watchtower flag; beetle shell and rooftop surfaces unmarked."
+      "sourceSha256": "9212f9996a98e66bb5065e5499ac531d7c78d912ee2ccb8eb7a7552e47bc90fc",
+      "outputSha256": "9a0d467659c2fbc62dd77b1a894ecc78f4549d6e142bec21978537daaad1c2a8",
+      "review": "The scarlet edge is continuous and there are no marked banners."
     },
     {
       "id": "rare-14",
@@ -846,9 +846,9 @@
       "originalFinding": "Right banner has multi-lobed pinwheel crest rather than single spiral; bird markings are natural.",
       "beforeSourceSha256": "23fd01bea8c6995dad307c82d9f0091c8bc6127813933b7b4c70d9b050390c6c",
       "beforeOutputSha256": "4534757ff7c496082293f3e353d9d999df3a082818e442ea449f0cd89f4fab3d",
-      "sourceSha256": "23fd01bea8c6995dad307c82d9f0091c8bc6127813933b7b4c70d9b050390c6c",
-      "outputSha256": "4534757ff7c496082293f3e353d9d999df3a082818e442ea449f0cd89f4fab3d",
-      "review": "Right banner has multi-lobed pinwheel crest rather than single spiral; bird markings are natural."
+      "sourceSha256": "57e2f78e01fa49af5729b74202041521ab277809afbb262948816af18cf6d2de",
+      "outputSha256": "e1016af86ea5346ac89c12065375d75aa22956b4cfebe721346e21594e7b997c",
+      "review": "The scarf is unmarked and the lookout terrace is clear of flags."
     },
     {
       "id": "rare-15",
@@ -857,9 +857,9 @@
       "originalFinding": "Full master inspection confirms red banners use geometric multi-part diamond wheels, without a single village spiral.",
       "beforeSourceSha256": "4ba4cc962ad0941f61749bb3f545831d5f46894ed4e734987c1ea818861cb6fa",
       "beforeOutputSha256": "ba6dbb28e16e142387b7da4e5655e8d8c47ee321033f85049bccf9e3d97de331",
-      "sourceSha256": "4ba4cc962ad0941f61749bb3f545831d5f46894ed4e734987c1ea818861cb6fa",
-      "outputSha256": "ba6dbb28e16e142387b7da4e5655e8d8c47ee321033f85049bccf9e3d97de331",
-      "review": "Full master inspection confirms red banners use geometric multi-part diamond wheels, without a single village spiral."
+      "sourceSha256": "cb0e6854b6a100b3fc7c1bff7663d896646f6b61b2daab4db55725cde7bb4715",
+      "outputSha256": "cbe85170e3ddb65664f2104d0c460f0cd6f8ea4846c9e5b16512f82fac2c0c7f",
+      "review": "Charcoal mask and wraps are plain against the unmarked gate."
     },
     {
       "id": "rare-16",
@@ -868,9 +868,9 @@
       "originalFinding": "Three-comma crest on left flag, unmarked wraps and natural antlers; no village spiral.",
       "beforeSourceSha256": "7172f7f82cd4c5fd67f32cebd7b4b8d96788ce7d6de31ff8f444910d7a8660d2",
       "beforeOutputSha256": "6e5f15e6db5225895c7b368b994a771db5f76a9fb47b7e2a1def7f984bced87a",
-      "sourceSha256": "7172f7f82cd4c5fd67f32cebd7b4b8d96788ce7d6de31ff8f444910d7a8660d2",
-      "outputSha256": "6e5f15e6db5225895c7b368b994a771db5f76a9fb47b7e2a1def7f984bced87a",
-      "review": "Three-comma crest on left flag, unmarked wraps and natural antlers; no village spiral."
+      "sourceSha256": "c95c1a67011fa912f16f974c22c82738f202b76a264724ec2b85ab7af7c154bd",
+      "outputSha256": "06265350f6605bb86f20641df8bec25ec2d1c1438a605a1b5d5c1c76369a8892",
+      "review": "The dark neck cloth is plain and the roof has no hanging flag."
     },
     {
       "id": "rare-17",
@@ -879,9 +879,9 @@
       "originalFinding": "Single spiral with pointed flame-like continuation on large left blue banner.",
       "beforeSourceSha256": "1ddc691492f8b3f956ee81c4c1033e8df3c0b3ce4597f834a73cacc385a0c79a",
       "beforeOutputSha256": "18a34d59f8da2bb236457b293e32ea106fd0265887d71989587da6230de42b9f",
-      "sourceSha256": "5f453a45eba3e7d831b23528750260308a872bddd0ddc52ee8c8ea21dbdb75fe",
-      "outputSha256": "88388923ec218684dace374b0c093155cda18cfcb911fca314aa578a0e43a15e",
-      "review": "Visually inspected full edited image: Left blue banner now plain, preserving the falcon pose, beak, bandana and complete feet in the full-size native output."
+      "sourceSha256": "f7f5f898d33e84bb663d2f5f2e7d4d9c0a260b2394ce6b4680b0cf80251cf609",
+      "outputSha256": "2a73fdc8e46873670293beea6d4c4f73439a2cf2066ac3f57dec123b82adea32",
+      "review": "The diagonal brown strap and head cover are plain. No design on the hanging cloth."
     },
     {
       "id": "rare-18",
@@ -890,9 +890,9 @@
       "originalFinding": "Multi-blade wheel crest on right flag, blank metal forehead plate; no single village spiral.",
       "beforeSourceSha256": "fbacb98ce2b3007ae9433758fd6db6c104f721d0a0cacd577e666ea2ae8d46e5",
       "beforeOutputSha256": "9530b818dbb66848c9f5a2078ef6abedfde1dafb751422083f9735bfc7e0efd8",
-      "sourceSha256": "fbacb98ce2b3007ae9433758fd6db6c104f721d0a0cacd577e666ea2ae8d46e5",
-      "outputSha256": "9530b818dbb66848c9f5a2078ef6abedfde1dafb751422083f9735bfc7e0efd8",
-      "review": "Multi-blade wheel crest on right flag, blank metal forehead plate; no single village spiral."
+      "sourceSha256": "30bbd8918ab320afa3cd3c9ddef2cd8a9d6048974e2ab9846f037b2d7ba4b10d",
+      "outputSha256": "d68cbe7aa7514a0c0823363976c1929d9356d5c576c4fa928522fa6302a226e7",
+      "review": "The plain steel band and dark blue mask show no lettering or crest."
     },
     {
       "id": "rare-19",
@@ -901,9 +901,9 @@
       "originalFinding": "Single spiral in pointed stone relief at upper left and matching spiral prints on red banners.",
       "beforeSourceSha256": "009c8c0f16facde8ba431ff755ad19cb29c8183bd5eafa08e132d04a90a13509",
       "beforeOutputSha256": "1a0382cc60f852561cb56992e85f0d8e459168641d576a9ad575717a888a5ed5",
-      "sourceSha256": "e91935c109cb2780f287f03663a192511ce30525f405663c1e76dd50d7b0675b",
-      "outputSha256": "01f117413bac42d08afdf852772b9fead17aa2e7ce50d3911f7e4e5499cce400",
-      "review": "Visually inspected full edited image: Stone carving and red banners are blank; frog face, natural spots, sword, clothing and four limbs remain coherent."
+      "sourceSha256": "ea2291106e3f430b2745e07e470e827aa335aab3c1f9aa261310becb63d4e52b",
+      "outputSha256": "0d71e6e8771d8a507c466885b127ed214c9ac568300f95f29edcf7a3484b9aa7",
+      "review": "The teal tunic and two hanging banners remain clear of symbols."
     },
     {
       "id": "rare-20",
@@ -912,9 +912,9 @@
       "originalFinding": "Single-spiral print on right red banner. Preserve the separate dark round forehead emblem, which is unrelated.",
       "beforeSourceSha256": "87b998175137869807436095c78d319fc69198dcb50f94a38fcc215ab203b3fa",
       "beforeOutputSha256": "38fde1058010dc315ca536620410873c72bd426d1a2decb43d4b72ac0b2bf5ba",
-      "sourceSha256": "e7e60665297b7fd3d0a82d961134938de409b84b1eed249134005263cce3afbb",
-      "outputSha256": "4ab161ccdcfa331e6c354af9fb10acf9c9f85c14c81a2c7a39000c69262d2eab",
-      "review": "Visually inspected full edited image: Right red banner is blank; the distinct non-spiral forehead design, bamboo kit, hands, feet and ninja clothing are retained."
+      "sourceSha256": "9a2a2e1f8d37fc123e85d9106adf3a5eee2f2313018b88833797cc35207b7794",
+      "outputSha256": "e794fee7a45c83a17f5c4913f03f1503de270bf0f9fe872f40c5530bce270d67",
+      "review": "The silver brow guard shows four rivets without an insignia."
     },
     {
       "id": "rare-21",
@@ -923,9 +923,9 @@
       "originalFinding": "Flower-petal banner crests, plain wraps; no single village spiral.",
       "beforeSourceSha256": "073734648cb30c7c418fa72caaf26d8efdb5eaafd378a0d9432f9f6906d2b9fe",
       "beforeOutputSha256": "e820479f02a55b5f0bf333ff83e4802d7591466bebe297024ffcc5120cb4388a",
-      "sourceSha256": "073734648cb30c7c418fa72caaf26d8efdb5eaafd378a0d9432f9f6906d2b9fe",
-      "outputSha256": "e820479f02a55b5f0bf333ff83e4802d7591466bebe297024ffcc5120cb4388a",
-      "review": "Flower-petal banner crests, plain wraps; no single village spiral."
+      "sourceSha256": "020bec991561205e74b4225b91e4ab18142cfbd940a9a5511833c75a6b7a92da",
+      "outputSha256": "7145d270463193c3f2434ef3fc497bae2bec9de58f00955d82864eb108fa3602",
+      "review": "The navy sash and head tie are plain and the gates have no banners."
     },
     {
       "id": "rare-22",
@@ -934,9 +934,9 @@
       "originalFinding": "Three-comma crest on left red banner and natural tail flame; no village spiral.",
       "beforeSourceSha256": "bcb957d6bf0baf7c1b8386c282c756ae020485c225aa8ca04bf808ca410641e2",
       "beforeOutputSha256": "2eca8501144733839de489c3258f3962c9468fb76f7abf7e63637f22e44f8306",
-      "sourceSha256": "bcb957d6bf0baf7c1b8386c282c756ae020485c225aa8ca04bf808ca410641e2",
-      "outputSha256": "2eca8501144733839de489c3258f3962c9468fb76f7abf7e63637f22e44f8306",
-      "review": "Three-comma crest on left red banner and natural tail flame; no village spiral."
+      "sourceSha256": "c2022de0e8259a47b142343c988c57ff51310ad3df81f64298e0448de71e257b",
+      "outputSha256": "ab8db848a0b689a540ec7b3bea41e92fb93a64ce36a9192b291583a01bed456c",
+      "review": "The forearm bands and dark head wrap are free of marks."
     },
     {
       "id": "rare-23",
@@ -945,9 +945,9 @@
       "originalFinding": "Three leaf-petal circular crest on blue banner, not a spiral; gear is unmarked.",
       "beforeSourceSha256": "2d28794e3488c9e2034d0118d5a7b1a96c76066b136362fbcca676689b6e6886",
       "beforeOutputSha256": "8642455c1475cf9ad24dcc97142b78a0e1790a5a39c8d22ef74bee0f42b59e0d",
-      "sourceSha256": "2d28794e3488c9e2034d0118d5a7b1a96c76066b136362fbcca676689b6e6886",
-      "outputSha256": "8642455c1475cf9ad24dcc97142b78a0e1790a5a39c8d22ef74bee0f42b59e0d",
-      "review": "Three leaf-petal circular crest on blue banner, not a spiral; gear is unmarked."
+      "sourceSha256": "2043c2a715fa4391530439349cdbebd58fab2e824f8ac2257c46b648ce3f4a8f",
+      "outputSha256": "63513fc325c4461c193dbfe9c9b6f4ea3a74f3a847e12abed2548d9dfc877137",
+      "review": "The cloth band and tied belt are plain with no emblems in the grove."
     },
     {
       "id": "rare-24",
@@ -956,9 +956,9 @@
       "originalFinding": "Flower/leaf-cluster crests on red flags, plain scarf; no single village spiral.",
       "beforeSourceSha256": "a4642a8730f673b9aa9b5cd1cc58739cbe00cb62e5875d8000bab45b2b0dcdca",
       "beforeOutputSha256": "4aec4f4b7c5b50ff91d5b926f2e32a4a611cac19967717a273c7e91418f0ec11",
-      "sourceSha256": "a4642a8730f673b9aa9b5cd1cc58739cbe00cb62e5875d8000bab45b2b0dcdca",
-      "outputSha256": "4aec4f4b7c5b50ff91d5b926f2e32a4a611cac19967717a273c7e91418f0ec11",
-      "review": "Flower/leaf-cluster crests on red flags, plain scarf; no single village spiral."
+      "sourceSha256": "a72a8b87e864e130cce39a5fb46ff7264aff811dca999715e206527fdffc6c71",
+      "outputSha256": "c93baada775c477c4ee6d42d4df01b8f52784fcec8f997803806cf1e3152a2a8",
+      "review": "The blue scarf and red trailing ends carry no symbols."
     },
     {
       "id": "rare-25",
@@ -967,9 +967,9 @@
       "originalFinding": "Single spiral with flame-shaped extension and underlining on upper-left red banner.",
       "beforeSourceSha256": "18bb89f8c5b21549c85df8ce559a6662a08bb9c02321430cb3684c509fe6d5f8",
       "beforeOutputSha256": "8abf9e5889b082e8b6384bc51f339f41295fda87ff7d1057007decfec4ac27d6",
-      "sourceSha256": "b18ae582dd59881b39be78afca5ad443d370c964ff85f8a5b82eb7d10d7ffcaa",
-      "outputSha256": "8dfaeff4d888acf966dac833bd1f0710151f9a18a40f69c73254e27045341cad",
-      "review": "Visually inspected full edited image: Left red flame-spiral banner is now plain red fabric; natural glowing lava markings and clear quadruped silhouette are retained."
+      "sourceSha256": "e0c4840faa302fdc00da0fe4ee0bfb4036e61fa8d0715f496193e5aec881ee32",
+      "outputSha256": "2d633c449a4ad4b85c4b4843bdfdb35e61f0812db187312946ec43252872d673",
+      "review": "The cracks follow the hide and both flag and headband are blank."
     },
     {
       "id": "rare-26",
@@ -978,9 +978,9 @@
       "originalFinding": "Single spiral printed on warm paper lantern at upper right. Preserve three-comma crest on left blue banner and natural spotted fur.",
       "beforeSourceSha256": "78815b6ed75dee715a7ed38453c4510ab9a4b3888c8916a2a892d1d5a7ae2b0d",
       "beforeOutputSha256": "083f2d8b6dfd9ecc01120920302e7cad481ddeb6c685c5d7b6b961da17c3cea1",
-      "sourceSha256": "edfde9fa3af5504ab25b0a0099149e67042eced0dc022f1e857ecc3253b1f903",
-      "outputSha256": "21fa43ccc18f72576bd48c3ea5230badef06c8e06b15a60fd22fbf1e3f9a6547",
-      "review": "Full-size native output visually checked: Right lantern is plain, unrelated left three-comma flag and serval fur spots retained."
+      "sourceSha256": "f3684701c3d566037f7706d9dcf1565f2e120088252f5cce819f38825df33781",
+      "outputSha256": "e5f7e851184fc04c48e6e0c81e4c42290992460d7de5879df8d9f67bc7cbeee7",
+      "review": "Only natural rosettes sit on the coat. The scarf and bands are plain."
     },
     {
       "id": "rare-27",
@@ -989,9 +989,9 @@
       "originalFinding": "Pyre Kestrel has flower-petal crests on red banners, not the single-spiral village motif; natural flame feathers preserved.",
       "beforeSourceSha256": "7de0d30f8247f6c3f359a38cb313256f0c7fc40bd1b65909955ae157f9a16301",
       "beforeOutputSha256": "c91c48ef12033fa858ce9372fafd6d1ef27eec8d25118fa5618de0bbfea814d3",
-      "sourceSha256": "7de0d30f8247f6c3f359a38cb313256f0c7fc40bd1b65909955ae157f9a16301",
-      "outputSha256": "c91c48ef12033fa858ce9372fafd6d1ef27eec8d25118fa5618de0bbfea814d3",
-      "review": "Pyre Kestrel has flower-petal crests on red banners, not the single-spiral village motif; natural flame feathers preserved."
+      "sourceSha256": "a8e09d5653ab3f90d29179bef1b008c55d84e30aa3fc910233697398acbba0f4",
+      "outputSha256": "893b8c01294038ae709c956a3a3c19549fb5b89b605eacf6d20d0912ec615b5f",
+      "review": "The red head wrap has no markings and there are no shrine flags."
     },
     {
       "id": "rare-28",
@@ -1000,9 +1000,9 @@
       "originalFinding": "Remove the spiral-leaf crest from the upper-right tan banner, spiral carvings on the right wooden post and smaller distant village banners. Make the small spiral-like headplate mark plain metal.",
       "beforeSourceSha256": "a84f01342bfa945a5a3f9aff09cfe8fdb42aacf1847a98f369d1f2d7d5e7f4eb",
       "beforeOutputSha256": "7316941ec57981bc08accc0ed3f005a87a53d900fd03f8bd82cb1f11d615ec42",
-      "sourceSha256": "3f93ff739df9a4d287e7586a787fae7605415a5e41e394609696ba66c70db3b0",
-      "outputSha256": "2a234dfc64ddaab7d085f4f021d79784832ca29e7bbc878546c901d097f83279",
-      "review": "Full-size native output visually checked: Right tan banner, timber post, distant flags and metal headplate are unmarked; mongoose paws and tail retained."
+      "sourceSha256": "7e391e0e383166f1aac4d01ab56a7e4f07d27ffbefdfae1fc820bd5ee2c5a1a6",
+      "outputSha256": "05343f0de12ba664b248a0839941f9b8d445b70af1e588638449ae85d718161a",
+      "review": "The silver plate has rivets and no insignia. White flag is clear."
     },
     {
       "id": "rare-29",
@@ -1011,9 +1011,9 @@
       "originalFinding": "Remove the spiral-leaf emblem from the upper-left blue banner and the single spiral painted on the left training post; preserve natural tail flames.",
       "beforeSourceSha256": "c7b73b4360c7753d4df0f296741b85bd4646ecd5af2a8ec4e2f7859b79ab5ebe",
       "beforeOutputSha256": "696bc706893b10ed2858a4f331cff8c6c3ee568b510fd3f62b4c6496ae6b9bb2",
-      "sourceSha256": "2e40935fc6e32e9019b6b8928ddbb3210508b8f961c78eda6b84b0e1ae160fe3",
-      "outputSha256": "a3e78b0a521e52f8a33c2fbeec83ee04bdda94f645cb6433a32339bb614e68c3",
-      "review": "Full-size native output visually checked: Left banner and training post are plain; caracal anatomy, lifted forepaw and natural tail flames retained."
+      "sourceSha256": "acb6c3d6a649f8b5fd7c89e1b3e46417625b5eb43ecf5148ff113b18bfc2fb53",
+      "outputSha256": "618f838399d6098ab931adbd228d1480067bfb62eff9678ff8a4e12aaaf24077",
+      "review": "The teal cloth and pale hanging panel are clear of symbols."
     },
     {
       "id": "rare-30",
@@ -1022,9 +1022,9 @@
       "originalFinding": "Tidal Mink has unmarked torii and plain wraps, with no single-spiral village crest visible.",
       "beforeSourceSha256": "2d7caad110f552634dc9eda6990db5224449bcaf87fb2cb0426952367c20386e",
       "beforeOutputSha256": "bca3f1525aaadab4dbd5efe0cebc84ede557b76908ff7f530d36422a51151d71",
-      "sourceSha256": "2d7caad110f552634dc9eda6990db5224449bcaf87fb2cb0426952367c20386e",
-      "outputSha256": "bca3f1525aaadab4dbd5efe0cebc84ede557b76908ff7f530d36422a51151d71",
-      "review": "Tidal Mink has unmarked torii and plain wraps, with no single-spiral village crest visible."
+      "sourceSha256": "35f89fe4f4ac0d8027b6bc335470c162379ba968a8899c374fe878d88c9d75de",
+      "outputSha256": "6fb101d8e9bb5edd2aaf3cf4d3c003a96c105d33888cd32697956e1049ce0908",
+      "review": "The white ties and bright blue outfit are free of symbols."
     },
     {
       "id": "rare-31",
@@ -1033,9 +1033,9 @@
       "originalFinding": "Frost Seal has unmarked water shrine architecture. Stars and crescent fur markings are natural character design and remain.",
       "beforeSourceSha256": "8b62dbb660b901d363e3ff9d63b196029cd2eb7365e817e02c86baa2b71cfb6c",
       "beforeOutputSha256": "f13d1535f57048cfaf337e4de2cf82e6124160f23f08944244e3f9c62a51050c",
-      "sourceSha256": "8b62dbb660b901d363e3ff9d63b196029cd2eb7365e817e02c86baa2b71cfb6c",
-      "outputSha256": "f13d1535f57048cfaf337e4de2cf82e6124160f23f08944244e3f9c62a51050c",
-      "review": "Frost Seal has unmarked water shrine architecture. Stars and crescent fur markings are natural character design and remain."
+      "sourceSha256": "e2b78ef7829ca635f50651d2cf9889ad7843567a5ec853fe0811bb41222e27ef",
+      "outputSha256": "1aa83ccf69bddc975542001027bb34cfe3c0003060b95002f9360ee099b3f209",
+      "review": "The shoulder markings follow the fur and the gate has no crest."
     },
     {
       "id": "rare-32",
@@ -1044,9 +1044,9 @@
       "originalFinding": "Coral Serval has a multi-part geometric wheel banner, not the single-spiral village crest. Natural spots remain.",
       "beforeSourceSha256": "a6819e4656478f66c17365d5e4cc195defb7788755e447d487d992a148486e8e",
       "beforeOutputSha256": "41f2ca45309ad941e7e32492a768ee7aa550b5740e3fcb21cf99777dc37f73b2",
-      "sourceSha256": "a6819e4656478f66c17365d5e4cc195defb7788755e447d487d992a148486e8e",
-      "outputSha256": "41f2ca45309ad941e7e32492a768ee7aa550b5740e3fcb21cf99777dc37f73b2",
-      "review": "Coral Serval has a multi-part geometric wheel banner, not the single-spiral village crest. Natural spots remain."
+      "sourceSha256": "a5538fd6acee810d13a04ae00de30cee432168c071818381e5e113779b8fe6e7",
+      "outputSha256": "16a27dbcb8682ab74edceda48e50284a6befbb69a85b391310715ab54b38aa17",
+      "review": "The coat has natural spots and there are no marks on the scarf or bridge."
     },
     {
       "id": "rare-33",
@@ -1055,9 +1055,9 @@
       "originalFinding": "Brine Cormorant has an unrelated three-comma crest on the left blue banner; no single-spiral village crest visible.",
       "beforeSourceSha256": "f9af7b9ac6cad59c1ac9e61299218c14441dc615077961a894ebf1067c728f8c",
       "beforeOutputSha256": "80bb5272c8f3e01e3a2bfda9d801809580cd35eef44b595f734245c1b5cc6175",
-      "sourceSha256": "f9af7b9ac6cad59c1ac9e61299218c14441dc615077961a894ebf1067c728f8c",
-      "outputSha256": "80bb5272c8f3e01e3a2bfda9d801809580cd35eef44b595f734245c1b5cc6175",
-      "review": "Brine Cormorant has an unrelated three-comma crest on the left blue banner; no single-spiral village crest visible."
+      "sourceSha256": "8bc342cf2ebb9a16af2bbacc0991a7f1b5147b9ac22a44d4735a660bec8d7dbe",
+      "outputSha256": "e002a87a89e70b13de1508bf5d48fba60b614626fdc015920bab2da0049f9092",
+      "review": "The brown harness knot and red headband are plain and lanterns have no inscriptions."
     },
     {
       "id": "rare-34",
@@ -1066,9 +1066,9 @@
       "originalFinding": "Glacier Marten has unmarked waterfall torii, plain wraps and no village spiral motif visible.",
       "beforeSourceSha256": "edb291554e71d70e1b47cf72ba7f3d27a5e40ff93a3baf349cadc911cc3444b9",
       "beforeOutputSha256": "4289a380f5996e79e550431938a6617c78536eace3a6ff7960b765686b666c46",
-      "sourceSha256": "edb291554e71d70e1b47cf72ba7f3d27a5e40ff93a3baf349cadc911cc3444b9",
-      "outputSha256": "4289a380f5996e79e550431938a6617c78536eace3a6ff7960b765686b666c46",
-      "review": "Glacier Marten has unmarked waterfall torii, plain wraps and no village spiral motif visible."
+      "sourceSha256": "8b3dab8ad1699f7ada20dda8d84c17d59dee261861027e8e2cd74fd57ea4b554",
+      "outputSha256": "a334f691f1b3c50e4aab5fd5c1aef611f104a4bc92572bfabefe3c005266403e",
+      "review": "The blue wraps are plain and the waterfall stairs have no flags."
     },
     {
       "id": "rare-35",
@@ -1077,9 +1077,9 @@
       "originalFinding": "Cyclone Harrier has an unrelated three-part comma crest on its left banner; no village single spiral.",
       "beforeSourceSha256": "8a0a84fb2939416d4ebe82bfbe987eb288d8ba1b9d3d9d22932647b55e1e4362",
       "beforeOutputSha256": "8d27afd3f828f5e3cf5ef7010bbcb267c38b80e1c0902753a572da60222c4c6a",
-      "sourceSha256": "8a0a84fb2939416d4ebe82bfbe987eb288d8ba1b9d3d9d22932647b55e1e4362",
-      "outputSha256": "8d27afd3f828f5e3cf5ef7010bbcb267c38b80e1c0902753a572da60222c4c6a",
-      "review": "Cyclone Harrier has an unrelated three-part comma crest on its left banner; no village single spiral."
+      "sourceSha256": "4ad593ec350a39c6422b3fe0106dae777c14448059b1b6e9dcdb3da9db722f9a",
+      "outputSha256": "dcdbf354112788ca08c13b3abed43bbf5dc4150b69cc726c79723ca5927ea685",
+      "review": "The orange scarf and navy band are plain and the courtyard has no crests."
     },
     {
       "id": "rare-36",
@@ -1088,9 +1088,9 @@
       "originalFinding": "Zephyr Osprey has plain wraps and an unmarked bamboo shrine environment.",
       "beforeSourceSha256": "44af0b943e4c8db3dad6dc8a092ed98d7c8b14d88473aa53405d946262e17323",
       "beforeOutputSha256": "3a2bdcbbb7c28eb528105d72364036195be29d874db94ee38baa4d4f2020776f",
-      "sourceSha256": "44af0b943e4c8db3dad6dc8a092ed98d7c8b14d88473aa53405d946262e17323",
-      "outputSha256": "3a2bdcbbb7c28eb528105d72364036195be29d874db94ee38baa4d4f2020776f",
-      "review": "Zephyr Osprey has plain wraps and an unmarked bamboo shrine environment."
+      "sourceSha256": "cae264e7fb697a297bffa81b9465f30683586ce2bbce4a1a168ccc1e9c2b277b",
+      "outputSha256": "802a28e48fe591aec2cd7b8f19c431bfa9b5fb81461d04aa2cd3190ad8f70a9f",
+      "review": "The gate and both cloth wraps are plain. The leather has no stamps."
     },
     {
       "id": "rare-37",
@@ -1099,9 +1099,9 @@
       "originalFinding": "Remove the single inward spiral surrounded by flame blades on the upper-right blue banner; make the cloth plain.",
       "beforeSourceSha256": "77e54b0129867420c4bcce567d7a8fe03db93bd808832fe491f3cbd57321fc6d",
       "beforeOutputSha256": "7b4bae951d30551f8a0b6c9db3a8534d7ee60b7e279b59a63422b7a30b05e802",
-      "sourceSha256": "e23d93910946d447666d9d5a931c9a4c6a27e2f729d3ceb83016696c8020c643",
-      "outputSha256": "cd6eca3a21939cd1b4c2542ade7d6270462b21f900057c30e46030cca7247a27",
-      "review": "Full-size native output visually checked: Upper-right banner is plain worn blue fabric; tern feathers, orange beak, wrap and both complete feet retained."
+      "sourceSha256": "75dda827adf776ce48a1a982b37861e7c4ae900cd3e4ed51a8acf8a3aac17f7f",
+      "outputSha256": "f8407cbc436b3333c8fa7f9af697f78782fd285793aeef327cc57f5990bc5d46",
+      "review": "White ties and navy scarf are unmarked. The distant watchtower is plain."
     },
     {
       "id": "rare-38",
@@ -1110,9 +1110,9 @@
       "originalFinding": "Squall Plover has an unrelated three-comma banner crest, with no single-spiral village symbol.",
       "beforeSourceSha256": "d1d15e15a8de0c1217e1c433a0eaa988fe1d6d239e22f81d30741305c8318b7c",
       "beforeOutputSha256": "e52d9475d2b93f2ce51b0efe4d58f48dc7a5ccd7df5378a6f5a4f630d109c6f8",
-      "sourceSha256": "d1d15e15a8de0c1217e1c433a0eaa988fe1d6d239e22f81d30741305c8318b7c",
-      "outputSha256": "e52d9475d2b93f2ce51b0efe4d58f48dc7a5ccd7df5378a6f5a4f630d109c6f8",
-      "review": "Squall Plover has an unrelated three-comma banner crest, with no single-spiral village symbol."
+      "sourceSha256": "9f670f118587c744ad12bfcfc2d9707fa984ce0072e3a3c864b8d01e121714df",
+      "outputSha256": "f10745426bd402b99494fb3486dfd47517fdd4b96855be9e92cf1615eb4efa08",
+      "review": "The head cloth and scarf are solid blue. No signs hang from the rooftops."
     },
     {
       "id": "rare-39",
@@ -1121,9 +1121,9 @@
       "originalFinding": "Drift Albatross and distant walkway flags use a three-part comma crest, not the forbidden village leaf spiral.",
       "beforeSourceSha256": "3501ac727d59a8cd7188bd7874b73629c704340404b8288404c8b32c2128c53c",
       "beforeOutputSha256": "898817556e9f88e5e82078d2d67f0869718a04b3b82aa0beca58693f59ce0d5f",
-      "sourceSha256": "3501ac727d59a8cd7188bd7874b73629c704340404b8288404c8b32c2128c53c",
-      "outputSha256": "898817556e9f88e5e82078d2d67f0869718a04b3b82aa0beca58693f59ce0d5f",
-      "review": "Drift Albatross and distant walkway flags use a three-part comma crest, not the forbidden village leaf spiral."
+      "sourceSha256": "79db105a4002de5f16bc41bfaad30e3664f69dd1c85e6e38b13b0c10a9ca19f0",
+      "outputSha256": "c268880abf7c470bccad2306cee4e4ce363fab16bc6256b99397b62572f74526",
+      "review": "The head wrap and scarf are plain. The lookout has no remaining flags."
     },
     {
       "id": "rare-40",
@@ -1132,9 +1132,9 @@
       "originalFinding": "Volt Polecat has a three-comma blue banner and plain lantern, with no single-spiral village symbol.",
       "beforeSourceSha256": "f58fd24bc3f8b701856795e8a5649dba12116763d519cd5d557686e9e2fc16fe",
       "beforeOutputSha256": "eb587739b3ba91c3f0f8829f539740bce03295c1e7096005071071aa9d6b89b0",
-      "sourceSha256": "e50f21178aa7d14b483d4a6c7656f22318431c08511c644e3d94d472a97151ae",
-      "outputSha256": "e7a884f1926ba0e34a03f5c94e19726ad3b4f7daca5a2a95fa005ccf5e57bdb1",
-      "review": "Full-size scene inspected: warm lantern paper is plain, timber and roof stone surfaces are unmarked, there is no hanging banner or village spiral anywhere. Tail tip is natural pale fur, distinct from sparse background lightning.",
+      "sourceSha256": "1467d920fb21e12ad0f228a87ee45f5dbf9d643f9f0be82f1d46cbd8841c0f5e",
+      "outputSha256": "6e0abe3b677350927c7b5980286742e8884fe62b214a4ffac8c15b26fb5daedb",
+      "review": "The hood, hanging lantern and sash are clear of insignia. Gold bolts appear only in the storm.",
       "subsequentRemake": {
         "reason": "User-requested remake: clean coherent face with one rounded muzzle and one closed-mouth line, balanced two-arm/two-leg stance, one solid pale-tipped fur tail and sparse detached lightning.",
         "reviewedAt": "2026-10-15T23:53:15.076Z"
@@ -1147,9 +1147,9 @@
       "originalFinding": "Surge Stoat uses flower-petal crests on banners and a plain wrap; no village single spiral.",
       "beforeSourceSha256": "cd133e01c08a6185a6a341fc15b4d24ce26e2498f753cd98ba8241b901cd442d",
       "beforeOutputSha256": "3e1881671a8387fdf8ae80ed681aa0ab3acd877e597c99a4eeb579b212eb1c56",
-      "sourceSha256": "cd133e01c08a6185a6a341fc15b4d24ce26e2498f753cd98ba8241b901cd442d",
-      "outputSha256": "3e1881671a8387fdf8ae80ed681aa0ab3acd877e597c99a4eeb579b212eb1c56",
-      "review": "Surge Stoat uses flower-petal crests on banners and a plain wrap; no village single spiral."
+      "sourceSha256": "43546dcd79dd6724ac0cb86d9f670446c0070816c546540ce57b11de11c2ad28",
+      "outputSha256": "b12eba9d2a91572b4f750d4f12d58dc10ec50d58e98c0e256956bfc12f66fc5f",
+      "review": "The face wrap and cloth band carry no badges and the gate has no flags."
     },
     {
       "id": "rare-42",
@@ -1158,9 +1158,9 @@
       "originalFinding": "Remove the exact spiral-leaf crest from the metal headband and the upper-right blue hanging banner. Keep the polished metal plate and cloth blank.",
       "beforeSourceSha256": "1ff43b7c903fc658142417558d59b394bb7cb9d23f493a1ba0638ceb33124fab",
       "beforeOutputSha256": "446d00dcdb94371212af40ca3acd27d87561ecff667e0cf95dd0ae2e20cdc171",
-      "sourceSha256": "9744e8dea2e1f517099b6ceb9ce0345251fb3e2c5cefa2f91ce86e9fa4811bcd",
-      "outputSha256": "222bfd178d62155cb041050b9f8fc409ea28ee1c1fc3eca3593b265987d7ca3e",
-      "review": "Full-size native output visually checked: Headplate and right blue banner are blank; jerboa ears, limbs, face and single tail remain unchanged."
+      "sourceSha256": "ab0c3327bc7b1d8761760217e372179bd6b513ce7de69c3791653fab0af9cf55",
+      "outputSha256": "92763db011f1d35e09837708ac792079bc9c439e858813211a25745859f27318",
+      "review": "The silver forehead plate has four plain rivets and the cloth at the gate is blank."
     },
     {
       "id": "rare-43",
@@ -1169,9 +1169,9 @@
       "originalFinding": "Remove the single inward spiral in the upper-left banner flame/diamond crest; make that cloth blank.",
       "beforeSourceSha256": "7ea3cee35527e7cf24963007565df5400a8305605a4956203f46d64117f99311",
       "beforeOutputSha256": "44388d16f195f413283a36d6ba9dc88535366aa5523e192a87326124228a5d94",
-      "sourceSha256": "8163784f788b9f38843892d2ca8e0b4fbce65afe76b38806086788ea61c2b2c1",
-      "outputSha256": "4364adbac38336c7042d5110f671028db7878d2c44ff3f12592cc1d9fd87856a",
-      "review": "Full-size native output visually checked: Left banner is plain worn blue fabric; meerkat suit, tail, hands, feet and rooftop scene remain coherent."
+      "sourceSha256": "1c631f2d6e87307472ab3b0ea7403638b642634b20b18d69b39176e97776a1e5",
+      "outputSha256": "65eaeefdfd83eeebf6696f30985590097abe9e90e8c6c371d1ccd956af612661",
+      "review": "The hood edge and hanging fabric are plain with no seals on the lantern."
     },
     {
       "id": "rare-44",
@@ -1180,9 +1180,9 @@
       "originalFinding": "Arc Buzzard has plain scarf and headwrap in an unmarked training courtyard.",
       "beforeSourceSha256": "f6c5bc7627ba3082d4684f650293041b5b03490bfbfdb8bc77104588159aa09f",
       "beforeOutputSha256": "59be90d7f366727e048b28645bff0bc5d215c22ed70dad096f2fb7a191e8d46c",
-      "sourceSha256": "f6c5bc7627ba3082d4684f650293041b5b03490bfbfdb8bc77104588159aa09f",
-      "outputSha256": "59be90d7f366727e048b28645bff0bc5d215c22ed70dad096f2fb7a191e8d46c",
-      "review": "Arc Buzzard has plain scarf and headwrap in an unmarked training courtyard."
+      "sourceSha256": "1b339e6d312933d69b7a3c594461a8bb708d0f5ec089080db3b751489e01b0d6",
+      "outputSha256": "9ab2cfb71a189c73c073343632860c1aeb806942a719d5c428bc972271b302c3",
+      "review": "The red sash, blue brow tie and wing tips are clear of badges or rings."
     },
     {
       "id": "rare-45",
@@ -1191,9 +1191,9 @@
       "originalFinding": "Remove the small village-style loop and pointed-tail mark from the metal headplate, leaving plain brushed silver; no other motif visible.",
       "beforeSourceSha256": "2aac5646bde362037bab78b94030a049dcbcc27a2a645bbe01673fd1f5785151",
       "beforeOutputSha256": "d49a6b66361c2856204b96d65ef4592a6022344bf83a22635a1b1283535b790b",
-      "sourceSha256": "82d59d357486c4f6a42354238a031890ecc838d974fd548b0e7d7fd583f70bbe",
-      "outputSha256": "57360f69e74d18049a283a0d3d6f8d4341b4a949d55aae7c7a4233ad586fee44",
-      "review": "Full-size native output visually checked: Metal headplate is unmarked silver; wombat face, scarf, strap and claws retained."
+      "sourceSha256": "9fe16246efa9665453097660a0d62ba47a9f7458456ca37f21b3c9221e62dbf6",
+      "outputSha256": "7900b5d9dd470ee91d222c9e7d2a8e9f0d4ecd205d7fb91f351b7dcc80d4ba62",
+      "review": "Four rivets frame the blank steel band. The gate and buckle are unmarked."
     },
     {
       "id": "rare-46",
@@ -1202,9 +1202,9 @@
       "originalFinding": "Remove single inward spirals from the upper-left stone carving, blue banner behind it and small distant right-hand banners.",
       "beforeSourceSha256": "976240406f6d13e176f66974835e1603b69910fe7058880753b9d637e8ed6483",
       "beforeOutputSha256": "37d8d46b070ba29a222d083158668da40bff3054e1386d3eb6d1c2ccea5d87ba",
-      "sourceSha256": "f9e4993e2ef46fbbcbbdd5ba8527de37bae2777fe302e1c3c82429d594f3aaa7",
-      "outputSha256": "a0e69b92913c6bbf7d44e6391faa3fb0d1248226d97a2f5a9d63a8d801028607",
-      "review": "Full-size native output visually checked: Left stone column, blue banner and distant flags are unmarked; tapir face, natural two-tone body and wraps retained."
+      "sourceSha256": "8fa408086fe8ec634836febae25e1e7ef90100a8b3f35f312f7521279b70d15c",
+      "outputSha256": "7c4cf801e930837e10e30e0a3f555777f4d857714bc52c9cbc8ae8533b0e6a79",
+      "review": "No crests on the blue band or scarf and the distant walls are free of flags."
     },
     {
       "id": "rare-47",
@@ -1213,9 +1213,9 @@
       "originalFinding": "Quartz Aardvark has unrelated three-comma crests on two left banners; its scale patches are natural design.",
       "beforeSourceSha256": "4aa1197d7cb10aae33dd2a488408ce0acbbc5e577de58312032a29daaca56e19",
       "beforeOutputSha256": "0f022e7b3efa3ff2581253de0b00cbc6b1ac51850a691585d597e4c0dd963767",
-      "sourceSha256": "4aa1197d7cb10aae33dd2a488408ce0acbbc5e577de58312032a29daaca56e19",
-      "outputSha256": "0f022e7b3efa3ff2581253de0b00cbc6b1ac51850a691585d597e4c0dd963767",
-      "review": "Quartz Aardvark has unrelated three-comma crests on two left banners; its scale patches are natural design."
+      "sourceSha256": "9ccebbb0416ae6fbaf2cf114ed409bc236e9dacf1eb29f7fe76a261ef112b2c5",
+      "outputSha256": "bf7d38c19f02fdbe3868c8a6d6d6fa702e509e1b089febb212f6541df9a9f0dd",
+      "review": "Spotting follows the coat. All four cuffs and the shrine gate are unmarked."
     },
     {
       "id": "rare-48",
@@ -1224,9 +1224,9 @@
       "originalFinding": "Terra Porcupine has plain ninja wraps and unmarked forest shrine architecture.",
       "beforeSourceSha256": "db5cb3780999f8edbedeca50fe47689a416d84e11f63fb7d16e439ff8e17d486",
       "beforeOutputSha256": "ef70ee65dcff60084643508efa320b95f55f11524aa0f8a48da4056fd25df588",
-      "sourceSha256": "db5cb3780999f8edbedeca50fe47689a416d84e11f63fb7d16e439ff8e17d486",
-      "outputSha256": "ef70ee65dcff60084643508efa320b95f55f11524aa0f8a48da4056fd25df588",
-      "review": "Terra Porcupine has plain ninja wraps and unmarked forest shrine architecture."
+      "sourceSha256": "73826ab7dd7f0302a6e88fdc7a16aaacab7cedea3be6fe94dfb50b9290b4ea9e",
+      "outputSha256": "ba6a7a6ed1eef76bf723446305656bafc779a41dbaeab12d6eff3453a2706aaf",
+      "review": "The dark headband and red scarf have no plate or emblem. Plain gates recede behind."
     },
     {
       "id": "rare-49",
@@ -1235,9 +1235,9 @@
       "originalFinding": "Remove spiral-based carvings from the right castle wall and distant upper-right banners if single spiral. Preserve the unrelated three-comma crest on the large left banner.",
       "beforeSourceSha256": "e8c5e02b5d6bcc81f9869802e502614b876481ce54ea0cb3ef7537c85784cad8",
       "beforeOutputSha256": "884e87ae88eb5007fad47265e8ac3e26b1584ed905ff6f1910f4d8022bdea348",
-      "sourceSha256": "19be042ab1fd39e43f246eda0532db7bd1692b2355096cb0061fe8e9e9c9ac8c",
-      "outputSha256": "533c28983c8fb3aa32d00af74bf210757f26dcdefa579f764845f1d380e6df65",
-      "review": "Full native output visually inspected: Right castle wall and distant flags are plain; left three-comma banner and capybara antlers, face, wraps and feet preserved."
+      "sourceSha256": "01cf0a6c802f1d1b5ff1ce5ef4c48ca3ed0f75be916ef0fe6af6569f805d447a",
+      "outputSha256": "79baaeeb6c91705929da5b1a7b38892b69e3f799efa58a952bc845d40bb80e51",
+      "review": "The blue cloth and training posts are plain and no wall flags remain."
     },
     {
       "id": "standard-0",
@@ -1246,9 +1246,9 @@
       "originalFinding": "Exact spiral-leaf print on left blue banner; small matching spiral emblem on right lantern.",
       "beforeSourceSha256": "75106f016728f6e937d012c955655ed23217a7114c67afb0c42d969e1dd71c43",
       "beforeOutputSha256": "09191655fc045b71e704ca1c565c81af4e28a4bfa028e84e4b43f16b7a6713ef",
-      "sourceSha256": "e8514f59a76c52eca1d1b1844fd32568b6ac9b4d73bad2a0dd80bf6eb5d93663",
-      "outputSha256": "86f6073b356204e2ff35ff823016d3f69086cd2ab050af41f238817e00aef8fb",
-      "review": "Large blue banner and right lantern are entirely unmarked; no spiral or leaf emblem remains. Fox retains its blank forehead plate, four separate paws, single large tail, face, scarf, safe margins and warm courtyard lighting."
+      "sourceSha256": "8e5be0dd4ff9b27162b6f30342007c8a1f875a13afdf30c5663df56174bbaa29",
+      "outputSha256": "3734c8417d7b7e0bccbfa06afb04481c62c81754f5dd00e7b4979a92cfd3a24e",
+      "review": "The metal band has plain rivets and the hanging cloth is clear of seals."
     },
     {
       "id": "standard-1",
@@ -1257,9 +1257,9 @@
       "originalFinding": "Snow Rabbit uses flower-petal lantern seals, with plain headwrap and shrine surfaces.",
       "beforeSourceSha256": "4347fdbf07b9a4ca7c73364abfab34db2d5a9cbdbe6a7354ffed154da83d1e3f",
       "beforeOutputSha256": "ec2dc061a51d399200e445834ffb764acec648834cdc7a61c1eb74d985fe8249",
-      "sourceSha256": "4347fdbf07b9a4ca7c73364abfab34db2d5a9cbdbe6a7354ffed154da83d1e3f",
-      "outputSha256": "ec2dc061a51d399200e445834ffb764acec648834cdc7a61c1eb74d985fe8249",
-      "review": "Snow Rabbit uses flower-petal lantern seals, with plain headwrap and shrine surfaces."
+      "sourceSha256": "0f0c3afc6dc380c76d10ec8118ea06260984a8f1ae7de408641fccd29dad334a",
+      "outputSha256": "61c13767ae946b8727993387c198942021aeabd9984be53f83c7b8c7950a6562",
+      "review": "The head wrap and lanterns are blank with natural blossoms overhead."
     },
     {
       "id": "standard-2",
@@ -1268,9 +1268,9 @@
       "originalFinding": "Remove the single spiral ring carving from the upper-right stone column. Preserve the unrelated three-comma crests on blue banners.",
       "beforeSourceSha256": "502cb721ce77adc9277766ed7204c751bfdc41b4041e0b4bf2d5c774090be569",
       "beforeOutputSha256": "5832a6d2e6d0cd4088f52d3c62fc7ae91e3bf496270b4aac9b04b30b914cbbc2",
-      "sourceSha256": "545bfcd42e93ffbd7eee0e599aca86a8389cd2eeeae0f8328a5d9d4fb882b316",
-      "outputSha256": "6a06cbca4e8d14c4e1afcd9dc2e6bf8d7b930c6c5e16b0e2aea86817a493ded0",
-      "review": "Full native output visually inspected: Upper-right stone carving removed; three-comma flags remain, along with cat identity, sword and pose."
+      "sourceSha256": "6d67fcc3778d296e1fc1213f74ccb8569da9f94ab3a984cadd7859bc958a0ea4",
+      "outputSha256": "1062023f82a49f8998e68d31b14fa33a3ff29de46c9712a2244143fed42f14f3",
+      "review": "Both blue wraps are plain and there are no flags on the walls."
     },
     {
       "id": "standard-3",
@@ -1279,9 +1279,9 @@
       "originalFinding": "Forest Hawk has an unrelated three-comma flag crest, plain headwrap and no forbidden spiral.",
       "beforeSourceSha256": "019a9358445939535d84187b9d660bd5c52673f0ea984bfa980991ceaae33d0f",
       "beforeOutputSha256": "62ee1c8553744664e2c1a7c61842ba7b6993510b1cbd7b8a52ba858d0588c73a",
-      "sourceSha256": "019a9358445939535d84187b9d660bd5c52673f0ea984bfa980991ceaae33d0f",
-      "outputSha256": "62ee1c8553744664e2c1a7c61842ba7b6993510b1cbd7b8a52ba858d0588c73a",
-      "review": "Forest Hawk has an unrelated three-comma flag crest, plain headwrap and no forbidden spiral."
+      "sourceSha256": "0f3c30a529620fecf3a78a066b3304a4b263ee0650e8adadb05e15689c146d9f",
+      "outputSha256": "84a803da5c11aec510ffdbb252e6bae533a59eff4dfcce77ac4ce344ffbb9bd3",
+      "review": "The black wraps are plain. The courtyard has leaves and no marked flags."
     },
     {
       "id": "standard-4",
@@ -1290,9 +1290,9 @@
       "originalFinding": "River Otter has flower wheel banner emblems, plain wraps and no single village spiral.",
       "beforeSourceSha256": "1cb87ff4f41dc23c1796ac808d8d72945c643896fdd3c7b603c5fa475b02ffe8",
       "beforeOutputSha256": "e86b5a2c91c0a5d791d8c3c194b37ffc765524335c82d05803220ab5439b74b5",
-      "sourceSha256": "1cb87ff4f41dc23c1796ac808d8d72945c643896fdd3c7b603c5fa475b02ffe8",
-      "outputSha256": "e86b5a2c91c0a5d791d8c3c194b37ffc765524335c82d05803220ab5439b74b5",
-      "review": "River Otter has flower wheel banner emblems, plain wraps and no single village spiral."
+      "sourceSha256": "8cedfbfec322c1c55a036ea352a0fee8671fd803fc4911b9d158eca3022f84e5",
+      "outputSha256": "7184e9e6dccd36b5986d1161b1a662c4893753cca66864277fbe1c7ea80e9324",
+      "review": "The scarf and cuffs are unmarked. Simple gold accents appear on the hilt."
     },
     {
       "id": "standard-5",
@@ -1301,9 +1301,9 @@
       "originalFinding": "Remove every spiral-leaf crest on the upper-left and distant hanging banners. Keep the stone turtle and scene unchanged.",
       "beforeSourceSha256": "4e403f3588d9b80149e2b92efb6a0361c14498c931755a61fa3ca620eb283ce2",
       "beforeOutputSha256": "6895489f5bf8ca3fd17055c70ea790e58e4390f292240c308dcebb720f9e7616",
-      "sourceSha256": "641b470e4a187ef779eafbe724e19e2596a392164ef39ff823bad6114a025565",
-      "outputSha256": "aad6bff531fc5e10336ceb09ae95c065e38105abae204a261c8e638da6ce8de2",
-      "review": "Full native output visually inspected: All foreground and distant banners plain; stone shell, turtle face, red scarf, sword and anatomy preserved."
+      "sourceSha256": "3e880dd7889f7325cfcd72ca1a6cd58825cd2f160af37d8e668e4acb3f390531",
+      "outputSha256": "c6c6bed531e65efd902163f20cf345bc165f29df1cdc95e995f592afd13e231f",
+      "review": "The charcoal headband and wall flags are plain and the belt has a simple knot."
     },
     {
       "id": "standard-6",
@@ -1312,9 +1312,9 @@
       "originalFinding": "Remove the spiral-leaf crest on the large upper-left blue banner and any repeat on the distant lanterns.",
       "beforeSourceSha256": "43626cd71ad032b98e25ef1ac6013d75f9be19690af5733154b47a78e2c5528c",
       "beforeOutputSha256": "3c7c3d2357ce083e16855b4c00b2b9ccc77e03b0c33e1c946807898eda11d62b",
-      "sourceSha256": "f90e3fb759fe9b0ff5599d3e4476b58d272b820089338782c0b105af2878efe7",
-      "outputSha256": "65ca8b755fb4bb0e6b0b47f0ecf2d1729593bda1c8d1a4c6ddb7fd32d1b2a0a5",
-      "review": "Full native output visually inspected: Left banner and lantern are plain; lizard face, natural spots, four limbs, blue clothes and tail preserved."
+      "sourceSha256": "910b8d0368334496e38876ba3ec74d8b66db25ca8b1343676b1067753e6e8371",
+      "outputSha256": "7cef089a96eb0f758ee2a9862a76177bd909d660055bf55ab0ac6d7dc99faae0",
+      "review": "The dark sash, headband and hanging courtyard cloth carry no crests."
     },
     {
       "id": "standard-7",
@@ -1323,9 +1323,9 @@
       "originalFinding": "Ashen Crow has plain headwrap and unmarked autumn shrine architecture.",
       "beforeSourceSha256": "c8bbe7adb96f2529ccc3c998225dda238b01c5d7c860a4aaaeca3a562a93f19e",
       "beforeOutputSha256": "4474329230277ce7686b5cf5d0a8693619031dfba931268500b013eeb7702135",
-      "sourceSha256": "c8bbe7adb96f2529ccc3c998225dda238b01c5d7c860a4aaaeca3a562a93f19e",
-      "outputSha256": "4474329230277ce7686b5cf5d0a8693619031dfba931268500b013eeb7702135",
-      "review": "Ashen Crow has plain headwrap and unmarked autumn shrine architecture."
+      "sourceSha256": "9125478d5ec985e893b5cdc2bb6df841c50c303038fda161dd92b7a532c1e994",
+      "outputSha256": "3f3c6ded008d4f58b94dad84992b746e8f1c811cf636d81f2a82023813657344",
+      "review": "The blue wraps are plain and the red accents are fallen maple leaves."
     },
     {
       "id": "standard-8",
@@ -1334,9 +1334,9 @@
       "originalFinding": "Blue Frog has natural skin spots and plain wraps in an unmarked waterfall shrine.",
       "beforeSourceSha256": "ed74c2aa63f671e4d091402dc11f9dbd1c36b82f06644c150362af3a4c3c746c",
       "beforeOutputSha256": "aca5b0e50a51f10ac78ae9a37ffb410843c1956b3b8258853732ee16e2e5250e",
-      "sourceSha256": "ed74c2aa63f671e4d091402dc11f9dbd1c36b82f06644c150362af3a4c3c746c",
-      "outputSha256": "aca5b0e50a51f10ac78ae9a37ffb410843c1956b3b8258853732ee16e2e5250e",
-      "review": "Blue Frog has natural skin spots and plain wraps in an unmarked waterfall shrine."
+      "sourceSha256": "19abeee223bcdd8c2362b7b2656d9c4c84e967c54c6d1eb86ce54d0f378c1885",
+      "outputSha256": "798bdbefa5afee46f7fe1d495f1ff973c1304ba6562d6e3297ea8b2518888dfb",
+      "review": "Navy dots are skin markings and the blue mask and cuffs have no emblems."
     },
     {
       "id": "standard-9",
@@ -1345,9 +1345,9 @@
       "originalFinding": "Wild Boar uses an unrelated three-comma banner crest; wraps and other surfaces are plain.",
       "beforeSourceSha256": "20582f6d85216bdc592b4a370c9cafaf821cd7e179eed2692a84174c40979b1a",
       "beforeOutputSha256": "fd0b19a1a84b9199710402f85eb82297fc8a419e8baf06759a268b6068608b9f",
-      "sourceSha256": "20582f6d85216bdc592b4a370c9cafaf821cd7e179eed2692a84174c40979b1a",
-      "outputSha256": "fd0b19a1a84b9199710402f85eb82297fc8a419e8baf06759a268b6068608b9f",
-      "review": "Wild Boar uses an unrelated three-comma banner crest; wraps and other surfaces are plain."
+      "sourceSha256": "dc7bd6565b73faf2ec3bb74a069a5cdb4b119336adfdecfba71fdde15971eade",
+      "outputSha256": "90803e68019495cba1577d116deda3fe9f4306891b85389ed694d1ab53099e9b",
+      "review": "The torn hem, plain head wrap and red hilt carry no seals and the steps have no banners."
     },
     {
       "id": "standard-10",
@@ -1356,9 +1356,9 @@
       "originalFinding": "Pine Owl has plain ninja clothing and unmarked bamboo forest shrine.",
       "beforeSourceSha256": "c8ad92020e4b7af1181376b922c561ec4292ae1fd6bce04ae37bd655af76b762",
       "beforeOutputSha256": "254dd10d7747c8a5ef2081d5ae4fc1d83b33b886161da3a726b7efa894e8dba6",
-      "sourceSha256": "c8ad92020e4b7af1181376b922c561ec4292ae1fd6bce04ae37bd655af76b762",
-      "outputSha256": "254dd10d7747c8a5ef2081d5ae4fc1d83b33b886161da3a726b7efa894e8dba6",
-      "review": "Pine Owl has plain ninja clothing and unmarked bamboo forest shrine."
+      "sourceSha256": "51ff703ab2c1824239ae1d5d8c32adac295197ef4cf493fb06994ee554bceabd",
+      "outputSha256": "6649b63363bbe264d282084396cd82550c2f7753e4cf98a1abee789914c0126e",
+      "review": "The brown belt, blue hood and stone lantern are plain."
     },
     {
       "id": "standard-11",
@@ -1367,9 +1367,9 @@
       "originalFinding": "Remove single inward spiral symbols from the large left blue banner and small distant right blue banner.",
       "beforeSourceSha256": "a9b36c823393df661eef4ea55b9b78dd02030a5eed7fba84fa6e865b9868ea85",
       "beforeOutputSha256": "8f482f1f9ed9fcc7606301ef95e9960d2c5abb3d5b847400789f02bb42cf1329",
-      "sourceSha256": "140758078f64a6e65572208fb1536bfd49a2b688e5342dc56034f5f66efc6b99",
-      "outputSha256": "58dc5e1abad9c88cab6be9d976d9bc875f357f7602f94337f492192e47d5d883",
-      "review": "Full native output visually inspected: Left and distant right banners plain; snake scales, sword, tongue, clothes and coiled tail retained."
+      "sourceSha256": "b7bfae4fc115ccc3f0dbaaebfe76d1f25e181f053eb50a2b90db363008a6c688",
+      "outputSha256": "0fd8bc3f64e5c853ea79a5adfff7abd306f49795c90d0c8d727c88fce336b3c8",
+      "review": "The blue band and cuffs are plain with an unmarked hanging cloth."
     },
     {
       "id": "standard-12",
@@ -1378,9 +1378,9 @@
       "originalFinding": "Mist Ferret has blank silver headplate and no insignia in its waterfall environment.",
       "beforeSourceSha256": "c524ecd29d3d3243655cb9c1dbc28cd1754b9da4607b2422bd35acf09c2038ad",
       "beforeOutputSha256": "a024b0733f344d7d93dd38784215d00b102ea63588f7fec2d05ceb731f0d44dc",
-      "sourceSha256": "c524ecd29d3d3243655cb9c1dbc28cd1754b9da4607b2422bd35acf09c2038ad",
-      "outputSha256": "a024b0733f344d7d93dd38784215d00b102ea63588f7fec2d05ceb731f0d44dc",
-      "review": "Mist Ferret has blank silver headplate and no insignia in its waterfall environment."
+      "sourceSha256": "f7e6fde2683dbf5beeae38bf734615bc7b8d22e2662f74654de99b426d9f4305",
+      "outputSha256": "3b4404852c9ada0f2383ea19b539af7475e7a42fe23c7a9258d6150531d81db6",
+      "review": "A blank riveted panel sits above the eyes. The teal tunic has no insignia."
     },
     {
       "id": "standard-13",
@@ -1389,9 +1389,9 @@
       "originalFinding": "Iron Beetle has geometric four-point wheel crests on distant red banners, not the forbidden single spiral.",
       "beforeSourceSha256": "67e76b6a6210a3c764e4d2b5ca6a776cf99af04ca4feb5db0f5d793b172b5f47",
       "beforeOutputSha256": "62eefd30ae1f7cbe0a891ed1fa04d387f2f07bf8e3cc6d825103b3c777283824",
-      "sourceSha256": "67e76b6a6210a3c764e4d2b5ca6a776cf99af04ca4feb5db0f5d793b172b5f47",
-      "outputSha256": "62eefd30ae1f7cbe0a891ed1fa04d387f2f07bf8e3cc6d825103b3c777283824",
-      "review": "Iron Beetle has geometric four-point wheel crests on distant red banners, not the forbidden single spiral."
+      "sourceSha256": "6b7445997787d10dacf3675709acd5ce575d8af70f51fb1cac01abff2c676c6d",
+      "outputSha256": "3d25a88f30d06ba2468eb0452a3fbee5576177199cb5202d200009040d87f776",
+      "review": "Red fabric is plain. No crests appear on the blue shell or stonework."
     },
     {
       "id": "standard-14",
@@ -1400,9 +1400,9 @@
       "originalFinding": "White Crane has an unrelated three-comma crest on its right blue banner.",
       "beforeSourceSha256": "dda8575e8f83e85f1a90fe01f2fcceb12d8fc86e4908dadee8704f51133da2f2",
       "beforeOutputSha256": "adfcd76563aa0924e89284aa4f6ba1eee8fd9d7a8c8f955821dd3b8a407734d0",
-      "sourceSha256": "dda8575e8f83e85f1a90fe01f2fcceb12d8fc86e4908dadee8704f51133da2f2",
-      "outputSha256": "adfcd76563aa0924e89284aa4f6ba1eee8fd9d7a8c8f955821dd3b8a407734d0",
-      "review": "White Crane has an unrelated three-comma crest on its right blue banner."
+      "sourceSha256": "734d546662aad8a85b02aa0daed75a49d10e490d58d4648cbf5bf5e7a74b0eab",
+      "outputSha256": "94074533d405028e07de8e9c72812d38060a9a10d22a1da5b5293fc6b48db9f4",
+      "review": "The red crown is natural plumage. The band and lookout have no seals."
     },
     {
       "id": "standard-15",
@@ -1411,9 +1411,9 @@
       "originalFinding": "Remove the single inward spiral flame-ring crest from the large left banner, leaving plain worn cloth.",
       "beforeSourceSha256": "06afbcc82884562b334abc54de768d51de2f559440eb53cedfcdf2a9b9fc2f8a",
       "beforeOutputSha256": "c473a030916ada028e90dadf12c882ca23c12d6e121304816da9c59a0bd51490",
-      "sourceSha256": "e57fd7dd28913d3276c6e9cc2b4878c9b84485d0700d28cb98de3e8cfc3ac575",
-      "outputSha256": "06f3b61205f9925707e0139cf4336ba8c7d1a01329b3d84e4d037296a732f6e4",
-      "review": "Full native output visually inspected: Left banner plain; rat face, flame tail, clothing and clear four-limb anatomy retained."
+      "sourceSha256": "7e3e6fa5f3c33dc74351991fe4f033e9a98b8d5e992e5d6fdac1e80628173752",
+      "outputSha256": "d8a5191c5477c0b13bdfb9b52ace8923971837205b36381f952f142be38bc106",
+      "review": "The grey band, hanging cloth and brown hilt are plain and free of symbols."
     },
     {
       "id": "standard-16",
@@ -1422,9 +1422,9 @@
       "originalFinding": "Meadow Deer has a flower-petal crest on the right banner; natural fur spots remain.",
       "beforeSourceSha256": "8dff8261c93f188d01ed159b59f94f75af4af7789dc74c357609b738057493bc",
       "beforeOutputSha256": "b5f2bfd870776c4813b37670f2f13e553163c34c1c56e7862b9619f36e676e36",
-      "sourceSha256": "8dff8261c93f188d01ed159b59f94f75af4af7789dc74c357609b738057493bc",
-      "outputSha256": "b5f2bfd870776c4813b37670f2f13e553163c34c1c56e7862b9619f36e676e36",
-      "review": "Meadow Deer has a flower-petal crest on the right banner; natural fur spots remain."
+      "sourceSha256": "fcc77458b2096c0b0835e1546fd258b0be3614d6f134699d310c63268e058da0",
+      "outputSha256": "e1e7cfae50534a2dc1b42b628fd3763a1e0facda5e27d3c0e9a5b01ec11526a8",
+      "review": "Light spots are coat markings and the dark strap is plain with no seal."
     },
     {
       "id": "standard-17",
@@ -1433,9 +1433,9 @@
       "originalFinding": "Storm Gull has unrelated three-comma crests on the large left and distant right flags.",
       "beforeSourceSha256": "1e592f222016605d360745aa13694b9b4e50dff39bcee451fbb51bcc16ca3d41",
       "beforeOutputSha256": "a59aab1886ffdab85dde57162e39861693f15e73d240383c9f29156263f81046",
-      "sourceSha256": "1e592f222016605d360745aa13694b9b4e50dff39bcee451fbb51bcc16ca3d41",
-      "outputSha256": "a59aab1886ffdab85dde57162e39861693f15e73d240383c9f29156263f81046",
-      "review": "Storm Gull has unrelated three-comma crests on the large left and distant right flags."
+      "sourceSha256": "0c6ebf396c87f3de26a0457fa3d5e4656ea2018349b7c8c5de4c52abe9f6426f",
+      "outputSha256": "095df539dd33c542ce14478b361d0257d742e3e9e3f6a926cc71fea9c38345c0",
+      "review": "The blue belt, plain hilt and matching neck tie show no insignia."
     },
     {
       "id": "standard-18",
@@ -1444,9 +1444,9 @@
       "originalFinding": "Shadow Bat has an unrelated three-comma distant right banner, with plain wraps.",
       "beforeSourceSha256": "4e7fb394c4dda5bd83b167ce8e7721459e9bcf4035037531a3e335dfcbe5a094",
       "beforeOutputSha256": "3f0e2f55a45ce3a7283ff05ed254f1175002886b81803e0f7c544edafadc8a22",
-      "sourceSha256": "4e7fb394c4dda5bd83b167ce8e7721459e9bcf4035037531a3e335dfcbe5a094",
-      "outputSha256": "3f0e2f55a45ce3a7283ff05ed254f1175002886b81803e0f7c544edafadc8a22",
-      "review": "Shadow Bat has an unrelated three-comma distant right banner, with plain wraps."
+      "sourceSha256": "77436b982735b9d46da6b074d37bf338df129eb3b0ef3dec2615acf1cf8426a5",
+      "outputSha256": "fbdca8d694e9b4f05d4fce501c60f61a8a03f33de923c1825c5dad3ec2133b09",
+      "review": "Red scarf and head ties are plain and the stone lantern has no crest."
     },
     {
       "id": "standard-19",
@@ -1455,9 +1455,9 @@
       "originalFinding": "Mud Toad has plain hood and unmarked forest shrine; natural spots preserved.",
       "beforeSourceSha256": "5ec87049ad1c2f094067b26f15b13f95b65437b1cc405d45696ec1e759a637c8",
       "beforeOutputSha256": "96ae1b1fe0b20ba46eb84b104df74b626d1c9dbbd6dfa522f67866d1c333f28e",
-      "sourceSha256": "5ec87049ad1c2f094067b26f15b13f95b65437b1cc405d45696ec1e759a637c8",
-      "outputSha256": "96ae1b1fe0b20ba46eb84b104df74b626d1c9dbbd6dfa522f67866d1c333f28e",
-      "review": "Mud Toad has plain hood and unmarked forest shrine; natural spots preserved."
+      "sourceSha256": "f8a75e727546bf483948eae503c60494a006f0c77701d1ceeef263734eecc76b",
+      "outputSha256": "28966acd366b14841aa29416bd40b4bac126f601f356043f3b9315915df2299f",
+      "review": "The hood, sash and hilt are plain. Brown marks follow the skin."
     },
     {
       "id": "standard-20",
@@ -1466,9 +1466,9 @@
       "originalFinding": "Remove the exact spiral-leaf symbol on the upper-left blue hanging banner; preserve the natural leaf hat and tail.",
       "beforeSourceSha256": "4136868776cbd5458f9dcb76ea0bbd434e471999a5d4b2d14e2f8f86fcb2d1ef",
       "beforeOutputSha256": "8438e481e53777dfa7ca638b0e8867fb7e6b541b6c8e47442058408502653163",
-      "sourceSha256": "68667f63db64b8e8d5fb692928d444eebe1b42027203fbe7205c5d1c3a2d9c13",
-      "outputSha256": "e32665bb8ce01279e22af59f6e8b070e34bef088bd622b726feeab5e1a9b0955",
-      "review": "Full native output visually inspected: Upper-left banner plain; monkey leaf hat, curved single tail, sword, hands and feet retained."
+      "sourceSha256": "a8db1d595bcda8b50b8afb615896b646b876f67e78229d0f13246865914b4730",
+      "outputSha256": "a962637b623e9089352fff89618bb4bf22f138360b8b74119327257493fcbab8",
+      "review": "Natural veins mark the leaf and the deck cloth and uniform are plain."
     },
     {
       "id": "standard-21",
@@ -1477,9 +1477,9 @@
       "originalFinding": "Frost Cub uses geometric diamond wheel crests on upper-right banners, not single village spirals.",
       "beforeSourceSha256": "6afa7c7d65233d7fc694368c5f7fa56d310370cc990ae889affffcd6591c9051",
       "beforeOutputSha256": "de0b302b5f1e3020d91a873618639b53d9bb5cef8a4d26d3e0472acb3497a485",
-      "sourceSha256": "6afa7c7d65233d7fc694368c5f7fa56d310370cc990ae889affffcd6591c9051",
-      "outputSha256": "de0b302b5f1e3020d91a873618639b53d9bb5cef8a4d26d3e0472acb3497a485",
-      "review": "Frost Cub uses geometric diamond wheel crests on upper-right banners, not single village spirals."
+      "sourceSha256": "973ed19b83c720d99eaf0a4dee7d2ec4ab1185b152e6cd3df4304f12110d8c9f",
+      "outputSha256": "2c94c17cfb89d8f2657cf4e0f5ff24cecfe13dd15b217230507bcc86929503a2",
+      "review": "No bridge flags or emblems appear and the neck wrap is plain."
     },
     {
       "id": "standard-22",
@@ -1488,9 +1488,9 @@
       "originalFinding": "Temple Gecko has unrelated flower-like light details on stone lanterns and plain ninja wraps.",
       "beforeSourceSha256": "6535abd3aa6b071f2101258a378fdc688e49b7ba1ba1d315df00f714c4eb7d82",
       "beforeOutputSha256": "b1b14b29d567811196bb93ef0dfbd2e64d3af1632a114bbf4781e1eba4017f0b",
-      "sourceSha256": "6535abd3aa6b071f2101258a378fdc688e49b7ba1ba1d315df00f714c4eb7d82",
-      "outputSha256": "b1b14b29d567811196bb93ef0dfbd2e64d3af1632a114bbf4781e1eba4017f0b",
-      "review": "Temple Gecko has unrelated flower-like light details on stone lanterns and plain ninja wraps."
+      "sourceSha256": "967ed7a4a9933b8bd2cb30d8d856a5f5c65e5274011ca1c726138deab2f20894",
+      "outputSha256": "0b3f1338eeb22605a714d1beb17f073d14ac72e3732fedb1ecbe4b1f36a950fa",
+      "review": "The speckles follow the orange skin and the mask and lamps have no crests."
     },
     {
       "id": "standard-23",
@@ -1499,9 +1499,9 @@
       "originalFinding": "Remove the inward spiral carved in the left stone slab, the single spiral painted on the right wooden training post and distant castle banner spiral. Preserve three-comma left flag and throwing-star wrist designs.",
       "beforeSourceSha256": "915928d5939b470b2e8288b355c1ab6b20d5fa41a93368a29861bc890cc5e2d8",
       "beforeOutputSha256": "baa89700b978e2b81a5283c0636e0e1fa6854b4cd7cb79e63127c03a2fd07a69",
-      "sourceSha256": "e9638df91978a0f09196d7b27b3c15d3ece28b3922b4a4dcc8ebdf49b1bd997f",
-      "outputSha256": "819e031589ba24c11785af91d2168e673a2447d59827aa12ae6e8f521adcc744",
-      "review": "Full native output visually inspected: Stone slab, training post and banners plain; badger face, fur, sword, tail and throwing-star wrist designs retained."
+      "sourceSha256": "9e4d8240388b9ded24980636a5cfe3d988cb5f89bd1b7f9838f02f3dd0c412f5",
+      "outputSha256": "d0e5664b5ec4b41c13e73a4db5c8e11bb2bc0dd750116e7984c622dd80bfdc58",
+      "review": "Simple white stars match the wrist guards. No spiral insignia on fabric or walls."
     },
     {
       "id": "standard-24",
@@ -1510,9 +1510,9 @@
       "originalFinding": "Tiny Wolf has unrelated three-comma crests on gate banners, plain wraps and no forbidden spiral.",
       "beforeSourceSha256": "249e82a879459d5c4d1baf59361a89c00ab24379c645d3f7aed2ae59c545f4b6",
       "beforeOutputSha256": "f4b7d4355f158a5a18af165d4ce24c41e5e881c54f16bcac404828d5a998c794",
-      "sourceSha256": "249e82a879459d5c4d1baf59361a89c00ab24379c645d3f7aed2ae59c545f4b6",
-      "outputSha256": "f4b7d4355f158a5a18af165d4ce24c41e5e881c54f16bcac404828d5a998c794",
-      "review": "Tiny Wolf has unrelated three-comma crests on gate banners, plain wraps and no forbidden spiral."
+      "sourceSha256": "d6d3eaab4a7d013595b17d1df0071f516f1a6e7ecfc70d328163096887a228cf",
+      "outputSha256": "2ac569e09c4505c4d11bde5ada4b14100f229b0eadf4ed76ca55d030fb4b3cf1",
+      "review": "The blue brow tie and wrist wraps are plain. The stone lantern has no crest."
     },
     {
       "id": "standard-25",
@@ -1521,9 +1521,9 @@
       "originalFinding": "Flint Jackal has a plain face scarf and unmarked autumn torii setting.",
       "beforeSourceSha256": "ee759ef0d44a794e47dfc5a4d43c5fa10c8d4a1c2a21722549ecb70fc14b7926",
       "beforeOutputSha256": "a0f7b437bb05ae0c145eea71ab400017dfa4c139203c83c5972911981bdfc199",
-      "sourceSha256": "ee759ef0d44a794e47dfc5a4d43c5fa10c8d4a1c2a21722549ecb70fc14b7926",
-      "outputSha256": "a0f7b437bb05ae0c145eea71ab400017dfa4c139203c83c5972911981bdfc199",
-      "review": "Flint Jackal has a plain face scarf and unmarked autumn torii setting."
+      "sourceSha256": "53ac4c4e3bdf260c581358db3f22dc531345f012c7991fdbf18e56e141097a8d",
+      "outputSha256": "0f040d17356b26fa1af7efd6586bcfa853955775c8594615bd7bbce78755bb1b",
+      "review": "The tied black scarf is plain. No head plate or shrine emblem appears."
     },
     {
       "id": "standard-26",
@@ -1532,9 +1532,9 @@
       "originalFinding": "Remove the exact spiral-leaf village symbol from the upper-left blue banner.",
       "beforeSourceSha256": "89737af65e240db8bafd87c43a51e75c5457923a8fc7b0bcb93112a771ffa16b",
       "beforeOutputSha256": "29dade8c1b8b58feeb05048b9e26d0b5f7858d869290fa9e36ccf4e5c622441a",
-      "sourceSha256": "c435f955317debc413e9c5afd3cd4219b28b6494bae4368779c4eae9ee835d2c",
-      "outputSha256": "5c877d26845f2eacac355caff0017a1e71c0d121c464f50aaafa2e156d99be17",
-      "review": "Full native output visually inspected: Upper-left banner is plain blue cloth; mole claws, suit, flame tail, face and stance are retained."
+      "sourceSha256": "d8383872db66bc2471fdac9d5025fe5d98d5184b2893f6338b718680d0b28490",
+      "outputSha256": "21ea2656cf42d24cfec6e4b9e3e87bbc8a5fcad53ffc2175aa912a80dbf5ead9",
+      "review": "Both red accents and the blindfold are plain and the hanging cloth is blank."
     },
     {
       "id": "standard-27",
@@ -1543,9 +1543,9 @@
       "originalFinding": "Cinder Moth has an unrelated three-comma left banner. Natural flame wing pattern remains.",
       "beforeSourceSha256": "5ff2615d91bf149735f9f91730b88c8845d7543ac3a4182cf6b975c7c253db33",
       "beforeOutputSha256": "d2f9eea98c21a7425336ffc23aeb35a10649016de38148cac70347146f10f243",
-      "sourceSha256": "5ff2615d91bf149735f9f91730b88c8845d7543ac3a4182cf6b975c7c253db33",
-      "outputSha256": "d2f9eea98c21a7425336ffc23aeb35a10649016de38148cac70347146f10f243",
-      "review": "Cinder Moth has an unrelated three-comma left banner. Natural flame wing pattern remains."
+      "sourceSha256": "a7dad21e5492709c0e05e0f9105d4b4b758a2d8ae0e9e484e8da5b24fba6ad2e",
+      "outputSha256": "27201cd549de5ef0f7db855b26a9868079661e6dbb0a043150e270c1105ae753",
+      "review": "The golden flames are part of the crimson wings. The court has no flags."
     },
     {
       "id": "standard-28",
@@ -1554,9 +1554,9 @@
       "originalFinding": "Scorch Skink has plain ninja wraps and unmarked shrine stonework; natural flame tail remains.",
       "beforeSourceSha256": "d71385eb1bb7c22ff71ae3c418f66a1ecc829c7fa6d7f6d7122b6f120c5dc5d6",
       "beforeOutputSha256": "ea46d47efe512ac2e143dae3932f2a57ab00de329d9cae91a580c63ddb5d2619",
-      "sourceSha256": "d71385eb1bb7c22ff71ae3c418f66a1ecc829c7fa6d7f6d7122b6f120c5dc5d6",
-      "outputSha256": "ea46d47efe512ac2e143dae3932f2a57ab00de329d9cae91a580c63ddb5d2619",
-      "review": "Scorch Skink has plain ninja wraps and unmarked shrine stonework; natural flame tail remains."
+      "sourceSha256": "d1733eb21addbf3c06e01cb4aba6eb0b4ed9b90076e685371b871cb4bb5678a2",
+      "outputSha256": "1fa4fef0e052ea8d5a411e7b02c8364e56dad334c2fa273eb458e5659e05a9b4",
+      "review": "Plain blue clothing and unmarked stone lanterns frame the figure."
     },
     {
       "id": "standard-29",
@@ -1565,9 +1565,9 @@
       "originalFinding": "Remove the exact spiral-leaf symbol from the upper red banner. Preserve unrelated three-part timber ornament at extreme upper left.",
       "beforeSourceSha256": "dc2fa545ab5dbdf169061babdb4884a8d047b84a358ec19501c91e083d6480e9",
       "beforeOutputSha256": "788262ba1df71e889e076eb40e08b3b05a95d434e181e58bd78e5f14670a423c",
-      "sourceSha256": "d0f1b1f92d3a2f07a8b6b753dcdb865c73b625d6f7f2e43b615bffb70342bd4f",
-      "outputSha256": "5b054477c57daf90648dfd4bffc92708c4bd3c8e47f9657b5272bd05597a0961",
-      "review": "Full native output visually inspected: Upper red banner is plain; unrelated three-part wood ornament remains, with magma pup markings, four limbs and flame tail intact."
+      "sourceSha256": "f56d85139ba750ba6c0f59201bce58366d0c71f21aaf44f8a17e7ff6613a4f66",
+      "outputSha256": "91228dfe5dd18f91c53ec803d52db8731c6cd1b4243ec2df84e6d831e2b4364d",
+      "review": "The scarf, roof beam and hanging grey cloth are free of crests."
     },
     {
       "id": "standard-30",
@@ -1576,9 +1576,9 @@
       "originalFinding": "Remove the single spiral village crest from the upper-right blue banner; preserve blank metal headplate.",
       "beforeSourceSha256": "6636b1b750ff3ab7f3243b7185acdeb2bce27cdf10b8b4b8113c9bb2dcd2cc52",
       "beforeOutputSha256": "71c9600068bf0bb9a6833f7cf6a050079c0ce040ac9f3809af75c688f7e5ae45",
-      "sourceSha256": "2f0928bf89eb1eb9165d90394fc0faa448b837ef3b1b888048548cb54e48b98a",
-      "outputSha256": "b3a939d7e60f65f6d757aa0159248d115cc1cd6754851de3943219d9b097e7f4",
-      "review": "Full portrait and enlarged repaired banner visually inspected: single spiral fully removed, plain blurred blue fabric blends with the scene, foliage intact. Exactly 11123 pixels changed within the banner mask; all RGB pixels outside it, including the entire Brook Newt character, remain identical."
+      "sourceSha256": "ad3b5395f5e52f5e3733a3d801aac6c5aad1e382d095f2dbf8d1e3884460ecde",
+      "outputSha256": "d97d533394754a02f22695bb86b23329248f9916067765cd439bf0573ec77579",
+      "review": "The silver forehead plate has four plain rivets and the gate cloth is unmarked."
     },
     {
       "id": "standard-31",
@@ -1587,9 +1587,9 @@
       "originalFinding": "Pebble Crab has flower-petal lantern and banner crests, not the single village spiral.",
       "beforeSourceSha256": "78e5375ec998162fb2306ed1b5473f1da52a3ff5decc5c744862e0f243d697f5",
       "beforeOutputSha256": "03b4a67be78bc3867cf2a701832d327dda7b408bd89fa98b281ad2b7f1eb021e",
-      "sourceSha256": "78e5375ec998162fb2306ed1b5473f1da52a3ff5decc5c744862e0f243d697f5",
-      "outputSha256": "03b4a67be78bc3867cf2a701832d327dda7b408bd89fa98b281ad2b7f1eb021e",
-      "review": "Pebble Crab has flower-petal lantern and banner crests, not the single village spiral."
+      "sourceSha256": "944d7a6c482746df6e6f71ab21fe3a525ac39904493149efa647c2ccbe6d8029",
+      "outputSha256": "91f20cdc24c93d186bdeeafd2daaad8e05ffeeb1b8d7bdd5b8ee114fb4ea333c",
+      "review": "Both blue wraps and the pair of hanging lanterns are unmarked."
     },
     {
       "id": "standard-32",
@@ -1598,9 +1598,9 @@
       "originalFinding": "Tide Minnow has no insignia in its waterfall shrine; plain scarf and shide paper remain.",
       "beforeSourceSha256": "9f03532e6c80e06d247d504d985ec50eba361954d0b3f8b9826651c79bdb9d04",
       "beforeOutputSha256": "4fd59edc99e95b99b3df899f663d494a48fc6bd09a5a557b64bbe34bf08036f6",
-      "sourceSha256": "9f03532e6c80e06d247d504d985ec50eba361954d0b3f8b9826651c79bdb9d04",
-      "outputSha256": "4fd59edc99e95b99b3df899f663d494a48fc6bd09a5a557b64bbe34bf08036f6",
-      "review": "Tide Minnow has no insignia in its waterfall shrine; plain scarf and shide paper remain."
+      "sourceSha256": "019bfbb708c21b8d6daec5e2190ce55bff51d719bf3d8f61f21d82258dcd36ff",
+      "outputSha256": "b1ca31df56b9c7365dd5000dec80aa4014b2bd4a4d354ea3b2ce33b9e87246a7",
+      "review": "The dark vest and knotted scarf are plain. No spiral insignia appear on the gate."
     },
     {
       "id": "standard-33",
@@ -1609,9 +1609,9 @@
       "originalFinding": "Reed Heron has plain red scarf and no forbidden emblem in the waterfall architecture.",
       "beforeSourceSha256": "c85fcc662c9eb90148a32b82e46f775338fb8ff08b470fd61f5e0e4d7ed0fa51",
       "beforeOutputSha256": "23862da85bf3800ece746d280d07279d5b7f3b571c9186149885625451a23d4f",
-      "sourceSha256": "c85fcc662c9eb90148a32b82e46f775338fb8ff08b470fd61f5e0e4d7ed0fa51",
-      "outputSha256": "23862da85bf3800ece746d280d07279d5b7f3b571c9186149885625451a23d4f",
-      "review": "Reed Heron has plain red scarf and no forbidden emblem in the waterfall architecture."
+      "sourceSha256": "dc0c9d04b612482e122863d095a3dda6439b8fcdf4b9d409cf6ed64d946d6771",
+      "outputSha256": "c579dfaabcd1619cc4e3838f1f4223822c1d20594e67ee24a2538783279b3b26",
+      "review": "The red scarf and stone lantern have no designs or lettering."
     },
     {
       "id": "standard-34",
@@ -1620,9 +1620,9 @@
       "originalFinding": "Marsh Eel uses a geometric flower wheel on its shrine curtain, not a single spiral.",
       "beforeSourceSha256": "b27acdddfb75e3398787d617bc8dc354e430801545d91f36eb185c6c5af0249c",
       "beforeOutputSha256": "3357745e333b69814e5a0f13928ab1aa9f68e97dae8492142b9e36dfc915e966",
-      "sourceSha256": "b27acdddfb75e3398787d617bc8dc354e430801545d91f36eb185c6c5af0249c",
-      "outputSha256": "3357745e333b69814e5a0f13928ab1aa9f68e97dae8492142b9e36dfc915e966",
-      "review": "Marsh Eel uses a geometric flower wheel on its shrine curtain, not a single spiral."
+      "sourceSha256": "0a349f48e8ca0a3adf25a5f3bb7621a3de57b306377b947f3a5c3a007d663572",
+      "outputSha256": "bad6aa49922ba64aab8682111b9c52fbed7c9cdbaa8f50b0eb719d09ddaaa333",
+      "review": "Plain blue head ties, dark cuffs and a clear gate without flags."
     },
     {
       "id": "standard-35",
@@ -1631,9 +1631,9 @@
       "originalFinding": "Breeze Finch uses a bird silhouette within a circular frame; this unrelated crest is retained.",
       "beforeSourceSha256": "6bdda9bc9027f5474ddf7a70287296b9e9ea68757f62aeb1611c5c8a7b6c0779",
       "beforeOutputSha256": "f6ee945940e967c10bc920be7e4131ed4e45265d71211e70c1395ab0445bdbb5",
-      "sourceSha256": "6bdda9bc9027f5474ddf7a70287296b9e9ea68757f62aeb1611c5c8a7b6c0779",
-      "outputSha256": "f6ee945940e967c10bc920be7e4131ed4e45265d71211e70c1395ab0445bdbb5",
-      "review": "Breeze Finch uses a bird silhouette within a circular frame; this unrelated crest is retained."
+      "sourceSha256": "14089f20212a863c6ec9c749bcbc5426b08d716b814d3fa7f743b49978959dc4",
+      "outputSha256": "ab86b941cb3d46877f492ba35014fd80dce8eff979a7b556f324a5f152311f38",
+      "review": "The head tie and scarf are plain and the lookout tower has no banners."
     },
     {
       "id": "standard-36",
@@ -1642,9 +1642,9 @@
       "originalFinding": "Remove spiral-leaf crests on the upper-left and small lower-right village banners.",
       "beforeSourceSha256": "2249594c250c25cfa478bffa741864a52ca8f5fe53ff04be43a140ad15ecd190",
       "beforeOutputSha256": "a6547dbf434178586c0c926c1e5fcb9dbc1eca1e826441b63eff8cc0e6303c07",
-      "sourceSha256": "e2f15f385e1527635030b86a0f0273925f90b8f51b3fa67c51e49550ee0ec2c1",
-      "outputSha256": "f936b80b414226ee82f0f895e54098a2edadc54a4594765a03b4950f5d202eaa",
-      "review": "Full native output visually inspected: Large left and distant right blue flags are plain. Magnified inspection confirms the separate small gold hanging ornament is stacked geometry, without an inward spiral; bird pose and feathers retained."
+      "sourceSha256": "3c2c9b6020d2bcd905b137a9a6c96ca9f194d08bc08e8b0d1e275c0f8b6240ca",
+      "outputSha256": "c15d075dfdb2e75cfbc8b76998555612c0bf7a1645ac4f8855ef5504641435a2",
+      "review": "Both royal blue ties are plain. The cloth above the terrace is blank."
     },
     {
       "id": "standard-37",
@@ -1653,9 +1653,9 @@
       "originalFinding": "Cliff Swallow has plain blue wraps in an unmarked bamboo shrine scene.",
       "beforeSourceSha256": "e7d848caab33d26a14c87e03d6d6347490724796742d1ae4061b3b85392496cc",
       "beforeOutputSha256": "5a4689f7323752b9a6998fa20d908dc9db35c346bc7e4d90c09c3276eb4eed08",
-      "sourceSha256": "e7d848caab33d26a14c87e03d6d6347490724796742d1ae4061b3b85392496cc",
-      "outputSha256": "5a4689f7323752b9a6998fa20d908dc9db35c346bc7e4d90c09c3276eb4eed08",
-      "review": "Cliff Swallow has plain blue wraps in an unmarked bamboo shrine scene."
+      "sourceSha256": "f9fce7ac85ceec9d9d3146c92be1738be8d3781bc665dcc7d25d1367148fb5d8",
+      "outputSha256": "aff5153b718afc7daec9765b4debbd38a0e26c4c32f32f083be9c35285c7577d",
+      "review": "Crossed chest wraps and headband are plain and the distant gate is bare."
     },
     {
       "id": "standard-38",
@@ -1664,9 +1664,9 @@
       "originalFinding": "Kite Magpie finished rooftop image has a leaf silhouette on a distant flag, without a spiral; no forbidden village symbol visible.",
       "beforeSourceSha256": "8b9e2642027961f149014f3428e368b24bf49810823c979cc09485732a34d74b",
       "beforeOutputSha256": "403236118f8be27e68187a735a8a7549cb4267f0a5742844a60e3ca513db122d",
-      "sourceSha256": "8b9e2642027961f149014f3428e368b24bf49810823c979cc09485732a34d74b",
-      "outputSha256": "403236118f8be27e68187a735a8a7549cb4267f0a5742844a60e3ca513db122d",
-      "review": "Kite Magpie finished rooftop image has a leaf silhouette on a distant flag, without a spiral; no forbidden village symbol visible."
+      "sourceSha256": "20828885b62e6bfb1432ce83ea70127dbea6875ec810a0d73eb70f24f76361ba",
+      "outputSha256": "bfe5536a195224ef5e528f46c19e73bb2faf69c3697c36c47885eed8cc861e62",
+      "review": "The coin has a simple hole and no writing. Head cloth and scarf remain unmarked."
     },
     {
       "id": "standard-39",
@@ -1675,9 +1675,9 @@
       "originalFinding": "Glide Sparrow has an unrelated three-comma left banner and plain red headwrap.",
       "beforeSourceSha256": "816ea0d99cb8e1ed250ea8bbe97369985f6f9514dc42b15bcf004b4028b89ef0",
       "beforeOutputSha256": "64b84d01dfc4c9b3e275896f9c1f1f7e463e0c5e9236e2b415dae81ea519c92d",
-      "sourceSha256": "816ea0d99cb8e1ed250ea8bbe97369985f6f9514dc42b15bcf004b4028b89ef0",
-      "outputSha256": "64b84d01dfc4c9b3e275896f9c1f1f7e463e0c5e9236e2b415dae81ea519c92d",
-      "review": "Glide Sparrow has an unrelated three-comma left banner and plain red headwrap."
+      "sourceSha256": "8936edf53a6f9eb7be526c6cfed0e28f289ae10e7d2b7052fe2bbb54a3e4bd8c",
+      "outputSha256": "831a6622620daed5eb9fb3779ceaadc9066e206a9a6734a563c1c40cbc1a4979",
+      "review": "The bright red headband and charcoal scarf are plain. No banner appears behind the bird."
     },
     {
       "id": "standard-40",
@@ -1686,9 +1686,9 @@
       "originalFinding": "Spark Shrew has plain wraps and an unmarked mountain shrine.",
       "beforeSourceSha256": "4ee36039888e34718841ab56de7e979f6639c19ef02dd0b3f3a30aac31ce3466",
       "beforeOutputSha256": "cc2a78513c0aa2d56251a78c4652938f8ebb112c53d287034424d0eb40bf5b7a",
-      "sourceSha256": "4ee36039888e34718841ab56de7e979f6639c19ef02dd0b3f3a30aac31ce3466",
-      "outputSha256": "cc2a78513c0aa2d56251a78c4652938f8ebb112c53d287034424d0eb40bf5b7a",
-      "review": "Spark Shrew has plain wraps and an unmarked mountain shrine."
+      "sourceSha256": "474a56f8d43468b64cd907a6443880b9b005525dcc45f05305768cda47a192a2",
+      "outputSha256": "1d6148ae8f5ca9a5a50dafe33ccdde9f1b549fcd549cbb5846ea76aafe25b2bd",
+      "review": "The navy suit and brow tie are plain. The gate carries simple folded paper."
     },
     {
       "id": "standard-41",
@@ -1697,9 +1697,9 @@
       "originalFinding": "Bolt Mouse uses an unrelated crescent moon banner crest; plain clothing and rooftop setting retained.",
       "beforeSourceSha256": "d20287bbb784aa78eb00dc6f79e92ea664d60370823087d2e327ed4b09984368",
       "beforeOutputSha256": "bdd965e79227f57f92d59c9b758f78b1476859c1ec4f69d49ba0f0f0eb25bb41",
-      "sourceSha256": "d20287bbb784aa78eb00dc6f79e92ea664d60370823087d2e327ed4b09984368",
-      "outputSha256": "bdd965e79227f57f92d59c9b758f78b1476859c1ec4f69d49ba0f0f0eb25bb41",
-      "review": "Bolt Mouse uses an unrelated crescent moon banner crest; plain clothing and rooftop setting retained."
+      "sourceSha256": "f3fc35783efa487f241666382e86640046f17b060efed78b28c58ccb9968fed6",
+      "outputSha256": "9f530c2266db58bf2cc3f485f0b0cfcdfb6b48dcdcb29bb5c0017deeda6bc386",
+      "review": "The mask and waist knot have no marks. No banners appear on the roofs."
     },
     {
       "id": "standard-42",
@@ -1708,9 +1708,9 @@
       "originalFinding": "Arc Vole has three-comma gate flags and plain studded headband.",
       "beforeSourceSha256": "5984b97cac20265aff6e5d5330cffa35861d07a78a71a91528a89c8b235af33f",
       "beforeOutputSha256": "e7c048681d710b787d292a44034721f4386fa3f5731365faff6d947a28dd3b92",
-      "sourceSha256": "5984b97cac20265aff6e5d5330cffa35861d07a78a71a91528a89c8b235af33f",
-      "outputSha256": "e7c048681d710b787d292a44034721f4386fa3f5731365faff6d947a28dd3b92",
-      "review": "Arc Vole has three-comma gate flags and plain studded headband."
+      "sourceSha256": "22fa5f31212099a89041f84bd8bd4aa724bc0472d6b525cc652dcf41bdaf2a46",
+      "outputSha256": "5be9e1904f7b7b473e3ee9b407dfd10a6fd6296a1257d14347154abb371c8511",
+      "review": "The blue band has three unmarked studs and the courtyard gate is bare."
     },
     {
       "id": "standard-43",
@@ -1719,9 +1719,9 @@
       "originalFinding": "Storm Shrike has plain headwrap and no forbidden emblem in mountain shrine scenery.",
       "beforeSourceSha256": "3ea0fdd464602e87fa228a601af94ae3fe96b6be5d0feaf1d1578899d66d5deb",
       "beforeOutputSha256": "5eb11c1be925c74c1e5bdc3f717de31899114dd570b0ba47758db0a016be0bac",
-      "sourceSha256": "3ea0fdd464602e87fa228a601af94ae3fe96b6be5d0feaf1d1578899d66d5deb",
-      "outputSha256": "5eb11c1be925c74c1e5bdc3f717de31899114dd570b0ba47758db0a016be0bac",
-      "review": "Storm Shrike has plain headwrap and no forbidden emblem in mountain shrine scenery."
+      "sourceSha256": "cfc8794b4618626008cfeb9ca7f1ceb3459befeebd77b369f7782bb916f56ad3",
+      "outputSha256": "56c97874b32c3a33cbdc345433a0fd8caa92d31f5c8db2e35aa0dd5abd8ca366",
+      "review": "The head wrap is plain. The plate on the stone lantern is blank."
     },
     {
       "id": "standard-44",
@@ -1730,9 +1730,9 @@
       "originalFinding": "Zap Quail uses an unrelated three-comma banner crest; natural lightning feather marks retained.",
       "beforeSourceSha256": "8fcfe31326edb28099c7b2647ff161c903aa9a14fd4949b20d4f7e1b40c21f74",
       "beforeOutputSha256": "bb1397d7dc6bc637b753cd1252dc948220f7ae17c35d90baf6772fbbb775590a",
-      "sourceSha256": "8fcfe31326edb28099c7b2647ff161c903aa9a14fd4949b20d4f7e1b40c21f74",
-      "outputSha256": "bb1397d7dc6bc637b753cd1252dc948220f7ae17c35d90baf6772fbbb775590a",
-      "review": "Zap Quail uses an unrelated three-comma banner crest; natural lightning feather marks retained."
+      "sourceSha256": "4eb06145c8df257b00bdfa01fbda6b86a0de54e83ee974dd63f8c0357decbf20",
+      "outputSha256": "11b0ae6841f7a4f22d7a56ac036f0f7286bf181950ae3e69f8bd426b6f26185a",
+      "review": "The pale blue zigzags follow the natural feather pattern. The head tie has no markings."
     },
     {
       "id": "standard-45",
@@ -1741,9 +1741,9 @@
       "originalFinding": "Remove the single inward spiral carved in the upper-left stone and all single spiral crests on gate curtains behind the tortoise.",
       "beforeSourceSha256": "e0e2b984044a457fbf5557d219dedbd26da4c64901083d6e1068f852abbea264",
       "beforeOutputSha256": "84b13a06fb72a1dffd31d64641a82c22f6a37e39fd1a1b5d8bbed35d659ebe92",
-      "sourceSha256": "f400e9089da0670e4e1826e1252521af02336d86f9ae5946a4bc2ee81ee08e80",
-      "outputSha256": "9ce4577aeb09bedd67f9aaf4d340020b3c0d0a3b9027515e778ab28ad805e2a4",
-      "review": "Full native output visually inspected: Left stone spiral and gate curtain spirals removed; orange tortoise shell, face, blue wraps, complete paws and scene retained."
+      "sourceSha256": "7f074b1fd765415c0e54148187af698d60c69e39c9117b08ad24944395bedd5a",
+      "outputSha256": "e3c7188eec641867de2f282e2d29ec57902a1b77c26b9d93dd747b5c17d66526",
+      "review": "Deep blue wraps and scarf are plain. The garden lantern has no markings."
     },
     {
       "id": "standard-46",
@@ -1752,9 +1752,9 @@
       "originalFinding": "Moss Hedgehog has plain wraps and unmarked woodland shrine.",
       "beforeSourceSha256": "76e2b64013a7c83733540df5aef83d10302d12bd75f2a5a74a1f3981fb6635f9",
       "beforeOutputSha256": "e881e6db2c1a9c42808b0fa63878b9c0aedc2c4169c32d4f097b67c3a8bbb69a",
-      "sourceSha256": "76e2b64013a7c83733540df5aef83d10302d12bd75f2a5a74a1f3981fb6635f9",
-      "outputSha256": "e881e6db2c1a9c42808b0fa63878b9c0aedc2c4169c32d4f097b67c3a8bbb69a",
-      "review": "Moss Hedgehog has plain wraps and unmarked woodland shrine."
+      "sourceSha256": "4beb432990a3ca6b758351b3b49686fdb8183c1f4889869ebb4db5134ec63f57",
+      "outputSha256": "4f93a8cc1a6c17c3f429178c3599a99e8bca21cba28d2ee5c3a53e3b0240e353",
+      "review": "Blue headband, knotted belt and tunic are plain. No lettering on the stone gate."
     },
     {
       "id": "standard-47",
@@ -1763,9 +1763,9 @@
       "originalFinding": "Remove the exact pointed spiral-leaf carving on the left stone pillar and matching large blue banner, plus matching distant village flags.",
       "beforeSourceSha256": "1863bc0ebc292565e688a3b59bcccc812b2106c96500d0353108c26784d6b1ca",
       "beforeOutputSha256": "c8c7bd30f2555938e525938e9e05190ebf96d7a1dfcb866d18ccc60d45cc3e97",
-      "sourceSha256": "49b95b9b9640c01879002c1c323f3adadef0a53801e9501abcd1bf73133b5b84",
-      "outputSha256": "53e3e71b3cdb490ac78e8c4654cda6540370bdb9b4263a80a5a0514999e49891",
-      "review": "Full native output visually inspected: Pointed stone spiral and all banner leaf spirals removed; armadillo shell, pointed ears, wraps, tail and four-limb anatomy retained."
+      "sourceSha256": "d54b7eb5d647a4770a4c81fc3a92cc91e1a2a871d8b0343727b578cbff1721a3",
+      "outputSha256": "f80259b698cdf94504c595a1e1299ef8cd8e414251695ee1e6c3885fb91ff00b",
+      "review": "Fine scale texture follows each band. The blue hood and tower walls are plain."
     },
     {
       "id": "standard-48",
@@ -1774,9 +1774,9 @@
       "originalFinding": "Gravel Pangolin uses an unrelated three-comma crest on the distant left banner.",
       "beforeSourceSha256": "444dc132a08012dcf80c5249f7910f099b08f8cc0cfe740d4a5e41ed82e8500b",
       "beforeOutputSha256": "a405d22a4e3ec7943eeb0e1c30290a79e57ef526b07a473c09b8b1584428ec5b",
-      "sourceSha256": "444dc132a08012dcf80c5249f7910f099b08f8cc0cfe740d4a5e41ed82e8500b",
-      "outputSha256": "a405d22a4e3ec7943eeb0e1c30290a79e57ef526b07a473c09b8b1584428ec5b",
-      "review": "Gravel Pangolin uses an unrelated three-comma crest on the distant left banner."
+      "sourceSha256": "96e0c95b281d7640fc755af640ecca150bf3775ac76ead40759060568ce83fe8",
+      "outputSha256": "6af1230b7450bd6b1962800e2316de74bd37edd534206d0cfe92a6444f8f542e",
+      "review": "The slate head tie and chest panel are unmarked. The gate is clear of banners."
     },
     {
       "id": "standard-49",
@@ -1785,9 +1785,9 @@
       "originalFinding": "Loam Marmot has plain ninja clothes and unmarked forest shrine.",
       "beforeSourceSha256": "1e47d2c25863bfb6c123a1825a2557c0a4df66f7008adb01e47a477baccac7c0",
       "beforeOutputSha256": "8275022aaf5c93a5a5c33be197863c6b0328a5943622599d9ac08f99a5019935",
-      "sourceSha256": "1e47d2c25863bfb6c123a1825a2557c0a4df66f7008adb01e47a477baccac7c0",
-      "outputSha256": "8275022aaf5c93a5a5c33be197863c6b0328a5943622599d9ac08f99a5019935",
-      "review": "Loam Marmot has plain ninja clothes and unmarked forest shrine."
+      "sourceSha256": "55f5b1c7fee805011fe11b5d2c092ab2ceaf0a42c5abad50e234b8f8d4d63a24",
+      "outputSha256": "9e204fa090be19a3ff037a4dedceb28f29669fd168db45351e61e6bce7d52864",
+      "review": "The dark blue scarf and matching brow tie are plain and both gates are bare."
     }
   ],
   "subsequentRemakes": {

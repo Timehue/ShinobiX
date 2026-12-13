@@ -18,7 +18,7 @@
 
     .leader-admin-card h4 {
         margin: 0;
-        color: #fef3c7;
+        color: var(--sj-text-primary);
     }
 
     .leader-admin-card img,
@@ -45,7 +45,7 @@
    load-bearing for these rules. */
 
 .town-store-row strong {
-    color: #fcd34d;
+    color: var(--sj-gold-bright);
 }
 
 .town-seat-vacant {
@@ -68,7 +68,7 @@
 
 .town-donate-reason {
     margin: 6px 0 8px;
-    color: #fca5a5;
+    color: #df9782;
 }
 
 .town-stores-log {
@@ -122,7 +122,7 @@
     padding: 8px 10px;
     border: 1px solid var(--slate-600);
     border-radius: 9px;
-    background: rgba(2, 6, 23, .5);
+    background: var(--sj-surface);
 }
 
     .cafe-stock-chip span {
@@ -134,7 +134,7 @@
     }
 
     .cafe-stock-chip strong {
-        color: #e2e8f0;
+        color: var(--sj-text-secondary);
         font-size: 1.15rem;
         line-height: 1.1;
     }
@@ -144,7 +144,7 @@
 }
 
     .cafe-stock-packs strong {
-        color: #fcd34d;
+        color: var(--sj-gold-bright);
     }
 
 .cafe-recipe-grid {
@@ -167,7 +167,7 @@
 
 .cafe-recipe-reason {
     margin: 0;
-    color: #fca5a5;
+    color: #df9782;
     font-size: .78rem;
     line-height: 1.35;
 }
@@ -176,8 +176,8 @@
     margin: 0;
     padding: 11px 12px;
     border: 1px dashed var(--slate-600);
-    border-radius: 10px;
-    background: rgba(2, 6, 23, .4);
+    border-radius: 0;
+    background: #211e1b;
     line-height: 1.45;
 }
 
@@ -273,6 +273,6 @@
     margin: 0;
     padding: 9px 11px;
     border: 1px dashed var(--slate-600);
-    border-radius: 10px;
+    border-radius: 0;
     line-height: 1.5;
 }

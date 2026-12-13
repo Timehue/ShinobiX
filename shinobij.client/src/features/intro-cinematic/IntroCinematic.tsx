@@ -649,7 +649,10 @@ export function IntroCinematic({
                     aria-label={muted ? "Turn sound on" : "Turn sound off"}
                     onClick={(e) => { e.stopPropagation(); toggleSound(); }}
                 >
-                    <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+                    <path d="M3 9h4l5-5v16l-5-5H3z" />
+                    <path d={muted ? "M16 9l6 6m0-6-6 6" : "M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"} />
+                </svg>
                     <span className="icx-sound-label">{muted ? "Sound off" : "Sound on"}</span>
                 </button>
             )}

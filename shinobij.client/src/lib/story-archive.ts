@@ -238,7 +238,7 @@ export function buildCompletedStoryArchive(character: Character, content: StoryC
             level: interlude.levelReq,
             title: interlude.title,
             eyebrow: `Interlude · level ${interlude.levelReq}`,
-            icon: "📜",
+            icon: "scroll",
             pages: interludePages(interlude, event, character, traits),
             decisions: recordedDecisions(event, character),
             replayEvent: readOnlyReplayEvent(event, character, traits),

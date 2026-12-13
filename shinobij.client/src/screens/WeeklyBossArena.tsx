@@ -488,7 +488,7 @@ export function WeeklyBossArena({
                 {roaming ? (
                     <button
                         disabled={expired || lockedOut || contributionDisabled}
-                        style={{ padding: "0.8rem", background: expired || lockedOut || contributionDisabled ? "#333" : "linear-gradient(#7f1d1d,#450a0a)", borderColor: "var(--red-400)", fontWeight: 700, opacity: expired || lockedOut || contributionDisabled ? 0.6 : 1 }}
+                        style={{ padding: "0.8rem", background: expired || lockedOut || contributionDisabled ? "#333" : "#6b271e", borderColor: "var(--red-400)", fontWeight: 700, opacity: expired || lockedOut || contributionDisabled ? 0.6 : 1 }}
                         onClick={() => setScreen("worldMap")}
                     >
                         {expired
@@ -504,7 +504,7 @@ export function WeeklyBossArena({
                         disabled={startingFight || !weeklyBossActionsAvailable || expired || lockedOut || contributionDisabled || staminaBlocked}
                         style={{
                             padding: "0.8rem",
-                            background: expired || lockedOut || contributionDisabled ? "#333" : "linear-gradient(#7f1d1d,#450a0a)",
+                            background: expired || lockedOut || contributionDisabled ? "#333" : "#6b271e",
                             borderColor: "var(--red-400)",
                             fontWeight: 700,
                             opacity: expired || lockedOut || contributionDisabled || !weeklyBossActionsAvailable ? 0.6 : 1,

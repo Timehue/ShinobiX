@@ -288,14 +288,14 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
                                         <div className={`council-side ${character.clan === clanA ? "council-mine" : ""}`}>
                                             <span className="council-village-name">{clanA}</span>
                                             <span className="council-hp-label">{cw.villages[clanA]} · {hpA.toLocaleString()} / {maxA.toLocaleString()} HP</span>
-                                            <CouncilHpBar current={hpA} max={maxA} color="#a78bfa" />
+                                            <CouncilHpBar current={hpA} max={maxA} color="var(--sj-gold-bright)" />
                                             <span className="council-top"><GiTrophy style={SCH_ICON} />{topA}</span>
                                         </div>
                                         <div className="council-vs">VS</div>
                                         <div className={`council-side council-side-right ${character.clan === clanB ? "council-mine" : ""}`}>
                                             <span className="council-village-name">{clanB}</span>
                                             <span className="council-hp-label">{cw.villages[clanB]} · {hpB.toLocaleString()} / {maxB.toLocaleString()} HP</span>
-                                            <CouncilHpBar current={hpB} max={maxB} color="#fb923c" />
+                                            <CouncilHpBar current={hpB} max={maxB} color="var(--sj-warning)" />
                                             <span className="council-top"><GiTrophy style={SCH_ICON} />{topB}</span>
                                         </div>
                                     </div>

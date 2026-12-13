@@ -15,7 +15,7 @@
     --bsv2-player:      #4ea8ff;
     --bsv2-enemy:       #e04444;
 
-    background: linear-gradient(180deg, rgba(12,18,34,0.92) 0%, rgba(6,10,22,0.96) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 8px !important;
     box-shadow:
@@ -38,7 +38,6 @@
     border-bottom: 1px solid var(--bsv2-gold-faint);
     padding-bottom: 10px;
     margin: 0 0 14px 0;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 20px rgba(196,162,90,0.2);
 }
 .logbook-screen h3,
 .jutsu-training-screen h3,
@@ -79,7 +78,7 @@
 /* ---- summary-box → dark glass notice ---- */
 .logbook-screen .summary-box,
 .jutsu-training-screen .summary-box {
-    background: linear-gradient(180deg, rgba(20,28,46,0.85), rgba(12,18,34,0.85)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-left: 3px solid var(--bsv2-player) !important;
     border-radius: 4px !important;
@@ -108,7 +107,7 @@
 }
 .logbook-screen .location-button,
 .jutsu-training-screen .location-button {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 6px !important;
     padding: 14px !important;
@@ -124,7 +123,7 @@
     .logbook-screen .location-button:hover:not(:disabled),
     .jutsu-training-screen .location-button:hover:not(:disabled) {
         border-color: rgba(78,168,255,0.85) !important;
-        box-shadow: 0 0 16px rgba(78,168,255,0.35) !important;
+        box-shadow: none !important;
         transform: translateY(-1px);
     }
 }
@@ -149,7 +148,7 @@
    player-blue, which is not a navigation or action color. */
 .logbook-screen .menu button,
 .jutsu-training-screen button {
-    background: linear-gradient(180deg, var(--sj-surface-raised) 0%, var(--sj-surface) 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--sj-border-strong) !important;
     color: var(--sj-text-primary) !important;
     padding: 8px 14px !important;
@@ -164,7 +163,7 @@
 .mission-hall .mh-claim-btn,
 .mission-hall .mh-combat-btn,
 .mission-hall .rank-up-btn {
-    background: linear-gradient(180deg, var(--sj-gold-bright) 0%, var(--sj-gold) 100%) !important;
+    background: var(--sj-gold) !important;
     border: 1px solid var(--sj-gold-bright) !important;
     color: #17130d !important;
     padding: 8px 14px !important;
@@ -173,14 +172,14 @@
     letter-spacing: 0.16em !important;
     text-transform: uppercase !important;
     cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 0 10px rgba(209,167,88,0.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.3);
     transition: transform 80ms, box-shadow 120ms;
 }
 @media (hover: hover) {
     .logbook-screen .menu button:hover:not(:disabled),
     .jutsu-training-screen button:hover:not(:disabled) {
         transform: translateY(-1px);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 0 0 1px color-mix(in srgb, var(--sj-gold) 40%, transparent) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.1) !important;
     }
 }
 @media (hover: hover) {
@@ -188,13 +187,13 @@
     .mission-hall .mh-combat-btn:hover:not(:disabled),
     .mission-hall .rank-up-btn:hover:not(:disabled) {
         transform: translateY(-1px);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 0 16px rgba(209,167,88,0.4) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.32) !important;
     }
 }
 .logbook-screen .danger-button,
 .logbook-screen .back-btn,
 .mission-hall .back-btn {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     color: var(--bsv2-gold-bright) !important;
     box-shadow: none !important;
@@ -218,11 +217,10 @@
     display: block;
     height: 100%;
     background: linear-gradient(90deg, #2a5cb8, var(--bsv2-player));
-    box-shadow: 0 0 6px rgba(78,168,255,0.5);
 }
 
 .logbook-screen .academy-logbook-panel {
-    background: linear-gradient(180deg, rgba(20,28,46,0.90), rgba(12,18,34,0.92)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid rgba(232,212,150,0.48) !important;
     border-left: 4px solid #e8d496 !important;
     border-radius: 8px !important;
@@ -237,7 +235,7 @@
 }
 
 .logbook-screen .logbook-chapter-card {
-    background: linear-gradient(135deg, rgba(78,168,255,0.12), rgba(15,22,40,0.88));
+    background: var(--sj-surface);
     border: 1px solid rgba(78,168,255,0.26);
     border-radius: 7px;
     padding: 12px;
@@ -287,7 +285,7 @@
 }
 
 .logbook-screen .logbook-requirement-card {
-    background: linear-gradient(180deg, rgba(15,22,40,0.94), rgba(8,12,24,0.98));
+    background: var(--sj-surface);
     border: 1px solid rgba(196,162,90,0.34);
     border-radius: 6px;
     color: #e8edf5;
@@ -342,7 +340,7 @@
 
 /* ---- Missions: hunter board + contracts ---- */
 .mission-hall .hunter-board {
-    background: linear-gradient(180deg, rgba(20,28,46,0.65), rgba(10,16,32,0.75)) !important;
+    background: var(--sj-surface-low) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 6px !important;
     padding: 14px !important;
@@ -378,14 +376,13 @@
     gap: 10px !important;
 }
 .mission-hall .hunt-contract-card {
-    background: linear-gradient(180deg, rgba(15,22,40,0.92) 0%, rgba(8,12,24,0.96) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 6px !important;
     padding: 12px 14px !important;
     color: #e8edf5 !important;
     box-shadow:
-        0 2px 0 rgba(0,0,0,0.6),
-        inset 0 0 18px rgba(0,0,0,0.4);
+        0 2px 0 rgba(0,0,0,0.6);
     transition: border-color 120ms, transform 120ms;
 }
 @media (hover: hover) {
@@ -403,7 +400,6 @@
 }
 .mission-hall .hunt-progress-fill {
     background: linear-gradient(90deg, #2a5cb8, var(--bsv2-player)) !important;
-    box-shadow: 0 0 6px rgba(78,168,255,0.5);
 }
 .mission-hall .hunt-progress-label,
 .mission-hall .hunt-lock-label {
@@ -414,7 +410,6 @@
 }
 .mission-hall .hunt-beast-icon {
     font-size: 24px;
-    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.7));
 }
 .mission-hall .mh-section {
     margin-bottom: 16px;
@@ -422,12 +417,11 @@
 
 .mission-hall .academy-trial-card {
     background:
-        linear-gradient(135deg, rgba(232,212,150,0.16), rgba(78,168,255,0.10)),
-        linear-gradient(180deg, rgba(15,22,40,0.96), rgba(8,12,24,0.98)) !important;
+        var(--sj-surface) !important;
     border: 1px solid rgba(232,212,150,0.75) !important;
     border-left: 4px solid #e8d496 !important;
     border-radius: 8px !important;
-    box-shadow: 0 0 24px rgba(232,212,150,0.12), inset 0 1px 0 rgba(255,255,255,0.05) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05) !important;
     margin-bottom: 16px !important;
     padding: 14px !important;
 }
@@ -447,8 +441,7 @@
 
 .mission-hall .rookie-orders-card {
     background:
-        linear-gradient(135deg, rgba(78,168,255,0.16), rgba(232,212,150,0.10)),
-        linear-gradient(180deg, rgba(15,22,40,0.96), rgba(8,12,24,0.98)) !important;
+        var(--sj-surface) !important;
     border: 1px solid rgba(78,168,255,0.54) !important;
     border-left: 4px solid #4ea8ff !important;
     border-radius: 8px !important;
@@ -504,12 +497,12 @@
     gap: 10px !important;
 }
 .mission-hall .mh-combat-enemy {
-    background: linear-gradient(180deg, rgba(15,22,40,0.92), rgba(8,12,24,0.96)) !important;
+    background: var(--sj-surface-low) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 6px !important;
     padding: 12px !important;
     color: #e8edf5 !important;
-    box-shadow: 0 2px 0 rgba(0,0,0,0.6), inset 0 0 16px rgba(0,0,0,0.4);
+    box-shadow: 0 2px 0 rgba(0,0,0,0.6);
 }
 .mission-hall .mh-combat-name {
     color: var(--bsv2-gold-bright) !important;
@@ -529,7 +522,6 @@
     color: #fff !important;
     font: 800 10px/1.2 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.16em;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 .mission-hall .mh-stats {
     display: flex; gap: 6px; flex-wrap: wrap;
@@ -567,8 +559,7 @@
     padding: 0 !important;
     border-radius: 14px !important;
     background:
-        radial-gradient(circle at 78% 12%, rgba(69, 141, 179, 0.09), transparent 31%),
-        linear-gradient(180deg, rgba(5, 10, 20, 0.98), rgba(3, 7, 15, 0.99)) !important;
+        var(--sj-surface) !important;
 }
 
 .mission-hall > .village-back-button {
@@ -581,7 +572,6 @@
     border-color: rgba(233, 214, 160, 0.36) !important;
     background: rgba(3, 8, 17, 0.72) !important;
     color: #f5e7bc !important;
-    backdrop-filter: blur(10px);
 }
 
 /* A claim receipt ("E-Rank Drill recorded") renders above the hero, exactly
@@ -614,8 +604,7 @@
     z-index: -1;
     inset: 0;
     background-image:
-        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+        none;
     background-size: 40px 40px;
     mask-image: linear-gradient(90deg, #000, transparent 70%);
     pointer-events: none;
@@ -646,7 +635,6 @@
     font: 760 clamp(31px, 4vw, 48px)/0.98 var(--font-display) !important;
     letter-spacing: 0.12em !important;
     text-align: left !important;
-    text-shadow: 0 8px 28px rgba(0, 0, 0, 0.85), 0 0 36px rgba(221, 185, 103, 0.14);
 }
 
 .mission-hall .mh-header .mh-sub {
@@ -684,7 +672,6 @@
     border-radius: 9px !important;
     background: rgba(2, 7, 16, 0.7) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 30px rgba(0, 0, 0, 0.32);
-    backdrop-filter: blur(10px);
 }
 
 .mission-hall .clan-tabs.expanded-tabs {
@@ -697,7 +684,7 @@
     padding: 11px clamp(14px, 2vw, 24px) !important;
     border: 0 !important;
     border-bottom: 1px solid rgba(221, 185, 103, 0.2) !important;
-    background: linear-gradient(180deg, rgba(8, 15, 28, 0.98), rgba(4, 10, 20, 0.98)) !important;
+    background: var(--sj-surface) !important;
 }
 
 .mission-hall .clan-tabs.expanded-tabs > button {
@@ -729,15 +716,15 @@
 .mission-hall .clan-tabs.expanded-tabs > button.active {
     border-color: rgba(87, 193, 255, 0.66) !important;
     color: #edf8ff !important;
-    background: linear-gradient(180deg, rgba(26, 70, 99, 0.7), rgba(9, 25, 43, 0.92)) !important;
+    background: var(--sj-surface-high) !important;
     box-shadow: inset 0 -2px 0 #57c1ff, 0 0 20px rgba(87, 193, 255, 0.08) !important;
 }
 @media (hover: hover) {
     .mission-hall .clan-tabs.expanded-tabs > button:hover {
         border-color: rgba(87, 193, 255, 0.66) !important;
         color: #edf8ff !important;
-        background: linear-gradient(180deg, rgba(26, 70, 99, 0.7), rgba(9, 25, 43, 0.92)) !important;
-        box-shadow: inset 0 -2px 0 #57c1ff, 0 0 20px rgba(87, 193, 255, 0.08) !important;
+        background: var(--sj-surface-high) !important;
+        box-shadow: inset 0 -2px 0 #57c1ff !important;
     }
 }
 
@@ -775,7 +762,7 @@
     overflow: hidden;
     border: 1px solid rgba(221, 185, 103, 0.24) !important;
     border-radius: 11px !important;
-    background: linear-gradient(180deg, rgba(15, 25, 43, 0.96), rgba(5, 11, 22, 0.99)) !important;
+    background: var(--sj-surface) !important;
     box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
 }
 
@@ -866,7 +853,7 @@
     overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--mission-rank-color) 40%, rgba(131, 151, 178, 0.22)) !important;
     border-radius: 12px;
-    background: linear-gradient(180deg, rgba(13, 23, 40, 0.98), rgba(5, 11, 22, 0.99));
+    background: var(--sj-surface);
     box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.035);
     transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
@@ -878,13 +865,13 @@
     inset: 0 auto 0 0;
     width: 3px;
     background: var(--mission-rank-color);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--mission-rank-color) 38%, transparent);
+    box-shadow: none;
 }
 
 @media (hover: hover) {
     .mission-hall .mh-field-card:hover {
         border-color: color-mix(in srgb, var(--mission-rank-color) 72%, white 8%) !important;
-        box-shadow: 0 20px 42px rgba(0, 0, 0, 0.42), 0 0 24px color-mix(in srgb, var(--mission-rank-color) 10%, transparent);
+        box-shadow: 0 20px 42px rgba(0, 0, 0, 0.42);
         transform: translateY(-3px);
     }
 }
@@ -902,7 +889,7 @@
     position: absolute;
     z-index: 1;
     inset: 0;
-    background: linear-gradient(180deg, rgba(3, 8, 17, 0.02) 28%, rgba(3, 8, 17, 0.88) 100%);
+    background: transparent;
     pointer-events: none;
 }
 
@@ -938,7 +925,6 @@
     font: 850 8px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    backdrop-filter: blur(7px);
 }
 
 .mission-hall .mh-field-sector {
@@ -1084,7 +1070,7 @@
     border: 1px solid color-mix(in srgb, var(--mission-rank-color) 48%, rgba(121, 143, 170, 0.34)) !important;
     border-radius: 6px !important;
     color: #eff7ff !important;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--mission-rank-color) 34%, #102039), rgba(7, 17, 31, 0.96)) !important;
+    background: var(--sj-surface-high) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
     font: 800 9px/1.2 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.05em;
@@ -1100,7 +1086,7 @@
 
 .mission-hall .mh-field-card.mh-fetch-complete {
     border-color: rgba(78, 220, 149, 0.56) !important;
-    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32), 0 0 24px rgba(78, 220, 149, 0.08) !important;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32) !important;
 }
 
 /* ---- "Reward waiting" state ----------------------------------------------
@@ -1119,7 +1105,7 @@
 .mission-hall .mh-combat-card.mh-fetch-complete,
 .mission-hall .mh-fetch-card.mh-fetch-complete {
     border-color: rgba(78, 220, 149, 0.56) !important;
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28), 0 0 24px rgba(78, 220, 149, 0.1) !important;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28) !important;
 }
 
 .mission-hall .mh-tag-ready {
@@ -1133,15 +1119,15 @@
    collectable was the word on the button. Green is the payout colour. */
 .mission-hall .mh-claim-btn,
 .mission-hall .mh-combat-card.mh-fetch-complete .mh-combat-btn {
-    background: linear-gradient(180deg, #5fdca0 0%, #2c9d68 100%) !important;
+    background: var(--sj-gold) !important;
     border-color: #7ee9b6 !important;
     color: #07200f !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 10px rgba(78, 220, 149, 0.28) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
 }
 
 @media (hover: hover) {
     .mission-hall .mh-claim-btn:hover:not(:disabled) {
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 0 16px rgba(78, 220, 149, 0.42) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
     }
 }
 
@@ -1218,13 +1204,13 @@
 
     .mission-hall .clan-tabs.expanded-tabs > button.active {
         color: #edf8ff !important;
-        background: linear-gradient(180deg, rgba(20, 64, 91, 0.54), rgba(6, 20, 34, 0.72)) !important;
+        background: var(--sj-surface-high) !important;
         box-shadow: inset 0 -2px 0 #22c7ef !important;
     }
     @media (hover: hover) {
         .mission-hall .clan-tabs.expanded-tabs > button:hover {
             color: #edf8ff !important;
-            background: linear-gradient(180deg, rgba(20, 64, 91, 0.54), rgba(6, 20, 34, 0.72)) !important;
+            background: var(--sj-surface-high) !important;
             box-shadow: inset 0 -2px 0 #22c7ef !important;
         }
     }
@@ -1233,7 +1219,6 @@
     .mission-hall .clan-tabs.expanded-tabs .mh-tab-icon {
         display: block;
         color: #6f7c89;
-        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
     }
     .mission-hall .clan-tabs.expanded-tabs > button.active .mh-tab-icon { color: #31c8ec; }
 
@@ -1334,7 +1319,7 @@
     .mission-hall .mh-combat-btn-arrow {
         display: block;
         color: #d8a84e;
-        font: 400 38px/1 Georgia, serif;
+        font: 400 38px/1 var(--font-display);
         transform: translateY(-2px);
     }
     /* The rule above collapses the button to a bare gold chevron and the label
@@ -1550,7 +1535,7 @@
     .mission-hall .mh-field-primary-arrow {
         display: block;
         color: #d8a84e;
-        font: 400 38px/1 Georgia, serif;
+        font: 400 38px/1 var(--font-display);
         transform: translateY(-2px);
     }
     .mission-hall .mh-field-card .mh-fetch-actions .mh-claim-btn.mh-field-primary-action {

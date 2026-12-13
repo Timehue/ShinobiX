@@ -1,3 +1,5 @@
+import { shareParents } from './scripts/shared-style-parents.mjs';
+import { Features } from 'lightningcss';
 import { minifyRuntimeSource } from './scripts/runtime-asset-minifier.mjs';
 import { compactGlbDelivery } from './scripts/compact-glb-delivery.mjs';
 import retiredSectorArt from './scripts/retired-sector-art.json';
@@ -15,6 +17,15 @@ import { packedPoseDecoder } from './scripts/packed-pose-decoder.mjs';
 /** Pure-literal tables shipped packed (values unchanged; see pack-static-catalog.mjs).
  *  Lazy chunks only: packed data gzips worse, so startup modules stay literal. */
 const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]> = [
+    ['/src/lib/cinder-bank-returns.ts', ['cinderBankReturns']],
+    ['/src/data/event-items.ts', ['authoredEventItems']],
+    ['/shared/quest-sites.ts', ['QUEST_SITES']],
+    ['/src/lib/painted-place-roofs.ts', ['paintedPlaceRoofs']],
+    ['/shared/sunscar/rally-rivals.ts', ['RALLY_RIVALS']],
+    ['/src/data/combat-missions.ts', ['COMBAT_MISSIONS']],
+    ['/src/constants/clan.ts', ['clanMissionDefinitions']],
+    ['/src/lib/bloodline-templates.ts', ['ARCHETYPE_SPECS']],
+    ['/src/data/vn-events.ts', ['elementalDungeonPages']],
     // The journal, mission lists and walkable map landmarks are opened on demand.
     ['/src/lib/hollow-rifts.ts', ['REPEAT_REPORTS', 'FIRST_CLEAR_REACTIONS']],
     ['/src/data/hollow-gate-flavor.ts', ['hollowGateFlavorPool', 'hollowGateIntroPages']],
@@ -588,10 +599,19 @@ setInterval(() => {
 
 // https://vitejs.dev/config/
 export default defineConfig({
+    // The supported browsers understand explicit & nesting. Keep adjacent
+    // rules under their common parent instead of repeating it in every rule.
+    css: isBuildMode ? {
+        postcss: { plugins: [{ postcssPlugin: "share-style-parents", OnceExit(root) { shareParents(root); } }] },
+        lightningcss: { exclude: Features.Nesting },
+    } : undefined,
     plugins: [
         incrementalPreloads(),
         paintedDistrictData(),
         worldArtWebp(CLIENT_ROOT),
+        // Compact alternatives for the combat tray on browsers without AVIF.
+        worldArtWebp(CLIENT_ROOT, 'jutsu/ink', 128),
+        worldArtWebp(CLIENT_ROOT, 'jutsu/global', 128),
         sectorModelPins(CLIENT_ROOT),
         jutsuFxFrames(CLIENT_ROOT),
         journeyArtCatalog(CLIENT_ROOT),

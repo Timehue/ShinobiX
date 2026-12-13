@@ -39,9 +39,9 @@ export const PROFESSION_ACCENT: Record<Profession, string> = {
 };
 
 export const PROFESSION_ICON: Record<Profession, string> = {
-    healer: "✚",
-    vanguard: "⚔",
-    petTamer: "🐾",
+    healer: "healer",
+    vanguard: "vanguard",
+    petTamer: "petTamer",
 };
 
 // Ordered Healer → Vanguard → Pet Tamer for the overview layout.
@@ -50,7 +50,7 @@ export const PROFESSION_INFO: ProfessionInfo[] = [
         id: "healer",
         name: "Healer",
         tagline: "Heal the wounded.",
-        icon: "✚",
+        icon: "healer",
         accent: "#22d3ee",
         summary:
             "A support shinobi who keeps the village standing. Heal wounded and knocked-out allies for profession XP worth twice the share of HP you restore.",
@@ -71,7 +71,7 @@ export const PROFESSION_INFO: ProfessionInfo[] = [
         id: "vanguard",
         name: "Vanguard",
         tagline: "Fight on the front line.",
-        icon: "⚔",
+        icon: "vanguard",
         accent: "#f97316",
         summary:
             "A frontline shinobi who thrives on conflict. Earn Honor Seals by defeating real players and raiding enemy villages.",
@@ -92,7 +92,7 @@ export const PROFESSION_INFO: ProfessionInfo[] = [
         id: "petTamer",
         name: "Pet Tamer",
         tagline: "Fight beside your pets.",
-        icon: "🐾",
+        icon: "petTamer",
         accent: "#84cc16",
         summary:
             "A shinobi who fights alongside tamed beasts. Your companions hit harder in PvE, train faster, and bring home richer expedition hauls.",

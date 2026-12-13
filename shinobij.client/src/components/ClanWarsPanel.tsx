@@ -18,7 +18,7 @@ import type { Screen } from "../types/core";
 const RATION_TONE_COLOR: Record<ClanStoresTone, string | undefined> = {
     neutral: undefined,
     warn: "#e6c477",
-    danger: "#f87171",
+    danger: "var(--red-300)",
 };
 
 // Clan Wars panel — embedded inside Clan Hall's "Wars" tab. The full
@@ -102,7 +102,7 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
                                 <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{clanName}</span>
                                 <span style={{ flexShrink: 0, marginLeft: 8 }}>{(activeWar.hp[clanName] ?? 0).toLocaleString()} / {(activeWar.hpMax?.[clanName] ?? CW_HP_MAX).toLocaleString()} HP</span>
                             </div>
-                            <div className="bar" style={{ background: "#0b1220" }}>
+                            <div className="bar" style={{ background: "var(--sj-surface-low)" }}>
                                 <span style={{ width: `${Math.max(0, Math.min(100, ((activeWar.hp[clanName] ?? 0) / (activeWar.hpMax?.[clanName] ?? CW_HP_MAX)) * 100))}%`, background: "var(--success)" }} />
                             </div>
                         </div>
@@ -111,7 +111,7 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
                                 <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{enemyClan}</span>
                                 <span style={{ flexShrink: 0, marginLeft: 8 }}>{(activeWar.hp[enemyClan] ?? 0).toLocaleString()} / {(activeWar.hpMax?.[enemyClan] ?? CW_HP_MAX).toLocaleString()} HP</span>
                             </div>
-                            <div className="bar enemy-bar" style={{ background: "#0b1220" }}>
+                            <div className="bar enemy-bar" style={{ background: "var(--sj-surface-low)" }}>
                                 <span style={{ width: `${Math.max(0, Math.min(100, ((activeWar.hp[enemyClan] ?? 0) / (activeWar.hpMax?.[enemyClan] ?? CW_HP_MAX)) * 100))}%`, background: "var(--danger)" }} />
                             </div>
                         </div>
@@ -126,7 +126,7 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
             )}
 
             {!loading && !activeWar && (
-                <div style={{ background: "#0b1220", border: "1px solid var(--slate-700)", borderRadius: 6, padding: "0.8rem", marginTop: 10 }}>
+                <div style={{ background: "var(--sj-surface-low)", border: "1px solid var(--slate-700)", borderRadius: 6, padding: "0.8rem", marginTop: 10 }}>
                     <p style={{ margin: 0 }}>{clanName} is not currently in a clan war.</p>
                     <p className="hint" style={{ marginTop: 6 }}>
                         Clan Founder, Leader, or Officer can declare war from the Shinobi Council Hall → Clan Battles tab.

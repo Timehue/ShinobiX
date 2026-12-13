@@ -49,7 +49,7 @@ export async function selectStoryEpilogueEvent(character: Character, lane: strin
         id: `story-epilogue-${slug}-${def.lane}`,
         name: `${village}: ${def.title}`,
         biome: villageBiomeMap[village] ?? "central",
-        icon: "🕯️",
+        icon: "",
         eventKind: "visualNovel",
         trigger: "manual",
         vnTitle: def.title,

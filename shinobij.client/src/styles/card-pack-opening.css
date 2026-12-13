@@ -16,11 +16,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: radial-gradient(
-    120% 90% at 50% 28%,
-    rgba(19, 31, 43, 0.96),
-    rgba(3, 6, 10, 0.99) 72%
-  );
+  background: rgb(14 13 13 / 92%);
   color: #eef2f6;
   animation: packOverlayIn 0.35s ease;
   touch-action: none;
@@ -125,8 +121,7 @@
 }
 .pack-open-title {
   font:
-    900 0.82rem/1.2 Georgia,
-    serif;
+    900 0.82rem/1.2 var(--font-display);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--pack-accent, #7fd4c1) 70%, #fff);
@@ -334,13 +329,9 @@
   margin-top: 9%;
   text-align: center;
   font:
-    900 clamp(0.9rem, 4.6vw, 1.18rem) / 1.18 Georgia,
-    serif;
+    900 clamp(0.9rem, 4.6vw, 1.18rem) / 1.18 var(--font-display);
   letter-spacing: 0.14em;
   color: color-mix(in srgb, var(--pack-accent, #7fd4c1) 45%, #f4e9cf);
-  text-shadow:
-    0 2px 4px #000,
-    0 0 16px color-mix(in srgb, var(--pack-accent, #7fd4c1) 55%, transparent);
 }
 .pack-foil__wordmark small {
   display: block;
@@ -357,8 +348,7 @@
   border: 1px solid color-mix(in srgb, var(--pack-accent, #7fd4c1) 65%, #fff);
   background: rgba(5, 9, 13, 0.72);
   font:
-    800 0.66rem/1.2 Georgia,
-    serif;
+    800 0.66rem/1.2 var(--font-display);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--pack-accent, #7fd4c1) 62%, #fff);
@@ -417,7 +407,6 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #aebecb;
-  text-shadow: 0 2px 4px #000;
   animation: packHintPulse 2.1s ease-in-out infinite;
 }
 @keyframes packHintPulse {
@@ -646,7 +635,7 @@
   height: 353px;
   border: 3px solid #46535f;
   border-radius: 11px;
-  background: linear-gradient(155deg, #1a232c, #070b10);
+  background: var(--sj-surface-low);
   color: #cfd8e3;
   font-weight: 700;
 }
@@ -657,7 +646,7 @@
   left: -12px;
   z-index: 6;
   transform: rotate(-9deg);
-  background: linear-gradient(#ffeeb0, #f0c463);
+  background: var(--sj-surface-low);
   color: #4a3305;
   font: 900 0.64rem/1 inherit;
   font-family: inherit;
@@ -666,8 +655,7 @@
   border-radius: 7px;
   border: 1px solid #fff3cf;
   box-shadow:
-    0 2px 10px rgba(0, 0, 0, 0.55),
-    0 0 14px rgba(240, 196, 99, 0.5);
+    0 2px 10px rgba(0, 0, 0, 0.55);
   animation: packNewPop 0.36s cubic-bezier(0.2, 1.7, 0.4, 1) 0.5s both;
 }
 @keyframes packNewPop {
@@ -779,7 +767,6 @@
   height: var(--ps, 4px);
   border-radius: 50%;
   background: color-mix(in srgb, var(--fx-accent, #fff) 70%, #fff);
-  box-shadow: 0 0 9px var(--fx-accent, #fff);
   opacity: 0;
   animation: packFxSpark var(--pt, 700ms) cubic-bezier(0.15, 0.6, 0.3, 1) var(--pd, 0ms) both;
 }
@@ -801,13 +788,11 @@
   bottom: -3.4rem;
   text-align: center;
   font:
-    900 1.02rem/1.2 Georgia,
-    serif;
+    900 1.02rem/1.2 var(--font-display);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--fx-accent, #cfd8e3);
   text-shadow:
-    0 0 16px color-mix(in srgb, var(--fx-accent, #cfd8e3) 65%, transparent),
     0 2px 4px #000;
   animation: packRarityPop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.3s both;
 }
@@ -825,7 +810,6 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #93a5b4;
-  text-shadow: 0 2px 4px #000;
   animation: packHintPulse 2.1s ease-in-out 0.9s infinite both;
 }
 .pack-reveal__dots {
@@ -844,7 +828,6 @@
 }
 .pack-reveal__dots span.done {
   background: var(--pack-accent, #7fd4c1);
-  box-shadow: 0 0 9px var(--pack-accent, #7fd4c1);
 }
 
 /* ------------------------------------------------------------ the summary */
@@ -876,14 +859,10 @@
 .pack-summary__head h2 {
   margin: 0;
   font:
-    900 1.35rem/1.2 Georgia,
-    serif;
+    900 1.35rem/1.2 var(--font-display);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #f2e7cd;
-  text-shadow:
-    0 2px 6px #000,
-    0 0 20px color-mix(in srgb, var(--pack-accent, #7fd4c1) 40%, transparent);
 }
 .pack-summary__head p {
   margin: 0.3rem 0 0;
@@ -985,7 +964,6 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #7e8f9e;
-  text-shadow: 0 2px 4px #000;
 }
 
 /* In-overlay full-size card reader (deliberately NOT the Modal-based
@@ -1021,11 +999,9 @@
 }
 .pack-inspect__codex strong {
   font:
-    900 1.05rem/1.2 Georgia,
-    serif;
+    900 1.05rem/1.2 var(--font-display);
   letter-spacing: 0.08em;
   color: #f2e7cd;
-  text-shadow: 0 2px 5px #000;
 }
 .pack-inspect__codex span {
   font-size: 0.72rem;
@@ -1049,7 +1025,7 @@
   letter-spacing: 0.04em;
   cursor: pointer;
   border: 1px solid #46535f;
-  background: linear-gradient(rgba(26, 36, 46, 0.95), rgba(12, 18, 25, 0.95));
+  background: var(--sj-surface-high);
   color: #dfe8ef;
 }
 @media (hover: hover) {
@@ -1061,11 +1037,10 @@
 .pack-btn.primary {
   border-color: color-mix(in srgb, var(--pack-accent, #7fd4c1) 75%, #fff);
   color: color-mix(in srgb, var(--pack-accent, #7fd4c1) 55%, #fff);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--pack-accent, #7fd4c1) 30%, transparent);
 }
 @media (hover: hover) {
   .pack-btn.primary:hover:not(:disabled) {
-    box-shadow: 0 0 26px color-mix(in srgb, var(--pack-accent, #7fd4c1) 45%, transparent);
+    box-shadow: none;
   }
 }
 .pack-btn:disabled {
@@ -1117,7 +1092,7 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% + 8px);
-  background: linear-gradient(#5a4a26, #3b3018);
+  background: var(--sj-surface-low);
   color: #f1dca0;
   font-family: inherit;
   font-size: 0.6rem;

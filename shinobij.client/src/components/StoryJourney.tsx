@@ -13,23 +13,8 @@ import { buildCompletedStoryArchive, storyArchiveGuidance, type CompletedStoryAr
 import { isStoryContentVillage } from "../lib/story-content-contract";
 import { readStoryContent } from "../lib/story-content-loader";
 import { TriggeredVisualNovel } from "./TriggeredVisualNovel";
-import { GameIcon, type GameIconName } from "./icons/GameIcon";
+import { DataIcon } from "./GameArtIcon";
 import "../styles/story-archive-guidance.css";
-
-/* The archive entry icons live in the LOCKED story data as each village's
-   element emoji. Rendering maps them onto the matching painted village art;
-   unexpected custom content falls back to the archive's painted scroll mark. */
-const ARCHIVE_ICON_GLYPH: Record<string, GameIconName> = {
-    "⚡": "bolt",
-    "❄": "snow",
-    "🌙": "moon",
-    "🌿": "leaf",
-};
-
-function ArchiveIcon({ icon }: { icon: string }) {
-    const glyph = ARCHIVE_ICON_GLYPH[icon];
-    return <GameIcon name={glyph ?? "scroll"} size={18} />;
-}
 
 type StoryJourneyProps = { character: Character; onReturnToVillage?: () => void; onResumeStory?: () => void; sharedImages?: Record<string, string> };
 
@@ -155,7 +140,7 @@ function StoryJourneyContent({ character, onReturnToVillage, onResumeStory, shar
                                 aria-controls={panelId}
                                 onClick={() => setOpenId(open ? null : entry.id)}
                             >
-                                <span className="story-archive-icon" aria-hidden="true"><ArchiveIcon icon={entry.icon} /></span>
+                                <span className="story-archive-icon" aria-hidden="true"><DataIcon value={entry.icon} size={18} /></span>
                                 <span className="story-archive-label">
                                     <small>{entry.eyebrow}</small>
                                     <strong>{entry.title}</strong>

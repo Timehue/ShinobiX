@@ -33,7 +33,7 @@
 }
 
 .village-outskirts-instance .territory-raid-guidance {
-    color: #cbd5e1;
+    color: var(--sj-text-secondary);
     font-size: 12px;
     line-height: 1.5;
 }
@@ -42,19 +42,19 @@
 .village-outskirts-instance .territory-guard-section > button {
     min-height: 46px !important;
     border-color: rgba(248, 113, 113, .8) !important;
-    background: linear-gradient(180deg, #7f1d1d, #3f1119) !important;
+    background: var(--sj-surface) !important;
 }
 
 .village-outskirts-instance .territory-guard-label {
     margin: 0;
-    color: #e2e8f0;
+    color: var(--sj-text-secondary);
     font-size: 12px;
     font-weight: 700;
 }
 
 .village-outskirts-instance .territory-guard-name {
     margin: 0;
-    color: #cbd5e1;
+    color: var(--sj-text-secondary);
     font-size: 12px;
 }
 
@@ -67,7 +67,7 @@
 /* ===== FINAL SECTOR SCREEN OVERRIDE ===== */
 
 .instance-frame {
-    background: linear-gradient(90deg, rgba(8,12,24,0.98), rgba(12,18,32,0.98) 14%, rgba(12,18,32,0.98) 86%, rgba(8,12,24,0.98)) !important;
+    background: var(--sj-surface-low) !important;
     box-sizing: border-box !important;
 }
 
@@ -103,13 +103,11 @@
     cursor: pointer;
 }
 
-body {
-    background: radial-gradient(circle at 20% 0%, rgba(56,189,248,.18), transparent 32%), linear-gradient(135deg, #07111f, #101827 45%, #05070d) !important;
-}
+
 
 /* Fix the gap — anchor left profile card out of flow */
 .left-profile-card {
-    background: linear-gradient( 180deg, rgba(5,7,13,0.96), rgba(10,14,28,0.96) ) !important;
+    background: var(--sj-surface) !important;
     border-right: 3px solid gold !important;
     color: white !important;
     flex-direction: column !important;
@@ -119,7 +117,7 @@ body {
 /* ===== GLOBAL BACKGROUND - carries through every page ===== */
 
 body {
-    background: #05070d;
+    background: radial-gradient(circle at 20% 0%, rgba(56,189,248,.18), transparent 32%), linear-gradient(135deg, #07111f, #101827 45%, #05070d);
 }
 
 /* Make page containers sit above the background */

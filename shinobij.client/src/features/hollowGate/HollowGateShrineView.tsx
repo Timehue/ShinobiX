@@ -38,9 +38,9 @@ import { RiftEnergyOverlay } from '../../components/RiftBreach';
 import { HollowGateBossCinematic } from "./HollowGateBossCinematic";
 import { HollowGateShardBar } from "../../components/HollowGateShardBar";
 import type { HollowGateConsumableScope } from "../../lib/hollow-gate-consumable-confirmation";
-import { GameArtIcon, type GameArtIconKind } from "../../components/GameArtIcon";
+import { GameArtIcon } from "../../components/GameArtIcon";
 import { HOLLOW_GATE_ICON_KEY, HOLLOW_GATE_ICON_ROLES } from "../../data/hollow-gate-atlas";
-import { hollowGateIntroPagesFor } from "../../data/hollow-gate-flavor";
+import { HOLLOW_GATE_TILE_ART, hollowGateIntroPagesFor } from "../../data/hollow-gate-flavor";
 import { computeHollowGateSight } from "../../lib/hollow-gate-visibility";
 import { hollowGateSecretSealed } from "../../lib/hollow-gate-secrets";
 import { HollowGateFissureArt } from "../../components/HollowGateFissureArt";
@@ -81,17 +81,12 @@ import {
 } from "../../lib/game-audio";
 import type { Character, HollowGateShrineRun, HollowGateTerrain, HollowGateTile, HollowGateTileKind, VersionedCharacterCommit } from "../../types/character";
 
-const nativePresentationStyle0 = { color: "#a855f7", letterSpacing: 2 } satisfies import('react').CSSProperties;
-const nativePresentationStyle1 = { margin: "0 0 12px", color: "#faf5ff" } satisfies import('react').CSSProperties;
-const nativePresentationStyle2 = { background: "rgba(15,9,28,0.7)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 8, padding: 10, fontSize: 12 } satisfies import('react').CSSProperties;
-const nativePresentationStyle3 = { margin: "0 0 6px", color: "#c4b5fd" } satisfies import('react').CSSProperties;
+const nativePresentationStyle0 = { color: "var(--sj-gold-bright)", letterSpacing: 2 } satisfies import('react').CSSProperties;
+const nativePresentationStyle1 = { margin: "0 0 12px", color: "var(--sj-text-primary)" } satisfies import('react').CSSProperties;
+const nativePresentationStyle2 = { background: "rgba(23,21,20,0.7)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 8, padding: 10, fontSize: 12 } satisfies import('react').CSSProperties;
+const nativePresentationStyle3 = { margin: "0 0 6px", color: "#d0b17b" } satisfies import('react').CSSProperties;
 const nativePresentationStyle4 = { background: "rgba(168,85,247,0.12)", padding: 10, borderRadius: 6 } satisfies import('react').CSSProperties;
-const HOLLOW_GATE_TILE_ART: Partial<Record<HollowGateTileKind, GameArtIconKind>> = {
-    battle: "attack", elite: "roleAssassin", trap: "warning", chest: "reward",
-    pet_event: "petTamer", pet_battle: "petTamer", tile_game: "dice", shard_vein: "fateShard",
-    shrine: "gate", story: "scroll", boss: "attack", exit: "worldMap", locked: "key",
-    npc: "healer", descend: "worldMap",
-};
+
 
 type HiddenChamberState = { searched: boolean; relicTaken: boolean } | null;
 
@@ -411,8 +406,8 @@ export function HollowGateShrineView({
     const pet = character.pets.find(p => p.id === character.activePetId);
     const shrineBg = sharedImages["shrine:hollow-gate-background"];
     const cardBackground = shrineBg
-        ? `linear-gradient(180deg, rgba(15,9,28,0.78), rgba(8,4,18,0.88)), url(${shrineBg}) center/cover no-repeat`
-        : "linear-gradient(180deg, rgba(15,9,28,0.92), rgba(8,4,18,0.95))";
+        ? `linear-gradient(180deg, rgba(23,21,20,0.78), rgba(14,13,13,0.88)), url(${shrineBg}) center/cover no-repeat`
+        : "var(--sj-surface-high)";
     const maxFloor = hollowGateRunMaxFloor(run);
     // Stable art props, so the memoized terrain is not redrawn on every step
     // or fissure beat (a fresh object each render would defeat its memo).
@@ -461,7 +456,7 @@ export function HollowGateShrineView({
             "--hg-floor-fog": floorProfile.fog,
         } : {}),
         background: cardBackground,
-        color: "#e9d5ff",
+        color: "var(--sj-gold-bright)",
         padding: 16,
         borderRadius: 12,
     } as CSSProperties;
@@ -540,7 +535,7 @@ export function HollowGateShrineView({
                                                 ))}
                                             </div>
                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                                <small style={{ color: "#a78bfa" }}>Page {hollowGateIntroPage + 1} / {introPages.length}</small>
+                                                <small style={{ color: "var(--sj-gold-bright)" }}>Page {hollowGateIntroPage + 1} / {introPages.length}</small>
                                                 <div style={{ display: "flex", gap: 8 }}>
                                                     {hollowGateIntroPage > 0 && (
                                                         <button onClick={() => setHollowGateIntroPage(hollowGateIntroPage - 1)}>Back</button>
@@ -551,7 +546,7 @@ export function HollowGateShrineView({
                                                             if (isLast) setHollowGateIntroPage(null);
                                                             else setHollowGateIntroPage(hollowGateIntroPage + 1);
                                                         }}
-                                                        style={{ background: "linear-gradient(135deg,#7c3aed,#a855f7)", borderColor: "#c4b5fd" }}
+                                                        style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}
                                                     >
                                                         {isLast ? "Enter the shrine" : "Next"}
                                                     </button>
@@ -564,9 +559,9 @@ export function HollowGateShrineView({
                                 <div>
                                     <p className="act-label" style={nativePresentationStyle0}>
                                         {run.variant?.label ? run.variant.label.toUpperCase() : "HOLLOW GATE · ANCIENT CAVERN"}
-                                        {run.variant && !isQuestRift && <span style={{ marginLeft: 8, fontSize: 10, color: "#e6c477", border: "1px solid #b45309", borderRadius: 999, padding: "1px 8px", letterSpacing: 1 }}>EVENT</span>}
+                                        {run.variant && !isQuestRift && <span style={{ marginLeft: 8, fontSize: 10, color: "#e6c477", border: "1px solid var(--sj-gold)", borderRadius: 999, padding: "1px 8px", letterSpacing: 1 }}>EVENT</span>}
                                     </p>
-                                    <h2 style={{ margin: 0, color: "#faf5ff" }}>{isQuestRift ? <><span className="hg-rift-depth">Depth {String(run.floor).padStart(2, '0')} / {String(maxFloor).padStart(2, '0')}</span>{run.completed ? 'The Rift Falls Silent' : floorProfile.name}</> : <>Floor {run.floor} / {maxFloor} · {run.completed ? `${bossName} Defeated` : floorProfile.name}</>}</h2>
+                                    <h2 style={{ margin: 0, color: "var(--sj-text-primary)" }}>{isQuestRift ? <><span className="hg-rift-depth">Depth {String(run.floor).padStart(2, '0')} / {String(maxFloor).padStart(2, '0')}</span>{run.completed ? 'The Rift Falls Silent' : floorProfile.name}</> : <>Floor {run.floor} / {maxFloor} · {run.completed ? `${bossName} Defeated` : floorProfile.name}</>}</h2>
                                 </div>
                                 <div className="hg-cave-vitals" style={{ display: "flex", gap: 16, alignItems: "center" }}>
                                     <div className="hg-cave-threat" style={{ minWidth: 200 }}>
@@ -581,12 +576,11 @@ export function HollowGateShrineView({
                                                 <span style={{
                                                     marginLeft: 6,
                                                     fontSize: 11,
-                                                    color: "#fda4af",
+                                                    color: "#f19879",
                                                     fontWeight: 700,
-                                                    animation: "hgPulse 1s ease-in-out infinite",
                                                 }}>⚠ AMBUSH IMMINENT</span>
                                             )}</span>
-                                            <span style={{ color: run.threat >= 80 ? "#fda4af" : "#c4b5fd" }}>{run.threat}%</span>
+                                            <span style={{ color: run.threat >= 80 ? "#f19879" : "#e7be71" }}>{run.threat}%</span>
                                         </div>
                                         <div
                                             role="progressbar"
@@ -596,15 +590,13 @@ export function HollowGateShrineView({
                                             aria-valuenow={run.threat}
                                             style={{
                                             height: 8,
-                                            background: "rgba(168,85,247,0.18)",
-                                            borderRadius: 4,
+                                            background: "#453a2e",
+                                            borderRadius: 0,
                                             overflow: "hidden",
-                                            border: run.threat >= 80 ? "1px solid #fda4af" : undefined,
-                                            boxShadow: run.threat >= 80 ? "0 0 8px rgba(248,113,113,0.55)" : undefined,
+                                            border: run.threat >= 80 ? "1px solid #f19879" : undefined,
                                         }}>
-                                            <div style={{ width: `${run.threat}%`, height: "100%", background: run.threat >= 80 ? "linear-gradient(90deg,#a855f7,#fda4af)" : "linear-gradient(90deg,#7c3aed,#a855f7)" }} />
+                                            <div style={{ width: `${run.threat}%`, height: "100%", background: run.threat >= 80 ? "#c4705f" : "#d1a758" }} />
                                         </div>
-                                        <style>{`@keyframes hgPulse { 0%,100%{opacity:1} 50%{opacity:0.35} }`}</style>
                                     </div>
                                     <div className="hg-resource-belt" style={{ fontSize: 13 }}>
                                         <span className="hg-resource" role="group" aria-label={`Shrine Keys: ${formatExact(run.keys)}`} title={`Shrine Keys: ${formatExact(run.keys)}`}><GameArtIcon kind="key" size={22} /><b>{formatCompact(run.keys)}</b><small>Keys</small></span>
@@ -740,8 +732,8 @@ export function HollowGateShrineView({
                                     {journalOpen && (() => {
                                         const px = Math.max(3, Math.min(7, Math.floor(200 / run.width)));
                                         return (
-                                            <div style={{ background: "rgba(15,9,28,0.7)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 8, padding: 10 }}>
-                                                <h4 style={{ margin: "0 0 6px", color: "#c4b5fd", fontSize: 12 }}>Floor Map</h4>
+                                            <div style={{ background: "rgba(23,21,20,0.7)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 8, padding: 10 }}>
+                                                <h4 style={{ margin: "0 0 6px", color: "#d0b17b", fontSize: 12 }}>Floor Map</h4>
                                                 <div className="hg-minimap" style={{ gridTemplateColumns: `repeat(${run.width}, ${px}px)`, gridAutoRows: `${px}px` }}>
                                                     {run.tiles.map((t, i) => {
                                                         const x = i % run.width, y = Math.floor(i / run.width);
@@ -798,8 +790,8 @@ export function HollowGateShrineView({
                                                 <h4 style={nativePresentationStyle3}>Objectives</h4>
                                                 {objectives.map((obj, i) => (
                                                     <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-                                                        <span style={{ color: obj.done ? "#86efac" : "#fda4af" }}>{obj.done ? "✓" : "○"}</span>
-                                                        <span style={{ textDecoration: obj.done ? "line-through" : undefined, color: obj.done ? "#86efac" : "#e9d5ff" }}>{obj.label}</span>
+                                                        <span style={{ color: obj.done ? "var(--green-300)" : "var(--red-300)" }}>{obj.done ? "✓" : "○"}</span>
+                                                        <span style={{ textDecoration: obj.done ? "line-through" : undefined, color: obj.done ? "var(--green-300)" : "var(--sj-gold-bright)" }}>{obj.label}</span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -844,7 +836,7 @@ export function HollowGateShrineView({
                                                 </div>
                                             );
                                         })()}
-                                        <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid rgba(168,85,247,0.2)", fontSize: 11, color: "#a78bfa" }}>
+                                        <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid rgba(168,85,247,0.2)", fontSize: 11, color: "var(--sj-gold-bright)" }}>
                                             Every room has a purpose: guarded stairs, a sealed treasury, a keeper's alcove. Fights hold the doorways. Some walls are cracked: walk into one to break through.
                                         </div>
                                     </div>
@@ -853,7 +845,7 @@ export function HollowGateShrineView({
                                         {pet ? (
                                             <>
                                                 <div><strong>{pet.name}</strong> · Lv. {pet.level}</div>
-                                                <div style={{ color: petEligible ? "#86efac" : "#fda4af" }}>
+                                                <div style={{ color: petEligible ? "var(--green-300)" : "var(--red-300)" }}>
                                                     {petEligible ? "Available for Hollow Hound duels" : isPetOnExpedition(pet) ? "On expedition" : "Not PvE-ready (needs Lv. 50)"}
                                                 </div>
                                             </>
@@ -864,7 +856,7 @@ export function HollowGateShrineView({
 
                             {/* Movement and always-available recovery controls. */}
                             <div className="hg-controls" style={{ marginTop: 12, display: "flex", justifyContent: "center", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-                                <div style={{ fontSize: 12, color: "#c4b5fd" }}>Tap a tile to walk there, or move with WASD, arrow keys, or the left stick.</div>
+                                <div style={{ fontSize: 12, color: "#d0b17b" }}>Tap a tile to walk there, or move with WASD, arrow keys, or the left stick.</div>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 44px)", gap: 4 }}>
                                     <div />
                                     <button aria-label="Move up" onClick={() => moveHollowGatePlayer(0, -1)} disabled={!!hollowGateEvent || !!hollowGateHiddenChamber}>▲</button>
@@ -969,8 +961,8 @@ export function HollowGateShrineView({
                             {hollowGateHiddenChamber && (() => {
                                 const chamberBg = sharedImages["shrine:hidden-chamber-background"];
                                 const chamberStyle = chamberBg
-                                    ? `linear-gradient(180deg, rgba(30,15,50,0.82), rgba(15,5,30,0.92)), url(${chamberBg}) center/cover no-repeat`
-                                    : "linear-gradient(180deg, rgba(30,15,50,0.97), rgba(15,5,30,0.99))";
+                                    ? `linear-gradient(180deg, rgba(33,30,27,0.82), rgba(14,13,13,0.92)), url(${chamberBg}) center/cover no-repeat`
+                                    : "var(--sj-surface-high)";
                                 return (
                                 <HollowGateEventDialog titleId="hg-hidden-title" busy={exitPending} onDismiss={onCloseHiddenChamber} style={{ background: chamberStyle, width: "min(620px, calc(100vw - 24px))" }}>
                                         <p className="act-label" style={nativePresentationStyle0}>HIDDEN CHAMBER</p>

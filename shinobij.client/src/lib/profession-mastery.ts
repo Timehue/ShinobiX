@@ -239,7 +239,7 @@ export function activeMasteryEffects(character: Character | null | undefined): s
     const out: string[] = [];
     for (const n of masteryNodes(character.profession)) {
         if (n.capstone) {
-            if (masteryHasCapstone(character, n.id)) out.push(`★ ${n.name}`);
+            if (masteryHasCapstone(character, n.id)) out.push(n.name);
             continue;
         }
         if (!n.effectKey || seen.has(n.effectKey)) continue;

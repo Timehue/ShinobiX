@@ -92,6 +92,16 @@ async function prepare(browser, viewport, state, query = '', beforeNavigate, { h
         if (action === 'state' || action === 'start' || action === 'recover') return route.fulfill({ json: { ok: true, runId: 'qa-patrol', session: state.session, sector: 12, targetVillage: 'Moonshadow Village', hush: { name: 'The Moonshadow Anbu' } } });
         if (action === 'stronghold-patrol-report' || action === 'report') {
             state.reports++;
+            // The in-memory response can unmount the arena before its first paint.
+            // Verify that the real fight mounted, then let WebKit finish layout
+            // before returning the fixture's terminal report.
+            if (state.terminal && state.reports === 1) {
+                await page.locator('.hex-grid-layer').waitFor({ state: 'attached' });
+                await page.evaluate(async () => {
+                    await document.fonts.ready;
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                });
+            }
             if (state.failReport) return fail('Settlement temporarily unavailable.');
             state.visit.threat = 0; state.visit.version++;
             return route.fulfill({ json: { ok: true, visit: state.visit, peers: state.peers, won: !state.lose, alreadySettled: true, character: session.player.character, _saveVersion: 2 } });
@@ -363,14 +373,28 @@ try {
             checks.push(`${engineName}: missing browser run ID recovers the server’s exact Anbu fight through reload`);
             await page.close();
         }
+        await browser.close();
+        browsers.pop();
+        // Run each terminal fight in a fresh browser process. On Linux WebKit
+        // the renderer crashed on the loss case after the full exploration run.
         for (const outcome of ['win', 'loss', 'save-rejected', 'report-failure']) {
+            const arenaBrowser = await engine.launch({ headless: true });
+            browsers.push(arenaBrowser);
             const terminal = fixture({ threat: 100, terminal: true, lose: outcome === 'loss', failReport: outcome === 'report-failure' });
-            const result = await prepare(browser, { width: 390, height: 844 }, terminal, `?host=1${outcome === 'save-rejected' ? '&rejectSave=1' : ''}`);
+            const result = await prepare(arenaBrowser, { width: 390, height: 844 }, terminal, `?host=1${outcome === 'save-rejected' ? '&rejectSave=1' : ''}`);
             if (outcome === 'win' || outcome === 'save-rejected') { await ready(result); await result.waitForFunction(() => document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow') === '0'); }
-            if (outcome === 'loss') { await result.getByRole('button', { name: 'Return to sector' }).click(); await result.getByRole('heading', { name: 'Returned to sector' }).waitFor(); }
+            if (outcome === 'loss') {
+                // Wait for the settled result before querying the transient combat UI.
+                const recovery = result.locator('.stronghold-recovery');
+                await recovery.locator('h2').filter({ hasText: 'Patrol encounter ended' }).waitFor();
+                await recovery.getByRole('button', { name: 'Return to sector' }).click();
+                await result.getByRole('heading', { name: 'Returned to sector' }).waitFor();
+            }
             if (outcome === 'report-failure') { await result.getByRole('heading', { name: 'Report Failed' }).waitFor(); await result.getByRole('button', { name: /retry/i }).click({ trial: true }); }
             assert.equal(terminal.reports, outcome === 'report-failure' ? 4 : 1, 'unexpected settlement attempts (Arena retries failed reports four times)');
             checks.push(`${engineName}: actual Arena patrol settlement ${outcome}`); await result.close();
+            await arenaBrowser.close();
+            browsers.pop();
         }
     }
     assert.deepEqual(errors, []);
@@ -378,8 +402,13 @@ try {
     console.log(JSON.stringify({ passed: true, checks, pageErrors: errors }, null, 2));
 } catch (error) {
     for (const browser of browsers) for (const context of browser.contexts()) for (const page of context.pages()) {
-        await page.screenshot({ path: output + '/failure.png' });
-        console.log({ failureText: await page.locator('body').innerText(), pageErrors: errors });
+        // A crashed renderer cannot capture evidence. Preserve the original error.
+        try {
+            await page.screenshot({ path: output + '/failure.png', timeout: 5000 });
+            console.log({ failureText: await page.locator('body').innerText({ timeout: 5000 }), pageErrors: errors });
+        } catch (captureError) {
+            console.warn('Stronghold failure capture unavailable', captureError);
+        }
     }
     throw error;
 } finally {

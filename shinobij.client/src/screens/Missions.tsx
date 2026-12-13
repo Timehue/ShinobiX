@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import { gainXp } from "../lib/character-level-projection";
 import { gameToast } from "../components/GameToast";
 import { gameConfirm } from "../components/GameAlert";
@@ -460,7 +461,7 @@ export function Missions({
         }
     }
     const sortedFieldMissions = sortFieldMissions(mergeBuiltinMissions(creatorMissions));
-    const rankColor: Record<string, string> = { "E Rank": "#14b8a6", "D Rank": "var(--success)", "C Rank": "#3b82f6", "B Rank": "var(--purple-500)", "A Rank": "#f97316", "S Rank": "var(--danger)", "Daily": "var(--gold)" };
+    const rankColor: Record<string, string> = { "E Rank": "var(--sj-gold-bright)", "D Rank": "var(--success)", "C Rank": "var(--sj-gold-bright)", "B Rank": "var(--purple-500)", "A Rank": "var(--sj-gold-bright)", "S Rank": "var(--danger)", "Daily": "var(--gold)" };
     // Combat wins do not pay on the spot — they queue a durable claim the player
     // settles back here. That reward is invisible unless the Hall says so, so the
     // count drives a tab dot, the section hint, and each card's ready state.
@@ -494,7 +495,7 @@ export function Missions({
             >
                 <div className="mh-header-copy">
                     <span className="mh-header-eyebrow">Village operations desk</span>
-                    <h2>Mission Hall</h2>
+                    <h2><GameLettering text="Mission Hall" /></h2>
                     <p className="mh-sub">Choose the work, read the route, then return to settle the posted reward.</p>
                     <span className="mh-reward-signal">Town Hall reward bonus <strong>+{missionRewardBonus.toFixed(1)}%</strong></span>
                     {character.name !== "Admin 1" && character.name !== "Admin 2" && <ScreenHint screen="missions" character={character} updateCharacter={updateCharacter} placement="inline" />}

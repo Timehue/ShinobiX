@@ -79,7 +79,6 @@
     height: 3px;
     border-radius: 50%;
     background: var(--gold-300);
-    box-shadow: 0 0 8px 2px rgba(230, 196, 119, 0.35);
     opacity: 0;
     animation: pp-ember-rise var(--pp-dur, 15s) linear var(--pp-delay, 0s) infinite;
 }
@@ -130,7 +129,7 @@
     text-transform: uppercase;
     text-indent: 0.42em; /* optical re-centre against the trailing letterspace */
     color: var(--gold-300);
-    text-shadow: 0 0 18px rgba(230, 196, 119, 0.35);
+    text-shadow: none;
 }
 
 /* Hairline rules + a diamond, echoing the start-screen nav ornaments. */
@@ -139,9 +138,9 @@
     content: "";
     flex: 0 1 clamp(28px, 12vw, 130px);
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(202, 138, 4, 0.75));
+    background: var(--sj-border-soft);
 }
-.pp-kicker::after { background: linear-gradient(90deg, rgba(202, 138, 4, 0.75), transparent); }
+.pp-kicker::after { background: var(--sj-border-soft); }
 
 .pp-title {
     margin: 0;
@@ -154,11 +153,7 @@
     font-size: clamp(26px, 4.4vw, 46px);
     line-height: 1.1;
     letter-spacing: 0.01em;
-    background: linear-gradient(180deg, #fff8e3 0%, #f4dfa6 46%, #c08a2e 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.85));
+    color: var(--sj-text-primary);
 }
 
 /* Ornament band: two fading rules closing in on the permanence warning, so the
@@ -177,9 +172,9 @@
     content: "";
     flex: 0 1 240px;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(202, 138, 4, 0.55));
+    background: transparent;
 }
-.pp-warn-band::after { background: linear-gradient(90deg, rgba(202, 138, 4, 0.55), transparent); }
+.pp-warn-band::after { background: transparent; }
 
 .pp-warn {
     display: inline-flex;
@@ -200,8 +195,7 @@
     width: 8px;
     height: 8px;
     rotate: 45deg;
-    background: linear-gradient(135deg, var(--gold-400), var(--gold-700));
-    box-shadow: 0 0 8px rgba(230, 196, 119, 0.55);
+    background: var(--sj-surface);
 }
 
 /* ── Choice grid ───────────────────────────────────────────────────────────── */
@@ -218,12 +212,10 @@
     display: flex;
     flex-direction: column;
     border-radius: var(--r-lg);
-    background: linear-gradient(180deg, var(--pp-panel-top), var(--pp-panel-bot));
+    background: var(--sj-surface);
     border: 1px solid color-mix(in srgb, var(--pp-accent) 34%, transparent);
     box-shadow:
-        0 18px 44px rgba(0, 0, 0, 0.62),
-        0 0 0 1px rgba(0, 0, 0, 0.6),
-        0 0 22px color-mix(in srgb, var(--pp-accent) 12%, transparent);
+        0 18px 44px rgba(0, 0, 0, 0.62);
     overflow: hidden;
     transition:
         transform var(--motion-normal, 180ms) ease,
@@ -243,8 +235,7 @@
     aspect-ratio: 4 / 3;
     max-height: 210px;
     overflow: hidden;
-    background: radial-gradient(80% 80% at 50% 30%,
-        color-mix(in srgb, var(--pp-accent) 16%, transparent), transparent 70%), #0a0e14;
+    background: var(--sj-surface);
 }
 
 .pp-card-art img {
@@ -265,9 +256,7 @@
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(180deg, rgba(5, 7, 12, 0.35) 0%, transparent 34%,
-                                rgba(7, 10, 15, 0.72) 82%, var(--pp-panel-top) 100%),
-        linear-gradient(0deg, color-mix(in srgb, var(--pp-accent) 26%, transparent) 0 1px, transparent 1px);
+        transparent;
 }
 
 /* Class identity block, sitting over the bottom of the art. */
@@ -289,11 +278,10 @@
     width: 52px;
     height: 52px;
     color: var(--pp-accent);
-    background: linear-gradient(160deg, rgba(16, 21, 28, 0.96), rgba(5, 8, 12, 0.98));
+    background: var(--sj-surface-low);
     border: 1px solid color-mix(in srgb, var(--pp-accent) 62%, transparent);
     /* Hex-cut medallion — the class-select signature shape. */
     clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--pp-accent) 34%, transparent);
     transition: box-shadow var(--motion-normal, 180ms) ease, transform var(--motion-normal, 180ms) ease;
 }
 
@@ -306,7 +294,6 @@
     line-height: 1.05;
     letter-spacing: 0.03em;
     color: #fdfaf2;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 26px color-mix(in srgb, var(--pp-accent) 45%, transparent);
 }
 
 .pp-card-tag {
@@ -316,7 +303,6 @@
     font-style: italic;
     letter-spacing: 0.06em;
     color: color-mix(in srgb, var(--pp-accent) 72%, #ffffff);
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
 }
 
 /* Body -------------------------------------------------------------------- */
@@ -356,7 +342,7 @@
     height: 7px;
     rotate: 45deg;
     background: var(--pp-accent);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--pp-accent) 60%, transparent);
+    box-shadow: none;
 }
 
 .pp-card-cta {
@@ -381,7 +367,7 @@
     letter-spacing: 0.2em;
     text-transform: uppercase;
     color: color-mix(in srgb, var(--pp-accent) 78%, #ffffff);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent);
+    background: var(--sj-surface-high);
     border: 0;
     border-top: 1px solid color-mix(in srgb, var(--pp-accent) 26%, transparent);
     border-radius: 0;
@@ -411,8 +397,7 @@
     z-index: 2;
     pointer-events: none;
     opacity: 0;
-    background: linear-gradient(105deg, transparent 38%,
-        rgba(255, 255, 255, 0.16) 48%, rgba(255, 255, 255, 0.03) 56%, transparent 66%);
+    background: transparent;
     transform: translateX(-60%);
 }
 
@@ -438,9 +423,7 @@
     transform: translateY(-6px);
     border-color: color-mix(in srgb, var(--pp-accent) 92%, transparent);
     box-shadow:
-        0 26px 60px rgba(0, 0, 0, 0.7),
-        0 0 0 1px color-mix(in srgb, var(--pp-accent) 45%, transparent),
-        0 0 42px color-mix(in srgb, var(--pp-accent) 34%, transparent);
+        0 26px 60px rgba(0, 0, 0, 0.7);
 }
 
 .pp-card:hover .pp-card-art img,
@@ -452,7 +435,7 @@
 .pp-card:hover .pp-emblem,
 .pp-card:focus-within .pp-emblem {
     transform: translateY(-2px);
-    box-shadow: 0 0 26px color-mix(in srgb, var(--pp-accent) 62%, transparent);
+    box-shadow: none;
 }
 
 .pp-card:hover .pp-corner,
@@ -460,9 +443,7 @@
 
 .pp-card:hover .pp-card-cta,
 .pp-card:focus-within .pp-card-cta {
-    background: linear-gradient(180deg,
-        color-mix(in srgb, var(--pp-accent) 22%, transparent),
-        color-mix(in srgb, var(--pp-accent) 7%, transparent));
+    background: var(--sj-surface-high);
     color: #fffdf6;
 }
 
@@ -503,9 +484,9 @@
     margin: auto;
     padding: clamp(20px, 3vw, 30px);
     border-radius: var(--r-lg);
-    background: linear-gradient(180deg, var(--pp-panel-top), var(--pp-panel-bot));
+    background: var(--sj-surface-low);
     border: 1px solid rgba(202, 138, 4, 0.42);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 40px rgba(202, 138, 4, 0.12);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
     animation: pp-rise var(--motion-scene, 400ms) ease-out both;
 }
 
@@ -543,7 +524,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, transparent 45%, rgba(7, 10, 15, 0.85) 100%);
+    background: transparent;
 }
 
 .pp-lines {
@@ -586,11 +567,10 @@
     border-radius: var(--r-lg);
     overflow: hidden;
     text-align: center;
-    background: linear-gradient(180deg, var(--pp-panel-top), var(--pp-panel-bot));
+    background: var(--sj-surface-low);
     border: 1px solid color-mix(in srgb, var(--pp-accent) 62%, transparent);
     box-shadow:
-        0 26px 70px rgba(0, 0, 0, 0.75),
-        0 0 46px color-mix(in srgb, var(--pp-accent) 26%, transparent);
+        0 26px 70px rgba(0, 0, 0, 0.75);
     animation: pp-rise var(--motion-scene, 400ms) ease-out both;
 }
 
@@ -614,9 +594,7 @@
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(180deg, rgba(5, 7, 12, 0.4) 0%, transparent 30%,
-                                rgba(7, 10, 15, 0.8) 78%, var(--pp-panel-top) 100%),
-        radial-gradient(70% 60% at 50% 100%, color-mix(in srgb, var(--pp-accent) 26%, transparent), transparent 70%);
+        transparent;
 }
 
 /* Admin-authored portraits can be tall. Keep the entire figure visible while
@@ -670,9 +648,9 @@
     margin: 0 0 14px;
     padding: 8px 14px;
     border: 1px solid rgba(198, 83, 89, 0.5);
-    border-radius: var(--r-sm);
-    background: rgba(88, 22, 28, 0.28);
-    color: #ffb4b8;
+    border-radius: 0;
+    background: #331c17;
+    color: #f3ae99;
     font-size: var(--fs-xs);
 }
 
@@ -708,7 +686,7 @@
 .pp-btn:not(:disabled):active { transform: translateY(0); }
 
 .pp-btn-ghost {
-    background: linear-gradient(180deg, rgba(20, 26, 34, 0.92), rgba(8, 11, 16, 0.96));
+    background: var(--sj-surface-high);
     border: 1px solid var(--sj-border-strong);
     color: var(--sj-text-secondary);
 }
@@ -717,16 +695,13 @@
 }
 
 .pp-btn-seal {
-    background: linear-gradient(180deg,
-        color-mix(in srgb, var(--pp-accent) 92%, #ffffff),
-        color-mix(in srgb, var(--pp-accent) 72%, #000000));
+    background: var(--sj-gold);
     border: 1px solid color-mix(in srgb, var(--pp-accent) 60%, #ffffff);
     color: #0a0d12;
-    box-shadow: 0 0 22px color-mix(in srgb, var(--pp-accent) 34%, transparent);
 }
 @media (hover: hover) {
     .pp-btn-seal:not(:disabled):hover {
-        box-shadow: 0 0 34px color-mix(in srgb, var(--pp-accent) 55%, transparent);
+        box-shadow: none;
     }
 }
 

@@ -1,3 +1,4 @@
+import { achievementBadgeSrc } from "../lib/achievement-badge";
 /*
  * The Wandering Sage's offer sheet — shown after his VN introduction
  * (lib/legacy-sage-vn.ts). This is where the PERMANENT choice happens:
@@ -193,7 +194,7 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                 </p>
 
                 <div style={{ background: "rgba(192,132,252,.08)", border: "1px solid rgba(192,132,252,.35)", borderRadius: 8, padding: "8px 10px", marginBottom: 12 }}>
-                    <p style={{ margin: 0, fontSize: ".78rem", color: "#e9d5ff" }}>
+                    <p style={{ margin: 0, fontSize: ".78rem", color: "var(--sj-gold-bright)" }}>
                         ⚠ A Legacy is <b>permanent</b>. You may only ever accept <b>one</b>, and it is yours forever. Turning the Sage down is always free.
                     </p>
                 </div>
@@ -210,10 +211,10 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                                 onClick={() => { setSelected(o.legacyId); document.getElementById(`offer-card-${o.legacyId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }}
                                 style={{ flex: 1, minWidth: 0, textAlign: "center", cursor: "pointer", border: `1px solid ${selected === o.legacyId ? "var(--purple-400)" : "rgba(148,163,184,.25)"}`, background: selected === o.legacyId ? "rgba(192,132,252,.12)" : "transparent", borderRadius: 10, padding: "8px 6px" }}
                             >
-                                {o.badge && <img src={`/badges/legacy-${o.badge}.webp`} alt="" style={{ width: 30, height: 30, borderRadius: 6, display: "block", margin: "0 auto 4px" }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />}
-                                <div style={{ fontSize: ".68rem", fontWeight: 700, color: "#e9d5ff", lineHeight: 1.15 }}>{o.name.replace(/^Legacy of the /, "")}</div>
+                                {o.badge && <img src={achievementBadgeSrc("legacy-" + o.badge)} alt="" style={{ width: 30, height: 30, borderRadius: 6, display: "block", margin: "0 auto 4px" }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />}
+                                <div style={{ fontSize: ".68rem", fontWeight: 700, color: "var(--sj-gold-bright)", lineHeight: 1.15 }}>{o.name.replace(/^Legacy of the /, "")}</div>
                                 <div style={{ fontSize: ".6rem", color: "var(--text-dim)", textTransform: "capitalize", marginTop: 2 }}>{o.category}{o.villageAffinity ? ` · ${o.villageAffinity}` : ""}</div>
-                                {o.signature?.name && <div style={{ fontSize: ".6rem", color: "#c4b5fd", marginTop: 2 }}>◆ {o.signature.name}</div>}
+                                {o.signature?.name && <div style={{ fontSize: ".6rem", color: "var(--sj-gold-bright)", marginTop: 2 }}>◆ {o.signature.name}</div>}
                             </button>
                         ))}
                     </div>
@@ -240,7 +241,7 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                                 <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                                     {o.badge && (
                                         <img
-                                            src={`/badges/legacy-${o.badge}.webp`} alt=""
+                                            src={achievementBadgeSrc("legacy-" + o.badge)} alt=""
                                             style={{ width: 34, height: 34, borderRadius: 6, flexShrink: 0 }}
                                             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
                                         />
@@ -256,7 +257,7 @@ export function SageOfferModal({ offer, playerName, actionsAllowed, canMutate, o
                             {o.signature && (
                                 // Rank-free power preview — what the signature DOES, no numbers
                                 // that would reveal the hidden rank.
-                                <span style={{ display: "block", margin: "4px 0 0", fontSize: ".72rem", color: "#c4b5fd" }}>
+                                <span style={{ display: "block", margin: "4px 0 0", fontSize: ".72rem", color: "var(--sj-gold-bright)" }}>
                                     ◆ Signature: <b>{o.signature.name}</b> ({o.signature.shape})
                                     {o.signature.effects.length ? ` · ${o.signature.effects.join(", ")}` : ""}. Unlocks at Stage II.
                                 </span>

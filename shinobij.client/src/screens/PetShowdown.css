@@ -18,7 +18,6 @@
     margin: 10px 0 4px;
     font-size: 2rem;
     letter-spacing: 0.02em;
-    text-shadow: 0 2px 12px rgba(251, 146, 60, 0.35);
 }
 
 .showdown-tagline {
@@ -52,10 +51,7 @@
     flex-direction: column;
     gap: 3px;
     padding: 10px 12px;
-    background: rgba(30, 22, 14, 0.82);
     border: 1px solid rgba(217, 180, 120, 0.25);
-    border-radius: 12px;
-    color: inherit;
     cursor: pointer;
     text-align: left;
     min-block-size: var(--touch-target-min, 44px);
@@ -77,14 +73,14 @@
 .showdown-choice.featured {
     flex-basis: 100%;
     border-color: rgba(96, 165, 250, 0.42);
-    background: linear-gradient(120deg, rgba(23, 40, 68, 0.92), rgba(30, 22, 14, 0.86));
+    background: var(--sj-surface-high);
 }
 @media (hover: hover) {
     .showdown-choice.featured:hover { border-color: rgba(125, 211, 252, 0.7); }
 }
 .showdown-choice.featured.active {
-    border-color: #7dd3fc;
-    background: linear-gradient(120deg, rgba(30, 58, 96, 0.95), rgba(40, 30, 18, 0.9));
+    border-color: #b8975a;
+    background: var(--sj-surface-high);
     box-shadow: 0 0 16px rgba(125, 211, 252, 0.28);
 }
 
@@ -110,10 +106,7 @@
     align-items: center;
     gap: 4px;
     padding: 10px 6px 8px;
-    background: rgba(24, 18, 12, 0.85);
     border: 1px solid rgba(217, 180, 120, 0.22);
-    border-radius: 12px;
-    color: inherit;
     cursor: pointer;
     transition: border-color 0.15s, transform 0.12s;
 }
@@ -122,14 +115,12 @@
 }
 .showdown-roster-card.picked {
     border-color: var(--sj-gold-bright);
-    box-shadow: 0 0 12px rgba(230, 196, 119, 0.3);
 }
 .showdown-roster-card.busy { opacity: 0.45; cursor: not-allowed; }
 .showdown-roster-card img {
     width: 74px;
     height: 74px;
     object-fit: contain;
-    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
 }
 .showdown-roster-order {
     position: absolute;
@@ -156,7 +147,7 @@
     overflow-wrap: anywhere;
 }
 .showdown-roster-sub { font-size: 0.72rem; color: #b9a583; }
-.showdown-roster-busy { font-size: 0.7rem; color: #f87171; }
+.showdown-roster-busy { font-size: 0.7rem; color: #df9782; }
 .showdown-roster-kit {
     display: flex;
     flex-wrap: wrap;
@@ -180,9 +171,7 @@
 .showdown-rules {
     margin: 4px 0 16px;
     padding: 10px 14px;
-    background: rgba(24, 18, 12, 0.7);
     border: 1px solid rgba(217, 180, 120, 0.22);
-    border-radius: 12px;
 }
 .showdown-rules summary {
     cursor: pointer;
@@ -197,13 +186,13 @@
 .showdown-rules li { margin-bottom: 6px; font-size: 0.84rem; line-height: 1.5; color: #cbb99a; }
 .showdown-rules b { color: #f3ead7; }
 
-.showdown-empty { color: #b9a583; }
+.showdown-empty { color: #f4efe4; }
 
 .showdown-error {
     margin: 12px 0;
     padding: 10px 14px;
-    border-radius: 10px;
-    background: rgba(127, 29, 29, 0.5);
+    border-radius: 0;
+    background: #331c17;
     border: 1px solid rgba(248, 113, 113, 0.5);
 }
 
@@ -214,12 +203,8 @@
     font-size: 1.05rem;
     font-weight: 800;
     letter-spacing: 0.03em;
-    color: #1c1207;
-    background: linear-gradient(180deg, #fcd34d, #f59e0b);
     border: none;
-    border-radius: 14px;
     cursor: pointer;
-    box-shadow: 0 4px 18px rgba(245, 158, 11, 0.4);
     min-block-size: var(--touch-target-min, 44px);
     transition: transform 0.12s, box-shadow 0.12s;
 }
@@ -227,14 +212,11 @@
     .showdown-cta:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(245, 158, 11, 0.55); }
 }
 .showdown-cta:disabled { opacity: 0.45; cursor: not-allowed; }
-.showdown-cta.danger { background: linear-gradient(180deg, #f87171, #dc2626); color: #fff; box-shadow: 0 4px 18px rgba(220, 38, 38, 0.4); }
+.showdown-cta.danger { background: var(--sj-surface-high); color: #fff; box-shadow: 0 4px 18px rgba(220, 38, 38, 0.4); }
 
 .showdown-chip {
     padding: 7px 14px;
-    border-radius: 999px;
-    background: rgba(30, 22, 14, 0.85);
     border: 1px solid rgba(217, 180, 120, 0.35);
-    color: #e8dcc2;
     font-size: 0.82rem;
     cursor: pointer;
     min-block-size: 34px;
@@ -253,8 +235,8 @@
     color: var(--ink-dim, #b9a583);
 }
 .showdown-chip.icon.on { color: var(--sj-gold-bright); border-color: rgba(230, 196, 119, 0.6); }
-.showdown-chip.danger.icon { color: #fca5a5; }
-.showdown-chip.danger { border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
+.showdown-chip.danger.icon { color: #df9782; }
+.showdown-chip.danger { border-color: rgba(248, 113, 113, 0.5); color: #df9782; }
 
 /* ── Battle takeover ───────────────────────────────────────────────────── */
 
@@ -277,8 +259,8 @@
     --ink-dim: #b9a583;
     /* Family tints — the icon's own colour, never a background. */
     --fam-off: #f0837e;
-    --fam-ctl: #93c5fd;
-    --fam-sup: #86efac;
+    --fam-ctl: var(--sj-gold-bright);
+    --fam-sup: #a7c49c;
     --grain: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px);
     --sheen: radial-gradient(120% 90% at 12% 0%, rgba(255, 228, 170, 0.09), transparent 62%);
     /* Two easings and one overshoot. Everything that arrives uses --e-out,
@@ -388,7 +370,7 @@
     border-radius: 999px;
     font-weight: 800;
     font-size: 0.72rem;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     background: rgba(12, 10, 20, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.22);
     text-shadow: 0 1px 3px #000;
@@ -439,34 +421,26 @@
     width: 232px;
     padding: 6px 10px 7px 6px;
     text-align: left;
-    color: inherit;
     font: inherit;
     isolation: isolate;
-    border-radius: 8px;
     /* Angled broadcast plates: the
        whole shell leans forward, each SIDE wears its color — challenger
        crimson, your line indigo — and the content counter-skews so numerals
        and bars stay upright. Saturated but not opaque: the arena still reads
        behind the rake. */
     transform: skewX(-10deg);
-    background:
-        var(--grain),
-        linear-gradient(155deg, rgba(26, 19, 12, 0.78), rgba(8, 6, 5, 0.82));
     border: 1px solid rgba(217, 180, 120, 0.35);
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     transition: border-color 0.12s linear, box-shadow 0.12s linear, opacity 0.18s linear, background 0.12s linear;
 }
 .showdown-plate > * { transform: skewX(10deg); }
 .showdown-team-panel.enemy .showdown-plate {
     background:
-        var(--grain),
-        linear-gradient(100deg, rgba(158, 22, 66, 0.82), rgba(52, 8, 24, 0.86) 70%);
+        var(--sj-surface);
     border-color: rgba(255, 120, 160, 0.4);
 }
 .showdown-team-panel.player .showdown-plate {
     background:
-        var(--grain),
-        linear-gradient(100deg, rgba(70, 54, 190, 0.8), rgba(22, 14, 62, 0.86) 70%);
+        var(--sj-surface);
     border-color: rgba(150, 140, 255, 0.42);
 }
 
@@ -480,20 +454,19 @@
     --frame-ink: var(--brass-hot);
     --frame-alpha: 1;
     border-color: var(--brass-hot);
-    box-shadow: inset 0 0 0 1px rgba(251, 220, 160, 0.2), 0 0 14px rgba(230, 196, 119, 0.45);
 }
 /* Selection anywhere in this HUD is bracket ignition, never a hue swap. */
 .showdown-plate.targetable {
     --frame-ink: #fff5d6;
     --frame-alpha: 1;
-    border-color: #f87171;
+    border-color: #c4705f;
     box-shadow: 0 0 10px rgba(248, 113, 113, 0.5);
     cursor: pointer;
     animation: showdown-target-pulse 0.9s ease-in-out infinite;
 }
 /* Pointing at the creature in the arena lights its plate too, so the link
    between the model and the readout is never ambiguous. */
-.showdown-plate.hovered { border-color: #fde68a; box-shadow: 0 0 16px rgba(253, 230, 138, 0.6); }
+.showdown-plate.hovered { border-color: #b8975a; box-shadow: none; }
 /* A plate acting as a control brightens its own side color rather than
    swapping to a neutral body — the side identity is the Champions read. */
 .showdown-plate.commanding,
@@ -513,8 +486,7 @@
     width: 9px;
     height: 9px;
     transform: rotate(45deg);
-    background: linear-gradient(135deg, #fde9bd, var(--brass));
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+    background: var(--sj-surface-low);
 }
 .showdown-reserve-pips i.down { background: #4a3c2a; opacity: 0.6; }
 @keyframes showdown-target-pulse {
@@ -542,7 +514,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    color: #fca5a5;
+    color: #df9782;
     background: rgba(0, 0, 0, 0.55);
 }
 
@@ -573,10 +545,10 @@
     place-items: center;
     opacity: 0.85;
 }
-.showdown-plate-bar.hp .showdown-plate-key { color: #6ee76a; }
-.showdown-plate-bar.en .showdown-plate-key { color: #7dc4fb; }
-.showdown-plate.hp-mid .showdown-plate-bar.hp .showdown-plate-key { color: #fde047; }
-.showdown-plate.hp-low .showdown-plate-bar.hp .showdown-plate-key { color: #f87171; }
+.showdown-plate-bar.hp .showdown-plate-key { color: #72ad91; }
+.showdown-plate-bar.en .showdown-plate-key { color: var(--sj-gold); }
+.showdown-plate.hp-mid .showdown-plate-bar.hp .showdown-plate-key { color: var(--sj-gold-bright); }
+.showdown-plate.hp-low .showdown-plate-bar.hp .showdown-plate-key { color: #df9782; }
 /* A channel cut INTO the lacquer: dark slate, radius on the leading corner
    only, 26 degree cut on the trailing end. The cut is the identity. */
 .showdown-plate-track {
@@ -599,13 +571,10 @@
    layer beneath it drains slowly, so the sliver between them reads as "damage
    you just took". */
 .showdown-plate-bar.hp .chip { background: #7f1d2c; transition: width 1.1s cubic-bezier(0.3, 0, 0.4, 1) 0.35s; }
-/* VERTICAL gloss ramps, so a bar never changes character as it drains - only
-   the HUE moves at the thresholds. Stamina resolves faster than HP: it is a
-   resource, not a drama. */
-.showdown-plate-bar.hp .fill { background: linear-gradient(180deg, #6ee76a, #2fbf3a); }
-.showdown-plate.hp-mid .showdown-plate-bar.hp .fill { background: linear-gradient(180deg, #fde047, #f59e0b); }
-.showdown-plate.hp-low .showdown-plate-bar.hp .fill { background: #e81950; }
-.showdown-plate-bar.en .fill { background: linear-gradient(180deg, #bae6fd, #3b82f6); transition-duration: 0.3s; }
+.showdown-plate-bar.hp .fill { background: #72ad91; }
+.showdown-plate.hp-mid .showdown-plate-bar.hp .fill { background: var(--sj-gold-bright); }
+.showdown-plate.hp-low .showdown-plate-bar.hp .fill { background: #d26451; }
+.showdown-plate-bar.en .fill { background: var(--sj-gold); transition-duration: 0.3s; }
 
 .showdown-plate-meter {
     height: 4px;
@@ -618,10 +587,9 @@
     display: block;
     height: 100%;
     border-radius: 3px;
-    background: linear-gradient(90deg, #fcd34d, #f59e0b);
+    background: linear-gradient(90deg, var(--sj-gold-bright), var(--sj-gold-bright));
     transition: width 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-.showdown-plate-meter.full { box-shadow: 0 0 8px rgba(230, 196, 119, 0.8); }
 .showdown-plate-meter.full > span { animation: showdown-meter-glow 0.8s ease-in-out infinite; }
 @keyframes showdown-meter-glow {
     50% { filter: brightness(1.5); }
@@ -650,8 +618,8 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
-.showdown-charge-tag.full { color: #fde68a; box-shadow: inset 0 0 0 1px #b99548; }
-.showdown-guard-tag { color: #99f6e4; }
+.showdown-charge-tag.full { color: var(--sj-text-primary); }
+.showdown-guard-tag { color: var(--sj-text-primary); }
 .showdown-status-label { font-size: 0.6rem; white-space: nowrap; }
 .showdown-status-pip, .showdown-charge-tag, .showdown-guard-tag { flex-shrink: 0; }
 
@@ -696,22 +664,16 @@
        the same lacquer ramp the old deck used, so the material survives even
        though the box around it is gone. */
     padding: 6px 10px 6px 7px;
-    background:
-        var(--grain),
-        linear-gradient(100deg, rgba(34, 25, 13, 0.88), rgba(10, 8, 5, 0.9));
     border: 1px solid rgba(217, 180, 120, 0.34);
-    border-radius: 999px;
-    color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
     min-block-size: var(--touch-target-min, 44px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
     transition: background 0.1s linear, border-color 0.1s linear, transform 0.1s var(--e-out);
 }
 .showdown-tech-pill.focused {
     border-color: #fde9bd;
-    box-shadow: 0 0 0 1px rgba(253, 233, 189, 0.7), 0 2px 10px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
     transform: translateY(-1px);
     z-index: 1;
 }
@@ -719,10 +681,10 @@
 .showdown-tech-pill.is-disabled { opacity: 0.45; cursor: not-allowed; }
 .showdown-tech-pill.focused.is-disabled {
     border-color: rgba(217, 180, 120, 0.45);
-    box-shadow: 0 0 0 1px rgba(217, 180, 120, 0.3);
+    box-shadow: none;
     transform: none;
 }
-.showdown-tech-pill.signature .showdown-menu-label { color: #fcd34d; }
+.showdown-tech-pill.signature .showdown-menu-label { color: var(--sj-gold-bright); }
 .showdown-tech-pill.signature:not(.is-disabled) .showdown-menu-note {
     color: var(--sj-gold-bright);
     animation: showdown-hint-pulse 1.1s ease-in-out infinite;
@@ -747,30 +709,24 @@
     gap: 5px;
     min-width: 0;
     padding: 5px 8px;
-    background:
-        var(--grain),
-        radial-gradient(120% 140% at 30% 20%, rgba(60, 48, 26, 0.9), rgba(12, 9, 6, 0.92));
     border: 1px solid rgba(217, 180, 120, 0.3);
-    border-radius: 999px;
-    color: inherit;
     font: inherit;
     cursor: pointer;
     min-block-size: 38px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     transition: border-color 0.1s linear, box-shadow 0.1s linear, filter 0.1s linear;
 }
 .showdown-stance-chip:nth-child(1) { border-color: rgba(94, 214, 196, 0.45); }
-.showdown-stance-chip:nth-child(1) .showdown-menu-icon { color: #5ed6c4; box-shadow: inset 0 0 0 1px rgba(94, 214, 196, 0.4); }
+.showdown-stance-chip:nth-child(1) .showdown-menu-icon { color: #5ed6c4; }
 .showdown-stance-chip:nth-child(2) { border-color: rgba(134, 239, 172, 0.45); }
-.showdown-stance-chip:nth-child(2) .showdown-menu-icon { color: #86efac; box-shadow: inset 0 0 0 1px rgba(134, 239, 172, 0.4); }
+.showdown-stance-chip:nth-child(2) .showdown-menu-icon { color: #a7c49c; }
 .showdown-stance-chip:nth-child(3) { border-color: rgba(230, 196, 119, 0.45); }
-.showdown-stance-chip:nth-child(3) .showdown-menu-icon { color: var(--sj-gold-bright); box-shadow: inset 0 0 0 1px rgba(230, 196, 119, 0.4); }
+.showdown-stance-chip:nth-child(3) .showdown-menu-icon { color: var(--sj-gold-bright); }
 @media (hover: hover) {
     .showdown-stance-chip:hover:not(.is-disabled) { filter: brightness(1.15); }
 }
 .showdown-stance-chip.focused {
     border-color: #fde9bd;
-    box-shadow: 0 0 0 1px rgba(253, 233, 189, 0.7), 0 2px 8px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 .showdown-stance-chip.is-disabled { opacity: 0.45; cursor: not-allowed; }
 .showdown-stance-chip .showdown-menu-label { flex: 0 1 auto; font-size: 0.72rem; }
@@ -786,7 +742,6 @@
     place-items: center;
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.38);
-    box-shadow: inset 0 0 0 1px rgba(217, 180, 120, 0.22);
     color: var(--ink-dim);
 }
 .showdown-menu-icon.fam-off { color: var(--fam-off); }
@@ -796,7 +751,6 @@
    scanning the list for, and it keeps that colour when selected. */
 .showdown-tech-pill.technique .showdown-menu-icon {
     color: var(--elem-tint);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--elem-tint) 45%, transparent);
 }
 .showdown-menu-label {
     flex: 1 1 auto;
@@ -806,7 +760,6 @@
     line-height: 1.08;
     overflow-wrap: anywhere;
     white-space: normal;
-    text-shadow: 0 1px 3px #000;
 }
 .showdown-menu-note {
     flex: 0 0 auto;
@@ -826,13 +779,7 @@
     align-self: stretch;
     min-width: 0;
     padding: 9px 12px;
-    border-radius: 12px 12px 4px 12px;
-    background:
-        var(--grain),
-        var(--sheen),
-        linear-gradient(155deg, rgba(30, 22, 12, 0.95), rgba(10, 8, 5, 0.96));
     border: 1px solid color-mix(in srgb, var(--insp-tint, #d9b478) 45%, rgba(217, 180, 120, 0.4));
-    box-shadow: inset 0 0 0 1px rgba(251, 220, 160, 0.12), 0 8px 24px rgba(0, 0, 0, 0.6);
     overflow: hidden;
     animation: showdown-panel-in 0.16s var(--e-out) both;
 }
@@ -857,7 +804,6 @@
     height: 22px;
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.38);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--insp-tint) 45%, transparent);
     color: var(--insp-tint);
 }
 .showdown-inspector-head { display: flex; align-items: baseline; gap: 8px; }
@@ -884,8 +830,8 @@
 /* The server-authored effect line: what the move actually DOES. A 168-power
    stun landing 84 damage is otherwise indistinguishable from a 168-power hit. */
 .showdown-inspector-desc { margin: 5px 0 0; font-size: 0.7rem; line-height: 1.4; color: #d9c9a8; }
-.showdown-inspector-target { margin: 4px 0 0; font-size: 0.68rem; font-weight: 800; color: #fde68a; }
-.showdown-inspector-warn { margin: 4px 0 0; font-size: 0.66rem; font-weight: 700; color: #fb923c; }
+.showdown-inspector-target { margin: 4px 0 0; font-size: 0.68rem; font-weight: 800; color: var(--sj-text-primary); }
+.showdown-inspector-warn { margin: 4px 0 0; font-size: 0.66rem; font-weight: 700; color: #df9782; }
 .showdown-inspector-stats {
     display: flex;
     gap: 6px;
@@ -927,7 +873,6 @@
     padding: 1px 4px 1px 2px;
     border-radius: 5px;
     background: rgba(0, 0, 0, 0.42);
-    box-shadow: inset 0 0 0 1px rgba(217, 180, 120, 0.24);
     color: var(--ink-dim);
 }
 .showdown-status-pip.fam-off { color: var(--fam-off); }
@@ -965,7 +910,7 @@
     gap: 3px;
     font-size: 0.62rem;
     font-weight: 800;
-    color: #fb923c;
+    color: #df9782;
     letter-spacing: 0.06em;
 }
 
@@ -1009,16 +954,15 @@
     to { transform: translateX(-50%) scale(1); opacity: 1; }
 }
 .showdown-banner.round { --banner-ink: var(--sj-gold-bright); }
-.showdown-banner.effective { --banner-ink: #4ade80; }
-.showdown-banner.weak { --banner-ink: #94a3b8; font-size: 1.1rem; }
-.showdown-banner.perfect { --banner-ink: #fcd34d; }
-.showdown-banner.super { --banner-ink: #f59e0b; font-size: 1.7rem; }
+.showdown-banner.effective { --banner-ink: #a7c49c; }
+.showdown-banner.weak { --banner-ink: var(--sj-text-secondary); font-size: 1.1rem; }
+.showdown-banner.perfect { --banner-ink: var(--sj-gold-bright); }
+.showdown-banner.super { --banner-ink: var(--sj-gold-bright); font-size: 1.7rem; }
 /* Alarm tier: a crimson plate, heavier rim, and a wash behind it. */
 .showdown-banner.ko {
-    --banner-ink: #f87171;
+    --banner-ink: #df9782;
     font-size: 2rem;
     background: var(--grain), linear-gradient(180deg, rgba(74, 12, 18, 0.92), rgba(18, 5, 6, 0.95));
-    box-shadow: 0 0 40px rgba(220, 38, 38, 0.35);
 }
 /* A declaration is narration, not a verdict — body face, sentence case, and it
    sits above the beat plate so the two never collide. */
@@ -1032,7 +976,7 @@
     text-transform: none;
     padding: 6px 22px;
 }
-.showdown-banner.status { --banner-ink: #93c5fd; font-size: 1.05rem; font-family: inherit; text-transform: none; }
+.showdown-banner.status { --banner-ink: var(--sj-gold-bright); font-size: 1.05rem; font-family: inherit; text-transform: none; }
 /* Verdict tier: full-width, no shear — the one moment that stops the frame. */
 .showdown-banner.victory,
 .showdown-banner.defeat {
@@ -1042,14 +986,13 @@
     clip-path: none;
     border-block-width: 2px;
 }
-.showdown-banner.victory { --banner-ink: #fcd34d; }
-.showdown-banner.defeat { --banner-ink: #f87171; }
+.showdown-banner.victory { --banner-ink: var(--sj-gold-bright); }
+.showdown-banner.defeat { --banner-ink: #df9782; }
 
 .showdown-popup-anchor { pointer-events: none; }
 .showdown-popup {
     font-weight: 900;
     font-size: 1.35rem;
-    text-shadow: 0 2px 6px #000, 0 0 12px rgba(0, 0, 0, 0.8);
     animation: showdown-popup-rise 1.2s ease-out forwards;
     white-space: nowrap;
     pointer-events: none;
@@ -1060,11 +1003,11 @@
     75% { opacity: 1; }
     100% { transform: translateY(-34px); opacity: 0; }
 }
-.showdown-popup.damage { color: #fca5a5; }
+.showdown-popup.damage { color: #df9782; }
 /* A hit over ~18% of the bar: bigger, brighter, and it LANDS — a sharper
    drop-in before the shared rise carries it away. */
 .showdown-popup.big {
-    color: #fecaca;
+    color: #f0c3ab;
     font-size: 1.45rem;
     animation: showdown-popup-slam 1.2s ease-out forwards;
 }
@@ -1074,14 +1017,14 @@
     30% { opacity: 1; transform: translateY(-6px) scale(1.04); }
     100% { opacity: 0; transform: translateY(-30px) scale(0.96); }
 }
-.showdown-popup.super { color: #f59e0b; font-size: 1.7rem; }
-.showdown-popup.guarded { color: #94a3b8; font-size: 1.1rem; }
-.showdown-popup.heal { color: #4ade80; }
-.showdown-popup.dot { color: #c084fc; font-size: 1.1rem; }
-.showdown-popup.status { color: #93c5fd; }
-.showdown-popup.overexert { color: #fb923c; font-size: 0.95rem; }
+.showdown-popup.super { color: var(--sj-gold-bright); font-size: 1.7rem; }
+.showdown-popup.guarded { color: var(--sj-text-secondary); font-size: 1.1rem; }
+.showdown-popup.heal { color: #a7c49c; }
+.showdown-popup.dot { color: var(--sj-gold-bright); font-size: 1.1rem; }
+.showdown-popup.status { color: var(--sj-gold-bright); }
+.showdown-popup.overexert { color: #df9782; font-size: 0.95rem; }
 /* Named trait/gear attribution — smaller than a damage number, it explains it. */
-.showdown-popup.proc { color: #fcd34d; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.02em; }
+.showdown-popup.proc { color: var(--sj-gold-bright); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.02em; }
 
 /* ── Bench tag, VS intro ───────────────────────────────────────────────── */
 
@@ -1110,14 +1053,14 @@
     position:absolute; z-index:4; inset:auto 0 0;
     display:flex; align-items:end; justify-content:space-between; gap:16px;
     padding:42px clamp(16px,4vw,52px) max(22px,env(safe-area-inset-bottom));
-    background:linear-gradient(transparent,rgba(8,12,22,.94));
+    background:var(--sj-surface);
     color:#fff1d4;
 }
-.showdown-journey-entry h2 { margin:0; font:500 clamp(26px,4vw,50px)/1.1 var(--font-display,Georgia),serif; }
+.showdown-journey-entry h2 { margin:0; font:500 clamp(26px,4vw,50px)/1.1 var(--font-display); }
 .showdown-journey-entry p { margin:5px 0 0; color:#f2d8a5; }
 .showdown-journey-entry button {
     flex:none; min-height:44px; padding:0 14px; border:1px solid #ab8951;
-    border-radius:5px; background:#141c2b; color:#fff1d4; cursor:pointer;
+    border-radius:5px; background:var(--sj-surface-high); color:#fff1d4; cursor:pointer;
 }
 .showdown-vs-intro {
     position: absolute;
@@ -1150,7 +1093,6 @@
     width: 84px;
     height: 84px;
     object-fit: contain;
-    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
 }
 .showdown-vs-side.mine { animation: showdown-vs-slide-l 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .showdown-vs-side.theirs { animation: showdown-vs-slide-r 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
@@ -1159,8 +1101,8 @@
 .showdown-vs-burst {
     font-size: 3rem;
     font-weight: 900;
-    color: #fbbf24;
-    text-shadow: 0 0 22px rgba(251, 191, 36, 0.8), 0 3px 10px #000;
+    color: var(--sj-gold-bright);
+    text-shadow: 0 3px 10px #000;
     animation: showdown-banner-in 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s both;
 }
 @media (max-width: 559px) {
@@ -1216,8 +1158,8 @@
     /* Must never be squeezed or pushed past the plate edge — the name yields. */
     flex: 0 0 auto;
 }
-.showdown-matchup.up { color: #06301a; background: #4ade80; }
-.showdown-matchup.down { color: #3a0b0b; background: #f87171; }
+.showdown-matchup.up { color: #06301a; background: #456148; }
+.showdown-matchup.down { color: var(--sj-text-primary); background: #8a2a1e; }
 
 /* ── Signature flash ───────────────────────────────────────────────────── */
 
@@ -1308,7 +1250,6 @@
     text-align: center;
     text-transform: uppercase;
     pointer-events: none;
-    filter: drop-shadow(0 5px 12px rgba(0,0,0,0.88));
     animation: showdown-finisher-title 1.32s cubic-bezier(.18,.86,.2,1) both;
 }
 .showdown-finisher::before,
@@ -1318,8 +1259,8 @@
     top: 53%;
     width: 32%;
     height: 2px;
-    background: linear-gradient(90deg, transparent, var(--finisher-tint));
-    box-shadow: 0 0 14px var(--finisher-tint);
+    background: transparent;
+    box-shadow: none;
 }
 .showdown-finisher::before { right: 82%; }
 .showdown-finisher::after { left: 82%; transform: scaleX(-1); }
@@ -1341,9 +1282,7 @@
     line-height: 0.96;
     text-overflow: ellipsis;
     text-shadow:
-        -2px -2px 0 #08070a, 2px -2px 0 #08070a,
-        -2px 2px 0 #08070a, 2px 2px 0 #08070a,
-        0 0 22px var(--finisher-tint);
+        -2px -2px 0 #08070a, 2px -2px 0 #08070a, -2px 2px 0 #08070a, 2px 2px 0 #08070a;
     white-space: nowrap;
 }
 .showdown-finisher > span:last-child {
@@ -1375,7 +1314,7 @@
     gap: 12px;
     padding: 18px;
     background:
-        radial-gradient(120% 80% at 50% 42%, rgba(0, 0, 0, 0.35), rgba(4, 3, 1, 0.82) 70%);
+        var(--sj-surface);
     pointer-events: auto;
     animation: showdown-result-in 0.3s var(--e-out) both;
 }
@@ -1392,15 +1331,14 @@
     padding: 10px 46px;
     color: var(--banner-ink, var(--ink));
     background:
-        var(--grain),
-        linear-gradient(180deg, rgba(40, 28, 14, 0.92), rgba(10, 7, 3, 0.95));
+        var(--sj-surface);
     border-block: 2px solid color-mix(in srgb, var(--banner-ink, var(--brass)) 70%, transparent);
     -webkit-text-stroke: 0.6px rgba(0, 0, 0, 0.85);
     paint-order: stroke fill;
     text-shadow: 0 3px 14px #000;
 }
-.showdown-result-title.win { --banner-ink: #fcd34d; box-shadow: 0 0 60px rgba(230, 196, 119, 0.22); }
-.showdown-result-title.loss { --banner-ink: #f87171; box-shadow: 0 0 60px rgba(220, 38, 38, 0.18); }
+.showdown-result-title.win { --banner-ink: var(--sj-gold-bright); }
+.showdown-result-title.loss { --banner-ink: #df9782; }
 
 /* Everything below the verdict sits on one plaque, so the panel reads as a
    single object instead of four floating text runs. */
@@ -1409,9 +1347,7 @@
     padding: 10px 14px;
     border-radius: 12px 12px 4px 12px;
     background:
-        var(--grain),
-        var(--sheen),
-        linear-gradient(155deg, rgba(42, 30, 16, 0.94), rgba(11, 8, 5, 0.95));
+        var(--sj-surface-low);
     border: 1px solid color-mix(in srgb, var(--brass) 55%, transparent);
     box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.18), 0 8px 24px rgba(0, 0, 0, 0.6);
 }
@@ -1423,12 +1359,11 @@
     font-size: 1.3rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
-    color: #86efac;
+    color: #a7c49c;
     padding: 6px 18px;
     border-radius: 999px;
-    background: linear-gradient(180deg, rgba(22, 62, 32, 0.8), rgba(8, 24, 12, 0.9));
+    background: var(--sj-surface);
     border: 1px solid rgba(134, 239, 172, 0.45);
-    text-shadow: 0 1px 3px #000;
     animation: showdown-reward-in 0.36s var(--e-pop) 0.12s both;
 }
 @keyframes showdown-reward-in { from { opacity: 0; transform: scale(0.82); } }
@@ -1458,7 +1393,7 @@
     text-shadow: 0 1px 3px #000;
 }
 .showdown-turn-timer.urgent {
-    color: #fca5a5;
+    color: #df9782;
     border-color: rgba(248, 113, 113, 0.7);
     animation: showdown-hint-pulse 0.8s ease-in-out infinite;
 }
@@ -1499,7 +1434,6 @@
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.4);
     border: 1px solid rgba(217, 180, 120, 0.3);
-    text-shadow: 0 1px 3px #000;
 }
 
 /* Campaign aftermath. A story fight answers the player in prose, so this reads
@@ -1513,7 +1447,6 @@
     text-align: center;
     text-wrap: pretty;
     color: var(--ink-dim);
-    text-shadow: 0 1px 3px #000;
 }
 
 .showdown-result-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
@@ -1729,22 +1662,6 @@
        the chrome — the opaque brass rims and the text shadows keep doing the
        legibility work, which is what they were for. Same gradients, lower
        alpha, so the material still reads as the same hardware. */
-    .showdown-plate {
-        background:
-            var(--grain),
-            var(--sheen),
-            linear-gradient(155deg, rgba(42, 30, 16, 0.72), rgba(11, 8, 5, 0.74));
-        box-shadow:
-            inset 0 1px 0 rgba(255, 235, 190, 0.16),
-            inset 0 0 0 1px rgba(251, 220, 160, 0.1),
-            0 2px 8px rgba(0, 0, 0, 0.4);
-    }
-    .showdown-inspector {
-        background:
-            var(--grain),
-            var(--sheen),
-            linear-gradient(155deg, rgba(30, 22, 12, 0.8), rgba(10, 8, 5, 0.85));
-    }
 
     /* The grid runs two pills wide, so the deck column carries more width than
        the old single-file list but half the height — width is what a
@@ -1869,7 +1786,7 @@
         animation: none;
     }
     /* Static substitutes so state stays readable without the pulse. */
-    .showdown-plate.targetable { box-shadow: 0 0 0 2px #f87171; }
+    .showdown-plate.targetable { box-shadow: 0 0 0 2px #c4705f; }
     .showdown-menu, .showdown-inspector { opacity: 1; transform: none; }
     .showdown-result, .showdown-result-reward, .showdown-recap-row { opacity: 1; transform: none; }
     .showdown-tech-pill.signature:not(.is-disabled) .showdown-menu-note { opacity: 1; }
@@ -1925,8 +1842,8 @@
     .showdown-inspector-cat { font-size: 0.53rem; }
     .showdown-inspector-title { flex: 1; min-width: 0; text-align: left; }
     .showdown-inspector-cat { max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .showdown-inspector-toggle { display: inline-flex; flex: none; align-items: center; min-height: 36px; padding: 0 8px; color: #fde68a; border: 1px solid #796239; border-radius: 6px; background: #1b1721; font: inherit; font-size: 0.66rem; cursor: pointer; }
-    .showdown-inspector-toggle:focus-visible { outline: 2px solid #fde68a; outline-offset: 2px; }
+    .showdown-inspector-toggle { display: inline-flex; flex: none; align-items: center; min-height: 36px; padding: 0 8px; color: var(--sj-text-primary); border: 1px solid #796239; border-radius: 6px; background: var(--sj-surface-high); font: inherit; font-size: 0.66rem; cursor: pointer; }
+    .showdown-inspector-toggle:focus-visible { outline: 2px solid #b8975a; outline-offset: 2px; }
     .showdown-inspector:not(.details-open) .showdown-inspector-desc,
     .showdown-inspector:not(.details-open) .showdown-inspector-stats { display: none; }
     .showdown-inspector-desc { margin-block: 3px; font-size: 0.67rem; }

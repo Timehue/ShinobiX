@@ -138,16 +138,16 @@ export interface QuestBossSpec {
 }
 
 export const QUEST_BOSSES: Record<string, QuestBossSpec> = {
-    "ashbound-raider":     { name: "Ashbound Raider",      icon: "🔥", statBonus: 2, loadoutId: "bruiser", levelOffset: 1, portraitKey: "bandit2" },
-    "bell-wraith":         { name: "The Bell-Wraith",      icon: "👻", statBonus: 6, loadoutId: "boss",    levelOffset: 2, portraitKey: "boss", boss: true },
-    "bandit-captain-goro": { name: "Bandit Captain Goro",  icon: "🥷", statBonus: 3, loadoutId: "bruiser", levelOffset: 1, portraitKey: "bandit3" },
-    "puppeteer-itoguchi":  { name: "Itoguchi, the Hand",   icon: "🎭", statBonus: 5, loadoutId: "boss",    levelOffset: 2, portraitKey: "nemesis", boss: true },
-    "raiju-storm-hound":   { name: "Raijū, the Storm-Hound", icon: "⚡", statBonus: 4, loadoutId: "boss",  levelOffset: 2, portraitKey: "beast", boss: true },
-    "hunter-shirakawa":    { name: "Hunter-Nin Shirakawa",  icon: "🥷", statBonus: 6, loadoutId: "burst", levelOffset: 2, portraitKey: "nemesis", boss: true },
-    "house-kuroban":       { name: "Kuroban, the Bodyguard", icon: "🗡️", statBonus: 4, loadoutId: "bruiser",  levelOffset: 1, portraitKey: "boss", boss: true },
-    "ashbound-cinder":     { name: "Cinder",                 icon: "🔥", statBonus: 3, loadoutId: "burst",    levelOffset: 0, portraitKey: "bandit2" },
-    "ashbound-slag":       { name: "Slag",                   icon: "🪨", statBonus: 4, loadoutId: "defender", levelOffset: 0, portraitKey: "bandit3" },
-    "kazan-ashbound":      { name: "Kazan the Ashbound",     icon: "🌋", statBonus: 8, loadoutId: "boss",     levelOffset: 3, portraitKey: "boss", boss: true, scalesWithRivalry: true },
+    "ashbound-raider":     { name: "Ashbound Raider",      icon: "elementFire", statBonus: 2, loadoutId: "bruiser", levelOffset: 1, portraitKey: "bandit2" },
+    "bell-wraith":         { name: "The Bell-Wraith",      icon: "", statBonus: 6, loadoutId: "boss",    levelOffset: 2, portraitKey: "boss", boss: true },
+    "bandit-captain-goro": { name: "Bandit Captain Goro",  icon: "roleAssassin", statBonus: 3, loadoutId: "bruiser", levelOffset: 1, portraitKey: "bandit3" },
+    "puppeteer-itoguchi":  { name: "Itoguchi, the Hand",   icon: "", statBonus: 5, loadoutId: "boss",    levelOffset: 2, portraitKey: "nemesis", boss: true },
+    "raiju-storm-hound":   { name: "Raijū, the Storm-Hound", icon: "elementLightning", statBonus: 4, loadoutId: "boss",  levelOffset: 2, portraitKey: "beast", boss: true },
+    "hunter-shirakawa":    { name: "Hunter-Nin Shirakawa",  icon: "roleAssassin", statBonus: 6, loadoutId: "burst", levelOffset: 2, portraitKey: "nemesis", boss: true },
+    "house-kuroban":       { name: "Kuroban, the Bodyguard", icon: "attack", statBonus: 4, loadoutId: "bruiser",  levelOffset: 1, portraitKey: "boss", boss: true },
+    "ashbound-cinder":     { name: "Cinder",                 icon: "elementFire", statBonus: 3, loadoutId: "burst",    levelOffset: 0, portraitKey: "bandit2" },
+    "ashbound-slag":       { name: "Slag",                   icon: "elementEarth", statBonus: 4, loadoutId: "defender", levelOffset: 0, portraitKey: "bandit3" },
+    "kazan-ashbound":      { name: "Kazan the Ashbound",     icon: "biomeVolcano", statBonus: 8, loadoutId: "boss",     levelOffset: 3, portraitKey: "boss", boss: true, scalesWithRivalry: true },
 };
 
 export function questbookEntry(id: string | null | undefined): QuestBookEntry | null {

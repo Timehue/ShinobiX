@@ -15,12 +15,12 @@ import { AWAKENING_ELEMENTS } from "../constants/game";
 // ── Display helpers ──────────────────────────────────────────────────────
 
 export function elementIcon(element?: string): string {
-    if (element === "Water") return "🌊";
-    if (element === "Wind") return "🌀";
-    if (element === "Earth") return "⛰";
-    if (element === "Lightning") return "⚡";
-    if (element === "Fire") return "🔥";
-    return "✦";
+    if (element === "Water") return "elementWater";
+    if (element === "Wind") return "elementWind";
+    if (element === "Earth") return "elementEarth";
+    if (element === "Lightning") return "elementLightning";
+    if (element === "Fire") return "elementFire";
+    return "";
 }
 
 // Strip null/undefined/empty entries and de-duplicate (case-insensitive)

@@ -26,21 +26,21 @@ export const villageUpgradeDefinitions: Array<{
     unit: "%";
     description: string;
 }> = [
-        { key: "training", name: "Training Grounds", icon: "💪", perLevel: 0.25, unit: "%", description: "+0.25% stat gain from stat training per level." },
-        { key: "jutsuTraining", name: "Jutsu Training", icon: "📖", perLevel: 0.25, unit: "%", description: "+0.25% jutsu training speed / jutsu XP per level." },
-        { key: "shop", name: "Shop", icon: "🛒", perLevel: 0.25, unit: "%", description: "0.25% shop discount per level." },
-        { key: "townDefense", name: "Town Defense", icon: "🏯", perLevel: 0.1, unit: "%", description: "+0.1% defense vs Genjutsu, Taijutsu, Bukijutsu, and Ninjutsu while defending through the Village Guard queue." },
-        { key: "petYard", name: "Pet Yard", icon: "🐾", perLevel: 0.25, unit: "%", description: "+0.25% pet XP from pet training per level." },
+        { key: "training", name: "Training Grounds", icon: "training", perLevel: 0.25, unit: "%", description: "+0.25% stat gain from stat training per level." },
+        { key: "jutsuTraining", name: "Jutsu Training", icon: "scroll", perLevel: 0.25, unit: "%", description: "+0.25% jutsu training speed / jutsu XP per level." },
+        { key: "shop", name: "Shop", icon: "shop", perLevel: 0.25, unit: "%", description: "0.25% shop discount per level." },
+        { key: "townDefense", name: "Town Defense", icon: "clanHall", perLevel: 0.1, unit: "%", description: "+0.1% defense vs Genjutsu, Taijutsu, Bukijutsu, and Ninjutsu while defending through the Village Guard queue." },
+        { key: "petYard", name: "Pet Yard", icon: "petTamer", perLevel: 0.25, unit: "%", description: "+0.25% pet XP from pet training per level." },
         {
             key: "bank",
             name: "Bank",
-            icon: "🏦",
+            icon: "bank",
             perLevel: BANK_INTEREST_PERCENT_PER_LEVEL,
             unit: "%",
             description: `+${BANK_INTEREST_PERCENT_PER_LEVEL}% daily bank interest per level (max ${BANK_INTEREST_MAX_PERCENT}% at level ${BANK_INTEREST_MAX_LEVEL}) on up to ${BANK_INTEREST_PRINCIPAL_CAP / 1_000_000}M banked ryo.`,
         },
-        { key: "missionHall", name: "Mission Hall", icon: "📜", perLevel: 0.5, unit: "%", description: "+0.5% stat points, ryo, and stamina from mission rewards per level." },
-        { key: "hospital", name: "Hospital", icon: "⚕️", perLevel: 1, unit: "%", description: "1% hospital discount per level." },
+        { key: "missionHall", name: "Mission Hall", icon: "scroll", perLevel: 0.5, unit: "%", description: "+0.5% stat points, ryo, and stamina from mission rewards per level." },
+        { key: "hospital", name: "Hospital", icon: "healer", perLevel: 1, unit: "%", description: "1% hospital discount per level." },
     ];
 
 export function defaultVillageUpgrades(): VillageUpgrades {

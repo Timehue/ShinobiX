@@ -942,6 +942,9 @@ test.describe('coastal work on arrival', () => {
         await expect(job).toContainText('The knot you tied holds');
         await page.reload();
         await expect(page.getByRole('button', { name: /Net mender · Checking the fisher/ })).toBeVisible();
+        const mended = page.locator('[data-world-chunk="104"] .coast-station .prop-net.is-finished').first();
+        await expect(mended).toHaveCSS('background-image', /url\(/);
+        await expect(mended).toHaveCSS('background-position-x', '100%');
     });
     test('a whistle blown toward Saltstair names its beast only at the den, and the capture meets that beast', async ({ page, request, context }, info) => {
         test.setTimeout(240_000);

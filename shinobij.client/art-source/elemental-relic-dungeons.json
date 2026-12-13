@@ -1,7 +1,7 @@
 {
   "description": "Elemental Relic Dungeon art (docs/elemental-relic-dungeons-plan.md, Built in Phase 6): five room sets with sealed copies and a passage, five key icons, five Wardens with three forms each, five intro scenes, and four map markers per element (card altar, beast mark, ward stone, Warden's seal).",
   "tool": "OpenAI images/edits, gpt-image-2, quality high. Made by scripts/gen-elemental-dungeon-art.mjs; re-run with --manifest after any change.",
-  "totalBytes": 11428052,
+  "totalBytes": 10120122,
   "records": [
     {
       "output": "shinobij.client/public/underground/relic-fire-gate-v1.webp",
@@ -73,7 +73,7 @@
       "output": "shinobij.client/public/items/dungeon-key-fire-v1.webp",
       "from": "items/starter-dungeon-key-v2.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 24696
+      "bytes": 13680
     },
     {
       "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-fire-intro-v1.webp",
@@ -109,49 +109,49 @@
       "output": "shinobij.client/public/combat-actors/relic/fire-warden-idle.webp",
       "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 32684
+      "bytes": 21154
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/cinder-warden.webp",
       "from": "combat-actors/relic/fire-warden-idle.webp",
       "recipe": "standee on magenta, keyed",
-      "bytes": 81118
+      "bytes": 54704
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/fire-stance-idle.webp",
       "from": "combat-actors/relic/fire-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 30498
+      "bytes": 20630
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/fire-stance.webp",
       "from": "portraits/cinematic/relic/cinder-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 76788
+      "bytes": 47362
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/fire-charge-idle.webp",
       "from": "combat-actors/relic/fire-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 40482
+      "bytes": 23894
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/fire-charge.webp",
       "from": "portraits/cinematic/relic/cinder-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 103734
+      "bytes": 67758
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/fire-burn-idle.webp",
       "from": "combat-actors/relic/fire-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 55124
+      "bytes": 35324
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/fire-burn.webp",
       "from": "portraits/cinematic/relic/cinder-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 159722
+      "bytes": 97104
     },
     {
       "output": "shinobij.client/public/underground/relic-water-gate-v1.webp",
@@ -223,7 +223,7 @@
       "output": "shinobij.client/public/items/dungeon-key-water-v1.webp",
       "from": "items/starter-dungeon-key-v2.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 25282
+      "bytes": 11442
     },
     {
       "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-water-intro-v1.webp",
@@ -259,49 +259,49 @@
       "output": "shinobij.client/public/combat-actors/relic/water-warden-idle.webp",
       "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 36130
+      "bytes": 24938
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/drowned-warden.webp",
       "from": "combat-actors/relic/water-warden-idle.webp",
       "recipe": "standee on magenta, keyed",
-      "bytes": 89162
+      "bytes": 57488
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/water-stance-idle.webp",
       "from": "combat-actors/relic/water-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 37056
+      "bytes": 27162
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/water-stance.webp",
       "from": "portraits/cinematic/relic/drowned-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 91276
+      "bytes": 71570
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/water-charge-idle.webp",
       "from": "combat-actors/relic/water-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 57376
+      "bytes": 39226
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/water-charge.webp",
       "from": "portraits/cinematic/relic/drowned-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 134866
+      "bytes": 80584
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/water-burn-idle.webp",
       "from": "combat-actors/relic/water-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 61888
+      "bytes": 40506
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/water-burn.webp",
       "from": "portraits/cinematic/relic/drowned-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 167890
+      "bytes": 101936
     },
     {
       "output": "shinobij.client/public/underground/relic-wind-gate-v1.webp",
@@ -373,7 +373,7 @@
       "output": "shinobij.client/public/items/dungeon-key-wind-v1.webp",
       "from": "items/starter-dungeon-key-v2.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 23434
+      "bytes": 13644
     },
     {
       "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-wind-intro-v1.webp",
@@ -409,49 +409,49 @@
       "output": "shinobij.client/public/combat-actors/relic/wind-warden-idle.webp",
       "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 47016
+      "bytes": 30328
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/howling-warden.webp",
       "from": "combat-actors/relic/wind-warden-idle.webp",
       "recipe": "standee on magenta, keyed",
-      "bytes": 102644
+      "bytes": 72586
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/wind-stance-idle.webp",
       "from": "combat-actors/relic/wind-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 61698
+      "bytes": 39974
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/wind-stance.webp",
       "from": "portraits/cinematic/relic/howling-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 205312
+      "bytes": 116292
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/wind-charge-idle.webp",
       "from": "combat-actors/relic/wind-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 71538
+      "bytes": 45952
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/wind-charge.webp",
       "from": "portraits/cinematic/relic/howling-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 166970
+      "bytes": 104842
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/wind-burn-idle.webp",
       "from": "combat-actors/relic/wind-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 87208
+      "bytes": 46770
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/wind-burn.webp",
       "from": "portraits/cinematic/relic/howling-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 237944
+      "bytes": 120274
     },
     {
       "output": "shinobij.client/public/underground/relic-earth-gate-v1.webp",
@@ -523,7 +523,7 @@
       "output": "shinobij.client/public/items/dungeon-key-earth-v1.webp",
       "from": "items/starter-dungeon-key-v2.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 25400
+      "bytes": 14956
     },
     {
       "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-earth-intro-v1.webp",
@@ -559,49 +559,49 @@
       "output": "shinobij.client/public/combat-actors/relic/earth-warden-idle.webp",
       "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 31990
+      "bytes": 19836
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/bedrock-warden.webp",
       "from": "combat-actors/relic/earth-warden-idle.webp",
       "recipe": "standee on magenta, keyed",
-      "bytes": 95842
+      "bytes": 60028
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/earth-stance-idle.webp",
       "from": "combat-actors/relic/earth-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 35602
+      "bytes": 25774
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/earth-stance.webp",
       "from": "portraits/cinematic/relic/bedrock-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 111736
+      "bytes": 71452
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/earth-charge-idle.webp",
       "from": "combat-actors/relic/earth-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 54942
+      "bytes": 31706
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/earth-charge.webp",
       "from": "portraits/cinematic/relic/bedrock-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 136100
+      "bytes": 80156
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/earth-burn-idle.webp",
       "from": "combat-actors/relic/earth-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 45738
+      "bytes": 25110
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/earth-burn.webp",
       "from": "portraits/cinematic/relic/bedrock-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 125348
+      "bytes": 73968
     },
     {
       "output": "shinobij.client/public/underground/relic-lightning-gate-v1.webp",
@@ -673,7 +673,7 @@
       "output": "shinobij.client/public/items/dungeon-key-lightning-v1.webp",
       "from": "items/starter-dungeon-key-v2.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 27640
+      "bytes": 14500
     },
     {
       "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-lightning-intro-v1.webp",
@@ -709,49 +709,49 @@
       "output": "shinobij.client/public/combat-actors/relic/lightning-warden-idle.webp",
       "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
       "recipe": "repaint on magenta, keyed",
-      "bytes": 34454
+      "bytes": 24150
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/thunder-warden.webp",
       "from": "combat-actors/relic/lightning-warden-idle.webp",
       "recipe": "standee on magenta, keyed",
-      "bytes": 90414
+      "bytes": 81250
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/lightning-stance-idle.webp",
       "from": "combat-actors/relic/lightning-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 37200
+      "bytes": 25706
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/lightning-stance.webp",
       "from": "portraits/cinematic/relic/thunder-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 96468
+      "bytes": 79814
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/lightning-charge-idle.webp",
       "from": "combat-actors/relic/lightning-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 38270
+      "bytes": 26524
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/lightning-charge.webp",
       "from": "portraits/cinematic/relic/thunder-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 99742
+      "bytes": 67000
     },
     {
       "output": "shinobij.client/public/combat-actors/relic/lightning-burn-idle.webp",
       "from": "combat-actors/relic/lightning-warden-idle.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 51902
+      "bytes": 35050
     },
     {
       "output": "shinobij.client/public/portraits/cinematic/relic/lightning-burn.webp",
       "from": "portraits/cinematic/relic/thunder-warden.webp",
       "recipe": "form edit on magenta, keyed",
-      "bytes": 112994
+      "bytes": 69284
     }
   ]
 }

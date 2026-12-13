@@ -18,7 +18,7 @@
     right: -8px;
     bottom: -24px;
     color: rgba(240, 196, 99, .06);
-    font: 900 6.5rem/1 Georgia, serif;
+    font: 900 6.5rem/1 var(--font-display);
     transform: rotate(-8deg);
     pointer-events: none;
 }
@@ -41,7 +41,7 @@
 .pet-chronicle-progress h3 {
     margin: 0;
     color: #fff4cf;
-    font: 800 .98rem/1.3 Georgia, serif;
+    font: 800 .98rem/1.3 var(--font-display);
 }
 
 .pet-chronicle-progress ul {
@@ -65,18 +65,18 @@
 }
 
 .pet-chronicle-progress__row strong {
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font-size: .82rem;
 }
 
 .pet-chronicle-progress__row span {
-    color: #bfdbfe;
+    color: var(--sj-text-primary);
     font-size: .7rem;
     font-weight: 800;
 }
 
 .pet-chronicle-progress__row span[data-complete="true"] {
-    color: #fde68a;
+    color: var(--sj-text-primary);
 }
 
 .pet-chronicle-progress progress {
@@ -106,7 +106,7 @@
 
 .pet-chronicle-progress li > p {
     margin: 0;
-    color: #cbd5e1;
+    color: var(--sj-text-secondary);
     font-size: .74rem;
     line-height: 1.4;
 }

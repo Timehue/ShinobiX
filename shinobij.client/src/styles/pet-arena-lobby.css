@@ -1,9 +1,9 @@
 /* Pet Arena lobby — cinematic command deck layered over the existing combat UI. */
 .pet-arena-lobby {
-    --arena-cyan: #66e0df;
-    --arena-gold: #f0ca79;
-    --arena-red: #ff806f;
-    --arena-line: rgba(173, 207, 224, .16);
+    --arena-cyan: #d0b17b;
+    --arena-gold: #edca83;
+    --arena-red: #d46c54;
+    --arena-line: rgb(184 151 90 / 38%);
     max-width: none !important;
     min-height: 100%;
     overflow: clip;
@@ -11,24 +11,9 @@
     border: 0 !important;
     border-radius: 0 !important;
     background:
-        radial-gradient(circle at 50% -12%, rgba(35, 116, 128, .22), transparent 35%),
-        linear-gradient(180deg, #060d17 0, #08111d 52%, #040912 100%) !important;
+        #0e0d0d !important;
     padding: 0 0 clamp(3rem, 6vw, 6rem) !important;
     box-shadow: none !important;
-}
-
-.pet-arena-lobby::before {
-    content: "";
-    position: fixed;
-    z-index: 0;
-    inset: 0;
-    opacity: .16;
-    background-image:
-        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
-    background-size: 54px 54px;
-    pointer-events: none;
-    mask-image: linear-gradient(to bottom, black, transparent 78%);
 }
 
 .pet-arena-lobby > * { position: relative; z-index: 1; }
@@ -48,12 +33,11 @@
     width: min(1320px, calc(100% - 2rem));
     margin: 0 auto;
     border: 1px solid rgba(240, 202, 121, .35);
-    border-radius: 26px;
-    background-color: #07111d;
+    background-color: #171514;
     background-image: var(--arena-hero);
     background-position: center 34%;
     background-size: cover;
-    box-shadow: 0 34px 90px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.025);
+    border-color: rgb(184 151 90 / 46%);
 }
 
 .pet-arena-command::before {
@@ -62,21 +46,7 @@
     z-index: -1;
     inset: 0;
     background:
-        linear-gradient(90deg, rgba(3,9,18,.98) 0, rgba(3,9,18,.86) 35%, rgba(3,9,18,.2) 72%),
-        linear-gradient(0deg, rgba(3,9,18,.98) 0, rgba(3,9,18,.08) 58%, rgba(3,9,18,.46) 100%),
-        radial-gradient(circle at 70% 28%, transparent 0, rgba(2,7,14,.18) 45%, rgba(2,7,14,.7) 100%);
-}
-
-.pet-arena-command::after {
-    content: "";
-    position: absolute;
-    z-index: 0;
-    right: 0;
-    bottom: 82px;
-    left: 0;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(240,202,121,.75) 18%, rgba(102,224,223,.42) 72%, transparent);
-    box-shadow: 0 0 16px rgba(240,202,121,.18);
+        transparent;
 }
 
 .pet-arena-command-topline {
@@ -97,25 +67,25 @@
     gap: .7rem;
     min-width: 0;
     min-height: 50px;
-    border: 1px solid rgba(240,202,121,.42);
-    border-radius: 12px;
-    color: #f5f8f8;
-    background: rgba(3,9,18,.74);
+    border: 0;
+    border-radius: 0;
+    color: #f4efe4;
+    background: transparent;
     padding: .5rem .8rem;
-    box-shadow: 0 12px 35px rgba(0,0,0,.3);
-    backdrop-filter: blur(12px);
+    box-shadow: none;
+    border-image: var(--ink-stroke);
+    text-shadow: none;
 }
 
 @media (hover: hover) {
-    .pet-arena-return:hover { border-color: rgba(240,202,121,.75); background: rgba(12,22,33,.9); }
 }
-.pet-arena-return-arrow { display: grid; flex: 0 0 auto; place-items: center; width: 31px; height: 31px; border-radius: 8px; color: #06101a; background: var(--arena-gold); font-size: 1rem; font-weight: 950; }
+.pet-arena-return-arrow { display: grid; flex: 0 0 auto; place-items: center; width: 31px; height: 31px; color: #d0b17b; font-size: 1rem; font-weight: 950; }
 .pet-arena-return > span:last-child { display: grid; min-width: 0; gap: .08rem; text-align: left; }
 .pet-arena-return small { color: #7e93a0; font-size: .54rem; font-weight: 900; letter-spacing: .15em; text-transform: uppercase; }
 .pet-arena-return strong { overflow: hidden; color: #f6e7bd; font-size: .74rem; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
 
-.pet-arena-season { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid rgba(102,224,223,.22); border-radius: 999px; color: #a8c3ca; background: rgba(3,9,18,.62); padding: .48rem .72rem; font-size: .58rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; backdrop-filter: blur(10px); }
-.pet-arena-season i { width: 7px; height: 7px; border-radius: 50%; background: #51e5a5; box-shadow: 0 0 12px rgba(81,229,165,.9); }
+.pet-arena-season { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid rgba(102,224,223,.22); padding: .48rem .72rem; font-size: .58rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+.pet-arena-season i { width: 7px; height: 7px; border-radius: 50%; background: #d1a758; }
 
 .pet-arena-command-copy {
     box-sizing: border-box;
@@ -125,12 +95,12 @@
     padding: 4.6rem clamp(1.25rem, 4vw, 3.5rem) 7rem;
 }
 
-.pet-arena-eyebrow { display: block; margin-bottom: .75rem; color: var(--arena-cyan); font-size: .65rem; font-weight: 950; letter-spacing: .22em; text-transform: uppercase; text-shadow: 0 2px 14px #02060c; }
-.pet-arena-command h1 { margin: 0; color: #fff4d5; font: 800 clamp(2.7rem, 6vw, 5.6rem)/.87 Georgia,serif; letter-spacing: -.045em; text-shadow: 0 4px 30px rgba(0,0,0,.9), 0 0 42px rgba(240,202,121,.16); }
-.pet-arena-command-copy > p { max-width: 620px; margin: 1rem 0 0; color: #c2d1d8; font: 500 clamp(.86rem, 1.35vw, 1.02rem)/1.65 "Source Sans 3",sans-serif; text-shadow: 0 2px 12px #02060c; }
+.pet-arena-eyebrow { display: block; margin-bottom: .75rem; color: var(--arena-cyan); font-size: .65rem; font-weight: 950; letter-spacing: .22em; text-transform: uppercase; }
+.pet-arena-command h1 { margin: 0; color: #f4efe4; font: 400 clamp(2rem, 4.25vw, 3.8rem)/1.08 var(--font-display); letter-spacing: .015em; max-width: 100%; }
+.pet-arena-command-copy > p { max-width: 620px; margin: 1rem 0 0; color: #cfc9c0; font: 500 clamp(.86rem, 1.35vw, 1.02rem)/1.65 "Source Sans 3",sans-serif; }
 
 .pet-arena-readiness { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
-.pet-arena-readiness > div { display: flex; align-items: center; gap: .55rem; min-width: 145px; border: 1px solid rgba(173,207,224,.14); border-radius: 11px; color: var(--arena-gold); background: rgba(4,11,21,.72); padding: .55rem .7rem; backdrop-filter: blur(10px); }
+.pet-arena-readiness > div { display: flex; align-items: center; gap: .55rem; min-width: 145px; border: 1px solid rgba(173,207,224,.14); border-radius: 11px; color: var(--arena-gold); background: rgba(4,11,21,.72); padding: .55rem .7rem; }
 .pet-arena-readiness > div > span { display: grid; min-width: 0; gap: .12rem; }
 .pet-arena-readiness small { color: #768e9b; font-size: .51rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
 .pet-arena-readiness strong { overflow: hidden; color: #e9f0f1; font-size: .7rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -144,6 +114,9 @@
     display: grid;
     grid-template-columns: repeat(3,minmax(0,1fr));
     gap: .5rem;
+    border-color: rgb(184 151 90 / 46%);
+    background: #171514;
+    color: #f4efe4;
 }
 
 .pet-arena-activity-nav button {
@@ -154,30 +127,29 @@
     min-width: 0;
     min-height: 64px;
     border: 1px solid rgba(173,207,224,.15);
-    border-radius: 13px;
-    color: #9cb0ba;
-    background: rgba(4,11,21,.78);
+    color: #f4efe4;
+    background: #26221d;
     padding: .62rem .75rem;
     text-align: left;
-    backdrop-filter: blur(14px);
     transition: transform .16s ease,border-color .16s ease,background .16s ease;
+    border-color: rgb(184 151 90 / 46%);
 }
 
 @media (hover: hover) {
-    .pet-arena-activity-nav button:hover:not(:disabled) { transform: translateY(-2px); border-color: rgba(240,202,121,.48); background: rgba(12,24,36,.9); }
+    .pet-arena-activity-nav button:hover:not(:disabled) { transform: translateY(-2px); border-color: rgba(240,202,121,.48); background: #453825; }
 }
-.pet-arena-activity-nav button.active { border-color: rgba(102,224,223,.7); color: #e9ffff; background: linear-gradient(135deg,rgba(22,83,92,.88),rgba(7,27,40,.9)); box-shadow: 0 0 0 1px rgba(102,224,223,.14) inset,0 10px 28px rgba(0,0,0,.2); }
+.pet-arena-activity-nav button.active { border-color: #d1a758; color: #f4efe4; background: #392e21; box-shadow: 0 0 0 1px rgba(102,224,223,.14) inset,0 10px 28px rgba(0,0,0,.2); }
 .pet-arena-activity-nav button:focus-visible { outline: 2px solid var(--arena-gold); outline-offset: 2px; }
 .pet-arena-activity-nav button:disabled { opacity: .5; cursor: not-allowed; }
 .pet-arena-activity-icon { display: grid; place-items: center; overflow: hidden; width: 39px; height: 39px; border: 1px solid rgba(240,202,121,.24); border-radius: 10px; color: var(--arena-gold); background: rgba(240,202,121,.07); }
-.pet-arena-activity-nav button.active .pet-arena-activity-icon { border-color: rgba(102,224,223,.45); color: var(--arena-cyan); background: rgba(102,224,223,.1); }
+.pet-arena-activity-nav button.active .pet-arena-activity-icon { border-color: #d1a758; color: var(--arena-cyan); background: #211e1b; }
 /* Painted mode emblems (assets/coliseum/arena-mode-*.webp) fill the chip; the
    frame and active ring above still carry selection state. */
 .pet-arena-activity-icon img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
 .pet-arena-activity-nav button:disabled .pet-arena-activity-icon img { filter: grayscale(.7) brightness(.7); }
 .pet-arena-activity-nav button > span:last-child { display: grid; min-width: 0; gap: .2rem; }
 .pet-arena-activity-nav strong { overflow: hidden; color: inherit; font-size: .74rem; letter-spacing: .04em; text-overflow: ellipsis; white-space: nowrap; }
-.pet-arena-activity-nav small { overflow: hidden; color: #6f8794; font-size: .58rem; text-overflow: ellipsis; white-space: nowrap; }
+.pet-arena-activity-nav small { overflow: hidden; color: #cfc9c0; font-size: .58rem; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Two-step contender setup ─────────────────────────────────────────── */
 .pet-arena-lobby .pet-arena-grid {
@@ -194,33 +166,32 @@
     border-left: 1px solid var(--arena-line) !important;
     border-radius: 20px !important;
     background:
-        radial-gradient(circle at 15% 0, rgba(102,224,223,.08), transparent 30%),
-        linear-gradient(145deg,rgba(13,27,42,.96),rgba(5,12,23,.96)) !important;
+        var(--sj-surface) !important;
     padding: clamp(.9rem,2vw,1.2rem) !important;
     box-shadow: 0 18px 44px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.035);
 }
 
-.pet-arena-lobby .pet-arena-selector[data-side="opponent"] { background: radial-gradient(circle at 85% 0,rgba(255,128,111,.07),transparent 30%),linear-gradient(215deg,rgba(22,25,39,.97),rgba(5,12,23,.96)) !important; }
+.pet-arena-lobby .pet-arena-selector[data-side="opponent"] { background: var(--sj-surface) !important; }
 
 .pet-arena-panel-heading { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .75rem; padding-bottom: .8rem; border-bottom: 1px solid var(--arena-line); }
 .pet-arena-step { display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid rgba(102,224,223,.4); border-radius: 11px; color: var(--arena-cyan); background: rgba(102,224,223,.07); font-size: .67rem; font-weight: 950; letter-spacing: .06em; }
 .pet-arena-selector[data-side="opponent"] .pet-arena-step { border-color: rgba(255,128,111,.38); color: #ffad9f; background: rgba(255,128,111,.07); }
 .pet-arena-panel-heading > span:nth-child(2) { display: grid; min-width: 0; gap: .15rem; }
 .pet-arena-panel-heading small { color: #6f8794; font-size: .52rem; font-weight: 900; letter-spacing: .15em; text-transform: uppercase; }
-.pet-arena-lobby .pet-arena-panel-heading h2 { margin: 0 !important; color: #edf5f6 !important; font: 800 clamp(1rem,2vw,1.3rem)/1.1 Georgia,serif !important; letter-spacing: -.01em !important; text-transform: none !important; }
+.pet-arena-lobby .pet-arena-panel-heading h2 { margin: 0 !important; color: #edf5f6 !important; font: 400 clamp(1rem,2vw,1.3rem)/1.1 var(--font-display) !important; letter-spacing: -.01em !important; text-transform: none !important; }
 .pet-arena-panel-heading > strong { border: 1px solid rgba(173,207,224,.13); border-radius: 999px; color: #88a0ac; background: rgba(255,255,255,.025); padding: .38rem .6rem; font-size: .56rem; letter-spacing: .08em; text-transform: uppercase; }
 
-.pet-arena-lobby .pet-arena-selector .pet-pick-panel { border-color: rgba(173,207,224,.12) !important; border-radius: 14px !important; background: rgba(2,8,16,.56) !important; padding: .65rem !important; box-shadow: inset 0 0 28px rgba(0,0,0,.28); }
+.pet-arena-lobby .pet-arena-selector .pet-pick-panel { border-color: rgba(173,207,224,.12) !important; border-radius: 14px !important; background: rgba(2,8,16,.56) !important; padding: .65rem !important; }
 .pet-arena-lobby .pet-arena-selector .pet-pick-strip { grid-template-columns: repeat(auto-fit,minmax(105px,1fr)) !important; max-height: 236px; gap: .55rem !important; }
-.pet-arena-lobby .pet-arena-selector .pet-pick { min-width: 0; gap: .35rem; border: 1px solid rgba(173,207,224,.14) !important; border-radius: 13px !important; background: linear-gradient(180deg,rgba(18,31,46,.88),rgba(5,12,23,.94)) !important; padding: .65rem .45rem .58rem !important; box-shadow: none; }
+.pet-arena-lobby .pet-arena-selector .pet-pick { min-width: 0; gap: .35rem; border: 1px solid rgba(173,207,224,.14) !important; border-radius: 13px !important; background: var(--sj-surface) !important; padding: .65rem .45rem .58rem !important; box-shadow: none; }
 @media (hover: hover) {
     .pet-arena-lobby .pet-arena-selector .pet-pick:hover:not(:disabled) { border-color: rgba(240,202,121,.45) !important; box-shadow: 0 10px 24px rgba(0,0,0,.24); }
 }
-.pet-arena-lobby .pet-arena-selector .pet-pick.selected { border-color: var(--arena-cyan) !important; background: linear-gradient(180deg,rgba(20,93,99,.5),rgba(5,28,39,.92)) !important; box-shadow: 0 0 0 1px rgba(102,224,223,.15),0 0 26px rgba(102,224,223,.13); }
+.pet-arena-lobby .pet-arena-selector .pet-pick.selected { border-color: var(--arena-cyan) !important; background: var(--sj-surface-high) !important; box-shadow: 0 0 0 1px rgba(102,224,223,.15),0 0 26px rgba(102,224,223,.13); }
 .pet-arena-lobby .pet-arena-selector .pet-pick-role { padding: 2px 6px; font-size: .52rem !important; }
 .pet-arena-lobby .pet-arena-selector .pet-pick-role-icon { width: 13px; height: 13px; }
 
-.pet-arena-lobby .pet-arena-selector > .pet-arena-card { align-items: center; min-height: 120px; max-height: 184px; overflow: hidden; border: 1px solid rgba(240,202,121,.22) !important; border-radius: 14px !important; background: rgba(3,9,18,.58) !important; padding: .75rem !important; box-shadow: inset 0 0 24px rgba(0,0,0,.24); }
+.pet-arena-lobby .pet-arena-selector > .pet-arena-card { align-items: center; min-height: 120px; max-height: 184px; overflow: hidden; border: 1px solid rgba(240,202,121,.22) !important; border-radius: 14px !important; background: rgba(3,9,18,.58) !important; padding: .75rem !important; }
 .pet-arena-lobby .pet-arena-selector > .pet-arena-card:hover { transform: none; border-color: rgba(240,202,121,.38) !important; }
 .pet-arena-lobby .pet-arena-selector .pet-arena-avatar { width: 86px; height: 86px; border: 1px solid rgba(240,202,121,.34); border-radius: 14px; background: radial-gradient(circle,rgba(102,224,223,.12),rgba(3,9,18,.82)); }
 .pet-arena-lobby .pet-arena-selector .pet-arena-avatar img { object-fit: contain; }
@@ -232,7 +203,7 @@
 .pet-player-search { display: grid; gap: .4rem; margin-top: .2rem; }
 .pet-player-search > label { color: #78909c; font-size: .55rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
 .pet-player-search-field { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .65rem; min-height: 50px; border: 1px solid rgba(102,224,223,.26); border-radius: 12px; color: var(--arena-cyan); background: rgba(2,8,16,.68); padding: 0 .8rem; transition: border-color .16s ease,box-shadow .16s ease; }
-.pet-player-search-field:focus-within { border-color: rgba(102,224,223,.75); box-shadow: 0 0 0 3px rgba(102,224,223,.08); }
+.pet-player-search-field:focus-within { border-color: rgba(102,224,223,.75); box-shadow: none; }
 .pet-arena-lobby .pet-player-search-field input { width: 100%; min-height: 48px; border: 0 !important; outline: 0; color: #edf7f7; background: transparent !important; padding: 0 !important; box-shadow: none !important; font-size: .8rem; }
 .pet-player-search-field input::placeholder { color: var(--sj-text-secondary); }
 .pet-arena-lobby .pet-challenge-row { min-height: 55px; border-color: rgba(173,207,224,.14); border-radius: 11px; background: rgba(2,8,16,.52); }
@@ -245,39 +216,31 @@
 .pet-arena-destinations { width: min(1320px,calc(100% - 2rem)); margin: 1.35rem auto 0; }
 .pet-arena-section-title { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .25rem 1rem; margin-bottom: .75rem; }
 .pet-arena-section-title > span { grid-column: 1 / -1; color: var(--arena-cyan); font-size: .55rem; font-weight: 950; letter-spacing: .18em; text-transform: uppercase; }
-.pet-arena-lobby .pet-arena-section-title h2 { margin: 0 !important; color: #f6e9c8 !important; font: 800 clamp(1.35rem,2.6vw,2rem)/1 Georgia,serif !important; letter-spacing: -.02em !important; text-transform: none !important; }
-.pet-arena-section-title p { max-width: 570px; margin: 0; color: #78909c; font-size: .68rem; line-height: 1.45; text-align: right; }
+.pet-arena-lobby .pet-arena-section-title h2 { margin: 0 !important; color: #f6e9c8 !important; font: 400 clamp(1.35rem,2.6vw,2rem)/1 var(--font-display) !important; letter-spacing: -.02em !important; text-transform: none !important; }
+.pet-arena-section-title p { max-width: 570px; margin: 0; color: #cfc9c0; font-size: .68rem; line-height: 1.45; text-align: right; }
 .pet-arena-destination-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; }
-.pet-arena-destination { position: relative; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .9rem; min-width: 0; min-height: 132px; overflow: hidden; border: 1px solid rgba(240,202,121,.28); border-radius: 18px; color: #f6ead0; background: radial-gradient(circle at 0 50%,rgba(240,202,121,.13),transparent 35%),linear-gradient(135deg,rgba(27,27,33,.98),rgba(8,15,27,.98)); padding: 1rem; text-align: left; box-shadow: 0 16px 40px rgba(0,0,0,.24); transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
-.pet-arena-destination.is-training { border-color: rgba(102,224,223,.25); background: radial-gradient(circle at 0 50%,rgba(102,224,223,.12),transparent 35%),linear-gradient(135deg,rgba(11,33,45,.98),rgba(7,15,27,.98)); }
+.pet-arena-destination { position: relative; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .9rem; min-width: 0; min-height: 132px; overflow: hidden; border: 1px solid rgba(240,202,121,.28); color: #f4efe4; background: #171514; padding: 1rem; text-align: left; transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; border-color: rgb(184 151 90 / 46%); }
 /* The featured door: a full-width player-vs-player card. Its art bleeds in from the right. */
-.pet-arena-destination.is-live { grid-column: 1 / -1; min-height: 172px; padding: 1.25rem 1.4rem; border-color: rgba(255,128,111,.42); background: linear-gradient(90deg,rgba(30,12,18,.99) 0,rgba(24,12,20,.96) 42%,rgba(14,12,22,.55) 72%,rgba(8,12,22,.2) 100%),var(--live-art) right 28%/62% auto no-repeat,#0a0e18; box-shadow: 0 20px 48px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,190,170,.12); }
-.pet-arena-destination.is-live::after { display: none; }
-.is-live .pet-arena-destination-icon { width: 64px; height: 64px; border-color: rgba(255,128,111,.48); color: #ffb3a4; background: rgba(255,128,111,.1); }
-.is-live .pet-arena-destination-copy small { display: inline-flex; align-items: center; gap: .4rem; color: #ff9f90; }
-.is-live .pet-arena-destination-copy small i { width: 7px; height: 7px; border-radius: 50%; background: var(--arena-red); box-shadow: 0 0 10px var(--arena-red); }
+.pet-arena-destination.is-live { grid-column: 1 / -1; min-height: 172px; padding: 1.25rem 1.4rem; border-color: rgb(184 151 90 / 46%); background: linear-gradient(90deg,rgba(23,21,20,.99) 0,rgba(23,21,20,.96) 42%,rgba(23,21,20,.55) 72%,rgba(23,21,20,.2) 100%),var(--live-art) right 28%/62% auto no-repeat,#171514; }
+.is-live .pet-arena-destination-icon { width: 64px; height: 64px; }
+.is-live .pet-arena-destination-copy small { display: inline-flex; align-items: center; gap: .4rem; color: #d0b17b; }
+.is-live .pet-arena-destination-copy small i { width: 7px; height: 7px; border-radius: 50%; background: var(--arena-red); }
 .is-live .pet-arena-destination-copy strong { font-size: clamp(1.45rem,3vw,2.1rem); }
 .is-live .pet-arena-destination-copy > span { max-width: 520px; color: #c4b4b0; font-size: .72rem; }
-.is-live .pet-arena-destination-action { align-self: center; border: 1px solid rgba(255,128,111,.6); border-radius: 10px; color: #fff0e8; background: linear-gradient(135deg,rgba(176,52,44,.92),rgba(112,28,34,.92)); padding: .7rem 1rem; box-shadow: 0 8px 22px rgba(0,0,0,.4); }
+.is-live .pet-arena-destination-action { align-self: center; border: 0; border-radius: 0; color: #17120e; background: transparent; padding: .85rem 1.5rem; box-shadow: none; border-image: var(--gold-stroke); text-shadow: none; }
 @media (hover: hover) {
-    .pet-arena-destination.is-live:hover { border-color: rgba(255,128,111,.82); box-shadow: 0 24px 54px rgba(0,0,0,.4),0 0 30px rgba(255,128,111,.14); }
-}
-.pet-arena-destination::after { content: ""; position: absolute; top: 0; right: 0; width: 32%; height: 100%; opacity: .18; background: repeating-linear-gradient(135deg,transparent 0 12px,rgba(255,255,255,.08) 12px 13px); pointer-events: none; }
-@media (hover: hover) {
-    .pet-arena-destination:hover { transform: translateY(-3px); border-color: rgba(240,202,121,.7); box-shadow: 0 22px 50px rgba(0,0,0,.35),0 0 28px rgba(240,202,121,.08); }
 }
 @media (hover: hover) {
-    .pet-arena-destination.is-training:hover { border-color: rgba(102,224,223,.68); box-shadow: 0 22px 50px rgba(0,0,0,.35),0 0 28px rgba(102,224,223,.08); }
+    .pet-arena-destination:hover { transform: translateY(-3px); border-color: rgba(240,202,121,.7); }
 }
-.pet-arena-destination-icon { display: grid; place-items: center; width: 55px; height: 55px; border: 1px solid rgba(240,202,121,.36); border-radius: 15px; color: var(--arena-gold); background: rgba(240,202,121,.08); }
-.is-training .pet-arena-destination-icon { border-color: rgba(102,224,223,.35); color: var(--arena-cyan); background: rgba(102,224,223,.08); }
+@media (hover: hover) {
+}
+.pet-arena-destination-icon { display: grid; place-items: center; width: 55px; height: 55px; border: 1px solid rgba(240,202,121,.36); color: var(--arena-gold); background: rgba(240,202,121,.08); }
 .pet-arena-destination-copy { display: grid; min-width: 0; gap: .22rem; }
-.pet-arena-destination-copy small { color: #9b8254; font-size: .52rem; font-weight: 950; letter-spacing: .15em; text-transform: uppercase; }
-.is-training .pet-arena-destination-copy small { color: #69aaa9; }
-.pet-arena-destination-copy strong { color: #fff2d1; font: 800 clamp(1rem,2vw,1.35rem)/1.1 Georgia,serif; }
-.pet-arena-destination-copy > span { max-width: 480px; color: #889da7; font-size: .66rem; line-height: 1.45; }
-.pet-arena-destination-action { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .45rem; border-left: 1px solid rgba(240,202,121,.18); color: #e7c77f; padding-left: .85rem; font-size: .59rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-.is-training .pet-arena-destination-action { border-left-color: rgba(102,224,223,.18); color: #8be4df; }
+.pet-arena-destination-copy small { color: #d0b17b; font-size: .52rem; font-weight: 950; letter-spacing: .15em; text-transform: uppercase; }
+.pet-arena-destination-copy strong { color: #fff2d1; font: 400 clamp(1rem,2vw,1.35rem)/1.1 var(--font-display); }
+.pet-arena-destination-copy > span { max-width: 480px; color: #cfc9c0; font-size: .66rem; line-height: 1.45; }
+.pet-arena-destination-action { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .45rem; color: #f4efe4; font-size: .74rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; background: transparent; border: 0; border-image: var(--ink-stroke); border-radius: 0; box-shadow: none; text-shadow: none; padding: .85rem 1.4rem; }
 .pet-arena-destination-action b { font-size: 1.05rem; }
 
 /* Compact battle feed until a fight exists. */
@@ -292,22 +255,21 @@
 .pet-arena-lobby .pet-arena-log.is-idle > p { margin: 0; }
 
 /* Tactical setup inherits the same command surface. */
-.pet-arena-lobby .pet-warfront-lobby { width: min(1320px,calc(100% - 2rem)); margin: 1rem auto 0 !important; border: 1px solid var(--arena-line) !important; border-left: 1px solid var(--arena-line) !important; border-radius: 20px !important; background: linear-gradient(145deg,rgba(12,28,42,.96),rgba(5,12,23,.98)) !important; padding: clamp(.9rem,2vw,1.25rem) !important; }
+.pet-arena-lobby .pet-warfront-lobby { width: min(1320px,calc(100% - 2rem)); margin: 1rem auto 0 !important; border: 1px solid var(--arena-line) !important; border-left: 1px solid var(--arena-line) !important; border-radius: 20px !important; background: var(--sj-surface) !important; padding: clamp(.9rem,2vw,1.25rem) !important; }
 
 /* ── Responsive contracts ─────────────────────────────────────────────── */
 @media (max-width: 980px) {
     .pet-arena-command-copy { width: 78%; }
     .pet-arena-destination { grid-template-columns: auto minmax(0,1fr); }
-    .pet-arena-destination-action { grid-column: 2; justify-self: start; border-left: 0; padding-left: 0; }
-    .is-live .pet-arena-destination-action { padding: .7rem 1rem; }
+    .pet-arena-destination-action { grid-column: 2; justify-self: start; }
+    .is-live .pet-arena-destination-action { padding: .85rem 1.5rem; }
 }
 
 @media (max-width: 760px) {
-    .pet-arena-command { display: block; min-height: 0; border-radius: 20px; background-image: var(--arena-hero-mobile); background-position: center 48%; }
-    .pet-arena-command::before { background: linear-gradient(90deg,rgba(3,9,18,.94),rgba(3,9,18,.52) 72%,rgba(3,9,18,.24)),linear-gradient(0deg,rgba(3,9,18,.98),rgba(3,9,18,.26) 72%,rgba(3,9,18,.66)); }
+    .pet-arena-command { display: block; min-height: 0; background-image: var(--arena-hero-mobile); background-position: center 48%; }
+    .pet-arena-command::before { background: transparent; }
     .pet-arena-command-copy { width: 100%; padding: 6rem 1.2rem 1rem; }
     .pet-arena-command-copy > p { max-width: 520px; }
-    .pet-arena-command::after { display: none; }
     .pet-arena-activity-nav { position: relative; right: auto; bottom: auto; left: auto; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0 1rem 1rem; }
     .pet-arena-activity-nav button { min-height: 66px; }
     .pet-arena-readiness > div { min-width: 0; }
@@ -324,7 +286,7 @@
     .pet-arena-season { display: none; }
     .pet-arena-return { max-width: 100%; }
     .pet-arena-command-copy { min-height: 0; padding: 5.45rem .9rem .9rem; }
-    .pet-arena-command h1 { max-width: 8ch; font-size: clamp(2.65rem,14vw,3.8rem); }
+
     .pet-arena-command-copy > p { max-width: 31rem; font-size: .74rem; line-height: 1.45; }
     .pet-arena-eyebrow { margin-bottom: .55rem; font-size: .56rem; letter-spacing: .18em; }
     .pet-arena-readiness { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4rem; margin-top: .9rem; }
@@ -348,7 +310,7 @@
     .pet-arena-lobby .pet-arena-selector .pet-arena-jutsu-list { display: none; }
     .pet-arena-destination { min-height: 155px; padding: .85rem; }
     .pet-arena-destination-icon { width: 46px; height: 46px; }
-    .pet-arena-destination.is-live { padding: 1rem .85rem; background: linear-gradient(180deg,rgba(24,12,20,.86),rgba(24,12,20,.97)),var(--live-art) center/cover no-repeat,#0a0e18; }
+    .pet-arena-destination.is-live { padding: 1rem .85rem; background: linear-gradient(180deg,rgba(23,21,20,.86),rgba(23,21,20,.97)),var(--live-art) center/cover no-repeat,#171514; }
     .is-live .pet-arena-destination-icon { width: 46px; height: 46px; }
     .is-live .pet-arena-destination-action { min-height: 44px; }
 }
@@ -366,9 +328,6 @@
     margin-left: auto;
     padding: 9px 13px;
     border: 1px solid rgba(244, 184, 96, .52);
-    border-radius: 999px;
-    background: rgba(9, 15, 24, .82);
-    color: #f8dda9;
     font: 800 .68rem/1 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: .04em;
 }
@@ -384,8 +343,8 @@
 
 /* Arena picks share the Companion Home card language. Role remains a secondary cue. */
 .pet-arena-screen .pet-pick-grid.pet-pick-strip { grid-template-columns: repeat(auto-fit,minmax(164px,1fr)) !important; gap: .65rem !important; max-height: 490px; }
-.pet-arena-screen .pet-pick.companion-card { align-content: start; justify-items: stretch; gap: .45rem; min-height: 206px; padding: .65rem !important; border: 1px solid color-mix(in srgb,var(--companion-accent) 42%,transparent) !important; border-radius: 16px !important; color: #e9f0ee !important; background: radial-gradient(circle at 50% 4%,var(--companion-glow),transparent 56%),linear-gradient(155deg,#17232c,#0b141e 72%) !important; box-shadow: inset 0 1px rgba(255,255,255,.055),0 14px 30px rgba(0,0,0,.22); text-align: left; }
-.pet-arena-screen .pet-pick.companion-card.selected { border-color: #82d9d9 !important; background: radial-gradient(circle at 50% 4%,rgba(55,157,167,.22),transparent 56%),linear-gradient(155deg,#172b33,#0b1923 72%) !important; box-shadow: inset 0 0 0 1px rgba(130,217,217,.5),0 0 24px rgba(73,196,203,.12); }
+.pet-arena-screen .pet-pick.companion-card { align-content: start; justify-items: stretch; gap: .45rem; min-height: 206px; padding: .65rem !important; border: 1px solid color-mix(in srgb,var(--companion-accent) 42%,transparent) !important; border-radius: 16px !important; color: #e9f0ee !important; background: var(--sj-surface) !important; box-shadow: inset 0 1px rgba(255,255,255,.055),0 14px 30px rgba(0,0,0,.22); text-align: left; }
+.pet-arena-screen .pet-pick.companion-card.selected { border-color: #82d9d9 !important; background: var(--sj-surface-high) !important; box-shadow: inset 0 0 0 1px rgba(130,217,217,.5),0 0 24px rgba(73,196,203,.12); }
 .pet-arena-screen .pet-pick.companion-card .companion-identity-art { max-height: 105px; }
 .pet-arena-screen .pet-pick.companion-card .companion-identity-art:has(img.pet-art-scenic) { max-height: none; }
 .pet-arena-screen .pet-pick.companion-card .pet-pick-role { justify-self: start; margin-top: .1rem; }

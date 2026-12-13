@@ -6,7 +6,7 @@ const land = '/sector-map/north-reach/';
 export const northReach: DistrictPainting = {
     sector: 36,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=3828645f',
+    ground: land + 'ground.avif?v=607c8735',
     shadows: land + 'shadows.webp?v=67c8d3f1',
     scenery: [
         {source: land + 'stone-sheepfold.avif?v=f7eb70ba', x: 7.05, y: 4.72, width: 3, height: 1.27,

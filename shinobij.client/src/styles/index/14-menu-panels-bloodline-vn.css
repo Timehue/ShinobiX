@@ -4,20 +4,25 @@
 ========================================================= */
 
 /* Main menu panels: Bloodline Maker, Admin Panel, Profile, Inventory, etc. */
-.global-menu-panel,
-.bloodline-maker-screen,
-.admin-panel,
-.center-game > .card,
-.card,
 .creator-card,
-.admin-subpanel,
-.inventory-card,
-.profile-card,
-.cinematic-card {
+:where(.screen-start, .screen-village) .center-game > .card,
+:where(.screen-start, .screen-village) .card {
     background: linear-gradient( 180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015) ), rgba(5, 10, 22, 0.42) !important;
     border: 1px solid rgba(230, 196, 119, 0.28) !important;
     box-shadow: 0 18px 45px rgba(0, 0, 0, 0.36) !important;
     backdrop-filter: blur(3px) !important;
+}
+.global-menu-panel:not(:where(.screen-start *, .screen-village *)),
+.bloodline-maker-screen:not(:where(.screen-start *, .screen-village *)),
+.admin-panel:not(:where(.screen-start *, .screen-village *)),
+.center-game > .card:not(:where(.screen-start *, .screen-village *)),
+.card:not(:where(.screen-start *, .screen-village *)),
+.admin-subpanel:not(:where(.screen-start *, .screen-village *)),
+.inventory-card:not(:where(.screen-start *, .screen-village *)),
+.profile-card:not(:where(.screen-start *, .screen-village *)),
+.cinematic-card:not(:where(.screen-start *, .screen-village *)) {
+    background: var(--sj-surface-low);
+    border: 1px solid var(--sj-border-soft);
 }
 
 /* Bloodline rank locked display */
@@ -104,10 +109,7 @@
 }
 .bloodline-chip {
     padding: 3px 10px !important;
-    border-radius: 999px !important;
     border: 1px solid rgba(148, 163, 184, 0.4) !important;
-    background: rgba(2, 6, 23, 0.5) !important;
-    color: var(--slate-300) !important;
     font-size: 0.78rem;
     cursor: pointer;
 }
@@ -313,7 +315,6 @@
 .ai-preset-card {
     background: rgba(2, 6, 23, 0.36) !important;
     border-color: rgba(148, 163, 184, 0.28) !important;
-    backdrop-filter: blur(2px) !important;
 }
 
 /* Makes the middle area stop looking like a solid gray wall */
@@ -331,14 +332,6 @@
         margin-top: 8px !important;
     }
 
-/* Keep inputs readable, but still slightly see-through */
-input,
-select,
-textarea {
-    background: rgba(2, 6, 23, 0.72) !important;
-    color: #f8fafc !important;
-}
-
 /* Layer the fixed profile stats over the night-village banner art. The art is
    richer than the old flat panel, so the gradient is darker (and darkest toward
    the bottom, where the lantern/maple detail sits under the dense caps/XP text)
@@ -347,7 +340,7 @@ textarea {
 .left-profile-card {
     background: linear-gradient(180deg, rgba(3, 7, 18, 0.34), rgba(3, 7, 18, 0.30) 38%, rgba(3, 7, 18, 0.55) 76%, rgba(3, 7, 18, 0.74)), url("../../assets/sectorbanner.webp") center / cover no-repeat !important;
     border-right: 3px solid var(--gold) !important;
-    box-shadow: inset -1px 0 0 rgba(230, 196, 119, 0.25), 0 0 22px rgba(0, 0, 0, 0.55) !important;
+    box-shadow: inset -1px 0 0 rgba(230, 196, 119, 0.25) !important;
 }
 
     .left-profile-card::before {
@@ -355,7 +348,7 @@ textarea {
         position: absolute;
         inset: 56px 10px 22px;
         z-index: 0;
-        background: linear-gradient(180deg, rgba(2, 6, 23, 0.18), rgba(2, 6, 23, 0.36));
+        background: transparent;
         pointer-events: none;
     }
 
@@ -392,17 +385,17 @@ textarea {
 .left-profile-rank,
 .left-profile-stat {
     width: 100%;
-    color: #f8fafc !important;
+    color: var(--sj-text-primary) !important;
     font-weight: 900 !important;
     text-align: center !important;
-    text-shadow: 0 2px 4px #000, 0 0 12px rgba(0, 0, 0, 0.95) !important;
+    text-shadow: 0 2px 4px #000 !important;
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
 }
 
 .left-profile-name {
-    color: #fef3c7 !important;
+    color: var(--sj-text-primary) !important;
 }
 
 /* ── Side profile currencies ── */
@@ -412,7 +405,6 @@ textarea {
     flex: 0 0 auto;
     place-items: center;
     vertical-align: middle;
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72));
 }
 
 .shinobi-currency-crest {
@@ -445,7 +437,6 @@ textarea {
 .shinobi-currency-glyph {
     position: relative;
     z-index: 1;
-    filter: drop-shadow(0 0 3px currentColor);
 }
 
 .element-sigil {
@@ -453,14 +444,13 @@ textarea {
     flex: 0 0 auto;
     place-items: center;
     vertical-align: middle;
-    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
 }
 
 .element-sigil > svg { width: 100%; height: 100%; overflow: visible; }
 .element-sigil-crest { fill: currentColor; opacity: 0.14; }
 .element-sigil-disc { fill: rgba(3, 9, 18, 0.94); stroke: currentColor; stroke-width: 0.8; opacity: 0.98; }
 .element-sigil-ring { fill: none; stroke: currentColor; stroke-width: 0.7; opacity: 0.42; stroke-dasharray: 1.3 1.4; }
-.element-sigil-mark { color: currentColor; filter: drop-shadow(0 0 3px currentColor); }
+.element-sigil-mark { color: currentColor; }
 
 .left-currencies {
     width: 100%;
@@ -516,7 +506,7 @@ textarea {
     font-size: 0.67rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
-    text-shadow: 0 0 9px currentColor;
+    text-shadow: none;
 }
 
 /* ── Daily caps in player card ── */
@@ -580,7 +570,6 @@ textarea {
 .left-xp-label {
     font-size: 0.72rem;
     color: var(--text-dim);
-    text-shadow: 0 1px 3px #000;
     text-align: center;
     font-weight: 600;
 }
@@ -595,7 +584,7 @@ textarea {
 
 .left-xp-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, #818cf8, var(--cyan));
+    background: linear-gradient(90deg, var(--sj-gold-bright), var(--cyan));
     border-radius: 999px;
     transition: width 0.4s ease;
 }
@@ -658,7 +647,7 @@ textarea {
 }
 
 .left-timer-value {
-    color: #67e8f9;
+    color: var(--sj-gold-bright);
     font-size: 0.64rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -846,7 +835,7 @@ textarea {
     font-size: 1.3rem;
     font-weight: 800;
     color: var(--sj-gold-bright);
-    text-shadow: 0 0 18px rgba(245,158,11,0.5);
+    text-shadow: none;
 }
 
 .chest-reveal-sub {
@@ -898,7 +887,7 @@ textarea {
 .chest-claim-btn {
     margin-top: 4px;
     padding: 12px 32px;
-    background: linear-gradient(135deg, #d97706, var(--gold-2));
+    background: var(--sj-gold);
     color: #000;
     font-weight: 800;
     font-size: 1rem;
@@ -907,14 +896,13 @@ textarea {
     cursor: pointer;
     letter-spacing: 0.03em;
     transition: transform 0.15s, box-shadow 0.15s;
-    box-shadow: 0 0 20px rgba(245,158,11,0.4);
     width: 100%;
 }
 
     @media (hover: hover) {
         .chest-claim-btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 0 30px rgba(245,158,11,0.65);
+            box-shadow: none;
         }
     }
 
@@ -952,7 +940,7 @@ textarea {
 
 .element-wind {
     background: rgba(16,185,129,0.2);
-    color: #34d399;
+    color: #a7c49c;
     border: 1px solid rgba(16,185,129,0.5);
 }
 
@@ -964,7 +952,7 @@ textarea {
 
 .element-lightning {
     background: rgba(234,179,8,0.2);
-    color: #fde047;
+    color: var(--sj-gold-bright);
     border: 1px solid rgba(234,179,8,0.5);
 }
 
@@ -999,9 +987,9 @@ textarea {
 }
 
 .aw-msg-error {
-    background: rgba(239, 68, 68, 0.12);
+    background: #331c17;
     border: 1px solid rgba(239, 68, 68, 0.35);
-    color: var(--red-400);
+    color: #f3ae99;
 }
 
 .aw-section {
@@ -1095,7 +1083,7 @@ textarea {
 }
 
 .rank-s .aw-forge-rank {
-    color: #fde047;
+    color: var(--sj-gold-bright);
 }
 
 
@@ -1118,7 +1106,6 @@ textarea {
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
 }
 
 .clan-my-badge {
@@ -1130,7 +1117,7 @@ textarea {
 
 .clan-my-contrib {
     font-size: 0.72rem;
-    color: var(--text-muted);
+    color: var(--sj-text-secondary);
 }
 
 .clan-rank-badge {
@@ -1138,11 +1125,12 @@ textarea {
     align-items: center;
     gap: 4px;
     padding: 3px 9px;
-    border-radius: 99px;
-    border: 1px solid;
+    border: 1px solid var(--sj-border-strong);
     font-size: 0.78rem;
     font-weight: 700;
     white-space: nowrap;
+    background: var(--sj-surface-low);
+    color: var(--sj-gold-bright);
 }
 
 /* Roster */
@@ -1184,9 +1172,6 @@ textarea {
     text-align: left;
     padding: 8px;
     border: 1px solid var(--slate-700);
-    border-radius: 6px;
-    background: rgba(15, 18, 34, 0.6);
-    color: var(--slate-300);
     cursor: pointer;
 }
 .clan-doctrine-option small {
@@ -1194,9 +1179,9 @@ textarea {
     font-size: 0.7rem;
 }
 .clan-doctrine-option.active {
-    border-color: #fde047;
+    border-color: #b8975a;
     background: rgba(253, 224, 71, 0.12);
-    color: #fde047;
+    color: var(--sj-gold-bright);
 }
 /* Clan recruitment pitch shown on clan-browse cards */
 .clan-pitch {
@@ -1214,8 +1199,6 @@ textarea {
     gap: 12px;
     padding: 10px;
     border: 1px solid rgba(230, 196, 119, .22);
-    border-radius: 8px;
-    background: rgba(15,23,42,.55);
 }
 
     .clan-request-card > div:first-child {
@@ -1228,19 +1211,19 @@ textarea {
     }
 
 .clan-join-requests {
-    border-color: rgba(96,165,250,.38);
+    border-color: var(--sj-border-soft);
 }
 
 
 
 .clan-member-me {
-    background: rgba(30,58,95,0.3);
-    border-color: #3b82f680;
+    background: var(--sj-surface-high);
+    border-color: var(--sj-border-strong);
 }
 
 .clan-member-pos {
     font-size: 0.75rem;
-    color: var(--slate-600);
+    color: var(--sj-text-secondary);
     font-weight: 700;
     text-align: center;
 }
@@ -1263,7 +1246,7 @@ textarea {
 
 .clan-member-sub {
     font-size: 0.72rem;
-    color: var(--slate-600);
+    color: var(--sj-text-secondary);
 }
 
 .clan-contrib-col {
@@ -1281,7 +1264,7 @@ textarea {
 
 .clan-contrib-breakdown {
     font-size: 0.68rem;
-    color: var(--slate-600);
+    color: var(--sj-text-secondary);
     white-space: nowrap;
 }
 
@@ -1294,9 +1277,8 @@ textarea {
     align-items: center;
     gap: 8px 12px;
     padding: 9px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--slate-800);
-    background: rgba(15,23,42,0.4);
+    border: 1px solid var(--sj-border-soft);
+    background: var(--sj-surface-low);
     margin-bottom: 6px;
 }
 
@@ -1305,8 +1287,8 @@ textarea {
     }
 
     .clan-member-row-v2.clan-member-me {
-        background: rgba(30,58,95,0.3);
-        border-color: #3b82f680;
+        background: var(--sj-surface-high);
+        border-color: var(--sj-border-strong);
     }
 
     .clan-member-row-v2 .clan-member-info {
@@ -1380,7 +1362,6 @@ textarea {
     background: var(--slate-900);
     color: var(--slate-300);
     border: 1px solid var(--slate-700);
-    border-radius: 6px;
     padding: 3px 6px;
     font-size: 0.78rem;
     cursor: pointer;
@@ -1404,7 +1385,6 @@ textarea {
         width: 84px;
         height: 84px;
         flex: none;
-        border-radius: 10px;
         object-fit: contain;
         border: 1px solid rgba(245,196,81,0.45);
         box-shadow: 0 2px 12px rgba(0,0,0,0.45);
@@ -1425,9 +1405,8 @@ textarea {
 .clan-raid-flash {
     margin-top: 10px;
     padding: 8px 12px;
-    border-radius: 6px;
-    background: rgba(96,165,250,0.1);
-    border: 1px solid rgba(96,165,250,0.3);
+    background: var(--sj-surface-low);
+    border: 1px solid var(--sj-border-soft);
     font-size: 0.86rem;
     color: var(--slate-200);
 }
@@ -1440,7 +1419,6 @@ textarea {
     min-height: 44px;
     max-width: 100%;
     padding: 6px 12px;
-    border-radius: 999px;
     border: 1px solid var(--slate-700);
     background: var(--slate-900);
     color: var(--text-dim);
@@ -1462,7 +1440,6 @@ textarea {
     width: 118px;
     height: 118px;
     flex: none;
-    border-radius: 12px;
     object-fit: contain;
     border: 1px solid rgba(230, 196, 119, 0.35);
     box-shadow: 0 3px 16px rgba(0,0,0,0.5);
@@ -1482,17 +1459,15 @@ textarea {
     overflow-y: auto;
     padding: 10px;
     margin: 8px 0;
-    border-radius: 10px;
-    background: rgba(8, 12, 20, 0.55);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: var(--sj-void);
+    border: 1px solid var(--sj-border-soft);
 }
 .clan-chat-msg {
     display: flex;
     flex-direction: column;
     gap: 1px;
     padding: 5px 9px;
-    border-radius: 8px;
-    background: rgba(148, 163, 184, 0.08);
+    background: var(--sj-surface);
     max-width: 88%;
     align-self: flex-start;
     word-break: break-word;
@@ -1506,20 +1481,19 @@ textarea {
 .clan-chat-name {
     font-size: 0.68rem;
     font-weight: 700;
-    color: var(--blue-300);
+    color: var(--sj-gold-bright);
     letter-spacing: 0.02em;
 }
 .clan-chat-msg.self .clan-chat-name { color: var(--gold); }
 .clan-chat-text { font-size: 0.86rem; line-height: 1.3; color: var(--slate-200); }
-.clan-chat-error { color: var(--red-400); font-size: 0.78rem; margin: 2px 0 6px; }
+.clan-chat-error { color: #f3ae99; font-size: 0.78rem; margin: 2px 0 6px; }
 .clan-chat-input { display: flex; gap: 8px; }
 .clan-chat-input input {
     flex: 1 1 auto;
     min-width: 0;
     padding: 0.55rem 0.7rem;
-    border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid var(--sj-border-soft);
+    background: var(--sj-surface-low);
     color: var(--slate-200);
 }
 .clan-chat-input button { flex: none; min-height: 40px; padding: 0 1.1rem; }
@@ -1547,14 +1521,12 @@ textarea {
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(15,23,42,0.5);
     border: 1px solid var(--slate-800);
 }
 
 .clan-guard-lvl {
     font-size: 0.78rem;
-    color: var(--text-muted);
+    color: var(--sj-text-secondary);
 }
 
 /* Enemy territory guard section */
@@ -1587,7 +1559,7 @@ textarea {
 }
 
 .territory-raid-btn {
-    background: linear-gradient(135deg, rgba(127,29,29,0.6), rgba(185,28,28,0.4));
+    background: var(--sj-surface-high);
     border: 1px solid rgba(239,68,68,0.4);
     color: var(--red-300);
     border-radius: 7px;
@@ -1712,7 +1684,7 @@ textarea {
 
 .bulk-card-row--checked {
     background: rgba(30, 58, 95, 0.35);
-    border-color: #3b82f6;
+    border-color: #b8975a;
 }
 
 .bulk-card-check {
@@ -1788,7 +1760,7 @@ textarea {
     padding: 2px 6px;
     border-radius: 4px;
     background: rgba(250,204,21,0.12);
-    color: #fde047;
+    color: var(--sj-gold-bright);
 }
 
 .bulk-card-has-img {
@@ -1831,7 +1803,7 @@ textarea {
 
 .bulk-progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, #3b82f6, var(--blue-400));
+    background: linear-gradient(90deg, var(--sj-gold-bright), var(--blue-400));
     border-radius: 99px;
     transition: width 0.4s ease;
 }
@@ -1853,8 +1825,8 @@ textarea {
 
 .bulk-generate-btn {
     padding: 10px 20px;
-    background: linear-gradient(135deg, #1d4ed8, #2563eb);
-    border: 1px solid #3b82f6;
+    background: var(--sj-surface-high);
+    border: 1px solid #b8975a;
     border-radius: 8px;
     color: #fff;
     font-weight: 700;
@@ -1896,7 +1868,7 @@ textarea {
     overflow-y: auto;
     border-radius: 16px;
     border: 1px solid var(--slate-700);
-    background: #0d1827;
+    background: var(--sj-surface);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
     display: flex;
     flex-direction: column;

@@ -22,8 +22,6 @@
     align-items: start;
     padding: 12px;
     border: 1px solid rgba(52, 211, 153, 0.28);
-    border-radius: 10px;
-    background: rgba(2, 6, 23, 0.56);
 }
 
 .pet-arena-avatar {
@@ -46,7 +44,7 @@
 }
 
 .pet-arena-card strong {
-    color: #fef3c7;
+    color: var(--sj-text-primary);
 }
 
 .pet-arena-card p {
@@ -133,7 +131,6 @@
     place-items: center;
     background: rgba(2, 6, 23, 0.82);
     border-radius: 14px;
-    backdrop-filter: blur(4px);
     animation: pet-prefight-fade 5s ease forwards;
 }
 @keyframes pet-prefight-fade {
@@ -153,7 +150,6 @@
     display: grid;
     place-items: center;
     background: rgba(2, 6, 23, 0.88);
-    backdrop-filter: blur(6px);
     pointer-events: none;
 }
 
@@ -173,7 +169,7 @@
     background: rgba(120, 53, 15, 0.92);
     border: 1px solid rgba(230, 196, 119, 0.6);
     border-radius: 999px;
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-size: 0.82rem;
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -205,10 +201,9 @@
     align-items: center;
     gap: 18px;
     padding: 48px 64px;
-    background: linear-gradient(135deg, rgba(15, 25, 50, 0.95), rgba(7, 17, 31, 0.95));
+    background: var(--sj-surface);
     border: 1px solid rgba(230, 196, 119, 0.35);
     border-radius: 20px;
-    box-shadow: 0 0 80px rgba(230, 196, 119, 0.15), 0 0 200px rgba(239, 68, 68, 0.08);
 }
 .pvp-countdown-vs {
     display: flex;
@@ -227,20 +222,19 @@
 }
 .pvp-countdown-badge {
     padding: 4px 18px;
-    background: linear-gradient(135deg, var(--red), #7f1d1d);
-    color: #fef2f2;
+    background: var(--sj-surface);
+    color: #f0c3ab;
     border-radius: 8px;
     font-size: 1.1rem;
     font-weight: 900;
     letter-spacing: 0.12em;
-    box-shadow: 0 0 18px rgba(239, 68, 68, 0.6);
 }
 .pvp-countdown-number {
     font-size: 6rem;
     font-weight: 900;
     line-height: 1;
-    color: #fef3c7;
-    text-shadow: 0 0 30px rgba(230, 196, 119, 0.8), 0 0 60px rgba(230, 196, 119, 0.4);
+    color: var(--sj-text-primary);
+    text-shadow: none;
     animation: pvp-countdown-pulse 1s ease-in-out infinite;
 }
 @keyframes pvp-countdown-pulse {
@@ -266,13 +260,11 @@
     background: rgba(34, 197, 94, 0.18);
     border: 1px solid rgba(34, 197, 94, 0.45);
     color: var(--green-300);
-    text-shadow: 0 0 12px rgba(34, 197, 94, 0.5);
 }
 .pvp-coinflip-result.coinflip-lose {
     background: rgba(239, 68, 68, 0.15);
     border: 1px solid rgba(239, 68, 68, 0.35);
     color: var(--red-300);
-    text-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
 }
 
 /* Cinematic intro — the arena rushes in once when a battle is accepted. Lives

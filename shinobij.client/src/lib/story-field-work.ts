@@ -36,7 +36,7 @@ function fieldEvent(questId: string, id: string, name: string, pages: readonly S
     const visible = storyFieldPages(pages, character.storyTraits ?? []);
     if (!visible.length) return null;
     return {
-        id: FIELD_STORY_PREFIX + id, name, biome, village: arc.village, icon: 'SR', eventKind: 'visualNovel', trigger: 'manual',
+        id: FIELD_STORY_PREFIX + id, name, biome, village: arc.village, icon: 'scroll', eventKind: 'visualNovel', trigger: 'manual',
         vnTitle: name, vnScene: visible[0].scene, vnSpeaker: visible[0].speaker,
         image: storyFieldBackdrop(questId), avatarImage: defaultVnPortrait(arc.npcName),
         levelReq: arc.levelReq, xpReward: 0, ryoReward: 0, staminaReward: 0,

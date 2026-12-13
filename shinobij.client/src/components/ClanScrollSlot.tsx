@@ -1,3 +1,4 @@
+import { jutsuArtSrc } from "../lib/jutsu-art";
 import { useEffect, useState } from "react";
 import { CLAN_JUTSU_DEF, CLAN_SCROLL_USES } from "../../../shared/clan-jutsu";
 import { CLAN_SPIRIT_SCROLL_ID, CLAN_SPIRIT_SCROLL_NAME } from "../../../shared/clan-spirits";
@@ -24,7 +25,7 @@ const API = "/api/clan/objective";
 const DAY_MS = 86_400_000;
 
 const SCROLLS = [
-    { id: CLAN_JUTSU_DEF.id, name: CLAN_JUTSU_DEF.name, image: CLAN_JUTSU_DEF.image, use: "its jutsu joins your party PvE fights", until: (s: Status | null) => s?.until ?? null },
+    { id: CLAN_JUTSU_DEF.id, name: CLAN_JUTSU_DEF.name, image: jutsuArtSrc(CLAN_JUTSU_DEF.id, CLAN_JUTSU_DEF.image), use: "its jutsu joins your party PvE fights", until: (s: Status | null) => s?.until ?? null },
     { id: CLAN_SPIRIT_SCROLL_ID, name: CLAN_SPIRIT_SCROLL_NAME, image: CLAN_SPIRIT_SCROLL_IMAGE, use: "you can call a clan spirit in party PvE fights", until: (s: Status | null) => s?.contractUntil ?? null },
 ] as const;
 

@@ -143,13 +143,22 @@ test("the client pins each fitted model to the original portrait and published r
         const model = JSON.parse(await readFile(new URL(file, manifests), "utf8"));
         assert.match(model.portrait, /^(src\/assets|public)\/[\w./-]+\.webp$/);
         assert.ok(!model.portrait.split("/").includes(".."));
-        assert.equal(hash(await readFile(new URL(model.portrait, client))), model.portraitSha256);
+        if (model.fitSource !== undefined) {
+            assert.equal(model.fitSource, "src/assets/sector-model-sources/" + file.slice(0, -5) + ".webp");
+            assert.equal(hash(await readFile(new URL(model.portrait, client))), model.displaySha256);
+        }
+        assert.equal(hash(await readFile(new URL(model.fitSource ?? model.portrait, client))), model.portraitSha256);
         if (file.startsWith("starter-")) {
             // The starters' pinned source is the portrait their models were fitted from. It is kept
             // apart from the public avatar, which was repainted in the ink style (2026-12-11).
             assert.equal(model.portrait, "src/assets/sector-model-sources/" + file.slice(0, -5) + ".webp");
         }
-        if (file === "tsukika.json") assert.equal(model.portrait, "public/portraits/pve/tsukika.webp");
+        if (file === "tsukika.json") {
+            // The public bust can change. The fitting source must stay byte-identical.
+            assert.equal(model.portrait, "public/portraits/pve/tsukika.webp");
+            assert.equal(model.fitSource, "src/assets/sector-model-sources/tsukika.webp");
+            assert.equal(model.portraitSha256, "7a93c64f93cf84711bd57a83fa160e6584607858fd6d3f31d094ba22f0977576");
+        }
         assert.match(model.manifestSha256, /^[a-f0-9]{64}$/);
     }
 });

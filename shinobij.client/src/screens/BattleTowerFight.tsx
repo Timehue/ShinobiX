@@ -59,7 +59,7 @@ import {
 } from "../lib/combat-action-display";
 import { equipSlotForItem } from "../lib/equipment";
 import {
-    resolveTowerCombatantArt, resolveTowerStoryArt, TOWER_SPIRE_PORTRAITS, UNKNOWN_TOWER_COMBATANT,
+    resolveTowerCombatantArt, resolveTowerStoryArt, TOWER_SPIRE_PORTRAITS,
 } from "../lib/tower-art-manifest";
 import { gameConfirm } from "../components/GameAlert";
 import { ShinobiCombatShell } from "../components/ShinobiCombatShell";
@@ -111,7 +111,7 @@ import arenaFloorVolcano from "../assets/towers/battlefield/volcano-v1.webp";
 import arenaFloorCentral from "../assets/towers/battlefield/central-v1.webp";
 import { starterItemArtworkFor } from "../data/starter-items";
 import arenaFloorShadow from "../assets/towers/battlefield/shadow-v1.webp";
-import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
+import { jutsuArtSrc } from "../lib/jutsu-art";
 // ─── Battle Tower Fight (fullscreen pop-out combat shell) ─────────────────────
 // Renders the server-authoritative tower:<runId> session as a top-down hex
 // battlefield with illustrated biome floors and terrain clipped to the same
@@ -415,7 +415,7 @@ function singleTile(tile: number): readonly number[] {
 }
 
 // Tower combatant art is resolved through the Tower-only manifest. Unknown enemy
-// visual IDs deliberately render the visible unknown treatment below; player and
+// visual IDs use the fallback artwork without a player-facing label. Player and
 // allied actors may use their sealed avatarImage.
 const FONT_RESOURCE_WORD: Record<string, string> = { hp: "HP", chakra: "chakra", stamina: "stamina" };
 function objectLabel(o: TowerBoardObject): string {
@@ -1652,7 +1652,8 @@ export function BattleTowerFight({
         : null;
     // Painted card art — same source as the main combat UI (jutsu.image, else the shared
     // image cache keyed by `jutsu:<id>` / `item:<id>`).
-    const jutsuArt = (j: JutsuLike) => (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`] || legacyJutsuArt(String(j.id ?? ""));
+    const jutsuArt = (j: JutsuLike) => jutsuArtSrc(String(j.id ?? ""),
+        (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`]);
     const itemArt = (it: ItemLike) => (typeof it.image === "string" && it.image)
         || sharedImages?.[`item:${it.id}`]
         || starterItemArtworkFor(it.id ?? "");
@@ -2030,7 +2031,7 @@ export function BattleTowerFight({
                                 className="tower-fight-leave"
                                 disabled={(isTeamPvp || isHunt || isWorldBoss || isStoryTrial || isSoloTowerRun) && busy}
                                 aria-label={isStoryTrial ? isNarrativeGroup ? 'Forfeit encounter' : 'Forfeit trial' : isHunt ? "Retreat" : isTeamPvp ? "Forfeit" : isSoloTowerRun ? "Forfeit run" : isCaravanAmbush || isWorldBoss ? "Leave battle view" : "Leave view"}
-                                style={{ borderColor: isTeamPvp ? "var(--red-400)" : "var(--slate-600)", color: isTeamPvp ? "#fecaca" : "var(--slate-300)" }}
+                                style={{ borderColor: isTeamPvp ? "var(--red-400)" : "var(--slate-600)", color: isTeamPvp ? "var(--red-300)" : "var(--slate-300)" }}
                                 onClick={async () => {
                                     if (isStoryTrial) {
                                         if (await gameConfirm(isNarrativeGroup ? 'Forfeit this encounter? You lose 10% of maximum HP. This counts as a defeat.' : 'Forfeit this trial? You lose 10% of maximum HP. The chapter remains open so you can recover and try again.')) void send({ type: 'forfeit' });
@@ -2084,7 +2085,7 @@ export function BattleTowerFight({
                         data-grid-visible={mode !== "idle"} data-biome={session.map.biome}
                         data-grid-width={w} data-grid-height={h}
                         role="region" aria-label="Tactical battlefield"
-                        style={{ flex: 1, position: "relative", overflow: "hidden", borderRadius: 10, border: "1px solid #53605d", background: `linear-gradient(rgba(8,13,17,.35), rgba(8,13,17,.35)), url(${biomeFloor}) center/cover no-repeat` }}>
+                        style={{ flex: 1, position: "relative", overflow: "hidden", border: "1px solid var(--sj-border-soft)", background: `url(${biomeFloor}) center/cover no-repeat` }}>
                         <div style={{
                             position: "absolute",
                             left: `${(boardContainerSize.w - renderedBoardSize.width) / 2}px`,
@@ -2092,7 +2093,6 @@ export function BattleTowerFight({
                             width: `${renderedBoardSize.width}px`, height: `${renderedBoardSize.height}px`,
                         }}>
                             <div className="hex-grid-layer" ref={gridLayerRef} style={{ position: "absolute", left: 0, top: 0, width: layer.width, height: layer.height, transform: `scale(${renderedScale})`, transformOrigin: "top left" }}>
-                                <div className="tower-battlefield-ground" aria-hidden="true" style={{ backgroundImage: `url(${biomeFloor})` }} />
                                 {/* hex tiles */}
                                 {Array.from({ length: w * h }, (_, pos) => {
                                     const { left, top } = towerHexPixel(pos, w);
@@ -2274,7 +2274,7 @@ export function BattleTowerFight({
                                     const model = isCompanion || (isBoss && towerBossForm?.sprite) ? undefined : generatedFighterModel(appearance);
                                     const spriteFacing = battlefieldFacingTowardNearest(a, session.actors, w);
                                     const unknownCombatant = isUnknownCombatant(a);
-                                    const ringColor = a.side === "squad" ? "#67e8f9" : a.side === "npc" ? "var(--gold)" : "#fb7185";
+                                    const ringColor = a.side === "squad" ? "var(--tower-rail-ally)" : a.side === "npc" ? "var(--gold)" : "var(--tower-rail-foe)";
                                     const pct = Math.max(0, Math.min(100, (a.hp / Math.max(1, a.maxHp)) * 100));
                                     if (a.hp <= 0) {
                                         // A just-downed fighter (see downedHold) stays on the board one
@@ -2296,9 +2296,10 @@ export function BattleTowerFight({
                                             </span>
                                         );
                                     }
-                                    const actorAriaLabel = `${a.name}, ${Math.max(0, a.hp)} of ${a.maxHp} health${unknownCombatant ? ". Unknown combatant portrait" : ""}${bossBarrierActive ? ". Barrier active" : ""}${guarded ? ". Guarded" : ""}. ${targetable || selfTargetable || allyTargetable ? `Select as target for ${armedActionName ?? "armed action"}` : inspectable ? "Inspect this fighter" : "Not a valid target"}.`;
+                                    const actorAriaLabel = `${a.name}, ${Math.max(0, a.hp)} of ${a.maxHp} health${bossBarrierActive ? ". Barrier active" : ""}${guarded ? ". Guarded" : ""}. ${targetable || selfTargetable || allyTargetable ? `Select as target for ${armedActionName ?? "armed action"}` : inspectable ? "Inspect this fighter" : "Not a valid target"}.`;
                                     return (
                                         <button key={a.id} type="button" className="tower-board-actor" onClick={() => onTileClick(a.pos)} id={`tower-board-actor-${a.id}`} data-protected={bossBarrierActive ? "true" : undefined} data-inspected={inspected ? "true" : undefined} onClickCapture={event => { if (event.detail > 1) event.stopPropagation(); }}
+                                            data-tower-unknown-combatant-badge={unknownCombatant || undefined}
                                             data-combat-target-tile={a.pos}
                                             aria-disabled={busy || !actorActionable}
                                             tabIndex={!busy && actorActionable ? 0 : -1}
@@ -2323,19 +2324,17 @@ export function BattleTowerFight({
                                                 style={{
                                                     width: size, height: size,
                                                 }}>
-                                                {isBoss && <GameIcon name="sigil" size={16} style={{ position: "absolute", top: -2, right: -2, color: "var(--tower-hud-gold)", filter: "drop-shadow(0 1px 2px #000)" }} />}
                                                 {bossBarrierActive && <span className="tower-boss-barrier" aria-hidden="true" />}
                                                 {bossRing && <i className={bossRing} aria-hidden />}
-                                                {unknownCombatant && <span className="tower-unknown-combatant-badge" aria-hidden="true">Unknown</span>}
                                                 {guarded && <span className="tower-guarded-badge" aria-hidden="true"><GiShield /></span>}
                                             </BattlefieldActor>
                                             {/* name + hp bar */}
                                             <span style={{ display: "block", marginTop: 3, textAlign: "center", pointerEvents: "none" }}>
-                                                <span style={{ display: "block", height: 4, width: size, borderRadius: 2, background: "rgba(2,6,18,0.85)", border: "1px solid rgba(0,0,0,0.5)" }}>
-                                                    <span style={{ display: "block", width: `${pct}%`, height: "100%", borderRadius: 2, background: ringColor }} />
+                                                <span style={{ display: "block", height: 4, width: size, borderRadius: 0, background: "var(--sj-surface-low)", border: "1px solid rgba(0,0,0,0.5)" }}>
+                                                    <span style={{ display: "block", width: `${pct}%`, height: "100%", borderRadius: 0, background: ringColor }} />
                                                 </span>
                                                 <span style={{ display: "block", fontSize: 9, fontWeight: 700, color: "var(--slate-200)", textShadow: "0 1px 3px #000", whiteSpace: "nowrap", marginTop: 1 }}>
-                                                    {a.name}{isBoss ? "" : ""}
+                                                    {a.name}
                                                 </span>
                                             </span>
                                         </button>
@@ -2625,7 +2624,7 @@ export function BattleTowerFight({
                     <BossFormChip view={towerBossForm} />
                     <RailHeader icon="sword" label={isTeamPvp ? "Rival Team" : "Enemies"} accent="var(--tower-rail-foe)" />
                     <div className="tower-roster-list">
-                        {enemies.map(a => <ActorCard key={a.id} actor={a} round={session.round} highlight={a.id === activeId} avatar={avatarFor(a)} fallbackArt={fallbackArtFor(a)} boss={a.id === bossId} unknown={isUnknownCombatant(a)}
+                        {enemies.map(a => <ActorCard key={a.id} actor={a} round={session.round} highlight={a.id === activeId} avatar={avatarFor(a)} fallbackArt={fallbackArtFor(a)}
                             selected={a.id === inspectedEnemyId}
                             inspectionInline={inlineInspection} onInspect={() => inspectActor(a, `tower-roster-actor-${a.id}`)} />)}
                     </div>
@@ -2777,35 +2776,35 @@ function towerEnemyIntent(actor: TowerActor, session: TowerSession): string {
     return ready?.name ? `${target} · ${ready.name} ready` : target;
 }
 
-function ActorCard({ actor, round, highlight, avatar, fallbackArt, boss, ally, unknown, selected, inspectionInline, onInspect }: { actor: TowerActor; round: number; highlight: boolean; avatar: string | null; fallbackArt: string; boss?: boolean; ally?: boolean; unknown?: boolean; selected?: boolean; inspectionInline?: boolean; onInspect?: () => void }) {
+function ActorCard({ actor, round, highlight, avatar, fallbackArt, ally, selected, inspectionInline, onInspect }: { actor: TowerActor; round: number; highlight: boolean; avatar: string | null; fallbackArt: string; ally?: boolean; selected?: boolean; inspectionInline?: boolean; onInspect?: () => void }) {
     const pct = Math.max(0, Math.min(100, (actor.hp / Math.max(1, actor.maxHp)) * 100));
     const dead = actor.hp <= 0;
-    const accent = actor.side === "squad" ? "var(--green-400)" : actor.side === "npc" ? "var(--gold)" : "var(--red-400)";
+    const accent = actor.side === "squad" ? "var(--tower-rail-ally)" : actor.side === "npc" ? "var(--gold)" : "var(--tower-rail-foe)";
     const visibleStatuses = [...activeCombatDisplayStatuses(actor.statuses, round)]
         .sort((a, b) => Number(b.source === "item-smoke-bomb") - Number(a.source === "item-smoke-bomb"));
     const cardStyle: CSSProperties = {
         display: "flex", gap: 8, alignItems: "center", width: "100%", padding: "5px 7px", marginBottom: 5,
-        borderRadius: 6, background: selected ? "rgba(76,29,149,0.3)" : highlight ? "#15233b" : "rgba(11,18,32,0.7)",
-        border: `1px solid ${selected ? "#a78bfa" : highlight ? "var(--blue-400)" : "var(--slate-800)"}`,
+        borderRadius: 0, background: selected ? "var(--sj-surface-raised)" : highlight ? "var(--sj-surface-high)" : "var(--sj-surface-low)",
+        border: `1px solid ${selected ? "var(--sj-gold-bright)" : highlight ? "var(--sj-gold)" : "var(--sj-border-soft)"}`,
         color: "inherit", textAlign: "left" as const, opacity: dead ? 0.4 : 1,
     };
     const content = (
         <>
-            <div style={{ width: 28, height: 28, borderRadius: "50%", flexShrink: 0, overflow: "hidden", border: `2px solid ${accent}`, display: "flex", alignItems: "center", justifyContent: "center", background: "#0b1220" }}>
-                {avatar ? <img src={avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <img src={fallbackArt} alt={unknown ? UNKNOWN_TOWER_COMBATANT.label : ""} style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
+            <div style={{ width: 28, height: 28, borderRadius: 0, flexShrink: 0, overflow: "hidden", border: `2px solid ${accent}`, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--sj-surface-low)" }}>
+                {avatar ? <img src={avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <img src={fallbackArt} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem", gap: 4 }}>
-                    <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(boss || ally) && <GameIcon name={boss ? "sigil" : "shield"} size={12} style={{ color: "var(--tower-hud-gold)", verticalAlign: "-1px", marginRight: 4 }} />}{actor.name}{ally ? " (protect)" : ""}</strong>
+                    <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ally && <GameIcon name="shield" size={12} style={{ color: "var(--tower-hud-gold)", verticalAlign: "-1px", marginRight: 4 }} />}{actor.name}{ally ? " (protect)" : ""}</strong>
                     <span style={{ color: "var(--text-dim)", flexShrink: 0 }}>{Math.max(0, actor.hp)}/{actor.maxHp}</span>
                 </div>
-                <div style={{ height: 5, background: "#0b1220", borderRadius: 3, marginTop: 3 }}>
-                    <div style={{ width: `${pct}%`, height: "100%", borderRadius: 3, background: dead ? "var(--slate-600)" : accent }} />
+                <div style={{ height: 5, background: "var(--sj-void)", borderRadius: 0, marginTop: 3 }}>
+                    <div style={{ width: `${pct}%`, height: "100%", borderRadius: 0, background: dead ? "var(--slate-600)" : accent }} />
                 </div>
                 {actor.side === "squad" && (
                     <div style={{ display: "flex", gap: 3, marginTop: 2 }}>
-                        <MiniBar val={actor.chakra} max={actor.maxChakra} color="var(--cyan)" />
-                        <MiniBar val={actor.stamina} max={actor.maxStamina} color="#a3e635" />
+                        <MiniBar val={actor.chakra} max={actor.maxChakra} color="var(--sj-gold)" />
+                        <MiniBar val={actor.stamina} max={actor.maxStamina} color="var(--tower-rail-ally)" />
                     </div>
                 )}
                 {visibleStatuses.length > 0 && (
@@ -2813,7 +2812,6 @@ function ActorCard({ actor, round, highlight, avatar, fallbackArt, boss, ally, u
                         {visibleStatuses.slice(0, 8).map((st, i) => <StatusChip key={i} status={st} />)}
                     </div>
                 )}
-                {unknown && <span className="tower-unknown-combatant-label">Unknown combatant art</span>}
 
             </div>
         </>
@@ -2850,8 +2848,8 @@ function StatusChip({ status }: { status: TowerStatus }) {
     const detail = `${name}${value}${status.rounds ? ` · ${status.rounds} turn${status.rounds !== 1 ? "s" : ""}` : ""}`;
     return (
         <span title={detail} style={{
-            fontSize: 8, fontWeight: 800, padding: "0 3px", borderRadius: 3, lineHeight: "12px", letterSpacing: 0.2,
-            color: positive ? "#bbf7d0" : "#fecaca",
+            fontSize: 8, fontWeight: 800, padding: "0 3px", borderRadius: 0, lineHeight: "12px", letterSpacing: 0.2,
+            color: positive ? "var(--green-300)" : "var(--red-300)",
             background: positive ? "rgba(34,197,94,0.22)" : "rgba(239,68,68,0.22)",
             border: `1px solid ${positive ? "rgba(34,197,94,0.5)" : "rgba(239,68,68,0.5)"}`,
         }}>{label}</span>
@@ -2862,7 +2860,7 @@ function StatusChip({ status }: { status: TowerStatus }) {
 function MiniBar({ val, max, color }: { val: number; max: number; color: string }) {
     const pct = Math.max(0, Math.min(100, (val / Math.max(1, max)) * 100));
     return (
-        <div style={{ flex: 1, height: 3, background: "#0b1220", borderRadius: 2, overflow: "hidden" }}>
+        <div style={{ flex: 1, height: 3, background: "var(--sj-void)", borderRadius: 0, overflow: "hidden" }}>
             <div style={{ width: `${pct}%`, height: "100%", background: color }} />
         </div>
     );
@@ -2870,7 +2868,7 @@ function MiniBar({ val, max, color }: { val: number; max: number; color: string 
 
 function RailHeader({ icon, label, accent, mt }: { icon: GameIconName; label: string; accent: string; mt?: number }) {
     return (
-        <div style={{ display: "flex", alignItems: "center", gap: 7, margin: `${mt ?? 0}px 0 8px`, padding: "5px 8px", borderRadius: 7, background: "rgba(15,23,42,0.65)", borderLeft: `3px solid ${accent}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, margin: `${mt ?? 0}px 0 8px`, padding: "5px 8px", borderRadius: 0, background: "var(--sj-surface-high)", borderLeft: `3px solid ${accent}` }}>
             <GameIcon name={icon} size={15} style={{ color: "var(--tower-hud-gold)", flexShrink: 0 }} />
             <strong style={{ fontSize: "0.88rem", letterSpacing: 0.3 }}>{label}</strong>
         </div>

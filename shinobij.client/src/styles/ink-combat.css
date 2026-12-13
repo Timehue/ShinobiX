@@ -1,0 +1,272 @@
+/* Shared by solo, raid and competitive fights. Keep the existing grid,
+   targeting states, resource widths, timer and action hit boxes intact. */
+/* Combat and the log viewer can be mounted in separate body portals. */
+:root:has(:is(#combat, .combat-instance, .battle-log-screen, .combat-log-modal-backdrop,
+              .battle-ended-card, .story-fight-complete, .underground-depths, .hollow-gate-shrine)) {
+  .arena-fullscreen.combat-instance, .combat-layout,
+  .combat-log-modal-backdrop, .story-fight-complete, .battle-ended-card {
+    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
+    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+    color: #f4efe4 !important;
+    font-family: var(--font-body) !important;
+  }
+  .arena-fullscreen.combat-instance, .combat-layout {
+    background: #0e0d0d !important;
+    border-color: #846c41 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  :is(.combat-side-hud, .arena-top-panel, .arena-title-panel, .twp-strip, .dual-ap-panel,
+      .combat-effect-panel, .basic-action-bar, .jutsu-layout-card, .combat-text-log,
+      .battle-tabbar, .combat-action-tray, .combat-targeting-hint,
+      .battle-log-screen, .bls-header, .bls-legacy, .combat-timeline) {
+    background: #171514 !important;
+    color: #f4efe4 !important;
+    border-color: rgb(184 151 90 / 38%) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none;
+  }
+  .combat-side-hud--active, .combat-layout .combat-hud-header,
+  .combat-log-header, .combat-layout .combat-hud-meta, .combat-layout .summary-box {
+    background: #27221d !important;
+    border-color: #856d44 !important;
+    color: #f4efe4 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+  .combat-side-hud--active {
+    border-color: #d1a758 !important;
+  }
+  .combat-layout :is(.hud-bar, .hud-bar > span) {
+    background: #100f0d !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .combat-layout :is(.hp-bar, .enemy-ap-display-bar) > span { background: #c4705f !important; }
+  .combat-layout :is(.chakra-bar, .ap-display-bar) > span { background: #d1a758 !important; }
+  .combat-layout .stamina-bar > span { background: #93a482 !important; }
+  .combat-layout .shield-bar > span { background: #f4efe4 !important; }
+  .round-timer-ring::before { background: #211e1b !important; }
+  .round-timer-urgent .round-timer-ring { --timer-ink: #c4705f; }
+  .round-timer-ring {
+    background: conic-gradient(var(--timer-ink, #d1a758) var(--rt-pct, 100%), #43382a 0) !important;
+    border-color: #b8975a !important;
+    box-shadow: none !important;
+  }
+  .combat-layout :is(.round-timer-num, .resource-label, .resource-label small, .combat-hud-header h3,
+    .twp-strip-value, .combat-jutsu-name, .battle-tab-label) {
+    color: #f4efe4 !important;
+    text-shadow: none;
+  }
+  .combat-layout :is(.combat-hud-village, .cmd-detail, .combat-jutsu-info, .empty-effects),
+  .plain-combat-log-empty, .bls-subtitle { color: #cfc9c0 !important; }
+  .combat-layout :is(.twp-strip-biome, .twp-strip-label, .combat-effect-panel h4, .combat-hud-stats),
+  .combat-log-title, .bls-state {
+    color: #d0b17b !important;
+    text-shadow: none;
+  }
+  .combat-layout :is(.combat-hud-turn-badge, .combat-hotkey-badge),
+  .combat-log-turn, .combat-jutsu-help {
+    background: #0e0d0d !important;
+    border-color: #856d44 !important;
+    color: #e3c890 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .combat-side-hud--active .combat-hud-turn-badge {
+    background: #8a2a1e !important;
+    color: #fff6e4 !important;
+  }
+  .combat-layout :is(.basic-action-bar button, .combat-jutsu-button, .battle-tab,
+      .combat-grid-appearance-controls button), .combat-log-expand, .bls-back {
+    background: #302920 !important;
+    color: #f4efe4 !important;
+    border-color: rgb(184 151 90 / 48%) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .combat-layout :is(.basic-action-bar button, .combat-jutsu-button, .battle-tab):enabled:is(:focus-visible) { border-color: #d1a758 !important; background: #423729 !important; }
+  @media (hover: hover) {
+    .combat-layout :is(.basic-action-bar button, .combat-jutsu-button, .battle-tab):enabled:hover,
+  .combat-log-expand:enabled:hover, .bls-back:hover { border-color: #d1a758 !important; background: #423729 !important; }
+  }
+  .combat-layout :is(.basic-action-bar button.selected-action, .combat-jutsu-button.selected-action) {
+    background: #6b271e !important;
+    border-color: #d1a758 !important;
+  }
+  :is(.combat-layout, .tower-tactical-combat) .battle-tab.battle-tab-active, .combat-log-expand,
+  .story-fight-complete-card button, .battle-ended-card button {
+    background: transparent !important;
+    border-color: transparent !important;
+    border-image: var(--ink-stroke) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none;
+    color: #f4efe4 !important;
+  }
+  :is(.combat-layout, .tower-tactical-combat) .battle-tab.battle-tab-active,
+  .story-fight-complete-card button:last-child, .battle-ended-card button:last-child {
+    border-image: var(--gold-stroke) !important;
+    color: #17120e !important;
+  }
+  :is(.combat-layout, .tower-tactical-combat) .battle-tab-active .battle-tab-label { color: #17120e !important; }
+  :is(.combat-layout, .tower-tactical-combat) .battle-tab::before { content: none !important; }
+  .combat-layout :is(.combat-equipped-jutsu-grid, .combat-jutsu-card-wrap, .combat-jutsu-info),
+  .hollow-gate-shrine.underground-world, .underground-depths {
+    background: #171514 !important;
+    color: #f4efe4 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border-color: #856d44 !important;
+  }
+  .combat-layout :is(.combat-jutsu-thumb, .combat-jutsu-fallback-icon) {
+    background-color: #302920 !important;
+    background-image: none !important;
+  }
+  .combat-log-modal-backdrop { background: rgb(14 13 13 / 84%) !important; }
+  .story-fight-complete-card, .battle-ended-card {
+    background: #171514 !important;
+    border-image: url("/creator/jutsu-tag.webp?v=20261212") 74 70 fill / 20px 19px !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  :is(.story-fight-complete-card, .battle-ended-card) :is(h2,h3,p,li,strong,span) {
+    color: #17120e !important;
+    text-shadow: none;
+    border-color: rgb(23 18 14 / 36%) !important;
+  }
+  .story-fight-complete-card .story-fight-complete-kicker {
+    color: #782419 !important;
+    font-weight: 800 !important;
+  }
+
+}
+
+:root {
+  /* Encounter selection and the expedition journal. The board and map
+     layers have their own paint, including the floor-specific effects. */
+  .celestial-panel, .tower-records, .tower-ready-room, .tower-route-picker, .spire-panel,
+  .clan-raid, .world-crisis__orders, .world-crisis__fronts, .world-crisis__honor,
+  .hg-cave-header, .hg-floor-notes, .hg-expedition-journal, .hg-sidepanel, .hg-run-tools {
+    background: #171514;
+    border-color: rgb(184 151 90 / 36%);
+    color: #f4efe4;
+    box-shadow: none;
+    border-radius: 0;
+    backdrop-filter: none;
+  }
+  .celestial-panel .celestial-option-btn, .tower-honor, .tower-route-option,
+  .tower-ready-room-path, .spire-hero, .spire-rung, .spire-tag, .clan-raid-boss,
+  .ranked-format-weapon-picker, .hg-detour-card, .hg-rift-card, .hg-resource,
+  .hg-cave-location, .hg-cave-threat {
+    background: #26221d;
+    border-color: rgb(184 151 90 / 44%);
+    color: #f4efe4;
+    box-shadow: none;
+    border-radius: 0;
+    text-shadow: none;
+  }
+  @media (hover: hover) {
+    :is(.celestial-panel .celestial-option-btn, .tower-route-option, .tower-ready-room-path, .spire-rung):hover {
+      border-color: #d1a758 !important;
+      background: #342b21 !important;
+    }
+  }
+  .screen-battleArena .arena-lobby > h2 {
+    padding: 28px 14px !important;
+    background: #171514 url("/landing/guides/combat.webp") center 49% / cover !important;
+  }
+  .screen-battleArena .arena-lobby > h2 .ink-lettering {
+    margin-inline: auto;
+    height: 48px;
+  }
+  .celestial-panel h2 .ink-lettering { margin-inline: auto; }
+  .tower-lobby-hero {
+    background: #171514 url("/landing/guides/towers.webp") center / cover;
+    border-color: #846c41;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .tower-lobby-hero-copy {
+    background: rgb(14 13 13 / 86%) !important;
+    border-color: #d1a758 !important;
+    border-radius: 0 !important;
+  }
+  :is(.tower-records, .tower-lobby-hero, .tower-ready-room, .tower-route-picker,
+      .spire-panel, .hg-cave-header, .hg-sidepanel, .celestial-panel) :is(h1,h2,h3,h4,strong) {
+    color: #f4efe4 !important;
+    text-shadow: none !important;
+  }
+  :is(.tower-records, .tower-lobby-hero, .tower-ready-room, .tower-route-picker,
+      .spire-panel, .hg-cave-header, .hg-sidepanel, .celestial-panel) :is(p,small,em) {
+    color: #cfc9c0 !important;
+    text-shadow: none !important;
+  }
+  .tower-lobby-hero .tower-lobby-hero-kicker, .tower-records-heading span,
+  .tower-ready-room-kicker, .tower-route-picker-heading span, .spire-title, .spire-rung-num,
+  .hg-floor-notes__epithet, .world-crisis__eyebrow { color: #d0b17b !important; }
+  .spire-panel .spire-ascend, .tower-ready-room .tower-ready-room-create,
+  .world-crisis__defend:enabled, .hg-controls button, .screen-battleArena .arena-lobby .arena-begin {
+    background: var(--sj-gold-bright);
+    border-color: transparent;
+    border-image: var(--gold-stroke) !important;
+    color: #17120e;
+    box-shadow: none;
+    text-shadow: none;
+    border-radius: 0;
+  }
+
+  .crisis-chronicle-tabs, .world-crisis__header, .world-crisis__status,
+  .world-crisis__front-grid article, .reckoning__header, .reckoning__operations, .reckoning__ledger,
+  .reckoning__operation, .reckoning__authority, .reckoning__status, .clan-boss-operation .operation-world-context {
+    background: #211e1b;
+    color: #f4efe4;
+    border-color: rgb(184 151 90 / 42%);
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .reckoning__back, .world-crisis__back,
+  .world-crisis__news, .reckoning__news, .reckoning__operation button,
+  .clan-boss-operation button {
+    background: transparent;
+    border-color: transparent;
+    border-image: var(--ink-stroke);
+    color: #f4efe4;
+    text-shadow: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .reckoning__operation button:enabled {
+    background-color: #d1a758;
+    background-clip: content-box;
+    border-image: var(--gold-stroke);
+    color: #17120e;
+  }
+  .reckoning__header > div > span, .reckoning__fronts header span,
+  .world-crisis__orders-label, .reckoning__eyebrow { color: #d0b17b !important; }
+  .clan-boss-operation, .hg-controls {
+    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
+    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+  }
+  .world-crisis, .reckoning { background: #171514 !important; }
+  .world-crisis__header p, .reckoning__header p, .operation-lobby p,
+  .clan-raid-hp-label { color: #cfc9c0 !important; }
+  .operation-world-context > div, .operation-preparation, .operation-lobby,
+  .operation-population, .reckoning__status span, .world-crisis__status span {
+    border-color: rgb(184 151 90 / 42%);
+    background: #211e1b;
+    color: #d0b17b;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .clan-raid-hp .bar, .clan-raid-hp .bar > span { border-radius: 0 !important; box-shadow: none !important; }
+  .clan-raid-hp .bar > span { background: #a8402f !important; }
+  .clan-boss-operation .operation-rejoin button,
+  .clan-boss-operation button.operation-rejoin {
+    border-image: var(--gold-stroke) !important;
+    color: #17120e !important;
+  }
+}

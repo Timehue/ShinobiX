@@ -24,12 +24,6 @@
     flex: 0 0 64px;
     overflow: hidden;
     border: 1px solid rgba(148, 163, 184, 0.48);
-    border-radius: 9px;
-    color: #cbd5e1;
-    background:
-        radial-gradient(circle at 50% 34%, rgba(148, 211, 226, 0.2), transparent 48%),
-        linear-gradient(145deg, rgba(18, 31, 49, 0.98), rgba(4, 9, 17, 0.98));
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.28);
 }
 
 .shop-item-visual::after {
@@ -49,7 +43,6 @@
 .shop-item-visual.rarity-mythic { color: #f08d7b; }
 
 .shop-item-glyph {
-    filter: drop-shadow(0 0 10px currentColor);
     opacity: 0.9;
 }
 
@@ -61,10 +54,8 @@
     max-width: none !important;
     max-height: none !important;
     object-fit: contain !important;
-    border-radius: 8px !important;
     margin: 0 !important;
     border: 0 !important;
-    background: rgba(2, 6, 23, 0.65) !important;
     padding: 4px !important;
 }
 
@@ -97,10 +88,6 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     overflow-y: auto;
     padding: 16px;
     border: 2px solid rgba(148, 163, 184, 0.65);
-    border-radius: 10px;
-    background: var(--slate-700);
-    color: #fff7ed;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
 }
 
 .item-popup-close {
@@ -114,8 +101,8 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     display: grid;
     place-items: center;
     border-radius: 999px;
-    background: #020617;
-    color: #f8fafc;
+    background: var(--sj-void);
+    color: var(--sj-text-primary);
     z-index: 2;
 }
 
@@ -152,7 +139,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 .item-popup-card--tool .item-popup-art-box {
     min-height: 210px;
     border: 1px solid #7d6745;
-    background: #141b24;
+    background: var(--sj-surface);
 }
 
 /* Inventory renders a BARE <img> (and a bare initials <span>) in this box —
@@ -168,15 +155,14 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     aspect-ratio: 1 / 1;
     object-fit: contain;
     padding: 6px;
-    border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.48);
-    background: rgba(2, 6, 23, 0.55);
+    border: 1px solid #705b39;
+    background: #171514;
 }
 
 .item-popup-art-box > span {
     font-size: 44px;
     font-weight: 800;
-    color: #cbd5e1;
+    color: var(--sj-text-secondary);
 }
 
 @media (max-width: 800px) {
@@ -203,7 +189,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 .item-popup-main h2 {
     margin: 0;
     padding: 0 44px 6px 0;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font-size: 22px;
     border-bottom: 1px solid rgba(226, 232, 240, 0.32);
 }
@@ -217,7 +203,6 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 
 .item-popup-rarity {
     padding: 4px 9px;
-    border-radius: 999px;
     font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.05em;
@@ -226,14 +211,14 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 
 .item-popup-updated {
     margin: 4px 0 10px;
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-size: 12px;
     font-weight: 700;
 }
 
 .item-popup-description {
     margin: 0 0 10px;
-    color: #fff7ed;
+    color: #f0c3ab;
     font-size: 13px;
     line-height: 1.45;
 }
@@ -243,8 +228,6 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px 18px;
     padding: 10px;
-    border-radius: 8px;
-    background: rgba(71, 85, 105, 0.95);
 }
 
     .item-popup-detail-grid p,
@@ -257,13 +240,11 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 .item-popup-effect-box {
     margin-top: 8px;
     padding: 10px;
-    border-radius: 8px;
-    background: rgba(71, 85, 105, 0.95);
 }
 
     .item-popup-effect-box h4 {
         margin: 0 0 7px;
-        color: #fff7ed;
+        color: #f0c3ab;
         font-size: 13px;
     }
 
@@ -314,7 +295,6 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     .item-popup-actions {
         margin: 14px -14px 0 !important;
         padding: 12px 14px max(12px, env(safe-area-inset-bottom, 12px)) !important;
-        background: rgba(30, 41, 59, 0.6) !important;
         border-top: 1px solid rgba(230, 196, 119, 0.3) !important;
         flex-direction: column !important;
         gap: 8px !important;
@@ -380,8 +360,8 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     }
 
         .inventory-tabs button.active {
-            background: linear-gradient(135deg, #92400e, #172554);
-            color: #fef3c7;
+            background: var(--sj-surface-high);
+            color: var(--sj-text-primary);
             border-color: var(--gold);
             box-shadow: 0 0 14px rgba(230, 196, 119, 0.2);
         }
@@ -391,7 +371,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     padding: 8px 10px;
     border-radius: 8px;
     background: rgba(15, 23, 42, 0.45);
-    color: #dbeafe;
+    color: var(--sj-text-primary);
     font-size: 13px;
 }
 
@@ -410,8 +390,8 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     gap: 4px;
     border: 2px solid rgba(148, 163, 184, 0.8);
     border-radius: 9px;
-    background: linear-gradient(135deg, #1e3a8a, #172554);
-    color: #f8fafc;
+    background: var(--sj-surface);
+    color: var(--sj-text-primary);
     text-align: center;
     overflow: hidden;
 }
@@ -437,7 +417,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     place-items: center;
     overflow: hidden;
     border-radius: 6px;
-    background: radial-gradient(circle at 50% 35%, rgba(230, 196, 119, 0.25), transparent 38%), rgba(2, 6, 23, 0.5);
+    background: var(--sj-surface);
 }
 
     .tile-card-inventory-art img {
@@ -456,7 +436,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     justify-content: center;
     gap: 5px;
     flex-wrap: wrap;
-    color: #bfdbfe;
+    color: var(--sj-text-primary);
     font-size: 10px;
     font-weight: 800;
 }
@@ -473,7 +453,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     min-height: 24px;
     display: grid;
     place-items: center;
-    border: 2px solid #f8fafc;
+    border: 2px solid #b8975a;
     border-radius: 999px;
     background: var(--gold);
     color: var(--slate-900);
@@ -514,18 +494,12 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     margin: 8px 0 0;
     padding: 8px 10px;
     border-left: 3px solid rgba(230, 196, 119, .55);
-    border-radius: 8px;
-    background: rgba(230, 196, 119, .09);
-    color: #fde68a;
     font-size: .84rem;
     line-height: 1.45;
 }
 
 .item-popup-stores-note button {
     border: 1px solid currentColor;
-    border-radius: 6px;
-    background: transparent;
-    color: inherit;
     padding: 6px 10px;
     font: inherit;
     cursor: pointer;

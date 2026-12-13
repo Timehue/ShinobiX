@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import type { CSSProperties } from "react";
 import { FACILITY_PRESENTATION, type FacilityId } from "../lib/facility-presentation";
 import { facilityThumb } from "../lib/facility-thumbs";
@@ -11,6 +12,6 @@ export function VillageFacilityTile({ id, village, preload, position, disabled, 
         style={{ left: x, top: y, "--map-x": x, "--map-y": y, "--facility-accent": site.accent } as CSSProperties}
         onPointerDown={preload} onClick={enter}>
         <span className="stormveil-map-icon-frame"><img className="stormveil-map-icon" src={facilityThumb(village, id)} alt="" draggable={false} /></span>
-        <strong className="stormveil-map-label">{site.name}</strong>
+        <strong className="stormveil-map-label"><GameLettering text={site.name} compact /></strong>
     </button>;
 }

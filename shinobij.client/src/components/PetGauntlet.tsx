@@ -69,9 +69,9 @@ const NPC_LINES = [
 ];
 
 const ELEMENT_COLOR: Record<string, string> = {
-    Fire: "#fb923c", Water: "#38bdf8", Wind: "#5eead4", Lightning: "#facc15", Earth: "#a3a380",
+    Fire: "var(--sj-warning)", Water: "var(--sj-spirit-bright)", Wind: "var(--green-300)", Lightning: "var(--sj-gold-bright)", Earth: "#a3a380",
 };
-const elColor = (el?: string | null) => (el && ELEMENT_COLOR[el]) || "#94a3b8";
+const elColor = (el?: string | null) => (el && ELEMENT_COLOR[el]) || "var(--sj-text-secondary)";
 const roleOf = (p: Pet): PetRole => (p.role as PetRole | undefined) ?? derivePetRole(p).role;
 const ROLE_ART_KIND: Record<PetRole, "roleDefender" | "roleTracker" | "roleAssassin" | "roleSage"> = {
     defender: "roleDefender", tracker: "roleTracker", assassin: "roleAssassin", sage: "roleSage",
@@ -88,18 +88,18 @@ const fightSeed = (run: GauntletRun) => (run.seed * 7919 + run.round * 104729) >
 function PetMiniCard({ pet, footer, sharedImages = {}, badge }: { pet: Pet; footer?: React.ReactNode; sharedImages?: Record<string, string>; badge?: string }) {
     const role = roleOf(pet);
     return (
-        <div style={{ position: "relative", border: `1px solid ${elColor(pet.element)}66`, borderRadius: 10, background: "rgba(15,23,42,0.6)", padding: "8px 10px", minWidth: 132 }}>
+        <div style={{ position: "relative", border: `1px solid color-mix(in srgb, ${elColor(pet.element)} 40%, transparent)`, borderRadius: 10, background: "var(--sj-surface-low)", padding: "8px 10px", minWidth: 132 }}>
             {badge && <span style={{ position: "absolute", top: 5, right: 5, zIndex: 2, padding: "1px 7px", borderRadius: 999, background: "rgba(252,211,77,0.95)", color: "#3b2f0b", fontWeight: 900, fontSize: "0.66rem", boxShadow: "0 1px 4px rgba(0,0,0,0.6)" }}>{badge}</span>}
             {(() => { const img = petCardImage(pet, sharedImages); return img ? <img src={img} alt="" style={{ display: "block", width: "100%", height: 70, objectFit: "contain", marginBottom: 4, filter: "drop-shadow(0 3px 5px rgba(0,0,0,0.5))" }} /> : null; })()}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                <strong style={{ fontSize: "0.86rem", color: "#e2e8f0" }}>{pet.name}</strong>
+                <strong style={{ fontSize: "0.86rem", color: "var(--sj-text-secondary)" }}>{pet.name}</strong>
                 <span title={ROLE_META[role].label}><GameArtIcon kind={ROLE_ART_KIND[role]} size={19} /></span>
             </div>
             <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "3px 0 5px" }}>
                 <span style={{ fontSize: "0.7rem", fontWeight: 700, color: elColor(pet.element) }}>{pet.element ?? "—"}</span>
-                <span style={{ fontSize: "0.68rem", color: "#64748b", textTransform: "capitalize" }}>· {pet.rarity}</span>
+                <span style={{ fontSize: "0.68rem", color: "var(--sj-text-secondary)", textTransform: "capitalize" }}>· {pet.rarity}</span>
             </div>
-            <div style={{ display: "flex", gap: 7, alignItems: "center", fontSize: "0.68rem", color: "#cbd5e1" }}>
+            <div style={{ display: "flex", gap: 7, alignItems: "center", fontSize: "0.68rem", color: "var(--sj-text-secondary)" }}>
                 <span title="HP"><GameArtIcon kind="vitality" size={15} /> {pet.hp}</span><span title="Attack"><GameArtIcon kind="attack" size={15} /> {pet.attack}</span><span title="Defense"><GameArtIcon kind="guard" size={15} /> {pet.defense}</span><span title="Speed"><GameArtIcon kind="speed" size={15} /> {pet.speed}</span>
             </div>
             {footer && <div style={{ marginTop: 6 }}>{footer}</div>}
@@ -108,8 +108,8 @@ function PetMiniCard({ pet, footer, sharedImages = {}, badge }: { pet: Pet; foot
 }
 
 const btn = (bg: string, disabled = false): React.CSSProperties => ({
-    padding: "7px 12px", minHeight: 44, borderRadius: 3, border: "1px solid #a98b515c", background: disabled ? "#1e293b" : `linear-gradient(115deg,${bg}45,#15212bee)`,
-    color: disabled ? "#94a3b8" : "#f0ede5", fontWeight: 600, fontSize: "0.78rem", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1,
+    padding: "7px 12px", minHeight: 44, borderRadius: 3, border: "1px solid", borderColor: disabled ? "var(--sj-border-soft)" : bg, background: disabled ? "var(--sj-surface-low)" : "var(--sj-surface-high)",
+    color: disabled ? "var(--sj-text-secondary)" : "#f0ede5", fontWeight: 600, fontSize: "0.78rem", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1,
 });
 
 // Compact stat-art parts for the run-wide buffs (Quartermaster items + stat relics).
@@ -126,18 +126,18 @@ const buffParts = (b: GauntletBuffs): { kind: "attack" | "guard" | "vitality" | 
 // or the enemy's round scaling.
 function TeamStatCard({ title, accent, totals, edge, footer }: { title: string; accent: string; totals: TeamStatTotals; edge: number; footer?: React.ReactNode }) {
     const edgePct = Math.round((edge - 1) * 100);
-    const edgeColor = edgePct > 0 ? "#4ade80" : edgePct < 0 ? "#f87171" : "#94a3b8";
+    const edgeColor = edgePct > 0 ? "var(--green-300)" : edgePct < 0 ? "var(--red-300)" : "var(--sj-text-secondary)";
     return (
-        <div style={{ border: `1px solid ${accent}55`, borderRadius: 10, background: "rgba(15,23,42,0.62)", padding: "9px 11px", display: "grid", gap: 6 }}>
+        <div style={{ border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`, borderRadius: 10, background: "var(--sj-surface-low)", padding: "9px 11px", display: "grid", gap: 6 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
                 <strong style={{ color: accent, fontSize: "0.78rem", letterSpacing: "0.05em" }}>{title}</strong>
-                <span style={{ fontSize: "0.64rem", color: "#64748b" }}>{totals.count} pet{totals.count === 1 ? "" : "s"}</span>
+                <span style={{ fontSize: "0.64rem", color: "var(--sj-text-secondary)" }}>{totals.count} pet{totals.count === 1 ? "" : "s"}</span>
             </div>
             {totals.count === 0 ? (
-                <div style={{ fontSize: "0.66rem", color: "#64748b" }}>No pets fielded yet.</div>
+                <div style={{ fontSize: "0.66rem", color: "var(--sj-text-secondary)" }}>No pets fielded yet.</div>
             ) : (
                 <>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 10px", fontSize: "0.72rem", color: "#cbd5e1" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 10px", fontSize: "0.72rem", color: "var(--sj-text-secondary)" }}>
                         <span title="Team HP pool (after bonuses)"><GameArtIcon kind="vitality" size={17} /> {totals.hp.toLocaleString()}</span>
                         <span title="Team attack pool (after bonuses)"><GameArtIcon kind="attack" size={17} /> {totals.attack.toLocaleString()}</span>
                         <span title="Average defense per pet"><GameArtIcon kind="guard" size={17} /> {totals.defenseAvg}</span>
@@ -151,7 +151,7 @@ function TeamStatCard({ title, accent, totals, edge, footer }: { title: string; 
                         </div>
                     )}
                     <div title="Average element damage multiplier this squad deals to the other (the board sim's Fire→Wind→Lightning→Earth→Water cycle)" style={{ fontSize: "0.7rem", fontWeight: 700, color: edgeColor }}>
-                        <GameArtIcon kind="attack" size={15} /> Elemental {edgePct === 0 ? "even" : `${edgePct > 0 ? "+" : ""}${edgePct}%`} <span style={{ color: "#64748b", fontWeight: 400 }}>×{edge.toFixed(2)}</span>
+                        <GameArtIcon kind="attack" size={15} /> Elemental {edgePct === 0 ? "even" : `${edgePct > 0 ? "+" : ""}${edgePct}%`} <span style={{ color: "var(--sj-text-secondary)", fontWeight: 400 }}>×{edge.toFixed(2)}</span>
                     </div>
                 </>
             )}
@@ -294,7 +294,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
     }, [run, meta, character.name, reportAttempt]);
 
     if (!run) {
-        return <section className="summary-box" style={{ padding: "2rem", textAlign: "center", color: "#94a3b8" }}>Entering the weekly Gauntlet…</section>;
+        return <section className="summary-box" style={{ padding: "2rem", textAlign: "center", color: "var(--sj-text-secondary)" }}>Entering the weekly Gauntlet…</section>;
     }
     // Non-null alias: TS keeps the guard's narrowing here at top level, but not
     // inside the nested function declarations below — close over `activeRun`.
@@ -378,43 +378,43 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
         <section className="summary-box pet-battle-theme pet-battle-lobby" style={{ marginTop: "0.2rem", display: "grid", gap: "0.9rem" }}>
             {/* Hero header — generated banner (fal Flux) under a dark gradient for text legibility. */}
             <div style={{ borderRadius: 12, padding: "22px 20px", border: "1px solid #3b2f55", backgroundImage: `linear-gradient(105deg, rgba(8,11,22,0.86), rgba(8,11,22,0.4) 70%), url(${gauntletHero})`, backgroundSize: "cover", backgroundPosition: "center 38%" }}>
-                <h3 style={{ display: "flex", alignItems: "center", gap: 7, margin: 0, font: "800 1.15rem var(--font-display)", color: "#fcd34d" }}><GameArtIcon kind="attack" size={30} /> Pet Gauntlet</h3>
+                <h3 style={{ display: "flex", alignItems: "center", gap: 7, margin: 0, font: "800 1.15rem var(--font-display)", color: "var(--sj-gold-bright)" }}><GameArtIcon kind="attack" size={30} /> Pet Gauntlet</h3>
                 <p className="hint" style={{ margin: "4px 0 0" }}>
-                    Draft a run-only squad from a <strong style={{ color: "#c4b5fd" }}>randomized</strong> shop, chase element &amp; role synergies, and survive {run.maxRounds} escalating rounds.
-                    Drafted pets vanish when the run ends, but clearing rounds pays <strong style={{ color: "#fcd34d" }}>Ryo</strong> ({ryoSchedule.perRound.toLocaleString()} a round
+                    Draft a run-only squad from a <strong style={{ color: "var(--sj-gold-bright)" }}>randomized</strong> shop, chase element &amp; role synergies, and survive {run.maxRounds} escalating rounds.
+                    Drafted pets vanish when the run ends, but clearing rounds pays <strong style={{ color: "var(--sj-gold-bright)" }}>Ryo</strong> ({ryoSchedule.perRound.toLocaleString()} a round
                     and {ryoSchedule.clearBonus.toLocaleString()} for a full clear at your level, on your first three runs a day), and the deepest clears
-                    climb the weekly <strong style={{ color: "#c4b5fd" }}>Hall of Legends</strong> board.
-                    {meta && !meta.rewardEligible && <em style={{ color: "#fca5a5" }}> · Daily Ryo cap reached. This run only counts for the leaderboard.</em>}
+                    climb the weekly <strong style={{ color: "var(--sj-gold-bright)" }}>Hall of Legends</strong> board.
+                    {meta && !meta.rewardEligible && <em style={{ color: "var(--red-300)" }}> · Daily Ryo cap reached. This run only counts for the leaderboard.</em>}
                     {!meta && <em> · Practice run: entry not confirmed. This run has no rewards.</em>}
                 </p>
             </div>
 
             {/* Run status bar */}
-            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", padding: "8px 14px", background: "rgba(15,23,42,0.55)", border: "1px solid #334155", borderRadius: 10, fontWeight: 800 }}>
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", padding: "8px 14px", background: "var(--sj-surface-low)", border: "1px solid var(--sj-border-soft)", borderRadius: 10, fontWeight: 800 }}>
                 <span aria-label={`${run.hearts} of ${GAUNTLET_START_HEARTS} hearts remaining`} style={{ display: "inline-flex", gap: 2 }}>
                     {Array.from({ length: Math.max(0, run.hearts) }, (_, index) => <GameArtIcon key={`life-${index}`} kind="vitality" size={18} />)}
                     {Array.from({ length: Math.max(0, GAUNTLET_START_HEARTS - run.hearts) }, (_, index) => <span key={`lost-${index}`} style={{ opacity: 0.25, filter: "grayscale(1)" }}><GameArtIcon kind="vitality" size={18} /></span>)}
                 </span>
-                <span title="Valor: the Gauntlet's run-only shop currency (not your Ryo)" style={{ color: "#fcd34d" }}>✦ {run.valor} Valor</span>
-                <span style={{ color: "#93c5fd" }}>Round {Math.min(run.round, run.maxRounds)} / {run.maxRounds}</span>
+                <span title="Valor: the Gauntlet's run-only shop currency (not your Ryo)" style={{ color: "var(--sj-gold-bright)" }}>✦ {run.valor} Valor</span>
+                <span style={{ color: "var(--sj-spirit-bright)" }}>Round {Math.min(run.round, run.maxRounds)} / {run.maxRounds}</span>
                 <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
-                    {!over && <button type="button" style={btn("#a855f7")} onClick={() => setShopOpen(true)}><GameArtIcon kind="shop" size={18} /> Shop</button>}
-                    <button type="button" style={btn("#475569")} disabled={over && !!meta && !reward} onClick={newRun}>{meta ? '↻ New run' : 'Retry entry'} ({!meta ? 'up to ' : ''}{gauntletNewRunFee(character).toLocaleString()} ryo)</button>
+                    {!over && <button type="button" style={btn("var(--sj-gold)")} onClick={() => setShopOpen(true)}><GameArtIcon kind="shop" size={18} /> Shop</button>}
+                    <button type="button" style={btn("var(--sj-text-secondary)")} disabled={over && !!meta && !reward} onClick={newRun}>{meta ? '↻ New run' : 'Retry entry'} ({!meta ? 'up to ' : ''}{gauntletNewRunFee(character).toLocaleString()} ryo)</button>
                 </span>
             </div>
 
             {over ? (
                 <div style={{ textAlign: "center", padding: "1.4rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "900 2rem 'Source Sans 3', sans-serif", color: run.status === "won" ? "#4ade80" : "#f87171" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "900 2rem 'Source Sans 3', sans-serif", color: run.status === "won" ? "var(--green-300)" : "var(--red-300)" }}>
                         {run.status === "won" ? <><GameArtIcon kind="crown" size={34} /> Gauntlet Cleared!</> : "Run Over"}
                     </div>
                     <p className="hint">{run.log[run.log.length - 1]}</p>
                     <p className="hint" style={{ margin: "2px 0 10px" }}>Cleared {run.roundsCleared} / {run.maxRounds} rounds.</p>
                     {reward ? (
                         <div style={{ display: "inline-flex", flexDirection: "column", gap: 4, padding: "10px 18px", margin: "0 auto 12px", borderRadius: 12, background: "rgba(120,53,15,0.3)", border: "1px solid rgba(230, 196, 119, 0.5)" }}>
-                            <span style={{ font: "800 1.1rem 'Source Sans 3', sans-serif", color: "#fcd34d" }}>{reward.ryo > 0 ? `+${reward.ryo.toLocaleString()} Ryo` : "No Ryo this run"}</span>
+                            <span style={{ font: "800 1.1rem 'Source Sans 3', sans-serif", color: "var(--sj-gold-bright)" }}>{reward.ryo > 0 ? `+${reward.ryo.toLocaleString()} Ryo` : "No Ryo this run"}</span>
                             {(reward.fateShards > 0 || reward.boneCharms > 0) && (
-                                <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, font: "800 0.92rem 'Source Sans 3', sans-serif", color: "#fde68a" }}>
+                                <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, font: "800 0.92rem 'Source Sans 3', sans-serif", color: "var(--sj-gold-bright)" }}>
                                     {reward.fateShards > 0 && <><GameArtIcon kind="fateShard" size={22} /> +{reward.fateShards} Fate Shard{reward.fateShards === 1 ? "" : "s"}</>}
                                     {reward.fateShards > 0 && reward.boneCharms > 0 ? " · " : ""}
                                     {reward.boneCharms > 0 && <><GameArtIcon kind="boneCharm" size={22} /> +{reward.boneCharms} Bone Charm{reward.boneCharms === 1 ? "" : "s"}</>}
@@ -430,17 +430,17 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                             <button type="button" onClick={() => { reportedRef.current = false; setReportError(false); setReportAttempt(value => value + 1); }}>Retry Gauntlet result</button>
                         </div> : <p className="hint" role="status">Tallying the result…</p>
                     )}
-                    <div><button type="button" disabled={!!meta && !reward} style={{ ...btn("#f59e0b"), padding: "8px 18px", fontSize: "0.9rem" }} onClick={newRun}>Run the weekly Gauntlet again</button></div>
+                    <div><button type="button" disabled={!!meta && !reward} style={{ ...btn("var(--sj-gold)"), padding: "8px 18px", fontSize: "0.9rem" }} onClick={newRun}>Run the weekly Gauntlet again</button></div>
                 </div>
             ) : (
                 <>
                     {/* Latest event — surfaces the round result (incl. a loss → retry + consolation Valor). */}
-                    <p className="hint" style={{ margin: "-2px 0 4px", fontSize: "0.76rem", color: run.log[run.log.length - 1]?.includes("lost") ? "#fca5a5" : "#cbd5e1" }}>{run.log[run.log.length - 1]}</p>
+                    <p className="hint" style={{ margin: "-2px 0 4px", fontSize: "0.76rem", color: run.log[run.log.length - 1]?.includes("lost") ? "var(--red-300)" : "var(--sj-text-secondary)" }}>{run.log[run.log.length - 1]}</p>
                     {/* Fielded squad + active synergies */}
                     <div>
                         <div style={nativePresentationStyle0}>
-                            <h4 style={{ margin: 0, color: "#e2e8f0" }}>Your Formation ({fielded.length}/5)</h4>
-                            <button type="button" style={btn("#f59e0b", fielded.length === 0)} disabled={fielded.length === 0} onClick={startRound}><GameArtIcon kind="attack" size={18} /> Fight round {run.round}</button>
+                            <h4 style={{ margin: 0, color: "var(--sj-text-secondary)" }}>Your Formation ({fielded.length}/5)</h4>
+                            <button type="button" style={btn("var(--sj-gold)", fielded.length === 0)} disabled={fielded.length === 0} onClick={startRound}><GameArtIcon kind="attack" size={18} /> Fight round {run.round}</button>
                         </div>
                         {synergies.length > 0 ? (
                             <div style={nativePresentationStyle1}>
@@ -457,20 +457,20 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                             ? <p className="hint">Recruit pets from the shop below to build your squad. Then click a pet and a cell to position it here.</p>
                             : (
                                 <div>
-                                    <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.74rem" }}>Click a pet, then a cell on <strong style={{ color: "#93c5fd" }}>your side</strong> (bottom), to position it. This is the board you'll fight on. Your front line meets the enemy's in the middle.</p>
+                                    <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.74rem" }}>Click a pet, then a cell on <strong style={{ color: "var(--sj-spirit-bright)" }}>your side</strong> (bottom), to position it. This is the board you'll fight on. Your front line meets the enemy's in the middle.</p>
                                     <details style={{ margin: "0 0 8px", fontSize: "0.72rem" }}>
-                                        <summary style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", color: "#fcd34d", fontWeight: 700 }}><GameArtIcon kind="attack" size={18} /> How combat works: roles &amp; position</summary>
-                                        <div style={{ display: "grid", gap: 3, margin: "5px 0 0", padding: "7px 10px", borderRadius: 8, background: "rgba(15,23,42,0.55)", border: "1px solid #334155", color: "#cbd5e1", lineHeight: 1.45 }}>
-                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#7dd3fc" }}><GameArtIcon kind="roleDefender" size={18} /> Defender</span>: a tank in your <strong>front row taunts</strong>: enemy melee must hit it before your squishier pets.</div>
-                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#fca5a5" }}><GameArtIcon kind="roleAssassin" size={18} /> Assassin</span>: <strong>dives the back row</strong>, hunting the enemy <span style={{ color: "#4ade80" }}>Sage</span> (healer) first.</div>
+                                        <summary style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", color: "var(--sj-gold-bright)", fontWeight: 700 }}><GameArtIcon kind="attack" size={18} /> How combat works: roles &amp; position</summary>
+                                        <div style={{ display: "grid", gap: 3, margin: "5px 0 0", padding: "7px 10px", borderRadius: 8, background: "var(--sj-surface-low)", border: "1px solid var(--sj-border-soft)", color: "var(--sj-text-secondary)", lineHeight: 1.45 }}>
+                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "var(--sj-spirit-bright)" }}><GameArtIcon kind="roleDefender" size={18} /> Defender</span>: a tank in your <strong>front row taunts</strong>: enemy melee must hit it before your squishier pets.</div>
+                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "var(--red-300)" }}><GameArtIcon kind="roleAssassin" size={18} /> Assassin</span>: <strong>dives the back row</strong>, hunting the enemy <span style={{ color: "var(--green-300)" }}>Sage</span> (healer) first.</div>
                                             <div><span style={{ display: "inline-flex", alignItems: "center", color: "#e6c477" }}><GameArtIcon kind="roleTracker" size={18} /> Tracker</span>: ranged; <strong>snipes the lowest-HP foe</strong> anywhere, and hunts enemy Sages.</div>
-                                            <div><span style={{ color: "#4ade80" }}>✚ Sage</span>: heals &amp; shields your most-wounded pet. Keep it protected, because enemies target it.</div>
-                                            <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2, color: "#94a3b8" }}><GameArtIcon kind="mission" size={17} /> <strong>Position:</strong> melee can't reach the back until the front falls. <span style={{ color: "#fcd34d" }}>Front row +12% damage</span>; <span style={{ color: "#7dd3fc" }}>back row takes −18% melee</span> (cover).</div>
+                                            <div><span style={{ color: "var(--green-300)" }}>✚ Sage</span>: heals &amp; shields your most-wounded pet. Keep it protected, because enemies target it.</div>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2, color: "var(--sj-text-secondary)" }}><GameArtIcon kind="mission" size={17} /> <strong>Position:</strong> melee can't reach the back until the front falls. <span style={{ color: "var(--sj-gold-bright)" }}>Front row +12% damage</span>; <span style={{ color: "var(--sj-spirit-bright)" }}>back row takes −18% melee</span> (cover).</div>
                                         </div>
                                     </details>
                                     <div style={{ display: "flex", gap: 10, alignItems: "stretch", justifyContent: "center", flexWrap: "wrap" }}>
                                     <div style={{ flex: "1 1 360px", maxWidth: 560, borderRadius: 12, border: "1px solid #3b2f55", padding: 7, backgroundImage: `linear-gradient(rgba(8,11,20,0.32), rgba(8,11,20,0.32)), url(${gauntletBoard})`, backgroundSize: "cover", backgroundPosition: "center" }}>
-                                        <div style={{ fontSize: "0.64rem", fontWeight: 700, color: "#fca5a5", letterSpacing: "0.08em", margin: "0 0 3px 2px" }}>ENEMY</div>
+                                        <div style={{ fontSize: "0.64rem", fontWeight: 700, color: "var(--red-300)", letterSpacing: "0.08em", margin: "0 0 3px 2px" }}>ENEMY</div>
                                         <div style={{ display: "grid", gridTemplateColumns: `repeat(${BOARD_COLS}, 1fr)`, gap: 5 }}>
                                             {Array.from({ length: BOARD_ROWS_PER_SIDE * 2 }).flatMap((_, gr) =>
                                                 Array.from({ length: BOARD_COLS }).map((_, c) => {
@@ -492,9 +492,9 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                                     const img = pet ? petCardImage(pet, sharedImages) : "";
                                                     return (
                                                         <button key={`p${gr}-${c}`} type="button" onClick={() => clickCell(pRow, c)} title={pRow === 0 ? "Front line" : pRow === BOARD_ROWS_PER_SIDE - 1 ? "Back line" : "Mid line"}
-                                                            style={{ aspectRatio: "1", borderRadius: 6, border: `1px solid ${sel ? "#e6c477" : "rgba(96,165,250,0.42)"}`, background: pet ? "rgba(15,23,42,0.5)" : "rgba(30,52,82,0.3)", cursor: "pointer", padding: 2, position: "relative", display: "grid", placeItems: "center", boxShadow: sel ? "0 0 10px rgba(230, 196, 119, 0.7)" : "none" }}>
+                                                            style={{ aspectRatio: "1", borderRadius: 6, border: `1px solid ${sel ? "#e6c477" : "var(--sj-border-soft)"}`, background: pet ? "var(--sj-surface-low)" : "var(--sj-surface)", cursor: "pointer", padding: 2, position: "relative", display: "grid", placeItems: "center", boxShadow: sel ? "0 0 10px rgba(230, 196, 119, 0.7)" : "none" }}>
                                                             {pet && img ? <img src={img} alt={pet.name} draggable={false} style={{ maxWidth: "100%", maxHeight: "82%", objectFit: "contain" }} /> : null}
-                                                            {pet && petStar(run, pet.id) > 1 && <span title={`Merged ★${petStar(run, pet.id)}`} style={{ position: "absolute", top: 1, left: 3, fontSize: "0.56rem", fontWeight: 900, color: "#fcd34d", textShadow: "0 1px 2px rgba(0,0,0,0.9)" }}>★{petStar(run, pet.id)}</span>}
+                                                            {pet && petStar(run, pet.id) > 1 && <span title={`Merged ★${petStar(run, pet.id)}`} style={{ position: "absolute", top: 1, left: 3, fontSize: "0.56rem", fontWeight: 900, color: "var(--sj-gold-bright)", textShadow: "0 1px 2px rgba(0,0,0,0.9)" }}>★{petStar(run, pet.id)}</span>}
                                                             {pet?.element && ELEMENT_ART_KIND[pet.element] && <span title={pet.element} style={nativePresentationStyle2}><GameArtIcon kind={ELEMENT_ART_KIND[pet.element]} size={14} /></span>}
                                                             {pet && <span title={ROLE_META[roleOf(pet)].label} style={{ position: "absolute", bottom: 1, right: 3, filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.95))" }}><GameArtIcon kind={ROLE_ART_KIND[roleOf(pet)]} size={14} /></span>}
                                                         </button>
@@ -502,20 +502,20 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                                 }),
                                             )}
                                         </div>
-                                        <div style={{ fontSize: "0.64rem", fontWeight: 700, color: "#93c5fd", letterSpacing: "0.08em", margin: "3px 0 0 2px", textAlign: "right" }}>YOU</div>
+                                        <div style={{ fontSize: "0.64rem", fontWeight: 700, color: "var(--sj-spirit-bright)", letterSpacing: "0.08em", margin: "3px 0 0 2px", textAlign: "right" }}>YOU</div>
                                     </div>
                                     {/* Team stat column — pooled power, element spread + elemental edge,
                                         and (for you) the synergies / relics / boosts you've drafted. Stacked
                                         to mirror the board halves: enemy on top, you on the bottom. */}
                                     <div style={{ flex: "1 1 208px", maxWidth: 272, minWidth: 184, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
-                                        <TeamStatCard title="ENEMY SQUAD" accent="#f87171" totals={enemyTotals} edge={enemyEdge} footer={
-                                            <div style={{ fontSize: "0.64rem", color: "#fca5a5" }} title="Per-round stat multiplier applied to every enemy pet this round">Round scaling <strong>×{enemyStatMultForRound(run.round).toFixed(2)}</strong></div>
+                                        <TeamStatCard title="ENEMY SQUAD" accent="var(--red-300)" totals={enemyTotals} edge={enemyEdge} footer={
+                                            <div style={{ fontSize: "0.64rem", color: "var(--red-300)" }} title="Per-round stat multiplier applied to every enemy pet this round">Round scaling <strong>×{enemyStatMultForRound(run.round).toFixed(2)}</strong></div>
                                         } />
-                                        <TeamStatCard title="YOUR SQUAD" accent="#93c5fd" totals={playerTotals} edge={playerEdge} footer={
+                                        <TeamStatCard title="YOUR SQUAD" accent="var(--sj-spirit-bright)" totals={playerTotals} edge={playerEdge} footer={
                                             (synergies.length > 0 || run.relics.length > 0 || buffParts(run.buffs).length > 0) ? (
                                                 <div style={{ display: "grid", gap: 5 }}>
                                                     {buffParts(run.buffs).length > 0 && (
-                                                        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.64rem", color: "#fcd34d" }} title="Run-wide boosts folded in from Quartermaster items + stat relics">Boosts: {buffParts(run.buffs).map((part) => <span key={part.kind} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}><GameArtIcon kind={part.kind} size={14} /> {part.value}</span>)}</div>
+                                                        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.64rem", color: "var(--sj-gold-bright)" }} title="Run-wide boosts folded in from Quartermaster items + stat relics">Boosts: {buffParts(run.buffs).map((part) => <span key={part.kind} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}><GameArtIcon kind={part.kind} size={14} /> {part.value}</span>)}</div>
                                                     )}
                                                     {synergies.length > 0 && (
                                                         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
@@ -527,7 +527,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                                     {run.relics.length > 0 && (
                                                         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                                                             {run.relics.map((id) => { const d = relicDef(id); const art = relicArt(id); return (
-                                                                <span key={id} title={d.blurb} style={{ display: "inline-flex", gap: 3, alignItems: "center", padding: "1px 6px", borderRadius: 999, background: "rgba(168,85,247,0.16)", border: "1px solid #a855f7", color: "#d8b4fe", fontWeight: 700, fontSize: "0.62rem" }}>
+                                                                <span key={id} title={d.blurb} style={{ display: "inline-flex", gap: 3, alignItems: "center", padding: "1px 6px", borderRadius: 999, background: "rgba(168,85,247,0.16)", border: "1px solid var(--sj-gold)", color: "var(--sj-gold-bright)", fontWeight: 700, fontSize: "0.62rem" }}>
                                                                     {art ? <img src={art} alt="" style={{ width: 12, height: 12, objectFit: "contain" }} /> : <GameArtIcon kind={relicFallback(id)} size={12} />}{d.name}
                                                                 </span>
                                                             ); })}
@@ -535,12 +535,12 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                                     )}
                                                 </div>
                                             ) : (
-                                                <div style={{ fontSize: "0.62rem", color: "#64748b" }}>Draft pets that share an element or role for synergies, and shop relics, to boost your squad.</div>
+                                                <div style={{ fontSize: "0.62rem", color: "var(--sj-text-secondary)" }}>Draft pets that share an element or role for synergies, and shop relics, to boost your squad.</div>
                                             )
                                         } />
                                     </div>
                                     </div>
-                                    {selId && <div style={{ textAlign: "center", marginTop: 6 }}><button type="button" style={btn("#7f1d1d")} onClick={() => { record({ k: "release", id: selId }); setRun(releasePet(run, selId)); setSelId(null); }}>✕ Release selected</button></div>}
+                                    {selId && <div style={{ textAlign: "center", marginTop: 6 }}><button type="button" style={btn("var(--red-300)")} onClick={() => { record({ k: "release", id: selId }); setRun(releasePet(run, selId)); setSelId(null); }}>✕ Release selected</button></div>}
                                 </div>
                             )}
                     </div>
@@ -549,7 +549,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                     <p className="hint" style={{ margin: 0 }}>
                         Next: {enemySquadForRound(run).map((e) => e.name).join(" + ")} ({enemySquadForRound(run)[0]?.rarity}).
                         {run.round >= GAUNTLET_SPIKE_ROUND
-                            ? <strong style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#f87171" }}><GameArtIcon kind="warning" size={17} /> Elite round. Enemies are far tougher from here, so tune your squad.</strong>
+                            ? <strong style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--red-300)" }}><GameArtIcon kind="warning" size={17} /> Elite round. Enemies are far tougher from here, so tune your squad.</strong>
                             : run.round === GAUNTLET_SPIKE_ROUND - 1
                                 ? <strong style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#e6c477" }}><GameArtIcon kind="warning" size={17} /> The gauntlet hardens next round ({GAUNTLET_SPIKE_ROUND}). Gear up.</strong>
                                 : null}
@@ -560,12 +560,12 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                     {/* Shop */}
                     <div>
                         <div style={nativePresentationStyle0}>
-                            <h4 style={{ margin: 0, color: "#e2e8f0" }}>Recruit Shop</h4>
-                            <button type="button" style={btn("#38bdf8", run.valor < rerollCost)} disabled={run.valor < rerollCost} onClick={() => { record({ k: "reroll" }); setRun(rerollShop(run)); }}>
+                            <h4 style={{ margin: 0, color: "var(--sj-text-secondary)" }}>Recruit Shop</h4>
+                            <button type="button" style={btn("var(--sj-gold)", run.valor < rerollCost)} disabled={run.valor < rerollCost} onClick={() => { record({ k: "reroll" }); setRun(rerollShop(run)); }}>
                                 <GameArtIcon kind="dice" size={18} /> Reroll ({rerollCost === 0 ? "free" : `${rerollCost}✦`})
                             </button>
                         </div>
-                        <p className="hint" style={{ margin: "0 0 6px" }}>Recruit a pet you already own to <strong style={{ color: "#fcd34d" }}>merge</strong> it. The copy levels up (★) with a stat boost instead of taking a roster slot.</p>
+                        <p className="hint" style={{ margin: "0 0 6px" }}>Recruit a pet you already own to <strong style={{ color: "var(--sj-gold-bright)" }}>merge</strong> it. The copy levels up (★) with a stat boost instead of taking a roster slot.</p>
                         <div style={nativePresentationStyle3}>
                             {run.shop.length === 0
                                 ? <p className="hint">Sold out. Reroll for new recruits.</p>
@@ -579,7 +579,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                     const blocked = run.valor < cost || (rosterFull && !merges);
                                     return (
                                         <PetMiniCard key={`${offer.pet.id}-${i}`} pet={offer.pet} sharedImages={sharedImages} badge={merges ? `★${nextStar}` : undefined} footer={
-                                            <button type="button" style={btn(merges ? "#fcd34d" : "#4ade80", blocked)} disabled={blocked} onClick={() => { record({ k: "buy", i }); setRun(buyOffer(run, i)); }}>
+                                            <button type="button" style={btn(merges ? "var(--sj-gold)" : "var(--green-300)", blocked)} disabled={blocked} onClick={() => { record({ k: "buy", i }); setRun(buyOffer(run, i)); }}>
                                                 {merges ? `Merge ★${nextStar} · ${cost}✦` : rosterFull ? "Roster full" : `Recruit · ${cost}✦`}
                                             </button>
                                         } />
@@ -597,20 +597,20 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         right edge and stayed clickable. ── */}
                     {shopOpen && !fight && (
                     <div onClick={() => setShopOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 1000000, background: "rgba(2,4,10,0.8)", display: "grid", placeItems: "center", padding: 12 }}>
-                        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(840px, 96vw)", maxHeight: "94vh", display: "flex", flexDirection: "column", borderRadius: 14, border: "1px solid #6d28d9", boxShadow: "0 24px 70px rgba(0,0,0,0.7)", overflow: "hidden", backgroundColor: "#0a0914", backgroundImage: gauntletShop ? `linear-gradient(rgba(8,6,16,0.46) 0%, rgba(8,6,16,0.88) 32%, rgba(8,6,16,0.96) 100%), url(${gauntletShop})` : "none", backgroundSize: "cover", backgroundPosition: "center top", backgroundRepeat: "no-repeat" }}>
+                        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(840px, 96vw)", maxHeight: "94vh", display: "flex", flexDirection: "column", borderRadius: 14, border: "1px solid var(--sj-gold)", boxShadow: "0 24px 70px rgba(0,0,0,0.7)", overflow: "hidden", backgroundColor: "#0a0914", backgroundImage: gauntletShop ? `linear-gradient(rgba(8,6,16,0.46) 0%, rgba(8,6,16,0.88) 32%, rgba(8,6,16,0.96) 100%), url(${gauntletShop})` : "none", backgroundSize: "cover", backgroundPosition: "center top", backgroundRepeat: "no-repeat" }}>
                             {/* Title bar (transparent — the panel backdrop shows the shopkeeper) */}
                             <div style={{ position: "relative", padding: "16px 20px 10px", flexShrink: 0 }}>
-                                <button type="button" onClick={() => setShopOpen(false)} aria-label="Close shop" style={{ position: "absolute", top: 8, right: 10, width: 30, height: 30, borderRadius: 8, border: "1px solid #475569", background: "rgba(15,23,42,0.85)", color: "#e2e8f0", fontWeight: 800, fontSize: "0.9rem", cursor: "pointer" }}>✕</button>
-                                <strong style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#fcd34d", font: "800 1.15rem var(--font-display)", textShadow: "0 2px 6px rgba(0,0,0,0.95)" }}><GameArtIcon kind="shop" size={26} /> The Beastmaster's Bazaar</strong>
+                                <button type="button" onClick={() => setShopOpen(false)} aria-label="Close shop" style={{ position: "absolute", top: 8, right: 10, width: 30, height: 30, borderRadius: 8, border: "1px solid var(--sj-border-soft)", background: "var(--sj-surface-low)", color: "var(--sj-text-secondary)", fontWeight: 800, fontSize: "0.9rem", cursor: "pointer" }}>✕</button>
+                                <strong style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "var(--sj-gold-bright)", font: "800 1.15rem var(--font-display)", textShadow: "0 2px 6px rgba(0,0,0,0.95)" }}><GameArtIcon kind="shop" size={26} /> The Beastmaster's Bazaar</strong>
                                 <p className="hint" style={{ margin: "4px 0 8px", fontStyle: "italic", color: "#f1e7c6", maxWidth: 460, textShadow: "0 1px 5px rgba(0,0,0,0.95)" }}>“{NPC_LINES[(run.round - 1) % NPC_LINES.length]}”</p>
-                                <span title="Valor: the run-only shop currency (not your Ryo)" style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(252,211,77,0.5)", color: "#fcd34d", fontWeight: 800 }}>✦ {run.valor} Valor</span>
+                                <span title="Valor: the run-only shop currency (not your Ryo)" style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(252,211,77,0.5)", color: "var(--sj-gold-bright)", fontWeight: 800 }}>✦ {run.valor} Valor</span>
                             </div>
                             {/* Scrollable shop body (transparent so the backdrop shows through) */}
                             <div style={{ padding: "6px 18px 18px", display: "grid", gap: "0.9rem", overflowY: "auto" }}>
 
                     {/* Item shop — Valor consumables that buff the whole run */}
                     <div>
-                        <h4 style={{ margin: "0 0 6px", color: "#e2e8f0" }}>Quartermaster <span className="hint" style={nativePresentationStyle4}>· run-wide upgrades</span></h4>
+                        <h4 style={{ margin: "0 0 6px", color: "var(--sj-text-secondary)" }}>Quartermaster <span className="hint" style={nativePresentationStyle4}>· run-wide upgrades</span></h4>
                         <div style={nativePresentationStyle3}>
                             {GAUNTLET_ITEMS.map((def) => {
                                 const owned = run.itemsBought[def.id] ?? 0;
@@ -620,13 +620,13 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                 const blocked = maxed || atFullHearts || run.valor < cost;
                                 const label = maxed ? "Maxed" : atFullHearts ? "Full HP" : `Buy · ${cost}✦`;
                                 return (
-                                    <div key={def.id} style={{ border: "1px solid #334155", borderRadius: 10, background: "rgba(15,23,42,0.6)", padding: "8px 10px", width: 150 }}>
+                                    <div key={def.id} style={{ border: "1px solid var(--sj-border-soft)", borderRadius: 10, background: "var(--sj-surface-low)", padding: "8px 10px", width: 150 }}>
                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                            <strong style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "0.84rem", color: "#e2e8f0" }}><GameArtIcon kind={ITEM_ART[def.id] ?? "reward"} size={18} /> {def.name}</strong>
-                                            {def.max > 1 && <span style={{ fontSize: "0.64rem", color: "#64748b" }}>{owned}/{def.max}</span>}
+                                            <strong style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "0.84rem", color: "var(--sj-text-secondary)" }}><GameArtIcon kind={ITEM_ART[def.id] ?? "reward"} size={18} /> {def.name}</strong>
+                                            {def.max > 1 && <span style={{ fontSize: "0.64rem", color: "var(--sj-text-secondary)" }}>{owned}/{def.max}</span>}
                                         </div>
                                         <p className="hint" style={nativePresentationStyle5}>{def.blurb}</p>
-                                        <button type="button" style={btn("#f59e0b", blocked)} disabled={blocked} onClick={() => { record({ k: "item", id: def.id }); setRun(buyItem(run, def.id)); }}>{label}</button>
+                                        <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => { record({ k: "item", id: def.id }); setRun(buyItem(run, def.id)); }}>{label}</button>
                                     </div>
                                 );
                             })}
@@ -635,11 +635,11 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
 
                     {/* Relics — permanent run-long boons, bought with Valor (rolled shelf + owned strip) */}
                     <div>
-                        <h4 style={{ margin: "0 0 6px", color: "#e2e8f0" }}>Relics <span className="hint" style={nativePresentationStyle4}>· permanent run-long boons · a fresh selection from {GAUNTLET_RELICS.length} relics rotates in each round (reroll for more)</span></h4>
+                        <h4 style={{ margin: "0 0 6px", color: "var(--sj-text-secondary)" }}>Relics <span className="hint" style={nativePresentationStyle4}>· permanent run-long boons · a fresh selection from {GAUNTLET_RELICS.length} relics rotates in each round (reroll for more)</span></h4>
                         {run.relics.length > 0 && (
                             <div style={nativePresentationStyle1}>
                                 {run.relics.map((id) => { const d = relicDef(id); const art = relicArt(id); return (
-                                    <span key={id} title={d.blurb} style={{ display: "inline-flex", gap: 5, alignItems: "center", padding: "3px 9px", borderRadius: 999, background: "rgba(168,85,247,0.16)", border: "1px solid #a855f7", color: "#d8b4fe", fontWeight: 700, fontSize: "0.74rem" }}>
+                                    <span key={id} title={d.blurb} style={{ display: "inline-flex", gap: 5, alignItems: "center", padding: "3px 9px", borderRadius: 999, background: "rgba(168,85,247,0.16)", border: "1px solid var(--sj-gold)", color: "var(--sj-gold-bright)", fontWeight: 700, fontSize: "0.74rem" }}>
                                         {art ? <img src={art} alt="" style={{ width: 16, height: 16, objectFit: "contain" }} /> : <GameArtIcon kind={relicFallback(id)} size={16} />}{d.name}
                                     </span>
                                 ); })}
@@ -649,13 +649,13 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                             {run.relicShop.length === 0
                                 ? <p className="hint">No relics on offer. Reroll for new ones.</p>
                                 : run.relicShop.map((id) => { const d = relicDef(id); const blocked = run.valor < d.cost; const art = relicArt(id); return (
-                                    <div key={id} style={{ border: "1px solid #6d28d9", borderRadius: 10, background: "rgba(30,18,52,0.6)", padding: "8px 10px", width: 170 }}>
-                                        <strong style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.84rem", color: "#e9d5ff" }}>
+                                    <div key={id} style={{ border: "1px solid var(--sj-gold)", borderRadius: 10, background: "rgba(30,18,52,0.6)", padding: "8px 10px", width: 170 }}>
+                                        <strong style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.84rem", color: "var(--sj-gold-bright)" }}>
                                             {art ? <img src={art} alt="" style={{ width: 28, height: 28, objectFit: "contain", filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.5))" }} /> : <GameArtIcon kind={relicFallback(id)} size={28} />}
                                             {d.name}
                                         </strong>
                                         <p className="hint" style={nativePresentationStyle5}>{d.blurb}</p>
-                                        <button type="button" style={btn("#a855f7", blocked)} disabled={blocked} onClick={() => { record({ k: "relic", id }); setRun(buyRelic(run, id)); }}>Buy · {d.cost}✦</button>
+                                        <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => { record({ k: "relic", id }); setRun(buyRelic(run, id)); }}>Buy · {d.cost}✦</button>
                                     </div>
                                 ); })}
                         </div>
@@ -666,7 +666,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         once per day each (so Valor can't mint unlimited currency). */}
                     {premiumUnlocked(run) && (
                         <div>
-                            <h4 style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 0 6px", color: "#fcd34d" }}><GameArtIcon kind="crown" size={22} /> Rare Goods <span className="hint" style={nativePresentationStyle4}>· cleared round 9! · banked to your account at run end (once per day each)</span></h4>
+                            <h4 style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 0 6px", color: "var(--sj-gold-bright)" }}><GameArtIcon kind="crown" size={22} /> Rare Goods <span className="hint" style={nativePresentationStyle4}>· cleared round 9! · banked to your account at run end (once per day each)</span></h4>
                             <div style={nativePresentationStyle3}>
                                 {[
                                     { kind: "fateShard" as const, name: "Fate Shard", cost: GAUNTLET_SHARD_COST, bought: run.boughtFateShard },
@@ -674,10 +674,10 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                 ].map((p) => {
                                     const blocked = p.bought || run.valor < p.cost;
                                     return (
-                                        <div key={p.kind} style={{ border: "1px solid #b45309", borderRadius: 10, background: "rgba(67,40,8,0.5)", padding: "8px 10px", width: 162 }}>
-                                            <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.84rem", color: "#fde68a" }}><GameArtIcon kind={p.kind} size={25} /> {p.name}</strong>
+                                        <div key={p.kind} style={{ border: "1px solid var(--sj-gold)", borderRadius: 10, background: "rgba(67,40,8,0.5)", padding: "8px 10px", width: 162 }}>
+                                            <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.84rem", color: "var(--sj-gold-bright)" }}><GameArtIcon kind={p.kind} size={25} /> {p.name}</strong>
                                             <p className="hint" style={nativePresentationStyle5}>Bank 1 {p.name} to your account when the run ends.</p>
-                                            <button type="button" style={btn("#f59e0b", blocked)} disabled={blocked} onClick={() => { record({ k: "premium", kind: p.kind }); setRun(buyPremium(run, p.kind)); }}>{p.bought ? "Queued ✓" : `Buy · ${p.cost}✦`}</button>
+                                            <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => { record({ k: "premium", kind: p.kind }); setRun(buyPremium(run, p.kind)); }}>{p.bought ? "Queued ✓" : `Buy · ${p.cost}✦`}</button>
                                         </div>
                                     );
                                 })}
@@ -685,7 +685,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         </div>
                     )}
 
-                                <div style={{ textAlign: "center", marginTop: 4 }}><button type="button" style={{ ...btn("#475569"), padding: "7px 18px" }} onClick={() => setShopOpen(false)}>Done shopping →</button></div>
+                                <div style={{ textAlign: "center", marginTop: 4 }}><button type="button" style={{ ...btn("var(--sj-text-secondary)"), padding: "7px 18px" }} onClick={() => setShopOpen(false)}>Done shopping →</button></div>
                             </div>
                         </div>
                     </div>

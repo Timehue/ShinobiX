@@ -9,6 +9,8 @@ import type { DuelActorSnap, DuelEvent, DuelProjSnap, DuelResult } from "./pet-d
 import type { RiteClash } from "./pet-warfront-rite";
 
 export const RITE_TEAM_COLOR = { player: "#4cc9f0", enemy: "#ff5470" } as const;
+// Health rails share a quieter palette. Scene lighting and techniques retain their team colors.
+export const RITE_HEALTH_COLOR = { player: "#80b4bf", enemy: "#dc806b" } as const;
 export const RITE_REVEAL_FIGHTER_COUNT = 8;
 /** Leave traversable ground visible between silhouettes, including long tails. */
 export const RITE_ACTOR_SCALE = 0.75;

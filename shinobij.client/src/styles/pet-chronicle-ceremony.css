@@ -22,7 +22,7 @@
     right: -14px;
     bottom: -30px;
     color: rgba(240, 196, 99, .07);
-    font: 900 8rem/1 Georgia, serif;
+    font: 900 8rem/1 var(--font-display);
     transform: rotate(-8deg);
     pointer-events: none;
 }
@@ -67,7 +67,7 @@
 .pet-chronicle-ceremony h3 {
     margin: 0 0 7px;
     color: #fff4cf;
-    font-family: Georgia, serif;
+    font-family: var(--font-display);
     font-size: 1.08rem;
 }
 
@@ -91,13 +91,13 @@
     border-radius: 9px;
     padding: 8px 13px;
     background: rgba(30, 41, 59, .86);
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font-weight: 800;
 }
 
 .pet-chronicle-ceremony__actions button.primary {
     border-color: #e7c46b;
-    background: linear-gradient(135deg, #8d6421, #c79b42);
+    background: var(--sj-gold);
     color: #100b04;
 }
 

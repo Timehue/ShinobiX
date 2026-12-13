@@ -33,8 +33,7 @@
     border: 1px solid var(--inventory-line) !important;
     border-radius: 8px !important;
     background:
-        linear-gradient(145deg, rgba(255, 255, 255, 0.025), transparent 42%),
-        linear-gradient(180deg, var(--inventory-panel-high), var(--inventory-panel)) !important;
+        var(--sj-surface-high) !important;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.035),
         0 14px 34px rgba(0, 0, 0, 0.28) !important;
@@ -43,9 +42,7 @@
 .inventory-page .inventory-equipped-panel {
     border-right: 1px solid var(--inventory-line) !important;
     background:
-        radial-gradient(ellipse at 50% 42%, rgba(116, 173, 189, 0.095), transparent 48%),
-        linear-gradient(145deg, rgba(255, 255, 255, 0.025), transparent 42%),
-        linear-gradient(180deg, var(--inventory-panel-high), var(--inventory-panel)) !important;
+        var(--sj-surface-high) !important;
 }
 
 .inventory-equipped-heading,
@@ -111,12 +108,8 @@
     min-width: 48px;
     padding: 7px 9px;
     border: 1px solid rgba(116, 173, 189, 0.3);
-    border-radius: 6px;
-    color: #d9eef4;
-    background: rgba(116, 173, 189, 0.08);
     font: 800 0.95rem/1 var(--font-display);
     font-variant-numeric: tabular-nums;
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.035);
 }
 
 .inventory-panel-count small {
@@ -141,14 +134,12 @@
         radial-gradient(ellipse at center, rgba(116, 173, 189, 0.07), transparent 70%) !important;
     border: 1px solid rgba(116, 173, 189, 0.08);
     border-radius: 999px 999px 70px 70px !important;
-    box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.28);
 }
 
 .inventory-page :where(.silhouette-head, .silhouette-body, .silhouette-arm, .silhouette-leg) {
-    background: #060b13 !important;
+    background: var(--sj-void) !important;
     box-shadow:
-        inset 0 0 28px rgba(35, 51, 69, 0.72),
-        0 0 0 1px rgba(116, 173, 189, 0.05) !important;
+        none !important;
 }
 
 .inventory-page .character-equip-slot {
@@ -160,10 +151,8 @@
     border-radius: 7px !important;
     color: #8c99aa !important;
     background:
-        linear-gradient(145deg, rgba(116, 173, 189, 0.08), transparent 62%),
-        rgba(8, 13, 22, 0.86) !important;
+        var(--sj-surface-high) !important;
     box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.02),
         0 7px 16px rgba(0, 0, 0, 0.24) !important;
 }
 
@@ -186,8 +175,7 @@
     .inventory-page .character-equip-slot:hover {
         border-color: var(--inventory-cyan) !important;
         box-shadow:
-            inset 0 0 0 1px rgba(116, 173, 189, 0.14),
-            0 0 18px rgba(116, 173, 189, 0.2) !important;
+            none !important;
     }
 }
 
@@ -204,7 +192,7 @@
     border-radius: 4px;
     object-fit: contain !important;
     padding: 4px !important;
-    background: radial-gradient(circle at center, rgba(116, 173, 189, 0.11), rgba(4, 8, 14, 0.72) 72%) !important;
+    background: var(--sj-surface-high) !important;
 }
 
 .inventory-page .slot-keystone,
@@ -338,8 +326,7 @@
     border-color: rgba(116, 173, 189, 0.22) !important;
     border-radius: 6px !important;
     background:
-        linear-gradient(90deg, rgba(116, 173, 189, 0.035), transparent 38%),
-        rgba(3, 7, 13, 0.6) !important;
+        var(--sj-surface) !important;
 }
 
 /* Item grid and cards */
@@ -366,14 +353,11 @@
     border-radius: 8px !important;
     color: #e9edf3 !important;
     background:
-        linear-gradient(150deg, color-mix(in srgb, var(--item-rarity) 7%, transparent), transparent 38%),
-        linear-gradient(180deg, rgba(15, 22, 33, 0.98), rgba(7, 12, 20, 0.99)) !important;
+        var(--sj-surface) !important;
     text-align: left;
     cursor: pointer;
     box-shadow:
-        inset 0 2px 0 color-mix(in srgb, var(--item-rarity) 78%, transparent),
-        inset 0 0 24px rgba(0, 0, 0, 0.2),
-        0 8px 18px rgba(0, 0, 0, 0.24) !important;
+        inset 0 2px 0 color-mix(in srgb, var(--item-rarity) 78%, transparent), 0 8px 18px rgba(0, 0, 0, 0.24) !important;
     transform: translateY(0);
     transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease !important;
 }
@@ -390,12 +374,9 @@
         z-index: 1;
         border-color: color-mix(in srgb, var(--item-rarity) 78%, #d7e5ea) !important;
         background:
-            linear-gradient(150deg, color-mix(in srgb, var(--item-rarity) 11%, transparent), transparent 42%),
-            linear-gradient(180deg, rgba(18, 27, 40, 0.99), rgba(8, 14, 23, 0.99)) !important;
+            var(--sj-surface-high) !important;
         box-shadow:
-            inset 0 2px 0 var(--item-rarity),
-            0 0 0 1px color-mix(in srgb, var(--item-rarity) 18%, transparent),
-            0 14px 28px rgba(0, 0, 0, 0.38) !important;
+            inset 0 2px 0 var(--item-rarity), 0 14px 28px rgba(0, 0, 0, 0.38) !important;
         filter: none !important;
         transform: translateY(-3px) !important;
     }
@@ -420,10 +401,8 @@
     border: 1px solid color-mix(in srgb, var(--item-rarity) 24%, #26313e) !important;
     border-radius: 6px !important;
     background:
-        radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--item-rarity) 10%, transparent), transparent 54%),
-        linear-gradient(145deg, #0c1420, #050910) !important;
+        var(--sj-surface) !important;
     box-shadow:
-        inset 0 0 26px rgba(0, 0, 0, 0.42),
         0 1px 0 rgba(255, 255, 255, 0.025) !important;
 }
 
@@ -433,8 +412,7 @@
     inset: 0;
     pointer-events: none;
     background:
-        linear-gradient(115deg, rgba(255, 255, 255, 0.055), transparent 28%),
-        linear-gradient(0deg, rgba(2, 5, 9, 0.2), transparent 34%);
+        transparent;
 }
 
 .inventory-page .backpack-item-art img {
@@ -474,7 +452,6 @@
     letter-spacing: 0.11em !important;
     text-transform: uppercase;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
-    backdrop-filter: blur(5px);
 }
 
 .inventory-page .backpack-item .backpack-item-art > .backpack-item-rarity {
@@ -664,6 +641,7 @@
         height: 96px !important;
         min-height: 0 !important;
         aspect-ratio: auto;
+        grid-template-rows: minmax(0, 1fr);
     }
 
     .inventory-page .inventory-backpack-panel .backpack-item-copy,

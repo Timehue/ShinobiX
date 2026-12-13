@@ -91,7 +91,7 @@ test('landing and creator journey render without runtime, image, or responsive f
     await expectLoadedVisibleImages(page);
 
     await startCreateButton(page).click();
-    await expect(page.getByRole('heading', { name: 'Begin as a Shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
     const creatorProgress = page.getByRole('list', { name: 'Character creation progress' });
     await expect(creatorProgress.locator('[aria-current="step"]')).toHaveText('Gate');
     const chooseVillage = page.getByRole('button', { name: 'Choose village' });
@@ -109,7 +109,7 @@ test('landing and creator journey render without runtime, image, or responsive f
     await page.locator('.cc-bloodline-card').first().click();
     await page.getByRole('button', { name: 'Choose avatar' }).click();
     await page.locator('.cc-avatar-card').first().click();
-    await page.getByRole('button', { name: 'Preview Shinobi' }).click();
+    await page.getByRole('button', { name: 'Preview shinobi' }).click();
     await page.getByRole('button', { name: 'Name and password' }).click();
     await expect(page.getByLabel('Name')).toBeVisible();
     await expect(page.locator('#cc-password')).toBeVisible();
@@ -194,7 +194,7 @@ for (const viewport of [{ width: 842, height: 641 }, { width: 844, height: 390 }
         expect(placement.actionBottom).toBeLessThanOrEqual(placement.noticeTop + 1);
         expect(placement.hitTarget).toBe(true);
         await enterWorld.click();
-        await expect(page.getByRole('heading', { name: 'Begin as a Shinobi' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
     });
 
     test(`creator next step stays reachable in a short window at ${viewport.width}x${viewport.height}`, async ({ page }) => {
@@ -218,7 +218,7 @@ for (const viewport of [{ width: 842, height: 641 }, { width: 844, height: 390 }
         expect(placement.top).toBeGreaterThan(0);
         expect(placement.hitTarget).toBe(true);
         await nextStep.click();
-        await expect(page.getByRole('heading', { name: 'Your First Jutsu Kit' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Your first jutsu kit' })).toBeVisible();
     });
 
     test(`account fields and submit action stay clear at ${viewport.width}x${viewport.height}`, async ({ page }) => {
@@ -274,7 +274,7 @@ test('landing and creator have no serious WCAG A/AA axe violations', async ({ pa
     expect(landing.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
 
     await startCreateButton(page).click();
-    await expect(page.getByRole('heading', { name: 'Begin as a Shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
     const creator = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
@@ -297,7 +297,7 @@ test('the sign-in gate is reachable, complete, and accessible', async ({ page })
     });
     await page.goto('/', { waitUntil: 'networkidle' });
     await openLandingLogin(page);
-    await expect(page.getByRole('heading', { name: 'Enter the Village' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Enter the village' })).toBeVisible();
 
     // Every door the capability probe reported is present and pressable.
     await expect(page.getByRole('button', { name: 'Continue as kaze' })).toBeVisible();
@@ -346,7 +346,7 @@ test('a first-time Google user lands in the creator and registers without a pass
 
     // The ticket is credential-shaped and must not survive in the address bar.
     await expect.poll(() => new URL(page.url()).search).toBe('');
-    await expect(page.getByRole('heading', { name: 'Begin as a Shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Choose village', exact: true }).click();
     await page.locator('.cc-village-card').first().click();

@@ -233,7 +233,7 @@ export function DailyBriefingModal({
                                                 {claiming ? "Claiming…" : <><GameArtIcon kind="ryo" size={17} /> Claim +{previewRyo.toLocaleString()} ryo</>}
                                             </button>
                                             {claimFailed && !claiming && (
-                                                <span className="db-reward-sub" role="status" style={{ flexBasis: "100%", color: "#fca5a5" }}>
+                                                <span className="db-reward-sub" role="status" style={{ flexBasis: "100%", color: "var(--red-300)" }}>
                                                     The reward could not be collected just now. Nothing was lost, and you can try again in a moment.
                                                 </span>
                                             )}
@@ -342,10 +342,10 @@ export function DailyBriefingModal({
                             {legacyAvailable && rumor && (
                                 <section className="db-section">
                                     <h3>A whisper on the wind</h3>
-                                    <p style={{ margin: 0, fontSize: ".84rem", color: "#c4b5fd", fontStyle: "italic", lineHeight: 1.5 }}>
+                                    <p style={{ margin: 0, fontSize: ".84rem", color: "var(--sj-gold-bright)", fontStyle: "italic", lineHeight: 1.5 }}>
                                         “{rumor.text}”
                                     </p>
-                                    <p style={{ margin: "5px 0 0", fontSize: ".72rem", color: "#6b7280" }}>
+                                    <p style={{ margin: "5px 0 0", fontSize: ".72rem", color: "var(--sj-text-secondary)" }}>
                                         Reach level 50 and one of these paths may open to you.
                                     </p>
                                 </section>

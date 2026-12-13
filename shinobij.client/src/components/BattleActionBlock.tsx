@@ -7,8 +7,10 @@
  * (groupBattleLogActions) for turning raw server lines into these.
  */
 import { memo } from "react";
+import { GameArtIcon } from "./GameArtIcon";
 import { BattleLogLine } from "./BattleLogLine";
 import {
+    battleLogText,
     classifyBattleLogLine,
     interpolateFlavor,
     tokenizeBattleLogLine,
@@ -25,15 +27,19 @@ export const BattleActionBlock = memo(function BattleActionBlock({
     oppName: string;
 }) {
     const { role, actor, actionNumber, headline, effectLines } = action;
-    const head = interpolateFlavor(headline, selfName, oppName).trim();
-    const headCategory = classifyBattleLogLine(head);
+    const rawHead = interpolateFlavor(headline, selfName, oppName).trim();
+    const headCategory = classifyBattleLogLine(rawHead);
+    const head = battleLogText(rawHead);
     const headClassName = headCategory === "effect"
         ? "bl-head-text"
         : `bl-head-text battle-log-${headCategory}`;
     // Ownerless narration (round end, "X wins!", "X ends their turn.", movement)
     // has no cast — render it as a slim line colored by side, not a chip'd block.
     if (!actor) {
-        return head ? <p className={`timeline-entry-head timeline-${role}`}>{head}</p> : null;
+        return head ? <p className={`timeline-entry-head timeline-${role}`}>
+            {rawHead.startsWith("\u2694") && <GameArtIcon kind="attack" size={15} />}
+            {head}
+        </p> : null;
     }
     return (
         <div className={`timeline-entry timeline-${role}`}>

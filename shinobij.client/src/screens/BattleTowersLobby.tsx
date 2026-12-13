@@ -82,9 +82,9 @@ const OBJECTIVE_LABEL: Record<string, string> = {
 const BIOME: Record<string, { color: string; icon: GameArtIconKind }> = {
     forest: { color: "var(--green-400)", icon: "biomeForest" },
     snow: { color: "var(--blue-300)", icon: "biomeSnow" },
-    volcano: { color: "#fb7185", icon: "biomeVolcano" },
+    volcano: { color: "var(--red-300)", icon: "biomeVolcano" },
     central: { color: "var(--slate-300)", icon: "biomeCentral" },
-    shadow: { color: "#a78bfa", icon: "biomeShadow" },
+    shadow: { color: "var(--sj-gold-bright)", icon: "biomeShadow" },
 };
 const SPIRE_BLESSING_ART: Record<string, GameArtIconKind> = {
     vigor: "vitality", falter: "guard", trial: "training", waning: "biomeShadow", tailwind: "elementWind",
@@ -399,7 +399,7 @@ export function BattleTowersLobby({
                     style={{
                         display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%",
                         padding: "0.85rem", marginBottom: 14, borderRadius: 12, fontWeight: 800, fontSize: "0.98rem",
-                        cursor: "pointer", color: "#dbeafe", background: "linear-gradient(180deg,#1e3a8a,#172554)",
+                        cursor: "pointer", color: "var(--sj-gold-bright)", background: "var(--sj-surface-high)",
                         border: "1px solid var(--blue-400)", boxShadow: "0 0 18px rgba(96,165,250,0.45)",
                     }}>
                     You've been called to a squad run: Floor {pendingRun.session.floor} · Join now
@@ -417,8 +417,8 @@ export function BattleTowersLobby({
             {/* Stat chips */}
             <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
                 <Stat label="Deepest floor" value={String(bestFloor)} color="var(--gold)" />
-                <Stat label="Tower rating" value={rating.toLocaleString()} color="#a78bfa" />
-                <Stat label="Floors cleared" value={`${clearedCatalogFloorCount}/${orderedFloors.length || "—"}`} color="var(--green-400)" />
+                <Stat label="Tower rating" value={rating.toLocaleString()} color="#d0b17b" />
+                <Stat label="Floors cleared" value={`${clearedCatalogFloorCount}/${orderedFloors.length || "—"}`} color="#f4efe4" />
             </div>
 
             {/* The solo Endless Tower lives here, beside the squad climbs (owner ruling 2026-12-04). */}
@@ -638,8 +638,8 @@ export function BattleTowersLobby({
                 <button
                     style={{
                         flex: "1 1 240px", padding: "0.85rem 1rem", borderRadius: 10, fontWeight: 800, fontSize: "1rem",
-                        cursor: selected != null ? "pointer" : "not-allowed", color: "#dcfce7",
-                        background: "linear-gradient(180deg,#16803a,#0c5226)", border: "1px solid var(--green-400)",
+                        cursor: selected != null ? "pointer" : "not-allowed", color: "var(--green-300)",
+                        background: "var(--sj-surface-high)", border: "1px solid var(--green-400)",
                         boxShadow: "0 4px 16px rgba(34,197,94,0.3)", opacity: selected == null || loading ? 0.5 : 1,
                     }}
                     onClick={enterSoloFloor}
@@ -696,7 +696,7 @@ function SpireLadder({
                         <span className="spire-head-dot">·</span>
                         <span>this week</span> <b style={{ color: "#f4c48a" }}>{weeklyBest}</b>
                         {myRank && <><span className="spire-head-dot">·</span><span>rank</span> <b style={{ color: "var(--gold)" }}>#{myRank.rank}</b></>}
-                        {isAdmin && <><span className="spire-head-dot">·</span><b style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#5eead4" }} title="Admin: every floor unlocked for testing (you don't need to win — enter to view)"><GameArtIcon kind="key" size={15} /> all floors</b></>}
+                        {isAdmin && <><span className="spire-head-dot">·</span><b style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--sj-gold-bright)" }} title="Admin: every floor unlocked for testing (you don't need to win — enter to view)"><GameArtIcon kind="key" size={15} /> all floors</b></>}
                     </span>
                 </div>
             </div>
@@ -837,7 +837,7 @@ function SpireLadder({
 
 function Stat({ label, value, color }: { label: string; value: string; color: string }) {
     return (
-        <div style={{ flex: "1 1 140px", padding: "0.7rem 0.9rem", borderRadius: 10, background: "linear-gradient(180deg,#0e1626,#0a111f)", border: "1px solid #293548" }}>
+        <div style={{ flex: "1 1 140px", padding: "0.7rem 0.9rem", background: "#211e1b", border: "1px solid #584932" }}>
             <div style={{ color: "var(--text-dim)", fontSize: "0.78rem" }}>{label}</div>
             <div style={{ fontSize: "1.5rem", fontWeight: 800, color }}>{value}</div>
         </div>

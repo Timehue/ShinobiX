@@ -5,6 +5,11 @@
 
 const ASSET_CACHE = 'sj-hashed-assets-v1';
 const IMAGE_CACHE = 'sj-game-images-v1';
+// A separate revision for fixed-name illustrations. Saved equipment, rewards
+// and narrative data all use canonical paths. Refresh the HTTP cache on the
+// first miss after a repaint, including art loaded indirectly by the renderer.
+const PRINT_CACHE = 'sj-print-art-20261212-v3';
+const PRINT_ART_RE = /^\/(?:(?:portraits|badges|items|combat-actors\/(?:beasts|named|narrative|forms|spirits|relic|cinderhold)|clan-boss|world-boss)\/.+\.webp|npc-portraits\/.+\.avif)$/;
 const MODEL_CACHE = 'sj-3d-models-v1';
 const SHELL_CACHE = 'sj-app-shell-v1';
 const OFFLINE_URL = '/offline.html';
@@ -59,7 +64,7 @@ self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
         try {
             const names = await caches.keys();
-            const current = new Set([ASSET_CACHE, IMAGE_CACHE, MODEL_CACHE, SHELL_CACHE]);
+            const current = new Set([ASSET_CACHE, IMAGE_CACHE, PRINT_CACHE, MODEL_CACHE, SHELL_CACHE]);
             await Promise.all(names.filter((name) => name.startsWith('sj-') && !current.has(name)).map((name) => caches.delete(name)));
         } catch { /* Unavailable browser storage must not prevent activation. */ }
         await self.clients.claim();
@@ -182,7 +187,8 @@ self.addEventListener('fetch', (event) => {
     // Paint last-known-good art immediately, then refresh it in the background.
     if (request.destination !== 'image') return;
     event.respondWith((async () => {
-        const cache = await openCache(IMAGE_CACHE);
+        const print = PRINT_ART_RE.test(url.pathname);
+        const cache = await openCache(print ? PRINT_CACHE : IMAGE_CACHE);
         const cacheKey = withoutRetryParam(url.href);
         const cached = await matchCache(cache, cacheKey);
         if (cached) {
@@ -191,7 +197,7 @@ self.addEventListener('fetch', (event) => {
             }
             return cached;
         }
-        const response = await fetch(request);
+        const response = print ? await fetch(request, { cache: "reload" }) : await fetch(request);
         if (cache && isCacheableImageResponse(response)) {
             const copy = response.clone();
             event.waitUntil(cache.put(cacheKey, copy).then(() => trimCache(cache, MAX_IMAGE_ENTRIES)).catch(() => undefined));

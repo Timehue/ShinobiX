@@ -1,3 +1,4 @@
+import { GameArtIcon } from "./GameArtIcon";
 import React from "react";
 import { isImageAvatar } from "../lib/avatar";
 import { artBackdropStyle } from "../lib/card-art-backdrop";
@@ -200,11 +201,10 @@ export function CombatSideHud({
             <div className="combat-avatar art-backdrop" style={artBackdropStyle(isImageAvatar(avatar) ? avatar : undefined)}>
                 {isImageAvatar(avatar) ? (
                     <>
-                        <span className="combat-avatar-fallback" aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>
                         <img src={avatar} alt={name} fetchPriority="high" />
                     </>
                 ) : (
-                    avatar
+                    <GameArtIcon kind="roleDefender" size={32} />
                 )}
             </div>
 

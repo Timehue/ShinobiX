@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 /* eslint-disable react-hooks/purity */
 import { useState } from "react";
 import { GiCrossedSwords, GiCrownedSkull, GiHealthIncrease, GiPawPrint, GiShield, GiSpiralThrust } from "../components/icons/LightweightGameIcons";
@@ -47,7 +48,7 @@ export function StoryArchiveHall({
             <BackToVillageButton onClick={() => setScreen("village")} />
             <header className="story-hall-heading">
                 <p className="act-label">VILLAGE MEMORY · LIVING RECORD</p>
-                <h1>Story Hall</h1>
+                <h1><GameLettering text="Story Hall" /></h1>
                 <p>Revisit the road you chose, then see the deeds your world has preserved around it.</p>
             </header>
             <nav className="story-hall-tabs" aria-label="Story Hall sections">

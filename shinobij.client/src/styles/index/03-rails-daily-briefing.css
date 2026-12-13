@@ -4,7 +4,7 @@
     padding: 6px;
     border-radius: 10px;
     border: 1px solid rgba(148, 163, 184, 0.25);
-    background: linear-gradient(180deg, rgba(2, 6, 23, 0.74), rgba(2, 6, 23, 0.55));
+    background: var(--sj-surface);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
@@ -36,7 +36,7 @@
     font-size: 0.8rem;
     font-weight: 600;
     line-height: 1.15;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     cursor: pointer;
     transition: filter 0.12s ease, transform 0.08s ease;
 }
@@ -58,10 +58,10 @@
     white-space: nowrap;
 }
 
-.notif-chip.tone-danger { background: linear-gradient(180deg, rgba(220, 38, 38, 0.92), rgba(153, 27, 27, 0.92)); border-color: rgba(248, 113, 113, 0.6); }
-.notif-chip.tone-war    { background: linear-gradient(180deg, rgba(190, 18, 60, 0.92), rgba(136, 19, 55, 0.92)); border-color: rgba(251, 113, 133, 0.55); }
-.notif-chip.tone-event  { background: linear-gradient(180deg, rgba(217, 119, 6, 0.92), rgba(146, 64, 14, 0.92)); border-color: rgba(230, 196, 119, 0.55); }
-.notif-chip.tone-info   { background: linear-gradient(180deg, rgba(30, 64, 175, 0.92), rgba(30, 58, 138, 0.92)); border-color: rgba(96, 165, 250, 0.55); }
+.notif-chip.tone-danger { background: var(--sj-surface); border-color: rgba(248, 113, 113, 0.6); }
+.notif-chip.tone-war    { background: var(--sj-surface); border-color: rgba(251, 113, 133, 0.55); }
+.notif-chip.tone-event  { background: var(--sj-surface); border-color: rgba(230, 196, 119, 0.55); }
+.notif-chip.tone-info   { background: var(--sj-surface); border-color: rgba(96, 165, 250, 0.55); }
 
 /* Collapsed right rail (74px): icon-only, centred chips. */
 .notif-bar.compact { padding: 4px; }
@@ -138,13 +138,13 @@
     overflow: hidden;
     border-radius: var(--r-md);
     border: 1px solid rgba(230, 196, 119, 0.35);
-    color: #e5e7eb;
+    color: var(--sj-text-secondary);
     /* The atmospheric, TEXTLESS background art is set inline on the element
        (an imported, Vite-hashed asset) layered under a vertical scrim that is
        light at the top (header — art shows through) and heavy lower down so the
        translucent content panels stay readable. The solid base colour shows if
        the image is ever missing. */
-    background-color: #0b1120;
+    background-color: var(--sj-surface);
     background-size: cover;
     background-position: center top;
     background-repeat: no-repeat;
@@ -182,7 +182,7 @@
     border-radius: 8px;
     border: 1px solid rgba(148, 163, 184, 0.4);
     background: rgba(2, 6, 15, 0.5);
-    color: #e5e7eb;
+    color: var(--sj-text-secondary);
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
@@ -218,24 +218,23 @@
     padding: 12px 14px;
     border-radius: var(--r-sm);
     border: 1px solid rgba(230, 196, 119, 0.45);
-    background: linear-gradient(135deg, rgba(120, 53, 15, 0.6), rgba(2, 6, 15, 0.55));
+    background: var(--sj-surface);
 }
 /* Tall enough for the Claim button, so swapping it for the "collected" line
    (or the ryo/shards result) does not resize the briefing under the player. */
 .db-reward-main { display: flex; align-items: baseline; align-content: center; gap: 10px; flex-wrap: wrap; min-height: 42px; }
-.db-reward-amt { font-size: 1.15rem; font-weight: 800; color: var(--gold-400); text-shadow: 0 1px 4px #000; }
+.db-reward-amt { font-size: 1.15rem; font-weight: 800; color: var(--gold-400); }
 .db-reward-shards { font-size: 0.95rem; font-weight: 800; color: color-mix(in srgb, var(--rarity-epic) 62%, var(--sj-text-primary)); }
 .db-reward-sub { font-size: 0.82rem; color: var(--slate-200); }
 .db-claim-btn {
     padding: 9px 18px;
     border-radius: var(--r-xs);
     border: 1px solid var(--sj-gold-bright);
-    background: linear-gradient(180deg, var(--sj-gold-bright), var(--sj-gold));
+    background: var(--sj-gold);
     color: var(--sj-void);
     font-size: 1rem;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--sj-gold-bright) 55%, transparent);
     transition: filter 0.12s ease, transform 0.08s ease;
 }
 @media (hover: hover) {
@@ -244,7 +243,7 @@
 .db-claim-btn:active { transform: translateY(1px); }
 .db-claim-btn:disabled { filter: grayscale(0.3) brightness(0.9); cursor: default; box-shadow: none; }
 .db-streak { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
-.db-streak-flame { font-size: 0.95rem; font-weight: 800; color: #fb923c; }
+.db-streak-flame { font-size: 0.95rem; font-weight: 800; color: #df9782; }
 .db-streak-next { font-size: 0.72rem; color: var(--slate-300); }
 
 /* Sections */
@@ -273,7 +272,7 @@
     border-radius: var(--r-sm);
     border: 1px solid rgba(148, 163, 184, 0.2);
     background: rgba(2, 6, 15, 0.5);
-    color: #e5e7eb;
+    color: var(--sj-text-secondary);
     cursor: pointer;
 }
 @media (hover: hover) {
@@ -285,21 +284,21 @@
 .db-war-vs { flex: 1 1 150px; min-width: 0; font-size: 0.85rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .db-war-vs em { color: var(--text-dim); font-style: normal; padding: 0 3px; }
 .db-war-note { flex: 1 1 220px; min-width: 0; font-size: 0.72rem; line-height: 1.28; color: var(--text-dim); text-align: right; overflow-wrap: anywhere; white-space: normal; }
-.db-empty { margin: 0; font-size: 0.84rem; color: var(--text-dim); font-style: italic; }
+.db-empty { margin: 0; font-size: 0.84rem; color: #f4efe4; font-style: italic; }
 
 /* Footer — pinned by the card's flex column, no longer `position: sticky`
    inside a scrolling card (which let it ride over the last section). */
 .daily-briefing-footer {
     flex: 0 0 auto;
     padding: 12px 16px 16px;
-    background: linear-gradient(180deg, rgba(11, 17, 32, 0), rgba(11, 17, 32, 0.94) 28%, rgba(11, 17, 32, 0.98));
+    background: var(--sj-surface);
 }
 .db-dismiss {
     width: 100%;
     padding: 11px;
     border-radius: var(--r-sm);
     border: 1px solid rgba(230, 196, 119, 0.4);
-    background: linear-gradient(180deg, var(--gold-2), #b45309);
+    background: var(--sj-gold);
     color: #1a1207;
     font-weight: 800;
     font-size: 0.95rem;
@@ -387,7 +386,7 @@
 }
 .activity-spine h3,.activity-horizon h4 { margin:0; }
 .activity-spine-returner {
-    border:1px solid #338c9d;border-radius:99px;padding:4px 8px;color:#67e8f9;font-size:.7rem;
+    border:1px solid #338c9d;padding:4px 8px;font-size:.7rem;
 }
 .activity-card-progress { color:var(--cyan);font-size:12px;font-weight:650; }
 .activity-spine-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
@@ -403,11 +402,11 @@
 .activity-horizon-this-week { border-color:var(--sj-spirit); }
 .activity-horizon-long-term { border-color:var(--sj-text-muted); }
 .activity-horizon h4 { margin-bottom:7px;font-size:.76rem;text-transform:uppercase; }
-.activity-card { padding:8px;border:1px solid #334155;border-radius:8px;display:flex;flex-direction:column;gap:6px;min-width:0;margin-bottom:8px; }
+.activity-card { padding:8px;border:1px solid var(--sj-border-soft);border-radius:8px;display:flex;flex-direction:column;gap:6px;min-width:0;margin-bottom:8px; }
 .activity-card.is-complete { border-color:#238364; }
 .activity-card.is-blocked { border-color:#7f3540; }
 .activity-card p,.activity-card small { margin:0;color:var(--slate-300);font-size:.75rem;line-height:1.4; }
-.activity-card .activity-card-blocker { color:#fca5a5; }
+.activity-card .activity-card-blocker { color:#df9782; }
 .activity-spine-loading,.activity-spine-error { min-height:72px; }
 .activity-spine-error { display:flex;flex-direction:column;align-items:flex-start;gap:7px; }
 .activity-card button,.activity-spine-error button { min-height:44px; }

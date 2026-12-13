@@ -25,6 +25,7 @@ import {
     useMemo,
     useRef,
     useState,
+    type CSSProperties,
     type PointerEvent as ReactPointerEvent,
     type ReactNode,
     type TransitionEvent as ReactTransitionEvent,
@@ -61,7 +62,7 @@ import {
     boundedRitePlaybackDelta,
     startRitePlaybackPulses,
 } from "../lib/pet-rite-playback";
-import { createActorPoseSample, RITE_REVEAL_FIGHTER_COUNT, riteTacticalReport, sampleActorInto } from "../lib/pet-warfront-rite-presentation";
+import { createActorPoseSample, RITE_HEALTH_COLOR, RITE_REVEAL_FIGHTER_COUNT, riteTacticalReport, sampleActorInto } from "../lib/pet-warfront-rite-presentation";
 import { PetWarfrontRiteStage, preloadRitePetModels, type StageFighter } from "./PetWarfrontRiteStage";
 import { withPetSceneRecall, usePetRecallController, usePetSceneIsRecalling } from './PetSceneRecall';
 import { PET_KO_HOLD_SECONDS } from '../lib/pet-summon-presentation';
@@ -171,7 +172,7 @@ const EMPTY_FAILED_IMAGES: ReadonlySet<string> = new Set();
  *  45% must LOOK like it returns at 45% before the fighting starts. */
 function EntryPip({ hp }: { hp: number }) {
     const pct = Math.round(hp * 100);
-    const tone = hp > 0.6 ? "#5fdc93" : hp > 0.3 ? "#ffd166" : "#ff6b6b";
+    const tone = hp > 0.6 ? "#98b892" : hp > 0.3 ? "#dcb568" : "#c44c37";
     return (
         <span className="wfr-pip" title={`${pct}% health`}>
             <span className="wfr-pip-fill" style={{ width: `${Math.max(4, pct)}%`, background: tone }} />
@@ -572,7 +573,7 @@ function ClashHud({ active, clash, blueBand, redBand, clockRef, sharedImages, ro
                     const bar = bars.current[`${team}-${combatant.lane}`];
                     if (bar) {
                         bar.style.width = `${(frac * 100).toFixed(1)}%`;
-                        bar.style.background = frac > 0.5 ? "" : frac > 0.2 ? "#ffd166" : "#ff5470";
+                        bar.style.background = frac > 0.5 ? "" : frac > 0.2 ? "#dcb568" : "#c44c37";
                     }
                 }
             }
@@ -598,8 +599,7 @@ function ClashHud({ active, clash, blueBand, redBand, clockRef, sharedImages, ro
                 if (!pet) return null;
                 const position = deploymentLabel(c.node);
                 return (
-                    <li key={`${team}-${c.lane}`} ref={(node) => { rosterRows.current[`${team}-${c.lane}`] = node; }} data-actor-id={`${team}-${c.lane}`} data-fallen="false" title={`Deployed ${position}`}>
-                        <span className="wfr-roster-job" aria-label={position}>{position.slice(0, 1)}</span>
+                    <li key={`${team}-${c.lane}`} ref={(node) => { rosterRows.current[`${team}-${c.lane}`] = node; }} data-actor-id={`${team}-${c.lane}`} data-fallen="false" aria-label={`${pet.name}, deployed ${position}`} title={`Deployed ${position}`}>
                         <PetPortrait pet={pet} sharedImages={sharedImages} size={34} />
                         <span className="wfr-roster-meta">
                             <strong>{pet.name}</strong>
@@ -1364,7 +1364,8 @@ function WarfrontRiteMatch({
     </div></div>;
 
     return (
-        <div className="wfr-root pet-battle-theme" data-recalling={recalling} inert={recalling}>
+        <div className="wfr-root pet-battle-theme" data-recalling={recalling} inert={recalling}
+            style={{ "--wfr-azure": RITE_HEALTH_COLOR.player, "--wfr-crimson": RITE_HEALTH_COLOR.enemy } as CSSProperties}>
             <div className="wfr-stage">
                 <PetWarfrontRiteStage
                     sceneKey={clash.index}

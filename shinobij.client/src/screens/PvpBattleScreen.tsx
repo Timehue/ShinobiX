@@ -119,7 +119,7 @@ import { fetchBountyReceipt, type BountyReceipt } from "../lib/pvp-bounty";
 import { PvpBattleResultPanel, type PvpBattleOutcome } from "../components/PvpBattleResultPanel";
 import { canCancelUnstartedPvpDuel, isCancelledUnstartedPvpDuel, isPvpNoShowForfeit } from "../../../shared/pvp-cancellation";
 import { BASIC_CLEAR_RANGE } from "../../../shared/combat-basic-actions";
-import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
+import { jutsuArtSrc } from "../lib/jutsu-art";
 
 // Avatar travel animation. A fighter's marker steps through each hex on the line
 // between its old and new cell (PATH_STEP_MS apart) and CSS-glides each hop, so
@@ -1763,7 +1763,7 @@ export function PvpBattleScreen({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}>
                 <div className="card" style={{ textAlign: "center", padding: "2rem" }}>
                     <h2>PvP Battle</h2>
-                    <p style={{ color: sessionLoadFailure ? "#fca5a5" : "var(--text-dim)" }}>
+                    <p style={{ color: sessionLoadFailure ? "var(--red-300)" : "var(--text-dim)" }}>
                         {sessionLoadFailure || "Connecting to the battle…"}
                     </p>
                     {spectatorOrigin && <button type="button" onClick={() => exitBattle(returnTarget)}>Stop watching</button>}
@@ -1853,7 +1853,7 @@ export function PvpBattleScreen({
             return {
                 ...jutsu,
                 ...(raw.bloodlineRank ? { bloodlineRank: raw.bloodlineRank } : {}),
-                image: localJutsuArtById[jutsu.id] || jutsu.image || sharedImages['jutsu:' + jutsu.id] || legacyJutsuArt(jutsu.id),
+                image: localJutsuArtById[jutsu.id] || jutsu.image || sharedImages['jutsu:' + jutsu.id] || "",
             };
         })
         : equippedJutsu;
@@ -2655,6 +2655,7 @@ export function PvpBattleScreen({
                                         <div className="combat-equipped-jutsu-grid">
                                             {/* ── Jutsu cards ── */}
                                             {sessionEquippedJutsu.map(j => {
+                                                const art = jutsuArtSrc(j.id, j.image);
                                                 const cooldownRemaining = myCooldowns[j.id] ?? 0;
                                                 const availability = pvpJutsuActionAvailability(j.ap ?? 40, {
                                                     chakraCost: j.chakraCost ?? 0,
@@ -2683,9 +2684,9 @@ export function PvpBattleScreen({
                                                             onClick={() => !onCooldown && selectJutsu(j)}
                                                             disabled={!isMyTurn || submitting || !availability.affordable}
                                                         >
-                                                            <span className="combat-jutsu-thumb" style={cardArtBackdrop(j.image)}>
+                                                            <span className="combat-jutsu-thumb" style={cardArtBackdrop(art)}>
                                                                 <strong className="combat-jutsu-fallback-icon" aria-hidden="true">{fallbackIcon(j)}</strong>
-                                                                {j.image && <img src={j.image} alt="" draggable={false} />}
+                                                                {art && <img src={art} alt="" draggable={false} />}
                                                             </span>
                                                             <span className="combat-jutsu-name">{j.name}</span>
                                                             {/* "CD 0" is noise on every card; an ACTIVE cooldown already

@@ -6,7 +6,7 @@
 .story-hall-heading h1 {
     margin: 3px 0 4px;
     color: #f3ead8;
-    font: 500 clamp(2rem, 5vw, 3.4rem) Georgia, "Times New Roman", serif;
+    font: 500 clamp(2rem, 5vw, 3.4rem) var(--font-display);
     letter-spacing: .025em;
 }
 
@@ -38,7 +38,7 @@
 
 .story-hall-tabs button[aria-pressed="true"] {
     border-color: rgba(216, 181, 112, .7);
-    background: linear-gradient(145deg, rgba(216, 181, 112, .18), rgba(12, 19, 29, .9));
+    background: var(--sj-surface-high);
     color: #f4dfae;
     box-shadow: inset 0 -2px rgba(216, 181, 112, .56);
 }
@@ -86,7 +86,7 @@
 .chronicle-record-heading h3 {
     margin: 3px 0 0;
     color: #efe7d7;
-    font: 500 clamp(1.35rem, 3vw, 1.9rem) Georgia, "Times New Roman", serif;
+    font: 500 clamp(1.35rem, 3vw, 1.9rem) var(--font-display);
 }
 
 .chronicle-record-heading > span {
@@ -176,8 +176,8 @@
     background: #8491a5;
 }
 
-.chronicle-history-list article > span.is-win { background: #4ade80; }
-.chronicle-history-list article > span.is-loss { background: #f87171; }
+.chronicle-history-list article > span.is-win { background: #456148; }
+.chronicle-history-list article > span.is-loss { background: #8a2a1e; }
 .chronicle-history-list article > span.is-draw { background: var(--sj-gold-bright); }
 
 .chronicle-empty-record {

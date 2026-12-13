@@ -2148,7 +2148,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                         ? <p className="hint" style={{ color: "var(--gold-2)" }}>You need {size} available pets to accept this {size}v{size} challenge. You currently have {available.length}.</p>
                                         : <div className="pet-pick-panel">{pickGrid(respondPicks, setRespondPicks, size)}</div>}
                                     <div className="menu">
-                                        <button disabled={!isExactAvailableSelection(respondPicks, size)} style={{ background: "#16a34a" }}
+                                        <button disabled={!isExactAvailableSelection(respondPicks, size)} style={{ background: "var(--sj-surface-high)" }}
                                             onClick={() => void respondToArenaChallenge(pendingArenaResponse, respondPicks)}>
                                             Accept &amp; start ({respondPicks.length}/{size})
                                         </button>
@@ -2230,7 +2230,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                         <button
                                             disabled={!canStart || warfrontSetupPending}
                                             aria-busy={warfrontSetupPending}
-                                            style={{ background: "#0e7490" }}
+                                            style={{ background: "var(--sj-surface-high)" }}
                                             onClick={() => {
                                                 if (!canStart) return;
                                                 // The server seals and returns the rival squad; no bundled
@@ -2252,7 +2252,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                             placeholder="Player name"
                                             onKeyDown={(e) => { if (e.key === "Enter" && canStart && arenaChallengeName.trim()) void sendArenaChallenge(arenaChallengeName, tacticalSize, tacticalPicks); }}
                                         />
-                                        <button disabled={!canStart || !arenaChallengeName.trim()} style={{ background: "#b45309" }}
+                                        <button disabled={!canStart || !arenaChallengeName.trim()} style={{ background: "var(--sj-surface-high)" }}
                                             onClick={() => void sendArenaChallenge(arenaChallengeName, tacticalSize, tacticalPicks)}>
                                             Send challenge
                                         </button>
@@ -2261,7 +2261,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
 
                                     <div className="summary-box" style={nativePresentationStyle1}>
                                         <strong><GameArtIcon kind="petTamer" size={18} /> Co-op with Friends</strong>
-                                        <button style={{ background: "#6d28d9" }} onClick={() => setShowCoop(true)}>Open co-op lobby</button>
+                                        <button style={{ background: "var(--sj-surface-high)" }} onClick={() => setShowCoop(true)}>Open co-op lobby</button>
                                     </div>
                                 </div>
                             </div>

@@ -98,8 +98,8 @@ export function Professions({
                 }}
             >
                 <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "16px 18px" }}>
-                    <p className="act-label" style={{ color: "#c4b5fd", letterSpacing: 3, margin: 0 }}>CHOOSE YOUR PATH</p>
-                    <h2 style={{ margin: "4px 0 0", color: "#faf5ff", textShadow: "0 2px 10px rgba(0,0,0,0.7)" }}>The Three Professions</h2>
+                    <p className="act-label" style={{ color: "var(--sj-gold-bright)", letterSpacing: 3, margin: 0 }}>CHOOSE YOUR PATH</p>
+                    <h2 style={{ margin: "4px 0 0", color: "var(--sj-text-primary)", textShadow: "0 2px 10px rgba(0,0,0,0.7)" }}>The Three Professions</h2>
                 </div>
             </div>
 
@@ -117,7 +117,7 @@ export function Professions({
                         key={info.id}
                         className={`profession-overview-card profession-overview-card-${info.id}`}
                         style={{
-                            background: "linear-gradient(180deg, rgba(15,18,34,0.9), rgba(8,10,22,0.95))",
+                            background: "var(--sj-surface-high)",
                             border: `2px solid ${info.accent}`,
                             borderRadius: 12,
                             overflow: "hidden",
@@ -140,7 +140,7 @@ export function Professions({
                                 <span style={{ color: info.accent, lineHeight: 1 }}><GameIcon name={PROFESSION_ICON[info.id]} size={30} /></span>
                                 <div>
                                     <h3 style={{ margin: 0, color: info.accent, fontSize: 20 }}>{info.name}</h3>
-                                    <p style={{ margin: "2px 0 0", color: "#c4b5fd", fontStyle: "italic", fontSize: 13 }}>{info.tagline}</p>
+                                    <p style={{ margin: "2px 0 0", color: "var(--sj-gold-bright)", fontStyle: "italic", fontSize: 13 }}>{info.tagline}</p>
                                 </div>
                             </div>
                             <p style={{ margin: 0, color: "var(--slate-300)", fontSize: "0.85rem", lineHeight: 1.5 }}>{info.summary}</p>

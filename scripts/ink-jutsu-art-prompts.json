@@ -1,0 +1,1320 @@
+{
+  "provider": "built-in image_gen",
+  "delivery": {
+    "format": "AVIF",
+    "width": 224,
+    "height": 224,
+    "effort": 4
+  },
+  "style": "Original square Shinobi Journey technique icons on charcoal mulberry paper. Sumi ink and woodblock brushwork, ivory gouache, broken gold leaf, saturated mineral pigments. One bold centered silhouette, strong action, dry edges, readable at small size. No lettering, frames, logos, neon or gradients.",
+  "jobs": [
+    {
+      "id": "starter-nin-earth-1",
+      "name": "Stone Needle Volley",
+      "prompt": "Earth Ninjutsu. EARTH ochre and jade: upward fan of sharp stone needles.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-earth-2",
+      "name": "Mud Coffin Bind",
+      "prompt": "Earth Ninjutsu. EARTH clay: clenched spiral of wet mud trapping a head silhouette.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-earth-3",
+      "name": "Iron Sand Burst",
+      "prompt": "Earth Ninjutsu. EARTH Iron Sand Burst: huge rising tidal wave of black iron sand with suspended silver metallic spikes and gold dust erupting from sandstone.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-wind-1",
+      "name": "Vacuum Palm Wave",
+      "prompt": "Wind Ninjutsu. WIND NINJUTSU: giant mint compressed air palm print bursting directly out of a spiraling tornado.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-wind-2",
+      "name": "Cyclone Cutter",
+      "prompt": "Wind Ninjutsu. WIND jade: razor sharp crescent slicing across small tornado.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-wind-3",
+      "name": "Gale Net Snare",
+      "prompt": "Wind Ninjutsu. WIND jade: coiling gusts forming a woven snare.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-lightning-1",
+      "name": "Static Fang",
+      "prompt": "Lightning Ninjutsu. LIGHTNING cobalt and yellow: pair of fangs made of jagged thunderbolts.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-lightning-2",
+      "name": "Thunderclap Lance",
+      "prompt": "Lightning Ninjutsu. LIGHTNING cobalt: long brilliant angled lightning spear.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-lightning-3",
+      "name": "Nerve Spark Seal",
+      "prompt": "Lightning Ninjutsu. LIGHTNING NINJUTSU: giant cobalt lightning bolt sealing a storm vortex splitting into a branching electric neural web.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-fire-1",
+      "name": "Cinder Shot",
+      "prompt": "Fire Ninjutsu. FIRE Cinder Shot: huge spinning red cinder firebolt with explosive orange flames and black coals streaming behind, diagonal towards viewer.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-fire-2",
+      "name": "Blazing Dragon Arc",
+      "prompt": "Fire Ninjutsu. FIRE scarlet: roaring flame dragon head with streaming mane.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-fire-3",
+      "name": "Ash Cloud Breaker",
+      "prompt": "Fire Ninjutsu. FIRE Ash Cloud Breaker: vast fiery vermilion explosion parting two enormous clouds of chalk gray volcanic ash like wings around an upthrust column of red fire. No human, no fist.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-water-1",
+      "name": "Tide Spear",
+      "prompt": "Water Ninjutsu. WATER indigo: high pressure lance of sea water.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-water-2",
+      "name": "Crashing Wave Prison",
+      "prompt": "Water Ninjutsu. WATER azure: cresting waves closing into a spherical prison.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-water-3",
+      "name": "Mist Veil Flow",
+      "prompt": "Water Ninjutsu. WATER Mist Veil Flow: giant indigo wave in the shape of a flowing long serpentine dragon whose mane dissolves into soft billows of sea green fog.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-earth-1",
+      "name": "Granite Elbow",
+      "prompt": "Earth Taijutsu. EARTH ochre: bent elbow armored in fractured granite.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-earth-2",
+      "name": "Boulder Heel Drop",
+      "prompt": "Earth Taijutsu. EARTH ochre: axe heel falling onto bursting stones.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-earth-3",
+      "name": "Rooted Guard Break",
+      "prompt": "Earth Taijutsu. EARTH copper: massive tree roots splitting a shield.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-wind-1",
+      "name": "Tempest Step Kick",
+      "prompt": "Wind Taijutsu. WIND mint: airborne shinobi high kick trailing a hurricane.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-wind-2",
+      "name": "Rising Gale Combo",
+      "prompt": "Wind Taijutsu. WIND emerald: two rising wind slashes lifting a martial artist.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-wind-3",
+      "name": "Spiral Backfist",
+      "prompt": "Wind Taijutsu. WIND pale sage: wrapped backfist spinning through a white spiral.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-lightning-1",
+      "name": "Spark Jab Chain",
+      "prompt": "Lightning Taijutsu. LIGHTNING electric blue: three rapid punching afterimages with yellow arcs.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-lightning-2",
+      "name": "Raikou Knee Strike",
+      "prompt": "Lightning Taijutsu. LIGHTNING blue: closeup of bent knee striking upward in electricity.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-lightning-3",
+      "name": "Flash Step Counter",
+      "prompt": "Lightning Taijutsu. LIGHTNING blue: dodging runner vanishing into a white zigzag.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-fire-1",
+      "name": "Burning Knuckle",
+      "prompt": "Fire Taijutsu. FIRE red: enormous flaming knuckles punching toward us.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-fire-2",
+      "name": "Meteor Axe Kick",
+      "prompt": "Fire Taijutsu. FIRE vermilion: falling axe heel like a fiery meteor.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-fire-3",
+      "name": "Cinder Rush",
+      "prompt": "Fire Taijutsu. FIRE TAIJUTSU: silhouette of a muscular shinobi dashing shoulder-first through vermilion embers, flame trailing behind.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-water-1",
+      "name": "Flowing Palm",
+      "prompt": "Water Taijutsu. WATER TAIJUTSU: closeup of bandaged martial forearm pushing a vertical knife-hand palm sideways, four fingers together with thumb tucked, flowing blue swirls.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-water-2",
+      "name": "Tidal Shoulder Throw",
+      "prompt": "Water Taijutsu. WATER TAIJUTSU: powerfully built martial artist heaving smaller silhouette across their shoulder over crashing wave.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-water-3",
+      "name": "Ripple Guard Form",
+      "prompt": "Water Taijutsu. WATER blue: two crossed forearms warding off ripples.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-earth-1",
+      "name": "Stone Eye Mirage",
+      "prompt": "Earth Genjutsu. EARTH ochre: eerie gold eye embedded in split stone.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-earth-2",
+      "name": "Buried Memory Field",
+      "prompt": "Earth Genjutsu. EARTH ochre: face half buried under stratified rock.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-earth-3",
+      "name": "Dust Puppet Vision",
+      "prompt": "Earth Genjutsu. EARTH tan: puppet hanging by strings, dissolving to dust.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-wind-1",
+      "name": "Whispering Gale",
+      "prompt": "Wind Genjutsu. WIND mint: whispering lips exhaling twisting leaves.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-wind-2",
+      "name": "Hollow Voice Cyclone",
+      "prompt": "Wind Genjutsu. WIND GENJUTSU: eerie ivory laughing phantom mask twisting off into a mint cyclone from mouth.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-wind-3",
+      "name": "Feather Step Illusion",
+      "prompt": "Wind Genjutsu. WIND GENJUTSU: one pale closed eye dissolving into white feathers and jade gusts, distant illusion of running figures.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-lightning-1",
+      "name": "Neural Flash",
+      "prompt": "Lightning Genjutsu. LIGHTNING cobalt: white lightning ripping through profile of head.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-lightning-2",
+      "name": "Paralysis Theater",
+      "prompt": "Lightning Genjutsu. LIGHTNING: electric blue strings paralyze silhouetted puppet with arms spread.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-lightning-3",
+      "name": "Mirror Spark Dream",
+      "prompt": "Lightning Genjutsu. LIGHTNING blue: round cracked hand mirror reflects lightning.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-fire-1",
+      "name": "Lantern Fear",
+      "prompt": "Fire Genjutsu. FIRE Lantern Fear: terrified wide open eye reflecting a hanging blazing red paper lantern in iris, broad crimson brush slashes instead of eyelids.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-fire-2",
+      "name": "Inferno Hallucination",
+      "prompt": "Fire Genjutsu. FIRE: looming horned mask emerging from flames.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-fire-3",
+      "name": "Ashen Mind Lock",
+      "prompt": "Fire Genjutsu. FIRE: ashen black head silhouette with vermilion padlock and ash flakes.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-water-1",
+      "name": "Drowning Reflection",
+      "prompt": "Water Genjutsu. WATER: terrified inverted face dissolving in blue ripples.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-water-2",
+      "name": "Moonlit Tide Dream",
+      "prompt": "Water Genjutsu. WATER Moonlit Tide Dream: pale sleeper's face in profile emerging from a blue wave, eyelid closed, golden crescent moon over forehead.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-water-3",
+      "name": "Mist Memory Snare",
+      "prompt": "Water Genjutsu. WATER: light blue fog ribbons ensnaring a ghostly head.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-earth-1",
+      "name": "Stone Kunai Rain",
+      "prompt": "Earth Bukijutsu. EARTH ochre: diagonal rain of three stone kunai.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-earth-2",
+      "name": "Adamant Chain Pull",
+      "prompt": "Earth Bukijutsu. EARTH bronze: taut heavy chain dragging through rock.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-earth-3",
+      "name": "Obsidian Edge",
+      "prompt": "Earth Bukijutsu. EARTH: glossy black obsidian blade with cutting gold edge.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-wind-1",
+      "name": "Windmill Shuriken Line",
+      "prompt": "Wind Bukijutsu. WIND jade: spinning throwing stars with flowing mint streamers.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-wind-2",
+      "name": "Aerial Blade Fan",
+      "prompt": "Wind Bukijutsu. WIND sage: open folding fan made of steel blades cutting a gust.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-wind-3",
+      "name": "Crosswind Needle",
+      "prompt": "Wind Bukijutsu. WIND mint: single long needle cuts across two crossing gusts.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-lightning-1",
+      "name": "Charged Senbon",
+      "prompt": "Lightning Bukijutsu. LIGHTNING cobalt: three diagonal thin steel needles wrapped in blue lightning.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-lightning-2",
+      "name": "Thunder Wire Trap",
+      "prompt": "Lightning Bukijutsu. LIGHTNING BUKIJUTSU: thin taut silver wires stretched across two ringed daggers caught in crackling blue electricity.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-lightning-3",
+      "name": "Magnet Blade Return",
+      "prompt": "Lightning Bukijutsu. LIGHTNING: curved steel blade circling back with cobalt magnetic arcs.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-fire-1",
+      "name": "Explosive Tag Flicker",
+      "prompt": "Fire Bukijutsu. FIRE: single red paper charm with flame starting at corner.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-fire-2",
+      "name": "Flame Wire Detonation",
+      "prompt": "Fire Bukijutsu. FIRE vermilion: tangled wires exploding in red orange blast.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-fire-3",
+      "name": "Searing Blade Toss",
+      "prompt": "Fire Bukijutsu. FIRE: single spinning thrown dagger with red flame tail.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-water-1",
+      "name": "Mist Needle Spread",
+      "prompt": "Water Bukijutsu. WATER: five silver needles spread in a fan out of turquoise mist.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-water-2",
+      "name": "Torrent Chain Slash",
+      "prompt": "Water Bukijutsu. WATER: whipping chain slashing a crest of blue surf.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-water-3",
+      "name": "Hidden Current Guard",
+      "prompt": "Water Bukijutsu. WATER BUKIJUTSU: two steel swords crossing defensively, submerged beneath an indigo wave.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-earth-4",
+      "name": "Bedrock Chakra Focus",
+      "prompt": "Earth Ninjutsu. EARTH gold: intense gold energy within floating cracked stone.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-wind-4",
+      "name": "Galewind Attunement",
+      "prompt": "Wind Ninjutsu. WIND Galewind Attunement: spreading spirit bird made entirely out of pale mint gale currents and white gusts soaring through leaves.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-lightning-4",
+      "name": "Voltaic Surge Focus",
+      "prompt": "Lightning Ninjutsu. LIGHTNING blue: energy sphere of wild yellow lightning.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-fire-4",
+      "name": "Emberheart Kindling",
+      "prompt": "Fire Ninjutsu. FIRE: burning red heart with swirling tongues of flame.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-water-4",
+      "name": "Tidal Renewal Rite",
+      "prompt": "Water Ninjutsu. WATER Tidal Renewal Rite: colossal blue tidal geyser rising from white lotus on whirling indigo ocean, flying foam.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-earth-4",
+      "name": "Ironbody Conditioning",
+      "prompt": "Earth Taijutsu. EARTH bronze: powerful back with iron stone skin cracking.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-wind-4",
+      "name": "Windstep Awakening",
+      "prompt": "Wind Taijutsu. WIND mint: running foot with feathers at heel.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-lightning-4",
+      "name": "Thunderpulse Overdrive",
+      "prompt": "Lightning Taijutsu. LIGHTNING blue: bright electric pulse rippling across wrapped arm.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-fire-4",
+      "name": "Blazing Spirit Focus",
+      "prompt": "Fire Taijutsu. FIRE: black martial artist standing in flame aura, fists down.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-water-4",
+      "name": "Flowing Chi Harmony",
+      "prompt": "Water Taijutsu. WATER TAIJUTSU: wrapped martial artist in flowing tai chi pose with one arm extended, streams of turquoise water flow along arms.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-earth-4",
+      "name": "Stoneheart Meditation",
+      "prompt": "Earth Genjutsu. EARTH ochre: seated meditator inside open geode.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-wind-4",
+      "name": "Whispering Calm",
+      "prompt": "Wind Genjutsu. WIND mint: elegant profile with eyes closed and one leaf on breeze.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-lightning-4",
+      "name": "Stormmind Focus",
+      "prompt": "Lightning Genjutsu. LIGHTNING cobalt: cloud crowned head with lightning bolt across brow.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-fire-4",
+      "name": "Inner Flame Vision",
+      "prompt": "Fire Genjutsu. FIRE: scarlet eye with gold flame pupil.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-water-4",
+      "name": "Still Water Mind",
+      "prompt": "Water Genjutsu. WATER: serene face reflected in still deep blue pool.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-earth-4",
+      "name": "Adamant Stance Drill",
+      "prompt": "Earth Bukijutsu. EARTH: massive upright stone sword planted in broken ochre granite.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-wind-4",
+      "name": "Swiftblade Attunement",
+      "prompt": "Wind Bukijutsu. WIND: swift slender silver katana slicing swift mint leaves.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-lightning-4",
+      "name": "Charged Grip Focus",
+      "prompt": "Lightning Bukijutsu. LIGHTNING: fist gripping a sword hilt charged with cobalt lightning.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-fire-4",
+      "name": "Forgeheart Temper",
+      "prompt": "Fire Bukijutsu. FIRE: crimson blazing blade being tempered above anvil.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-water-4",
+      "name": "Rippling Edge Ritual",
+      "prompt": "Water Bukijutsu. WATER: curved silver blade reflecting blue ripples.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-earth-aoe",
+      "name": "Seismic Shatter",
+      "prompt": "Earth Ninjutsu. EARTH: explosion of giant ochre pillars sundering a mountain.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-wind-aoe",
+      "name": "Vacuum Detonation",
+      "prompt": "Wind Ninjutsu. WIND: huge mint vortex collapsing to a black hole.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-lightning-aoe",
+      "name": "Forked Lightning Nova",
+      "prompt": "Lightning Ninjutsu. LIGHTNING: explosive starburst of white forked lightning against cobalt.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-fire-aoe",
+      "name": "Great Fireball Burst",
+      "prompt": "Fire Ninjutsu. FIRE: immense red orange whirling fireball erupting.",
+      "quality": 46
+    },
+    {
+      "id": "starter-nin-water-aoe",
+      "name": "Tidal Crash",
+      "prompt": "Water Ninjutsu. WATER: enormous deep-blue plunging tidal wave with ivory spray.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-earth-aoe",
+      "name": "Fault Line Stomp",
+      "prompt": "Earth Taijutsu. EARTH Fault Line Stomp: low angle closeup of a martial artist's black cloth boot with closed sole stomping, splitting rock into a huge jagged gold fissure, no toes.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-wind-aoe",
+      "name": "Whirlwind Sweep",
+      "prompt": "Wind Taijutsu. WIND: crouched martial artist sweeping low outstretched leg through green gust.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-lightning-aoe",
+      "name": "Thunderclap Shockwave",
+      "prompt": "Lightning Taijutsu. LIGHTNING: two wrapped palms clapping together radiating blue electric shockwave.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-fire-aoe",
+      "name": "Blazing Spin Kick",
+      "prompt": "Fire Taijutsu. FIRE: aerial spinning high kick in a red ring of flame.",
+      "quality": 46
+    },
+    {
+      "id": "starter-tai-water-aoe",
+      "name": "Surging Wave Palm",
+      "prompt": "Water Taijutsu. WATER: close profile of open palm thrust through turquoise surf.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-earth-aoe",
+      "name": "Crumbling World Illusion",
+      "prompt": "Earth Genjutsu. EARTH: face of ochre clay crumbling into floating pieces.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-wind-aoe",
+      "name": "Screaming Void",
+      "prompt": "Wind Genjutsu. WIND: howling spectral mask inhaling pale jade winds.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-lightning-aoe",
+      "name": "Blinding Flash Field",
+      "prompt": "Lightning Genjutsu. LIGHTNING: wide open eye assaulted by blue-white flashes.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-fire-aoe",
+      "name": "Hellfire Mirage",
+      "prompt": "Fire Genjutsu. FIRE: double exposure of screaming face in scarlet fire.",
+      "quality": 46
+    },
+    {
+      "id": "starter-gen-water-aoe",
+      "name": "Drowning Delusion",
+      "prompt": "Water Genjutsu. WATER: hypnotic underwater eye with iris of swirling blue water.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-earth-aoe",
+      "name": "Stone Shrapnel Burst",
+      "prompt": "Earth Bukijutsu. EARTH: black four-point throwing star shattering ochre rocks.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-wind-aoe",
+      "name": "Fan Blade Storm",
+      "prompt": "Wind Bukijutsu. WIND: whirling fan of curved blades trailing sage wind.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-lightning-aoe",
+      "name": "Charged Shuriken Spread",
+      "prompt": "Lightning Bukijutsu. LIGHTNING: trio of throwing stars linked by cobalt lightning.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-fire-aoe",
+      "name": "Explosive Tag Barrage",
+      "prompt": "Fire Bukijutsu. FIRE: volley of paper seals bound to daggers wreathed in vermilion fire.",
+      "quality": 46
+    },
+    {
+      "id": "starter-buki-water-aoe",
+      "name": "Mist Blade Torrent",
+      "prompt": "Water Bukijutsu. WATER: three long sword blades slashing through aqua torrent.",
+      "quality": 46
+    },
+    {
+      "id": "starter-universal-flicker",
+      "name": "Flicker",
+      "prompt": "Taijutsu. Flicker: a sprinting black figure vanishing into gold brush dashes.",
+      "quality": 46
+    },
+    {
+      "id": "ashen-eyes-blood-gaze",
+      "name": "Blood Gaze Rupture",
+      "prompt": "Blood Genjutsu. BLOOD: furious crimson iris rupturing a white mask.",
+      "quality": 46
+    },
+    {
+      "id": "ashen-eyes-crimson-hall",
+      "name": "Crimson Hallucination",
+      "prompt": "Blood Genjutsu. BLOOD: two overlapping pale faces under ruby illusion.",
+      "quality": 46
+    },
+    {
+      "id": "ashen-eyes-vein-mirror",
+      "name": "Vein Mirror Nightmare",
+      "prompt": "Blood Genjutsu. BLOOD: round broken hand mirror with red veins surrounding a nightmare eye.",
+      "quality": 46
+    },
+    {
+      "id": "ashen-eyes-hematoma-veil",
+      "name": "Hematoma Veil",
+      "prompt": "Blood. BLOOD: mask concealed by sweeping crimson ribbons and white mist.",
+      "quality": 46
+    },
+    {
+      "id": "inferno-cataclysm-lava-burst",
+      "name": "Lava Burst Coffin",
+      "prompt": "Lava Ninjutsu. LAVA: enormous black molten basalt jaws close around a column of molten orange magma.",
+      "quality": 46
+    },
+    {
+      "id": "inferno-cataclysm-molten-rain",
+      "name": "Molten Rainfall",
+      "prompt": "Lava Ninjutsu. LAVA: shower of red hot meteors falling from an orange volcanic cloud.",
+      "quality": 46
+    },
+    {
+      "id": "inferno-cataclysm-crater-lance",
+      "name": "Crater Lance",
+      "prompt": "Lava Ninjutsu. LAVA: white-hot volcanic lance erupting diagonally from black crater.",
+      "quality": 46
+    },
+    {
+      "id": "inferno-cataclysm-obsidian-afterglow",
+      "name": "Obsidian Afterglow",
+      "prompt": "Lava. LAVA: fractured shield of obsidian reflecting golden magma sunset.",
+      "quality": 46
+    },
+    {
+      "id": "shadow-lotus-umbra-senbon",
+      "name": "Umbra Senbon Bloom",
+      "prompt": "Shadow Bukijutsu. SHADOW BUKIJUTSU: five long sharp silver senbon needles with ring ends emerging from a black-indigo lotus bloom.",
+      "quality": 46
+    },
+    {
+      "id": "shadow-lotus-night-petal",
+      "name": "Night Petal Cutter",
+      "prompt": "Shadow Bukijutsu. SHADOW: curved night blade scattering black and indigo petals.",
+      "quality": 46
+    },
+    {
+      "id": "shadow-lotus-eclipse-wire",
+      "name": "Eclipse Wire Blossom",
+      "prompt": "Shadow Bukijutsu. SHADOW: sharp throwing star wrapped in silver wire against eclipse and ink blossom.",
+      "quality": 46
+    },
+    {
+      "id": "shadow-lotus-black-petal-guard",
+      "name": "Black Petal Guard",
+      "prompt": "Shadow. SHADOW: protective shield formed from black and midnight blue lotus petals.",
+      "quality": 46
+    },
+    {
+      "id": "iron-fang-ferrous-crash",
+      "name": "Ferrous Fang Crash",
+      "prompt": "Iron Taijutsu. IRON: powerful wrapped fist armored like iron wolf fangs slamming forward, silver and rust.",
+      "quality": 46
+    },
+    {
+      "id": "iron-fang-steel-maw",
+      "name": "Steel Maw Breaker",
+      "prompt": "Iron Taijutsu. IRON: rising metal-clad uppercut shatters steel jaw in silver fragments.",
+      "quality": 46
+    },
+    {
+      "id": "iron-fang-magnet-knuckle",
+      "name": "Magnet Knuckle Rend",
+      "prompt": "Iron Taijutsu. IRON: clenched wrapped gauntlet tearing magnetic filings into silver arcs.",
+      "quality": 46
+    },
+    {
+      "id": "iron-fang-anvil-breath",
+      "name": "Anvil Breath Guard",
+      "prompt": "Iron. IRON: crossed armored forearms block plume of hot white forge steam.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-first-light-detonation",
+      "name": "First Light Detonation",
+      "prompt": "FIRST LIGHT: huge blazing golden sunrise detonating through vermilion sky.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-sealbreak-verdict",
+      "name": "Sealbreak Verdict",
+      "prompt": "SEALBREAK: gigantic gold fissure splitting round red wax seal in two.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-hundredfold-tempest",
+      "name": "Hundredfold Tempest",
+      "prompt": "Ninjutsu. TEMPEST: towering jade cyclone shot through with white lightning bolts.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-sovereigns-decree",
+      "name": "Sovereign's Decree",
+      "prompt": "SOVEREIGN: golden imperial crown floating over slashing scarlet edict scroll.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-empire-of-silence",
+      "name": "Empire of Silence",
+      "prompt": "Genjutsu. SILENCE: gold-eyed black face with red ribbon sealing mouth, ghost palaces in the mind.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-final-bulwark",
+      "name": "Final Bulwark",
+      "prompt": "BULWARK: massive weathered gold studded iron fortress shield blunting a fiery wave.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-founders-injunction",
+      "name": "Founder's Injunction",
+      "prompt": "FOUNDER: antique scroll locked by ornate red rope knot.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-awakening-roar",
+      "name": "Awakening Roar",
+      "prompt": "ROAR: golden roaring lion emerging like a sunrise out of black ink.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-worlds-edge-descent",
+      "name": "World's Edge Descent",
+      "prompt": "WORLD EDGE: black silhouette diving through a curved blue planet horizon trailing gold.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-deathless-flurry",
+      "name": "Deathless Flurry",
+      "prompt": "Taijutsu. FLURRY: fierce bareknuckle martial artist punching in six ivory afterimages with red streaks.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-cataclysm-engine",
+      "name": "Cataclysm Engine",
+      "prompt": "Ninjutsu. CATACLYSM: giant spinning golden gear devouring a red tornado of lava.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-thousand-seal-barrage",
+      "name": "Thousand Seal Barrage",
+      "prompt": "Ninjutsu. BARRAGE: enormous vortex of pale paper charms raining out of amber firestorm.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-moonlit-execution",
+      "name": "Moonlit Execution",
+      "prompt": "Genjutsu. MOONLIT: sinister opal eye eclipse above a mind silhouette split into dream fragments.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-whisper-from-the-void",
+      "name": "Whisper from the Void",
+      "prompt": "Genjutsu. VOID: black void swallowing an ivory face as pale whisper tendrils enter the ear.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-demons-opening",
+      "name": "Demon's Opening",
+      "prompt": "Taijutsu. DEMON: horned red demon mask behind a powerful martial artist punching forward.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-immovable-oath",
+      "name": "Immovable Oath",
+      "prompt": "Taijutsu. OATH: strong muscular monk in rooted horse stance with ochre rocks at feet.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-saints-edge",
+      "name": "Saint's Edge",
+      "prompt": "Bukijutsu. SAINT: holy golden katana with a luminous ivory brush arc.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-thousandth-cut",
+      "name": "The Thousandth Cut",
+      "prompt": "Bukijutsu. THOUSAND: one sword unleashing many parallel silver cuts through scarlet.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-throne-challenge",
+      "name": "Throne Challenge",
+      "prompt": "THRONE: swords crossed above throne of gold.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-reapers-toll",
+      "name": "Reaper's Toll",
+      "prompt": "REAPER: moon silver sickle emerging from a tattered black shroud.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-crimson-tithe",
+      "name": "Crimson Tithe",
+      "prompt": "TITHE: golden offering bowl with one enormous falling crimson drop.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-hollow-break",
+      "name": "Hollow Break",
+      "prompt": "HOLLOW: pale hollow mask breaking in a gold shockwave.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-final-trial",
+      "name": "Final Trial",
+      "prompt": "TRIAL: solitary silhouette scaling gold steps to a fiery portal.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-apex-instinct",
+      "name": "Apex Instinct",
+      "prompt": "APEX: watchful gold tiger eyes peering through claws of ink.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-ember-oath",
+      "name": "Ember Oath",
+      "prompt": "EMBER: tied oath cord burning with red flames.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-tide-fang-bolt",
+      "name": "Tide Fang Bolt",
+      "prompt": "TIDE: deep blue aquatic fang-shaped bolt with trailing surf.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-oathkeepers-guard",
+      "name": "Oathkeeper's Guard",
+      "prompt": "OATHKEEPER: ornate steel shield with protective red knot.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-veiled-crescent",
+      "name": "Veiled Crescent",
+      "prompt": "VEILED: pale crescent hidden by coiling indigo smoke.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-shielding-palm",
+      "name": "Shielding Palm",
+      "prompt": "SHIELDING: side-on raised open palm projects gold wall of force.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-keepers-mending",
+      "name": "Keeper's Mending",
+      "prompt": "MENDING: torn jade leaf being mended with liquid gold.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-uncharted-strike",
+      "name": "Uncharted Strike",
+      "prompt": "UNCHARTED: golden compass needle thrust through ragged map.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-hundred-shrine-blessing",
+      "name": "Hundred Shrine Blessing",
+      "prompt": "BLESSING: distant nested red shrine gates with gold rays.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-alphas-command",
+      "name": "Alpha's Command",
+      "prompt": "ALPHA: howling silver wolf head in profile against golden sun.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-dead-mans-hand",
+      "name": "Dead Man's Hand",
+      "prompt": "DEAD MAN: five dark playing tiles fanned out with white skull motif, no letters.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-bannerlords-rally",
+      "name": "Bannerlord's Rally",
+      "prompt": "RALLY: tall gold war standard surrounded by two smaller black banners.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-tempest-convergence",
+      "name": "Tempest Convergence",
+      "prompt": "Ninjutsu. TEMPEST: colossal clashing red fire, blue wave and white lightning.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-cinder-charge",
+      "name": "Cinder Charge",
+      "prompt": "Ninjutsu. CINDER: raging flame stallion charging out of volcanic embers.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-overflow-torrent",
+      "name": "Overflow Torrent",
+      "prompt": "Ninjutsu. OVERFLOW: enormous towering deluge spilling from a broken blue energy orb.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-skyfall-lance",
+      "name": "Skyfall Lance",
+      "prompt": "Ninjutsu. SKYFALL: giant cobalt lightning lance dropping vertically from storm cloud.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-false-opening",
+      "name": "False Opening",
+      "prompt": "Genjutsu. FALSE OPENING: two offset illusory pale masks hiding one sharp golden eye.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-fang-behind-silence",
+      "name": "Fang Behind Silence",
+      "prompt": "Genjutsu. SILENCE: midnight cat fangs inside hypnotic golden iris.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-woven-nightmare",
+      "name": "Woven Nightmare",
+      "prompt": "Genjutsu. NIGHTMARE: red cobweb stretched across dreaming ivory face.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-mirage-waltz",
+      "name": "Mirage Waltz",
+      "prompt": "Genjutsu. WALTZ: ghostly overlapping jade dancer silhouettes dissolving into a watching eye.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-break-stance",
+      "name": "Break Stance",
+      "prompt": "Taijutsu. STANCE: closeup of rising bandaged knee breaking a rocky guard in amber shockwave.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-knuckle-down",
+      "name": "Knuckle Down",
+      "prompt": "Taijutsu. KNUCKLE: giant fist pounding downward through ochre rubble.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-mountains-descent",
+      "name": "Mountain's Descent",
+      "prompt": "Taijutsu. MOUNTAIN: leaping martial artist landing massive falling elbow from above, gold peaks behind.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-breakwater-rush",
+      "name": "Breakwater Rush",
+      "prompt": "Taijutsu. BREAKWATER: shoulder charge through indigo wall of surf.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-crimson-draw",
+      "name": "Crimson Draw",
+      "prompt": "Bukijutsu. CRIMSON: red katana flashing from black scabbard in red arc.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-duelists-riposte",
+      "name": "Duelist's Riposte",
+      "prompt": "Bukijutsu. RIPOSTE: two slender swords clashing at a gold spark.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-unsheathed-instant",
+      "name": "Unsheathed Instant",
+      "prompt": "Bukijutsu. INSTANT: sheathed sword barely drawn unleashing bright horizontal white cut through blue.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-skinning-arc",
+      "name": "Skinning Arc",
+      "prompt": "Bukijutsu. ARC: curved silver hunting knife carving arc of rust brown ink.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-proving-blow",
+      "name": "Proving Blow",
+      "prompt": "PROVING: battered gold iron training post splintering under fist.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-ascendant-surge",
+      "name": "Ascendant Surge",
+      "prompt": "ASCENDANT: standing martial artist rising in surging golden flame.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-fell-the-giant",
+      "name": "Fell the Giant",
+      "prompt": "GIANT: tiny warrior charging a huge looming stone titan, ochre.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-defiant-rampart",
+      "name": "Defiant Rampart",
+      "prompt": "RAMPART: red flag on imposing steel battlements.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-depthcall-burst",
+      "name": "Depthcall Burst",
+      "prompt": "DEPTHS: deep sea tentacles bursting upward in turquoise foam.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-summit-strike",
+      "name": "Summit Strike",
+      "prompt": "SUMMIT: gold lightning shatters white mountaintop.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-relentless-pursuit",
+      "name": "Relentless Pursuit",
+      "prompt": "PURSUIT: sprinting shinobi with multiple gold afterimages.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-flush-the-quarry",
+      "name": "Flush the Quarry",
+      "prompt": "QUARRY: powerful hound chasing through red leaves.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-titanfall-burst",
+      "name": "Titanfall Burst",
+      "prompt": "TITAN: enormous black stone colossus cracking apart in eruption of gold.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-delvers-lantern-strike",
+      "name": "Delver's Lantern Strike",
+      "prompt": "DELVER: bronze mine lantern swinging in wild orange arc.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-hearthfire-ward",
+      "name": "Hearthfire Ward",
+      "prompt": "HEARTH: protective ivory house silhouette enclosing a red flame.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-banked-ember-form",
+      "name": "Banked Ember Form",
+      "prompt": "BANKED EMBER: crouching warrior with warm orange ember core and bent arms.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-seawall-stance",
+      "name": "Seawall Stance",
+      "prompt": "SEAWALL: strong poised martial artist braced against blue wave.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-squallrunner-raid",
+      "name": "Squallrunner Raid",
+      "prompt": "SQUALL: wind and rain whipping around sprinting raider with short blade and teal scarf.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-bristling-pelt",
+      "name": "Bristling Pelt",
+      "prompt": "PELT: black bristling fur armor outlined with gold spikes.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-long-watch",
+      "name": "The Long Watch",
+      "prompt": "WATCH: single illuminated wooden watchtower against huge ivory moon.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-hooded-light",
+      "name": "Hooded Light",
+      "prompt": "HOODED: black robed silhouette lifting an amber lantern.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-last-delivery",
+      "name": "Last Delivery",
+      "prompt": "DELIVERY: flying sealed scroll parcel trailing long vermilion ribbons.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-vanish-step",
+      "name": "Vanish Step",
+      "prompt": "VANISH: solitary wrapped foot dissolving into charcoal smoke and gold dashes.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-cairn-brand",
+      "name": "Cairn Brand",
+      "prompt": "CAIRN: three stacked stones bearing a scorched orange palm imprint.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-chase-the-whisper",
+      "name": "Chase the Whisper",
+      "prompt": "WHISPER: shinobi pursuing a twisting mint ghost wisp.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-shared-fire",
+      "name": "Shared Fire",
+      "prompt": "FIRE: two silhouettes facing each other sharing one golden flame.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-palm-ward",
+      "name": "Palm Ward",
+      "prompt": "WARD: raised upright side-on wrapped palm deflects flying red sparks with gold energy.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-triage-under-fire",
+      "name": "Triage Under Fire",
+      "prompt": "TRIAGE: ivory bandage wrapped around a forearm with scarlet fire behind.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-cleansing-radiance",
+      "name": "Cleansing Radiance",
+      "prompt": "RADIANCE: white lotus opening in gold sun rays.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-howl-of-the-pack",
+      "name": "Howl of the Pack",
+      "prompt": "HOWL: three wolves howling against amber moon.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-feral-communion",
+      "name": "Feral Communion",
+      "prompt": "COMMUNION: silver wolf and masked human meeting brow to brow.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-crowd-and-claw",
+      "name": "Crowd and Claw",
+      "prompt": "CROWD: a golden claw slashing above dark crowd silhouettes.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-aces-edge",
+      "name": "Ace's Edge",
+      "prompt": "ACE: one large spinning ivory ace with red diamond emblem cutting a gold arc, no text.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-stacked-deck",
+      "name": "Stacked Deck",
+      "prompt": "STACK: precariously tilted thick stack of black gold-edged playing cards with a red ribbon.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-wardens-perimeter",
+      "name": "Warden's Perimeter",
+      "prompt": "PERIMETER: gold warding ropes joining a ring of stone pillars.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-take-the-standard",
+      "name": "Take the Standard",
+      "prompt": "STANDARD: a wrapped fist grasping the pole of a ragged scarlet banner.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-breach-shot",
+      "name": "Breach Shot",
+      "prompt": "BREACH: single fiery bolt punching a hole in a splintered wooden gate.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-drums-of-advance",
+      "name": "Drums of Advance",
+      "prompt": "DRUMS: red and gold taiko drum struck by crossed drumsticks and sound waves.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-steady-stride",
+      "name": "Steady Stride",
+      "prompt": "STRIDE: two wrapped, sandalled feet striding on solid stone, ochre dust.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-rallying-banner",
+      "name": "Rallying Banner",
+      "prompt": "RALLY: crisp crimson war banner streaming across gold rising sun.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-second-wind",
+      "name": "Second Wind",
+      "prompt": "WIND: athletic warrior inhaling a fresh twisting jade gust.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-camp-respite",
+      "name": "Camp Respite",
+      "prompt": "CAMP: small shelter and bedroll by golden campfire in night pines.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-first-spark",
+      "name": "First Spark",
+      "prompt": "Ninjutsu. NINJUTSU FIRST SPARK: spectacular lightning blossom exploding out of a single amber spark.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-still-water-gaze",
+      "name": "Still Water Gaze",
+      "prompt": "Genjutsu. GENJUTSU WATER: open large mesmerising eye with perfectly still turquoise lake and moon reflected in iris.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-ten-thousand-strikes",
+      "name": "Ten Thousandth Strike",
+      "prompt": "Taijutsu. TAIJUTSU: huge wrapped knuckles smash a worn practice post with gold shock lines.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-first-forging",
+      "name": "First Forging",
+      "prompt": "Bukijutsu. BUKIJUTSU: gold hammer hitting red hot katana blank on anvil in flames.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-harvest-rhythm",
+      "name": "Harvest Rhythm",
+      "prompt": "HARVEST: curved sickle cutting golden stalks of rice in one sweep.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-warm-muzzle",
+      "name": "Warm Muzzle",
+      "prompt": "WARMTH: peaceful snout of russet dog nuzzling a wrapped arm.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-house-rules",
+      "name": "House Rules",
+      "prompt": "HOUSE: two ivory dice scattering across a pile of gold counters.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-kept-flame",
+      "name": "Kept Flame",
+      "prompt": "KEPT FLAME: oil lamp with tiny protected orange flame inside swirling ash.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-trailblaze-dash",
+      "name": "Trailblaze Dash",
+      "prompt": "BLAZE: black running silhouette dashing across a diagonal fiery brush trail.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-fair-days-wage",
+      "name": "Fair Day's Wage",
+      "prompt": "WAGE: rope of gold coins with square holes on top of a rough work glove.",
+      "quality": 46
+    },
+    {
+      "id": "legacy-neighbors-vigil",
+      "name": "Neighbor's Vigil",
+      "prompt": "VIGIL: cloaked watchman silhouette in front of gold-lit cottages.",
+      "quality": 46
+    },
+    {
+      "id": "clan-forbidden-binding-circle",
+      "name": "Forbidden Scroll: Binding Circle",
+      "prompt": "UNIVERSAL: dramatic gold and red folded scroll wrapped in black ink ribbon with swirling gold energy.",
+      "quality": 46
+    }
+  ]
+}

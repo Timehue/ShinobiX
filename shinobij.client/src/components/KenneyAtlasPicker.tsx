@@ -16,7 +16,8 @@ import {
     HOLLOW_GATE_ICON_KEY,
     type HollowGateIconSlot,
 } from "../data/hollow-gate-atlas";
-import { hollowGateTileIconForKind } from "../data/hollow-gate-flavor";
+import { DataIcon } from "./GameArtIcon";
+import { HOLLOW_GATE_TILE_ART } from "../data/hollow-gate-flavor";
 import { publishSharedImage } from "../lib/shared-images";
 
 const nativePresentationStyle0 = { width: 60, padding: "4px 6px", background: "rgba(0,0,0,0.4)", color: "#e9d5ff", border: "1px solid rgba(168,85,247,0.4)", borderRadius: 4 } satisfies import('react').CSSProperties;
@@ -349,7 +350,7 @@ export function KenneyAtlasPicker({
                                 color: "#a78bfa",
                                 fontSize: 14,
                             }}>
-                                {!img && s.kind && hollowGateTileIconForKind(s.kind)}
+                                {!img && s.kind && <DataIcon value={HOLLOW_GATE_TILE_ART[s.kind]} />}
                             </div>
                             <div style={{ textAlign: "center", color: img ? "#86efac" : "#c4b5fd", marginTop: 2, fontSize: 9, lineHeight: 1.1 }}>
                                 v{s.variantIndex}

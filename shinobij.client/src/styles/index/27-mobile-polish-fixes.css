@@ -19,7 +19,6 @@
         gap: 10px !important;
         padding: 10px 14px !important;
         text-align: left !important;
-        border-radius: 10px !important;
     }
 
     .location-button .tile-icon,
@@ -51,12 +50,12 @@
         grid-template-rows: auto auto !important;
         min-height: 0 !important;
         border-width: 2px !important;
-        background: linear-gradient(180deg, rgba(7, 12, 27, .96), rgba(3, 7, 18, .98)) !important;
-        box-shadow: inset 0 0 0 1px rgba(230, 196, 119, .22), 0 14px 32px rgba(0,0,0,.34) !important;
+        background: var(--sj-surface) !important;
+        box-shadow: 0 14px 32px rgba(0,0,0,.34) !important;
     }
 
     .vn-stage.vn-has-image {
-        background-color: #040812 !important;
+        background-color: var(--sj-void) !important;
     }
 
     .vn-stage.vn-has-image:has(> .vn-picture) {

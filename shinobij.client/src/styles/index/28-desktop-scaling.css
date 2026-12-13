@@ -167,7 +167,7 @@
     width: 36px; height: 36px;
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,200,110,.55), transparent 70%);
+    background: transparent;
     mix-blend-mode: screen;
     animation: poiGlow 4.5s ease-in-out infinite;
 }
@@ -176,7 +176,7 @@
     left: 0; top: 0;
     width: 7px; height: 16px;
     border-radius: 50%;
-    background: linear-gradient(to top, rgba(220,222,228,0), rgba(220,222,228,.32), rgba(220,222,228,0));
+    background: var(--sj-surface-low);
     filter: blur(2px);
     animation: poiSmoke 6s linear infinite;
 }
@@ -289,12 +289,10 @@ textarea:focus-visible,
 .pvp-guard-reflect {
     border-color: rgba(216, 180, 254, 0.92);
     background: radial-gradient(circle, rgba(168, 85, 247, 0.22), transparent 64%);
-    box-shadow: 0 0 18px rgba(168, 85, 247, 0.78), inset 0 0 18px rgba(255, 255, 255, 0.22);
 }
 .pvp-guard-absorb {
     border-color: rgba(45, 212, 191, 0.92);
     background: radial-gradient(circle, rgba(20, 184, 166, 0.24), transparent 64%);
-    box-shadow: 0 0 18px rgba(20, 184, 166, 0.78), inset 0 0 18px rgba(255, 255, 255, 0.22);
 }
 @keyframes pvp-ward-pulse {
     0%, 100% { transform: scale(0.96); opacity: 0.72; }
@@ -724,9 +722,8 @@ textarea:focus-visible,
     border: 1px solid rgba(168, 85, 247, 0.35);
     background: #05030c;
     height: min(62vh, var(--hg-bh, 62vh));
-    box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.85);
     touch-action: manipulation;
-    background-image: radial-gradient(ellipse at 50% 46%, var(--hg-floor-accent-soft), transparent 68%);
+    background-image: none;
 }
 .hg-board {
     position: absolute;
@@ -757,39 +754,34 @@ textarea:focus-visible,
     position: absolute;
     inset: 3px;
     border-radius: 6px;
-    box-shadow: inset 0 0 0 2px rgba(233, 213, 255, 0.35);
+    box-shadow: none;
     pointer-events: none;
 }
 
 /* ── Floors (seamless — no per-cell borders; a soft checker breathes) ── */
 .hg-floor-room {
-    background: linear-gradient(160deg, #3f2f68 0%, #362a59 100%);
+    background: var(--sj-surface-low);
 }
 .hg-floor-corridor {
-    background: linear-gradient(160deg, #271d46 0%, #211738 100%);
-    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.35);
+    background: var(--sj-surface-low);
 }
-.hg-check { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.026); }
-.hg-floor-corridor.hg-check { box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.35), inset 0 0 0 999px rgba(255, 255, 255, 0.026); }
 
 /* ── Doors: a framed threshold set into the wall line ── */
 .hg-door {
-    background: linear-gradient(180deg, #170e2b 0%, #2c1e4c 34%, #4c3a72 100%);
+    background: var(--sj-surface-low);
 }
 .hg-door::before {
     content: "";
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(90deg, rgba(10, 6, 20, 0.85) 0%, rgba(10, 6, 20, 0) 18%, rgba(10, 6, 20, 0) 82%, rgba(10, 6, 20, 0.85) 100%),
-        linear-gradient(180deg, rgba(10, 6, 20, 0.75) 0%, rgba(10, 6, 20, 0) 22%);
+        transparent;
     pointer-events: none;
 }
 
 /* ── Walls: flat tops vs south-facing faces (the depth pass) ── */
 .hg-wall-top {
     background: #1a1128;
-    box-shadow: inset 0 0 0 1px rgba(36, 23, 54, 0.9);
 }
 .hg-wall-face {
     background: #3c2b5a;
@@ -829,7 +821,6 @@ textarea:focus-visible,
 .hg-icon {
     font-size: 25px;
     line-height: 1;
-    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.85));
     pointer-events: none;
 }
 .hg-icon-img {
@@ -837,7 +828,6 @@ textarea:focus-visible,
     height: 78%;
     object-fit: contain;
     image-rendering: pixelated;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
     pointer-events: none;
 }
 
@@ -848,7 +838,7 @@ textarea:focus-visible,
     inset: 5px;
     border: 2px solid var(--sj-gold-bright);
     border-radius: 8px;
-    box-shadow: 0 0 12px rgba(230, 196, 119, 0.5);
+    box-shadow: none;
     animation: hgDestPulse 900ms ease-in-out infinite;
     pointer-events: none;
 }

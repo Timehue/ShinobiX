@@ -1,3 +1,4 @@
+import { achievementBadgeSrc } from "../lib/achievement-badge";
 /*
  * LegacyBadge — the one violet identity mark for a Legacy, shared by every
  * player-facing surface (accepted card, UserView, tavern, directory). It reuses
@@ -41,7 +42,7 @@ export function LegacyBadge({ badge, name, size = 40, stage = 0, radius }: {
             {showFallback
                 ? initial
                 : <img
-                    src={`/badges/legacy-${badge}.webp`} alt=""
+                    src={achievementBadgeSrc("legacy-" + badge)} alt=""
                     style={{ width: "100%", height: "100%", borderRadius: r, display: "block" }}
                     onError={() => setFailed(true)}
                 />}

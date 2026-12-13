@@ -29,10 +29,10 @@ export function HollowGateShardBar({ run, character, currentScope, setRun, onVer
     }
 
     return (
-        <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "rgba(46,16,84,0.35)", border: "1px solid rgba(124,58,237,0.35)" }}>
-            <div style={{ fontSize: 12, color: "#c4b5fd", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "rgba(46,16,84,0.35)", border: "1px solid var(--sj-surface-low)" }}>
+            <div style={{ fontSize: 12, color: "var(--sj-gold-bright)", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
                 <GameArtIcon kind="fateShard" size={18} />
-                <span>Hollow Shards: <strong style={{ color: "#e9d5ff" }}>{shards}</strong></span>
+                <span>Hollow Shards: <strong style={{ color: "var(--sj-gold-bright)" }}>{shards}</strong></span>
                 <span style={{ opacity: 0.6 }}>· spend on shrine relics</span>
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -46,9 +46,9 @@ export function HollowGateShardBar({ run, character, currentScope, setRun, onVer
                             title={c.desc}
                             style={{
                                 padding: "5px 9px", borderRadius: 6, fontSize: 12, cursor: avail ? "pointer" : "default",
-                                background: avail ? "linear-gradient(#3b2d6b,#241a45)" : "#181527",
-                                border: `1px solid ${avail ? "#7c3aed" : "#3a3450"}`,
-                                color: avail ? "#e9d5ff" : "#6b6486", opacity: avail ? 1 : 0.55,
+                                background: avail ? "var(--sj-surface-high)" : "var(--sj-surface)",
+                                border: `1px solid ${avail ? "var(--sj-gold-bright)" : "var(--sj-border-soft)"}`,
+                                color: avail ? "var(--sj-gold-bright)" : "var(--sj-text-secondary)", opacity: avail ? 1 : 0.55,
                             }}
                         >
                             {c.label} · {c.cost} Shards

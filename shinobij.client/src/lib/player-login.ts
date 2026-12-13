@@ -146,11 +146,11 @@ export async function verifyPlayerCredentials(
                 // Banned. Show the detail and bail out — do not fall back to the
                 // local cache, the server explicitly refused.
                 const ban = data.ban;
-                if (!ban) return { status: "rejected", message: "⛔ Your account is banned." };
+                if (!ban) return { status: "rejected", message: "Your account is banned." };
                 const when = ban.permanent ? "permanently" : `until ${new Date(ban.until).toLocaleString()}`;
                 return {
                     status: "rejected",
-                    message: `⛔ Your account is banned ${when}.\n\nReason: ${ban.reason || "(no reason given)"}`,
+                    message: `Your account is banned ${when}.\n\nReason: ${ban.reason || "(no reason given)"}`,
                 };
             }
             if (response.status === 429) return { status: "rejected", message: authRateLimitMessage(data) };

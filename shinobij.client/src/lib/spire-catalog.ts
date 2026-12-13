@@ -23,7 +23,7 @@ export interface SpireBossMeta {
     accent: string;
     /** rgba glow used behind the portrait */
     glow: string;
-    /** emoji fallback if the portrait art is missing */
+    /** Optional ink icon key when the portrait is missing */
     emoji: string;
     /** Server-mirrored targeting and recurring telegraph profile for pre-run briefing. */
     targetMode: "lowest-hp" | "squishiest" | "support";
@@ -36,43 +36,43 @@ export const SPIRE_BOSS_META: Record<SpireBossKey, SpireBossMeta> = {
     warden: {
         key: "warden", name: "Spire Warden", mechanic: "bulwark", mechanicLabel: "Bulwark",
         blurb: "Takes half damage while its guards stand. Break the guards, then the wall.",
-        accent: "#e8a54b", glow: "rgba(232,165,75,0.45)", emoji: "🐲",
+        accent: "#e8a54b", glow: "rgba(232,165,75,0.45)", emoji: "",
         targetMode: "squishiest", strike: { kind: "slam", pct: 6, radius: 1, everyRounds: 4, firstRound: 4 },
     },
     revenant: {
         key: "revenant", name: "Hollow Revenant", mechanic: "regen", mechanicLabel: "Regeneration",
         blurb: "Heals itself every round. Out-damage the healing or the fight stalls.",
-        accent: "#a78bfa", glow: "rgba(167,139,250,0.45)", emoji: "💀",
+        accent: "#a78bfa", glow: "rgba(167,139,250,0.45)", emoji: "",
         targetMode: "support", strike: { kind: "volley", pct: 6, radius: 1, everyRounds: 4, firstRound: 4 },
     },
     ravager: {
         key: "ravager", name: "Pit Ravager", mechanic: "summon", mechanicLabel: "Summoner",
         blurb: "Summons more enemies at every phase. Control the adds or be overwhelmed.",
-        accent: "#fb7185", glow: "rgba(251,113,133,0.45)", emoji: "😈",
+        accent: "#fb7185", glow: "rgba(251,113,133,0.45)", emoji: "",
         targetMode: "lowest-hp", strike: { kind: "nova", pct: 7, radius: 1, everyRounds: 4, firstRound: 4 },
     },
     sovereign: {
         key: "sovereign", name: "Spire Sovereign", mechanic: "enrage", mechanicLabel: "Enrage",
         blurb: "Hits harder as its HP drops. Finish it before it peaks.",
-        accent: "#e6c477", glow: "rgba(230, 196, 119, 0.5)", emoji: "👑",
+        accent: "#e6c477", glow: "rgba(230, 196, 119, 0.5)", emoji: "crown",
         targetMode: "lowest-hp", strike: { kind: "nova", pct: 8, radius: 1, everyRounds: 3, firstRound: 3 },
     },
     stormcaller: {
         key: "stormcaller", name: "Stormglass Matriarch", mechanic: "summon", mechanicLabel: "Tempest Conclave",
         blurb: "Calls ranged storm shades and blankets clustered supports with a wide lightning volley.",
-        accent: "#67e8f9", glow: "rgba(34,211,238,0.48)", emoji: "⚡",
+        accent: "#67e8f9", glow: "rgba(34,211,238,0.48)", emoji: "elementLightning",
         targetMode: "support", strike: { kind: "volley", pct: 6, radius: 2, everyRounds: 4, firstRound: 4 },
     },
     "mirror-shogun": {
         key: "mirror-shogun", name: "Mirror Shogun", mechanic: "bulwark", mechanicLabel: "Hall of Reflections",
         blurb: "Mirror guards sustain its bulwark while phase aegis and glass pillars reshape the arena.",
-        accent: "#e5e7eb", glow: "rgba(248,113,113,0.38)", emoji: "🪞",
+        accent: "#e5e7eb", glow: "rgba(248,113,113,0.38)", emoji: "",
         targetMode: "squishiest", strike: { kind: "slam", pct: 7, radius: 2, everyRounds: 4, firstRound: 4 },
     },
     "void-emperor": {
         key: "void-emperor", name: "Emperor of the Last Eclipse", mechanic: "enrage", mechanicLabel: "Final Eclipse",
         blurb: "Controller heralds, phase shields, a wide recurring nova, and a late closing ring define the apex fight.",
-        accent: "#c084fc", glow: "rgba(192,132,252,0.5)", emoji: "🌑",
+        accent: "#c084fc", glow: "rgba(192,132,252,0.5)", emoji: "biomeShadow",
         targetMode: "support", strike: { kind: "nova", pct: 8, radius: 2, everyRounds: 3, firstRound: 3 },
     },
 };

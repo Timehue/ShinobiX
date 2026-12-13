@@ -1,3 +1,4 @@
+import { achievementBadgeSrc } from "../lib/achievement-badge";
 /*
  * LegacyMoment — the ceremonial full-screen beat for Legacy trials: a trial
  * BEGINNING (the Sage's charge over the torii trial grounds) and a STAGE-UP
@@ -117,7 +118,7 @@ export function LegacyMoment({
                         </p>
                         <p style={{ fontSize: ".72rem", color: "#9aa3b2", margin: "2px 0 0" }}>— {moment.speaker?.name ?? "the Wandering Sage"}</p>
                         {moment.hint && (
-                            <p style={{ fontSize: ".74rem", color: "#c4b5fd", margin: "10px 0 0" }}>{moment.hint}</p>
+                            <p style={{ fontSize: ".74rem", color: "var(--sj-gold-bright)", margin: "10px 0 0" }}>{moment.hint}</p>
                         )}
                         <ChronicleRecordNotice receipt={moment.chronicleRecord} />
                         <button type="button" className="rankup-continue" onClick={onClose}>Face it</button>
@@ -131,7 +132,7 @@ export function LegacyMoment({
                                 style={{ width: 88, height: 88, borderRadius: 12, display: "inline-block", margin: "6px auto" }}
                             >
                                 <img
-                                    src={`/badges/legacy-${moment.badge}.webp`} alt=""
+                                    src={achievementBadgeSrc("legacy-" + moment.badge)} alt=""
                                     style={{ width: "100%", height: "100%", borderRadius: 12, display: "block" }}
                                     onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }}
                                 />

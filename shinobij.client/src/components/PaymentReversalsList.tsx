@@ -34,13 +34,13 @@ export function PaymentReversalsList({ rows, onPivot }: { rows: PaymentReversal[
                 : (
                     <div style={{ display: "grid", gap: 4, maxHeight: 280, overflowY: "auto" }}>
                         {rows.map((row) => (
-                            <div key={row.transactionId} style={{ padding: "0.3rem 0.5rem", background: row.shortfall > 0 ? "#2a0a0a" : "#111827", borderRadius: 4 }}>
+                            <div key={row.transactionId} style={{ padding: "0.3rem 0.5rem", background: row.shortfall > 0 ? "#2a0a0a" : "var(--sj-surface-low)", borderRadius: 4 }}>
                                 {row.playerName
-                                    ? <button onClick={() => onPivot(row.playerName)} style={{ background: "transparent", border: 0, color: "#fca5a5", cursor: "pointer", padding: 0, fontWeight: 700, textDecoration: "underline dotted" }}>{row.playerName}</button>
+                                    ? <button onClick={() => onPivot(row.playerName)} style={{ background: "transparent", border: 0, color: "var(--red-300)", cursor: "pointer", padding: 0, fontWeight: 700, textDecoration: "underline dotted" }}>{row.playerName}</button>
                                     : <em>unknown player</em>}
                                 {" — "}{describe(row)}
-                                {row.shortfall > 0 && <strong style={{ color: "#f87171" }}>{` · ${row.shortfall} Shards already spent (owner decision)`}</strong>}
-                                <div><small style={{ color: "#94a3b8", overflowWrap: "anywhere" }}>{row.transactionId} · {new Date(row.updatedAt).toLocaleString()}</small></div>
+                                {row.shortfall > 0 && <strong style={{ color: "var(--red-300)" }}>{` · ${row.shortfall} Shards already spent (owner decision)`}</strong>}
+                                <div><small style={{ color: "var(--sj-text-secondary)", overflowWrap: "anywhere" }}>{row.transactionId} · {new Date(row.updatedAt).toLocaleString()}</small></div>
                             </div>
                         ))}
                     </div>

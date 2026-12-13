@@ -6,7 +6,7 @@
 .coast-world > * { min-width: 0; }
 .coast-world--waiting { justify-items: center; padding-top: 18vh; }
 .coast-world-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--sj-border-soft); padding-bottom: 10px; }
-.coast-world-head h2 { margin: 0; font: 500 clamp(1.35rem, 3.4vw, 2.1rem)/1.1 Georgia, serif; }
+.coast-world-head h2 { margin: 0; font: 500 clamp(1.35rem, 3.4vw, 2.1rem)/1.1 var(--font-display); }
 .coast-world-eyebrow { margin: 0 0 4px; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--sj-gold); }
 .coast-world button { min-height: 44px; }
 .coast-world-status { margin: 0; font-size: .84rem; color: var(--sj-text-secondary); }
@@ -24,11 +24,11 @@
 .coast-watch-skiff { left: 10%; top: 42%; width: 11%; height: 11%; }
 .coast-watch-skiff[data-order="1"] { left: 1%; top: 57%; }
 .coast-watch-skiff[data-order="2"] { left: 15%; top: 30%; }
-.coast-watch-skiff img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px #183332); }
+.coast-watch-skiff img { width: 100%; height: 100%; object-fit: contain; }
 .coast-watch-pennant { left: 24%; top: 10%; }
 .coast-watch-banner { left: 41%; top: 23%; }
 .coast-watch-lantern { left: 59%; top: 20%; }
-.coast-watch-sign { position: absolute; inset: 12% 22%; border-left: 2px solid #66513a; filter: drop-shadow(0 1px 1px #262117); }
+.coast-watch-sign { position: absolute; inset: 12% 22%; border-left: 2px solid #66513a; }
 .coast-watch-sign i { position: absolute; left: 0; top: 6%; width: 100%; height: 38%; background: #ecb854; clip-path: polygon(0 0,100% 23%,0 100%); }
 .coast-watch-sign i + i { display: none; }
 .coast-watch-pennant[data-order="1"] i:first-child { background: #d56b4e; transform: rotate(16deg); }
@@ -37,10 +37,10 @@
 .coast-watch-banner i { height: 78%; background: #7ca47a; clip-path: polygon(0 0,95% 12%,90% 100%,48% 77%,0 95%); }
 .coast-watch-banner[data-order="1"] i { background: #b2b9ba; }
 .coast-watch-banner[data-order="2"] i { background: linear-gradient(60deg,#b2b9ba 50%,#7ca47a 51%); }
-.coast-watch-lantern .coast-watch-sign { inset: 30%; border: 2px solid #695c45; border-radius: 35%; background: #f9eaca; box-shadow: 0 0 4px 2px #ffe4a0; }
+.coast-watch-lantern .coast-watch-sign { inset: 30%; border: 2px solid #695c45; border-radius: 35%; background: #f9eaca; }
 .coast-watch-lantern .coast-watch-sign i { display: none; }
-.coast-watch-lantern[data-order="1"] .coast-watch-sign { background: #e79a37; box-shadow: 0 0 4px 2px #dba13a; }
-.coast-watch-lantern[data-order="2"] .coast-watch-sign { inset-inline: 12%; box-shadow: 0 0 7px 4px #fff0c1; }
+.coast-watch-lantern[data-order="1"] .coast-watch-sign { background: #e79a37; }
+.coast-watch-lantern[data-order="2"] .coast-watch-sign { inset-inline: 12%; }
 
 /* Side by side when there is room for both; the board first and full width when there is not
    (a phone, or the desktop column with the menu open). */
@@ -61,10 +61,10 @@
     .coast-site.coast-patrol:hover { filter: none; }
 }
 .coast-site:focus-visible { outline: 2px solid var(--sj-gold-bright); outline-offset: 2px; }
-.coast-site img { width: 62%; height: 62%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .7)); }
+.coast-site img { width: 62%; height: 62%; object-fit: contain; pointer-events: none; }
 
 .coast-side { display: grid; gap: 14px; min-width: 0; max-width: 420px; }
-.coast-side h3 { margin: 0 0 6px; font: 500 1rem/1.2 Georgia, serif; }
+.coast-side h3 { margin: 0 0 6px; font: 500 1rem/1.2 var(--font-display); }
 .coast-list { display: grid; gap: 6px; }
 .coast-list button { text-align: left; display: flex; gap: 8px; align-items: center; }
 .coast-list button span { color: var(--sj-text-secondary); }
@@ -95,11 +95,11 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .coast-works summary { display: flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; color: var(--sj-gold-bright); }
 .coast-works summary img { width: 40px; height: 40px; object-fit: contain; }
 .coast-site-body { display: grid; gap: 10px; padding: 14px 18px 18px; }
-.coast-site-body h3 { margin: 0; font: 500 1.5rem/1.15 Georgia, serif; color: var(--sj-gold-bright); }
+.coast-site-body h3 { margin: 0; font: 500 1.5rem/1.15 var(--font-body); color: var(--sj-gold-bright); }
 .coast-site-body p { margin: 0; line-height: 1.5; color: var(--sj-text-secondary); }
 .coast-gather { display: grid; gap: 8px; }
 .coast-room-duty { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--sj-border-soft); border-radius: 6px; }
-.coast-room-duty h4 { margin: 0; color: var(--sj-gold-bright); font: 500 1.15rem/1.2 Georgia, serif; }
+.coast-room-duty h4 { margin: 0; color: var(--sj-gold-bright); font: 500 1.15rem/1.2 var(--font-display); }
 .coast-room-duty button, .coast-room-duty summary { min-height: 44px; white-space: normal; }
 .coast-room-duty summary { cursor: pointer; align-content: center; }
 .coast-duty-controls { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -141,12 +141,12 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .coast-explore-control { min-width: 0; }
 .coast-explore-control > button { width: 100%; min-height: 100%; }
 .coast-explore-control > p { margin: .3rem; font-size: .8rem; }
-.coast-door-label, .stairs-street .coast-site:not(.stairs-person) > span { font: 600 clamp(9px,2vw,13px)/1.25 Georgia,serif; padding: .25em .55em; border-radius: 4px; background: #19151aec; border: 1px solid #977952; color: #f3e2bd; white-space: nowrap; }
+.coast-door-label, .stairs-street .coast-site:not(.stairs-person) > span { font: 600 clamp(9px,2vw,13px)/1.25 var(--font-display); padding: .25em .55em; border-radius: 4px; background: #19151aec; border: 1px solid #977952; color: #f3e2bd; white-space: nowrap; }
 .coast-door-label { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
 .coast-site[data-site="whitecrown-counter-136"] img.coast-quest-mark { margin-top: calc(var(--world-tile-px) * .3); }
 .stair-houses { width: min(100%, 930px); margin: 0 auto; color: var(--sj-text-primary); }
 .stairs-header { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .6rem .8rem; background: #171319 url('/ui/sector-ink-panel-v1.webp') center/cover; }
-.stairs-header h2 { margin: 0; font: 500 clamp(19px, 4vw, 26px)/1.3 Georgia,serif; }
+.stairs-header h2 { margin: 0; font: 500 clamp(19px, 4vw, 26px)/1.3 var(--font-display); }
 .stairs-header small { color: var(--sj-gold); font-size: 11px; }
 .stair-houses .coast-room-board { width: min(100%, 660px); max-width: 100%; }
 .stairs-street .coast-room-board { width: min(100%, calc(100dvh - 150px)); border-radius: 0 0 6px 6px; }
@@ -185,7 +185,7 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .stair-houses .coast-site.stairs-person { transform: translate(-50%, -100%); min-width: 35px; min-height: 35px !important; width: 7.5%; height: 8.8%; border: 0; background: transparent; overflow: visible; }
 .stair-houses .stairs-street .stairs-person { translate: -50% -100%; transform: none; transform-origin: bottom center; }
 .stair-houses .stairs-person img.sector-avatar-sprite { position: absolute; inset: auto auto 0 50%; height: var(--stairs-figure-height); width: auto; max-width: none; object-fit: contain; transform: translateX(-50%); border: 0; border-radius: 0; background: transparent; filter: drop-shadow(0 1px 1px #211d18); }
-.stair-houses .stairs-counter-room .coast-site:not(.stairs-person) span { background: #211a15ea; color: #f6e5cb; border: 1px solid #99774d; border-radius: 4px; padding: .2rem .4rem; font: 600 clamp(10px,1.8vw,14px) Georgia,serif; white-space: nowrap; }
+.stair-houses .stairs-counter-room .coast-site:not(.stairs-person) span { background: #211a15ea; color: #f6e5cb; border: 1px solid #99774d; border-radius: 4px; padding: .2rem .4rem; font: 600 clamp(10px,1.8vw,14px) var(--font-display); white-space: nowrap; }
 .stair-houses .coast-site-body h3 { display: none; }
 .stairs-residents li { color: var(--sj-text-secondary); }
 
@@ -252,9 +252,6 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .coast-net-rack.stage-2{background-size:65% 100%;background-repeat:no-repeat}
 
 .coast-station { pointer-events: none; position: absolute; width: 9%; height: 9%; transform: translate(-50%, -50%); z-index: 2; }
-.prop-line.is-finished,.prop-sample.is-finished{background:#e8d9ae;border:1px solid #7d6442;border-radius:0;box-shadow:inset 0 -2px #a5875e}
-.prop-tracks.is-finished{background:#c48c59;border-radius:0;clip-path:polygon(0 0,100% 24%,20% 65%,18% 100%,0 100%);box-shadow:none}
-.prop-cairn.is-finished{background:linear-gradient(#f6e4aa 38%,#706c64 38% 58%,#939383 58%)}
 .coast-depot-plate { position: absolute; transform: translate(-50%, -50%); object-fit: contain; pointer-events: none; }
 
 /* Water and lights share the map's clock. All paint is non-interactive.

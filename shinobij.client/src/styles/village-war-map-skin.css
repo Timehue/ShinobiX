@@ -11,14 +11,14 @@
 }
 /* A refusal STICKS until the player acts again or dismisses it — the 15s poll
    must never wipe an unread one, so it needs its own visible dismiss control. */
-.vwm-error { color: var(--red-400); font-weight: 600; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.vwm-error { color: #f3ae99; font-weight: 600; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .vwm-error-dismiss { background: transparent; border: 1px solid rgba(248, 113, 113, 0.45); color: inherit; border-radius: 999px; padding: 0.2rem 0.7rem; font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
 @media (hover: hover) {
     .vwm-error-dismiss:hover { background: rgba(248, 113, 113, 0.14); }
 }
 
 /* "How Sector War works" — a collapsible primer at the top of the map. */
-.vwm-info { margin: 0.55rem 0 0.9rem; border: 1px solid rgba(243, 194, 89, 0.28); border-radius: 12px; background: linear-gradient(180deg, rgba(30, 41, 59, 0.5), rgba(15, 23, 42, 0.5)); overflow: hidden; }
+.vwm-info { margin: 0.55rem 0 0.9rem; border: 1px solid rgba(243, 194, 89, 0.28); border-radius: 12px; background: var(--sj-surface); overflow: hidden; }
 .vwm-info-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0.62rem 0.9rem; font: inherit; font-weight: 600; }
 @media (hover: hover) {
     .vwm-info-head:hover { background: rgba(255, 255, 255, 0.04); }
@@ -135,19 +135,19 @@
 
 /* Cleaner, consistent card chrome + hover affordances. */
 .vwm-resources, .vwm-village, .vwm-contests, .vwm-mercs {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(0, 0, 0, 0.18));
+    background: var(--sj-surface-low);
     border-radius: 14px;
 }
 .vwm-sector { transition: border-color 0.15s ease, background 0.15s ease; }
 .vwm-sector:hover { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.03); }
 .vwm-structures button, .vwm-declare, .vwm-merc-tier > button { transition: background 0.14s ease, border-color 0.14s ease; }
 .vwm-declare {
-    background: linear-gradient(180deg, rgba(96, 165, 250, 0.18), rgba(30, 58, 95, 0.28));
+    background: var(--sj-surface-low);
     border-color: rgba(96, 165, 250, 0.4);
     font-weight: 600;
 }
 @media (hover: hover) {
-    .vwm-declare:hover:not(:disabled) { background: linear-gradient(180deg, rgba(96, 165, 250, 0.34), rgba(30, 58, 95, 0.42)); }
+    .vwm-declare:hover:not(:disabled) { background: var(--sj-surface-high); }
 }
 
 @media (max-width: 800px) {
@@ -196,20 +196,17 @@
     border-radius: 50%;
     background: var(--vw-accent, var(--text-dim));
     opacity: 0.28;
-    box-shadow: 0 0 8px 1px var(--vw-accent, var(--text-dim));
 }
 
-/* The planted banner standee — rises ABOVE the marker (base at the point) so it
-   never covers the sector number painted on the button beneath it. */
+/* Keep the banner above the digits, inside the existing marker footprint. */
 .vw-banner {
     position: absolute;
     left: 0;
-    top: 0;
-    width: 22px;
+    top: -7px;
+    width: 16px;
     height: auto;
     transform: translate(-50%, -100%);
     transform-origin: 50% 100%;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
 }
 
 /* Contested sectors: the ring throbs and the banner sways, marking the front line. */
@@ -243,5 +240,4 @@
    still needs a mark, so lite gets a solid danger ring that never moves. */
 .vw-sector-claim.lite.contested .vw-claim-ring {
     opacity: 0.85;
-    box-shadow: 0 0 0 2px var(--sj-danger);
 }

@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import type { CSSProperties, ReactNode } from "react";
 import "../styles/index/39-civic-facilities.css";
 import { FACILITY_PRESENTATION, type FacilityId } from "../lib/facility-presentation";
@@ -41,7 +42,7 @@ export function FacilityHero({
                 {onBack && <BackToVillageButton onClick={onBack} label={backLabel} />}
                 <div className="facility-hero-copy">
                     <p className="facility-hero-kicker">{eyebrow}</p>
-                    <h2>{title}</h2>
+                    <h2><GameLettering text={title} /></h2>
                     <p>{description}</p>
                 </div>
             </div>

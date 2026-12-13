@@ -28,7 +28,7 @@ export type StarterPetOption = {
     role: string;            // one-line combat identity
     blurb: string;           // flavor + what playing it feels like
     accent: string;          // card accent color
-    icon: string;            // element emoji
+    icon: string;            // element artwork key
     strongVs: JutsuElement;  // element this beats (×1.25)
     weakVs: JutsuElement;    // element that beats this (×0.80)
 };
@@ -41,7 +41,7 @@ export const STARTER_PETS: StarterPetOption[] = [
         role: "Assassin, fragile burst",
         blurb: "Heavy fire attacks, but low HP and defense.",
         accent: "#f97316",
-        icon: "🔥",
+        icon: "elementFire",
         strongVs: "Wind",
         weakVs: "Water",
         pet: {
@@ -73,7 +73,7 @@ export const STARTER_PETS: StarterPetOption[] = [
         role: "Sage, sustain healer",
         blurb: "Durable and self-healing. Built to last through long fights.",
         accent: "#38bdf8",
-        icon: "💧",
+        icon: "elementWater",
         strongVs: "Fire",
         weakVs: "Earth",
         pet: {
@@ -105,7 +105,7 @@ export const STARTER_PETS: StarterPetOption[] = [
         role: "Tracker, swift skirmisher",
         blurb: "Fastest on the board. Slows its prey, then strikes from range.",
         accent: "#2dd4bf",
-        icon: "🌬️",
+        icon: "elementWind",
         strongVs: "Lightning",
         weakVs: "Fire",
         pet: {
@@ -137,7 +137,7 @@ export const STARTER_PETS: StarterPetOption[] = [
         role: "Assassin, glass cannon",
         blurb: "Highest single-hit damage. Marks a target, then bites with a thunderclap.",
         accent: "#facc15",
-        icon: "⚡",
+        icon: "elementLightning",
         strongVs: "Earth",
         weakVs: "Wind",
         pet: {
@@ -169,7 +169,7 @@ export const STARTER_PETS: StarterPetOption[] = [
         role: "Defender, guardian tank",
         blurb: "Toughest to kill. Raises walls and shrugs off blows for its partner.",
         accent: "#c2855a",
-        icon: "🪨",
+        icon: "elementEarth",
         strongVs: "Water",
         weakVs: "Lightning",
         pet: {

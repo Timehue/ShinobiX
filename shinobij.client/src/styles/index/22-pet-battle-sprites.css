@@ -293,8 +293,6 @@
     padding: 14px 18px;
     margin-bottom: 22px;
     border: 1px solid rgba(230, 196, 119, .35);
-    border-radius: 12px;
-    background: linear-gradient(135deg, rgba(15,23,42,.92), rgba(30,41,59,.85));
 }
 
 .hunter-rank-info {
@@ -307,10 +305,8 @@
 .hunter-rank-badge {
     display: inline-block;
     padding: 3px 10px;
-    border-radius: 999px;
     font-size: 0.78rem;
     font-weight: 700;
-    color: #07111f;
     letter-spacing: 0.5px;
     text-shadow: none;
 }
@@ -322,10 +318,7 @@
 
 .rank-up-btn {
     padding: 7px 18px;
-    border-radius: 8px;
     border: 1px solid rgba(230, 196, 119, .5);
-    background: linear-gradient(135deg, rgba(180,83,9,.85), rgba(14,116,144,.6));
-    color: #fef3c7;
     font-weight: 700;
     cursor: pointer;
     transition: opacity 0.15s;
@@ -356,14 +349,12 @@
     align-items: center;
     gap: 10px;
     margin: 0 0 12px;
-    color: var(--blue-300);
     border-bottom: 1px solid rgba(148,163,184,.2);
     padding-bottom: 6px;
 }
 
 .hunt-lock-label {
     font-size: 0.82rem;
-    color: var(--text-muted);
     font-weight: 400;
 }
 
@@ -376,8 +367,6 @@
 .hunt-contract-card {
     padding: 14px 16px;
     border: 1px solid rgba(148,163,184,.25);
-    border-radius: 12px;
-    background: linear-gradient(135deg, rgba(15,23,42,.95), rgba(30,41,59,.88));
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -512,8 +501,7 @@
 .game-alert-backdrop {
     position: fixed;
     inset: 0;
-    background: radial-gradient(ellipse at center, rgba(2, 6, 23, 0.72), rgba(2, 6, 23, 0.92));
-    backdrop-filter: blur(3px);
+    background: rgb(14 13 13 / 82%);
     /* Above every fixed side rail (right-menu 999999, left-profile 10000,
        sector-banner 9999) AND above the portaled item popup (1000000) so an
        alert fired over an open Shop/Inventory popup still covers it. GameAlertHost
@@ -541,26 +529,16 @@
     position: relative;
     max-width: 460px;
     width: 100%;
-    background: linear-gradient(160deg, #0b1224 0%, #131e3a 55%, #0b1224 100%);
+    background: #211e1b;
     border: 2px solid rgba(230, 196, 119, 0.75);
-    border-radius: 14px;
+    border-radius: 0;
     box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.65),
-        0 0 0 1px rgba(230, 196, 119, 0.18) inset,
-        0 0 32px rgba(230, 196, 119, 0.18);
+        none;
     padding: 22px 24px 18px;
-    color: var(--slate-200);
+    color: #f4efe4;
     animation: game-alert-rise 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    border-color: #705b39;
 }
-
-    .game-alert-card::before {
-        content: '';
-        position: absolute;
-        inset: 4px;
-        border: 1px solid rgba(230, 196, 119, 0.18);
-        border-radius: 10px;
-        pointer-events: none;
-    }
 
 .game-alert-header {
     display: flex;
@@ -577,28 +555,29 @@
     justify-content: center;
     width: 28px;
     height: 28px;
-    border-radius: 6px;
-    background: rgba(230, 196, 119, 0.14);
+    border-radius: 0;
+    background: #8a2a1e;
     border: 1px solid rgba(230, 196, 119, 0.55);
-    color: var(--gold-400);
+    color: #f4efe4;
     font-size: 0.95rem;
     font-weight: 700;
     line-height: 1;
 }
 
 .game-alert-title {
-    color: var(--gold-400);
+    color: #d0b17b;
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     font-size: 0.78rem;
+    font-family: var(--font-display);
 }
 
 .game-alert-message {
     margin: 0;
     font-size: 0.98rem;
     line-height: 1.55;
-    color: var(--slate-200);
+    color: #f4efe4;
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -614,17 +593,17 @@
     font-size: 16px;
     font-family: inherit;
     letter-spacing: 0.14em;
-    color: var(--slate-100);
-    background: rgba(3, 7, 18, 0.72);
+    color: #f4efe4;
+    background: #0e0d0d;
     border: 1px solid rgba(230, 196, 119, 0.45);
-    border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) inset;
+    border-radius: 0;
+    box-shadow: none;
+    border-color: #705b39;
 }
 
     .game-alert-input:focus {
         outline: none;
-        border-color: rgba(230, 196, 119, 0.95);
-        box-shadow: 0 0 0 2px rgba(230, 196, 119, 0.3), 0 1px 3px rgba(0, 0, 0, 0.45) inset;
+        border-color: #d1a758;
     }
 
 .game-alert-footer {
@@ -643,29 +622,29 @@
 }
 
 .game-alert-ok {
-    background: linear-gradient(180deg, var(--gold-400) 0%, var(--gold-2) 100%);
+    background: transparent;
     border: 1px solid rgba(230, 196, 119, 0.9);
-    color: #0b1224;
+    color: #17120e;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     padding: 9px 28px;
-    border-radius: 8px;
+    border-radius: 0;
     cursor: pointer;
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 12px rgba(230, 196, 119, 0.35);
+    box-shadow: none;
     transition: transform 80ms ease, box-shadow 120ms ease, filter 120ms ease;
+    border-color: transparent;
+    border-image: var(--gold-stroke);
 }
 
     @media (hover: hover) {
         .game-alert-ok:hover {
             filter: brightness(1.07);
-            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 18px rgba(230, 196, 119, 0.55);
         }
     }
 
     .game-alert-ok:active {
         transform: translateY(1px);
-        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 0 12px rgba(230, 196, 119, 0.35);
     }
 
     .game-alert-ok:focus-visible {
@@ -676,17 +655,19 @@
 /* Secondary (Cancel) button + destructive (danger) Confirm variant — used by the
    themed GameConfirm dialog, which reuses the .game-alert-* card/footer styles. */
 .game-alert-cancel {
-    background: linear-gradient(180deg, var(--slate-600) 0%, var(--slate-700) 100%);
+    background: transparent;
     border: 1px solid rgba(148, 163, 184, 0.5);
-    color: var(--slate-200);
+    color: #f4efe4;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     padding: 9px 22px;
-    border-radius: 8px;
+    border-radius: 0;
     cursor: pointer;
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+    box-shadow: none;
     transition: transform 80ms ease, filter 120ms ease;
+    border-color: transparent;
+    border-image: var(--ink-stroke);
 }
 
     @media (hover: hover) {
@@ -696,22 +677,20 @@
     .game-alert-cancel:focus-visible { outline: 2px solid var(--text-dim); outline-offset: 2px; }
 
     .game-alert-ok.danger {
-        background: linear-gradient(180deg, var(--red-400) 0%, var(--red-600) 100%);
-        border-color: rgba(248, 113, 113, 0.9);
-        color: #fff;
-        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 12px rgba(220, 38, 38, 0.4);
+        background: #8a2a1e;
+        border-color: #d46c54;
+        color: #f4efe4;
+        box-shadow: none;
+        border-image: none;
     }
 
     @media (hover: hover) {
-        .game-alert-ok.danger:hover {
-            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 18px rgba(220, 38, 38, 0.6);
-        }
     }
 
 @media (max-width: 600px) {
     .game-alert-card {
         padding: 18px 18px 14px;
-        border-radius: 12px;
+        border-radius: 0;
     }
     .game-alert-message { font-size: 0.94rem; }
 }

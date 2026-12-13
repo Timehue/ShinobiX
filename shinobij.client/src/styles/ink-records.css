@@ -1,0 +1,110 @@
+:root {
+  /* A single stock list per shelf. Keep each item's own art and price. */
+  .app-shell :is(.screen-shop, .screen-grandMarketplace) .location-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(235px,100%),1fr)) !important;
+    gap: 0 22px !important;
+    padding: 0 8px;
+  }
+  .app-shell .location-grid .shop-item-button {
+    display: grid !important;
+    grid-template-columns: 68px minmax(0, 1fr) !important;
+    gap: 3px 14px !important;
+    justify-items: start;
+    align-content: center !important;
+    padding: 14px 5px !important;
+    text-align: left;
+    background: transparent;
+    border: 0 !important;
+    border-bottom: 1px solid var(--sj-border-soft);
+    & > :not(.shop-item-visual) { grid-column: 2 !important; margin: 0 !important; text-align: left; }
+    & .shop-item-visual {
+      grid-column: 1 !important;
+      grid-row: 1 / span 5 !important;
+      width: 68px !important;
+      height: 68px !important;
+      padding: 4px !important;
+      background: transparent;
+      border-image: url("/creator/jutsu-tag.webp?v=20261212") 74 70 fill / 9px 9px;
+    }
+    & .shop-item-thumb { width: 100% !important; height: 100% !important; border: 0 !important; object-fit: contain; }
+    & > span:not(.shop-item-visual) { font: 400 16px/1.18 var(--font-display); color: #f4efe4; }
+    & small { font-size: 13px !important; color: #cfc9c0 !important; }
+    & small:last-child { color: #d0b17b !important; }
+    &:is(:focus-visible) { background: #28221d !important; }
+    @media (hover: hover) {
+      &:hover { background: #28221d !important; }
+    }
+  }
+  .app-shell :is(.screen-shop, .screen-grandMarketplace) h3 { margin-top: 22px; font-size: 23px; }
+  .app-shell .screen-profile .sic-stat-grid { border: 12px solid transparent !important; padding: 6px 12px !important; gap: 0 14px !important; }
+  .app-shell .screen-logbook .logbook-board-overview {
+    border: 12px solid transparent !important;
+    border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px !important;
+    padding: 6px 12px !important;
+    gap: 0 14px !important;
+  }
+  .app-shell .sic-stat-grid .sic-stat {
+    border: none;
+    border-radius: 0;
+    border-bottom: 1px solid var(--sj-border-soft);
+    padding: 10px 4px !important;
+    & :is(strong, small, span) { color: var(--sj-text-primary); opacity: 1 !important; }
+    & > span:first-child { color: var(--sj-gold-bright); font-weight: 700 !important; }
+    & strong { font: 400 18px/1.15 var(--font-display) !important; }
+  }
+  .app-shell .screen-logbook .logbook-board-overview :is(p, span, strong, h3, h4, small) { color: #17120e; }
+  .app-shell .screen-profile :is(.sic-subtitle, .sic-summary) { color: #f4efe4 !important; }
+  .app-shell .screen-profile .sic-name-row h2 { font-size: clamp(22px, 2vw, 32px) !important; }
+  .app-shell .inventory-page .inventory-character-layout {
+    background: #171514 url("/ui/ink/outfit.webp") center / cover no-repeat !important;
+    padding: 10px;
+  }
+  .app-shell .inventory-silhouette { visibility: hidden; }
+  .app-shell .inventory-page .character-equip-slot {
+    background: rgb(23 21 20 / 82%) !important;
+    color: #f4efe4 !important;
+    border: 1px solid rgb(208 177 123 / 55%) !important;
+  }
+  .app-shell .inventory-page .character-equip-slot:is(:focus-visible, .active) { border-color: #d1a758 !important; background: #433429 !important; }
+  @media (hover: hover) {
+    .app-shell .inventory-page .character-equip-slot:hover { border-color: #d1a758 !important; background: #433429 !important; }
+  }
+  .app-shell .inventory-page .equip-slot-label { font-size: 10px !important; letter-spacing: .01em !important; }
+  .app-shell .inventory-page .backpack-item-action { background: transparent !important; border-image: var(--ink-stroke) !important; color: #f4efe4 !important; }
+  .app-shell .backpack-item :is(.backpack-item-copy, .backpack-item-type, .backpack-item-summary) { background: transparent !important; }
+  .app-shell :is(.town-upgrade-card, .town-store-row, .clan-guard-row, .town-focus-summary, .town-elder-state,
+        .elder-card, .town-war-control, .town-war-display-copy, .town-war-display-status, .war-preparations,
+        .town-upgrade-icon, .town-upgrade-bonus, .town-upgrade-overview, .notice-post, .town-supply-call) {
+    background: var(--sj-surface);
+    border-color: var(--sj-border-soft);
+    color: #cfc9c0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .app-shell :is(.town-upgrade-card, .elder-card, .town-store-row, .town-war-actions, .town-council-panel, .town-war-control) button {
+    border-radius: 0;
+    background: none;
+    border-image: var(--ink-stroke) !important;
+    color: #f4efe4;
+    box-shadow: none;
+  }
+  .app-shell :is(.town-upgrade-card, .town-store-row) button:enabled { border-image: var(--gold-stroke) !important; color: #17120e !important; }
+  .app-shell .town-upgrade-bar,
+    .app-shell .town-upgrade-bar > * { background: #0e0d0d !important; border-radius: 0 !important; }
+  .app-shell .town-upgrade-bar > * { background: #b8975a !important; }
+  .app-shell :is(.town-elder-role, .town-elder-bonus, .town-upgrade-bonus, .town-elder-name) { color: #d0b17b !important; }
+  .app-shell :is(.town-upgrade-desc, .town-elder-brief, .town-elder-locked) { color: #cfc9c0 !important; }
+
+  .item-popup-card :is(.item-popup-art-box, .item-popup-rarity, .item-popup-actions,
+      .item-popup-stores-note, .item-popup-stores-note button, .item-action-ghost) {
+    background: #171514;
+    border-color: rgb(184 151 90 / 42%);
+    color: #d0b17b;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+  }
+  .item-popup-card .item-popup-description { color: #f4efe4 !important; }
+  .item-popup-card .item-popup-updated { color: #cfc9c0 !important; }
+}

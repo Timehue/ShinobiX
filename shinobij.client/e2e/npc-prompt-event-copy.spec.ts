@@ -182,7 +182,7 @@ for (const enoughRyo of [true, false]) test(`road bandit replaces Flee with a 50
     if (!await pay.isVisible()) await page.locator('.sector-wanderer-figure').filter({ has: page.locator(`img[alt="${bandit.name}"]`) }).dispatchEvent('click');
     await expect(pay).toBeVisible();
     const card = page.locator('.card').filter({ has: pay });
-    await expect(card).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+    await expect(card).toHaveCSS('background-color', 'rgb(34, 32, 32)');
     await expect(card.getByRole('button', { name: 'Flee', exact: true })).toHaveCount(0);
     await expect(card).toContainText('You will not lose HP.');
     await page.screenshot({ path: info.outputPath('bandit-toll-choice.png'), fullPage: true });

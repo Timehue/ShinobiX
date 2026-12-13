@@ -8,7 +8,7 @@
 
     .combat-stats > div {
         padding: 14px;
-        background: #020617;
+        background: var(--sj-surface-low);
         border: 1px solid var(--slate-700);
         border-radius: 12px;
     }
@@ -30,22 +30,22 @@
     .bar span {
         display: block;
         height: 100%;
-        background: linear-gradient(90deg, #16a34a, var(--green-300));
+        background: var(--sj-surface);
     }
 
 .enemy-bar span {
-    background: linear-gradient(90deg, var(--red-600), #fb7185);
+    background: var(--sj-surface);
 }
 
 .ap-bar span {
-    background: linear-gradient(90deg, #0ea5e9, #818cf8);
+    background: linear-gradient(90deg, var(--sj-gold-bright), var(--sj-gold-bright));
 }
 
 .log {
     margin-top: 14px;
     padding: 13px;
     border-radius: 10px;
-    background: #020617;
+    background: var(--sj-void);
     color: var(--gold-300);
     border: 1px solid rgba(230, 196, 119, .45);
 }
@@ -56,9 +56,8 @@
     min-height: calc(100vh - 170px);
     padding: 14px;
     border-radius: 18px;
-    background: linear-gradient(135deg, rgba(2,6,23,.97), rgba(15,23,42,.96));
+    background: var(--sj-surface);
     border: 2px solid var(--slate-700);
-    box-shadow: 0 0 35px rgba(0,0,0,.55);
 }
 
 /* ===== Terrain/Weather Panel ===== */
@@ -70,8 +69,6 @@
     flex-wrap: wrap;
     gap: 5px;
     padding: 5px 10px;
-    border-radius: 8px;
-    background: rgba(2, 6, 23, 0.72);
     border: 1px solid rgba(100, 116, 139, 0.22);
     font-size: 11px;
     line-height: 1;
@@ -129,16 +126,13 @@
 .combat-side-hud {
     position: sticky;
     top: 90px;
-    background: linear-gradient(180deg, #211316, #351f24);
     border: 2px solid #7c3f2c;
-    border-radius: 14px;
     padding: 14px;
-    box-shadow: 0 0 24px rgba(0,0,0,.65);
 }
 
     .combat-side-hud h3 {
         margin: 0 0 8px;
-        color: #fef3c7;
+        color: var(--sj-text-primary);
     }
 
 .combat-avatar {
@@ -150,9 +144,8 @@
     display: grid;
     place-items: center;
     font-size: 80px;
-    background: #67e8f9;
-    border: 3px solid #020617;
-    box-shadow: 0 0 18px rgba(103,232,249,.45);
+    background: var(--sj-surface-low);
+    border: 1px solid var(--sj-gold);
     overflow: hidden;
 }
 
@@ -181,8 +174,8 @@
 
 .hud-bar {
     height: 8px;
-    background: #020617;
-    border: 1px solid #111827;
+    background: var(--sj-void);
+    border: 1px solid var(--sj-border-soft);
     overflow: hidden;
 }
 
@@ -203,7 +196,7 @@
 }
 
 .chakra-bar span {
-    background: #3b82f6;
+    background: #a2bac1;
 }
 
 .stamina-bar span {
@@ -212,12 +205,6 @@
 
 .shield-bar span {
     background: var(--cyan);
-    box-shadow: 0 0 6px rgba(56,189,248,.6);
-}
-
-.combat-side-hud--active {
-    border-color: var(--sj-gold-bright);
-    box-shadow: 0 0 18px rgba(230, 196, 119, .35);
 }
 
 .combat-hud-header {
@@ -229,7 +216,7 @@
 
 .combat-hud-header h3 {
     margin: 0;
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-size: 0.95rem;
 }
 
@@ -251,7 +238,7 @@
 
 .turn-badge-active {
     background: var(--sj-gold-bright);
-    color: #1c1917;
+    color: #17120e;
 }
 
 .turn-badge-waiting {
@@ -289,9 +276,7 @@
 }
 
 .arena-title-panel {
-    background: rgba(2,6,23,.9);
     border: 1px solid var(--slate-600);
-    border-radius: 14px;
     padding: 12px;
 }
 
@@ -314,7 +299,6 @@
     align-content: center;
     gap: 0;
     background: radial-gradient(circle at center, rgba(37,99,235,.28), transparent 60%), #14345c;
-    box-shadow: inset 0 0 80px rgba(0,0,0,.5);
 }
 
 .hex-tile {
@@ -348,14 +332,12 @@
     }
 
 .hex-player {
-    background: radial-gradient(circle, #67e8f9, #2563eb 65%, #172554) !important;
-    box-shadow: 0 0 22px rgba(56,189,248,.95);
+    background: var(--sj-surface) !important;
     z-index: 8;
 }
 
 .hex-enemy {
-    background: radial-gradient(circle, #fb7185, #991b1b 65%, #450a0a) !important;
-    box-shadow: 0 0 22px rgba(248,113,113,.95);
+    background: radial-gradient(circle, #db8c79, #8a2a1e 65%, #8a2a1e) !important;
     z-index: 8;
 }
 
@@ -366,32 +348,26 @@
 .hex-battlefield.hex-volcano {
     background: url('/arena-volcano-floor.webp') center center / cover no-repeat;
     border-color: var(--red);
-    box-shadow: inset 0 0 80px rgba(220,38,38,.35), 0 0 24px rgba(234,88,12,.4);
 }
 .hex-battlefield.hex-snow {
     background: url('/arena-snow-floor.webp') center center / cover no-repeat;
     border-color: var(--blue-300);
-    box-shadow: inset 0 0 80px rgba(147,197,253,.2), 0 0 24px rgba(186,230,253,.35);
 }
 .hex-battlefield.hex-forest {
     background: url('/arena-forest-floor.webp') center center / cover no-repeat;
     border-color: var(--green-400);
-    box-shadow: inset 0 0 80px rgba(74,222,128,.18), 0 0 24px rgba(34,197,94,.3);
 }
 .hex-battlefield.hex-shadow {
     background: url('/arena-shadow-floor.webp') center center / cover no-repeat;
-    border-color: #6d28d9;
-    box-shadow: inset 0 0 80px rgba(109,40,217,.35), 0 0 24px rgba(167,139,250,.3);
+    border-color: var(--sj-border-soft);
 }
 .hex-battlefield.hex-central {
     background: url('/arena-central-floor.webp') center center / cover no-repeat;
     border-color: var(--text-dim);
-    box-shadow: inset 0 0 80px rgba(148,163,184,.18), 0 0 24px rgba(148,163,184,.2);
 }
 .hex-battlefield.hex-deathsgate {
     background: url('/deathsgate-arena-floor.webp') center center / cover no-repeat !important;
-    border-color: #16a34a;
-    box-shadow: inset 0 0 80px rgba(22,163,74,.25), 0 0 32px rgba(134,239,172,.35), 0 0 60px rgba(0,0,0,.8);
+    border-color: var(--sj-border-soft);
 }
 .hex-deathsgate .hex-tile {
     background: rgba(2, 6, 23, 0.48) !important;
@@ -454,12 +430,7 @@
 /* Endless Spire hazard telegraph — a faster, more urgent pulse than a ground zone. */
 
 /* ═══ Endless Spire — the ascension ladder (BattleTowersLobby) ═══════════════════ */
-.spire-panel {
-    border-radius: 16px; overflow: hidden; border: 1px solid #3c2614;
-    background:
-        radial-gradient(130% 90% at 50% -20%, rgba(240,161,90,0.12), transparent 55%),
-        linear-gradient(180deg, #18110b 0%, #0d0906 100%);
-    box-shadow: 0 10px 34px rgba(0,0,0,0.5), inset 0 1px 0 rgba(240,161,90,0.08);
+.spire-panel { overflow: hidden; border: 1px solid #3c2614;
 }
 /* Cinematic banner header (bespoke Endless Spire key art). */
 .spire-banner {
@@ -472,10 +443,10 @@
     padding: 34px 16px 10px;
     background: linear-gradient(180deg, rgba(11,7,5,0) 0%, rgba(11,7,5,0.5) 52%, rgba(11,7,5,0.92) 100%);
 }
-.spire-banner .spire-title { font-size: 1.34rem; text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 22px rgba(240,161,90,0.35); }
+.spire-banner .spire-title { font-size: 1.34rem; text-shadow: 0 2px 14px rgba(0,0,0,0.9); }
 .spire-title {
     font-family: var(--font-display, inherit); font-size: 1.16rem; letter-spacing: 0.5px;
-    color: #f4c48a; text-shadow: 0 0 18px rgba(240,161,90,0.4); font-weight: 700;
+    color: #f4c48a; text-shadow: none; font-weight: 700;
 }
 .spire-head-stats { display: inline-flex; align-items: baseline; gap: 5px; font-size: 0.78rem; color: #a99e8d; flex-wrap: wrap; }
 .spire-head-dot { color: #57493a; margin: 0 1px; }
@@ -484,24 +455,23 @@
 .spire-progress { position: relative; height: 6px; margin: 12px 16px 4px; border-radius: 4px; background: #241812; overflow: visible; }
 .spire-progress-fill {
     height: 100%; border-radius: 4px; transition: width 0.6s cubic-bezier(0.22,1,0.36,1);
-    background: linear-gradient(90deg, var(--green-400) 0%, var(--cyan) 33%, #a78bfa 66%, var(--sj-gold-bright) 100%);
-    box-shadow: 0 0 12px rgba(240,161,90,0.5);
+    background: linear-gradient(90deg, var(--green-400) 0%, var(--cyan) 33%, var(--sj-gold-bright) 66%, var(--sj-gold-bright) 100%);
 }
 .spire-progress-tick {
     position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%;
     background: #14100c; border: 1.5px solid #57493a;
 }
-.spire-progress-tick.lit { background: var(--sj-gold-bright); border-color: var(--gold-300); box-shadow: 0 0 8px rgba(230, 196, 119, 0.8); }
+.spire-progress-tick.lit { background: var(--sj-gold-bright); border-color: var(--gold-300); }
 
 /* Weekly Blessing strip — a positive, teal-tinted banner (distinct from the amber chassis). */
 .spire-blessing {
     display: flex; align-items: center; gap: 11px; margin: 10px 16px 2px; padding: 8px 12px; border-radius: 11px;
-    border: 1px solid rgba(94,234,212,0.32); background: linear-gradient(180deg, rgba(20,184,166,0.12), rgba(13,148,136,0.05));
+    border: 1px solid rgba(94,234,212,0.32); background: var(--sj-surface-low);
 }
-.spire-blessing-icon { font-size: 1.35rem; line-height: 1; flex-shrink: 0; filter: drop-shadow(0 0 6px rgba(94,234,212,0.5)); }
+.spire-blessing-icon { font-size: 1.35rem; line-height: 1; flex-shrink: 0; }
 .spire-blessing-body { display: flex; flex-direction: column; line-height: 1.2; flex-shrink: 0; }
-.spire-blessing-label { font-size: 0.62rem; letter-spacing: 1px; text-transform: uppercase; color: #5eead4; font-weight: 700; }
-.spire-blessing-name { font-size: 0.92rem; font-weight: 800; color: #a7f3d0; }
+.spire-blessing-label { font-size: 0.62rem; letter-spacing: 1px; text-transform: uppercase; color: var(--sj-gold-bright); font-weight: 700; }
+.spire-blessing-name { font-size: 0.92rem; font-weight: 800; color: #c3d2b8; }
 .spire-blessing-blurb { flex: 1; min-width: 0; color: #b9d8d0; font-size: 0.8rem; line-height: 1.35; border-left: 1px solid rgba(94,234,212,0.22); padding-left: 11px; }
 @media (max-width: 560px) {
     .spire-blessing { flex-wrap: wrap; }
@@ -513,7 +483,7 @@
 .spire-hero-portrait {
     position: relative; width: 118px; height: 118px; flex-shrink: 0; border-radius: 14px; overflow: hidden;
     border: 2px solid var(--boss-accent, #f0a15a); background: #0b0705;
-    box-shadow: 0 0 26px var(--boss-glow, rgba(240,161,90,0.4)), inset 0 -30px 40px rgba(0,0,0,0.55);
+    box-shadow: inset 0 -30px 40px rgba(0,0,0,0.55);
 }
 .spire-hero-portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .spire-hero-floornum {
@@ -521,17 +491,17 @@
     display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.8rem;
     color: #12100f; background: var(--boss-accent, #f0a15a); box-shadow: 0 1px 4px rgba(0,0,0,0.6);
 }
-.spire-hero-milestone { position: absolute; right: 6px; top: 4px; font-size: 1rem; color: var(--gold-300); text-shadow: 0 0 8px rgba(230, 196, 119, 0.9); }
+.spire-hero-milestone { position: absolute; right: 6px; top: 4px; font-size: 1rem; color: var(--gold-300); text-shadow: none; }
 .spire-hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .spire-hero-band { font-size: 0.72rem; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 700; }
 .spire-hero-name { font-family: var(--font-display, inherit); font-size: 1.55rem; line-height: 1; font-weight: 800; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
 .spire-hero-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .spire-tag {
-    font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-    border: 1px solid #57493a; color: #c9bdad; background: rgba(0,0,0,0.25); white-space: nowrap;
+    font-size: 0.7rem; font-weight: 700; padding: 2px 8px;
+    border: 1px solid #57493a; white-space: nowrap;
 }
 .spire-tag.milestone { border-color: rgba(230, 196, 119, 0.6); color: var(--gold-300); background: rgba(230, 196, 119, 0.1); }
-.spire-tag.reward { border-color: rgba(125,211,252,0.5); color: #7dd3fc; background: rgba(56,189,248,0.08); }
+.spire-tag.reward { border-color: rgba(125,211,252,0.5); color: var(--sj-gold-bright); background: rgba(56,189,248,0.08); }
 .spire-hero-blurb { margin: 3px 0 2px; color: #b9ab98; font-size: 0.82rem; line-height: 1.45; }
 
 /* keystone preview */
@@ -558,7 +528,7 @@
 .spire-ascend {
     flex: 1; min-width: 190px; padding: 0.66rem 1rem; border-radius: 10px; font-weight: 800; font-size: 0.95rem;
     cursor: pointer; color: #12100f; border: 1px solid var(--boss-accent, #f0a15a);
-    background: linear-gradient(180deg, var(--boss-accent, #f0a15a), #b0430c);
+    background: var(--sj-gold);
     box-shadow: 0 4px 16px rgba(240,161,90,0.28); transition: transform 0.1s, box-shadow 0.2s;
 }
 @media (hover: hover) {
@@ -570,15 +540,14 @@
 /* ladder grid */
 .spire-ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 7px; padding: 4px 16px 14px; }
 .spire-rung {
-    position: relative; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px 6px 9px;
-    border-radius: 9px; overflow: hidden; cursor: pointer; color: #e2d8ca;
-    border: 1px solid #33251a; background: linear-gradient(180deg, #17110c, #0f0a07); transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
+    position: relative; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px 6px 9px; overflow: hidden; cursor: pointer;
+    border: 1px solid #33251a; transition: transform 0.1s, border-color 0.15s, box-shadow 0.15s;
 }
 .spire-rung::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--band, #57493a); opacity: 0.8; }
 @media (hover: hover) {
     .spire-rung:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--boss-accent, #f0a15a); }
 }
-.spire-rung.selected { border-color: var(--boss-accent, #f0a15a); box-shadow: 0 0 0 1px var(--boss-accent, #f0a15a), 0 4px 14px rgba(240,161,90,0.25); background: linear-gradient(180deg, #221710, #140d09); }
+.spire-rung.selected { border-color: var(--boss-accent, #f0a15a); box-shadow: 0 0 0 1px var(--boss-accent, #f0a15a), 0 4px 14px rgba(240,161,90,0.25); background: var(--sj-surface-high); }
 .spire-rung.cleared { }
 .spire-rung.cleared .spire-rung-portrait img { filter: saturate(0.75) brightness(0.92); }
 .spire-rung.next { animation: spireNextPulse 2s ease-in-out infinite; border-color: var(--boss-accent, #f0a15a); }
@@ -594,7 +563,7 @@
 .spire-rung-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .spire-rung-boss { font-size: 0.74rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spire-rung-mech { font-size: 0.66rem; color: #8a7c68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spire-rung-star { position: absolute; right: 6px; top: 4px; font-size: 0.72rem; color: var(--gold-300); text-shadow: 0 0 6px rgba(230, 196, 119, 0.8); }
+.spire-rung-star { position: absolute; right: 6px; top: 4px; font-size: 0.72rem; color: var(--gold-300); text-shadow: none; }
 .spire-rung-check { position: absolute; right: 6px; bottom: 4px; font-size: 0.72rem; font-weight: 800; color: var(--green-400); }
 .spire-rung-next { position: absolute; right: 6px; bottom: 4px; font-size: 0.7rem; color: var(--boss-accent, #f0a15a); }
 @keyframes spireNextPulse {
@@ -624,7 +593,7 @@
 /* ═══ Endless Spire — fight theater (boss intro / phase banner / result) ═════════ */
 .spire-intro {
     position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(80% 60% at 50% 45%, rgba(4,7,14,0.62), rgba(2,4,10,0.9));
+    background: var(--sj-surface);
     animation: spireIntroFade 2.8s ease forwards; cursor: pointer;
 }
 .spire-intro-card { text-align: center; padding: 8px 20px 20px; max-width: 420px; }
@@ -635,12 +604,11 @@
 .spire-intro-portrait {
     width: 152px; height: 152px; border-radius: 18px; object-fit: contain; object-position: center;
     border: 3px solid var(--boss-accent, #f0a15a); background: #0b0705;
-    box-shadow: 0 0 44px var(--boss-glow, rgba(240,161,90,0.5)), inset 0 -34px 46px rgba(0,0,0,0.55);
+    box-shadow: inset 0 -34px 46px rgba(0,0,0,0.55);
     opacity: 0; transform: scale(0.82); animation: spireIntroPop 0.55s 0.05s cubic-bezier(0.18,1.3,0.4,1) forwards;
 }
 .spire-intro-name {
-    font-family: var(--font-display, inherit); font-size: 2.4rem; font-weight: 800; line-height: 1; margin-top: 14px;
-    text-shadow: 0 3px 18px rgba(0,0,0,0.8); opacity: 0; transform: translateY(10px);
+    font-family: var(--font-display, inherit); font-size: 2.4rem; font-weight: 800; line-height: 1; margin-top: 14px; opacity: 0; transform: translateY(10px);
     animation: spireIntroRise 0.5s 0.28s ease forwards;
 }
 .spire-intro-mech {
@@ -658,8 +626,8 @@
 }
 .spire-phase-banner span {
     display: inline-block; padding: 8px 22px; border-radius: 999px; font-weight: 800; font-size: 1.02rem;
-    color: #fff7ed; background: linear-gradient(180deg, rgba(20,12,8,0.95), rgba(12,7,5,0.95));
-    border: 1.5px solid var(--boss-accent, #f0a15a); box-shadow: 0 0 26px var(--boss-accent, #f0a15a), 0 6px 20px rgba(0,0,0,0.6);
+    color: #f0c3ab; background: linear-gradient(180deg, rgba(20,12,8,0.95), rgba(12,7,5,0.95));
+    border: 1.5px solid var(--boss-accent, #f0a15a); box-shadow: 0 6px 20px rgba(0,0,0,0.6);
     text-shadow: 0 1px 8px rgba(0,0,0,0.7); letter-spacing: 0.3px;
 }
 @keyframes spirePhaseSlam {
@@ -674,7 +642,7 @@
 .spire-result-btn {
     margin-top: 16px; width: 100%; padding: 0.7rem 1rem; border-radius: 10px; font-weight: 800; font-size: 0.96rem; cursor: pointer;
     color: #12100f; border: 1px solid var(--boss-accent, #f0a15a);
-    background: linear-gradient(180deg, var(--boss-accent, #f0a15a), #b0430c); box-shadow: 0 4px 16px var(--boss-glow, rgba(240,161,90,0.3));
+    background: var(--sj-gold); box-shadow: 0 4px 16px var(--boss-glow, rgba(240,161,90,0.3));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -718,19 +686,17 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-    background: #020617;
     border: 1px solid var(--slate-700);
-    border-radius: 12px;
     padding: 10px;
     margin-bottom: 10px;
 }
 
 .ap-display-bar span {
-    background: linear-gradient(90deg, var(--cyan), #818cf8);
+    background: linear-gradient(90deg, var(--cyan), var(--sj-gold-bright));
 }
 
 .enemy-ap-display-bar span {
-    background: linear-gradient(90deg, #f97316, var(--danger));
+    background: linear-gradient(90deg, var(--sj-gold-bright), var(--danger));
 }
 
 .basic-action-bar {
@@ -738,16 +704,14 @@
     grid-template-columns: repeat(8, minmax(90px, 1fr));
     gap: 6px;
     padding: 6px;
-    background: #e5d0a3;
     border: 3px solid #7c4a1d;
-    border-radius: 10px 10px 0 0;
     margin-top: 10px;
 }
 
     .basic-action-bar button {
         min-height: 74px;
-        background: linear-gradient(135deg, var(--slate-800), #020617);
-        border: 2px solid #f8fafc;
+        background: var(--sj-surface-high);
+        border: 2px solid #b8975a;
         display: grid;
         place-items: center;
         gap: 2px;
@@ -756,7 +720,7 @@
 
         .basic-action-bar button span {
             font-size: 12px;
-            color: #f8fafc;
+            color: var(--sj-text-primary);
         }
 
         .basic-action-bar button small {
@@ -770,20 +734,18 @@
 }
 
 .dash-target-tile {
-    box-shadow: 0 0 20px var(--success) !important;
+    box-shadow: none !important;
     border-color: var(--success) !important;
 }
 
 .jutsu-target-tile {
-    box-shadow: 0 0 0 4px rgba(248, 113, 113, .75), 0 0 28px var(--danger) !important;
-    border-color: #fecaca !important;
+    box-shadow: none !important;
+    border-color: #c4705f !important;
     filter: brightness(1.25);
 }
 
 .jutsu-layout-card {
-    background: #d9d2f2;
-    border: 4px solid #111827;
-    border-radius: 0 0 10px 10px;
+    border: 4px solid var(--sj-border-soft);
     padding: 8px;
     max-height: 360px;
     overflow-y: auto;
@@ -799,10 +761,7 @@
     margin-top: 10px;
     max-height: 220px;
     overflow-y: auto;
-    background: #e8f1fb;
-    color: var(--slate-900);
     border: 3px solid var(--slate-700);
-    border-radius: 8px;
     padding: 10px;
     font-size: 13px;
     line-height: 1.45;
@@ -811,11 +770,8 @@
 .combat-log-header {
     display: flex;
     justify-content: space-between;
-    background: var(--slate-300);
     padding: 6px 8px;
-    border-radius: 6px;
     margin-bottom: 8px;
-    color: var(--slate-900);
 }
 
 .combat-text-log p {
@@ -855,7 +811,7 @@
 }
 
 .combat-text-log .timeline-player {
-    color: #047857;
+    color: #4c3826;
     background: rgba(220, 252, 231, .45);
 }
 
@@ -876,7 +832,7 @@
 
     .combat-effect-panel h4 {
         margin: 0 0 8px;
-        color: #f8fafc;
+        color: var(--sj-text-primary);
         font-style: italic;
     }
 
@@ -906,7 +862,7 @@
     border-radius: 8px;
     overflow: hidden;
     margin-top: 8px;
-    background: #020617;
+    background: var(--sj-surface-low);
 }
 
 .admin-event-preview {
@@ -927,7 +883,7 @@
     overflow: hidden;
     border: 2px solid rgba(230, 196, 119, .45);
     border-radius: 8px;
-    background: #020617;
+    background: var(--sj-void);
 }
 
     .admin-event-list-preview img {
@@ -971,7 +927,7 @@
     width: 100%;
     height: 110px;
     overflow: hidden;
-    background: #020617;
+    background: var(--sj-void);
 }
 
     .vn-gallery-card-img img {
@@ -1052,7 +1008,7 @@
     border-radius: 10px;
     overflow: hidden;
     border: 2px solid rgba(186, 230, 253, 0.45);
-    background: #020617;
+    background: var(--sj-surface-low);
     margin-top: 0.5rem;
 }
 
@@ -1085,7 +1041,7 @@
     place-items: center;
     gap: 3px;
     border: 2px dashed rgba(255,255,255,.65);
-    background: linear-gradient(135deg, #78350f, #1e3a8a);
+    background: var(--sj-surface-high);
     position: relative;
 }
 
@@ -1102,7 +1058,7 @@
     min-height: 660px;
     border: 2px solid rgba(148, 163, 184, 0.42);
     background: #142335;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     overflow: hidden;
 }
 
@@ -1114,16 +1070,11 @@
 .inventory-equipped-panel {
     position: relative;
     border-right: 2px dashed rgba(148, 163, 184, 0.48);
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(18, 36, 55, 0.96));
-}
-
-.inventory-backpack-panel {
-    background: linear-gradient(180deg, #42566d, #23364b);
 }
 
 .inventory-page h2 {
     margin: 0 0 12px;
-    color: #fff7ed;
+    color: #f0c3ab;
     font-size: 20px;
     text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
@@ -1145,8 +1096,7 @@
 .silhouette-arm,
 .silhouette-leg {
     position: absolute;
-    background: #050f1b;
-    box-shadow: inset 0 0 28px rgba(15, 23, 42, 0.7);
+    background: var(--sj-void);
 }
 
 .silhouette-head {
@@ -1210,30 +1160,25 @@
     place-items: center;
     align-content: center;
     border: 2px dashed #344960;
-    border-radius: 9px;
-    background: rgba(148, 163, 184, 0.82);
-    color: var(--slate-900);
     font-size: 13px;
     font-weight: 900;
     text-align: center;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
 
     .character-equip-slot small {
         width: 100%;
         margin-top: 3px;
         overflow: hidden;
-        color: #f8fafc;
+        color: var(--sj-text-primary);
         font-size: 9px;
         line-height: 1.05;
         text-overflow: ellipsis;
-        text-shadow: 0 1px 2px #020617;
     }
 
     .character-equip-slot.filled {
         border-style: solid;
-        background: linear-gradient(135deg, #1d4ed8, var(--slate-900));
-        color: #f8fafc;
+        background: var(--sj-surface-high);
+        color: var(--sj-text-primary);
     }
 
 .slot-keystone,
@@ -1302,7 +1247,7 @@
         min-height: 32px;
         padding: 6px 12px;
         border-color: rgba(255, 255, 255, 0.55);
-        background: #f8fafc;
+        background: var(--sj-gold);
         color: var(--slate-900);
         font-size: 12px;
     }
@@ -1322,9 +1267,6 @@
     gap: 4px;
     border: 2px solid rgba(148, 163, 184, 0.8);
     border-left: 4px solid var(--success);
-    border-radius: 8px;
-    background: linear-gradient(135deg, #1e3a8a, #172554);
-    color: #f8fafc;
     overflow: hidden;
 }
 
@@ -1341,7 +1283,7 @@
         margin: 0;
         display: -webkit-box;
         overflow: hidden;
-        color: #dbeafe;
+        color: var(--sj-text-primary);
         font-size: 10px;
         line-height: 1.15;
         -webkit-box-orient: vertical;
@@ -1358,10 +1300,9 @@
     display: grid;
     place-items: center;
     border-radius: 6px;
-    background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.22), rgba(14, 165, 233, 0.18) 34%, rgba(2, 6, 23, 0.35));
+    background: var(--sj-surface);
     font-weight: 900;
     font-size: 20px;
-    text-shadow: 0 2px 0 #020617;
 }
 
 .stack-count {
@@ -1372,7 +1313,7 @@
     min-height: 22px;
     display: grid;
     place-items: center;
-    border: 2px solid #f8fafc;
+    border: 2px solid #b8975a;
     border-radius: 999px;
     background: var(--gold);
     color: var(--slate-900);
@@ -1386,33 +1327,33 @@
 
 .backpack-item.rarity-uncommon,
 .character-equip-slot.rarity-uncommon {
-    border-color: #84cc16;
-    background: linear-gradient(135deg, #365314, #1a2e05);
+    border-color: #93ac89;
+    background: var(--sj-surface-high);
 }
 
 .backpack-item.rarity-rare,
 .character-equip-slot.rarity-rare {
     border-color: var(--cyan);
-    background: linear-gradient(135deg, #075985, #172554);
+    background: var(--sj-surface-high);
 }
 
 .backpack-item.rarity-epic,
 .character-equip-slot.rarity-epic {
-    border-color: #a78bfa;
-    background: linear-gradient(135deg, #581c87, #172554);
+    border-color: #b8975a;
+    background: var(--sj-surface-high);
 }
 
 .backpack-item.rarity-legendary,
 .character-equip-slot.rarity-legendary {
     border-color: var(--gold);
-    background: linear-gradient(135deg, #92400e, #172554);
+    background: var(--sj-surface-high);
 }
 
 .inventory-empty {
     padding: 18px;
     border: 1px dashed rgba(226, 232, 240, 0.55);
-    border-radius: 8px;
-    color: var(--slate-200);
+    border-radius: 0;
+    color: #f4efe4;
 }
 
 @media (max-width: 860px) {
@@ -1431,7 +1372,7 @@
 }
 
 .rarity-uncommon {
-    border-color: #84cc16;
+    border-color: #93ac89;
 }
 
 .rarity-rare {
@@ -1439,7 +1380,7 @@
 }
 
 .rarity-epic {
-    border-color: #a78bfa;
+    border-color: #b8975a;
 }
 
 .rarity-legendary {

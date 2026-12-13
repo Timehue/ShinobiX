@@ -1,6 +1,6 @@
 /* The festival belongs to the same world as the village and profession halls. */
 .sunscar-mode.sunscar-hub-refined { --sun-gold: #d6b77b; --sun-muted: var(--sj-text-muted); --sun-line: #d6b77b38; container: festival / inline-size; max-width: none; padding: 0 26px; background: var(--sj-background); border: 1px solid var(--sun-line); border-radius: 10px; overflow: hidden; }
-.sunscar-hub-refined :is(h1,h2,h3) { font-family: var(--font-display,Georgia,serif); }
+.sunscar-hub-refined :is(h1,h2,h3) { font-family: var(--font-display); }
 .sunscar-hub-refined .sunscar-new-hero { position: relative; display: flex; align-items: end; min-height: 355px; margin: 0 -26px; padding: 80px 34px 36px; border: 0; border-bottom: 1px solid var(--sun-line); border-radius: 0; background-position: center 50%; }
 .sunscar-hub-refined .sunscar-new-hero::after { content: ''; position: absolute; inset: 10px; border: 1px solid #ead5ab24; pointer-events: none; }
 .sunscar-location { position: absolute; right: 26px; top: 25px; font-size: 10px; letter-spacing: .07em; color: #e1d7c5; }
@@ -37,14 +37,14 @@
 .sunscar-mode.sunscar-hub-refined .sunscar-broker-art > .sunscar-broker-market-art { --art-focus: 50% 38%; }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-copy { position: relative; z-index: 1; grid-row: 2 / span 6; display: grid; grid-template-rows: repeat(6, auto); grid-template-rows: subgrid; row-gap: 0; padding: 26px; }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-copy > :is(.sunscar-eyebrow, .sx-eyebrow) { display: block; margin: 0; font: 600 10px/1.6 var(--font-body,sans-serif); letter-spacing: .18em; text-transform: uppercase; color: var(--sun-gold); text-shadow: 0 1px 6px #000c; }
-.sunscar-mode.sunscar-hub-refined .sunscar-poster .sunscar-poster-copy > h2 { margin: 8px 0 10px; padding: 0; border: 0; font: 400 31px/1.15 var(--font-display,Georgia,serif); letter-spacing: -.01em; color: #f6e9cc; text-shadow: 0 2px 14px #000b; }
+.sunscar-mode.sunscar-hub-refined .sunscar-poster .sunscar-poster-copy > h2 { margin: 8px 0 10px; padding: 0; border: 0; font: 400 31px/1.15 var(--font-display); letter-spacing: -.01em; color: #f6e9cc; text-shadow: 0 2px 14px #000b; }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-copy > p:not(.sunscar-eyebrow) { max-width: 46ch; min-height: 0; margin: 0; font-size: 13px; line-height: 1.65; color: #d9d6c9; text-shadow: 0 1px 8px #000c; }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin: 16px 0 14px; padding: 10px 0 0; border-top: 1px solid #d6b77b33; font-size: 11px; line-height: 22px; color: #e6d5b2; }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-meta > span { display: inline; margin: 0; font-size: 11px; color: #a8b2b0; }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-meta strong { font-size: 15px; font-weight: 600; line-height: 1; color: #ebcd8f; }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-meta strong small { display: inline; margin: 0; font: 400 11px/1 var(--font-body,sans-serif); color: #c9c3b1; }
-.sunscar-mode.sunscar-hub-refined .sunscar-poster-copy > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin: 0; padding: 11px 16px; border: 1px solid #f0d5a0; border-radius: 4px; background: linear-gradient(110deg,#e5c891,#c09b57); color: #1b2119; font: 700 13px/1.4 var(--font-body,sans-serif); text-align: left; text-shadow: none; box-shadow: 0 3px 0 #090e1244; }
-@media (hover: hover) { .sunscar-mode.sunscar-hub-refined .sunscar-poster-copy > button:hover:not(:disabled) { background: linear-gradient(110deg,#f0d9ab,#d2af6c); border-color: #f6e0b4; } }
+.sunscar-mode.sunscar-hub-refined .sunscar-poster-copy > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin: 0; padding: 11px 16px; border: 1px solid #f0d5a0; border-radius: 4px; background: var(--sj-gold); color: #1b2119; font: 700 13px/1.4 var(--font-body,sans-serif); text-align: left; text-shadow: none; box-shadow: 0 3px 0 #090e1244; }
+@media (hover: hover) { .sunscar-mode.sunscar-hub-refined .sunscar-poster-copy > button:hover:not(:disabled) { background: var(--sj-surface); border-color: #f6e0b4; } }
 .sunscar-mode.sunscar-hub-refined .sunscar-poster-copy > small { display: block; margin: 10px 0 0; font: 400 10.5px/1.5 var(--font-body,sans-serif); color: #a9b1ac; text-align: left; }
 /* Below 1140px of hub, every card is under 560px wide: its copy spans the full
    width, so the art is framed higher and the scrim follows the copy, fading out
