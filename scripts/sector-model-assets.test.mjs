@@ -73,9 +73,10 @@ async function verifyPackedNpc(model, slug, styles, width) {
     assert.deepEqual(Object.keys(styles).sort(), ["A","B","C"]);
     const starter = slug === "starter-one" || slug === "starter-two";
     if (starter) {
-        assert.notDeepEqual(styles.A, styles.B, slug);
-        assert.notDeepEqual(styles.A, styles.C, slug);
-        assert.notDeepEqual(styles.B, styles.C, slug);
+        // The painted starters bind one authored stride to all three style slots in each tier.
+        assert.deepEqual(styles.B, styles.A, slug);
+        assert.deepEqual(styles.C, styles.A, slug);
+        assert.equal(new Set(styles.A).size, 8, slug + " has eight distinct facings");
     }
     const pages = new Set();
     for (const indexes of Object.values(styles)) {
@@ -166,6 +167,11 @@ test("the separately staged models have complete, immutable gait pages", { skip:
             assert.equal(model.mapWidth,1620);
             assert.equal(model.format,"sector-motion-v2");
             assert.ok(model.styles1x, slug + " has a standard-resolution tier");
+            assert.notDeepEqual(model.styles1x.A, model.styles.A, slug + " has separate resolution tiers");
+            assert.match(model.battleSprite, /^[a-f0-9]{64}\.webp$/);
+            const sprite = await readFile(resolve(content, slug, model.battleSprite));
+            assert.equal(hash(sprite) + ".webp", model.battleSprite);
+            assert.equal((await sharp(sprite).metadata()).format, "webp");
         }
         if (model.format === "sector-motion-v2") {
             await verifyPackedNpc(model,slug,model.styles,model.mapWidth);
