@@ -72,7 +72,8 @@ html body.ui-scroll-locked {
 }
 
 .app-shell:not(.screen-start) .app-background {
-  filter: saturate(0.72) contrast(1.06) brightness(0.66);
+  opacity: .16;
+  filter: grayscale(.85);
 }
 
 .app-shell:not(.screen-start)::after {

@@ -92,6 +92,16 @@ async function prepare(browser, viewport, state, query = '', beforeNavigate, { h
         if (action === 'state' || action === 'start' || action === 'recover') return route.fulfill({ json: { ok: true, runId: 'qa-patrol', session: state.session, sector: 12, targetVillage: 'Moonshadow Village', hush: { name: 'The Moonshadow Anbu' } } });
         if (action === 'stronghold-patrol-report' || action === 'report') {
             state.reports++;
+            // The in-memory response can unmount the arena before its first paint.
+            // Verify that the real fight mounted, then let WebKit finish layout
+            // before returning the fixture's terminal report.
+            if (state.terminal && state.reports === 1) {
+                await page.locator('.hex-grid-layer').waitFor({ state: 'attached' });
+                await page.evaluate(async () => {
+                    await document.fonts.ready;
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                });
+            }
             if (state.failReport) return fail('Settlement temporarily unavailable.');
             state.visit.threat = 0; state.visit.version++;
             return route.fulfill({ json: { ok: true, visit: state.visit, peers: state.peers, won: !state.lose, alreadySettled: true, character: session.player.character, _saveVersion: 2 } });

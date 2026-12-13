@@ -107,7 +107,9 @@ export async function mountContinuousWorld(host: Host) {
     let sequence = initial.sequence ?? 0, sector = initial.sector!, tile = initial.tile!;
     let held: WorldPoint | null = null, frame = 0, last = 0, lastSend = 0;
     const scene = host.canvas.parentElement;
-    let slowFrames = 0;
+    let slowFrames = 0, skipFrameSample = true;
+    const resetFrameSample = () => { skipFrameSample = true; };
+    document.addEventListener('visibilitychange', resetFrameSample);
     let releaseDirection: WorldPoint | null = null, fittedActive = false;
     let playingGait: 'walk' | 'run' | undefined;
     let fittedHeading: WorldPoint | null = null;
@@ -468,11 +470,12 @@ export async function mountContinuousWorld(host: Host) {
         // (the forced resync below), not a reconnect and a rebuilt renderer.
         if (host.paused?.()) { last = 0; resumed = true; frame = requestAnimationFrame(tick); return; }
         const gait = host.gait?.();
-        // Measure this view on the player's device. A single image decode or a
-        // background-tab pause shouldn't change the presentation for the visit.
+        // Exclude tab and interior pauses explicitly. Repeated foreground
+        // frames over a second need lighter effects most of all.
         if (slowFrames < 5) {
-            const intervalMs = now-last;
-            slowFrames = last && !document.hidden && intervalMs > 80 && intervalMs < 750 ? slowFrames+1 : 0;
+            const visible = last && !skipFrameSample && !document.hidden;
+            slowFrames = visible && now - last > 80 ? slowFrames + 1 : 0;
+            skipFrameSample = false;
             if (slowFrames === 5) scene?.classList.add('world-light-effects');
         }
         // A lower travel rate can safely integrate a longer phone frame. The walker
@@ -582,6 +585,7 @@ export async function mountContinuousWorld(host: Host) {
     frame = requestAnimationFrame(tick);
     return { go, externalSector(nextSector: number) { requestedSector = nextSector; pendingDestination = null; void resync(); }, dispose() {
         disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose(); viewResize?.disconnect();
+        document.removeEventListener('visibilitychange', resetFrameSample);
         scene?.classList.remove('world-light-effects');
         window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur);
         surface.removeEventListener('pointerdown', pointerdown, true); surface.removeEventListener('pointermove', pointermove, true);

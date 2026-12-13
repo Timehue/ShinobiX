@@ -53,7 +53,6 @@
   .app-shell:not(.screen-start) {
     background: var(--sj-void) !important;
     &::after { background: none !important; }
-    .app-background { opacity: .16 !important; filter: grayscale(.85) !important; }
     &:not(.screen-village) .center-game { background: transparent !important; }
     :is(h1, h2, h3, h4, button, label, p, strong, small, a, span):not(.stormveil-village-screen *) { text-shadow: none !important; }
     :is(h1, h2, h3, h4) {
