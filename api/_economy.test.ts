@@ -34,6 +34,7 @@ import {
     ECON_EXPLOIT_RYO_PER_DAY,
     ECON_EXPLOIT_FS_PER_DAY,
     isPurchaseEconSource,
+    isAdminEconSource,
     EXCHANGE_SAMPLE_DAILY_CAP,
     EXCHANGE_SAMPLE_PAIR_DAILY_CAP,
     EXCHANGE_SAMPLE_TTL_SECONDS,
@@ -311,6 +312,29 @@ test('a bought shard pack is not play-earned, so it never trips the shard alarm'
     ], 'the 900-pack buyer is not flagged; play-earned shards over the line still are');
     assert.equal(today.sourcePlayers['tebex.shards'], 2, 'purchases still show in the per-source readout');
     assert.equal(summary.window.fateShardsEarned?.max, ECON_EXPLOIT_FS_PER_DAY + 1, 'bought shards are not counted as earned');
+});
+
+test('an admin balance correction is not player earnings, so it never trips the alarm', () => {
+    const moved = (c: number, d = 0) => ({ c, d, n: 1 });
+    for (const source of ['admin.save-edit', 'admin.snapshot-restore', 'admin.reconcile.stake-refund', 'admin.title-revoke.refund']) {
+        assert.equal(isAdminEconSource(source), true, source);
+    }
+    assert.equal(isAdminEconSource('administer.thing'), false);
+    assert.equal(isAdminEconSource('mission.claim'), false);
+    const summary = summarizePlayerEconomy({ [TODAY]: {
+        restored: {
+            ryo: { 'admin.snapshot-restore': moved(ECON_EXPLOIT_RYO_PER_DAY * 4), 'mission.claim': moved(100) },
+            fateShards: { 'admin.save-edit': moved(500, 20) },
+        },
+        farmer: { fateShards: { 'admin.save-edit': moved(10), 'mission.claim': moved(ECON_EXPLOIT_FS_PER_DAY + 1) } },
+    } });
+    const today = summary.days[0];
+    assert.deepEqual(today.exploitAlarms, [
+        { player: 'farmer', ryo: 0, fateShards: ECON_EXPLOIT_FS_PER_DAY + 1 },
+    ], 'a restored balance is not flagged; play-earned shards over the line still are');
+    assert.equal(today.sourcePlayers['admin.save-edit'], 2, 'admin corrections still show in the per-source readout');
+    assert.equal(summary.window.fateShardsEarned?.max, ECON_EXPLOIT_FS_PER_DAY + 1, 'admin-granted shards are not counted as earned');
+    assert.equal(summary.window.sinkPlayers['admin.save-edit'], undefined, 'an admin removal is not a player sink');
 });
 
 // ─── Exchange thermometer (BTEI-07) ───────────────────────────────────────────

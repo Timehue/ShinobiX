@@ -91,6 +91,11 @@ Rules the readout applies:
   any spend from the clan seal pool are logged separately as the real sinks.
 - **Real-money purchases** (`tebex.shards`) count in `econ:agg` and the day
   rows, but not in the per-player exploit alarm or "Fate Shards earned".
+- **Admin balance corrections** (any source starting `admin.`: `admin.save-edit`,
+  `admin.snapshot-restore`, `admin.reconcile.stake-refund`,
+  `admin.title-revoke.refund`) count in `econ:agg` and the day rows under their
+  own source, but are not player earnings or spending: the exploit alarm,
+  "Fate Shards earned", the PvP purse and the sink-reach counts leave them out.
 - **Exploit alarm** (report only): more than 250,000 play-earned ryo a day
   excluding bank interest, bank interest above its 1M cap, or more than 52
   play-earned Fate Shards a day.
@@ -99,7 +104,8 @@ Rules the readout applies:
 (`api/_economy-writer-census.test.ts`) finds changing a currency now logs it,
 and `PENDING_CURRENCY_WRITERS` is empty, so a new writer fails the test until it
 logs. Autosaves log what they moved as `save.autosave` (`save.first` for a new
-character's starting purse) and admin save edits as `admin.save-edit`.
+character's starting purse). Admin save edits, snapshot restores and stake
+refunds an admin reconciles log under their `admin.` sources.
 
 Hollow Gate runs: loot is credited to the save as it drops, and every spend
 made during a run (consumables, attunement, forging a key) logs its own sink.

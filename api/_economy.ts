@@ -121,6 +121,19 @@ export function isTransferEconSource(source: string): boolean { return ECON_TRAN
 export const ECON_PURCHASE_SOURCES: ReadonlySet<string> = new Set(['tebex.shards']);
 export function isPurchaseEconSource(source: string): boolean { return ECON_PURCHASE_SOURCES.has(source); }
 
+/**
+ * Admin balance corrections: an admin save edit, a snapshot restore, a refund an
+ * admin pushed through by hand. Every one is logged under a source starting
+ * `admin.` so the day rows and econ:agg still show the currency it moved, but it
+ * is not something the player earned or spent: the per-player exploit alarm,
+ * the "Fate Shards earned" readout, the PvP purse and the sink-reach counts
+ * leave it out. Without this, restoring a lost balance tripped the alarm.
+ */
+export const ECON_ADMIN_SOURCE_PREFIX = 'admin.';
+export function isAdminEconSource(source: string): boolean {
+    return source === 'admin' || source.startsWith(ECON_ADMIN_SOURCE_PREFIX);
+}
+
 function isEconCurrency(v: unknown): v is EconCurrency {
     return typeof v === 'string' && (ECON_CURRENCIES as readonly string[]).includes(v);
 }
@@ -393,12 +406,12 @@ export function econPercentiles(values: number[]): EconPercentiles | null {
 
 /**
  * Play-earned faucet total for one currency in a player's day: created by
- * sources that are neither transfers nor real-money purchases.
+ * sources that are not transfers, real-money purchases or admin corrections.
  */
 function faucetCreated(row: EconPlayerDayRow, currency: EconCurrency, sourcePrefix = ''): number {
     let total = 0;
     for (const [source, count] of Object.entries(row[currency] ?? {})) {
-        if (isTransferEconSource(source) || isPurchaseEconSource(source) || !source.startsWith(sourcePrefix)) continue;
+        if (isTransferEconSource(source) || isPurchaseEconSource(source) || isAdminEconSource(source) || !source.startsWith(sourcePrefix)) continue;
         total += Number(count?.c) || 0;
     }
     return total;
@@ -452,7 +465,7 @@ export function summarizePlayerEconomy(days: Record<string, Record<string, EconP
                 for (const [source, count] of Object.entries(bySource ?? {})) {
                     if (!sourcePlayers.has(source)) sourcePlayers.set(source, new Set());
                     sourcePlayers.get(source)!.add(player);
-                    if ((Number(count?.d) || 0) > 0 && !isTransferEconSource(source)) {
+                    if ((Number(count?.d) || 0) > 0 && !isTransferEconSource(source) && !isAdminEconSource(source)) {
                         if (!sinkPlayers.has(source)) sinkPlayers.set(source, new Set());
                         sinkPlayers.get(source)!.add(player);
                     }

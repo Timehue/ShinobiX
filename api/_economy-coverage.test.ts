@@ -125,6 +125,8 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     // server-computed amount record one recordEconomyTxn each.
     { file: 'api/achievements/sync.ts', sources: ['achievement.reward'] },
     { file: 'api/admin/legacy.ts', sources: ['admin.title-revoke.refund'] },
+    { file: 'api/admin/economy-reconcile.ts', sources: ['admin.reconcile.stake-refund'] },
+    { file: 'api/admin/save-snapshot.ts', sources: ['admin.snapshot-restore'] },
     { file: 'api/aura/feed.ts', sources: ['aura.feed'] },
     { file: 'api/bank/transfer.ts', sources: ['bank.transfer'] },
     { file: 'api/clan/_mentor-settlement.ts', sources: ['clan.mentor.sensei', 'clan.mentor.student'] },
