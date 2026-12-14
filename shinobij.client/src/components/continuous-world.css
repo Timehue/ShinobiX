@@ -31,8 +31,14 @@
 .continuous-world-map>.world-run-toggle~.story-field-journal{max-height:min(360px,calc(100% - 68px))}
 @media(prefers-reduced-motion:reduce){.continuous-world-map .sector-avatar-body{animation:none}}
 
-/* On slow map views, give the actor the frame budget used by decorative motion
-   and full-window colour filters. The painted scene and weather still render. */
+/* Once the map falls behind, grade just the cached terrain and the pieces
+   of that painting that cover a figure. Filtering their moving parent makes
+   every step and weather frame run the colour pass over the whole viewport. */
+.continuous-world-map.world-light-effects { filter: none; }
+.continuous-world-map.world-light-effects > .world-terrain-visible,
+.continuous-world-map.world-light-effects .world-actor-cover {
+    filter: var(--heartwood-grade, none);
+}
 .continuous-world-map.world-light-effects .scene-ambience-rays { animation: none; opacity: .22; }
 .continuous-world-map.world-light-effects .sector-avatar-body { animation: none; }
 .app-shell:has(.world-light-effects > .world-terrain-visible)::after {

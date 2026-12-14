@@ -164,7 +164,7 @@ export function OnboardingCoach({
     updateCharacter: (c: Character) => void;
     onVersionedCharacter?: VersionedCharacterCommit;
     commitNarrativeAction?: (action: AcademyNarrativeAction, sector?: number, route?: import('../../../shared/first-contract').FirstContractRoute) => Promise<void>;
-    onStartSpar: () => void;
+    onStartSpar: () => void | Promise<void>;
     onOpenAwakening?: (character: Character) => void;
 }) {
     // The "rest until healed" step advances on full HP, so it follows idle regen as it ticks, not App's next render.
@@ -173,6 +173,8 @@ export function OnboardingCoach({
     const coachMeta = companionStepMeta(step);
     const [confirmingSkip, setConfirmingSkip] = useState(false);
     const [skipBusy, setSkipBusy] = useState(false);
+    const [sparBusy, setSparBusy] = useState(false);
+    const sparPending = useRef(false);
     const jutsuBaselineRef = useRef<number | null>(null);
     const loadoutBaselineRef = useRef<number | null>(null);
     const equipmentBaselineRef = useRef<number | null>(null);
@@ -592,6 +594,17 @@ export function OnboardingCoach({
             setSkipBusy(false);
         }
     };
+    const beginSpar = async () => {
+        if (sparPending.current) return;
+        sparPending.current = true;
+        setSparBusy(true);
+        try {
+            await onStartSpar();
+        } finally {
+            sparPending.current = false;
+            setSparBusy(false);
+        }
+    };
     const requestSkip = () => setConfirmingSkip(true);
     const guideArt = guidePet ? petPoseImage(guidePet, sharedImages) : "";
     const guideLabel = guidePet ? `${guidePet.name}, your companion` : "Academy Guide";
@@ -835,11 +848,13 @@ export function OnboardingCoach({
                         className="start-primary-btn academy-click-target"
                         data-academy-hint="Next · begin trial"
                         style={{ width: "100%" }}
-                        onClick={onStartSpar}
+                        disabled={sparBusy}
+                        aria-busy={sparBusy}
+                        onClick={beginSpar}
                     >
-                        Begin the Resonance Trial
+                        {sparBusy ? "Starting trial…" : "Begin the Resonance Trial"}
                     </button>
-                    <button style={{ ...skipStyle, marginLeft: 0, marginTop: 10, display: "inline-block" }} onClick={requestSkip}>
+                    <button disabled={sparBusy} style={{ ...skipStyle, marginLeft: 0, marginTop: 10, display: "inline-block" }} onClick={requestSkip}>
                         Skip tutorial
                     </button>
                 </div>
