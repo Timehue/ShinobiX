@@ -1,14 +1,16 @@
 import { worldFootOrder } from './world-foot-order';
+import { crossingAt } from './world-crossing';
 import { createWorldWalker } from '../../../shared/continuous-world-navigation';
 import type { WorldPoint } from '../../../shared/continuous-world-space';
 import { createFishingCameraLimit } from './world-fishing-camera';
+import { trailCameraBounds } from './world-trail-camera';
 import { cameraLean, createContinuousWorldRenderer, worldTilePx, type LeanBox } from './continuous-world-renderer';
 import { clampWorldZoom, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
 import { loadContinuousWorld, worldAdoptRequest, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
 import { bindContinuousWorldControl } from './continuous-world-control';
 import { isRealtimePresenceLive } from './use-presence-socket';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
-import { createTapIndex } from './world-tap';
+import { createTapIndex, throughArch } from './world-tap';
 import { createWorldMovePacer } from './world-move-pacing';
 import { setLocalWorldPosition } from './world-seam-peers';
 import { playerGaitPace, playerGaitTilesPerSecond, type GroundStride } from '../../../shared/sector-model-motion';
@@ -23,7 +25,7 @@ type Host = { space?: import('../../../shared/continuous-world-space').Versioned
     gait?: () => 'walk' | 'run' | undefined;
     onRunWindow?: (run: WorldRunWindow) => void;
     onFigure?: (x: number, y: number, width: number, moving: boolean, gait?: 'walk' | 'run') => void;
-    onPosition?: (sector: number, col: number, row: number) => void;
+    onPosition?: (sector: number, col: number, row: number, crossing: boolean) => void;
     /** A tap on painted ground of the current sector; true when a landmark there took it. */
     onTapTile?: (tile: number, localX: number, localY: number) => boolean;
     blocked: () => boolean;
@@ -151,7 +153,9 @@ export async function mountContinuousWorld(host: Host) {
         }
         residents.sort((a, b) => Math.hypot(a[0] + a[2], a[1] + a[3]) - Math.hypot(b[0] + b[2], b[1] + b[3]));
         const goal = across >= 12 ? [0, 0] : cameraLean([...spots, ...speakers, ...landmarks, ...residents.slice(0, 1)], across, down);
-        if (!host.space) return goal;
+        let bounds = trailCameraBounds(world.space.roads, sector, walker.position, across, down, !!host.space);
+        const framed = () => goal.map((value, i) => Math.max(bounds[i], Math.min(value, bounds[i + 2])));
+        if (!host.space) return framed();
 
         // Keep the roof plate of a visible coast entrance in frame. The nearer
         // doorway takes priority when two names and the player cannot fit together.
@@ -164,13 +168,12 @@ export async function mountContinuousWorld(host: Host) {
         }
         doors.sort((a, b) => a.distance - b.distance);
         const pad = 1 / tilePx;
-        let bounds = [.5 - across / 2, .1 - down / 2, across / 2 - .5, down / 2 - 1.2];
         for (const { label } of doors) {
             const next = [Math.max(bounds[0], label[2] - across / 2), Math.max(bounds[1], label[3] - down / 2 + pad),
                 Math.min(bounds[2], label[0] + across / 2), Math.min(bounds[3], label[1] + down / 2 - pad)];
             if (next[0] <= next[2] && next[1] <= next[3]) bounds = next;
         }
-        return goal.map((value, i) => Math.max(bounds[i], Math.min(value, bounds[i + 2])));
+        return framed();
     };
     const resumable = (reply: WorldMovementReply) => refusedInRow === 1 && (reply.reason === 'speed' || reply.reason === 'busy');
     let coastRefusal = '';
@@ -246,9 +249,12 @@ export async function mountContinuousWorld(host: Host) {
     if (!adopted || host.signal.aborted) { renderer.dispose(); marker.style.visibility = ''; }
     if (!adopted) throw new Error('World presence is not ready. Try again.');
     if (host.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    let crossing = false;
     const chooseDestination = (destination: string, arrived?: () => void) => {
         if (host.blocked()) return;
         coastRefusal = '';
+        const goal = world.nodes.get(destination);
+        if (goal && (goal.road || goal.sector !== sector)) crossing = true;
         arrival = arrived ? { id: destination, done: arrived } : undefined;
         held = null; brake = null;
         // Closing a modal refreshes authority. Keep an input received during
@@ -417,7 +423,10 @@ export async function mountContinuousWorld(host: Host) {
                 y: walker.position.y + shift[1] + (event.clientY - rect.top - rect.height / 2) / tilePx };
             const chunk = renderer.chunks.get(sector)!, col = Math.floor(point.x - chunk.x), row = Math.floor(point.y - chunk.y);
             if (col >= 0 && col < 12 && row >= 0 && row < 12 && host.onTapTile?.(row * 12 + col, point.x - chunk.x, point.y - chunk.y)) { drag = null; held = null; return; }
-            const candidates = (tapIndex ??= createTapIndex(world.nodes.values()))(point, crossings);
+            const index = tapIndex ??= createTapIndex(world.nodes.values());
+            const ahead = event.pointerType === 'touch' && viewWidth / tilePx < 12
+                ? throughArch(walker.position, walker.node.road, point, crossings, index) : undefined;
+            const candidates = ahead ? [ahead] : index(point, crossings);
             const cursor = walker.cursor(world.space.layoutVersion);
             const closest = candidates.find(({ node }) => world.model.distanceWithin(cursor,
                 { layoutVersion: cursor.layoutVersion, from: node.id, to: node.id, progress: 0 }, 32) !== null);
@@ -570,7 +579,9 @@ export async function mountContinuousWorld(host: Host) {
         const view = renderer.draw({ x: walker.position.x + shift[0], y: walker.position.y + shift[1] }, sector, zoom);
         if (hold?.active && now >= holdAimAt) { holdAimAt = now + 120; aimHold(); }
         place(view, walker.position, walker.travelled > before, figureGait);
-        host.onPosition?.(sector, walker.position.x - view.chunk.x - .5, walker.position.y - view.chunk.y - .5);
+        const at = walker.position, col = at.x - view.chunk.x - .5, row = at.y - view.chunk.y - .5;
+        crossing = crossingAt(col, row, walker.node.road, walker.moving, crossing);
+        host.onPosition?.(sector, col, row, crossing);
         const under = view.crossings.some(c => walker.node.road === c.under && Math.abs(walker.position.x - c.x) < .7 && Math.abs(walker.position.y - c.y) < .7);
         marker.classList.toggle('is-walking', walker.moving && !blocked);
         const shown = [`${-shift[0] * tilePx}px ${-shift[1] * tilePx}px`, under ? '.25' : '1', walker.position.x, walker.position.y, sector, renderer.imageCount];

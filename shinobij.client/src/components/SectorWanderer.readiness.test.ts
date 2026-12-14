@@ -40,11 +40,15 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
             return { current: index === 0 ? { parentElement: grid } : index === 1 ? figure : index === 2 ? { style } : value };
         },
         useCallback: (fn: unknown) => fn,
-        useContext: () => worldPlayer ? ({ current: { sector: native ? 6 : 24, col: playerCol, row: 5 } }) : null,
+        // Supply each context's value directly. The player can be on the road
+        // view without being in the middle of a sector crossing.
+        useContext: (value: unknown) => value,
+        WorldPlayerPosition: worldPlayer ? { current: { sector: native ? 6 : 24, col: playerCol, row: 5 } } : null,
+        WorldCrossing: false,
         useLayoutEffect: (fn: () => unknown) => layouts.push(fn),
         useEffect: (fn: () => unknown) => effects.push(fn),
         useState: (initial: unknown) => [initial, () => { greetings++; }],
-        WorldPlayerPosition: {}, safeSectorTile: (_sector: number, tile: number) => tile,
+        safeSectorTile: (_sector: number, tile: number) => tile,
         isWalkableTile: () => true, sectorObstaclesOn: () => true,
         useSectorServiceRoutine: () => undefined,
         lifeActorPosition: () => ({ col: 4, row: 5 }), loiterPositionAt: () => ({ col: 4, row: 5, facing: 1 }),

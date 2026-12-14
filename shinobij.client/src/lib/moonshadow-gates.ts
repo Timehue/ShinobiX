@@ -47,9 +47,9 @@ export const moonshadowGates: DistrictPainting = {
         },
         {neighbor: 25, neighborOffset: [-36, 20],
             slices: [
-                {source: land + 'from-25-1.avif?v=f20bc626', rect: [-7, -1, 5, 15], gutter: 4},
+                {source: land + 'from-25-1.avif?v=f9ac33a0', rect: [-7, -1, 5, 15], gutter: 4},
                 {source: land + 'from-25-2.avif?v=a15b323e', rect: [-25, 14, 23, 17], gutter: 4},
-                {source: land + 'toward-25-1.avif?v=ebe010e5', rect: [-2, -1, 8, 15], gutter: 4},
+                {source: land + 'toward-25-1.avif?v=4d82cd04', rect: [-2, -1, 8, 15], gutter: 4},
                 {source: land + 'toward-25-2.avif?v=67822961', rect: [-2, 14, 8, 17], gutter: 4},
             ],
         },

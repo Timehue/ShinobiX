@@ -38,7 +38,7 @@ function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chu
     }
     const counts = { paints: 0, tilePaints: 0, blits: 0, canvases: 0,scuffs:0,boots:0,foregrounds:0,removedForegrounds:0 }, gradient = { addColorStop() {} }, drawn: string[] = [];
     const sampled: string[] = [], rockWalls: string[] = [], crossingDots: number[][] = [];
-    const fake = (methods: Record<string, () => unknown>) => new Proxy(methods, { get(target, key) { return target[key as string] ?? (() => {}); } });
+    const fake = (methods: Record<string, (...args: never[]) => unknown>) => new Proxy(methods, { get(target, key) { return target[key as string] ?? (() => {}); } });
     const screen = fake({ clearRect() { counts.paints++; options.beforeRaster?.(images); }, drawImage() { counts.blits++; }, createRadialGradient() { return gradient; }, createPattern() { return { setTransform() {} }; } });
     const tile = fake({ clearRect() { counts.tilePaints++; }, createRadialGradient() { return gradient; }, createLinearGradient() { return gradient; },quadraticCurveTo(){counts.scuffs++;},ellipse(){counts.boots++;},getImageData(){return {data:new Uint8ClampedArray(4)};},
         getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; },
@@ -48,7 +48,7 @@ function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chu
             const source = (args[0] as { src?: string } | undefined)?.src;
             if (source) { drawn.push(source); if (args.length === 9) sampled.push(source); }
             if (source?.endsWith('/verge-v1.webp') && args[7]===1.06 && args[8]===.22) rockWalls.push(source);
-        } } as Record<string, () => unknown>);
+        } });
     Object.defineProperty(globalThis, 'Image', { configurable: true, value: FakeImage });
     Object.defineProperty(globalThis, 'DOMMatrix', { configurable: true, value: class { rotate() { return this; } scale() { return this; } } });
     Object.defineProperty(globalThis, 'Path2D', { configurable: true, value: class { moveTo() {} lineTo() {} closePath() {} } });
@@ -239,6 +239,30 @@ test('a Watchruin gate arrival repaints its intersecting terrain tiles and updat
         assert(drawn.includes(gate.src),'the same gate occludes again when the player returns');
     },{chunks,roads:[road],size:368,arrived:s=>!s.endsWith('/watchruin/gate.webp')});
 });
+test('one decoded road strip refreshes all its visible tiles together even on a slow frame', t => {
+    const { chunks, roads } = CONTINUOUS_WORLD_SPACE;
+    const owner = chunks.find(c => c.sector === 53)!;
+    const painting = districtPaintings.find(d => d.sector === owner.sector)!;
+    const strip = painting.borders!.find(b => b.neighbor === 5)!.slices.at(-1)!;
+    const [x, y, w, h] = strip.rect;
+    const point = { x: owner.x + x + w / 2, y: owner.y + y + h / 2 };
+    harness(({ renderer, images, counts, drawn }) => {
+        settle(renderer, point, owner.sector);
+        const image = images.find(im => im.src === strip.source)!;
+        image.complete = true;
+        image.naturalWidth = 1024;
+        image.onload!();
+        let time = 0;
+        const slow = t.mock.method(performance, 'now', () => time += 6);
+        renderer.draw(point, owner.sector);
+        slow.mock.restore();
+        assert.ok(drawn.filter(src => src === strip.source).length > 1);
+        const blits = counts.blits;
+        settle(renderer, point, owner.sector);
+        assert.equal(counts.blits, blits, 'no partial strip left for the following frame');
+    }, { chunks, roads, size: 624, arrived: src => src !== strip.source });
+});
+
 test('walking down the Reedmarsh boardwalk starts the next painting before it enters the viewport', () => {
     const {chunks, roads} = CONTINUOUS_WORLD_SPACE;
     const owner = chunks.find(chunk => chunk.sector === 53)!;

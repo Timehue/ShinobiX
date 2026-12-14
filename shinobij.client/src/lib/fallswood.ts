@@ -38,7 +38,7 @@ export const fallswood: DistrictPainting = {
         {neighbor: 63, neighborOffset: [-36, 40],
             slices: [
                 {source: land + 'from-63-1.avif?v=bb7ecd87', rect: [-1, 13, 2, 13], gutter: 4},
-                {source: land + 'from-63-2.avif?v=973e8223', rect: [-36, 26, 37, 20], gutter: 4},
+                {source: land + 'from-63-2.avif?v=693b920b', rect: [-36, 26, 37, 20], gutter: 4},
                 {source: land + 'toward-63-1.avif?v=21555afb', rect: [1, 13, 11, 13], gutter: 4},
                 {source: land + 'toward-63-2.avif?v=97eace50', rect: [1, 26, 11, 20], gutter: 4},
             ],

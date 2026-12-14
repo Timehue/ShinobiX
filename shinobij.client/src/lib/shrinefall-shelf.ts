@@ -35,7 +35,7 @@ export const shrinefallShelf: DistrictPainting = {
         {neighbor: 26, neighborOffset: [-36, -2],
             slices: [
                 {source: land + 'from-26.avif?v=0d8fde5d', rect: [-20, -3, 9, 13], gutter: 4},
-                {source: land + 'toward-26.avif?v=3bb93303', rect: [-11, -3, 13, 15], gutter: 4},
+                {source: land + 'toward-26.avif?v=10d6682f', rect: [-11, -3, 13, 15], gutter: 4},
             ],
         },
     ],

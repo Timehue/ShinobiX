@@ -187,7 +187,7 @@ const maxCoastFloorArtBytes = 10_872_830;
 // 2026-12-09. Twelve Warlord interiors replace four arenas, adding 1,901,150 B to the 115,142,838 B site ledger.
 // Native-resolution coastal approaches add another 736,616 B after WebP encoding.
 // Neutral terrain grade. Measured bytes after re-encoding.
-const maxCoastSiteArtBytes = 115_635_686;
+const maxCoastSiteArtBytes = 115_634_490;
 // Four approved Stair Houses paintings, including the versioned floor.
 // 2026-12-08. Owner approved 2026-12-07. The admitted Stair Houses sector floor takes settlement art from 626,550 B to 626,130 B.
 // Neutral terrain grade. Measured bytes after re-encoding.

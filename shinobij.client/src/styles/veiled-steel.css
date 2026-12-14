@@ -1862,9 +1862,9 @@ body.coach-banner-open .coach-guide-actions .location-button {
 }
 .stormveil-map-icon-frame {
   display:block; width:clamp(60px,4.7vw,76px); height:clamp(60px,4.7vw,76px);
-  overflow:hidden; border-radius:16px;
-  border:1px solid color-mix(in srgb, var(--facility-accent) 60%, rgba(255,255,255,.22));
-  box-shadow:0 5px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.35);
+  /* The painted seal supplies the frame, including its clipped corners. */
+  overflow:hidden; border-radius:9%;
+  box-shadow:0 0 0 2px #15120e, 0 3px 8px rgb(0 0 0 / 48%);
 }
 .stormveil-map-label {
   max-width:108px; color:#f7f4ea; text-align:center;

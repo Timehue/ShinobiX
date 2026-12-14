@@ -2,11 +2,38 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildContinuousWorldSpace, worldDistance } from './continuous-world-space';
 import { buildWorldNavigation, createWorldWalker, worldGraphVersion, worldRoute } from './continuous-world-navigation';
-import { sectorExits } from './sector-links';
+import { arrivalStandTile, sectorExits } from './sector-links';
 import { worldRoadCrossings } from './world-road-crossings';
 
 const space = buildContinuousWorldSpace();
 const nodes = new Map(buildWorldNavigation(space).nodes.map(node => [node.id, node]));
+
+test('automatic crossings follow every home road in both directions, including after a position update', () => {
+    for (const {a, b} of space.roads) {
+        const road = a.sector + '-' + b.sector;
+        for (const [from, to] of [[a,b], [b,a]] as const) {
+            const start = from.sector + ':' + arrivalStandTile(from.sector, to.destinationTile);
+            const end = to.sector + ':' + arrivalStandTile(to.sector, from.destinationTile);
+            const walker = createWorldWalker(nodes, start);
+            assert(walker.go(end), road);
+            const chain = new Set<string>();
+            for (let n=0; walker.moving && n<2000; n++) {
+                walker.tick(.05);
+                const node = walker.node;
+                assert(!node.land, road + ' left the path at ' + node.id);
+                if (node.road) {
+                    assert.equal(node.road, road);
+                    if (!chain.size) assert(walker.restore(walker.cursor('test')));
+                    chain.add(node.id);
+                }
+            }
+            assert.equal(walker.node.id, end, road);
+            for (let i=0; nodes.has('road:' + road + ':' + i); i++) {
+                assert(chain.has('road:' + road + ':' + i), road + ' skipped ' + i);
+            }
+        }
+    }
+});
 
 test('all 93 roads have continuous reversible walkable connections', () => {
     for (const road of space.roads) {

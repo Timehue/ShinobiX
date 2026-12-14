@@ -3177,7 +3177,7 @@
    ]
   }
  },
- "siteBytes": 116256092,
+ "siteBytes": 116254896,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 487296,
@@ -3588,12 +3588,12 @@
    "sha256": "0bbe26a29f915b9e43a23e8c4915fab9ffb18cb917a73097265dfbefac304dcd"
   },
   "hushcrown-heights/approaches/heights-192-56.webp": {
-   "bytes": 114828,
-   "sha256": "ec994c1c9894cab81710f3263165dc948752aec515e8d4b2155d8184bc6cb38f"
+   "bytes": 114570,
+   "sha256": "d0b6415ac7705e50e425ad6166d13bdd94bea7f5cbf686c62ef7fce9225f2f5c"
   },
   "hushcrown-heights/approaches/heights-192-64.webp": {
-   "bytes": 118800,
-   "sha256": "8dde905767f51992313385482fb8b82f1a630ca9eef9564aedafbb59ec9d6d0c"
+   "bytes": 117862,
+   "sha256": "7eff073122d51927cc1e3d21062cd1232e468174b1f732b7cfaaec7e9ec94a83"
   },
   "hushcrown-heights/approaches/heights-192-72.webp": {
    "bytes": 76488,
