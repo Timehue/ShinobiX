@@ -9,7 +9,12 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { withKvLock, LockContendedError } from '../_lock.js';
 import { isSectorWarVillage } from '../_war-map-sectors.js';
-import { isNpcVillage } from '../../shared/npc-village.js';
+import { isNpcVillage, isNpcHomeSector } from '../../shared/npc-village.js';
+import { STRONGHOLD_MIN_LEVEL, isDeathsGateStronghold } from '../../shared/sector-stronghold.js';
+import { newInfiltration } from '../../shared/stronghold-siege.js';
+import { readPublicPlayerIndex } from '../player/_public-index-store.js';
+import { isPublicPlayerIndexKey } from '../player/_public-index.js';
+import { isNpcAccount } from '../../shared/npc-village-roster.js';
 import { npcVillageWarFrozen } from '../_npc-war-roster.js';
 import { npcVillageClosed } from '../_npc-village-switch.js';
 import { npcReclaimsHomeSector } from '../../shared/npc-village.js';
@@ -20,7 +25,7 @@ import {
     villageWarKey,
     type WinCondition,
 } from '../_war-state.js';
-import { villageWarMapEnabled, villageStoresEnabled } from '../_release-flags.js';
+import { hushInfiltrationEnabled, villageWarMapEnabled, villageStoresEnabled } from '../_release-flags.js';
 import { GARRISON_RATIONS_PER_DAY, utcDay } from '../_village-stores.js';
 import {
     sectorWarId,
@@ -800,6 +805,16 @@ async function doDeclare(req: VercelRequest, res: VercelResponse, identity: Iden
         ...newSectorWarSession({ sector, attackerVillage: village, defenderVillage: defender, winCondition, terrain: sectorRules.terrain, now }),
         declarationGeneration: generation,
     };
+    if (!isNpcVillage(village) && !isNpcHomeSector(sector) && !isDeathsGateStronghold(sector)
+        && process.env.DISABLE_STRONGHOLD_SIEGE !== '1' && hushInfiltrationEnabled()) {
+        const { entries } = await readPublicPlayerIndex({ backfill: false, logContext: 'sector-declaration' });
+        let active = 0;
+        for (const [name, entry] of entries) {
+            if (isPublicPlayerIndexKey(name) && !isNpcAccount(name) && entry.village === village
+                && entry.level >= STRONGHOLD_MIN_LEVEL && entry.lastSeen >= now - 7 * 86400_000 && entry.lastSeen <= now) active++;
+        }
+        session.infiltration = newInfiltration(active);
+    }
     const source: WarDeclarationFundingSource = {
         kind: 'war-resources',
         recordKey: atkKey,
@@ -1055,6 +1070,7 @@ async function doGarrisonStart(req: VercelRequest, res: VercelResponse, identity
 
         const now = Date.now();
         if (!isGarrisonAssaultable(contest, now)) {
+            if (contest.infiltration) return { status: 409 as const, body: { error: 'Complete the stronghold infiltration orders to draw out the Anbu.' } };
             const lastLive = Math.max(contest.lastLiveBattleAt ?? 0, contest.startedAt);
             const mins = Math.max(1, Math.ceil((GARRISON_UNLOCK_IDLE_MS - (now - lastLive)) / 60_000));
             return { status: 409 as const, body: {

@@ -239,7 +239,7 @@ if (args.includes("--bosses")) {
                 charge: "GATHERING THUNDERHEAD: a small dark storm cloud gathers over the helm, blue-white lightning arcs between the shoulder spikes into the raised greatsword.",
                 burn: "OVERLOADED STORM HEART: the chest plate is blown open on a blinding blue-white core, violent lightning bolts burst out of every joint, armor scorched and smoking." } },
     };
-    const BG = "The background stays one perfectly flat solid magenta (#FF00FF) everywhere outside the figure: no floor, no shadow, no glow spilling onto it, no gradient. Use no pink or magenta anywhere on the figure. No text, no frame.";
+    const BG = "Keep the character in diffuse, white-balanced daylight, with a clean dark contour. No yellow wash, luminous rim or halo. Keep any colored light inside the elemental details. The background stays one perfectly flat solid magenta (#FF00FF) everywhere outside the figure: no floor, no shadow, no glow spilling onto it, no gradient. Use no pink or magenta anywhere on the figure. No text, no frame.";
     const spriteDir = path.join(PUBLIC, "combat-actors", "relic"), portraitDir = path.join(PUBLIC, "portraits", "cinematic", "relic");
     fs.mkdirSync(spriteDir, { recursive: true }); fs.mkdirSync(portraitDir, { recursive: true });
     const onMagenta = async (file, w, h) => sharp({ create: { width: w, height: h, channels: 3, background: "#ff00ff" } })

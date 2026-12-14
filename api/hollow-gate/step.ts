@@ -1,4 +1,5 @@
 import { loadHollowGateRunForAction } from './_pending-operation.js';
+import { appendExpeditionStep } from '../../shared/expedition-path.js';
 import { randomInt } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
@@ -12,6 +13,7 @@ import { hollowGateCombatBindingKey, type HollowGateCombatBinding } from './_com
 import { hollowGateEncounterRecovery } from './_encounter-recovery.js';
 import { advanceHollowGateWanderers, hollowGateWandererDistance, hollowGateWandererFriendly, hollowGateWandererOrigin } from '../../shared/hollow-gate-wanderers.js';
 import { hollowGateWanderersForRun } from './_wanderers.js';
+import { planPatrol } from './_party-patrol.js';
 import { hollowGatePhysicalBoard, hollowGateFloorFeatures } from './_floor-features.js';
 import { undergroundFeatureBlocks } from '../../shared/underground-floor-collision.js';
 import { HOLLOW_GATE_HUNTER_BREATHER_STEPS } from '../../shared/hollow-gate-pacing.js';
@@ -20,7 +22,7 @@ import { HOLLOW_GATE_THREAT_PER_STEP, hollowGateAffixById } from '../../shared/h
 const coord = (value: unknown): number => Math.floor(Number(value));
 const bounded = (x: number, y: number): boolean => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < 31 && y >= 0 && y < 21;
 
-// A step writes the run row only. It used to copy position, torch, threat and
+// Solo steps write the run row only. We used to copy position, torch, threat and
 // ward steps into the save's run projection too: a whole-save read and
 // compare-and-set (twice the save's bytes) on every tile, about two thirds of
 // a step's time. Nothing reads those copies. The run row is the authority, a
@@ -149,45 +151,65 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (playerLevel < 20) derived = deriveHollowGateStepState(run, torchDrains, playerLevel);
             }
             const { torchBefore, torch, wardSteps, threat, stepVersion } = derived;
-            const wanderers = roster ? advanceHollowGateWanderers(hollowGatePhysicalBoard(run, manifest), roster, to, stepVersion, run.withdrawnEncounterIds) : undefined;
-            const targetKind = manifest.nodes[String(targetIndex)];
-            const breather = Math.max(0, Math.min(HOLLOW_GATE_HUNTER_BREATHER_STEPS, Math.floor(Number(run.hunterBreatherSteps) || 0)));
-            const nearMedic = wanderers?.some(npc => npc.role === 'medic' && !npc.spent
-                && hollowGateWandererDistance(npc.tile, targetIndex, manifest.width) <= 1) === true;
-            // Authored tile interactions have priority over hunter contact.
-            const hunter = breather === 0 && !nearMedic && (!targetKind || hollowGateWandererOrigin(roster, targetIndex))
-                ? wanderers?.find(npc => !npc.spent && !hollowGateWandererFriendly(npc)
-                    && hollowGateWandererDistance(npc.tile, targetIndex, manifest.width) <= 1
-                    && (!(run.withdrawnEncounterIds ?? []).includes(`${floor}:battle:${npc.nodeId}`) || npc.tile === targetIndex)) : undefined;
-            const pendingAmbush = derived.pendingAmbush ?? (hunter ? { nodeId: hunter.nodeId, kind: 'battle' as const } : null);
-            const next: HollowGateRunToken = {
-                ...run,
-                position: to,
-                torch,
-                threat,
-                wardSteps,
-                stepVersion,
-                recentStepIds: [...recent, requestId].slice(-64),
-                pendingAmbush,
-                ...(run.hunterBreatherSteps !== undefined ? { hunterBreatherSteps: Math.max(0, breather - 1) } : {}),
-                ...(wanderers ? { wanderers: { ...run.wanderers, [String(floor)]: wanderers } } : {}),
-                visitedTiles: hollowGateMarkVisited(run.visitedTiles, manifest, to),
-                ...(run.divinerUsed ? { divinerVisitedTiles: hollowGateMarkVisited(
-                    hollowGateMarkVisited(run.divinerVisitedTiles, manifest, run.position), manifest, to,
-                ) } : {}),
-            };
-            await kv.set(runKey, next);
-            return { status: 200, body: {
-                ok: true,
-                position: to,
-                torch,
-                threat,
-                wardSteps,
-                stepVersion,
-                torchSputtered: torch === 0 && torchBefore > 0,
-                ambush: pendingAmbush,
-                wanderers,
-            } };
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const patrol = run.patrolRoom && roster ? await planPatrol(run, token, to) : undefined;
+                let wanderers = patrol?.wanderers;
+                if (!patrol && roster) {
+                    // Continue the last shared beat if a paid party splits up.
+                    const turn = roster[0]?.device?.turn;
+                    wanderers = advanceHollowGateWanderers(hollowGatePhysicalBoard(run, manifest), roster, to,
+                        turn == null ? stepVersion : turn + 1, run.withdrawnEncounterIds, run.position);
+                    // A delayed last party poll cannot undo the return to solo movement.
+                    if (roster[0]?.patrolAt) wanderers = wanderers.map(n => ({
+                        ...n, path: undefined, patrolAt: Math.max(Date.now(), (n.patrolAt ?? 0) + 1),
+                    }));
+                }
+                const targetKind = manifest.nodes[String(targetIndex)];
+                const breather = Math.max(0, Math.min(HOLLOW_GATE_HUNTER_BREATHER_STEPS, Math.floor(Number(run.hunterBreatherSteps) || 0)));
+                const relaySteps = run.relayUsed && !run.variantId ? Math.max(0, Math.min(8, Math.floor(Number(run.relaySteps) || 0))) : 0;
+                const nearMedic = wanderers?.some(npc => npc.role === 'medic' && !npc.spent
+                    && hollowGateWandererDistance(npc.tile, targetIndex, manifest.width) <= 1) === true;
+                // Authored tile interactions have priority over hunter contact.
+                const hunter = breather === 0 && relaySteps === 0 && !nearMedic && (!targetKind || hollowGateWandererOrigin(roster, targetIndex))
+                    ? wanderers?.find(npc => !npc.spent && !hollowGateWandererFriendly(npc)
+                        && hollowGateWandererDistance(npc.tile, targetIndex, manifest.width) <= 1
+                        && (!(run.withdrawnEncounterIds ?? []).includes(`${floor}:battle:${npc.nodeId}`) || npc.tile === targetIndex)) : undefined;
+                const pendingAmbush = derived.pendingAmbush ?? (hunter ? { nodeId: hunter.nodeId, kind: 'battle' as const } : null);
+                const next: HollowGateRunToken = {
+                    ...run,
+                    position: to,
+                    ...(run.paidRelay && !run.variantId ? { partyPath: appendExpeditionStep(run.partyPath, floor, manifest.width,
+                        from.y * manifest.width + from.x, to.y * manifest.width + to.x) } : {}),
+                    torch,
+                    threat,
+                    wardSteps,
+                    stepVersion,
+                    recentStepIds: [...recent, requestId].slice(-64),
+                    pendingAmbush,
+                    ...(run.hunterBreatherSteps !== undefined ? { hunterBreatherSteps: Math.max(0, breather - 1) } : {}),
+                    ...(relaySteps > 0 ? { relaySteps: relaySteps - 1 } : {}),
+                    ...(wanderers ? { wanderers: { ...run.wanderers, [String(floor)]: wanderers } } : {}),
+                    visitedTiles: hollowGateMarkVisited(run.visitedTiles, manifest, to),
+                    ...(run.divinerUsed ? { divinerVisitedTiles: hollowGateMarkVisited(
+                        hollowGateMarkVisited(run.divinerVisitedTiles, manifest, run.position), manifest, to,
+                    ) } : {}),
+                };
+                if (patrol) {
+                    if (!await kv.compareSetMany?.([...patrol.ops, { op: 'cas', key: runKey, expected: run, value: next }])) continue;
+                } else await kv.set(runKey, next);
+                return { status: 200, body: {
+                    ok: true,
+                    position: to,
+                    torch,
+                    threat,
+                    wardSteps,
+                    stepVersion,
+                    torchSputtered: torch === 0 && torchBefore > 0,
+                    ambush: pendingAmbush,
+                    wanderers,
+                } };
+            }
+            return { status: 409, body: { error: 'The patrol moved. Try the step again.', position: run.position } };
         }, { failClosed: true, ttlSec: 10 });
         return res.status(result.status).json(result.body);
     } catch (error) {

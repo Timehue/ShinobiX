@@ -168,7 +168,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // boss is back on an ordinary floor and walks to the exit again.
         const floorBossResolved = resolvedIds.some((entry) => Number(/^(\d+):boss:/.exec(entry)?.[1]) >= settledFloor);
         if (outcome === 'extract' && run.chosenAugmentId === 'berserkers-gamble' && !bossResolved) {
-            return res.status(409).json({ error: "Berserker's Gamble seals retreat until the final Hollow Hound Alpha falls." });
+            return res.status(409).json({ error: "Berserker's Gamble seals retreat until the final guardian falls." });
         }
 
         if (outcome === 'extract' && !floorBossResolved) {

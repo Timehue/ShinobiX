@@ -575,6 +575,26 @@ function checkWinner(session: SoloPveSession): void {
     }
 }
 
+/** A party knockout is a system event. It spends no action, grants no
+ * personal damage credit and can never break a seal or skip a form. */
+export function applyPartyKnockout(session: SoloPveSession, finisher: string): void {
+    const before = eventSnapshot(session);
+    const logStart = session.log.length;
+    session.enemy.hp = 0;
+    session.log.push(finisher + ' landed the finishing blow for the party.');
+    checkWinner(session);
+    if (session.winner !== 'player' || session.outcome !== 'win') throw new Error('Party knockout blocked by boss phase');
+    const after = eventSnapshot(session), sequence = session.eventSeq + 1;
+    appendSoloPveCombatEvent(session, {
+        kind: 'system', seq: sequence, round: session.round, actor: 'player', target: 'enemy',
+        action: 'roundEnd', actionName: 'Party victory', before, after,
+        log: session.log.slice(logStart), vfx: [], status: session.status,
+        winner: session.winner, outcome: session.outcome, terminalReason: session.terminalReason,
+        combat: projectSoloCombatEvent({ session, before, after, sequence, roundBefore: session.round,
+            actor: 'player', target: 'enemy', actionType: 'roundEnd', applied: true }),
+    });
+}
+
 function applyGroundEffects(session: SoloPveSession, side: SoloPveSide): void {
     const owner = side === 'player' ? 'p2' : 'p1';
     let value = fighter(session, side);

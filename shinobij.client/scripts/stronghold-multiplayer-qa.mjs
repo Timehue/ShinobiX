@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
 import express from 'express';
-import { build } from 'esbuild';
+import { buildUndergroundQa } from './build-underground-qa.mjs';
 import { chromium, webkit } from '@playwright/test';
 import pg from 'pg';
 import { displayPlayerName } from '../../shared/player-name.ts';
@@ -42,19 +42,21 @@ const { homeVillageForSector } = await import('../../api/_war-map-sectors.ts');
 const { buildStrongholdTiles, STRONGHOLD_DIMS } = await import('../../shared/sector-stronghold.ts');
 const { __resetRateLimitsForTest: resetLimits } = await import('../../api/_ratelimit.ts');
 const output = resolve(process.argv.find(a => a.startsWith('--output='))?.slice(9) ?? '.tmp/stronghold-multiplayer');
-const bundle = resolve('.tmp/stronghold-multiplayer-bundle'); await mkdir(output, { recursive: true }); await mkdir(bundle, { recursive: true });
-await build({ entryPoints: ['scripts/fixtures/underground-sector-qa.tsx'], bundle: true, jsx: 'automatic', outfile: bundle + '/preview.js',
-    plugins: [{ name: 'public-assets', setup(b) { b.onResolve({ filter: /^\// }, args => ({ path: args.path, external: true })); } }],
-    loader: { '.css': 'css', '.png': 'file', '.webp': 'file', '.svg': 'file', '.woff2': 'file', '.woff': 'file', '.jpg': 'file' },
-    define: { 'import.meta.env.PROD': 'false', 'import.meta.env.DEV': 'true', 'import.meta.env.MODE': '"test"' }, logLevel: 'error' });
+await mkdir(output, { recursive: true });
+const bundle = await buildUndergroundQa();
 const app = express(); app.use(express.json());
 let responseDelay = 120;
 for (const [path, source] of [['village/hush-infiltration', 'village/hush-infiltration'], ['player/attack', 'player/attack'], ['pvp/session', 'pvp/session'], ['pvp/move', 'pvp/move'], ['pvp/claim-rewards', 'pvp/claim-rewards']]) {
     const { default: handler } = await import(`../../api/${source}.ts`);
     app.post(`/api/${path}`, async (req, res) => { if (path === 'village/hush-infiltration') await new Promise(r => setTimeout(r, responseDelay)); await handler(req, res); });
 }
-app.get('/', (_req, res) => res.type('html').send('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/preview.css"><style>html,body,#root{margin:0;min-height:100%;background:#080d14}body{padding:0}</style></head><body><div id="root"></div><script src="/preview.js"></script></body></html>'));
-app.use(express.static(bundle)); app.use(express.static(resolve('public')));
+app.get('/', (_req, res) => res.type('html').send('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/preview.css"><style>html,body,#root{margin:0;min-height:100%;background:#080d14}body{padding:0}</style></head><body><div id="root"></div><script type="module" src="/preview.js"></script></body></html>'));
+app.use((req, res, next) => {
+    const file = bundle.get(req.path);
+    if (!file) return next();
+    res.type(extname(req.path)).send(file);
+});
+app.use(express.static(resolve('public')));
 const server = createServer(app); await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`, errors = [], checks = [], metrics = [], loadSamples = [];
 function monitor(page) { page.on('pageerror', e => errors.push(String(e))); }

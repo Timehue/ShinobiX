@@ -14,6 +14,7 @@ import "../styles/battle-skin.css";
 import { visiblePoll } from "../lib/poll";
 import { retryArenaSettlement } from "../lib/arena-settlement-retry";
 import "../styles/mission-arena-fight.css";
+import "../components/party-victory.css";
 // CombatSideHud's portrait frame (it is node-tested, so it cannot import CSS).
 import "../styles/art-backdrop.css";
 import { BossFormChip, BossFormCutsceneGate, BossHoldChip } from "../components/BossFormStatus";
@@ -122,6 +123,7 @@ import { aiFightHistoryOutcome, aiFightLeftLabel } from '../lib/ai-fight-result'
 import { canonicalBeastPortraitId } from '../lib/ai-fight-art';
 import { beastPortrait } from '../data/hunter-art';
 import type { SoloPveTerminalReason } from '../../../shared/solo-pve-terminal';
+import { bossReadiness } from '../../../shared/expedition-combat';
 import { EncounterDifficultyBadge } from '../components/EncounterDifficultyBadge';
 import { captureSoloBattleDebug, downloadSoloBattleDebug } from '../lib/solo-battle-debug';
 import type { HollowGateHoundKind } from "../../../shared/hollow-gate-contract";
@@ -170,6 +172,7 @@ type ArenaCombatVfx = { id: string; target: string; spec: CombatVfxSpec };
 type ArenaHitFx = { id: string; target: string; tile: number; kind: "damage" | "heal" | "shield" | "status"; label: string; lane: { dx: number; dy: number } };
 /** How long a floating number stays mounted (its CSS float is 0.95s). */
 const ARENA_HIT_FX_MS = 1000;
+const bossProgress = { hit: 'Needs a hit', duel: 'Holds remaining', form: 'Forms remaining', ready: 'Ready to share victory' };
 
 const ORB = 68;             // larger solo-combat actors; still centred over the hex
 const ATTACK_AP = 40, MOVE_AP = 30, UTILITY_AP = 60, MAX_ACTIONS = 5;
@@ -279,6 +282,7 @@ export function MissionArenaFight({
     renderResult?: (ctx: {
         won: boolean;
         draw: boolean;
+        partyVictory?: import('../../../shared/expedition-combat').ExpeditionVictory;
         terminalReason?: SoloPveTerminalReason;
         settleState: "idle" | "pending" | "settled" | "failed";
         settleResult: unknown;
@@ -788,10 +792,10 @@ export function MissionArenaFight({
         return () => { alive = false; window.clearTimeout(fallback); };
     }, [runId, me, transport, adoptAuthoritativeSession]);
 
-    // While it is NOT our turn, poll so we see the enemy's moves and learn the
-    // instant it is our turn again. A poll also nudges the server's AFK auto-pass.
+    // A teammate can finish a linked boss even during our own turn.
+    const linkedBoss = session.expedition?.sharedBoss === true;
     useEffect(() => {
-        if (session.status !== "active" || myTurn) return;
+        if (session.status !== "active" || (myTurn && !linkedBoss)) return;
         let alive = true;
         let requestInFlight = false;
         // visiblePoll owns the hidden-tab skip (and adds jitter); the in-flight
@@ -805,7 +809,7 @@ export function MissionArenaFight({
                 .finally(() => { requestInFlight = false; });
         }, 2500);
         return () => { alive = false; stop(); };
-    }, [session.status, myTurn, runId, me, transport, adoptAuthoritativeSession]);
+    }, [session.status, myTurn, linkedBoss, runId, me, transport, adoptAuthoritativeSession]);
 
     // Auto-settle the win (queue the claim). Losses/draws pay nothing — the run
     // just resolves and the player exits back to the Mission Hall.
@@ -1510,8 +1514,10 @@ export function MissionArenaFight({
                         {/* First, so a phone's narrow strip always shows them: the Hold (the one rule the player must answer), then the boss's phase. */}
                         <BossHoldChip hold={session.bossHold} /><BossFormChip view={bossForm} />
                         {encounter && <EncounterDifficultyBadge encounter={encounter} />}
-                        {(encounterNotice || typeof enemy?.character?.tacticalTell === 'string') && <button type="button" id="encounter-details-trigger" aria-haspopup="dialog" aria-controls="encounter-details" aria-expanded={encounterDetailsOpen}
-                            onClick={() => setEncounterDetailsOpen(true)} title={encounterNotice}>{encounterNotice ? 'Resumed encounter' : 'Opponent tells'}</button>}
+                        {(session.expedition || encounterNotice || typeof enemy?.character?.tacticalTell === 'string') && <button type="button" id="encounter-details-trigger" aria-haspopup="dialog" aria-controls="encounter-details" aria-expanded={encounterDetailsOpen}
+                            onClick={() => setEncounterDetailsOpen(true)} title={encounterNotice}>{session.expedition
+                                ? session.expedition.lastAssist ? 'Party · ' + session.expedition.lastAssist + ' damage' : 'Party status'
+                                : encounterNotice ? 'Resumed encounter' : 'Opponent tells'}</button>}
                         {typeof enemy?.character?.pveDifficultyLabel === 'string' && <span className="encounter-difficulty" title={String(enemy.character.tacticalTell ?? '')}>{enemy.character.pveDifficultyLabel}</span>}
                         <span className="twp-strip-biome">{locationLabel}</span>
                         <span className="twp-strip-sep">·</span>
@@ -2066,6 +2072,21 @@ export function MissionArenaFight({
             {academyClickStep && <AcademyClickGuide step={academyClickStep} />}
             {encounterDetailsOpen && <CombatDetailPortal id="encounter-details" labelId="encounter-details-title" triggerId="encounter-details-trigger" onClose={() => setEncounterDetailsOpen(false)}>
                 <h2 id="encounter-details-title">{enemyName}</h2>
+                {session.expedition && <>
+                    <h3>Party status</h3>
+                    <p>Teammates’ attacks reach this foe on your next action. {linkedBoss
+                        ? 'Land a hit, clear your own required duels and reach the final form. One finishing blow then wins for everyone ready and alive.'
+                        : 'You must still land the finishing blow.'}</p>
+                    {linkedBoss && <p><strong>You</strong> · {bossProgress[bossReadiness(session.expedition.damage,
+                        session.bossHold?.broken, session.bossForms?.plan.phases, session.bossForms?.triggered)]}</p>}
+                    {session.expedition.allies.map(ally => <p key={ally.name}>
+                        <strong>{ally.name}</strong> · {ally.status === 'joining' ? 'Waiting to join'
+                            : ally.status === 'duel' ? 'Breaking a Hold' : ally.status === 'won' ? 'Victory'
+                            : ally.status === 'out' ? 'Out of battle' : ally.health + '% HP'}
+                        {ally.status === 'fighting' && ally.readiness && ' · ' + bossProgress[ally.readiness]}
+                        {' · '}{ally.received.reduce((sum, n) => sum + n, 0)} damage shared
+                    </p>)}
+                </>}
                 {encounterNotice && <p role="status">{encounterNotice}</p>}
                 {typeof enemy?.character?.tacticalTell === 'string' && <p>{enemy.character.tacticalTell}</p>}
                 <button type="button" data-combat-detail-close onClick={() => setEncounterDetailsOpen(false)}>Return to battle</button>
@@ -2105,7 +2126,7 @@ export function MissionArenaFight({
             )}
 
             {done && resultRevealed && (renderResult
-                ? renderResult({ won, draw: session.winner === "draw", terminalReason: session.terminalReason, settleState, settleResult, retry: () => { void runSettle(); }, onExit })
+                ? renderResult({ won, draw: session.winner === "draw", partyVictory: session.expedition?.victory, terminalReason: session.terminalReason, settleState, settleResult, retry: () => { void runSettle(); }, onExit })
                 : (
                     <div className="battle-ended-overlay">
                         <div className="card battle-ended-card">

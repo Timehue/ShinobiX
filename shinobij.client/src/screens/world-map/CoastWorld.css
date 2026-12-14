@@ -80,8 +80,9 @@
 
 /* The global card skin applies a translucent background with !important. */
 .card.coast-site-sheet { background: var(--sj-surface-low) !important; width: min(640px, 94vw); max-height: 92dvh; overflow-y: auto; padding: 0; text-align: left; }
-/* An expedition fight takes the whole window, as a Catacombs fight does. */
-.card.coast-site-sheet.is-fight { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; text-align: initial; }
+/* The battle lives in its own portal under body. Hide the empty gate
+ * dialog only once that portal has mounted, keeping the loading message. */
+body:has(> .combat-instance) > [role="dialog"]:has(> .coast-site-sheet.is-fight) { display: none !important; }
 .coast-site-scene { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .coast-entry-art { position: relative; }
 .coast-plot-art { position: absolute; inset: 0; pointer-events: none; }
@@ -191,15 +192,14 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .stair-houses .coast-site-body h3 { display: none; }
 .stairs-residents li { color: var(--sj-text-secondary); }
 
-.stairs-person > .sector-model-figure { filter: drop-shadow(0 0 .45px #eee0bf) drop-shadow(0 1px 1px #251b14); }
+.stairs-person > .sector-model-figure { filter: drop-shadow(0 1px 1px #251b14); }
 .stairs-person::before { content: ""; position: absolute; bottom: -1px; left: 36%; width: 28%; height: 7%; background: #241d16a8; border-radius: 50%; pointer-events: none; }
 
 .stair-houses .stairs-street .coast-room-board { --stairs-figure-height: 9.2cqw; }
-.coast-room-board[data-outdoors] { --stairs-figure-height: 9.2cqw; }
 .stair-houses .coast-room:not(.stairs-street) .coast-site.stairs-person { width: 10%; height: 22%; }
 .stairs-player { position: absolute; z-index: 4; width: 0; height: 0; pointer-events: none; }
 .stairs-player > .sector-avatar-sprite { position: absolute; inset: auto auto 0 0; transform: translateX(-50%); width: auto; max-width: none; height: var(--stairs-figure-height); filter: drop-shadow(0 1px 1px #241c16); }
-.stairs-player::before { content: ""; position: absolute; left: 0; bottom: -1px; transform: translateX(-50%); width: calc(var(--stairs-figure-height) * .3); height: calc(var(--stairs-figure-height) * .055); border-radius: 50%; background: #2620187d; }
+.stairs-player::before { content: ""; position: absolute; left: 0; bottom: -1px; transform: translateX(-50%); width: calc(var(--stairs-figure-height) * .3); height: calc(var(--stairs-figure-height) * .08); border-radius: 50%; background: radial-gradient(ellipse, #030610b8, transparent 71%); }
 
 /* Painted close-ups use the same frame and foot anchor as the live world model. */
 :is(.stairs-person, .stairs-player) .sector-model-detail { display: none; }
@@ -211,7 +211,6 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
     pointer-events: none; filter: none; border: 0; border-radius: 0; background: transparent;
 }
 
-.stairs-person.has-room-detail > .sector-model-figure { filter: drop-shadow(0 1px 1px #251b14); }
 .stairs-player.has-sector-model.has-room-detail::before { bottom: -2cqw; }
 
 /* Folded legs shorten the silhouette while the head stays at the indoor figure scale. */

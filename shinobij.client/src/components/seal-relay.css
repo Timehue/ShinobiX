@@ -1,0 +1,57 @@
+.seal-relay { width:100%; box-sizing:border-box; background:#171514; color:#eadfca; font:15px/1.4 'Source Sans 3',sans-serif; border-block:1px solid #5a4931; padding:0 12px; margin:6px auto; text-align:left; }
+.seal-relay summary { cursor:pointer; padding:12px 0; color:#e3c28c; font:16px/1.3 Marcellus,serif; }
+.seal-relay p { margin:4px 0 10px; }
+.seal-relay strong { color:#ebc77d; user-select:text; }
+.seal-relay label { display:inline-block; margin-right:6px; max-width:100%; }
+.seal-relay input,.seal-relay button { color:#efe6d4; background:#211e1b; padding:5px 8px; margin:3px 4px 8px 0; min-height:44px; min-width:44px; max-width:100%; border:1px solid #826d4b; border-radius:0; box-shadow:none; font:inherit; }
+.seal-relay button:disabled { opacity:.58; }
+.seal-relay input { width:9em; }
+.seal-relay-signs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+.seal-relay-signs button { min-width:0; padding:5px 0; margin:3px 0 8px; font:clamp(12px,3.4vw,15px)/1.35 'Source Sans 3',sans-serif; }
+.seal-relay-signs button img { display:block; margin:0 auto 2px; width:min(80%,40px); height:auto; }
+.seal-relay-signs button[aria-pressed=true] { background:#7c2d23; border-color:#d0ac72; }
+.trail-invite { margin:0; }
+.trail-invite input { box-sizing:border-box; letter-spacing:.04em; width:10em; }
+.trail-party { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 10px; background:#171514; border-left:2px solid #b8975a; color:#eadfca; font:15px/1.35 'Source Sans 3',sans-serif; text-align:left; }
+.trail-party > div { flex:1 1 11em; overflow-wrap:anywhere; }
+.trail-party strong { color:#e3c28c; margin-right:4px; }
+.trail-party b { display:inline-block; margin-left:6px; padding:0 5px; background:#7c2d23; color:#fff4de; }
+.trail-party button { background:#211e1b; color:#ebc77d; border:1px solid #826d4b; min-height:44px; padding:4px 8px; font:inherit; border-radius:0; box-shadow:none; }
+.hg-minimap .hg-mm-ally { background:#9edec8; }
+.hg-minimap .hg-mm-trail { background:#8e764f; }
+.dungeon-map .hg-cave-location { color:#f6d8a7; background:#171514; border:1px solid #826d4b; border-radius:0; overflow-wrap:anywhere; }
+.hg-avatar-label[data-party-side] small { color:#e5d9c2; }
+.dungeon-map .hg-viewport { border:1px solid #5a4931; border-radius:0; }
+.dungeon-map .menu.vn-decision-controls { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.party-guardian { max-width:560px; margin:8px auto; padding:10px 0; border-block:1px solid #705a3a; }
+.party-guardian header { display:grid; grid-template-columns:34% 1fr; align-items:center; gap:10px; }
+.guardian-portrait {
+    position:relative;
+    width:min(100%,158px);
+    aspect-ratio:1;
+    margin:auto;
+    background:radial-gradient(ellipse at 50% 70%, var(--aura,#090c1699), transparent 65%);
+}
+.guardian-portrait[data-intent=rush] { --aura:#d4472659; }
+.guardian-portrait[data-intent=chant] { --aura:#309d924d; }
+.guardian-portrait[data-intent=mirror] { --aura:#563d8e66; }
+.guardian-portrait > img { width:100%; display:block; height:100%; object-fit:contain; }
+.guardian-portrait:has(> .expedition-actor.pose-ready) > img { visibility:hidden; }
+.guardian-portrait[data-intent=rush] .actor-poses { --rest-time:2.1s; }
+.guardian-portrait[data-intent=opening] .actor-poses { --rest-time:4.8s; }
+.party-guardian h3 { color:#e8c48c; font:20px/1.15 Marcellus,serif; margin:3px 0 6px; }
+.party-guardian label,.party-guardian small { display:block; color:#dacbb4; margin:4px 0; }
+.party-guardian progress { width:100%; display:block; height:9px; accent-color:#d97753; }
+.party-guardian label+label progress { accent-color:#a9c5aa; }
+.guardian-intent { background:#2b221b; border-left:2px solid #b8975a; padding:8px; margin:10px 0; }
+.guardian-intent strong { margin-right:4px; }
+.party-guardian ul { list-style:none; padding:0; margin:10px 0; }
+.party-guardian li { display:grid; grid-template-columns:1fr auto 5em; gap:7px; padding:2px; overflow-wrap:anywhere; }
+.party-guardian li strong { text-align:right; }
+.guardian-moves { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.guardian-moves button { margin:0; color:#ebc77d; line-height:1.2; text-align:left; }
+.guardian-moves small { margin-bottom:0; }
+@media (prefers-reduced-motion:no-preference) {
+    .guardian-intent { animation: guardian-reveal .3s ease-out; }
+    @keyframes guardian-reveal { from { opacity:.5; transform:translateY(3px); } }
+}

@@ -46,7 +46,7 @@ import {
     COAST_SHRINE_OFFERS,
     COAST_SHRINE_REVEAL,
     COAST_SHRINE_REVEAL_SPOILS,
-    COAST_TIDE_INFAMY_MS,
+    coastRunDurationMs,
     coastBankPayout,
     type CoastBoonId,
     type CoastExpeditionDef,
@@ -110,6 +110,8 @@ export type CoastExpeditionRun = {
     freight?: { by: string; cost: number; state: 'loading' | 'loaded'; way?: CoastFreightWay; result?: CoastFreightResult; paid?: { tideCoins: number; at: number } };
     /** What each member was paid, once the run is over and they have been. */
     paid?: Record<string, { tideCoins: number; standing: number; faction: CoastFaction | null; at: number }>;
+    /** Only current party advice. No history, free text, or save write. */
+    advice?: { decision: string; picks: Array<{ slug: string; option: string }> };
     recentRequests: string[];
 };
 
@@ -223,7 +225,7 @@ export async function createCoastExpRun(input: {
             members: input.members.map((member) => ({ slug: member.slug, displayName: member.displayName })),
             ...(input.partyId ? { partyId: input.partyId } : {}),
             startedAt: now,
-            endsAt: now + COAST_EXPEDITION_RUN_MS - (input.infamyIds.includes('tide') ? COAST_TIDE_INFAMY_MS : 0),
+            endsAt: now + coastRunDurationMs(input.infamyIds),
             status: 'active',
             infamy: input.infamy,
             infamyIds: [...input.infamyIds],
@@ -404,6 +406,19 @@ export function coastShrineOffers(runId: string, count: number): CoastBoonId[] {
     return picked;
 }
 
+export const coastPartyHurt = (run: Pick<CoastExpeditionRun, 'members' | 'hpPct'>) =>
+    run.members.some(member => (run.hpPct[member.slug] ?? 100) < 100);
+
+/** Leave immediate healing out of a healthy party's draw. Append to the
+ * original offers when revealing, including runs begun before this rule. */
+export function coastNewBlessings(run: CoastExpeditionRun) {
+    if (run.shrine?.revealed) return [];
+    const hurt = coastPartyHurt(run);
+    return coastShrineOffers(run.id, COAST_BOONS.length)
+        .filter(id => (hurt || id !== 'second-wind') && !run.shrine?.offers.includes(id))
+        .slice(0, run.shrine ? COAST_SHRINE_REVEAL : coastShrineBase(run));
+}
+
 export type CoastExpChoice =
     | { kind: 'route'; route: CoastExpeditionRoute; pledge: CoastFaction | null }
     | { kind: 'continue' }
@@ -453,14 +468,16 @@ export function applyCoastExpChoice(run: CoastExpeditionRun, choice: CoastExpCho
             if (run.stage === 'check1' && coastFreightWaiting(run)) return refuse(409, 'freight-waiting', 'The freight has to pass the checkpoint first.');
             const to = COAST_CONTINUE_STAGE[run.stage];
             if (!to) return refuse(409, 'wrong-stage', 'There is nowhere to go on to from here.');
-            const shrine = to === 'shrine' ? { offers: coastShrineOffers(run.id, coastShrineBase(run)) } : run.shrine;
+            const shrine = to === 'shrine' ? { offers: coastNewBlessings(run) } : run.shrine;
             return { ok: true, changed: true, run: { ...next, stage: to, fightIndex: 0, ...(shrine ? { shrine } : {}) } };
         }
         case 'reveal': {
             if (run.stage !== 'shrine' || !run.shrine) return refuse(409, 'wrong-stage', 'There is no shrine here.');
             if (run.shrine.revealed) return refuse(409, 'revealed', 'The shrine has shown all it will.');
             if (run.spoils < COAST_SHRINE_REVEAL_SPOILS) return refuse(409, 'spoils', `Revealing more costs ${COAST_SHRINE_REVEAL_SPOILS} Spoils.`);
-            const offers = coastShrineOffers(run.id, coastShrineBase(run) + COAST_SHRINE_REVEAL);
+            const extra = coastNewBlessings(run);
+            if (!extra.length) return refuse(409, 'revealed', 'The shrine has shown all it will.');
+            const offers = [...run.shrine.offers, ...extra];
             return { ok: true, changed: true, run: { ...next, spoils: run.spoils - COAST_SHRINE_REVEAL_SPOILS, shrine: { offers, revealed: true } } };
         }
         case 'boon':
@@ -468,6 +485,9 @@ export function applyCoastExpChoice(run: CoastExpeditionRun, choice: CoastExpCho
             if (run.stage !== 'shrine' || !run.shrine) return refuse(409, 'wrong-stage', 'There is no shrine here.');
             if (choice.kind === 'boon') {
                 if (!run.shrine.offers.includes(choice.boon)) return refuse(400, 'invalid-boon', 'The shrine does not offer that.');
+                if (choice.boon === 'second-wind' && !coastPartyHurt(run)) {
+                    return refuse(409, 'full-health', 'Everyone is at full health. Choose another blessing.');
+                }
                 const hpPct = choice.boon === 'second-wind'
                     ? Object.fromEntries(run.members.map((member) => [member.slug, Math.min(100, (run.hpPct[member.slug] ?? 100) + COAST_SECOND_WIND_PCT)]))
                     : run.hpPct;
@@ -481,6 +501,9 @@ export function applyCoastExpChoice(run: CoastExpeditionRun, choice: CoastExpCho
             if (!item) return refuse(400, 'invalid-item', 'That is not for sale.');
             const bought = run.shop[item.id] ?? 0;
             if (bought >= item.perRun) return refuse(409, 'sold-out', `${item.name} is sold out for this run.`);
+            if (item.healPct > 0 && !coastPartyHurt(run)) {
+                return refuse(409, 'full-health', 'Everyone is at full health. Keep your Spoils.');
+            }
             if (run.spoils < item.spoils) return refuse(409, 'spoils', `${item.name} costs ${item.spoils} Spoils.`);
             const hpPct = Object.fromEntries(run.members.map((member) => [member.slug, Math.min(100, (run.hpPct[member.slug] ?? 100) + item.healPct)]));
             return { ok: true, changed: true, run: { ...next, spoils: run.spoils - item.spoils, shop: { ...run.shop, [item.id]: bought + 1 }, hpPct } };

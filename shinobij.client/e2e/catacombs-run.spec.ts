@@ -191,6 +191,7 @@ test('a member returns to the run in progress, takes the stairs and walks a step
     await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
     await expect(runView.getByTestId('catacombs-timer')).toHaveText(/^2[89]:\d\d$/);
     await expect(runView.getByRole('list', { name: 'Party' })).toContainText('Kaede floor 2');
+    await expect(runView.locator('.cavern-stair-flame[data-direction="descend"]').first()).toBeVisible();
     // The HUD and the floor fit the screen together, with no sideways scroll.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await capture(page, testInfo.project.name, 'floor-1-stairs');
@@ -198,6 +199,7 @@ test('a member returns to the run in progress, takes the stairs and walks a step
     // The member starts on the stair down: the HUD offers it, and the next floor opens at its arrival tile.
     await runView.getByTestId('catacombs-stairs').click();
     await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 2 of ${CATACOMBS_FLOOR_DEPTH}`);
+    await expect(runView.locator('.cavern-stair-flame[data-direction="exit"]').first()).toBeVisible();
     expect(state.steps.at(-1)).toMatchObject({ runId: RUN_ID, stairs: 'down' });
     // The teammate waiting on floor 2 is drawn there by name.
     await expect(runView.locator('.hg-avatar-label')).toContainText('Kaede');

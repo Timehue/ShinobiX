@@ -1,4 +1,5 @@
 import { hollowGateCombatDirective, type HollowGateCombatDirective } from './hollow-gate-combat-director.js';
+import { questRift } from './rift-guardians.js';
 import type { HollowGateHoundKind } from './hollow-gate-contract.js';
 
 export type HollowGateTelegraph = { round: number; directive: HollowGateCombatDirective };
@@ -19,13 +20,15 @@ export function hollowGateSessionDirective(state: TelegraphState, sealed = true)
     const kind = String(state.encounter.metadata?.combatKind ?? '');
     if (!['battle', 'elite', 'ambush', 'beast', 'boss'].includes(kind)) return null;
     if (kind === 'boss' && sealed && state.hollowGateTelegraph?.round === state.round) return state.hollowGateTelegraph.directive;
+    const court = state.encounter.metadata?.riftCourt;
     const directive = hollowGateCombatDirective({
+        riftCourt: typeof court === 'string' ? questRift(court) : undefined,
         enemyVisual: typeof state.enemy.character?.visual === 'string' ? state.enemy.character.visual : undefined,
         floor: state.encounter.metadata?.floor, kind: kind as HollowGateHoundKind, turn: state.round,
         enemyHp: state.enemy.hp, enemyMaxHp: state.enemy.maxHp,
         playerPos: state.player.pos, enemyPos: state.enemy.pos, gridWidth: state.gridWidth, gridHeight: state.gridHeight,
     });
-    // Named bosses share the existing arena rules; their labels identify the actual opponent.
+    // Preserve the displayed name on older named encounters.
     const name = state.enemy.name;
     if (kind === 'boss' && name && name !== 'Hollow Hound Alpha') {
         const personalize = (line: string) => line.replace(/(?:The|the) Alpha/g, () => name);

@@ -1,16 +1,8 @@
 /*
- * HollowGateShrineView — the dungeon screen, Spirit-Tracks-style pass.
+ * Hollow Gate and quest Rifts share the underground three-quarter camera.
  *
- * The floor renders as a seamless top-down dungeon (not a grid of bordered
- * cells): fixed 48px tiles inside a camera viewport that follows the player,
- * neighbour-aware walls (flat tops vs south-facing wall FACES so chambers
- * read with depth), doors framed in their walls, torch sconces flickering on
- * lit wall faces, and a three-state fog — lit (current room / torchlight),
- * remembered (explored, drawn dim like a map memory) and dark.
- *
- * Movement is sector-style: tap any known tile and the avatar (a gliding
- * grounded pin — HollowGateAvatar) walks there step by step via the walk hook
- * in App; WASD/arrows still step one tile. A minimap in the side panel keeps
+ * Tap a known tile to run along the path, or use WASD or the arrows
+ * to walk one step at a time. A minimap in the side panel keeps
  * the whole floor legible while the camera stays close.
  *
  * Quest rifts use the shared underground terrain; legacy atlas floor stamps
@@ -24,24 +16,44 @@ import "../../styles/index/29-clan-exchange-storefront.css";
 import type { CSSProperties } from "react";
 import { HollowGateAvatar } from "./HollowGateAvatar";
 import { HOLLOW_GATE_STEP_MS } from "./use-hollow-gate-walk";
+import { deepFoe, type DeepRegion } from '../../../../shared/deep-shrine';
+import { questRift, riftCast, riftFoe, type RiftId } from '../../../../shared/rift-guardians';
+import { readRiftPatrol } from '../../lib/rift-patrol';
+import { deviceCue, deviceInfo } from '../../lib/deep-device';
+import { prisonArt, prisonName } from '../../../../shared/drowned-prison';
+import { ExpeditionActor } from '../../components/underground/ExpeditionActor';
+import { ExpeditionDirections } from '../../components/underground/ExpeditionDirections';
+import { attention, facesRight, nearbyFigure, residentAttention } from '../../components/underground/actor-motion';
+import { faultEdges, groundInView, guardianFlank, lowerCaption, placeNames, project, sceneBoard, sceneCell } from '../../components/underground/projection';
+import { useExpeditionCamera } from '../../components/underground/use-expedition-camera';
+import { hollowTheme, riftCourtFor } from '../../components/underground/finishes';
+import { FloodWheel } from './FloodWheel';
+import { battlefieldAiSprite, publishedAiBattleSprite } from '../../lib/battlefield-actor-art';
 import { HollowHoundFigure } from "./HollowHoundFigure";
 import { useSectorModelPins } from "../../lib/sector-model-pins";
 import { isPlayerModel, starterModel, useSprintStyle } from "../../lib/player-model";
 import { usePlayerGaits, useWorldModelArtBase } from "../../lib/sector-obstacles";
 import { HollowGateEventDialog } from './HollowGateEventDialog';
 import { hollowGateWandererArt, hollowGateWandererFriendly, hollowGateWandererName, hollowGateWandererOrigin } from '../../../../shared/hollow-gate-wanderers';
+import { pursuitForFloor, pursuitGuides } from '../../../../shared/hollow-pursuit';
+import './pursuit.css';
+import { UndergroundJournal } from '../../components/UndergroundJournal';
+import { SealRelay } from '../../components/SealRelay';
+import { trailMembers } from '../../components/underground/party-formation';
+import { TrailFigures } from '../../components/TrailFigures';
+import type { RelayView } from '../../../../shared/seal-relay';
 import { UndergroundSectorTerrain } from '../../components/UndergroundSectorTerrain';
+import { UndergroundAtmosphere } from '../../components/UndergroundAtmosphere';
 import { undergroundFeatureBlocks } from '../../../../shared/underground-floor-collision';
-import { undergroundCamera, undergroundRenderWindow, undergroundRooms, undergroundTileSize } from '../../lib/underground-sector-camera';
+import { undergroundRooms } from '../../lib/underground-sector-camera';
 import { riftArrivalRoom, riftBreachSites } from '../../lib/rift-breach-layout';
-import { RiftEnergyOverlay } from '../../components/RiftBreach';
 import { HollowGateBossCinematic } from "./HollowGateBossCinematic";
 import { HollowGateShardBar } from "../../components/HollowGateShardBar";
 import type { HollowGateConsumableScope } from "../../lib/hollow-gate-consumable-confirmation";
 import { GameArtIcon } from "../../components/GameArtIcon";
 import { HOLLOW_GATE_ICON_KEY, HOLLOW_GATE_ICON_ROLES } from "../../data/hollow-gate-atlas";
 import { HOLLOW_GATE_TILE_ART, hollowGateIntroPagesFor } from "../../data/hollow-gate-flavor";
-import { computeHollowGateSight } from "../../lib/hollow-gate-visibility";
+import { computeHollowGateSight, computeHollowGateVisible } from "../../lib/hollow-gate-visibility";
 import { hollowGateSecretSealed } from "../../lib/hollow-gate-secrets";
 import { HollowGateFissureArt } from "../../components/HollowGateFissureArt";
 
@@ -55,7 +67,8 @@ const PAINTED_PROP: Partial<Record<HollowGateTileKind, string>> = {
     shrine: "/underground/cavern-prop-shrine-v1.webp", story: "/underground/cavern-prop-story-v1.webp",
     locked: "/underground/cavern-prop-locked-v1.webp",
 };
-import { HOLLOW_GATE_FISSURE_BEAT_MS, hollowGateArenaFissures, hollowGateFissureState, type HollowGateFissureState } from "../../lib/hollow-gate-arena";
+import { useFissureClock } from '../../lib/use-fissure-clock';
+import { hollowGateArenaFissures, hollowGateFissureState, type HollowGateFissureState } from "../../lib/hollow-gate-arena";
 import { hollowGateBossDisplayName, hollowGateRunMaxFloor } from "../../lib/hollow-gate-variant";
 import { hollowGateClawBackPreview } from "../../lib/hollow-gate-run";
 import { hollowGateAffixById, hollowGateNextDepthCap } from "../../../../shared/hollow-gate-depth";
@@ -68,6 +81,7 @@ import {
     hollowGatePassageArt,
     hollowGateRoomArt,
     hollowGateFloorProfile,
+    victoryStory,
     hollowGateRiftFloorProfile,
 } from "../../lib/hollow-gate-presentation";
 import type { HollowGateEventModal } from "../../lib/hollow-gate-tile";
@@ -79,7 +93,7 @@ import {
     startGameAmbience,
     stopGameAmbience,
 } from "../../lib/game-audio";
-import type { Character, HollowGateShrineRun, HollowGateTerrain, HollowGateTile, HollowGateTileKind, VersionedCharacterCommit } from "../../types/character";
+import type { Character, HollowGateShrineRun, HollowGateTile, HollowGateTileKind, VersionedCharacterCommit } from "../../types/character";
 
 const nativePresentationStyle0 = { color: "var(--sj-gold-bright)", letterSpacing: 2 } satisfies import('react').CSSProperties;
 const nativePresentationStyle1 = { margin: "0 0 12px", color: "var(--sj-text-primary)" } satisfies import('react').CSSProperties;
@@ -170,17 +184,26 @@ function iconSlotIdFor(k: HollowGateTileKind): string | null {
     return k;
 }
 
+const sentry = (kind: HollowGateTileKind) => kind === 'battle' || kind === 'elite';
+
 type HollowGateCellProps = {
+    inTorchlight?: boolean;
     /** Undefined for other encounters. A null base uses the bundled hound pose. */
     houndArtBase?: string | null;
+    prisonFloor?: number;
+    region?: DeepRegion;
+    rift?: RiftId;
+    guardian?: string | null;
+    guardianName?: string; guardianKind?: string; lookRight?: boolean; captionBelow?: boolean; siteShift?: number;
+    wheel?: 'ready' | 'spent';
     i: number; x: number; y: number; tile: HollowGateTile;
-    wall: boolean; wallFace: boolean;
+    wall: boolean;
     visible: boolean; known: boolean; isPlayer: boolean; isDest: boolean; clickable: boolean;
     isDetourChest: boolean; isRiftSignal: boolean; roamerOrigin: boolean;
     /** A sealed secret passage: drawn as cracked rock, walk into it to break through. */
     secret?: boolean;
     /** A boss-arena fissure and where it is in its rhythm. */
-    fissure?: HollowGateFissureState;
+    fissure?: HollowGateFissureState; edges?: string;
     /** Only the cells whose label uses them get these; every other cell's stay undefined. */
     playerName?: string; detourExtraSteps?: number; riftLabel?: string;
     art: HollowGateCellArt; onPick: (idx: number) => void;
@@ -191,27 +214,15 @@ type HollowGateCellProps = {
  * whose light, occupancy or contents changed rather than every cell of the
  * floor, and a reply that only moves torch or threat re-renders none.
  */
-const HollowGateCell = memo(function HollowGateCell({ i, x, y, tile, wall, wallFace,
-    visible, known, isPlayer, isDest, clickable, isDetourChest, isRiftSignal, roamerOrigin, secret = false, fissure, playerName, detourExtraSteps, riftLabel, art, onPick, houndArtBase }: HollowGateCellProps) {
-    const revealed = tile.revealed;
-    const terrainKind: HollowGateTerrain =
-        tile.terrain ?? (tile.kind === "wall" ? "wall" : "room_floor");
-
-    // ── Cell classes: terrain shape + fog state ────────────
-    // Walls read with depth: a wall whose SOUTH neighbour is
-    // walkable shows its FACE (brick courses); other walls are
-    // flat tops. Floors are seamless (no per-cell borders).
+const HollowGateCell = memo(function HollowGateCell({ i, x, y, tile, wall,
+    visible, known, isPlayer, isDest, clickable, isDetourChest, isRiftSignal, roamerOrigin, secret = false, fissure, edges, playerName, detourExtraSteps, riftLabel, art, onPick, houndArtBase, prisonFloor, region, inTorchlight, wheel, rift, guardian, guardianName, guardianKind, lookRight, captionBelow, siteShift }: HollowGateCellProps) {
+    // The deeper sentries stand guard in torchlight. Seeing one neither
+    // spends its encounter nor writes a visit to the sealed floor.
+    const revealed = tile.revealed || ((region || rift) && inTorchlight && sentry(tile.kind));
     const fogCls = visible ? "hg-lit" : known ? "hg-dim" : "hg-dark";
-    const shapeCls = wall
-        ? (wallFace ? "hg-wall-face" : "hg-wall-top")
-        : terrainKind === "door" ? "hg-door"
-        : terrainKind === "corridor_floor" ? "hg-floor-corridor"
-        : "hg-floor-room";
-    const checkCls = !wall && terrainKind !== "door" && (x + y) % 2 === 0 ? " hg-check" : "";
 
     // The room paintings are the floor: cells draw no texture of their own.
-    // Surprise tiles (trap/battle/elite/pet) stay disguised as
-    // floor until actually stepped on (revealed).
+    // Traps and surprise encounters stay concealed until revealed.
     const isSurpriseKind = tile.kind === "trap"
         || tile.kind === "battle"
         || tile.kind === "elite"
@@ -222,12 +233,31 @@ const HollowGateCell = memo(function HollowGateCell({ i, x, y, tile, wall, wallF
     const showIcon = tile.kind !== 'npc' && !roamerOrigin && !wall && (visible || known) && !(isSurpriseKind && !revealed) && tile.kind !== "empty";
     const spentTrap = known && revealed && tile.kind === 'trap' && tile.resolved;
     const iconSlotId = showIcon ? iconSlotIdFor(tile.kind) : null;
-    const iconImage = iconSlotId ? art.pickRoleIconImage(iconSlotId, i) : undefined;
+    const regionalEnemy = (region || rift) && ['battle','elite','boss','tile_game','pet_battle'].includes(tile.kind);
+    const iconImage = iconSlotId && !regionalEnemy ? art.pickRoleIconImage(iconSlotId, i) : undefined;
     const iconArtKind = tile.terrain === "door" ? "gate" : HOLLOW_GATE_TILE_ART[tile.kind] ?? "warning";
     const showHound = showIcon && visible && !isPlayer && !secret && !tile.resolved && !iconImage
         && (tile.kind === 'boss' || (revealed && ['battle','elite','pet_battle','tile_game'].includes(tile.kind)));
+    // A remembered floor tile alone cannot reveal an encounter.
+    const watchman = rift && showHound && tile.kind !== 'boss'
+        ? riftFoe(rift, tile.kind === 'elite' ? 'elite' : 'battle') : undefined;
+    const siteArt = !showIcon ? undefined
+        : tile.kind === 'chest' && tile.resolved ? '/underground/open-relic-v1.webp'
+        : PAINTED_PROP[tile.kind];
+    const eventArt = !showIcon || iconImage ? undefined
+        : tile.kind === 'trap' ? spentTrap ? 'spent-trap' : 'live-trap'
+        : tile.kind === 'pet_event' ? 'pet-meeting'
+        : watchman ? watchman.visual
+        : tile.kind === 'tile_game' && !prisonFloor && !region ? 'tile-table'
+        : tile.kind === 'pet_battle' && !prisonFloor && !region ? 'pet-rival'
+        : undefined;
     const fallbackIcon = showIcon && <span className="hg-icon" aria-hidden="true"><GameArtIcon kind={iconArtKind} size={22} /></span>;
 
+    const rank = tile.kind === 'boss' ? 'boss' : tile.kind === 'elite' ? 'elite' : 'battle';
+    const foe = region && showHound ? deepFoe(region, rank) : undefined;
+    const waterLabel = known && !secret && (wheel && region ? deviceInfo[region][0] + ', ' + (wheel === 'ready' ? deviceInfo[region][1] : 'spent')
+        : wheel ? wheel === 'ready' ? 'Floodgate, step here to release the current' : 'Floodgate, spent'
+        : prisonFloor && showHound ? prisonName(prisonFloor, rank) : foe?.name ?? watchman?.name ?? (showHound ? guardianName : undefined));
     const tileLabel = isPlayer
         ? `${playerName}, current location${spentTrap ? ', spent trap, safe to cross' : ''}, row ${y + 1}, column ${x + 1}`
         : !known
@@ -240,15 +270,17 @@ const HollowGateCell = memo(function HollowGateCell({ i, x, y, tile, wall, wallF
 
     return (
         <div
-             title={secret && known ? 'Cracked wall' : wall || !known ? undefined : spentTrap ? 'Spent trap (safe to cross)' : showIcon ? tile.kind.replaceAll('_', ' ') : 'Explored floor'}
+             title={waterLabel || (secret && known ? 'Cracked wall' : wall || !known ? undefined : spentTrap ? 'Spent trap (safe to cross)' : showIcon ? tile.kind.replaceAll('_', ' ') : 'Explored floor')}
              role="gridcell"
-             aria-label={tileLabel}
+             aria-label={waterLabel ? waterLabel + ', ' + tileLabel : tileLabel}
+             data-caption-below={captionBelow || undefined}
+             data-alpha={showHound && !region && !prisonFloor && tile.kind === 'boss' && houndArtBase !== undefined || undefined}
              aria-rowindex={y + 1}
              aria-colindex={x + 1}
              aria-current={isPlayer ? "location" : undefined}
              tabIndex={clickable ? 0 : -1}
-             className={`hg-cell ${shapeCls} ${fogCls}${checkCls}${secret ? " hg-secret" : ""}${clickable ? " hg-clickable" : ""}${isDest ? " hg-dest" : ""}${isDetourChest ? " hg-detour-cache" : ""}${isRiftSignal ? " hg-rift-signal" : ""}`}
-             style={{ gridColumn: x + 1, gridRow: y + 1 }}
+             className={`hg-cell ${fogCls}${secret ? " hg-secret" : ""}${clickable ? " hg-clickable" : ""}${isDest ? " hg-dest" : ""}${isDetourChest ? " hg-detour-cache" : ""}${isRiftSignal ? " hg-rift-signal" : ""}`}
+             style={siteShift ? { ...sceneCell(x, y), "--site-shift": siteShift + "px" } as CSSProperties : sceneCell(x, y)}
              onClick={clickable ? () => onPick(i) : undefined}
              onKeyDown={clickable ? (event) => {
                  if (event.key !== "Enter" && event.key !== " ") return;
@@ -256,13 +288,22 @@ const HollowGateCell = memo(function HollowGateCell({ i, x, y, tile, wall, wallF
                  onPick(i);
              } : undefined}
          >
+             {clickable && (secret || wheel || showIcon) && <span className="scene-hit" aria-hidden="true" />}
              {secret && known && <img className="hg-secret-decal" src={CAVERN_CRACKED_WALL_ART} alt="" aria-hidden="true" />}
-             {fissure && known && <HollowGateFissureArt state={fissure} />}
-             {spentTrap && <span className="hg-spent-trap" aria-hidden="true">✓</span>}
+             {fissure && known && <HollowGateFissureArt state={fissure} index={i} edges={edges} />}
+             {wheel && known && !secret && <FloodWheel region={region} spent={wheel === 'spent'} />}
+             {spentTrap && !isPlayer && <span className="hg-spent-trap" aria-hidden="true">Spent</span>}
              {isDetourChest && <span className="hg-detour-mark" aria-hidden="true">✦</span>}
              {isRiftSignal && <span className="hg-rift-mark" aria-hidden="true">◈</span>}
-             {known && (tile.kind === 'descend' || tile.kind === 'exit' || tile.kind === 'boss') && <span className="hg-cave-waypoint" aria-hidden="true">{tile.kind === 'descend' ? '↓ Deeper' : tile.kind === 'exit' ? '↑ Exit' : tile.resolved ? 'Cleared' : 'Boss'}</span>}
-             {showIcon && PAINTED_PROP[tile.kind] ? <img className="hg-painted-prop" src={PAINTED_PROP[tile.kind]} alt="" aria-hidden="true" draggable={false} />
+             {known && (tile.kind === 'descend' || tile.kind === 'exit' || tile.kind === 'boss') && <span className="hg-cave-waypoint" aria-hidden="true">{tile.kind === 'descend' ? '↓ Deeper' : tile.kind === 'exit' ? '↑ Exit' : tile.resolved ? 'Cleared' : prisonFloor ? 'Ferryman' : guardianName || 'Boss'}</span>}
+             {siteArt ? <img className="hg-painted-prop hg-waypoint-prop" src={siteArt} alt="" aria-hidden="true" draggable={false} />
+             : eventArt ? <><img className={rank === 'elite' ? 'hg-painted-prop hg-foe-elite' : 'hg-painted-prop'} data-site={eventArt} data-rank={tile.kind}
+                     src={`/underground/${eventArt}-v1.webp`} alt="" aria-hidden="true" draggable={false} />
+                  {(watchman || eventArt === 'pet-rival' || eventArt === 'pet-meeting')
+                      && <ExpeditionActor kind={eventArt} right={lookRight} seed={String(i)} />}</>
+             : guardian && showIcon && !iconImage && !tile.resolved && !isPlayer
+                 ? <><img className="hg-painted-prop rift-guardian" src={guardian} draggable={false} alt="" />
+                    {guardianKind && <ExpeditionActor kind={guardianKind} right={lookRight} />}</>
              : iconImage ? (
                  <img
                      src={iconImage}
@@ -270,7 +311,11 @@ const HollowGateCell = memo(function HollowGateCell({ i, x, y, tile, wall, wallF
                      aria-hidden="true"
                      className="hg-icon-img"
                  />
-             ) : showHound && houndArtBase !== undefined ? <HollowHoundFigure key={houndArtBase} artBase={houndArtBase} />
+             ) : foe ? <><img className={'hg-spirit hg-foe-' + rank} data-foe={rank} data-rank={rank} draggable={false} alt="" src={foe.avatarImage} />
+                   <ExpeditionActor kind={foe.visual} right={lookRight} seed={String(i)} /></>
+             : showHound && prisonFloor ? <><img className={'hg-spirit hg-foe-' + rank} data-foe={tile.kind} draggable={false} alt="" src={prisonArt(tile.kind === 'boss')} />
+                   <ExpeditionActor kind={tile.kind === 'boss' ? 'ferryman' : 'escaped-spirit'} right={lookRight} seed={String(i)} /></>
+             : showHound && houndArtBase !== undefined ? <HollowHoundFigure key={houndArtBase} artBase={houndArtBase} index={i} right={lookRight} />
              : fallbackIcon}
         </div>
     );
@@ -289,7 +334,7 @@ type HollowGateShrineViewProps = {
     moveHollowGatePlayer: (dx: number, dy: number) => void;
     onTileClick: (idx: number) => void;
     walkTarget: number | null;
-    setHollowGateRun: (run: HollowGateShrineRun) => void;
+    setHollowGateRun: React.Dispatch<React.SetStateAction<HollowGateShrineRun | null>>;
     onVersionedCharacter: VersionedCharacterCommit;
     pushHollowGateLog: (line: string) => void;
     petEligible: boolean;
@@ -328,13 +373,39 @@ export function HollowGateShrineView({
 }: HollowGateShrineViewProps) {
     const {portraitModels} = useSectorModelPins();
     const run = hollowGateRun;
+    const [trail, setTrail] = useState<RelayView | null>(null);
+    const receiveTrail = useCallback((view: RelayView | null) => {
+        setTrail(view);
+        const patrol = view?.patrol;
+        if (!view || !patrol?.length || !view.members.some(m => m.self && m.trail?.floor === run.floor)) return;
+        setHollowGateRun(current => {
+            if (!current || current.runToken !== run.runToken || current.floor !== run.floor || current.variant
+                || current.activeCombat || current.wanderers?.length !== patrol.length
+                || (current.wanderers[0]?.patrolAt ?? 0) >= (patrol[0]?.patrolAt ?? 0)
+                || patrol.some((n, i) => current.wanderers?.[i]?.nodeId !== n.nodeId)) return current;
+            return { ...current, wanderers: patrol.map((n, i) => ({ ...n, spent: n.spent || current.wanderers?.[i]?.spent })) };
+        });
+    }, [run.floor, run.runToken, setHollowGateRun]);
+    const party = !run.variant && run.runToken && !run.completed && trail?.members.some(m => m.self && m.trail?.floor === run.floor)
+        ? trail : null;
     const maxHp = Math.max(1, character.maxHp);
     const hp = Math.min(maxHp, Math.max(0, character.hp));
+    const rift = questRift(run.variant?.id);
     const isQuestRift = run.variant?.id.startsWith('rift-') === true;
     const chamberBounds = useMemo(() => undergroundRooms(run.tiles, run.width), [run.tiles, run.width]);
     // Two signpost breaches: the arrival room and the way down. One list feeds
     // both the painted stone (terrain) and its energy overlay, so they agree.
     const cryptFloor = run.roomPrefabs != null;
+    const watch = run.wanderers?.find(n => !hollowGateWandererFriendly(n) && !n.spent && n.pursuit);
+    const rule = watch?.pursuit ?? run.wanderers?.[0]?.pursuit;
+    const prison = rule === 'tide';
+    const water = run.wanderers?.[0]?.sluices;
+    const device = !run.variant ? run.wanderers?.[0]?.device : undefined;
+    const region = device?.region;
+    const tide = water?.current ? 'current' : run.wanderers?.[0]?.beat === 'High water' ? 'high' : 'low';
+    const guide = rule && pursuitGuides[rule];
+    const watchArt = !run.variant ? `depth-${rule}`
+        : pursuitForFloor(run.floor, run.variant.id) ? `watch-${run.variant.id}` : undefined;
     const breachSites = useMemo(() => isQuestRift ? riftBreachSites(run.tiles, run.width, riftArrivalRoom(run.tiles, run.width, cryptFloor)) : [],
         [isQuestRift, run.tiles, run.width, cryptFloor]);
     // computeHollowGateVisible reads only the board, its size and the position,
@@ -343,6 +414,11 @@ export function HollowGateShrineView({
     const visibleSet = useMemo(() => computeHollowGateSight({ tiles: runTiles, width: runWidth, height: runHeight,
         playerX: runPlayerX, playerY: runPlayerY, diviner: runDiviner } as HollowGateShrineRun),
     [runTiles, runWidth, runHeight, runPlayerX, runPlayerY, runDiviner]);
+    // Divination reveals encounters across the floor. A nearby hunter's
+    // reaction and tracks still depend on the light in the current room.
+    const torchlight = useMemo(() => (region || rift) && runDiviner
+        ? computeHollowGateVisible({ tiles: runTiles, width: runWidth, height: runHeight, playerX: runPlayerX, playerY: runPlayerY } as HollowGateShrineRun)
+        : visibleSet, [region, rift, runDiviner, runTiles, runWidth, runHeight, runPlayerX, runPlayerY, visibleSet]);
     // Known = currently visible ∪ previously explored (stepped OR ever seen) —
     // the click-to-walk surface and the "map memory" fog tier.
     const knownSet = useMemo(() => {
@@ -350,22 +426,6 @@ export function HollowGateShrineView({
         runTiles.forEach((t, i) => { if (t.revealed || t.seen) known.add(i); });
         return known;
     }, [visibleSet, runTiles]);
-    // Boss arena fissures (lib/hollow-gate-arena): tick once per beat, and only
-    // while the chamber is in sight, so a beat re-renders just those cells.
-    const fissures = useMemo(() => hollowGateArenaFissures({ tiles: runTiles, width: runWidth }), [runTiles, runWidth]);
-    const fissuresInSight = fissures.size > 0 && [...fissures.keys()].some((i) => visibleSet.has(i));
-    const [arenaNow, setArenaNow] = useState(() => Date.now());
-    useEffect(() => {
-        if (!fissuresInSight) return;
-        let timer = 0;
-        const tick = () => {
-            const now = Date.now();
-            setArenaNow(now);
-            timer = window.setTimeout(tick, HOLLOW_GATE_FISSURE_BEAT_MS - (now % HOLLOW_GATE_FISSURE_BEAT_MS) + 5);
-        };
-        tick();
-        return () => window.clearTimeout(timer);
-    }, [fissuresInSight]);
     // The terrain painter draws a sealed secret passage as plain rock.
     const terrainTiles = useMemo(() => runTiles.some(hollowGateSecretSealed)
         ? runTiles.map((t) => (hollowGateSecretSealed(t) ? { ...t, terrain: "wall" as const } : t))
@@ -388,6 +448,14 @@ export function HollowGateShrineView({
     useLayoutEffect(() => { onTileClickRef.current = onTileClick; });
     const pickTile = useCallback((idx: number) => onTileClickRef.current(idx), []);
     const [journalOpen, setJournalOpen] = useState(false);
+    const [shortScreen] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-height: 700px)'));
+    const [watchOpen, setWatchOpen] = useState(() => !shortScreen || !shortScreen.matches);
+    useEffect(() => {
+        if (!shortScreen) return;
+        const rotate = () => setWatchOpen(!shortScreen.matches);
+        shortScreen.addEventListener('change', rotate);
+        return () => shortScreen.removeEventListener('change', rotate);
+    }, [shortScreen]);
     const hiddenChamberOpen = hollowGateHiddenChamber !== null;
     useEffect(() => {
         primeGameAudio(["ambience-hollow", "omen", "paper", "reveal", "mythic"]);
@@ -418,9 +486,9 @@ export function HollowGateShrineView({
     const roomArt = useMemo(() => hollowGateRoomArt(runFloor, runFloor >= maxFloor, runRoomPrefabs, isQuestRift),
         [runFloor, maxFloor, runRoomPrefabs, isQuestRift]);
     const passageArt = hollowGatePassageArt(runFloor, isQuestRift);
-    const introPages = hollowGateIntroPagesFor(run.variant);
+    const introPages = hollowGateIntroPagesFor(run.variant, prison);
     const bossName = hollowGateBossDisplayName(run);
-    const floorProfile = isQuestRift ? hollowGateRiftFloorProfile(run.floor, maxFloor, bossName) : hollowGateFloorProfile(run.floor);
+    const floorProfile = isQuestRift ? hollowGateRiftFloorProfile(run.floor, maxFloor, bossName, rift) : hollowGateFloorProfile(run.floor, prison, region);
     const lootAtRisk = hollowGateClawBackPreview(character, run);
     const ryoAtRisk = lootAtRisk.ryo ?? 0, shardsAtRisk = lootAtRisk.hollowShards ?? 0;
     const isFinalFloor = run.floor >= maxFloor;
@@ -436,6 +504,10 @@ export function HollowGateShrineView({
         if (deepStairCap) onDeepStair?.();
     }, [hollowGateEvent, deepStairCap, onDeepStair]);
     const isHoundBoss = bossName.toLowerCase().includes("hound");
+    const guardianId = rift ? riftCast[rift][2] : isQuestRift ? run.variant?.bossAiId : undefined;
+    const guardian = isQuestRift ? battlefieldAiSprite(guardianId, sharedImages) : null;
+    const guardianKind = guardianId?.startsWith('rift-boss-') && !publishedAiBattleSprite(guardianId, sharedImages)
+        ? guardianId.replace('rift-boss-', 'rift-') : undefined;
     const houndArtBase = !isQuestRift && hollowGateHoundCombatImage(sharedImages) === HOLLOW_GATE_HOUND_COMBAT
         && !sharedImages['hollow-gate:hound:combat'] ? modelArtBase : undefined;
     const bossIntroKey = `${run.runToken || run.serverSeed || character.name || "local"}:${run.floor}`;
@@ -444,11 +516,18 @@ export function HollowGateShrineView({
         && !hollowGateEvent
         && !hollowGateHiddenChamber
         && isFinalFloor
-        && isHoundBoss
+        && (isHoundBoss || ((prison || region) && !bossCleared))
         && !run.completed
         && dismissedBossIntroKey !== bossIntroKey
         && !bossIntroWasSeen(bossIntroKey);
+    const court = isQuestRift ? riftCourtFor(run.variant?.id) : undefined;
     const floorStyle = {
+        ...(region ? { "--depth-art": `url(/underground/depth-${region}-v1.webp)` } : {}),
+        ...(court ? {
+            "--court-cast": court.gate,
+            "--court-hue": court.hue + 'deg',
+            "--court-painting": `url('/underground/watch-${run.variant!.id}-v1.webp')`,
+        } : {}),
         "--hg-step-duration": `${HOLLOW_GATE_STEP_MS}ms`,
         ...(!isQuestRift ? {
             "--hg-floor-accent": floorProfile.accent,
@@ -466,8 +545,7 @@ export function HollowGateShrineView({
         setDismissedBossIntroKey(bossIntroKey);
     };
 
-    // ── Camera: the viewport is measured; the board translates so the player
-    //    stays centred (clamped to the board edges). Small boards just centre.
+    // Measure the play area again on rotation or split-screen resize.
     const viewportRef = useRef<HTMLDivElement | null>(null);
     const [vp, setVp] = useState({ w: 0, h: 0 });
     useLayoutEffect(() => {
@@ -481,37 +559,80 @@ export function HollowGateShrineView({
         return () => ro.disconnect();
     }, []);
 
-    // Derived from the measured viewport rather than window.innerWidth at module
-    // load, so rotation, split-screen, and browser zoom update the camera.
-    const tilePx = undergroundTileSize({ width: vp.w, height: vp.h }, chamberBounds, isQuestRift ? 'rift' : 'chamber');
-    const boardW = run.width * tilePx;
-    const boardH = run.height * tilePx;
     const playerRoom = run.tiles[run.playerY * run.width + run.playerX]?.roomId;
     const roomBreach = breachSites.find(site => site.roomId === playerRoom && site.cells.every(i => visibleSet.has(i)));
-    // Keep the player and the discovered power source together, particularly
-    // in short landscape fields. Large chamber axes still follow the player.
-    const sourceWeight = roomBreach ? (vp.h < 300 ? .5 : .2) : 0;
-    const focusAxis = (player: number, source: number, extent: number) => player
-        + Math.max(-extent / tilePx * .22, Math.min(extent / tilePx * .22, (source - .5 - player) * sourceWeight));
-    const camera = undergroundCamera({ view: { width: vp.w, height: vp.h }, width: run.width, height: run.height,
-        tileSize: tilePx, playerX: focusAxis(run.playerX, roomBreach?.x ?? run.playerX + .5, vp.w),
-        playerY: focusAxis(run.playerY, roomBreach?.y ?? run.playerY + .5, vp.h),
-        room: playerRoom == null ? undefined : chamberBounds.get(playerRoom), margin: isQuestRift ? 1.3 : 1 });
-    // The terrain is memoized: keep its raster window's identity until the camera moves.
-    const terrainWindow = useMemo(() => undergroundRenderWindow({ view: { width: vp.w, height: vp.h },
-        width: runWidth, height: runHeight, tileSize: tilePx, camera: { x: camera.x, y: camera.y } }),
-    [vp.w, vp.h, runWidth, runHeight, tilePx, camera.x, camera.y]);
+    const guardianTile = useMemo(() => runTiles.findIndex((t, i) => t.kind === 'boss' && !t.resolved && visibleSet.has(i)), [runTiles, visibleSet]);
+    const scene = hollowTheme(runFloor, isQuestRift, prison);
+    const { camera, zoom } = useExpeditionCamera({ width: vp.w, height: vp.h },
+        { tiles: terrainTiles, width: runWidth, rooms: chamberBounds, known: knownSet }, runPlayerX, runPlayerY, roomBreach, false, guardianTile);
+    // Boss arena fissures (lib/hollow-gate-arena): tick once per beat, and only
+    // while at least one fissure is in view, so a beat re-renders just those cells.
+    const fissures = useMemo(() => hollowGateArenaFissures({ tiles: runTiles, width: runWidth }), [runTiles, runWidth]);
+    const fissuresInSight = fissures.size > 0 && [...fissures.keys()].some((i) => visibleSet.has(i) && groundInView(camera, i, runWidth));
+    const arenaNow = useFissureClock(fissuresInSight);
+    const keepers = useMemo(() => [...visibleSet].filter(i => runTiles[i]?.kind === 'npc' && !runTiles[i].resolved),
+        [visibleSet, runTiles]);
+    const wanderersInSight = useMemo(() => run.wanderers?.filter(npc => !npc.spent && visibleSet.has(npc.tile)) ?? [],
+        [run.wanderers, visibleSet]);
+    const playerTile = runPlayerY * runWidth + runPlayerX;
+    const patrol = useMemo(() => rift && run.wanderers && readRiftPatrol(run.wanderers, torchlight, playerTile, runWidth),
+        [rift, run.wanderers, torchlight, playerTile, runWidth]);
+    const footprint = patrol?.footprint;
+    const cue = device && watch ? deviceCue(device, playerTile, run.wanderers?.[0]?.beat) : patrol?.cue;
+    const residents = useMemo(() => wanderersInSight.map(npc => {
+        const friendly = hollowGateWandererFriendly(npc);
+        const ally = party?.members.find(m => !m.self && m.trail?.foe?.node === npc.nodeId);
+        const swept = !friendly && prison && tide === 'current';
+        const reading = patrol?.readings.get(npc.tile);
+        if (reading) return { npc, tile: npc.tile, name: hollowGateWandererName(npc), friendly, ...reading, target: reading.target ?? playerTile };
+        const intent = ally ? 'engaged' : swept || npc.lured ? 'swept' : npc.hunting ? 'hunt' : undefined;
+        const subtitle = ally ? 'Fighting ' + ally.name : npc.lured ? 'Drawn to scales' : swept ? 'In the current' : npc.hunting ? 'Hostile · Hunting you' : undefined;
+        return { npc, tile: npc.tile, name: hollowGateWandererName(npc), friendly, intent, subtitle, target: ally?.trail?.tile ?? playerTile } as const;
+    }), [wanderersInSight, party, prison, tide, playerTile, patrol]);
+    const encounters = useMemo(() => {
+        const targets = [];
+        for (const i of visibleSet) {
+            const t = runTiles[i];
+            if (t && (t.revealed || ((region || rift) && torchlight.has(i) && sentry(t.kind))) && !t.resolved && !hollowGateWandererOrigin(run.wanderers, i)
+                && (t.kind === 'battle' || t.kind === 'elite' || t.kind === 'pet_battle' || t.kind === 'pet_event')) targets.push({ tile: i });
+        }
+        return targets;
+    }, [runTiles, visibleSet, run.wanderers, region, rift, torchlight]);
+    const occupants = useMemo(() => [
+        ...keepers.map(tile => ({ tile, name: 'Shrine Keeper' })), ...residents, ...encounters,
+    ], [keepers, residents, encounters]);
+    const partners = useMemo(() => trailMembers(party, runTiles, playerTile, runWidth, guardianTile, occupants),
+        [party, runTiles, playerTile, runWidth, guardianTile, occupants]);
+    const actors = useMemo(() => [...occupants, ...partners], [occupants, partners]);
+    const watching = nearbyFigure(playerTile, runWidth, [guardianTile, ...residents.map(r => r.tile), ...keepers, ...encounters.map(e => e.tile)]);
+    const captionBelow = guardianTile >= 0 && lowerCaption(guardianTile, playerTile, runWidth, actors);
+    const nameplates = useMemo(() => {
+        const controls = [];
+        if (!journalOpen && (camera.w < 620 || camera.h < 310))
+            controls.push({ x: camera.w - 96, y: camera.h - 30, halfWidth: 96, halfHeight: 29 });
+        if (cue) controls.push({ x: 104, y: 29, halfWidth: 104, halfHeight: 26 });
+        const sites = [];
+        for (const tile of visibleSet) {
+            const kind = runTiles[tile]?.kind;
+            const name = kind === 'descend' ? 'Deeper' : kind === 'exit' ? 'Exit'
+                : device?.sites.includes(tile) ? deviceInfo[device.region][0] : water?.wheels.includes(tile) ? 'Floodgate' : '';
+            if (name && tile !== playerTile) sites.push({ tile, name, site: true });
+        }
+        return placeNames(camera, runWidth, playerTile, guardianTile, [...actors, ...sites], captionBelow, controls);
+    }, [camera, runWidth, playerTile, guardianTile, actors, captionBelow, cue, journalOpen, visibleSet, runTiles, device, water]);
+    const tilePx = camera.tile;
+    const boardH = run.height * tilePx;
 
     return (
-                        <div className={`card hollow-gate-shrine underground-world underground-world--cave${isQuestRift ? ' underground-world--rift' : ''}`} data-hg-rift={isQuestRift ? run.variant?.id : undefined} data-hg-depths={maxFloor} data-hg-floor={floorProfile.floor} data-hg-loot-at-risk={Boolean(ryoAtRisk || shardsAtRisk)} style={floorStyle}>
+                        <div className={`card hollow-gate-shrine underground-world underground-world--cave${prison ? ' underground-world--prison' : ''}${isQuestRift ? ' underground-world--rift' : ''}`} data-region={region} data-hg-rift={isQuestRift ? run.variant?.id : undefined} data-hg-depths={maxFloor} data-hg-floor={floorProfile.floor} data-hg-loot-at-risk={Boolean(ryoAtRisk || shardsAtRisk)} style={floorStyle}>
                             {showBossIntro && (
                                 <HollowGateBossCinematic
                                     mode="entrance"
-                                    eyebrow={run.depthCap ? `FLOOR ${run.floor} · DEEP SANCTUM` : "FINAL FLOOR · ALPHA SANCTUM"}
+                                    eyebrow={region ? `FLOOR ${run.floor} · ${floorProfile.name.toUpperCase()}` : prison ? "FLOOR 5 · THE LAST LANDING" : run.depthCap ? `FLOOR ${run.floor} · DEEP SANCTUM` : "FINAL FLOOR · ALPHA SANCTUM"}
                                     title={bossName}
                                     body={`${floorProfile.atmosphere} ${floorProfile.lore}`}
-                                    image={hollowGateAlphaCinematicImage(sharedImages)}
-                                    actionLabel="Enter the Alpha Sanctum"
+                                    image={region ? deepFoe(region, 'boss').avatarImage : prison ? prisonArt(true) : hollowGateAlphaCinematicImage(sharedImages)}
+                                    actionLabel={region ? 'Face the guardian' : prison ? 'Approach the ferry' : 'Enter the Alpha Sanctum'}
                                     onContinue={dismissBossIntro}
                                     onEmergencyForfeit={onEmergencyForfeit}
                                     exitPending={exitPending}
@@ -520,7 +641,7 @@ export function HollowGateShrineView({
                             {/* First-entry Intro VN overlay — blocks interaction until dismissed. */}
                             {hollowGateIntroPage !== null && (() => {
                                 const page = introPages[hollowGateIntroPage] ?? introPages[0];
-                                const introImage = sharedImages[page.imageKey];
+                                const introImage = prison ? ['/underground/depth-tide-v1.webp', prisonArt(false), prisonArt(true)][hollowGateIntroPage] : sharedImages[page.imageKey];
                                 const isLast = hollowGateIntroPage >= introPages.length - 1;
                                 return (
                                     <HollowGateEventDialog titleId="hg-intro-title" busy={exitPending} style={{ width: "min(640px, calc(100vw - 24px))" }}>
@@ -555,10 +676,11 @@ export function HollowGateShrineView({
                                     </HollowGateEventDialog>
                                 );
                             })()}
+                            <div className="hg-stage">
                             <div className="hg-cave-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
                                 <div>
                                     <p className="act-label" style={nativePresentationStyle0}>
-                                        {run.variant?.label ? run.variant.label.toUpperCase() : "HOLLOW GATE · ANCIENT CAVERN"}
+                                        {run.variant?.label ? run.variant.label.toUpperCase() : prison ? "HOLLOW GATE" : "HOLLOW GATE · ANCIENT CAVERN"}
                                         {run.variant && !isQuestRift && <span style={{ marginLeft: 8, fontSize: 10, color: "#e6c477", border: "1px solid var(--sj-gold)", borderRadius: 999, padding: "1px 8px", letterSpacing: 1 }}>EVENT</span>}
                                     </p>
                                     <h2 style={{ margin: 0, color: "var(--sj-text-primary)" }}>{isQuestRift ? <><span className="hg-rift-depth">Depth {String(run.floor).padStart(2, '0')} / {String(maxFloor).padStart(2, '0')}</span>{run.completed ? 'The Rift Falls Silent' : floorProfile.name}</> : <>Floor {run.floor} / {maxFloor} · {run.completed ? `${bossName} Defeated` : floorProfile.name}</>}</h2>
@@ -615,29 +737,26 @@ export function HollowGateShrineView({
                                 {Array.from({ length: Math.min(maxFloor, 5) }, (_, j) => { const i = Math.max(0, maxFloor - 5) + j; return <li key={i} aria-current={run.floor === i + 1 ? 'step' : undefined}
                                     data-depth-state={i + 1 < run.floor ? 'traversed' : i + 1 === run.floor ? 'current' : 'ahead'}>
                                     <span className="underground-depths__number" aria-hidden="true">{i + 1}</span>
-                                    <span className="ui-sr-only"><small>{i + 1 < run.floor ? 'Traversed' : i + 1 === run.floor ? 'Current depth' : `Depth ${i + 1}`}</small>{(isQuestRift ? hollowGateRiftFloorProfile(i + 1, maxFloor, bossName) : hollowGateFloorProfile(i + 1)).name}</span>
+                                    <span className="ui-sr-only"><small>{i + 1 < run.floor ? 'Traversed' : i + 1 === run.floor ? 'Current depth' : `Depth ${i + 1}`}</small>{(isQuestRift ? hollowGateRiftFloorProfile(i + 1, maxFloor, bossName, rift) : hollowGateFloorProfile(i + 1, prison, region)).name}</span>
                                 </li>; })}
                             </ol>
-                            <details className="hg-floor-notes"><summary><span className="hg-floor-notes__epithet">{floorProfile.epithet} · </span>{isQuestRift ? 'Rift lore & guardian intel' : 'Cave lore & hound intel'}</summary>
-                            <section className="hg-floor-identity" aria-label={`Floor ${run.floor}: ${floorProfile.name}`}>
-                                <div className="hg-floor-identity__seal" aria-hidden="true">{run.floor}</div>
-                                <div className="hg-floor-identity__story">
-                                    <strong>{floorProfile.epithet}</strong>
-                                    <span>{floorProfile.atmosphere}</span>
-                                    <small>{floorProfile.lore}</small>
-                                </div>
-                                <div className="hg-floor-identity__hound">
-                                    <span>{isQuestRift ? 'RIFT GUARDIAN' : 'HOUND SIGNATURE'}</span>
-                                    <strong>{floorProfile.signature}</strong>
-                                    <small>{floorProfile.houndEpithet}</small>
-                                </div>
-                            </section></details>
-
+                            {guide && <aside className="hg-watch" aria-label="Hunter movements">
+                                {watchArt && <img className="hg-watch-art" alt="" src={`/underground/${watchArt}-v1.webp`} />}
+                                <details open={watchOpen} onToggle={event => setWatchOpen(event.currentTarget.open)}>
+                                    <summary>
+                                        <strong>{guide[0]}</strong>
+                                        {device ? <b>{deviceInfo[device.region][0]} · {device.sites.length - device.used.length}/{device.sites.length} ready</b>
+                                            : water ? <b role="status">{water.current ? `Current · ${water.current} moves left` : `Next step · ${run.wanderers?.[0]?.beat}`} · Gates {water.wheels.length - water.opened.length}/{water.wheels.length}</b>
+                                            : watch?.beat && <b>Next step · {watch.beat}</b>}
+                                    </summary>
+                                    <span>{watch ? device ? deviceInfo[device.region][1] + ' Contact still starts a fight.' : guide[1] : 'The patrols have fallen silent.'}</span>
+                                </details>
+                            </aside>}
                             <div className="hg-layout">
                                 {/* Dungeon board: seamless tiles inside the camera viewport.
                                     Room-flood visibility lights the room you're in; explored
-                                    tiles stay as a dim map memory; surprise tiles stay
-                                    disguised until stepped on. */}
+                                    tiles stay as a dim map memory. Torchlight reveals
+                                    local sentries on the deeper floors and in Rifts. */}
                                 {(() => {
                                     // knownSet, cellArt and blockedCells are memoized above the return.
                                     const w = run.width, h = run.height;
@@ -649,33 +768,25 @@ export function HollowGateShrineView({
                                         return t.terrain === "wall" || (t.terrain == null && t.kind === "wall") || hollowGateSecretSealed(t);
                                     };
                                     return (
-                                 <div className="hg-viewport" ref={viewportRef} style={{ ["--hg-bh" as string]: `${boardH}px` }} aria-label={`Hollow Gate floor ${run.floor} map`}>
-                                     <div className="hg-cave-location"><b>{floorProfile.name}</b><span>{run.variant ? run.variant.label || 'Event Rift' : 'Hollow Gate'} · Depth {run.floor} / {maxFloor}</span></div>
+                                 <div className="hg-viewport" data-scene={scene} data-prison={prison || undefined} ref={viewportRef} style={{ ["--hg-bh" as string]: `${boardH}px` }} aria-label={`Hollow Gate floor ${run.floor} map`}>
+                                     {zoom}
+                                     <div className="hg-cave-location" data-cue={cue || undefined}><b>{floorProfile.name}</b>{(device || rift) && <b role="status">{cue}</b>}<span>{run.variant ? run.variant.label || 'Event Rift' : 'Hollow Gate'} · Depth {run.floor} / {maxFloor}</span></div>
                                      <div
                                          key={`${run.runToken ?? 'local'}:${run.floor}`}
-                                         className="hg-board"
+                                         className="hg-board" data-angled="" data-water={prison ? tide : undefined}
                                          data-gamepad-mode="sector"
                                          data-tile-size={tilePx}
                                          role="grid"
                                          aria-label={`Floor ${run.floor} dungeon grid`}
                                          aria-rowcount={h}
                                          aria-colcount={w}
-                                         style={{
-                                             width: boardW,
-                                             height: boardH,
-                                             gridTemplateColumns: `repeat(${w}, ${tilePx}px)`,
-                                             gridAutoRows: `${tilePx}px`,
-                                             transform: `translate3d(${Math.round(camera.x)}px, ${Math.round(camera.y)}px, 0)`,
-                                             ["--hg-tile" as string]: `${tilePx}px`,
-                                        }}
+                                         style={sceneBoard(camera, w, h)}
                                     >
-                                    <UndergroundSectorTerrain tiles={terrainTiles} width={w} height={h} known={knownSet} visible={visibleSet} mode="cave" breaches={breachSites} features={run.floorFeatures}
-                                        roomArt={roomArt} passageArt={passageArt}
-                                        renderWindow={terrainWindow} />
-                                    {breachSites.filter(site => site.x >= terrainWindow.left && site.x < terrainWindow.left + terrainWindow.width
-                                        && site.y >= terrainWindow.top && site.y < terrainWindow.top + terrainWindow.height
-                                        && site.cells.every(index => visibleSet.has(index)))
-                                        .map(site => <RiftEnergyOverlay key={site.roomId} site={site} tilePx={tilePx} />)}
+                                    <UndergroundSectorTerrain tiles={terrainTiles} rooms={chamberBounds} width={w} floor={runFloor}
+                                        known={knownSet} visible={visibleSet} features={run.floorFeatures} camera={camera} theme={scene} court={court}
+                                        tide={prison ? tide : 'low'} breaches={breachSites} roomArt={roomArt} passageArt={passageArt} />
+                                    <UndergroundAtmosphere tiles={terrainTiles} visible={visibleSet} width={w} tilePx={tilePx}
+                                        player={run.playerY * w + run.playerX} theme={isQuestRift ? 'Rift' : 'Crypt'} torch={run.torch} />
                                     {run.tiles.map((tile, i) => {
                                         const x = i % w;
                                         const y = Math.floor(i / w);
@@ -688,35 +799,52 @@ export function HollowGateShrineView({
                                         const wall = isWallAt(x, y);
                                         const secret = hollowGateSecretSealed(tile);
                                         return <HollowGateCell key={i} i={i} x={x} y={y} tile={tile}
+                                            prisonFloor={prison ? run.floor : undefined} region={region} inTorchlight={torchlight.has(i)} rift={rift}
+                                            guardian={tile.kind === 'boss' ? guardian : undefined}
+                                            guardianKind={tile.kind === 'boss' ? guardianKind : undefined}
+                                            lookRight={tile.kind === 'boss' || ((region || rift) && sentry(tile.kind) && torchlight.has(i)) || tile.revealed && tile.kind !== 'empty' && !wall
+                                                ? facesRight(i, runPlayerY * w + runPlayerX, w) : undefined}
+                                            captionBelow={i === guardianTile ? captionBelow : nameplates.get(i)?.below}
+                                            siteShift={nameplates.get(i)?.shift}
+                                            guardianName={(region || isQuestRift || isHoundBoss) && tile.kind === 'boss' ? bossName : undefined}
+                                            wheel={device?.sites.includes(i) ? device.used.includes(i) ? 'spent' : 'ready'
+                                                : water?.wheels.includes(i) ? water.opened.includes(i) ? 'spent' : 'ready' : undefined}
                                             houndArtBase={tile.kind === 'boss' && !isHoundBoss ? undefined : houndArtBase}
-                                            wall={wall} wallFace={wall && !isWallAt(x, y + 1)} visible={visible} known={known} isPlayer={isPlayer} isDest={walkTarget === i}
+                                            wall={wall} visible={visible} known={known} isPlayer={isPlayer} isDest={walkTarget === i}
                                             secret={secret}
+                                            edges={fissures.has(i) ? faultEdges(fissures, i, w) : undefined}
                                             fissure={fissures.has(i) ? hollowGateFissureState(fissures.get(i)!, arenaNow) : undefined}
                                             clickable={known && (!wall || secret) && !isPlayer && !blockedCells.has(i)}
                                             isDetourChest={isDetourChest} isRiftSignal={isRiftSignal} roamerOrigin={Boolean(hollowGateWandererOrigin(run.wanderers, i))}
                                             playerName={isPlayer ? character.name : undefined} detourExtraSteps={isDetourChest ? run.detourExtraSteps : undefined}
                                             riftLabel={isRiftSignal ? riftLabel : undefined} art={cellArt} onPick={pickTile} />;
                                     })}
-                                    {run.tiles.map((tile, index) => tile.kind === 'npc' && !tile.resolved && visibleSet.has(index)
-                                        ? <HollowGateAvatar key={`keeper-${index}`} tileX={index % w} tileY={Math.floor(index / w)} tilePx={tilePx}
-                                            name="Shrine Keeper" disposition="friendly"
+                                    {footprint != null && run.tiles[footprint]?.revealed && !fissures.has(footprint) &&
+                                        <div className="rift-track" aria-hidden="true" style={sceneCell(footprint % w, Math.floor(footprint / w))}>
+                                            <svg viewBox="0 0 48 48" style={{ transform: 'var(--ground-plane) rotate(' +
+                                                (playerTile - footprint === 1 ? 90 : playerTile - footprint === -1 ? -90 : playerTile > footprint ? 180 : 0) + 'deg)' }}>
+                                                <path d="M14 32l-2-5q-2-9 4-10t4 10l-1 4zM14 35l5-1v4l-4 1zM30 23l-1-5q-3-10 3-10t4 11l-1 5zM30 26l5 1-1 4-4-1z" />
+                                            </svg>
+                                        </div>}
+                                    {keepers.map(index =>
+                                        <HollowGateAvatar project={project} key={`keeper-${index}`} tileX={index % w} tileY={Math.floor(index / w)} tilePx={tilePx}
+                                            name="Shrine Keeper" atShrine disposition="friendly" facing={attention(index, playerTile, w)} nameplate={nameplates.get(index)}
                                             artBase={modelArtBase} modelKind={portraitModels.get('/underground/wanderer-medic-v1.webp')}
-                                            label="Friendly · One blessing" onSelect={() => onTileClick(index)} /> : null)}
-                                    {run.wanderers?.filter(npc => !npc.spent && visibleSet.has(npc.tile)).map(npc => {
-                                        const friendly = hollowGateWandererFriendly(npc), name = hollowGateWandererName(npc);
-                                        const portrait = hollowGateWandererArt(npc);
-                                        return <HollowGateAvatar key={npc.nodeId} tileX={npc.tile % w} tileY={Math.floor(npc.tile / w)} tilePx={tilePx}
-                                            name={name} disposition={friendly ? 'friendly' : 'hostile'}
-                                            artBase={modelArtBase} modelKind={portraitModels.get(portrait)}
-                                            label={friendly ? 'Friendly · Talk' : npc.hunting ? 'Hostile · Hunting you' : 'Hostile patrol'} onSelect={() => onTileClick(npc.tile)} />;
-                                    })}
-                                    <HollowGateAvatar
+                                            label="Friendly · One blessing" onSelect={() => onTileClick(index)} />)}
+                                    {residents.map(({ npc, friendly, target, name, intent, subtitle }) =>
+                                        <HollowGateAvatar project={project} key={npc.nodeId} path={npc.path} tileX={npc.tile % w} tileY={Math.floor(npc.tile / w)} tilePx={tilePx}
+                                            name={name} intent={intent} facing={residentAttention(npc.tile, target, w, !!intent)} disposition={friendly ? 'friendly' : 'hostile'} nameplate={nameplates.get(npc.tile)}
+                                            artBase={modelArtBase} modelKind={portraitModels.get(hollowGateWandererArt(npc)) ?? 'underground-' + npc.role}
+                                            label={friendly ? 'Friendly · Talk' : subtitle ?? 'Hostile patrol'} onSelect={() => onTileClick(npc.tile)} />)}
+                                    <TrailFigures project={project} members={partners} plates={nameplates}
+                                        focus={watching} width={w} tilePx={tilePx} />
+                                    <HollowGateAvatar project={project}
                                         tileX={run.playerX}
                                         tileY={run.playerY}
                                         tilePx={tilePx}
                                         artBase={playerGaits ? modelArtBase : null}
                                         modelKind={starterModel(playerPortrait || '', character.starterWorldModel)} equipped={equipped} sprintStyle={sprintStyle}
-                                        name={character.name} self
+                                        flank={guardianFlank(playerTile, guardianTile, w)} name={character.name} facing={attention(playerTile, watching, w)} self
                                     />
                                     </div>
                                     {fissuresInSight && <div className="hg-arena-note" role="status">Fissures vent spirit fire in a rhythm. Cross a crack once its glow dies down.</div>}
@@ -743,10 +871,13 @@ export function HollowGateShrineView({
                                                         // Explored-only: nothing (not even a Rift signal or an
                                                         // Echo Cache) is marked before the player has seen it.
                                                         const cls = isYou ? "hg-mm-you"
+                                                            : party?.members.some(m => !m.self && m.trail?.tile === i) ? "hg-mm-ally"
+                                                            : !seen && party?.explored?.[i] === '1' ? "hg-mm-trail"
                                                             : !seen ? "hg-mm-dark"
                                                             : run.riftSignalTileIndex === i ? "hg-mm-rift-signal"
                                                             : run.detourTileIndex === i ? "hg-mm-detour"
                                                             : isWall ? "hg-mm-wall"
+                                                            : (device?.sites.includes(i) && !device.used.includes(i)) || (water?.wheels.includes(i) && !water.opened.includes(i)) ? "hg-mm-device"
                                                             : t.kind === "descend" || t.kind === "boss" ? "hg-mm-goal"
                                                             : t.kind === "exit" ? "hg-mm-exit"
                                                             : visibleSet.has(i) ? "hg-mm-lit"
@@ -754,6 +885,8 @@ export function HollowGateShrineView({
                                                         return <span key={i} className={cls} />;
                                                     })}
                                                 </div>
+                                                {(device || water) && <small>White diamonds mark unused {device ? deviceInfo[device.region][0].toLowerCase() : 'floodgates'}.</small>}
+                                                {party && <small>Jade marks teammates. Ochre marks their tracks.</small>}
                                             </div>
                                         );
                                     })()}
@@ -823,10 +956,10 @@ export function HollowGateShrineView({
                                             // the player has found one (surprise tiles once they were stepped on).
                                             const surprise = new Set(["trap", "battle", "elite", "pet_event", "pet_battle"]);
                                             const found = new Set<string>();
-                                            run.tiles.forEach((t, i) => { if (knownSet.has(i) && (!surprise.has(t.kind) || t.revealed)) found.add(t.kind); });
+                                            run.tiles.forEach((t, i) => { if (knownSet.has(i) && (!surprise.has(t.kind) || t.revealed || ((region || rift) && sentry(t.kind) && torchlight.has(i) && !hollowGateWandererOrigin(run.wanderers, i)))) found.add(t.kind); });
                                             const entries: Array<[HollowGateTileKind, string]> = [
-                                                ["battle", isQuestRift ? "Encounter" : "Hollow Hound"], ["elite", isQuestRift ? "Elite" : "Elite Hound"],
-                                                ["boss", isQuestRift ? bossName : "Alpha Hound"], ["trap", "Trap"], ["chest", "Chest"], ["shrine", "Shrine"],
+                                                ["battle", region ? deepFoe(region, 'battle').name : prison ? 'Escaped spirit' : rift ? riftCast[rift][1] : isQuestRift ? "Encounter" : "Hollow Hound"], ["elite", region ? deepFoe(region, 'elite').name : prison ? 'Elite spirit' : rift ? riftFoe(rift, 'elite').name : isQuestRift ? "Elite" : "Elite Hound"],
+                                                ["boss", isQuestRift || prison || region ? bossName : "Alpha Hound"], ["trap", "Trap"], ["chest", "Chest"], ["shrine", "Shrine"],
                                                 ["story", "Story"], ["npc", "Keeper"], ["descend", "Descend"], ["exit", "Leave"], ["locked", "Locked Door"],
                                             ];
                                             return (
@@ -846,7 +979,7 @@ export function HollowGateShrineView({
                                             <>
                                                 <div><strong>{pet.name}</strong> · Lv. {pet.level}</div>
                                                 <div style={{ color: petEligible ? "var(--green-300)" : "var(--red-300)" }}>
-                                                    {petEligible ? "Available for Hollow Hound duels" : isPetOnExpedition(pet) ? "On expedition" : "Not PvE-ready (needs Lv. 50)"}
+                                                    {petEligible ? "Available for companion duels" : isPetOnExpedition(pet) ? "On expedition" : "Not PvE-ready (needs Lv. 50)"}
                                                 </div>
                                             </>
                                         ) : <div className="hint">No active pet selected.</div>}
@@ -855,19 +988,10 @@ export function HollowGateShrineView({
                             </div>
 
                             {/* Movement and always-available recovery controls. */}
-                            <div className="hg-controls" style={{ marginTop: 12, display: "flex", justifyContent: "center", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+                            <div className="hg-controls">
                                 <div style={{ fontSize: 12, color: "#d0b17b" }}>Tap a tile to walk there, or move with WASD, arrow keys, or the left stick.</div>
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 44px)", gap: 4 }}>
-                                    <div />
-                                    <button aria-label="Move up" onClick={() => moveHollowGatePlayer(0, -1)} disabled={!!hollowGateEvent || !!hollowGateHiddenChamber}>▲</button>
-                                    <div />
-                                    <button aria-label="Move left" onClick={() => moveHollowGatePlayer(-1, 0)} disabled={!!hollowGateEvent || !!hollowGateHiddenChamber}>◀</button>
-                                    <div />
-                                    <button aria-label="Move right" onClick={() => moveHollowGatePlayer(1, 0)} disabled={!!hollowGateEvent || !!hollowGateHiddenChamber}>▶</button>
-                                    <div />
-                                    <button aria-label="Move down" onClick={() => moveHollowGatePlayer(0, 1)} disabled={!!hollowGateEvent || !!hollowGateHiddenChamber}>▼</button>
-                                    <div />
-                                </div>
+                                <ExpeditionDirections className="hg-dpad" move={moveHollowGatePlayer}
+                                    disabled={!!hollowGateEvent || !!hollowGateHiddenChamber} />
                                 {/* Never disabled: this must stay clickable even while an
                                     ordinary leave is settling, or a stalled request traps the run. */}
                                 <button
@@ -879,6 +1003,27 @@ export function HollowGateShrineView({
                                     {exitPending ? "Settling run…" : "Emergency forfeit"}
                                 </button>
                             </div>
+
+                            </div>
+                            {!run.variant && run.runToken && !run.completed &&
+                                <SealRelay key={run.runToken} activity="hollow" token={run.runToken} player={character.name}
+                                    position={run.playerY * run.width + run.playerX} width={run.width} onTrail={receiveTrail} />}
+                            <details className="hg-floor-notes"><summary><span className="hg-floor-notes__epithet">{floorProfile.epithet} · </span>{region ? 'Ledger & guardian intel' : isQuestRift ? 'Rift lore & guardian intel' : prison ? 'Prison records & spirit intel' : 'Cave lore & hound intel'}</summary>
+                            <section className="hg-floor-identity" aria-label={`Floor ${run.floor}: ${floorProfile.name}`}>
+                                <div className="hg-floor-identity__seal" aria-hidden="true">{run.floor}</div>
+                                <div className="hg-floor-identity__story">
+                                    <strong>{floorProfile.epithet}</strong>
+                                    <span>{floorProfile.atmosphere}</span>
+                                    <small>{floorProfile.lore}</small>
+                                </div>
+                                <div className="hg-floor-identity__hound">
+                                    <span>{region ? 'SENTRY SIGNATURE' : isQuestRift ? 'RIFT GUARDIAN' : prison ? 'SPIRIT SIGNATURE' : 'HOUND SIGNATURE'}</span>
+                                    <strong>{floorProfile.signature}</strong>
+                                    <small>{floorProfile.houndEpithet}</small>
+                                </div>
+                            </section>
+                            <UndergroundJournal character={character} />
+                            </details>
 
                             <details className="hg-run-tools"><summary>Hollow Shard relics &amp; event log</summary>
                             <HollowGateShardBar run={run} character={character} currentScope={currentConsumableScope} setRun={setHollowGateRun} onVersionedCharacter={onVersionedCharacter} pushLog={pushHollowGateLog} />
@@ -894,7 +1039,8 @@ export function HollowGateShrineView({
                             </details>
                             {/* Event modal overlay — shows a generated tile image header
                                 when the relevant 'shrine:tile-*' key has art. */}
-                            {hollowGateEvent && (() => {
+                            {/* A fresh seal can deliver the augment offer while the introduction is open. */}
+                            {hollowGateIntroPage === null && hollowGateEvent && (() => {
                                 const tileImageKey =
                                     hollowGateEvent.kind === "trap" ? "shrine:tile-trap"
                                     : hollowGateEvent.kind === "chest" ? "shrine:tile-ancient-chest"
@@ -906,14 +1052,15 @@ export function HollowGateShrineView({
                                     : hollowGateEvent.kind === "story" ? "shrine:tile-story"
                                     : hollowGateEvent.kind === "battle" || hollowGateEvent.kind === "elite" || hollowGateEvent.kind === "boss" ? "shrine:tile-hollow-beast"
                                     : null;
-                                const tileImage = hollowGateEvent.image || (tileImageKey ? sharedImages[tileImageKey] : null);
+                                const tileImage = hollowGateEvent.image || (prison && ['battle','elite','pet_battle','boss'].includes(hollowGateEvent.kind) ? prisonArt(hollowGateEvent.kind === 'boss') : null) || (tileImageKey ? sharedImages[tileImageKey] : null);
                                 if (hollowGateEvent.presentation === "boss-victory") {
                                     return (
                                         <HollowGateBossCinematic
                                             mode="victory"
                                             eyebrow={hollowGateEvent.eyebrow || "SHRINE RECLAIMED"}
                                             title={hollowGateEvent.title}
-                                            body={hollowGateEvent.body}
+                                            body={[victoryStory(run.floor, prison, !!run.depthCap, region, rift), hollowGateEvent.body].filter(Boolean).join('\n\n')}
+                                            runSummary={hollowGateEvent.runSummary}
                                             image={hollowGateEvent.image || HOLLOW_GATE_ALPHA_CINEMATIC}
                                             actionLabel={hollowGateEvent.choices[0]?.label || "Take final rewards + leave"}
                                             onContinue={() => hollowGateEvent.choices[0]?.onSelect()}

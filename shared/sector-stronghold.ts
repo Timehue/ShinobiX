@@ -1,5 +1,6 @@
 /** One shared floor per sector: clients and server must agree on every doorway. */
 import { planUndergroundFloorFeatures, type UndergroundFloorFeature } from './underground-floor-features.js';
+import { siegePassages, type FieldOrder, type SiegeView } from './stronghold-siege.js';
 export const STRONGHOLD_DIMS = { width: 37, height: 23 } as const;
 export const STRONGHOLD_LAYOUT_VERSION = 1;
 export const STRONGHOLD_MIN_LEVEL = 50;
@@ -59,12 +60,22 @@ export const STRONGHOLD_INTEL_ROOM_ID = 6;
 export const STRONGHOLD_INTEL_TILE = strongholdIndex(23, 11);
 
 const floorTemplates = new Map<boolean, StrongholdTile[]>();
+const siegeTemplates = new Map<string, StrongholdTile[]>();
 /** The shared floor itself, for read-only lookups: a step reads one tile, not a copy of all 851. */
-function strongholdTemplate(sector: number): readonly Readonly<StrongholdTile>[] {
+function strongholdTemplate(sector: number, instance?: string): readonly Readonly<StrongholdTile>[] {
+    if (instance) {
+        const key = sector + '/' + instance;
+        const cached = siegeTemplates.get(key);
+        if (cached) return cached;
+        const tiles = buildStrongholdTiles(sector, instance);
+        if (siegeTemplates.size >= 32) siegeTemplates.delete(siegeTemplates.keys().next().value!);
+        siegeTemplates.set(key, tiles);
+        return tiles;
+    }
     return floorTemplates.get(isDeathsGateStronghold(sector)) ?? (buildStrongholdTiles(sector), floorTemplates.get(isDeathsGateStronghold(sector))!);
 }
-export function buildStrongholdTiles(sector = 0): StrongholdTile[] {
-    const key = isDeathsGateStronghold(sector), template = floorTemplates.get(key);
+export function buildStrongholdTiles(sector = 0, instance?: string): StrongholdTile[] {
+    const key = isDeathsGateStronghold(sector), template = !instance && floorTemplates.get(key);
     if (template) return template.map(tile => ({ ...tile }));
     const { width, height } = STRONGHOLD_DIMS;
     const tiles: StrongholdTile[] = Array.from({ length: width * height }, () => ({
@@ -82,6 +93,13 @@ export function buildStrongholdTiles(sector = 0): StrongholdTile[] {
     // Three wings with cross passages and alternate routes.
     const links = [[0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [6, 7], [8, 9], [9, 10], [10, 11],
         [0, 4], [2, 6], [3, 7], [4, 8], [5, 9], [7, 11]];
+    if (instance && !key) {
+        // Keep all three wings connected. Each has two independent ways across.
+        links.length = 9;
+        const [upper, lower] = siegePassages(instance);
+        for (const col of upper) links.push([col, col + 4]);
+        for (const col of lower) links.push([col + 4, col + 8]);
+    }
     for (const [a, b] of links) {
         const from = STRONGHOLD_ROOMS[a], to = STRONGHOLD_ROOMS[b];
         const x1 = from.x + 3, y1 = from.y + 2, x2 = to.x + 3, y2 = to.y + 2;
@@ -99,7 +117,7 @@ export function buildStrongholdTiles(sector = 0): StrongholdTile[] {
     // The Blood Altar is an open dueling chamber, with no village treasury boss.
     if (!isDeathsGateStronghold(sector)) tiles[STRONGHOLD_VAULT].kind = 'boss';
     for (const feature of strongholdFloorFeatures(sector, tiles)) for (const index of feature.cells) tiles[index].solid = true;
-    floorTemplates.set(key, tiles.map(tile => ({ ...tile })));
+    if (!instance) floorTemplates.set(key, tiles.map(tile => ({ ...tile })));
     return tiles;
 }
 
@@ -108,8 +126,8 @@ export function strongholdFloorFeatures(sector: number, tiles: StrongholdTile[])
 }
 
 /** Move an old visit out of a newly solid footprint without erasing threat. */
-export function strongholdSafeTile(tile: number, sector: number): number {
-    const tiles = buildStrongholdTiles(sector), queue = [tile], seen = new Set(queue), width = STRONGHOLD_DIMS.width;
+export function strongholdSafeTile(tile: number, sector: number, instance?: string): number {
+    const tiles = strongholdTemplate(sector, instance), queue = [tile], seen = new Set(queue), width = STRONGHOLD_DIMS.width;
     for (let i = 0; i < queue.length; i++) {
         const index = queue[i];
         if (tiles[index]?.kind === 'empty' && !tiles[index].solid) return index;
@@ -119,6 +137,9 @@ export function strongholdSafeTile(tile: number, sector: number): number {
 }
 
 export type StrongholdVisit = {
+    siege?: SiegeView;
+    order?: FieldOrder;
+    orderSerial?: number;
     /** The currently admitted exploration tab; cleared on an explicit exit. */
     presenceId?: string;
     id: string;
@@ -135,17 +156,55 @@ export type StrongholdVisit = {
 };
 
 /** Reject repeats, row wrapping, teleporting, walls and the occupied boss tile. */
-export function canStepStronghold(from: number, to: number, sector = 0): boolean {
+export function canStepStronghold(from: number, to: number, sector = 0, instance?: string): boolean {
     if (!Number.isInteger(from) || from < 0 || from >= STRONGHOLD_DIMS.width * STRONGHOLD_DIMS.height) return false;
     if (!Number.isInteger(to) || to < 0 || to >= STRONGHOLD_DIMS.width * STRONGHOLD_DIMS.height) return false;
     const width = STRONGHOLD_DIMS.width;
     const adjacent = Math.abs(from % width - to % width) + Math.abs(Math.floor(from / width) - Math.floor(to / width)) === 1;
-    const tile = strongholdTemplate(sector)[to];
+    const tile = strongholdTemplate(sector, instance)[to];
     return adjacent && tile.kind === 'empty' && !tile.solid;
 }
 
+/** Directions to the first usable square in a mission room, excluding the
+ * occupied vault and, with a courier, every entrance to the Armory. */
+export function orderTrail(visit: StrongholdVisit, room: number): number[] | null {
+    const { tile, sector, siege, order } = visit;
+    const floor = strongholdTemplate(sector, siege?.instance);
+    const escort = order?.kind === 4 && order.stage === 2 && !order.alarm;
+    const { width } = STRONGHOLD_DIMS;
+    const queue = [tile], previous = new Int16Array(floor.length).fill(-1);
+    previous[tile] = tile;
+    for (const from of queue) {
+        if (floor[from]?.roomId === room) {
+            const path: number[] = [];
+            for (let i = from; i !== tile; i = previous[i]!) path.push(i);
+            return path.reverse();
+        }
+        for (const next of [from - width, from + 1, from + width, from - 1]) {
+            const cell = floor[next];
+            if (previous[next] !== -1 || cell?.kind !== 'empty' || cell.solid || (escort && cell.roomId === 2)
+                || Math.abs(next % width - from % width) > 1) continue;
+            previous[next] = from;
+            queue.push(next);
+        }
+    }
+    return null;
+}
+
+/** Hitting 100% on the destination itself triggers a patrol before reporting. */
+export function silentEntryWindow(visit: StrongholdVisit) {
+    const distance = orderTrail(visit, STRONGHOLD_INTEL_ROOM_ID)?.length;
+    const quiet = Math.max(0, Math.ceil((100 - visit.threat) / STRONGHOLD_THREAT_PER_STEP) - 1);
+    return { distance, quiet, safe: distance != null && distance <= quiet };
+}
+
 export function advanceStronghold(visit: StrongholdVisit, to: number): StrongholdVisit | null {
-    if (visit.patrolId || visit.threat >= 100 || !canStepStronghold(visit.tile, to, visit.sector)) return null;
+    if (visit.patrolId || visit.threat >= 100 || !canStepStronghold(visit.tile, to, visit.sector, visit.siege?.instance)) return null;
+    const order = visit.order;
+    if (order?.stage === 2 && ((order.kind === 4 && strongholdTemplate(visit.sector, visit.siege?.instance)[to]?.roomId === 2)
+        || (order.kind === 5 && visit.threat + STRONGHOLD_THREAT_PER_STEP >= 100))) {
+        visit = { ...visit, order: { ...order, alarm: true } };
+    }
     return { ...visit, tile: to, steps: visit.steps + 1, version: visit.version + 1,
         threat: Math.min(100, visit.threat + STRONGHOLD_THREAT_PER_STEP),
         visited: visit.visited.includes(to) ? visit.visited : [...visit.visited, to] };

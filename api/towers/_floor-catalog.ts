@@ -382,7 +382,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
             situation: 'Bandits pin the glade while Archers prepare converging fire from the upper ruins.',
             tactics: [
                 'Use the six stone pillars and Warded Stone to break the Archers\' sightlines.',
-                'Exploit the 15% squad damage boon to remove the first Bandit line quickly.',
+                'Use the 15% squad damage bonus to break the first Bandit line quickly.',
                 'Leave glowing vent tiles before their eruption instead of spending healing through them.',
             ],
             warnings: ['Five Bandits open the fight; four Archers enter on round 2.', 'Three geysers first erupt on round 3, then repeat every 3 rounds.'],

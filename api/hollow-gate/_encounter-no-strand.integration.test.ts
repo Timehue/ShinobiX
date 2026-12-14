@@ -338,6 +338,22 @@ test('mob victory grants exactly three accepted steps of hunter relief; settleme
     assert.equal(contact.status, 200); assert.equal((contact.body.ambush as { kind: string }).kind, 'battle');
 });
 
+test('the relay wards eight actual steps independently of the three-step combat breather', async () => {
+    await seed({ position: { x: 3, y: 1 }, paidRelay: true, relayUsed: true, relaySteps: 8, hunterBreatherSteps: 3,
+        wanderers: { '1': [{ role: 'bandit', origin: WIDTH + 5, tile: WIDTH + 4, nodeId: HOUND.node }] } });
+    for (let i = 0; i < 9; i++) {
+        const body = { requestId: 'relay-replay-step0' + i, fromX: 3 + i % 2, fromY: 1, toX: 4 - i % 2, toY: 1 };
+        const moved = await call('step', body);
+        assert.equal(moved.status, 200, JSON.stringify(moved.body));
+        if (i === 8) assert.equal((moved.body.ambush as { kind: string }).kind, 'battle');
+        else {
+            assert.equal(moved.body.ambush, null);
+            if (!i) await call('step', body);
+            assert.equal((await kv.get<HollowGateRunToken>(runKey))!.relaySteps, 7 - i);
+        }
+    }
+});
+
 test('an unspent Medic gets a contact buffer; spent Medic cannot grant a permanent hunter sanctuary', async () => {
     await seed({ resolvedEncounterIds: [`1:battle:${HOUND.node}`], wanderers: { '1': [
         { role: 'medic', nodeId: 'floor:1:tile:19', origin: 19, tile: 19 },

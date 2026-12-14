@@ -34,6 +34,24 @@ test("start retry reuses one idempotency request id", async () => {
     }
 });
 
+test("a party code is sent only for a standard paid dive and never travels to a Rift or event", async () => {
+    const originalFetch = globalThis.fetch;
+    const bodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = async (_url, init) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return Response.json({ ok: true, token: "paid-dive" });
+    };
+    try {
+        for (const variant of [undefined, 'rift-mirror-shard', 'festival']) {
+            await startHollowGateServerRun('Rin', 5, variant, undefined, 'abcdef123456');
+        }
+        assert.deepEqual(bodies.map(body => body.relayCode), ['abcdef123456', undefined, undefined]);
+        assert.deepEqual(bodies.map(body => body.variantId), [undefined, 'rift-mirror-shard', 'festival']);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
 test("start recovery sends the persisted request id unchanged", async () => {
     const originalFetch = globalThis.fetch;
     let body: Record<string, unknown> = {};

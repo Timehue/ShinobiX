@@ -114,6 +114,7 @@ export type ServerArenaBeat = {
 };
 
 export type ServerArenaSession = {
+    expedition?: import('../../../shared/expedition-combat').ExpeditionCombat;
     hollowGateTelegraph?: import('../../../shared/hollow-gate-telegraph').HollowGateTelegraph;
     hollowGateRoundLimit?: number;
     /** A transforming boss's sealed form state; the screen derives its view from it. */

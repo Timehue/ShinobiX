@@ -111,6 +111,10 @@ test("a cleared tower shows every duelist on their own floor, with room between 
   await expect.poll(() => tower.locator(".hall-tower img").evaluateAll((imgs) =>
     Promise.all((imgs as HTMLImageElement[]).map((img) => img.decode().then(() => img.naturalWidth > 0, () => false)))
       .then((loaded) => loaded.every(Boolean)))).toBe(true);
+  const figures = tower.locator(".hall-tower__floor img");
+  expect(await figures.evaluateAll(images => images.map(image => getComputedStyle(image).filter)
+    .filter(effect => /drop-shadow|sepia/.test(effect)))).toEqual([]);
+  await expect(tower.locator(".hall-tower__floor.is-shown img")).toHaveCSS("filter", "none");
   // Each figure's head stays well below the feet of the duelist one storey up.
   const boxes = await tower.locator(".hall-tower__floor img").evaluateAll((imgs) =>
     imgs.map((img) => { const r = img.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; }));

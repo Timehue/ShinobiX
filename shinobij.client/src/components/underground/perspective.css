@@ -1,0 +1,435 @@
+[data-scene] { --surround: url('/underground/depth-vault-v1.webp'); }
+[data-scene=Fire] { --surround: url('/underground/trial-fire-v1.webp'); }
+[data-scene=Water] { --surround: url('/underground/trial-water-v1.webp'); }
+[data-scene=Wind] { --surround: url('/underground/trial-wind-v1.webp'); }
+[data-scene=Earth] { --surround: url('/underground/trial-earth-v1.webp'); }
+[data-scene=Lightning] { --surround: url('/underground/trial-lightning-v1.webp'); }
+[data-scene=prison] { --surround: url('/underground/depth-tide-v1.webp'); }
+[data-scene=ossuary] { --surround: url('/underground/depth-sound-v1.webp'); }
+[data-scene=abyss], [data-scene=rift] { --surround: var(--court-painting, url('/underground/depth-abyss-v1.webp')); }
+[data-hg-rift] [data-scene=rift] { --scene-cast: color-mix(in srgb, var(--court-cast,#b695ff) 66%, transparent); }
+[data-hg-rift] :is(.rift-breach-art, .rift-energy-ribbon img) {
+    filter: hue-rotate(var(--court-hue, 0deg));
+}
+[data-hg-rift] .rift-energy-mote { background: var(--court-cast, #e3d7fc); }
+[data-scene=gallery], [data-scene=charnel], [data-scene=deep] { --surround: url('/underground/briefing-catacombs-v1.webp'); }
+.stronghold-viewport[data-scene] { --surround: url('/underground/briefing-siege-v1.webp'); }
+.underground-world :is(.hg-viewport,.stronghold-viewport)[data-scene] {
+    isolation: isolate;
+    background: #04161c;
+    border-color: #406269;
+}
+[data-scene]::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    background: radial-gradient(ellipse, #030711 15%, #080a15dc 53%, #050912ca), var(--surround) center/cover;
+    filter: blur(2px);
+    pointer-events: none;
+}
+.hg-viewport[data-prison] .hg-cave-location { display: none; }
+[data-scene]::after {
+    content: '';
+    z-index: 2;
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 38px #030914bd;
+}
+.underground-world [data-angled] { will-change: transform; transform-origin: 0 0; }
+:is(.hg-viewport,.stronghold-viewport)[data-scene] { overflow: clip; }
+.hg-viewport[data-scene] .scene-zoom {
+    position: absolute;
+    z-index: 6;
+    top: 9px;
+    right: 9px;
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: #061620dd;
+    color: #f8d796;
+    border: 1px solid #dfb9798c;
+    border-radius: 50%;
+    box-shadow: 0 3px 12px #0008;
+}
+[data-angled] .cavern-air { transform: var(--ground-plane); transform-origin: 0 0; }
+/* Project the interactive footprint alone. Billboards render upright at
+ * native resolution, even on devices that rasterise transformed layers. */
+[data-angled] :is(.hg-cell,.stronghold-tile,.dungeon-cell) { pointer-events: none; }
+[data-angled] .hg-cell.hg-clickable::before,
+[data-angled] .stronghold-tile[role=button]:not([aria-disabled])::before,
+[data-angled] .dungeon-ground {
+    content: "";
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    background: none;
+    transform: var(--ground-plane);
+    pointer-events: auto;
+}
+[data-angled] .hg-cave-waypoint { bottom: auto; top: 56%; }
+[data-angled] .hg-cell > :is(.hg-flood-wheel, .hg-spirit, .hg-painted-prop, .hg-secret-decal) {
+    inset: auto 4% 46%;
+    filter: drop-shadow(0 4px 3px #000a) drop-shadow(0 0 4px #54ffdc6b);
+}
+[data-angled] .hg-cell > .hg-flood-wheel {
+    width: 76%;
+    height: 84%;
+    inset: auto 12% 40%;
+}
+[data-angled] .hg-cell > .hg-spirit[data-foe=boss] {
+    width: 125%;
+    height: 145%;
+    left: -12.5%;
+    bottom: 41%;
+    filter: drop-shadow(0 0 5px #1fedd8);
+}
+/* Tall sprites can overhang another tile. Only the middle of a figure
+ * extends its ground target, leaving the next tile's centre selectable. */
+[data-angled] .hg-avatar.hg-wanderer,
+[data-angled] .hg-wanderer > * { pointer-events: none; }
+[data-angled] .hg-wanderer[role=button]::after,
+[data-angled] .scene-hit {
+    content: "";
+    position: absolute;
+    inset: 0 18%;
+    pointer-events: auto;
+    cursor: pointer;
+}
+[data-angled] .scene-hit { inset: auto 25% 49%; height: 75%; }
+[data-angled] .hg-cell:has(.hg-spirit.hg-foe-boss) .scene-hit { height: 131%; }
+@media (hover: hover) {
+    [data-angled] .hg-cell.hg-clickable:hover::after {
+        transform: var(--ground-plane);
+        inset: 14%;
+        border: 2px solid #adfbefaa;
+        background: #79f4da26;
+        border-radius: 50%;
+        box-shadow: 0 0 7px #5afcec44;
+        pointer-events: none;
+    }
+}
+[data-angled] .hg-avatar:not(.hg-wanderer) .hg-avatar-aura {
+    background: radial-gradient(ellipse, #8cf6f87d, #1dd9c046 30%, transparent 70%);
+}
+[data-angled] .hg-avatar-sprite { filter: drop-shadow(0 3px 2px #030716ab) drop-shadow(0 -1px 1px #aed8ec55); }
+[data-angled] .hg-avatar:not(.hg-wanderer) .hg-avatar-shadow {
+    width: 74%;
+    height: 13%;
+    bottom: -5%;
+    border: 1px solid #8df9efad;
+    box-shadow: 0 0 7px #16ece96b;
+    background: #05384077;
+}
+[data-angled] .hg-avatar[data-flank=left] { translate: -46% -12%; }
+[data-angled] .hg-avatar[data-flank=right] { translate: 46% -12%; }
+/* A relay can put three travelers on the same stone. Space them across
+ * its projected width while the center stays available for walking. */
+[data-angled] .hg-avatar[data-flank].hg-party-figure { translate: var(--party-offset) -12%; }
+[data-angled] .hg-party-figure .hg-avatar-label {
+    box-sizing: border-box;
+    top: auto;
+    bottom: calc(100% + 3px);
+    max-width: min(116px, 40vw);
+    padding: 3px 7px;
+    border: 0;
+    border-radius: 2px;
+    border-bottom: 1px solid #70b6b2;
+    background: #05191de8;
+    color: #c3f3e9;
+    text-shadow: 0 1px 2px #01070e;
+}
+[data-angled] .hg-party-figure .hg-avatar-label[data-below] {
+    top: calc(100% + 5px);
+    bottom: auto;
+    border-top: 1px solid #70b6b2;
+    border-bottom: 0;
+}
+[data-angled] .hg-party-figure .hg-avatar-label :is(b, small) { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+    [data-angled] .hg-avatar:not(.hg-wanderer) { transition: translate .18s ease-out; }
+}
+[data-angled] .hg-avatar.hg-wanderer .hg-avatar-label {
+    top: auto;
+    bottom: calc(100% + 3px);
+    padding: 2px 5px;
+    border-radius: 2px;
+    border-color: transparent;
+    border-bottom-color: currentColor;
+    background: #0a141ce0;
+}
+[data-angled] .hg-avatar.hg-wanderer .hg-avatar-label[data-below] {
+    top: calc(100% + 3px);
+    bottom: auto;
+    border-bottom-color: transparent;
+    border-top-color: currentColor;
+}
+/* Link a displaced name to its owner when the centre is occupied by a boss. */
+[data-angled] .hg-wanderer .hg-avatar-label[data-point]::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 100%;
+    height: 1px;
+    width: clamp(0px, var(--plate-gap) - 50% - 3px, 26px);
+    background: currentColor;
+    opacity: .8;
+    transform-origin: 0 50%;
+    transform: scale(var(--pointer-x, 1), var(--pointer-y, 1)) rotate(35deg);
+}
+[data-angled] .hg-wanderer .hg-avatar-label[data-point=left]::after { left: 0; --pointer-x: -1; }
+[data-angled] .hg-wanderer .hg-avatar-label[data-below]::after { top: 0; --pointer-y: -1; }
+[data-angled] .hg-wanderer:not(:hover, :focus-visible) .hg-avatar-label small { display: none; }
+@media (min-width: 901px) {
+    .underground-world .hg-viewport[data-scene] { height: clamp(386px,70dvh,800px); }
+}
+
+[data-scene=prison]::before {
+    background: radial-gradient(ellipse, #020a11 24%, #03101bd9 63%, #03101be6), var(--surround) center/cover;
+}
+[data-scene=rift]::before {
+    background: radial-gradient(ellipse, #060411 14%, #140828c9 63%, #080517d2), var(--surround) center/cover;
+}
+[data-scene=Wind]::before {
+    background: radial-gradient(ellipse, #1e2630 14%, #1f364ebd 60%, #101928cc), var(--surround) center/cover;
+}
+.underground-world [data-angled] :is(.stronghold-player,.stronghold-peer) { z-index: 600; }
+.underground-world [data-angled] .stronghold-peer { z-index: 610; }
+[data-overview] .stronghold-player::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(12px, var(--hg-tile));
+    height: max(7px, var(--hg-tile) * .52);
+    transform: translate(-50%, -50%);
+    border: 2px solid #b8fffc;
+    border-radius: 50%;
+    box-shadow: 0 0 7px #1ee3dc, inset 0 0 4px #1ee3dc;
+}
+[data-angled] .stronghold-room-label { z-index: 4; background: #050c13b5; padding: 1px 5px; }
+[data-overview] .stronghold-room-label[data-landmark] {
+    display: block;
+    border: 1px solid #6e8fa8;
+    background: #08131ded;
+    color: #e4f4ff;
+    padding: 3px 6px;
+    border-radius: 4px;
+    transform: translate(-50%, calc(-100% - 1.35 * var(--hg-tile)));
+}
+[data-overview] .stronghold-room-label[data-landmark=vault] {
+    transform: translate(-50%, calc(1.35 * var(--hg-tile)));
+    border-color: #bd9648;
+    color: #ffe3a4;
+}
+[data-angled] .stronghold-ledger-prop { bottom: 42%; width: 82%; }
+[data-angled] .stronghold-altar,
+[data-angled] .stronghold-seal {
+    position: absolute;
+    inset: auto -7% 40%;
+    width: 114%;
+    height: 114%;
+    object-fit: contain;
+    object-position: bottom;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 4px #080411c7) drop-shadow(0 0 5px #f0461e59);
+}
+[data-angled] .stronghold-seal {
+    width: 125%;
+    height: 125%;
+    inset: auto -12.5% 35%;
+    filter: none;
+}
+/* Foreground bays occlude floor cracks while the tile beneath stays selectable. */
+.stronghold-map[data-angled] .scene-details { z-index: 2; }
+[data-angled] .stronghold-seal > img { width: 100%; height: 100%; object-fit: contain; }
+[data-angled] .stronghold-seal > b {
+    position: absolute;
+    bottom: 116%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, #190c0b00, #190c0be8 12% 88%, #190c0b00);
+    color: #ffdb9a;
+    padding: 4px 16px;
+    text-shadow: 0 1px 2px #1d0d11;
+    font-size: 11px;
+    white-space: nowrap;
+}
+[data-angled] .dungeon-cell { position: relative; cursor: pointer; }
+/* The shrines share a transparent painted border. Register the bottom of
+ * the stone plinth, with the circular Sanctum seal flush to the floor. */
+[data-angled] .dungeon-mark .hg-painted-prop {
+    inset: auto -22% 18%;
+    width: 144%;
+    height: 144%;
+    filter: none;
+}
+[data-angled] .dungeon-mark::before {
+    content: '';
+    position: absolute;
+    inset: 30% -18%;
+    background: radial-gradient(ellipse, #100811f2, transparent 68%);
+}
+[data-angled] .dungeon-mark[data-site=sanctum] .hg-painted-prop {
+    inset: -40%;
+    width: 180%;
+    height: 180%;
+    transform: scaleY(.8);
+}
+[data-angled] .dungeon-mark[data-spent] .hg-painted-prop { filter: saturate(.3) brightness(.62); }
+[data-angled] .dungeon-mark[data-awake]::before,
+[data-angled] .dungeon-mark[data-awake]::after {
+    position: absolute;
+    content: '';
+    pointer-events: none;
+    inset: -54%;
+    transform: var(--ground-plane);
+    background: radial-gradient(ellipse, var(--scene-cast, #ffdb87ab), transparent 65%);
+}
+[data-angled] .dungeon-mark[data-awake]::after {
+    z-index: 2;
+    inset: -23% 20% auto;
+    height: 60%;
+    transform: none;
+    mix-blend-mode: screen;
+}
+[data-angled] .dungeon-mark[data-site=sanctum]::after { top: 16%; }
+@media (prefers-reduced-motion: no-preference) {
+    [data-angled] .dungeon-mark[data-awake]::after { animation: seal-glimmer 1.8s ease-in-out infinite alternate; }
+    @keyframes seal-glimmer { from { opacity: .28; } to { opacity: .95; } }
+}
+[data-angled] .stronghold-hush-station > .stronghold-hush {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-position: bottom;
+    object-fit: contain;
+}
+[data-angled] .stronghold-hush-station > b {
+    top: auto;
+    bottom: calc(115% + 3px + .16 * var(--hg-tile));
+    font-size: 11px;
+    color: #ffe1ac;
+    text-shadow: 0 1px 2px #170912;
+    background: linear-gradient(90deg, #100c1300, #100c13ed 13% 87%, #100c1300);
+    padding: 4px 19px;
+    border: 0;
+}
+[data-angled] .stronghold-tile:not(:hover, :focus-visible) .stronghold-hush-station small { display: none; }
+[data-angled] .stronghold-tile[data-caption-below] :is(.stronghold-hush-station,.stronghold-seal) > b {
+    top: calc(100% + 5px);
+    bottom: auto;
+}
+[data-angled] .hg-cell > .hg-painted-prop[data-site] {
+    object-position: bottom;
+    filter: drop-shadow(0 3px 2px #070914d9);
+}
+[data-angled] .hg-cell > .hg-painted-prop[data-rank=elite] {
+    inset: auto -7% 41%;
+    width: 114%;
+    height: 132%;
+    filter: drop-shadow(0 3px 2px #070914d9);
+}
+[data-angled] .hg-cell > .hg-painted-prop[data-rank=trap] {
+    inset: 4%;
+    transform: var(--ground-plane) scaleY(1.28);
+    object-position: center;
+}
+[data-angled] .hg-cell > .hg-spent-trap {
+    color: #b3e6d4;
+    font-size: 9px;
+    bottom: 4%;
+    right: auto;
+}
+[data-angled] .hg-cell > .rift-guardian {
+    inset: auto -29% 44%;
+    width: 158%;
+    height: 162%;
+    object-position: bottom;
+    filter: brightness(1.16) drop-shadow(0 3px 3px #0c0513) drop-shadow(0 0 2px #d0abff) drop-shadow(0 0 7px #b582ffab);
+}
+[data-angled] .hg-cell:has(.rift-guardian) .hg-cave-waypoint {
+    top: auto;
+    bottom: 190%;
+    color: color-mix(in srgb, var(--court-cast, #f7e5ff) 38%, white);
+    border-color: var(--hg-floor-accent, #9966ea);
+}
+[data-angled] .hg-cell:has(.rift-guardian) .scene-hit { height: 120%; }
+[data-angled] .hg-cell > .catacombs-boss { inset: auto auto 47% -42%; width: 184%; height: 184%; }
+[data-angled] .hg-cell:has(.catacombs-boss) .hg-cave-waypoint {
+    top: auto;
+    bottom: 193%;
+    color: #ffe1ad;
+    border-color: #e8ad6666;
+}
+[data-angled] .hg-cell[data-caption-below] > .hg-cave-waypoint {
+    top: calc(50% + 7px);
+    bottom: auto;
+}
+[data-angled] .hg-cell > .catacombs-prop { inset: auto 10% 52%; }
+[data-angled] .hg-cell > .catacombs-prop.is-chest { inset: auto -5% 57%; }
+[data-angled] .hg-cell:has(.catacombs-boss) .scene-hit { height: 116%; }
+.dungeon-map .hg-board[data-angled] :is(.temple-drums,.mason-grooves,.kiln-marker) {
+    position: absolute;
+    z-index: 400;
+    width: calc(1.75 * var(--hg-tile));
+    height: max(44px, var(--hg-tile));
+    transform: translate(-50%, -88%);
+}
+.dungeon-map .hg-board[data-angled] .kiln-marker {
+    width: calc(1.27 * var(--hg-tile));
+    height: calc(1.42 * var(--hg-tile));
+    transform: translate(-50%, -96%);
+}
+.dungeon-map .hg-board[data-angled] .kiln-marker::before {
+    content: "";
+    position: absolute;
+    width: 85%;
+    height: 58%;
+    transform: var(--ground-plane);
+    background: radial-gradient(ellipse, #15141a 42%, #604432 46% 53%, #231719 57%);
+    border: 1px solid #be8b50;
+    box-shadow: 0 3px #443127, 0 6px #1c161c, 0 12px 10px #050a15be;
+    left: 7%;
+    bottom: -16%;
+    z-index: -1;
+}
+.dungeon-map .hg-board[data-angled] button:disabled { pointer-events: none; }
+/* Only contact with the ground leaves a mark. Two short-lived impressions
+ * sit on the tile plane and travel with the floor as the camera pans. */
+.run-track { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.run-track i {
+    position: absolute;
+    width: calc(.66 * var(--hg-tile));
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    transform: var(--ground-plane);
+    border-radius: 50%;
+    opacity: 0;
+    background: radial-gradient(ellipse, #b9c6d166, transparent 64%);
+}
+.run-track i::after {
+    content: "";
+    position: absolute;
+    inset: 38%;
+    border-radius: 50%;
+    box-shadow: .67em -.4em 2px -1px #c1cbd788, -.51em .4em 1px -2px #cad0d9a8;
+}
+:is([data-scene=Water],[data-scene=prison]) .run-track i {
+    width: calc(.89 * var(--hg-tile));
+    background: none;
+    border: 1px solid #a1ffeece;
+    box-shadow: inset 0 0 4px #8afde088;
+}
+:is([data-scene=Water],[data-scene=prison]) .run-track i::after {
+    inset: 19%;
+    border: 1px solid #c7fff9a3;
+    box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .run-track { display: none; }
+    .underground-world [data-angled] { transition: none; }
+}

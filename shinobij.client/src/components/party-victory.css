@@ -1,0 +1,22 @@
+.party-victory {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 12px auto;
+    padding: 10px 4px;
+    border-block: 1px solid #b6995e80;
+    background: linear-gradient(90deg, transparent, #43746633, transparent);
+    color: #fff3da;
+    font: 14px/1.4 system-ui, sans-serif;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.party-victory img { flex: 0 0 48px; object-fit: contain; }
+.party-victory strong { color: #e8cb88; font: 18px/1.4 var(--font-display, Georgia, serif); }
+.party-victory span, .party-victory small { display: block; }
+.party-victory small { color: #bcded3; font-size: 12px; }
+@media (max-height: 480px) {
+    .party-victory { margin: 5px auto; padding: 4px; }
+    .party-victory img { display: none; }
+}

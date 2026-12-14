@@ -1,0 +1,65 @@
+.tide-panel {
+    width:min(100%,536px); box-sizing:border-box; margin:auto; color:#e6e2d6; background:#101c20;
+    border:1px solid #756449; text-align:left; font:16px/1.35 'Source Sans 3',sans-serif;
+}
+.tide-panel header,.heron-record {
+    position:relative; isolation:isolate; overflow:hidden; background:#102227 url(/underground/trial-water-v1.webp) center/cover;
+}
+.tide-panel header { padding:46px 15px 12px; border-bottom:1px solid #8e754f; }
+.tide-panel header::before,.heron-record::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(20deg,#0b161b 5%,#0b171b96 50%,transparent); }
+.tide-panel header img { position:absolute; height:98%; right:1%; bottom:0; max-width:29%; object-fit:contain; }
+.tide-panel small { font:bold 12px 'Source Sans 3',sans-serif; letter-spacing:.11em; color:#e5c893; text-transform:uppercase; }
+.tide-panel h3,.heron-record strong { display:block; color:#faf0d6; font:400 clamp(22px,4.4vw,30px)/1.1 Marcellus,serif; margin:5px 0; }
+.tide-panel h3 { max-width:72%; }
+.tide-panel p { color:#cedbd8; font:inherit; margin:12px 16px; }
+.tide-panel p[role=status] { color:#f3d394; }
+.tide-status { margin:10px auto 6px; width:min(94%,325px); display:flex; flex-wrap:wrap; justify-content:space-between; color:#9cdbcf; }
+.tide-status strong { color:#f1d49c; }
+.tide-reader { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.tide-pool {
+    position:relative; isolation:isolate; display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(5,1fr);
+    margin:auto; width:min(94%,325px); aspect-ratio:1; box-sizing:border-box; padding:4px;
+    background:radial-gradient(ellipse at top,#346269,#172f34); border:1px solid #98815b;
+    box-shadow:0 4px 16px #02080b66,inset 0 0 8px #061014;
+}
+.tide-pool::before { content:''; position:absolute; inset:4px; z-index:-1; background:repeating-radial-gradient(ellipse at 50% 0,transparent 0 5px,#bbfbe510 6px 7px,transparent 8px 13px) 0 0 / 40px 16px; }
+.tide-pool[data-high=true] { background:radial-gradient(ellipse at top,#24678c,#0b2942); }
+.tide-panel .tide-pool button {
+    display:grid; place-items:center; background:none; min-height:0; min-width:0; height:100%; width:100%; padding:0;
+    border:1px solid #aac6b228; color:#f4edd6; border-radius:0; box-shadow:none; cursor:pointer;
+    font:600 clamp(13px,3vw,16px) 'Source Sans 3',sans-serif; opacity:1; filter:none; touch-action:manipulation;
+}
+.tide-panel .tide-pool button:disabled { cursor:default; }
+.tide-panel .tide-pool [data-closed=true] { background:repeating-linear-gradient(-48deg,#12191999 0 6px,#67777577 6px 7px); color:#bfc9c7; }
+.tide-panel .tide-pool [data-rock=true] { background:linear-gradient(#17171977,#111c21ab),url(/underground/relic-water-passage-v1.webp) center/cover; box-shadow:inset 0 0 13px #02080b; }
+.tide-panel .tide-pool [data-goal=true] { background:radial-gradient(#b9803688,#c7913d11); }
+.tide-panel .tide-pool [data-available=true] { border-color:#fad187; box-shadow:inset 0 0 13px #eccb754d; }
+.tide-arrow { color:#b0fff1; font:bold 30px/1 sans-serif; }
+.tide-bell { width:86%; display:grid; place-items:center; color:#edbe71; }
+.tide-bell svg,.tide-bell b { grid-area:1/1; width:100%; text-align:center; }
+.tide-bell b { color:#372410; }
+.tide-bell[data-rung=true] { color:#99bdb5; }
+.tide-pier { border-block:2px solid #c99769; color:#ffe6bd; }
+.tide-ford { border-bottom:1px solid currentColor; }
+.reed-boat { width:93%; filter:drop-shadow(0 3px 3px #010808b3); }
+.tide-panel footer { display:flex; justify-content:center; flex-wrap:wrap; gap:5px; margin:8px 6px 14px; }
+.tide-panel footer button { padding:5px 7px; min-width:44px; min-height:44px; background:#172729; border:1px solid #877751; color:#f6e9cc; font:15px Marcellus,serif; border-radius:0; }
+.tide-panel footer .tide-main { background:#e4c58d; color:#102022; }
+.tide-panel footer button:disabled { opacity:.55; }
+.tide-panel :focus-visible { outline:2px solid #fff3cd; outline-offset:2px; }
+.heron-record { max-width:520px; margin:0 auto 14px; }
+.heron-record img { width:min(58%,216px); display:block; margin:12px auto 0; filter:drop-shadow(0 6px 6px #0008); }
+.heron-record figcaption { padding:12px 16px 16px; background:#0a1418de; color:#d9ede7; }
+.dungeon-map .hg-board .kiln-marker.heron-marker { background:radial-gradient(ellipse at 50% 65%,#73d6d646,transparent 66%); }
+.dungeon-map .hg-board [data-stair=true] { box-shadow:inset 0 -3px 0 #a0ded984; background-color:#80e7ff26; }
+@media (hover: hover) {
+    .tide-panel footer button:enabled:hover,.tide-panel .tide-pool [data-available=true]:hover { filter:brightness(1.25); background-color:#98713d; }
+    .heron-marker:hover img { filter:drop-shadow(0 0 8px #8acad6); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .tide-pool::before { animation:shrine-water 6s linear infinite; }
+    .tide-pool[data-high=true]::before { animation-direction:reverse; }
+    .reed-boat { animation:shrine-boat 1.9s ease-in-out infinite alternate; }
+    @keyframes shrine-water { to { background-position:40px 0; } }
+    @keyframes shrine-boat { to { transform:translateY(-2px) rotate(-3deg); } }
+}

@@ -30,6 +30,7 @@ import { COAST_LANDING_SECTOR, HOME_HARBOR_SECTOR, coastRegionOf } from "../../.
 import { sectorName } from "../../../../shared/sector-geo";
 import { setSectorTravelIntent, takeSectorTravelIntent } from "../../lib/sector-return";
 import { COAST_HIDEOUT_SITES, coastFactionAtSite } from "../../../../shared/coast-factions";
+import { EXPEDITION_AT } from "../../lib/coast-run-floor";
 import { TIDE_RUN_SITES } from "../../../../shared/coast-tide-run";
 import { HILLS } from "../../../../shared/coast-hill";
 import { coastPropPieces, isCoastActivitySite } from "../../../../shared/coast-world-rules";
@@ -72,6 +73,7 @@ const ResourceWorld = lazy(() => import("../../components/ResourceWorld").then(m
 const WildPetBinding = lazy(() => import("../../components/WildPetBinding").then(module => ({ default: module.WildPetBinding })));
 const SectorBuildings = lazy(() => import("../../components/SectorBuildings").then(module => ({ default: module.SectorBuildings })));
 const StairHouses = lazy(() => import("./StairHouses"));
+const CoastScout = lazy(() => import("./CoastScout"));
 const CoastInterior = lazy(() => import("./CoastInterior"));
 const CoastLandingPlans = lazy(() => import("./CoastLandingPlans"));
 const CoastExpedition = lazy(() => import("./CoastExpedition"));
@@ -84,22 +86,7 @@ const isTideSite = (siteId: string) => TIDE_RUN_SITES[siteId] !== undefined;
 /** Where Tide Run fights happen: the camp, the slip, and the hideouts a raided chest is carried to. */
 const tideRunSectorAt = (siteId: string): number | undefined => TIDE_RUN_SITES[siteId] ?? (Object.values(COAST_HIDEOUT_SITES).includes(siteId) ? Number(siteId.split("-").pop()) : undefined);
 const CoastBroker = lazy(() => import("./CoastBroker"));
-/**
- * The building an expedition is entered from, by site id (shared/coast-expeditions.ts): its own
- * painted gate (plan 4a). The sites that stood in before the gates were painted are ordinary again.
- */
-const EXPEDITION_AT: Readonly<Record<string, string>> = {
-    "saltstair-gate-107": "emptied-garrison",
-    "brackwater-gate-113": "relay-ford",
-    "briarwood-gate-121": "antler-run",
-    "whitecrown-gate-131": "horned-rim-climb",
-    "hushcrown-gate-147": "keelroot-descent",
-    // The Warlord trials and the Throne (shared/coast-warlord-trials.ts), on the same engine.
-    "hushcrown-trial-143": "shattered-standard",
-    "hushcrown-trial-141": "nameless-hunt",
-    "hushcrown-trial-145": "black-covenant",
-    "hushcrown-throne-150": "throne-of-exiles",
-};
+
 const entering = <p role="status">Entering…</p>;
 
 export type CoastWorldProps = Readonly<{
@@ -653,14 +640,17 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             {site && createPortal(
                 <ModalDialogScrim label={site.name} onBackdrop={siteFight ? () => undefined : leaveSite} onEscape={siteFight ? () => undefined : leaveSite}>
                     <div className={siteFight ? "card coast-site-sheet is-fight" : "card coast-site-sheet"} onClick={event => event.stopPropagation()}>
-                        {view === "room" && site.floors?.length ? <Suspense fallback={entering}>
+                        {view === "room" && site.floors?.length && EXPEDITION_AT[site.id] ? <Suspense fallback={entering}>
+                    <CoastScout key={character.name + site.id} player={character} avatar={avatar} floors={site.floors}
+                        expedition={EXPEDITION_AT[site.id]} name={site.name} clues={siteClues(site)} leave={leaveSite}
+                        prepare={() => setView("expedition")} />
+                </Suspense> : view === "room" && site.floors?.length ? <Suspense fallback={entering}>
                             <CoastInterior player={character} commit={onVersionedCharacter} key={character.name + site.id} dutySite={site} floors={site.floors} avatar={avatar} leave={leaveSite}
-                                outdoors={site.role === "Expedition gate" || site.role === "Warlord trial"}
                                 keeper={quests?.coast.figures?.find(figure => figure.site === site.id && figure.room)} clues={siteClues(site)} />
                         </Suspense> : view === "plans" ? <Suspense fallback={<p role="status">Opening plans…</p>}>
                             <CoastLandingPlans player={character} avatar={avatar} leave={leaveSite} />
                         </Suspense> : view === "expedition" && EXPEDITION_AT[site.id] ? <Suspense fallback={<div className="coast-site-body"><p role="status">Asking the keeper…</p></div>}>
-                            <CoastExpedition character={character} sharedImages={sharedImages} floors={site.floors} avatar={avatar} expedition={EXPEDITION_AT[site.id]} leave={() => setView("entry")} onFight={setSiteFight} />
+                            <CoastExpedition character={character} sharedImages={sharedImages} sectors={world.sectors} avatar={avatar} expedition={EXPEDITION_AT[site.id]} leave={() => setView("entry")} onFight={setSiteFight} />
                         </Suspense> : view === "tide" && tideRunSectorAt(site.id) !== undefined ? <div className="coast-site-body"><Suspense fallback={<p role="status">Reading the tide…</p>}>
                             <p className="coast-world-eyebrow">{site.name}</p>
                             <CoastTideRun playerName={character.name} level={character.level ?? 1} sector={tideRunSectorAt(site.id)} />

@@ -1,0 +1,330 @@
+/* Rest poses and travelling steps are separate, registered paintings. A shadow
+ * belongs to the ground and doesn't mirror when the figure changes direction. */
+.expedition-actor {
+    position: absolute;
+    display: block;
+    width: var(--figure-width, 100%);
+    width: round(nearest, var(--figure-width, 100%), 2px);
+    aspect-ratio: 1;
+    left: 50%;
+    bottom: var(--figure-floor, 0%);
+    transform: translateX(-50%);
+    pointer-events: none;
+    visibility: hidden;
+}
+.expedition-actor[data-ready] { visibility: inherit; }
+.expedition-actor::before, .expedition-actor::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    left: 50%;
+    bottom: -7%;
+    width: 85%;
+    height: 25%;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse, #060410c9 3%, #0b081790 36%, transparent 70%);
+}
+.expedition-actor::before {
+    width: 117%;
+    height: 34%;
+    bottom: -13%;
+    transform: translateX(-38%) rotate(11deg);
+    opacity: .55;
+}
+.expedition-actor::after { z-index: -1; }
+[data-scene=obsidian], [data-scene=Fire], [data-scene=charnel] { --scene-cast: #ff8b5c99; }
+[data-scene=siege], [data-scene=Earth], [data-scene=fortress] { --scene-cast: #ffba749c; }
+[data-scene=prison], [data-scene=Water], [data-scene=deep] { --scene-cast: #81ffe7a3; }
+[data-scene=rift], [data-scene=abyss], [data-scene=Lightning] { --scene-cast: #b695ffa8; }
+.actor-poses {
+    position: absolute;
+    display: block;
+    inset: 0;
+    overflow: hidden;
+    contain: layout paint;
+    transform: scaleX(calc(var(--actor-face, 1) * var(--source-face, 1)));
+    filter: var(--pose-ink) drop-shadow(0 1px 1px #110917ad);
+}
+/* Only scenery emits light along its outline. Keep character shadows neutral
+ * through biome, threat, facing and motion changes. */
+:is([data-actor=blood-altar], [data-actor=vault-seal]) .actor-poses {
+    filter: drop-shadow(0 1px 1px #110917ad) drop-shadow(0 0 1px var(--prop-light));
+}
+.expedition-actor .actor-poses > img {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    transition: none;
+    width: 400%;
+    max-width: none;
+    height: 100%;
+    object-fit: fill;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    pointer-events: none;
+}
+[data-angled] .actor-poses > .actor-stride { display: none; }
+[data-angled] .actor-poses > .actor-stride[data-run] { width: 800%; }
+/* Multi-direction sheets have the uphill view in the second row. */
+[data-angled] [data-turns] .actor-poses > img { height: auto; }
+[data-angled] [data-turns][data-away] .actor-poses > .actor-rest,
+[data-angled] [data-ascending] [data-turns]:not([data-look]) .actor-poses > .actor-rest,
+[data-angled] [data-ascending] [data-turns] .actor-poses > .actor-stride { top: -100%; }
+:is([data-actor=rift-warren-alpha],[data-actor=rift-hollow-stalker],[data-actor=pet-meeting]) { --source-face: -1; }
+[data-angled] .hg-cell:not([data-caption-below]):has(.hg-spirit.hg-foe-boss) .hg-cave-waypoint {
+    top: auto;
+    bottom: 188%;
+    color: #bcffea;
+    border-color: #6dffe965;
+}
+[data-angled] :is(.stronghold-hush-station, .stronghold-avatar, .hg-avatar-sprite):has(> .expedition-actor.pose-ready) > .world-standing-figure,
+[data-angled] .stronghold-hush-station:has(> .expedition-actor.pose-ready) > i { opacity: 0; }
+[data-angled] .has-sector-model .expedition-actor { display: none; }
+[data-angled] .hg-avatar .hg-avatar-sprite:has(.expedition-actor.pose-ready) {
+    transform: none;
+    animation: none;
+    filter: none;
+    --figure-width: 129%;
+}
+[data-angled] .stronghold-avatar { --figure-width: 120%; }
+[data-angled] .stronghold-hush-station { --figure-width: 150%; }
+[data-angled] .hg-wanderer .hg-avatar-sprite { --figure-width: 121%; }
+[data-angled] .hg-wanderer.is-friendly .hg-avatar-sprite { --figure-width: 114%; }
+[data-angled] .hg-avatar[data-flank]:has(.hg-avatar-label) .hg-avatar-sprite { --figure-width: 113%; }
+[data-angled] .hg-avatar:has(.expedition-actor.pose-ready):not(.has-sector-model) > .hg-avatar-shadow,
+[data-angled] .hg-avatar:has(.expedition-actor.pose-ready) > .hg-avatar-aura {
+    border: 0;
+    box-shadow: none;
+    width: 112%;
+    height: 33%;
+    bottom: -10%;
+    background: radial-gradient(ellipse, #8bf0f738, transparent 69%);
+}
+[data-angled] .hg-wanderer:has(.expedition-actor.pose-ready):not(.has-sector-model) > :is(.hg-avatar-shadow, .hg-avatar-aura) { opacity: 0; }
+.expedition-actor[data-look=right],
+[data-heading=right] .expedition-actor:not([data-look]),
+.is-walking[data-heading=right] .expedition-actor { --actor-face: -1; }
+.is-walking[data-heading=left] .expedition-actor { --actor-face: 1; }
+[data-angled] [data-step="1"] { --stride-x: -100%; }
+[data-angled] [data-step="2"] { --stride-x: -200%; }
+[data-angled] [data-step="3"] { --stride-x: -300%; }
+[data-angled] [data-step="4"] { --stride-x: -400%; }
+[data-angled] [data-step="5"] { --stride-x: -500%; }
+[data-angled] [data-step="6"] { --stride-x: -600%; }
+[data-angled] [data-step="7"] { --stride-x: -700%; }
+
+/* Move by whole cells inside a paint-contained window. A compositor tween
+ * across a packed strip can sample the next pose at a fractional zoom. */
+@keyframes expedition-watch {
+    0%, 100% { left: 0%; }
+    25%      { left: -100%; }
+    42%      { left: -200%; }
+    58%      { left: -300%; }
+    74%      { left: 0%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    :is([data-angled]:not([data-overview]), .party-guardian) .expedition-actor[data-ready] .actor-rest {
+        animation: expedition-watch var(--rest-time) steps(1, end) var(--rest-phase) infinite;
+    }
+    [data-angled] .is-walking .actor-poses:has(> .actor-stride.stride-ready) > .actor-rest { display: none; }
+    [data-angled] .is-walking .actor-poses > .actor-stride[data-ready] {
+        display: block;
+        left: var(--stride-x, 0%);
+    }
+    /* Keep the moving silhouette sharp when the camera crosses a half pixel. */
+    [data-angled] .is-walking[data-runner] .actor-poses:has(> .actor-stride.stride-ready) {
+        filter: var(--pose-ink);
+        backface-visibility: hidden;
+    }
+    /* The trailing boot clears the stone on the two airborne poses. */
+    [data-angled] .is-walking[data-runner]:is([data-step="3"],[data-step="7"]) .actor-poses { translate: 0 -4%; }
+}
+
+/* Static artwork stays available during loading and if a strip fails. */
+[data-angled] .hg-cell:has(> .expedition-actor.pose-ready) > :is(.hg-painted-prop, .hg-spirit, .hg-hound-standing),
+[data-angled] .stronghold-seal:has(> .expedition-actor.pose-ready) > img,
+[data-angled] .stronghold-tile:has(> .expedition-actor.pose-ready) > .stronghold-altar,
+[data-angled] .kiln-marker:has(> .expedition-actor.pose-ready) > img { opacity: 0; }
+
+[data-angled] .hg-cell > .expedition-actor {
+    z-index: 1;
+    --figure-width: 98%;
+    --figure-floor: 45%;
+}
+[data-angled] .hg-cell.hg-dim > .expedition-actor { opacity: .5; }
+[data-angled] .hg-cell:has(.hg-foe-elite) > .expedition-actor {
+    --figure-width: 114%;
+}
+/* Resolve fine masks, wisps and locks at fractional camera offsets. */
+[data-angled]:not([data-overview]) :is(.stronghold-hush-station, [data-actor=vault-seal], [data-actor=blood-altar],
+    .hg-cell:not(.hg-dim) > [data-actor=escaped-spirit]) .actor-rest {
+    transform: translateZ(0);
+    filter: brightness(1.05) contrast(1.08);
+}
+[data-angled] .hg-cell:has(.hg-spirit.hg-foe-elite) > [data-actor=escaped-spirit] { --figure-width: 110%; }
+[data-angled] .hg-cell:has(.hg-spirit.hg-foe-boss) > .expedition-actor { --figure-width: 140%; }
+[data-angled] .hg-cell > [data-actor=ink-drifter] { --figure-width: 114%; --figure-floor: 49%; }
+[data-angled] .hg-cell:has(.hg-foe-elite) > [data-actor=bell-moth] { --figure-width: 127%; --figure-floor: 53%; }
+[data-angled] .hg-cell > [data-actor=hollow-hound] { --figure-width: 101%; --figure-floor: 40%; }
+[data-angled] .hg-cell[data-alpha] > [data-actor=hollow-hound] { --figure-width: 142%; --figure-floor: 47%; }
+[data-angled] .hg-cell[data-alpha] .hg-hound-figure { width: 196%; }
+[data-angled] .hg-cell[data-alpha]:not([data-caption-below]) .hg-cave-waypoint {
+    top: auto;
+    bottom: 194%;
+    color: #e1c7ff;
+    border-color: #a080cf9e;
+}
+[data-angled] .hg-cell[data-alpha] .scene-hit { height: 114%; }
+[data-angled] .hg-cell > [data-actor=catacombs-keeper] { --figure-width: 85%; --figure-floor: 43%; }
+
+[data-angled] :is([data-actor=escaped-spirit], [data-actor=ferryman]) { --spirit-color: #47ffd9; }
+[data-angled] :is([data-actor=rift-sentry], [data-actor=hollow-hound]) { --spirit-color: #c792ff; }
+[data-angled] [data-actor=bell-wraith] { --spirit-color: #83ceff; }
+[data-angled] :is([data-actor=escaped-spirit],[data-actor=ferryman],[data-actor=bell-wraith],[data-actor=rift-sentry],[data-actor=hollow-hound])::before {
+    width: 130%;
+    height: 49%;
+    bottom: -16%;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse, var(--spirit-color) 0%, transparent 68%);
+    opacity: .58;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-angled]:not([data-overview]) :is([data-actor=escaped-spirit], [data-actor=ferryman], [data-actor=bell-wraith], [data-actor=rift-sentry])::before {
+        animation: expedition-light var(--rest-time) var(--rest-phase) infinite ease-in-out;
+    }
+    [data-angled]:not([data-overview]) :is([data-actor=escaped-spirit], [data-actor=bell-wraith], [data-actor=rift-sentry], [data-actor=bell-moth], [data-actor=ink-drifter])[data-ready] .actor-rest {
+        animation: expedition-drift calc(var(--rest-time) * .68) steps(1, end) var(--rest-phase) infinite;
+    }
+}
+@keyframes expedition-light {
+    0%, 100% { opacity: .52; }
+    47% { opacity: .85; }
+    80% { opacity: .65; }
+}
+@keyframes expedition-drift {
+    0%, 100% { left: 0%; }
+    25% { left: -100%; }
+    50% { left: -200%; }
+    75% { left: -300%; }
+}
+
+[data-angled] [data-actor=blood-altar] {
+    --figure-width: 126%;
+    --figure-floor: 31%;
+    --prop-light: #d6492394;
+}
+[data-angled] [data-actor=vault-seal] { --prop-light: #ffae3591; }
+[data-angled] :is([data-actor=blood-altar], [data-actor=vault-seal])::after {
+    transform: translateX(-50%) rotate(6deg);
+    bottom: -7%;
+    width: 135%;
+    height: 47%;
+    background: radial-gradient(ellipse, #0b0613e6 25%, #040516bb 39%, transparent 69%);
+}
+[data-angled] :is([data-actor=blood-altar], [data-actor=vault-seal])::before {
+    bottom: -29%;
+    transform: translateX(-50%);
+    width: 195%;
+    height: 110%;
+    background: radial-gradient(ellipse, #ffa336ad, #ff6c1973 28%, transparent 72%);
+    opacity: 1;
+}
+[data-angled] [data-actor=blood-altar]::before {
+    background: radial-gradient(ellipse, #ff9970c7, #e0212a81 36%, transparent 69%);
+}
+[data-angled] [data-actor=blood-altar] .actor-poses::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    inset: -13% 1% 22%;
+    background: radial-gradient(ellipse, #ffaf6133, #ff07194f 22%, #f5282711 40%, transparent 68%);
+    mix-blend-mode: screen;
+}
+@media (prefers-reduced-motion: no-preference) {
+    [data-angled]:not([data-overview]) [data-actor=blood-altar][data-ready] .actor-rest {
+        animation: altar-flare 1.75s steps(1, end) infinite;
+    }
+    [data-angled]:not([data-overview]) [data-actor=blood-altar] .actor-poses::after,
+    [data-angled]:not([data-overview]) [data-actor=blood-altar]::before {
+        animation: altar-light 1.75s ease-in-out infinite;
+    }
+}
+@keyframes altar-flare {
+    0%, 100% { left: 0%; }
+    22% { left: -100%; }
+    41% { left: -200%; }
+    63% { left: -300%; }
+}
+@keyframes altar-light {
+    0%, 100% { opacity: .56; }
+    31%, 64% { opacity: .8; }
+    48% { opacity: 1; }
+}
+[data-angled] .hg-cell:has(.rift-guardian) > .expedition-actor {
+    --figure-width: 143%;
+    --figure-floor: 43%;
+}
+[data-angled] .hg-cell:has(.catacombs-boss) > .expedition-actor {
+    --figure-width: 148%;
+    --figure-floor: 41%;
+}
+[data-angled] .kiln-marker .expedition-actor { --figure-width: 112%; --figure-floor: -3%; }
+[data-angled] .kiln-marker .actor-poses > img { filter: none; }
+
+[data-angled] .dungeon-mark[data-warden] > .expedition-actor {
+    --figure-width: 157%;
+    --figure-floor: 45%;
+    z-index: 3;
+}
+[data-angled] .dungeon-mark[data-warden]::after { display: none; }
+[data-angled] .relic-guard {
+    position: absolute;
+    inset: auto -16% 49%;
+    width: 132%;
+    height: 132%;
+    object-fit: contain;
+    pointer-events: none;
+}
+[data-angled] .dungeon-mark:has(.expedition-actor.pose-ready) .relic-guard { display: none; }
+[data-angled] .dungeon-mark[data-warden] .scene-hit { height: 115%; }
+[data-angled] .dungeon-mark .hg-cave-waypoint {
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+}
+/* The Warden's tallest pose starts 45% + 157% above the floor box. */
+[data-angled] .dungeon-mark .hg-cave-waypoint:not([data-below]) { bottom: calc(202% + 4px); top: auto; }
+[data-angled] .dungeon-mark .hg-cave-waypoint[data-below] { top: calc(55% + 4px); bottom: auto; }
+
+/* Remembered encounters are a still impression in fog. */
+[data-angled]:not([data-overview]) .hg-dim .expedition-actor[data-ready] .actor-rest,
+[data-angled]:not([data-overview]) .hg-dim .expedition-actor[data-ready]::before,
+[data-angled]:not([data-overview]) .hg-dim .expedition-actor[data-ready] .actor-poses::after { animation: none; }
+
+/* Announce an actual change of behavior. The name stays on the resident
+ * and follows their feet, including during a chase around a corner. */
+[data-angled] .hg-avatar.hg-wanderer[data-intent] .hg-avatar-label small {
+    display: block;
+    color: #f7ddc7;
+    line-height: 1.15;
+    margin: 0 0 1px;
+}
+[data-angled] .hg-wanderer:is([data-intent=hunt], [data-intent=engaged]) .hg-avatar-label {
+    background: linear-gradient(90deg, #231011f7, #3a1510ee);
+    color: #ffc086;
+}
+[data-angled] .hg-wanderer:is([data-intent=swept], [data-intent=return]) .hg-avatar-label {
+    background: #082332ed;
+    color: #99e8eb;
+}
+@media (prefers-reduced-motion: no-preference) {
+    [data-angled]:not([data-overview]) .hg-wanderer:is([data-intent=hunt], [data-intent=engaged]) .expedition-actor[data-ready] .actor-rest {
+        animation-duration: calc(var(--rest-time) * .56);
+    }
+    [data-angled]:not([data-overview]) .hg-wanderer[data-intent=swept] .expedition-actor[data-ready] .actor-rest {
+        animation-direction: reverse;
+    }
+}

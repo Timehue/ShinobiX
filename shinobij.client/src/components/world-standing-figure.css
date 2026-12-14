@@ -96,7 +96,7 @@
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: radial-gradient(circle, var(--aura, #ffe9a6) 0%, transparent 62%);
+    background: radial-gradient(circle, var(--aura, transparent) 0%, transparent 62%);
     opacity: .4;
     filter: blur(2px);
 }

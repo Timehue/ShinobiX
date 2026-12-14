@@ -2,7 +2,9 @@ import { kv } from '../_storage.js';
 import { elementalFloorRoomAt, type ElementalDungeonFloor } from '../../shared/elemental-dungeon-floor.js';
 
 /** A run's place on its floor (api/dungeon/step.ts), on its own row, never the save. */
-export type DungeonMapRow = { token: string; position: number; visited: string; recent: string[]; ward?: boolean };
+export type DungeonMapRow = { token: string; position: number; visited: string; recent: string[]; ward?: boolean; shortcut?: boolean;
+    kilnPhase?: number; tidePhase?: number; galePhase?: number; vaultPhase?: number; stormPhase?: number;
+    partyPath?: import('../../shared/expedition-path.js').ExpeditionPath };
 
 export const dungeonMapKey = (playerName: string) => `dungeon-map:${playerName}`;
 

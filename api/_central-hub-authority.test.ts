@@ -55,9 +55,12 @@ describe("Central Hub release authority", () => {
     });
 
     it("settles keyed dungeons and every Endless Tower mutation on the server", () => {
-        // The door the player chose is an element; the server checks its key and records it.
-        assert.match(app, /mutateDungeonRunServer\(character\.name,\s*"start",\s*'',\s*ELEMENTAL_DUNGEONS\[element\]\.id\)/,
-            "keyed starts must send the chosen elemental dungeon while the server owns the run");
+        // Both solo and invited runs submit the chosen door to the same keyed start.
+        assert.match(app, /mutateDungeonRunServer\(character\.name,\s*"start",\s*'',\s*ELEMENTAL_DUNGEONS\[element\]\.id,\s*relayCode\)/,
+            "the relay must accompany the selected element without replacing the server start");
+        const dungeonApi = readFileSync("shinobij.client/src/lib/dungeon-api.ts", "utf8");
+        assert.match(dungeonApi, /fetch\('\/api\/dungeon\/run',\s*\{\s*method:\s*'POST'/);
+        assert.match(dungeonApi, /JSON\.stringify\(\{\s*playerName,\s*action,\s*token,\s*relayCode,\s*\.\.\.\(action === 'start' && presentationEventId \? \{ presentationEventId \}/);
         assert.match(app, /mutateDungeonRunServer\(character\.name,\s*"settle",\s*token\)/);
         // Abandon is still server-owned, but no longer from a single call site:
         // the Warden-DEFEAT path (App's old failDungeon) went away with the

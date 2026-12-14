@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../src/index.css';
 import { HollowGateShrineView } from '../../src/features/hollowGate/HollowGateShrineView';
@@ -30,7 +30,7 @@ const questRift = hollowRifts.find(rift => rift.id === params.get('rift'));
 const questVariant = questRift ? variantFromEventConfig(riftEventConfig(questRift)) : undefined;
 // Reproduce saves with an assigned legacy atlas, which used to hide the new
 // underground terrain. Keep a content icon assigned to check that it survives.
-const sharedImages = params.has('legacyAtlas') ? {
+const sharedImages: Record<string, string> = params.has('legacyAtlas') ? {
     'shrine:tile-room-floor': '/assets/dungeon/0x72-dungeon-tileset-ii.png',
     'shrine:tile-corridor-floor': '/assets/dungeon/0x72-dungeon-tileset-ii.png',
     'shrine:tile-wall': '/assets/dungeon/0x72-dungeon-tileset-ii.png',
@@ -48,11 +48,13 @@ const contest: SectorWarContestView | null = params.has('war') ? {
     id: 'qa-contest', sector: 12, winCondition: warKind, attackerVillage: character.village, defenderVillage: 'Frostfang Village', endsAt: Date.now() + 60000, garrisonReady: true,
 } : null;
 function initialRun(requestedFloor?: number): HollowGateShrineRun {
-    let seed = 91825;
+    // Keep a clear five-step route beside the medic on all resource-test floors,
+    // including the return from a hidden tab partway through the first walk.
+    let seed = params.has('resources') ? 91833 : 91825;
     const rng = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const floor = requestedFloor ?? Number(params.get('floor') ?? (questRift ? 1 : 2));
     const event = params.has('event');
-    const run = generateHollowGateFloor(floor, floor === (questRift?.floors ?? (event ? 3 : 5)), questVariant ? hollowGateVariantDims(questVariant) : event ? { width: 19, height: 15 } : undefined, rng);
+    const run: HollowGateShrineRun = generateHollowGateFloor(floor, floor === (questRift?.floors ?? (event ? 3 : 5)), questVariant ? hollowGateVariantDims(questVariant) : event ? { width: 19, height: 15 } : undefined, rng);
     run.keys = Number(params.get('keys') ?? run.keys);
     run.threat = Number(params.get('threat') ?? run.threat);
     run.completed = params.has('completed');
@@ -74,14 +76,20 @@ function initialRun(requestedFloor?: number): HollowGateShrineRun {
     return run;
 }
 export function CaveFixture() {
-    const [run, setRun] = useState(() => initialRun());
+    const [run, setRun] = useState<HollowGateShrineRun | null>(() => initialRun());
     const [event, setEvent] = useState<HollowGateEventModal>(null);
     const [intro, setIntro] = useState<number | null>(params.has('intro') ? 0 : null);
     const [exited, setExited] = useState(false);
+    const current = useRef(run);
+    useLayoutEffect(() => {
+        current.current = exited ? null : run;
+        return () => { current.current = null; };
+    }, [exited, run]);
     function move(dx: number, dy: number) {
         document.body.dataset.move = `${dx},${dy}`;
         document.body.dataset.moveCount = String(Number(document.body.dataset.moveCount ?? 0) + 1);
         setRun(previous => {
+            if (!previous) return previous;
             const x = previous.playerX + dx, y = previous.playerY + dy, tile = previous.tiles[y * previous.width + x];
             if (x < 0 || y < 0 || x >= previous.width || y >= previous.height || !tile || tile.kind === 'wall' || tile.kind === 'locked' || undergroundFeatureBlocks(previous.floorFeatures, y * previous.width + x)) return previous;
             const board = hollowGateBoardManifest(previous.tiles);
@@ -96,7 +104,7 @@ export function CaveFixture() {
     }
     const walk = useHollowGateWalk({ active: !exited, run, blocked: !!event || intro !== null, moveStep: move });
     useEffect(() => {
-        if (!params.has('resources')) return;
+        if (!params.has('resources') || !run) return;
         const control = {
             walk: () => {
                 const route = run.tiles.map((tile, i) => tile.kind === 'empty' ? findHollowGatePath(run, i) : null)
@@ -110,9 +118,14 @@ export function CaveFixture() {
         Object.assign(window, { caveResourceControl: control });
         return () => { delete (window as unknown as { caveResourceControl?: unknown }).caveResourceControl; };
     }, [run, walk]);
-    useEffect(() => { document.body.dataset.tile = String(run.playerY * run.width + run.playerX); document.body.dataset.npcs = JSON.stringify(run.wanderers); }, [run]);
-    if (exited) return <h1>Returned to sector</h1>;
+    useEffect(() => {
+        if (!run) return;
+        document.body.dataset.tile = String(run.playerY * run.width + run.playerX);
+        document.body.dataset.npcs = JSON.stringify(run.wanderers);
+    }, [run]);
+    if (exited || !run) return <h1>Returned to sector</h1>;
     return <HollowGateShrineView character={character} hollowGateRun={run} hollowGateLog={[]} sharedImages={sharedImages}
+        currentConsumableScope={() => current.current ? { run: current.current, playerName: character.name } : null}
         hollowGateIntroPage={intro} setHollowGateIntroPage={setIntro} hollowGateEvent={event} hollowGateHiddenChamber={null}
         moveHollowGatePlayer={move} onTileClick={index => {
             if (hollowGateNpcCanTalk(run, index)) resolveHollowGateTile({ ...run.tiles[index], kind: 'npc' }, index % run.width, Math.floor(index / run.width), {

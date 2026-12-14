@@ -144,7 +144,7 @@ export const COAST_SPECIALTY_GOODS: readonly CoastSpecialtyGood[] = [
     },
     {
         id: 'nameless:illuminated-page', faction: 'nameless', name: 'Illuminated Page', price: 120, weekly: 2,
-        detail: 'Use it on an expedition before the shrine: the shrine offers one more boon.',
+        detail: 'Use it before you reach the shrine to reveal one more blessing.',
         reward: { kind: 'kept', good: 'illuminated-page' },
     },
     {

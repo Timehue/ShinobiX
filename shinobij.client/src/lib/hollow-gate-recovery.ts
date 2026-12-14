@@ -1,5 +1,4 @@
 import type { Dispatch, SetStateAction } from "react";
-import { hollowGateFlavorFor } from "../data/hollow-gate-flavor";
 import { weatherForBiome } from "../data/sectors";
 import type {
     Character,
@@ -207,7 +206,7 @@ export function rebuildHollowGateRun(
     }
     for (const index of stepped) {
         if (!onBoard(index)) continue;
-        tiles[index] = { ...tiles[index], revealed: true, flavor: tiles[index].flavor ?? hollowGateFlavorFor(tiles[index].kind) };
+        tiles[index] = { ...tiles[index], revealed: true };
     }
 
     // Map memory: everything the room-flood lit from any tile stood on.

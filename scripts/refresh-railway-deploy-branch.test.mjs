@@ -8,6 +8,14 @@ import test from 'node:test';
 const script = readFileSync(new URL('./refresh-railway-deploy-branch.sh', import.meta.url), 'utf8');
 const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
 
+test('the lean tree and container retain the same art receipts for build verification', () => {
+    const ignore = readFileSync(new URL('../.dockerignore', import.meta.url), 'utf8');
+    const included = [...script.matchAll(/-e '(shinobij\.client\/art-source\/[^']+\.json)'/g)].map(m => m[1]);
+    const kept = [...ignore.matchAll(/^!(shinobij\.client\/art-source\/[^\r\n]+\.json)\r?$/gm)].map(m => m[1]);
+    assert.ok(kept.length);
+    assert.deepEqual(included.sort(), kept.sort());
+});
+
 test('lean deployment publishes the same source tree without fetching promised blobs', (t) => {
     publishLean(t, { mainMovedOn: false });
 });
@@ -42,6 +50,16 @@ function publishLean(t, { mainMovedOn }) {
         'shinobij.client/src/main.ts', '.github/workflows/ci.yml',
         'shinobij.client/art-source/pet-portrait-refresh/production.json',
         'shinobij.client/art-source/hollow-gate-cavern-chambers.json',
+        'shinobij.client/art-source/hollow-depths.json',
+        'shinobij.client/art-source/relic-wardens.json',
+        'shinobij.client/art-source/rift-sentries.json',
+        'shinobij.client/art-source/war-orders.json',
+        'shinobij.client/art-source/catacombs-tablets.json',
+        'shinobij.client/art-source/coast-runs.json',
+        'shinobij.client/art-source/coast-outposts.json',
+        'shinobij.client/art-source/coast-reserves.json',
+        'shinobij.client/art-source/coast-champions.json',
+        'shinobij.client/art-source/expedition-walk.json',
         'shinobij.client/art-source/elemental-relic-dungeons.json',
     ];
     const dropped = [

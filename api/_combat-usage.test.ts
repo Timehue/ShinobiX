@@ -196,9 +196,11 @@ test('Solo PvE records usage on the active -> done edge, after the session persi
     const service = readFileSync(join(process.cwd(), 'api', 'solo-pve', '_action-service.ts'), 'utf8');
     const edge = service.indexOf("session.status === 'active' && next.status === 'done'");
     const write = service.indexOf('await write(next)');
-    const call = service.indexOf('recordSoloPveCombatUsage(next)');
-    assert.ok(edge !== -1 && write !== -1 && call !== -1, 'the service no longer has the shape this pin checks');
-    assert.ok(call > write && call > edge, 'usage must be recorded inside the completion edge, after the write');
+    const partyWrite = service.indexOf('await commitPartyMove(predecessor, next)');
+    const published = service.indexOf('for (const completed of published)');
+    const call = service.indexOf('recordSoloPveCombatUsage(completed)');
+    assert.ok(write >= 0 && partyWrite >= 0 && edge > write && edge > partyWrite, 'both write paths precede the completion edge');
+    assert.ok(published > edge && call > published, 'record each persisted session inside the completion edge');
     assert.ok(call - edge < 800, 'the call must sit inside the completion block');
 });
 

@@ -1,4 +1,5 @@
 /** Coast expeditions (api/coast/expedition.ts). Every call names the player; authFetch adds the credential. */
+import type { CoastRunBriefing } from "../../../shared/coast-run-brief";
 import type { CoastBoon, CoastExpeditionStage, CoastInfamyOption, CoastShopItem } from "../../../shared/coast-expeditions";
 
 export type CoastExpeditionRunView = {
@@ -12,6 +13,8 @@ export type CoastExpeditionRunView = {
     end: "banked" | "lost" | "expired" | "forfeit" | null;
     stage: CoastExpeditionStage;
     route: string | null;
+    bypass?: boolean;
+    advice?: { decision: string; allowed?: string[]; picks: Array<{ slug: string; option: string }> } | null;
     /** Which fight of the act comes next, from 0. */
     fightIndex: number;
     level: number;
@@ -26,27 +29,30 @@ export type CoastExpeditionRunView = {
     leader: string;
     members: Array<{ slug: string; displayName: string; hpPct: number }>;
     boons: CoastBoon[];
-    shrine: { offers: CoastBoon[]; revealed: boolean } | null;
+    shrine: { offers: CoastBoon[]; revealed: boolean; more?: number } | null;
     shop: Array<CoastShopItem & { left: number }>;
-    routes: Array<{ id: string; name: string; detail: string; pledge: string | null; fights: number }> | null;
-    nextFight: { name: string; situation: string; count: number } | null;
+    routes: Array<{ id: string; name: string; detail: string; pledge: string | null; fights: number; bypass?: boolean; spoils?: number }> | null;
+    nextFight: { key?: string; name: string; situation: string; count: number; visual?: string; extra?: number } | null;
     /** Specialty goods used on this run, by name. */
     prep: string[];
     /** With a Cartographer's Seal, at a checkpoint: the next act's fights. */
-    ahead: Array<{ name: string; situation: string; count: number }> | null;
+    ahead: Array<{ name: string; situation: string; count: number; extra?: number }> | null;
     /** Contraband freight once loaded. `seizeOneIn` is the real chance the Watch seizes it. */
     freight: { by: string; cost: number; payout: number; seizeOneIn: number; way: "direct" | "detour" | null; result: "delivered" | "seized" | "lost" | null; paid: number | null } | null;
     /** Freight that can still be loaded on this run (Black Veil faction action). */
     freightOffer: { cost: number; payout: number; seizeOneIn: number } | null;
     fightId: string | null;
     beaten: number;
+    endedAt?: number;
+    cleared?: boolean;
+    routeName?: string;
     paid: { tideCoins: number; standing: number; faction: string | null } | null;
 };
 
 export type CoastExpeditionState = {
     runsLeft: number;
     runsPerDay: number;
-    expeditions: Array<{ id: string; name: string; sector: number; region: number; keeper: string; trial: boolean }>;
+    expeditions: CoastRunBriefing[];
     infamy: CoastInfamyOption[];
     run: CoastExpeditionRunView | null;
 };

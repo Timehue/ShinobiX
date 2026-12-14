@@ -25,6 +25,9 @@ import {
     hollowGateShowdownSidecarKey,
     writeHollowGatePetResult,
 } from '../hollow-gate/_pet-authority.js';
+import { questRift, riftFoe, type RiftId } from '../../shared/rift-guardians.js';
+import { deepFoe, type DeepRegion } from '../../shared/deep-shrine.js';
+import { prisonName } from '../../shared/drowned-prison.js';
 import { buildServerHollowHound } from './battle-start.js';
 import { admitShowdown, type AdmittedShowdown } from './_showdown-admission.js';
 import { showdownBusyIssue } from './_showdown-readiness.js';
@@ -108,10 +111,16 @@ export function __setHollowGateFieldSizeRollForTest(roll: ShowdownFieldSizeRoll 
 export function buildHollowGateHoundPack(
     binding: Pick<HollowGateCombatBinding, 'runId' | 'floor' | 'kind'>,
     fielded: readonly Pet[],
+    prison = false,
+    region?: DeepRegion,
+    rift?: RiftId,
 ): { pets: Pet[]; teamName: string } {
     const kind = binding.kind as HollowGateHoundKind;
-    const leadName = hollowGateHoundName(binding.floor, kind);
-    const packmateName = kind === 'boss' ? hollowGateHoundName(binding.floor, 'beast') : leadName;
+    const nameFor = rift ? (_floor: number, role: HollowGateHoundKind) => riftFoe(rift, role).name
+        : region ? (_floor: number, role: HollowGateHoundKind) => deepFoe(region, role).name
+        : prison ? prisonName : hollowGateHoundName;
+    const leadName = nameFor(binding.floor, kind);
+    const packmateName = kind === 'boss' ? nameFor(binding.floor, 'beast') : leadName;
     const pack = fielded.length > 1;
     const idBase = 1_700_000_000_000 + parseInt(createHash('sha256').update(binding.runId).digest('hex').slice(0, 8), 16);
     const pets = fielded.map((pet, index) => {
@@ -120,7 +129,7 @@ export function buildHollowGateHoundPack(
                 : `${leadName} ${PACK_MARKS[index]}`;
         return { ...buildServerHollowHound(pet, binding.floor, hollowHoundEncounterId(idBase + index), kind), name } as Pet;
     });
-    return { pets, teamName: pack ? `${leadName} Pack` : leadName };
+    return { pets, teamName: region || rift ? leadName : prison && pack ? 'Escaped Spirits' : pack ? `${leadName} Pack` : leadName };
 }
 
 function parseRef(value: unknown): { runId: string; token: string } | null {
@@ -187,9 +196,11 @@ export async function startHollowGatePetShowdown(playerName: string, rawRef: unk
             if (!lead) return { ok: false as const, status: 409, error: 'Your active pet cannot enter the seal right now.' };
 
             const { format, chosen } = rollShowdownTeam(ready, { lead, roll: rollOverride });
-            const hounds = buildHollowGateHoundPack(parent, chosen);
+            const watch = run?.wanderers?.[String(parent.floor)]?.[0];
+            const hounds = buildHollowGateHoundPack(parent, chosen, !run?.variantId && watch?.pursuit === 'tide',
+                run?.variantId ? undefined : watch?.device?.region, questRift(run?.variantId));
             if (!chosen.length || hounds.pets.length !== chosen.length) {
-                return { ok: false as const, status: 500, error: 'The Hounds could not assemble.' };
+                return { ok: false as const, status: 500, error: 'The opposing team could not assemble.' };
             }
             const session = createShowdownSession({
                 // Live fight: role partner bonds apply (SHOWDOWN_PARTNER_BONDS).

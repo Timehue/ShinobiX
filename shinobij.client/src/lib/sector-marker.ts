@@ -1,7 +1,7 @@
 import type { Biome } from '../types/core';
 
 export const SECTOR_AURA: Record<Biome, string> = {
-    snow: "#cfe8ff", volcano: "#ff8a3d", shadow: "#c9a2ff", forest: "#9bf0a6", central: "#ffe9a6",
+    snow: "#cfe8ff", volcano: "transparent", shadow: "#c9a2ff", forest: "#9bf0a6", central: "transparent",
 };
 
 /** The cell centre includes the board's actual padding and gap. */

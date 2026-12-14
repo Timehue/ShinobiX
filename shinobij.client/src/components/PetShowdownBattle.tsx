@@ -62,6 +62,9 @@ import type { PetCardPresence } from "../lib/pet-summon-presentation";
 import { useBattleFrameloop } from "../lib/use-battle-frameloop";
 import { supportsPetWebGl2 } from "../lib/pet-webgl-capability";
 import { PetGraphicsQualityControl } from "./PetGraphicsQualityControl";
+import { prisonDuelArt } from "../../../shared/drowned-prison";
+import { deepDuelArt } from "../../../shared/deep-shrine";
+import { riftDuelArt } from "../../../shared/rift-guardians";
 import { petCombatModel, showdownFighterIdentity, type PetCombatModelConfig } from "../lib/pet-3d-models";
 import { petDuelModelCalibration } from "../lib/pet-duel-model-presentation";
 import { petHeroMoveStyle, type PetHeroMoveStyle } from "../lib/pet-hero-moves";
@@ -2646,11 +2649,12 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         });
         stateView.enemy.forEach((view, i) => {
             const petLike = showdownFighterIdentity(view);
+            const spirit = prisonDuelArt(view.id, view.name) ?? deepDuelArt(view.id, view.name) ?? riftDuelArt(view.id, view.name);
             map.set(view.id, {
                 view, side: "enemy", basePos: enemyPos[i],
-                model: petCombatModel(petLike),
-                cardImage: petScenicPortraitImage(petLike, sharedImages),
-                art: petBattlefieldArt(petLike, view.id, sharedImages),
+                model: spirit ? null : petCombatModel(petLike),
+                cardImage: spirit ?? petScenicPortraitImage(petLike, sharedImages),
+                art: spirit ? { sprite: spirit, fallback: spirit } : petBattlefieldArt(petLike, view.id, sharedImages),
                 collarId: petLike.loadout?.collar, surface: petModelVariantSurface(petLike),
             });
         });

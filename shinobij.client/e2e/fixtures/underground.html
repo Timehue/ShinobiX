@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Underground workshop</title>
+<style>
+* {box-sizing:border-box}
+body{margin:0;background:#0e0d0d;color:#f4efe4;font:16px/1.4 "Source Sans 3",sans-serif}
+main{display:grid;gap:24px;align-items:start;max-width:1312px;margin:auto;padding:24px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+h1{font:32px Marcellus,serif;margin:0 0 12px}
+input,select,button{border:1px solid #856f46;background:#211e1b;padding:9px;color:inherit;font:inherit;max-width:100%}
+label{display:inline-block;margin:0 8px 8px 0}button{cursor:pointer}
+.board{display:grid;margin:12px 0;gap:1px;background:#131211;grid-auto-rows:auto}
+.board button{width:100%;min-width:0;aspect-ratio:1;border:0;padding:0;line-height:1;font-size:clamp(8px,1.3vw,14px)}
+.board button[data-open=true]{background:#755c36}
+.board button[data-mark=true]{background:#b8975a;color:black}
+.board button:focus-visible,.board button:hover{outline:2px solid #fff;z-index:1}
+output{display:block;color:#e5be7a;margin:8px 0}
+.light-study{max-width:1272px}
+.light-study section{overflow:hidden}
+.light-study h2{font:20px Georgia,serif;color:#e6c891;margin:0 0 8px}
+@media(max-width:870px){main{grid-template-columns:minmax(0,1fr);padding:12px}}
+</style></head><body><div id="root"></div><script type="module" src="./underground.tsx"></script></body></html>

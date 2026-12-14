@@ -11,13 +11,17 @@
  * themed by CATACOMBS_ART_THEME (lib/catacombs-floor.ts).
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-// The walking avatar's rules. The world map loads them too, but a reload mid-run opens this screen without it.
-import "../../styles/index/29-clan-exchange-storefront.css";
 import "./catacombs.css";
 import { UndergroundSectorTerrain } from "../../components/UndergroundSectorTerrain";
+import { UndergroundAtmosphere } from "../../components/UndergroundAtmosphere";
 import { HollowGateAvatar } from "../hollowGate/HollowGateAvatar";
 import { useHollowGateWalk } from "../hollowGate/use-hollow-gate-walk";
-import { undergroundCamera, undergroundRenderWindow, undergroundRooms, undergroundTileSize } from "../../lib/underground-sector-camera";
+import { ExpeditionActor } from '../../components/underground/ExpeditionActor';
+import { attention, facesRight } from '../../components/underground/actor-motion';
+import { arrangeParty } from '../../components/underground/party-formation';
+import { lowerCaption, placeNames, sceneBoard, sceneCell, project } from '../../components/underground/projection';
+import { useExpeditionCamera } from '../../components/underground/use-expedition-camera';
+import { undergroundRooms } from "../../lib/underground-sector-camera";
 import { cryptPassageArt, cryptRoomArt } from "../../lib/hollow-gate-presentation";
 import { CATACOMBS_ART_THEME, catacombsFloorRun, catacombsKnown, catacombsSight } from "../../lib/catacombs-floor";
 import { catacombsAtEntrance, catacombsMarkVisited } from "../../../../shared/catacombs";
@@ -36,8 +40,11 @@ import { usePlayerGaits, useWorldModelArtBase } from "../../lib/sector-obstacles
 import type { Character, HollowGateShrineRun } from "../../types/character";
 import type { TileCard } from "../../data/tile-cards";
 import { CATACOMBS_MOB_LOOKS } from "../../../../shared/catacombs-mobs";
+import { catacombsBriefing } from "../../../../shared/catacombs-tactics";
 import { CatacombsMobs } from "./CatacombsMobs";
 import { CatacombsHeal } from "./CatacombsHeal";
+import { StairInscriptions } from "./StairInscriptions";
+import { useStairInscriptions } from "./use-stair-inscriptions";
 import { CacheRewardReveal } from "../../components/CacheRewardReveal";
 import { noteCatacombsRun } from "../../lib/catacombs-return";
 
@@ -118,6 +125,7 @@ export function CatacombsScreen({ character, sharedImages, creatorCards, onVersi
                     onLeave={() => act(async () => { await leaveCatacombsRun(me, run.id); setRun(null); setNote("You left the Catacombs."); await refresh(); })} />
                 : ended ? (
                     <section className="card catacombs-lobby" data-testid="catacombs-ended" aria-label="Run summary">
+                        <img className="catacombs-art" src="/underground/briefing-catacombs-v1.webp" alt="" width={840} height={414} />
                         <h2>{ended.cleared ? "Every boss is dead" : "The run is over"}</h2>
                         <ul className="catacombs-members">
                             {ended.members.map((member) => (
@@ -299,6 +307,22 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
         return () => window.clearInterval(timer);
     }, [reload]);
 
+    const [signal, setSignal] = useState<{ slug: string; kind: string; floor: number; x: number; y: number } | null>(null);
+    const [cooling, setCooling] = useState(false);
+    useEffect(() => {
+        if (!signal) return;
+        const timer = window.setTimeout(() => setSignal(null), 12000);
+        return () => window.clearTimeout(timer);
+    }, [signal]);
+    useEffect(() => {
+        if (!cooling) return;
+        const timer = window.setTimeout(() => setCooling(false), 3000);
+        return () => window.clearTimeout(timer);
+    }, [cooling]);
+    function callParty(kind: string) {
+        if (emitRealtime('catacombs:signal', { runId: run.id, kind })) setCooling(true);
+        else setNote('Party signals need a live connection.');
+    }
     // ── The party room: teammates' steps, and hints to read the run again.
     useEffect(() => {
         const join = () => { void requestRealtime("catacombs:subscribe", { runId: run.id })?.catch(quiet); };
@@ -310,6 +334,11 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
             if (!step || step.runId !== run.id || typeof step.slug !== "string" || step.slug === mySlug) return;
             const { slug, floor, x, y } = step;
             if (!Number.isInteger(floor) || !Number.isInteger(x) || !Number.isInteger(y)) return;
+            if (event === 'catacombs:signal') {
+                const { kind } = data as { kind: string };
+                if (['help', 'regroup', 'danger'].includes(kind)) setSignal({ slug, kind, floor: floor!, x: x!, y: y! });
+                return;
+            }
             setRun((current) => current && current.id === run.id ? {
                 ...current,
                 members: current.members.map((member) => member.slug === slug ? { ...member, floor: floor!, x: x!, y: y! } : member),
@@ -322,6 +351,10 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     const floorRun = useMemo(() => catacombsFloorRun(run.seed, position.floor, run.floorDepth), [run.seed, position.floor, run.floorDepth]);
     const walkable = useMemo(() => floorRun.tiles.map((tile) => tile.kind === "wall" || tile.terrain === "wall" ? "0" : "1").join(""), [floorRun.tiles]);
     const { width, height } = floorRun;
+    const stairNumbers = useMemo(() => {
+        let up = 0, down = 0;
+        return floorRun.tiles.map(t => t.kind === 'descend' ? ++down : t.kind === 'exit' ? ++up : 0);
+    }, [floorRun]);
     const size = width * height;
     // Tiles this browser has stepped on since the last read of the run (the server's mask catches up on the poll).
     const [walked, setWalked] = useState<{ floor: number; mask: string }>({ floor: position.floor, mask: "" });
@@ -333,6 +366,10 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
         return lit;
     }, [floorRun, position.x, position.y, matesHere]);
     const serverMask = run.visited[String(position.floor)];
+    const bosses = useMemo(() => Object.entries(run.bosses ?? {}).filter(([, entry]) =>
+        entry.floor === position.floor && !entry.defeated), [run.bosses, position.floor]);
+    const book = useStairInscriptions(run.seed, floorRun, serverMask, walkable, position.y * width + position.x, bosses.map(([, b]) => b));
+    const record = book.record;
     const known = useMemo(() => {
         let mask = catacombsMarkVisited(serverMask, size, position.y * width + position.x);
         if (walked.floor === position.floor && walked.mask.length === size) {
@@ -363,6 +400,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
             const found = reply.healed ? "The Keeper restores you to full health." : "";
             if (found) foundUntil.current = Date.now() + 5000;
             if (found || Date.now() > foundUntil.current) setNote(found);
+            if (reply.position) record(reply.position);
             if (apply && reply.position) setPosition(reply.position);
             if (reply.mobId || reply.mobs || reply.chest || reply.healed) void reload().catch(quiet);
         }).catch((error) => {
@@ -372,7 +410,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
             if (refused?.code === "run-ended" || refused?.code === "left-run") void reload().catch(quiet);
             else if (refused?.code !== "stale-origin") setNote(refused?.message ?? "That step did not reach the server.");
         });
-    }, [me, run.id, reload, setNote]);
+    }, [me, run.id, reload, setNote, record, setOpened, setPosition]);
     const moveStep = useCallback((dx: number, dy: number) => {
         const from = positionRef.current;
         const x = from.x + dx, y = from.y + dy;
@@ -386,7 +424,6 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     }, [walkable, width, height, size, send]);
     // ── The floor's bosses (two, so a party can split up): the call, the fight, and the knockout. Times are read against the server's clock.
     const serverNow = run.endsAt - left;
-    const bosses = Object.entries(run.bosses ?? {}).filter(([, entry]) => entry.floor === position.floor && !entry.defeated);
     // The boss this member is dealing with: the one whose call they joined, else one a teammate is calling, else the one underfoot.
     const mine = bosses.find(([, entry]) => entry.call?.joined.includes(mySlug))
         ?? bosses.find(([, entry]) => entry.call && !entry.call.fightRunId && entry.call.closesAt > serverNow)
@@ -397,6 +434,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     const callLeft = call && !call.fightRunId ? call.closesAt - serverNow : 0;
     const joined = !!call?.joined.includes(mySlug);
     const onBoss = !!boss && position.y * width + position.x === boss.tile;
+    const briefing = boss && !boss.defeated && (onBoss || call) ? catacombsBriefing(boss.bossId) : undefined;
     const knockedOutUntil = run.you?.knockedOutUntil ?? null;
     const knockLeft = (knockedOutUntil ?? 0) - serverNow;
     const fightId = run.you?.fightRunId ?? null;
@@ -511,11 +549,26 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
         return () => observer.disconnect();
     }, []);
     const rooms = useMemo(() => undergroundRooms(floorRun.tiles, width), [floorRun.tiles, width]);
-    const tilePx = undergroundTileSize(view, rooms, "chamber");
-    const camera = undergroundCamera({ view, width, height, tileSize: tilePx, playerX: position.x, playerY: position.y,
-        room: roomHere == null ? undefined : rooms.get(roomHere) });
-    const terrainWindow = useMemo(() => undergroundRenderWindow({ view, width, height, tileSize: tilePx, camera: { x: camera.x, y: camera.y } }),
-        [view, width, height, tilePx, camera.x, camera.y]);
+    const scene = position.floor <= 2 ? 'gallery' : position.floor <= 4 ? 'charnel' : 'deep';
+    const nearestBoss = bosses.find(([, entry]) => visible.has(entry.tile))?.[1].tile ?? -1;
+    const { camera, zoom } = useExpeditionCamera(view, { tiles: floorRun.tiles, width, rooms, known },
+        position.x, position.y, undefined, false, nearestBoss);
+    const tilePx = camera.tile;
+    const captions = useMemo(() => {
+        const here = position.y * width + position.x;
+        const members = arrangeParty(matesHere.map(mate => ({ mate, name: mate.displayName, partyKey: mate.slug,
+            tile: mate.y * width + mate.x, subtitle: 'Party' })), here, width, nearestBoss);
+        const below = nearestBoss >= 0 && lowerCaption(nearestBoss, here, width, members);
+        const reserved = [{ x: camera.w - 32, y: 32, halfWidth: 31, halfHeight: 31 }];
+        const sites = [];
+        for (const tile of visible) {
+            const kind = floorRun.tiles[tile]?.kind;
+            if (kind === 'exit' || kind === 'descend')
+                sites.push({ tile, name: 'Stairs down', subtitle: 'Inscription read', site: tile !== position.y * width + position.x });
+        }
+        const plates = placeNames(camera, width, here, nearestBoss, [...members, ...sites], below, reserved);
+        return { below, plates, members, reserved: [...reserved, ...Array.from(plates.values(), p => p.bounds)] };
+    }, [matesHere, width, position.y, position.x, camera, nearestBoss, visible, floorRun.tiles]);
     const roomArt = useMemo(() => cryptRoomArt(CATACOMBS_ART_THEME, position.floor, false, floorRun.roomPrefabs),
         [position.floor, floorRun.roomPrefabs]);
     const passageArt = cryptPassageArt(CATACOMBS_ART_THEME, position.floor);
@@ -556,7 +609,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
             style={{ ["--hg-step-duration" as string]: "200ms", ["--hg-floor-accent-soft" as string]: "transparent" }}>
             <header className="catacombs-hud">
                 <div className="catacombs-hud-main">
-                    <b>The Catacombs</b>
+                    <b>The Catacombs · {position.floor < 3 ? 'Upper Galleries' : position.floor < 5 ? 'Charnel Halls' : 'Deep Vault'}</b>
                     <span data-testid="catacombs-floor">Floor {position.floor} of {run.floorDepth}</span>
                     <span className={left < 5 * 60_000 ? "catacombs-timer is-low" : "catacombs-timer"} role="timer" aria-label="Time left" data-testid="catacombs-timer">{clock(left)}</span>
                     {runHealth != null && <span data-testid="catacombs-hp">Health {runHealth.toLocaleString()} / {character.maxHp.toLocaleString()}</span>}
@@ -570,7 +623,10 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                     ))}
                 </ul>
                 <div className="catacombs-actions">
-                    {stairs && <button data-testid="catacombs-stairs" onClick={takeStairs}>{stairs === "down" ? "Go down" : "Go up"}</button>}
+                    {stairs && <button data-testid="catacombs-stairs" onClick={takeStairs}>{stairs === "down" ? "Go down" : "Go up"} · {stairNumbers[position.y * width + position.x]}</button>}
+                    <details><summary>Signal party</summary>
+                        {['Regroup', 'Danger', 'Help'].map(label => <button key={label} disabled={cooling} onClick={() => callParty(label.toLowerCase())}>{label}</button>)}
+                    </details>
                     {mobId ? <button data-testid="catacombs-mob-fight" onClick={mobTry}>Fight {mobName}</button>
                         : joinable ? <button onClick={() => { stopWalk(); void mobAct("join", joinable.id).catch(oops); }}>Join the fight</button>
                         : fightId ? <button onClick={() => setDismissed("")}>Resume the fight</button>
@@ -589,19 +645,31 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                         : <button className="secondary" onClick={() => { stopWalk(); setConfirmLeave(true); }}>Leave</button>}
                 </div>
             </header>
+            {signal && <p className="catacombs-note" role="status">{run.members.find(m => m.slug === signal.slug)?.displayName ?? 'Teammate'} · {signal.kind} · Floor {signal.floor}
+                {position.floor === signal.floor ? ` · ${signal.y === position.y && signal.x === position.x ? 'Here' :
+                    [signal.y !== position.y && Math.abs(signal.y - position.y) + (signal.y < position.y ? ' north' : ' south'),
+                        signal.x !== position.x && Math.abs(signal.x - position.x) + (signal.x < position.x ? ' west' : ' east')].filter(Boolean).join(', ')}`
+                    : ` · Take the stairs ${signal.floor > position.floor ? 'down' : 'up'}`}</p>}
             {confirmLeave && <p className="catacombs-note" role="status">If you leave now you are paid nothing for this run, and it still counts as one of today's runs.</p>}
+            <StairInscriptions key={position.floor} book={book} />
+            {briefing && !held && !confirmLeave && <aside className="catacombs-note" aria-label="Boss tactics">
+                <strong>{bossName} · {briefing.signature.name}</strong>
+                <div>Round {briefing.signature.firstRound}, then every {briefing.signature.everyRounds} rounds. {briefing.warning}</div>
+            </aside>}
             {note && !confirmLeave && <p className="catacombs-note" role="status">{note}</p>}
             {knockLeft > 0 ? <p className="catacombs-note" role="status" data-testid="catacombs-knockout">You are knocked out. You wake in {clock(knockLeft)}.</p>
                 : mobId ? <p className="catacombs-note" role="status" data-testid="catacombs-mob-caught">{mobName} has caught you. You cannot walk on until the fight is over.</p>
                 : callOpen && !joined && <p className="catacombs-note" role="status">
                     {run.members.find((member) => member.slug === call.by)?.displayName ?? "A teammate"} is calling the party to fight {bossName}.</p>}
-            <div className="hg-viewport" ref={viewportRef} style={{ ["--hg-bh" as string]: `${height * tilePx}px` }} aria-label={`Catacombs floor ${position.floor} map`}>
-                <div key={position.floor} className="hg-board" data-gamepad-mode="sector" role="grid" aria-label={`Floor ${position.floor} grid`}
+            <div className="hg-viewport" ref={viewportRef} data-scene={scene} style={{ ["--hg-bh" as string]: `${height * tilePx}px` }} aria-label={`Catacombs floor ${position.floor} map`}>
+                {zoom}
+                <div key={position.floor} className="hg-board" data-angled="" data-tile-size={tilePx} data-gamepad-mode="sector" role="grid" aria-label={`Floor ${position.floor} grid`}
                     aria-rowcount={height} aria-colcount={width}
-                    style={{ width: width * tilePx, height: height * tilePx, gridTemplateColumns: `repeat(${width}, ${tilePx}px)`, gridAutoRows: `${tilePx}px`,
-                        transform: `translate3d(${Math.round(camera.x)}px, ${Math.round(camera.y)}px, 0)`, ["--hg-tile" as string]: `${tilePx}px` }}>
-                    <UndergroundSectorTerrain tiles={floorRun.tiles} width={width} height={height} known={known} visible={visible} mode="cave"
-                        roomArt={roomArt} passageArt={passageArt} renderWindow={terrainWindow} />
+                    style={sceneBoard(camera, width, height)}>
+                    <UndergroundSectorTerrain tiles={floorRun.tiles} width={width} rooms={rooms} floor={position.floor} camera={camera}
+                        known={known} visible={visible} theme={scene} roomArt={roomArt} passageArt={passageArt} />
+                    <UndergroundAtmosphere tiles={floorRun.tiles} visible={visible} width={width} tilePx={tilePx}
+                        player={position.y * width + position.x} theme="Catacombs" />
                     {floorRun.tiles.map((tile, index) => {
                         if (!known.has(index)) return null;
                         const x = index % width, y = Math.floor(index / width);
@@ -611,37 +679,53 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                         const bossHere = bosses.find(([, entry]) => entry.tile === index)?.[1];
                         // A chest the party has opened stays, open. A Keeper who has healed this member looks as he did (owner, 2026-12-05).
                         const spent = tile.kind === "chest" && !!run.chests?.includes(`${position.floor}:${index}`);
+                        const stairPlate = captions.plates.get(index);
+                        const inscription = book.clues?.find(clue => clue.tile === index);
+                        const rubbing = inscription ? (inscription.read ? 'Inscription read' : 'Inscription') : '';
                         const stair = bossHere ? bossHere.name
                             : tile.kind === "chest" ? (spent ? "Opened chest" : "Chest") : tile.kind === "npc" ? "Shrine Keeper"
-                            : tile.kind === "descend" ? "Stairs down" : tile.kind === "exit" ? (position.floor > 1 ? "Stairs up" : "The way in") : "";
-                        const shape = wall ? (isWall(x, y + 1) ? "hg-wall-top" : "hg-wall-face")
-                            : tile.terrain === "door" ? "hg-door" : tile.terrain === "corridor_floor" ? "hg-floor-corridor" : "hg-floor-room";
+                            : tile.kind === "descend" ? `Stairs down · ${stairNumbers[index]}` : tile.kind === "exit" ? (position.floor > 1 ? `Stairs up · ${stairNumbers[index]}` : "The way in") : "";
                         return (
                             <div key={index} role="gridcell" aria-rowindex={y + 1} aria-colindex={x + 1} aria-current={self ? "location" : undefined}
-                                aria-label={`${self ? `${me}, current location` : wall ? "Wall" : stair || "Floor"}, row ${y + 1}, column ${x + 1}`}
+                                aria-label={`${self ? `${me}, current location` : wall ? "Wall" : stair || "Floor"}${rubbing ? ", " + rubbing : ""}, row ${y + 1}, column ${x + 1}`}
                                 tabIndex={clickable ? 0 : -1}
-                                className={`hg-cell ${shape} ${visible.has(index) ? "hg-lit" : "hg-dim"}${clickable ? " hg-clickable" : ""}${walkTarget === index ? " hg-dest" : ""}`}
-                                style={{ gridColumn: x + 1, gridRow: y + 1 }}
+                                className={`hg-cell ${visible.has(index) ? "hg-lit" : "hg-dim"}${clickable ? " hg-clickable" : ""}${walkTarget === index ? " hg-dest" : ""}`}
+                                data-caption-below={stairPlate?.below || (bossHere && (index === nearestBoss ? captions.below : lowerCaption(index, position.y * width + position.x, width))) || undefined}
+                                style={sceneCell(x, y)}
                                 onClick={clickable ? () => walkTo(index) : undefined}
                                 onKeyDown={clickable ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); walkTo(index); } } : undefined}>
-                                {stair && tile.kind !== "chest" && tile.kind !== "npc" && <span className="hg-cave-waypoint" aria-hidden="true">{stair}</span>}
-                                {bossHere && <img className="hg-painted-prop catacombs-boss" src={bossArt(bossHere.bossId)} alt="" draggable={false} />}
-                                {(tile.kind === "descend" || tile.kind === "exit") && <img className="hg-painted-prop" src={`/underground/catacombs-prop-${tile.kind}-v1.webp`} alt="" draggable={false} />}
+                                {book.trace.has(index) && visible.has(index) && !stair && <i className="catacombs-trace" data-turn={book.leg?.direction} aria-hidden="true" />}
+                                {stair && clickable && <span className="scene-hit" aria-hidden="true" />}
+                                {stair && tile.kind !== "chest" && tile.kind !== "npc" && <span className="hg-cave-waypoint"
+                                    data-stair={!!stairPlate || undefined} style={stairPlate ? { marginLeft: stairPlate.shift } : undefined} data-reading={inscription ? (inscription.read ? 'read' : 'marked') : undefined} aria-hidden="true">{stair}{rubbing && <b>{rubbing}</b>}</span>}
+                                {bossHere && <>
+                                    <img className="hg-painted-prop catacombs-boss" src={bossArt(bossHere.bossId)} alt="" draggable={false} />
+                                    <ExpeditionActor kind={'catacombs-' + bossHere.bossId} right={facesRight(index, position.y * width + position.x, width)} />
+                                </>}
+                                {tile.kind === 'npc' && <ExpeditionActor kind="catacombs-keeper" seed={String(index)} right={facesRight(index, position.y * width + position.x, width)} />}
+                                {(tile.kind === "descend" || tile.kind === "exit") && <img className="hg-painted-prop hg-waypoint-prop" src={`/underground/catacombs-prop-${tile.kind}-v1.webp`} alt="" draggable={false} />}
                                 {(tile.kind === "chest" || tile.kind === "npc") && <img className={tile.kind === "chest" ? "hg-painted-prop catacombs-prop is-chest" : "hg-painted-prop catacombs-prop"} data-testid={`catacombs-${tile.kind}`}
                                     src={`/underground/catacombs-prop-${tile.kind === "npc" ? "keeper" : spent ? "chest-open" : "chest"}-v1.webp`} alt="" draggable={false} />}
                             </div>
                         );
                     })}
-                    {matesHere.map((mate) => (
-                        <HollowGateAvatar key={mate.slug} tileX={mate.x} tileY={mate.y} tilePx={tilePx} name={mate.displayName} label="Party"
-                            artBase={playerGaits ? modelArtBase : null} modelKind={starterModel("", mate.starterWorldModel)}
-                            equipped={isPlayerModel(mate.playerModel) ? mate.playerModel : undefined} sprintStyle={sprintStyle} />
-                    ))}
-                    <CatacombsMobs run={run} floor={position.floor} width={width} walkable={walkable} tilePx={tilePx} at={position.y * width + position.x} visible={visible}
-                        artBase={modelArtBase} free={!held && !joined && !atEntrance} onMeet={meetMob} />
-                    <HollowGateAvatar tileX={position.x} tileY={position.y} tilePx={tilePx} name={me} self
-                        artBase={playerGaits ? modelArtBase : null} modelKind={starterModel(character.avatarImage || "", character.starterWorldModel)}
-                        equipped={isPlayerModel(character.playerModel) ? character.playerModel : undefined} sprintStyle={sprintStyle} />
+                    <CatacombsMobs members={captions.members} reserved={captions.reserved}
+                        run={run} floor={position.floor} width={width} walkable={walkable} camera={camera}
+                        at={position.y * width + position.x} visible={visible} boss={nearestBoss} artBase={modelArtBase}
+                        free={!held && !joined && !atEntrance} onMeet={meetMob}>
+                        {watching => <>
+                            {captions.members.map(({ mate, flank, tile, name, partyKey, subtitle }) =>
+                                <HollowGateAvatar project={project} key={partyKey} tileX={mate.x} tileY={mate.y} tilePx={tilePx}
+                                    facing={attention(tile, watching, width)} name={name} label={subtitle} flank={flank}
+                                    nameplate={captions.plates.get(partyKey)} labelSide={flank ?? 'center'}
+                                    artBase={playerGaits ? modelArtBase : null} modelKind={starterModel("", mate.starterWorldModel)}
+                                    equipped={isPlayerModel(mate.playerModel) ? mate.playerModel : undefined} sprintStyle={sprintStyle} />)}
+                            <HollowGateAvatar project={project} tileX={position.x} tileY={position.y} tilePx={tilePx} name={me} self
+                                facing={attention(position.y * width + position.x, watching, width)}
+                                artBase={playerGaits ? modelArtBase : null} modelKind={starterModel(character.avatarImage || "", character.starterWorldModel)}
+                                equipped={isPlayerModel(character.playerModel) ? character.playerModel : undefined} sprintStyle={sprintStyle} />
+                        </>}
+                    </CatacombsMobs>
                 </div>
             </div>
         </section>

@@ -26,6 +26,7 @@ import { requireEnemyTemplate, type EnemyJutsu, type EnemyTemplate } from '../to
 import type { TowerSession } from '../towers/_tower-session.js';
 import type { CatacombsSignature } from '../towers/_catacombs-signature.js';
 import { CATACOMBS_BOSSES_PER_FLOOR } from '../../shared/catacombs-boss.js';
+import { catacombsTactics } from '../../shared/catacombs-tactics.js';
 import { COMBAT_MAX_ROUNDS as MAX_ROUNDS } from '../../shared/combat-limits.js';
 
 /** Reserved ids, beside the Clan Boss (9001+) and the world boss (9800). Never in the public catalog. */
@@ -89,7 +90,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Guards that shield it',
         mechanics: { phases: [60, 30], mechanic: 'bulwark', targetMode: 'squishiest', strike: { kind: 'slam', pct: 10, radius: 1, everyRounds: 3 } },
         guard: { aiId: 'grunt-blocker', count: { 1: 1, 2: 2, 3: 3 } },
-        signature: { kind: 'muster', name: 'Muster the Dead', everyRounds: 4, firstRound: 4 },
+        signature: catacombsTactics['ossuary-warden'].signature,
         signatureWarning: 'Muster the Dead: every fourth round one fallen guard rises again. Kill the Warden before they do, or strike the guards down last.',
         situation: 'The Warden keeps the upper galleries. It takes half damage while any of its bone guards still stands.',
         warning: 'Its slam throws everyone near it back. Step out of the marked ground before the round ends.',
@@ -104,7 +105,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Pins one fighter in place',
         mechanics: { phases: [50], mechanic: 'enrage', strike: { kind: 'slam', pct: 8, radius: 1, everyRounds: 4 } },
         guard: { aiId: 'grunt-brute', count: { 1: 1, 2: 1, 3: 2 } },
-        signature: { kind: 'entomb', name: 'Entomb', everyRounds: 4, firstRound: 3 },
+        signature: catacombsTactics['gravedigger'].signature,
         signatureWarning: 'Entomb: it reaches for the fighter nearest to it. If they are still within two tiles at the round\'s end, they are stunned for a round.',
         situation: 'The Gravedigger still works the upper galleries, and it buries whoever comes close.',
         warning: 'It hits harder once it has lost half its health.',
@@ -119,7 +120,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Chains fighters together',
         mechanics: { phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-acolyte', summonCount: 1, targetMode: 'support', strike: { kind: 'volley', pct: 8, radius: 1, everyRounds: 3 } },
         guard: { aiId: 'grunt-acolyte', count: { 1: 1, 2: 1, 3: 2 } },
-        signature: { kind: 'shackle', name: 'Grave Chain', everyRounds: 3, firstRound: 2 },
+        signature: catacombsTactics['shackled-abbot'].signature,
         signatureWarning: 'Grave Chain: it chains two of you together, or a lone fighter to the spot. End the round close to each other (or near where you stood) or the chain bites.',
         situation: 'The Abbot was chained to his gallery, and he shares the chain with visitors.',
         warning: 'He goes first for whoever heals or shields, and calls an acolyte each time he loses a third of his health.',
@@ -135,7 +136,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Punishes fighting from far away',
         mechanics: { phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-bandit', summonCount: 2, targetMode: 'support', strike: { kind: 'nova', pct: 10, radius: 1, everyRounds: 3 } },
         guard: { aiId: 'grunt-acolyte', count: { 1: 1, 2: 2, 3: 2 } },
-        signature: { kind: 'snuff', name: 'Snuff the Lamps', everyRounds: 3, firstRound: 2 },
+        signature: catacombsTactics['lamp-eater'].signature,
         signatureWarning: 'Snuff the Lamps: the light goes out, and the dark hurts anyone more than three tiles from it at the round\'s end.',
         situation: 'The Lamp Eater hunts the bone levels. It calls grave robbers to its side each time it loses a third of its health.',
         warning: 'It goes first for whoever heals or shields. The blast around it lands at the end of the round.',
@@ -150,7 +151,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Heals from fighters beside it',
         mechanics: { phases: [70, 40], mechanic: 'enrage', targetMode: 'lowest-hp', strike: { kind: 'nova', pct: 8, radius: 1, everyRounds: 4 } },
         guard: { aiId: 'grunt-bandit', count: { 1: 1, 2: 2, 3: 2 } },
-        signature: { kind: 'leech', name: 'Ash Palm', everyRounds: 3, firstRound: 3 },
+        signature: catacombsTactics['ash-palm-shinobi'].signature,
         signatureWarning: 'Ash Palm: at the round\'s end he drains every fighter within two tiles and heals from each. Step back out of his reach that round.',
         situation: 'A clan medic who never left the bone levels. He mends himself from the living who stand beside him.',
         warning: 'He finishes the wounded first and hits harder as his health falls.',
@@ -165,7 +166,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Breaks shields',
         mechanics: { phases: [60, 30], mechanic: 'bulwark', targetMode: 'support', strike: { kind: 'volley', pct: 10, radius: 1, everyRounds: 3 } },
         guard: { aiId: 'grunt-archer', count: { 1: 1, 2: 2, 3: 3 } },
-        signature: { kind: 'sunder', name: 'Sunder the Wards', everyRounds: 3, firstRound: 3 },
+        signature: catacombsTactics['hollow-choir'].signature,
         signatureWarning: 'Sunder the Wards: at the round\'s end its note breaks every shield, and hurts whoever was holding one.',
         situation: 'Many voices in one body. The Choir takes half damage while any of its singers still stands.',
         warning: 'Its volley marks the ground under one of you every third round.',
@@ -181,7 +182,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Grows deadlier the longer it lives',
         mechanics: { phases: [75, 50, 25], mechanic: 'enrage', targetMode: 'lowest-hp', aegis: { shieldPct: 8 }, strike: { kind: 'volley', pct: 10, radius: 1, everyRounds: 3 } },
         guard: { aiId: 'grunt-brute', count: { 1: 1, 2: 2, 3: 3 } },
-        signature: { kind: 'toll', name: 'The Toll', everyRounds: 3, firstRound: 4 },
+        signature: catacombsTactics['first-interred'].signature,
         signatureWarning: 'The Toll: a bell rings every third round, and each ring hits the weakest of you harder than the last. Keep them healed and end it soon.',
         situation: 'The guardian of the oldest vault. It hits harder and raises a shield each time it loses a quarter of its health.',
         warning: 'It finishes the wounded first, and its volley marks the ground under one of you every third round.',
@@ -196,7 +197,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Marks one fighter for death',
         mechanics: { phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-blocker', summonCount: 2, targetMode: 'squishiest', aegis: { shieldPct: 6 }, strike: { kind: 'nova', pct: 12, radius: 1, everyRounds: 3 } },
         guard: { aiId: 'grunt-blocker', count: { 1: 1, 2: 2, 3: 2 } },
-        signature: { kind: 'death-mark', name: 'Death Mark', everyRounds: 3, firstRound: 2 },
+        signature: catacombsTactics['pale-regent'].signature,
         signatureWarning: 'Death Mark: it marks the healthiest of you, who takes more damage that round and is struck again if still beside it at the round\'s end.',
         situation: 'The Regent ruled the vault before it was a vault. It calls its guard and raises a shield each time it loses a third of its health.',
         warning: 'It goes for the most fragile fighter first.',
@@ -211,7 +212,7 @@ export const CATACOMBS_BOSSES: readonly CatacombsBoss[] = [
         specialty: 'Drags the farthest fighter to it',
         mechanics: { phases: [75, 50, 25], mechanic: 'enrage', targetMode: 'support', strike: { kind: 'slam', pct: 12, radius: 1, everyRounds: 3 } },
         guard: { aiId: 'grunt-archer', count: { 1: 1, 2: 2, 3: 3 } },
-        signature: { kind: 'exchange', name: 'Grave Exchange', everyRounds: 4, firstRound: 3 },
+        signature: catacombsTactics['doorless-king'].signature,
         signatureWarning: 'Grave Exchange: at the round\'s end it changes places with whoever stands farthest from it.',
         situation: 'The King was sealed in a room with no door. He changes places with those who keep their distance.',
         warning: 'He goes first for whoever heals or shields, and his slam throws everyone near him back.',
