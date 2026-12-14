@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { publishHollowGatePresence } from './_presence.js';
+import { prepareTrailSeat } from '../dungeon/_seal-relay.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { randomUUID } from 'node:crypto';
@@ -316,6 +317,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const freeEntry = Boolean(riftDef) || eventDef?.keyCost === 0;
             const afterKey = identity.admin || freeEntry ? character : consumeHollowGateKey(character);
             if (!afterKey) return { ok: false as const, status: 409, error: 'hollow-gate-key-required' };
+            const token = randomUUID().replace(/-/g, '');
+            const weeklyAffixId = hollowGateWeeklyAffix(weekIndex(Date.now())).id;
+            const seat = body.relayCode != null && !identity.admin && !requestedVariantId && !eventDef && !riftDef
+                ? await prepareTrailSeat(playerName, token, body.relayCode, { activity: 'hollow', depth: floorDepth, affix: weeklyAffixId })
+                : null;
+            if (body.relayCode != null && seat?.activity !== 'hollow') {
+                return { ok: false as const, status: 409, error: 'party-unavailable' };
+            }
             const attunement = character.hollowGateAttunement && typeof character.hollowGateAttunement === 'object'
                 ? character.hollowGateAttunement as Record<string, unknown>
                 : {};
@@ -354,7 +363,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const entry = {} as Partial<Record<HgCurrencyKey, number>>;
             for (const k of HG_CLAWBACK_KEYS) entry[k] = Math.max(0, Math.floor(Number(character[k]) || 0));
             const offers = rollAugmentOffers(3);
-            const token = randomUUID().replace(/-/g, '');
             const entryItems = Object.fromEntries(
                 HOLLOW_GATE_LEDGER_ITEM_IDS.map((itemId) => [itemId, itemStackCount(character.itemStacks, itemId)]),
             );
@@ -362,7 +370,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const startKeys = Math.max(0, Math.min(2, Math.floor(Number(attunement['seasoned-delver']) || 0)));
             const wardSteps = Math.max(0, Math.min(6, Math.floor(Number(attunement['reiki-reserves']) || 0) * 3));
             const runToken: HollowGateRunToken = {
-                playerName, mintedAt: Date.now(), floorDepth, currentFloor: 1, seed: randomUUID(),
+                ...(!identity.admin && !freeEntry && !eventDef && !riftDef ? { paidRelay: true } : {}),
+                playerName, mintedAt: Date.now(), floorDepth, currentFloor: 1, seed: seat?.seed ?? randomUUID(),
+                ...(seat?.activity === 'hollow' ? { patrolRoom: seat.code } : {}),
                 // 31 x 21: the crypt board of painted prefab rooms (2026-11-04).
                 floorWidth: eventDef?.width ?? 31,
                 floorHeight: eventDef?.height ?? 21,
@@ -386,7 +396,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // scale. An admin-started run seals the target player's level.
                 entryLevel: hollowGateEntryLevel(character.level),
                 // Every run, standard, event or Rift (owner ruling 2026-12-04).
-                weeklyAffixId: hollowGateWeeklyAffix(weekIndex(Date.now())).id,
+                weeklyAffixId,
                 ...(riftDef ? {
                     variantId: riftDef.id,
                     variantLabel: `${riftDef.bossName} Rift`,
@@ -444,6 +454,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     },
                 },
                 ...(boundRiftSeal ? { recordPatch: { activeRiftQuestSeal: boundRiftSeal } } : {}),
+                atomicProof: seat?.atomicProof,
                 value: { token },
             };
         }).catch(async (error: unknown) => {
@@ -498,6 +509,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             _saveVersion: mutation._saveVersion,
         });
     } catch (err) {
+        if (req.body?.relayCode && err instanceof Error && err.message === 'player-save-version-conflict') {
+            return res.status(409).json({ error: 'start-conflict' });
+        }
         console.error('[hollow-gate/start]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });
     }

@@ -339,6 +339,7 @@ async function runGarrison(me: string, admin: boolean, sectorWarId: string, acti
     // never trusted from the client, and never from a stale read: a defender
     // who fought two minutes ago has already re-locked this.
     if (!contestGarrisonReady(contest, now)) {
+        if (contest.infiltration && contest.infiltration.until <= now) return { status: 409, body: { error: 'Complete the stronghold infiltration orders to draw out the Anbu.' } };
         // Two different reasons, two different messages -- "a defender is
         // actually here" and "you just fought the garrison" are not the same
         // news, and telling a player the wrong one is worse than saying nothing.

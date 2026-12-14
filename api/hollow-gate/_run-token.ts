@@ -182,6 +182,11 @@ export interface HollowGateRunToken {
     wardSteps?: number;
     /** Accepted steps of relief from roaming hunter contact after a mob victory. */
     hunterBreatherSteps?: number;
+    paidRelay?: boolean;
+    patrolRoom?: string;
+    relayUsed?: boolean;
+    relaySteps?: number;
+    partyPath?: import('../../shared/expedition-path.js').ExpeditionPath;
     divinerUsed?: boolean;
     pendingAmbush?: HollowGatePendingEncounter | null;
     wanderers?: Record<string, HollowGateWanderer[]>;

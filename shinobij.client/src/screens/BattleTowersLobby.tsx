@@ -102,7 +102,7 @@ function towerRoundPaceLabel(objective: string, roundBudget: number): string {
 
 function towerFieldRuleLabel(rule: TowerFloorMeta["fieldRule"]): string {
     if (!rule) return "No floor-wide modifier";
-    const kind = rule.kind === "buff" ? "Field boon" : rule.kind === "debuff" ? "Field pressure" : "Field hazard";
+    const kind = rule.kind === "buff" ? "Field advantage" : rule.kind === "debuff" ? "Field pressure" : "Field hazard";
     return `${kind}: ${readableTowerSlug(rule.tag)}${rule.percent ? ` ${rule.percent}%` : ""}`;
 }
 

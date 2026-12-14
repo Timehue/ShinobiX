@@ -373,9 +373,50 @@ const maxSectorBuildingArtBytes = 3_211_096;
 // floors, the passage floor and three decals; shinobij.client/art-source/hollow-gate-cavern-chambers.json)
 // gets the same exact-byte partition, so it neither consumes nor relaxes the
 // general runtime allowance. Repackaging the set means updating this receipt.
-const CAVERN_ART_FILES = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', 'hollow-gate-cavern-chambers.json'), 'utf8'))
-    .records.map((record) => record.output.replace('shinobij.client/public/', ''));
-const maxCavernArtBytes = 8839476;
+// Projected architecture draws its own closed bays. Keep the authoring
+// receipts exact and charge the smaller delivered sets to their own budgets.
+function projectedRooms(receipt, total, closedBytes, figureSets) {
+    const { records, totalBytes } = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', receipt), 'utf8'));
+    const files = [];
+    let size = 0, closed = 0, omitted = 0;
+    for (const { output, bytes } of records) {
+        if (!output.startsWith('shinobij.client/public/') || output.includes('..')) fail('unexpected room path: ' + output);
+        const actual = statSync(join(root, output)).size;
+        if (bytes !== undefined && bytes !== actual) fail('room source mismatch: ' + output);
+        size += actual;
+        if (output.endsWith('-sealed.webp')) {
+            closed++;
+            omitted += actual;
+        } else files.push(output.slice('shinobij.client/public/'.length));
+    }
+    if (closed !== 25 || omitted !== closedBytes || size !== total || (totalBytes !== undefined && totalBytes !== total)) {
+        fail('room source receipt mismatch: ' + receipt);
+    }
+    let delivered = total - closedBytes;
+    for (const [name, count, bytes] of figureSets) {
+        files.push(...paintedFigures(name, count, bytes));
+        delivered += bytes;
+    }
+    return { files, delivered };
+}
+function paintedFigures(receipt, count, total, allowed = /^shinobij\.client\/public\/underground\/(?:actors\/)?[a-z0-9-]+\.webp$/) {
+    const { files } = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', receipt), 'utf8'));
+    if (files.length !== count || new Set(files.map(f => f.file)).size !== count ||
+        files.reduce((n, f) => n + f.bytes, 0) !== total) fail('figure receipt mismatch: ' + receipt);
+    return files.map(({ file, sha256, bytes }) => {
+        if (!allowed.test(file)) fail('unexpected figure path: ' + file);
+        const source = readFileSync(join(root, file));
+        if (source.length !== bytes || createHash('sha256').update(source).digest('hex') !== sha256) fail('figure source mismatch: ' + file);
+        return file.replace('shinobij.client/public/', '');
+    });
+}
+const { files: CAVERN_ART_FILES, delivered: maxCavernArtBytes } = projectedRooms(
+    'hollow-gate-cavern-chambers.json', 8_839_476, 4_050_206, [
+        ['hollow-depths.json', 21, 997_962],
+        ['rift-sentries.json', 12, 684_506],
+        ['war-orders.json', 11, 241_374],
+        ['catacombs-tablets.json', 1, 16_784],
+    ]);
 // 2026-12-04: the Elemental Relic Dungeon art (five room sets with sealed
 // copies and passages, five key icons, five Wardens with three forms each;
 // shinobij.client/art-source/elemental-relic-dungeons.json) gets the same
@@ -383,8 +424,6 @@ const maxCavernArtBytes = 8839476;
 // artwork you need to we will raise the size or trim if needed"). Re-run
 // `node scripts/gen-elemental-dungeon-art.mjs --manifest` and update this
 // receipt after any repaint.
-const RELIC_ART_FILES = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', 'elemental-relic-dungeons.json'), 'utf8'))
-    .records.map((record) => record.output.replace('shinobij.client/public/', ''));
 // 100 files: rooms and sealed copies re-encoded at WebP 74 and standees at
 // 600x900 / WebP 72 (13,649,666 B as first packaged): 10,580,918 B. Then 25 more
 // (owner 2026-12-04, "Paint 5 new" intro scenes and "Paint 5 sets" of map
@@ -394,7 +433,10 @@ const maxRelicArtBytes = 10_120_122;
 // Sprite pages remain on the art host, outside this browser bootstrap.
 // The 161 on-demand capture strips are rendered from their species' idle clips.
 const maxCaptureArtBytes = 5_388_726;
-const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicArtBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
+// Only the delivered rooms and figures count toward the production limit.
+const { files: RELIC_ART_FILES, delivered: maxRelicDeliveryBytes } = projectedRooms(
+    'elemental-relic-dungeons.json', maxRelicArtBytes, 3_369_070, [['relic-wardens.json', 5, 297_606]]);
+const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;
 
 function fail(msg) {
@@ -503,6 +545,54 @@ try {
 console.log('[verify:dist] Retired pet battle UI is absent from executable client assets.');
 const clientRelativeFiles = clientFiles.map((file) => relative(clientDist, file).replaceAll('\\', '/'));
 const clientRelativeFileSet = new Set(clientRelativeFiles);
+const closedRoom = /^underground\/(?:crypt|relic|catacombs)-.*-v1-sealed\.webp$/;
+const roomLeak = clientRelativeFiles.find(file => closedRoom.test(file));
+if (roomLeak) fail('retired room closure in production: ' + roomLeak);
+const undergroundArt = new Set([...CAVERN_ART_FILES, ...RELIC_ART_FILES]);
+if (undergroundArt.size !== CAVERN_ART_FILES.length + RELIC_ART_FILES.length) fail('duplicate underground delivery receipt');
+
+// Motion strips, fallback figures and puzzle illustrations also use runtime
+// URLs. The bundler cannot warn us about a missing frame or a stale sheet.
+// Leave each file in its existing size budget and count the whole set once.
+const publicRoot = join(root, 'shinobij.client', 'public');
+// These sheets are already included in the client budget. Check the full
+// manifest without adding a second allowance for the shared walking poses.
+const coastSheets = paintedFigures('coast-runs.json', 3, 1_247_992,
+  /^shinobij\.client\/public\/coast\/runs\/(?:ground|scenery|stations)-v1\.webp$/);
+const coastClips = [
+  ...paintedFigures('coast-outposts.json', 24, 1_023_272),
+  ...paintedFigures('coast-reserves.json', 24, 1_078_156),
+  ...paintedFigures('coast-champions.json', 9, 674_414),
+  ...paintedFigures('expedition-walk.json', 2, 129_692),
+];
+if (new Set(coastClips).size !== coastClips.length) fail('duplicate Coast motion receipt');
+for (const file of coastSheets) {
+  if (!clientRelativeFileSet.has(file) || !readFileSync(join(clientDist, file)).equals(readFileSync(join(publicRoot, file)))) {
+    fail('missing or stale Coast sheet: ' + file);
+  }
+}
+const extraSheet = clientRelativeFiles.find(file => file.startsWith('coast/runs/') && !coastSheets.includes(file));
+if (extraSheet) fail('unregistered Coast sheet: ' + extraSheet);
+console.log('[verify:dist] Coast travel: 3 landscape sheets and 59 motion strips / 4,153,526 B including shared walks.');
+const undergroundFiles = new Set(clientRelativeFiles.filter(file => file.startsWith('underground/') && file.endsWith('.webp')));
+const undergroundCount = undergroundFiles.size;
+let undergroundBytes = 0, retiredBytes = 0;
+for (const path of walkFiles(join(publicRoot, 'underground'))) {
+    if (!path.endsWith('.webp')) continue;
+    const file = relative(publicRoot, path).replaceAll('\\', '/');
+    if (closedRoom.test(file)) {
+        retiredBytes += statSync(path).size;
+        continue;
+    }
+    if (!undergroundFiles.delete(file)) fail('missing underground art: ' + file);
+    undergroundBytes += statSync(path).size;
+    // The two reviewed room sets have separate byte comparisons below.
+    if (!undergroundArt.has(file) && !readFileSync(join(clientDist, file)).equals(readFileSync(path))) {
+        fail('underground delivery differs from source: ' + file);
+    }
+}
+if (undergroundFiles.size) fail('stale underground art: ' + [...undergroundFiles].join(', '));
+console.log(`[verify:dist] Underground art: ${undergroundCount} files / ${undergroundBytes} B shipped, ${retiredBytes} B of unused backgrounds excluded.`);
 let sectorSpriteDelivery;
 try {
     sectorSpriteDelivery = measureSectorSpriteDelivery(clientRelativeFiles, file => statSync(join(clientDist, file)).size);
@@ -541,7 +631,7 @@ for (const file of RELIC_ART_FILES) {
     if (!delivered.equals(readFileSync(join(root, 'shinobij.client', 'public', file)))) fail(`relic dungeon art delivery differs from its reviewed source: ${file}`);
     relicArtBytes += delivered.length;
 }
-if (relicArtBytes !== maxRelicArtBytes) fail(`relic dungeon art differs from its ${maxRelicArtBytes}-byte receipt (${relicArtBytes} B)`);
+if (relicArtBytes !== maxRelicDeliveryBytes) fail(`relic dungeon art differs from its ${maxRelicDeliveryBytes}-byte receipt (${relicArtBytes} B)`);
 console.log(`[verify:dist] Relic dungeon art: ${RELIC_ART_FILES.length} reviewed assets / ${relicArtBytes} B, matching source delivery bytes.`);
 const portraitProduction = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', 'pet-portrait-refresh', 'production.json'), 'utf8'));
 const portraitEntries = portraitProduction.entries;

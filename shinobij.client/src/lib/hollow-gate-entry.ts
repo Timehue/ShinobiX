@@ -48,6 +48,7 @@ export async function recoverHollowGateRunOnBoot(params: HollowGateRecoveryParam
 }
 
 type HollowGateEntryParams = {
+    relayCode?: string;
     isCurrent?: () => boolean;
     canEnter?: () => boolean;
     signal?: AbortSignal;
@@ -176,8 +177,14 @@ export async function enterHollowGateShrineFlow(params: HollowGateEntryParams) {
     // → hard stop. A reward-bearing local fallback is never mounted.
     // The settle ledger scales with floorDepth — a short event gate
     // declares its own depth so settlement matches the shorter run.
-    const serverStart = await startHollowGateServerRun(character.name, hollowGateRunMaxFloor({ variant }), variant?.id);
+    const serverStart = params.relayCode && !variant
+        ? await startHollowGateServerRun(character.name, hollowGateRunMaxFloor({ variant }), undefined, undefined, params.relayCode)
+        : await startHollowGateServerRun(character.name, hollowGateRunMaxFloor({ variant }), variant?.id);
     if (interrupted()) { preserveStartedRun(serverStart); return; }
+    if (serverStart?.reason === 'party-unavailable' || serverStart?.reason === 'start-conflict') {
+        alert('The party changed or the code is unavailable. Check that the host is on floor one with an open seat. No key was spent.');
+        return;
+    }
     if (serverStart?.reason === "daily-cap") {
         alert("The daily entry seal has reached its limit. Return at dawn.");
         return;

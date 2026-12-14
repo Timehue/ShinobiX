@@ -24,6 +24,7 @@ import {
     loadCoastRally,
     readCoastQuestGate,
 } from './_expedition-party.js';
+import { coastRunBrief } from '../../shared/coast-run-brief.js';
 import { COAST_REGION_LEVELS } from '../../shared/world-maps.js';
 import {
     COAST_BOONS,
@@ -39,6 +40,8 @@ import {
     COAST_SHOP,
     coastBankPayout,
     coastExpeditionFoes,
+    coastExpeditionRanks,
+    coastOpeningSpoils,
     coastExpeditionLevel,
     coastInfamyOf,
     coastInfamySpoilsPct,
@@ -53,6 +56,7 @@ import {
     coastExpeditionDef,
     coastExpRunLive,
     coastExpRunsToday,
+    coastNewBlessings,
     createCoastExpRun,
     editCoastExpRun,
     endCoastExpRun,
@@ -71,6 +75,7 @@ import {
 import { COAST_SPECIALTY_GOODS, isCoastKeptGood } from '../../shared/coast-broker-catalog.js';
 import { coastExpNextFoe, coastFavourStat, settleCoastExpFight, startCoastExpFight } from './_expedition-fight.js';
 import { coastFactionActionCheck } from './_banner.js';
+import { adviseCoastParty, coastAdviceView } from './_expedition-advice.js';
 import { coastWarlordRunRefusal } from './_warlord.js';
 import { COAST_WARLORD_RUNS, isCoastWarlordRun } from '../../shared/coast-warlord-trials.js';
 
@@ -83,6 +88,7 @@ const runDef = (id: unknown) => COAST_EXPEDITIONS[String(id ?? '')] ?? COAST_WAR
  *   state                                  -> { ok, expeditions, runsLeft, run }
  *   start    { expedition, infamy[], requestId }      enter alone
  *   start    { expedition, infamy[], requestId, partyId, expectedVersion }   the host enters with their ready room (api/coast/expedition-party.ts)
+ *   advise   { runId, decision, prior, option }  suggest one choice or withdraw it
  *   route    { route, requestId }          act I's choice
  *   continue { requestId }                 go on from a checkpoint
  *   reveal   { requestId }                 the shrine shows two more boons
@@ -122,6 +128,8 @@ function viewOf(run: CoastExpeditionRun, viewer: string, now: number) {
         end: run.end ?? null,
         stage: run.stage,
         route: run.route ?? null,
+        bypass: !!(run.route && def.routes[run.route]?.pouch),
+        advice: coastAdviceView(run),
         fightIndex: run.fightIndex,
         level: run.level,
         infamy: run.infamy,
@@ -136,19 +144,22 @@ function viewOf(run: CoastExpeditionRun, viewer: string, now: number) {
         members: run.members.map((member) => ({ ...member, hpPct: run.hpPct[member.slug] ?? 100 })),
         boons: run.boons.map((id) => COAST_BOONS.find((boon) => boon.id === id)!).filter(Boolean),
         shrine: run.stage === 'shrine' && run.shrine
-            ? { offers: run.shrine.offers.map((id) => COAST_BOONS.find((boon) => boon.id === id)!).filter(Boolean), revealed: !!run.shrine.revealed }
+            ? { offers: run.shrine.offers.map((id) => COAST_BOONS.find((boon) => boon.id === id)!).filter(Boolean), revealed: !!run.shrine.revealed,
+                more: coastNewBlessings(run).length }
             : null,
         shop: COAST_SHOP.map((item) => ({ ...item, left: Math.max(0, item.perRun - (run.shop[item.id] ?? 0)) })),
         routes: run.stage === 'route'
             ? (Object.entries(def.routes) as [CoastExpeditionRoute, typeof def.routes[CoastExpeditionRoute]][]).map(([id, route]) => ({
                 id, name: route.name, detail: route.detail, pledge: route.pledge ?? null, fights: route.foes.length,
+                bypass: !!route.pouch, spoils: coastOpeningSpoils(route, run.infamy),
             }))
             : null,
-        nextFight: foe ? { name: foe.name, situation: foe.situation, count: foe.count } : null,
+        nextFight: foe ? { key: foe.key, name: foe.name, situation: foe.situation, visual: foe.visual,
+            ...coastExpeditionRanks(foe.count, run.infamyIds) } : null,
         prep: Object.keys(run.prep ?? {}).map((id) => COAST_SPECIALTY_GOODS.find((good) => good.reward.kind === 'kept' && good.reward.good === id)?.name ?? id),
         // A Cartographer's Seal shows the next act's fights at a checkpoint, before the party chooses to go on.
         ahead: run.prep?.['cartographers-seal'] && COAST_SEAL_AHEAD[run.stage]
-            ? coastExpeditionFoes(def, COAST_SEAL_AHEAD[run.stage]!, run.route).map((entry) => ({ name: entry.name, situation: entry.situation, count: entry.count }))
+            ? coastExpeditionFoes(def, COAST_SEAL_AHEAD[run.stage]!, run.route).map((entry) => ({ name: entry.name, situation: entry.situation, ...coastExpeditionRanks(entry.count, run.infamyIds) }))
             : null,
         // Contraband freight. The seizure chance shown is the real one (plan 7).
         freight: run.freight?.state === 'loaded'
@@ -159,6 +170,10 @@ function viewOf(run: CoastExpeditionRun, viewer: string, now: number) {
             ? { cost: COAST_FREIGHT_COST, payout: COAST_FREIGHT_PAYOUT, seizeOneIn: COAST_FREIGHT_SEIZE_ONE_IN } : null,
         fightId: run.fight?.id ?? null,
         beaten: run.beaten.length,
+        ...(run.status === 'over' && {
+            endedAt: run.endedAt, cleared: run.beaten.includes(def.champion.key),
+            routeName: run.route && def.routes[run.route]?.name,
+        }),
         paid: run.paid?.[viewer] ?? null,
     };
 }
@@ -314,9 +329,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const shown = run ?? (last && last.members.some((member) => member.slug === slug) ? last : null);
             return res.status(200).json({
                 ok: true, runsLeft, runsPerDay: COAST_EXPEDITION_RUNS_PER_DAY,
-                expeditions: [...Object.values(COAST_EXPEDITIONS), ...Object.values(COAST_WARLORD_RUNS)].map((def) => ({
-                    id: def.id, name: def.name, sector: def.sector, region: def.region, keeper: def.keeper, trial: isCoastWarlordRun(def.id),
-                })),
+                expeditions: [...Object.values(COAST_EXPEDITIONS), ...Object.values(COAST_WARLORD_RUNS)].map(coastRunBrief),
                 infamy: COAST_INFAMY,
                 run: shown ? viewOf(shown, slug, now) : null,
             });
@@ -370,6 +383,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
         if (!live) return res.status(409).json({ error: 'You are not on an expedition.', errorCode: 'no-run', ...(run ? { run: viewOf(run, slug, now) } : {}) });
         runId = live.id;
+
+        if (action === 'advise') {
+            const result = await editCoastExpRun<ReturnType<typeof adviseCoastParty>>(runId, (current) => {
+                const advice = adviseCoastParty(current, slug, {
+                    runId: input.runId, decision: input.decision, prior: input.prior, option: input.option,
+                }, Date.now());
+                return { run: advice.ok && advice.changed ? advice.run : null, value: advice };
+            });
+            if (!result) return res.status(409).json({ error: 'That expedition is over.', errorCode: 'run-over' });
+            if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code });
+            return res.status(200).json({ ok: true, run: viewOf(result.run, slug, Date.now()) });
+        }
 
         if (action === 'fight') {
             const started = await startCoastExpFight(live, slug);

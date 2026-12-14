@@ -36,14 +36,23 @@ export interface CoastInfamyOption { id: CoastInfamyId; name: string; cost: numb
  * traps and the clock); these are those five, reworded for the coast.
  */
 export const COAST_INFAMY: readonly CoastInfamyOption[] = [
-    { id: 'reinforcements', name: 'Reinforcements', cost: 2, detail: 'Every fight brings one lighter reinforcement, up to three enemies in all.' },
+    { id: 'reinforcements', name: 'Reinforcements', cost: 2, detail: 'Every fight brings one extra fighter, up to three enemies in all.' },
     { id: 'elites', name: 'Picked Men', cost: 2, detail: 'Enemies fight with 15% higher stats.' },
     { id: 'hardened', name: 'Hardened', cost: 2, detail: 'Enemies have 30% more health.' },
     { id: 'snares', name: 'Snares', cost: 1, detail: 'Each fight starts you at 90% of the health you carry.' },
     { id: 'tide', name: 'Turning Tide', cost: 1, detail: 'The run is 15 minutes shorter.' },
 ];
 export const COAST_TIDE_INFAMY_MS = 15 * 60_000;
+export const coastRunDurationMs = (infamyIds: readonly string[]) =>
+    COAST_EXPEDITION_RUN_MS - (infamyIds.includes('tide') ? COAST_TIDE_INFAMY_MS : 0);
 export const COAST_REINFORCEMENT_EXTRA = 1;
+/** The briefing and battle share the three-enemy limit. A reinforcement
+ * joins a champion as a separate fighter. */
+export function coastExpeditionRanks(count: number, infamyIds: readonly string[]) {
+    const regulars = Math.max(1, Math.min(3, count));
+    const extra = infamyIds.includes('reinforcements') ? Math.min(3 - regulars, COAST_REINFORCEMENT_EXTRA) : 0;
+    return { count: regulars, extra };
+}
 /**
  * The reinforcement's share of the foe's health and stats, in percent. It joins
  * as a fighter of its own, never a second champion. It was briefly made lighter
@@ -139,6 +148,14 @@ export interface CoastExpeditionDef {
     champion: CoastExpeditionFoe;
     /** The fight on the back road, when Contraband freight takes the detour round the Watch checkpoint. */
     freightEscort: CoastExpeditionFoe;
+}
+
+/** What the leader can earn before the first camp. The cache and each
+ * fight round separately, exactly as they do at settlement. */
+export function coastOpeningSpoils(route: CoastExpeditionDef['routes'][CoastExpeditionRoute], infamy: number) {
+    const pct = coastInfamySpoilsPct(infamy);
+    return route.foes.reduce((sum, foe) => sum + Math.floor(foe.spoils * pct / 100),
+        Math.floor((route.bonusSpoils ?? 0) * pct / 100));
 }
 
 const foe = (value: CoastExpeditionFoe) => value;

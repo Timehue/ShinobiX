@@ -26,6 +26,7 @@ import { HOLLOW_GATE_RELIC_BONE_CHARMS } from './_combat-session.js';
 import { hollowGateRunRyoScale, scaleHollowGateRyo } from './_gate-scale.js';
 import { hollowGateManifestNode, hollowGatePositionNodeId } from './_floor-manifest.js';
 import { hollowGateWandererForNode } from './_wanderers.js';
+import { readPatrol } from './_party-patrol.js';
 import { hollowGateWandererDistance } from '../../shared/hollow-gate-wanderers.js';
 import { hollowGateAffixFloorExtras, hollowGateContentFloor } from '../../shared/hollow-gate-depth.js';
 import { isRiftVariantId } from '../sector/_rift-quest.js';
@@ -252,7 +253,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             : action === 'shrine' || action.startsWith('hidden-') ? 'shrine'
                                 : 'npc';
             const manifest = run.floorManifests?.[String(floor)];
-            const traveler = travelerAction ? hollowGateWandererForNode(run, parsedNode.nodeId) : undefined;
+            const patrol = travelerAction && run.patrolRoom ? await readPatrol(run, token) : undefined;
+            const traveler = travelerAction ? patrol?.find(n => n.nodeId === parsedNode.nodeId)
+                ?? hollowGateWandererForNode(run, parsedNode.nodeId) : undefined;
             if (!alreadyResolved && travelerAction && (!traveler || traveler.spent || !manifest || !run.position || run.pendingAmbush
                 || (action === 'traveler-heal' ? traveler.role !== 'medic' : traveler.role !== 'wayfarer')
                 || hollowGateWandererDistance(run.position.y * manifest.width + run.position.x, traveler.tile, manifest.width) > 1)) {

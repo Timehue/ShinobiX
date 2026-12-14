@@ -17,6 +17,7 @@ import {
 import { hollowGateCombatBindingKey, type HollowGateCombatBinding } from './_combat-session.js';
 import { hollowGateEncounterRecovery } from './_encounter-recovery.js';
 import { hollowGateWanderersForRun } from './_wanderers.js';
+import { readPatrol } from './_party-patrol.js';
 import { hollowGateFloorFeatures } from './_floor-features.js';
 
 /*
@@ -163,7 +164,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const active = run.activeEncounter;
             const binding = active ? await kv.get<HollowGateCombatBinding>(hollowGateCombatBindingKey(active.runId)) : null;
             const recovery = hollowGateEncounterRecovery(run, binding, playerName, token);
-            return { ok: true, live: true, run: hollowGateResumeState(run, token, recovery) };
+            const state = hollowGateResumeState(run, token, recovery);
+            if (run.patrolRoom && !active && !run.pendingAmbush) state.wanderers = await readPatrol(run, token) ?? state.wanderers;
+            return { ok: true, live: true, run: state };
         }, { failClosed: true, ttlSec: 10 });
         return res.status(200).json(result);
     } catch (err) {

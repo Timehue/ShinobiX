@@ -3,6 +3,9 @@ import { maxChakraForLevel, maxStaminaForLevel } from '../_xp-engine.js';
 import type { AdminCombatContent } from '../_admin-content.js';
 import { buildSoloPveAiEncounter, type SoloPveAiProfile } from '../solo-pve/_ai-encounter.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
+import { questRift, riftCast, riftFoe } from '../../shared/rift-guardians.js';
+import { deepFoe } from '../../shared/deep-shrine.js';
+import { prisonName, prisonArt } from '../../shared/drowned-prison.js';
 import { HOLLOW_GATE_DEPTH, hollowGateHoundName } from '../../shared/hollow-gate-contract.js';
 import { hollowGateAffixById, hollowGateDeepBossBonus } from '../../shared/hollow-gate-depth.js';
 import { AUGMENT_CATALOG, type HollowGateRunToken } from './_run-token.js';
@@ -83,11 +86,16 @@ export function buildHollowGateProfile(params: {
     const loadoutId = boss ? 'boss' : elite || wanderer?.role === 'bandit' ? 'bruiser'
         : wanderer?.role === 'night-ninja' ? 'burst' : wanderer || beast ? 'hunter'
         : level > 30 && (kind === 'battle' || ambush) ? corridorLoadout(run, binding) : ambush ? 'burst' : 'hunter';
+    const watch = run.wanderers?.[String(binding.floor)]?.[0];
+    const prison = !wanderer && !run.variantId && watch?.pursuit === 'tide';
+    const rift = !wanderer && !boss && questRift(run.variantId);
+    const regional = !wanderer && !run.variantId && watch?.device ? deepFoe(watch.device.region, kind) : undefined;
     const authoredBoss = boss && narrativeEnemyIdentity(run.bossProfileId) ? run.bossProfileId : undefined;
     return {
         id: binding.enemyProfileId,
-        name: wanderer ? hollowGateWandererName(wanderer) : boss ? (run.bossName || hollowGateHoundName(binding.floor, kind)) : hollowGateHoundName(binding.floor, kind),
-        visual: authoredBoss ?? (wanderer ? 'shinobi' : 'hollow-hound'),
+        name: wanderer ? hollowGateWandererName(wanderer) : prison ? prisonName(binding.floor, kind) : boss ? (run.bossName || hollowGateHoundName(binding.floor, kind)) : hollowGateHoundName(binding.floor, kind),
+        visual: authoredBoss ?? (wanderer ? 'shinobi' : prison ? boss ? 'ferryman' : 'escaped-spirit' : 'hollow-hound'),
+        ...(rift ? riftFoe(rift, kind) : prison ? { avatarImage: prisonArt(boss) } : regional),
         ...(authoredBoss ? { narrativeIdentityId: authoredBoss } : {}),
         ...(wanderer ? { avatarImage: hollowGateWandererArt(wanderer) } : {}),
         level,
@@ -128,6 +136,7 @@ export function buildHollowGateSoloPveEncounter(params: {
         ...(!params.run.bossName && typeof named.name === 'string' ? { name: named.name } : {}),
         ...(typeof named.avatarImage === 'string' ? { avatarImage: named.avatarImage } : {}),
     });
+    const rift = params.binding.kind === 'boss' && questRift(params.run.variantId);
     const session = buildSoloPveAiEncounter({
         sessionId: params.binding.runId,
         playerName: params.binding.playerName,
@@ -149,6 +158,7 @@ export function buildHollowGateSoloPveEncounter(params: {
                 augmentId: params.run.chosenAugmentId ?? 'none',
                 noRetreat: augment.noRetreat,
                 ...(supported ? { namedBossProfileId: named.id } : {}),
+                ...(rift && riftCast[rift][2] === params.run.bossProfileId ? { riftCourt: rift } : {}),
             },
         },
         environment: { biome: 'shadow' },

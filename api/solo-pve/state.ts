@@ -9,6 +9,7 @@ import { reconcileLapsedBattle } from '../_battle-lapse.js';
 import { settleTerminalGarrisonFight } from './_garrison-terminal-hook.js';
 import { bossHoldRaised } from './_boss-hold.js';
 import { breakRaisedBossHoldsAtRest } from './_boss-hold-proof.js';
+import { receivePartyDamage } from '../dungeon/_expedition-combat.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -58,6 +59,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // the run holds that Hold's duel win, so the screen the player comes
         // back to already shows the fight going on.
         if (bossHoldRaised(session)) session = await breakRaisedBossHoldsAtRest(session.sessionId) ?? session;
+        if (session.expedition?.sharedBoss && session.status === 'active') {
+            session = await receivePartyDamage(session, Date.now(), 'preview');
+        }
         return res.status(200).json({ ok: true, session: soloPveSessionForResponse(session) });
     } catch (error) {
         console.error('[solo-pve/state]', error);

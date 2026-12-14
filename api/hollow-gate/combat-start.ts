@@ -30,6 +30,8 @@ import { hollowGateManifestNode, hollowGatePositionNodeId } from './_floor-manif
 import { retireUnstartedHollowGatePetBinding } from './_pet-authority.js';
 import { settleHeldFights } from '../pve/_held-fights.js';
 import { hollowGateWandererForNode } from './_wanderers.js';
+import { readPatrol } from './_party-patrol.js';
+import { bindExpeditionCombat } from '../dungeon/_expedition-combat.js';
 import { hollowGateWandererFriendly, hollowGateWandererDistance } from '../../shared/hollow-gate-wanderers.js';
 
 type StartOutcome =
@@ -153,7 +155,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!savedRun || savedRun.runToken !== token || savedRun.serverSeed !== run.seed || Math.floor(Number(savedRun.floor)) !== currentFloor) {
                 return { status: 409, body: { error: 'The saved shrine floor does not match the sealed run.' } };
             }
-            const wanderer = hollowGateWandererForNode(run, nodeId);
+            const personal = hollowGateWandererForNode(run, nodeId);
+            const wanderer = personal && !run.pendingAmbush && run.patrolRoom
+                ? (await readPatrol(run, token))?.find(n => n.nodeId === nodeId) ?? personal : personal;
             if (wanderer) {
                 if (run.pendingAmbush && run.pendingAmbush.nodeId !== nodeId) return { status: 409, body: { error: 'Resolve the pending sealed encounter before challenging another hunter.' } };
                 const manifest = run.floorManifests?.[String(currentFloor)];
@@ -195,6 +199,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ? buildHollowGateSoloPveEncounter({ binding, run, save, now: binding.createdAt, admin: await loadAdminCombatContent(),
                         namedBossProfile: kind === 'boss' && run.bossProfileId ? await loadAiFightProfile(run.bossProfileId) : null })
                     : null;
+                if (session && run.paidRelay && !run.variantId && (wanderer || kind === 'boss' || nodeId.includes(':tile:'))) {
+                    await bindExpeditionCombat(session, token, body.relayCode,
+                        { activity: 'hollow', seed: run.seed, floor, node: nodeId, kind });
+                }
                 if (session) await writeSoloPveSession(session);
                 await kv.set(hollowGateCombatBindingKey(binding.runId), binding, { ex: HOLLOW_GATE_COMBAT_TTL_SECONDS });
                 await kv.set(runKey, { ...run, currentFloor, pendingAmbush: null, activeEncounter: {

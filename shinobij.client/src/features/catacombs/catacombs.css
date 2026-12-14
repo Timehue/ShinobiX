@@ -32,13 +32,46 @@
 .catacombs-party b { color: inherit; }
 .catacombs-party .is-left { opacity: .55; }
 /* The floor's boss: its fight sprite, two tiles tall, standing just behind its tile so a member on the tile is at its feet. */
-/* The Keeper kneels at the back left of his tile (the tiles behind and beside are always open floor),
-   so a member who steps up to him stands beside him and not on top of him. */
-.hg-painted-prop.catacombs-prop { inset: -32% auto auto -22%; width: 80%; height: 80%; }
+/* The animated Keeper, still painting and tap target share the back of the tile. */
+.catacombs-run [data-angled] .hg-cell > [data-actor=catacombs-keeper] { --figure-width: 85%; --figure-floor: 82%; }
+.catacombs-run [data-angled] .hg-cell > .catacombs-prop:not(.is-chest) {
+    inset: auto 7.5% 82%; width: 85%; height: 85%; filter: drop-shadow(0 3px 2px #070913a8);
+}
+.catacombs-run [data-angled] .hg-cell:has(> .catacombs-prop:not(.is-chest)) .scene-hit { bottom: 72%; height: 79%; }
+.catacombs-run [data-shrine=right] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { translate: 87% 4%; }
+.catacombs-run [data-shrine=front] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { translate: 0 68%; }
+.catacombs-run [data-angled][data-shrine] > .hg-avatar.hg-party-figure[data-flank] { translate: var(--party-offset) -12%; }
+@media (prefers-reduced-motion: no-preference) {
+    .catacombs-run [data-angled] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { transition: translate 170ms ease-out; }
+}
 /* The chest is painted on its own plinth. It is drawn a third of a tile back (the tile behind is always
    open floor), so a member on the tile stands on the plinth's front edge and not inside the chest. */
 .hg-painted-prop.catacombs-prop.is-chest { inset: -40% -5% 30% -5%; width: 110%; height: 110%; }
 .hg-painted-prop.catacombs-boss { inset: auto auto 55% -50%; width: 200%; height: 200%; z-index: 5; }
+.catacombs-inscriptions { background:#171514; color:#efe6d9; border-block:1px solid #645235; padding:0 12px; margin:4px 0; }
+.catacombs-inscriptions summary { padding:11px 0; color:#e5c18e; font:15px/1.5 Marcellus,serif; cursor:pointer; }
+.catacombs-inscriptions p { margin:0 0 8px; line-height:1.4; }
+.catacombs-inscriptions button { margin:0 5px 8px 0; min-height:44px; }
+.catacombs-inscriptions button[aria-pressed=true] { color:#c1fff1; border-color:#90cebd; }
+.catacombs-tablets { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-tablets button { display:grid; justify-items:center; gap:3px; margin:0; padding:5px 0; background:#111a21; color:#ddf4ee; border:1px solid #658274; border-radius:5px; font-size:12px; }
+.catacombs-tablets i { width:44px; height:44px; background:url('/underground/catacombs-tablets-v1.webp') 0 0 / 200% 200%; }
+.catacombs-tablets [data-sign=Bell] { background-position:100% 0; }
+.catacombs-tablets [data-sign=Cedar] { background-position:0 100%; }
+.catacombs-tablets [data-sign=Rain] { background-position:100% 100%; }
+.catacombs-run [data-angled] .hg-avatar[data-flank=left] { translate:-74% -22%; }
+.catacombs-run [data-angled] .hg-avatar[data-flank=right] { translate:74% -22%; }
+.catacombs-run .hg-cave-waypoint[data-stair] { left:50%; transform:translateX(-50%); }
+.catacombs-run [data-angled] .hg-cell[aria-current]:not([data-caption-below]) .hg-cave-waypoint[data-stair] { bottom:calc(53% + min(82px, var(--hg-tile))); }
+.catacombs-run [data-angled] .hg-cell:not([data-caption-below]) .hg-cave-waypoint[data-stair] { top:auto; bottom:130%; }
+.catacombs-run .hg-cell .hg-cave-waypoint[data-reading] { font-size:10px; text-align:center; border-color:#8edbc7; }
+.hg-cave-waypoint[data-reading] b { display:block; color:#adf1db; }
+.hg-cave-waypoint[data-reading=read] b { color:#cfdae0; }
+.catacombs-trace { position:absolute; inset:0; pointer-events:none; transform:var(--ground-plane); }
+.catacombs-trace::before { content:""; position:absolute; inset:30%; border-top:3px solid #a5ffdd; border-right:3px solid #a5ffdd; transform:rotate(45deg); filter:drop-shadow(0 2px 1px #001914); }
+.catacombs-trace[data-turn=north]::before { rotate:-90deg; }
+.catacombs-trace[data-turn=south]::before { rotate:90deg; }
+.catacombs-trace[data-turn=west]::before { rotate:180deg; }
 @media (max-width: 700px) {
     .catacombs-run .hg-viewport { height: max(240px, calc(100dvh - 300px)); }
 }

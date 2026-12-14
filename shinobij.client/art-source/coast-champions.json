@@ -1,0 +1,112 @@
+{
+  "set": "Coast champions",
+  "artwork": "Original Shinobi Journey environment and character art. Generated with the built-in ImageGen tool and packed into WebP atlases with Sharp. Source SHA-256 values identify the original sheets.",
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-emptied-garrison-idle-v1.webp",
+      "bytes": 62410,
+      "sha256": "baa274ff227c0a5884fce435cbc8ba2940cfab473a3dd1436e1fc8f9086322e2",
+      "source": "71767a2a4e3502c9141d1124765622d558c7540702e7e6a0518930cf292c6392",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-relay-ford-idle-v1.webp",
+      "bytes": 66596,
+      "sha256": "e560fd3ad7db6e4fb58d1db62fbe831adbfd52ebe868847ea3227b45602cd6f2",
+      "source": "71767a2a4e3502c9141d1124765622d558c7540702e7e6a0518930cf292c6392",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-antler-run-idle-v1.webp",
+      "bytes": 74220,
+      "sha256": "454ee34f5863f8baa0ed3f8823be47d467cb785e87bb443fbd34e45454a8bfb6",
+      "source": "71767a2a4e3502c9141d1124765622d558c7540702e7e6a0518930cf292c6392",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-horned-rim-climb-idle-v1.webp",
+      "bytes": 78600,
+      "sha256": "30e08d68728e4df741fdeea3e9ee9fdc79ec827dbd57d41ac1b5420da549762d",
+      "source": "34c1c6bb106752b84cc5cf348e7c3a13b858496c8a9bbd9c9eae5c08afb67868",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-keelroot-descent-idle-v1.webp",
+      "bytes": 73348,
+      "sha256": "0ca01fb3594ced792653dab9ac397e077b31662a1e745d9e0bc06b30d01587be",
+      "source": "34c1c6bb106752b84cc5cf348e7c3a13b858496c8a9bbd9c9eae5c08afb67868",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-nameless-hunt-idle-v1.webp",
+      "bytes": 86422,
+      "sha256": "99ea1b61d74fee22aa0ee27ea3ff34626d60c470ffabf61b782dbeb234274e41",
+      "source": "34c1c6bb106752b84cc5cf348e7c3a13b858496c8a9bbd9c9eae5c08afb67868",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-shattered-standard-idle-v1.webp",
+      "bytes": 82402,
+      "sha256": "dbda17b3cf7b0fe03d3cfcf5916ba65c94e0db8871ebee07b7a6b0dd55c73f88",
+      "source": "7dd5fd8468eff76446fe1ba4694051cb8c8676ca1391710fd73468564fac4e51",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-black-covenant-idle-v1.webp",
+      "bytes": 75514,
+      "sha256": "ce5c8394b68cc9ec5ea03f25010e1ac5b222e81e822bf3ff3b8e101900091f62",
+      "source": "7dd5fd8468eff76446fe1ba4694051cb8c8676ca1391710fd73468564fac4e51",
+      "cell": 196,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-boss-throne-of-exiles-idle-v1.webp",
+      "bytes": 74902,
+      "sha256": "31aa31d5a994750053cc49d417e3df03f2277af40dfa37375b1834be89a208a7",
+      "source": "7dd5fd8468eff76446fe1ba4694051cb8c8676ca1391710fd73468564fac4e51",
+      "cell": 196,
+      "rows": 1
+    }
+  ],
+  "poses": 36,
+  "totalBytes": 674414,
+  "prompts": [
+    {
+      "sheet": "Masters1",
+      "source": "a3f76db1-c994-42a3-ab3d-591c0392eb97",
+      "references": [
+        "shinobij.client/public/coast/bosses/coast-boss-emptied-garrison-idle.webp",
+        "shinobij.client/public/coast/bosses/coast-boss-relay-ford-idle.webp",
+        "shinobij.client/public/coast/bosses/coast-boss-antler-run-idle.webp"
+      ],
+      "prompt": "Create a precise transparent animation atlas from the three attached original Shinobi Journey character designs. It must be wide, landscape aspect 4:3. It has exactly 4 COLUMNS and 3 ROWS of individual full-body game sprites. Twelve separate figures in a perfect rectangular grid. Every square cell has a margin of at least 9% on all four sides, even at antler tips, long cloth, banners or extended arms. Absolutely no overlap, no clipping, no grid marks or labels, no shadows or floor, no background, clean transparent alpha all around each figure.\nThe references give the identity for each ROW in order. Each row is a single character in FOUR consecutive distinct keyframes for a looping idle challenge pose. Slightly elevated three-quarter tactical camera. Match their faces, builds, outfits, props, dark crisp hand-painted outlines, textures and silhouette. Match body scale and camera throughout each row. Keep the feet planted on a common baseline. Same facing for all frames, looking down and toward the viewer's LEFT ready for a challenger. Lit by neutral cool overcast daylight, deep colorful ink shadows, slate steel, bone linen, natural skin. NO gold or yellow filter, NO yellow glow, NO bright outlines, NO rim light, NO colored aura. Keep very fine trim understated. No FX.\nTiming for each row: Column 1 braced and low. Column 2 draws a breath, shoulders come up, weight shifts, head turns. Column 3 highest guarded pose, meeting your gaze, cloth flares. Column 4 eases back into the first pose, sleeve, hair or cloth trailing. Animate a clear shift in upper body and arm posture each time, no foot sliding, do not repeat a still. Keep their silhouettes compact and upright so all 12 figures are complete.\nRow one = reference 1, the stern older garrison commander in graphite-plated armor with iron crescent helmet and dark rust lacing. His off hand curls in a challenging gesture. \nRow two = reference 2, athletic young ford captain with windblown chestnut hair, blue headband and braided straw collar. Ready crouch rises as he scans the crossing, arms spreading slightly.\nRow three = reference 3, antler mask huntsman with green oak mantle and terracotta armor. His masked head tilts toward you as shoulders roll. Fit entire antlers in every frame.\nFOUR columns exactly, THREE rows exactly. Landscape, transparent background."
+    },
+    {
+      "sheet": "Masters2",
+      "source": "8637ceb3-6436-4de0-af79-59853321ca30",
+      "references": [
+        "shinobij.client/public/coast/bosses/coast-boss-horned-rim-climb-idle.webp",
+        "shinobij.client/public/coast/bosses/coast-boss-keelroot-descent-idle.webp",
+        "shinobij.client/public/coast/bosses/coast-boss-nameless-hunt-idle.webp"
+      ],
+      "prompt": "Create a precise transparent animation atlas from the three attached original Shinobi Journey character designs. It must be wide, landscape aspect 4:3. It has exactly 4 COLUMNS and 3 ROWS of individual full-body game sprites. Twelve separate figures in a perfect rectangular grid. Every square cell has a margin of at least 9% on all four sides, even at antler tips, long cloth, banners or extended arms. Absolutely no overlap, no clipping, no grid marks or labels, no shadows or floor, no background, clean transparent alpha all around each figure.\nThe references give the identity for each ROW in order. Each row is a single character in FOUR consecutive distinct keyframes for a looping idle challenge pose. Slightly elevated three-quarter tactical camera. Match their faces, builds, outfits, props, dark crisp hand-painted outlines, textures and silhouette. Match body scale and camera throughout each row. Keep the feet planted on a common baseline. Same facing for all frames, looking down and toward the viewer's LEFT ready for a challenger. Lit by neutral cool overcast daylight, deep colorful ink shadows, slate steel, bone linen, natural skin. NO gold or yellow filter, NO yellow glow, NO bright outlines, NO rim light, NO colored aura. Keep very fine trim understated. No FX.\nTiming for each row: Column 1 braced and low. Column 2 draws a breath, shoulders come up, weight shifts, head turns. Column 3 highest guarded pose, meeting your gaze, cloth flares. Column 4 eases back into the first pose, sleeve, hair or cloth trailing. Animate a clear shift in upper body and arm posture each time, no foot sliding, do not repeat a still. Keep their silhouettes compact and upright so all 12 figures are complete.\nRow one = reference 1, tall mountain watchman, conical hat, slate layered robe with wave pattern, flowing white scarf, long pole with three small prayer tags. The scarf streams to the right as he turns.\nRow two = reference 2, older forest matron with a carved twisted root mask over one eye, weathered face, silver topknot, soft plum tunic, twisted roots and pale pink flowers on her shawl. Her free hand slowly beckons, shoulders rise, a tiny bell swings.\nRow three = reference 3, masked tracker wearing a bone bird beak mask, charcoal cloak, dark tied hair fluttering and pale bandages. He shifts from an alert crouch to a wary half-stand, scarf ends lifting.\nFOUR columns exactly, THREE rows exactly. Landscape, transparent background. All 12 separate individual figures must fit comfortably within frame."
+    },
+    {
+      "sheet": "Masters3",
+      "source": "b2619555-02b3-4331-82fc-bcce74dc27a1",
+      "references": [
+        "shinobij.client/public/coast/bosses/coast-boss-shattered-standard-idle.webp",
+        "shinobij.client/public/coast/bosses/coast-boss-black-covenant-idle.webp",
+        "shinobij.client/public/coast/bosses/coast-boss-throne-of-exiles-idle.webp"
+      ],
+      "prompt": "Create a precise transparent animation atlas from the three attached original Shinobi Journey character designs. It must be wide, landscape aspect 4:3. It has exactly 4 COLUMNS and 3 ROWS of individual full-body game sprites. Twelve separate figures in a perfect rectangular grid. Every square cell has a margin of at least 9% on all four sides, even at antler tips, long cloth, banners or extended arms. Absolutely no overlap, no clipping, no grid marks or labels, no shadows or floor, no background, clean transparent alpha all around each figure.\nThe references give the identity for each ROW in order. Each row is a single character in FOUR consecutive distinct keyframes for a looping idle challenge pose. Slightly elevated three-quarter tactical camera. Match their faces, builds, outfits, props, dark crisp hand-painted outlines, textures and silhouette. Match body scale and camera throughout each row. Keep the feet planted on a common baseline. Same facing for all frames, looking down and toward the viewer's LEFT ready for a challenger. Lit by neutral cool overcast daylight, deep colorful ink shadows, slate steel, bone linen, natural skin. NO gold or yellow filter, NO yellow glow, NO bright outlines, NO rim light, NO colored aura. Keep very fine trim understated. No FX.\nTiming for each row: Column 1 braced and low. Column 2 draws a breath, shoulders come up, weight shifts, head turns. Column 3 highest guarded pose, meeting your gaze, cloth flares. Column 4 eases back into the first pose, sleeve, hair or cloth trailing. Animate a clear shift in upper body and arm posture each time, no foot sliding, do not repeat a still. Keep their silhouettes compact and upright so all 12 figures are complete.\nRow one = reference 1, the gray-bearded veteran in graphite lamellar armor holding the frayed dark red war standard over one shoulder. His head turns left and the standard slowly unfurls. Muted iron trim.\nRow two = reference 2, the regal dark-haired keeper of the black covenant, in gorgeous deep plum robes, tiny violet spark of magic directly above palm and parchment scroll in other hand. She turns to look down at us raising her empty sleeve hand. Keep her original tied hair and moon hairpin.\nRow three = reference 3, the champion in black scale armor with an iron sunburst helm and intricate tattered crimson brocade mantle with small peacock feathers. His head turns to face a challenger, cloak spreads a little as he breathes. Keep his stance regal and powerful. Make any trim subdued antique copper, no shiny gold. Neutral white light and crisp dark ink outlines.\nFOUR columns exactly, THREE rows exactly. Landscape, transparent background. All 12 separate individual figures must fit comfortably within frame, with space to spare."
+    }
+  ]
+}

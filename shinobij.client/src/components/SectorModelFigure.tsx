@@ -61,9 +61,11 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
     frontIdleDetail?: FrontIdleDetail;
     canvasFrames?: boolean;
     idleAtPost?: boolean;
+    /** Face an encounter when stationary. A travelling figure still follows its road. */
+    restLook?: LookDirection;
     postId?: string;
 }>(
-    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false, idleAtPost = false, postId = kind }, ref) {
+    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false, idleAtPost = false, restLook, postId = kind }, ref) {
         const decodePriority: DecodePriority = self ? 0 : 1;
         const {revisions, residentAssets} = useSectorModelPins();
         const rosterKind = peerStandingKind(accountName, kind);
@@ -79,6 +81,18 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
         const unground = useRef<(() => void) | null>(null);
         const settling = useRef(false);
         const playerLoops = useRef(false);
+        const watch = useRef<LookDirection | undefined>(restLook);
+        const watchX = restLook?.[0], watchY = restLook?.[1];
+        useLayoutEffect(() => {
+            const previous = watch.current;
+            if (previous?.[0] === watchX && previous?.[1] === watchY) return;
+            watch.current = watchX == null || watchY == null ? undefined : [watchX, watchY];
+            const pos = latest.current;
+            if (pos && !pos.moving) {
+                latest.current = { ...pos, now: performance.now() };
+                notify.current?.();
+            }
+        }, [watchX, watchY]);
         useImperativeHandle(ref, () => ({
             roadDepartureReady: (dx, dy, speed) => roadDeparture.current?.(dx, dy, speed) ?? true,
             pace: gait => playerLoops.current ? 1 : playerGaitPace[gait],
@@ -524,6 +538,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             function draw() {
                 const pos = latest.current;
                 if (!model || !pos || !live || (idleAtPost && asleep()) || (driven && waiting && usingPortrait) || (model.packed && performance.now()<retryAfter)) return;
+                const look = pos.look ?? watch.current;
                 const scale = pos.width / model.mapWidth;
                 if (!driven && prior !== pos) {
                     const dx = prior ? pos.x - prior.x : 0;
@@ -536,14 +551,16 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     // A snap or a jump is a teleport, not a heading.
                     const heading = pos.moving || (reducedMotion.matches && !pos.snapped && referenceDistance <= 45);
                     if (heading && distance > .001 && prior?.width === pos.width) view = facingFor(dx,dy);
-                    else if (!pos.moving && pos.look) view = facingFor(...pos.look);
+                    else if (!pos.moving && look) view = facingFor(...look);
                     // Until its first paint, a figure stands in its front standing pose:
                     // the one page the travel wait decoded for it (sector-arrival-warm.ts).
                     // A wanderer that arrives walking, or facing another way, then shows
                     // its model at once instead of the portrait while the page for the
                     // way it walks downloads. From the next frame its real heading and
                     // stride take over, and the painted frame holds until they land.
-                    if (!lastSheet) view = 0;
+                    // Underground actors already show a painted pose in the
+                    // requested direction while their fitted page decodes.
+                    if (!lastSheet && !watch.current) view = 0;
                     const bank = facingBank(view);
                     if (!bank) { waitForArt(painted ? PAINTED_GRACE_MS : 400); return; }
                     if (!lastSheet || pos.snapped || !prior || prior.width !== pos.width || (!pos.routed && (dt > .35 || referenceDistance > 45))) {
@@ -576,7 +593,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 // Keep the planted feet and hit target. For the pause use the actual
                 // neighboring camera bank, then turn back to the arrival heading.
                 let glanceDelay = 0;
-                if (idleAtPost && !driven && !pos.moving && !pos.look && stride.page === "idle" && lastSheet) {
+                if (idleAtPost && !driven && !pos.moving && !look && stride.page === "idle" && lastSheet) {
                     if (restingFacing < 0) restingFacing = view;
                     const glance = glanceAt(rhythm, serverNow(), restingFacing);
                     const next = reducedMotion.matches ? restingFacing : postView(figure) ?? glance.facing;
@@ -612,7 +629,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     // grace, then reveals the fitted figure once its current page is ready.
                     waiting=false; waitingSince=undefined; usingPortrait=false;
                 }
-                if (stride.page === "idle" && (clip.count > 1 || (idleAtPost && !driven && !pos.look))) {
+                if (stride.page === "idle" && (clip.count > 1 || (idleAtPost && !driven && !look))) {
                     const now = performance.now();
                     if (paintedClip !== "idle" || idleView !== view) {
                         idleEpoch = now;

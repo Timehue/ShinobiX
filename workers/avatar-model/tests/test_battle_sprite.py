@@ -100,6 +100,7 @@ class RequestTest(unittest.TestCase):
         request = battle.battle_request(b"portrait", b"sheet")
         self.assertEqual((request["model"], request["size"], request["background"], request["n"]),
                          (battle.paint_portrait.MODEL, "1024x1024", "transparent", 1))
+        self.assertIn(battle.paint_portrait.MODEL_LIGHT, request["prompt"])
         urls = [image["image_url"] for image in request["images"]]
         self.assertEqual(len(urls), 3)
         self.assertEqual(base64.b64decode(urls[0].split(",")[1]), b"portrait")

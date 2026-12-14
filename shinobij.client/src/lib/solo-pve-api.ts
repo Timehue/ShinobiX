@@ -142,6 +142,7 @@ export type SoloPveRejectionEvent = {
 };
 
 export type SoloPveSession = {
+    expedition?: import('../../../shared/expedition-combat').ExpeditionCombat;
     terminalReason?: SoloPveTerminalReason;
     hollowGateTelegraph?: HollowGateTelegraph;
     hollowGateRoundLimit?: number;

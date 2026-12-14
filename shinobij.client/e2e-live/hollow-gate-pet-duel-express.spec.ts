@@ -1,8 +1,8 @@
-import { expect, type APIRequestContext, type Page, type Response, type TestInfo } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { API_CONNECTION_RETRIES, test } from './helpers/reconnecting-request';
-import { uniqueNameStamp } from './helpers/player-names';
-import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
-import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
+import { ADMIN, API_TIMEOUT as DUEL_TIMEOUT, HOLLOW_GATE_KEY, apiReply, clearNotices,
+    hostRelay, jsonOf, prepareExplorer, type Diver, type SavedCharacter } from './helpers/expedition-player';
+import type { HollowGateWanderer } from '../../shared/hollow-gate-wanderers';
 import { SHOWDOWN_FORMAT_SIZE, type ShowdownFormat } from '../../shared/pet-showdown-contract';
 
 /*
@@ -28,18 +28,10 @@ import { SHOWDOWN_FORMAT_SIZE, type ShowdownFormat } from '../../shared/pet-show
  *     seals; the browser refuses a fresh entry without it.
  *   - GET /api/save/<name> reads the server save, to check what was and was
  *     not paid.
- * ONE BROWSER REQUEST IS EDITED. Each /api/hollow-gate/floor-seal leaves
- * without its `wanderersVersion` opt-in, so the server seals the floor without
- * wanderers, as it does for an older browser. Since PR #347 (2026-10-12),
- * three hostile wanderers start on first-floor battle tiles and hunt the
- * diver. A step that ends within one tile of one is sealed as a battle ambush,
- * and a hunter must be fought as a shinobi. The nearest battle tile was often
- * a hunter's own starting tile, and the walk there met the hunter, so this
- * spec failed in 2 runs of 4 on 2026-10-14. Steering around the hunters does
- * not fix it: on about 45% of 320 sampled first floors, no walk within the
- * threat budget reached a Hound without coming within one tile of a hunter.
- * The wanderers are not this spec's subject, and
- * api/hollow-gate/_wanderers.integration.test.ts covers them.
+ * A fresh Drowned Prison party takes the ordinary browser path with a shared
+ * patrol. Only the legacy pet and combat recovery cases remove wanderersVersion
+ * from floor-seal to reach the older encounters. A roaming hunter can cut off
+ * every route to those tiles and requires a shinobi to fight.
  * WHAT GOES THROUGH THE UI. Everything else: the World Map landmark, the
  * entry menu and its key confirmation (the server start spends the real key),
  * the augment the server offered, the walk to a Hound on the D-pad (each tile
@@ -105,27 +97,8 @@ type DuelState = {
     enemyTeamName: string;
 };
 type DuelOpen = { ok: boolean; state: DuelState; petIds: string[]; resumed: boolean };
-type SavedCharacter = {
-    ryo: number;
-    xp: number;
-    hp: number;
-    maxHp: number;
-    hospitalized?: boolean;
-    auraDust?: number;
-    honorSeals?: number;
-    boneCharms?: number;
-    fateShards?: number;
-    hollowShards?: number;
-    itemStacks?: Array<{ itemId: string; count: number }>;
-    hollowGateRun?: { runToken?: string; tiles?: unknown[]; activeCombat?: unknown } | null;
-};
-
-const ADMIN = 'live-express-e2e-admin';
-const VILLAGE = 'Moonshadow Village';
 /** api/game-state.ts keys each village row by its lower-cased letters and digits. */
 const VILLAGE_STATE_KEY = 'moonshadowvillage';
-const HOLLOW_GATE_KEY = 'hollow-gate-key';
-const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * Threat rises 4 per step, 8 with the torch out, and opens an ambush at 100
  * (api/hollow-gate/step.ts). The walk wards at this threat, so the next step
@@ -133,153 +106,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * HG_PET_DUEL_WARD_AT lowers it locally to exercise the ward on a short walk.
  */
 const WARD_AT_THREAT = Number(process.env.HG_PET_DUEL_WARD_AT) || 100 - 2 * 8;
-/** Hollow Ward costs 25 (api/hollow-gate/use-consumable.ts); enough for four. */
-const HOLLOW_SHARDS = 100;
-const DUEL_TIMEOUT = 60_000;
-
-function pet(id: string, templateId: string, name: string, element: string, move: string) {
-    return {
-        id, templateId, name, element, rarity: 'rare', level: 60, xp: 0, maxLevel: 100,
-        hp: 420, attack: 72, defense: 58, speed: 64,
-        jutsus: [{ name: move, power: 71, cooldown: 2, currentCooldown: 0, kind: 'damage' }],
-        // The game clears a pet for PvE at level 50 (api/pet/_progress.ts).
-        unlockedForPve: true,
-        trait: 'Loyal', happiness: 88, origin: 'wild', generation: 0, breedingUsesMax: 8, breedingUsesRemaining: 8,
-    };
-}
-
-function roster(tag: string) {
-    // Three ready carried pets, so the server may draw any of 1v1, 2v2 or 3v3.
-    return [
-        pet(`hg-lead-${tag}`, 'rare-26', 'Ember Ocelot', 'Fire', 'Ember Ocelot Strike'),
-        pet(`hg-mate-${tag}`, 'rare-1', 'Tideback Otter', 'Water', 'Tideback Otter Strike'),
-        pet(`hg-wing-${tag}`, 'rare-16', 'Gale Heron', 'Wind', 'Gale Heron Strike'),
-    ];
-}
-
-async function seedDiver(request: APIRequestContext, info: TestInfo) {
-    const tag = uniqueNameStamp((stamp) => [`hgpet${stamp}`], { head: info.project.name.includes('mobile') ? 'm' : 'd' });
-    const name = `hgpet${tag}`;
-    const registered = await request.post('/api/player-auth', {
-        data: { action: 'register', name, password: 'HollowGatePetDuel!1234' },
-    });
-    expect(registered.status(), await registered.text()).toBe(200);
-    const token = String((await registered.json()).token ?? '');
-    expect(token.length, 'the server must mint a session token').toBeGreaterThan(10);
-    const headers = { 'x-player-name': name, 'x-player-token': token };
-    const pets = roster(tag);
-    const character = {
-        name, village: VILLAGE, storyVillage: VILLAGE, specialty: 'Ninjutsu', bloodline: 'None',
-        level: 60, rankTitle: 'Jonin', xp: 0, unspentStats: 0, storyProgress: 99,
-        onboardingStep: 'done', academyChecklistClaimed: true, starterCardsClaimed: true,
-        examsPassed: ['genin', 'chunin', 'jonin'], profession: 'vanguard', professionRank: 1,
-        professionXp: 0, professionChosenAt: 1,
-        hp: 900, maxHp: 900, chakra: 900, maxChakra: 900, stamina: 900, maxStamina: 900,
-        stats: Object.fromEntries(['strength', 'speed', 'intelligence', 'willpower', 'bukijutsuOffense',
-            'bukijutsuDefense', 'taijutsuOffense', 'taijutsuDefense', 'genjutsuOffense',
-            'genjutsuDefense', 'ninjutsuOffense', 'ninjutsuDefense'].map((key) => [key, 120])),
-        ryo: 1000,
-        // A long walk on the crypt board spends some on a Hollow Ward.
-        hollowShards: HOLLOW_SHARDS,
-        // The shrine spends one Hollow Gate Key per fresh dive.
-        inventory: [], itemStacks: [{ itemId: HOLLOW_GATE_KEY, count: 1 }],
-        equipment: {}, pets, activePetId: pets[0].id,
-        tileCards: [], jutsuMastery: [], equippedJutsuIds: [], pendingCombatMissionClaims: [],
-        seenHints: ['worldMap'], dailyTilesExplored: 0, totalTilesExplored: 0,
-        // The three-page first-entry introduction is not what this spec covers.
-        hollowGateIntroSeen: true,
-    };
-    const seedSave = () => request.post(`/api/save/${name}?signal=1`, {
-        headers: { 'x-admin-password': ADMIN },
-        data: { character, worldGeoV: WORLD_GEO_VERSION, currentSector: 0, acceptedMissionIds: [], missionProgress: {},
-            // A level-60 diver has already read the road interludes open to
-            // its level (src/data/story-interludes.ts: 20, 30, 42 and 58).
-            triggeredEvents: ['builtin-awakening-lv2', 'builtin-aura-sphere-lv9', 'builtin-hidden-dungeon',
-                ...[20, 30, 42, 58].map((level) => `story-interlude-moonshadow-village-${level}`)] },
-    });
-    let seeded = await seedSave();
-    if (seeded.status() === 429) {
-        // Neighbouring live cases share the loopback save-burst bucket. Honour
-        // the server's own retry hint rather than disabling the guard.
-        const limited = await seeded.json().catch(() => ({})) as Json;
-        const hinted = Number(limited.retryAfterMs);
-        await new Promise((resolve) => setTimeout(resolve, (Number.isFinite(hinted) ? Math.min(5_000, Math.max(0, hinted)) : 3_100) + 100));
-        seeded = await seedSave();
-    }
-    expect(seeded.status(), await seeded.text()).toBe(200);
-    expect((await request.post(`/api/save/${name}?ack=1`, { headers })).status()).toBe(200);
-
-    // A seated Kage buys this 30-day unlock for the whole village with its
-    // seals (api/village/hollow-gate-unlock.ts). The fixture has no Kage, so
-    // the admin writes the same field the purchase writes.
-    const unlocked = await request.post('/api/game-state', {
-        headers: { 'x-admin-password': ADMIN },
-        data: { kind: 'villageState', village: VILLAGE, state: { hollowGateUnlockedUntil: Date.now() + 30 * DAY_MS } },
-    });
-    expect(unlocked.status(), await unlocked.text()).toBe(200);
-
-    const canonicalResponse = await request.get(`/api/save/${name}`, { headers });
-    expect(canonicalResponse.status(), await canonicalResponse.text()).toBe(200);
-    const canonical = await canonicalResponse.json() as Json & { character: SavedCharacter & { pets: Array<{ id: string }> } };
-    expect(canonical.character.pets.map((owned) => owned.id), 'all three pets survive the seed').toEqual(pets.map((owned) => owned.id));
-    const heartbeat = await request.post('/api/player/heartbeat', {
-        headers, data: { name, sector: 0, character: canonical.character },
-    });
-    expect(heartbeat.status(), await heartbeat.text()).toBe(200);
-    expect((await heartbeat.json()).forceReload, 'the acknowledged seed must not force a reload').not.toBe(true);
-
-    const readCharacter = async (): Promise<SavedCharacter> => {
-        const saved = await request.get(`/api/save/${name}`, { headers });
-        expect(saved.status(), await saved.text()).toBe(200);
-        return (await saved.json() as { character: SavedCharacter }).character;
-    };
-    return { name, token, pets, lead: pets[0], canonical, readCharacter };
-}
-
-type Diver = Awaited<ReturnType<typeof seedDiver>>;
-
-async function installSession(page: Page, diver: Diver) {
-    await page.addInitScript(({ name, token, canonical, patchVersion }) => {
-        // Once per browser context, so the reload below keeps what the game wrote.
-        if (localStorage.getItem('live-hg-pet-installed') === name) return;
-        localStorage.setItem('ninjav-admin-build-v1', JSON.stringify({ currentAccountName: name }));
-        localStorage.setItem('ninjav-player-accounts-v1', JSON.stringify({ [name]: { token } }));
-        localStorage.setItem('shinobix:activePlayerPersist', name);
-        localStorage.setItem('shinobix:activeTokenPersist', token);
-        localStorage.setItem(`ninjav-save-preview-v1:${name.toLowerCase()}`, JSON.stringify(canonical));
-        localStorage.setItem('shinobix:storage-notice-ack', '1');
-        localStorage.setItem('patchNotes.lastSeenVersion.v1', patchVersion);
-        localStorage.setItem('dailyBriefing.seen.v1', new Date().toISOString().slice(0, 10));
-        localStorage.setItem('live-hg-pet-installed', name);
-    }, { name: diver.name, token: diver.token, canonical: diver.canonical, patchVersion: LATEST_PATCH_NOTE?.version ?? '' });
-}
-
-/** The next POST to `path` whose JSON body satisfies `match`. */
-function apiReply(page: Page, path: string, match: (body: Json) => boolean = () => true, timeout = DUEL_TIMEOUT): Promise<Response> {
-    return page.waitForResponse((response) => {
-        if (response.request().method() !== 'POST' || new URL(response.url()).pathname !== path) return false;
-        try {
-            return match((response.request().postDataJSON() ?? {}) as Json);
-        } catch {
-            return false;
-        }
-    }, { timeout });
-}
-
-async function jsonOf<T>(response: Response, label: string): Promise<T> {
-    const text = await response.text();
-    expect(response.status(), `${label}: ${text}`).toBe(200);
-    return JSON.parse(text) as T;
-}
-
-/** Dismiss the ordinary notices a fresh session can raise over the map. */
-async function clearNotices(page: Page) {
-    for (let i = 0; i < 6; i++) {
-        const closer = page.getByRole('button', { name: /^Got it|Close briefing|Skip visual novel scene|^Skip$/i }).last();
-        if (!(await closer.isVisible().catch(() => false))) return;
-        await closer.click();
-    }
-}
 
 type WalkPlan = { kind: 'battle' | 'elite'; path: number[] };
 
@@ -400,14 +226,18 @@ type Dive = {
 };
 
 /** World Map → the Hollow Gate landmark → "Enter the shrine". */
-async function enterTheShrineFromTheMap(page: Page, info: TestInfo) {
-    if (info.project.name.includes('mobile')) {
+async function enterTheShrineFromTheMap(page: Page, info: TestInfo, code?: string) {
+    if (info.project.use.isMobile) {
         // The phone map opens on the diver's own region; the Gate stands in the
         // bottom-centre one.
         await page.getByRole('group', { name: 'Jump to region' }).getByRole('button', { name: 'Central', exact: true }).click();
     }
     await page.getByRole('button', { name: 'Enter Hollow Gate', exact: true }).click({ timeout: 45_000 });
-    await page.getByRole('button', { name: 'Enter the shrine', exact: true }).click();
+    if (code) {
+        await page.locator('.trail-invite summary').click();
+        await page.getByLabel('Party code').fill(code);
+    }
+    await page.getByRole('button', { name: code ? 'Enter with party' : 'Enter the shrine', exact: true }).click();
 }
 
 /** Seal every floor without wanderers, as for an older browser (see the header). */
@@ -420,25 +250,14 @@ async function sealFloorsWithoutWanderers(page: Page) {
     });
 }
 
-async function startDiver(page: Page, request: APIRequestContext, info: TestInfo) {
-    const pageErrors: string[] = [];
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-    const diver = await seedDiver(request, info);
-    await installSession(page, diver);
-    await sealFloorsWithoutWanderers(page);
-    // Any other story scene that opens over the map is not this spec's
-    // subject; skip it as a player would, whenever it appears.
-    await page.addLocatorHandler(page.getByRole('dialog', { name: /visual novel scene/i }), async (scene) => {
-        await scene.getByRole('button', { name: 'Skip', exact: true }).click();
-    });
-    return { diver, pageErrors };
+async function startDiver(page: Page, request: APIRequestContext, info: TestInfo, entry: 'prison' | 'legacy') {
+    const explorer = await prepareExplorer(page, request, info, entry);
+    if (entry === 'legacy') await sealFloorsWithoutWanderers(page);
+    return explorer;
 }
 
-/**
- * Everything from the World Map to an open duel, through the UI: enter the
- * shrine, seal the augment, walk the D-pad to a Hound, and choose "Send pet".
- */
-async function reachHoundFromTheShrine(page: Page, info: TestInfo, diver: Diver): Promise<Omit<Dive, 'encounter' | 'opened' | 'size'>> {
+/** Enter through the map, verify the server debit and attune the first offered augment. */
+async function enterDive(page: Page, info: TestInfo, diver: Diver, code?: string) {
     // The browser refuses a fresh dive until its poll of the shared village
     // state says the Gate is open, so wait for that reply before asking.
     const villageOpen = page.waitForResponse(async (response) => {
@@ -450,7 +269,7 @@ async function reachHoundFromTheShrine(page: Page, info: TestInfo, diver: Diver)
     await expect(page.locator('.app-shell[data-screen="worldMap"]')).toBeVisible({ timeout: 45_000 });
     await clearNotices(page);
     await villageOpen;
-    await enterTheShrineFromTheMap(page, info);
+    await enterTheShrineFromTheMap(page, info, code);
     const confirmEntry = page.getByRole('alertdialog', { name: 'Hollow Gate Shrine', exact: true });
     await expect(confirmEntry).toContainText('This consumes 1 Hollow Gate Key (1 owned).');
     const startReply = apiReply(page, '/api/hollow-gate/start');
@@ -462,16 +281,25 @@ async function reachHoundFromTheShrine(page: Page, info: TestInfo, diver: Diver)
         manifest: FloorManifest;
         position: { x: number; y: number };
         floorFeatures?: FloorFeature[] | null;
-        wanderers?: unknown[] | null;
+        wanderers?: HollowGateWanderer[] | null;
     }>(await sealReply, 'hollow-gate/floor-seal');
     const manifest = floorSeal.manifest;
     expect(manifest.floor).toBe(1);
     expect(floorSeal.position, 'a fresh floor starts on its spawn').toEqual(manifest.spawn);
-    expect(floorSeal.wanderers ?? [], 'the floor is sealed without wanderers').toEqual([]);
     await expect(page.locator('.app-shell[data-screen="hollowGateShrine"]')).toBeVisible({ timeout: 30_000 });
     const afterEntry = await diver.readCharacter();
     expect(afterEntry.itemStacks?.some((stack) => stack.itemId === HOLLOW_GATE_KEY && stack.count > 0) ?? false, 'the dive spent the key').toBe(false);
     expect(afterEntry.hollowGateRun?.runToken).toBe(started.token);
+
+    if (diver.firstVisit) {
+        const pages = ['The Drowned Prison', 'The Sluice Wheels', 'The Last Crossing'];
+        for (const title of pages) {
+            const intro = page.getByRole('dialog', { name: title, exact: true });
+            await expect(intro).toBeVisible();
+            await expect(page.locator('dialog.hg-event-dialog[open]'), 'the introduction owns the only active shrine dialog').toHaveCount(1);
+            await intro.getByRole('button', { name: title === pages.at(-1) ? 'Enter the shrine' : 'Next', exact: true }).click();
+        }
+    }
 
     // The server rolled the augment offers; take the first, as the board will
     // not move until one is sealed.
@@ -483,6 +311,17 @@ async function reachHoundFromTheShrine(page: Page, info: TestInfo, diver: Diver)
     expect((await jsonOf<{ chosenAugmentId?: string }>(await chooseReply, 'choose-augment')).chosenAugmentId).toBe(chosen.id);
     await expect(augments).toHaveCount(0);
     await expect(page.locator('.hollow-gate-shrine [role="log"]')).toContainText(`Augment attuned: ${chosen.label}`);
+
+    return { started, manifest, floorSeal };
+}
+
+/**
+ * Everything from the World Map to an open duel, through the UI: enter the
+ * shrine, seal the augment, walk the D-pad to a Hound, and choose "Send pet".
+ */
+async function reachHoundFromTheShrine(page: Page, info: TestInfo, diver: Diver): Promise<Omit<Dive, 'encounter' | 'opened' | 'size'>> {
+    const { started, manifest, floorSeal } = await enterDive(page, info, diver);
+    expect(floorSeal.wanderers ?? [], 'the floor is sealed without wanderers').toEqual([]);
 
     // Walk to a Hollow Hound on the D-pad. Every tile is a real sealed step.
     const plan = planWalk(manifest, floorSeal.floorFeatures ?? []);
@@ -556,7 +395,7 @@ async function forfeitTheDuel(page: Page, dive: Dive) {
 
 test('Send pet opens the server-drawn duel on the shrine, and a forfeit settles an unpaid pet defeat', async ({ page, request }, info) => {
     test.setTimeout(240_000);
-    const { diver, pageErrors } = await startDiver(page, request, info);
+    const { diver, pageErrors } = await startDiver(page, request, info, 'legacy');
     const dive = await sendPetFromTheShrine(page, info, diver);
 
     const before = await diver.readCharacter();
@@ -599,7 +438,7 @@ test('Send pet opens the server-drawn duel on the shrine, and a forfeit settles 
 
 test('an actual zero-HP legacy pet result closes the shrine and stays in hospital after retry and reload', async ({ page, request }, info) => {
     test.setTimeout(240_000);
-    const { diver, pageErrors } = await startDiver(page, request, info);
+    const { diver, pageErrors } = await startDiver(page, request, info, 'legacy');
     const dive = await sendPetFromTheShrine(page, info, diver);
     const headers = { 'x-player-name': diver.name, 'x-player-token': diver.token };
     const read = await request.get(`/api/save/${diver.name}`, { headers });
@@ -641,13 +480,94 @@ type ResumeReply = {
         position: { x: number; y: number } | null;
         chosenAugmentId: string | null;
         visited: string | null;
+        wanderers?: HollowGateWanderer[] | null;
         activeCombat: { runId: string; nodeId: string; floor: number; kind: string; mode?: string } | null;
     };
 };
 
+async function expectPrison(page: Page) {
+    const shrine = page.locator('.underground-world--prison');
+    await expect(shrine.locator('.hg-watch')).toContainText('The Drowned Prison');
+    await expect(shrine.locator('.hg-watch')).toContainText('Gates 2/2');
+    await expect(shrine.locator('.hg-cave-location')).toContainText('The Intake');
+    await expect(shrine.locator('canvas.prison-terrain')).toHaveAttribute('data-material', 'slate');
+    await expect(shrine.locator('.hg-hound-standing')).toHaveCount(0);
+    await expect(shrine.locator('.hg-avatar[data-runner] .expedition-actor[data-ready]').first()).toBeVisible();
+    const controls = shrine.getByRole('group', { name: 'Movement controls' }).getByRole('button');
+    await expect(controls).toHaveCount(4);
+    expect(await controls.evaluateAll(buttons => buttons.every(button => {
+        const box = button.getBoundingClientRect();
+        return box.width >= 44 && box.height >= 44;
+    }))).toBe(true);
+}
+
+test('two first visits to the Drowned Prison spend separate keys and recover the shared patrol after reload', async ({ page, browser, request, baseURL }, info) => {
+    test.setTimeout(240_000);
+    const host = await startDiver(page, request, info, 'prison');
+    const first = await enterDive(page, info, host.diver);
+    const patrol = first.floorSeal.wanderers;
+    expect(patrol?.[0]?.pursuit).toBe('tide');
+    const wheels = patrol?.[0]?.sluices?.wheels;
+    expect(new Set(wheels).size).toBe(2);
+    await expectPrison(page);
+    await page.locator('.hg-viewport').screenshot({ path: info.outputPath('fresh-prison.png') });
+
+    const code = await hostRelay(page);
+    const { viewport, isMobile, hasTouch } = info.project.use;
+    const guestPage = await browser.newPage({ baseURL, viewport, isMobile, hasTouch, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    try {
+        const guest = await startDiver(guestPage, request, info, 'prison');
+        const second = await enterDive(guestPage, info, guest.diver, code);
+        await expectPrison(guestPage);
+        expect(second.started.token).not.toBe(first.started.token);
+        expect(second.manifest).toEqual(first.manifest);
+        expect(second.floorSeal.wanderers?.[0]?.sluices?.wheels).toEqual(wheels);
+        const party = page.getByRole('complementary', { name: 'Exploration party' });
+        const guestsParty = guestPage.getByRole('complementary', { name: 'Exploration party' });
+        await expect(guestsParty).toContainText(host.diver.name);
+        await expect(party).toContainText(guest.diver.name);
+        await guestsParty.getByRole('button', { name: 'Help', exact: true }).click();
+        await expect(party).toContainText('Needs help');
+        await expect(page.locator('.hg-avatar-label').filter({ hasText: 'Needs help' })).toBeVisible();
+        await page.locator('.hg-viewport').screenshot({ path: info.outputPath('prison-party.png') });
+
+        // A step by the guest moves the common patrol without spending a
+        // step or triggering a fight for the stationary host.
+        const { width, spawn, walkable, nodes } = second.manifest;
+        const from = spawn.y * width + spawn.x;
+        const blocked = new Set(second.floorSeal.floorFeatures?.flatMap(f => f.cells));
+        const neighbours = [from + width, from - width, from + 1, from - 1].filter(tile =>
+            walkable[tile] === '1' && !blocked.has(tile) && Math.abs(tile % width - spawn.x) <= 1);
+        const next = neighbours.find(tile => !nodes[tile]) ?? neighbours[0];
+        expect(next, 'a fresh entry has an open route').toBeDefined();
+        const moved = await stepOnDpad(guestPage, width, from, next!);
+        const patrolTurn = (moved.wanderers as HollowGateWanderer[])[0].patrolAt;
+        expect(patrolTurn).toBeGreaterThan(0);
+        await expect(party).toContainText('Shared patrol');
+
+        const reply = apiReply(page, '/api/hollow-gate/resume');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const resume = await jsonOf<ResumeReply>(await reply, 'hollow-gate/resume');
+        expect(resume.live).toBe(true);
+        expect(resume.run.token).toBe(first.started.token);
+        expect(resume.run.position).toEqual(first.manifest.spawn);
+        expect(resume.run.chosenAugmentId).toBe(first.started.augmentOffers[0].id);
+        expect(resume.run.wanderers?.[0]?.sluices?.wheels).toEqual(wheels);
+        expect(resume.run.wanderers?.[0]?.patrolAt).toBe(patrolTurn);
+        expect(resume.run.activeCombat).toBeNull();
+        await expectPrison(page);
+        await expect(party).toContainText(guest.diver.name);
+        await expect(page.locator('#hg-intro-title')).toHaveCount(0);
+        expect(guest.pageErrors).toEqual([]);
+        expect(host.pageErrors).toEqual([]);
+    } finally {
+        await guestPage.close();
+    }
+});
+
 test('a shinobi encounter reload resumes the same fight and its terminal result returns to the saved destination', async ({ page, request }, info) => {
     test.setTimeout(240_000);
-    const { diver, pageErrors } = await startDiver(page, request, info);
+    const { diver, pageErrors } = await startDiver(page, request, info, 'legacy');
     const dive = await reachHoundFromTheShrine(page, info, diver);
     const encounterReply = apiReply(page, '/api/hollow-gate/combat-start', body => body.mode === 'pve');
     await page.getByRole('button', { name: 'Fight as shinobi', exact: true }).click();
@@ -705,7 +625,7 @@ test('a shinobi encounter reload resumes the same fight and its terminal result 
 
 test('a lost terminal resume reply recovers stale positive browser HP on the next reload', async ({ page, request }, info) => {
     test.setTimeout(240_000);
-    const { diver, pageErrors } = await startDiver(page, request, info);
+    const { diver, pageErrors } = await startDiver(page, request, info, 'legacy');
     const dive = await sendPetFromTheShrine(page, info, diver);
     const headers = { 'x-player-name': diver.name, 'x-player-token': diver.token };
     const read = await request.get(`/api/save/${diver.name}`, { headers });
@@ -759,7 +679,7 @@ test('a lost terminal resume reply recovers stale positive browser HP on the nex
 
 test('a reload mid-duel returns to the shrine by itself and reopens the same Showdown session', async ({ page, request }, info) => {
     test.setTimeout(240_000);
-    const { diver, pageErrors } = await startDiver(page, request, info);
+    const { diver, pageErrors } = await startDiver(page, request, info, 'legacy');
     const dive = await sendPetFromTheShrine(page, info, diver);
 
     const resumeReply = apiReply(page, '/api/hollow-gate/resume', () => true, 150_000);

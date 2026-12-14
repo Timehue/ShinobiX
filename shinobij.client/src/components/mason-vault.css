@@ -1,0 +1,46 @@
+.mason-panel header,.mason-record.abbot-record {
+    background-image:url(/underground/trial-earth-v1.webp);
+}
+.dungeon-map .hg-board .mason-grooves {
+    z-index:2; width:100%; height:100%; min-width:0; min-height:0; padding:0; border:0;
+    background:none; box-shadow:none; cursor:pointer; filter:drop-shadow(0 4px 3px #170e05);
+    transform:translateX(-26%) scale(.88);
+}
+.dungeon-map .hg-board .mason-grooves:disabled { pointer-events:none; opacity:.85; }
+.mason-grooves:focus-visible { outline:2px solid #ffd986; }
+.mason-seal { display:block; width:100%; height:100%; }
+.mason-seal[data-held=true] .mason-stamp { transform:translate(64px,8px); }
+.mason-panel .mason-grid {
+    display:grid; grid-template:repeat(5,1fr)/repeat(5,1fr); aspect-ratio:1; width:min(94%,346px);
+    margin:auto; border:3px solid #36281a; outline:1px solid #bb9558; box-sizing:border-box;
+    background:linear-gradient(#35251552,#23181163),url(/underground/earth-vault-v1.webp) center/155%;
+}
+.mason-panel .mason-grid button {
+    position:relative; padding:0; display:block; width:100%; min-width:0; height:100%; min-height:0;
+    border:1px solid #332215; background:#61442547; border-radius:2px; box-shadow:inset 0 2px #e5c08366,inset 0 -4px #35251477;
+    opacity:1; filter:none; overflow:hidden; touch-action:manipulation;
+}
+.mason-panel .mason-grid svg { display:block; width:100%; height:100%; }
+.mason-panel .mason-grid button[data-open=true] {
+    cursor:pointer; outline:2px solid #ffda88; outline-offset:-3px; background:#d8ae593d;
+}
+.mason-panel .mason-grid button[data-held=true] { box-shadow:inset 0 0 10px 3px #abdcbc; }
+.mason-panel .mason-grid:focus-visible { outline:2px solid #ffdf9c; outline-offset:2px; }
+.dungeon-map .hg-board .kiln-marker.mason-marker { background:radial-gradient(ellipse at 50% 81%,#251708b8,transparent 65%); }
+.dungeon-map .hg-board [data-ramp] {
+    background:repeating-linear-gradient(0deg,#cb924f33 0 27%,#20150cd6 29% 33%);
+    box-shadow:inset 4px 0 #7d562c66,inset -4px 0 #7d562c66;
+}
+@media (hover:hover) {
+    .mason-panel .mason-grid button:enabled:hover { filter:brightness(1.24); }
+    .mason-marker:hover img { filter:drop-shadow(0 0 7px #ffdc9b); }
+}
+@media (prefers-reduced-motion:no-preference) {
+    .mason-stamp { transition:transform .65s ease-in-out; }
+    .mason-grooves:enabled .mason-seal { animation:mason-glint 2.8s ease-in-out infinite alternate; }
+    @keyframes mason-glint { to { filter:brightness(1.32) drop-shadow(0 0 3px #ffd88a88); } }
+    .mason-grid .mason-block { animation:mason-settle .23s ease-out; }
+    .mason-grid button[data-held=true] { animation:mason-press .5s ease-out; }
+    @keyframes mason-settle { from { transform:translateY(-5px); } 65% { transform:translateY(2px); } }
+    @keyframes mason-press { from { filter:brightness(1.6); } }
+}

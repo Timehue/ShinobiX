@@ -29,6 +29,7 @@
 //
 // Idempotent: existing .webp files in asset-gen-out/hush-vault are skipped
 // (delete to redo); --publish re-publishes the shrine:* ids on disk.
+import { ANBU_APPEARANCES, FIGURE_LIGHTING } from './figure-art.mjs';
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -120,15 +121,9 @@ add("war-resource-cache", "item:war-resource-cache",
 // repaired with scripts/fix-hush-framing.mjs; these clauses stop a re-roll from
 // putting the bug back, and hush-art-framing.test.ts fails the build if it does.
 const HUSH_FIGURE = "full-body three-quarter view of a masked Anbu black-ops shinobi standing in a guarded ready stance, anonymous, signature porcelain animal mask, fitted dark stealth bodysuit with arm guards and a short hooded cloak, a tanto blade sheathed across the back, painterly anime shinobi RPG style, single character centered and framed SMALLER than the canvas with a clear band of empty space above the top of the hood and below the soles of the boots, the entire figure fully inside the frame, nothing cropped and no part of the character touching any edge of the image, transparent background, no ground plane, no scene, no text, no watermark";
-const Anbu = [
-    { slug: "moonshadow", theme: "a pale bone-white porcelain OWL mask with deep violet markings, indigo-and-charcoal cloak edged in cold silver, faint moonlit violet rim light" },
-    { slug: "stormveil", theme: "a slate-grey porcelain HAWK mask with jade-green markings, mossy deep-green and dark slate cloak, faint teal storm-light rim glow" },
-    { slug: "ashenleaf", theme: "a charcoal porcelain FOX mask with smouldering ember-orange markings, ash-grey and black cloak with faint glowing orange trim, warm ember rim light" },
-    { slug: "frostfang", theme: "a frost-white porcelain fanged-WOLF mask with pale cyan markings, frost-white and steel-blue cloak, cold icy-blue rim light" },
-];
-for (const a of Anbu) {
-    add(`hush-${a.slug}`, `hush:${a.slug}`, `${HUSH_FIGURE}, wearing ${a.theme}`,
-        { transparent: true, maxPx: 512, quality: "high", copyTo: path.join(CLIENT_ROOT, "public", "hush", `${a.slug}.webp`) });
+for (const [slug, appearance] of Object.entries(ANBU_APPEARANCES)) {
+    add(`hush-${slug}`, `hush:${slug}`, `${HUSH_FIGURE}, wearing ${appearance}. ${FIGURE_LIGHTING}`,
+        { transparent: true, maxPx: 512, quality: "high", copyTo: path.join(CLIENT_ROOT, "public", "hush", `${slug}.webp`) });
 }
 
 // ── Engine (mirrors gen-hollow-gate-tiles.mjs) ───────────────────────────────

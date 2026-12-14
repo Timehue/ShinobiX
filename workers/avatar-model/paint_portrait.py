@@ -30,6 +30,9 @@ Keep the character's hair, face, build, garment shapes, large folds, colors, and
 Use dimensional, semi-realistic painted materials with diffuse daylight, readable at 73 pixels tall.
 Remove equipment found only on the layout guide. Keep the space between every cutout transparent, with no labels or floor shadows."""
 
+MODEL_LIGHT = """
+Use neutral, white-balanced daylight and clean dark edges. No yellow color cast, gold rim light, bright fringe or halo around the figure. Preserve the actual colors of the character and outfit, including any yellow or gold details."""
+
 HEAD_TURNAROUND = """
 Use the guide to set the neck position, eye line and turn. If the portrait looks up, down or sideways, level the head relative to the guide and direct the eyes along the torso heading.
 Paint one consistent head from all eight angles. Preserve the portrait's jaw, cheekbones, nose, visible eyes, hair part and outer hair shape, and keep any visible headwear or facial covering.
@@ -126,7 +129,7 @@ def layout_png(template):
 def edit_request(upload, source_hash, template, correction, previous=None, *, sector_guide=SECTOR_GUIDE,
                  head_turnaround=True, closeup=False, armored_raccoon=False, upright_animal=False,
                  palette_prompt=False, torso_fit=False, tail_fit=False, reference_identity=False, attempt=2,
-                 bare_animal=False, stocky=False, stocky_feet=False, stocky_torso=False):
+                 bare_animal=False, stocky=False, stocky_feet=False, stocky_torso=False, neutral_light=True):
     from avatar_worker.portrait import prepare_portrait
 
     with upload.open("rb") as source:
@@ -139,6 +142,8 @@ def edit_request(upload, source_hash, template, correction, previous=None, *, se
         clean = io.BytesIO()
         frame.save(clean, "PNG")
     prompt = PROMPT + HEAD_TURNAROUND if head_turnaround else PROMPT
+    if neutral_light:
+        prompt += MODEL_LIGHT
     if stocky:
         prompt = prompt.replace("each leg includes its boot", "each leg includes its bare foot")
         prompt += STOCKY_BODY
@@ -226,6 +231,10 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
         binding = dict(job=job_id,source=digest,template=sha256(template.read_bytes()).hexdigest())
         first_receipt = directory/"edit-1/completed.json"
         first = json.loads(first_receipt.read_bytes()) if first_receipt.is_file() else None
+        # Keep repairs and replays on the first billed request's lighting revision.
+        neutral_light = first["binding"].get("neutralLight", False) if first else True
+        if neutral_light:
+            binding["neutralLight"] = True
         stocky_body = first["binding"].get("stockyBody", False) if first else stocky
         if stocky_body:
             binding["stockyBody"] = True
@@ -283,7 +292,7 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
                     or sha256(previous).hexdigest() != earlier["painting"]):
                 raise ValueError("image-edit-correction-binding")
         request = edit_request(upload,digest,template,correction,previous,sector_guide=sector_guide,
-                               head_turnaround=head_turnaround, **({"closeup": True} if closeup else {}),
+                               head_turnaround=head_turnaround, neutral_light=neutral_light, **({"closeup": True} if closeup else {}),
                                **({"armored_raccoon": True} if armored_raccoon else {}),
                                **({"upright_animal": True} if upright_animal else {}),
                                **({"bare_animal": True} if bare_animal else {}),

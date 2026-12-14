@@ -1,6 +1,7 @@
 import { jutsuArtSrc } from "../lib/jutsu-art";
 import { GameLettering } from "../components/GameLettering";
 import { FIRST_PACT_MIN_LEVEL } from "../../../shared/first-pact-entry";
+import { TrailInvite } from "../components/TrailInvite";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
 import "../styles/jutsu-frames.css";
 import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST } from "../lib/hollow-gate-prices";
@@ -178,7 +179,7 @@ export function CentralHub({
     savedBloodlines: SavedBloodline[];
     triggeredEvents: string[];
     setTriggeredEvents: React.Dispatch<React.SetStateAction<string[]>>;
-    onStartDungeon: (event: CreatorEvent) => void;
+    onStartDungeon: (event: CreatorEvent, relayCode?: string) => void;
     onOpenBloodlineMaker: (rank: Rank, element?: string) => void;
     onVersionedCharacter?: VersionedCharacterCommit;
     onServerVersion?: (version?: number) => void;
@@ -217,6 +218,7 @@ export function CentralHub({
     } | null>(null);
     const [showCelestialPanel, setShowCelestialPanel] = useState(false);
     const [showDungeonPanel, setShowDungeonPanel] = useState(false);
+    const [relayCode, setRelayCode] = useState('');
     const [showCrafter, setShowCrafter] = useState(initialPanel === "crafter");
     const selectRequestedPanel = useCallback((panel: "crafter" | "awakening") => {
         if (panel === "awakening") {
@@ -847,7 +849,7 @@ export function CentralHub({
                     art: relicDungeonArt,
                     artPosition: "center 36%",
                     text: "Spend a Dungeon Key to breach one of five relic vaults with equal strength curves.",
-                    action: () => setShowDungeonPanel(true),
+                    action: () => { setRelayCode(''); setShowDungeonPanel(true); },
                 },
                 {
                     name: "World Bosses",
@@ -1074,6 +1076,7 @@ export function CentralHub({
                                 <span>Dungeon keys<strong>{dungeonKeyCount}</strong></span>
                             </div>
                         </header>
+                        {!character.activeDungeonRun?.token && <TrailInvite value={relayCode} change={setRelayCode} dungeon />}
                         <div className="relic-command-grid">
                             {craftDungeonEvents.map((event) => {
                                 const element = dungeonElementForEvent(event.id);
@@ -1088,7 +1091,7 @@ export function CentralHub({
                                         data-element={element.toLowerCase()}
                                         onClick={() => {
                                             setShowDungeonPanel(false);
-                                            onStartDungeon(event);
+                                            onStartDungeon(event, relayCode || undefined);
                                         }}
                                         disabled={!hasKey || character.level < event.levelReq}
                                     >

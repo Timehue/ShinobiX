@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { HollowGateShrineRun } from "../types/character";
 import {
     hollowGateDescendUpdate,
+    hollowGatePetDefeatOpponent,
     hollowGateRunAfterPetDefeat,
     hollowGateRunAfterUnresolvedFight,
     hollowGateShinobiFallback,
@@ -127,6 +128,20 @@ describe("hollow gate descend - stale-write guard", () => {
 describe("hollow gate pet defeat — the run the shrine keeps", () => {
     const petDuel = { runId: "hgcombat-pet", nodeId: "floor:2:tile:4", floor: 2, kind: "battle" as const, mode: "pet" as const };
     const board = [{ kind: "empty", terrain: "room_floor" }, { kind: "battle", terrain: "room_floor" }] as HollowGateShrineRun["tiles"];
+
+    it("keeps old defeat notices and names the actual challenger on the new floors", () => {
+        const npc = { role: 'bandit' as const, nodeId: 'test-patrol', tile: 3, origin: 3 };
+        for (const wanderers of [undefined, []]) {
+            assert.equal(hollowGatePetDefeatOpponent(run({ wanderers }), 2, 'battle'), 'The Hollow Hound');
+        }
+        const prison = run({ wanderers: [{ ...npc, pursuit: 'tide' }] });
+        assert.equal(hollowGatePetDefeatOpponent(prison, 2, 'battle'), 'Lantern Thief');
+        assert.equal(hollowGatePetDefeatOpponent(prison, 5, 'boss'), 'The Ferryman');
+        const vault = run({ floor: 6, wanderers: [{ ...npc, device: { region: 'vault', sites: [1], used: [], remaining: 0 } }] });
+        assert.equal(hollowGatePetDefeatOpponent(vault, 6, 'elite'), 'Jade Lion');
+        const rift = run({ variant: { id: 'rift-mirror-shard' }, wanderers: [] });
+        assert.equal(hollowGatePetDefeatOpponent(rift, 2, 'battle'), 'Glass Double');
+    });
 
     it("keeps the live board when the settle reply carries only the server's projection", () => {
         // What combat-settle returns mid-run: the save's projection, no board.

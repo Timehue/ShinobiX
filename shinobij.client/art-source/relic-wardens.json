@@ -1,0 +1,250 @@
+{
+  "set": "Elemental Relic Dungeon Wardens",
+  "paintedBy": "Original Shinobi Journey sprites painted by image generation. Registered and packed with Sharp.",
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/actors/relic-fire-warden-idle-v1.webp",
+      "bytes": 39856,
+      "sha256": "50114d1f86c3cd030bdda3876c57c2cddf03cc4ceeef297e513f65ea80857d08",
+      "cell": 212,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/relic-water-warden-idle-v1.webp",
+      "bytes": 67308,
+      "sha256": "f837fc7560dc2861372b005d24ac547c2a3d8b6e0d8dd2d0a9b6e86977682af4",
+      "cell": 212,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/relic-wind-warden-idle-v1.webp",
+      "bytes": 73798,
+      "sha256": "1e58511156ea73361ee571ca93117c187c2e303d6583e78afec3d389e172be13",
+      "cell": 212,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/relic-earth-warden-idle-v1.webp",
+      "bytes": 61774,
+      "sha256": "99e18442979104739961b564ef2fe8a15ca8446f1761ba48acd07b7a4a4a9f27",
+      "cell": 212,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/relic-lightning-warden-idle-v1.webp",
+      "bytes": 54870,
+      "sha256": "f0b63cc595631bbcf555ce2df168c412c796117f0bdb8161b7700a71e3e42ced",
+      "cell": 212,
+      "rows": 1
+    }
+  ],
+  "sources": [
+    {
+      "name": "relic-fire-warden",
+      "reference": "combat-actors/relic/fire-warden-idle.webp",
+      "sha256": "85688c7c572793537c7d802ab83f0482f4f9eeda59fb8a963d9d1c9066895a09",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "cells": [
+        [
+          171,
+          35,
+          324,
+          556,
+          320
+        ],
+        [
+          772,
+          10,
+          339,
+          581,
+          921
+        ],
+        [
+          161,
+          638,
+          389,
+          580,
+          310
+        ],
+        [
+          772,
+          663,
+          337,
+          555,
+          921
+        ]
+      ],
+      "anchor": 106,
+      "scale": 0.35111876
+    },
+    {
+      "name": "relic-water-warden",
+      "reference": "combat-actors/relic/water-warden-idle.webp",
+      "sha256": "baa6cc4dc8ebdb459414fcf196b8f56a9c79355420188fd718c5b280505b6cff",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "cells": [
+        [
+          80,
+          37,
+          442,
+          516,
+          353
+        ],
+        [
+          700,
+          12,
+          474,
+          541,
+          974
+        ],
+        [
+          72,
+          639,
+          522,
+          540,
+          352
+        ],
+        [
+          703,
+          655,
+          451,
+          525,
+          980
+        ]
+      ],
+      "anchor": 110,
+      "scale": 0.37707948
+    },
+    {
+      "name": "relic-wind-warden",
+      "reference": "combat-actors/relic/wind-warden-idle.webp",
+      "sha256": "9cc4bd01bc6ee0d81c2651a1cc3eab06200cd5d25ddd5d2fc9e45da572f70cf2",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "cells": [
+        [
+          68,
+          67,
+          532,
+          517,
+          293
+        ],
+        [
+          678,
+          36,
+          561,
+          548,
+          896
+        ],
+        [
+          45,
+          620,
+          557,
+          591,
+          268
+        ],
+        [
+          671,
+          693,
+          552,
+          518,
+          906
+        ]
+      ],
+      "anchor": 91,
+      "scale": 0.33994169
+    },
+    {
+      "name": "relic-earth-warden",
+      "reference": "combat-actors/relic/earth-warden-idle.webp",
+      "sha256": "1fcd610bc83063649f6471e95812af7412056bd4b1762b74f54070a7baefa4aa",
+      "dimensions": [
+        1261,
+        1247
+      ],
+      "cells": [
+        [
+          47,
+          68,
+          556,
+          488,
+          367
+        ],
+        [
+          667,
+          48,
+          556,
+          508,
+          987
+        ],
+        [
+          47,
+          656,
+          557,
+          547,
+          367
+        ],
+        [
+          667,
+          678,
+          557,
+          525,
+          987
+        ]
+      ],
+      "anchor": 121,
+      "scale": 0.364375
+    },
+    {
+      "name": "relic-lightning-warden",
+      "reference": "combat-actors/relic/lightning-warden-idle.webp",
+      "sha256": "ecc66cef238409de139779607a028495b7e03166e090340f3fadd078d05636e2",
+      "dimensions": [
+        1246,
+        1263
+      ],
+      "cells": [
+        [
+          73,
+          56,
+          496,
+          521,
+          391
+        ],
+        [
+          636,
+          31,
+          518,
+          547,
+          956
+        ],
+        [
+          59,
+          632,
+          520,
+          573,
+          378
+        ],
+        [
+          639,
+          661,
+          513,
+          544,
+          962
+        ]
+      ],
+      "anchor": 119,
+      "scale": 0.35602094
+    }
+  ],
+  "totalBytes": 297606,
+  "poses": 20
+}

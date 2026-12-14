@@ -20,7 +20,7 @@ import {
     CATACOMBS_UNSUBSCRIBE_EVENT,
     catacombsRoom,
 } from '../../shared/catacombs.js';
-import { catacombsRunHasMember, loadCatacombsRun } from '../catacombs/_run.js';
+import { catacombsRunHasMember, loadCatacombsRun, loadCatacombsMember } from '../catacombs/_run.js';
 
 /** Each subscribe costs a run read. A real client sends one per mount and per reconnect. */
 const SUBSCRIBE_WINDOW_MS = 10_000;
@@ -39,6 +39,26 @@ export function wireCatacombsRoom(socket: Socket): void {
     let windowCount = 0;
     // An unsubscribe can land while a subscribe is still reading the run.
     const withdrawn = new Set<string>();
+    let lastSignal = -Infinity;
+    socket.on('catacombs:signal', async (payload: unknown) => {
+        const runId = runIdOf(payload);
+        const kind = (payload as { kind?: unknown } | null)?.kind;
+        if (!runId || (kind !== 'regroup' && kind !== 'danger' && kind !== 'help')) return;
+        const room = catacombsRoom(runId);
+        const now = Date.now();
+        if (!socket.rooms.has(room) || now - lastSignal < 3000) return;
+        lastSignal = now;
+        try {
+            // Never relay a client position, name or free-form message.
+            const [run, member] = await Promise.all([loadCatacombsRun(runId), loadCatacombsMember(runId, name)]);
+            if (!run || run.status !== 'active' || run.endsAt <= Date.now() || !catacombsRunHasMember(run, name)
+                || !member || member.leftAt || !socket.rooms.has(room)) return;
+            socket.to(room).emit('catacombs:signal', { runId, kind, slug: name, floor: member.floor, x: member.x, y: member.y });
+        } catch {
+            // An unavailable location must never produce a stale marker.
+            return;
+        }
+    });
 
     socket.on(CATACOMBS_SUBSCRIBE_EVENT, async (payload: unknown, acknowledge?: (result: Result) => void) => {
         const reply = (result: Result) => { if (typeof acknowledge === 'function') acknowledge(result); };

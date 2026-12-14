@@ -441,7 +441,7 @@
   .tower-ready-room-kicker, .tower-route-picker-heading span, .spire-title, .spire-rung-num,
   .hg-floor-notes__epithet, .world-crisis__eyebrow { color: #d0b17b !important; }
   .spire-panel .spire-ascend, .tower-ready-room .tower-ready-room-create,
-  .world-crisis__defend:enabled, .hg-controls button, .screen-battleArena .arena-lobby .arena-begin {
+  .world-crisis__defend:enabled, .hg-controls .hg-dpad button, .screen-battleArena .arena-lobby .arena-begin {
     background: var(--sj-gold-bright);
     border-color: transparent;
     border-image: var(--gold-stroke) !important;

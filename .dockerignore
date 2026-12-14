@@ -43,6 +43,16 @@ shinobij.client/art-source/pet-portrait-refresh/*
 !shinobij.client/art-source/pet-portrait-refresh/production.json
 # verify:dist checks the Hollow Gate cavern art against this exact-byte record.
 !shinobij.client/art-source/hollow-gate-cavern-chambers.json
+!shinobij.client/art-source/hollow-depths.json
+!shinobij.client/art-source/relic-wardens.json
+!shinobij.client/art-source/rift-sentries.json
+!shinobij.client/art-source/war-orders.json
+!shinobij.client/art-source/catacombs-tablets.json
+!shinobij.client/art-source/coast-runs.json
+!shinobij.client/art-source/coast-outposts.json
+!shinobij.client/art-source/coast-reserves.json
+!shinobij.client/art-source/coast-champions.json
+!shinobij.client/art-source/expedition-walk.json
 # ...and the Elemental Relic Dungeon art against this one.
 !shinobij.client/art-source/elemental-relic-dungeons.json
 shinobij.client/playwright*.ts

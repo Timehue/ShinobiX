@@ -95,7 +95,7 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
     return (
         <Modal open onClose={close} title="Shrine Attunement" size="md" disableBackdropClose={forgeBusy || attuneBusy}>
             <div style={{ color: "var(--sj-gold-bright)" }}>
-                <p style={{ display: "flex", alignItems: "center", gap: 5, margin: "0 0 6px", color: "var(--sj-gold-bright)", fontSize: 14 }}><GameArtIcon kind="fateShard" size={18} /> Hollow Shards: <strong style={{ color: "var(--sj-gold-bright)" }}>{shards}</strong> · spend on permanent shrine boons</p>
+                <p style={{ display: "flex", alignItems: "center", gap: 5, margin: "0 0 6px", color: "var(--sj-gold-bright)", fontSize: 14 }}><GameArtIcon kind="fateShard" size={18} /> Hollow Shards: <strong style={{ color: "var(--sj-gold-bright)" }}>{shards}</strong> · spend on permanent shrine blessings</p>
                 {status && <p role="status" aria-live="polite" style={{ color: status.ok ? "var(--green-300)" : "var(--red-300)", fontSize: 13, margin: "0 0 6px" }}>{status.text}</p>}
                 {ATTUNEMENT_NODES.map((n) => {
                     const rank = attunementRank(character, n.id);

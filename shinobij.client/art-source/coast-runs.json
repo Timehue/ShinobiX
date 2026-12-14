@@ -1,0 +1,112 @@
+{
+  "set": "Coast expeditions",
+  "artwork": "Original Shinobi Journey environment and character art. Generated with the built-in ImageGen tool and packed into WebP atlases with Sharp. Source SHA-256 values identify the original sheets.",
+  "files": [
+    {
+      "file": "shinobij.client/public/coast/runs/ground-v1.webp",
+      "bytes": 311998,
+      "sha256": "e1ec1476b75668a11ea6e84d4e248c4a56b2d61a837082f16e0857e51bd4daa5",
+      "source": "86f4cb72353fd281449d442ebdcbac5d5d4fa4ceac5104d50f30bfbf56b74de0",
+      "layout": "4 x 4",
+      "cell": 256,
+      "sourceDimensions": [
+        1254,
+        1254
+      ],
+      "sourceCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ]
+    },
+    {
+      "file": "shinobij.client/public/coast/runs/scenery-v1.webp",
+      "bytes": 528334,
+      "sha256": "7f9bb4cd576c279bb8f552b150d7587fb080532d01eb3db617a1074aa60a6204",
+      "source": "5d3c06fe48e1b2481b882f6d739a187425ea420405cadc43246eea89ff4cf985",
+      "layout": "4 x 4",
+      "cell": 256,
+      "sourceDimensions": [
+        1233,
+        1275
+      ],
+      "sourceCuts": [
+        [
+          0,
+          307,
+          612,
+          908,
+          1233
+        ],
+        [
+          0,
+          319,
+          627,
+          951,
+          1275
+        ]
+      ]
+    },
+    {
+      "file": "shinobij.client/public/coast/runs/stations-v1.webp",
+      "bytes": 407660,
+      "sha256": "c32304d220c76878877d86b3bc3033474d4bc0fff9bbf9f71099314fe9dab127",
+      "source": "dbb82f3f5c259cd0a002b0886430fbc9b5a94a3e746076a84498e923ca991bdb",
+      "layout": "4 x 4",
+      "cell": 256,
+      "sourceDimensions": [
+        1254,
+        1254
+      ],
+      "sourceCuts": [
+        [
+          0,
+          313,
+          627,
+          941,
+          1254
+        ],
+        [
+          0,
+          311,
+          629,
+          936,
+          1254
+        ]
+      ]
+    }
+  ],
+  "poses": 0,
+  "totalBytes": 1247992,
+  "prompts": [
+    {
+      "sheet": "Ground",
+      "source": "38ea38ad-3174-4cc3-9f78-aacdbcb74ef2",
+      "references": [],
+      "prompt": "Make an original environment material sheet for Shinobi Journey, a painterly dark fantasy shinobi RPG. A SQUARE texture atlas divided perfectly into a 4 by 4 grid of 16 EQUAL SQUARES, four across four down, no dividers or margins at all. Flat top-down orthographic GROUND surfaces edge-to-edge. Each swatch is a different continuous even-value repeatable seamless segment of floor roughly four human paces across. Crystal clear, small detailed hand painted texture work, tiny sharp chipped stone, grout and layered cool shadows. Subtle variation, neutral balanced indirect daylight, consistent lighting across all cells, moderately dark midtones. Muted natural colors. No warm cast, no yellow tint or sepia, no light shafts, no hotspots, no glow, no gold, no vignette or shadow across any swatch. No props, no people, no scenery standing above the ground, no perspective, no labels or UI, no lines between samples. EXACTLY as follows left to right.\nRow 1: [dark weathered blue grey garrison stone pavers in rectangular courses with hairline moss][wide desaturated brown heavy timber floorboards with occasional black iron nails][compact neutral taupe earth with small pebbles][a shallow flowing blue teal mountain river, darker blue-green water over barely visible pebbles with a few subtle silver elongated ripples].\nRow 2: [pale cool river gravel flecked with medium flat smooth stepping stones of muted grey blue][lush emerald forest floor with moss, short grass, scattered dark leaves][dark mossy dirt forest trail floor][cool blue-grey broken granite mountainside scree dusted with fresh white snow].\nRow 3: [clean blue white snow over blue slate with scattered small chipped rocks][rich dark umber temple courtyard with scattered vivid vermilion maple leaves][large hard-packed cool red clay yard with fine gravel][dark nearly black wet octagonal basalt paving with a little reflected indigo light].\nRow 4: [lichen covered dark green stone temple flagstones and winding tree roots][polished grey-green palace stone tiles with carved thin corner ornament, restrained and elegant][vertical stratified rough dark cliff rock texture in shades of blue slate with strong layer lines, no grass][vertical surface of ancient fractured dark granite wall blocks in courses with small patches of lush cool green moss in cracks].\nMake the entire image a full bleed production game texture atlas, entire cells continuous to their edges."
+    },
+    {
+      "sheet": "Scenery",
+      "source": "902d54b8-5ee3-4aec-bc3a-08ac186d9468",
+      "references": [],
+      "prompt": "Create a production-ready transparent sprite atlas for the environment of Shinobi Journey, an original historical fantasy shinobi RPG. ONE square sheet containing EXACTLY SIXTEEN distinct separately isolated scenery sprites on transparent alpha. Layout STRICTLY FOUR equally sized columns by FOUR equally sized rows, every single object fits inside 84 percent of its own equal square cell, centered, surrounded by clean transparent padding. Leave a visible gap around ALL sixteen. No visible grid, no borders, no frame, no floor plane, no writing, no characters, no labels, nothing cut off at the edges. Use an elevated three-quarter orthographic game camera seen from 36 degrees above ground, see tops and sides, like hand-painted miniature dioramas. Right edge of all roofs points diagonally down right. Crisp, richly textured chipped stone, layered cedar, inky shadow cuts, realistic intricate foliage, dark defined outer silhouettes, subtle fine gouache brush edges, readable from far away. Mid cool overcast daylight with clear neutral highlights. No warm yellow or golden cast, no halo, no rim light, no fog, no sepia, no glow effects. Isolated objects only, no cast shadows outside each object.\nTop row in order: (1) a gnarled Japanese pine tree with dense layered emerald canopy and exposed roots, (2) Japanese maple tree with brilliant dark crimson autumn leaves, (3) a windswept snowbound pine tree with laden branches, (4) massive twisted ancient roots with a few turquoise leaves and black forest moss.\nSecond row: (1) cluster of jagged wet mossy dark slate rocks with ferns, (2) imposing tall cluster of snow capped blue granite crags, (3) tuft of lush green river reeds and cattails with a few rounded cobbles, (4) several short clusters of rich green bamboo and white wildflowers.\nThird row: (1) squat roofed Japanese stone garrison corner watchtower, dark blue tiled roof, (2) short crumbling grey stone wall with a dark tiled cap, oriented running toward lower right, (3) short staggered wooden stockade fence with a single red banner, (4) traditional coastal timber gatehouse with black tiled peaked roof and a tall open doorway, tiny red banners.\nBottom row: (1) squat mossy stone lantern, (2) small vermilion sacred wooden arch with rope and white folded paper charms, (3) elegant black stone lion guardian on a low plinth, (4) ruined carved column with old deep blue streamer attached.\nFour objects per row. Match game scale and angle throughout. Each sprite is a separately placeable whole object viewed from above, not an icon. Actual transparent background."
+    },
+    {
+      "sheet": "Stations",
+      "source": "14a17455-8ebb-4833-a163-4df7c5659abb",
+      "references": [],
+      "prompt": "A square transparent game prop atlas for Shinobi Journey, an original dark fantasy shinobi RPG. STRICTLY 4 by 4 grid, FOUR equally spaced rows and FOUR equal columns, exactly sixteen separate detailed hand-painted sprites. Clear gutters of fully transparent pixels between every object. Center each asset in the middle 78% of its square cell. Fixed elevated isometric three-quarter camera looking down from 36 degrees. Painted miniatures in the style of detailed strategy game scenery, crisp ink shadows, generous readable silhouettes and highlights, weathered wood and chipped stone, restrained touches of crimson and jade. Natural cool daylight and neutral white balance. No gold filter, no yellow cast, no glows or halos. Each item has a distinct shape and thin contact shadow confined to its base. Real alpha outside the isolated objects, no earth patches, no tile diamonds, no floors, no UI, no lettering, no borders, no grid lines, no people. \nRow 1 left to right: (1) a traveling keeper's open canvas awning in desaturated ivory with teal edging, a supply table with kettle and satchels beneath, (2) small Japanese shrine on two stone steps with dark curved tiled roof, red pillars and two white prayer ropes, (3) low wooden stand with an upright row of three patterned woven round shields, (4) abandoned two-wheeled handcart filled with heavy bales tied by red cords.\nRow 2: (1) coiled rope winch on a stout timber trestle with an axle, (2) dark cedar watch platform with a tiny reed roof, (3) stack of three rough wooden crates with a painted red diamond symbol, (4) old carved trail signpost with blue streamers and a blank board.\nRow 3: (1) stacked grey stone cairn with folded white paper offerings, (2) a huge suspended deep green oxidized bronze Japanese temple bell with carved details and red rope in a simple A-frame dark wooden housing, (3) a broad half-broken cedar log with pale cut ends wrapped in climbing vines, (4) a thick pair of short timber guide posts joined by a coil of dark rope, snow and ice along the base.\nRow 4: (1) a torn wine red military standard tied to a tall dark bamboo post in piled stones, white diamond emblem, (2) small weathered stone ritual table with a bright white unrolled ink scroll and a vermilion seal on it, (3) round low stone censer of cold luminous turquoise water on a black carved plinth, (4) an elaborate empty lacquered black and crimson warlord throne on two stone steps, elegant traditional carved wooden back with sweeping wing shapes.\nKeep all props completely visible and separate. Each has a clean dark silhouette against transparent alpha."
+    }
+  ]
+}

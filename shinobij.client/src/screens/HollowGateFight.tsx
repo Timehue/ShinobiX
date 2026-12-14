@@ -1,4 +1,5 @@
 import { HOLLOW_GATE_LEGACY_SHINOBI_ROUND_LIMIT } from '../../../shared/hollow-gate-round-limit';
+import { PartyVictory } from '../components/PartyVictory';
 import { useCallback, useRef } from "react";
 import type { Character, BattleHistoryEntry } from "../types/character";
 import type { GameItem, Jutsu, SavedBloodline } from "../types/combat";
@@ -66,7 +67,7 @@ export function HollowGateFight({
             hollowGate={{ floor: fight.floor, kind: fight.kind }}
             retreatSealed={fight.session.encounter.metadata?.noRetreat === true}
             enemyAvatarOverride={typeof fight.session.enemy.character.avatarImage === "string" ? fight.session.enemy.character.avatarImage : fight.session.enemy.character.visual === "hollow-hound" ? sharedImages?.["hollow-gate:hound:combat"] || "/hollow-gate/hollow-hound-idle.webp" : undefined}
-            renderResult={({ settleState, settleResult, retry }) => {
+            renderResult={({ settleState, settleResult, retry, partyVictory }) => {
                 const result = settleResult as HollowGateCombatSettleResult | null;
                 const title = !result ? "Battle ended" : result.won ? "Victory" : result.escaped ? "Escaped" : result.revived ? "Second Wind" : "Run ended";
                 const detail = result?.won
@@ -83,6 +84,7 @@ export function HollowGateFight({
                         <div className="story-fight-complete-card">
                             <p className="story-fight-complete-kicker">Hollow Gate</p>
                             <h2>{title}</h2>
+                            {partyVictory && <PartyVictory result={partyVictory} />}
                             {settleState === "failed"
                                 ? <><p>Your battle result could not be confirmed. Press Retry to check it.</p><button onClick={retry}>Retry</button></>
                                 : settleState !== "settled" || !result

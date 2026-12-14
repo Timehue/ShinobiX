@@ -153,7 +153,7 @@ function Harness() {
                 moveHollowGatePlayer={moveStep}
                 onTileClick={walkTo}
                 walkTarget={walkTarget}
-                setHollowGateRun={setRun}
+                setHollowGateRun={update => setRun(current => (typeof update === 'function' ? update(current) : update) ?? current)}
                 onVersionedCharacter={() => true}
                 pushHollowGateLog={pushLog}
                 petEligible={false}

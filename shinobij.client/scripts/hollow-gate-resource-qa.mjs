@@ -45,7 +45,7 @@ export async function auditHollowGateResources({ browser, engineName, url, outpu
         };
         const enter = async () => {
             await page.getByTestId('cave-resource-enter').click();
-            await page.locator('.underground-terrain').waitFor();
+            await page.locator('.scene-surface[data-material=slate]').waitFor();
             await page.waitForFunction(() => Boolean(window.caveResourceControl));
         };
         const unmount = async () => {
@@ -133,7 +133,7 @@ export async function auditHollowGateResources({ browser, engineName, url, outpu
                     && !document.querySelector('.hg-dest'), nextFloor);
                 assert.equal(await page.locator('.hg-dest').count(), 0, 'old-floor walk target survives floor change');
             }
-            if (cycle % 2) { await page.getByRole('button', { name: 'Emergency Forfeit', exact: true }).click(); await page.locator('.hollow-gate-shrine').waitFor({ state: 'detached' }); }
+            if (cycle % 2) { await page.getByRole('button', { name: 'Emergency forfeit', exact: true }).click(); await page.locator('.hollow-gate-shrine').waitFor({ state: 'detached' }); }
             await unmount(); await page.waitForTimeout(950);
             if (cycle % 6 === 5) await snapshot(`unmounted after ${cycle + 1} cycles`);
         }

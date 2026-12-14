@@ -25,6 +25,7 @@
  */
 
 import { isDeepStrictEqual } from 'node:util';
+import { infiltrationAt, type Infiltration } from '../shared/stronghold-siege.js';
 import { TERRAINS, WIN_CONDITIONS, type Terrain, type WinCondition } from './_war-state.js';
 import { GARRISON_POINTS_CAP_FED, unfedStructureMultiplier, utcDay } from './_village-stores.js';
 import { SECTOR_WAR_WR, discountedWrCost } from './_war-economy.js';
@@ -40,6 +41,7 @@ import {
 export const SECTOR_WAR_DURATION_MS = 72 * 60 * 60 * 1000;
 
 export interface SectorWarSession {
+    infiltration?: Infiltration;
     /** stable id: `<sector>:<attackerSlug>-vs-<defenderSlug>` */
     id: string;
     sector: number;
@@ -509,6 +511,7 @@ export function normalizeSectorWarSession(raw: Partial<SectorWarSession> & {
     const terrain = asTerrain(raw.terrain);
     return {
         id: String(raw.id ?? sectorWarId(Number(raw.sector) || 0, raw.attackerVillage, raw.defenderVillage)),
+        ...(raw.infiltration ? { infiltration: raw.infiltration } : {}),
         sector: clampInt(raw.sector, 1, MAX_WILD_SECTOR),
         attackerVillage: String(raw.attackerVillage),
         defenderVillage: String(raw.defenderVillage),
@@ -954,7 +957,9 @@ export function projectSectorWarForClient(
     viewerVillage?: string,
     opts: { admin?: boolean } = {},
 ): SectorWarClientView {
-    const { appliedBattles: _receipts, battleLedger: _ledger, declarationFunding: _funding, garrisonFeed, ...rest } = session;
+    const { appliedBattles: _receipts, battleLedger: _ledger, declarationFunding: _funding, garrisonFeed, infiltration, ...base } = session;
+    const current = infiltration && infiltrationAt(infiltration, Date.now());
+    const rest = current ? { ...base, siege: { target: current.target, count: current.completed.length, until: current.until } } : base;
     if (opts.admin) return garrisonFeed ? { ...rest, garrisonFeed } : rest;
     // A village's garrison feed is its own business: whether it pays rations,
     // and which member ordered it (owner ruling 2026-10-08, village internals
@@ -968,7 +973,8 @@ export function projectSectorWarForClient(
     // Compatibility mirror of the VIEWER's own per-village entry.
     return { ...view, garrisonFed: true, garrisonFedBy: viewerVillage, garrisonCovered: mine.covered };
 }
-export type SectorWarClientView = Omit<SectorWarSession, 'appliedBattles' | 'battleLedger' | 'declarationFunding'> & {
+export type SectorWarClientView = Omit<SectorWarSession, 'appliedBattles' | 'battleLedger' | 'declarationFunding' | 'infiltration'> & {
+    siege?: { target: number; count: number; until: number };
     /** Derived for the viewer's village (see projectSectorWarForClient). */
     garrisonFed?: boolean;
     garrisonFedBy?: string;
@@ -1057,10 +1063,11 @@ export const GARRISON_UNLOCK_IDLE_MS = 2 * 60 * 60 * 1000;
  * an absent defence cost something.
  */
 export function sectorWarGarrisonIdle(
-    session: Pick<SectorWarSession, 'startedAt' | 'flipped' | 'expiredAt' | 'endsAt' | 'lastLiveBattleAt' | 'declarationFunding'>,
+    session: Pick<SectorWarSession, 'startedAt' | 'flipped' | 'expiredAt' | 'endsAt' | 'lastLiveBattleAt' | 'declarationFunding' | 'infiltration'>,
     now: number,
 ): boolean {
     if (!isSectorWarActive(session, now)) return false;
+    if (session.infiltration) return session.infiltration.until > now;
     const lastLive = Math.max(
         Math.floor(Number(session.lastLiveBattleAt) || 0),
         Math.floor(Number(session.startedAt) || 0),
@@ -1090,7 +1097,7 @@ export function lastGarrisonBattleAt(session: Pick<SectorWarSession, 'appliedBat
  * naturally too: the garrison re-forms every couple of hours.
  */
 export function contestGarrisonReady(
-    session: Pick<SectorWarSession, 'startedAt' | 'flipped' | 'expiredAt' | 'endsAt' | 'lastLiveBattleAt' | 'declarationFunding' | 'appliedBattles' | 'battleLedger'>,
+    session: Pick<SectorWarSession, 'startedAt' | 'flipped' | 'expiredAt' | 'endsAt' | 'lastLiveBattleAt' | 'declarationFunding' | 'appliedBattles' | 'battleLedger' | 'infiltration'>,
     now: number,
 ): boolean {
     if (!sectorWarGarrisonIdle(session, now)) return false;
@@ -1103,7 +1110,7 @@ export function contestGarrisonReady(
  *  stays Combat-only because it also gates the Combat-only "Assault Garrison"
  *  button and the Solo-PvE encounter behind it. */
 export function isGarrisonAssaultable(
-    session: Pick<SectorWarSession, 'startedAt' | 'flipped' | 'expiredAt' | 'endsAt' | 'lastLiveBattleAt' | 'winCondition'>,
+    session: Pick<SectorWarSession, 'startedAt' | 'flipped' | 'expiredAt' | 'endsAt' | 'lastLiveBattleAt' | 'winCondition' | 'declarationFunding' | 'infiltration'>,
     now: number,
 ): boolean {
     if (session.winCondition !== 'combat') return false;

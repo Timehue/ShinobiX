@@ -35,6 +35,7 @@
 // `sharp` is imported lazily (inside the encode step) so --dry-run, arg
 // validation, and the missing-key path all work without the native module —
 // handy in a fresh git worktree where node_modules isn't installed yet.
+import { styleWrap } from './figure-art.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,10 +109,6 @@ function resolveAdminPassword() {
 
 // The same style wrapper the in-app generator applies, so CLI art matches the
 // look of art authored through the admin panel. Skipped with --no-style.
-function styleWrap(prompt, label) {
-    return `Create a polished 2D anime shinobi RPG game asset.\n\nUser request:\n${prompt}\n\nAsset label:\n${label}\n\nStyle rules:\n- original shinobi RPG fantasy style\n- clean game asset composition\n- dramatic lighting\n- no text\n- no logos\n- no UI\n- no watermarks\n- high detail\n- suitable for a browser RPG`;
-}
-
 async function main() {
     const flags = parseArgs(process.argv.slice(2));
 

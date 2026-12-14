@@ -12,10 +12,11 @@ type Props = {
     me: string;
     state: CoastExpPartyState;
     busy: boolean;
+    trial: boolean;
     act: (action: string, extra?: Record<string, unknown>) => void;
 };
 
-export default function CoastExpeditionParty({ me, state, busy, act }: Props) {
+export default function CoastExpeditionParty({ me, state, busy, trial, act }: Props) {
     const [code, setCode] = useState("");
     const [target, setTarget] = useState("");
     const { party, invitations, rallies, entry } = state;
@@ -24,7 +25,7 @@ export default function CoastExpeditionParty({ me, state, busy, act }: Props) {
     if (!party) {
         return <section className="coast-room-duty">
             <h4>Go with a party</h4>
-            <p>Up to three can go together. The host sets out for everyone, and every member's day counts the run.</p>
+            <p>The host sets out with one or two allies. {trial ? 'Trials leave everyone’s daily run intact.' : 'Each member uses one daily run.'}</p>
             <button type="button" disabled={busy} onClick={() => act("create")}>Form a party</button>
             <form className="coast-record-form" onSubmit={(event) => { event.preventDefault(); if (code.trim()) act("join", { inviteCode: code.trim().toUpperCase() }); }}>
                 <label htmlFor="coast-exp-join">Join code (8 characters)

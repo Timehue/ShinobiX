@@ -64,7 +64,8 @@ export type HollowGateSettleResult = {
 };
 
 // ── Fetch wrappers (auth headers are auto-attached by installAuthFetch) ─────────
-export async function startHollowGateServerRun(playerName: string, floorDepth: number, variantId?: string, recoveryRequestId?: string): Promise<HollowGateStartResult | null> {
+import { rememberTrail } from './trail-invite';
+export async function startHollowGateServerRun(playerName: string, floorDepth: number, variantId?: string, recoveryRequestId?: string, relayCode?: string): Promise<HollowGateStartResult | null> {
     if (!playerName) return null;
     const requestId = recoveryRequestId && /^[A-Za-z0-9:_-]{8,96}$/.test(recoveryRequestId)
         ? recoveryRequestId
@@ -76,10 +77,12 @@ export async function startHollowGateServerRun(playerName: string, floorDepth: n
             const r = await fetch("/api/hollow-gate/start", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ playerName, floorDepth, variantId, requestId }),
+                body: relayCode && !variantId ? JSON.stringify({ playerName, floorDepth, requestId, relayCode })
+                    : JSON.stringify({ playerName, floorDepth, variantId, requestId }),
             });
             const data = (await r.json().catch(() => ({}))) as HollowGateStartResult;
             if (!r.ok) return { ...data, ok: false, reason: data.reason || data.error || `start-failed-${r.status}` };
+            if (relayCode && !variantId && data.token) rememberTrail('hollow', playerName, relayCode);
             return data;
         } catch {
             if (attempt === 1) return null;
@@ -290,7 +293,7 @@ export function buildAugmentPickerEvent(
 ): HollowGateModal {
     return {
         title: "Choose Your Hollow Gate Augment",
-        body: "Choose one boon for this descent. The richer ones carry more risk, and the choice lasts for the rest of this run.",
+        body: "Choose a blessing for this descent. Stronger blessings carry greater risks.",
         kind: "shrine",
         choices: offers.map((o) => ({
             label: `${o.label}${o.riskLabel ? ` — ${o.riskLabel}` : ""}`,

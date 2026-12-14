@@ -104,6 +104,41 @@ test('a ready room of two sets out together: one run, both members in it, both d
     ok(await room({ action: 'create' }, mate));
 });
 
+test('members can flag current decisions together without spending or advancing the run', async () => {
+    const mate = `${host}-m`;
+    await seed(host);
+    await seed(mate);
+    const party = await formRoom([mate]);
+    const { run } = ok(await exp({ action: 'start', expedition: 'relay-ford', infamy: ['reinforcements'], partyId: party.id, expectedVersion: party.version }, host));
+    const advice = { action: 'advise', runId: run.id, decision: 'route', prior: '', option: 'follow' };
+    assert.deepEqual(run.advice, { decision: 'route', allowed: ['intercept', 'follow', 'third'], picks: [] });
+    assert.deepEqual(run.routes.map((path: { bypass: boolean }) => path.bypass), [true, false, true]);
+    assert.equal((await exp({ ...advice, runId: 'different' }, mate)).status, 409);
+    assert.equal((await exp({ ...advice, option: 'free text' }, mate)).status, 400);
+    assert.equal((await exp({ ...advice, option: 'bank' }, mate)).status, 400);
+    const [a, b] = await Promise.all([exp(advice, mate), exp({ ...advice, option: 'intercept' }, host)]);
+    ok(a);
+    ok(b);
+    const shared = ok(await exp(advice, mate)).run;
+    assert.equal(shared.spoils, run.spoils);
+    assert.equal(shared.route, null);
+    assert.deepEqual(shared.advice.picks.map((p: { option: string }) => p.option).sort(), ['follow', 'intercept']);
+    assert.equal((await exp({ ...advice, option: 'third' }, mate)).status, 409);
+    const withdrew = ok(await exp({ ...advice, option: '', prior: 'follow' }, mate)).run;
+    assert.deepEqual(withdrew.advice.picks, [{ slug: host, option: 'intercept' }]);
+    assert.equal((await exp({ action: 'route', route: 'follow' }, mate)).status, 403);
+    const chosen = ok(await exp({ action: 'route', route: 'intercept' }, host)).run;
+    assert.equal(chosen.advice, null);
+    assert.equal(chosen.bypass, true);
+    assert.equal(chosen.nextFight.visual, 'nightblade');
+    assert.equal(chosen.nextFight.key, 'courier');
+    assert.equal(chosen.nextFight.count, 1);
+    assert.equal(chosen.nextFight.extra, 1);
+    assert.equal(run.routes[0].spoils, 37);
+    assert.equal((await exp(advice, mate)).status, 409);
+    ok(await exp({ action: 'forfeit' }, host));
+});
+
 test('a member out of runs today stops the start: nobody\'s day is counted and the room reopens', async () => {
     const mate = `${host}-m`;
     await seed(host);

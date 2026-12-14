@@ -16,12 +16,13 @@ let profileDetailUploads = false;
 let worldModelCreationAvailable = false;
 const listeners = new Set<() => void>();
 let stopPoll: (() => void) | undefined;
+let pageCached = false;
 let pending: Promise<void> | undefined;
 // A failed answer leaves fitted figures off (the standing figure remains visible), so one
 // dropped request must not wait the full five-minute poll: retry at 2 s, 5 s and
 // 15 s while a view is listening, then fall back to the regular poll.
 const quickRetry = createFastRetry(() => {
-    if (listeners.size && !document.hidden) void refresh();
+    if (listeners.size && !pageCached && !document.hidden) void refresh();
 });
 // A boot prefetch and the first world view both ask; one answer serves both.
 const FRESH_MS = 15_000;
@@ -49,18 +50,43 @@ async function refresh() {
     }).catch(() => {}).finally(() => {
         pending = undefined;
         if (answered) quickRetry.succeeded();
-        else if (listeners.size) quickRetry.failed();
+        else if (listeners.size && !pageCached && !document.hidden) quickRetry.failed();
     });
     return pending;
 }
 /** Ask early (at boot) so the world's first figure need not wait on this round trip. */
 export const prefetchSectorPresentation = () => refresh();
+// visiblePoll owns ordinary visibility changes. Stop the independent retry
+// ladder too, including when navigation puts this page into the back/forward cache.
+function onVisibility() {
+    if (document.hidden) quickRetry.cancel();
+}
+function pausePresentation() {
+    pageCached = true;
+    quickRetry.cancel();
+    stopPoll?.();
+    stopPoll = undefined;
+}
+function resumePresentation() {
+    pageCached = false;
+    if (listeners.size && !stopPoll) stopPoll = visiblePoll(refresh, OBSTACLE_FLAG_POLL_MS, 0.1, { immediate: true });
+}
 const subscribe = (listener: () => void) => {
     listeners.add(listener);
-    if (!stopPoll) stopPoll = visiblePoll(refresh, OBSTACLE_FLAG_POLL_MS, 0.1, { immediate: true });
+    if (listeners.size === 1) {
+        document.addEventListener("visibilitychange", onVisibility);
+        globalThis.addEventListener?.("pagehide", pausePresentation);
+        globalThis.addEventListener?.("pageshow", resumePresentation);
+        resumePresentation();
+    }
     return () => {
         listeners.delete(listener);
-        if (!listeners.size) { quickRetry.cancel(); if (stopPoll) { stopPoll(); stopPoll = undefined; } }
+        if (!listeners.size) {
+            document.removeEventListener("visibilitychange", onVisibility);
+            globalThis.removeEventListener?.("pagehide", pausePresentation);
+            globalThis.removeEventListener?.("pageshow", resumePresentation);
+            pausePresentation();
+        }
     };
 };
 /** For tests: the store's own subscription, as a world view's hook uses it. */

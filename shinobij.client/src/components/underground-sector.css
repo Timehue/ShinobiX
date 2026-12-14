@@ -45,7 +45,6 @@
 }
 .underground-world.underground-world--rift .hg-cave-header .act-label { color: var(--hg-floor-accent) !important; }
 .underground-world--rift .hg-cave-location { border-color: color-mix(in srgb, var(--hg-floor-accent) 40%, transparent); }
-.underground-world--rift .hg-controls button[aria-label^="Move "] { min-height: 44px; }
 .hg-rift-depth { display: block; margin-bottom: 5px; font: 9px/1.3 var(--font-body, system-ui); text-transform: uppercase; letter-spacing: .16em; color: #9c9cae; }
 .underground-world--rift .hg-cave-header h2 { font-weight: 500; color: #f2ece2 !important; }
 .underground-world--rift[data-hg-depths="1"] .underground-depths { display: none; }
@@ -65,11 +64,19 @@
 .underground-world--rift .hg-controls { gap: 12px !important; }
 .rift-breach-spill { opacity: .7; }
 .rift-energy-overlay { position: absolute; z-index: 0; pointer-events: none; contain: layout paint; isolation: isolate; will-change: transform; overflow: hidden; }
-.rift-energy-overlay .rift-breach-spill { position: absolute; inset: 0; background: rgb(14 13 13 / 92%); will-change: opacity; animation: rift-spill-breathe 7s ease-in-out infinite; }
 .rift-energy-ribbon { position: absolute; top: 16%; width: 22%; height: 50%; opacity: .35; will-change: transform, opacity; animation: rift-energy-rise 6s ease-in-out infinite; }
 .rift-energy-ribbon img { display: block; width: 100%; height: 100%; object-fit: fill; }
 .rift-energy-mote { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #e3d7fc; opacity: 0; will-change: transform, opacity; animation: rift-mote-rise 6.5s ease-out infinite; }
-@keyframes rift-spill-breathe { 0%, 100% { opacity: .45; } 50% { opacity: .85; } }
+/* Stagger the middle plume across the mouth so the three strands do not
+   climb in lockstep. The stone and its painted spill stay still. */
+@media (prefers-reduced-motion: no-preference) {
+    .rift-energy-ribbon:nth-child(2) { animation-name: rift-crosswind; animation-duration: 7s; }
+}
+@keyframes rift-crosswind {
+    0% { transform: translate3d(-9%, 5px, 0); opacity: 0; }
+    45% { transform: translate3d(14%, -8%, 0); opacity: .48; }
+    100% { transform: translate3d(-12%, var(--rift-wisp-rise), 0); opacity: 0; }
+}
 @keyframes rift-energy-rise { 0% { transform: translate3d(0, 5px, 0); opacity: .05; } 50% { opacity: .45; } 100% { transform: translate3d(0, var(--rift-wisp-rise), 0); opacity: 0; } }
 @keyframes rift-mote-rise { 0% { opacity: 0; transform: translate3d(0, 5px, 0); } 25% { opacity: .65; } 100% { opacity: 0; transform: translate3d(0, var(--rift-mote-rise), 0); } }
 @media (max-width: 620px) {
@@ -86,7 +93,7 @@
     .hg-rift-depth { display: inline; margin-right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .rift-energy-overlay .rift-breach-spill, .rift-energy-ribbon, .rift-energy-mote { animation: none; }
+    .rift-energy-ribbon, .rift-energy-mote { animation: none; }
     .rift-energy-mote { opacity: .35; }
 }
 .underground-terrain { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
@@ -115,7 +122,6 @@
 .stronghold-shell .stronghold-players-toggle { display: flex; align-items: center; gap: 8px; }
 .stronghold-dialog .stronghold-sidebar { display: flex; width: 100%; overflow: visible; }
 .underground-world .hg-layout { grid-template-columns: minmax(0, 1fr); }
-.underground-world .hg-cell::before, .underground-world .hg-wall-face::after { content: none; }
 .underground-world .hg-cell.hg-dark { background: transparent; }
 /* Painted decals (shinobij.client/art-source/hollow-gate-cavern-chambers.json): a weakened wall
    over a sealed secret passage, and boss-arena fissures whose painted eruption
@@ -124,11 +130,34 @@
 .hg-cell.hg-dim .hg-painted-prop { opacity: .55; }
 .hg-secret-decal { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: contain; pointer-events: none; z-index: 2; }
 .hg-fissure { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.hg-fissure img { position: absolute; inset: 2%; width: 96%; height: 96%; object-fit: contain; }
-.hg-fissure .hg-fissure-fire { opacity: 0; transition: opacity .3s ease-out; }
-.hg-fissure.is-warning .hg-fissure-fire { opacity: .35; }
+.hg-fissure svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: var(--ground-plane); }
+.hg-fissure .hg-fissure-fire { opacity: 0; }
+.hg-fissure.is-warning .hg-fissure-fire { opacity: .58; }
 .hg-fissure.is-erupting .hg-fissure-fire { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .hg-fissure .hg-fissure-fire { transition: none; } }
+.hg-fissure:not(.is-calm)::before {
+    content: ""; position: absolute; inset: 5% -3%; border-radius: 50%;
+    background: radial-gradient(ellipse, #ff790976 0%, #e9461440 29%, transparent 71%);
+}
+.hg-fissure[data-near=south]::before { inset: 3% 0 30% 24%; }
+.hg-fissure[data-near=east]::before { inset: 4% 26% 23% 2%; }
+.hg-fissure.is-erupting[data-near=south]::after { top: 37%; left: 58%; }
+.hg-fissure.is-erupting[data-near=east]::after { top: 39%; left: 34%; }
+.hg-fissure.is-erupting svg { filter: drop-shadow(0 0 4px #f44711c9); }
+.hg-fissure.is-erupting::after {
+    content: ""; position: absolute; top: 46%; left: 47%;
+    border-radius: 50%; background: #fffbc7; width: 4%; height: 8%;
+    box-shadow: 6px -8px 0 -1px #ffa629, -10px 3px 1px #ffd04b, 2px 5px 3px 3px #fa5309;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .hg-fissure .hg-fissure-fire { transition: opacity .15s ease-out; }
+    .hg-fissure.is-warning::before { animation: fault-warn .58s ease-in-out infinite alternate; }
+    .hg-fissure.is-erupting::after { animation: fault-embers .6s ease-out infinite; }
+}
+@keyframes fault-warn { from { opacity: .28; } to { opacity: 1; } }
+@keyframes fault-embers {
+    from { opacity: .85; transform: translate(0, 0); }
+    to { opacity: 0; transform: translate(80%, -375%); }
+}
 
 
 .hg-arena-note { position: absolute; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); width: max-content;
@@ -136,10 +165,12 @@
 /* Phones float the collapsed journal button at the board's bottom-right. */
 @media (max-width: 620px), (max-height: 500px) and (orientation: landscape) { .hg-arena-note { bottom: 60px; } }
 .stronghold-shell.underground-world .stronghold-tile.is-floor:not([role=button]), .stronghold-shell.underground-world .stronghold-tile[aria-disabled=true] { cursor: default; }
-.stronghold-shell.underground-world .stronghold-tile.is-floor[role=button]:not([aria-disabled=true]):hover::after,
-.underground-world .stronghold-tile.is-floor[role=button]:focus-visible::after { content: ''; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; border: 1px solid #e6d1a4; border-radius: 50%; background: #e6d1a414; transform: translate(-50%, -50%); pointer-events: none; }
+.underground-world .stronghold-tile.is-floor[role=button]::after { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; border: 1px solid #adfbef; border-radius: 50%; background: #79f4da26; transform: translate(-50%, -50%); pointer-events: none; }
+@media (hover: hover) {
+    .stronghold-shell.underground-world .stronghold-tile.is-floor[role=button]:not([aria-disabled=true]):hover::after { content: ''; }
+}
+.underground-world .stronghold-tile.is-floor[role=button]:focus-visible::after { content: ''; }
 .underground-world .stronghold-tile.is-floor:focus-visible { outline: none; }
-.underground-marker { position: absolute; inset: 18%; display: grid; place-items: center; border: 1px solid #eec790; border-radius: 50%; color: #ffdfa9; background: #17212cdd; box-shadow: 0 4px 10px #0008; font-size: clamp(14px, 2vw, 23px); pointer-events: none; }
 .underground-world .hg-icon, .underground-world .hg-icon-img { padding: 4px; border-radius: 50%; background-color: #0d1526da; box-shadow: 0 2px 8px #0009; }
 .underground-world .hg-icon-img { object-fit: contain; }
 .underground-world .hg-icon-img { max-width: 56px; max-height: 64px; }
@@ -168,14 +199,26 @@
 .hg-run-tools > summary, .hg-sidepanel > summary { padding: 10px; min-height: 44px; cursor: pointer; color: #ebcb8b; background: #211e1b; border: 1px solid #594830; border-radius: 0; font-size: 12px; }
 .hg-expedition-journal { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .underground-world .hg-sidepanel { display: block !important; }
-.underground-world .hg-controls { position: static; }
-.underground-world .hg-controls > div:nth-child(2) { grid-template-columns: repeat(4, 44px) !important; }
-.underground-world .hg-controls > div:nth-child(2) > div { display: none; }
-.underground-world .hg-controls > button { min-width: 0; padding: 8px; font-size: 11px; }
-.underground-world .hg-controls [aria-label="Move left"] { order: 1; }
-.underground-world .hg-controls [aria-label="Move up"] { order: 2; }
-.underground-world .hg-controls [aria-label="Move down"] { order: 3; }
-.underground-world .hg-controls [aria-label="Move right"] { order: 4; }
+.underground-world .hg-controls {
+    position: static; margin-top: 12px; display: flex; justify-content: center;
+    gap: 16px; align-items: center; flex-wrap: wrap;
+}
+.underground-world .hg-dpad { display: flex; gap: 4px; flex: none; }
+.underground-world :is(.hg-dpad, .stronghold-dpad) button {
+    display: grid; place-items: center; padding: 0; width: 44px; height: 44px;
+    flex: none; touch-action: manipulation;
+}
+.underground-world :is(.hg-dpad, .stronghold-dpad) svg { display: block; pointer-events: none; }
+.underground-world .hg-controls > .danger-button {
+    min-width: 0; min-height: 44px; padding: 6px 8px; font-size: 12px; line-height: 1.22; white-space: normal;
+    color: #ffcec5; background: #2a1918; border: 1px solid #aa6356; border-radius: 2px;
+}
+.underground-world :is(.hg-controls, .stronghold-dpad) button:focus-visible {
+    outline: 2px solid #b1f3ec; outline-offset: 1px;
+}
+@media (max-width: 360px) {
+    .underground-world .hg-controls > .danger-button { font-size: 11px; padding-inline: 3px; max-width: 78px; }
+}
 @media (max-width: 900px) {
     .underground-world .hg-controls { justify-content: space-between !important; }
     .underground-world .hg-controls > div:first-child { flex-basis: 100%; }
@@ -189,7 +232,6 @@
     .hg-cave-header h2 { font-size: 18px; }
     .hg-cave-vitals { width: auto; }
     .hg-cave-threat { width: 160px; }
-    .hg-resource-belt { width: 260px; }
     .underground-world .hg-viewport { min-height: 220px; }
     .hg-floor-notes { margin-bottom: 6px; }
     .hg-floor-notes summary { min-height: 32px; padding: 4px 8px; }
@@ -211,22 +253,37 @@
 }
 
 /* Touch controls and the playfield take priority over repeated keyboard help. */
+.hg-stage { display: contents; }
 @media (max-width: 620px), (max-height: 500px) and (orientation: landscape) {
     .underground-world .hg-cave-location { display: none; }
     .underground-world .stronghold-guidance > .stronghold-control-help { display: none; }
     .underground-world .stronghold-footer { gap: 8px; }
     .underground-world .stronghold-dpad { display: flex; gap: 4px; }
     .underground-world .stronghold-dpad button { width: 48px; height: 48px; flex: none; }
-    .underground-world .stronghold-dpad [aria-label="Move left"] { order: 1; }
-    .underground-world .stronghold-dpad [aria-label="Move up"] { order: 2; }
-    .underground-world .stronghold-dpad [aria-label="Move down"] { order: 3; }
-    .underground-world .stronghold-dpad [aria-label="Move right"] { order: 4; }
     .stronghold-shell .stronghold-players-toggle { padding: 6px; gap: 4px; font-size: 10px; }
     .underground-world .stronghold-war-banner { padding: 6px 8px; gap: 4px 8px; font-size: 11px; }
-    .underground-world .stronghold-war-banner small { display: none; }
+    .underground-world .stronghold-war-banner:not(.siege-banner) small { display: none; }
     .underground-world .stronghold-war-banner button { padding: 6px 8px; font-size: 11px; }
     .underground-world .hg-controls > div:first-child { display: none; }
-    .underground-world .hg-layout { position: relative; }
+    /* Let the header, warning and patrol timing take their measured heights. The
+       camera fills the rest of the screen, with a row reserved for all five actions. */
+    .hollow-gate-shrine .hg-stage {
+        --hg-room-min: 250px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto minmax(min-content, 1fr) auto;
+        min-height: min(900px, 100dvh - 38px);
+    }
+    .hg-stage .hg-layout {
+        position: relative;
+        grid-row: 4;
+        grid-template-rows: minmax(var(--hg-room-min), 1fr) auto;
+        gap: 0;
+    }
+    .hollow-gate-shrine .hg-stage .hg-viewport { height: 100%; min-height: var(--hg-room-min); }
+    .hollow-gate-shrine .hg-stage .hg-controls { grid-row: 5; margin-top: 6px; }
+    .hollow-gate-shrine .hg-stage .hg-sidepanel[open] { margin-top: 6px; }
+    .hollow-gate-shrine .hg-floor-notes { margin-top: 6px; }
     .underground-world .hg-sidepanel:not([open]) { position: absolute; right: 8px; bottom: 8px; z-index: 8; max-width: calc(100% - 16px); }
     .underground-world .hg-sidepanel:not([open]) > summary { min-height: 44px; padding: 8px; font-size: 11px; }
     .hg-resource-risk { flex-basis: 100%; margin-left: 0; font-size: 11px; }
@@ -238,7 +295,16 @@
     .hollow-gate-shrine.underground-world { padding: 10px !important; }
     .underground-world .hg-cave-header { gap: 6px !important; padding: 2px 0 6px; margin-bottom: 6px !important; }
     .underground-world .hg-cave-header h2 { font-size: 18px; }
-    .underground-world .hg-cave-threat { width: 38%; }
+    /* Give the full warning its own line even with six-figure currency counters. */
+    .hollow-gate-shrine.underground-world .hg-stage .hg-cave-vitals {
+        display: grid !important;
+        grid-template-columns: minmax(104px, 2fr) minmax(0, 3fr);
+        gap: 3px 8px !important;
+    }
+    .hg-stage .hg-cave-threat { display: contents; }
+    .hg-stage .hg-cave-threat > div { grid-column: 1 / -1; }
+    .hg-stage .hg-cave-threat .hg-cave-hp { grid-column: 1; margin: 0; }
+    .hg-stage .hg-resource-belt { grid-area: 1 / 2; justify-content: space-between; }
     .hg-resource-belt { flex-wrap: wrap; gap: 6px; }
     .hg-resource { min-width: 0; grid-template-columns: 16px auto; gap: 2px; }
     .hg-resource small { display: none; }
@@ -246,27 +312,94 @@
     .underground-depths { margin-bottom: 6px; }
     .hg-floor-notes { margin-bottom: 6px; }
     .underground-world .hg-floor-notes summary { font-size: 11px; }
-    .underground-world[data-hg-loot-at-risk="true"] { --hg-risk-space: 36px; }
-    .underground-world .hg-viewport { min-height: 200px; height: max(200px, calc(100dvh - 254px - var(--hg-risk-space, 0px))); }
-    .underground-world .hg-controls { flex-wrap: nowrap !important; gap: 6px !important; padding: 6px !important; }
-    .underground-world .hg-controls > div:nth-child(2) { gap: 2px !important; }
-    .underground-world .hg-controls > button { max-width: 90px; min-height: 44px; font-size: 10px; }
+    .hg-stage .underground-depths li { height: 4px; padding: 0; }
+    .hg-stage .underground-depths li[aria-current="step"] { border: 0; border-image: none; background: var(--hg-floor-accent, #ebcb8b); }
+    .hg-stage .underground-depths__number { display: none; }
+    .underground-world .hg-controls { flex-wrap: nowrap; gap: 6px !important; padding: 6px; }
+    .underground-world .hg-dpad { gap: 2px; }
+    .underground-world .hg-controls > .danger-button { max-width: 90px; font-size: 11px; padding-inline: 3px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
     .hollow-gate-shrine.underground-world { padding: 8px !important; }
     .underground-depths { display: none; }
-    .underground-world[data-hg-loot-at-risk="true"] { --hg-risk-space: 28px; }
-    .underground-world .hg-viewport { min-height: 140px; height: max(140px, calc(100dvh - 198px - var(--hg-risk-space, 0px))); }
-    .underground-world .hg-floor-notes summary { min-height: 24px; padding: 2px 0; }
+    /* Use the side space in landscape so the player can see past the next
+       row of tiles. Keep the exit at the opposite end of the movement bar. */
+    .hollow-gate-shrine .hg-stage {
+        --hg-room-min: 160px;
+        grid-template-columns: clamp(208px, 33vw, 292px) minmax(0, 1fr);
+        grid-template-rows: auto 1fr auto;
+        min-height: calc(100dvh - 22px);
+        column-gap: 8px;
+    }
+    .hg-stage .hg-cave-header { grid-area: 1 / 1; padding: 0 0 4px; gap: 5px !important; margin-bottom: 4px !important; }
+    .hg-stage .hg-cave-header h2 { font-size: 16px; }
+    .hollow-gate-shrine.underground-world .hg-stage .hg-cave-vitals { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 6px !important; width: 100%; }
+    .hollow-gate-shrine .hg-stage .hg-cave-threat { display: block; width: 100%; min-width: 0 !important; }
+    .hg-stage .hg-cave-hp { margin-bottom: 3px; }
+    .hg-stage .hg-resource-belt { grid-area: auto; gap: 4px 8px; }
+    .hg-stage .hg-resource { min-width: 0; grid-template-columns: 18px auto; gap: 3px; }
+    .hg-stage .hg-resource small { display: none; }
+    .hg-stage .hg-resource-risk { margin-left: 0; }
+    .hg-stage .hg-watch { grid-area: 2 / 1; align-self: start; }
+    .hg-stage .hg-layout { grid-area: 1 / 2 / 3; }
+    .hollow-gate-shrine .hg-stage .hg-controls { grid-area: 3 / 1 / 4 / -1; justify-content: space-between !important; margin-top: 4px; }
+    .underground-world .hg-floor-notes summary { min-height: 44px; padding: 2px 0; }
+}
+
+/* Every route positions figures from the board's origin. Normal grid flow
+   would shift a runner one column per companion when entering directly. */
+.hg-avatar {
+    --hg-avatar-anchor: -100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 6;
+    pointer-events: none;
+}
+.hg-avatar-shadow {
+    position: absolute;
+    bottom: 1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 64%;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 70%);
+}
+.hg-avatar-aura {
+    position: absolute;
+    bottom: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 115%;
+    height: 15px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(168, 85, 247, 0.35) 0%, rgba(168, 85, 247, 0) 70%);
+}
+.hg-avatar-sprite {
+    position: absolute;
+    inset: 0;
+    display: block;
+    transform: scaleX(var(--face, 1));
+    transform-origin: 50% 100%;
+}
+.hg-avatar.is-walking .hg-avatar-sprite { animation: hgWalkBob 0.3s ease-in-out infinite; }
+@keyframes hgWalkBob {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hg-board { transition: none; }
+    .hg-dest::after, .hg-avatar.is-walking .hg-avatar-sprite { animation: none; }
 }
 
 .hg-avatar.hg-wanderer { z-index: 5; pointer-events: auto; cursor: pointer; }
-.hg-avatar { --hg-avatar-anchor: -100%; }
 .hg-avatar-sprite > .world-standing-figure { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
 .hg-avatar.has-sector-model > .hg-avatar-sprite,
 .hg-avatar.has-sector-model > .hg-avatar-aura { visibility: hidden; }
 .hg-avatar.has-sector-model > .hg-avatar-shadow { top: 100%; bottom: auto; transform: translate(-50%, -50%); }
-.hg-avatar.hg-wanderer .hg-avatar-aura { background: radial-gradient(ellipse, color-mix(in srgb, var(--npc-color) 20%, transparent), transparent 70%); }
+.hg-avatar.hg-wanderer .hg-avatar-aura { visibility: hidden; }
 .hg-wanderer.is-friendly { --npc-color: #9cd5bd; }.hg-wanderer.is-hostile { --npc-color: #e7a49c; }
 .hg-avatar-label { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 140px; background: #08111bed; border: 1px solid #7b959f5c; border-radius: 5px; padding: 4px 7px; font: 10px/1.3 system-ui; text-align: center; color: var(--npc-color); pointer-events: none; }
 .hg-avatar-label b, .hg-avatar-label small { display: block; }.hg-avatar-label small { color: #b6c3cd; font-size: 9px; margin-top: 2px; }
