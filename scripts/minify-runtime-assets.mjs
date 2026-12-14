@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { minifyRuntimeHtmlComments, minifyRuntimeJson, minifyRuntimeSource } from './runtime-asset-minifier.mjs';
+import { packChronicleRigs, minifyRuntimeHtmlComments, minifyRuntimeJson, minifyRuntimeSource } from './runtime-asset-minifier.mjs';
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const clientRoot = join(repoRoot, 'shinobij.client');
@@ -36,3 +36,9 @@ const index = readFileSync(indexPath, 'utf8');
 const compactIndex = minifyRuntimeHtmlComments(index);
 writeFileSync(indexPath, compactIndex);
 console.log(`[runtime-assets] index.html: ${Buffer.byteLength(index)} -> ${Buffer.byteLength(compactIndex)} bytes`);
+
+const rigPath = join('chronicle', 'motion', 'rigs.json');
+const rigs = readFileSync(join(clientRoot, 'public', rigPath), 'utf8');
+const packed = packChronicleRigs(rigs);
+writeFileSync(join(clientRoot, 'dist', rigPath), packed);
+console.log('[runtime-assets] Chronicle rigs:', Buffer.byteLength(rigs), '->', Buffer.byteLength(packed), 'bytes');

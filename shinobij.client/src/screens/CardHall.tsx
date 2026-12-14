@@ -57,6 +57,7 @@ import {
 } from "../lib/card-spar-challenge-client";
 import { syncChronicleProgression } from "../lib/chronicle-progression-sync";
 import { chronicleResponseAuthority } from "../lib/chronicle-response-authority";
+import { motionAllowed } from "../lib/chronicle-clash";
 import { chronicleReplayDelay } from "../lib/chronicle-presentation";
 import { gameConfirm } from "../components/GameAlert";
 import { setScreenFightActive } from "../lib/screen-guards";
@@ -326,9 +327,12 @@ function CardHallInner({
     if (steps.length > 0) {
       let previous: ChronicleProjection | null = duel;
       for (const step of steps) {
+        // A final, actionable projection can be shown immediately.
+        if (step === steps.at(-1) && (final.responseWindow?.responder === final.viewerSide ||
+            (!final.responseWindow && final.activePlayer === final.viewerSide && final.status === "active"))) break;
         setAiActing(step.activePlayer !== step.viewerSide || Boolean(step.responseWindow && step.responseWindow.responder !== step.viewerSide));
         setDuel({ ...final, ...step });
-        await sleep(chronicleReplayDelay(previous, step));
+        await sleep(chronicleReplayDelay(previous, step, !motionAllowed()));
         if (replayToken.current !== token) return;
         previous = step;
       }

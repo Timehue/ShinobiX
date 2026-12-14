@@ -4408,6 +4408,8 @@ export interface ChroniclePresentationEvent {
   actionId?: string;
   /** Public, authoritative resolution notes; never inferred by the client. */
   details?: string[];
+  /** A face-up guard that entered and left the field within this action. */
+  intercept?: Pick<ChronicleFieldMonster, "owner" | "zoneIndex" | "instanceId" | "cardId">;
   affectedZones?: Array<{
     side: ChronicleSideKey;
     zoneIndex: number;
@@ -4466,8 +4468,14 @@ export interface ChronicleMatch {
   actedThisTurn?: boolean;
 }
 
+/** Short-lived facts for the replay writer. Never persisted on the match. */
+type BattleOutcome = {
+  defeated: string[];
+  intercept?: ChroniclePresentationEvent["intercept"];
+};
+
 export type ChronicleResult =
-  | { ok: true; state: ChronicleMatch }
+  | { ok: true; state: ChronicleMatch; battle?: BattleOutcome }
   | { ok: false; state: ChronicleMatch; error: string };
 
 function other(side: ChronicleSideKey): ChronicleSideKey {
@@ -6636,7 +6644,13 @@ function resolveAttack(
       `${attackerCard.name}'s effect changes it to Defense Position.`,
     );
   }
-  return success(next);
+  // Capture real losses before the snapshots lose them. A defeated
+  // Monster may already have returned to its owner's Deck. A phased-out
+  // pair can also end up there without either Monster being destroyed.
+  const defeated: string[] = [];
+  if (attackerDestroyedByBattle) defeated.push(attackerInstanceId);
+  if (defenderDestroyedByBattle) defeated.push(defenderInstanceId);
+  return { ok: true, state: next, battle: { defeated } };
 }
 
 function validateAttack(
@@ -7200,6 +7214,17 @@ function finishTrapResolution(
   }
   if (trapResolution.cancelPending) return success(trapResolution.state);
   const pendingResolution = resolvePending(trapResolution.state, copiedWindow);
+  // A direct attack can pierce its new target in the same action. Preserve
+  // only the publicly summoned guard, never the rest of the defender's hand.
+  if (pendingResolution.ok && card.effect.kind === "summonDefenderFromHand") {
+    const index = copiedWindow.pendingAction.targetZoneIndex;
+    const guard = index != null && sideOf(trapResolution.state, actor).monsterZones[index];
+    if (guard && guard.faceUp &&
+        sideOf(pendingResolution.state, actor).monsterZones[guard.zoneIndex]?.instanceId !== guard.instanceId) {
+      const { owner, zoneIndex, instanceId, cardId } = guard;
+      (pendingResolution.battle ??= { defeated: [] }).intercept = { owner, zoneIndex, instanceId, cardId };
+    }
+  }
   if (
     pendingResolution.ok &&
     pendingResolution.state.status === "active" &&
@@ -8007,7 +8032,9 @@ function appendActionPresentationEvents(
   actor: ChronicleSideKey,
   intent: ChronicleActionIntent,
   now: number,
+  battle?: BattleOutcome,
 ): void {
+  const intercept = battle?.intercept;
   after.events ??= (before.events ?? []).slice();
   const previousEventIds = new Set((before.events ?? []).map((event) => event.id));
   const handCardId = before[actor].hand[Number(intent.handIndex)];
@@ -8086,7 +8113,10 @@ function appendActionPresentationEvents(
                     : intent.action === "pass-response"
                       ? { kind: "response-passed", actor }
                       : null;
-  if (actionEvent) appendPresentationEvent(after, actionEvent, now);
+  if (actionEvent) {
+    if (intercept) actionEvent.intercept = intercept;
+    appendPresentationEvent(after, actionEvent, now);
+  }
 
   if (
     after.responseWindow &&
@@ -8122,18 +8152,15 @@ function appendActionPresentationEvents(
     const afterSide = after[sideKey];
     const beforeGraves = graveyardCounts(beforeSide.graveyard);
     const afterGraves = graveyardCounts(afterSide.graveyard);
-    const beforeDeck = graveyardCounts(beforeSide.deck);
-    const afterDeck = graveyardCounts(afterSide.deck);
     const newlyGraved = new Map<string, number>();
-    const newlyDecked = new Map<string, number>();
     for (const [id, count] of afterGraves)
       newlyGraved.set(id, count - (beforeGraves.get(id) ?? 0));
-    for (const [id, count] of afterDeck)
-      newlyDecked.set(id, count - (beforeDeck.get(id) ?? 0));
 
     const removedZones = [
       ...beforeSide.monsterZones.map((card, zoneIndex) => ({
-        card,
+        // Use the same confirmed loss rules for a brief intercept. A pair
+        // moved to the bottom of the Deck must not produce a false death.
+        card: card ?? (intercept?.owner === sideKey && intercept.zoneIndex === zoneIndex ? intercept : null),
         zoneIndex,
         remains: afterSide.monsterZones[zoneIndex],
       })),
@@ -8144,35 +8171,23 @@ function appendActionPresentationEvents(
       })),
     ];
     for (const { card, zoneIndex, remains } of removedZones) {
-      const removedCard = card ? getChronicleCard(card.cardId) : undefined;
       const enteredGraveyard = card
         ? (newlyGraved.get(card.cardId) ?? 0) > 0
         : false;
-      const recycledAfterBattle = Boolean(
-        card &&
-          intent.action === "attack" &&
-          removedCard?.cardClass === "monster" &&
-          removedCard.monsterEffect?.kind === "returnToDeckWhenDestroyed" &&
-          (newlyDecked.get(card.cardId) ?? 0) > 0,
-      );
+      const defeated = card && battle?.defeated.includes(card.instanceId);
       // A Shadow Double reaches no Graveyard: leaving the field is its end.
       const vanishedToken = Boolean(card && isChronicleToken(card.cardId));
       if (
         !card ||
         remains?.instanceId === card.instanceId ||
         excludedInstances.has(card.instanceId) ||
-        (!enteredGraveyard && !recycledAfterBattle && !vanishedToken)
+        (!enteredGraveyard && !defeated && !vanishedToken)
       )
         continue;
       if (enteredGraveyard)
         newlyGraved.set(
           card.cardId,
           (newlyGraved.get(card.cardId) ?? 0) - 1,
-        );
-      else if (recycledAfterBattle)
-        newlyDecked.set(
-          card.cardId,
-          (newlyDecked.get(card.cardId) ?? 0) - 1,
         );
       appendPresentationEvent(
         after,
@@ -8305,6 +8320,6 @@ export function applyAction(
     if (marksTurn) after.actedThisTurn = true;
   }
   after = vanishStrayTokens(after);
-  appendActionPresentationEvents(state, after, actor, intent, now);
+  appendActionPresentationEvents(state, after, actor, intent, now, result.battle);
   return success(after);
 }

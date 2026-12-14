@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type SyntheticEvent } from "react";
 import { getSharedNow, subscribeSharedNow } from "../lib/shared-now-store";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import {
@@ -23,39 +23,30 @@ import {
   type ChronicleSfx,
 } from "../lib/chronicle-sfx";
 import { chronicleAutoTributes, chronicleLegalPlacements, chronicleSummonZone } from "../lib/chronicle-placements";
-import { playChronicleDirectStrike, primeChronicleDirectStrike } from "../lib/chronicle-direct-strike";
-import { chronicleMonsterClash, chronicleMotionTier, landChronicleClashResult, playChronicleMonsterClash, playChronicleSummonCutIn, primeChronicleClash } from "../lib/chronicle-clash";
-import { chronicleArtFocus, chronicleMotionRigged, playChronicleMotionAttack, playChronicleMotionDeath, primeChronicleMotion, syncChronicleIdle, warmChronicleMotion, type ChronicleMotionFigure } from "../lib/chronicle-motion";
+import { primeChronicleDirectStrike } from "../lib/chronicle-direct-strike";
+import { motionAllowed, primeChronicleClash } from "../lib/chronicle-clash";
+import { drawForTurn, settleHand } from "../lib/chronicle-flight";
+import { holdDeparture } from "../lib/chronicle-departure";
+import { captureHandCard, spawnLifeFloat, type HandOrigin } from "../lib/chronicle-scene";
+import { primeChronicleMotion, releaseChronicleMotion, syncChronicleIdle, warmChronicleMotion, type ChronicleMotionFigure } from "../lib/chronicle-motion";
 import { isImageAvatar } from "../lib/avatar";
 import { ChronicleCardView } from "./ChronicleCardView";
 import { ELEMENT } from "../lib/chronicle-card-art";
 import { figureFlip } from "../lib/chronicle-figure-facing";
-import { chronicleFigureSources } from "../lib/chronicle-figure-art";
+import { chronicleFigureSources, isLeviathan } from "../lib/chronicle-figure-art";
 import { prefersLiteCombatFx } from "../lib/device-tier";
 import { ChronicleCardInspector } from "./ChronicleCardInspector";
 import { Modal } from "./ui/Modal";
-import { chronicleBeats, chronicleDirectStrike, chronicleEventCopy } from "../lib/chronicle-presentation";
+import { chronicleBattleLine, chronicleBeats, chronicleEventCopy } from "../lib/chronicle-presentation";
 import { ChronicleResolutionDirector } from "./ChronicleResolutionDirector";
 import { displayPlayerName } from "../../../shared/player-name";
 
 type SideKey = "p1" | "p2";
-type DuelReaction = {
-  side: "me" | "foe";
-  kind: "damage" | "heal";
-  name: string;
-  amount: number;
-};
 type ResolutionFx = {
   kind: "summon" | "set" | "activate" | "attack" | "destroy";
   label: string;
 };
 
-/** A response window reaches the client in the same update as the action that
- *  opened it, so the Summon lands on the board and the "answer this?" prompt
- *  would otherwise appear in the very same frame. One short beat lets the board
- *  and the log read first. Small next to RESPONSE_TIMEOUT_MS (15s), so it never
- *  meaningfully eats the responder's clock. */
-const RESPONSE_PROMPT_BEAT_MS = 700;
 const SMART_ASSIST_KEY = "chronicleSmartAssist.v1";
 const EMPTY_PRESENTATION_EVENTS: ChroniclePresentationEvent[] = [];
 
@@ -99,18 +90,6 @@ function pulseFx(
   window.setTimeout(() => el.classList.remove(cls), durationMs);
 }
 
-/** Floating "−N"/"+N" popup anchored at a duelist's health readout. */
-function spawnLifeFloat(anchor: HTMLElement | null, delta: number): void {
-  if (!anchor || delta === 0) return;
-  const float = document.createElement("span");
-  float.className = `chronicle-float ${delta < 0 ? "damage" : "heal"}`;
-  float.textContent = `${delta < 0 ? "−" : "+"}${Math.abs(delta).toLocaleString()}`;
-  anchor.appendChild(float);
-  window.setTimeout(() => float.remove(), 1_400);
-}
-
-/** A destroyed card leaves a readable visual trail toward its owner's
- * Graveyard instead of disappearing between server projections. */
 /* Stage gate for the cut-out creature figures. This was a `min-width: 1024px`
    check because the layer looked expensive; measuring it on 2026-09-07 showed
    the cost was one keyframe animating `filter` (fixed in chronicle-duel.css),
@@ -147,10 +126,12 @@ function ChronicleFigure({ cardId, elementColor, flip, back, onDisplay }: {
   const src = sources[sourceIndex];
   // The facing mirror is recorded for the FRONT art only; back views
   // already face away and are never mirrored.
-  const mirrored = Boolean(flip) && !src.endsWith("-back.webp");
+  const rear = src.endsWith("-back.webp");
+  const mirrored = Boolean(flip) && !rear;
+  const frame = isLeviathan(cardId) ? (rear ? " leviathan rear" : " leviathan") : "";
   return (
     <span
-      className={`chronicle-figure-wrap${loaded ? " loaded" : ""}`}
+      className={`chronicle-figure-wrap${loaded ? " loaded" : ""}${frame}`}
       style={elementColor ? ({ "--chronicle-element": elementColor } as CSSProperties) : undefined}
       aria-hidden="true"
     >
@@ -176,24 +157,6 @@ function ChronicleFigure({ cardId, elementColor, flip, back, onDisplay }: {
 function figureElementColor(card: ChronicleDisplayCard | undefined): string | undefined {
   if (!card || card.cardClass !== "monster") return undefined;
   return ELEMENT[(card as { element?: string }).element ?? ""]?.color;
-}
-
-function spawnCardGhost(
-  zone: HTMLElement | null | undefined,
-  image: string | undefined,
-  side: "me" | "foe",
-  figure = false,
-  departure: "destroyed" | "returned" | "resolved" = "destroyed",
-  holdMs = 0,
-): void {
-  if (!zone || !image) return;
-  const ghost = document.createElement("span");
-  ghost.className = `chronicle-card-ghost ${side}${figure ? " figure" : ""} ${departure}`;
-  ghost.style.backgroundImage = `url(${JSON.stringify(image)})`;  // A card lost in battle stays standing until the blow lands on it.
-  if (holdMs) ghost.style.animationDelay = `${holdMs}ms`;
-  ghost.setAttribute("aria-hidden", "true");
-  zone.appendChild(ghost);
-  window.setTimeout(() => ghost.remove(), 820 + holdMs);
 }
 
 /** Where each face-up figure stands right now, by instance, so a Monster that
@@ -223,15 +186,8 @@ function snapFigures(
   }
 }
 
-function resolutionCopy(
-  cue: ChronicleSfx,
-  line: string,
-): ResolutionFx | null {
-  if (cue === "summon")
-    return {
-      kind: "summon",
-      label: /sets a monster/i.test(line) ? "SHADOW SET" : "SHINOBI SUMMON",
-    };
+function resolutionCopy(cue: ChronicleSfx): ResolutionFx | null {
+  if (cue === "summon") return { kind: "summon", label: "SHINOBI SUMMON" };
   if (cue === "set") return { kind: "set", label: "SNARE PREPARED" };
   if (cue === "activate")
     return { kind: "activate", label: "JUTSU RELEASE" };
@@ -250,7 +206,7 @@ function AnimatedNumber({ value }: { value: number }) {
     const from = shownRef.current;
     if (from === value) return;
     const startedAt = performance.now();
-    const duration = 600;
+    const duration = motionAllowed() ? 490 : 1;
     const interval = window.setInterval(() => {
       const t = Math.min(1, (performance.now() - startedAt) / duration);
       const eased = 1 - (1 - t) ** 3;
@@ -336,8 +292,9 @@ export function ChronicleDuelBoard({
     primeChronicleSfx();
     primeChronicleDirectStrike();
     primeChronicleClash();
-    void primeChronicleMotion(playmatRef.current?.closest<HTMLElement>(".chronicle-table"));
-    return () => syncChronicleIdle([]);
+    const table = playmatRef.current?.closest<HTMLElement>(".chronicle-table") ?? null;
+    void primeChronicleMotion(table);
+    return () => releaseChronicleMotion(table);
   }, []);
   const meKey = state.viewerSide;
   const foeKey: SideKey = meKey === "p1" ? "p2" : "p1";
@@ -380,9 +337,25 @@ export function ChronicleDuelBoard({
   const [duelMenuOpen, setDuelMenuOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
   const [smartAssist, setSmartAssist] = useState(readSmartAssist);
-  const [readyResponseId, setReadyResponseId] = useState<string | null>(null);
+  const origin = useRef<HandOrigin | undefined>(undefined);
+  const submittedIndex = useRef<number | undefined>(undefined);
+  const previousHand = useRef<ReturnType<typeof settleHand> | undefined>(undefined);
+  useLayoutEffect(() => {
+    const rail = handRailRef.current;
+    if (rail) previousHand.current = settleHand(rail, me.hand ?? [], previousHand.current, submittedIndex.current);
+    submittedIndex.current = undefined;
+  }, [me.hand]);
+  const takeOrigin = useCallback(() => {
+    const submitted = origin.current;
+    submittedIndex.current = submitted?.index;
+    origin.current = undefined;
+    return submitted;
+  }, []);
   const [resolutionFx, setResolutionFx] = useState<ResolutionFx | null>(null);
-  const [reaction, setReaction] = useState<DuelReaction | null>(null);
+  const [headline, setHeadline] = useState<string | null>(null);
+  const [readout, setReadout] = useState<Record<SideKey, number> | null>(null);
+  const playerHp = readout?.[meKey] ?? me.lifePoints;
+  const rivalHp = readout?.[foeKey] ?? foe.lifePoints;
   // Opening splash: only a genuinely fresh duel (turn 1) gets the banner —
   // a resumed mid-duel board must not replay it.
   const [showIntro, setShowIntro] = useState(
@@ -420,7 +393,6 @@ export function ChronicleDuelBoard({
   const displayedFigures = useRef(new Map<string, string>());
   const figureSnaps = useRef(new Map<string, ChronicleMotionFigure>());
   const prevStateRef = useRef<ChronicleProjection | null>(null);
-  const reactionStateRef = useRef<ChronicleProjection | null>(null);
   const seenLogTail = useRef<string | undefined>(undefined);
   const seenStatus = useRef<string | undefined>(undefined);
   const smartAdvanceKey = useRef<string | null>(null);
@@ -657,19 +629,6 @@ export function ChronicleDuelBoard({
     };
   }, [duelMenuOpen]);
 
-  // Arms the response prompt one beat after its window opens. The id is only
-  // written from the timer callback — never in the effect body — and a closed
-  // window stops matching on its own, so no reset write is needed.
-  const responseWindowId = state.responseWindow?.id;
-  useEffect(() => {
-    if (!responseWindowId) return;
-    const timer = window.setTimeout(
-      () => setReadyResponseId(responseWindowId),
-      RESPONSE_PROMPT_BEAT_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [responseWindowId]);
-
   const logTail = state.log.at(-1);
   const logBeforeTail = state.log.at(-2);
   useEffect(() => {
@@ -693,7 +652,7 @@ export function ChronicleDuelBoard({
       : logTail;
     const cue = classifyChronicleLogLine(resolvedLine);
     if (cue) playChronicleSfx(cue);
-    const cinematic = cue ? resolutionCopy(cue, resolvedLine) : null;
+    const cinematic = cue ? resolutionCopy(cue) : null;
     const showCinematic = cinematic
       ? window.setTimeout(() => setResolutionFx(cinematic), 0)
       : undefined;
@@ -771,205 +730,69 @@ export function ChronicleDuelBoard({
     onAction,
   ]);
 
-  // Re-measure the standing figures once they have loaded and their entrance
-  // (up to a big Monster's held rise) has settled.
+  const pickup = useRef<AbortController | null>(null);
+  useEffect(() => () => pickup.current?.abort(), []);
+
+  // Keep the last visible art for the director until it has matched public
+  // outcomes to their action. The standing layer keeps only live instances.
   useEffect(() => {
+    const sides = [[meKey, "me"], [foeKey, "foe"]] as const;
+    const prev = prevStateRef.current;
+    prevStateRef.current = state;
+    const active = state.activePlayer;
+    if (prev && state.turnNumber === prev.turnNumber + 1 && state.status === "active" &&
+        state[active].deckCount === prev[active].deckCount - 1 &&
+        state[active].handCount === prev[active].handCount + 1 && motionAllowed() && !document.hidden) {
+      const table = playmatRef.current?.closest<HTMLElement>(".chronicle-table");
+      pickup.current?.abort();
+      if (table) pickup.current = drawForTurn(table, active === meKey);
+    }
+    const live = new Set<string>();
+    for (const [side, prefix] of sides) {
+      const before = prev?.[side];
+      const legacy = !state.events && before && prev.turnNumber <= state.turnNumber;
+      for (const row of ["monster", "backrow"] as const) {
+        const slots = row === "monster" ? "monsterZones" : "magicTrapZones";
+        state[side][slots].forEach((zone, index) => {
+          if (zone?.faceUp && row === "monster") live.add(zone.instanceId);
+          if (!before || state === prev) return;
+          const old = before[slots][index];
+          const el = zoneEls.current.get(`${prefix}-${row}-${index}`);
+          if (zone && zone.instanceId !== old?.instanceId) {
+            // The moving back owns modern placements. Animating its slot
+            // too would shift the landing point underneath it.
+            if (legacy ? zone.faceUp || row === "backrow" : row === "backrow" && zone.faceUp)
+              pulseFx(el, "fx-arrive", 540);
+          } else if (zone && old && (zone.faceUp !== old.faceUp ||
+            ("position" in zone && "position" in old && zone.position !== old.position))) {
+            const turning = row === "monster" && !old.faceUp && zone.faceUp &&
+              state.events?.some(e => e.kind === "monster-flipped" && e.actor === side &&
+                e.sourceZoneIndex === index && !prev?.events?.some(p => p.id === e.id));
+            if (!turning) pulseFx(el, "fx-flip", 400);
+          } else if (legacy && el && old && !zone && motionAllowed()) {
+            const card = old.faceUp && old.cardId ? cardsById[old.cardId] ?? getChronicleCard(old.cardId) : undefined;
+            holdDeparture(el, prefix, "resolved", card?.image, old.faceUp ? displayedFigures.current.get(old.instanceId) : undefined)
+              .launch(new AbortController().signal, 0);
+          }
+        });
+      }
+      if (legacy) {
+        const delta = state[side].lifePoints - before.lifePoints;
+        spawnLifeFloat((side === meKey ? meFloatRef : foeFloatRef).current, delta);
+      }
+    }
+    if (prev && !state.events && state.activePlayer === foeKey && state.log.at(-1) !== prev.log.at(-1) &&
+      /damage step/i.test(state.log.slice(-3).join(" "))) pulseFx(foeMonsterRowRef.current, "fx-row-strike", 440);
+    for (const id of displayedFigures.current.keys()) if (!live.has(id)) displayedFigures.current.delete(id);
+    for (const id of figureSnaps.current.keys()) if (!live.has(id)) figureSnaps.current.delete(id);
     const snap = () => {
-      snapFigures(state, zoneEls.current, [[meKey, "me"], [foeKey, "foe"]], cardsById, figureSnaps.current);
-      // Rigged figures breathe and stir between their actions.
+      snapFigures(state, zoneEls.current, sides, cardsById, figureSnaps.current);
       syncChronicleIdle(figureSnaps.current.values());
     };
     snap();
     const timers = [400, 1_600, 3_200].map(ms => window.setTimeout(snap, ms));
     return () => timers.forEach(timer => window.clearTimeout(timer));
   }, [state, meKey, foeKey, cardsById]);
-
-  // Card motion layer: diff successive projections (player actions and each
-  // replayed AI step arrive as separate states) and pulse zone-level
-  // animations for what changed. Purely presentational, all imperative.
-  useEffect(() => {
-    const prev = prevStateRef.current;
-    prevStateRef.current = state;
-    if (!prev || prev === state) return;
-    if (state.turnNumber < prev.turnNumber) {
-      displayedFigures.current.clear();
-      return; // different duel
-    }
-    const seenEvents = new Set(prev.events?.map(event => event.id));
-    const newEvents = state.events?.filter(event => !seenEvents.has(event.id)) ?? [];
-    // A direct attack has no Monster to land on: the blow crosses the table to
-    // the defending duelist, and the damage number waits for it to arrive.
-    const strike = chronicleDirectStrike(state.events ?? [], newEvents);
-    const strikeDelay = strike
-      ? playChronicleDirectStrike(
-          zoneEls.current.get(`${strike.attacker === meKey ? "me" : "foe"}-monster-${strike.zoneIndex}`),
-          (strike.defender === meKey ? meFloatRef : foeFloatRef).current?.closest(".chronicle-combatant"),
-        )
-      : 0;
-    // A Monster-on-Monster battle: the attacker crosses the mat to its target,
-    // and everything the battle decided waits for the blow to land.
-    const clash = chronicleMonsterClash(state.events ?? [], newEvents);
-    const clashCard = clash?.cardId ? (cardsById[clash.cardId] ?? getChronicleCard(clash.cardId)) : undefined;
-    const clashFrom = clash ? `${clash.attacker === meKey ? "me" : "foe"}-monster-${clash.zoneIndex}` : "";
-    const clashTo = clash ? `${clash.defender === meKey ? "me" : "foe"}-monster-${clash.targetZoneIndex}` : "";
-    const clashTier = chronicleMotionTier((clashCard as { attack?: number } | undefined)?.attack);
-    // Figures still standing are re-measured; ones that just left keep where
-    // they stood at the last measure.
-    const snapSides = [[meKey, "me"], [foeKey, "foe"]] as const;
-    snapFigures(state, zoneEls.current, snapSides, cardsById, figureSnaps.current);
-    const snapOf = (side: SideKey, index: number) => {
-      const instanceId = prev[side].monsterZones[index]?.instanceId;
-      return instanceId ? figureSnaps.current.get(instanceId) : undefined;
-    };
-    const centerOf = (fig: ChronicleMotionFigure | undefined): [number, number] | undefined =>
-      fig ? [fig.rect.left + fig.rect.width / 2, fig.rect.top + fig.rect.height / 2] : undefined;
-    const caster = clash ? snapOf(clash.attacker, clash.zoneIndex) : undefined;
-    const struck = clash ? snapOf(clash.defender, clash.targetZoneIndex) : undefined;
-    // A rigged Monster casts its own spell; the rest cross the mat.
-    let clashDelay = 0;
-    const toZone = zoneEls.current.get(clashTo);
-    const toRect = toZone?.getBoundingClientRect();
-    if (clash && caster && toRect && chronicleMotionRigged(caster.cardId)) {
-      const survives = Boolean(struck && state[clash.defender].monsterZones[clash.targetZoneIndex]?.instanceId === struck.key);
-      clashDelay = playChronicleMotionAttack(caster, { rect: struck?.rect ?? toRect, figure: struck, survives });
-      if (clashDelay) landChronicleClashResult(toZone, clash.damage, clashTier, clashDelay);
-    }
-    if (clash && !clashDelay)
-      clashDelay = playChronicleMonsterClash(
-        zoneEls.current.get(clashFrom),
-        toZone,
-        (clashCard as { element?: string } | undefined)?.element,
-        clash.damage,
-        clashTier,
-      );
-    const resultDelay = Math.max(strikeDelay, clashDelay);
-    // The cut-in shares the effect director's layer, above its callout.
-    const stage = playmatRef.current?.parentElement;
-    const sides = [
-      { sideKey: meKey, prefix: "me", floatAnchor: meFloatRef.current },
-      { sideKey: foeKey, prefix: "foe", floatAnchor: foeFloatRef.current },
-    ] as const;
-    for (const { sideKey, prefix, floatAnchor } of sides) {
-      const now = state[sideKey];
-      const before = prev[sideKey];
-      now.monsterZones.forEach((monster, index) => {
-        const was = before.monsterZones[index];
-        const zoneKey = `${prefix}-monster-${index}`;
-        const el = zoneEls.current.get(zoneKey);
-        const summoned = monster && (!was || was.instanceId !== monster.instanceId);
-        let entranceDelay = 0;
-        if (summoned || (monster && was && !was.faceUp && monster.faceUp)) {
-          // A face-up arrival is announced across the table. Set cards
-          // carry no identity here, so they can never be announced.
-          const card = monster?.faceUp && monster.cardId ? (cardsById[monster.cardId] ?? getChronicleCard(monster.cardId)) : undefined;
-          if (card?.cardClass === "monster") {
-            const tier = chronicleMotionTier(card.attack);
-            playChronicleSummonCutIn(stage, card, chronicleFigureSources(card.id)[0], prefix, figureElementColor(card), tier, el, chronicleArtFocus(card.id));
-            // A big Monster rises on its zone as its banner clears.
-            if (tier === "big" && stage?.querySelector(".chronicle-summon-cut-in")) {
-              entranceDelay = 1_400;
-              pulseFx(el, "fx-awaiting", entranceDelay);
-            }
-          }
-        }
-        if (summoned) {
-          pulseFx(el, "fx-arrive", 540);
-          // The longer pulse drives the creature figure's summon
-          // entrance (rise + light pillar + ring burst); it outlives
-          // the figure image fetch so the ceremony still plays when
-          // the art lands a beat after the projection.
-          window.setTimeout(() => pulseFx(el, "fx-summoned", 1400), entranceDelay);
-        } else if (monster && was && !was.faceUp && monster.faceUp)
-          pulseFx(el, "fx-flip", 500);
-        else if (!monster && was) {
-          const card = was.cardId
-            ? (cardsById[was.cardId] ?? getChronicleCard(was.cardId))
-            : undefined;
-          const figureGhost = displayedFigures.current.get(was.instanceId);
-          const returned = newEvents.some(event => event.affectedZones?.some(zone => zone.side === sideKey && zone.row === "monster" && zone.zoneIndex === index && zone.change === "returned"));
-          const hold = zoneKey === clashFrom || zoneKey === clashTo ? clashDelay : 0;
-          // A rigged Monster dies its own death where it stood; the blow came
-          // from the other side of the clash.
-          const blast = zoneKey === clashTo ? centerOf(caster) : zoneKey === clashFrom ? centerOf(struck) : undefined;
-          const snap = figureGhost ? figureSnaps.current.get(was.instanceId) : undefined;
-          if (returned || !snap || !playChronicleMotionDeath(snap, hold, blast))
-            spawnCardGhost(el, figureGhost ?? card?.image, prefix, Boolean(figureGhost), returned ? "returned" : "destroyed", hold);
-          if (!returned) window.setTimeout(() => pulseFx(el, "fx-destroyed", 580), hold);
-        }
-        if (was && (monster?.instanceId !== was.instanceId || !monster.faceUp || monster.position !== "attack")) {
-          displayedFigures.current.delete(was.instanceId);
-          figureSnaps.current.delete(was.instanceId);
-        }
-      });
-      now.magicTrapZones.forEach((zone, index) => {
-        const was = before.magicTrapZones[index];
-        const el = zoneEls.current.get(`${prefix}-backrow-${index}`);
-        if (zone && (!was || was.instanceId !== zone.instanceId))
-          pulseFx(el, "fx-arrive", 540);
-        else if (zone && was && !was.faceUp && zone.faceUp)
-          pulseFx(el, "fx-flip", 500);
-        else if (!zone && was) {
-          const card = was.cardId
-            ? (cardsById[was.cardId] ?? getChronicleCard(was.cardId))
-            : undefined;
-          const activated = newEvents.some(event => event.kind === "trap-activated" && event.actor === sideKey && event.sourceZoneIndex === index);
-          spawnCardGhost(el, card?.image, prefix, false, activated ? "resolved" : "destroyed");
-          if (!activated) pulseFx(el, "fx-destroyed", 580);
-        }
-      });
-      const lifeDelta = now.lifePoints - before.lifePoints;
-      if (resultDelay)
-        window.setTimeout(() => spawnLifeFloat(floatAnchor, lifeDelta), resultDelay);
-      else spawnLifeFloat(floatAnchor, lifeDelta);
-    }
-    // The Keeper's strikes name no attacker zone in the log, so its whole
-    // Monster row presses toward the player for the beat instead. One action
-    // can log several lines (Damage Step + destruction), so scan the recent
-    // tail rather than only the very last line.
-    const tail = state.log.at(-1) ?? "";
-    if (
-      !clash &&
-      tail !== (prev.log.at(-1) ?? "") &&
-      /damage step/i.test(state.log.slice(-3).join(" ")) &&
-      state.activePlayer === foeKey
-    )
-      pulseFx(foeMonsterRowRef.current, "fx-row-strike", 440);
-  }, [state, meKey, foeKey, cardsById]);
-
-  useEffect(() => {
-    const previous = reactionStateRef.current;
-    reactionStateRef.current = state;
-    if (!previous || previous === state) return;
-    const meDelta = me.lifePoints - previous[meKey].lifePoints;
-    const foeDelta = foe.lifePoints - previous[foeKey].lifePoints;
-    const changed =
-      meDelta !== 0
-        ? {
-            side: "me" as const,
-            kind: meDelta < 0 ? ("damage" as const) : ("heal" as const),
-            name: displayPlayerName(me.name),
-            amount: Math.abs(meDelta),
-          }
-        : foeDelta !== 0
-          ? {
-              side: "foe" as const,
-              kind: foeDelta < 0 ? ("damage" as const) : ("heal" as const),
-              name: displayPlayerName(foe.name),
-              amount: Math.abs(foeDelta),
-            }
-          : null;
-    if (!changed) return;
-    const show = window.setTimeout(() => setReaction(changed), 0);
-    return () => window.clearTimeout(show);
-  }, [state, me, foe, meKey, foeKey]);
-
-  useEffect(() => {
-    if (!reaction) return;
-    // Polling can refresh the same HP during a cut-in. Its expiry belongs to
-    // the reaction, so a projection refresh cannot leave it stuck onscreen.
-    const hide = window.setTimeout(() => setReaction(null), 1_450);
-    return () => window.clearTimeout(hide);
-  }, [reaction]);
 
   useEffect(() => {
     if (!zoomedCard) return;
@@ -1009,6 +832,8 @@ export function ChronicleDuelBoard({
     );
   }
   function act(intent: ChronicleActionIntent) {
+    origin.current = "handIndex" in intent && intent.handIndex != null
+      ? captureHandCard(handRailRef.current, intent.handIndex, me.hand?.[intent.handIndex]) : undefined;
     onAction(intent);
     setHandIndex(null);
     setDestination(null);
@@ -1022,9 +847,7 @@ export function ChronicleDuelBoard({
     setDuelMenuOpen(false);
   }
 
-  const responseForMe =
-    state.responseWindow?.responder === meKey &&
-    readyResponseId === responseWindowId;
+  const responseForMe = state.responseWindow?.responder === meKey;
   const responseOwner = state.responseWindow
     ? state[state.responseWindow.responder].name
     : null;
@@ -1063,6 +886,7 @@ export function ChronicleDuelBoard({
       className={`chronicle-table ${state.activeField ? "has-field" : ""} ${aiActing ? "ai-acting" : ""} ${attacker !== null ? "targeting-attack" : ""} ${resolutionFx ? `resolving-${resolutionFx.kind}` : ""} ${inspected ? "inspector-open" : ""}`}
       style={arenaStyle}
       data-field={state.activeField?.fieldId ?? "neutral"}
+      data-response={state.responseWindow ? "open" : undefined}
       data-attacker={attacker ?? undefined}
       data-active-side={state.activePlayer === meKey ? "player" : "opponent"}
       aria-label="Shinobi Journey Chronicle Showdown board"
@@ -1098,19 +922,19 @@ export function ChronicleDuelBoard({
           <div className="chronicle-combatant__identity">
             <span className="eyebrow">OPPONENT</span>
             <strong>{foeName}</strong>
-            <div className="chronicle-combatant__health">
+            <div className="chronicle-combatant__health" data-health="foe">
               <b>
-                <AnimatedNumber value={foe.lifePoints} /> <small>HP</small>
+                <AnimatedNumber value={rivalHp} /> <small>HP</small>
               </b>
               <span
                 className="chronicle-health-meter"
-                style={healthStyle(foe.lifePoints)}
-                aria-label={`${foe.lifePoints.toLocaleString()} Health Points`}
+                style={healthStyle(rivalHp)}
+                aria-label={`${rivalHp.toLocaleString()} Health Points`}
               />
               <span
                 className="chronicle-float-anchor"
                 ref={foeFloatRef}
-                aria-hidden="true"
+                role="status" aria-label="Opponent HP change"
               />
             </div>
           </div>
@@ -1157,7 +981,7 @@ export function ChronicleDuelBoard({
         ) : null}
       </div>
       <div className="chronicle-mobile-phase" aria-label={`Turn ${state.turnNumber}, ${phaseMeta?.label ?? state.phase}`}>
-        <span>TURN {state.turnNumber}<small>Rival hand: {foe.handCount}</small></span><strong>{phaseMeta?.label ?? state.phase}</strong>
+        <small>Rival hand {foe.handCount}</small>
         <span aria-hidden="true">{CHRONICLE_FOUNDING_FORMAT.phases.map((phase, index) => <i key={phase.id} className={index <= phaseIndex ? "active" : ""} />)}</span>
       </div>
       <ol
@@ -1238,7 +1062,6 @@ export function ChronicleDuelBoard({
           className={`chronicle-playmat ${attacker !== null ? "targeting" : ""}`}
           ref={playmatRef}
         >
-          <ChronicleResolutionDirector events={presentationEvents} cards={cardsById} viewer={meKey} names={duelistNames} zones={zoneEls} mat={playmatRef} onComplete={announceOutcome} />
           <div className="chronicle-atmosphere" aria-hidden="true">
             {Array.from({ length: 9 }, (_, index) => (
               <i key={index} style={{ "--particle": index } as CSSProperties} />
@@ -1269,6 +1092,7 @@ export function ChronicleDuelBoard({
                 <button
                   type="button"
                   ref={zoneRef(zoneKey)}
+                  data-snare-set={zone && !zone.faceUp || undefined}
                   className={`chronicle-zone ${targetsOpponentBackrow && zone ? "legal-target" : ""} ${targetsOpponentBackrow && target === index ? "selected" : ""} ${!canTarget && canInspect ? "inspectable" : ""} ${inspect?.zoneKey === zoneKey ? "inspected" : ""}`}
                   key={index}
                   onClick={() => {
@@ -1319,14 +1143,17 @@ export function ChronicleDuelBoard({
                 targetsOpponentMonster &&
                 legalMagicTarget &&
                 Boolean(monster);
-              const canInspect = Boolean(monster?.cardId);
+              const canInspect = Boolean(monster?.faceUp && monster.cardId);
               return (
                 <button
                   type="button"
                   ref={zoneRef(zoneKey)}
+                  data-instance={monster?.instanceId}
+                  data-face-down={monster && !monster.faceUp || undefined}
+                  data-equipped={monster && foe.magicTrapZones.some(zone => zone?.equipTargetInstanceId === monster.instanceId) || undefined}
                   className={`chronicle-zone monster-zone ${monster?.position === "defense" ? "defense-position" : "attack-position"} ${magicTarget || attackTarget ? "legal-target" : ""} ${target === index && magicTarget ? "selected" : ""} ${!attackTarget && !magicTarget && canInspect ? "inspectable" : ""} ${inspect?.zoneKey === zoneKey ? "inspected" : ""}`}
                   key={index}
-                  aria-label={`${attackTarget ? "Attack" : magicTarget ? "Target" : "Inspect"} opponent Monster Zone ${index + 1}${monster?.cardId ? `: ${cardsById[monster.cardId]?.name ?? monster.cardId}` : monster ? ": face-down Monster" : ": empty"}`}
+                  aria-label={`${attackTarget ? "Attack" : magicTarget ? "Target" : "Inspect"} opponent Monster Zone ${index + 1}${monster?.faceUp && monster.cardId ? `: ${cardsById[monster.cardId]?.name ?? monster.cardId}` : monster ? ": face-down Monster" : ": empty"}`}
                   aria-pressed={magicTarget ? target === index : undefined}
                   aria-describedby={
                     attacker !== null && monster && preview
@@ -1345,7 +1172,7 @@ export function ChronicleDuelBoard({
                     } else if (magicTarget) {
                       setInspect(null);
                       setTarget(index);
-                    } else if (monster?.cardId)
+                    } else if (monster?.faceUp && monster.cardId)
                       setZoomedCardId(monster.cardId);
                   }}
                   disabled={!attackTarget && !magicTarget && !canInspect}
@@ -1354,9 +1181,9 @@ export function ChronicleDuelBoard({
                     <>
                       <ChronicleCardView
                         card={
-                          monster.cardId ? cardsById[monster.cardId] : undefined
+                          monster.faceUp && monster.cardId ? cardsById[monster.cardId] : undefined
                         }
-                        hidden={!monster.cardId}
+                        hidden={!monster.faceUp || !monster.cardId}
                         compact
                       />
                       {stageFigures && monster.faceUp && monster.position === "attack" && monster.cardId ? (
@@ -1439,13 +1266,13 @@ export function ChronicleDuelBoard({
                   `${state.log.length}-${state.log.at(-1) ?? ""}`
                 }
               >
-                {lastEffect ? `${lastEffect.card?.name ?? lastEffect.title}: ${lastEffect.results[0]}` : presentationEvents.length
+                {headline ?? (lastEffect ? chronicleBattleLine(lastEffect) : presentationEvents.length
                   ? chronicleEventCopy(
                       presentationEvents.at(-1)!,
                       cardsById,
                       duelistNames,
                     )
-                  : (state.log.at(-1) ?? "The duel begins.")}
+                  : (state.log.at(-1) ?? "The duel begins."))}
               </strong>
               {lastEffect ? <button type="button" className="chronicle-recap-trigger" onClick={() => setRecapOpen(true)}>Last effect · Read recap</button> : null}
             </div>
@@ -1475,9 +1302,12 @@ export function ChronicleDuelBoard({
                 <button
                   type="button"
                   ref={zoneRef(zoneKey)}
+                  data-instance={monster?.instanceId}
+                  data-face-down={monster && !monster.faceUp || undefined}
+                  data-equipped={monster && me.magicTrapZones.some(zone => zone?.equipTargetInstanceId === monster.instanceId) || undefined}
                   className={`chronicle-zone monster-zone ${monster?.position === "defense" ? "defense-position" : "attack-position"} ${placementTarget || tributeTarget || (targetsOwnedMonster && legalMagicTarget) || attackCandidate ? "legal-target" : ""} ${attackCandidate ? "attack-candidate" : ""} ${placementTarget ? "placement-open" : ""} ${(placingMonster && summonZone === index) || attacker === index || fieldMonster === index || tributes.includes(index) || (target === index && legalMagicTarget) ? "selected" : ""} ${(!myTurn || blockedByMagicSelection) && canInspect ? "inspectable" : ""} ${inspect?.zoneKey === zoneKey ? "inspected" : ""}`}
                   key={index}
-                  aria-label={`${tributeTarget ? "Choose Tribute in" : placementTarget ? "Place in" : attackCandidate ? "Choose attacker in" : "Select"} your Monster Zone ${index + 1}${monster?.cardId ? `: ${cardsById[monster.cardId]?.name ?? monster.cardId}` : ": empty"}`}
+                  aria-label={`${tributeTarget ? "Choose Tribute in" : placementTarget ? "Place in" : attackCandidate ? "Choose attacker in" : "Select"} your Monster Zone ${index + 1}${monster?.faceUp && monster.cardId ? `: ${cardsById[monster.cardId]?.name ?? monster.cardId}` : monster ? ": face-down Monster" : ": empty"}`}
                   aria-pressed={(placingMonster && summonZone === index) || attacker === index || fieldMonster === index || tributes.includes(index) || (target === index && legalMagicTarget)}
                   onClick={() => {
                     const interactive = myTurn && !blockedByMagicSelection;
@@ -1505,7 +1335,7 @@ export function ChronicleDuelBoard({
                       setAttacker(index);
                     } else if (interactive && main && monster) {
                       if (fieldMonster === index && monster.cardId) { setZoomedCardId(monster.cardId); return; }
-                      setInspect(null);
+                      setInspect(!monster.faceUp && monster.cardId ? { cardId: monster.cardId, zoneKey } : null);
                       setFieldMonster(index);
                     } else if (monster?.cardId)
                       setZoomedCardId(monster.cardId);
@@ -1516,9 +1346,9 @@ export function ChronicleDuelBoard({
                     <>
                       <ChronicleCardView
                         card={
-                          monster.cardId ? cardsById[monster.cardId] : undefined
+                          monster.faceUp && monster.cardId ? cardsById[monster.cardId] : undefined
                         }
-                        hidden={!monster.cardId}
+                        hidden={!monster.faceUp || !monster.cardId}
                         compact
                       />
                       {stageFigures && monster.faceUp && monster.position === "attack" && monster.cardId ? (
@@ -1533,9 +1363,9 @@ export function ChronicleDuelBoard({
                       ) : null}
                       {tributes.includes(index) ? <em className="chronicle-tribute-mark">TRIBUTE</em> : null}
                       <small>
-                        {monster.position === "attack"
+                        {!monster.faceUp ? "SET" : monster.position === "attack"
                           ? `ATK ${monster.attack}`
-                          : `DEF ${monster.defense}${monster.faceUp ? "" : " · SET"}`}
+                          : `DEF ${monster.defense}`}
                       </small>
                     </>
                   ) : (
@@ -1557,6 +1387,7 @@ export function ChronicleDuelBoard({
                 <button
                   type="button"
                   ref={zoneRef(zoneKey)}
+                  data-snare-set={zone && !zone.faceUp || undefined}
                   className={`chronicle-zone ${canPlace ? "legal-target placement-open" : ""} ${placingTrap && destination === index ? "selected" : ""} ${!canPlace && canInspect ? "inspectable" : ""} ${inspect?.zoneKey === zoneKey ? "inspected" : ""}`}
                   key={index}
                   onClick={() => {
@@ -1582,6 +1413,9 @@ export function ChronicleDuelBoard({
             })}
           </div>
           <span className="chronicle-side-label player">YOUR FIELD</span>
+          {/* Mount after both rows so layout effects can read the new zone refs before paint. */}
+          <ChronicleResolutionDirector state={state} takeOrigin={takeOrigin} events={presentationEvents} cards={cardsById} viewer={meKey} names={duelistNames} zones={zoneEls} mat={playmatRef}
+            figures={figureSnaps} sprites={displayedFigures} onReadout={setReadout} onHeadline={setHeadline} onComplete={announceOutcome} />
         </div>
 
         <aside
@@ -1594,7 +1428,7 @@ export function ChronicleDuelBoard({
             <b>{foe.deckCount}</b>
           </div>
           <button
-            className="chronicle-pile-zone chronicle-pile-zone--open"
+            className="chronicle-pile-zone chronicle-pile-zone--open" data-grave="foe"
             type="button"
             aria-label={`Open the opponent Graveyard, ${foe.graveyard.length} ${foe.graveyard.length === 1 ? "card" : "cards"}`}
             onClick={() => setGraveyardView("foe")}
@@ -1607,7 +1441,7 @@ export function ChronicleDuelBoard({
           </button>
           <div className="chronicle-pile-rail__spacer" />
           <button
-            className="chronicle-pile-zone chronicle-pile-zone--open"
+            className="chronicle-pile-zone chronicle-pile-zone--open" data-grave="me"
             type="button"
             aria-label={`Open your Graveyard, ${me.graveyard.length} ${me.graveyard.length === 1 ? "card" : "cards"}`}
             onClick={() => setGraveyardView("me")}
@@ -1639,19 +1473,19 @@ export function ChronicleDuelBoard({
           <div className="chronicle-combatant__identity">
             <span className="eyebrow">CHALLENGER</span>
             <strong>{meName}</strong>
-            <div className="chronicle-combatant__health">
+            <div className="chronicle-combatant__health" data-health="me">
               <b>
-                <AnimatedNumber value={me.lifePoints} /> <small>HP</small>
+                <AnimatedNumber value={playerHp} /> <small>HP</small>
               </b>
               <span
                 className="chronicle-health-meter"
-                style={healthStyle(me.lifePoints)}
-                aria-label={`${me.lifePoints.toLocaleString()} Health Points`}
+                style={healthStyle(playerHp)}
+                aria-label={`${playerHp.toLocaleString()} Health Points`}
               />
               <span
                 className="chronicle-float-anchor"
                 ref={meFloatRef}
-                aria-hidden="true"
+                role="status" aria-label="Your HP change"
               />
             </div>
           </div>
@@ -2164,28 +1998,6 @@ export function ChronicleDuelBoard({
           {beat.card ? <button type="button" onClick={() => { setRecapOpen(false); setZoomedCardId(beat.card!.id); }}>Read card</button> : null}
         </article>)}
       </Modal> : null}
-
-      {reaction ? (
-        <div
-          className={`chronicle-duelist-cut-in ${reaction.side} ${reaction.kind}`}
-          role="status"
-          aria-live="polite"
-        >
-          <ChronicleDuelistAvatar
-            name={reaction.name}
-            avatar={reaction.side === "me" ? playerAvatar : opponentAvatar}
-            opponent={reaction.side === "foe"}
-          />
-          <span>
-            <small>{reaction.kind === "damage" ? "DIRECT HIT" : "RECOVERY"}</small>
-            <strong>{reaction.name}</strong>
-            <b>
-              {reaction.kind === "damage" ? "-" : "+"}
-              {reaction.amount.toLocaleString()} HP
-            </b>
-          </span>
-        </div>
-      ) : null}
 
       {showIntro ? (
         <div className="chronicle-splash intro" aria-hidden="true">

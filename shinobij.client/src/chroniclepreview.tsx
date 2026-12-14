@@ -231,10 +231,28 @@ function gameplayMatch(scenario: string) {
     const chosen = scenario === "summon" && showcase ? showcase : scenario === "tribute" ? high : scenario === "jutsu" ? magic : scenario === "target-jutsu" ? cardsById["chronicle-soldier-pill"] : scenario === "grave-jutsu" ? support.find(card=>card.cardClass === "magic" && card.effect.kind === "reviveLevel4OrLowerMonster")! : scenario === "snare" ? trap : low;
     state.p1.hand = Array.from({length:Number(params.get("hand") ?? 6)}, () => chosen.id);
     state.p1.graveyard = [low.id, magic.id];
+    if (scenario === "mirage") {
+      state.activePlayer = "p2";
+      state.p2.hand = ["chronicle-mirage-displacement"];
+      state.p1.monsterZones[1] = fieldMonster("p1", 1, low.id);
+      state.p1.magicTrapZones[1] = supportZone("p1", 1, "chronicle-guardians-reversal", false);
+      const cast = applyAction(state, "p2", { action: "activate-magic", handIndex: 0, targetSide: "p1", targetZoneIndex: 1 });
+      if (cast.ok === false) throw new Error(cast.error);
+      return cast.state;
+    }
+    if (scenario === "split" || scenario === "heal" || scenario === "revive") {
+      const kind = scenario === "split" ? "summonShadowDoubles" : scenario === "heal" ? "healLifePoints" : "reviveOneMonster";
+      state.p1.hand = [support.find(card => card.cardClass === "magic" && card.effect.kind === kind)!.id];
+      state.p1.lifePoints = 5000;
+    }
     if (scenario.startsWith("effect-")) {
       state.activePlayer = "p2";
-      const effectKind = scenario === "effect-block" ? "negateOneAttack" : scenario === "effect-return" ? "returnOneMonsterToHand" : scenario === "effect-stat" ? "weakenSummonedMonster" : scenario === "effect-sweep" ? "destroyAllMonsters" : "destroyOneMonster";
-      const snare = support.find(card => card.cardClass === "trap" && card.effect.kind === effectKind && card.effect.trigger === (scenario === "effect-block" ? "onAttackDeclared" : "onMonsterSummoned"))!;
+      const attack = ["effect-block", "effect-reflect", "effect-finisher", "effect-redirect"].includes(scenario);
+      if (scenario === "effect-finisher") state.p2.lifePoints = 1;
+      const effectKind = scenario === "effect-reflect" || scenario === "effect-finisher" ? "negateAttackAndInflictDamage"
+        : scenario === "effect-redirect" ? "summonDefenderFromHand"
+        : scenario === "effect-block" ? "negateOneAttack" : scenario === "effect-return" ? "returnOneMonsterToHand" : scenario === "effect-stat" ? "weakenSummonedMonster" : scenario === "effect-sweep" ? "destroyAllMonsters" : "destroyOneMonster";
+      const snare = support.find(card => card.cardClass === "trap" && card.effect.kind === effectKind && card.effect.trigger === (attack ? "onAttackDeclared" : "onMonsterSummoned"))!;
       if (snare.cardClass === "trap" && snare.effect.requiresFaceUpElement) {
         const ally = monsters.find(card => card.cardClass === "monster" && card.element === snare.effect.requiresFaceUpElement)!;
         state.p1.monsterZones[4] = fieldMonster("p1", 4, ally.id, "defense");
@@ -245,11 +263,11 @@ function gameplayMatch(scenario: string) {
         state.p1.monsterZones[2] = fieldMonster("p1", 2, low.id);
         state.p2.monsterZones[3] = fieldMonster("p2", 3, low.id);
       }
-      if (scenario === "effect-block") {
+      if (attack) {
         state.phase = "battle";
         state.p2.monsterZones[0] = fieldMonster("p2", 0, low.id);
       }
-      const result = applyAction(state, "p2", scenario === "effect-block" ? { action: "attack", attackerZoneIndex: 0, targetZoneIndex: null } : { action: "normal-summon", handIndex: 0, zoneIndex: 0 });
+      const result = applyAction(state, "p2", attack ? { action: "attack", attackerZoneIndex: 0, targetZoneIndex: null } : { action: "normal-summon", handIndex: 0, zoneIndex: 0 });
       if (result.ok === false) throw new Error(result.error);
       return result.state;
     }
