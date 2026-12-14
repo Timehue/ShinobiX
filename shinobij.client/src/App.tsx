@@ -130,6 +130,7 @@ import { useBloodlineMakerFlow } from "./lib/use-bloodline-maker-flow";
 import { assertBloodlineSaveAcknowledged } from "./lib/bloodline-save-ack";
 import { normalizeJutsu } from "./lib/jutsu";
 import { normalizeOnboardingStep } from "./lib/onboarding-step";
+import { saveAcademySparStep } from "./lib/academy-spar-save";
 import { useAcademyOnboardingEffects } from "./lib/academy-sound-default";
 import { departureNarrative } from "./lib/departure-narrative";
 import {
@@ -4451,18 +4452,14 @@ export default function App() {
     // StoryBossFightHost like every other story-lane bout. A failed start remains
     // fail-closed; the client never recreates the dummy or resolves the fight.
     async function startAcademySparringMatch() {
-        const current = characterRef.current ?? character;
-        if (!current) return;
-        try {
-            // The coach can advance to academySpar locally while the debounced
-            // autosave is still pending. Commit that step before /spar-start
-            // checks the server-owned save, or a valid first click can be
-            // rejected as though the player were on the wrong onboarding beat.
-            await pushSaveToServer(current, currentAccountName || current.name);
-        } catch {
-            alert("Your Academy progress could not be saved yet. Please try starting the spar again.");
-            return;
-        }
+        const epoch = saveSessionEpochRef.current;
+        const result = await saveAcademySparStep(
+            () => saveSessionEpochRef.current === epoch && characterRef.current?.name === character?.name
+                && screenRef.current === screen && !sealedFightLockedRef.current ? characterRef.current : null,
+            async current => { await pushSaveToServer(current, currentAccountName || current.name); },
+        );
+        if (result === "failed") alert("Your Academy progress could not be saved yet. Please try starting the spar again.");
+        if (result !== "ready") return;
         const started = requestStoryBossFight({
             kind: "academySpar",
             bossName: "Academy Training Dummy",
