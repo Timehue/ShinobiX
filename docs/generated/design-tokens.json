@@ -2414,6 +2414,17 @@
       {
         "direction": "max",
         "axis": "height",
+        "valuePx": 377,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5703
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
         "valuePx": 380,
         "occurrences": [
           {
@@ -2585,7 +2596,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 556
+            "line": 557
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -2919,19 +2930,15 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5192
+            "line": 5089
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5712
+            "line": 5492
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5941
-          },
-          {
-            "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5971
+            "line": 5992
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -2980,10 +2987,6 @@
         "axis": "height",
         "valuePx": 501,
         "occurrences": [
-          {
-            "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2896
-          },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
             "line": 634
@@ -3126,6 +3129,18 @@
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
             "line": 1482
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6572
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6589
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6859
           }
         ]
       },
@@ -3141,6 +3156,17 @@
         ]
       },
       {
+        "direction": "min",
+        "axis": "height",
+        "valuePx": 545,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5717
+          }
+        ]
+      },
+      {
         "direction": "max",
         "axis": "height",
         "valuePx": 550,
@@ -3148,6 +3174,17 @@
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
             "line": 139
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 550,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 7104
           }
         ]
       },
@@ -3248,7 +3285,7 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 1825
+            "line": 1818
           },
           {
             "source": "shinobij.client/src/styles/chronicle-packs.css",
@@ -3355,7 +3392,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 556
+            "line": 557
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -3497,11 +3534,27 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2677
+            "line": 2669
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5961
+            "line": 5982
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6572
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6589
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6859
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 7056
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",
@@ -3733,6 +3786,17 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 639,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6006
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 640,
         "occurrences": [
@@ -3798,6 +3862,29 @@
           {
             "source": "shinobij.client/src/styles/town-hall-aaa.css",
             "line": 678
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 640,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5618
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5691
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5703
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5717
           }
         ]
       },
@@ -4116,6 +4203,76 @@
       },
       {
         "direction": "max",
+        "axis": "height",
+        "valuePx": 719,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5100
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5618
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5691
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5717
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5962
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 7068
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "height",
+        "valuePx": 720,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 2888
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 4021
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 4351
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6006
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6019
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6031
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6095
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 7074
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "width",
         "valuePx": 720,
         "occurrences": [
@@ -4276,7 +4433,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2181
+            "line": 2174
           }
         ]
       },
@@ -4335,23 +4492,23 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2434
+            "line": 2427
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2646
+            "line": 2638
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 3803
+            "line": 3687
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4829
+            "line": 4744
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6006
+            "line": 5691
           },
           {
             "source": "shinobij.client/src/styles/combat-hotkeys.css",
@@ -4425,15 +4582,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4020
+            "line": 3904
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4140
-          },
-          {
-            "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5712
+            "line": 4034
           }
         ]
       },
@@ -4846,7 +4999,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2301
+            "line": 2294
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4889,15 +5042,31 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4140
+            "line": 4034
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5192
+            "line": 5089
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5941
+            "line": 5100
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5492
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 5962
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6006
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 7068
           },
           {
             "source": "shinobij.client/src/styles/index/02-world-map.css",
@@ -4968,7 +5137,23 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2896
+            "line": 2888
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 4021
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 4351
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6019
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6031
           }
         ]
       },
@@ -4994,22 +5179,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5192
+            "line": 5089
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5712
-          }
-        ]
-      },
-      {
-        "direction": "min",
-        "axis": "width",
-        "valuePx": 961,
-        "occurrences": [
-          {
-            "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2896
+            "line": 5492
           }
         ]
       },
@@ -5124,11 +5298,11 @@
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 556
+            "line": 557
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
-            "line": 563
+            "line": 564
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-stages.css",
@@ -5260,6 +5434,10 @@
           {
             "source": "shinobij.client/src/styles/central-skin.css",
             "line": 744
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6024
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
@@ -5414,6 +5592,10 @@
             "line": 5353
           },
           {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 6019
+          },
+          {
             "source": "shinobij.client/src/styles/index/24-combat-mobile-restore.css",
             "line": 25
           },
@@ -5470,27 +5652,35 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4391
+            "line": 4285
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4440
+            "line": 4334
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4470
+            "line": 4392
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4511
+            "line": 4433
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4572
+            "line": 4494
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4607
+            "line": 4529
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 4561
+          },
+          {
+            "source": "shinobij.client/src/styles/chronicle-duel.css",
+            "line": 4603
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -5498,27 +5688,23 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4681
+            "line": 4749
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4717
+            "line": 4797
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4834
+            "line": 4960
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 4882
+            "line": 6095
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 5045
-          },
-          {
-            "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 6001
+            "line": 7074
           },
           {
             "source": "shinobij.client/src/styles/index/24-combat-mobile-restore.css",
@@ -5610,7 +5796,7 @@
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2149
+            "line": 2142
           },
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
@@ -5645,11 +5831,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2181
+            "line": 2174
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
-            "line": 2301
+            "line": 2294
           }
         ]
       },

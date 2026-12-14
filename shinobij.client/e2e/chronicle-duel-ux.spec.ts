@@ -81,6 +81,41 @@ test("duel figures load on both sides and a missing back view uses the matching 
   }
   await expect(opposing.locator(".defense-position .chronicle-card.compact")).toBeVisible();
   await expect(opposing.locator(".defense-position .chronicle-figure")).toHaveCount(0);
+  const original = page.viewportSize();
+  for (const [width, height] of [[1024, 650], [1366, 768], [901, 720], [390, 844], [844, 390], [769, 360]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.locator(".chronicle-playmat").evaluate(mat => {
+      const bounds = (selector: string) => mat.querySelector(selector)!.getBoundingClientRect();
+      const opponent = bounds(".opponent.backrow");
+      const player = bounds(".player.backrow");
+      const strip = bounds(".chronicle-field-divider");
+      const board = mat.getBoundingClientRect();
+      const overlaps: string[] = [];
+      if (opponent.top < board.top - 1 || player.bottom > board.bottom + 1) overlaps.push("back row outside mat");
+      // On touchscreens the full app can reserve a larger button than its grid track.
+      // Check the actual hit areas as well as the art.
+      for (const button of mat.querySelectorAll<HTMLElement>(".chronicle-zone-row .chronicle-zone")) {
+        const row = button.closest(".chronicle-zone-row")!.getBoundingClientRect();
+        const hit = button.getBoundingClientRect();
+        if (hit.top < row.top - 1 || hit.bottom > row.bottom + 1)
+          overlaps.push("zone extends past its row " + button.getAttribute("aria-label"));
+      }
+      if (document.querySelector<HTMLElement>(".screen-hint-shinobiTiles")?.offsetWidth)
+        overlaps.push("Hall tip covers duel actions");
+      const figures = mat.querySelectorAll<HTMLImageElement>(".chronicle-figure-wrap.loaded img.chronicle-figure");
+      if (figures.length < 6) overlaps.push("figures missing");
+      for (const img of figures) {
+        const mine = img.closest(".chronicle-zone-row")?.classList.contains("player");
+        const top = mine ? strip.bottom : opponent.bottom;
+        const bottom = mine ? player.top : strip.top;
+        const rect = img.getBoundingClientRect();
+        if (rect.height <= 0 || rect.top < top - 3 || rect.bottom > bottom + 3)
+          overlaps.push(img.src + " at " + rect.top + "–" + rect.bottom + " outside " + top + "–" + bottom);
+      }
+      return overlaps;
+    }), { message: `${width}x${height} standing figures must leave both back rows and the field readable` }).toEqual([]);
+  }
+  if (original) await page.setViewportSize(original);
   await page.getByRole("button", { name: /Choose attacker in your Monster Zone 2/ }).click();
   await Promise.all([
     owned.locator('.chronicle-card-ghost.figure.destroyed[style*="legacy-first-steps-painted-v2.webp"]').waitFor({ state: "attached" }),
@@ -540,3 +575,113 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     expect(pageErrors).toEqual([]);
   });
 }
+
+test.describe("Card Clash motion", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+  async function chooseMonster(page: Page) {
+    test.setTimeout(90_000);
+    const save = uiAuditSave();
+    save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
+    const runtime = await installUiAuditRuntime(page, save);
+    await page.addInitScript(() => localStorage.setItem("liteFx.v1", "0"));
+    const deck = CHRONICLE_FIXED_FALLBACK_DECK;
+    let duel = createMatch("AuditNinja", deck, "The Veiled Keeper", deck, () => 0);
+    duel.turnNumber = 4;
+    duel.activePlayer = "p1";
+    duel.phase = "main1";
+    duel.p1.hand = ["tc-01"];
+    const session = () => ({ ...projectMatchForViewer(duel, "p1"), matchId: "motion-table", aiDifficulty: "medium" });
+    await page.route("**/api/card-clash/**", async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith("/sync-progression")) return json(route, { granted: [], character: save.character, _saveVersion: runtime.currentVersion() });
+      if (path.endsWith("/ai-start")) return json(route, { ok: true, session: session(), matchId: "motion-table" });
+      if (path.endsWith("/ai-move")) {
+        const result = applyAction(duel, "p1", route.request().postDataJSON() as ChronicleActionIntent);
+        if (!result.ok) return json(route, result, 400);
+        duel = result.state;
+        return json(route, { ok: true, session: session(), aiSteps: [session()], matchId: "motion-table" });
+      }
+      return json(route, { ok: false }, 404);
+    });
+    await expectUiAuditBoot(page, runtime, "shinobiTiles");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("button", { name: "Start Showdown vs AI" }).click();
+    await page.locator(".chronicle-hand .chronicle-card").first().click();
+    await page.locator(".monster-zone.placement-open").first().click();
+  }
+
+  test("a face-down Defense set shows only the traveling back and keeps the recap private", async ({ page }) => {
+    await chooseMonster(page);
+    const placement = page.evaluate(() => new Promise<string[]>((resolve) => {
+      const events = new Set<string>();
+      const forbidden = ".chronicle-summon-cut-in, .chronicle-effect-stage, .chronicle-wake, .chronicle-figure, .chronicle-zone.fx-arrive, .chronicle-zone.fx-summoned, .chronicle-zone.fx-awaiting, .chronicle-cinema:not([hidden]), .monster-zone .chronicle-card:not(.back)";
+      const observer = new MutationObserver(records => {
+        for (const record of records) for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          if (node.matches(forbidden) || node.querySelector(forbidden)) events.add("reveal");
+          if (node.matches(".chronicle-card-flight.set")) {
+            if (node.children.length || !getComputedStyle(node).backgroundImage.includes("card-back.webp"))
+              events.add("face in flight");
+            events.add("back");
+          }
+        }
+        if (document.querySelector(forbidden)) events.add("reveal");
+        if (events.has("back") && !document.querySelector(".chronicle-card-flight, [data-placing]")) {
+          observer.disconnect();
+          resolve([...events]);
+        }
+      });
+      observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+      setTimeout(() => { observer.disconnect(); resolve(["unfinished"]); }, 10_000);
+    }));
+    await page.locator(".summon-defense").click();
+    expect(await placement).toEqual(["back"]);
+    const zone = page.locator(".monster-zone[data-face-down]").first();
+    await expect(zone.locator(".chronicle-card.back")).toBeVisible();
+    await expect(zone).toHaveAccessibleName(/face-down Monster/);
+    const viewport = page.viewportSize()!;
+    for (const size of [{ width: 769, height: 360 }, { width: 900, height: 718 }, viewport]) {
+      await page.setViewportSize(size);
+      await expect.poll(() => zone.evaluate(el => {
+        const back = el.querySelector(".chronicle-card.back")!.getBoundingClientRect();
+        const label = el.querySelector(":scope > small")!.getBoundingClientRect();
+        const slot = el.getBoundingClientRect();
+        const gap = label.top - back.bottom;
+        return back.width > back.height && gap > 0 && gap < 11 &&
+          Math.abs(back.left + back.width / 2 - slot.left - slot.width / 2) < 4;
+      })).toBe(true);
+    }
+    await page.locator(".chronicle-recap-trigger").click();
+    const recap = page.locator(".chronicle-recap-modal");
+    await expect(recap).toContainText("set a Monster face-down");
+    await expect(recap).not.toContainText("Training Dummy");
+    await expect(recap.getByRole("button", { name: "Read card" })).toHaveCount(0);
+  });
+
+  test("a summon reserves a full second for the name and releases its zone", async ({ page }) => {
+    await chooseMonster(page);
+    const timing = page.evaluate(() => new Promise<number[]>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const scene = document.querySelector(".chronicle-summon-cut-in");
+        const name = scene?.querySelector("strong");
+        if (!scene || !name) return;
+        const enter = parseFloat(getComputedStyle(name).animationDuration) * 1000;
+        const exit = parseFloat(getComputedStyle(scene).animationDelay) * 1000;
+        observer.disconnect();
+        const caption = name.getAttribute("data-caption");
+        const canvas = document.querySelector<HTMLCanvasElement>(".chronicle-cinema");
+        const safe = !canvas || (canvas.getAttribute("aria-hidden") === "true" && getComputedStyle(canvas).pointerEvents === "none");
+        resolve([enter, Math.round(exit - enter), document.querySelectorAll(".chronicle-summon-cut-in").length,
+          Number(caption?.includes("ATK")), Number(safe)]);
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => { observer.disconnect(); resolve([]); }, 10_000);
+    }));
+    await page.locator(".summon-attack").click();
+    expect(await timing).toEqual([200, 1000, 1, 1, 1]);
+    await expect(page.locator(".chronicle-summon-cut-in")).toHaveCount(0);
+    await expect(page.locator(".chronicle-zone.fx-awaiting")).toHaveCount(0);
+    await expect(page.locator(".chronicle-table[data-cinema], .chronicle-cinema:not([hidden])")).toHaveCount(0);
+  });
+});

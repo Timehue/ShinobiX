@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CHRONICLE_CARD_CATALOG, CHRONICLE_FIXED_FALLBACK_DECK, applyAction, createMatch, projectMatchForViewer, type ChronicleActionIntent, type ChronicleMatch } from "../../../shared/chronicle-duel";
-import { chronicleClashPlate, chronicleMonsterClash, chronicleMotionTier, chronicleTierHoldMs } from "./chronicle-clash";
+import { chronicleSummonTiming, chronicleClashPlate, chronicleMonsterClash, chronicleMotionTier, chronicleTierHoldMs } from "./chronicle-clash";
 
 test("Monsters up to 1900 ATK get the short beat and 3000 or more the big entrance", () => {
   assert.equal(chronicleMotionTier(0), "small");
@@ -78,4 +78,14 @@ test("each element lands its own painted plate, and anything else the plain hit"
   assert.equal(chronicleClashPlate("Fire"), "/combat-vfx/fire60-smart.webp");
   assert.equal(chronicleClashPlate("Lightning"), "/combat-vfx/lightning60.webp");
   assert.equal(chronicleClashPlate(undefined), "/chronicle/fx/direct-impact-v1.webp");
+});
+
+test("entrances reserve the full readable hold, then land halfway through the exit", () => {
+  for (const [tier, hold, total] of [["small", 1000, 1450], ["standard", 1400, 1950], ["big", 1850, 2600]] as const) {
+    const timing = chronicleSummonTiming(tier);
+    assert.equal(timing.hold, hold);
+    assert.equal(timing.total, total);
+    assert.equal(timing.land, total - timing.exit / 2);
+    assert.equal(chronicleSummonTiming(tier, true).total, 1100);
+  }
 });
