@@ -21,7 +21,7 @@
 }
 .has-sector-model > .tomoe-companion { height: calc(var(--sector-model-height) * .52); }
 @keyframes kuro-listens {
-    0%, 100% { background-position: 0 0; }
+    0%, 100% { background-position: var(--kuro-attention, 0%) 0; }
     69% { background-position: 100% 0; }
 }
 @keyframes kuro-walks {
@@ -41,6 +41,7 @@
         transform-origin: 50% 96%;
         animation: post-weight-shift var(--post-cycle, 6.2s) ease-in-out var(--post-offset, -2s) infinite;
     }
+    [data-resting-at-post] > .sector-model-frame,
     :not(.has-sector-model, .is-walking) > .resident-stride ~ .sector-avatar-sprite img {
         animation: npc-at-rest 4.2s ease-in-out infinite;
         transform-origin: bottom center;
@@ -69,18 +70,6 @@
 .sector-wanderer-figure.has-sector-model > .sector-wanderer-label {
     top: calc(100% - var(--sector-model-height) - 1.75em - var(--label-lane, 0) * 1.95em);
 }
-.sector-wanderer-figure.has-sector-model::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 100%;
-    width: calc(var(--sector-model-height) * .34);
-    height: calc(var(--sector-model-height) * .10);
-    transform: translate(-50%, -50%);
-    border: 1px solid var(--sector-model-tell, var(--marker-ring));
-    border-radius: 50%;
-    pointer-events: none;
-}
 
 /* The portrait's fixed 0.42 s walk bob and shadow pulse do not follow a model's
    stride (and the bobbing portrait is hidden under it anyway). Four classes so this
@@ -106,9 +95,39 @@
     bottom: auto;
     width: calc(var(--sector-model-height) * .55);
     height: calc(var(--sector-model-height) * .17);
-    border: 1px solid #ffda83;
-    box-shadow: 0 0 2px #38250a;
     transform: translate(-50%, -50%);
     animation: none;
 }
 .continuous-world-self.has-sector-model > .sector-model-figure { z-index: 1; }
+
+/* Always keep the original art mounted. A loaded performance takes over
+   only the still front view, never a turn, native gait or moving idle. */
+.post-gesture {
+    position: absolute;
+    pointer-events: none;
+    bottom: 0;
+    left: 50%;
+    translate: -50% 0;
+    width: auto;
+    height: 88%;
+    max-width: none;
+    aspect-ratio: 1;
+    opacity: 0;
+}
+.coast-patrol > .post-gesture { height: var(--stairs-figure-height, 100%); }
+.has-sector-model.has-post-gesture > .post-gesture { height: calc(var(--post-height) * var(--post-scale)); }
+@media (prefers-reduced-motion: no-preference) {
+    .has-post-gesture:not(.is-walking, .has-resident-stride, .has-room-detail):is(:not(.has-sector-model), .is-post-front) {
+        & > :is(.sector-avatar-sprite, .sector-model-figure) { opacity: 0; }
+        & > .post-gesture { opacity: 1; }
+        & > .tomoe-companion {
+            left: 68%;
+            bottom: -4%;
+            transition: translate .38s ease-out;
+        }
+        &[data-kuro="listening"] > .tomoe-companion {
+            --kuro-attention: 100%;
+            translate: -6% 0;
+        }
+    }
+}

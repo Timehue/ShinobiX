@@ -1,5 +1,6 @@
 import { useNpcLook } from "../lib/npc-looks";
 import { WorldStandingFigure } from './WorldStandingFigure';
+import { PostGesture } from './PostGesture';
 /*
  * SectorWeeklyBossActor — the roaming weekly boss as an in-sector figure
  * (roaming-weekly-boss-plan, Phase 3).
@@ -23,7 +24,7 @@ import { GameArtIcon } from "./GameArtIcon";
 import type { Biome } from "../types/core";
 import { safeSectorTile, useWorldModelArtBase } from "../lib/sector-obstacles";
 import { createSectorNavigator } from "../lib/sector-path-waypoint";
-import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_BOSS_SCALE, SECTOR_MARKER_ANCHOR, SECTOR_RING_AI, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_BOSS_SCALE, SECTOR_MARKER_ANCHOR, sectorMarkerBox } from "../lib/sector-marker";
 import { wandererAvatar } from "../lib/wanderer-art";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import { SectorModelFigure, type SectorModelHandle } from "./SectorModelFigure";
@@ -238,11 +239,11 @@ export function SectorWeeklyBossActor({
                 }}
                 title={`${name}, the Weekly Boss, is coming for you`}
                 onClick={() => onEngageRef.current()}
-                style={{ ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: "#ec5b38" } as CSSProperties}
             >
                 {modelKind && modelArtBase && <SectorModelFigure idleAtPost postId={name} key={standingKind} ref={modelRef} kind={standingKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-shadow" />
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
+                {!figure && <PostGesture kind={standingKind} job={standingKind} id={name} sector={sector} playerTile={playerIndex} hostile />}
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
                         {figure

@@ -46,6 +46,8 @@ import { CoastNearby } from "./CoastNearby";
 import type { GameItem } from "../../types/combat";
 import { FindPeople } from "../../components/FieldContacts";
 import { NpcCast } from "../../components/NpcCast";
+import { coastRole, receptionFor } from "./coast-duty";
+import { CoastHarbor } from "./CoastHarbor";
 import { CoastFigure, CoastPatrols } from "./CoastPatrols";
 import { GameArtIcon } from "../../components/GameArtIcon";
 import CoastExplore from "./CoastExplore";
@@ -412,16 +414,12 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const questMark = <GameArtIcon kind="scroll" size={28} className="coast-quest-mark" title="A quest has something for you here" />;
     const clanPanel = <CoastClanPanel ground={ground} key={sector} plot={site?.id === "saltstair-plot-108"}
         character={character} sector={sector} commit={onVersionedCharacter} enter={busy ? undefined : enterTown} />;
+    const reception = receptionFor(character, quests?.lines ?? [], leader ? coastFactionAtSite(leader.site) : null);
     const boatAt = (s: { id: string; boat?: boolean }) => s.boat || (s.id === "brackwater-dock-116" && quests?.coast.docks?.some(dock => dock.sector === sector));
     const localBoat = layout.sites.find(boatAt);
     const port = quests?.coast.docks?.find(d => d.sector === 116 && region >= 2 && isOpen(d.sector))?.sector ?? COAST_LANDING_SECTOR;
     const mainland = homeTrip && sectorName(homeTrip) + " (" + homeTrip + ")";
     const boatArt = "/coast-map/boats/shuttered-boat-coast-v1.webp";
-    // The slip's footprint is the boatwright's hut, on dry ground. The boat is drawn
-    // moored in the water beside its pier (an offset in the boat's own size).
-    // Only this moored boat takes clicks: it lies over water, so it hides no ground a player would tap to walk on.
-    const boatMooring = (s: { id: string }) => s.id === "saltstair-dock-101"
-        ? { translate: "-58% 42%", pointerEvents: "auto", cursor: "pointer" } as const : undefined;
     const settlement = layout.sites.find(entry => entry.id === "saltstair-houses-105");
     if (settlement && site === settlement) return <Suspense fallback={entering}>
         <StairHouses site={site} character={character} creatorItems={creatorItems} avatar={avatar} leave={leaveSite}
@@ -429,7 +427,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     </Suspense>;
     // Built once per CoastWorld render: a tile change re-renders the sector view, not these.
     const overlay = <>
-        {!site && <CoastWatch key={sector} sector={sector} inspect={setStatus} />}
+        <CoastHarbor key={"tide-" + sector} sector={sector} landedCatch={progress["mend-the-mesh"] >= 3} />
+        {!site && <CoastWatch key={"watch-" + sector} sector={sector} inspect={setStatus} />}
         {layout.exits.map(({ id, tile, direction, destinationSector, destinationTile }) => {
             const destination = world.sectors[destinationSector];
             const label = `Follow the ${direction} trail to ${destination?.name ?? destinationSector}`;
@@ -458,7 +457,9 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     {isPlot(entry.id) && <CoastPlotArt paint={plot} area={area} />}
                     {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={ART + MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}
                     {/* The boat that sails home, moored where the player lands, so it reads as the thing to click. */}
-                    {boatAt(entry) && <img className="coast-site-boat" src={boatArt} alt="" draggable={false} style={boatMooring(entry)} />}
+                    {boatAt(entry) && <span className="coast-mooring" aria-hidden="true">
+                        <img className="coast-site-boat" src={boatArt} alt="" draggable={false} />
+                    </span>}
                     {questHere(sector, entry.id) && questMark}
                 </button>
             );
@@ -480,21 +481,22 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             onClick={event => { event.stopPropagation(); workNode(node); }}><img src={ART + MARKER[node.activity]} alt="" /></button>)}
         {sector === 101 && <Suspense fallback={null}><AtTile tiles={tiles}>{tile => <SectorBuildings character={character} sector={sector} tile={tile}
             commit={onVersionedCharacter} walk={requestContinuousWorldWalk} directRoadWalking={false} onAtlas={() => setAtlasOpen(true)} />}</AtTile></Suspense>}
-        <CoastPatrols mask={layout.actorMask ?? layout.mask} key={sector} sector={sector} disabled={!!busy} notify={setStatus} />
+        <CoastPatrols mask={layout.actorMask ?? layout.mask} key={"patrols-" + sector} sector={sector} disabled={!!busy} notify={setStatus} />
         <CoastDenBeast den={den} mask={layout.actorMask ?? layout.mask} disabled={!!busy} sharedImages={sharedImages} />
         {quests?.coast.rematchSector === sector && <CoastRematch key={"rematch-" + sector} sector={sector} character={character}
             disabled={!!busy} commit={onVersionedCharacter} notify={setStatus} />}
         {/* The keepers at their counters, and the boss a quest has brought the player to: choosing one goes to its place. */}
         {quests?.coast.figures?.filter(figure => figure.sector === sector && posts.has(figure.label)).map(figure => (
-            <CoastFigure marker={figure.boss || questHere(sector, figure.site) ? coastFigureMarker(figure) : undefined} key={figure.label} {...posts.get(figure.label)!} model={figure.model} prop={figure.site === "saltstair-dock-101" ? { kind: "net", done: false } : undefined} label={figure.site === "saltstair-dock-101" ? figure.label + " · Tending the net rack" : figure.label} disabled={!!busy}
+            <CoastFigure duty={{ hostile: figure.boss }} marker={figure.boss || questHere(sector, figure.site) ? coastFigureMarker(figure) : undefined} key={figure.label} {...posts.get(figure.label)!} model={figure.model} prop={figure.site === "saltstair-dock-101" ? { kind: "net", done: false } : undefined} label={figure.site === "saltstair-dock-101" ? figure.label + " · Tending the net rack" : figure.label} disabled={!!busy}
                 pick={() => { const place = layout.sites.find(entry => entry.id === figure.site); if (place) void visit(place); }} />
         ))}
-        {leader && posts.has(leader.id) && <CoastFigure key={leader.id} model={leader.standing}
+        {leader && posts.has(leader.id) && <CoastFigure duty={{ ...reception, leader: true }} key={leader.id} model={leader.standing}
             {...posts.get(leader.id)!} label={leader.name + ", " + leader.title + " · " + leader.faction} disabled={!!busy}
             pick={() => { const post = layout.sites.find(entry => entry.id === leader.site); if (post) visit(post); }} />}
         {/* The people of the coast (api/quests/_coast-residents.ts). Choosing one shows the line the server picked for this player. */}
         {quests?.coast.people?.filter(person => !settlement && person.sector === sector && posts.has(person.label) && (sector !== 146 || ground.base.data?.landing?.sector === sector) && !localJobs.some(job => job.resident === person.label)).map(person => (
-            <CoastFigure prop={person.label === "A fisher on the rocks" && progress["mend-the-mesh"] >= 3 ? { kind: "net", done: true } : undefined} key={person.label} {...posts.get(person.label)!} model={person.model} label={person.label} disabled={!!busy}
+            <CoastFigure duty={{ ...(/^(coast-|bounty-hunter)/.test(person.model) ? reception : {}), job: coastRole(sector, person.model) }}
+                prop={person.label === "A fisher on the rocks" && progress["mend-the-mesh"] >= 3 ? { kind: "net", done: true } : undefined} key={person.label} {...posts.get(person.label)!} model={person.model} label={person.label} disabled={!!busy}
                 pick={() => setStatus(person.label + ": " + person.say)} />
         ))}
     </>;
@@ -621,6 +623,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             ) : (
                 <div className="instance-frame sector-instance-frame"><AtTile tiles={tiles}>{tile => <ContinuousWorldSector space={world.space} sector={sector} playerTile={tile}
                     foreground={layout.foreground && coastPropPieces(layout.foreground)}
+                    contactMask={layout.mask} weather={area?.sky?.fixed ? area.sky.weather : undefined}
                     biome={layout.biome as Biome} playerName={character.name} playerAvatarImage={avatar || ""}
                     playerModel={character.playerModel} starterWorldModel={character.starterWorldModel} paused={!!site || !!busy || !!selectedNode || !!selectedJob}
                     inspectTile={at => { const place = layout.sites.find(entry => entry.approach === at); if (place) visit(place); }}

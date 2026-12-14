@@ -9,6 +9,7 @@ import { usePlayerGaits, useWorldModelArtBase } from '../lib/sector-obstacles';
 import { isPlayerModel, starterModel, type PlayerModel } from '../lib/player-model';
 import { residentStrideFile } from '../lib/peer-standing-kind';
 import { WorldStandingFigure } from './WorldStandingFigure';
+import { PostGesture } from './PostGesture';
 import type { WorldPosition } from '../../../shared/world-position';
 import type { PlayerRecord } from '../types/character';
 import { worldPeerRoster, sameContinuousWorldPeersProps, type ContinuousWorldPeersProps } from '../lib/world-peer-roster';
@@ -39,6 +40,7 @@ const PeerFigures = memo(function PeerFigures({ figures, elements, models, artBa
         className="sector-avatar-figure continuous-world-peer" title={`${name} (Lv ${level})${sleeping ? ' — Sleeping' : ''}`}>
         {artBase && local && !sleeping && <SectorModelFigure idleAtPost={Boolean(residentStrideFile(name))} postId={name} kind={starter} accountName={name} equipped={model} style={style} playerGaits={Boolean(style)} artBase={artBase}
             ref={figure=>{if(figure) models.current.set(name,figure);else models.current.delete(name);}} />}
+        {local && !sleeping && residentStrideFile(name) && <PostGesture id={name} job="resident" kind={'cinderhold-' + name.trim().toLowerCase()} />}
         {artBase && local && !sleeping && residentStrideFile(name) && <span className="resident-stride" hidden>
             <img src={artBase + '/strides/' + residentStrideFile(name)} alt="" /></span>}
         <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">

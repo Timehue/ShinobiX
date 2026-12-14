@@ -5,6 +5,7 @@ import { WorldStandingFigure } from './WorldStandingFigure';
 import type { CoastPropPiece } from '../../../shared/coast-world-rules';
 import { worldFootOrder } from '../lib/world-foot-order';
 import { ContinuousWorldPeers } from './ContinuousWorldPeers';
+import { GroundContact } from './GroundContact';
 import { DayNightSky } from './DayNightSky';
 import { SceneAmbience } from './SceneAmbience';
 import { RegionSplash } from './WorldWalkFeel';
@@ -27,6 +28,7 @@ import { insideVillageWall } from '../../../shared/village-wall-outline';
 /** Current normal-world view. Existing HUD/encounter components retain their owners. */
 type SectorViewProps = Pick<WorldSectorCanvasProps, 'sector' | 'playerName' | 'playerTile' | 'playerAvatarImage' | 'playerModel' | 'starterWorldModel' | 'suspended' | 'paused' | 'onWorldAuthority' | 'worldMovementBlocked' | 'biome' | 'showLivePeers' | 'sharedImages' | 'sleeperPeers'> & Partial<WorldSectorCanvasProps> & {
     children?: import('react').ReactNode;
+    contactMask?: readonly string[];
     inspectTile?: (tile: number) => void;
     onWalkReady?: () => void;
     /** Crops of the sector painting, in fractions of its width. Feet are measured from its top. */
@@ -142,6 +144,8 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 weatherOnly={!space && (props.sector===HEARTWOOD || districtPaintings.some(p => p.sector===props.sector))} />}
             {props.regionSplash && props.onRegionSplashDone && <RegionSplash {...props.regionSplash} onDone={props.onRegionSplashDone} />}
             <div className="pixel-map continuous-world-chunk" ref={chunk} data-world-chunk={props.sector} data-foot-sort={sorted?.length || undefined}>
+                {ready && !props.suspended && !props.paused && <GroundContact key={props.sector} sector={props.sector} biome={props.biome}
+                    player={position} weather={props.weather} mask={props.contactMask} />}
                 {space && selfFigure}
                 {!props.suspended && sorted?.map(upright)}
                 {/* A stronghold covers a suspended world: its tiles would only re-render, unseen, on every map update. */}

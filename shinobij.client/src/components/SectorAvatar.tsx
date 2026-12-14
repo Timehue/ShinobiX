@@ -21,7 +21,7 @@ import type { StarterWorldModel } from "../../../shared/player-model-ref";
  */
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import type { Biome } from "../types/core";
-import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, SECTOR_RING_SELF, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, sectorMarkerBox } from "../lib/sector-marker";
 import { nearestWalkableTile, sectorWalkMask, walkPath } from "../../../shared/sector-walk-mask";
 import { useSectorObstacles } from "../lib/sector-obstacles";
 import type { SectorDirection } from "../../../shared/sector-links";
@@ -224,7 +224,7 @@ export function SectorAvatar({
             {puffs.map(pf => (
                 <span key={pf.id} className="sector-avatar-dust" style={{ left: `${pf.x}px`, top: `${pf.y}px` }} />
             ))}
-            <div className="sector-avatar-figure" ref={figRef} style={{ ["--marker-ring"]: SECTOR_RING_SELF } as CSSProperties}>
+            <div className="sector-avatar-figure" ref={figRef}>
                 <span className="sector-avatar-shadow" />
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>

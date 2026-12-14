@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { serverNow } from "../lib/server-clock";
-import { glanceAt, postRhythm } from "../lib/npc-rest";
+import { glanceAt, postRhythm, postView, watchPost, turnStep } from "../lib/npc-rest";
 import { isCoveredByCombat, subscribeCombatCover } from "../lib/combat-cover";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import "./sector-model-figure.css";
@@ -124,7 +124,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             let gait: "idle" | MovingGait = "idle";
             const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
             const rhythm = postRhythm(postId);
-            let restingFacing = -1;
+            let restingFacing = -1, nextTurnAt = 0;
             const asleep = () => document.hidden || (idleAtPost && isCoveredByCombat());
             let idleTimer = 0, idleEpoch = performance.now(), idleView = -1;
             function refreshIdle() {
@@ -579,9 +579,17 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 if (idleAtPost && !driven && !pos.moving && !pos.look && stride.page === "idle" && lastSheet) {
                     if (restingFacing < 0) restingFacing = view;
                     const glance = glanceAt(rhythm, serverNow(), restingFacing);
-                    const next = reducedMotion.matches ? restingFacing : glance.facing;
-                    if (next !== view && facingBank(next, true)?.idle) view = next;
+                    const next = reducedMotion.matches ? restingFacing : postView(figure) ?? glance.facing;
                     glanceDelay = glance.next;
+                    if (next !== view && facingBank(next, true)?.idle) {
+                        const now = performance.now();
+                        if (reducedMotion.matches || now >= nextTurnAt) {
+                            const step = turnStep(view, next);
+                            view = !reducedMotion.matches && model.banks[step]?.idle ? step : next;
+                            nextTurnAt = now + 85;
+                        }
+                        if (view !== next) glanceDelay = Math.max(16, Math.ceil(nextTurnAt - now));
+                    }
                 } else restingFacing = -1;
                 prior = pos;
                 settling.current = !driven && stride.page !== "idle";
@@ -630,7 +638,10 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 const residual = clip.times ? 0 : (stride.time-index/clip.count*clip.period)*(clip.speed ?? 0);
                 const scaleChanged = scale !== lastScale;
                 const cellChanged = w !== lastCellWidth || h !== lastCellHeight;
-                if (scaleChanged) figure.style.setProperty("--sector-model-height", pos.width * .068 + "px");
+                if (scaleChanged) {
+                    figure.style.setProperty("--sector-model-height", pos.width * .068 + "px");
+                    if (idleAtPost) figure.style.setProperty("--post-scale", String(pos.width / (model.standingMapWidth ?? model.mapWidth)));
+                }
                 if (scaleChanged || cellChanged) {
                     layer.style.width = w*scale+"px";
                     layer.style.height = h*scale+"px";
@@ -650,6 +661,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 if (idleAtPost && (stride.page !== lastClip || view !== lastFacing || cellChanged || scaleChanged)) {
                     const resting = stride.page === "idle" && clip.count === 1;
                     layer.toggleAttribute("data-resting-at-post", resting);
+                    // Change the visible layer in the same paint as the turn.
+                    figure.classList.toggle("is-post-front", resting && view === 0);
                     if (resting) {
                         surface.style.transformOrigin = (-100*x/w) + "% " + (-100*y/h) + "%";
                         surface.style.animationDelay = -Math.round(Math.abs(pos.x + pos.y) % 4 * 1000) + "ms";
@@ -681,6 +694,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             notify.current = draw;
             window.addEventListener("online", retry);
             document.addEventListener("visibilitychange", retry);
+            const stopWatching = idleAtPost ? watchPost(figure, idlePreferenceChanged) : undefined;
             const uncover = idleAtPost ? subscribeCombatCover(retry) : undefined;
             reducedMotion.addEventListener("change", idlePreferenceChanged);
             requestModel();
@@ -697,6 +711,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 window.removeEventListener("online", retry);
                 document.removeEventListener("visibilitychange", retry);
                 uncover?.();
+                stopWatching?.();
                 reducedMotion.removeEventListener("change", idlePreferenceChanged);
                 if (page instanceof HTMLImageElement) { page.onload = null; page.onerror = null; }
                 painted?.release();
@@ -712,6 +727,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 for (const slot of [...turnArt, ...turnReleaseArt]) slot.dispose();
                 figure.classList.remove("has-sector-model");
                 figure.style.removeProperty("--sector-model-height");
+                figure.style.removeProperty("--post-scale");
+                figure.classList.remove("is-post-front");
                 layer.removeAttribute("data-resting-at-post");
                 canvasFrame.current=null;
             };

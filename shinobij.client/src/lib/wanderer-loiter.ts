@@ -10,7 +10,7 @@ const TILES_PER_SECOND = 0.8;
 const PAUSE_SECONDS = 2.5;
 
 type Point = Readonly<{ col: number; row: number }>;
-export type LoiterPosition = Point & Readonly<{ walking: boolean; facing: -1 | 1 }>;
+export type LoiterPosition = Point & Readonly<{ walking: boolean; facing: -1 | 1; pause?: { start: number; end: number } }>;
 
 function hashId(id: string): number {
     let hash = 0x811c9dc5;
@@ -88,7 +88,9 @@ export function loiterPositionAt(id: string, homeTile: number, nowMs: number, wa
 
     for (const leg of legs) {
         if (phase < PAUSE_SECONDS) {
-            return { ...leg.start, walking: false, facing: leg.target.col < leg.start.col ? -1 : 1 };
+            const start = nowMs - phase * 1000;
+            return { ...leg.start, walking: false, facing: leg.target.col < leg.start.col ? -1 : 1,
+                pause: { start, end: start + PAUSE_SECONDS * 1000 } };
         }
         phase -= PAUSE_SECONDS;
         if (phase < leg.travel) {

@@ -17,8 +17,8 @@
 .continuous-world-map{filter:var(--heartwood-grade,none)}
 .continuous-world-chunk[data-world-chunk="21"] [data-building-id="old-toll-booth"] .sector-building-road-sign{filter:grayscale(.94) sepia(.17) hue-rotate(172deg) brightness(.82)}
 .continuous-world-peers{position:absolute;inset:0;pointer-events:none;overflow:visible;isolation:isolate}
-.continuous-world-peer{position:absolute;left:0;top:0;width:calc(var(--world-tile-px,30px)*.72);height:calc(var(--world-tile-px,30px)*.936);--marker-ring:var(--sj-gold-bright);pointer-events:none}
-.continuous-world-map .continuous-world-self{position:absolute;left:50%;top:50%;width:calc(var(--world-tile-px,30px)*.72);height:calc(var(--world-tile-px,30px)*.936);transform:translate(-50%,-100%);z-index:12;pointer-events:none;--marker-ring:rgba(230, 196, 119, .95)}
+.continuous-world-peer{position:absolute;left:0;top:0;width:calc(var(--world-tile-px,30px)*.72);height:calc(var(--world-tile-px,30px)*.936);pointer-events:none}
+.continuous-world-map .continuous-world-self{position:absolute;left:50%;top:50%;width:calc(var(--world-tile-px,30px)*.72);height:calc(var(--world-tile-px,30px)*.936);transform:translate(-50%,-100%);z-index:12;pointer-events:none}
 .continuous-world-map[aria-busy=true] .continuous-world-self{visibility:hidden}
 .continuous-world-status{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:90%;z-index:30;color:#eee9d7;font-size:12px;text-align:center;pointer-events:none;background:#111d25e8;border-radius:5px;padding:5px 9px}
 .continuous-world-status:empty{display:none}.continuous-world-status button{display:block;margin:7px auto 2px;pointer-events:auto}
@@ -50,3 +50,76 @@
 [data-foot-sort] > .continuous-world-peers { isolation: auto; }
 [data-foot-sort] > .coast-patrol { transform: translate(-50%, -100%); }
 .world-upright { position: absolute; height: auto; pointer-events: none; }
+
+/* Contact shade stays under the soles. Low sunlight casts the longer part
+   across the ground and overcast weather softens it. */
+.continuous-world-map .sector-avatar-shadow::after,
+.coast-patrol:not(.stairs-person)::before {
+    content: "";
+    position: absolute;
+    left: -45%;
+    bottom: -22%;
+    width: 190%;
+    height: 170%;
+    pointer-events: none;
+    translate: var(--shadow-x, 0%) var(--shadow-y, 0%);
+    opacity: var(--shadow-strength, 0);
+    background: radial-gradient(ellipse, #221609 0%, transparent 69%);
+}
+.coast-patrol:not(.stairs-person)::before {
+    left: 19%;
+    width: 62%;
+    bottom: -5%;
+    height: 11%;
+    opacity: calc(.38 + var(--shadow-strength, 0));
+}
+.ground-contacts {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+.ground-print {
+    position: absolute;
+    translate: -50% -50%;
+    width: .76%;
+    height: 1.48%;
+    animation: print-thaw 3.1s ease-out forwards;
+    background: radial-gradient(ellipse 43% 22% at 50% 80%, #352a2487 45%, transparent 95%),
+        radial-gradient(ellipse 50% 42% at 50% 34%, #443531ad 40%, transparent 94%);
+}
+.print-snow { filter: drop-shadow(0 1px .4px #f4f6f9c2); }
+.print-sand { animation-duration: 1.85s; filter: drop-shadow(0 1px .5px #e6c89199); }
+.print-leaves {
+    width: 1.22%;
+    height: .57%;
+    border-radius: 100% 0;
+    background: linear-gradient(165deg,#b28d3b 30%,#61431d 46%,#98762b 62%);
+    animation: print-leaf .88s ease-out forwards;
+}
+.print-dust {
+    width: 2.18%;
+    height: 1.12%;
+    background: radial-gradient(ellipse, #cba57b88, transparent 69%);
+    animation: print-dust .46s ease-out forwards;
+}
+.print-wet {
+    width: 1.82%;
+    height: .94%;
+    background: radial-gradient(ellipse, #1d262b52 32%, #abc2c35e 50%, transparent 68%);
+    animation: print-splash .48s ease-out forwards;
+}
+@keyframes print-thaw { 0%, 18% { opacity: .78; } 100% { opacity: 0; } }
+@keyframes print-leaf {
+    from { opacity: 0; rotate: -36deg; }
+    29% { opacity: .85; transform: translate(var(--drift),-124%); }
+    to { opacity: 0; transform: translate(calc(var(--drift) * 1.6),12%); rotate: 174deg; }
+}
+@keyframes print-dust {
+    from { scale: .5; }
+    to { scale: 1.46; opacity: 0; transform: translate(18%,-78%); }
+}
+@keyframes print-splash { from { scale: .5; } to { opacity: 0; scale: 1.7; } }
+@media (prefers-reduced-motion: reduce) {
+    .ground-contacts { display: none; }
+}
