@@ -55,7 +55,7 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
         serverNow: () => now, useSectorModelPins: () => ({ portraitModels: new Map() }),
         postRhythm, PET_MENTOR_WANDERER_ID, useNpcLook: (_id: string, _name: string, kind: string) => kind,
         useWorldModelArtBase: () => undefined, usePlayerGaits: () => true, wandererAvatar: () => 'actor.webp',
-        SECTOR_MARKER_ANCHOR: 80, SECTOR_RING_AI: 'ring',
+        SECTOR_MARKER_ANCHOR: 80,
         sectorMarkerBox: (tile: number) => ({ w: tile * 0.58, h: tile }),
         publishFigureGroundPosition() {}, layoutWandererLabels() {}, paintGroundWorkTool() {},
         // No board layer: the NPC measures its own parent, as on any host without one.

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 500" width="400" height="1000" fill="none" stroke="#2e201a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Each row is one job. Left column is the first visit, right is the result. -->
+  <defs>
+    <linearGradient id="oldWood" x2=".8" y2=".4"><stop stop-color="#d2a466"/><stop offset=".35" stop-color="#99603b"/><stop offset="1" stop-color="#553725"/></linearGradient>
+    <linearGradient id="rock" x2=".25" y2="1"><stop stop-color="#c4b799"/><stop offset=".46" stop-color="#857b6e"/><stop offset=".54" stop-color="#554e48"/><stop offset="1" stop-color="#343437"/></linearGradient>
+    <linearGradient id="slip" x2=".18" y2="1"><stop stop-color="#fff3cc"/><stop offset=".8" stop-color="#c49860"/><stop offset="1" stop-color="#776048"/></linearGradient>
+    <pattern id="twine" width="19" height="19" patternUnits="userSpaceOnUse">
+      <path d="m0 0 19 19m0-19L0 19" stroke="#382c21" stroke-width="6"/>
+      <path d="m0 0 19 19m0-19L0 19" stroke="#cfaa72" stroke-width="3"/>
+      <circle cx="9" cy="9" r="3" fill="#f0c78e" stroke="none"/>
+    </pattern>
+    <ellipse id="shade" cx="49" cy="82" rx="44" ry="9" stroke="none" fill="#21160c" opacity=".48"/>
+    <g id="pegs">
+      <use href="#shade"/>
+      <path fill="url(#oldWood)" d="M12 86 7 17l10-4 6 70ZM78 77l2-65 9-2 1 68Z"/>
+      <path d="m10 24 9-2m-9 7 9-2m60-8 11-2m-11 7 11-2" stroke="#edd09b"/>
+    </g>
+    <g id="spool">
+      <use href="#shade"/>
+      <path fill="url(#oldWood)" d="M34 14h14v59H34zM9 43l58-18 12 8-2 15-57 16L9 57z"/>
+      <path stroke="#eed09a" stroke-width="6" d="M22 42q22-7 42-11M25 48l40-11M26 55l40-12"/>
+      <path fill="url(#rock)" d="m31 63 22-3 10 21-31 6-9-12Z"/>
+    </g>
+    <g id="pad" fill="#39251e" stroke="#ceae75" stroke-width="2">
+      <path d="M7 17Q15 5 24 17q5 9-8 8T7 17Z"/>
+      <ellipse cx="4" cy="10" rx="4" ry="6"/><ellipse cx="12" cy="5" rx="4" ry="6"/>
+      <ellipse cx="22" cy="6" rx="4" ry="6"/><ellipse cx="29" cy="12" rx="4" ry="6"/>
+    </g>
+    <g id="stack">
+      <use href="#shade"/>
+      <path fill="url(#rock)" d="M9 81 18 62l48-8 25 9-3 19-55 5Z"/>
+      <path fill="url(#rock)" d="M21 61 16 48l15-8 36-3 10 18-28 9Z"/>
+      <path stroke="#bdad8b" d="m19 65 13-1m-3-20 28-3"/>
+    </g>
+    <g id="tray">
+      <use href="#shade"/>
+      <path fill="url(#oldWood)" d="m6 50 54-17 32 13-1 28-51 16L7 76Z"/>
+      <path fill="#4a3125" d="m5 51 53-17 34 13-52 18Z"/>
+      <path fill="url(#rock)" d="m15 52 7-17 14-3 9 13-7 14Zm38-5 4-19 17-3 8 19-15 9Z"/>
+      <path stroke="#d8a668" d="m11 69 25 9m8 1 40-13M7 54l33 12 47-16"/>
+    </g>
+  </defs>
+  <use href="#pegs"/>
+  <path fill="url(#twine)" d="M17 26q32 17 64-5v41L65 72 51 53 38 79 20 70Z"/>
+  <path stroke="#c6935d" d="M17 26q30 17 64-5M35 78q21 21 21-11"/>
+  <g transform="translate(100)">
+    <use href="#pegs"/>
+    <path fill="url(#twine)" d="M18 26 81 19v45l-60 6Z"/>
+    <path stroke="#e0c996" d="m16 26 65-7M22 69l60-6"/>
+    <path stroke="#a34027" stroke-width="6" d="m18 58 8-1m46-3 11-2"/>
+  </g>
+  <g transform="translate(0 100)">
+    <use href="#spool"/>
+    <path stroke="#f1d398" d="M68 39q25 4 11 19L72 72"/>
+    <path fill="url(#rock)" d="m73 68 9 12-18 3Z"/>
+  </g>
+  <g transform="translate(100 100)">
+    <use href="#spool"/>
+    <path fill="url(#slip)" d="m46 55 27-18 20 27-32 20Z"/>
+    <path stroke="#396362" d="M53 55q22 7 24-5m-13 22 11-6"/>
+    <path stroke="#ac3225" d="m68 55 13 8"/>
+  </g>
+  <g transform="translate(0 200)"><use href="#pad" x="18" y="53"/><use href="#pad" x="53" y="26"/></g>
+  <g transform="translate(100 200)">
+    <use href="#pegs"/>
+    <path d="M16 23Q47 45 84 21" stroke="#592823" stroke-width="8"/>
+    <path d="M16 23Q47 45 84 21" stroke="#e89648"/>
+    <path fill="#bc4e30" d="m73 25-17 8 9 28 2-10 12 3Z"/>
+  </g>
+  <g transform="translate(0 300)">
+    <use href="#stack"/><path fill="url(#rock)" d="M33 39 29 27l13-8 17 5 13 11Z"/>
+  </g>
+  <g transform="translate(100 300)">
+    <use href="#stack"/><path fill="url(#slip)" d="M24 41 36 17l26-4 12 20-25 10Z"/>
+    <path stroke="#fff3d4" d="m36 22 24-4"/>
+  </g>
+  <g transform="translate(0 400)"><use href="#tray"/></g>
+  <g transform="translate(100 400)">
+    <use href="#tray"/><path fill="url(#slip)" d="m45 56 34-11 3 27-33 13Z"/>
+    <path stroke="#5d3c2d" d="m53 63 18-6m-16 13 9-2"/>
+    <path fill="#a73820" d="M64 49 55 39l4-5 8 4 7-8 7 5-7 13Z"/>
+  </g>
+</svg>

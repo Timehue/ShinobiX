@@ -1,3 +1,4 @@
+import { publishFigureGroundPosition } from '../../lib/figure-ground-position';
 import { worldFootOrder } from '../../lib/world-foot-order';
 import { worldStandingFigureUrl } from '../../../../shared/world-standing-figure';
 import { useLayoutEffect, useRef } from "react";
@@ -54,6 +55,8 @@ export function useCoastFigure<T extends HTMLElement>(scale: number, tile: numbe
                 element.style.zIndex = String(Math.round(depth * 100));
                 element.style.scale = String(.84 + depth * .3);
             }
+            element.classList.toggle("is-walking", moving);
+            publishFigureGroundPosition(element, { col: x, row: y, moving });
             figure.current?.place(x * width / 12, y * width / 12, width * scale, moving && !reduced.matches, gait, true);
             frame = 0;
             // A figure nobody can see (hidden tab, a fight covering the map, scrolled or

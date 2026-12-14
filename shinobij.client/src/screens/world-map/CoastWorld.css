@@ -51,7 +51,7 @@
 /* A site's button is only a place to press. The game's button chrome (its bevel and drop
    shadow on phones) must not be drawn over the painting. */
 .coast-site { position: absolute; transform: translate(-50%, -50%); min-height: 0 !important; padding: 0; border: 0; background: transparent; box-shadow: none !important; border-radius: 18%; display: grid; place-items: center; }
-.coast-site img.coast-site-boat { width: 130%; height: 130%; max-width: none; z-index: 2; }
+.coast-site img.coast-site-boat { width: 100%; height: 100%; max-width: none; position: relative; }
 .coast-atlas-canvas > img.coast-atlas-boat { position: absolute; width: 3%; height: auto; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
 /* The global button:hover transform REPLACES the centring translate above, so a hovered
    landmark or patrol jumped by half its size. Pin each variant's resting transform. */
@@ -199,7 +199,7 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .stair-houses .coast-room:not(.stairs-street) .coast-site.stairs-person { width: 10%; height: 22%; }
 .stairs-player { position: absolute; z-index: 4; width: 0; height: 0; pointer-events: none; }
 .stairs-player > .sector-avatar-sprite { position: absolute; inset: auto auto 0 0; transform: translateX(-50%); width: auto; max-width: none; height: var(--stairs-figure-height); filter: drop-shadow(0 1px 1px #241c16); }
-.stairs-player::before { content: ""; position: absolute; left: 0; bottom: -1px; transform: translateX(-50%); width: calc(var(--stairs-figure-height) * .3); height: calc(var(--stairs-figure-height) * .055); border: 1px solid #d8b873; border-radius: 50%; background: #2620187d; }
+.stairs-player::before { content: ""; position: absolute; left: 0; bottom: -1px; transform: translateX(-50%); width: calc(var(--stairs-figure-height) * .3); height: calc(var(--stairs-figure-height) * .055); border-radius: 50%; background: #2620187d; }
 
 /* Painted close-ups use the same frame and foot anchor as the live world model. */
 :is(.stairs-person, .stairs-player) .sector-model-detail { display: none; }
@@ -231,24 +231,145 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .coast-leader p { margin: .45em 0 0; line-height: 1.45; }
 .coast-work-actions{display:flex;gap:.6rem;flex-wrap:wrap}
 .coast-site.coast-work-point{background:#342c20;color:#ffe39f;border:1px solid #c3a55e;border-radius:50%;font-weight:bold}
-.coast-work-prop,.coast-net-rack{pointer-events:none;position:absolute;display:block}
-.coast-work-prop{left:62%;bottom:8%;width:35%;height:26%;min-width:9px;min-height:8px}
-.prop-net,.coast-net-rack{border-inline:3px solid #80684c;background:repeating-linear-gradient(45deg,transparent 0 3px,#dbc398 3px 4px),repeating-linear-gradient(-45deg,transparent 0 3px,#ad9673 3px 4px);transform:rotate(-10deg)}
-.prop-line{border:2px solid #d3bc85;border-radius:60%;box-shadow:2px 2px 0 #766b52}
-.prop-tracks{border-radius:60%;background:#684931;box-shadow:4px -4px 0 -1px #a99064}
-.prop-cairn{background:var(--sj-surface-low);clip-path:polygon(38% 0,64% 0,70% 34%,81% 38%,83% 68%,100% 73%,100% 100%,0 100%,0 75%,16% 67%,18% 39%,32% 32%)}
-.prop-sample{background:#adad96;border:2px solid #675139;transform:rotate(12deg)}
-.coast-work-prop.is-finished{transform:rotate(0);border-bottom:3px solid #d9e1b4}
+.coast-work-prop,.coast-net-rack{pointer-events:none;position:absolute;display:block;filter:drop-shadow(0 2px 2px #241c17)}
+.coast-work-prop {
+    left: 63%;
+    bottom: 0;
+    width: 40%;
+    aspect-ratio: 1;
+    background: url("../../assets/coast-work-sites.svg") 0 0 / 200% 500% no-repeat;
+}
+.coast-work-prop.prop-line { background-position-y: 25%; }
+.coast-work-prop.prop-tracks { background-position-y: 50%; }
+.coast-work-prop.prop-cairn { background-position-y: 75%; }
+.coast-work-prop.prop-sample { background-position-y: 100%; }
+.coast-work-prop.is-finished { background-position-x: 100%; }
+[data-world-chunk="104"] .prop-net { left: -1%; }
+.continuous-world-chunk[data-foot-sort] > :is(.coast-station, .coast-patrol) { transform: translate(-50%, -100%); }
+.continuous-world-chunk[data-foot-sort] > .coast-station { z-index: var(--station-depth); }
+.coast-net-rack{border-inline:3px solid #80684c;background:repeating-linear-gradient(45deg,transparent 0 3px,#dbc398 3px 4px),repeating-linear-gradient(-45deg,transparent 0 3px,#ad9673 3px 4px)}
 .coast-net-rack{inset:5% 15% 20%;transform:none}
 .coast-net-rack.stage-0{transform:skew(-18deg);background:none}
 .coast-net-rack.stage-1{background:none;border-top:3px solid #997744}
 .coast-net-rack.stage-2{background-size:65% 100%;background-repeat:no-repeat}
 
-@media (prefers-reduced-motion:no-preference){
-    .coast-work-prop:not(.is-finished){animation:coast-work-hand 4.6s ease-in-out infinite;transform-origin:left bottom}
-}
-@keyframes coast-work-hand{0%,45%,100%{rotate:0deg}55%,75%{rotate:-12deg;translate:0 -2px}}
-.prop-line.is-finished,.prop-sample.is-finished{background:#e8d9ae;border:1px solid #7d6442;border-radius:0;box-shadow:inset 0 -2px #a5875e}
-.prop-tracks.is-finished{background:#c48c59;border-radius:0;clip-path:polygon(0 0,100% 24%,20% 65%,18% 100%,0 100%);box-shadow:none}
-.prop-cairn.is-finished{background:var(--sj-surface-low)}
+.coast-station { pointer-events: none; position: absolute; width: 9%; height: 9%; transform: translate(-50%, -50%); z-index: 2; }
 .coast-depot-plate { position: absolute; transform: translate(-50%, -50%); object-fit: contain; pointer-events: none; }
+
+/* Water and lights share the map's clock. All paint is non-interactive.
+   The original footprint remains the crossing target under the hull. */
+.coast-mooring {
+    position: absolute;
+    width: 130%;
+    height: 130%;
+    z-index: 2;
+    cursor: pointer;
+    translate: -58% 42%;
+}
+[data-site="brackwater-dock-116"] .coast-mooring { width: 108%; height: 108%; translate: -87% 12%; pointer-events: none; }
+/* The southeastern corner of this berth overlaps the quay's return path.
+   Extend the dock hit area only as far as the water. */
+[data-site="brackwater-dock-116"] .coast-mooring::after {
+    content: "";
+    position: absolute;
+    inset: 0 11% 0 0;
+    pointer-events: auto;
+}
+.coast-mooring::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("../../assets/berth-water.svg") center / contain no-repeat;
+}
+.coast-tide {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+.coast-tide :is(.threshold-light, .shore-wash, .shore-flight) {
+    position: absolute;
+    translate: -50% -50%;
+}
+.threshold-light {
+    width: 12%;
+    aspect-ratio: 1;
+    opacity: var(--harbor-light, 0);
+    z-index: 14000;
+    background: radial-gradient(ellipse, #ffefbe 1.8%, #ffb84b9c 5%, #f48a2842 23%, transparent 70%);
+    transition: opacity 12s linear;
+}
+.threshold-light::before {
+    content: "";
+    position: absolute;
+    left: 45%;
+    top: 42%;
+    width: 9%;
+    height: 12%;
+    border-radius: 30%;
+    border-block: 2px solid #432414;
+    background: linear-gradient(to right, #b95516, #fff5b2 42%, #e59037 85%, #733713);
+}
+.threshold-light::after {
+    content: "";
+    position: absolute;
+    left: 16%;
+    top: 62%;
+    width: 72%;
+    height: 39%;
+    background: radial-gradient(ellipse, #ffbd5557, transparent 64%);
+}
+.shore-wash { width: 12%; opacity: 0; }
+.world-light-effects :is(.shore-wash, .shore-flight) { display: none; }
+.shore-flight {
+    width: 5.2%;
+    aspect-ratio: 1;
+    opacity: 0;
+    visibility: var(--harbor-flight, hidden);
+    filter: drop-shadow(1px 9px 1px #171a2759);
+}
+.shore-flight svg { width: 100%; overflow: visible; }
+.shore-flight svg + svg { position: absolute; width: 76%; left: -126%; top: 32%; }
+.along-slip { left: -5%; top: 78%; --glide-slope: 670%; }
+.along-strand { left: 59%; top: -5%; --glide-slope: 590%; }
+.along-shoal { left: 63%; top: 104%; --glide-slope: -935%; }
+.along-quay { left: -6%; top: 74%; --glide-slope: 610%; }
+.along-shoal svg { rotate: -23deg; }
+:is(.along-slip, .along-strand, .along-quay) svg { rotate: 27deg; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .coast-site img.coast-site-boat {
+        transform-origin: 48% 68%;
+        animation: riding-tide 8.3s ease-in-out infinite;
+        animation-play-state: var(--tide-motion, paused);
+    }
+    .shore-wash { animation: rising-water 5.7s ease-in-out infinite; }
+    .shore-flight { animation: gull-pass 44s linear infinite -1s; }
+    .gull-wing-far { transform-origin: 24px 20px; animation: wing-beat 3.6s ease-in-out infinite; }
+    .gull-wing-near { transform-origin: 26px 22px; animation: wing-beat 3.6s ease-in-out infinite -.045s; }
+    .shore-flight svg + svg g { animation-delay: -1.67s; }
+    .coast-tide :is(.shore-wash, .shore-flight, .gull-wing-far, .gull-wing-near) {
+        animation-play-state: var(--tide-motion, paused);
+    }
+}
+@keyframes riding-tide {
+    0%, 100% { transform: translateY(.18%) rotate(-.4deg); }
+    22% { transform: translateY(-1.1%) rotate(.8deg); }
+    40% { transform: translateY(.5%) rotate(.25deg); }
+    72% { transform: translateY(-.76%) rotate(-1.1deg); }
+}
+@keyframes rising-water {
+    0%, 80%, 100% { transform: translateY(19%) scaleX(.74); opacity: 0; }
+    32% { transform: translateY(-8%) scaleX(1.09); opacity: .18; }
+    66% { transform: translateY(-19%) scaleX(1.22); opacity: 0; }
+}
+@keyframes gull-pass {
+    0% { transform: translate(0, 0); opacity: 0; }
+    3%, 13% { opacity: .8; }
+    18%, 100% { transform: translate(930%, var(--glide-slope)); opacity: 0; }
+}
+@keyframes wing-beat {
+    0%, 11%, 23%, 34%, 100% { transform: rotateX(0deg); }
+    5%, 16% { transform: rotateX(133deg); }
+    29% { transform: rotateX(74deg); }
+}

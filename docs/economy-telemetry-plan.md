@@ -1,6 +1,14 @@
-# Economy Telemetry + Transaction Audit Layer (DESIGN DRAFT)
+# Economy Telemetry + Transaction Audit Layer (original design)
 
-Status: **DESIGN DRAFT — not implemented.** Server-side instrumentation that
+Status: **implemented** in `api/_economy.ts` (`recordEconomyTxn`) and read by
+`api/admin/economy.ts`. This file is the original design and is kept as
+history. For current keys, retention and alarm rules see `docs/ECONOMY.md`;
+for which routes still do not record their deltas see
+`PENDING_CURRENCY_WRITERS` in `api/_economy-writer-census.test.ts`, which
+overrides the hook table below. As built, `econ:txns` keeps the last 1,000
+low-frequency transactions (`MAX_ECON_TXNS`), not ~5000.
+
+Original summary: server-side instrumentation that
 makes the soft-economy *visible* (inflation, faucet-vs-sink balance) and gives a
 *detect-and-rollback* trail for currency dupes/anomalies. Additive only — no
 balance numbers, reward rates, or schema change.

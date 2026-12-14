@@ -3,7 +3,7 @@ import { readSectorModelObject } from "./sector-model-object";
 import { prefersStandardSectorSprites } from "./sector-model-tier";
 import type { SprintStyle } from "./player-model";
 
-export type SectorModel = { mapWidth: number; banks: SpriteView[]; packed?: PackedMotion };
+export type SectorModel = { mapWidth: number; standingMapWidth?: number; banks: SpriteView[]; packed?: PackedMotion };
 
 /** Resolve one role's complete transition graph before the stride controller indexes its exits. */
 export function selectSectorGaits(bank: SpriteView, style: SprintStyle, player: boolean): SpriteView {
@@ -56,7 +56,9 @@ export function loadSectorModel(folder: string, revision: string, priority: Requ
                 }
             }
             const packed = standard && decoded.mapWidth===1620 ? {...decoded,styles:decoded.styles1x,mapWidth:1080} : decoded;
-            return {mapWidth:packed.mapWidth, banks:[], packed};
+            // Front-pose artwork is trimmed from the original A view. The
+            // lighter motion tier changes its own pixels, never those units.
+            return {mapWidth:packed.mapWidth, standingMapWidth:decoded.mapWidth, banks:[], packed};
         }
         const model: SectorModel = decoded;
         for (const view of model.banks) for (const clip of Object.values(view)) {

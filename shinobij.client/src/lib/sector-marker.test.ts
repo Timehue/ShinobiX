@@ -23,9 +23,6 @@ import {
     SECTOR_MARKER_ANCHOR,
     SECTOR_MARKER_H,
     SECTOR_MARKER_W,
-    SECTOR_RING_AI,
-    SECTOR_RING_PEER,
-    SECTOR_RING_SELF,
     sectorMarkerBox,
 } from "./sector-marker";
 
@@ -90,14 +87,17 @@ test("every sector actor plants its feet on the tile centre", () => {
     }
 });
 
-test("identity is carried by the ring colour, not by size", () => {
-    const rings = new Set([SECTOR_RING_SELF, SECTOR_RING_PEER, SECTOR_RING_AI]);
-    assert.equal(rings.size, 3, "you, another player and AI must be tellable apart");
-
-    assert.match(read("SectorAvatar.tsx"), /SECTOR_RING_SELF/u);
-    assert.match(read("SectorPeers.tsx"), /SECTOR_RING_PEER/u);
-    assert.match(read("SectorWanderer.tsx"), /SECTOR_RING_AI/u);
-    assert.match(read("SectorWeeklyBossActor.tsx"), /SECTOR_RING_AI/u);
+test("map actors keep a soft ground shadow without a foot ring", () => {
+    for (const file of [...SECTOR_ACTORS, "ContinuousWorldSector.tsx", "ContinuousWorldPeers.tsx"]) {
+        assert.match(read(file), /sector-avatar-shadow/);
+        assert.doesNotMatch(read(file), /--marker-ring|--sector-model-tell/);
+    }
+    for (const file of ["world-standing-figure.css", "sector-model-figure.css", "continuous-world.css", "../screens/world-map/CoastWorld.css", "../styles/index/11-sector-explore-village-themes.css"]) {
+        const css = read(file);
+        assert.doesNotMatch(css, /\.sector-wanderer-figure\.has-sector-model::before/);
+        assert.doesNotMatch(css, /\.stairs-player::before\s*\{[^}]*\bborder\s*:/);
+        assert.doesNotMatch(css, /\.sector-avatar-shadow[^{]*\{[^}]*\b(?:border|box-shadow|outline)\s*:/);
+    }
 });
 
 test("peers no longer carry chrome that inflates their painted footprint", () => {

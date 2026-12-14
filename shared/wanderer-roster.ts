@@ -82,7 +82,7 @@ export interface Wanderer {
     movement?: WandererMovement;
     /** the line shown when you meet a non-attacker (and as a bandit's opener) */
     greeting: string;
-    /** colour of the small "this is a wanderer" tell ring */
+    /** Accent colour in the wanderer dialogue. */
     tellTint: string;
     /** which face from the existing NPC art pool to wear (mapped in the component) */
     avatarKey: WandererArchetypeId;

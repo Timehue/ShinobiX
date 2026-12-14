@@ -27,7 +27,7 @@ import { sameSector } from "../lib/utils";
 import { playerNameTile } from "../lib/sector-tile";
 import { safeSectorTile } from "../lib/sector-obstacles";
 import { useSectorPeerWalking } from "../lib/sector-peer-walking";
-import { cellCentre, sectorGridSpacing, SECTOR_MARKER_ANCHOR, SECTOR_RING_PEER, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_MARKER_ANCHOR, sectorMarkerBox } from "../lib/sector-marker";
 
 const GRID = 12;
 const PAD = 8;
@@ -162,7 +162,6 @@ export function SectorPeers({ peers, sector }: { peers: SectorPeer[]; sector?: n
                             height: `${box.h}px`,
                             zIndex: row + 1,
                             transform: `translate(var(--peer-x, ${cx}px), var(--peer-y, ${cy}px)) translate(-50%, -${SECTOR_MARKER_ANCHOR}%)`,
-                            ["--marker-ring"]: SECTOR_RING_PEER,
                         } as CSSProperties}
                         title={`${displayPlayerName(it.name)} (Lv ${it.level})`}
                     >

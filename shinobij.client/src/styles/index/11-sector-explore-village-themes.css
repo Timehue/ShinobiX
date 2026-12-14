@@ -745,15 +745,15 @@
 }
 
 /* ── Sector Wanderers (AI shinobi that walk the sector) ──────────────────────
-   Reuse the .sector-avatar-figure walk look; add the clickable hit-target, the
-   "this is a wanderer" tell ring, a name pill, and a speech bubble. */
+   Wanderers share the player walk cycle and add a clickable hit target,
+   a name pill and a speech bubble. */
 .sector-wanderer-overlay {
     position: absolute;
     inset: 0;
     pointer-events: none;          /* tile click-to-move still works underneath */
     z-index: 6;
 }
-.sector-weekly-boss .sector-avatar-figure > :is(.sector-avatar-sprite, .sector-model-figure) {
+.sector-weekly-boss .sector-avatar-figure > :is(.sector-avatar-sprite, .sector-model-figure, .post-gesture) {
     filter: drop-shadow(0 0 10px rgba(236,91,56,.85));
 }
 .sector-wanderer-figure {
@@ -764,8 +764,8 @@
     cursor: pointer;
 }
 .sector-avatar-figure:not(.has-sector-model) .sector-avatar-shadow {
-    width: 52%; height: 12%; bottom: -3%;
-    border: 1px solid var(--sector-model-tell, var(--marker-ring));
+    width: 52%; height: 12%;
+    bottom: -3%;
 }
 /* Name pill. Two wanderers standing near each other used to print overlapping,
    unreadable text: the pill was one fixed height above every figure, had no

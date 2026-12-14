@@ -37,8 +37,3 @@ export function sectorMarkerBox(tilePx: number, scale = 1): { w: number; h: numb
     const t = Math.max(0, tilePx);
     return { w: t * SECTOR_MARKER_W * scale, h: t * SECTOR_MARKER_H * scale };
 }
-
-/** Identity colours for sector figures and their labels. */
-export const SECTOR_RING_SELF = "rgba(230, 196, 119, 0.95)";   // gold — matches your gold tile
-export const SECTOR_RING_PEER = "rgba(125, 211, 252, 0.95)";  // sky — another real person
-export const SECTOR_RING_AI = "rgba(255, 255, 255, 0.9)";     // white — the default; AI adds its own tell ring
