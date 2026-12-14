@@ -101,13 +101,17 @@ function isCacheableHashedAssetResponse(response, pathname) {
     return (response.headers.get('content-type') || '').toLowerCase().includes('application/json');
 }
 
+function isImageResponse(response) {
+    if (response.type === 'opaque') return true;
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    return response.ok && contentType.startsWith('image/');
+}
+
 function isCacheableImageResponse(response) {
     // Reject accidental SPA HTML/JSON and explicitly private responses.
-    if (response.type === 'opaque') return true;
-    if (!response.ok) return false;
-    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (!isImageResponse(response)) return false;
     const cacheControl = (response.headers.get('cache-control') || '').toLowerCase();
-    return contentType.startsWith('image/') && !/\b(?:no-store|private)\b/.test(cacheControl);
+    return !/\b(?:no-store|private)\b/.test(cacheControl);
 }
 
 // Fixed paths can still return a previous release from the edge cache.
@@ -221,10 +225,22 @@ self.addEventListener('fetch', (event) => {
         }
         // Replace stale paintings already stored under either key on first
         // use. Offline, the previous picture is still better than a blank.
-        const response = await fetchGameImage(request, print).catch(error => {
+        let response;
+        try {
+            response = await fetchGameImage(request, print);
+        } catch (error) {
             if (cached) return cached;
             throw error;
-        });
+        }
+        if (cache && cached) {
+            if (response.status === 404 || response.status === 410) {
+                event.waitUntil(cache.delete(cacheKey).catch(() => undefined));
+            } else if (response.status >= 500 || response.status === 408 || response.status === 429
+                || (response.ok && !isImageResponse(response))) {
+                // A temporary failure or a fallback page is not a repaint.
+                return cached;
+            }
+        }
         if (cache && isCacheableImageResponse(response)) {
             const copy = response.clone();
             event.waitUntil(cache.put(cacheKey, copy).then(() => trimCache(cache, MAX_IMAGE_ENTRIES)).catch(() => undefined));
