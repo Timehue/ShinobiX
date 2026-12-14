@@ -41,7 +41,7 @@ test("every Hollow Gate card, rift or normal floor, keeps no live backdrop blur 
     assert.equal(selector, ".card.hollow-gate-shrine.underground-world--cave", "the override must cover normal floors and rifts alike");
     // The common --cave class stays first, including the prison and quest rifts.
     const view = readFileSync(join(root, "features", "hollowGate", "HollowGateShrineView.tsx"), "utf8");
-    assert.match(view, /className=\{`card hollow-gate-shrine underground-world underground-world--cave\$\{prison \? ' underground-world--prison' : ''\}\$\{isQuestRift \? ' underground-world--rift' : ''\}`\}/,
+    assert.match(view, /className=\{`card expedition-ui hollow-gate-shrine underground-world underground-world--cave\$\{prison \? ' underground-world--prison' : ''\}\$\{isQuestRift \? ' underground-world--rift' : ''\}`\}/,
         "the Hollow Gate card no longer always carries the class the override keys on");
     const classes = selector.match(/\.[\w-]+/g)?.length ?? 0;
     assert.ok(classes > 2, `${selector} must out-rank .center-game > .card without relying on load order`);
