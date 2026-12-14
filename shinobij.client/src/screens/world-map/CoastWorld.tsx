@@ -9,7 +9,7 @@
  *
  * Walking uses the server's continuous-world cursor. The atlas and the boat use timed travel.
  */
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Character, PlayerRecord } from "../../types/character";
 import type { Pet } from "../../types/pet";
@@ -39,6 +39,7 @@ import type { CoastJob } from "../../../../shared/coast-work";
 import { CoastWatch } from "./CoastWatch";
 import { CoastWorkRoutes } from "./CoastWorkRoutes";
 import { CoastWorkDialog } from "./CoastWorkDialog";
+import { WorldCrossing } from "../../lib/world-player-position";
 import { openBuildingCounter } from "../../lib/sector-building-counter";
 import { CoastWeather } from "./CoastWeather";
 import { SectorHudFrame } from "../../components/SectorHudFrame";
@@ -64,7 +65,7 @@ import "./CoastWorld.css";
 
 
 import { coastDoorSign, coastPosts } from "./coast-posts";
-import { footprintStyle } from "./coast-grid";
+import { coastPatrolMask, footprintStyle } from "./coast-grid";
 import { coastFigureMarker } from "../../lib/npc-quest-marker";
 
 const ResourceWorld = lazy(() => import("../../components/ResourceWorld").then(module => ({ default: module.ResourceWorld })));
@@ -218,6 +219,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     }, [character.name, sector, questKey, atlasOpen]);
 
     const layout: CoastSector | undefined = world?.sectors[sector];
+    const patrolMask = useMemo(() => layout && coastPatrolMask(layout.actorMask ?? layout.mask, layout.exits), [layout]);
     const site = layout?.sites.find(entry => entry.id === siteId) ?? null;
     const leader = quests?.coast.leaders?.find(person => person.sector === sector);
     const entryQuest = site?.requiresQuest ? quests?.lines.find(line => line.id === site.requiresQuest) : undefined;
@@ -360,7 +362,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             }}
         /></Suspense>;
     }
-    if (!world || !layout) {
+    if (!world || !layout || !patrolMask) {
         return (
             <main className="coast-world coast-world--waiting">
                 <p role="status">{failed ? "The coast's charts could not be read." : "Reading the coast's charts…"}</p>
@@ -436,7 +438,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 : isOpen(destinationSector) ? undefined
                     : quests.coast.sealed?.includes(destinationSector) ? "This route is sealed by a Coast story choice."
                         : "That region of the coast is not open to you yet.";
-            return <button key={id} type="button" className="coast-site" style={footprintStyle(tile % 12, Math.floor(tile / 12), 1)}
+            return <button key={id} type="button" className="coast-site coast-trail" style={footprintStyle(tile % 12, Math.floor(tile / 12), 1)}
                 title={refusal ? `${label}. ${refusal}` : label} aria-label={label} aria-description={refusal}
                 disabled={!!busy || !destination}
                 onClick={event => {
@@ -467,22 +469,24 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         {quests && localJobs.map(job => {
             const done = jobDone(job);
             const post = posts.get(job.id);
-            return post && <CoastFigure key={job.id} {...post} speakingTile={job.steps[0].tile}
+            return post && <CoastFigure worker key={job.id} {...post} speakingTile={job.steps[0].tile}
                 prop={{ kind: job.prop, done }} model={job.model} disabled={!!busy}
                 label={job.worker + " · " + (done ? job.finished : job.working)} pick={() => meet(job, job.steps[0].tile)} />;
         })}
         {workPoints.map(job => {
             const point = job.steps[progress[job.id]];
-            return <button type="button" key={job.id} className="coast-site coast-work-point" title={point.action} aria-label={point.action}
-                style={footprintStyle(point.tile % 12, Math.floor(point.tile / 12), .65)} onClick={() => meet(job, point.tile)}>◇</button>;
+            return <WorldCrossing.Consumer key={job.id}>{crossing =>
+                <button type="button" inert={crossing} className="coast-site coast-work-point" title={point.action} aria-label={point.action}
+                    style={footprintStyle(point.tile % 12, Math.floor(point.tile / 12), .65)} onClick={() => meet(job, point.tile)}>◇</button>
+            }</WorldCrossing.Consumer>;
         })}
         {resources.map(node => <button key={node.id} className="coast-site" type="button"
             aria-label={node.name} style={footprintStyle(node.target % 12, Math.floor(node.target / 12), 1)}
             onClick={event => { event.stopPropagation(); workNode(node); }}><img src={ART + MARKER[node.activity]} alt="" /></button>)}
         {sector === 101 && <Suspense fallback={null}><AtTile tiles={tiles}>{tile => <SectorBuildings character={character} sector={sector} tile={tile}
             commit={onVersionedCharacter} walk={requestContinuousWorldWalk} directRoadWalking={false} onAtlas={() => setAtlasOpen(true)} />}</AtTile></Suspense>}
-        <CoastPatrols mask={layout.actorMask ?? layout.mask} key={"patrols-" + sector} sector={sector} disabled={!!busy} notify={setStatus} />
-        <CoastDenBeast den={den} mask={layout.actorMask ?? layout.mask} disabled={!!busy} sharedImages={sharedImages} />
+        <CoastPatrols mask={patrolMask} key={"patrols-" + sector} sector={sector} disabled={!!busy} notify={setStatus} />
+        <CoastDenBeast den={den} mask={patrolMask} disabled={!!busy} sharedImages={sharedImages} />
         {quests?.coast.rematchSector === sector && <CoastRematch key={"rematch-" + sector} sector={sector} character={character}
             disabled={!!busy} commit={onVersionedCharacter} notify={setStatus} />}
         {/* The keepers at their counters, and the boss a quest has brought the player to: choosing one goes to its place. */}

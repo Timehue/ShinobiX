@@ -72,6 +72,11 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
         const entries = plates().flatMap(label => {
             const id = label.dataset.placePlate!, roof: PaintedRoof | undefined = roofs![id], button = label.parentElement;
             if (!roof || !button) return [];
+            // The old yard hit box extends north into the east approach lane.
+            // Keep its foot fixed and stop its invisible target at the paving.
+            if (id === 'esplanade-work-yard' && !button.style.maxHeight) {
+                button.style.maxHeight = `calc(${button.style.top} - 50%)`;
+            }
             label.dataset.roofLabel = 'true';
             const title = label.firstElementChild?.firstChild?.textContent ?? '';
             label.toggleAttribute('data-long-name', title.length > 26);
@@ -80,6 +85,11 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
         const player = scene!.querySelector<HTMLElement>('.continuous-world-self')?.getBoundingClientRect();
         const obstacles: Box[] = Array.from(chunk.querySelectorAll('.resource-world-node, [data-life-resident] .sector-avatar-body'), node => node.getBoundingClientRect())
             .filter(box => box.width > 0 && box.height > 0);
+        if (sector === 50) {
+            // Reserve the two east approach cells for walking, including the
+            // final step from the road mouth to the arrival tile.
+            obstacles.push({x: board.left + 10 * cell, y: board.top + 5 * cell, width: 2 * cell, height: cell});
+        }
         let stoodAt = -1;
         if (player?.width && player.height) {
             obstacles.push({x: player.left, y: player.top, width: player.width, height: player.height + 2});
@@ -129,6 +139,7 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
     return () => {
         stopWorkplace?.(); camera.disconnect(); resize.disconnect(); content.disconnect(); cancelAnimationFrame(frame);
         for (const label of plates()) {
+            if (label.dataset.placePlate === 'esplanade-work-yard') label.parentElement?.style.removeProperty('max-height');
             delete label.dataset.roofLabel;
             label.style.removeProperty('left'); label.style.removeProperty('top'); label.style.removeProperty('visibility');
         }

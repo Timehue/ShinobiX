@@ -3,10 +3,27 @@ import assert from 'node:assert/strict';
 import { CONTINUOUS_WORLD_SPACE } from '../../../shared/continuous-world-layout';
 import { buildWorldNavigation } from '../../../shared/continuous-world-navigation';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
-import { createTapIndex, tapCandidates } from './world-tap';
+import { createTapIndex, tapCandidates, throughArch } from './world-tap';
 
 const nodes = buildWorldNavigation(CONTINUOUS_WORLD_SPACE).nodes;
 const crossings = worldRoadCrossings(CONTINUOUS_WORLD_SPACE.roads);
+
+test('a narrow touch view can continue straight through an arch without jumping to its deck', () => {
+    const index = createTapIndex(nodes);
+    for (const bridge of crossings) {
+        const axis = bridge.horizontal ? 'y' : 'x', side = bridge.horizontal ? 'x' : 'y';
+        for (const sign of [-1,1]) {
+            const player = {...bridge, [axis]: bridge[axis] - sign * 3};
+            const beyond = throughArch(player, bridge.under, bridge, crossings, index)!.node;
+            assert.equal(beyond[axis], bridge[axis] + sign);
+            assert.equal(beyond[side], bridge[side]);
+            const center = nodes.find(n => n.x === bridge.x && n.y === bridge.y && n.road === bridge.under)!;
+            assert(center.neighbors.includes(beyond.id));
+            assert.equal(throughArch(player, bridge.over, bridge, crossings, index), undefined);
+            assert.equal(throughArch(player, bridge.under, {...bridge, [side]: bridge[side]+1}, crossings, index), undefined);
+        }
+    }
+});
 
 test('a tap on any bridge deck chooses the upper road, never the road beneath', () => {
     assert.equal(crossings.length, 16); // + three raised crossings on the Cinderhold ring (2026-11-11)
