@@ -344,7 +344,7 @@ function playDuelMedia(definition: AudioCueDefinition, options: SfxOptions) {
     window.clearTimeout(timer);
     window.clearTimeout(expiry);
     signal?.removeEventListener("abort", stop);
-    el.onended = el.onplaying = el.oncanplay = el.onerror = null;
+    el.onended = el.onplaying = null;
     el.muted = true;
     el.pause();
   };
@@ -361,42 +361,43 @@ function playDuelMedia(definition: AudioCueDefinition, options: SfxOptions) {
   unsubscribeLifecycle ??= subscribeAudioLifecycle(syncDuelMedia);
   mediaVoices.set(stop, sync);
   signal?.addEventListener("abort", stop, { once: true });
-  el.onplaying = () => {
+  const started = () => {
+    if (!mediaVoices.has(stop)) return;
     signal?.removeEventListener("abort", stop);
     window.clearTimeout(expiry);
     // A disconnected media device may never deliver 'ended'.
     expiry = window.setTimeout(stop, 5000);
   };
-  const play = () => {
-    if (!mediaVoices.has(stop)) return;
-    sync();
+  el.onplaying = started;
+  el.onended = stop;
+  const rate = cueRate(definition, options.playbackRate);
+  const play = (url: string) => {
     if (!mediaVoices.has(stop)) return;
     if (signal?.aborted || performance.now() - due > 180) return stop();
-    el.oncanplay = el.onerror = null;
-    try {
-      el.preservesPitch = false;
-      el.playbackRate = cueRate(definition, options.playbackRate);
-      el.onended = stop;
-      el.muted = false;
-      void el.play().catch(stop);
-    } catch { stop(); }
-  };
-  const begin = () => {
-    if (signal?.aborted || !mediaVoices.has(stop)) return stop();
     sync();
     if (!mediaVoices.has(stop)) return;
-    const file = sfxDeliveryPath(path);
-    const load = (url: string) => {
-      try { el.src = url; } catch { stop(); }
-    };
-    if (file !== path) el.onerror = () => {
-      el.onerror = null;
-      load(path);
-    };
-    el.oncanplay = play;
-    load(file);
+    try {
+      // Request playback at contact. Waiting for a separate canplay event
+      // can lose the entire cue when the main thread is rendering a summon.
+      el.src = url;
+      el.preservesPitch = false;
+      el.defaultPlaybackRate = el.playbackRate = rate;
+      el.muted = false;
+      void el.play().catch(error => {
+        // Only a failed recording can fall back to the WAV. Respect blocked
+        // playback, cancellation and the original impact deadline.
+        if (url !== path && error?.name !== "NotAllowedError" &&
+            (el.error || error?.name === "NotSupportedError")) play(path);
+        else stop();
+      });
+    } catch { stop(); }
   };
-  expiry = window.setTimeout(stop, delayMs + 180);
+  const begin = () => play(sfxDeliveryPath(path));
+  expiry = window.setTimeout(() => {
+    // The native decoder can be playing before its event reaches JS.
+    if (!el.paused && (el.currentTime > 0 || el.readyState >= 3)) started();
+    else stop();
+  }, delayMs + 180);
   if (delayMs) timer = window.setTimeout(begin, delayMs);
   else begin();
 }

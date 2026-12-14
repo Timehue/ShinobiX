@@ -10,15 +10,13 @@ test("duel media on browsers without Web Audio stays quiet until impact and resp
   const browser = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
   const requests: string[] = [];
   let fixedVolume = false;
+  let supportsAac = false;
+  let deferredPlaying = false;
   class Player {
-    file = "";
+    src = "";
+    readyState = 3;
     muted = false;
     volume = 1;
-    oncanplay?: () => void;
-    set src(file: string) {
-      this.file = file;
-      this.oncanplay?.();
-    }
     plays = 0;
     paused = true;
     playbackRate = 1;
@@ -31,8 +29,12 @@ test("duel media on browsers without Web Audio stays quiet until impact and resp
     }
     play() {
       this.plays++;
+      if (this.src.endsWith("collapse.m4a"))
+        return Promise.reject(new DOMException("Missing", "NotSupportedError"));
+      if (this.src.endsWith("vanish.m4a"))
+        return Promise.reject(new DOMException("Blocked", "NotAllowedError"));
       this.paused = false;
-      this.onplaying?.();
+      if (!deferredPlaying) this.onplaying?.();
       return Promise.resolve();
     }
     pause() { this.paused = true; }
@@ -44,7 +46,7 @@ test("duel media on browsers without Web Audio stays quiet until impact and resp
       requests.push(url);
       return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
     },
-    document: Object.assign(new EventTarget(), { hidden: false, createElement: () => ({ canPlayType: () => "" }) }),
+    document: Object.assign(new EventTarget(), { hidden: false, createElement: () => ({ canPlayType: (type: string) => supportsAac && type.includes("mp4") ? "probably" : "" }) }),
     window: browser,
     localStorage: {
       getItem: (key: string) => settings.get(key) ?? null,
@@ -69,12 +71,20 @@ test("duel media on browsers without Web Audio stays quiet until impact and resp
   assert.equal(requests.length, 2);
   assert.match(requests[0], /duel-water\.wav$/);
   assert.equal(players.length, 0, "warming a file cannot start a decoder");
+  // Native playback should start even when the browser is too busy to
+  // deliver canplay and playing until after the 180 ms startup deadline.
+  deferredPlaying = true;
   playGameSfx("duel-water", { gain: .8, playbackRate: .92 });
   playGameSfx("duel-water");
   assert.equal(active(), 1);
   assert.equal(players.length, 1, "cooldown protects the mix");
   const [water] = players;
-  assert.match(water.file, /duel-water\.wav$/);
+  assert.equal(water.plays, 1);
+  await new Promise(resolve => setTimeout(resolve, 220));
+  assert.equal(water.paused, false);
+  water.onplaying?.();
+  deferredPlaying = false;
+  assert.match(water.src, /duel-water\.wav$/);
   assert.equal(water.muted, false);
   assert.equal(water.preservesPitch, false);
   assert.ok(water.playbackRate > .9 && water.playbackRate < .94);
@@ -88,7 +98,7 @@ test("duel media on browsers without Web Audio stays quiet until impact and resp
   pending.abort();
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(players[1].plays, 0);
-  assert.equal(players[1].file, "");
+  assert.equal(players[1].src, "");
   setAudioMuted(true);
   assert.equal(water.paused, true);
   assert.equal(water.muted, true);
@@ -113,6 +123,19 @@ test("duel media on browsers without Web Audio stays quiet until impact and resp
   setAudioMuted(true);
   assert.equal(active(), 0);
 
+  setAudioMuted(false);
+  supportsAac = true;
+  resetAudioDeliveryProbe();
+  playGameSfx("duel-collapse");
+  await Promise.resolve();
+  assert.match(players.at(-1)!.src, /duel-collapse\.wav$/);
+  assert.equal(players.at(-1)?.plays, 2);
+  playGameSfx("duel-vanish");
+  await Promise.resolve();
+  assert.equal(players.at(-1)?.plays, 1, "a playback block cannot trigger a retry");
+  assert.equal(active(), 1);
+  setAudioMuted(true);
+  assert.equal(active(), 0);
   setAudioMuted(false);
   fixedVolume = true;
   playGameSfx("duel-renew");
