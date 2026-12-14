@@ -72,8 +72,15 @@ async function watchTasks(page: Page, coast: boolean) {
         };
     }, boards);
 }
-const ref = join(root, 'reference.json');
-const reference = stage && existsSync(ref) ? JSON.parse(readFileSync(ref, 'utf8')) : {};
+function readOptionalJson(path: string) {
+    try {
+        return JSON.parse(readFileSync(path, 'utf8'));
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+        throw error;
+    }
+}
+const reference = stage ? readOptionalJson(join(root, 'reference.json')) ?? {} : {};
 const questLines = { v: 1, active: {}, done: {
     'shuttered-boat': { at: 1, marks: 1, opensRegion: 1, unlocks: ['boat'] },
     ...Object.fromEntries([1, 2, 3, 4, 5].map(n => ['crossing-war-' + n, { at: n + 2, marks: n,
@@ -217,7 +224,11 @@ if (stage && /^(before|after|reverse|pilot|touch|repeat|built|final|shipped)$/.t
             if (revision && !/^[a-z0-9-]+$/.test(revision)) throw Error('Invalid seam revision');
             const dir = join(root, revision ? run + '-' + revision : run, id, touch ? 'phone' : 'desktop');
             const receipt = join(dir, 'walk.json');
-            test.skip(existsSync(receipt), 'Already walked');
+            const previous = readOptionalJson(receipt);
+            if (previous !== undefined) {
+                expect(previous).toMatchObject({ id, from: a.sector, to: b.sector, touch });
+                test.skip(true, 'Already walked');
+            }
             mkdirSync(dir, { recursive: true });
             const loaded = new Set<string>();
             const missing = new Set<string>();
@@ -448,9 +459,10 @@ if (stage && /^(before|after|reverse|pilot|touch|repeat|built|final|shipped)$/.t
                     expect(motion.targets.every(t => t.centre && t.clear > 0 && !t.patrol)).toBe(true);
                     expect(motion.inputs.map(event => event.kind)).toEqual([touch ? 'touch' : 'mouse']);
                 }
+                // A concurrent walk may have finished since resume. Never replace its receipt.
                 writeFileSync(receipt, JSON.stringify({ id, from: a.sector, to: b.sector, touch, frames,
                     taps, retries, motion, loaded: [...loaded], length: road.length, zoom,
-                    swipeEndAllowed: steer && process.env.SEAM_SWIPE_END === '1' }, null, 1));
+                    swipeEndAllowed: steer && process.env.SEAM_SWIPE_END === '1' }, null, 1), { flag: 'wx' });
             } catch (error) {
                 const name = existsSync(join(dir, 'interrupted.txt')) ? 'interrupted-' + Date.now() : 'interrupted';
                 await page.screenshot({ path: join(dir, name + '.png') }).catch(() => {});
