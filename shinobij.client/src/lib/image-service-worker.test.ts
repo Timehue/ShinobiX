@@ -191,6 +191,60 @@ describe("game image service worker", () => {
         assert.equal((await existing.request(explicit))?.name, explicit);
     });
 
+    for (const [failure, failedRefresh] of [
+        ["HTTP 503", response("unavailable", { ok: false, status: 503 })],
+        ["HTTP 200 HTML", response("fallback-page", { headers: { get: () => "text/html" } })],
+    ] as const) {
+        it(`keeps old artwork through ${failure} and caches the next good repaint`, async () => {
+            for (const path of ["portraits/pve/assassin.webp", "coast-map/s101.webp"]) {
+                const key = "https://shinobijourney.com/" + path;
+                const old = response("last-good", { url: key });
+                const fresh = response("repaint", { url: key + "?v=ink1" });
+                let reply = failedRefresh;
+                const harness = serviceWorkerHarness(async ({ url }) => {
+                    assert.equal(url, fresh.url);
+                    return reply;
+                });
+
+                assert.equal(await harness.request(key), failedRefresh, "cold requests have no cached fallback");
+                assert.equal(harness.stored.has(key), false);
+                harness.stored.set(key, old);
+                assert.equal(await harness.request(key), old);
+                assert.equal(harness.stored.get(key), old);
+
+                reply = fresh;
+                assert.equal(await harness.request(key), fresh);
+                assert.equal(harness.stored.get(key), fresh);
+            }
+        });
+    }
+
+    it("displays a valid private repaint without replacing the cached artwork", async () => {
+        const key = "https://shinobijourney.com/portraits/pve/assassin.webp";
+        const old = response("last-good", { url: key });
+        const fresh = response("private", {
+            url: key + "?v=ink1",
+            headers: { get: (name) => name === "content-type" ? "image/webp" : "private, no-store" },
+        });
+        const harness = serviceWorkerHarness(async () => fresh);
+        harness.stored.set(key, old);
+
+        assert.equal(await harness.request(key), fresh);
+        assert.equal(harness.stored.get(key), old);
+    });
+
+    it("does not keep artwork whose repaint URL confirms deletion", async () => {
+        const key = "https://shinobijourney.com/coast-map/s101.webp";
+        for (const status of [404, 410]) {
+            const gone = response("gone", { ok: false, status });
+            const harness = serviceWorkerHarness(async () => gone);
+            harness.stored.set(key, response("last-good", { url: key }));
+
+            assert.equal(await harness.request(key), gone);
+            assert.equal(harness.stored.has(key), false);
+        }
+    });
+
     it("retains an offline NPC portrait and ignores unrelated avatar redirects", async () => {
         const key = "https://shinobijourney.com/api/img?id=avatar%3Aisamu";
         const offline = serviceWorkerHarness(async () => { throw new Error("offline"); });
