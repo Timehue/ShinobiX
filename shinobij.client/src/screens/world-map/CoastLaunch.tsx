@@ -3,6 +3,8 @@ import { coastInfamySpoilsPct, coastRunDurationMs, COAST_INFAMY_MAX } from '../.
 import type { CoastRunBriefing } from '../../../../shared/coast-run-brief';
 import type { CoastFloor } from '../../../../shared/coast-world-rules';
 import type { CoastExpeditionState, CoastExpPartyState } from '../../lib/coast-expedition-api';
+import { GameArtIcon } from '../../components/GameArtIcon';
+import '../../components/underground/expedition-ui.css';
 import CoastExpeditionParty from './CoastExpeditionParty';
 import './coast-launch.css';
 
@@ -50,19 +52,19 @@ export function CoastLaunch({ def, floors, state, me, room, busy, note, roomAct,
     const underLevel = !!room && room.entry.level < def.level;
     const toggle = (id: string) => setPicked(current => current.includes(id) ? current.filter(entry => entry !== id) : [...current, id]);
     const allowance = def.trial ? 'No daily run required' : exhausted ? 'No runs left today' : state.runsLeft === 1 ? '1 run left today' : state.runsLeft + ' runs left today';
-    return <div className="coast-site-body cr-depart">
+    return <div className="coast-site-body cr-depart expedition-ui">
         <CoastGateBanner expedition={def.id}>
             <small>{def.throne ? 'Warlord throne' : def.trial ? 'Warlord trial' : 'Expedition'} · Sector {def.sector} · Lv. {def.level}+</small>
             <h3>{def.name}</h3>
             <p>{def.trial ? 'Master' : 'Champion'} · {def.champion}</p>
         </CoastGateBanner>
-        <div className="cr-prep">
+        <div className="cr-prep expedition-menu">
             <section>
-                <h4>Three acts</h4>
+                <h4><GameArtIcon kind="map" size={26} /> Three acts</h4>
                 {floors?.length === 3 && <ol className="cr-itinerary">
-                    {floors.map(floor => <li key={floor.title}>
+                    {floors.map((floor, index) => <li key={floor.title}>
                         {floor.art && <img src={'/coast-map/' + floor.art} alt="" />}
-                        <span>{floor.title}</span>
+                        <span><small>Act {['I', 'II', 'III'][index]}</small>{floor.title}</span>
                     </li>)}
                 </ol>}
                 <Crossing def={def} />
@@ -76,7 +78,7 @@ export function CoastLaunch({ def, floors, state, me, room, busy, note, roomAct,
                         <div>Spoils<strong>{percent}%</strong></div>
                     </div>
                     <fieldset disabled={busy}>
-                        <legend>Raise Infamy for more Spoils</legend>
+                        <legend><GameArtIcon kind="reward" size={26} /> Raise Infamy for more Spoils</legend>
                         {state.infamy.map(option => {
                             const on = picked.includes(option.id);
                             return <label key={option.id}>
@@ -97,7 +99,7 @@ export function CoastLaunch({ def, floors, state, me, room, busy, note, roomAct,
                         {!party ? 'Set out alone' : party.canStart ? 'Set out with the party'
                             : party.members.length < party.min ? 'Invite at least one ally' : 'Waiting for everyone to ready up'}
                     </button>}
-                    <button type="button" onClick={leave}>Back</button>
+                    <button type="button" className="secondary" onClick={leave}>Back</button>
                 </div>
             </section>
         </div>

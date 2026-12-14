@@ -33,7 +33,6 @@
 }
 @media (hover:hover) {
     .mason-panel .mason-grid button:enabled:hover { filter:brightness(1.24); }
-    .mason-marker:hover img { filter:drop-shadow(0 0 7px #ffdc9b); }
 }
 @media (prefers-reduced-motion:no-preference) {
     .mason-stamp { transition:transform .65s ease-in-out; }

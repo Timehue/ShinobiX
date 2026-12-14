@@ -1,3 +1,5 @@
+import { ExpeditionMeter } from '../../components/underground/ExpeditionUI';
+import { GameArtIcon } from '../../components/GameArtIcon';
 import type { CoastFloor } from '../../../../shared/coast-world-rules';
 import { coastWalkLabel } from '../../lib/coast-run-floor';
 import type { CoastExpeditionRunView } from '../../lib/coast-expedition-api';
@@ -30,18 +32,17 @@ export function CoastRunBrief({ floor, run, title, minutes, hp, bankWorth, here,
             <h3>{title}</h3>
         </header>
         <div className="cr-status">
-            <span>Health <b>{Math.round(hp)}%</b></span>
+            <ExpeditionMeter kind="health" label="Health" value={Math.round(hp)} max={100} percent />
             <span>Spoils <b>{run.spoils.toLocaleString()}</b></span>
             <span data-urgent={minutes <= 5 || undefined}>Time left <b>{minutes} min</b></span>
         </div>
-        <div className="cr-health" aria-hidden="true"><i style={{ width: Math.min(100, Math.max(0, hp)) + '%' }} /></div>
         {run.stage === 'champion' ? <p className="hint">{run.trial ? 'Defeat the champion to complete the trial.'
-            : 'Victory banks your Spoils. Defeat costs everything you carry.'}</p>
+            : 'Victory banks your Spoils. Defeat costs your unbanked haul.'}</p>
             : run.trial ? <p className="hint">Spend Spoils before the last fight. Trials have no bank.</p>
             : run.spoils > 0 && <p className="hint">At the next checkpoint you can bank {bankWorth}.</p>}
         {!here && !run.fightId && target && <p className="cr-task" role="status"><strong>{coastWalkLabel(run.stage, run.trial, target, run.nextFight?.name)}</strong>.</p>}
         {run.nextFight && <section className="cr-watch">
-            <h4>{run.nextFight.name}{run.nextFight.count > 1 ? ' × ' + run.nextFight.count : ''}</h4>
+            <h4><GameArtIcon kind={run.stage === 'champion' ? 'crown' : 'attack'} size={24} /> {run.nextFight.name}{run.nextFight.count > 1 ? ' × ' + run.nextFight.count : ''}</h4>
             {!!run.nextFight.extra && <p className="cr-result">+{run.nextFight.extra} reinforcement from Infamy</p>}
             <p>{run.nextFight.situation}</p>
         </section>}

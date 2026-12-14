@@ -1,0 +1,36 @@
+/* All five challenges share the same reading order and controls. The
+   board itself keeps the timing, silhouettes and material of its room. */
+:is(.gale-panel,.kiln-panel,.tide-panel) {
+    box-sizing:border-box; margin:auto; width:min(100%,560px); text-align:left; font:16px/1.38 'Source Sans 3',sans-serif;
+    color:var(--exp-paper); background:var(--exp-panel),#161617; border:1px solid var(--exp-edge);
+}
+.gale-panel header,.tide-panel header,.abbot-record,.heron-record {
+    position:relative; overflow:hidden; isolation:isolate; background-position:center; background-size:cover;
+}
+.gale-panel:not(.mason-panel,.storm-panel) header,.abbot-record:not(.mason-record,.lynx-record) { background-image:url(/underground/trial-wind-v1.webp); }
+.tide-panel header,.heron-record { background-image:url(/underground/trial-water-v1.webp); }
+:is(.gale-panel,.tide-panel) header { padding:46px 15px 12px; border-bottom:1px solid #9b8059; }
+:is(.tide-panel header,.gale-panel header,.abbot-record,.heron-record)::before {
+    content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(20deg,#101419fa 5%,#121419a3 44%,transparent 86%);
+}
+:is(.gale-panel,.tide-panel) header img { position:absolute; height:99%; right:2%; bottom:0; max-width:29%; object-fit:contain; }
+:is(.gale-panel,.tide-panel) small { font:700 12px 'Source Sans 3',sans-serif; letter-spacing:.1em; color:#f5d2a1; text-transform:uppercase; }
+:is(.gale-panel,.tide-panel) h3,:is(.abbot-record,.heron-record) strong {
+    display:block; color:#fff5e2; font:400 clamp(23px,4.4vw,30px)/1.12 Marcellus,serif; margin:4px 0;
+}
+:is(.gale-panel,.tide-panel) h3 { max-width:72%; }
+:is(.gale-panel,.tide-panel) p { margin:10px 14px; color:#ddd5c8; font:inherit; }
+:is(.gale-panel,.tide-panel) [role=status] { color:#aee0d8; }
+:is(.gale-panel,.tide-panel,.kiln-panel) footer {
+    display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding-top:10px; margin:10px 7px; border-top:1px solid var(--exp-edge);
+}
+:is(.gale-panel,.tide-panel,.kiln-panel) footer button {
+    min-width:44px; min-height:44px; padding:6px 9px; background:#232326; color:#f0e6d5;
+    border:1px solid #756246; border-radius:3px; font:600 15px/1.2 'Source Sans 3',sans-serif;
+}
+:is(.gale-panel,.tide-panel,.kiln-panel) footer :is(.gale-main,.tide-main,:only-child),
+.kiln-panel footer button:nth-child(3) { background:#254139; color:#d3f4eb; border-color:#6eaa98; }
+:is(.gale-panel,.tide-panel,.kiln-panel) footer button:disabled { opacity:.58; }
+@media (hover:hover) {
+    :is(.gale-panel,.tide-panel,.kiln-panel) footer button:enabled:hover { border-color:#f3cd8d; filter:brightness(1.16); }
+}

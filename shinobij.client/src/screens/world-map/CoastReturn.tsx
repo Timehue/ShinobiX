@@ -16,24 +16,24 @@ export function CoastReturn({ run, def, leave }: {
     const heading = won ? run.trial ? 'Trial complete' : run.cleared ? 'Champion defeated' : 'Spoils banked'
         : run.end === 'lost' && run.members.length === 1 ? 'Defeat' : loss?.[0] ?? 'Journey ended';
     const elapsed = Math.max(0, Math.round(((run.endedAt ?? run.now) - run.startedAt) / 1000));
-    return <div className="coast-site-body cr-depart cr-home">
+    return <div className="coast-site-body cr-depart cr-home expedition-ui">
         <CoastGateBanner expedition={run.expedition}>
             <small>{run.name} · Infamy {run.infamy}</small>
             <h3>{heading}</h3>
             {run.routeName && <p>{run.routeName}</p>}
         </CoastGateBanner>
-        <section>
+        <section className="expedition-menu">
             <div className="cr-odds">
                 <div>Fights won<strong>{run.beaten}</strong></div>
                 <div>Time taken<strong>{Math.floor(elapsed / 60)}m {elapsed % 60}s</strong></div>
                 <div>{run.trial ? 'Members' : 'Banked'}<strong>{run.trial ? run.members.length : won ? run.spoils : 0}</strong></div>
             </div>
-            {loss && <p>{loss[1]}</p>}
+            {loss && <p className="cr-loss">{loss[1]}</p>}
             {won && !run.paid && <p role="status">The keeper is recording your result. Return to the gate to check your reward.</p>}
             {won && run.paid && (run.trial ? <p>You defeated {def?.champion ?? 'the master'}. <strong>{def?.title ?? 'Your title'}</strong> is in your title list.</p>
                 : <p className="cr-paid">You received <strong>{run.paid.tideCoins.toLocaleString()} Tide Coins</strong>{run.paid.standing > 0 && <> and <strong>{run.paid.standing.toLocaleString()} standing</strong></>}.</p>)}
             {run.trial && !won && <p>Trials can be retried immediately.</p>}
-            {!!run.boons.length && <p>Shrine Blessing · {run.boons.map(choice => choice.name).join(', ')}</p>}
+            {!!run.boons.length && <p>Shrine {run.boons.length === 1 ? 'Blessing' : 'Blessings'} · {run.boons.map(choice => choice.name).join(', ')}</p>}
             {!!run.prep.length && <p>Supplies · {run.prep.join(', ')}</p>}
             {run.freight && <p>Freight · {run.freight.by} {run.freight.paid != null ? 'received ' + run.freight.paid.toLocaleString() + ' Tide Coins.'
                 : run.freight.result === 'seized' ? 'lost the load to the Watch.' : run.freight.result === 'delivered' ? 'delivered the load.' : 'returned without the load.'}</p>}

@@ -45,7 +45,7 @@ export default function CoastScout({ floors, name, expedition, player, avatar, l
         setLanding({ level: stair.to, initial: stair.arrival });
     }
     const seen = floor.stations.filter(station => visited.has(station)).length;
-    return <div className="cr-layout" data-scout="">
+    return <div className="expedition-ui cr-layout" data-scout="">
         <CoastRunField key={level} player={player} avatar={avatar} run={{ stage: 'scout', expedition, name }}
             level={level} floor={floor} initial={initial} navigation={navigation} locked={false} here={false}
             inspect={inspect} observation={observation} exit={leave} onStair={changeFloor} openChoices={prepare} />
@@ -64,7 +64,7 @@ export default function CoastScout({ floors, name, expedition, player, avatar, l
                     onClick={() => navigation.current?.(step.tile)}>{step.label}</button>)}
                 {!!floor.doors.length && <button type="button" onClick={() => navigation.current?.(floor.doors[0]!)}>Walk outside</button>}
             </nav>
-            <button type="button" onClick={prepare}>Set out on an expedition</button>
+            <button type="button" className="cr-start" onClick={prepare}>Set out on an expedition</button>
             <div className="cr-return"><button type="button" onClick={leave}>Leave the grounds</button></div>
         </div>
     </div>;

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { charged, conduct, drumNames, openLine, stormRoute, stormTemple, stormTrials, type Circuits } from '../../../shared/storm-temple';
 import { playGameSfx } from '../lib/game-audio';
+import './trial-panels.css';
 import './storm-temple.css';
 
 export const lynxArt = '/underground/thunder-lynx-v1.webp';

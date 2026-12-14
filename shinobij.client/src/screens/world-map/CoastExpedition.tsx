@@ -7,6 +7,7 @@ import type { Character } from "../../types/character";
 import { fetchTowerState, type TowerSession } from "../../lib/towers-api";
 import { setScreenFightActive } from "../../lib/screen-guards";
 import { playerSlug } from "../../lib/utils";
+import { GameArtIcon } from "../../components/GameArtIcon";
 import { gameConfirm } from "../../components/GameAlert";
 import {
     actCoastExpParty, actCoastExpedition, fetchCoastExpParty, fetchCoastExpedition, fightCoastExpedition, settleCoastExpedition, startCoastExpedition,
@@ -241,22 +242,27 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
                 <h3>{STAGE[run.stage] ?? "The expedition"}</h3>
                 <p className="hint">{minutes} {minutes === 1 ? "minute" : "minutes"} left. Health {Math.round(you?.hpPct ?? 100)}%. Spoils {coins(run.spoils)}{run.trial ? ", to spend on the way." : `, worth ${bankWorth} if banked.`}</p>
             </>}
-        {run.members.length > 1 && <p className="hint">Party: {run.members.map((member) => `${member.displayName}${member.slug === run.leader ? " (leader)" : ""} ${Math.round(member.hpPct)}%`).join(", ")}.</p>}
+        {run.members.length > 1 && <ul className="cr-party" aria-label="Party health">
+            {run.members.map(member => <li key={member.slug}>
+                <span>{member.displayName}{member.slug === run.leader && <GameArtIcon kind="crown" size={18} title="Leader" />}</span>
+                <b>{Math.round(member.hpPct)}%</b>
+            </li>)}
+        </ul>}
         {!leader && <p className="hint">Only the leader decides where the party goes. {leaderName} is choosing.</p>}
         {run.boons.length > 0 && <p className="hint">Shrine Blessings · {run.boons.map((boon) => boon.name).join(", ")}.</p>}
-        {run.prep.length > 0 && <p className="hint">Used on this run: {run.prep.join(", ")}.</p>}
+        {run.prep.length > 0 && <p className="hint">Supplies used · {run.prep.join(", ")}.</p>}
         {KEPT.filter((good) => (character.coastGoods?.[good.id] ?? 0) > 0 && !run.prep.includes(good.name) && (good.stages as readonly string[]).includes(run.stage)).map((good) =>
             <button key={good.id} type="button" disabled={busy} onClick={() => void choose("prep", { good: good.id })}>Use {good.name} ({character.coastGoods?.[good.id]} left)</button>)}
 
         {run.freightOffer && character.coastPledge?.faction === "veil" && <section className="coast-room-duty">
             <h4>Contraband freight</h4>
-            <p>Load the Black Veil's freight for {coins(run.freightOffer.cost)} Tide Coins. Get it past the Watch at the first checkpoint and it pays you {coins(run.freightOffer.payout)}. Straight through, the Watch seizes it 1 time in {run.freightOffer.seizeOneIn}; round by the back road, you fight its outriders instead.</p>
+            <p>Load the Black Veil's freight for {coins(run.freightOffer.cost)} Tide Coins. Get it past the Watch at the first checkpoint and it pays you {coins(run.freightOffer.payout)}. Straight through, the Watch seizes it 1 time in {run.freightOffer.seizeOneIn}. Take the back road to fight its outriders instead.</p>
             <p className="hint">Needs your clan to fly the Black Veil banner over a Fortified Dojo.</p>
             <button type="button" disabled={busy} onClick={() => void choose("load-freight")}>Load the freight</button>
         </section>}
         {run.freight && <p className="hint">
             {run.freight.by} carries contraband freight.{" "}
-            {run.freight.result === "delivered" ? `It got through: ${coins(run.freight.paid ?? run.freight.payout)} Tide Coins paid.`
+            {run.freight.result === "delivered" ? `It got through · ${coins(run.freight.paid ?? run.freight.payout)} Tide Coins paid.`
                 : run.freight.result === "seized" ? "The Watch seized it. It pays nothing."
                 : run.freight.result === "lost" ? "The outriders took it. It pays nothing."
                 : run.freight.way === "detour" ? "It is on the back road."
@@ -308,18 +314,19 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
 
         {here && atCheckpoint && !freightWaiting && <section className="coast-record-part" tabIndex={-1}>
             {!run.trial && <p>Bank now for {bankWorth}, or go on.</p>}
-            {run.ahead && <p className="hint">Your seal shows what waits ahead: {run.ahead.map((foe) => (foe.count > 1 ? `${foe.count} × ${foe.name}` : foe.name) + (foe.extra ? " + reinforcement" : "")).join(", ")}.</p>}
+            {run.ahead && <p className="hint">Ahead · {run.ahead.map((foe) => (foe.count > 1 ? `${foe.count} × ${foe.name}` : foe.name) + (foe.extra ? " + reinforcement" : "")).join(", ")}.</p>}
             <div className="coast-work-actions">
                 {!run.trial && <button type="button" disabled={busy || !leader} onClick={() => void choose("bank")}>Bank and go home</button>}
                 <button type="button" disabled={busy || !leader} onClick={() => void choose("continue")}>Go on</button>
             </div>
-            <h4>{run.keeper}'s pack</h4>
+            <h4><GameArtIcon kind="supply" size={25} /> {run.keeper}’s pack</h4>
             {full && <p className="hint">Everyone is at full health.</p>}
-            <ul className="coast-record-list">
+            <ul className="coast-record-list cr-supplies">
                 {run.shop.map((item) => <li key={item.id}>
-                    <strong>{item.name}</strong> ({item.spoils} Spoils, {item.left} left): {item.detail}
+                    <strong>{item.name}</strong> <small>{item.spoils} Spoils · {item.left} left</small>
+                    <p>{item.detail}</p>
                     <div className="coast-record-actions">
-                        <button type="button" disabled={busy || !leader || item.left < 1 || run.spoils < item.spoils || (item.healPct > 0 && full)} onClick={() => void choose("shop", { item: item.id })}>
+                        <button type="button" title={item.name} disabled={busy || !leader || item.left < 1 || run.spoils < item.spoils || (item.healPct > 0 && full)} onClick={() => void choose("shop", { item: item.id })}>
                             {item.left < 1 ? "None left" : item.healPct > 0 && full ? "Full health" : run.spoils < item.spoils ? `${item.spoils - run.spoils} Spoils short` : "Buy"}</button>
                     </div>
                 </li>)}
@@ -332,12 +339,12 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
         {note && <p role="status">{note}</p>}
         <div className="cr-return">
             <button type="button" onClick={leave}>{floor ? "Return to gate" : "Back"}</button>
-            {leader && !run.fightId && <button type="button" disabled={busy} onClick={() => void turnBack()}>Abandon run</button>}
+            {leader && !run.fightId && <button type="button" className="expedition-exit" disabled={busy} onClick={() => void turnBack()}>Abandon run</button>}
             {floor && <p className="hint">Returning to the gate keeps this run open. The clock keeps ticking.</p>}
         </div>
     </div>;
     if (!floor || level === undefined) return body;
-    return <div className="cr-layout">
+    return <div className="expedition-ui cr-layout">
         <CoastRunField key={run.id + level} player={character} avatar={avatar} run={run} level={level} floor={floor}
             navigation={navigation} locked={busy} initial={current?.tile} target={target} exit={leave} here={here} openChoices={openChoices}
             inspect={station => {

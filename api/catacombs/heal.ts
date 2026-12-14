@@ -4,29 +4,41 @@ import { kickCatacombsPlayers } from '../_realtime/notify.js';
 import { CATACOMBS_RUN_ID } from '../../shared/catacombs.js';
 import { safeName } from '../_utils.js';
 import { catacombsCaller } from './_http.js';
-import { healCatacombsMember } from './_heal.js';
+import { healCatacombsMember, previewCatacombsHeal } from './_heal.js';
 import { catacombsRunHasMember, catacombsRunView, loadCatacombsRun } from './_run.js';
 import { loadLiveCatacombsRun } from './_settle.js';
 
 /**
- * A Healer heals between fights: `target` is a teammate in the same room, or
- * absent for themselves. The server reads the profession, the chakra and the
- * health from the saves (see _heal.ts); the body only names who.
+ * GET previews the current patient's choices. POST recalculates them under the
+ * member lock. Older clients that omit a percentage keep their full heal.
  */
 export default async function handler(req: ApiRequest, res: ApiResponse) {
     try {
-        const caller = await catacombsCaller(req, res, ['POST']);
+        const caller = await catacombsCaller(req, res, ['GET', 'POST']);
         if (!caller) return;
         const { slug, input } = caller;
-        if (!enforceRateLimit(req, res, 'catacombs-heal', 30, 60_000, slug)) return;
+        const preview = req.method === 'GET';
+        if (!enforceRateLimit(req, res, preview ? 'catacombs-heal-preview' : 'catacombs-heal', 30, 60_000, slug)) return;
         const runId = String(input.runId ?? '');
         if (!CATACOMBS_RUN_ID.test(runId)) return res.status(400).json({ error: 'Invalid Catacombs run.', errorCode: 'invalid-run' });
         const run = await loadLiveCatacombsRun(runId);
         if (!run || !catacombsRunHasMember(run, slug)) {
             return res.status(409).json({ error: 'That Catacombs run is over.', errorCode: 'run-ended' });
         }
-        const target = input.target ? safeName(String(input.target)) : slug;
-        const result = await healCatacombsMember(run, slug, target || slug);
+        const target = input.target == null ? slug : safeName(String(input.target));
+        if (!target) return res.status(400).json({ error: 'Choose a party member.', errorCode: 'no-target' });
+        if (preview) {
+            const offer = await previewCatacombsHeal(run, slug, target);
+            if (!offer.ok) return res.status(offer.status).json({ error: offer.error, errorCode: offer.code });
+            return res.status(200).json(offer);
+        }
+        const { percent = 100, expectedChakra, expectedHp, expectedMaxHp } = input;
+        const valid = (value: unknown): value is number | undefined =>
+            value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+        if ((percent !== 50 && percent !== 100) || !valid(expectedChakra) || !valid(expectedHp) || !valid(expectedMaxHp)) {
+            return res.status(400).json({ error: 'Choose half or full healing.', errorCode: 'invalid-heal' });
+        }
+        const result = await healCatacombsMember(run, slug, target, {}, { percent, expectedChakra, expectedHp, expectedMaxHp });
         if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code });
         const { ok: _ok, ...heal } = result;
         // The healed teammate's screen reads the run again and shows the new health.

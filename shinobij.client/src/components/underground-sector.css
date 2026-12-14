@@ -43,10 +43,7 @@
     --hg-floor-accent: #dcc18b; --hg-floor-accent-soft: #dcc18b26; --hg-floor-fog: #433a2780;
     --under-highlight: #dbd0ad;
 }
-.underground-world.underground-world--rift .hg-cave-header .act-label { color: var(--hg-floor-accent) !important; }
-.underground-world--rift .hg-cave-location { border-color: color-mix(in srgb, var(--hg-floor-accent) 40%, transparent); }
-.hg-rift-depth { display: block; margin-bottom: 5px; font: 9px/1.3 var(--font-body, system-ui); text-transform: uppercase; letter-spacing: .16em; color: #9c9cae; }
-.underground-world--rift .hg-cave-header h2 { font-weight: 500; color: #f2ece2 !important; }
+.underground-world--rift .hg-cave-header .expedition-kicker { color:var(--hg-floor-accent); }
 .underground-world--rift[data-hg-depths="1"] .underground-depths { display: none; }
 .hollow-gate-shrine.underground-world--rift { border-color: var(--sj-border-soft) !important; background: linear-gradient(145deg, #171514f5, #171514fa) !important; box-shadow: inset 0 1px 0 #ffffff08, 0 18px 60px #0005; }
 /* The shared `.card` 3px backdrop blur is re-read and re-blurred on every frame
@@ -58,10 +55,7 @@
    rift or not, carries --cave. Three classes outrank `.center-game > .card` in
    any stylesheet order. */
 .card.hollow-gate-shrine.underground-world--cave { backdrop-filter: none !important; }
-.underground-world--rift .hg-viewport { border-color: #614e33; box-shadow: none; background: #000; }
-.underground-world--rift .hg-viewport::after { content: ''; position: absolute; inset: 0; z-index: 2; background: transparent; pointer-events: none; }
-.underground-world--rift .hg-cave-location { background: #0c101be8; box-shadow: none; padding: 7px 10px; }
-.underground-world--rift .hg-controls { gap: 12px !important; }
+.underground-world--rift .hg-cave-location { background:#0c101be8; padding:7px 10px; }
 .rift-breach-spill { opacity: .7; }
 .rift-energy-overlay { position: absolute; z-index: 0; pointer-events: none; contain: layout paint; isolation: isolate; will-change: transform; overflow: hidden; }
 .rift-energy-ribbon { position: absolute; top: 16%; width: 22%; height: 50%; opacity: .35; will-change: transform, opacity; animation: rift-energy-rise 6s ease-in-out infinite; }
@@ -79,19 +73,6 @@
 }
 @keyframes rift-energy-rise { 0% { transform: translate3d(0, 5px, 0); opacity: .05; } 50% { opacity: .45; } 100% { transform: translate3d(0, var(--rift-wisp-rise), 0); opacity: 0; } }
 @keyframes rift-mote-rise { 0% { opacity: 0; transform: translate3d(0, 5px, 0); } 25% { opacity: .65; } 100% { opacity: 0; transform: translate3d(0, var(--rift-mote-rise), 0); } }
-@media (max-width: 620px) {
-    .underground-world--rift .hg-cave-header h2 { font-size: 21px; }
-    .hg-rift-depth { display: inline; margin-right: 8px; font-size: 8px; letter-spacing: .06em; }
-    .underground-world.underground-world--rift .hg-cave-vitals { display: grid !important; grid-template-columns: minmax(88px, 1fr) auto; gap: 12px !important; }
-    .underground-world.underground-world--rift .hg-cave-threat { width: auto; min-width: 0 !important; }
-    .underground-world--rift .hg-resource-belt { display: grid; grid-template-columns: repeat(3, max-content); gap: 6px 8px; min-width: 0; }
-    .underground-world--rift .hg-resource-risk { grid-column: 1 / -1; margin-left: 0; font-size: 11px; }
-    .underground-world--rift .hg-resource { min-width: 0; grid-template-columns: 16px auto; gap: 0 3px; }
-    .underground-world--rift .hg-resource img { width: 16px; height: 20px; }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-    .hg-rift-depth { display: inline; margin-right: 8px; }
-}
 @media (prefers-reduced-motion: reduce) {
     .rift-energy-ribbon, .rift-energy-mote { animation: none; }
     .rift-energy-mote { opacity: .35; }
@@ -101,26 +82,21 @@
 .underground-world--cave .hg-viewport { background: #000; box-shadow: none; border-radius: 0; border-color: #614e33; }
 .underground-built-in { filter: none; }
 .underground-world .hg-board { will-change: auto; }
-.underground-world .hg-cave-header { padding: 8px 0 12px; border-bottom: 1px solid #a5b8b52e; }
-.underground-world .hg-cave-header h2, .underground-world .stronghold-header h2 { font-family: var(--font-display); letter-spacing: .025em; }
-.underground-world .hg-cave-header .act-label { color: #d0b17b !important; font-size: 10px; font-weight: 600; letter-spacing: .18em !important; }
-.hg-resource-belt { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-.hg-cave-hp { --hg-hp-color: #dfbc78; margin-bottom: 8px; color: var(--hg-hp-color); font-size: 12px; }
-.hg-cave-hp[data-low-hp] { --hg-hp-color: #d06549; }
-.hg-cave-hp > div:first-child { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
-.hg-cave-hp__track { height: 6px; margin-top: 3px; overflow: hidden; border-radius: 0; background: #453a2e; }
-.hg-cave-hp__track span { display: block; height: 100%; background: var(--hg-hp-color); }
+.hg-cave-header .expedition-heading { flex-basis:230px; }
+.hg-cave-vitals { flex:1 1 425px; display:grid; grid-template-columns:minmax(178px,1fr) auto; gap:4px 18px; align-items:center; max-width:540px; }
+.hg-cave-threat { display:grid; gap:7px; }
+.hg-resource-belt { display:grid; grid-template-columns:repeat(3,auto); align-items:center; gap:5px 12px; }
+.expedition-meter small { color:#ffa689; font-weight:700; font-size:11px; line-height:1.1; }
 .hg-spent-trap { position: absolute; right: 2px; bottom: 1px; z-index: 4; padding: 0 3px; border-radius: 3px; background: #0b1428ed; color: #9dd9bc; font-size: 14px; font-weight: 700; pointer-events: none; }
-.hg-resource { display: grid; grid-template-columns: 22px auto; align-items: center; gap: 0 5px; min-width: 56px; }
-.hg-resource img { grid-row: span 2; }
-.hg-resource b { color: #e7eeeb; font-size: 12px; }
-.hg-resource small { color: #a4b4b5; font-size: 9px; letter-spacing: .06em; }
-.hg-resource-risk { margin-left: 12px; color: #df9782; }
+.hg-resource { display:grid; grid-template-columns:22px auto; align-items:center; gap:0 4px; font-size:13px; line-height:1.22; }
+.hg-resource img { grid-row:span 2; }
+.hg-resource b { color:var(--exp-paper); }
+.hg-resource small { color:var(--exp-dim); }
+.hg-resource-risk { grid-column:1 / -1; font-size:12px; color:#ffac94; }
 .stronghold-shell.underground-world .stronghold-tile.is-floor, .stronghold-shell.underground-world .stronghold-tile.is-wall, .underground-world .hg-cell { background-color: transparent; background-image: none; box-shadow: none; z-index: 1; }
 .underground-world .stronghold-tile.is-wall { cursor: default; }
 .stronghold-shell .stronghold-intel-toggle { position: absolute; top: 12px; right: 12px; z-index: 5; }
 .stronghold-shell .stronghold-players-toggle { display: flex; align-items: center; gap: 8px; }
-.stronghold-dialog .stronghold-sidebar { display: flex; width: 100%; overflow: visible; }
 .underground-world .hg-layout { grid-template-columns: minmax(0, 1fr); }
 .underground-world .hg-cell.hg-dark { background: transparent; }
 /* Painted decals (shinobij.client/art-source/hollow-gate-cavern-chambers.json): a weakened wall
@@ -178,30 +154,34 @@
 .underground-world .hg-dest::after { animation: none; }
 .underground-world .hg-clickable:focus-visible { outline: none; }
 .underground-world .hg-clickable:focus-visible::after, .underground-world .hg-dest::after { content: ''; position: absolute; inset: auto; left: 50%; top: 50%; width: 34px; height: 34px; border: 2px solid #c5ddcb; border-radius: 50%; background: #b0dcca12; transform: translate(-50%, -50%); box-shadow: 0 0 0 5px #c1ddc310; pointer-events: none; }
-.underground-depths { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
-.underground-depths li { flex: 1; min-width: 90px; padding: 8px 10px; border: 0; border-bottom: 2px solid #44392b; border-radius: 0; color: #cfc9c0; background: transparent; font-size: 11px; }
-.underground-depths li[aria-current="step"] { color: #efd194; border-color: #a8402f; background: transparent; border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 16px; }
-.underground-depths small { display: block; margin-bottom: 3px; font-size: 9px; text-transform: uppercase; letter-spacing: .1em; }
-.underground-depths__number { display: none; }
+.underground-depths { list-style:none; display:flex; gap:4px; margin:0 0 8px; padding:0; background:#111416; }
+.underground-depths li { flex:1; color:#bfb6ac; text-align:center; padding:4px 0; font-size:12px; border-bottom:2px solid #544c42; }
+.underground-depths [aria-current] { color:var(--exp-paper); border-color:var(--exp-accent); background:linear-gradient(transparent,#699b9b47); font-weight:700; }
+.underground-depths [data-depth-state=traversed] { color:#a8cfc6; border-color:#a8cfc670; }
 .underground-field-note { color: #d3dfdf; font-size: 12px; line-height: 1.5; }
 .underground-world .hg-viewport { min-height: 320px; }
 .hg-cave-location { position: absolute; z-index: 5; top: 12px; left: 12px; display: grid; gap: 3px; pointer-events: none; padding: 8px 12px; }
 .hg-cave-location b { color: #f4efe4; font-size: 12px; }
 .hg-cave-location span { color: #cfc9c0; font-size: 10px; }
 .hg-cave-waypoint { position: absolute; bottom: -8px; z-index: 4; padding: 2px 5px; border: 1px solid #ced9dd55; border-radius: 3px; color: #ecf3f1; background: #0b1428eb; font-size: 9px; white-space: nowrap; pointer-events: none; }
-.hg-floor-notes { margin: 0 0 12px; }
-.hg-floor-notes summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #94a3b830; border-radius: 6px; background: #0c142280; font-size: 12px; color: #cbd4dc; }
-.underground-world .hg-floor-notes summary { border: 0; padding-left: 0; background: transparent; color: #cfc9c0; min-height: 32px; font-size: 11px; }
-.hg-floor-notes summary::before { content: '+'; color: #ddad60; font-size: 18px; }
-.hg-floor-notes[open] summary::before { content: '−'; }
-.hg-floor-notes .hg-floor-identity { margin-top: 8px; }
-.hg-run-tools { margin-top: 12px; }
-.hg-run-tools > summary, .hg-sidepanel > summary { padding: 10px; min-height: 44px; cursor: pointer; color: #ebcb8b; background: #211e1b; border: 1px solid #594830; border-radius: 0; font-size: 12px; }
-.hg-expedition-journal { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.hg-sidepanel > summary {
+    display:flex; align-items:center; gap:6px; padding:9px 12px; min-height:44px; cursor:pointer;
+    color:var(--exp-paper); background:#181719f5; border:1px solid var(--exp-edge); border-radius:3px; font-size:14px;
+}
+.hg-sidepanel > summary::after { content:'+'; margin-left:auto; font-size:18px; }
+.hg-sidepanel[open] > summary::after { content:'−'; }
+.hg-expedition-journal { display:grid; gap:8px; margin-top:8px; color:var(--exp-dim); font-size:14px; }
+.hg-expedition-journal > div,.hg-run-tools [role=log] { padding:12px; background:#141516eb; border-left:2px solid var(--exp-edge); }
+.hg-expedition-journal h4,.hg-run-tools h4 { margin:0 0 8px; color:var(--exp-script); font:400 17px/1.2 Marcellus,serif; }
+.hg-run-tools [role=log] { margin-top:12px; max-height:160px; overflow:auto; font-size:14px; }
+.hg-objectives > div { margin-top:5px; }
+.hg-objectives > div::before { display:inline-block; content:''; margin:0 9px 2px 2px; width:7px; height:7px; rotate:45deg; border:1px solid currentColor; }
+.hg-objectives [data-done=true] { color:#9adbc3; }
+.hg-objectives [data-done=true]::before { background:currentColor; }
 .underground-world .hg-sidepanel { display: block !important; }
 .underground-world .hg-controls {
-    position: static; margin-top: 12px; display: flex; justify-content: center;
-    gap: 16px; align-items: center; flex-wrap: wrap;
+    position:static; display:flex; justify-content:space-between; margin-top:6px; gap:12px; flex-wrap:wrap;
+    padding:8px 12px; align-items:center; background:var(--exp-panel); font-size:13px; color:var(--exp-dim);
 }
 .underground-world .hg-dpad { display: flex; gap: 4px; flex: none; }
 .underground-world :is(.hg-dpad, .stronghold-dpad) button {
@@ -222,30 +202,18 @@
 @media (max-width: 900px) {
     .underground-world .hg-controls { justify-content: space-between !important; }
     .underground-world .hg-controls > div:first-child { flex-basis: 100%; }
-    .hg-cave-header .act-label { margin: 0 0 4px; font-size: 10px; }
-    .hg-cave-header h2 { font-size: 20px; }
-    .hg-cave-vitals { width: 100%; justify-content: space-between; }
-    .hg-cave-threat { min-width: 0 !important; width: 50%; }
-    .hg-cave-vitals > div:last-child { font-size: 11px !important; }
+    .hg-cave-vitals { max-width:none; }
+    .hg-cave-header .expedition-heading h2 { font-size:21px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-    .hg-cave-header h2 { font-size: 18px; }
-    .hg-cave-vitals { width: auto; }
-    .hg-cave-threat { width: 160px; }
-    .underground-world .hg-viewport { min-height: 220px; }
-    .hg-floor-notes { margin-bottom: 6px; }
-    .hg-floor-notes summary { min-height: 32px; padding: 4px 8px; }
-    .underground-depths { margin-bottom: 6px; }
+    .underground-world .hg-viewport { min-height:220px; }
 }
 @media (max-width: 620px) {
-    .hg-resource-belt { gap: 8px; }
-    .hg-resource { min-width: 48px; }
-    .underground-depths { gap: 4px; }
-    .underground-depths li { position: relative; min-width: 0; padding: 4px; font-size: 11px; text-align: center; }
-    .underground-depths__number { display: block; }
-    .underground-depths li[data-depth-state="traversed"] { border-color: #a8cfc670; color: #a8cfc6; }
-    .hg-floor-notes__epithet { display: none; }
-    .underground-world .hg-floor-notes summary { min-height: 44px; }
+    .hg-stage .hg-cave-vitals { grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; }
+    .hg-resource-belt { gap:6px; }
+    .hg-resource { grid-template-columns:18px auto; gap:0 3px; }
+    .hg-resource img { width:18px !important; height:18px !important; }
+    .hg-floor-notes__epithet { display:none; }
     .underground-world .hg-viewport { min-height: 280px; height: min(58dvh, var(--hg-bh, 58dvh)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -260,7 +228,7 @@
     .underground-world .stronghold-footer { gap: 8px; }
     .underground-world .stronghold-dpad { display: flex; gap: 4px; }
     .underground-world .stronghold-dpad button { width: 48px; height: 48px; flex: none; }
-    .stronghold-shell .stronghold-players-toggle { padding: 6px; gap: 4px; font-size: 10px; }
+    .stronghold-shell .stronghold-players-toggle { padding:5px; gap:3px; font-size:12px; }
     .underground-world .stronghold-war-banner { padding: 6px 8px; gap: 4px 8px; font-size: 11px; }
     .underground-world .stronghold-war-banner:not(.siege-banner) small { display: none; }
     .underground-world .stronghold-war-banner button { padding: 6px 8px; font-size: 11px; }
@@ -283,35 +251,22 @@
     .hollow-gate-shrine .hg-stage .hg-viewport { height: 100%; min-height: var(--hg-room-min); }
     .hollow-gate-shrine .hg-stage .hg-controls { grid-row: 5; margin-top: 6px; }
     .hollow-gate-shrine .hg-stage .hg-sidepanel[open] { margin-top: 6px; }
-    .hollow-gate-shrine .hg-floor-notes { margin-top: 6px; }
     .underground-world .hg-sidepanel:not([open]) { position: absolute; right: 8px; bottom: 8px; z-index: 8; max-width: calc(100% - 16px); }
-    .underground-world .hg-sidepanel:not([open]) > summary { min-height: 44px; padding: 8px; font-size: 11px; }
-    .hg-resource-risk { flex-basis: 100%; margin-left: 0; font-size: 11px; }
+    .underground-world .hg-sidepanel:not([open]) > summary { padding:6px 9px; font-size:12px; }
 }
 @media (max-width: 620px) and (max-height: 700px) {
     .underground-world .stronghold-location span { display: none; }
-    .stronghold-shell .stronghold-eyebrow { display: none; }
     .stronghold-shell .stronghold-header h2 { font-size: 17px; }
-    .hollow-gate-shrine.underground-world { padding: 10px !important; }
-    .underground-world .hg-cave-header { gap: 6px !important; padding: 2px 0 6px; margin-bottom: 6px !important; }
-    .underground-world .hg-cave-header h2 { font-size: 18px; }
-    /* Give the full warning its own line even with six-figure currency counters. */
-    .hollow-gate-shrine.underground-world .hg-stage .hg-cave-vitals {
-        display: grid !important;
-        grid-template-columns: minmax(104px, 2fr) minmax(0, 3fr);
-        gap: 3px 8px !important;
-    }
-    .hg-stage .hg-cave-threat { display: contents; }
-    .hg-stage .hg-cave-threat > div { grid-column: 1 / -1; }
-    .hg-stage .hg-cave-threat .hg-cave-hp { grid-column: 1; margin: 0; }
-    .hg-stage .hg-resource-belt { grid-area: 1 / 2; justify-content: space-between; }
-    .hg-resource-belt { flex-wrap: wrap; gap: 6px; }
-    .hg-resource { min-width: 0; grid-template-columns: 16px auto; gap: 2px; }
-    .hg-resource small { display: none; }
-    .hg-resource img { width: 16px; height: 20px; }
-    .underground-depths { margin-bottom: 6px; }
-    .hg-floor-notes { margin-bottom: 6px; }
-    .underground-world .hg-floor-notes summary { font-size: 11px; }
+    .hg-stage .hg-cave-header { gap:5px; padding:6px; }
+    .hg-stage .hg-cave-header .expedition-heading h2 { font-size:18px; padding:0; margin:0; }
+    .hg-stage .expedition-meter { font-size:12px; }
+    .hg-stage .hg-cave-vitals { grid-template-columns:minmax(101px,1fr) repeat(3,auto); gap:5px; }
+    .hg-stage .hg-cave-threat,.hg-stage .hg-resource-belt { display:contents; }
+    .hg-stage .expedition-meter[data-meter=threat] { grid-column:1 / -1; grid-row:2; }
+    .hg-stage .hg-resource small { display:none; }
+    .hg-stage .hg-resource { grid-template-columns:15px auto; font-size:12px; gap:2px; }
+    .hg-stage .hg-resource-risk { font-size:11px; }
+    .underground-depths { margin-bottom:5px; }
     .hg-stage .underground-depths li { height: 4px; padding: 0; }
     .hg-stage .underground-depths li[aria-current="step"] { border: 0; border-image: none; background: var(--hg-floor-accent, #ebcb8b); }
     .hg-stage .underground-depths__number { display: none; }
@@ -320,7 +275,8 @@
     .underground-world .hg-controls > .danger-button { max-width: 90px; font-size: 11px; padding-inline: 3px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-    .hollow-gate-shrine.underground-world { padding: 8px !important; }
+    .hg-stage .hg-resource-belt { display:grid; }
+    .hg-stage .expedition-meter[data-meter=threat] { grid-row:auto; }
     .underground-depths { display: none; }
     /* Use the side space in landscape so the player can see past the next
        row of tiles. Keep the exit at the opposite end of the movement bar. */
@@ -331,19 +287,17 @@
         min-height: calc(100dvh - 22px);
         column-gap: 8px;
     }
-    .hg-stage .hg-cave-header { grid-area: 1 / 1; padding: 0 0 4px; gap: 5px !important; margin-bottom: 4px !important; }
-    .hg-stage .hg-cave-header h2 { font-size: 16px; }
-    .hollow-gate-shrine.underground-world .hg-stage .hg-cave-vitals { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 6px !important; width: 100%; }
-    .hollow-gate-shrine .hg-stage .hg-cave-threat { display: block; width: 100%; min-width: 0 !important; }
-    .hg-stage .hg-cave-hp { margin-bottom: 3px; }
-    .hg-stage .hg-resource-belt { grid-area: auto; gap: 4px 8px; }
-    .hg-stage .hg-resource { min-width: 0; grid-template-columns: 18px auto; gap: 3px; }
-    .hg-stage .hg-resource small { display: none; }
-    .hg-stage .hg-resource-risk { margin-left: 0; }
+    .hg-stage .hg-cave-header { grid-area:1 / 1; gap:4px; padding:3px 6px 6px; margin-bottom:4px; }
+    .hg-stage .hg-cave-header .expedition-heading h2 { font-size:16px; padding:0; margin:0; }
+    .hg-stage .expedition-kicker { font-size:10px; letter-spacing:.05em; }
+    .hg-stage .expedition-emblem { display:none; }
+    .hg-stage .hg-cave-vitals { grid-template-columns:1fr; width:100%; }
+    .hg-stage .hg-cave-threat { gap:4px; }
+    .hg-stage .hg-resource small { display:none; }
+    .hg-stage .hg-resource-risk { font-size:11px; }
     .hg-stage .hg-watch { grid-area: 2 / 1; align-self: start; }
     .hg-stage .hg-layout { grid-area: 1 / 2 / 3; }
     .hollow-gate-shrine .hg-stage .hg-controls { grid-area: 3 / 1 / 4 / -1; justify-content: space-between !important; margin-top: 4px; }
-    .underground-world .hg-floor-notes summary { min-height: 44px; padding: 2px 0; }
 }
 
 /* Every route positions figures from the board's origin. Normal grid flow
@@ -404,8 +358,23 @@
 .hg-avatar-label { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 140px; background: #08111bed; border: 1px solid #7b959f5c; border-radius: 5px; padding: 4px 7px; font: 10px/1.3 system-ui; text-align: center; color: var(--npc-color); pointer-events: none; }
 .hg-avatar-label b, .hg-avatar-label small { display: block; }.hg-avatar-label small { color: #b6c3cd; font-size: 9px; margin-top: 2px; }
 .hg-avatar.hg-wanderer:focus-visible { outline: 2px solid #d9d8ff; outline-offset: 4px; border-radius: 50%; }
-.hg-event-dialog { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); margin: 16px auto; overflow-y: auto; background: #211e1b; border: 2px solid #a855f780; border-radius: 0; padding: 24px; color: #f4efe4; }
-.hg-event-dialog::backdrop { background: #000b; }
+.hg-event-dialog {
+    box-sizing:border-box; margin:auto; width:min(520px,100vw - 24px); max-height:calc(100dvh - 32px);
+    padding:clamp(14px,3vw,24px); overflow-y:auto; overscroll-behavior:contain;
+    background:var(--exp-panel),#161617; color:var(--exp-paper); border:1px solid #97784f; border-radius:4px;
+    box-shadow:inset 0 0 0 4px #121415, inset 0 0 0 5px #a98c6559;
+}
+.hg-event-dialog::backdrop { background:#040607d9; }
+.hg-event-dialog > :is(h2,h3) { font:400 25px/1.18 Marcellus,serif; color:var(--exp-paper); margin:0 0 12px; }
+.hg-event-dialog > .expedition-actions { margin-top:16px; }
+.hg-event-art { width:100%; height:180px; object-fit:contain; margin-bottom:12px; }
+.hg-event-dialog.hg-story { width:min(640px,100vw - 24px); }
+.hg-story .hg-event-art { height:auto; max-height:min(240px,33dvh); }
+.hg-story-lines p { margin:0 0 8px; line-height:1.55; }
+.hg-story small { margin-right:auto; color:var(--exp-script); }
+.hg-withdraw { padding-top:12px; border-top:1px solid var(--exp-edge); }
+.hg-secrets { display:flex; gap:6px; flex-wrap:wrap; font-size:14px; }
+.hg-secrets > div { flex:1 1 112px; border-left:2px solid #9a7da1; padding:8px; background:#332837ab; }
 .hg-event-error { border: 1px solid #fb718566; border-radius: 0; padding: 10px; color: #f3ae99; background: #331c17; font-size: 13px; }
 .hg-event-pending { color: #c4dbd3; font-size: 13px; }
 .hg-event-dialog.hg-boss-dialog { width: min(1050px, calc(100vw - 28px)); max-height: calc(100dvh - 36px); margin: auto; padding: 0; border: 0; background: var(--sj-void); border-radius: 16px; }

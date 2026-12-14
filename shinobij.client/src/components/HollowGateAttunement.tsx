@@ -12,6 +12,8 @@ import { requireServerSettlement } from "../lib/server-settlement-gate";
 import { gameConfirm } from "./GameAlert";
 import { Modal } from "./ui/Modal";
 import { GameArtIcon } from "./GameArtIcon";
+import "./underground/expedition-ui.css";
+import "./shrine.css";
 
 type Props = { character: Character; onClose: () => void; onVersionedCharacter: VersionedCharacterCommit };
 
@@ -24,7 +26,7 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
 
     async function buy(id: string) {
         if (!requireServerSettlement("hollowGateAttunement")) return;
-        if (attuneBusy) return;
+        if (attuneBusy || forgeBusyRef.current) return;
         setAttuneBusy(true);
         setStatus(null);
         try {
@@ -42,7 +44,7 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
 
     async function forge() {
         if (!requireServerSettlement("hollowGateKeyForge")) return;
-        if (forgeBusyRef.current) return;
+        if (forgeBusyRef.current || attuneBusy) return;
         if (shards < KEY_FORGE_COST) {
             setStatus({ text: `You need ${KEY_FORGE_COST} Hollow Shards to forge a key.`, ok: false });
             return;
@@ -94,61 +96,38 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
 
     return (
         <Modal open onClose={close} title="Shrine Attunement" size="md" disableBackdropClose={forgeBusy || attuneBusy}>
-            <div style={{ color: "var(--sj-gold-bright)" }}>
-                <p style={{ display: "flex", alignItems: "center", gap: 5, margin: "0 0 6px", color: "var(--sj-gold-bright)", fontSize: 14 }}><GameArtIcon kind="fateShard" size={18} /> Hollow Shards: <strong style={{ color: "var(--sj-gold-bright)" }}>{shards}</strong> · spend on permanent shrine blessings</p>
-                {status && <p role="status" aria-live="polite" style={{ color: status.ok ? "var(--green-300)" : "var(--red-300)", fontSize: 13, margin: "0 0 6px" }}>{status.text}</p>}
-                {ATTUNEMENT_NODES.map((n) => {
-                    const rank = attunementRank(character, n.id);
-                    const cost = attunementNextCost(character, n.id);
-                    const maxed = rank >= n.maxRank;
-                    const canBuy = !n.comingSoon && cost != null && shards >= cost;
-                    const actionLabel = n.comingSoon
-                        ? "Coming soon"
-                        : maxed
-                            ? "Maxed"
-                            : cost != null && shards < cost
-                                ? `Need ${cost} Shards`
-                                : `Attune · ${cost} Shards`;
-                    return (
-                        <div key={n.id} style={{ border: "1px solid var(--sj-border-soft)", borderRadius: 8, padding: "8px 10px", marginBottom: 8, opacity: n.comingSoon ? 0.55 : 1, background: "var(--sj-surface-low)" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                                <strong style={{ color: "var(--sj-gold-bright)", fontSize: 14 }}>
-                                    {n.label} <span style={{ fontSize: 12, color: "var(--sj-gold-bright)" }}>{rank}/{n.maxRank}</span>
-                                </strong>
-                                <button
-                                    type="button"
-                                    disabled={!canBuy || attuneBusy}
-                                    onClick={() => { void buy(n.id); }}
-                                    style={{
-                                        padding: "4px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "nowrap", cursor: canBuy ? "pointer" : "default",
-                                        background: canBuy ? "var(--sj-surface-high)" : "var(--sj-surface)",
-                                        border: `1px solid ${canBuy ? "var(--sj-gold-bright)" : "var(--sj-border-soft)"}`,
-                                        color: canBuy ? "var(--sj-gold-bright)" : "var(--sj-text-secondary)",
-                                    }}
-                                >
-                                    {actionLabel}
-                                </button>
+            <div className="expedition-ui shrine-blessings">
+                <div className="shrine-purse">
+                    <GameArtIcon kind="hollowShard" size={34} />
+                    <div><strong>{shards.toLocaleString()} Hollow Shards</strong> <small>Spend on permanent shrine blessings</small></div>
+                </div>
+                {status && <p role="status" data-error={!status.ok || undefined}>{status.text}</p>}
+                <div className="expedition-menu">
+                    {ATTUNEMENT_NODES.map((n) => {
+                        const rank = attunementRank(character, n.id);
+                        const cost = attunementNextCost(character, n.id);
+                        const maxed = rank >= n.maxRank;
+                        const canBuy = !n.comingSoon && !maxed && cost != null && shards >= cost;
+                        const actionLabel = n.comingSoon ? "Coming soon" : maxed ? "Maxed"
+                            : (canBuy ? "Attune · " : "Need ") + cost + " Shards";
+                        return <section key={n.id} className="shrine-blessing">
+                            <div>
+                                <strong>{n.label} <span>{rank}/{n.maxRank}</span></strong>
+                                <small>{n.desc}</small>
                             </div>
-                            <div style={{ fontSize: 12, color: "var(--sj-gold-bright)", marginTop: 3 }}>{n.desc}</div>
-                        </div>
-                    );
-                })}
-                {keyForgeUnlocked(character) && (
-                    <button
-                        type="button"
-                        onClick={() => { void forge(); }}
-                        disabled={forgeBusy || shards < KEY_FORGE_COST}
-                        style={{
-                            marginTop: 4, width: "100%", padding: 9, borderRadius: 8, fontWeight: 600,
-                            cursor: shards >= KEY_FORGE_COST ? "pointer" : "default",
-                            background: shards >= KEY_FORGE_COST ? "var(--sj-surface-high)" : "var(--sj-surface)",
-                            border: `1px solid ${shards >= KEY_FORGE_COST ? "var(--sj-gold-bright)" : "var(--sj-border-soft)"}`,
-                            color: shards >= KEY_FORGE_COST ? "var(--sj-gold-bright)" : "var(--sj-text-secondary)",
-                        }}
-                    >
-                        {forgeBusy ? "Forging key…" : <><GameArtIcon kind="key" size={18} /> Forge 1 Hollow Gate Key · {KEY_FORGE_COST} Shards</>}
-                    </button>
-                )}
+                            <button type="button" aria-label={actionLabel + " · " + n.label}
+                                disabled={!canBuy || attuneBusy || forgeBusy} onClick={() => { void buy(n.id); }}>
+                                {actionLabel}
+                            </button>
+                        </section>;
+                    })}
+                    {keyForgeUnlocked(character) && (
+                        <button type="button" onClick={() => { void forge(); }}
+                            disabled={attuneBusy || forgeBusy || shards < KEY_FORGE_COST}>
+                            {forgeBusy ? "Forging key…" : <><GameArtIcon kind="key" size={22} /> Forge 1 Hollow Gate Key · {KEY_FORGE_COST} Shards</>}
+                        </button>
+                    )}
+                </div>
             </div>
         </Modal>
     );

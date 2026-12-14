@@ -7,6 +7,7 @@ import { MasonRecord } from './MasonVault';
 import { LynxRecord } from './StormTemple';
 import { expeditionSeals } from '../../../shared/expedition-seals';
 import { equippedEmblem, wearEmblem } from '../lib/trail-invite';
+import { GameArtIcon } from './GameArtIcon';
 import './underground-journal.css';
 
 type History = Pick<Character, 'name' | 'hollowGateWardenKills' | 'hollowGateDeepestFloor' | 'redeemedDungeonRuns' | 'hollowGateDepthMilestones'>;
@@ -33,8 +34,8 @@ export function UndergroundJournal({ character }: { character: History }) {
     const current = seals[selected];
     const title = current && current.count >= current.target ? current.name : '';
     const earned = seals.filter(s => s.count >= s.target).length;
-    return <details className="underground-journal" onToggle={e => { if (e.currentTarget.open) void loadDiscoveries(); }}>
-        <summary>Expedition journal · {earned}/{seals.length} seals{title && ' · ' + title}</summary>
+    return <details className="underground-journal expedition-drawer" onToggle={e => { if (e.currentTarget.open) void loadDiscoveries(); }}>
+        <summary><GameArtIcon kind="scroll" size={25} />Expedition journal · {earned}/{seals.length} seals{title && ' · ' + title}</summary>
         <p>Deepest floor · {depth || 'Unrecorded'} &nbsp; Wardens defeated · {wardens}</p>
         {milestones.size > 0 && <p>Depth milestones · {[...milestones].sort((a,b) => a - b).join(' · ')}</p>}
         <p>Equip a seal to show your title to the party. Your choice is saved on this device.</p>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { forgePhases, furnaceBoard, furnaceHeat, rotateStone } from '../../../shared/fox-furnace';
 import { playGameSfx } from '../lib/game-audio';
+import './trial-panels.css';
 import './furnace-circuit.css';
 
 const ports = ['north', 'east', 'south', 'west'];

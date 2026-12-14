@@ -178,6 +178,12 @@ The final report opens the Anbu window for the attacking village for 12 hours or
 
 ### Catacombs
 
+Open **The Catacombs** at the Hollow Gate to form a clan party, return to a run or spend Hollow Shards. A run already in progress shows its remaining time at the gate. The run header shows your floor, health and, for a Healer, remaining healing chakra.
+
+Between fights, choose **Heal**, then select yourself or a wounded teammate in the same room or on a touching tile. **Heal 50% of max HP** adds half the target’s maximum health, rounded up. **Heal to 100% HP** fills the wound. Each option shows the exact HP and cost. If both choices would restore the same amount, only one appears. **Use remaining chakra** offers a partial heal when the reserve cannot cover a full recovery.
+
+The Healer spends one chakra per five HP restored, rounded up once per treatment. A teammate at 1,000 of 12,003 HP can recover 6,002 HP for 1,201 chakra or 11,003 HP for 2,201 chakra. Closing the panel costs nothing. If the choice goes stale, check the new price before trying again. The reserve lasts for the run. A Shrine Keeper still heals for free, and combat uses its own chakra.
+
 Up and down stairs are numbered separately in tile order. Taking a staircase back returns to its corresponding number. Use Signal party for help, danger and regroup requests. The server supplies the sender’s actual position. The receiving player sees a bearing for 12 seconds.
 
 Look for two stairs labeled **Inscription** on explored ground. On floor one these are down stairs. On lower floors they are up stairs. Stand on the marked tile without changing floors. An accepted visit by any party member reveals the clue. Open **Stair inscriptions** and arrange the Heron, Bell, Cedar and Rain tablets. Undo or reset a wrong sequence. Each explorer keeps a separate solution and chosen boss per floor while the run is open.
@@ -214,6 +220,7 @@ Use the same character as in the Catacombs. Walk with the arrow keys or WASD, ta
 
 ## Operations and verification
 
+- Run `node --import tsx --test shared/catacombs-professions.test.ts api/catacombs/heal.integration.test.ts` from the root for rounding, overlapping treatments, stale prices and failed writes. The HP change and chakra debit commit together. The older request without a percentage still selects the maximum affordable heal.
 - From `shinobij.client`, run `npm run test:e2e -- -c playwright.coast-runs.config.ts` for all nine Coast runs, free exploration and the briefing. Use `/e2e/fixtures/coast-run.html?run=relay-ford&stage=champion` on the local development server for the Ford. Add `&starter=two` for the second starter. Use `?run=relay-ford&scout` for a free walk through all three floors. The fixture intercepts the Coast requests and stops before combat.
 - After a production build, run `npm run test:e2e:live -- coast-gates-express.spec.ts` in the client for the nine entrances. Each check scouts all three floors, compares their titles with the gate briefing, then starts a run and verifies the daily allowance. Desktop and phone alternate the two starters.
 - Run `npm run test:e2e:live -- coast-field-express.spec.ts coast-expedition-express.spec.ts coast-trials-express.spec.ts` in the client for the local server journeys. Check that a party’s members reach the same battle, the gate dialog yields the viewport during combat, both players keep their appearances, and leaving and resuming spends no second entry.

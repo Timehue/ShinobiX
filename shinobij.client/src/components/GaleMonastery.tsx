@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { atSummit, bridgeDirection, climb, compass, galeTrials, gustAt, monastery, mountainRoute } from '../../../shared/gale-monastery';
 import { playGameSfx } from '../lib/game-audio';
+import './trial-panels.css';
 import './gale-monastery.css';
 
 export const abbotArt = '/underground/gale-abbot-v1.webp';

@@ -1,17 +1,17 @@
-.seal-relay { width:100%; box-sizing:border-box; background:#171514; color:#eadfca; font:15px/1.4 'Source Sans 3',sans-serif; border-block:1px solid #5a4931; padding:0 12px; margin:6px auto; text-align:left; }
-.seal-relay summary { cursor:pointer; padding:12px 0; color:#e3c28c; font:16px/1.3 Marcellus,serif; }
 .seal-relay p { margin:4px 0 10px; }
-.seal-relay strong { color:#ebc77d; user-select:text; }
+.seal-relay strong { color:var(--exp-script); user-select:text; }
 .seal-relay label { display:inline-block; margin-right:6px; max-width:100%; }
-.seal-relay input,.seal-relay button { color:#efe6d4; background:#211e1b; padding:5px 8px; margin:3px 4px 8px 0; min-height:44px; min-width:44px; max-width:100%; border:1px solid #826d4b; border-radius:0; box-shadow:none; font:inherit; }
+.seal-relay input,.seal-relay button {
+    color:var(--exp-paper); background:#262323; padding:6px 10px; margin:3px 4px 8px 0;
+    min-height:44px; min-width:44px; max-width:100%; border:1px solid #826d4b; border-radius:3px; font:inherit;
+}
 .seal-relay button:disabled { opacity:.58; }
-.seal-relay input { width:9em; }
+.seal-relay input { background:#111113; width:10em; letter-spacing:.06em; font-size:16px; box-sizing:border-box; }
+.seal-relay > p:first-of-type strong { user-select:all; color:var(--exp-accent); letter-spacing:.1em; }
 .seal-relay-signs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
 .seal-relay-signs button { min-width:0; padding:5px 0; margin:3px 0 8px; font:clamp(12px,3.4vw,15px)/1.35 'Source Sans 3',sans-serif; }
 .seal-relay-signs button img { display:block; margin:0 auto 2px; width:min(80%,40px); height:auto; }
 .seal-relay-signs button[aria-pressed=true] { background:#7c2d23; border-color:#d0ac72; }
-.trail-invite { margin:0; }
-.trail-invite input { box-sizing:border-box; letter-spacing:.04em; width:10em; }
 .trail-party { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:6px 10px; background:#171514; border-left:2px solid #b8975a; color:#eadfca; font:15px/1.35 'Source Sans 3',sans-serif; text-align:left; }
 .trail-party > div { flex:1 1 11em; overflow-wrap:anywhere; }
 .trail-party strong { color:#e3c28c; margin-right:4px; }
@@ -19,10 +19,7 @@
 .trail-party button { background:#211e1b; color:#ebc77d; border:1px solid #826d4b; min-height:44px; padding:4px 8px; font:inherit; border-radius:0; box-shadow:none; }
 .hg-minimap .hg-mm-ally { background:#9edec8; }
 .hg-minimap .hg-mm-trail { background:#8e764f; }
-.dungeon-map .hg-cave-location { color:#f6d8a7; background:#171514; border:1px solid #826d4b; border-radius:0; overflow-wrap:anywhere; }
 .hg-avatar-label[data-party-side] small { color:#e5d9c2; }
-.dungeon-map .hg-viewport { border:1px solid #5a4931; border-radius:0; }
-.dungeon-map .menu.vn-decision-controls { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
 .party-guardian { max-width:560px; margin:8px auto; padding:10px 0; border-block:1px solid #705a3a; }
 .party-guardian header { display:grid; grid-template-columns:34% 1fr; align-items:center; gap:10px; }
 .guardian-portrait {

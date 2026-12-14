@@ -35,12 +35,12 @@ async function seed(name: string, profession: string, maxChakra = 1000) {
     } });
 }
 let requests = 0;
-async function call(handler: Handler, player: string, body: Record<string, unknown>) {
+async function call(handler: Handler, player: string, body: Record<string, unknown>, method: 'GET' | 'POST' = 'POST') {
     const output: { status: number; body?: Record<string, any> } = { status: 200 };
     const res = { setHeader: () => res, status: (value: number) => { output.status = value; return res; },
         json: (value: Record<string, any>) => { output.body = value; return res; }, end: () => res };
     const input = { playerName: player, requestId: `catacombs-heal-${requests += 1}`, ...body };
-    await handler({ method: 'POST', body: input, query: input, headers: { 'x-player-name': player, 'x-player-token': issueToken(player) },
+    await handler({ method, body: input, query: input, headers: { 'x-player-name': player, 'x-player-token': issueToken(player) },
         socket: { remoteAddress: '127.0.0.41' } } as never, res as never);
     return output;
 }
@@ -122,4 +122,112 @@ test('only a Healer heals, only a teammate in the same room, and never one in a 
     const stranger = await call(heal, 'heal-c1', { runId: run.id, target: 'heal-a1' });
     assert.equal(stranger.status, 400);
     assert.equal(stranger.body!.errorCode, 'no-target');
+});
+
+test('a read-only quote offers half and full without charging, then pays the exact price for the chosen half', async () => {
+    const run = await startedRun([['heal-d1', 'healer', 90_000], ['heal-d2', 'vanguard']]);
+    const runId = run.id, target = 'heal-d2';
+    await edit(runId, target, { hp: 101 });
+    const before = [await row(runId, 'heal-d1'), await row(runId, target)];
+    const quote = await call(heal, 'heal-d1', { runId, target }, 'GET');
+    assert.equal(quote.status, 200, JSON.stringify(quote.body));
+    const { hp, maxHp, chakraLeft, choices } = quote.body!;
+    assert.deepEqual([await row(runId, 'heal-d1'), await row(runId, target)], before);
+    const half = Math.ceil(maxHp / 2);
+    assert.equal(hp, 101);
+    assert.deepEqual(choices, [
+        { percent: 50, restored: half, cost: Math.ceil(half / 5) },
+        { percent: 100, restored: maxHp - hp, cost: Math.ceil((maxHp - hp) / 5) },
+    ]);
+    const selection = { runId, target, percent: 50, expectedChakra: chakraLeft, expectedHp: hp, expectedMaxHp: maxHp };
+    const done = await call(heal, 'heal-d1', { ...selection, cost: 0, restored: 999_999 });
+    assert.equal(done.status, 200);
+    assert.deepEqual(done.body!.heal, { target, restored: half, cost: choices[0].cost, chakraLeft: chakraLeft - choices[0].cost });
+    assert.equal((await row(runId, target)).hp, hp + half);
+    assert.equal((await row(runId, target)).healChakraSpent, undefined);
+    const repeat = await call(heal, 'heal-d1', selection);
+    assert.equal(repeat.status, 409);
+    assert.equal(repeat.body!.errorCode, 'heal-changed');
+    const next = await call(heal, 'heal-d1', { runId, target }, 'GET');
+    assert.deepEqual(next.body!.choices, [{ percent: 100, restored: maxHp - hp - half, cost: Math.ceil((maxHp - hp - half) / 5) }]);
+    const topUp = await call(heal, 'heal-d1', { runId, target, percent: 100 });
+    assert.equal(topUp.status, 200);
+    assert.equal(topUp.body!.heal.restored, maxHp - hp - half);
+    assert.equal((await row(runId, target)).hp, undefined);
+    assert.equal((await row(runId, 'heal-d1')).healChakraSpent, choices[0].cost + next.body!.choices[0].cost);
+});
+
+test('half healing cannot double-spend a quote, exceed a wound or trust an invalid percentage', async () => {
+    const run = await startedRun([['heal-e1', 'healer', 90_000], ['heal-e2', 'vanguard']]);
+    const runId = run.id, name = 'heal-e1';
+    await edit(runId, name, { hp: 741 });
+    const quote = (await call(heal, name, { runId }, 'GET')).body!;
+    for (const percent of [null, 0, 25, 99, 101, '50', [100]]) {
+        const result = await call(heal, name, { runId, percent });
+        assert.equal(result.status, 400);
+        assert.equal(result.body!.errorCode, 'invalid-heal');
+    }
+    assert.equal((await row(runId, name)).healChakraSpent, undefined);
+    const intent = { runId, percent: 50, expectedHp: quote.hp, expectedMaxHp: quote.maxHp, expectedChakra: quote.chakraLeft };
+    const taps = await Promise.all([call(heal, name, intent), call(heal, name, intent)]);
+    assert.deepEqual(taps.map(t => t.status).sort(), [200, 409]);
+    const saved = await row(runId, name);
+    assert.equal(saved.healChakraSpent, quote.choices[0].cost);
+    assert.equal(saved.hp, 741 + Math.ceil(quote.maxHp / 2));
+    await edit(runId, name, { hp: quote.maxHp - 3 });
+    const small = await call(heal, name, { runId, percent: 50 });
+    assert.equal(small.body!.heal.restored, 3);
+    assert.equal(small.body!.heal.cost, 1);
+    assert.equal((await row(runId, name)).hp, undefined);
+});
+
+test('an exhausted Healer sees the remaining affordable HP and a teammate outside their room cannot be previewed', async () => {
+    const run = await startedRun([['heal-f1', 'healer', 7], ['heal-f2', 'vanguard']]);
+    const runId = run.id;
+    await edit(runId, 'heal-f2', { hp: 1, floor: 2 });
+    const denied = await call(heal, 'heal-f1', { runId, target: 'heal-f2' }, 'GET');
+    assert.equal(denied.status, 409);
+    assert.equal(denied.body!.errorCode, 'not-in-room');
+    await edit(runId, 'heal-f1', { hp: 1 });
+    const quote = await call(heal, 'heal-f1', { runId }, 'GET');
+    assert.deepEqual(quote.body!.choices, [{ percent: 100, restored: 35, cost: 7 }]);
+    const healSelf = await call(heal, 'heal-f1', { runId, percent: 100 });
+    assert.deepEqual(healSelf.body!.heal, { target: 'heal-f1', restored: 35, cost: 7, chakraLeft: 0 });
+    assert.deepEqual((await call(heal, 'heal-f1', { runId }, 'GET')).body!.choices, []);
+});
+
+test('a refused write to the patient leaves their HP and the healer’s chakra unchanged', async () => {
+    const { healCatacombsMember } = await import('./_heal.js');
+    const { id } = await startedRun([['heal-g1', 'healer'], ['heal-g2', 'vanguard']]);
+    await edit(id, 'heal-g2', { hp: 100 });
+    const run = (await runs.loadCatacombsRun(id))!;
+    const patientKey = runs.catacombsMemberKey(id, 'heal-g2');
+    const before = await row(id, 'heal-g1');
+    let tried = false;
+    const refused: NonNullable<typeof kv.compareSetMany> = async ops => {
+        tried = true;
+        assert.ok(ops.some(op => op.op === 'cas' && op.key === patientKey));
+        // Force only the patient's comparison to fail, after the payer sorts first.
+        return kv.compareSetMany!(ops.map(op => op.key === patientKey ? { ...op, expected: null } : op));
+    };
+    const store = Object.create(kv, { compareSetMany: { value: refused } });
+    const result = await healCatacombsMember(run, 'heal-g1', 'heal-g2', { kv: store }, { percent: 50 });
+    assert.equal(tried, true);
+    assert.equal(result.ok, false);
+    assert.deepEqual(await row(id, 'heal-g1'), before);
+    assert.equal((await row(id, 'heal-g2')).hp, 100);
+});
+
+test('two Healers treating the same wound pay for the accepted quote only', async () => {
+    const { id: runId } = await startedRun([['heal-h1', 'healer', 90_000], ['heal-h2', 'healer', 90_000], ['heal-h3', 'vanguard']]);
+    const target = 'heal-h3';
+    await edit(runId, target, { hp: 1 });
+    const quote = (await call(heal, 'heal-h1', { runId, target }, 'GET')).body!;
+    const intent = { runId, target, percent: 50, expectedHp: quote.hp, expectedMaxHp: quote.maxHp, expectedChakra: quote.chakraLeft };
+    const healers = ['heal-h1', 'heal-h2'];
+    const replies = await Promise.all(healers.map(name => call(heal, name, intent)));
+    assert.deepEqual(replies.map(t => t.status).sort(), [200, 409]);
+    const costs = await Promise.all(healers.map(async name => (await row(runId, name)).healChakraSpent ?? 0));
+    assert.equal(costs[0]! + costs[1]!, quote.choices[0].cost);
+    assert.equal((await row(runId, target)).hp, 1 + quote.choices[0].restored);
 });

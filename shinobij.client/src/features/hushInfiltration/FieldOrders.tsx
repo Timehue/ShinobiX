@@ -12,12 +12,12 @@ export function FieldOrders({ visit, room, busy, act }: {
     if (!siege || siege.until) return null;
     if (!order) return <section className="siege-orders">
         <img className="siege-orders-art" src="/underground/briefing-siege-v1.webp" width={840} height={414} alt="" />
-        <h3>Infiltration orders</h3>
+        <h3>Infiltration orders <span>{siege.count}/{siege.target}</span></h3>
         <p>Complete {siege.target - siege.count} more {siege.target - siege.count === 1 ? 'assignment' : 'assignments'} together to expose the Anbu for up to 12 hours. The window closes when the war ends.</p>
         <p>Pick an assignment and a way in. Follow the arrows. Inspect the marked object or open Orders in each chamber.</p>
         {orderOffers(siege.instance, siege.cycle, visit.orderSerial ?? 0).map(kind => {
             const spec = ORDERS[kind]!;
-            return <div key={kind}><strong>{spec.name}</strong><p>{spec.finish}.</p>
+            return <div key={kind} className="siege-offer"><strong>{spec.name}</strong><p>{spec.finish}.</p>
                 {spec.start.map((r, route) => <button key={r} disabled={busy} onClick={() => act({ kind, route })}>
                     Via {STRONGHOLD_ROOMS[r]!.name}
                 </button>)}
@@ -61,7 +61,7 @@ export function FieldOrders({ visit, room, busy, act }: {
         {confirm === step && !fail ? <div>
             <p>Give up this assignment and lose its progress?</p>
             <button disabled={busy} onClick={() => setConfirm('')}>Keep order</button>
-            <button disabled={busy} onClick={() => act({ id: order.id, abandon: true })}>Give up order</button>
+            <button className="danger-button" disabled={busy} onClick={() => act({ id: order.id, abandon: true })}>Give up order</button>
         </div> : <button className="siege-abandon" disabled={busy}
             onClick={() => fail ? act({ id: order.id, abandon: true }) : setConfirm(step)}>{fail ? 'Regroup' : 'Abandon order'}</button>}
     </section>;

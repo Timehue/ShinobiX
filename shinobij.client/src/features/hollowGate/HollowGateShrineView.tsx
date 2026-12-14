@@ -38,6 +38,7 @@ import { hollowGateWandererArt, hollowGateWandererFriendly, hollowGateWandererNa
 import { pursuitForFloor, pursuitGuides } from '../../../../shared/hollow-pursuit';
 import './pursuit.css';
 import { UndergroundJournal } from '../../components/UndergroundJournal';
+import { ExpeditionHeading, ExpeditionMeter } from '../../components/underground/ExpeditionUI';
 import { SealRelay } from '../../components/SealRelay';
 import { trailMembers } from '../../components/underground/party-formation';
 import { TrailFigures } from '../../components/TrailFigures';
@@ -94,13 +95,6 @@ import {
     stopGameAmbience,
 } from "../../lib/game-audio";
 import type { Character, HollowGateShrineRun, HollowGateTile, HollowGateTileKind, VersionedCharacterCommit } from "../../types/character";
-
-const nativePresentationStyle0 = { color: "var(--sj-gold-bright)", letterSpacing: 2 } satisfies import('react').CSSProperties;
-const nativePresentationStyle1 = { margin: "0 0 12px", color: "var(--sj-text-primary)" } satisfies import('react').CSSProperties;
-const nativePresentationStyle2 = { background: "rgba(23,21,20,0.7)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 8, padding: 10, fontSize: 12 } satisfies import('react').CSSProperties;
-const nativePresentationStyle3 = { margin: "0 0 6px", color: "#d0b17b" } satisfies import('react').CSSProperties;
-const nativePresentationStyle4 = { background: "rgba(168,85,247,0.12)", padding: 10, borderRadius: 6 } satisfies import('react').CSSProperties;
-
 
 type HiddenChamberState = { searched: boolean; relicTaken: boolean } | null;
 
@@ -535,9 +529,9 @@ export function HollowGateShrineView({
             "--hg-floor-fog": floorProfile.fog,
         } : {}),
         background: cardBackground,
-        color: "var(--sj-gold-bright)",
-        padding: 16,
-        borderRadius: 12,
+        color: "var(--exp-paper)",
+        padding: 0,
+        borderRadius: 4,
     } as CSSProperties;
 
     const dismissBossIntro = () => {
@@ -624,7 +618,7 @@ export function HollowGateShrineView({
     const boardH = run.height * tilePx;
 
     return (
-                        <div className={`card hollow-gate-shrine underground-world underground-world--cave${prison ? ' underground-world--prison' : ''}${isQuestRift ? ' underground-world--rift' : ''}`} data-region={region} data-hg-rift={isQuestRift ? run.variant?.id : undefined} data-hg-depths={maxFloor} data-hg-floor={floorProfile.floor} data-hg-loot-at-risk={Boolean(ryoAtRisk || shardsAtRisk)} style={floorStyle}>
+                        <div className={`card expedition-ui hollow-gate-shrine underground-world underground-world--cave${prison ? ' underground-world--prison' : ''}${isQuestRift ? ' underground-world--rift' : ''}`} data-region={region} data-hg-rift={isQuestRift ? run.variant?.id : undefined} data-hg-depths={maxFloor} data-hg-floor={floorProfile.floor} data-hg-loot-at-risk={Boolean(ryoAtRisk || shardsAtRisk)} style={floorStyle}>
                             {showBossIntro && (
                                 <HollowGateBossCinematic
                                     mode="entrance"
@@ -644,22 +638,22 @@ export function HollowGateShrineView({
                                 const introImage = prison ? ['/underground/depth-tide-v1.webp', prisonArt(false), prisonArt(true)][hollowGateIntroPage] : sharedImages[page.imageKey];
                                 const isLast = hollowGateIntroPage >= introPages.length - 1;
                                 return (
-                                    <HollowGateEventDialog titleId="hg-intro-title" busy={exitPending} style={{ width: "min(640px, calc(100vw - 24px))" }}>
-                                            <p className="act-label" style={nativePresentationStyle0}>HOLLOW GATE — INTRODUCTION</p>
-                                            <h2 id="hg-intro-title" style={nativePresentationStyle1}>{page.title}</h2>
+                                    <HollowGateEventDialog titleId="hg-intro-title" busy={exitPending} className="hg-story">
+                                            <p className="expedition-caption">Hollow Gate · Introduction</p>
+                                            <h2 id="hg-intro-title">{page.title}</h2>
                                             {introImage && (
-                                                <img src={introImage} alt={page.title} style={{ width: "100%", maxHeight: 240, objectFit: "contain", borderRadius: 8, marginBottom: 12 }} />
+                                                <img src={introImage} alt={page.title} className="hg-event-art" />
                                             )}
-                                            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+                                            <div className="hg-story-lines">
                                                 {page.lines.map((line, i) => (
-                                                    <p key={i} style={{ margin: 0, lineHeight: 1.55 }}>{line}</p>
+                                                    <p key={i}>{line}</p>
                                                 ))}
                                             </div>
-                                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                                <small style={{ color: "var(--sj-gold-bright)" }}>Page {hollowGateIntroPage + 1} / {introPages.length}</small>
-                                                <div style={{ display: "flex", gap: 8 }}>
+                                            <div className="expedition-actions">
+                                                <small>Page {hollowGateIntroPage + 1} / {introPages.length}</small>
+                                                <div className="expedition-actions">
                                                     {hollowGateIntroPage > 0 && (
-                                                        <button onClick={() => setHollowGateIntroPage(hollowGateIntroPage - 1)}>Back</button>
+                                                        <button className="secondary" onClick={() => setHollowGateIntroPage(hollowGateIntroPage - 1)}>Back</button>
                                                     )}
                                                     <button
                                                         autoFocus
@@ -667,7 +661,6 @@ export function HollowGateShrineView({
                                                             if (isLast) setHollowGateIntroPage(null);
                                                             else setHollowGateIntroPage(hollowGateIntroPage + 1);
                                                         }}
-                                                        style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}
                                                     >
                                                         {isLast ? "Enter the shrine" : "Next"}
                                                     </button>
@@ -677,62 +670,33 @@ export function HollowGateShrineView({
                                 );
                             })()}
                             <div className="hg-stage">
-                            <div className="hg-cave-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
-                                <div>
-                                    <p className="act-label" style={nativePresentationStyle0}>
-                                        {run.variant?.label ? run.variant.label.toUpperCase() : prison ? "HOLLOW GATE" : "HOLLOW GATE · ANCIENT CAVERN"}
-                                        {run.variant && !isQuestRift && <span style={{ marginLeft: 8, fontSize: 10, color: "#e6c477", border: "1px solid var(--sj-gold)", borderRadius: 999, padding: "1px 8px", letterSpacing: 1 }}>EVENT</span>}
-                                    </p>
-                                    <h2 style={{ margin: 0, color: "var(--sj-text-primary)" }}>{isQuestRift ? <><span className="hg-rift-depth">Depth {String(run.floor).padStart(2, '0')} / {String(maxFloor).padStart(2, '0')}</span>{run.completed ? 'The Rift Falls Silent' : floorProfile.name}</> : <>Floor {run.floor} / {maxFloor} · {run.completed ? `${bossName} Defeated` : floorProfile.name}</>}</h2>
-                                </div>
-                                <div className="hg-cave-vitals" style={{ display: "flex", gap: 16, alignItems: "center" }}>
-                                    <div className="hg-cave-threat" style={{ minWidth: 200 }}>
-                                        <div className="hg-cave-hp" data-low-hp={hp <= maxHp * .3 || undefined} title="Waiting does not restore HP during this run.">
-                                            <div><strong>HP</strong><span>{formatExact(hp)} / {formatExact(maxHp)}</span></div>
-                                            <div className="hg-cave-hp__track" role="progressbar" aria-label="Shrine HP" aria-valuemin={0} aria-valuemax={maxHp} aria-valuenow={hp}>
-                                                <span style={{ width: `${hp / maxHp * 100}%` }} />
-                                            </div>
-                                        </div>
-                                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, alignItems: "center" }}>
-                                            <span>Threat{run.threat >= 80 && (
-                                                <span style={{
-                                                    marginLeft: 6,
-                                                    fontSize: 11,
-                                                    color: "#f19879",
-                                                    fontWeight: 700,
-                                                }}>⚠ AMBUSH IMMINENT</span>
-                                            )}</span>
-                                            <span style={{ color: run.threat >= 80 ? "#f19879" : "#e7be71" }}>{run.threat}%</span>
-                                        </div>
-                                        <div
-                                            role="progressbar"
-                                            aria-label="Hollow Gate threat"
-                                            aria-valuemin={0}
-                                            aria-valuemax={100}
-                                            aria-valuenow={run.threat}
-                                            style={{
-                                            height: 8,
-                                            background: "#453a2e",
-                                            borderRadius: 0,
-                                            overflow: "hidden",
-                                            border: run.threat >= 80 ? "1px solid #f19879" : undefined,
-                                        }}>
-                                            <div style={{ width: `${run.threat}%`, height: "100%", background: run.threat >= 80 ? "#c4705f" : "#d1a758" }} />
-                                        </div>
+                            <header className="expedition-bar hg-cave-header">
+                                <ExpeditionHeading icon={isQuestRift ? "auraStone" : "gate"} label={<>
+                                    {run.variant?.label || (prison || region ? "Hollow Gate" : "Ancient Cavern")}
+                                    {run.variant && !isQuestRift && " · Event"} · {isQuestRift ? "Depth" : "Floor"} {run.floor} / {maxFloor}
+                                </>}>
+                                    {run.completed ? isQuestRift ? 'The Rift Falls Silent' : `${bossName} Defeated` : floorProfile.name}
+                                </ExpeditionHeading>
+                                <div className="hg-cave-vitals">
+                                    <div className="hg-cave-threat">
+                                        <ExpeditionMeter kind="health" label="HP" name="Shrine HP" title="Waiting does not restore HP during this run."
+                                            value={hp} max={maxHp} />
+                                        <ExpeditionMeter kind="threat" label="Threat" name="Hollow Gate threat" value={run.threat} max={100}
+                                            warning={run.threat >= 80 ? 'AMBUSH IMMINENT' : undefined} />
                                     </div>
-                                    <div className="hg-resource-belt" style={{ fontSize: 13 }}>
+                                    <div className="hg-resource-belt">
                                         <span className="hg-resource" role="group" aria-label={`Shrine Keys: ${formatExact(run.keys)}`} title={`Shrine Keys: ${formatExact(run.keys)}`}><GameArtIcon kind="key" size={22} /><b>{formatCompact(run.keys)}</b><small>Keys</small></span>
                                         <span className="hg-resource" title="Torch of Reiki"><GameArtIcon kind="elementFire" size={22} /><b>{run.torch}/10</b><small>Torch</small></span>
-                                        <span className="hg-resource" role="group" aria-label={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`} title={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`}><GameArtIcon kind="fateShard" size={22} /><b>{formatCompact(character.hollowShards)}</b><small>Shards</small></span>
+                                        <span className="hg-resource" role="group" aria-label={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`} title={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`}><GameArtIcon kind="hollowShard" size={22} /><b>{formatCompact(character.hollowShards)}</b><small>Shards</small></span>
                                         {(ryoAtRisk > 0 || shardsAtRisk > 0) && <span className="hg-resource-risk"
                                             title={`Lost if you die now: ${[ryoAtRisk ? `${formatExact(ryoAtRisk)} ryo` : '', shardsAtRisk ? `${formatExact(shardsAtRisk)} Hollow Shards` : ''].filter(Boolean).join(' · ')}. Sanctify Loot to protect it.`}>
                                             <GameArtIcon kind="warning" size={15} /> {[ryoAtRisk ? `${formatCompact(ryoAtRisk)} ryo` : '', shardsAtRisk ? `${formatCompact(shardsAtRisk)} Hollow Shards` : ''].filter(Boolean).join(' · ')} at risk
                                         </span>}
                                     </div>
                                 </div>
-                            </div>
+                            </header>
 
-                            <ol className="underground-depths" aria-label="Hollow Gate depths">
+                            <ol className="underground-depths" aria-label={isQuestRift ? "Rift depths" : "Hollow Gate depths"}>
                                 {/* The deep floors show their own block of five, not all twenty. */}
                                 {Array.from({ length: Math.min(maxFloor, 5) }, (_, j) => { const i = Math.max(0, maxFloor - 5) + j; return <li key={i} aria-current={run.floor === i + 1 ? 'step' : undefined}
                                     data-depth-state={i + 1 < run.floor ? 'traversed' : i + 1 === run.floor ? 'current' : 'ahead'}>
@@ -853,15 +817,15 @@ export function HollowGateShrineView({
                                 })()}
 
                                 {/* Side panel */}
-                                <details className="hg-sidepanel" onToggle={(event) => setJournalOpen(event.currentTarget.open)}><summary>Floor map &amp; expedition journal</summary><div className="hg-expedition-journal">
+                                <details className="hg-sidepanel" onToggle={(event) => setJournalOpen(event.currentTarget.open)}><summary><GameArtIcon kind="map" size={20} /> Floor map &amp; expedition journal</summary><div className="hg-expedition-journal">
                                     {/* Minimap — the explored floor at a glance (the camera stays
                                         close, the minimap keeps the run orientable). One span per
                                         cell, so it is built only while the journal is open. */}
                                     {journalOpen && (() => {
                                         const px = Math.max(3, Math.min(7, Math.floor(200 / run.width)));
                                         return (
-                                            <div style={{ background: "rgba(23,21,20,0.7)", border: "1px solid rgba(168,85,247,0.3)", borderRadius: 8, padding: 10 }}>
-                                                <h4 style={{ margin: "0 0 6px", color: "#d0b17b", fontSize: 12 }}>Floor Map</h4>
+                                            <div className="hg-map-page">
+                                                <h4>Floor Map</h4>
                                                 <div className="hg-minimap" style={{ gridTemplateColumns: `repeat(${run.width}, ${px}px)`, gridAutoRows: `${px}px` }}>
                                                     {run.tiles.map((t, i) => {
                                                         const x = i % run.width, y = Math.floor(i / run.width);
@@ -919,19 +883,18 @@ export function HollowGateShrineView({
                                             { label: "Find a Hidden Chamber (optional)", done: hiddenChamberFound },
                                         ];
                                         return (
-                                            <div style={nativePresentationStyle2}>
-                                                <h4 style={nativePresentationStyle3}>Objectives</h4>
+                                            <div className="hg-objectives">
+                                                <h4>Objectives</h4>
                                                 {objectives.map((obj, i) => (
-                                                    <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-                                                        <span style={{ color: obj.done ? "var(--green-300)" : "var(--red-300)" }}>{obj.done ? "✓" : "○"}</span>
-                                                        <span style={{ textDecoration: obj.done ? "line-through" : undefined, color: obj.done ? "var(--green-300)" : "var(--sj-gold-bright)" }}>{obj.label}</span>
+                                                    <div key={i} data-done={obj.done}>
+                                                        <span className="ui-sr-only">{obj.done ? "Complete" : "Open"} · </span>{obj.label}
                                                     </div>
                                                 ))}
                                             </div>
                                         );
                                     })()}
-                                    <div style={nativePresentationStyle2}>
-                                        <h4 style={nativePresentationStyle3}>Map Legend</h4>
+                                    <div>
+                                        <h4>Map Legend</h4>
                                         {/* Legend uses the same atlas icon as the dungeon when the admin
                                             assigned one via the Atlas Tile Picker. Falls back to the
                                             matching painted game art otherwise. The
@@ -969,12 +932,10 @@ export function HollowGateShrineView({
                                                 </div>
                                             );
                                         })()}
-                                        <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid rgba(168,85,247,0.2)", fontSize: 11, color: "var(--sj-gold-bright)" }}>
-                                            Every room has a purpose: guarded stairs, a sealed treasury, a keeper's alcove. Fights hold the doorways. Some walls are cracked: walk into one to break through.
-                                        </div>
+                                        <p>Fights guard doorways. Walk into a cracked wall to break through.</p>
                                     </div>
-                                    <div style={nativePresentationStyle2}>
-                                        <h4 style={nativePresentationStyle3}>Active Pet</h4>
+                                    <div>
+                                        <h4>Active Pet</h4>
                                         {pet ? (
                                             <>
                                                 <div><strong>{pet.name}</strong> · Lv. {pet.level}</div>
@@ -989,7 +950,7 @@ export function HollowGateShrineView({
 
                             {/* Movement and always-available recovery controls. */}
                             <div className="hg-controls">
-                                <div style={{ fontSize: 12, color: "#d0b17b" }}>Tap a tile to walk there, or move with WASD, arrow keys, or the left stick.</div>
+                                <div>Tap a tile to walk, or use WASD, arrow keys or the left stick.</div>
                                 <ExpeditionDirections className="hg-dpad" move={moveHollowGatePlayer}
                                     disabled={!!hollowGateEvent || !!hollowGateHiddenChamber} />
                                 {/* Never disabled: this must stay clickable even while an
@@ -1008,7 +969,7 @@ export function HollowGateShrineView({
                             {!run.variant && run.runToken && !run.completed &&
                                 <SealRelay key={run.runToken} activity="hollow" token={run.runToken} player={character.name}
                                     position={run.playerY * run.width + run.playerX} width={run.width} onTrail={receiveTrail} />}
-                            <details className="hg-floor-notes"><summary><span className="hg-floor-notes__epithet">{floorProfile.epithet} · </span>{region ? 'Ledger & guardian intel' : isQuestRift ? 'Rift lore & guardian intel' : prison ? 'Prison records & spirit intel' : 'Cave lore & hound intel'}</summary>
+                            <details className="hg-floor-notes expedition-drawer"><summary><GameArtIcon kind="scroll" size={25} /><span className="hg-floor-notes__epithet">{floorProfile.epithet} · </span>{region ? 'Ledger & guardian intel' : isQuestRift ? 'Rift lore & guardian intel' : prison ? 'Prison records & spirit intel' : 'Cave lore & hound intel'}</summary>
                             <section className="hg-floor-identity" aria-label={`Floor ${run.floor}: ${floorProfile.name}`}>
                                 <div className="hg-floor-identity__seal" aria-hidden="true">{run.floor}</div>
                                 <div className="hg-floor-identity__story">
@@ -1025,12 +986,12 @@ export function HollowGateShrineView({
                             <UndergroundJournal character={character} />
                             </details>
 
-                            <details className="hg-run-tools"><summary>Hollow Shard relics &amp; event log</summary>
+                            <details className="hg-run-tools expedition-drawer"><summary><GameArtIcon kind="hollowShard" size={25} />Hollow Shard relics &amp; event log</summary>
                             <HollowGateShardBar run={run} character={character} currentScope={currentConsumableScope} setRun={setHollowGateRun} onVersionedCharacter={onVersionedCharacter} pushLog={pushHollowGateLog} />
 
                             {/* Event log */}
-                            <div role="log" aria-live="polite" aria-relevant="additions" style={{ marginTop: 12, background: "rgba(0,0,0,0.45)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 8, padding: 10, maxHeight: 140, overflowY: "auto", fontSize: 13 }}>
-                                <h4 style={nativePresentationStyle3}>Event Log</h4>
+                            <div role="log" aria-live="polite" aria-relevant="additions">
+                                <h4>Event Log</h4>
                                 {hollowGateLog.length === 0 ? <p className="hint">The shrine watches in silence.</p> : hollowGateLog.map((line, i) => (
                                     <p key={i} style={{ margin: "2px 0" }}>• {line}</p>
                                 ))}
@@ -1078,18 +1039,18 @@ export function HollowGateShrineView({
                                 return (
                                     <HollowGateEventDialog titleId="hg-event-title" busy={hollowGateEvent.pending || exitPending} onDismiss={hollowGateEvent.onDismiss}>
                                             {tileImage && (
-                                                <img src={tileImage} alt={hollowGateEvent.title} style={{ width: "100%", height: 180, objectFit: "contain", borderRadius: 8, marginBottom: 12 }} />
+                                                <img src={tileImage} alt={hollowGateEvent.title} className="hg-event-art" />
                                             )}
-                                            <h3 id="hg-event-title" style={nativePresentationStyle1}>{hollowGateEvent.title}</h3>
+                                            <h3 id="hg-event-title">{hollowGateEvent.title}</h3>
                                             <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{hollowGateEvent.body}</p>
                                             {hollowGateEvent.error && <p role="alert" className="hg-event-error">{hollowGateEvent.error}</p>}
                                             {hollowGateEvent.pending && <p role="status" className="hg-event-pending">{hollowGateEvent.kind === 'descend' ? 'Opening the staircase.' : 'Receiving gift…'}</p>}
-                                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
+                                            <div className="expedition-actions">
                                                 {hollowGateEvent.choices.map((c, i) => (
                                                     <button key={i} autoFocus={i === 0} disabled={hollowGateEvent.pending || exitPending} className={c.tone === "danger" ? "danger-button" : ""} onClick={c.onSelect}>{c.label}</button>
                                                 ))}
                                             </div>
-                                            <div style={{ marginTop: 18, paddingTop: 12, borderTop: "1px solid rgba(248,113,113,0.25)" }}>
+                                            <div className="expedition-actions hg-withdraw">
                                                 <button
                                                     className="danger-button"
                                                     type="button"
@@ -1111,19 +1072,19 @@ export function HollowGateShrineView({
                                     ? `linear-gradient(180deg, rgba(33,30,27,0.82), rgba(14,13,13,0.92)), url(${chamberBg}) center/cover no-repeat`
                                     : "var(--sj-surface-high)";
                                 return (
-                                <HollowGateEventDialog titleId="hg-hidden-title" busy={exitPending} onDismiss={onCloseHiddenChamber} style={{ background: chamberStyle, width: "min(620px, calc(100vw - 24px))" }}>
-                                        <p className="act-label" style={nativePresentationStyle0}>HIDDEN CHAMBER</p>
-                                        <h2 id="hg-hidden-title" style={nativePresentationStyle1}>Secret Area Discovered</h2>
+                                <HollowGateEventDialog titleId="hg-hidden-title" busy={exitPending} onDismiss={onCloseHiddenChamber} className="hg-story" style={{ background: chamberStyle }}>
+                                        <p className="expedition-caption">Hidden chamber</p>
+                                        <h2 id="hg-hidden-title">Secret Area Discovered</h2>
                                         <p style={{ lineHeight: 1.6 }}>A ritual circle pulses violet at the chamber's center. Spirit lanterns hover above a cracked altar. An ancient tablet hums with sealed chakra, and a shrine relic floats untouched within the seal.</p>
-                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, margin: "16px 0", fontSize: 13 }}>
-                                            <div style={nativePresentationStyle4}><strong>Shrine Relic</strong><br/>{hollowGateHiddenChamber.relicTaken ? "Claimed" : "Available"}</div>
-                                            <div style={nativePresentationStyle4}><strong>Spirit Lantern</strong><br/>Active</div>
-                                            <div style={nativePresentationStyle4}><strong>Ancient Tablet</strong><br/>{hollowGateHiddenChamber.searched ? "Read" : "Readable"}</div>
+                                        <div className="hg-secrets">
+                                            <div><strong>Shrine Relic</strong><br/>{hollowGateHiddenChamber.relicTaken ? "Claimed" : "Available"}</div>
+                                            <div><strong>Spirit Lantern</strong><br/>Active</div>
+                                            <div><strong>Ancient Tablet</strong><br/>{hollowGateHiddenChamber.searched ? "Read" : "Readable"}</div>
                                         </div>
-                                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                                        <div className="expedition-actions">
                                             <button autoFocus={!hollowGateHiddenChamber.searched} disabled={hollowGateHiddenChamber.searched} onClick={() => { playGameSfx("paper", { gain: 0.72 }); onSearchHiddenChamber(); }}><GameArtIcon kind="map" size={16} /> Search chamber</button>
                                             <button disabled={hollowGateHiddenChamber.relicTaken} onClick={() => { playGameSfx("mythic", { gain: 0.62 }); onTakeHiddenChamberRelic(); }}><GameArtIcon kind="reward" size={16} /> Take relic</button>
-                                            <button autoFocus={hollowGateHiddenChamber.searched} onClick={onCloseHiddenChamber} className="danger-button">Return to shrine</button>
+                                            <button autoFocus={hollowGateHiddenChamber.searched} onClick={onCloseHiddenChamber} className="secondary">Return to shrine</button>
                                             <button onClick={onEmergencyForfeit} className="danger-button">
                                                 {exitPending ? "Settling run…" : "Emergency forfeit run"}
                                             </button>
