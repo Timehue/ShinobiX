@@ -1,8 +1,8 @@
 /*
  * Item catalog + treasury/inventory helpers.
  *
- *   • getAllItems        — merge starter catalog with creator items, honoring
- *                          admin image overrides + admin/legacy deletions
+ *   • getAllItems        — merge starter catalog with creator items, preserving
+ *                          published art + admin/legacy deletions
  *   • getItemById / itemDisplayName — id → item / display-name lookups
  *   • armor sanitizers   — strip maxHp/strength bonuses off armor & gloves
  *   • treasury helpers   — clean/add/remove stacked treasury item entries
@@ -58,10 +58,16 @@ export function deletedItemMarker(id: string): GameItem {
     };
 }
 
+/** Fixed catalog paintings supersede old shared-image URLs. Other items
+ * retain the caller's upload or session image, then their catalog fallback. */
+export function resolveItemArtwork(supplied: string | false | undefined, catalog?: string): string {
+    return catalog?.startsWith("/items/") ? catalog : supplied || catalog || "";
+}
+
 export function getAllItems(creatorItems: GameItem[], weaponElements?: Record<string, string>) {
-    // starterItems always win for built-in stats so code updates aren't overridden by stale save data.
-    // Exception: admin-generated images on starter items ARE respected — only the image field is merged.
-    // Deleted items are stripped out entirely even if present in an old save file.
+    // Hydration seeds creator rows with older /api/img references, even on a
+    // fresh save. Shipped item paintings take precedence across storefronts,
+    // inventory and combat. Keep uploaded art for items without a bundled asset.
     const builtIns = [...starterItems, ...eventItems];
     const starterIds = new Set(builtIns.map((s) => s.id));
     const adminDeletedIds = new Set(creatorItems.filter(isAdminDeletedItemMarker).map((item) => item.id));
@@ -71,7 +77,6 @@ export function getAllItems(creatorItems: GameItem[], weaponElements?: Record<st
         !adminDeletedIds.has(c.id) &&
         !isAdminDeletedItemMarker(c)
     );
-    // Build a map of image overrides for starter items from creator entries
     const imageOverrides = new Map(
         creatorItems
             .filter(c => starterIds.has(c.id) && c.image && !adminDeletedIds.has(c.id) && !isAdminDeletedItemMarker(c))
@@ -79,7 +84,10 @@ export function getAllItems(creatorItems: GameItem[], weaponElements?: Record<st
     );
     const starterWithImages = builtIns
         .filter(s => !adminDeletedIds.has(s.id))
-        .map(s => imageOverrides.has(s.id) ? { ...s, image: imageOverrides.get(s.id) } : s);
+        .map(s => {
+            const image = resolveItemArtwork(imageOverrides.get(s.id), s.image);
+            return image && image !== s.image ? { ...s, image } : s;
+        });
     const merged = [...customOnly, ...starterWithImages].map(sanitizeArmorAndGloveItem);
     // Per-player weapon attunement overlay (character.weaponElements, set by the
     // Elemental Core flow). Stamps the chosen element onto the weapon's

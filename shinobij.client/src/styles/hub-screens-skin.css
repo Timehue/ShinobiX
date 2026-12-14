@@ -694,45 +694,24 @@
     gap: 9px;
     min-height: 46px;
     padding: 9px 14px !important;
-    border: 1px solid rgba(134, 157, 184, 0.18) !important;
-    border-radius: 8px !important;
-    color: #aebccc !important;
-    background: rgba(8, 16, 30, 0.68) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
-    font: 760 10px/1.2 "Source Sans 3", sans-serif !important;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    border: 1px solid transparent !important;
+    font: 760 10px/1.2 var(--font-body) !important;
 }
 
+/* The shared ink tab paints the brush stroke, including its uneven edge. */
 .mission-hall .clan-tabs.expanded-tabs .mh-tab-index {
-    color: #5d7188;
-    font: 800 8px/1 "Source Sans 3", sans-serif;
+    color: var(--sj-text-muted);
+    font: 800 9px/1 var(--font-body);
     letter-spacing: 0.08em;
 }
 
 .mission-hall .clan-tabs.expanded-tabs .mh-tab-icon { display: none; }
 .mission-hall .clan-tabs.expanded-tabs .mh-tab-label { white-space: nowrap; }
-
-.mission-hall .clan-tabs.expanded-tabs > button.active {
-    border-color: rgba(87, 193, 255, 0.66) !important;
-    color: #edf8ff !important;
-    background: var(--sj-surface-high) !important;
-    box-shadow: inset 0 -2px 0 #57c1ff, 0 0 20px rgba(87, 193, 255, 0.08) !important;
-}
-@media (hover: hover) {
-    .mission-hall .clan-tabs.expanded-tabs > button:hover {
-        border-color: rgba(87, 193, 255, 0.66) !important;
-        color: #edf8ff !important;
-        background: var(--sj-surface-high) !important;
-        box-shadow: inset 0 -2px 0 #57c1ff !important;
-    }
-}
-
-.mission-hall .clan-tabs.expanded-tabs > button.active .mh-tab-index { color: #76ceff; }
+.mission-hall .clan-tabs.expanded-tabs > button.active .mh-tab-index { color: var(--sj-gold-bright); }
 
 .mission-hall .mh-tab-alert {
     margin-left: 3px;
-    color: #f3c85b;
+    color: var(--sj-gold-bright);
 }
 
 .mission-hall .mh-tab-panel { outline: none; }
@@ -1192,9 +1171,7 @@
         gap: 5px;
         padding: 8px 2px 7px !important;
         border-width: 0 1px 0 0 !important;
-        border-color: rgba(134, 157, 184, 0.12) !important;
-        border-radius: 0 !important;
-        background: transparent !important;
+        border-color: rgb(184 151 90 / 12%) !important;
         font-size: clamp(8px, 2.25vw, 9px) !important;
         letter-spacing: 0.035em;
         box-shadow: none !important;
@@ -1202,25 +1179,11 @@
 
     .mission-hall .clan-tabs.expanded-tabs > button:last-child { border-right: 0 !important; }
 
-    .mission-hall .clan-tabs.expanded-tabs > button.active {
-        color: #edf8ff !important;
-        background: var(--sj-surface-high) !important;
-        box-shadow: inset 0 -2px 0 #22c7ef !important;
-    }
-    @media (hover: hover) {
-        .mission-hall .clan-tabs.expanded-tabs > button:hover {
-            color: #edf8ff !important;
-            background: var(--sj-surface-high) !important;
-            box-shadow: inset 0 -2px 0 #22c7ef !important;
-        }
-    }
-
     .mission-hall .clan-tabs.expanded-tabs .mh-tab-index { display: none; }
     .mission-hall .clan-tabs.expanded-tabs .mh-tab-icon {
         display: block;
-        color: #6f7c89;
+        color: inherit;
     }
-    .mission-hall .clan-tabs.expanded-tabs > button.active .mh-tab-icon { color: #31c8ec; }
 
     .mission-hall .mh-combat-grid { gap: 8px !important; }
     .mission-hall .mh-combat-card {

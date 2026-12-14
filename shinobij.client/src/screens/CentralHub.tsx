@@ -66,7 +66,7 @@ import { armorReductionForQuality, consumableHoldCap, equipmentSlotLabel, normal
 import { craftDungeonEvents } from "../data/vn-events";
 import { dungeonElementForEvent } from "../data/elemental-dungeon-events";
 import { getCharacterElements } from "../lib/elements";
-import { getAllItems } from "../lib/items";
+import { getAllItems, resolveItemArtwork } from "../lib/items";
 import { countItem, unifiedItemStacks } from "../lib/inventory";
 import { publishSharedImage, readImageFile } from "../lib/shared-images";
 import { starterSavedBloodlines } from "../data/jutsu";
@@ -635,6 +635,8 @@ export function CentralHub({
         for (const item of allHubItems) if (!byId.has(item.id)) byId.set(item.id, item);
         return byId;
     }, [allHubItems]);
+    const itemImage = (id?: string): string =>
+        id ? resolveItemArtwork(sharedImages["item:" + id], hubItemsById.get(id)?.image) : "";
     // Owned count per item id across BOTH stores, built once per inventory
     // change. unifiedItemStacks sums inventory[] entries plus the cleaned
     // itemStacks, which is exactly what countItem adds up for a single id.
@@ -675,9 +677,9 @@ export function CentralHub({
     }
     function selectCraftMaterials(kind: CraftPickerRecipe['kind'], id: string, name: string, quantity: number, opener: HTMLElement) {
         const item = hubItemsById.get(id);
-        const craft = { kind, recipeId: id, name, quantity, opener, ingredients: recipeIngredients(id), image: sharedImages['item:' + id] || item?.image,
+        const craft = { kind, recipeId: id, name, quantity, opener, ingredients: recipeIngredients(id), image: itemImage(id),
             materialImages: Object.fromEntries(recipeIngredients(id).flatMap(group => group.ids).map(material =>
-                [material, sharedImages['item:' + material] || hubItemsById.get(material)?.image || ''])),
+                [material, itemImage(material)])),
             output: (SUPPLY_CRAFT_RECIPES[id]?.count ?? SUPPLY_CRAFT_RECIPES[id]?.amount ?? 1) * quantity,
             ryo: (kind === 'supply' ? supplyFeeFor(id) : craftRyoForRarity(item?.rarity ?? 'rare')) * quantity };
         setPendingCraft(craft);
@@ -1455,12 +1457,6 @@ export function CentralHub({
                     levelReq: SUPPLY_CRAFT_RECIPES[recipe.itemId]?.levelReq,
                 }));
 
-                // Resolve a recipe item's artwork (published shared image first,
-                // then the item's own image). Empty string = no art → caller draws
-                // a themed fallback glyph instead.
-                const itemImage = (id?: string): string =>
-                    id ? (sharedImages["item:" + id] || hubItemsById.get(id)?.image || "") : "";
-
                 // Themed fallback glyph for a supply recipe with no artwork, picked
                 // from the recipe name so each card still reads at a glance.
                 const supplyGlyph = (name: string): ReactElement => {
@@ -1731,9 +1727,9 @@ export function CentralHub({
                                 <Modal open={true} onClose={() => setWeaponInfoItem(null)} bare ariaLabel={`${weaponInfoItem.name} details`} size="sm">
                                     <div className="modal-box weapon-info-modal">
                                         <button className="modal-close-btn" aria-label="Close" onClick={() => setWeaponInfoItem(null)}>✕</button>
-                                        {(sharedImages['item:' + weaponInfoItem.id] || weaponInfoItem.image) && (
+                                        {itemImage(weaponInfoItem.id) && (
                                             <img
-                                                src={sharedImages['item:' + weaponInfoItem.id] || weaponInfoItem.image}
+                                                src={itemImage(weaponInfoItem.id)}
                                                 alt={weaponInfoItem.name}
                                                 className="weapon-info-img"
                                             />
