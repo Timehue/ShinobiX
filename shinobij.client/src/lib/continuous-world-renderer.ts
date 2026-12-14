@@ -91,7 +91,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     // The painted world never moves, only the camera does. It is rastered once into
     // fixed world tiles, so a walking frame copies a few tiles instead of repainting
     // every layer: that repaint was most of a phone's frame while walking.
-    type Tile = { surface: HTMLCanvasElement; revision: number; i: number; j: number; missing?: Set<string> };
+    type Tile = { surface: HTMLCanvasElement; revision: number; i: number; j: number; missing?: Set<string>; groundChanged?: boolean };
     const tiles = new Map<number, Tile>(), tileKey = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
     // Canvases leaving the ring are reused. A dropped canvas keeps its GPU memory until a
     // garbage collection, and a long walk churned through hundreds of them. Cached plus
@@ -115,11 +115,13 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     let paintingTile: Tile | undefined, artRevision = 0, disposed = false, paintingForeground = false;
     const missingForeground = new Set<string>();
     const districtLoads = new Set<string>();
+    const districtGround = new Set<string>();
     function districtArrived(source: string) {
         // Each paint records only the missing images it actually tried to draw.
         // A shared atlas can therefore refresh disjoint pieces without touching other tiles.
         let changed = missingForeground.delete(source);
         for (const tile of tiles.values()) if (tile.missing?.delete(source)) {
+            if (districtGround.has(source)) tile.groundChanged = true;
             tile.revision = -1; changed = true;
         }
         if (changed) artRevision++;
@@ -230,6 +232,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     }
     const borderArt=visibleArt(url=>material(url,true));
     function siteArt(sector: number, source: string) {
+        districtGround.add(source);
         paintedSources.set(sector, source);
         return visibleArt(url=>url===source?imageFor(sector):material(url,true),
             url=>url===source?images.has(sector):materials.has(url));
@@ -313,7 +316,10 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             r.b.sector===chunk.sector && r.a.sector===neighbor.sector);
         if(!road) continue;
         const border=paintedBorder(chunk,neighbor,road,plan,borderArt);
-        if(border) (neighbor.sector===HEARTWOOD?heartwoodBorders:otherBorders).push(border);
+        if (border) {
+            for (const slice of plan.slices) districtGround.add(slice.source);
+            (neighbor.sector===HEARTWOOD?heartwoodBorders:otherBorders).push(border);
+        }
     }
     const borders=[...heartwoodBorders,...otherBorders];
     const landscapes=[...districts,...borders];
@@ -790,7 +796,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         const context = tile.surface.getContext('2d')!;
         context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, TILE, TILE);
         context.setTransform(tileScale, 0, 0, tileScale, -i * TILE, -j * TILE);
-        tile.missing?.clear(); paintingTile = tile;
+        tile.missing?.clear(); tile.groundChanged = false; paintingTile = tile;
         try { paint(context, i * TILE / tileScale, j * TILE / tileScale, (i + 1) * TILE / tileScale, (j + 1) * TILE / tileScale); }
         finally { paintingTile = undefined; }
         tile.revision = revision;
@@ -805,15 +811,18 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         scoutPosition={...position};
         if(distance>5 || districtLoads.size>=2)return;
         const cx=position.x+4*dx/distance,cy=position.y+4*dy/distance;
+        const roadX=position.x+6*dx/distance,roadY=position.y+6*dy/distance;
         let remaining=2-districtLoads.size;
         function request(source:string) {
             if(!materials.has(source)){material(source,true);remaining--;}
             return remaining>0;
         }
         // Decode the next stretch of road before the camera exposes its first row of tiles.
-        for (const border of borders) {
-            if (border.owner !== sector && border.neighbor !== sector) continue;
-            if (!border.leadingGround(cx-halfWidth,cy-halfHeight,cx+halfWidth,cy+halfHeight,request)) return;
+        // At junctions the visible strip can belong to a third district. Keep
+        // the two decode slots and give the current road first choice.
+        for (const local of [true, false]) for (const border of borders) {
+            if ((border.owner === sector || border.neighbor === sector) !== local) continue;
+            if (!border.leadingGround(roadX-halfWidth,roadY-halfHeight,roadX+halfWidth,roadY+halfHeight,request)) return;
         }
         grove?.leadingArt(cx-halfWidth,cy-halfHeight,cx+halfWidth,cy+halfHeight,request);
         if(!remaining)return;
@@ -928,7 +937,9 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             let tile = tiles.get(tileKey(i, j));
             let copy = redrawScreen;
-            if (!tile || (tile.revision !== revision && (needsFirstForestTile || budget()))) {
+            // A newly decoded floor must reach all visible tiles in the same frame.
+            // Otherwise a rectangular piece of the old terrain cuts through the road.
+            if (!tile || tile.groundChanged || (tile.revision !== revision && (needsFirstForestTile || budget()))) {
                 tile = renderTile(i, j);
                 copy = true;
                 needsFirstForestTile = false;

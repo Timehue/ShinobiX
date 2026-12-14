@@ -16,6 +16,45 @@ export function pathTo(mask: readonly string[], from: number, to: number): numbe
     return pathInMask(mask, from, to)?.slice(1) ?? null;
 }
 
+/** A patrol's button is a little wider than a cell and can extend a full
+ * cell above its feet. Reserve the neighbours too, without changing the
+ * walk mask used by players, residents or doorway approaches. */
+export function coastPatrolMask(mask: readonly string[], exits: readonly { tile: number }[]) {
+    return mask.map((line, y) => [...line].map((cell, x) =>
+        exits.some(({ tile }) => Math.abs(col(tile) - x) <= 1 && Math.abs(row(tile) - y) <= 1)
+            ? "#" : cell).join(""));
+}
+
+/** Keep an intact circuit. If it runs through a trailhead, turn back along
+ * its longest clear stretch. Never join the two sides across a blocked gap. */
+function coastPatrolRoute(mask: readonly string[], tile: number, round: number[] | undefined, taken: Set<number>) {
+    if (round?.length) {
+        const cut = round.findIndex(at => !open(mask, at));
+        if (cut < 0 && !taken.has(tile)) return { tile, round };
+        const loop = round.slice(0, -1);
+        let stretch: number[] = [], best: number[] = [];
+        for (let i = 1; cut >= 0 && i < loop.length; i++) {
+            const at = loop[(cut + i) % loop.length]!;
+            if (!open(mask, at)) { stretch = []; continue; }
+            stretch.push(at);
+            if (stretch.length > best.length) best = stretch;
+        }
+        if (best.length > 1 && !taken.has(best[0]!)) return { tile: best[0]!, round: [...best, ...best.slice(0, -1).reverse()] };
+    }
+    // The daily post can itself be on the approach. Start on the same
+    // clear road that the generated walk will use, even before frame one.
+    return { tile: nearestInMask(mask.map(line => line.replaceAll(".", "#")), tile, taken), round: undefined };
+}
+
+export function coastPatrolRoutes<T extends { tile: number; round?: number[] }>(mask: readonly string[], patrols: readonly T[]) {
+    const taken = new Set<number>();
+    return patrols.map(patrol => {
+        const route = coastPatrolRoute(mask, patrol.tile, patrol.round, taken);
+        taken.add(route.tile);
+        return { ...patrol, ...route };
+    });
+}
+
 /** A patrol follows the painted trail. A resident paces a short stretch near their station. */
 export function coastRoutine(mask: readonly string[], tile: number, patrol: boolean, speakingTile?: number) {
     const road = patrol ? mask.map(row => row.replaceAll(".", "#")) : mask;

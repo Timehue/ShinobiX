@@ -32,7 +32,7 @@ export const harborGates: DistrictPainting = {
             slices: [
                 {source: land + 'from-8.avif?v=f282d367', rect: [-5, -41, 17, 22], gutter: 4},
                 {source: land + 'toward-8.avif?v=e4ce6def', rect: [-5, -19, 17, 26], gutter: 4},
-                {source: land + 'harbor-heath.avif?v=50815ddd', rect: [-8, -8, 28, 28]},
+                {source: land + 'harbor-heath.avif?v=166c0563', rect: [-8, -8, 28, 28]},
             ],
         },
     ],

@@ -101,6 +101,33 @@ function* diagonalSteps(nodes: Map<string, WorldNode>): Generator<void, void> {
 export function worldRoute(nodes: ReadonlyMap<string, WorldNode>, from: string, to: string, preferDirect = false): string[] | null {
     const start = nodes.get(from), goal = nodes.get(to);
     if (!start || !goal) return null;
+    return searchRoute(nodes, start, goal, preferDirect);
+}
+
+// A destination on the same road, or a crossing between adjacent boards,
+// means following the painted corridor. Keep ordinary pathfinding for open
+// ground, manual steps, peer interpolation and trips without a direct road.
+function destinationRoute(nodes: ReadonlyMap<string, WorldNode>, from: string, to: string, preferDirect: boolean) {
+    const a = nodes.get(from), b = nodes.get(to);
+    if (!a || !b) return null;
+    if (!preferDirect && !a.land && !b.land && !a.neighbors.includes(to) && (a.road || b.road || a.sector !== b.sector)) {
+        const road = a.road ?? b.road ?? `${Math.min(a.sector, b.sector)}-${Math.max(a.sector, b.sector)}`;
+        const ends = road.split('-').map(Number);
+        const touches = (n: WorldNode) => n.road ? n.road === road : ends.includes(n.sector);
+        if (touches(a) && touches(b) && nodes.has(`road:${road}:0`)) {
+            const path = searchRoute(nodes, a, b, false, road);
+            if (path) return path;
+        }
+    }
+    return searchRoute(nodes, a, b, preferDirect);
+}
+
+function searchRoute(nodes: ReadonlyMap<string, WorldNode>, start: WorldNode, goal: WorldNode, preferDirect: boolean, road?: string): string[] | null {
+    const from = start.id, to = goal.id;
+    // When following a trail to a neighbouring board, a diagonal through open
+    // ground should not undercut the two road steps around a painted bend.
+    const followingTrail = preferDirect && start.sector !== goal.sector && start.tile !== undefined && goal.tile !== undefined;
+    const landCost = followingTrail ? Math.SQRT2 : 1.2;
     const cost = new Map([[from, 0]]), parent = new Map<string, string>();
     const heap: { id: string; rank: number }[] = [{ id: from, rank: worldDistance(start, goal) }];
     while (heap.length) {
@@ -124,8 +151,15 @@ export function worldRoute(nodes: ReadonlyMap<string, WorldNode>, from: string, 
         if (top.rank > cost.get(id)! + worldDistance(node, goal) + 1e-9) continue;
         for (const neighbor of node.neighbors) {
             const next = nodes.get(neighbor)!;
+            if (road) {
+                if (next.land || (next.road && next.road !== road)) continue;
+                // The original two edges of a road node lead along its chain.
+                // The frontier pass appends optional side steps to nearby ground.
+                if (node.road && !next.road && node.neighbors.indexOf(neighbor) >= 2) continue;
+                if (next.road && !node.road && next.neighbors.indexOf(id) >= 2) continue;
+            }
             if (preferDirect && next.sector !== start.sector && next.sector !== goal.sector) continue;
-            const weight = node.offTrail || next.offTrail ? 1.6 : node.land || next.land ? 1.2 : 1;
+            const weight = node.offTrail || next.offTrail ? 1.6 : node.land || next.land ? landCost : 1;
             const distance = cost.get(id)! + worldDistance(node, next) * weight;
             if (distance >= (cost.get(neighbor) ?? Infinity)) continue;
             cost.set(neighbor, distance); parent.set(neighbor, id);
@@ -184,17 +218,17 @@ export function createWorldWalker(nodes: ReadonlyMap<string, WorldNode>, start: 
             pivot = null;
             id = a.id; segmentTarget = a.id === b.id ? null : b.id;
             position = { x: a.x + (b.x - a.x) * cursor.progress, y: a.y + (b.y - a.y) * cursor.progress };
-            route = goal ? [b.id, ...(worldRoute(nodes, b.id, goal, preferDirect)?.slice(1) ?? [])] : [];
+            route = goal ? [b.id, ...(destinationRoute(nodes, b.id, goal, preferDirect)?.slice(1) ?? [])] : [];
             return true;
         },
-        go(to: string) {
+        go(to: string, followRoad = true) {
             // A refused boundary can leave the cursor halfway to the closed sector.
             // A destination back in the current sector must use the admitted endpoint.
             const retreat = segmentTarget && nodes.get(segmentTarget)!.sector !== nodes.get(id)!.sector
                 && nodes.get(to)?.sector === nodes.get(id)!.sector
                 && worldDistance(position, nodes.get(id)!) <= worldDistance(position, nodes.get(segmentTarget)!);
             const anchor = retreat ? id : segmentTarget ?? id;
-            const path = worldRoute(nodes, anchor, to, preferDirect);
+            const path = (followRoad ? destinationRoute : worldRoute)(nodes, anchor, to, preferDirect);
             if (!path) return false;
             if (retreat) { id = segmentTarget!; segmentTarget = anchor; }
             pivot = null;
@@ -223,7 +257,7 @@ export function createWorldWalker(nodes: ReadonlyMap<string, WorldNode>, start: 
                 return;
             }
             const best = toward(node, direction);
-            if (best) this.go(best);
+            if (best) this.go(best, false);
         },
         stop() { route = []; pivot = null; },
         pause(value: boolean) { paused = value; },
