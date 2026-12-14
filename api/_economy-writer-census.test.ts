@@ -51,6 +51,11 @@ function routeGroup(file: string): string[] {
     return [file, ...helpers];
 }
 
+/** A file that records economy deltas, one txn at a time or from a save diff. */
+const RECORD_CALL = /\brecordEconomy(?:Txn|SaveDeltas)\(/;
+const RECORD_CALL_G = /\brecordEconomy(?:Txn|SaveDeltas)\(/g;
+const records = (src: string) => RECORD_CALL.test(src);
+
 type Census = { writers: Set<string>; instrumented: Set<string> };
 let cachedCensus: Census | null = null;
 function census(): Census {
@@ -60,7 +65,7 @@ function census(): Census {
     for (const route of registeredRoutes()) {
         const sources = routeGroup(route).map(read);
         const writes = sources.some((s) => SAVE_COMMIT.test(s)) && sources.some((s) => CURRENCY_ASSIGN.some((re) => re.test(s)));
-        if (sources.some((s) => s.includes('recordEconomyTxn('))) instrumented.add(route);
+        if (sources.some(records)) instrumented.add(route);
         else if (writes) writers.add(route);
     }
     cachedCensus = { writers, instrumented };
@@ -175,17 +180,17 @@ function matchingParen(src: string, open: number): number {
     return -1;
 }
 
-const callChunks = (src: string) => src.split('recordEconomyTxn(').slice(1).map((chunk) => chunk.slice(0, 400));
+const callChunks = (src: string) => src.split(RECORD_CALL_G).slice(1).map((chunk) => chunk.slice(0, 400));
 const literal = (chunk: string, field: string) => new RegExp(`\\b${field}:\\s*'([^']+)'`).exec(chunk)?.[1];
 
 describe('instrumented writers record after the commit, once per source', () => {
-    const instrumentedFiles = apiSources().filter((file) => read(file).includes('recordEconomyTxn('));
+    const instrumentedFiles = apiSources().filter((file) => records(read(file)));
 
     it('finds the instrumented writers', () => {
         assert.ok(instrumentedFiles.length >= 15, `only ${instrumentedFiles.length} files call recordEconomyTxn`);
     });
 
-    it('no recordEconomyTxn call sits inside a mutatePlayerSave callback (outside afterCommit)', () => {
+    it('no recordEconomyTxn or recordEconomySaveDeltas call sits inside a mutatePlayerSave callback (outside afterCommit)', () => {
         // The callback can run and then lose its compare-and-set, and a replay
         // re-enters it, so a call there logs deltas that never committed.
         const offenders: string[] = [];
@@ -196,10 +201,9 @@ describe('instrumented writers record after the commit, once per source', () => 
                 const close = matchingParen(src, open);
                 if (close < 0) continue;
                 const body = src.slice(open, close);
-                let at = body.indexOf('recordEconomyTxn(');
-                while (at >= 0) {
+                for (const call of body.matchAll(RECORD_CALL_G)) {
+                    const at = call.index!;
                     if (!body.slice(Math.max(0, at - 600), at).includes('afterCommit')) offenders.push(`${file} @${open + at}`);
-                    at = body.indexOf('recordEconomyTxn(', at + 1);
                 }
             }
         }

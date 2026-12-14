@@ -164,6 +164,67 @@ export function recordEconomyTxn(
         .then(() => undefined);
 }
 
+/**
+ * Every economy currency a save write moved, as `after − before`, zero changes
+ * left out. Pure. A field missing or non-numeric on either side reads as 0, so
+ * a currency the write first creates still shows its whole credit.
+ */
+export function econSaveDeltas(
+    before: Record<string, unknown> | null | undefined,
+    after: Record<string, unknown> | null | undefined,
+): Partial<Record<EconCurrency, number>> {
+    const out: Partial<Record<EconCurrency, number>> = {};
+    if (!before || !after) return out;
+    const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+    for (const currency of ECON_CURRENCIES) {
+        const delta = Math.round(num(after[currency]) - num(before[currency]));
+        if (delta !== 0) out[currency] = delta;
+    }
+    return out;
+}
+
+/**
+ * Record what one committed save write did to the economy currencies, under one
+ * source tag: the writer hands over the character it read and the character it
+ * committed, and every currency that moved becomes one txn (faucet +, sink −).
+ * For writers whose reward is spread across many fields and helpers, where
+ * re-deriving each amount would duplicate the reward logic.
+ *
+ * The same rules as recordEconomyTxn apply: call it only after the commit (or
+ * from afterCommit), never inside the mutation callback. `txnBase` should name
+ * the commit, e.g. `<source>:<player>:v<_saveVersion>`, since a replay commits
+ * nothing and so can never reuse a committed version. Best-effort; never throws.
+ */
+export function recordEconomySaveDeltas(
+    input: {
+        txnBase: string;
+        player: string;
+        source: string;
+        before: Record<string, unknown> | null | undefined;
+        after: Record<string, unknown> | null | undefined;
+        ts?: number;
+    },
+    opts: { kv?: EconKv; list?: boolean } = {},
+): Promise<void> {
+    let deltas: Partial<Record<EconCurrency, number>>;
+    try {
+        deltas = econSaveDeltas(input.before, input.after);
+    } catch (e) {
+        console.error('[economy] recordEconomySaveDeltas failed:', e);
+        return Promise.resolve();
+    }
+    const calls = (Object.entries(deltas) as Array<[EconCurrency, number]>).map(([currency, delta]) => recordEconomyTxn({
+        txnId: `${input.txnBase}:${currency}`,
+        player: input.player,
+        currency,
+        delta,
+        source: input.source,
+        balanceAfter: Number(input.after?.[currency]),
+        ...(input.ts !== undefined ? { ts: input.ts } : {}),
+    }, opts));
+    return Promise.all(calls).then(() => undefined);
+}
+
 /** Each store is updated under its own lock and its own failure boundary, so a
  *  contended or failed row never costs the others their update. */
 async function telemetryStep(what: string, fn: () => Promise<void>): Promise<void> {
