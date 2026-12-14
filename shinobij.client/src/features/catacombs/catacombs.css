@@ -32,9 +32,18 @@
 .catacombs-party b { color: inherit; }
 .catacombs-party .is-left { opacity: .55; }
 /* The floor's boss: its fight sprite, two tiles tall, standing just behind its tile so a member on the tile is at its feet. */
-/* The Keeper kneels at the back left of his tile (the tiles behind and beside are always open floor),
-   so a member who steps up to him stands beside him and not on top of him. */
-.hg-painted-prop.catacombs-prop { inset: -32% auto auto -22%; width: 80%; height: 80%; }
+/* The animated Keeper, still painting and tap target share the back of the tile. */
+.catacombs-run [data-angled] .hg-cell > [data-actor=catacombs-keeper] { --figure-width: 85%; --figure-floor: 82%; }
+.catacombs-run [data-angled] .hg-cell > .catacombs-prop:not(.is-chest) {
+    inset: auto 7.5% 82%; width: 85%; height: 85%; filter: drop-shadow(0 3px 2px #070913a8);
+}
+.catacombs-run [data-angled] .hg-cell:has(> .catacombs-prop:not(.is-chest)) .scene-hit { bottom: 72%; height: 79%; }
+.catacombs-run [data-shrine=right] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { translate: 87% 4%; }
+.catacombs-run [data-shrine=front] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { translate: 0 68%; }
+.catacombs-run [data-angled][data-shrine] > .hg-avatar.hg-party-figure[data-flank] { translate: var(--party-offset) -12%; }
+@media (prefers-reduced-motion: no-preference) {
+    .catacombs-run [data-angled] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { transition: translate 170ms ease-out; }
+}
 /* The chest is painted on its own plinth. It is drawn a third of a tile back (the tile behind is always
    open floor), so a member on the tile stands on the plinth's front edge and not inside the chest. */
 .hg-painted-prop.catacombs-prop.is-chest { inset: -40% -5% 30% -5%; width: 110%; height: 110%; }

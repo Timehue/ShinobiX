@@ -17,7 +17,7 @@ const BOSS_NAME = 'The Ossuary Warden';
 type MockCall = { by: string; closesAt: number; joined: string[]; fightRunId: string | null };
 
 /** The server side of the Catacombs, in the page: a party of two and one run. */
-async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
+async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; waitingAt?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
     const level = options.level ?? 85;
     const floor1 = floors['1'];
     const tile = options.at ?? floor1.downs[0];
@@ -67,7 +67,12 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         id: RUN_ID, seed: SEED, floorDepth: CATACOMBS_FLOOR_DEPTH, startedAt: Date.now() - 60_000, endsAt: Date.now() + 29 * 60_000, now: Date.now(), status: state.over ? 'settled' : 'active',
         members: [
             { slug: ME, displayName: 'AuditNinja', floor: state.position.floor, x: state.position.x, y: state.position.y, left: false, points: state.over ? 57 : 0 },
-            { slug: 'kaede', displayName: 'Kaede', floor: 2, x: mateAt % floors['2'].width, y: Math.floor(mateAt / floors['2'].width), left: false, starterWorldModel: 'starter-two', points: state.over ? 9 : 0 },
+            ...(options.waitingAt == null ? [
+                { slug: 'kaede', displayName: 'Kaede', floor: 2, x: mateAt % floors['2'].width, y: Math.floor(mateAt / floors['2'].width), left: false, starterWorldModel: 'starter-two', points: state.over ? 9 : 0 },
+            ] : ['Kaede', 'Sora'].map(displayName => ({
+                slug: displayName.toLowerCase(), displayName, floor: 1, left: false, starterWorldModel: 'starter-two',
+                x: options.waitingAt! % floor1.width, y: Math.floor(options.waitingAt! / floor1.width),
+            }))),
         ],
         visited: {},
         you: { slug: ME, ...state.position, hp: state.hp, fightRunId: null, knockedOutUntil: state.knockedOutUntil,
@@ -384,30 +389,75 @@ test('a mob that catches a member at a chest takes the reveal away for good', as
 });
 
 test('the Shrine Keeper heals a wounded member once and looks the same after', async ({ page }, testInfo) => {
+    await checkKeeper(page, testInfo.project.name, 'animated');
+});
+
+test('the Shrine Keeper still heals and stays visible when the pose strip fails', async ({ page }, testInfo) => {
+    // Match the automatic retry with its cache-busting query as well.
+    await page.route(url => url.pathname === '/underground/actors/catacombs-keeper-idle-v1.webp', route => route.abort());
+    await checkKeeper(page, testInfo.project.name, 'fallback');
+});
+
+test('a full party can gather at the Shrine Keeper without hiding him', async ({ page }, testInfo) => {
+    await checkKeeper(page, testInfo.project.name, 'party');
+});
+
+async function checkKeeper(page: Page, project: string, mode: 'animated' | 'fallback' | 'party') {
     const floor1 = floors['1'];
     const keeper = floor1.keepers![0];
     const beside = [keeper + 1, keeper - 1, keeper + floor1.width, keeper - floor1.width].find(tile => floor1.walkable[tile] === '1')!;
     const runtime = await installUiAuditRuntime(page, uiAuditSave());
-    const state = await mockCatacombs(page, { started: true, at: beside, hp: 4000 });
+    const state = await mockCatacombs(page, { started: true, at: beside, hp: 4000, waitingAt: mode === 'party' ? keeper : undefined });
     await expectUiAuditBoot(page, runtime, 'catacombs');
 
     const runView = page.getByTestId('catacombs-run');
     const cell = runView.getByRole('gridcell', { name: new RegExp(`^Shrine Keeper, row ${Math.floor(keeper / floor1.width) + 1}, column ${keeper % floor1.width + 1}$`) });
-    await expect(cell.getByTestId('catacombs-npc')).toBeVisible();
-    // The tile is named for the member once they stand on it, so the figure is found by itself.
-    const figure = runView.getByTestId('catacombs-npc');
-    await expect(figure).toBeVisible();
-    expect(await figure.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
-    await capture(page, testInfo.project.name, 'keeper');
-    await cell.click();
+    await expect(cell.getByTestId('catacombs-npc')).toBeAttached();
+    // Stepping onto the Keeper renames his tile to the member's current location.
+    const actor = runView.locator('[data-actor="catacombs-keeper"]');
+    const still = runView.getByTestId('catacombs-npc');
+    const animated = mode !== 'fallback';
+    const figure = animated ? actor : still;
+    const painting = animated ? actor.locator('.actor-rest') : still;
+    const shot = mode === 'animated' ? 'keeper' : 'keeper-' + mode;
+    const visitors = runView.locator('.hg-avatar:not(.hg-wanderer)');
+    await expect(visitors).toHaveCount(mode === 'party' ? 3 : 1);
+    if (!animated) await expect(actor.locator('.actor-rest')).toHaveAttribute('data-image-guard', 'failed');
+    async function expectKeeper() {
+        await expect(figure).toBeVisible();
+        await expect(figure).toBeInViewport();
+        await expect(figure).toHaveCSS('opacity', '1');
+        await expect(painting).toBeVisible();
+        await painting.evaluate(image => (image as HTMLImageElement).decode());
+        if (animated) await expect(still).toHaveCSS('opacity', '0');
+        else await expect(actor).toBeHidden();
+    }
+    const hp = runView.getByTestId('catacombs-hp');
+    await expect(hp).toHaveText('Health 4,000 / 9,000');
+    await expectKeeper();
+    await capture(page, project, shot);
+    if (mode === 'animated') {
+        // The painted figure can be tapped directly as well as the floor at his feet.
+        await figure.scrollIntoViewIfNeeded();
+        const bounds = (await figure.boundingBox())!;
+        await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    } else await cell.click();
     await expect(runView.getByRole('status').filter({ hasText: 'Keeper' })).toHaveText('The Keeper restores you to full health.');
     expect(state.healed).toEqual([`1:${keeper}`]);
-    // He is not faded once he has healed: he looks as he did.
-    await expect(runView.getByText('Health 4,000')).toHaveCount(0);
-    expect(await figure.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
-    await capture(page, testInfo.project.name, 'keeper-healed');
+    await expect(hp).toHaveText('Health 9,000 / 9,000');
+    await expectKeeper();
+    // Visibility alone misses a player painted directly over the Keeper.
+    await expect.poll(async () => {
+        const seat = (await figure.boundingBox())!;
+        return visitors.evaluateAll((members, box) => members.every(member => {
+            const body = member.getBoundingClientRect();
+            const dx = Math.abs(body.x + body.width / 2 - box.x - box.width / 2);
+            return dx > (body.width + box.width) * .35 || body.top > box.y + box.height - 4;
+        }), seat);
+    }).toBe(true);
+    await capture(page, project, shot + '-healed');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-});
+}
 
 test('a wounded Healer heals themselves between fights, and nobody else is offered it', async ({ page }) => {
     // The audit save is a Healer with 9,000 health.

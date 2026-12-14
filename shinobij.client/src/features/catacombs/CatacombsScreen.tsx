@@ -515,6 +515,10 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     }, [mobCombat, dismissed, fightOpen, me, mobName, run.now]);
     // A teammate's combat mob in this member's room can be joined until its fight starts.
     const hereTile = floorRun.tiles[position.y * width + position.x];
+    // The Keeper keeps his seat. Visitors take the two sides, then the front
+    // when all three members are standing on the same floor tile.
+    const shrine = hereTile?.kind !== 'npc' ? undefined
+        : matesHere.filter(m => m.x === position.x && m.y === position.y).length === 2 ? 'front' : 'right';
     const roomHere = hereTile?.roomId;
     const joinable = held || roomHere == null ? undefined : run.mobs?.find((entry) => entry.floor === position.floor && entry.kind === "combat"
         && !!entry.by && entry.by !== mySlug && !entry.fighting && entry.tile !== null && floorRun.tiles[entry.tile]?.roomId === roomHere);
@@ -556,16 +560,23 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     const tilePx = camera.tile;
     const captions = useMemo(() => {
         const here = position.y * width + position.x;
-        const members = arrangeParty(matesHere.map(mate => ({ mate, name: mate.displayName, partyKey: mate.slug,
-            tile: mate.y * width + mate.x, subtitle: 'Party' })), here, width, nearestBoss);
-        const below = nearestBoss >= 0 && lowerCaption(nearestBoss, here, width, members);
+        const keepers = [];
         const reserved = [{ x: camera.w - 32, y: 32, halfWidth: 31, halfHeight: 31 }];
         const sites = [];
         for (const tile of visible) {
             const kind = floorRun.tiles[tile]?.kind;
+            if (kind === 'npc') {
+                keepers.push({ tile });
+                const p = project(tile % width + .5, Math.floor(tile / width) + .5);
+                reserved.push({ x: camera.x + p.x * camera.tile, y: camera.y + (p.y - .74) * camera.tile,
+                    halfWidth: camera.tile * .36, halfHeight: camera.tile * .4 });
+            }
             if (kind === 'exit' || kind === 'descend')
-                sites.push({ tile, name: 'Stairs down', subtitle: 'Inscription read', site: tile !== position.y * width + position.x });
+                sites.push({ tile, name: 'Stairs down', subtitle: 'Inscription read', site: tile !== here });
         }
+        const members = arrangeParty(matesHere.map(mate => ({ mate, name: mate.displayName, partyKey: mate.slug,
+            tile: mate.y * width + mate.x, subtitle: 'Party' })), here, width, nearestBoss, keepers);
+        const below = nearestBoss >= 0 && lowerCaption(nearestBoss, here, width, members);
         const plates = placeNames(camera, width, here, nearestBoss, [...members, ...sites], below, reserved);
         return { below, plates, members, reserved: [...reserved, ...Array.from(plates.values(), p => p.bounds)] };
     }, [matesHere, width, position.y, position.x, camera, nearestBoss, visible, floorRun.tiles]);
@@ -663,7 +674,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                     {run.members.find((member) => member.slug === call.by)?.displayName ?? "A teammate"} is calling the party to fight {bossName}.</p>}
             <div className="hg-viewport" ref={viewportRef} data-scene={scene} style={{ ["--hg-bh" as string]: `${height * tilePx}px` }} aria-label={`Catacombs floor ${position.floor} map`}>
                 {zoom}
-                <div key={position.floor} className="hg-board" data-angled="" data-tile-size={tilePx} data-gamepad-mode="sector" role="grid" aria-label={`Floor ${position.floor} grid`}
+                <div key={position.floor} className="hg-board" data-angled="" data-shrine={shrine} data-tile-size={tilePx} data-gamepad-mode="sector" role="grid" aria-label={`Floor ${position.floor} grid`}
                     aria-rowcount={height} aria-colcount={width}
                     style={sceneBoard(camera, width, height)}>
                     <UndergroundSectorTerrain tiles={floorRun.tiles} width={width} rooms={rooms} floor={position.floor} camera={camera}
@@ -702,7 +713,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                                     <img className="hg-painted-prop catacombs-boss" src={bossArt(bossHere.bossId)} alt="" draggable={false} />
                                     <ExpeditionActor kind={'catacombs-' + bossHere.bossId} right={facesRight(index, position.y * width + position.x, width)} />
                                 </>}
-                                {tile.kind === 'npc' && <ExpeditionActor kind="catacombs-keeper" seed={String(index)} right={facesRight(index, position.y * width + position.x, width)} />}
+                                {tile.kind === 'npc' && <ExpeditionActor kind="catacombs-keeper" seed={String(index)} right={self || facesRight(index, position.y * width + position.x, width)} />}
                                 {(tile.kind === "descend" || tile.kind === "exit") && <img className="hg-painted-prop hg-waypoint-prop" src={`/underground/catacombs-prop-${tile.kind}-v1.webp`} alt="" draggable={false} />}
                                 {(tile.kind === "chest" || tile.kind === "npc") && <img className={tile.kind === "chest" ? "hg-painted-prop catacombs-prop is-chest" : "hg-painted-prop catacombs-prop"} data-testid={`catacombs-${tile.kind}`}
                                     src={`/underground/catacombs-prop-${tile.kind === "npc" ? "keeper" : spent ? "chest-open" : "chest"}-v1.webp`} alt="" draggable={false} />}
@@ -721,7 +732,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                                     artBase={playerGaits ? modelArtBase : null} modelKind={starterModel("", mate.starterWorldModel)}
                                     equipped={isPlayerModel(mate.playerModel) ? mate.playerModel : undefined} sprintStyle={sprintStyle} />)}
                             <HollowGateAvatar project={project} tileX={position.x} tileY={position.y} tilePx={tilePx} name={me} self
-                                facing={attention(position.y * width + position.x, watching, width)}
+                                facing={shrine ? { lookRight: false, lookAway: shrine === 'front' } : attention(position.y * width + position.x, watching, width)}
                                 artBase={playerGaits ? modelArtBase : null} modelKind={starterModel(character.avatarImage || "", character.starterWorldModel)}
                                 equipped={isPlayerModel(character.playerModel) ? character.playerModel : undefined} sprintStyle={sprintStyle} />
                         </>}

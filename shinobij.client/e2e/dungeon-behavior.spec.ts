@@ -152,10 +152,16 @@ for (const entry of ['key', 'free'] as const) {
         });
         await page.goto('/#/dungeon', { waitUntil: 'domcontentloaded' });
         await page.getByRole('gridcell', { name: `Walk to ${door % floor.width}, ${Math.floor(door / floor.width)}`, exact: true }).click();
+        // The threshold reveals the Warden. The player chooses when to face it.
         const stage = page.locator('.cvn-root');
-        await expect(stage).toBeVisible();
-        expect(steps).toBe(1);
         const challenge = page.getByRole('button', { name: 'Enter the Sanctum', exact: true });
+        await expect(challenge).toBeVisible();
+        await expect(page.getByRole('gridcell', { name: 'Approach Cinder Warden' })).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: 'Cinder Warden' })).toContainText('Weak to Water');
+        await expect(stage).toHaveCount(0);
+        expect(steps).toBe(1);
+        await challenge.click();
+        await expect(stage).toBeVisible();
         while (!await challenge.isVisible()) await stage.getByRole('button', { name: 'Next', exact: true }).click();
         await challenge.click();
         // The fight opens paused on the Beast Hold: the duel prompt stands in for the board.

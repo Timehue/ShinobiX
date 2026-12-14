@@ -177,7 +177,6 @@
     border-color: #a080cf9e;
 }
 [data-angled] .hg-cell[data-alpha] .scene-hit { height: 114%; }
-[data-angled] .hg-cell > [data-actor=catacombs-keeper] { --figure-width: 85%; --figure-floor: 43%; }
 
 [data-angled] :is([data-actor=escaped-spirit], [data-actor=ferryman]) { --spirit-color: #47ffd9; }
 [data-angled] :is([data-actor=rift-sentry], [data-actor=hollow-hound]) { --spirit-color: #c792ff; }
