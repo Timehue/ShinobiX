@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { KvLike } from './_storage.js';
 import { mergePreservingImages } from './_utils.js';
 import { commitPlayerSaveRecord } from './save/_commit-player-save.js';
+import { recordEconomyTxn } from './_economy.js';
 import { carriedRegenCursor, settleIdleRecovery, versionedPlayerRecord } from './save/_mutate-player-save.js';
 
 type FundingStore = Pick<KvLike, 'get' | 'set' | 'compareSet'> & Partial<Pick<KvLike, 'compareSetMany'>>;
@@ -764,6 +765,23 @@ function projectSourceEntry(
     }).record, current) as Record<string, unknown>;
 }
 
+/**
+ * Economy telemetry for a committed Honor Seal declaration debit (the Kage's
+ * own seals; a village war-resource pool is not a player currency). Logging
+ * only, after the commit; never fails the declaration.
+ */
+function recordDeclarationSealDebit(marker: WarDeclarationFundingMarker, receipt: WarDeclarationDebitReceipt): void {
+    if (marker.source.kind !== 'honor-seals') return;
+    void recordEconomyTxn({
+        txnId: `village.war.declare:${marker.fingerprint}`,
+        player: marker.source.accountId,
+        currency: 'honorSeals',
+        delta: -receipt.amount,
+        source: 'village.war.declare',
+        balanceAfter: receipt.balanceAfter,
+    });
+}
+
 function projectDebit(
     current: Record<string, unknown>,
     marker: WarDeclarationFundingMarker,
@@ -909,6 +927,7 @@ export async function debitWarDeclarationFunding<T extends Record<string, unknow
         }
         try {
             if (await commitSourceRow(store, marker.source, current, projection.next)) {
+                recordDeclarationSealDebit(marker, projection.receipt);
                 return { status: 'debited', receipt: projection.receipt, row: projection.next, replayed: false };
             }
         } catch (error) {
@@ -916,6 +935,7 @@ export async function debitWarDeclarationFunding<T extends Record<string, unknow
             if (recovered) {
                 const recoveredEntry = exactSourceEntryFromRow(recovered, marker);
                 if (recoveredEntry?.state === 'committed') {
+                    recordDeclarationSealDebit(marker, recoveredEntry);
                     return { status: 'debited', receipt: recoveredEntry, row: recovered, replayed: false };
                 }
             }

@@ -15,8 +15,8 @@ import { join } from 'node:path';
  * the currency paths that must stay instrumented, so removing a call is a test
  * failure rather than a number that quietly stops moving.
  *
- * This is a floor, not a census — most currency writers are still uninstrumented.
- * Add to it when you instrument another path; never delete a row to make a
+ * This is a floor, not a census (api/_economy-writer-census.test.ts is the
+ * census, and since 2026-12 it has no pending writers). Add to it when you instrument another path; never delete a row to make a
  * refactor pass.
  */
 
@@ -120,13 +120,49 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     // back (with the card pack's duplicate conversion as its own tag).
     { file: 'api/catacombs/_payout.ts', sources: ['catacombs.run'] },
     { file: 'api/catacombs/_shop.ts', sources: ['catacombs.shop', 'catacombs.shop.duplicate'] },
+    // 2026-12: the routes the writer census listed as pending. Most record a
+    // whole-save diff through recordEconomySaveDeltas; transfers and debits with a
+    // server-computed amount record one recordEconomyTxn each.
+    { file: 'api/achievements/sync.ts', sources: ['achievement.reward'] },
+    { file: 'api/admin/legacy.ts', sources: ['admin.title-revoke.refund'] },
+    { file: 'api/aura/feed.ts', sources: ['aura.feed'] },
+    { file: 'api/bank/transfer.ts', sources: ['bank.transfer'] },
+    { file: 'api/clan/_mentor-settlement.ts', sources: ['clan.mentor.sensei', 'clan.mentor.student'] },
+    { file: 'api/clan/seal-pool/distribute.ts', sources: ['clan.seal-pool.distribute'] },
+    { file: 'api/clan/seal-pool/donate.ts', sources: ['clan.seal-pool.donate'] },
+    { file: 'api/clan/war/_campaign-declare.ts', sources: ['clan.war.declare', 'clan.war.declare.pool'] },
+    { file: 'api/first-pact/state.ts', sources: ['first-pact.reward'] },
+    { file: 'api/hollow-gate/attune.ts', sources: ['hollowgate.attune'] },
+    { file: 'api/hollow-gate/combat-settle.ts', sources: ['hollowgate.combat-death'] },
+    { file: 'api/hollow-gate/event.ts', sources: ['hollowgate.trap-death'] },
+    { file: 'api/hollow-gate/forge-key.ts', sources: ['hollowgate.key-forge'] },
+    { file: 'api/hollow-gate/use-consumable.ts', sources: ['hollowgate.sanctify'] },
+    { file: 'api/jutsu/speedup.ts', sources: ['jutsu.speedup'] },
+    { file: 'api/legacy/_acceptance.ts', sources: ['legacy.accept'] },
+    { file: 'api/missions/_progress.ts', sources: ['mission.newbie-daily'] },
+    { file: 'api/missions/weekly-board.ts', sources: ['weekly-board.claim'] },
+    { file: 'api/play/reward-claim.ts', sources: ['play.reward-ryo', 'play.reward-bundle'] },
+    { file: 'api/save/[name].ts', sources: ['save.autosave', 'save.first', 'admin.save-edit'] },
+    { file: 'api/sector/contract.ts', sources: ['sector.contract'] },
+    { file: 'api/sector/road-flee.ts', sources: ['road.toll', 'road.flee'] },
+    { file: 'api/sector/shrine-offer.ts', sources: ['shrine.offering'] },
+    { file: 'api/story/settle.ts', sources: ['story.boss', 'academy.spar'] },
+    { file: 'api/towers/_entry-recovery.ts', sources: ['tower.entry-recovery'] },
+    { file: 'api/towers/_relic-reward.ts', sources: ['tower.relic'] },
+    { file: 'api/towers/_tower-store.ts', sources: ['tower.first-clear', 'tower.assist', 'tower.spire-shards'] },
+    { file: 'api/towers/start.ts', sources: ['tower.entry', 'tower.entry-refund'] },
+    { file: 'api/training/jutsu-ryo.ts', sources: ['training.jutsu', 'training.jutsu-refund', 'training.jutsu-finish'] },
+    { file: 'api/village/hollow-gate-unlock.ts', sources: ['village.hollow-gate-unlock'] },
+    { file: 'api/world/explore.ts', sources: ['explore.tile'] },
+    { file: 'api/_war-declaration-funding.ts', sources: ['village.war.declare'] },
+    { file: 'api/_war-mercenary-hire.ts', sources: ['village.war.mercenary'] },
 ];
 
 describe('economy telemetry coverage', () => {
     for (const entry of INSTRUMENTED) {
         it(`${entry.file} still records its currency deltas`, () => {
             const src = read(entry.file);
-            assert.match(src, /recordEconomyTxn\(/, `${entry.file} lost its telemetry call`);
+            assert.match(src, /recordEconomy(?:Txn|SaveDeltas)\(/, `${entry.file} lost its telemetry call`);
             for (const source of entry.sources) {
                 assert.ok(
                     src.includes(`'${source}'`),

@@ -17,6 +17,7 @@ import {
 } from "../../shared/first-pact-contract.js";
 import { FIRST_PACT_TITLES } from "../_titles-registry.js";
 import { mutatePlayerSave } from "../save/_mutate-player-save.js";
+import { recordEconomySaveDeltas } from '../_economy.js';
 import {
     checkpointFirstPact,
     readFirstPactProgress,
@@ -167,6 +168,10 @@ async function grantFirstPactCompletion(
                     serverTitles: [...vault, ...fresh],
                     firstPactAuraPaid: nextPaid,
                     ...(payStones ? { auraStones: (Number.isFinite(held) ? held : 0) + payStones } : {}),
+                },
+                // The Aura Stones the crossing paid (titles are not currency).
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `first-pact.reward:${playerName}:v${committed._saveVersion}`, player: playerName, source: 'first-pact.reward', before: character, after: committed.character });
                 },
             };
         });

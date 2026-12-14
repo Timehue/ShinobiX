@@ -44,6 +44,7 @@ import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlemen
 import { GEAR_DROP_CHANCE_BP } from '../_gear-drops.js';
 import { settleGearDropForPlayer } from '../_gear-drop-settlement.js';
 import { activityPurseMinutes, activityPurseRyo, recordActivityPurse } from '../_activity-purse.js';
+import { recordEconomySaveDeltas, recordEconomyTxn } from '../_economy.js';
 
 // ─── minimal injectable interfaces ───────────────────────────────────────────
 export type TowerKv = {
@@ -450,7 +451,14 @@ export async function settleFloorForMember(
                 ? creditElderWins(cleared, 0, 1, now()) : cleared;
             // No external receipt is published until the claim has committed, so
             // a write that did not land leaves a clean retry.
-            return { ok: true, character: updated, value: { paid: true, score }, afterCommit: publishReceipts };
+            return {
+                ok: true, character: updated, value: { paid: true, score },
+                afterCommit: async (committed) => {
+                    // First-clear ryo / Fate Shards / Bone Charms, logged from the committed save.
+                    void recordEconomySaveDeltas({ txnBase: `tower.first-clear:${slug}:v${committed._saveVersion}`, player: slug, source: 'tower.first-clear', before: char, after: committed.character });
+                    await publishReceipts();
+                },
+            };
         }));
         return out.ok ? out.value : { paid: false, reason: 'no-save' };
     } catch {
@@ -549,7 +557,10 @@ export async function settleAssistForAlly(
                     }
                     if (!observedClaims.includes(session.runId)) await releaseSlot();
                 },
-                afterCommit: publishReceipt,
+                afterCommit: async (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `tower.assist:${slug}:v${committed._saveVersion}`, player: slug, source: 'tower.assist', before: char, after: committed.character });
+                    await publishReceipt();
+                },
             };
         }));
         return out.ok ? out.value : { paid: false, reason: 'no-save' };
@@ -696,6 +707,8 @@ export async function settleSpireForMember(
                     await kv.set(runReceipt, { ts: now() }, { nx: true, ex: PAID_RECEIPT_TTL }).catch(() => null);
                     await kv.set(rewardReceipt, { ts: now() }, { nx: true, ex: SPIRE_REWARD_TTL }).catch(() => null);
                     recordActivityPurse('spire', slug, session.runId, purse);
+                    // Only the weekly shards: the purse ryo above is already logged as 'spire.purse'.
+                    if (shards > 0) void recordEconomyTxn({ txnId: `tower.spire-shards:${session.runId}:${slug}:${tier}`, player: slug, currency: 'fateShards', delta: shards, source: 'tower.spire-shards' });
                     // Capture the maintained-leaderboard entry (best tier this week) — written AFTER the
                     // save lock releases so the board lock never nests inside the save lock.
                     captureBoardEntry(char, wk);

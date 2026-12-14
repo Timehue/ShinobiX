@@ -28,6 +28,7 @@ import { hollowGateWandererForNode } from './_wanderers.js';
 import { hollowGateWandererDistance } from '../../shared/hollow-gate-wanderers.js';
 import { hollowGateAffixFloorExtras, hollowGateContentFloor } from '../../shared/hollow-gate-depth.js';
 import { isRiftVariantId } from '../sector/_rift-quest.js';
+import { recordEconomyTxn } from '../_economy.js';
 
 type HollowGateEventAction =
     | 'shrine'
@@ -344,6 +345,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 let damage = 0;
                 let revived = false;
                 let ended = false;
+                // What a fatal trap keeps of the run (economy telemetry, below).
+                const deathRetained: Partial<Record<HgCurrencyKey, number>> = {};
                 if (action === 'keeper-heal' || action === 'traveler-heal') {
                     const heal = Math.floor(whole(next.maxHp) * 0.33);
                     next.hp = Math.min(whole(next.maxHp), whole(next.hp) + heal);
@@ -357,7 +360,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         next.hospitalized = false;
                     } else if (afterDamage <= 0) {
                         ended = true;
-                        next = reconcileDeath(next, nextRun, token);
+                        const alive = next;
+                        next = reconcileDeath(alive, nextRun, token);
+                        for (const key of HG_CLAWBACK_KEYS) {
+                            const kept = whole(next[key]) - hollowGateProtectedCurrencyBaseline(alive, token, key, nextRun.entryCurrencies[key]);
+                            if (kept > 0) deathRetained[key] = kept;
+                        }
                     } else {
                         next.hp = afterDamage;
                     }
@@ -384,6 +392,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         runState: { keys: whole(nextRun.keys), torch: whole(nextRun.torch), threat: whole(nextRun.threat), secondWindArmed: nextRun.secondWindArmed === true } },
                 });
                 const updated = await writeVersionedPlayerSaveWithStore(kv, saveKey, record, next, {}, { hollowGateCurrencySource: 'run' });
+                // Economy telemetry (I-19), after the commit. Event loot is run
+                // loot, netted into settle's hollowgate.extract/death txn, so a
+                // surviving event records nothing here. A fatal trap ends the run
+                // in this write and settle never sees it, so record what the run
+                // kept, exactly as settle's death outcome would.
+                for (const [currency, amount] of Object.entries(deathRetained)) {
+                    void recordEconomyTxn({
+                        txnId: `hollowgate-trap-death:${playerName}:${token}:${currency}`, player: playerName, currency, delta: amount,
+                        source: 'hollowgate.trap-death',
+                        balanceAfter: Number((updated.record.character as Record<string, unknown>)[currency] ?? 0),
+                    }, { list: false });
+                }
                 await recoverHollowGatePendingOperation(kv, runKey, run, playerName, token);
                 return { character: updated.record.character, run: nextRun, damage, revived, ended, saveVersion: updated._saveVersion };
             }, { failClosed: true, ttlSec: 10 });

@@ -9,6 +9,8 @@ import { hollowGatePendingOperationOf, hollowGateSavedTokenMismatch, makeHollowG
 import { HG_CLAWBACK_KEYS, hollowGateRunKey, HOLLOW_GATE_RUN_EXPIRED_MESSAGES, type HollowGateRunToken, type HgCurrencyKey } from './_run-token.js';
 import { normalizeHollowGateLedger } from './_ledger.js';
 import { hollowGateMarkVisited } from './_floor-manifest.js';
+import { hollowGateProtectedCurrencyBaseline } from './_external-credits.js';
+import { recordEconomyTxn } from '../_economy.js';
 
 type Action = 'reignite' | 'skeleton-key' | 'hollow-ward' | 'diviner-eye' | 'sanctify' | 'arm-second-wind';
 /** Hollow Shard prices (2026-10 rebalance #26), re-priced with the 0.6x shard
@@ -114,9 +116,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const nextChar: Record<string, unknown> = { ...char, hollowShards: Math.max(0, Math.floor(num(char.hollowShards) - cost)) };
                 let nextRun: HollowGateRunToken = { ...run };
                 let nextSavedRun: Record<string, unknown> | null = savedRun ? { ...savedRun } : null;
+                // What Sanctify banks of the run so far (economy telemetry, below).
+                const sanctified: Partial<Record<HgCurrencyKey, number>> = {};
                 if (action === 'sanctify') {
                     const entry = {} as Partial<Record<HgCurrencyKey, number>>;
                     for (const key of HG_CLAWBACK_KEYS) entry[key] = Math.max(0, Math.floor(num(nextChar[key])));
+                    try {
+                        for (const key of HG_CLAWBACK_KEYS) {
+                            const kept = (entry[key] ?? 0) - hollowGateProtectedCurrencyBaseline(char, token, key, run.entryCurrencies[key]);
+                            if (kept > 0) sanctified[key] = kept;
+                        }
+                    } catch (error) {
+                        // Telemetry only: a malformed provenance ledger must never fail the Sanctify.
+                        console.error('[hollow-gate/use-consumable] sanctify telemetry skipped', error);
+                    }
                     const ledger = normalizeHollowGateLedger(nextRun);
                     nextRun = {
                         ...nextRun,
@@ -153,6 +166,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const updated = await writeVersionedPlayerSaveWithStore(kv, saveKey, record, nextChar, {}, {
                     hollowGateCurrencySource: action === 'sanctify' ? 'checkpoint' : 'run',
                 });
+                // Economy telemetry (I-19), after the commit. A shard spend is an
+                // in-run spend that settle nets out of its hollowgate.extract/death
+                // txn, so it records nothing here. Sanctify is different: it
+                // re-seals the entry baseline and empties the run ledger, so the
+                // run's gain up to this point (net of the spends, its own cost
+                // included) can never reach settle. Record that gain here, the
+                // way settle would have (net gain over the protected baseline).
+                for (const [currency, amount] of Object.entries(sanctified)) {
+                    void recordEconomyTxn({
+                        txnId: `hollowgate-sanctify:${playerName}:${requestId}:${currency}`, player: playerName, currency, delta: amount,
+                        source: 'hollowgate.sanctify',
+                        balanceAfter: Number((updated.record.character as Record<string, unknown>)[currency] ?? 0),
+                    }, { list: false });
+                }
                 await recoverHollowGatePendingOperation(kv, runKey, run, playerName, token);
                 return {
                     character: updated.record.character,

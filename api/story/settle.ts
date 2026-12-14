@@ -8,6 +8,7 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { cors, safeName } from '../_utils.js';
 import { withKvLock } from '../_lock.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import { readSoloPveSession, writeSoloPveSession } from '../solo-pve/_store.js';
 import { applySoloPveUsageCosts, withSoloPveSettlementReceipt } from '../solo-pve/_settlement.js';
 import { applyAcademySparSettlement, applyStoryBossSettlement } from './_settle.js';
@@ -174,6 +175,12 @@ async function settleSealedStoryRun(params: { runId: string; playerName: string;
                     redeemedStoryBattles: [...redeemed.slice(-19), redemption],
                 },
                 value: { ...redemption, replayed: false },
+                // Economy telemetry (I-19): the ryo and Aura Dust this settle
+                // paid. A replay returns above and commits nothing.
+                afterCommit: (committed) => {
+                    if (isSpar) void recordEconomySaveDeltas({ txnBase: `academy.spar:${playerName}:${runId}`, player: playerName, source: 'academy.spar', before: character, after: committed.character });
+                    else void recordEconomySaveDeltas({ txnBase: `story.boss:${playerName}:${runId}`, player: playerName, source: 'story.boss', before: character, after: committed.character });
+                },
             };
         });
 

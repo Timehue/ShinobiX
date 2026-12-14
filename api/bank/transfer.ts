@@ -17,6 +17,7 @@ import { assessVillageTax } from '../_war-tax-apply.js';
 import { villageTaxEcho } from '../village/_village-tax-echo.js';
 import { bankTransferRequestContract, bankTransferResponseContract } from '../../shared/bank-contract.js';
 import { contractResponse } from '../_contract-response.js';
+import { recordEconomyTxn } from '../_economy.js';
 
 /*
  * /api/bank/transfer - POST { playerName, action, amount, requestId? }
@@ -110,6 +111,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         })
                         : transfer.character,
                     value,
+                    // The wallet side of the move. bankRyo is not an economy
+                    // currency, so a save diff would read a deposit as a sink and
+                    // a withdrawal as a faucet; 'bank.transfer' is a transfer leg.
+                    afterCommit: (committed) => {
+                        void recordEconomyTxn({
+                            txnId: `bank.transfer:${playerName}:${requestId ?? `v${committed._saveVersion}`}`,
+                            player: playerName,
+                            currency: 'ryo',
+                            delta: transfer.action === 'deposit' ? -transfer.amount : transfer.amount,
+                            source: 'bank.transfer',
+                            balanceAfter: transfer.ryo,
+                        });
+                    },
                 };
             });
             // A refusal still echoes the tax: its day stamp moved the save version,

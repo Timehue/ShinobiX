@@ -10,6 +10,7 @@ import { runSaveDebitSaga, saveDebitFingerprint, saveDebitTransactionId, SaveDeb
 import { HOLLOW_GATE_UNLOCK_SAGA, type HollowGateUnlockPlan } from '../_save-debit-kinds.js';
 import { economyTxKey, type EconomyTxRecord } from '../_economy-tx.js';
 import { invalidateProcCache } from '../_proc-cache.js';
+import { recordEconomyTxn } from '../_economy.js';
 import { CONTRIBUTION_POINTS, withContributionPoints } from './_contribution-points.js';
 
 const COST = 10_000;
@@ -119,6 +120,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             }
             throw new SaveDebitRefusal(503, 'Town Hall changed during payment. Retry the same request.', { retryable: true });
         }, { failClosed: true }), { failClosed: true });
+        // Economy telemetry (I-19): the unlock destroys 10,000 Honor Seals from
+        // the shared village treasury, a sink like village.upgrade, attributed to
+        // the paying Kage. Only a fresh treasury debit logs; a replay or a legacy
+        // personal-payment recovery moved nothing in this request.
+        if (outcome.replayed !== true && outcome.cost > 0) {
+            void recordEconomyTxn({
+                txnId: `village-hollow-gate-unlock:${transactionId}`, player: playerName, currency: 'honorSeals',
+                delta: -outcome.cost, source: 'village.hollow-gate-unlock', balanceAfter: outcome.treasuryHonorSeals,
+            });
+        }
         return res.status(200).json(outcome);
     } catch (error) {
         if (error instanceof SaveDebitRefusal) return res.status(error.status).json({ ...error.details, error: error.message });

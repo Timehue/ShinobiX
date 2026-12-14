@@ -10,6 +10,7 @@ import { weekEndsAt, weekKey } from '../missions/_weekly-board.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { saveUnchangedSince } from '../save/_save-unchanged.js';
 import { randomUUID } from 'node:crypto';
+import { recordEconomyTxn } from '../_economy.js';
 
 // Honor Seal training speedup. Each Seal reduces the active jutsu lesson's
 // timer (ryo or Seal lesson alike) by 5 minutes, up to the blocks that remain.
@@ -234,6 +235,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         honorSealsRemaining: balance - cost,
                         newEndsAt,
                     },
+                },
+                // The Honor Seals the speedup spent (the free weekly one spends none).
+                afterCommit: (committed) => {
+                    void recordEconomyTxn({ txnId: `jutsu.speedup:${playerName}:v${committed._saveVersion}`, player: playerName, currency: 'honorSeals', delta: -cost, source: 'jutsu.speedup', balanceAfter: balance - cost });
                 },
             };
         });

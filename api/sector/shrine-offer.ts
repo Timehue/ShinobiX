@@ -10,6 +10,7 @@ import { SHRINE_OFFER_SAGA } from '../_save-debit-kinds.js';
 import { onlineStore } from '../_realtime/online-store.js';
 import { shrineById, shrineTier, SHRINE_MIN_OFFERING, SHRINE_MAX_OFFERING } from '../../shared/shrines.js';
 import { shrineKey, TOP_OFFERERS_SHOWN, type ShrineState } from './_traces.js';
+import { recordEconomyTxn } from '../_economy.js';
 
 /*
  * /api/sector/shrine-offer — POST only
@@ -119,6 +120,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 pending: 'Your offering was taken but not yet recorded. Offer again to finish it; you will not be charged twice.',
             },
         });
+        // The offering is a pure ryo sink. Log it once the debit and the shrine
+        // credit have both settled: in this call, or in the retry that finished
+        // an earlier call's credit (`resumed`). A replay moved nothing.
+        if (!settled.replayed) {
+            void recordEconomyTxn({ txnId: `shrine.offering:${settled.txId}`, player: playerName, currency: 'ryo', delta: -amount, source: 'shrine.offering', balanceAfter: Math.floor(Number(settled.character.ryo ?? 0)) || 0 });
+        }
         return res.status(200).json({
             ok: true,
             // The CURRENT balance: on a replay the stored one may be stale.

@@ -14,6 +14,7 @@ import {
     readSectorContractStatus, sectorContractStatus,
 } from '../_sector-contracts.js';
 import { reactiveContractsFor } from '../_sector-contract-reactive.js';
+import { recordEconomyTxn } from '../_economy.js';
 
 /*
  * /api/sector/contract — GET status, POST claim
@@ -118,6 +119,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 },
                 onConflict: async () => {
                     if (await kv.get<number>(claimKey) === now) await kv.del(claimKey);
+                },
+                afterCommit: () => {
+                    void recordEconomyTxn({ txnId: `sector.contract:${playerName}:${sector}:${day}`, player: playerName, currency: 'ryo', delta: contract.ryo, source: 'sector.contract', balanceAfter: updated.ryo });
                 },
             };
         });

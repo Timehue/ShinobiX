@@ -50,6 +50,7 @@ import { activeClanBossConflictMembers } from './_clan-boss-conflict.js';
 import { buildGenericTowerAiCharacter, GENERIC_TOWER_AI_PROFILE } from './_generic-party-ai.js';
 import { applyTowerRouteChoice } from './_route-choice.js';
 import { kickTowerPlayers } from '../_realtime/notify.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import {
     TOWER_PARTY_ID,
     TOWER_PARTY_REQUEST_ID,
@@ -447,6 +448,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             regenAt: carriedRegenCursor(recovery.character, reserved.character as Record<string, unknown>, recovery.regen),
                         });
                         await writeSaveProjected(saveKey, nextRecord, record);
+                        void recordEconomySaveDeltas({ txnBase: `tower.entry:${hostName}:v${nextRecord._saveVersion}`, player: hostName, source: 'tower.entry', before: recovery.character, after: reserved.character });
                         return { ok: true as const, charged: reserved.charged, character: reserved.character as Record<string, unknown>, saveVersion: Number(nextRecord._saveVersion ?? 0) };
                     }, { failClosed: true }));
                     if (!reservation.ok) return res.status(409).json({ error: 'The Tower entry reservation could not be recovered.', errorCode: reservation.reserved.code });
@@ -615,6 +617,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             const saveKey = `save:${hostName}`;
             let reservationWriteAttempted = false;
+            // The entry ryo (0 for a free floor), logged only once its save write has committed.
+            const recordEntryDebit = (before: Record<string, unknown>, after: Record<string, unknown>, committed: Record<string, unknown>) => {
+                void recordEconomySaveDeltas({ txnBase: `tower.entry:${hostName}:v${committed._saveVersion}`, player: hostName, source: 'tower.entry', before, after });
+            };
             // Receipt-keyed per run: a re-run after a lost commit race re-reads
             // the save and cannot charge twice.
             const debit = await retryOnSaveVersionConflict(() => withKvLock(saveKey, async () => {
@@ -650,6 +656,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (reserved.changed) {
                         reservationWriteAttempted = true;
                         await writeSaveProjected(saveKey, nextRecord, record);
+                        recordEntryDebit(recovery.character, reserved.character, nextRecord);
                     }
                     return {
                         ok: true as const,
@@ -681,6 +688,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (reserved.changed) {
                     reservationWriteAttempted = true;
                     await writeSaveProjected(saveKey, nextRecord, record);
+                    recordEntryDebit(recovery.character, reserved.character, nextRecord);
                 }
                 return {
                     ok: true as const,
@@ -757,6 +765,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         regenAt: carriedRegenCursor(recovery.character, refunded, recovery.regen),
                     });
                     await writeSaveProjected(saveKey, nextRecord, record);
+                    void recordEconomySaveDeltas({ txnBase: `tower.entry-refund:${hostName}:v${nextRecord._saveVersion}`, player: hostName, source: 'tower.entry-refund', before: recovery.character, after: refunded });
                     return { character: refunded, saveVersion: Number(nextRecord._saveVersion ?? 0) };
                 }, { failClosed: true })).catch(error => {
                     if (isPlayerSaveVersionConflict(error)) publicationInconclusive = true;

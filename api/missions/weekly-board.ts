@@ -6,6 +6,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { isPlayerSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import {
     weeklyMissionById,
     resolveWeeklyBoardForRecord,
@@ -190,6 +191,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         missionId: mission.id,
                         balances: { ryo: num(nextChar.ryo), fateShards: num(nextChar.fateShards), boneCharms: num(nextChar.boneCharms) },
                     } },
+                    // Economy telemetry (I-19): the ryo, Fate Shards and Bone
+                    // Charms this claim paid. One claim per mission per week.
+                    afterCommit: (saved) => {
+                        void recordEconomySaveDeltas({ txnBase: `weekly-board:${playerName}:${wk}:${mission.id}`, player: playerName, source: 'weekly-board.claim', before: char, after: saved.character });
+                    },
                 };
             });
         } catch (error) {

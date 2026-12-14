@@ -95,13 +95,21 @@ export function isHighFrequencyEconSource(source: string): boolean {
 }
 
 /**
- * Player-to-player transfer legs. The currency changes hands rather than
- * entering or leaving the economy, so they stay out of econ:agg's created and
+ * Transfer legs: player to player, a player's purse to their own bank vault,
+ * or a member to the clan seal pool and back. The currency changes hands rather
+ * than entering or leaving the economy (a pool spend is logged as its own sink), so they stay out of econ:agg's created and
  * destroyed totals (one 100-FS lot at 140k would otherwise add 14M to both).
  * The day and player rows keep them for volume; the Exchange fee is recorded
  * separately as the real sink, `exchange.fee`.
  */
-export const ECON_TRANSFER_SOURCES: ReadonlySet<string> = new Set(['sunscar.exchange']);
+export const ECON_TRANSFER_SOURCES: ReadonlySet<string> = new Set([
+    'sunscar.exchange',
+    // Ryo moved between a player's purse and their own bank vault.
+    'bank.transfer',
+    // Honor Seals moved from a member into the clan seal pool, and back out to a member.
+    'clan.seal-pool.donate',
+    'clan.seal-pool.distribute',
+]);
 export function isTransferEconSource(source: string): boolean { return ECON_TRANSFER_SOURCES.has(source); }
 
 /**
@@ -213,16 +221,21 @@ export function recordEconomySaveDeltas(
         console.error('[economy] recordEconomySaveDeltas failed:', e);
         return Promise.resolve();
     }
-    const calls = (Object.entries(deltas) as Array<[EconCurrency, number]>).map(([currency, delta]) => recordEconomyTxn({
-        txnId: `${input.txnBase}:${currency}`,
-        player: input.player,
-        currency,
-        delta,
-        source: input.source,
-        balanceAfter: Number(input.after?.[currency]),
-        ...(input.ts !== undefined ? { ts: input.ts } : {}),
-    }, opts));
-    return Promise.all(calls).then(() => undefined);
+    // One currency at a time: every txn touches the same recent list and
+    // player rows, so running them in parallel would only contend those locks.
+    return (async () => {
+        for (const [currency, delta] of Object.entries(deltas) as Array<[EconCurrency, number]>) {
+            await recordEconomyTxn({
+                txnId: `${input.txnBase}:${currency}`,
+                player: input.player,
+                currency,
+                delta,
+                source: input.source,
+                balanceAfter: Number(input.after?.[currency]),
+                ...(input.ts !== undefined ? { ts: input.ts } : {}),
+            }, opts);
+        }
+    })();
 }
 
 /** Each store is updated under its own lock and its own failure boundary, so a

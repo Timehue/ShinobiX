@@ -22,6 +22,7 @@ import {
 import { recordAudit } from '../_audit.js';
 import { addHallEntry, announce } from '../_announce.js';
 import { displayPlayerName } from '../../shared/player-name.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 const OFFER_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -145,7 +146,14 @@ export async function commitLegacyAcceptance(
         if (!changed) {
             return { ok: true, write: false, character, value: { status: 'ok', legacy: baseLegacy, receipt, changed: false } };
         }
-        return { ok: true, character: finalCharacter, value: { status: 'ok', legacy: finalLegacy, receipt, changed: true } };
+        return {
+            ok: true, character: finalCharacter, value: { status: 'ok', legacy: finalLegacy, receipt, changed: true },
+            // The acceptance's Aura Stones, paid once per receipt. Both routes that
+            // settle an acceptance (legacy/sage, legacy/stats recovery) land here.
+            afterCommit: (committed) => {
+                void recordEconomySaveDeltas({ txnBase: `legacy.accept:${playerName}:${seed.legacyId}`, player: playerName, source: 'legacy.accept', before: character, after: committed.character });
+            },
+        };
     }));
     if (!out.ok) return { status: 'missing' };
     if (out.value.status === 'conflict') return { status: 'conflict' };
