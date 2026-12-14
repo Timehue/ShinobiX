@@ -23,7 +23,7 @@ import type { Character, BattleHistoryEntry, VersionedCharacterCommit } from "..
 import { buildActionsFromTowerLog, makeBattleEntry } from "../lib/battle-log-history";
 import { cardArtBackdrop } from "../lib/card-art-backdrop";
 import { combatItemTooltip } from "../lib/combat-item-tooltip";
-import { gearDropRewardLine } from "../lib/items";
+import { gearDropRewardLine, resolveItemArtwork } from "../lib/items";
 import {
     submitTowerAction, submitTowerActionWithLostResponseRetry, settleTowerRun, fetchTowerState, joinTowerRun, towerPlayerSlug, towerTurnAfkMs, withTowerRequestDeadline,
     type TowerSession, type TowerActor, type TowerStatus, type TowerSettleResponse, type TowerSettleResult, type TowerFeature, type TowerBoardObject, type TowerHostLoadout, type TowerActionInput, type TowerActionResponse,
@@ -1654,9 +1654,10 @@ export function BattleTowerFight({
     // image cache keyed by `jutsu:<id>` / `item:<id>`).
     const jutsuArt = (j: JutsuLike) => jutsuArtSrc(String(j.id ?? ""),
         (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`]);
-    const itemArt = (it: ItemLike) => (typeof it.image === "string" && it.image)
-        || sharedImages?.[`item:${it.id}`]
-        || starterItemArtworkFor(it.id ?? "");
+    const itemArt = (it: ItemLike) => resolveItemArtwork(
+        (typeof it.image === "string" && it.image) || sharedImages?.[`item:${it.id}`],
+        starterItemArtworkFor(it.id ?? ""),
+    );
     // Self-cast jutsu (heal/shield/buff) arm and are confirmed by clicking your OWN
     // ninja — matching PvP and the main PvE arena — instead of firing the instant
     // the card is clicked. Tower jutsu objects don't carry tags, so the SELF target

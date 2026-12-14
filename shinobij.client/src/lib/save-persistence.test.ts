@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { saveAcademySparStep } from "./academy-spar-save";
 import { createSaveConflictRevision, saveConflictAccountKey, type SaveConflictDraft } from "./save-conflict";
 import { SAVE_FAILURE_BANNER_THRESHOLD, createSaveFlightCoordinator, type SaveFlightCoordinator } from "./save-flight";
 import {
@@ -222,6 +223,68 @@ describe("server-owned ryo on save acknowledgements", () => {
             globalThis.fetch = (async () => jsonResponse(200, ack)) as typeof fetch;
             await h.persistence.persistAutosave(snapshot());
             assert.deepEqual(h.ryoAdoptions, [], JSON.stringify(ack));
+        }
+    });
+});
+
+describe("Academy trial save before the first spar", () => {
+    const player = { name: "Kaya", level: 1, hp: 80, onboardingStep: "academySpar" as const };
+
+    it("recovers one tap 2ms before the next save window after a reload", async () => {
+        const h = harness({ dirty: true });
+        const sentAt: number[] = [];
+        let live = player;
+        globalThis.fetch = async (_url, init) => {
+            const body = JSON.parse(String(init?.body));
+            assert.deepEqual(body, { character: live, _baseSaveVersion: 5 });
+            sentAt.push(h.clock.now);
+            if (sentAt.length === 1) {
+                live = { ...player, hp: 81 };
+                return jsonResponse(429, { error: "Wait for the next window.", code: "RATE_LIMITED", retryAfterMs: 2 });
+            }
+            return jsonResponse(200, { ok: true, _saveVersion: 6 });
+        };
+        const result = await saveAcademySparStep(() => live, async character => {
+            await h.persistence.persistRequired(() => requiredSave({ payload: { character } }));
+        });
+        assert.equal(result, "ready");
+        assert.deepEqual(h.clock.sleeps, [2]);
+        assert.deepEqual(sentAt, [1_000_000, 1_000_002]);
+        assert.equal(h.latestVersion.current, 6);
+        assert.equal(h.dirty.current, false);
+        assert.equal(h.persistence.getUnresolvedPost(), null);
+    });
+
+    it("only replays a short, explicitly throttled write once", async () => {
+        for (const [error, expected] of [
+            [new SaveRateLimitError(1200), 2],
+            [new SaveRateLimitError(45_000), 1],
+            [new SaveRateLimitError(), 1],
+            [new SaveConflictError(), 1],
+            [new Error("Missing acknowledgement"), 1],
+        ] as const) {
+            let writes = 0;
+            const result = await saveAcademySparStep(() => player, async () => {
+                writes++;
+                throw error;
+            });
+            assert.equal(result, "failed");
+            assert.equal(writes, expected);
+        }
+    });
+
+    it("cancels a retry or a late launch if the player leaves the trial", async () => {
+        for (const throttled of [true, false]) {
+            for (const next of [null, { ...player, hp: 0 }, { ...player, hospitalized: true },
+                { ...player, onboardingStep: "done" as const }]) {
+                let writes = 0;
+                const result = await saveAcademySparStep(() => writes ? next : player, async () => {
+                    writes++;
+                    if (throttled) throw new SaveRateLimitError(2);
+                });
+                assert.equal(result, "cancelled");
+                assert.equal(writes, 1);
+            }
         }
     });
 });

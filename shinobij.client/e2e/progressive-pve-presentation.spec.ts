@@ -164,6 +164,75 @@ test('sealed ordinary identity, level and real portrait survive refresh, victory
     await screenshot(page, info, 'ordinary-victory');
 });
 
+test('the new battlefield paints its biome and the cooldown card keeps its whole illustration', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('shinobix:combat-grid-look', 'new'));
+    const id = 'starter-buki-earth-3';
+    await installEncounter(page, 'ordinary', false, session => {
+        session.player.character.jutsu = [{ id, name: 'Obsidian Edge', type: 'Bukijutsu', ap: 40, range: 4, chakraCost: 125, staminaCost: 175 }];
+        session.player.character.equippedJutsuIds = [id];
+        session.cooldowns.player[id] = 7;
+        session.player.character.pvpItems = [{ id: 'quest-signal-shard', name: 'Stormglass Signal Shard', slot: 'thrown', weaponRange: 4 }];
+        session.player.character.equipment = { questTool: 'quest-signal-shard' };
+        session.itemCharges = { 'quest-signal-shard': 2 };
+    });
+
+    const board = page.locator('#combat .hex-battlefield');
+    await expect(board).toHaveAttribute('data-grid-look', 'new');
+    await expect.poll(() => board.evaluate(async el => {
+        const style = getComputedStyle(el);
+        const url = style.getPropertyValue('--combat-biome-floor').match(/url\(["']?([^"')]+)/)?.[1];
+        if (!url) return false;
+        const floor = new Image();
+        floor.src = url;
+        await floor.decode();
+        return style.backgroundImage.includes(floor.src);
+    })).toBe(true);
+
+    const actions = page.locator('.battle-tab').filter({ hasText: 'Actions' }).first();
+    if (await actions.isVisible()) await actions.click();
+    await readableImage(page.locator('.combat-item-thumb > img[alt="Stormglass Signal Shard"]'), '/items/quest-signal-shard-v1.webp');
+    const card = page.locator('#mission-jutsu-select-' + id);
+    await expect(card).toBeDisabled();
+    const art = card.locator('.combat-jutsu-thumb > img');
+    await readableImage(art, '/jutsu/ink/' + id + '.avif');
+    await expect(art).toHaveCSS('object-fit', 'contain');
+    const picture = await art.boundingBox();
+    const name = await card.locator('.combat-jutsu-name').boundingBox();
+    expect(picture!.height).toBeGreaterThanOrEqual(36);
+    if (page.viewportSize()!.width >= 980) {
+        expect(Math.min(picture!.width, picture!.height)).toBeGreaterThanOrEqual(72);
+    }
+    const resources = card.locator('.combat-jutsu-resources');
+    await expect(resources).toBeVisible();
+    await expect(resources).toHaveText('125 CP · 175 SP');
+    const stats = await card.locator('.combat-jutsu-info').boundingBox();
+    const cost = await resources.boundingBox();
+    const bounds = await card.boundingBox();
+    expect(cost!.y + cost!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height + 1);
+    expect(await resources.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (page.viewportSize()!.width >= 980) {
+        // The full desktop card devotes about three fifths of its width to the illustration.
+        expect(picture!.width).toBeGreaterThan(bounds!.width * 0.5);
+        if (bounds!.width >= 156) expect(picture!.width).toBeGreaterThanOrEqual(bounds!.width * 0.58);
+        for (const row of [cost!, name!, stats!]) {
+            expect(row.x).toBeGreaterThanOrEqual(picture!.x + picture!.width - 1);
+            expect(row.x + row.width).toBeLessThanOrEqual(bounds!.x + bounds!.width + 1);
+        }
+        expect(cost!.y + cost!.height).toBeLessThanOrEqual(name!.y + 1);
+        expect(name!.y + name!.height).toBeLessThanOrEqual(stats!.y + 1);
+        expect(stats!.y + stats!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height + 1);
+        const columns = card.locator('.combat-jutsu-stat');
+        await expect(columns).toHaveCount(3);
+        expect(await columns.evaluateAll(els => els.every(el =>
+            el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+        ))).toBe(true);
+    } else {
+        expect(cost!.y).toBeGreaterThanOrEqual(stats!.y + stats!.height - 1);
+        expect(picture!.y + picture!.height).toBeLessThanOrEqual(name!.y + 1);
+        expect(Math.abs(picture!.x + picture!.width / 2 - name!.x - name!.width / 2)).toBeLessThan(2);
+    }
+});
+
 test('final Kage transforms at half health: visual novel cut-scene, alternate art and phase chip, once', async ({ page }, info) => {
     test.setTimeout(120_000);
     // One HP above the threshold: the next basic attack crosses it in the real resolver.

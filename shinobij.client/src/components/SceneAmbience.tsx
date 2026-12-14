@@ -165,6 +165,13 @@ export function SceneAmbience({
     useEffect(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
+        // A clear weather-only layer can follow a storm. Release its old
+        // pixels once instead of clearing a full map on every other frame.
+        // The live forecast above will restart the effect when the sky changes.
+        if (!kinds.length && !lightning && canvas.closest(".continuous-world-map")) {
+            canvas.width = canvas.height = 1;
+            return;
+        }
         const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
         // Weak phones: ~60% fewer particles, no per-particle glow (shadowBlur is the
         // expensive part), and a 1x backing store (skip the HiDPI fill). Cosmetic —

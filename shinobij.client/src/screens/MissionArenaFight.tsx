@@ -106,6 +106,7 @@ import { useBattlefieldModelSprite } from "../lib/use-battlefield-model-sprite";
 import { resolveOwnAvatar } from "../lib/own-avatar";
 
 import { getAllItems } from "../lib/items";
+import { questItem } from "../../../shared/quest-items";
 import type { SavedBloodline, Jutsu, GameItem } from "../types/combat";
 import { unavailableCompanionSummonCopy } from "../lib/companion-summon-copy";
 import { playerSlug } from "../lib/utils";
@@ -1331,7 +1332,8 @@ export function MissionArenaFight({
         }
         return map;
     }, [creatorItems]);
-    const itemArt = (it: ItemLike) => itemArtById[String(it.id ?? "")] || (typeof it.image === "string" && it.image) || sharedImages?.[`item:${it.id}`] || "";
+    const itemArt = (it: ItemLike) => questItem(it.id)?.image || itemArtById[String(it.id ?? "")]
+        || (typeof it.image === "string" && it.image) || sharedImages?.[`item:${it.id}`] || "";
 
     const done = session.status === "done";
     const won = done && session.winner === "squad";
@@ -1761,6 +1763,7 @@ export function MissionArenaFight({
                         <div
                             className={`combat-targeting-hint${reject ? " is-error" : ""}`}
                             role={reject ? "alert" : "status"}
+                            data-idle={!actionNotice && (coach === "academySpar" || !coachBand) ? "" : undefined}
                             aria-live={reject ? "assertive" : "polite"}
                             aria-atomic="true"
                         >
