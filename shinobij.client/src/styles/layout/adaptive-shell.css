@@ -537,7 +537,8 @@ html body.coach-banner-open .app-shell[data-shell="adaptive"][data-ui-mode="nonc
   grid-column: 1;
   grid-row: 1;
   container: normal;
-  width: 100%;
+  /* The 760px reading column would detach fixed duel commands from the hand. */
+  inline-size: 100% !important;
   height: 100dvh;
   min-height: 0;
   margin: 0;

@@ -11,7 +11,6 @@ test("battle log lines map to the right sound cues", () => {
     classifyChronicleLogLine("Chronicle Keeper Summons Candle Wisp."),
     "summon",
   );
-  assert.equal(classifyChronicleLogLine("Chronicle Keeper Sets a Monster."), "summon");
   assert.equal(classifyChronicleLogLine("dopey Sets a Snare Card."), "set");
   assert.equal(
     classifyChronicleLogLine("dopey activates Reconnaissance Scroll."),
@@ -34,4 +33,12 @@ test("battle log lines map to the right sound cues", () => {
   );
   // Phase bookkeeping stays silent.
   assert.equal(classifyChronicleLogLine("dopey enters Main Phase 1."), null);
+});
+
+test("older duel logs keep every face-down Monster set free of banners and sound", () => {
+  for (const name of ["Chronicle Keeper", "Destroyer"]) {
+    for (const tribute of ["", " using 1 Tribute", " using 2 Tributes"]) {
+      assert.equal(classifyChronicleLogLine(`${name} Sets a Monster${tribute}.`), null);
+    }
+  }
 });
