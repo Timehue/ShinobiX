@@ -77,18 +77,23 @@ const stops = {
     },
 };
 
+// Both bookmarks and menu choices select a known room. Build frame URLs
+// once from the tour catalogue so only its destinations can be loaded.
+const destinations = Object.values(stops).flatMap(group =>
+    Object.keys(group).map(path => ({ path, src: './expedition.html?' + path })));
+const findRoom = (path: string) => destinations.find(room => room.path === path);
+
 export function Tour() {
-    const [stop, setStop] = useState(() => {
-        const selected = location.hash.slice(1);
-        return Object.values(stops).some(list => Object.hasOwn(list, selected)) ? selected : Object.keys(stops.Strongholds)[0]!;
-    });
+    const [stop, setStop] = useState(() => findRoom(location.hash.slice(1)) ?? destinations[0]!);
     const [reset, setReset] = useState(0);
     return <div className="tour">
         <header>
             <b>Shinobi Journey</b><small>Tap a floor to walk · Preview only · No fees or rewards</small>
-            <select aria-label="Visit an area" value={stop} onChange={event => {
-                setStop(event.target.value);
-                history.replaceState(null, '', '#' + event.target.value);
+            <select aria-label="Visit an area" value={stop.path} onChange={event => {
+                const room = findRoom(event.currentTarget.value);
+                if (!room) return;
+                setStop(room);
+                history.replaceState(null, '', '#' + room.path);
             }}>
                 {Object.entries(stops).map(([group, list]) => <optgroup key={group} label={group}>
                     {Object.entries(list).map(([path, label]) => <option key={path} value={path}>{label}</option>)}
@@ -96,7 +101,7 @@ export function Tour() {
             </select>
             <button type="button" onClick={() => setReset(previous => previous + 1)}>Restart</button>
         </header>
-        <iframe key={stop + reset} title="Underground walk-through" src={'./expedition.html?' + stop} />
+        <iframe key={stop.path + '/' + reset} title="Underground walk-through" src={stop.src} />
     </div>;
 }
 

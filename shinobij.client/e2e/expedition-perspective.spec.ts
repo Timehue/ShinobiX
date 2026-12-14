@@ -48,6 +48,33 @@ async function floorHits(viewport: Locator, selector: string) {
     }, selector)).toEqual([]);
 }
 
+test('Three-quarter tour restores a listed room and ignores unknown choices', async ({ page }) => {
+    const fixture = '/e2e/fixtures/expedition.html';
+    await page.goto(fixture + '#seat=earth&secret');
+    const menu = page.getByRole('combobox', { name: 'Visit an area' });
+    const frame = page.locator('iframe[title="Underground walk-through"]');
+    await expect(menu).toHaveValue('seat=earth&secret');
+    await expect(frame).toHaveAttribute('src', './expedition.html?seat=earth&secret');
+
+    await menu.selectOption({ label: 'The Drowned Prison' });
+    await expect(page).toHaveURL(/#intake&route$/);
+    await expect(frame).toHaveAttribute('src', './expedition.html?intake&route');
+    await expect(frame.contentFrame().locator('[data-scene="prison"]')).toBeVisible({ timeout: 45_000 });
+    await menu.evaluate((select: HTMLSelectElement) => {
+        select.add(new Option('Unlisted room', 'seat=unlisted'));
+        select.value = 'seat=unlisted';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(frame).toHaveAttribute('src', './expedition.html?intake&route');
+    await expect(page).toHaveURL(/#intake&route$/);
+    await page.getByRole('button', { name: 'Restart', exact: true }).click();
+    await expect(frame).toHaveAttribute('src', './expedition.html?intake&route');
+
+    await page.goto(fixture + '?tour#unlisted');
+    await expect(menu).toHaveValue('fort&starter=one&siege&vault&open');
+    await expect(frame).toHaveAttribute('src', './expedition.html?fort&starter=one&siege&vault&open');
+});
+
 test('Three-quarter movement arrows match their steps and stay distinct from forfeit', async ({ page }, info) => {
     test.setTimeout(120_000);
     await page.goto('/e2e/fixtures/hollow-gate-consumable.html?modelNpc=bandit&prison=1');
