@@ -69,7 +69,8 @@ import {
     ScarLayer, ResidueFx, ClimateLayer, KindAccentFx, CastGlyphFx, ChargeOrbFx, StreakBurstFx, DebrisFx, kindAccentFamily,
     type BattleScar, type ResidueSpawn, type ClimateState, type KindAccentSpawn, type StreakBurstSpawn,
 } from "./PetShowdownVfx3d";
-import { petBattlefieldArt, petCardImage } from "../lib/pet-battle-anim";
+import { petBattlefieldArt } from "../lib/pet-battle-anim";
+import { petScenicPortraitImage } from "../lib/pet-scenic-portrait";
 import { startBattleMusic, stopBattleMusic, setBattleMusicIntensity } from "../lib/pet-music";
 import { playPetSfx, primePetSfx, petHaptic } from "../lib/pet-sfx";
 import { appendCapped, petDuelImpactStrength } from "../lib/pet-duel-presentation";
@@ -2638,7 +2639,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             map.set(view.id, {
                 view, side: "player", basePos: playerPos[i],
                 model: petCombatModel(petLike),
-                cardImage: petCardImage(petLike, sharedImages),
+                cardImage: petScenicPortraitImage(petLike, sharedImages),
                 art: petBattlefieldArt(petLike, view.id, sharedImages),
                 collarId: petLike.loadout?.collar, surface: petModelVariantSurface(petLike),
             });
@@ -2648,7 +2649,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             map.set(view.id, {
                 view, side: "enemy", basePos: enemyPos[i],
                 model: petCombatModel(petLike),
-                cardImage: petCardImage(petLike, sharedImages),
+                cardImage: petScenicPortraitImage(petLike, sharedImages),
                 art: petBattlefieldArt(petLike, view.id, sharedImages),
                 collarId: petLike.loadout?.collar, surface: petModelVariantSurface(petLike),
             });

@@ -5,6 +5,8 @@ import { runInNewContext } from "node:vm";
 
 type FakeResponse = {
     name: string;
+    url?: string;
+    redirected?: boolean;
     ok: boolean;
     status: number;
     type: string;
@@ -50,6 +52,7 @@ function serviceWorkerHarness(fetchImage: (request: { url: string }) => Promise<
             delete: async (name: string) => { deletedCaches.add(name); return true; },
         },
         fetch: fetchImage,
+        Request,
         URL,
         Set,
         Promise,
@@ -149,6 +152,58 @@ describe("game image service worker", () => {
         assert.equal((await harness.request(key))?.name, "avatar-1");
         assert.equal(fetches, 2);
         assert.equal(harness.stored.get(key)?.name, "avatar-2");
+    });
+
+    it("updates direct and redirected NPC portraits even when an old response is cached", async () => {
+        const direct = "https://shinobijourney.com/npc-portraits/akari.avif";
+        const online = "https://shinobijourney.com/api/img?id=avatar%3Aakari";
+        const stale = response("previous", { url: direct, redirected: true });
+        const current = response("repaint", { url: direct + "?v=ink1" });
+        const harness = serviceWorkerHarness(async ({ url }) => {
+            if (url === online) return stale;
+            assert.equal(url, current.url);
+            return current;
+        });
+        for (const key of [direct, online]) {
+            harness.stored.set(key, stale);
+            assert.equal(await harness.request(key), current);
+            assert.equal(harness.stored.get(key), current);
+            assert.equal(await harness.request(key), current);
+            assert.equal(harness.stored.get(key), current);
+        }
+    });
+
+    it("refreshes old Coast tiles and catalog paintings on first use and respects explicit versions", async () => {
+        for (const path of ["coast-map/atlas/hushstone-basin-v2.webp", "coast-map/s101.webp",
+            "items/step-cloth-hood-s2-v1.webp", "portraits/pve/assassin.webp", "world-boss/hollow-beast-battle-v1.webp"]) {
+            const key = "https://shinobijourney.com/" + path;
+            const current = response("painted", { url: key + "?v=ink1" });
+            const harness = serviceWorkerHarness(async ({ url }) => {
+                assert.equal(url, current.url);
+                return current;
+            });
+            harness.stored.set(key, response("earlier", { url: key }));
+            assert.equal(await harness.request(key), current);
+            assert.equal(harness.stored.get(key), current);
+        }
+        const explicit = "https://shinobijourney.com/coast-map/s101.webp?v=next";
+        const existing = serviceWorkerHarness(async ({ url }) => response(url));
+        assert.equal((await existing.request(explicit))?.name, explicit);
+    });
+
+    it("retains an offline NPC portrait and ignores unrelated avatar redirects", async () => {
+        const key = "https://shinobijourney.com/api/img?id=avatar%3Aisamu";
+        const offline = serviceWorkerHarness(async () => { throw new Error("offline"); });
+        const old = response("old", { url: "https://shinobijourney.com/npc-portraits/isamu.avif" });
+        offline.stored.set(key, old);
+        assert.equal(await offline.request(key), old);
+
+        const custom = response("custom", { url: "https://example.org/npc-portraits/isamu.avif", redirected: true });
+        const online = serviceWorkerHarness(async ({ url }) => {
+            assert.equal(url, key);
+            return custom;
+        });
+        assert.equal(await online.request(key), custom);
     });
 
     it("stores the first successful image for later outage recovery", async () => {
