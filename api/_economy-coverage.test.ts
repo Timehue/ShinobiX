@@ -37,7 +37,7 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     // The legacy /shop/settle door (card packs and catalog items) stays pinned;
     // the live store buys through /shop/purchase, pinned with its own tag below.
     { file: 'api/shop/settle.ts', sources: ['shop.card-pack', 'shop.item-purchase', 'shop.card-pack-rebate'] },
-    { file: 'api/missions/claim-mission.ts', sources: [] },
+    { file: 'api/missions/claim-mission.ts', sources: ['mission.newbie-combat'] },
 
     // ── 2026-10 economy rebalance (framework I-19) ──────────────────────────
     // Shop and premium writers. The purchase tag is 'shop.purchase', not
@@ -136,7 +136,7 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     { file: 'api/hollow-gate/combat-settle.ts', sources: ['hollowgate.combat-death'] },
     { file: 'api/hollow-gate/event.ts', sources: ['hollowgate.trap-death'] },
     { file: 'api/hollow-gate/forge-key.ts', sources: ['hollowgate.key-forge'] },
-    { file: 'api/hollow-gate/use-consumable.ts', sources: ['hollowgate.sanctify'] },
+    { file: 'api/hollow-gate/use-consumable.ts', sources: ['hollowgate.sanctify', 'hollowgate.consumable'] },
     { file: 'api/jutsu/speedup.ts', sources: ['jutsu.speedup'] },
     { file: 'api/legacy/_acceptance.ts', sources: ['legacy.accept'] },
     { file: 'api/missions/_progress.ts', sources: ['mission.newbie-daily'] },
@@ -156,6 +156,9 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     { file: 'api/world/explore.ts', sources: ['explore.tile'] },
     { file: 'api/_war-declaration-funding.ts', sources: ['village.war.declare'] },
     { file: 'api/_war-mercenary-hire.ts', sources: ['village.war.mercenary'] },
+    { file: 'api/pvp/_relic-reward.ts', sources: ['pvp.relic'] },
+    { file: 'api/clan/war/_campaign-rewards.ts', sources: ['clan.war.declare.refund'] },
+    { file: 'api/clan/war/_campaign-service-cancel.ts', sources: ['clan.war.declare.pool-refund'] },
 ];
 
 describe('economy telemetry coverage', () => {

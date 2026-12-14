@@ -101,16 +101,15 @@ and `PENDING_CURRENCY_WRITERS` is empty, so a new writer fails the test until it
 logs. Autosaves log what they moved as `save.autosave` (`save.first` for a new
 character's starting purse) and admin save edits as `admin.save-edit`.
 
-Known gaps, not fixed yet:
+Hollow Gate runs: loot is credited to the save as it drops, and every spend
+made during a run (consumables, attunement, forging a key) logs its own sink.
+When a run ends (extract, death, trap death, combat death or Sanctify), the
+route logs only the loot the player keeps: the run's ledger credit less any
+amount clawed back at settle. A spend made mid-run is therefore counted once.
 
-- Hollow Gate `settle.ts` logs a run's net gain, floored at zero, so a spend of
-  a Hollow Gate currency made while a run is open is counted twice (once by the
-  spend, once by the lower net), and a run that spent more than it earned logs
-  nothing for the difference.
-- A few paths outside the census still don't log: the newbie ryo in the
-  `claim-mission.ts` combat-claim saga, the duplicate-relic Fate Shards in
-  `api/pvp/_relic-reward.ts`, and the fee refunds in
-  `api/clan/war/_campaign-service-cancel.ts`.
+Paths that are not logged by design: Hollow Gate runs that expire or are
+replaced without settling, and requests that fail after the save commits but
+before the log write.
 
 ## Open questions
 

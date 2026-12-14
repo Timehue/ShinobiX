@@ -473,6 +473,19 @@ async function completeCombatMissionPostEffects(params: {
                 };
             },
         });
+        // Economy telemetry (I-19), after the commit: the newbie Ryo this write
+        // paid. A receipt stamped by an earlier write carries another time and
+        // paid nothing now.
+        const newbieRyo = Math.floor(Number(receipt.effects?.newbieRyoAwarded) || 0);
+        if (receipt.effects?.newbieAppliedAt === appliedAt && newbieRyo > 0) {
+            void recordEconomyTxn({
+                txnId: `mission.newbie-combat:${params.playerName}:${params.runId}`,
+                player: params.playerName,
+                currency: 'ryo',
+                delta: newbieRyo,
+                source: 'mission.newbie-combat',
+            });
+        }
         current = { ...current, settlement: receipt };
     }
     await acknowledgeNewbieCombatRun(params.playerName, params.runId);

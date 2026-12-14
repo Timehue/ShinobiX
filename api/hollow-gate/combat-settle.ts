@@ -47,6 +47,7 @@ import {
     creditHollowGateLedger,
     HOLLOW_GATE_LEDGER_ITEM_IDS,
     hollowGateDeathRetention,
+    hollowGateRunLootKept,
     normalizeHollowGateLedger,
     reconcileLedgerAmount,
     setCountedItem,
@@ -465,15 +466,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const ledger = normalizeHollowGateLedger(run);
                     const retention = hollowGateDeathRetention(next);
                     for (const key of HG_CLAWBACK_KEYS) {
-                        const baseline = hollowGateProtectedCurrencyBaseline(next, token, key, run.entryCurrencies[key]);
+                        const beforeDeath = next[key];
                         next[key] = reconcileLedgerAmount(
                             next[key],
-                            baseline,
+                            hollowGateProtectedCurrencyBaseline(next, token, key, run.entryCurrencies[key]),
                             ledger.currencies[key as keyof typeof ledger.currencies],
                             retention,
                         );
-                        const kept = num(next[key]) - baseline;
-                        if (kept > 0) deathRetained[key] = kept;
+                        const kept = hollowGateRunLootKept(beforeDeath, next[key], ledger.currencies[key as keyof typeof ledger.currencies]);
+                        if (kept !== 0) deathRetained[key] = kept;
                     }
                     for (const itemId of HOLLOW_GATE_LEDGER_ITEM_IDS) {
                         const current = itemStackCount(next.itemStacks, itemId);
@@ -525,9 +526,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Economy telemetry (I-19), after the commit. Run loot a fight
                 // credits is netted into settle's hollowgate.extract/death txn,
                 // so a win records nothing here. A death ends the run in this
-                // write and settle never sees it, so record what the run kept,
-                // exactly as settle's death outcome would (net gain over the
-                // protected baseline, after the clawback).
+                // write and settle never sees it, so record the loot the run
+                // kept, exactly as settle's death outcome would.
                 for (const [currency, amount] of Object.entries(deathRetained)) {
                     void recordEconomyTxn({
                         txnId: `hollowgate-combat-death:${playerName}:${token}:${currency}`, player: playerName, currency, delta: amount,

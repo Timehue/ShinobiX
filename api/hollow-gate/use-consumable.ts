@@ -7,9 +7,8 @@ import { cors, safeName } from '../_utils.js';
 import { writeVersionedPlayerSaveWithStore } from '../save/_mutate-player-save.js';
 import { hollowGatePendingOperationOf, hollowGateSavedTokenMismatch, makeHollowGatePendingOperation, recoverHollowGatePendingOperation } from './_pending-operation.js';
 import { HG_CLAWBACK_KEYS, hollowGateRunKey, HOLLOW_GATE_RUN_EXPIRED_MESSAGES, type HollowGateRunToken, type HgCurrencyKey } from './_run-token.js';
-import { normalizeHollowGateLedger } from './_ledger.js';
+import { hollowGateRunLootKept, normalizeHollowGateLedger } from './_ledger.js';
 import { hollowGateMarkVisited } from './_floor-manifest.js';
-import { hollowGateProtectedCurrencyBaseline } from './_external-credits.js';
 import { recordEconomyTxn } from '../_economy.js';
 
 type Action = 'reignite' | 'skeleton-key' | 'hollow-ward' | 'diviner-eye' | 'sanctify' | 'arm-second-wind';
@@ -121,16 +120,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (action === 'sanctify') {
                     const entry = {} as Partial<Record<HgCurrencyKey, number>>;
                     for (const key of HG_CLAWBACK_KEYS) entry[key] = Math.max(0, Math.floor(num(nextChar[key])));
-                    try {
-                        for (const key of HG_CLAWBACK_KEYS) {
-                            const kept = (entry[key] ?? 0) - hollowGateProtectedCurrencyBaseline(char, token, key, run.entryCurrencies[key]);
-                            if (kept > 0) sanctified[key] = kept;
-                        }
-                    } catch (error) {
-                        // Telemetry only: a malformed provenance ledger must never fail the Sanctify.
-                        console.error('[hollow-gate/use-consumable] sanctify telemetry skipped', error);
-                    }
                     const ledger = normalizeHollowGateLedger(nextRun);
+                    // Sanctify keeps everything (nothing is clawed back), so the
+                    // run banks its whole ledger credit so far.
+                    for (const key of HG_CLAWBACK_KEYS) {
+                        const kept = hollowGateRunLootKept(nextChar[key], nextChar[key], ledger.currencies[key]);
+                        if (kept !== 0) sanctified[key] = kept;
+                    }
                     nextRun = {
                         ...nextRun,
                         entryCurrencies: entry,
@@ -166,13 +162,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const updated = await writeVersionedPlayerSaveWithStore(kv, saveKey, record, nextChar, {}, {
                     hollowGateCurrencySource: action === 'sanctify' ? 'checkpoint' : 'run',
                 });
-                // Economy telemetry (I-19), after the commit. A shard spend is an
-                // in-run spend that settle nets out of its hollowgate.extract/death
-                // txn, so it records nothing here. Sanctify is different: it
-                // re-seals the entry baseline and empties the run ledger, so the
-                // run's gain up to this point (net of the spends, its own cost
-                // included) can never reach settle. Record that gain here, the
-                // way settle would have (net gain over the protected baseline).
+                // Economy telemetry (I-19), after the commit. The Hollow Shards
+                // this consumable cost are a sink of their own; settle logs the
+                // run's loot without netting spends out. Sanctify also re-seals
+                // the entry baseline and empties the run ledger, so the loot the
+                // run credited up to here can never reach settle: record it here.
+                const shardsSpent = Math.max(0, Math.floor(num(char.hollowShards))) - Math.max(0, Math.floor(num(nextChar.hollowShards)));
+                if (shardsSpent > 0) {
+                    void recordEconomyTxn({
+                        txnId: `hollowgate-consumable:${playerName}:${requestId}`, player: playerName, currency: 'hollowShards', delta: -shardsSpent,
+                        source: 'hollowgate.consumable',
+                        balanceAfter: Number((updated.record.character as Record<string, unknown>).hollowShards ?? 0),
+                    }, { list: false });
+                }
                 for (const [currency, amount] of Object.entries(sanctified)) {
                     void recordEconomyTxn({
                         txnId: `hollowgate-sanctify:${playerName}:${requestId}:${currency}`, player: playerName, currency, delta: amount,

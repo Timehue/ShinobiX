@@ -14,6 +14,7 @@ import {
     HOLLOW_GATE_LEDGER_ITEM_IDS,
     creditHollowGateLedger,
     hollowGateDeathRetention,
+    hollowGateRunLootKept,
     normalizeHollowGateLedger,
     multiplyHollowGateCurrencyCredit,
     reconcileLedgerAmount,
@@ -362,9 +363,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         ended = true;
                         const alive = next;
                         next = reconcileDeath(alive, nextRun, token);
+                        const deathLedger = normalizeHollowGateLedger(nextRun);
                         for (const key of HG_CLAWBACK_KEYS) {
-                            const kept = whole(next[key]) - hollowGateProtectedCurrencyBaseline(alive, token, key, nextRun.entryCurrencies[key]);
-                            if (kept > 0) deathRetained[key] = kept;
+                            const kept = hollowGateRunLootKept(alive[key], next[key], deathLedger.currencies[key]);
+                            if (kept !== 0) deathRetained[key] = kept;
                         }
                     } else {
                         next.hp = afterDamage;
@@ -396,7 +398,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // loot, netted into settle's hollowgate.extract/death txn, so a
                 // surviving event records nothing here. A fatal trap ends the run
                 // in this write and settle never sees it, so record what the run
-                // kept, exactly as settle's death outcome would.
+                // loot kept, exactly as settle's death outcome would.
                 for (const [currency, amount] of Object.entries(deathRetained)) {
                     void recordEconomyTxn({
                         txnId: `hollowgate-trap-death:${playerName}:${token}:${currency}`, player: playerName, currency, delta: amount,
