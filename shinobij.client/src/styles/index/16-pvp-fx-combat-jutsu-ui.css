@@ -155,12 +155,6 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
         color: var(--sj-text-primary) !important;
     }
 
-    .combat-jutsu-button span {
-        font-size: 9px !important;
-        line-height: 1.1 !important;
-        color: var(--sj-text-primary) !important;
-    }
-
     .combat-jutsu-button small {
         font-size: 8px !important;
         line-height: 1.1 !important;
@@ -309,11 +303,6 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     opacity: 0.45;
     filter: grayscale(0.4);
 }
-
-    .combat-jutsu-button.jutsu-on-cooldown .combat-jutsu-thumb img,
-    .combat-jutsu-button.jutsu-on-cooldown .combat-jutsu-thumb {
-        filter: grayscale(1) brightness(0.78) !important;
-    }
 
     .combat-jutsu-button.jutsu-on-cooldown .combat-jutsu-name,
     .combat-jutsu-button.jutsu-on-cooldown .combat-jutsu-info {

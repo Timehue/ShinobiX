@@ -110,8 +110,30 @@ function isCacheableImageResponse(response) {
     return contentType.startsWith('image/') && !/\b(?:no-store|private)\b/.test(cacheControl);
 }
 
+// Fixed paths can still return a previous release from the edge cache.
+// Keep save, map and roster identifiers intact. Apply the revision only
+// to the network request, including portrait redirects through /api/img.
+function revisedArtwork(href) {
+    if (!href || !href.startsWith(self.location.origin + '/')) return null;
+    const url = new URL(href);
+    if (url.searchParams.has('v')) return null;
+    if (!PRINT_ART_RE.test(url.pathname) && !/^\/coast-map\/.+\.webp$/.test(url.pathname)) return null;
+    url.searchParams.set('v', 'ink1');
+    return url.href;
+}
+
+async function fetchGameImage(request, print = false) {
+    const direct = revisedArtwork(request.url);
+    if (direct) return fetch(new Request(direct, request));
+    const response = print ? await fetch(request, { cache: "reload" }) : await fetch(request);
+    const redirected = response.redirected && revisedArtwork(response.url);
+    if (!redirected) return response;
+    const revised = await fetch(new Request(redirected, request)).catch(() => null);
+    return revised && isCacheableImageResponse(revised) ? revised : response;
+}
+
 async function cacheSuccessfulImage(cache, cacheKey, request) {
-    const response = await fetch(request);
+    const response = await fetchGameImage(request);
     if (isCacheableImageResponse(response)) {
         const copy = response.clone();
         await cache.put(cacheKey, copy);
@@ -191,13 +213,18 @@ self.addEventListener('fetch', (event) => {
         const cache = await openCache(print ? PRINT_CACHE : IMAGE_CACHE);
         const cacheKey = withoutRetryParam(url.href);
         const cached = await matchCache(cache, cacheKey);
-        if (cached) {
+        if (cached && !revisedArtwork(cached.url)) {
             if (shouldRefreshCachedImage(url, cacheKey)) {
                 event.waitUntil(cacheSuccessfulImage(cache, cacheKey, request).catch(() => undefined));
             }
             return cached;
         }
-        const response = print ? await fetch(request, { cache: "reload" }) : await fetch(request);
+        // Replace stale paintings already stored under either key on first
+        // use. Offline, the previous picture is still better than a blank.
+        const response = await fetchGameImage(request, print).catch(error => {
+            if (cached) return cached;
+            throw error;
+        });
         if (cache && isCacheableImageResponse(response)) {
             const copy = response.clone();
             event.waitUntil(cache.put(cacheKey, copy).then(() => trimCache(cache, MAX_IMAGE_ENTRIES)).catch(() => undefined));

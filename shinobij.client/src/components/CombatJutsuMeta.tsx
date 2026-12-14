@@ -47,12 +47,14 @@ export function CombatJutsuMeta({
         ? String(Math.max(0, Number(sealedResourceCosts.staminaCost) || 0))
         : jutsuResourceDisplay(resourceJutsu, "stamina", character.level, character.specialty, mastery.level);
     const resources = [chakra !== "0" && `${chakra} CP`, stamina !== "0" && `${stamina} SP`].filter(Boolean).join(" · ") || "No resource cost";
-    const cooldown = activeCooldown > 0 ? `${activeCooldown} left` : String(jutsu.cooldown ?? 0);
+    const cooldown = activeCooldown > 0 ? activeCooldown : jutsu.cooldown ?? 0;
 
     return (
         <>
             <span className="combat-jutsu-info">
-                {adjustedCombatApCost(statuses, jutsu.ap ?? 0, round)} AP · R{jutsu.range ?? 0} · CD {cooldown}
+                <span className="combat-jutsu-stat">{adjustedCombatApCost(statuses, jutsu.ap ?? 0, round)} <span>AP</span></span>
+                <span className="combat-jutsu-stat"><span className="combat-jutsu-inline"> · </span><span>R</span>{jutsu.range ?? 0}</span>
+                <span className="combat-jutsu-stat"><span className="combat-jutsu-inline"> · </span><span>CD</span> {cooldown}{activeCooldown > 0 && <span className="combat-jutsu-inline"> left</span>}</span>
             </span>
             <span className="combat-jutsu-method-target">
                 {combatMethodLabel(jutsu.method)} · {combatTargetLabel(jutsu.target)}

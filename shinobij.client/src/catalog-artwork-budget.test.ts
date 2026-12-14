@@ -3,6 +3,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { starterItems } from './data/starter-items';
+import { builtInJutsuIds } from './data/jutsu';
+import { LEGACY_JUTSU_BY_ID } from './data/legacy-jutsu';
+import { CLAN_JUTSU_ID } from '../../shared/clan-jutsu';
+import { jutsuArtSrc } from './lib/jutsu-art';
+import { getAllItems, resolveItemArtwork } from './lib/items';
 import { ACHIEVEMENTS } from './constants/achievements';
 
 /** WebP dimensions straight from the header — no image dependency in the unit suite. */
@@ -40,6 +45,47 @@ function imgTagContaining(source: string, needle: string, label: string): string
     assert.ok(open >= 0 && close > open, `${label}: could not bracket the <img> element`);
     return source.slice(open, close);
 }
+
+test('each built-in, legacy and clan jutsu resolves its own painting in sealed fights and returning saves', () => {
+    const ids = new Set([...builtInJutsuIds, ...LEGACY_JUTSU_BY_ID.keys(), CLAN_JUTSU_ID]);
+    const art = new Set<string>();
+    for (const id of ids) {
+        const url = jutsuArtSrc(id);
+        assert.equal(jutsuArtSrc(id, '/api/img?id=jutsu:' + id), url, id);
+        const file = url.split('?')[0];
+        assert.ok(file.startsWith('/jutsu/') && file.endsWith('/' + id + '.avif'), id);
+        assert.ok(statSync(join(clientRoot, 'public', file)).size > 0, file);
+        art.add(file);
+    }
+    for (const folder of ['ink', 'global']) {
+        for (const file of readdirSync(join(clientRoot, 'public', 'jutsu', folder))) {
+            if (file.endsWith('.avif')) assert.ok(art.has('/jutsu/' + folder + '/' + file), 'Unmapped technique art: ' + file);
+        }
+    }
+    assert.equal(jutsuArtSrc('custom-move', '/api/img?id=jutsu:custom-move'), '/api/img?id=jutsu:custom-move');
+});
+
+test('both shops keep bundled paintings when returning saves hydrate older item art', () => {
+    const painted = starterItems.filter(item => item.image?.startsWith('/items/'));
+    const stale = painted.map(item => ({ ...item, image: '/api/img?id=item:' + item.id }));
+    const custom = { ...stale[0], id: 'custom-shelf-piece', image: '/api/img?id=item:custom-shelf-piece' };
+    const catalog = new Map(getAllItems([...stale, custom]).map(item => [item.id, item.image]));
+    for (const id of ['cloth-hood', 'legendary-crown']) assert.ok(catalog.get(id)?.startsWith('/items/'));
+    for (const item of painted) assert.equal(catalog.get(item.id), item.image, item.id);
+    assert.equal(catalog.get(custom.id), custom.image);
+});
+
+test('sealed items and craft previews prefer shipped art without dropping creator uploads', () => {
+    const upload = '/api/img?id=item:my-craft';
+    for (const item of starterItems) {
+        if (item.image?.startsWith('/items/')) {
+            assert.equal(resolveItemArtwork('/api/img?id=item:' + item.id, item.image), item.image, item.id);
+        }
+    }
+    assert.equal(resolveItemArtwork(upload, '/api/img?id=old'), upload);
+    assert.equal(resolveItemArtwork(undefined, upload), upload);
+    assert.equal(resolveItemArtwork(undefined), '');
+});
 
 test('the shop item thumbnail defers its catalog artwork', () => {
     const tag = imgTagContaining(read('src', 'components', 'Shop.tsx'), 'className="shop-item-thumb"', 'shop');
