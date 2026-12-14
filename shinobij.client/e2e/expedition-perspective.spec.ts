@@ -936,7 +936,8 @@ test('Three-quarter players run through corners in both outfits and stop on the 
         // on either leg. A busy browser may skip individual display frames.
         await expect(runner).toHaveAttribute('data-seen-views', /left0/);
         await expect(runner).toHaveAttribute('data-seen-views', /left1/, { timeout: 30_000 });
-        await expect(room.locator('.hg-cave-location b')).toHaveText('Relic Dungeon');
+        await expect(page.locator('.dungeon-map .expedition-kicker')).toContainText(theme + ' Relic Dungeon');
+        await expect(page.getByRole('heading', { name: 'Gate Hall', exact: true })).toBeVisible({ timeout: 30_000 });
         await expect(room.locator('.dungeon-cell[aria-current]')).toHaveAccessibleName('Walk to 15, 17', { timeout: 30_000 });
         await expect(runner).not.toHaveClass(/is-walking/);
         await expect(runner).toHaveAttribute('data-seen-poses', /[0-3]/);

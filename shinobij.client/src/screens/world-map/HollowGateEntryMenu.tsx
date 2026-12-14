@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { HollowGateEventConfig } from '../../types/character';
 import { GameArtIcon } from '../../components/GameArtIcon';
+import { Modal } from '../../components/ui/Modal';
+import { ExpeditionHeading } from '../../components/underground/ExpeditionUI';
+import '../../components/shrine.css';
 import { TrailInvite } from '../../components/TrailInvite';
 
 /** The map owns admission and overlay state; this leaf renders the gate choices. */
@@ -27,37 +30,44 @@ export function HollowGateEntryMenu({ playerName, hollowGateEventConfig, onEnter
     }, [playerName]);
     const inRun = !!catacombs.inRun;
     const [relayCode, setRelayCode] = useState('');
+    const event = hollowGateEventConfig;
+    const floors = Math.max(1, event?.maxFloor ?? 1);
     return (
-                <div onClick={() => onClose()} style={{ position: "fixed", inset: 0, zIndex: 8999, background: "rgba(2,6,23,0.8)", display: "grid", placeItems: "center", padding: 16 }}>
-                    <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--sj-surface-low)", border: "1px solid var(--sj-gold)", padding: 20, maxWidth: 380, width: "100%", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", textAlign: "center" }}>
-                        <h3 style={{ marginTop: 0, color: "var(--sj-gold-bright)" }}><img src="/landmarks/shrine-hollowgate.webp" alt="" width={22} height={22} /> The Hollow Gate</h3>
-                        <p style={{ color: "var(--sj-gold-bright)", fontSize: 14 }}>The broken torii waits. Steel yourself, or attune to the shrine with the Hollow Shards you've torn from its depths.</p>
-                        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                            {hollowGateEventConfig?.active && (
-                                <button
-                                    onClick={() => { onClose(); onEnterHollowGateEvent?.(hollowGateEventConfig); }}
-                                    style={{ padding: 8, borderRadius: 8, border: "1px solid #e6c477", background: "var(--sj-surface-high)", color: "var(--sj-text-primary)", fontWeight: 700, cursor: "pointer" }}
-                                >
-                                    <GameArtIcon kind="crown" size={16} /> Event: {hollowGateEventConfig.label || "Event Gate"}
-                                    <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: "var(--gold-300)" }}>
-                                        {Math.max(1, hollowGateEventConfig.maxFloor ?? 1)} floor{(hollowGateEventConfig.maxFloor ?? 1) === 1 ? "" : "s"}
-                                        {hollowGateEventConfig.bossName ? ` · Boss: ${hollowGateEventConfig.bossName}` : ""}
-                                        {(hollowGateEventConfig.keyCost ?? 1) === 0 ? " · Free entry" : " · 1 Key"}
-                                    </span>
-                                </button>
-                            )}
-                            <TrailInvite value={relayCode} change={setRelayCode} />
-                            <button onClick={() => { onClose(); onEnterHollowGate?.(relayCode || undefined); }} style={{ minHeight: 44, border: "1px solid var(--sj-gold)", background: "var(--sj-surface-high)", color: "var(--sj-gold-bright)", fontWeight: 600, cursor: "pointer" }}>{relayCode ? 'Enter with party' : 'Enter the shrine'}</button>
-                            <button onClick={() => { onClose(); onEnterCatacombs(); }} data-testid="hollow-gate-catacombs" style={{ padding: 8, borderRadius: 8, border: `1px solid ${inRun ? "#e6c477" : "var(--sj-gold-bright)"}`, background: "transparent", color: "var(--sj-gold-bright)", fontWeight: 600, cursor: "pointer" }}>
-                                {inRun ? "Return to your Catacombs run" : "The Catacombs"}
-                                <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: inRun ? "var(--gold-300)" : "var(--sj-gold-bright)" }}>
-                                    {inRun ? `Run in progress${catacombs.minutes ? ` · about ${catacombs.minutes} min left` : ""}` : catacombs.closed ? "Closed for now" : "Party of 2 or 3 · Level 50 · 30 minutes"}
-                                </span>
-                            </button>
-                            <button onClick={() => { onClose(); onShowAttunement(); }} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--sj-gold)", background: "transparent", color: "var(--sj-gold-bright)", cursor: "pointer" }}><GameArtIcon kind="fateShard" size={16} /> Shrine attunement</button>
-                            <button onClick={() => onClose()} style={{ padding: 6, borderRadius: 8, border: "1px solid var(--slate-600)", background: "transparent", color: "var(--text-dim)", cursor: "pointer" }}>Cancel</button>
-                        </div>
-                    </div>
+        <Modal open bare ariaLabel="The Hollow Gate" onClose={onClose} size="md" className="shrine-entry">
+            <section className="expedition-ui shrine-doors">
+                <header>
+                    <ExpeditionHeading label="Shrine of the broken torii" icon="gate">The Hollow Gate</ExpeditionHeading>
+                </header>
+                {event?.active && (
+                    <button type="button" className="shrine-route" onClick={() => { onClose(); onEnterHollowGateEvent?.(event); }}>
+                        <GameArtIcon kind="crown" size={31} />
+                        <span>Event · {event.label || "Event Gate"}
+                            <small>{floors} {floors === 1 ? "floor" : "floors"}{event.bossName && " · " + event.bossName}
+                                {event.keyCost === 0 ? " · Free entry" : " · 1 Key"}</small>
+                        </span>
+                    </button>
+                )}
+                <TrailInvite value={relayCode} change={setRelayCode} />
+                <div className="shrine-admission expedition-actions">
+                    <span><GameArtIcon kind="key" size={24} /> 1 Hollow Gate Key per player</span>
+                    <button type="button" onClick={() => { onClose(); onEnterHollowGate?.(relayCode || undefined); }}>
+                        {relayCode ? 'Enter with party' : 'Enter the shrine'}
+                    </button>
                 </div>
-            );
+                <button type="button" className="shrine-route shrine-crypt" data-testid="hollow-gate-catacombs"
+                    onClick={() => { onClose(); onEnterCatacombs(); }}>
+                    <span>{inRun ? "Return to your Catacombs run" : "The Catacombs"}
+                        <small>{inRun ? "Run in progress" + (catacombs.minutes ? " · about " + catacombs.minutes + " min left" : "")
+                            : catacombs.closed ? "Closed for now" : "Party of 2 or 3 · Level 50 · 30 minutes"}</small>
+                    </span>
+                </button>
+                <footer className="expedition-actions">
+                    <button type="button" className="secondary" onClick={() => { onClose(); onShowAttunement(); }}>
+                        <GameArtIcon kind="hollowShard" size={24} /> Shrine attunement
+                    </button>
+                    <button type="button" className="secondary" onClick={onClose}>Cancel</button>
+                </footer>
+            </section>
+        </Modal>
+    );
 }

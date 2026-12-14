@@ -7,6 +7,8 @@ import { computeHollowGateVisible } from "../lib/hollow-gate-visibility";
 import { findHollowGatePath } from "../lib/hollow-gate-path";
 import { starterModel } from "../lib/player-model";
 import { ExpeditionActor } from '../components/underground/ExpeditionActor';
+import { ExpeditionHeading } from '../components/underground/ExpeditionUI';
+import './dungeon-map.css';
 import { attention, facesRight, nearbyFigure } from '../components/underground/actor-motion';
 import { guardianFlank, lowerCaption, placeNames, project, sceneBoard, sceneCell, scenePosition } from '../components/underground/projection';
 import { useExpeditionCamera } from '../components/underground/use-expedition-camera';
@@ -53,6 +55,8 @@ const discoveries = {
 
 // Each elemental floor keeps its own stone, passage surfaces and markers.
 const roomPainting = (element = "Fire", room: ElementalRoom | "passage") => `/underground/relic-${element.toLowerCase()}-${room}-v1.webp`;
+const HALLS = { gate: 'Gate Hall', card: 'Card Chamber', beast: 'Beast Chamber', side: 'Ward Shrine', sanctum: 'Sanctum' };
+const SEALS = [['card', 'Card'], ['beast', 'Beast'], ['sanctum', 'Warden']] as const;
 const MARKER: Partial<Record<ElementalRoom, string>> = { card: "card", beast: "beast", side: "ward", sanctum: "sanctum" };
 const markerPainting = (element = "Fire", marker: string) => `/underground/relic-${element.toLowerCase()}-marker-${marker}-v1.webp`;
 const spotOf = (data: Partial<Spot>): Spot => ({ ...data, position: data.position!, visited: data.visited ?? "", sanctumOpen: !!data.sanctumOpen, ward: !!data.ward });
@@ -151,7 +155,8 @@ export default function DungeonMap({ character, runToken, element, target, actio
         for (const i of floor.secretPath ?? []) out.add(i);
         return out;
     }, [spot?.visited, party?.explored, tiles, visible, floor]); // eslint-disable-line react-hooks/exhaustive-deps
-    const inTarget = elementalFloorRoomAt(floor, position) === target;
+    const hall = elementalFloorRoomAt(floor, position);
+    const inTarget = hall === target;
 
     const sanctum = target === 'sanctum' && spot?.sanctumOpen && hasDiscovery ? ELEMENTAL_DUNGEONS[element] : undefined;
     const warden = sanctum ? floor.rooms.sanctum.anchor : -1;
@@ -282,7 +287,7 @@ export default function DungeonMap({ character, runToken, element, target, actio
             : floor.monastery ? '/underground/gale-terrace-v1.webp' : roomPainting(element, 'side');
         return art;
     }, [floor, element, hiddenRoom]);
-    const inGate = elementalFloorRoomAt(floor, position) === 'gate';
+    const inGate = hall === 'gate';
     const inSecret = hiddenRoom && tiles[position]?.roomId === hiddenRoom.id;
     const shrine = inSecret ? hiddenRoom.y * floor.width + Math.floor(shrineX) : -1;
     const shrineLook = hiddenRoom && project(position % floor.width + .5 - shrineX, Math.floor(position / floor.width) + .22 - hiddenRoom.y);
@@ -293,16 +298,35 @@ export default function DungeonMap({ character, runToken, element, target, actio
     const onStair = tiles[position]?.roomId == null && floor.secretPath?.includes(position);
     const finished = phase === secret.rounds;
     const markers = (Object.keys(MARKER) as ElementalRoom[]).filter((name) => name === target || name === "side");
-    const inSide = elementalFloorRoomAt(floor, position) === "side";
+    const inSide = hall === "side";
     const focus = inSecret ? shrine : nearbyFigure(position, floor.width, markers
         .filter(name => name !== 'side' || !spot?.ward).map(name => floor.rooms[name].anchor).filter(i => visible.has(i)));
     const guard = stands ? warden : -1;
     const partners = trailMembers(party, tiles, position, floor.width, guard);
     const plates = placeNames(camera, floor.width, position, guard, partners);
-    const elementName = element || "Fire";
+    const seal = SEALS.findIndex(([room]) => target === room);
+    const clue = {
+        Lightning: 'Two silent drums bear the same crest. A spark jumps between their copper rims.',
+        Earth: 'Grooves lead from a loose stone to a bronze plate engraved with a tortoise shell.',
+        Wind: 'A torn pennant flutters above a coil of rope. Someone on the far cliff is pulling it taut.',
+        Fire: 'Two cold flues flank a hollow wall. A fox mask is carved into the soot.',
+        Water: 'A paper boat circles in the shallows. A bell tolls beneath the steps.',
+    }[scene];
 
     return (
-        <div className="card underground-world underground-world--cave dungeon-map" style={{ ["--hg-step-duration" as string]: HOLLOW_GATE_STEP_MS + "ms" }}>
+        <div className="card expedition-ui underground-world underground-world--cave dungeon-map" style={{ ["--hg-step-duration" as string]: HOLLOW_GATE_STEP_MS + "ms" }}>
+            {!inspect && <header className="expedition-bar">
+                <ExpeditionHeading icon={`element${scene}`} label={`${scene} Relic Dungeon · Seal ${seal + 1} / 3`}>
+                    {inSecret ? secret.title : hall ? HALLS[hall] : 'Passage'}
+                </ExpeditionHeading>
+                <ol className="dungeon-seals" aria-label="Dungeon seals">
+                    {SEALS.map(([room, title], i) => <li key={room} aria-current={target === room ? 'step' : undefined}
+                        data-cleared={i < seal || undefined}>
+                        <img src={markerPainting(scene, MARKER[room]!)} alt="" width="34" height="34" />
+                        <span>{title}{i < seal && <span className="ui-sr-only"> cleared</span>}</span>
+                    </li>)}
+                </ol>
+            </header>}
             {inspect && hasDiscovery && <Trial key={runToken + phase} token={runToken} phase={phase} onClose={() => setInspect(false)}
                 onSubmit={async (turns: number[] | string[]) => {
                     const started = generation.current;
@@ -323,8 +347,6 @@ export default function DungeonMap({ character, runToken, element, target, actio
                 }} />}
             <div className="hg-viewport" data-scene={scene} ref={viewport} style={{ display: inspect ? 'none' : undefined, ["--hg-bh" as string]: `${floor.height * tilePx}px` }}>
                 {zoom}
-                <div className="hg-cave-location"><b>{inSecret ? secret.title : 'Relic Dungeon'}</b>
-                    <span>{inSecret ? 'Optional · ' + secret.guardian : inTarget ? actionLabel : `Find the room ahead: ${actionLabel}`}</span></div>
                 <div className="hg-board" data-angled="" data-tile-size={tilePx} role="grid" aria-label="Dungeon floor" tabIndex={0} onKeyDown={onKey}
                     onKeyUp={e => { if (e.key.toLowerCase() === held.current?.key) held.current = null; }}
                     onBlur={() => { held.current = null; }}
@@ -390,36 +412,33 @@ export default function DungeonMap({ character, runToken, element, target, actio
                         facing={attention(position, focus, floor.width)} artBase={null} modelKind={starterModel(character.avatarImage || "", character.starterWorldModel)} name={character.name} self />
                 </div>
             </div>
-            {!inspect && sanctum && inTarget && !moving && <p className="hint" role="status">
-                {sanctum.bossName} · Weak to {sanctum.weakTo}. Tap the Warden to approach or choose {actionLabel}.
-            </p>}
-            {!inspect && note && <p className="hint" role="status">{note}</p>}
-            {!inspect && inGate && !moving && spot?.floorVersion === 2 && element === 'Lightning' && !phase &&
-                <p className="hint">Two silent drums bear the same crest. A spark jumps between their copper rims.</p>}
-            {!inspect && inGate && !moving && spot?.floorVersion === 2 && element === 'Earth' && !phase &&
-                <p className="hint">Grooves lead from a loose stone to a bronze plate engraved with a tortoise shell.</p>}
-            {!inspect && inGate && !moving && spot?.floorVersion === 2 && element === 'Wind' && !phase &&
-                <p className="hint">A torn pennant flutters above a coil of rope. Someone on the far cliff is pulling it taut.</p>}
-            {!inspect && inGate && !moving && spot?.floorVersion === 2 && element === 'Fire' && !phase &&
-                <p className="hint">Two cold flues flank a hollow wall. A fox mask is carved into the soot.</p>}
-            {!inspect && inGate && !moving && spot?.floorVersion === 2 && water && !phase &&
-                <p className="hint">A paper boat circles in the shallows. A bell tolls beneath the steps.</p>}
-            {!inspect && (spot?.ward
-                ? <p className="hint" role="status">Ward taken: you take 10% less {elementName} damage in the boss fight.</p>
-                : inSide && <p className="hint">A ward stone stands here. Touch it to take 10% less {elementName} damage in the boss fight.</p>)}
-            {!inspect && <div className="menu vn-decision-controls">
-                {moving ? <button className="admin-button" onClick={() => { stop.current = true; setRoute([]); }}>Stop walking</button>
-                    : <button className="danger-button" onClick={() => { stop.current = true; onLeave(); }}>Leave</button>}
-                {spot?.floorVersion === 2 && hasDiscovery && !phase && inGate && !moving &&
-                    <button className="admin-button" onClick={() => { if (!walking.current) setInspect(true); }}>Inspect {element} seals</button>}
-                {hiddenRoom && (inGate || onStair) && !moving && <button className="admin-button" onClick={() => void walkTo(hiddenRoom.anchor)}>{secret.route}</button>}
-                {onStair && !moving && <button className="admin-button" onClick={() => void walkTo(floor.spawn)}>Walk to Gate Hall</button>}
-                {inSecret && !moving && <>
-                    <button className="admin-button" onClick={() => setInspect(true)}>{finished ? secret.record : 'Challenge the ' + secret.guardian}</button>
-                    <button className="admin-button" onClick={() => void walkTo(floor.spawn)}>Walk to Gate Hall</button>
-                </>}
-                {inSide && !spot?.ward && <button className="admin-button" onClick={() => void takeWard()}>Touch the ward</button>}
-                {inTarget && !moving && <button className="admin-button" onClick={onArrive}>{actionLabel}</button>}
+            {!inspect && <div className="dungeon-orders">
+                <div>
+                    {!moving && sanctum && inTarget && <p role="status">
+                        {sanctum.bossName} · Weak to {sanctum.weakTo}. Tap the Warden to approach or choose {actionLabel}.
+                    </p>}
+                    {note && <p role="status">{note}</p>}
+                    {!note && !moving && inGate && spot?.floorVersion === 2 && hasDiscovery && !phase && <p>{clue}</p>}
+                    {!moving && inSecret && <p>Optional · {secret.guardian}</p>}
+                    {!moving && !inTarget && !inSecret && !inSide && <p className="dungeon-goal">Next · {actionLabel}</p>}
+                    {spot?.ward
+                        ? <p role="status">Ward taken · You take 10% less {scene} damage in the boss fight.</p>
+                        : inSide && <p>A ward stone stands here. Touch it to take 10% less {scene} damage in the boss fight.</p>}
+                </div>
+                <div className="expedition-actions">
+                    {moving ? <button onClick={() => { stop.current = true; setRoute([]); }}>Stop walking</button>
+                        : <button className="danger-button" onClick={() => { stop.current = true; onLeave(); }}>Leave</button>}
+                    {spot?.floorVersion === 2 && hasDiscovery && !phase && inGate && !moving &&
+                        <button onClick={() => { if (!walking.current) setInspect(true); }}>Inspect {element} seals</button>}
+                    {hiddenRoom && (inGate || onStair) && !moving && <button onClick={() => void walkTo(hiddenRoom.anchor)}>{secret.route}</button>}
+                    {onStair && !moving && <button onClick={() => void walkTo(floor.spawn)}>Walk to Gate Hall</button>}
+                    {inSecret && !moving && <>
+                        <button onClick={() => setInspect(true)}>{finished ? secret.record : 'Challenge the ' + secret.guardian}</button>
+                        <button onClick={() => void walkTo(floor.spawn)}>Walk to Gate Hall</button>
+                    </>}
+                    {inSide && !spot?.ward && <button onClick={() => void takeWard()}>Touch the ward</button>}
+                    {inTarget && !moving && <button onClick={onArrive}>{actionLabel}</button>}
+                </div>
             </div>}
             {spot?.floorVersion === 2 && character.activeDungeonRun?.entry === 'key' &&
                 <div hidden={inspect}><SealRelay key={runToken} activity="dungeon" token={runToken} player={character.name}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { bellShrine, crossing, currentAt, reachedPier, rowBoat, shrineRounds, tideMoves, type TideMove } from '../../../shared/bell-shrine';
 import { playGameSfx } from '../lib/game-audio';
+import './trial-panels.css';
 import './bell-shrine.css';
 
 export const heronArt = '/underground/bell-heron-v1.webp';

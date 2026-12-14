@@ -12,6 +12,8 @@ import { buildVaultInterior } from './vault-interior';
 import { strongholdRequest, type StrongholdResponse } from './stronghold-api';
 import { StrongholdDialog } from './StrongholdDialog';
 import { ExpeditionActor } from '../../components/underground/ExpeditionActor';
+import { ExpeditionHeading, ExpeditionMeter } from '../../components/underground/ExpeditionUI';
+import { GameArtIcon } from '../../components/GameArtIcon';
 import { ExpeditionDirections } from '../../components/underground/ExpeditionDirections';
 import { attention } from '../../components/underground/actor-motion';
 import { StrongholdDefender } from './StrongholdDefender';
@@ -214,6 +216,8 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     }, [cutoff]);
     const presenceTime = Math.max(state?.receivedAt ?? 0, cutoff === elapsedUntil ? elapsedUntil : 0);
     const siegeOpen = !!siege && siege.until > presenceTime;
+    const minutes = siegeOpen ? Math.ceil((siege.until - presenceTime) / 60_000) : 0;
+    const windowLeft = [minutes >= 60 && Math.floor(minutes / 60) + 'h', minutes % 60 && minutes % 60 + 'm'].filter(Boolean).join(' ');
     const refreshing = !!siege && (siege.endsAt <= presenceTime || (!!siege.until && !siegeOpen));
     const assignment = !refreshing && siege?.attacker === character.village ? shownVisit?.order : undefined;
     const guide = useMemo(() => assignment && shownVisit ? orderGuide(shownVisit) : undefined, [assignment, shownVisit]);
@@ -485,7 +489,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         setActionError('');
         setReconnect(value => value + 1);
     }
-    const playerList = <div className="stronghold-roster"><h3>Players inside <span>{peers.length + (state ? 1 : 0)}</span></h3>
+    const playerList = <div className="stronghold-roster"><h3><GameArtIcon kind="clanRoster" size={26} />Players inside <span>{peers.length + (state ? 1 : 0)}</span></h3>
         {peers.length === 0 && <p>No other shinobi inside yet.</p>}
         {/* The roster button IS the attack: it skips the confirm dialog that the
             map avatar opens. The panels close so the footer's "Connecting to
@@ -493,28 +497,41 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         {peers.map(peer => <div className="stronghold-roster-row" key={peer.name}><div><b>{displayPlayerName(peer.name)}</b><span>Lv {peer.level} · {peer.inBattle ? 'In battle' : peer.village}</span></div><button className="stronghold-attack" aria-label={`Attack ${displayPlayerName(peer.name)}`} disabled={blocked || !!pending || threat >= 100 || !availablePeers.includes(peer)} onClick={() => { setPlayersOpen(false); setIntelOpen(false); void attack(peer); }}>Attack</button></div>)}
     </div>;
 
-    return <section className={`stronghold-shell underground-world${obsidian ? ' stronghold-obsidian underground-world--obsidian' : ''}`} aria-label={title} data-gamepad-mode="sector">
-        <header className="stronghold-header">
-            <div><span className="stronghold-eyebrow">Dungeon sector · {obsidian ? 'Death’s Gate · Open PvP' : `${targetVillage} territory`}</span><h2>{title}</h2><p>{obsidian ? 'Descend into the ember halls. Rival shinobi await at the Blood Altar.' : defending ? 'Guard duty · Use Players to confront enemy spies inside. Your Anbu stays on defense.' : 'Explore the buried fortress. Reach the Anbu vault through twelve connected chambers.'}</p></div>
-            <div className={`stronghold-threat ${threat >= 80 ? 'is-danger' : ''}`}>
-                <div><b>Threat</b><strong>{threat}%</strong></div>
-                <div role="progressbar" aria-label="Stronghold threat" aria-valuemin={0} aria-valuemax={100} aria-valuenow={threat}><i style={{ width: `${threat}%` }} /></div>
-                <span>{threat >= 100 ? 'Patrol closing in…' : `${remaining} steps until a patrol${threat >= 80 ? ' · Ambush imminent' : ''}`}</span>
+    return <section className={`stronghold-shell expedition-ui underground-world${obsidian ? ' stronghold-obsidian underground-world--obsidian' : ''}`} aria-label={title} data-gamepad-mode="sector">
+        <header className="stronghold-header expedition-bar">
+            <div>
+                <ExpeditionHeading icon={obsidian ? 'biomeVolcano' : 'guard'}
+                    label={obsidian ? 'Death’s Gate · Open PvP' : targetVillage + (defending ? ' · Guard duty' : ' territory')}>
+                    {title}
+                </ExpeditionHeading>
+                <p>{obsidian ? 'Rival shinobi gather at the Blood Altar.' : defending
+                    ? 'Use Players to confront enemy spies. Your Anbu stays on defense.'
+                    : siege && !siegeOpen ? 'Follow infiltration orders to expose the Anbu.' : 'Reach the Anbu vault through twelve connected chambers.'}</p>
             </div>
-            <button className="stronghold-leave" onClick={() => void leave()} disabled={!!pending || admissionPending}>{pending === 'leave' ? 'Leaving…' : 'Leave stronghold'}</button>
+            <div className="stronghold-threat">
+                <ExpeditionMeter kind="threat" label="Threat" name="Stronghold threat" value={threat} max={100} />
+                <span>{threat >= 100 ? 'Patrol closing in…' : remaining + (remaining === 1 ? ' step' : ' steps') + ' until a patrol'}
+                    {threat >= 80 && threat < 100 && <b> · Ambush imminent</b>}</span>
+            </div>
+            <div className="expedition-actions">
+                <button className="stronghold-leave expedition-exit" onClick={() => void leave()} disabled={!!pending || admissionPending}>
+                    {pending === 'leave' ? 'Leaving…' : 'Leave stronghold'}
+                </button>
+            </div>
         </header>
         {obsidian && <div className="stronghold-reward-banner"><strong>1.5× PvP rewards</strong><span>Ryo · Jutsu XP</span></div>}
-        {contest && <div className="stronghold-war-banner" role="status"><span><b>Sector {sector} war · {sectorContestLabel(contest.winCondition)}</b><small>{contest.attackerVillage} vs {contest.defenderVillage} · Eligible battles inside count toward this sector.</small></span>
+        {contest && <div className="stronghold-war-banner expedition-menu" role="status"><span><b>Sector {sector} war · {sectorContestLabel(contest.winCondition)}</b><small>{contest.attackerVillage} vs {contest.defenderVillage} · Eligible battles inside count toward this sector.</small></span>
             {onOpenSectorContest && <button disabled={movementBlocked || !state || threat >= 100} onClick={() => { stopWalk(); onOpenSectorContest(); }}>Open {sectorContestLabel(contest.winCondition).toLowerCase()}</button>}
             {onFightSectorGarrison && sectorContestGarrisonReady(contest, presenceTime) && <button disabled={movementBlocked || !state || threat >= 100} onClick={() => { stopWalk(); onFightSectorGarrison(); }}>Fight garrison</button>}
         </div>}
-        {siege && <div className="stronghold-war-banner siege-banner">
+        {siege && <div className="stronghold-war-banner siege-banner expedition-menu" data-open={siegeOpen || undefined}>
+            <GameArtIcon kind={siegeOpen ? 'roleAssassin' : 'scroll'} size={32} />
             <span><b>Infiltration · {siege.count}/{siege.target}</b>
-                <small>{siegeOpen ? `Anbu exposed · ${Math.ceil((siege.until - presenceTime) / 60000)} min remaining`
+                <small>{siegeOpen ? `Anbu exposed · ${windowLeft} remaining`
                     : refreshing ? 'Waiting for new orders…'
                     : assignment?.alarm && assignment.stage === 2 ? 'Alarm raised · Regroup in Orders'
                     : assignment?.kind === 3 && assignment.stage === 2 && !assignment.patrolWon ? 'Defeat the next patrol'
-                    : guide ? guide.name + ' · ' + (guide.site != null && siteTile == null ? 'Open Orders here' : guide.hint) : 'The Anbu is concealed.'}</small>
+                    : guide ? guide.name + ' · ' + (guide.site != null && siteTile == null ? 'Open Orders here' : guide.hint) : siege.attacker === character.village ? 'Anbu concealed · Choose an order' : 'The Anbu is concealed.'}</small>
                 {courier != null && !assignment?.alarm && <small>Courier in tow · Avoid the Armory</small>}
                 {guide?.alarm && <small className="siege-clock" data-urgent={!guide.alarm.safe || undefined}>
                     {guide.alarm.distance} to go · {guide.alarm.quiet} quiet steps left
@@ -583,12 +600,14 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
                 </div>
                 {!state && <div className="stronghold-loading" role="status">{error || 'Entering the stronghold…'}{error && <button disabled={!!pending || admissionPending} onClick={reconnectPresence}>Reconnect</button>}</div>}
                 <button className="stronghold-zoom" aria-pressed={overview} onClick={() => setOverview(value => !value)}>{overview ? 'Follow player' : 'View full map'}</button>
-                <button className="stronghold-intel-toggle" onClick={() => { stopWalk(); setIntelOpen(true); }}>Dungeon intel</button>
+                <button className="stronghold-intel-toggle" aria-label="Dungeon intel" onClick={() => { stopWalk(); setIntelOpen(true); }}>
+                    <span>Dungeon </span>intel
+                </button>
             </div>
             {intelOpen && <StrongholdDialog title="Dungeon intel" onClose={() => setIntelOpen(false)}><aside className="stronghold-sidebar">
             {state && !refreshing && siege?.attacker === character.village && <FieldOrders visit={state.visit} room={roomId}
                 busy={intelPending || threat >= 100 || !!state.patrol} act={input => void sendOrder(input)} />}
-            <div className="stronghold-intel"><h3>Stronghold map</h3>
+            <div className="stronghold-intel"><h3><GameArtIcon kind="map" size={26} />Stronghold map</h3>
                     <svg className="stronghold-minimap" viewBox={`0 0 ${base.width} ${base.height}`} role="img" aria-label={`${discovered.size} of ${rooms.length} chambers discovered. Only explored ground is drawn. Your position is white${goalMarked ? `; the ${obsidian ? 'Blood Altar' : 'vault'} is gold` : ''}.`}>
                         {/* Explored-only: unexplored passages are never drawn, and the goal
                             is marked only once it has been seen or the War Archives ledger
@@ -597,21 +616,22 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
                         {goalMarked && <rect x={STRONGHOLD_VAULT % base.width} y={Math.floor(STRONGHOLD_VAULT / base.width)} width={1} height={1} fill="#e6c477" />}
                         {peers.filter(peer => peer.stronghold && visible.has(peer.stronghold.tile)).map(peer => <circle key={peer.name} cx={peer.stronghold!.tile % base.width + 0.5} cy={Math.floor(peer.stronghold!.tile / base.width) + 0.5} r={0.65} fill="#ef735a" />)}
                         <circle cx={run.playerX + 0.5} cy={run.playerY + 0.5} r={0.8} fill="white" />
-                    </svg><p>White: you · Red: players{goalMarked ? ` · Gold: ${obsidian ? 'Blood Altar' : 'vault'}` : ''} · Only explored ground is drawn.</p>
+                    </svg>
+                    <p>You appear in white and other players in red.{goalMarked && ` Gold marks the ${obsidian ? 'Blood Altar' : 'vault'}.`} Only explored ground is drawn.</p>
                 </div>
                 {playerList}
                 {atIntelCache && <div className="stronghold-intel-cache" aria-live="polite">
                     <h3>War Archives</h3>
                     {state?.visit.intelClaimed
                         ? <p>A patrol ledger marks the southeast vault and a quiet route through the central chambers. Patrol pressure is unchanged.</p>
-                        : <><p>A sealed patrol ledger rests here. Inspect it for route intel; it does not affect patrol pressure.</p>
+                        : <><p>A sealed patrol ledger rests here. Inspect it for route intel. Patrol pressure stays the same.</p>
                             <button disabled={intelPending || !!pending || threat >= 100 || !!state?.patrol} onClick={() => void claimIntel()}>{intelPending ? 'Reading…' : 'Inspect patrol ledger'}</button></>}
                 </div>}
                 <p className="stronghold-hint">Each step adds 4% threat. Defeat the patrol to keep exploring. {obsidian ? 'Rival shinobi gather at the Blood Altar somewhere below. PvP wins anywhere inside earn more than Death’s Gate’s rewards. Patrols do not earn this bonus. Normal reward limits apply.' : 'The Anbu guards the vault somewhere in these halls. Your map records only the ground you have explored.'}</p>
                 <p className="stronghold-hint underground-field-note">Sector {sector} · Shared dungeon<br />Your sector, village allegiance and active war follow you inside. Rival battles use this sector’s combat rules. {obsidian ? 'Patrols keep their normal rewards.' : 'Patrols and the Anbu keep their own rewards and event credit.'}</p>
             </aside></StrongholdDialog>}
         </div>
-        <footer className="stronghold-footer"><div className="stronghold-guidance"><span className={!admissionError && !actionError && !error && !admissionPending && pending !== 'attack' && !state?.combatBlocked && !overview && !arenaNote && !fissuresInSight ? 'stronghold-control-help' : undefined} role={admissionError || actionError ? 'alert' : 'status'}>{admissionError || actionError || error || (admissionPending ? 'Connecting to the Anbu fight… Closing the dialog does not cancel the challenge.' : pending === 'attack' ? 'Connecting to battle…' : state?.combatBlocked ? 'Resolve your PvP fight, then return to face the patrol.' : overview ? 'Map overview · Return to follow view to move.' : arenaNote || (fissuresInSight ? 'Fissures vent spirit fire in a rhythm. Cross a crack once its glow dies down.' : '') || 'Tap a floor tile or use the on-screen arrows. Keyboard: WASD/arrow keys. Controller: left stick moves; D-pad navigates.')}</span>
+        <footer className="stronghold-footer"><div className="stronghold-guidance"><span className={!admissionError && !actionError && !error && !admissionPending && pending !== 'attack' && !state?.combatBlocked && !overview && !arenaNote && !fissuresInSight ? 'stronghold-control-help' : undefined} role={admissionError || actionError ? 'alert' : 'status'}>{admissionError || actionError || error || (admissionPending ? 'Connecting to the Anbu fight… Closing the dialog does not cancel the challenge.' : pending === 'attack' ? 'Connecting to battle…' : state?.combatBlocked ? 'Resolve your PvP fight, then return to face the patrol.' : overview ? 'Map overview · Return to follow view to move.' : arenaNote || (fissuresInSight ? 'Fissures vent spirit fire in a rhythm. Cross a crack once its glow dies down.' : '') || 'Tap a floor tile or move with the arrows, WASD or left stick. Use the D-pad to navigate.')}</span>
             {onRetryAdmission && <button onClick={onRetryAdmission}>Reconnect to challenge</button>}
             {(error || actionError) && state && <button disabled={!!pending || admissionPending} onClick={reconnectPresence}>Reconnect</button>}
             <button className="stronghold-players-toggle" onClick={() => { stopWalk(); setPlayersOpen(true); }}>Players <b>{peers.length + (state ? 1 : 0)}</b></button>

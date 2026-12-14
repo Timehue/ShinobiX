@@ -19,6 +19,7 @@ import { coastCallout, coastCamera, coastLineup, coastPick, coastScene, foot, ty
 import { useCoastRunWalk } from './use-coast-run-walk';
 import { CoastRunTerrain } from './CoastRunTerrain';
 import '../../components/underground/perspective.css';
+import '../../components/underground/expedition-ui.css';
 import './coast-run.css';
 
 const foes: Record<string, string> = {

@@ -5,7 +5,7 @@ import { usePriorityNativeModal } from '../../lib/use-priority-native-modal';
 export function HollowGateEventDialog({ titleId, busy, onDismiss, children, className, style, descriptionId, mode }: { titleId: string; busy?: boolean; onDismiss?: () => void; children: ReactNode; className?: string; style?: CSSProperties; descriptionId?: string; mode?: string }) {
     const ref = useRef<HTMLDialogElement>(null);
     usePriorityNativeModal(ref);
-    return <dialog ref={ref} className={`hg-event-dialog ${className ?? ''}`} style={style} data-mode={mode} aria-labelledby={titleId} aria-describedby={descriptionId} aria-busy={busy} tabIndex={-1}
+    return <dialog ref={ref} className={`hg-event-dialog expedition-ui ${className ?? ''}`} style={style} data-mode={mode} aria-labelledby={titleId} aria-describedby={descriptionId} aria-busy={busy} tabIndex={-1}
         onKeyDown={event => {
             if (event.key !== 'Tab') return;
             const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), summary, a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')].filter(el => el.getClientRects().length > 0);

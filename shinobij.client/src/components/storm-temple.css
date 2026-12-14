@@ -26,7 +26,6 @@
 .storm-grid button:is([data-mark="|"],[data-mark="+"]) i::before { transform:rotate(90deg); }
 .storm-lines { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; fill:none; stroke-linecap:round; stroke-linejoin:round; }
 .storm-lines .storm-pulse { stroke-dasharray:3 22; }
-.storm-panel footer button { padding:5px 7px; }
 .dungeon-map .hg-board .temple-drums {
     z-index:2; position:relative; width:100%; height:100%; min-width:0; min-height:0; padding:0; border:0;
     transform:translateX(-26%); background:none; box-shadow:none; cursor:pointer; filter:drop-shadow(0 5px 3px #130d09);
@@ -42,7 +41,6 @@
 .temple-wire { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 @media (hover:hover) {
     .storm-panel .storm-grid button:enabled:hover { background:#98dbff24; }
-    .lynx-marker:hover img { filter:drop-shadow(0 0 7px #d6f7ff); }
 }
 @media (prefers-reduced-motion:no-preference) {
     .storm-lines .storm-pulse { animation:storm-flow 1.25s linear infinite; }

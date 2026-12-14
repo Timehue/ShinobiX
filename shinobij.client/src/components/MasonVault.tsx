@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { pressed, shiftStone, stoneVault, vaultRoute, vaultSolved, vaultTrials } from '../../../shared/stone-vault';
 import { playGameSfx } from '../lib/game-audio';
+import './trial-panels.css';
 import './mason-vault.css';
 
 export const masonArt = '/underground/vault-mason-v1.webp';

@@ -3,6 +3,7 @@ import { equippedEmblem, markSharedTrail, rememberTrail, trailKey } from '../lib
 import { SEAL_RING, type RelayActivity, type RelayView } from '../../../shared/seal-relay';
 import { playGameSfx } from '../lib/game-audio';
 import { PartyGuardian } from './PartyGuardian';
+import { GameArtIcon } from './GameArtIcon';
 import './seal-relay.css';
 
 export function SealRelay({ player, token, activity, onClaim, onTrail, position, width }: {
@@ -105,10 +106,10 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
         <button disabled={pending} onClick={() => void send('regroup')}>Regroup</button>
         {self?.trail?.call && <small role="status">Signal sent</small>}
     </aside>}
-    <details className="seal-relay">
-        <summary>Co-op seal relay · {room ? room.members.length + '/3' : '2–3 players'}{room?.battle && ' · Battle in progress'}</summary>
+    <details className="seal-relay expedition-drawer">
+        <summary><GameArtIcon kind="clanRoster" size={25} />Co-op seal relay · {room ? room.members.length + '/3' : '2–3 players'}{room?.battle && ' · Battle in progress'}</summary>
         {!room ? <>
-            <p>Create a relay here. For a shared map, teammates enter your code before spending their own key at {dungeon ? 'the same elemental door' : 'the standard shrine on floor one'}. Players already inside can join the puzzle only.</p>
+            <p>Share your code before teammates spend their own keys at {dungeon ? 'the same elemental door' : 'the standard shrine on floor one'}. Players already inside can still join the puzzle.</p>
             <p>{dungeon ? 'Open the passage between the guardians for each player.' : 'Earn eight steps of protection from roaming hunters once per dive.'}</p>
             <button disabled={pending} onClick={() => void send('host')}>Create relay</button>
             <label>Invite code <input value={code} maxLength={12} autoComplete="off" spellCheck={false} onChange={e => setCode(e.target.value.trim())}/></label>

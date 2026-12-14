@@ -8,6 +8,7 @@ import {
     type CatacombsShopReveal, type CatacombsShopShelf, type CatacombsShopView,
 } from "../../lib/catacombs-api";
 import { getAllTileCards, type TileCard } from "../../data/tile-cards";
+import { GameArtIcon } from "../../components/GameArtIcon";
 import { NAMED_ITEM_LEVEL_REQ } from "../../../../shared/item-level-gate";
 import type { Character } from "../../types/character";
 import { starterItemArtworkFor } from "../../data/starter-items";
@@ -72,7 +73,7 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
 
     return (
         <section className="catacombs-members" aria-label="Hollow Shard shop" data-testid="catacombs-shop">
-            <p className="catacombs-lead"><b data-testid="catacombs-shards">{(shop?.shards ?? character.hollowShards ?? 0).toLocaleString()}</b> Hollow Shards</p>
+            <div className="catacombs-bounty"><GameArtIcon kind="hollowShard" size={36} /><strong data-testid="catacombs-shards">{(shop?.shards ?? character.hollowShards ?? 0).toLocaleString()}</strong> Hollow Shards</div>
             {note && <p className="catacombs-note" role="status">{note}</p>}
             {shop?.items.map((item) => {
                 const named = item.reward.kind === "namedRoll";
@@ -84,11 +85,11 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
                     <div className="catacombs-row" key={item.id} data-testid={`catacombs-shelf-${item.id}`}>
                         <span className="catacombs-shelf">
                             <img className="catacombs-shelf-art" src={shelfArt(item.reward)} alt="" width={44} height={44} loading="lazy" />
-                            <span><b>{item.name}</b> · {item.cost.toLocaleString()} shards
-                                <span className="catacombs-muted"><br />{item.description} {item.remaining} of {item.limit.count} left this {period}.</span></span>
+                            <span><b>{item.name}</b> <span className="catacombs-price">{item.cost.toLocaleString()} shards</span>
+                                <span className="catacombs-muted"><br />{item.description} <span className="catacombs-stock">{item.remaining} of {item.limit.count} left this {period}.</span></span></span>
                         </span>
                         {picked !== item.id ? <button disabled={!!why || busy} onClick={() => { setPicked(item.id); setNote(""); }}>{why || "Buy"}</button> : (
-                            <span className="catacombs-inline">
+                            <span className="catacombs-inline catacombs-checkout">
                                 {named && <>
                                     <input aria-label="Name for the piece" placeholder="Name" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
                                     <input aria-label="A line about it" placeholder="A line about it" value={line} maxLength={300} onChange={(event) => setLine(event.target.value)} />

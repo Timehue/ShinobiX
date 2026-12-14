@@ -401,10 +401,11 @@ seals all three when a boss or combat-mob fight starts (`api/catacombs/_professi
 
 - **Healer** — Basic Heal can be cast on a teammate as well as on yourself. It restores a tenth of the
   target's health and costs 1 chakra for every 5 HP restored (everyone else pays the flat 10 chakra and
-  can only heal themselves). Between fights a Healer can also heal themselves, or a wounded teammate
-  standing in the same room, from the run screen at the same price (`api/catacombs/_heal.ts`). That
-  chakra is a pool the size of the Healer's own, spent only on these heals, and it does not come
-  back during the run. Fights still start with full chakra.
+  can only heal themselves). Between fights choose **Heal** to restore 50% of the patient's maximum
+  HP or top them up to 100%. You can treat yourself or a teammate in the same room or on an adjacent
+  tile. The server caps restoration at missing HP and available healing chakra. It rounds the cost
+  up once for the HP actually restored. This reserve starts at the Healer's maximum chakra and does
+  not refill during the run. Fights still start with full chakra.
 - **Vanguard** — deals 10% more damage to every Catacombs boss, guard and mob.
 - **Pet Tamer** — the only profession that can summon a pet in Catacombs boss and combat-mob fights. Each
   Pet Tamer in the party summons their own active pet (level 50 or higher, as everywhere else).

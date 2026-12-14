@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { CATACOMBS_FLOOR_DEPTH, catacombsBoard, catacombsFloors, catacombsStairArrival } from '../../shared/catacombs';
 import { catacombsBossTiles } from '../../shared/catacombs-boss';
+import { catacombsHealChoices } from '../../shared/catacombs-professions';
 import { CHRONICLE_FIXED_FALLBACK_DECK, createMatch, projectMatchForViewer } from '../../shared/chronicle-duel';
 
 const SEED = 'catacombs-e2e-seed';
@@ -17,7 +18,7 @@ const BOSS_NAME = 'The Ossuary Warden';
 type MockCall = { by: string; closesAt: number; joined: string[]; fightRunId: string | null };
 
 /** The server side of the Catacombs, in the page: a party of two and one run. */
-async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; waitingAt?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
+async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; waitingAt?: number; mateHp?: number; spent?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
     const level = options.level ?? 85;
     const floor1 = floors['1'];
     const tile = options.at ?? floor1.downs[0];
@@ -31,7 +32,8 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         knockedOutUntil: null as number | null,
         hp: options.hp ?? null as number | null,
         healed: [] as string[],
-        healSpent: 0,
+        healSpent: options.spent ?? 0,
+        mateHp: options.mateHp ?? null as number | null,
         heals: [] as Array<Record<string, unknown>>,
         mob: options.mobAt === undefined ? null : { tile: options.mobAt, by: null as string | null, fights: 0, dead: false },
         meets: [] as string[],
@@ -71,6 +73,7 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
                 { slug: 'kaede', displayName: 'Kaede', floor: 2, x: mateAt % floors['2'].width, y: Math.floor(mateAt / floors['2'].width), left: false, starterWorldModel: 'starter-two', points: state.over ? 9 : 0 },
             ] : ['Kaede', 'Sora'].map(displayName => ({
                 slug: displayName.toLowerCase(), displayName, floor: 1, left: false, starterWorldModel: 'starter-two',
+                hp: displayName === 'Kaede' ? state.mateHp : null,
                 x: options.waitingAt! % floor1.width, y: Math.floor(options.waitingAt! / floor1.width),
             }))),
         ],
@@ -112,12 +115,26 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         mob.by = null; mob.dead = true;
         await route.fulfill({ json: { ok: true, run: run() } });
     });
-    // A Healer's between-fight heal: this mock restores the member in full for 200 chakra.
+    // The nearby clanmate has a different maximum from the Healer.
     await page.route(url => url.pathname === '/api/catacombs/heal', async route => {
-        state.heals.push(route.request().postDataJSON());
-        const restored = 9_000 - (state.hp ?? 9_000);
-        state.hp = null; state.healSpent += 200;
-        await route.fulfill({ json: { ok: true, heal: { target: ME, restored, cost: 200, chakraLeft: 0 }, run: run() } });
+        const request = route.request();
+        const body = request.method() === 'GET' ? null : request.postDataJSON();
+        const target = body?.target ?? new URL(request.url()).searchParams.get('target') ?? ME;
+        const maxHp = target === ME ? 9_000 : 12_003;
+        const hp = (target === ME ? state.hp : state.mateHp) ?? maxHp;
+        const chakraLeft = 9_000 - state.healSpent;
+        const choices = catacombsHealChoices(hp, maxHp, chakraLeft);
+        if (!body) return route.fulfill({ json: { ok: true, target, hp, maxHp, chakraLeft, choices } });
+        state.heals.push(body);
+        const choice = choices.find(p => p.percent === body.percent);
+        if (!choice || body.expectedHp !== hp || body.expectedMaxHp !== maxHp || body.expectedChakra !== chakraLeft)
+            return route.fulfill({ status: 409, json: { error: 'Health changed.', errorCode: 'heal-changed' } });
+        const { restored, cost } = choice;
+        const next = hp + restored < maxHp ? hp + restored : null;
+        if (target === ME) state.hp = next;
+        else state.mateHp = next;
+        state.healSpent += cost;
+        await route.fulfill({ json: { ok: true, heal: { target, restored, cost, chakraLeft: chakraLeft - cost }, run: run() } });
     });
     await page.route(url => url.pathname === '/api/catacombs/party', async route => {
         if (route.request().method() === 'POST') {
@@ -466,17 +483,92 @@ test('a wounded Healer heals themselves between fights, and nobody else is offer
     await expectUiAuditBoot(page, runtime, 'catacombs');
 
     const runView = page.getByTestId('catacombs-run');
-    const button = runView.getByTestId('catacombs-heal-self');
-    await expect(button).toHaveText('Heal yourself (1◆/5 HP)');
-    // The teammate is on another floor, so there is nobody else to heal.
-    await expect(runView.getByTestId('catacombs-heal-mate')).toHaveCount(0);
+    const button = runView.getByTestId('catacombs-heal');
     await button.click();
+    const dialog = runView.getByRole('dialog', { name: 'Healing arts' });
+    await expect(dialog.getByTestId('catacombs-heal-self')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByTestId('catacombs-heal-mate')).toHaveCount(0);
+    await expect(dialog.getByTestId('catacombs-treat-50')).toHaveCount(0);
+    const full = dialog.getByTestId('catacombs-treat-100');
+    await expect(full).toContainText('+1,000 HP');
+    await expect(full).toContainText('200 chakra');
+    expect(state.heals).toHaveLength(0);
+    await full.click();
     await expect(runView.getByRole('status').filter({ hasText: 'You heal yourself' })).toContainText('for 200 chakra.');
     expect(state.heals).toHaveLength(1);
     expect(state.heals[0].target).toBeUndefined();
     // At full health the offer is gone.
     await expect(button).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('healing shows both prices, follows the selected teammate and cancels with no spend', async ({ page }, info) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, hp: 1_000, mateHp: 1_000, waitingAt: floors['1'].downs[0] });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    const view = page.getByTestId('catacombs-run');
+    const open = view.getByTestId('catacombs-heal');
+    await open.click();
+    const panel = view.getByRole('dialog', { name: 'Healing arts' });
+    const half = panel.getByTestId('catacombs-treat-50');
+    const full = panel.getByTestId('catacombs-treat-100');
+    await expect(half).toContainText('Heal 50% of max HP');
+    await expect(full).toContainText('Heal to 100% HP');
+    await expect(half).toContainText('+4,500 HP');
+    await expect(half).toContainText('900 chakra');
+    await expect(full).toContainText('+8,000 HP');
+    await expect(full).toContainText('1,600 chakra');
+    await panel.getByTestId('catacombs-heal-mate').click();
+    await expect(half).toContainText('+6,002 HP');
+    await expect(half).toContainText('1,201 chakra');
+    await expect(full).toContainText('+11,003 HP');
+    await expect(full).toContainText('2,201 chakra');
+    await expect(full).toBeInViewport();
+    expect(await panel.evaluate(d => d.scrollWidth <= d.clientWidth + 1)).toBe(true);
+    await capture(page, info.project.name, 'treatment');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(open).toBeFocused();
+    expect(state.heals).toHaveLength(0);
+    await open.click();
+    await panel.getByTestId('catacombs-heal-mate').click();
+    await half.click();
+    await expect(panel).toBeHidden();
+    await expect(view.getByRole('status').filter({ hasText: 'You heal Kaede' })).toContainText('6,002 HP for 1,201 chakra');
+    expect(state.heals).toHaveLength(1);
+    expect(state.heals[0]).toMatchObject({ target: 'kaede', percent: 50, expectedHp: 1000, expectedChakra: 9000, expectedMaxHp: 12003 });
+    expect(state.mateHp).toBe(7002);
+    expect(state.hp).toBe(1000);
+    await open.click();
+    await expect(panel.getByTestId('catacombs-heal-chakra')).toContainText('7,799');
+    await half.click();
+    await expect(view.getByTestId('catacombs-hp')).toHaveText('Health 5,500 / 9,000');
+    expect(state.healSpent).toBe(2101);
+});
+
+test('a low healing reserve shows the affordable amount and refuses a stale choice', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, hp: 1_000, spent: 8_980 });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    await page.getByTestId('catacombs-heal').click();
+    const panel = page.getByRole('dialog', { name: 'Healing arts' });
+    const available = panel.getByTestId('catacombs-treat-100');
+    await expect(available).toContainText('Use remaining chakra');
+    await expect(available).toContainText('+100 HP');
+    await expect(panel.getByTestId('catacombs-treat-50')).toHaveCount(0);
+    state.hp = 1030;
+    await available.click();
+    await expect.poll(() => state.heals.length).toBe(1);
+    expect(state.healSpent).toBe(8980);
+    await expect(panel.getByText('1,030 / 9,000')).toBeVisible();
+    await available.click();
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId('catacombs-hp')).toHaveText('Health 1,130 / 9,000');
+    await page.getByTestId('catacombs-heal').click();
+    await expect(panel.getByText(/No healing chakra left/)).toBeVisible();
+    await expect(panel.getByTestId('catacombs-treat-100')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Close' }).click();
+    expect(state.healSpent).toBe(9000);
 });
 
 test('a wounded member who is not a Healer is offered no heal', async ({ page }) => {
@@ -486,7 +578,7 @@ test('a wounded member who is not a Healer is offered no heal', async ({ page })
     await mockCatacombs(page, { started: true, hp: 4000 });
     await expectUiAuditBoot(page, runtime, 'catacombs');
     await expect(page.getByTestId('catacombs-hp')).toBeVisible();
-    await expect(page.getByTestId('catacombs-heal-self')).toHaveCount(0);
+    await expect(page.getByTestId('catacombs-heal')).toHaveCount(0);
 });
 
 test('the Shard shop sells a shelf the wallet can pay for and shows what is short', async ({ page }, testInfo) => {
@@ -580,7 +672,11 @@ test('the Hollow Gate shows a run in progress and leads back into it', async ({ 
     await gate.waitFor({ state: 'attached', timeout: 45_000 });
     await gate.click({ timeout: 5_000 }).catch(() => gate.dispatchEvent('click'));
 
-    const entry = page.getByTestId('hollow-gate-catacombs');
+    const dialog = page.getByRole('dialog', { name: 'The Hollow Gate', exact: true });
+    const entry = dialog.getByTestId('hollow-gate-catacombs');
+    await expect(dialog.getByRole('button', { name: 'Enter the shrine' })).toBeVisible();
+    // A road message above the phone sheet used to cover both destinations.
+    await expect(page.locator('.sage-whisper')).toBeHidden({ timeout: 1500 });
     await expect(entry).toContainText('Return to your Catacombs run');
     await expect(entry).toContainText(/Run in progress . about (29|30) min left/);
     await capture(page, testInfo.project.name, 'gate-run-in-progress');

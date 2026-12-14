@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { GameArtIcon } from '../../components/GameArtIcon';
 import { STAIR_SIGNS } from '../../../../shared/catacombs-inscriptions';
 import { playGameSfx } from '../../lib/game-audio';
 import type { useStairInscriptions } from './use-stair-inscriptions';
@@ -12,8 +13,8 @@ export function StairInscriptions({ book }: { book: ReturnType<typeof useStairIn
         panel.current.open = false;
         panel.current.querySelector('summary')?.focus({ preventScroll: true });
     };
-    return <details className="catacombs-inscriptions" ref={panel}>
-        <summary>{solved ? target ? <>{target.name} · {leg?.text || 'No clear path'}</> : 'Boss bearings'
+    return <details className="catacombs-inscriptions expedition-drawer" ref={panel}>
+        <summary><GameArtIcon kind="scroll" size={25} />{solved ? target ? <>{target.name} · {leg?.text || 'No clear path'}</> : 'Boss bearings'
             : 'Stair inscriptions · ' + count + '/2'}</summary>
         {solved ? <>
             <p>Choose a boss to follow. Jade arrows mark the next turn on visible ground.</p>
