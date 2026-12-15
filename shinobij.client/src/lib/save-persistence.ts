@@ -10,6 +10,7 @@ import {
 import { acceptVersionedSnapshot } from "./versioned-snapshot";
 import { adoptSaveVersion } from "./save-version";
 import { readSaveAcknowledgement, readPlayerSaveSnapshot, readSaveError } from "./save-api";
+import { encodeSaveRequestBody } from "./save-request-body";
 import type { PlayerSaveAcknowledgement } from '../../../shared/save-contract';
 
 export type SaveSnapshot<TPayload> = {
@@ -388,11 +389,12 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
             try {
                 if (!params.isCurrentSession(accountKey, epoch)) throw new Error("The active save account changed.");
                 const pending = registerUnresolvedPost(snapshot.name, accountKey, epoch, snapshot.revision, body);
+                const encoded = await encodeSaveRequestBody(pending.serializedBody);
                 const signal = requestSignal();
                 const response = await fetch(`/api/save/${encodeURIComponent(snapshot.name.toLowerCase())}`, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: pending.serializedBody,
+                    headers: { "Content-Type": "application/json", ...encoded.headers },
+                    body: encoded.body,
                     signal,
                 });
                 if (!params.isCurrentSession(accountKey, epoch)) return;
@@ -488,13 +490,14 @@ export function createSavePersistence<TPayload extends Record<string, unknown>>(
             ? { ...save.payload, _baseSaveVersion: params.latestVersion.current }
             : save.payload;
         const pending = registerUnresolvedPost(save.name, accountKey, epoch, save.revision, body);
+        const encoded = await encodeSaveRequestBody(pending.serializedBody);
         const signal = requestSignal();
         const response = await fetch(`/api/save/${encodeURIComponent(save.name.toLowerCase())}`, {
             method: "POST",
-            headers: { "Content-Type": "application/json",
+            headers: { "Content-Type": "application/json", ...encoded.headers,
                 ...(save.bloodlineEquipIntent ? { "x-bloodline-equip-intent": save.bloodlineEquipIntent } : {}),
                 ...(save.bloodlineWriteIntent ? { "x-bloodline-write-intent": save.bloodlineWriteIntent } : {}) },
-            body: pending.serializedBody,
+            body: encoded.body,
             signal,
         });
         if (save.echoVersion && !params.isCurrentSession(accountKey, epoch)) {
