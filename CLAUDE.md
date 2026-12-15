@@ -99,9 +99,9 @@ unreachable. `server-routes.test.ts` enforces this both ways
   each root is resolved from the repo root, so `shinobij.client/scripts` must be
   spelled out — a bare `scripts` means the repo-root one only. A test file
   **outside** those roots is invisible to the runner unless it is named in the
-  short explicit list at the top of that script — which is why the two repo-root
-  files (`supabase-dns.test.cjs`, `server-routes.test.ts`) are listed there. Put new
-  tests under a scan root, or they silently never run.
+  short explicit list at the top of that script — which is why the repo-root
+  `server-routes.test.ts` is listed there. Put new tests under a scan root, or
+  they silently never run.
 - **`*.pg-integration.test.ts` files run against a real Postgres** and skip
   unless `PG_INTEGRATION_DATABASE_URL` names a throwaway database, so `npm test`
   reports them as skipped. `CI / pg-integration` (a `postgres:16` service
@@ -190,18 +190,15 @@ Full details in `docs/auth-and-anti-cheat-patterns.md`. The load-bearing invaria
   churns it on line-endings.
 - Keep CORS headers in `api/_utils.ts` and `server.ts` synchronized.
 - **Do not commit bulk review evidence** (screenshots, renders, audit dumps) to
-  `docs/screenshots/`, `docs/evidence/` or `docs/audits/`. Those folders are 9 GB
-  of the ~10.5 GB tree and are being moved out of git (the sparse checkouts in
+  `docs/screenshots/`, `docs/evidence/` or `docs/audits/`. Those folders once held 9 GB
+  and were cleared out of the tree (the sparse checkouts in
   `ci.yml` and the `railway-deploy` branch exist only because of them). Write
   evidence to the gitignored `.ci-evidence/` and attach what a reviewer needs to
   the PR. The `Evidence size guard` workflow fails a PR that adds more than 20
-  files or any image/video there. The one legitimate exception today is a pet
-  shape review: `npm run check:pet-shape-review` re-hashes the evidence a receipt
-  cites from the repo, so that PR carries the `allow-evidence` label. In CI that
-  re-hash (7.1 GB) runs in `CI / pet-review-evidence`, only when a change touches
-  `docs/{screenshots,evidence,audits,asset-sources}/`, the gate, or `ci.yml`
-  (`CI / changes` decides); every run still does the receipt half with
-  `--skip-evidence`. `client-quality` and the `server-contracts` shards check out
+  files or any image/video there. `npm run check:pet-shape-review` checks every
+  pet's asset and renderer hashes against its review receipt; it re-hashes the
+  cited captures only with `--verify-evidence`, and they are not kept in git.
+  `client-quality` and the `server-contracts` shards check out
   without `docs/screenshots` and `docs/evidence`, so a test that starts reading
   those fails there; read it from `docs/audits` or ship the data elsewhere.
 - Do not commit secrets, API keys, Supabase service keys, passwords, or `.env` contents.

@@ -562,3 +562,7 @@ war-preflight-*.json
 !/docs/stronghold/underground-review/hollow-gate-phone.png
 !/docs/stronghold/underground-review/hollow-gate-travelers.png
 !/docs/stronghold/underground-review/stronghold-desktop.png
+
+# Review captures stay on the machine that made them.
+/docs/screenshots/
+/docs/evidence/

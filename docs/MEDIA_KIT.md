@@ -8,14 +8,14 @@ Captured 2026-08-30 from the running client at 1440x900, JPEG q92 - the same
 frames were 0.6-1.1 MB as PNG and are about a sixth of that as JPEG, with no
 visible softening of the UI text at the size the README renders them:
 
-- `docs/screenshots/landing.jpg` - the public landing page (README hero).
-- `docs/screenshots/character-creator.jpg` - the Academy Gate.
-- `docs/screenshots/village-select.jpg` - the four rival villages.
+- `docs/media/landing.jpg` - the public landing page (README hero).
+- `docs/media/character-creator.jpg` - the Academy Gate.
+- `docs/media/village-select.jpg` - the four rival villages.
 
 Older but still current-looking, kept as-is:
 
-- `docs/screenshots/shot-bloodlines.png` - starter bloodline selection.
-- `docs/screenshots/shot-village.png` - a visual-novel story scene.
+- `docs/media/shot-bloodlines.png` - starter bloodline selection.
+- `docs/media/shot-village.png` - a visual-novel story scene.
 
 `demo.gif` and `combat.png` were REMOVED. They were captured 2026-07-13 and the
 game went through roughly 128 visual commits after that - the Veiled Steel

@@ -1,6 +1,6 @@
 # Coast of Exiles: plan for the coast world (levels 75-100)
 
-The [NPC placement guide](npc-world-placement-plan.md) maps the keepers, crews and faction bosses across all five regions.
+The [NPC placement guide](plans/npc-world-placement-plan.md) maps the keepers, crews and faction bosses across all five regions.
 
 Written 2026-12-06. Source: the 12-page "Coast of Exiles / owner review" deck posted in Discord #random on 2026-12-06, plus the owner's rulings on it the same day. Most of it was built on 2026-12-06 to 12-08; the italic notes under each phase in section 13 say what is built and what still waits for art.
 
@@ -391,7 +391,7 @@ Each phase ends playable, tested and mergeable on its own.
 *Phase 1 as built (2026-12-06, not yet merged):*
 - *Expedition: `shared/coast-expeditions.ts` (data), `api/coast/_expedition.ts` (run row, choices, payout), `api/coast/_expedition-fight.ts` (Tower arena fights, `session.catacombs` marks the outer run), `api/coast/expedition.ts` (endpoint), `CoastExpedition.tsx` (opened from the Relay House until Codex's Relay Ford gate is admitted). Solo for now; the run row is shaped for a party of 3. **Every number marked DRAFT in `shared/coast-expeditions.ts` (Infamy costs, Spoils, boons, shop prices, the 1,000 Tide Coin bank cap) waits for the owner's approval.***
 - *Clan check: `api/clan/_objective-coast.integration.test.ts` proves the whole Hidden Training Grounds run from coast activities. The live journey in `e2e-live/clan-objective-express.spec.ts` mines on the coast and watches the dojo bar move.*
-- *Codex: `docs/coast-reed-relay-rebuild-brief.md` (the 113 trial, sent), `docs/coast-world-rebuild-waves-brief.md` (waves 2 to 5, sent after the owner approves the trial).*
+- *Codex: `docs/art-and-ui/coast-reed-relay-rebuild-brief.md` (the 113 trial, sent), `docs/coast-world-rebuild-waves-brief.md` (waves 2 to 5, sent after the owner approves the trial).*
 
 *Phase 2 started: `api/coast/_faction.ts` + `api/coast/faction.ts` (standing, invitations at Proven, the pledge with its 7-day wait and the between-contests rule), and a Faction standing section in the World Quests journal. Pledging gets its button on the broker tab, which comes with the painted hideouts.*
 

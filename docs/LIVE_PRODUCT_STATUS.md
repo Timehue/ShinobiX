@@ -110,8 +110,8 @@ Tagged snapshots and their notes are published on [GitHub Releases](https://gith
 
 ## Historical evidence
 
-- [`PUBLIC_BETA_LAUNCH_RECOMMENDATION.md`](../PUBLIC_BETA_LAUNCH_RECOMMENDATION.md) — July 7 prelaunch recommendation.
-- [`FEATURE_FLAG_RELEASE_MATRIX.md`](../FEATURE_FLAG_RELEASE_MATRIX.md) — rollout-era matrix and closeout evidence.
+- [`PUBLIC_BETA_LAUNCH_RECOMMENDATION.md`](PUBLIC_BETA_LAUNCH_RECOMMENDATION.md) — July 7 prelaunch recommendation.
+- [`FEATURE_FLAG_RELEASE_MATRIX.md`](FEATURE_FLAG_RELEASE_MATRIX.md) — rollout-era matrix and closeout evidence.
 - [`docs/BETA_LIVE_OPERATIONS.md`](BETA_LIVE_OPERATIONS.md) — earlier launch configuration guidance; incident procedures remain useful.
 - [`docs/RELEASE_NOTES_v0.1.0-beta.md`](RELEASE_NOTES_v0.1.0-beta.md) — draft first-beta notes.
 - [`docs/MMO_ROUNDNESS_IMPLEMENTATION_REPORT.md`](MMO_ROUNDNESS_IMPLEMENTATION_REPORT.md) — implementation and certification evidence for Clan Boss Operations and Activity Spine.

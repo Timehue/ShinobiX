@@ -8,7 +8,7 @@
 > describes as pending.
 >
 > **Live documents, in this order:**
-> - `docs/SERVER_COMBAT_MIGRATION_PLAN.md` — the authority boundary: which modes
+> - `docs/plans/SERVER_COMBAT_MIGRATION_PLAN.md` — the authority boundary: which modes
 >   are `solo-pve` versus Tower / PvP / Pet.
 > - `docs/audits/solo-pve-cutover-final-report-2026-08-04.md` — per-mode evidence.
 > - `docs/architecture/combat-runtime-inventory.md` and

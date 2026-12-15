@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 const baseUrl = (process.argv[2] ?? 'http://127.0.0.1:5173').replace(/\/$/, '');
 // Relative to this file, not cwd: playwright resolves from shinobij.client,
 // so the script is run from there while writing to the repo's docs/.
-const outDir = fileURLToPath(new URL('../../docs/screenshots/', import.meta.url));
+const outDir = fileURLToPath(new URL('../../docs/media/', import.meta.url));
 
 const shots = [
     {
