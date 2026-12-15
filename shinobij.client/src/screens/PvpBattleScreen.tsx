@@ -255,6 +255,7 @@ export function PvpBattleScreen({
     isSpar = false,
     battleMode = "standard",
     spectatorOrigin = false,
+    practiceSlotRef,
     onWin,
     onLoss,
     onCompletionConfirmed,
@@ -291,6 +292,7 @@ export function PvpBattleScreen({
     battleMode?: string;
     /** The viewer deliberately opened this session from a spectator entry point. */
     spectatorOrigin?: boolean;
+    practiceSlotRef?: (element: HTMLDivElement | null) => void;
     onWin?: (opponentName: string, opponent?: Character, serverRating?: { field: string; value: number; delta: number }, serverBase?: PvpWinBaseSummary, claim?: PvpRewardClaimConfirmed, context?: PvpRewardContinuationContext) => BountyReceipt | null | void | Promise<BountyReceipt | null | void>;
     onLoss?: (opponent?: Character, serverRating?: { field: string; value: number; delta: number }, claim?: PvpRewardClaimConfirmed, context?: PvpRewardContinuationContext) => void | Promise<void>;
     /** Adopt the claim's versioned snapshot/progression on both first response and replay. */
@@ -2642,10 +2644,13 @@ export function PvpBattleScreen({
                             aria-label="Jutsu, weapons, and items"
                         >
                             {done ? null : amSpectator ? (
-                                <div className="card menu">
-                                    <span>Watching {session.activePlayer === "p1" ? session.p1.name : session.p2.name}'s turn · Round {session.round}</span>
-                                    <button type="button" onClick={() => exitBattle(returnTarget)}>Stop watching</button>
-                                </div>
+                                <>
+                                    <div className="card menu">
+                                        <span>Watching {session.activePlayer === "p1" ? session.p1.name : session.p2.name}'s turn · Round {session.round}</span>
+                                        <button type="button" onClick={() => exitBattle(returnTarget)}>Stop watching</button>
+                                    </div>
+                                    {practiceSlotRef && <div className="rh-watch" ref={practiceSlotRef} />}
+                                </>
                             ) : (
                                 <div style={isMyTurn ? { display: "contents" } : { opacity: 0.6 }}>
                                     {/* Cast/use controls are natively disabled while waiting, but

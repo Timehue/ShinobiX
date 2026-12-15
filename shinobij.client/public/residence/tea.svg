@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="porcelain" x2=".9" y2=".25">
+      <stop stop-color="#c0b496"/><stop offset=".35" stop-color="#fff8e4"/>
+      <stop offset=".7" stop-color="#f1e6c9"/><stop offset="1" stop-color="#8d9b98"/>
+    </linearGradient>
+  </defs>
+  <path fill="#fff7dd" d="M25 19C15 13 27 9 23 3C35 10 23 12 25 19ZM37 17C30 11 42 6 37 1C51 7 35 12 37 17Z"/>
+  <g stroke="#16161c" stroke-linejoin="round" stroke-width="3">
+    <path fill="#d9cba6" d="M19 48L21 56Q29 60 43 56L45 48Z"/>
+    <path fill="url(#porcelain)" d="M6 26Q11 53 32 53Q54 53 58 26Z"/>
+    <ellipse fill="#faeed2" cx="32" cy="26" rx="26" ry="8"/>
+    <ellipse fill="#397661" cx="32" cy="27" rx="19" ry="4.8" stroke-width="1.6"/>
+  </g>
+  <path d="M17 27Q24 22 38 25L23 28Z" fill="#a8e3ae"/>
+  <path d="M12 35Q23 41 26 39Q34 37 34 43Q36 47 43 44Q39 51 31 48Q28 42 23 43Q15 42 12 35Z" fill="#c74334"/>
+  <path d="M43 36Q55 34 49 40Q45 44 40 41Q47 41 43 36Z" fill="#235675"/>
+</svg>

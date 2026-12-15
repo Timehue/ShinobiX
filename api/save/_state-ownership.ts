@@ -112,6 +112,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('sectorBuildings', 'character', 'server-owned', 'sector-buildings', ['server-mirror-char', 'combat-strip-char'], 'Building work escrow, witnessed records, daily caps and reward receipts are committed only by sector/buildings.'),
     f('brokerCertificates', 'character', 'server-owned', 'sunscar-broker', ['server-mirror-char', 'combat-strip-char'], 'Verified Rally and Caravan rewards grant certificates; Broker redemption spends one with its crate payout.'),
     f('brokerCrateLedger', 'character', 'server-owned', 'sunscar-broker', ['server-mirror-char', 'combat-strip-char'], 'Daily pull count and retry receipts commit with the stake/certificate debit and payout.'),
+    f('residence', 'character', 'server-owned', 'village-home', ['server-mirror-char', 'combat-strip-char'], 'Private Home training budget, visit, journal and field guide.'),
     f('resourceGathering', 'character', 'server-owned', 'resource-gathering', ['server-mirror-char', 'combat-strip-char'], 'Start spends its activity allowance, node charge and tool use; resolution co-writes skill XP, items and receipt.'),
     f('gatheringToolUses', 'character', 'server-owned', 'resource-gathering', ['server-mirror-char', 'combat-strip-char'], 'Only shop grants initialize tools; admitted resource attempts debit durability.'),
     f('sunscarCaravan', 'character', 'server-owned', 'sunscar-caravan', ['server-mirror-char', 'combat-strip-char'], 'Expedition choices, run bindings, daily entry, reputation and payout commit together.'),

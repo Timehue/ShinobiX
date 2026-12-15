@@ -10,6 +10,7 @@ import { AccountDeletionCard } from '../components/AccountDeletionCard';
 import { getReaderMode, setReaderMode, type ReaderMode } from '../lib/reader-preference';
 import { getAudioVolume, isAudioMuted, setAudioMuted, setAudioVolume, subscribeAudioMute } from '../lib/pet-music';
 import { primeGameAudio } from '../lib/game-audio';
+import { residencePreference, setResidencePreference } from '../lib/residence-preferences';
 import { BRIGHTNESS_DEFAULT, BRIGHTNESS_MAX, BRIGHTNESS_MIN, getDisplayBrightness, setDisplayBrightness } from '../lib/display-brightness';
 import { reduceMotionEnabled, setReduceMotion } from '../lib/motion-preference';
 import { fullSizeMenus, menuScaleAvailable, setFullSizeMenus } from '../lib/mobile-ui-scale';
@@ -26,6 +27,8 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
     const [reader, setReader] = useState(getReaderMode);
     const [muted, setMuted] = useState(isAudioMuted);
     const [volume, setVolume] = useState(getAudioVolume);
+    const [homeSound, setHomeSound] = useState(() => residencePreference('sound'));
+    const [homeCinema, setHomeCinema] = useState(() => residencePreference('cinematic'));
     const [brightness, setBrightness] = useState(getDisplayBrightness);
     const [calm, setCalm] = useState(reduceMotionEnabled);
     const [fullMenus, setFullMenus] = useState(fullSizeMenus);
@@ -81,6 +84,15 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
             </>}
             {modelsLive && <label className="settings-check"><input type="checkbox" checked={!worldArt}
                 onChange={event => saveWorldAvatar2d(event.target.checked)} />2D/3D avatar: use lightweight standing figures</label>}
+        </section>
+        <section className="settings-section" aria-labelledby="residence-heading">
+            <h2 id="residence-heading">Village Home</h2>
+            <label className="settings-check"><input type="checkbox" checked={homeSound}
+                onChange={e => { setHomeSound(e.target.checked); setResidencePreference('sound', e.target.checked); }} />Courtyard sounds</label>
+            <p className="hint">Water and wind chimes follow your master volume and mute settings.</p>
+            <label className="settings-check"><input type="checkbox" checked={homeCinema}
+                onChange={e => { setHomeCinema(e.target.checked); setResidencePreference('cinematic', e.target.checked); }} />Cinematic practice</label>
+            <p className="hint">Hide menus when practice begins. Tap the courtyard or press Escape to bring them back.</p>
         </section>
         <IphoneInstallGuide />
         <CombatHotkeySettings key={character.name} player={character.name} />

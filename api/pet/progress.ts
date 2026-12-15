@@ -23,6 +23,7 @@ import { kv } from '../_storage.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { moraleForCharacter, applyMoraleToGain } from '../_war-morale.js';
 import { activeCarriedPetIds, activeTrainingPetIds, PET_TRAINING_CAP } from '../_entitlements.js';
+import { homeTrainingBusy } from '../../shared/residence.js';
 import { applyGrowthAllocation, resetGrowthAllocation } from './_growth.js';
 import { petSlotAcceptsItem } from '../_pet-sim/pet-config.js';
 import { randomUUID } from 'node:crypto';
@@ -107,6 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Pet Tamer "trained a pet" mission credit + the client notice.
             let settledTraining: string | null = null;
             if (action === 'start-training') {
+                if (homeTrainingBusy(character, 'pet', petId, now)) return { ok: false as const, status: 409, error: 'This companion is practicing at Home.' };
                 if (!activeTrainingPetIds(character, pets).includes(petId)) {
                     return { ok: false as const, status: 409, error: 'Only companions in your active five-pet squad can train.' };
                 }

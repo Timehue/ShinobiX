@@ -245,7 +245,10 @@ export function computeProgress(mission: WeeklyMission, baseline: Record<string,
 export function snapshotCounters(char: Record<string, unknown>): Record<WeeklyCounter, number> {
     const snap = {} as Record<WeeklyCounter, number>;
     const resources = (char.resourceGathering ?? {}) as Record<string, unknown>;
-    for (const c of WEEKLY_COUNTERS) snap[c] = n(RESOURCE_COUNTERS.has(c) ? resources[c] : char[c]);
+    // Node objectives count field work only. Preserve the same baseline across daily resets.
+    const practice = (char.residence as { gathered?: Record<string, number> } | undefined)?.gathered;
+    for (const c of WEEKLY_COUNTERS) snap[c] = RESOURCE_COUNTERS.has(c)
+        ? Math.max(0, n(resources[c]) - n(practice?.[c] ?? 0)) : n(char[c]);
     return snap;
 }
 

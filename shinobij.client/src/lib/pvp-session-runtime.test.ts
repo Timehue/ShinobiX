@@ -494,6 +494,9 @@ it("arena spectators return to the screen where they opened the fight", () => {
 });
 
 it("spectators do not appear as active fighters in world presence", () => {
+    const home = { spectatingFromScreen: "villageHome" } as const;
+    assert.equal(pvpBattleIdForPresence("ranked-id", home), null);
+    assert.deepEqual(pvpResultReturn(home, 0), { returnTarget: "villageHome", returnLabel: "Return Home" });
     assert.equal(pvpBattleIdForPresence("ranked-id", { spectatingFromScreen: "arenaDistrict" }), null);
     assert.equal(pvpBattleIdForPresence("ranked-id", { spectatingFromSector: 22 }), null);
     assert.equal(pvpBattleIdForPresence("ranked-id", { mode: "ranked" }), "ranked-id");

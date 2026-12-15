@@ -18,7 +18,7 @@ export function imageCategoriesForScreen(screen: Screen): readonly ScreenImageCa
     switch (screen) {
         case "worldMap": return ["avatar", "event", "landmark", "shrine", "ai", "pet"];
         case "worldCrisis": return ["avatar", "landmark", "ai", "jutsu", "item"];
-        case "home": case "pets": case "petArena": case "petLadder": case "eventPetBattle": case "clanWarPet": case "sectorPet": case "firstPact": return ["pet", "avatar"];
+        case "villageHome": case "home": case "pets": case "petArena": case "petLadder": case "eventPetBattle": case "clanWarPet": case "sectorPet": case "firstPact": return ["pet", "avatar"];
         case "jutsuTraining": return ["jutsu"];
         case "professions": return ["pet"];
         case "shop": case "inventory": case "grandMarketplace": return ["item"];
