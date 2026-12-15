@@ -1,0 +1,235 @@
+{
+  "set": "Coast outposts",
+  "artwork": "Original Shinobi Journey environment and character art. Generated with the built-in ImageGen tool and packed into WebP atlases with Sharp. Source SHA-256 values identify the original sheets.",
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/actors/coast-hagino-idle-v1.webp",
+      "bytes": 39916,
+      "sha256": "1c387e32ef813d3385450435c48e760ce038f94dad0b493fa1a60eac26a56ebb",
+      "source": "76703036f3a27f96ee3c18ade1c6fae48428fff96d767d0ac9fdb19b811dea53",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-outrider-idle-v1.webp",
+      "bytes": 42592,
+      "sha256": "2620e631d8d5030ac0517975b80a484b40c3d1246d91a54bac990fd8bf39371a",
+      "source": "76703036f3a27f96ee3c18ade1c6fae48428fff96d767d0ac9fdb19b811dea53",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-pouch-runner-idle-v1.webp",
+      "bytes": 42406,
+      "sha256": "3276930e4e3fb3825af6f0e301d9592ec69b5b0cfcaf37996d657025a466a567",
+      "source": "76703036f3a27f96ee3c18ade1c6fae48428fff96d767d0ac9fdb19b811dea53",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-ford-warden-idle-v1.webp",
+      "bytes": 42812,
+      "sha256": "e19027498af8bfb75d6781cc9c586040e81189d571c947615a3335cc820e50a2",
+      "source": "76703036f3a27f96ee3c18ade1c6fae48428fff96d767d0ac9fdb19b811dea53",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-breach-sentry-idle-v1.webp",
+      "bytes": 29262,
+      "sha256": "a854f0b6df48aed8e7af9be076f2a69fbed83cabf33649dd8fd2dec0e2854ee4",
+      "source": "76703036f3a27f96ee3c18ade1c6fae48428fff96d767d0ac9fdb19b811dea53",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-keep-guard-idle-v1.webp",
+      "bytes": 38766,
+      "sha256": "225596e08a210622f92c1fac79ee131a359401a108db86d0cd1f951656d17ea7",
+      "source": "76703036f3a27f96ee3c18ade1c6fae48428fff96d767d0ac9fdb19b811dea53",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-hagino-step-v1.webp",
+      "bytes": 40600,
+      "sha256": "e085e01fff3343dfb9c31a8f6bbe4d4660ca4f885a365f9bff3e28b020761a99",
+      "source": "6667d4a47f2fa341986dd1749081b64170182d15721a5f97f2e50a178673654e",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-outrider-step-v1.webp",
+      "bytes": 42498,
+      "sha256": "4a61d1c55f808bb8f5babfd652aa94fc5471110dedfa563f039fdb65a14be105",
+      "source": "6667d4a47f2fa341986dd1749081b64170182d15721a5f97f2e50a178673654e",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-pouch-runner-step-v1.webp",
+      "bytes": 42804,
+      "sha256": "49bb08a62e46f3c8474814386a7fa80baa3209a812fe43df8b2c48791ea048d1",
+      "source": "6667d4a47f2fa341986dd1749081b64170182d15721a5f97f2e50a178673654e",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-ford-warden-step-v1.webp",
+      "bytes": 42924,
+      "sha256": "9934d4751abe206381a3041faee43e64e11f2f27728e63181f3dd42049eb90ac",
+      "source": "6667d4a47f2fa341986dd1749081b64170182d15721a5f97f2e50a178673654e",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-breach-sentry-step-v1.webp",
+      "bytes": 35082,
+      "sha256": "61d6717152fcc1313188516f4fcaa58c254656850abedad34ab70f5f1ce8e213",
+      "source": "6667d4a47f2fa341986dd1749081b64170182d15721a5f97f2e50a178673654e",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-keep-guard-step-v1.webp",
+      "bytes": 38182,
+      "sha256": "cecfa714b5b753fdf9677948a248c53dc9af3979715909d2e5dfddfc46683de2",
+      "source": "6667d4a47f2fa341986dd1749081b64170182d15721a5f97f2e50a178673654e",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-stag-scout-idle-v1.webp",
+      "bytes": 47412,
+      "sha256": "c9835cbd226ac7a3918f1781c854ab7fedafc1a0b5d38dc73131e1d94cca452c",
+      "source": "5cb0107d38c8a98ae6eadbc40b129e028728b9de1f7f2bbc9beff5cb80b2cafb",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-stag-guard-idle-v1.webp",
+      "bytes": 46620,
+      "sha256": "f6500420a9fa5806b778423159c1474b31295fdc1a9abcbe1d73a5e32c4f06ad",
+      "source": "5cb0107d38c8a98ae6eadbc40b129e028728b9de1f7f2bbc9beff5cb80b2cafb",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-rope-runner-idle-v1.webp",
+      "bytes": 43430,
+      "sha256": "3826ee8eb3e5dafe543351be8a4ded627b69f10e8b245fc5200af8eff88d806c",
+      "source": "5cb0107d38c8a98ae6eadbc40b129e028728b9de1f7f2bbc9beff5cb80b2cafb",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-rim-guard-idle-v1.webp",
+      "bytes": 42994,
+      "sha256": "d9eab45757dbe1816ae16dcd5663a646c7bdc02cabdb5eb0eb9816e449e1a940",
+      "source": "5cb0107d38c8a98ae6eadbc40b129e028728b9de1f7f2bbc9beff5cb80b2cafb",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-lamp-bearer-idle-v1.webp",
+      "bytes": 39394,
+      "sha256": "9d0c5699b1280878fd246f445320afd9692a5c593653ed3869a39f5340964423",
+      "source": "5cb0107d38c8a98ae6eadbc40b129e028728b9de1f7f2bbc9beff5cb80b2cafb",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-hollow-acolyte-idle-v1.webp",
+      "bytes": 47410,
+      "sha256": "64090d9f9e602c78b69b5cfae148bbef9295d64d2dfad1fa5f7f6f2c5e45d6e8",
+      "source": "5cb0107d38c8a98ae6eadbc40b129e028728b9de1f7f2bbc9beff5cb80b2cafb",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-stag-scout-step-v1.webp",
+      "bytes": 49786,
+      "sha256": "00d40833840762f9d26c164a488aabae61297fb5361617f4d33a9d550a6b86d3",
+      "source": "808df31723a4b56610601e4b4c7cce667ee8fdc4f076a529ce2b54799d533032",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-stag-guard-step-v1.webp",
+      "bytes": 47440,
+      "sha256": "a160518b46915f766dfd2337e5c72da02f75d33aaae80579cdc0a7bbd6ca7d5c",
+      "source": "808df31723a4b56610601e4b4c7cce667ee8fdc4f076a529ce2b54799d533032",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-rope-runner-step-v1.webp",
+      "bytes": 44800,
+      "sha256": "03d184cfe3c1e7c57cc4c5c6d102f7ac9089741aea7b3510c5c49f65ef25e512",
+      "source": "808df31723a4b56610601e4b4c7cce667ee8fdc4f076a529ce2b54799d533032",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-rim-guard-step-v1.webp",
+      "bytes": 43594,
+      "sha256": "74ddebba50826d935c08d9aaacef5210620dc8d94b5f20ac5a9d3b8a828695b2",
+      "source": "808df31723a4b56610601e4b4c7cce667ee8fdc4f076a529ce2b54799d533032",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-lamp-bearer-step-v1.webp",
+      "bytes": 42294,
+      "sha256": "96fccae6047af0735b0155d859824b4fdf21615476c24d61376ed4d95f069f7b",
+      "source": "808df31723a4b56610601e4b4c7cce667ee8fdc4f076a529ce2b54799d533032",
+      "cell": 156,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coast-hollow-acolyte-step-v1.webp",
+      "bytes": 50254,
+      "sha256": "6a3091d1a9478b7a5f1ef6f3264adf6e40fad8c8c5cbdc3065c6a3365da9b08c",
+      "source": "808df31723a4b56610601e4b4c7cce667ee8fdc4f076a529ce2b54799d533032",
+      "cell": 156,
+      "rows": 1
+    }
+  ],
+  "poses": 96,
+  "totalBytes": 1023272,
+  "prompts": [
+    {
+      "sheet": "Crew1",
+      "source": "292a68a7-fd21-4b65-99c3-3d4f4f166cdd",
+      "references": [
+        "shinobij.client/public/portraits/cinematic/coast/relay-keeper-v1.webp",
+        "shinobij.client/public/underground/actors/war-courier-idle-v1.webp"
+      ],
+      "prompt": "An exact 4-COLUMN, 6-ROW PORTRAIT 2:3 game sprite sheet on fully transparent alpha, 24 small separate full-body character sprites. Four equal-sized SQUARE cells per row, six rows. No lines, no dividers, no text, no extra symbols, no border, no scene. Each row is one original adult Shinobi Journey character in FOUR consecutive animation keyframes facing DOWN-LEFT throughout. Hand-painted like the last reference: dark dynamic silhouettes in a slightly elevated three-quarter camera, heroic compact 5-heads-high anatomy, intricate tactile layered cloth, crisp ink edges. Every character in a distinct ready stance, weight shifted. Animate an idle gesture loop in four different phases per row. Same elevated camera for all. Draw each entire body centered in its own cell at 78% of cell height with 11% clear space on every side even between feet, hats and props. Exact alignment grid. No colored wash, no gold or yellow lighting, no rim highlights, no yellow edge, no glow, no auras, no ground shadows or background. Neutral cool white daylight. Clear dark outlines and rich restrained local colors.\nEach of the SIX rows has a different actor. KEEP FEET PLANTED in each cell. Column 1 relaxed. Column 2 drawing breath. Column 3 gestures (as described). Column 4 settles again, trailing cloth. Four distinct sequential poses with consistent proportions and silhouette on the same baseline.\nRow 1: Hagino, the friendly adult travelling keeper from ref 1. Dark tousled hair, navy bandana with subtle fine embroidery, small goatee, deep navy flowing scarf, charcoal clothing, satchel with scrolls. He offers his rolled map to you with a small welcoming bow.\nRow 2: Watch outrider. Powerful adult in dark fitted armor with cool turquoise sash, russet shoulder cape and sloping iron conical hat. Resting his hand on his belt he raises his gloved palm to halt the traveller.\nRow 3: Relay courier. Lean strong man in teal green wrap shirt, white pants, reed sandals, a trailing brick-red head tie and a large red mail pouch. He crouches, glances back, brings courier pouch tight to chest.\nRow 4: Ford warden. Broad shouldered river bandit in black-wrapped shin guards, dark indigo clothes and wild grey-brown straw mantle, cropped hair, red bead necklace, strong ready stance. Cracks knuckles.\nRow 5: Breach sentry in a small stone grey iron helmet and heavy slate plates with a red cord. A small signal torch in one hand lifted high with a tiny vivid scarlet flame, no yellow, NO emitted light.\nRow 6: Keep guard. Stocky soldier in dark lacquered scaled armor, square lamellar shoulder guards, deep rust knots, plain broad charcoal helmet with nose guard, broad wooden shield strapped to one arm. Braces.\nSIX ROWS of FOUR each. All 24 small separate figures complete, all facing the viewer’s left. Fully transparent."
+    },
+    {
+      "sheet": "Shift1",
+      "source": "df9168e8-a236-44d2-8dce-92e2b9a6d58e",
+      "references": [
+        "exec-292a68a7-fd21-4b65-99c3-3d4f4f166cdd.png"
+      ],
+      "prompt": "An exact 4-COLUMN, 6-ROW PORTRAIT 2:3 game sprite sheet on fully transparent alpha, 24 small separate full-body character sprites. Four equal-sized SQUARE cells per row, six rows. No lines, no dividers, no text, no extra symbols, no border, no scene. Each row is one original adult Shinobi Journey character in FOUR consecutive animation keyframes facing DOWN-LEFT throughout. Use the characters from the supplied spritesheet in the SAME order with exactly identical outfits and proportions, but draw them performing a single quick SIDESTEP to the LEFT, viewed from the same elevated three-quarter angle, in four clearly different phases. Same elevated camera for all. Draw each entire body centered in its own cell at 78% of cell height with 11% clear space on every side even between feet, hats and props. Exact alignment grid. No colored wash, no gold or yellow lighting, no rim highlights, no yellow edge, no glow, no auras, no ground shadows or background. Neutral cool white daylight. Clear dark outlines and rich restrained local colors.\nEach character steps swiftly sideways toward the left of the image then catches their balance. Their faces, torsos and hips stay directed mostly toward us with weight transferring from screen RIGHT to LEFT. Keep both feet and BOTH legs clearly visible, no foreshortened running. Each of the 4 columns has an entirely different leg silhouette in every row. Column ONE: sinks low, both knees flex, nearly touching, weight over the right-hand boot, starts to lean left. Column TWO: lead knee lifts up and moves out to screen left, foot dangling. Column THREE: feet spread WIDE apart as the lead foot plants on screen LEFT and back leg extends far to RIGHT. Column FOUR: weight settles over the left, draws trailing foot inward towards planted foot. Keep body height steady and animate arms, cloth and gear to balance. Do not duplicate poses, no sprinting, no jumping, no double limbs.\nRow 1: Hagino, the friendly adult travelling keeper from ref 1\nRow 2: Watch outrider\nRow 3: Relay courier\nRow 4: Ford warden\nRow 5: Breach sentry in a small stone grey iron helmet and heavy slate plates with a red cord\nRow 6: Keep guard\nSIX ROWS of FOUR each. All 24 small separate figures complete, all facing the viewer’s left. Fully transparent."
+    },
+    {
+      "sheet": "Crew2",
+      "source": "dd8ef612-281b-419f-b4bf-6e7378286830",
+      "references": [
+        "shinobij.client/public/underground/actors/war-courier-idle-v1.webp"
+      ],
+      "prompt": "An exact 4-COLUMN, 6-ROW PORTRAIT 2:3 game sprite sheet on fully transparent alpha, 24 small separate full-body character sprites. Four equal-sized SQUARE cells per row, six rows. No lines, no dividers, no text, no extra symbols, no border, no scene. Each row is one original adult Shinobi Journey character in FOUR consecutive animation keyframes facing DOWN-LEFT throughout. Hand-painted like the last reference: dark dynamic silhouettes in a slightly elevated three-quarter camera, heroic compact 5-heads-high anatomy, intricate tactile layered cloth, crisp ink edges. Every character in a distinct ready stance, weight shifted. Animate an idle gesture loop in four different phases per row. Same elevated camera for all. Draw each entire body centered in its own cell at 78% of cell height with 11% clear space on every side even between feet, hats and props. Exact alignment grid. No colored wash, no gold or yellow lighting, no rim highlights, no yellow edge, no glow, no auras, no ground shadows or background. Neutral cool white daylight. Clear dark outlines and rich restrained local colors.\nEach of the SIX rows has a different actor. KEEP FEET PLANTED in each cell. Column 1 relaxed. Column 2 drawing breath. Column 3 gestures (as described). Column 4 settles again, trailing cloth. Four distinct sequential poses with consistent proportions and silhouette on the same baseline.\nRow 1: Antler forest poacher. Long brown hair in topknot, dark green leaves on one shoulder, deep rust scarf, short fur cape, wide deep crouch with one hand close to the ground picking up a trail.\nRow 2: Shrine sentinel. Large broad shouldered adult man wearing an ivory deer skull mask with SHORT antlers, evergreen mantle, russet layered tunic with white tie. Lowers head to watch.\nRow 3: Rope runner, an athletic woman with a loose round coil of thick ivory climbing rope over one shoulder, faded blue woven hood and pale mountain trousers. Shrugs coil into place.\nRow 4: Summit guard, tall armored man in thick blue slate wool and steel plates, short horned mountain helmet, white fur collar, white sash streaming to right. He leans into the wind shielding eyes.\nRow 5: Lantern carrier. Young male pilgrim with a pointed dark straw hat, green robes, holds a small bright icy TEAL blue paper lantern by the handle. Hunches shielding lantern with a hand. No radiance.\nRow 6: Keeper of roots. Older woman in deep teal and mulberry patchwork robe, twisted root mask with two tiny pink flowers, white hair in a bun. Soles visible under clouds of fabric. She gestures a hand seal.\nSIX ROWS of FOUR each. All 24 small separate figures complete, all facing the viewer’s left. Fully transparent."
+    },
+    {
+      "sheet": "Shift2",
+      "source": "8219a12c-5063-4e2c-bcd4-d3a5987f7ca3",
+      "references": [
+        "exec-dd8ef612-281b-419f-b4bf-6e7378286830.png"
+      ],
+      "prompt": "An exact 4-COLUMN, 6-ROW PORTRAIT 2:3 game sprite sheet on fully transparent alpha, 24 small separate full-body character sprites. Four equal-sized SQUARE cells per row, six rows. No lines, no dividers, no text, no extra symbols, no border, no scene. Each row is one original adult Shinobi Journey character in FOUR consecutive animation keyframes facing DOWN-LEFT throughout. Use the characters from the supplied spritesheet in the SAME order with exactly identical outfits and proportions, but draw them performing a single quick SIDESTEP to the LEFT, viewed from the same elevated three-quarter angle, in four clearly different phases. Same elevated camera for all. Draw each entire body centered in its own cell at 78% of cell height with 11% clear space on every side even between feet, hats and props. Exact alignment grid. No colored wash, no gold or yellow lighting, no rim highlights, no yellow edge, no glow, no auras, no ground shadows or background. Neutral cool white daylight. Clear dark outlines and rich restrained local colors.\nEach character steps swiftly sideways toward the left of the image then catches their balance. Their faces, torsos and hips stay directed mostly toward us with weight transferring from screen RIGHT to LEFT. Keep both feet and BOTH legs clearly visible, no foreshortened running. Each of the 4 columns has an entirely different leg silhouette in every row. Column ONE: sinks low, both knees flex, nearly touching, weight over the right-hand boot, starts to lean left. Column TWO: lead knee lifts up and moves out to screen left, foot dangling. Column THREE: feet spread WIDE apart as the lead foot plants on screen LEFT and back leg extends far to RIGHT. Column FOUR: weight settles over the left, draws trailing foot inward towards planted foot. Keep body height steady and animate arms, cloth and gear to balance. Do not duplicate poses, no sprinting, no jumping, no double limbs.\nRow 1: Antler forest poacher\nRow 2: Shrine sentinel\nRow 3: Rope runner, an athletic woman with a loose round coil of thick ivory climbing rope over one shoulder, faded blue woven hood and pale mountain trousers\nRow 4: Summit guard, tall armored man in thick blue slate wool and steel plates, short horned mountain helmet, white fur collar, white sash streaming to right\nRow 5: Lantern carrier\nRow 6: Keeper of roots\nSIX ROWS of FOUR each. All 24 small separate figures complete, all facing the viewer’s left. Fully transparent."
+    }
+  ]
+}

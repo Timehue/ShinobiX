@@ -1886,10 +1886,17 @@ const CHRONICLE_MOTION_JS_CSS_FAIL_BYTES = 40 * 1024;
 // then raise what you have to"; the plates were trimmed 2.4 MB first. Allow 12 KiB, about
 // 2.9 KB of margin in the image. Revert to drop it.
 const PET_MOVE_TAKES_JS_CSS_FAIL_BYTES = 12 * 1024;
+// 2026-12-14. The three-quarter rooms, elemental puzzles, party controls and
+// nine Coast runs share their field UI and movement code. After consolidating
+// the puzzle styles and removing superseded map and menu rules, the combined
+// production build measured 10,653,508 B against 10,472,523 B. The owner
+// approved trimming first and covering the remaining gap. This adds 180 KiB
+// to the product total only, with about 3 KiB for build variation.
+const UNDERGROUND_COAST_JS_CSS_FAIL_BYTES = 180 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
-    + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES);
+    + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

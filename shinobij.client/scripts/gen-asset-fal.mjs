@@ -24,6 +24,7 @@
 // FAL_KEY is read from the environment or shinobij.client/.env (get one at
 // fal.ai/dashboard/keys). ADMIN_PASSWORD (for --publish) resolves the same way.
 
+import { styleWrap } from './figure-art.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,10 +81,6 @@ function resolveEnvKey(name) {
         }
     }
     return '';
-}
-
-function styleWrap(prompt, label) {
-    return `Create a polished 2D anime shinobi RPG game asset.\n\nUser request:\n${prompt}\n\nAsset label:\n${label}\n\nStyle rules:\n- original shinobi RPG fantasy style\n- clean game asset composition\n- dramatic lighting\n- no text\n- no logos\n- no UI\n- no watermarks\n- high detail\n- suitable for a browser RPG`;
 }
 
 // Map --image-size to fal's `image_size` param: a named preset string, or a

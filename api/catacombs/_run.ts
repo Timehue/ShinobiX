@@ -20,7 +20,7 @@
  * it is api/catacombs/_settle.ts.
  */
 import { randomUUID } from 'node:crypto';
-import { kv as realKv } from '../_storage.js';
+import { kv as realKv, type KvLike } from '../_storage.js';
 import { withKvLock as realWithKvLock } from '../_lock.js';
 import { safeName } from '../_utils.js';
 import type { TowerKv, TowerLock } from '../towers/_tower-store.js';
@@ -226,7 +226,8 @@ export async function editCatacombsRun<T>(
     }, { failClosed: true });
 }
 
-export type CatacombsDeps = { kv?: TowerKv; lock?: TowerLock; now?: () => number };
+type CatacombsKv = TowerKv & Pick<KvLike, 'compareSetMany'>;
+export type CatacombsDeps = { kv?: CatacombsKv; lock?: TowerLock; now?: () => number };
 
 export const catacombsRunKey = (runId: string) => `catacombs-run:${runId}`;
 export const catacombsMemberKey = (runId: string, slug: string) => `catacombs-member:${runId}:${slug}`;
@@ -235,7 +236,7 @@ export const catacombsDayKey = (slug: string, day: string) => `catacombs-days:${
 
 export function catacombsDepsOf(deps: CatacombsDeps = {}) {
     return {
-        kv: deps.kv ?? (realKv as TowerKv),
+        kv: deps.kv ?? (realKv as CatacombsKv),
         lock: deps.lock ?? (realWithKvLock as TowerLock),
         now: deps.now ?? Date.now,
     };

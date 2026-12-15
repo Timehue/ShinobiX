@@ -25,6 +25,7 @@
 // output file) are skipped unless --force. Emits review.html (before/after grid)
 // + failures.json for retries.
 
+import { FIGURE_LIGHTING } from './figure-art.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,11 +79,11 @@ const PROMPT =
     'Recreate the creature from this image as a full-body fantasy game sprite. ' +
     'Keep the SAME species, anatomy, colors, markings, accessories and distinctive features so it is clearly the same creature. ' +
     'Pose: energetic action stance, three-quarter view facing to the RIGHT, whole body visible including feet, centered. ' +
-    'Clean anime fantasy creature art, crisp edges. ' +
+    'Clean anime fantasy creature art, crisp edges. ' + FIGURE_LIGHTING + ' ' +
     'Isolated subject on a fully transparent background — no scenery, no ground, no shadow, no frame, no border, no text.';
 const FALLBACK_PROMPT =
     'Redraw the cute creature from this image as a full-body game character sprite: same species, colors and features, ' +
-    'lively standing pose facing to the right, whole body visible, centered, anime fantasy art style. ' +
+    'lively standing pose facing to the right, whole body visible, centered, anime fantasy art style. ' + FIGURE_LIGHTING + ' ' +
     'Fully transparent background, no scenery, no shadow, no frame, no text.';
 
 function stripVariant(id) { return id.replace(/-\d{10,}$/, ''); }

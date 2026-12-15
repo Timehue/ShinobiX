@@ -1,0 +1,500 @@
+{
+  "set": "The Buried Reliquary, Silent Ossuary and Abyssal Shrine",
+  "paintedBy": "Original Shinobi Journey sprites painted by image generation. Registered and packed with Sharp.",
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/coffer-guard-v1.webp",
+      "bytes": 39312,
+      "sha256": "09568239093c91e22809dfaed2d1c84ff2b0977be5582b5a4cd74f28007280ed",
+      "width": 222,
+      "height": 326
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/coffer-guard-idle-v1.webp",
+      "bytes": 42296,
+      "sha256": "6f48bd9be8afa6890521144536629104c40ad7d1a96d287b7da8b7f630812769",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/jade-lion-v1.webp",
+      "bytes": 53086,
+      "sha256": "b8d0cd30eb8b1fb89b98d9cd1425c922ac57e567162c3eae635a9d2f8789f774",
+      "width": 329,
+      "height": 290
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/jade-lion-idle-v1.webp",
+      "bytes": 63372,
+      "sha256": "8f3b578f88542fe6f39e4a271368ea1caf0db20dc5338a7ad31eeca031409204",
+      "cell": 176,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/last-appraiser-v1.webp",
+      "bytes": 56322,
+      "sha256": "b018326fbb05bbb207b24c5735963eb365b1856bbf06bfade81f24d77e9c39b9",
+      "width": 330,
+      "height": 401
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/last-appraiser-idle-v1.webp",
+      "bytes": 66406,
+      "sha256": "30b090446d93bbda51396ba1172c039c435ed875d889b6f98ec4f1131dfaca10",
+      "cell": 208,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/chime-bearer-v1.webp",
+      "bytes": 44438,
+      "sha256": "6d48fbc2fc5237a59bd28f240a7feda59badbc9c318f02ee049ba82821f87fd0",
+      "width": 211,
+      "height": 340
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/chime-bearer-idle-v1.webp",
+      "bytes": 46654,
+      "sha256": "361fc6b738cd63766d0f4fb85026510d52408a03eacb10ae54add10fe5be5499",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/bell-moth-v1.webp",
+      "bytes": 34984,
+      "sha256": "94f5fb0e95dc73073888640b7fe9c3627ab28d635ad2d0dc0be7a8e8ae28556b",
+      "width": 355,
+      "height": 244
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/bell-moth-idle-v1.webp",
+      "bytes": 35264,
+      "sha256": "e2b16bf5a71a7a92a3e2feccc0c25f7121176b79861d3dcf09449529b7546d16",
+      "cell": 176,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/hushed-conductor-v1.webp",
+      "bytes": 51124,
+      "sha256": "88c7eb62fd930e32c43b31a1870c8187ce6f42fa76748c707996ecefd589c3f5",
+      "width": 263,
+      "height": 351
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/hushed-conductor-idle-v1.webp",
+      "bytes": 78008,
+      "sha256": "73660e479634b76066f5fd45b00d3e9126e99267cb335396db7473e9a6ade0b8",
+      "cell": 208,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/ink-drifter-v1.webp",
+      "bytes": 30866,
+      "sha256": "92d92718a7021598ad0ca490ce053682724d3249d12b733fdfd018e3140ec6c9",
+      "width": 317,
+      "height": 205
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/ink-drifter-idle-v1.webp",
+      "bytes": 35508,
+      "sha256": "f73c7d1ddc2f528d3cf26295000e7b2a6fdc48ee8b0b46a61dbe0de8b21cafda",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/tide-oracle-v1.webp",
+      "bytes": 51866,
+      "sha256": "b6b93d0997454efc3e6258121dd4708d54b43c3e165db6a94ae306399eabb7f7",
+      "width": 264,
+      "height": 336
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/tide-oracle-idle-v1.webp",
+      "bytes": 50478,
+      "sha256": "b119c1902dfa483a71fc20a82f74aff81814dc6c31a95fba886c5305b1f05c53",
+      "cell": 176,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/starless-abbot-v1.webp",
+      "bytes": 72738,
+      "sha256": "30fec9c980ad2cb59c9a8adb1d01b78e9278232ee6ea2f4d1b237939392bad65",
+      "width": 341,
+      "height": 357
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/starless-abbot-idle-v1.webp",
+      "bytes": 105048,
+      "sha256": "a7282de2c3510a58260c8f2b4c434f10485049b9df78478eefd4a0a5f0209a0a",
+      "cell": 208,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/device-vault-v1.webp",
+      "sha256": "ebb0d2ea5a0569a77c7258702ae891b8c44d0e28f17de998f5e1678de7de935e",
+      "bytes": 14168,
+      "cell": 160,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/device-sound-v1.webp",
+      "sha256": "8a29fa44bf3058607b36f4cd85616f2ac01adef8e2772a6afaf80856b9180c07",
+      "bytes": 13240,
+      "cell": 160,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/device-abyss-v1.webp",
+      "sha256": "5c788655dcbaa0ca99d3e598e65ffee6e0d2378acb84c0a0069389cd7867735d",
+      "bytes": 12784,
+      "cell": 160,
+      "rows": 1
+    }
+  ],
+  "sources": [
+    {
+      "name": "coffer-guard",
+      "sha256": "3996e4f2ebba4f4bbd4c0b05e3310e972a7a481eb35678267dbf7ca35b7817ec",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          68,
+          12,
+          235,
+          324,
+          191
+        ],
+        [
+          427,
+          8,
+          222,
+          326,
+          542
+        ],
+        [
+          780,
+          4,
+          231,
+          331,
+          899
+        ],
+        [
+          1133,
+          14,
+          252,
+          321,
+          1260
+        ]
+      ]
+    },
+    {
+      "name": "jade-lion",
+      "sha256": "3996e4f2ebba4f4bbd4c0b05e3310e972a7a481eb35678267dbf7ca35b7817ec",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          20,
+          397,
+          326,
+          260,
+          185
+        ],
+        [
+          381,
+          366,
+          329,
+          290,
+          546
+        ],
+        [
+          751,
+          349,
+          320,
+          308,
+          913
+        ],
+        [
+          1108,
+          388,
+          324,
+          272,
+          1270
+        ]
+      ]
+    },
+    {
+      "name": "last-appraiser",
+      "sha256": "3996e4f2ebba4f4bbd4c0b05e3310e972a7a481eb35678267dbf7ca35b7817ec",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          9,
+          680,
+          325,
+          402,
+          202
+        ],
+        [
+          367,
+          681,
+          330,
+          401,
+          562
+        ],
+        [
+          728,
+          687,
+          330,
+          395,
+          926
+        ],
+        [
+          1090,
+          681,
+          334,
+          401,
+          1281
+        ]
+      ]
+    },
+    {
+      "name": "chime-bearer",
+      "sha256": "22c921c459ea0083593d7abdf5c5f9947878702052af1219923d15614212d6b5",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          86,
+          12,
+          214,
+          342,
+          197
+        ],
+        [
+          446,
+          14,
+          211,
+          340,
+          551
+        ],
+        [
+          797,
+          17,
+          214,
+          337,
+          906
+        ],
+        [
+          1154,
+          10,
+          212,
+          344,
+          1262
+        ]
+      ]
+    },
+    {
+      "name": "bell-moth",
+      "sha256": "22c921c459ea0083593d7abdf5c5f9947878702052af1219923d15614212d6b5",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          9,
+          416,
+          355,
+          244,
+          182
+        ],
+        [
+          389,
+          412,
+          321,
+          254,
+          541
+        ],
+        [
+          796,
+          370,
+          209,
+          306,
+          891
+        ],
+        [
+          1072,
+          422,
+          362,
+          239,
+          1250
+        ]
+      ]
+    },
+    {
+      "name": "hushed-conductor",
+      "sha256": "22c921c459ea0083593d7abdf5c5f9947878702052af1219923d15614212d6b5",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          49,
+          724,
+          271,
+          350,
+          184
+        ],
+        [
+          417,
+          723,
+          263,
+          351,
+          540
+        ],
+        [
+          726,
+          724,
+          341,
+          350,
+          898
+        ],
+        [
+          1135,
+          724,
+          270,
+          350,
+          1252
+        ]
+      ]
+    },
+    {
+      "name": "ink-drifter",
+      "sha256": "1d235002a219d6bf6c751fcdc881a22930d57724a80ba8308e159ef26cc327e2",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          45,
+          63,
+          311,
+          252,
+          200
+        ],
+        [
+          379,
+          59,
+          317,
+          205,
+          538
+        ],
+        [
+          733,
+          47,
+          336,
+          215,
+          901
+        ],
+        [
+          1100,
+          62,
+          332,
+          239,
+          1266
+        ]
+      ]
+    },
+    {
+      "name": "tide-oracle",
+      "sha256": "1d235002a219d6bf6c751fcdc881a22930d57724a80ba8308e159ef26cc327e2",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          91,
+          354,
+          238,
+          336,
+          168
+        ],
+        [
+          426,
+          353,
+          259,
+          337,
+          515
+        ],
+        [
+          785,
+          353,
+          264,
+          336,
+          866
+        ],
+        [
+          1150,
+          354,
+          248,
+          336,
+          1234
+        ]
+      ]
+    },
+    {
+      "name": "starless-abbot",
+      "sha256": "1d235002a219d6bf6c751fcdc881a22930d57724a80ba8308e159ef26cc327e2",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "cells": [
+        [
+          18,
+          708,
+          342,
+          353,
+          190
+        ],
+        [
+          374,
+          704,
+          341,
+          357,
+          545
+        ],
+        [
+          725,
+          705,
+          351,
+          356,
+          902
+        ],
+        [
+          1087,
+          711,
+          343,
+          350,
+          1259
+        ]
+      ]
+    }
+  ],
+  "totalBytes": 997962,
+  "poses": 36,
+  "propSource": "ab760665e4cadc759908d4d053d609502b287f33bea2e6f8ccbf3eb5335ef5ce"
+}

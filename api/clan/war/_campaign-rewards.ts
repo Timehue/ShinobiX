@@ -5,6 +5,7 @@ import { withKvLock } from '../../_lock.js';
 import { safeName } from '../../_utils.js';
 import { awardClanPoints, clanPointWeekKey, type ClanPointSource } from '../../_clan-points.js';
 import { mutatePlayerSave } from '../../save/_mutate-player-save.js';
+import { recordEconomyTxn } from '../../_economy.js';
 import { retryOnSaveVersionConflict } from '../../save/_projected-write.js';
 import { CLAN_WAR_RULES, type ClanWarCampaignMatch } from '../../../shared/clan-war-campaign.js';
 import { clanWarPvpTerritoryScrollDrop, grantClanWarPvpWinScrolls, type WarPointSaveEcho } from './_war-points.js';
@@ -48,7 +49,12 @@ export async function refundCampaignPersonalFee(war:ClanWar):Promise<void> {
         const retained=Object.fromEntries(Object.entries(journal).filter(([,row])=>row.paidAt>=now-REWARD_RETENTION_MS));
         if(Object.keys(retained).length>=1024)throw new Error('Campaign refund journal is full.');
         return {ok:true,character:{...character,honorSeals:seals+payment.amount,
-            clanWarRewardReceipts:{...retained,[id]:{fingerprint,paidAt:now}}},value:undefined};
+            clanWarRewardReceipts:{...retained,[id]:{fingerprint,paidAt:now}}},value:undefined,
+            // Economy telemetry (I-19): the declaration fee back to its payer.
+            afterCommit:(committed)=>{
+                void recordEconomyTxn({txnId:`clan.war.declare.refund:${payment.transactionId}`,player:payment.payerName,currency:'honorSeals',
+                    delta:payment.amount,source:'clan.war.declare.refund',balanceAfter:Number(committed.character.honorSeals)});
+            }};
     }));
     if(!result.ok)throw new Error('The original payer save is unavailable. The campaign fee refund remains pending.');
 }

@@ -11,7 +11,10 @@ import { dirname, join, posix } from 'node:path';
  * is read together with its same-directory `./_helper` imports, and a group
  * that both commits a save and assigns one of the economy currencies counts as
  * a currency writer. Each writer must either record its deltas (call
- * recordEconomyTxn) or sit in PENDING_CURRENCY_WRITERS below.
+ * recordEconomyTxn, or recordEconomySaveDeltas for a whole-save diff), sit in
+ * RECORDED_OUTSIDE_GROUP when a helper in another directory records them, or
+ * sit in PENDING_CURRENCY_WRITERS below. Since 2026-12 the pending list is empty:
+ * a new writer must record before it merges.
  *
  * The heuristic over-approximates: a route that only reads a balance it then
  * commits can be flagged. Such a route leaves the pending list either by being
@@ -51,6 +54,11 @@ function routeGroup(file: string): string[] {
     return [file, ...helpers];
 }
 
+/** A file that records economy deltas, one txn at a time or from a save diff. */
+const RECORD_CALL = /\brecordEconomy(?:Txn|SaveDeltas)\(/;
+const RECORD_CALL_G = /\brecordEconomy(?:Txn|SaveDeltas)\(/g;
+const records = (src: string) => RECORD_CALL.test(src);
+
 type Census = { writers: Set<string>; instrumented: Set<string> };
 let cachedCensus: Census | null = null;
 function census(): Census {
@@ -60,7 +68,7 @@ function census(): Census {
     for (const route of registeredRoutes()) {
         const sources = routeGroup(route).map(read);
         const writes = sources.some((s) => SAVE_COMMIT.test(s)) && sources.some((s) => CURRENCY_ASSIGN.some((re) => re.test(s)));
-        if (sources.some((s) => s.includes('recordEconomyTxn('))) instrumented.add(route);
+        if (sources.some(records)) instrumented.add(route);
         else if (writes) writers.add(route);
     }
     cachedCensus = { writers, instrumented };
@@ -68,51 +76,9 @@ function census(): Census {
 }
 
 /** Flagged by the census but not instrumented yet. Delete a row when its route records its deltas. */
-const PENDING_CURRENCY_WRITERS: readonly string[] = [
-    'api/achievements/sync.ts',
-    'api/admin/legacy.ts',
-    'api/aura/feed.ts',
-    'api/bank/transfer.ts',
-    'api/clan/mentor.ts',
-    'api/clan/seal-pool/distribute.ts',
-    'api/clan/seal-pool/donate.ts',
-    'api/clan/war/declare.ts',
-    'api/first-pact/state.ts',
-    'api/hollow-gate/attune.ts',
-    'api/hollow-gate/card-settle.ts',
-    'api/hollow-gate/combat-settle.ts',
-    'api/hollow-gate/event.ts',
-    'api/hollow-gate/forge-key.ts',
-    'api/hollow-gate/use-consumable.ts',
-    'api/jutsu/speedup.ts',
-    'api/legacy/sage.ts',
-    'api/legacy/stats.ts',
-    'api/missions/ai-fight-start.ts',
-    'api/missions/daily.ts',
-    'api/missions/field-trail.ts',
-    'api/missions/report-pvp-win.ts',
-    'api/missions/weekly-board.ts',
-    'api/play/reward-claim.ts',
-    'api/save/[name].ts',
-    'api/sector/contract.ts',
-    'api/sector/road-flee.ts',
-    'api/sector/shrine-offer.ts',
-    'api/story/settle.ts',
-    'api/towers/action.ts',
-    'api/towers/join.ts',
-    'api/towers/my-run.ts',
-    'api/towers/settle.ts',
-    'api/towers/spire-leaderboard.ts',
-    'api/towers/start.ts',
-    'api/towers/state.ts',
-    'api/training/jutsu-ryo.ts',
-    'api/village/hollow-gate-unlock.ts',
-    'api/village/transfer.ts',
-    'api/world-state.ts',
-    'api/world/explore.ts',
-];
+const PENDING_CURRENCY_WRITERS: readonly string[] = [];
 /** Lower with every route that leaves PENDING_CURRENCY_WRITERS. Phase 0 exits at <= 10% of all writers. */
-const PENDING_BUDGET = 41;
+const PENDING_BUDGET = 0;
 
 /** Census false positives, each with the reason it moves no economy currency. */
 const NOT_CURRENCY_WRITERS: Readonly<Record<string, string>> = {
@@ -122,12 +88,22 @@ const NOT_CURRENCY_WRITERS: Readonly<Record<string, string>> = {
     'api/hollow-gate/combat-start.ts': 'its save commit only repairs the floor projection (./_floor-projection); no currency field changes',
     'api/hollow-gate/resume.ts': 'its save commit only retires an ended run (zero-HP evidence); no currency field changes',
     'api/hollow-gate/card-start.ts': 'paid-card recovery credits the run reward ledger, not the save; the run settlement pays it',
+    'api/missions/ai-fight-start.ts': 'its save commits only write wanderer cooldown/move state, clear a completed world-chain pending and heal chain-wave HP; the currency pattern is the pure claim cap in ./_ai-fight-token, and report-ai-fight pays it',
+    'api/village/transfer.ts': 'the currency pattern is purchaseVillageUpgrade in ./_upgrade, which this route never calls; the transfer spends a scroll item and rewrites village membership',
+};
+
+/**
+ * Currency writers whose deltas are recorded by a helper the census cannot see
+ * (it reads only same-directory `./_helper` imports), each with where it records.
+ */
+const RECORDED_OUTSIDE_GROUP: Readonly<Record<string, string>> = {
+    'api/hollow-gate/card-settle.ts': 'Chronicle Points record through ../card-clash/_card-cp.ts (card.pve.gate); the ryo and Aura Dust it adds are run loot, credited to the run ledger and recorded once by settle.ts (hollowgate.extract / hollowgate.death)',
 };
 
 describe('economy telemetry census (I-19)', () => {
     it('every currency-writing route records its deltas or is pending', () => {
         const { writers } = census();
-        const unknown = [...writers].filter((route) => !PENDING_CURRENCY_WRITERS.includes(route) && !(route in NOT_CURRENCY_WRITERS));
+        const unknown = [...writers].filter((route) => !PENDING_CURRENCY_WRITERS.includes(route) && !(route in NOT_CURRENCY_WRITERS) && !(route in RECORDED_OUTSIDE_GROUP));
         assert.deepEqual(unknown, [], `new currency writer(s) with no recordEconomyTxn call: ${unknown.join(', ')}. Record the server-computed delta after the commit.`);
     });
 
@@ -140,7 +116,7 @@ describe('economy telemetry census (I-19)', () => {
     it('the pending list only names live routes, once each, within its budget', () => {
         const routes = new Set(registeredRoutes());
         for (const route of PENDING_CURRENCY_WRITERS) assert.ok(routes.has(route), `${route} is not a registered route`);
-        for (const route of Object.keys(NOT_CURRENCY_WRITERS)) assert.ok(routes.has(route), `${route} is not a registered route`);
+        for (const route of [...Object.keys(NOT_CURRENCY_WRITERS), ...Object.keys(RECORDED_OUTSIDE_GROUP)]) assert.ok(routes.has(route), `${route} is not a registered route`);
         assert.equal(new Set(PENDING_CURRENCY_WRITERS).size, PENDING_CURRENCY_WRITERS.length, 'a route is listed twice');
         assert.ok(PENDING_CURRENCY_WRITERS.length <= PENDING_BUDGET, `${PENDING_CURRENCY_WRITERS.length} pending routes exceed the budget of ${PENDING_BUDGET}`);
     });
@@ -175,17 +151,17 @@ function matchingParen(src: string, open: number): number {
     return -1;
 }
 
-const callChunks = (src: string) => src.split('recordEconomyTxn(').slice(1).map((chunk) => chunk.slice(0, 400));
+const callChunks = (src: string) => src.split(RECORD_CALL_G).slice(1).map((chunk) => chunk.slice(0, 400));
 const literal = (chunk: string, field: string) => new RegExp(`\\b${field}:\\s*'([^']+)'`).exec(chunk)?.[1];
 
 describe('instrumented writers record after the commit, once per source', () => {
-    const instrumentedFiles = apiSources().filter((file) => read(file).includes('recordEconomyTxn('));
+    const instrumentedFiles = apiSources().filter((file) => records(read(file)));
 
     it('finds the instrumented writers', () => {
         assert.ok(instrumentedFiles.length >= 15, `only ${instrumentedFiles.length} files call recordEconomyTxn`);
     });
 
-    it('no recordEconomyTxn call sits inside a mutatePlayerSave callback (outside afterCommit)', () => {
+    it('no recordEconomyTxn or recordEconomySaveDeltas call sits inside a mutatePlayerSave callback (outside afterCommit)', () => {
         // The callback can run and then lose its compare-and-set, and a replay
         // re-enters it, so a call there logs deltas that never committed.
         const offenders: string[] = [];
@@ -196,10 +172,9 @@ describe('instrumented writers record after the commit, once per source', () => 
                 const close = matchingParen(src, open);
                 if (close < 0) continue;
                 const body = src.slice(open, close);
-                let at = body.indexOf('recordEconomyTxn(');
-                while (at >= 0) {
+                for (const call of body.matchAll(RECORD_CALL_G)) {
+                    const at = call.index!;
                     if (!body.slice(Math.max(0, at - 600), at).includes('afterCommit')) offenders.push(`${file} @${open + at}`);
-                    at = body.indexOf('recordEconomyTxn(', at + 1);
                 }
             }
         }

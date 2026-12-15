@@ -32,7 +32,7 @@ these rows as text with no picture.
 | File (under `shinobij.client/public/items/coast/`) | What it is | What it is used for in the game |
 |---|---|---|
 | `cartographers-seal.webp` | A wax seal pressed on a folded coast chart | Broken Banner good. Shows the next act's fights on an expedition. |
-| `illuminated-page.webp` | A single painted manuscript page, gilt edge | Nameless good. The expedition shrine offers one more boon. |
+| `illuminated-page.webp` | A single painted manuscript page, gilt edge | Nameless good. The expedition shrine offers one more blessing. |
 | `fate-cord.webp` | A braided iron-grey cord with a small forged knot | Iron Sovereigns good. Fixes how many tags a named weapon rolls. |
 | `trait-cord.webp` | A braided cord of fur and leather with a bone bead | Wild Ascendants good. Carries one parent's trait to a bred egg. |
 | `tracked-whistle.webp` | A carved bone hunting whistle on a thong | Wild Ascendants good. Marks a wild beast's trail. |

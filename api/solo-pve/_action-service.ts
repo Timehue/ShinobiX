@@ -23,6 +23,8 @@ import { recordBetaFunnelStep } from '../_beta-funnel.js';
 import { recordSoloPveCombatUsage } from '../_combat-usage.js';
 import { reconcileLapsedBattle } from '../_battle-lapse.js';
 import { readBossHoldProofs, settleRaisedBossHolds, type BossHoldProofReader } from './_boss-hold-proof.js';
+import { receivePartyDamage, recordPartyDamage } from '../dungeon/_expedition-combat.js';
+import { commitPartyMove } from './_party-victory.js';
 
 export type SoloPveLock = <T>(
     target: string,
@@ -105,6 +107,9 @@ export async function executeSoloPveAction(
         if (session.recentMoveTokens.includes(command.moveToken)) {
             return { status: 200, body: { applied: false, duplicate: true, reason: 'duplicate-move-token', session } };
         }
+        if (session.status === 'done' && session.expedition?.victory) {
+            return { status: 200, body: { applied: false, reason: 'party-victory', session } };
+        }
         if (session.version !== command.expectedVersion) {
             return { status: 409, body: { error: 'Solo-PvE session version is stale.', reason: 'stale-version', session } };
         }
@@ -112,8 +117,11 @@ export async function executeSoloPveAction(
         // A raised proof Hold (an Elemental Relic Dungeon boss waiting on its
         // Card or beast duel) breaks here once the run holds that duel's win,
         // so the action that follows the duel resumes the fight.
+        const predecessor = session.expedition?.sharedBoss && !deps.write ? structuredClone(session) : null;
         const holdBroke = await settleRaisedBossHolds(session, holdProofs);
-        const resolved = applySoloPveAction(session, command.action, engineOptions);
+        const fighting = session.expedition && command.action.type !== 'abandon' && command.action.type !== 'flee'
+            ? await receivePartyDamage(session, now()) : session;
+        const resolved = applySoloPveAction(fighting, command.action, engineOptions);
         if (!resolved.applied) {
             if (holdBroke) {
                 // The break itself is state: keep it even when the action is refused.
@@ -131,6 +139,7 @@ export async function executeSoloPveAction(
         }
         // An action that raises a Hold the run has already won (a boss fight
         // retried on the same run) breaks it in the same step.
+        if (fighting.expedition) recordPartyDamage(fighting, resolved.session);
         await settleRaisedBossHolds(resolved.session, holdProofs);
 
         const actionAt = now();
@@ -159,23 +168,37 @@ export async function executeSoloPveAction(
                 : activeTtlSeconds(resolved.session)) * 1000,
             ...(terminalEvidence ? { terminalEvidence } : {}),
         };
-        await write(next);
+        let published: SoloPveSession[] | null;
+        if (predecessor) published = await commitPartyMove(predecessor, next);
+        else {
+            await write(next);
+            published = [next];
+        }
+        if (!published) {
+            const fresh = await read(command.sessionId);
+            if (fresh?.status === 'done' && fresh.expedition?.victory) {
+                return { status: 200, body: { applied: false, reason: 'party-victory', session: fresh } };
+            }
+            return { status: 409, body: { error: 'The fight changed. Try again.', reason: 'stale-version', session: fresh ?? session } };
+        }
         // The active -> done edge, recorded once per session. Emitted AFTER the
         // write so a failed persist cannot report a completion that no longer
         // exists, and fire-and-forget so telemetry never delays the response.
         if (session.status === 'active' && next.status === 'done') {
-            void recordSoloPveLifecycle('combat.session_completed', next, deps.telemetry);
-            // Balance telemetry (api/_combat-usage.ts): NX-gated per session.
-            recordSoloPveCombatUsage(next);
-            // The same edge is also this player's FIRST completed combat, once
-            // ever. Gated per player rather than per session, so it survives the
-            // session TTL that the lifecycle gate above is scoped to.
-            void recordBetaFunnelStep('combat.first_completed', next.ownerSlug, {
-                level: Number(next.encounter?.level),
-                source: String(next.encounter?.kind ?? ''),
-            });
+            for (const completed of published) {
+                void recordSoloPveLifecycle('combat.session_completed', completed, deps.telemetry);
+                // Balance telemetry (api/_combat-usage.ts): NX-gated per session.
+                recordSoloPveCombatUsage(completed);
+                // The same edge is also this player's FIRST completed combat, once
+                // ever. Gated per player rather than per session, so it survives the
+                // session TTL that the lifecycle gate above is scoped to.
+                void recordBetaFunnelStep('combat.first_completed', completed.ownerSlug, {
+                    level: Number(completed.encounter?.level),
+                    source: String(completed.encounter?.kind ?? ''),
+                });
+            }
         }
-        return { status: 200, body: { applied: true, event: resolved.event, session: next } };
+        return { status: 200, body: { applied: true, event: resolved.event, session: published[0]! } };
     }, { failClosed: true, ttlSec: 10 });
     // F08: a lapsed session is a terminal event with the engine's own abandon
     // cost, recorded from the row's evidence and settled before the client is

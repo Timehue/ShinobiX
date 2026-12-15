@@ -1,0 +1,148 @@
+/* One em is one tile. The terrain stays interactive beneath every effect. */
+.cavern-air {
+    --light: 255 131 50;
+    --spark: 255 223 146;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    z-index: 1;
+    pointer-events: none;
+    contain: strict;
+}
+.cavern-air * { position: absolute; pointer-events: none; }
+.cavern-air[data-theme=Wind] { --light: 112 196 154; --spark: 223 255 189; }
+.cavern-air[data-theme=Water] { --light: 43 160 225; --spark: 174 236 255; }
+.cavern-air[data-theme=Lightning] { --light: 158 117 255; --spark: 222 224 255; }
+.cavern-air[data-theme=Earth] { --light: 201 150 67; --spark: 241 200 122; }
+.cavern-air[data-theme=Crypt] { --light: 255 169 72; --spark: 255 233 190; }
+.cavern-air[data-theme=Rift] { --light: 155 74 236; --spark: 208 173 255; }
+.cavern-air[data-theme=Catacombs] { --light: 59 145 156; --spark: 157 233 227; }
+.cavern-air[data-theme=Siege] { --light: 207 51 21; --spark: 255 161 94; }
+.cavern-air[data-theme=Breach] { --light: 238 158 38; --spark: 255 228 134; }
+.cavern-lamplight {
+    /* Floor visibility follows torch strength. Only stationary vents and
+     * stair fires inherit the room palette. */
+    --spark: 193 207 219;
+    --light: 127 150 169;
+    width: 4em;
+    height: 3em;
+    margin: -1.65em 0 0 -2em;
+    opacity: var(--hearth);
+    background: radial-gradient(ellipse, rgb(var(--spark) / .09), rgb(var(--light) / .07) 32%, transparent 70%);
+    transition: left .2s linear, top .2s linear, opacity .7s;
+}
+.cavern-lamplight::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse, rgb(var(--light) / .06), transparent 65%);
+    animation: cavern-flicker 3.7s ease-in-out infinite;
+}
+.cavern-vent { width: 0; height: 0; }
+.cavern-vent i {
+    width: clamp(1.5px,.032em,3px);
+    height: clamp(2px,.047em,4px);
+    border-radius: 75% 20% 60% 50%;
+    background: rgb(var(--spark));
+    box-shadow: 0 0 .055em .018em rgb(var(--light) / .76), 0 0 .14em .042em rgb(var(--light) / .34);
+    animation: cavern-ember var(--period) var(--phase) ease-out infinite both;
+}
+.cavern-air:is([data-theme=Siege],[data-theme=Fire],[data-theme=Breach]) .cavern-vent::before {
+    content: '';
+    position: absolute;
+    inset: -.22em -.44em;
+    background: radial-gradient(ellipse, rgb(var(--light) / .19), transparent 70%);
+    animation: cavern-flicker var(--period) var(--phase) infinite;
+}
+.cavern-air[data-theme=Siege] .cavern-vent i { --drift: .95em; }
+.cavern-air[data-theme=Breach] .cavern-vent i { height: .12em; border-radius: 75%; }
+.cavern-air:is([data-theme=Water],[data-theme=Crypt]) .cavern-vent i {
+    width: max(1px,.014em);
+    height: .13em;
+    background: linear-gradient(transparent, rgb(var(--spark)));
+    animation-name: cavern-drip;
+}
+.cavern-air:is([data-theme=Water],[data-theme=Crypt]) .cavern-vent::after {
+    content: '';
+    position: absolute;
+    width: .54em;
+    height: .22em;
+    top: -.11em;
+    left: -.27em;
+    border-radius: 50%;
+    border: 1px solid rgb(var(--spark));
+    animation: cavern-ring var(--period) var(--phase) ease-out infinite both;
+}
+.cavern-air[data-theme=Lightning] .cavern-vent i {
+    width: .21em;
+    height: .33em;
+    clip-path: polygon(80% 0, 48% 43%, 86% 39%, 5% 100%, 42% 52%, 9% 60%);
+    animation-name: cavern-static;
+}
+.cavern-air:is([data-theme=Rift],[data-theme=Catacombs]) .cavern-vent i {
+    border-radius: 50%;
+    box-shadow: 0 0 .055em .025em rgb(var(--spark) / .5), 0 0 .18em .08em rgb(var(--light) / .4);
+    animation-name: cavern-wisp;
+}
+.cavern-air[data-theme=Earth] .cavern-vent i { border-radius: 0; animation-name: cavern-dust; }
+.cavern-air[data-theme=Wind] .cavern-vent i {
+    width: .13em;
+    height: .045em;
+    border-radius: 100% 0 100% 0;
+    animation-name: cavern-leaf;
+}
+.cavern-stair-flame {
+    width: .14em;
+    height: .24em;
+    margin: -.52em 0 0 .2em;
+    border-radius: 100% 0 70% 55%;
+    background: radial-gradient(ellipse at 50% 75%, white, rgb(var(--spark)), rgb(var(--light) / .4));
+    box-shadow: 0 0 .12em .06em rgb(var(--spark) / .5), 0 0 .3em .12em rgb(var(--light) / .65);
+    transform: rotate(-18deg);
+    animation: cavern-wick 2.4s ease-in-out infinite;
+}
+.cavern-stair-flame[data-direction=exit] { --spark: 255 219 140; --light: 255 150 34; }
+@keyframes cavern-flicker { 0%, 100% { opacity: .42; } 22%, 65% { opacity: .85; } 37% { opacity: .63; } 80% { opacity: .93; } }
+@keyframes cavern-ember {
+    0%, 90%, 100% { opacity: 0; }
+    14% { opacity: .94; }
+    50% { opacity: .64; transform: translate(var(--drift), -.52em) rotate(90deg); }
+    90%, 100% { transform: translate(.18em, -1.15em) rotate(210deg) scale(.5); }
+}
+@keyframes cavern-drip {
+    0%, 50% { opacity: 0; transform: translateY(-1.25em); }
+    56% { opacity: .66; }
+    65%, 100% { opacity: 0; transform: translateY(-.08em); }
+}
+@keyframes cavern-ring {
+    0%, 63% { opacity: 0; transform: scale(.1); }
+    66% { opacity: .6; }
+    86%, 100% { opacity: 0; transform: scale(1); }
+}
+@keyframes cavern-static {
+    0%, 28%, 66%, 100% { opacity: 0; }
+    45% { opacity: .67; transform: translateY(-.14em) scale(.78); }
+    66% { transform: translateY(-.2em) scale(.25); }
+}
+@keyframes cavern-wisp {
+    0%,100% { opacity: 0; }
+    22%,68% { opacity: .75; }
+    43% { transform: translate(-.3em,-.32em); }
+    100% { transform: translate(var(--drift),-.86em) scale(.42); }
+}
+@keyframes cavern-dust {
+    0%,100% { opacity: 0; }
+    46% { opacity: .52; }
+    100% { transform: translate(var(--drift),.56em) rotate(150deg); }
+}
+@keyframes cavern-leaf {
+    0%,100% { opacity: 0; }
+    24%,76% { opacity: .64; }
+    40% { transform: translate(.74em,.34em) rotate(120deg) scaleY(.4); }
+    100% { transform: translate(1.74em,.12em) rotate(305deg); }
+}
+@keyframes cavern-wick { 50% { transform: translateY(-.07em) rotate(-28deg) scaleY(1.2); } }
+@media (prefers-reduced-motion: reduce) {
+    .cavern-air .cavern-vent, .cavern-lamplight::after { display: none; }
+    .cavern-air .cavern-lamplight, .cavern-stair-flame { transition: none; animation: none; }
+}

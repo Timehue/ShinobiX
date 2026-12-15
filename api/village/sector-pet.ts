@@ -486,6 +486,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return { status: 403 as const, body: { error: 'Only the attacking village can fight the garrison.' } };
                 }
                 if (!contestGarrisonReady(contest, now)) {
+                    if (contest.infiltration && contest.infiltration.until <= now) return { status: 409 as const, body: { error: 'Complete the stronghold infiltration orders to draw out the Anbu.' } };
                     // Two different reasons, two different messages: "a defender is
                     // actually here" and "you just fought the garrison" are not the
                     // same news, and telling a player the wrong one is worse than

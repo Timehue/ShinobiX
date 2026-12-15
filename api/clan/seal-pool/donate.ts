@@ -24,6 +24,7 @@ import {
 } from '../../_settlement-receipts.js';
 import { receiptAbsenceProvable } from '../../_save-debit-saga.js';
 import { loadPool, savePool } from './_storage.js';
+import { recordEconomyTxn } from '../../_economy.js';
 
 // bumpSaveVersion is performed by writeVersionedPlayerSave below and echoed
 // in the settlement result for autosave conflict recovery.
@@ -208,6 +209,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (Number.isFinite(Number(written.record._saveVersion))) {
                     donorResult = { ...donorResult, _saveVersion: Number(written.record._saveVersion) };
                 }
+                // Economy telemetry: the donor's debit just committed (a retry
+                // finds its receipt and skips this branch). A player-to-pool
+                // transfer, not a sink: distribute or a pool-funded war spends it.
+                void recordEconomyTxn({
+                    txnId: `clan.seal-pool.donate:${transactionId}`,
+                    player: playerName,
+                    currency: 'honorSeals',
+                    delta: -amount,
+                    source: 'clan.seal-pool.donate',
+                    balanceAfter: balance - amount,
+                });
                 await updateDurableSettlement(transactionId, { state: 'debit-applied' }, { kv });
             } else {
                 donorResult = {

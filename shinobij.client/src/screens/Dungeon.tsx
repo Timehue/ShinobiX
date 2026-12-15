@@ -5,6 +5,7 @@ import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
 import { CardClashDuel } from "./CardClashDuel";
 import { PetArenaCard } from "../components/PetBattleAvatar";
+import { ExpeditionHeading } from '../components/underground/ExpeditionUI';
 import { type TileCard } from "../data/tile-cards";
 import { isPetOnExpedition, petDisplayName } from "../lib/pet";
 import { primePetSfx } from "../lib/pet-sfx";
@@ -142,14 +143,14 @@ export function DungeonEncounter({
     }
     if (stage === "complete") {
         return (
-            <div className="card cinematic-card">
-                <p className="act-label">HIDDEN DUNGEON</p>
-                <h2>All three trials complete</h2>
-                <p>“You cleared all three trials. Your reward is ready. I need to prepare for the next challenger.”</p>
+            <div className="card expedition-ui expedition-sheet">
+                <ExpeditionHeading icon="reward" label={elemental ? `${character.activeDungeonRun?.element ?? ''} Relic Dungeon` : 'Hidden dungeon'}>
+                    All three trials complete
+                </ExpeditionHeading>
                 <p>{elemental
                     ? "You beat the Card Guardian and the Beast Guardian, broke both Holds, and defeated the Warden."
-                    : "You defeated the Warden, won the Chronicle Showdown, and beat the Rare Beast."} Claim your dungeon reward below. If the claim is interrupted, reopen this dungeon to check it.</p>
-                <div className="menu vn-decision-controls">
+                    : "You defeated the Warden, won the Chronicle Showdown, and beat the Rare Beast."} Reopen this dungeon if your claim is interrupted.</p>
+                <div className="expedition-actions">
                     <button className="danger-button" onClick={onLeave}>Abandon dungeon</button>
                     <button className="admin-button" onClick={onClaimReward}>Claim dungeon reward</button>
                 </div>
@@ -296,56 +297,43 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
         void onLeave();
     }
 
-    if (!selectedPet) {
-        return (
-            <div className="card cinematic-card pet-battle-theme pet-battle-lobby">
-                <h2>Rare Beast Seal</h2>
-                <p className="hint">You need at least one pet to complete this seal.</p>
-                <button className="danger-button" onClick={onLeave}>Leave dungeon</button>
-            </div>
-        );
-    }
-    if (isPetOnExpedition(selectedPet)) {
-        return <div className="card cinematic-card pet-battle-theme pet-battle-lobby"><h2>Rare Beast Seal</h2><p className="hint">{petDisplayName(selectedPet)} is away exploring. Choose another pet in the Pet Yard or wait for it to return.</p><button className="danger-button" onClick={onLeave}>Leave dungeon</button></div>;
-    }
     if (!battle) {
+        const locked = !selectedPet || isPetOnExpedition(selectedPet);
         return (
-            <div className="card cinematic-card pet-battle-theme pet-battle-lobby">
-                <h2>Rare Beast Seal</h2>
+            <div className="card expedition-ui expedition-sheet pet-battle-theme pet-battle-lobby">
+                <ExpeditionHeading icon="petTamer" label={enemyOwner}>Rare Beast Seal</ExpeditionHeading>
                 {eligiblePets.length > 1 && (
-                    <div className="menu" style={{ marginBottom: "0.75rem" }}>
-                        <label style={{ fontWeight: 600, marginRight: "0.5rem" }}>Choose your pet:</label>
-                        <select value={chosenPetId} onChange={e => setChosenPetId(e.target.value)} style={{ padding: "4px 8px", borderRadius: 6 }}>
+                    <label className="expedition-pick">Choose your pet
+                        <select value={chosenPetId} onChange={e => setChosenPetId(e.target.value)}>
                             {eligiblePets.map(p => (
                                 <option key={p.id} value={p.id}>{p.nickname ?? p.name} (Lv {p.level} · {p.rarity})</option>
                             ))}
                         </select>
-                    </div>
+                    </label>
                 )}
-                <div className="pet-arena-grid">
-                    <PetArenaCard owner="You" pet={selectedPet} sharedImages={sharedImages} />
-                    {/* The beast is the SERVER's now, so there is nothing honest to
-                        put on a card before the seal opens. Same card shape as the
-                        real one (avatar column + body) so the grid reads unchanged;
-                        the stat block is simply not knowable yet. */}
-                    <div className="pet-arena-card">
-                        <div className="pet-arena-avatar">
-                            {dungeonPetImage
-                                ? <img src={dungeonPetImage} alt={enemyOwner} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-                                : <span>??</span>}
+                {!selectedPet ? <p>You need at least one pet to complete this seal.</p>
+                    : locked ? <p>{petDisplayName(selectedPet)} is away exploring. Choose another pet or wait for it to return.</p>
+                    : <div className="pet-arena-grid">
+                        <PetArenaCard owner="You" pet={selectedPet} sharedImages={sharedImages} />
+                        {/* The server reveals the beast and its stats when this seal opens. */}
+                        <div className="pet-arena-card">
+                            <div className="pet-arena-avatar">
+                                {dungeonPetImage
+                                    ? <img src={dungeonPetImage} alt={enemyOwner} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                                    : <img src="/ui/icon-96/key.webp" alt="" />}
+                            </div>
+                            <div>
+                                <strong>{enemyOwner}</strong>
+                                <p>The seal keeps its beast hidden until it breaks.</p>
+                            </div>
                         </div>
-                        <div>
-                            <strong>{enemyOwner}</strong>
-                            <p>The seal keeps its beast hidden until it breaks.</p>
-                        </div>
-                    </div>
-                </div>
-                {error && <p className="hint" style={{ color: "var(--red-300)" }}>{error}</p>}
-                <div className="menu vn-decision-controls">
+                    </div>}
+                {error && <p role="alert">{error}</p>}
+                <div className="expedition-actions">
                     <button className="danger-button" onClick={onLeave}>Leave dungeon</button>
-                    <button className="admin-button" disabled={starting} onClick={() => void startBattle()}>
+                    {!locked && <button disabled={starting} onClick={() => void startBattle()}>
                         {starting ? "Breaking the seal…" : "Start pet battle"}
-                    </button>
+                    </button>}
                 </div>
             </div>
         );

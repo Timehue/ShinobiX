@@ -2383,6 +2383,14 @@
             "line": 178
           },
           {
+            "source": "shinobij.client/src/components/underground-sector.css",
+            "line": 199
+          },
+          {
+            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
+            "line": 169
+          },
+          {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
             "line": 425
           },
@@ -2405,6 +2413,10 @@
         "axis": "width",
         "valuePx": 365,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
+            "line": 38
+          },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 321
@@ -2532,6 +2544,10 @@
         "axis": "width",
         "valuePx": 430,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/components/shrine.css",
+            "line": 36
+          },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
             "line": 553
@@ -2673,8 +2689,16 @@
         "valuePx": 480,
         "occurrences": [
           {
+            "source": "shinobij.client/src/components/party-victory.css",
+            "line": 19
+          },
+          {
             "source": "shinobij.client/src/screens/PetShowdown.css",
             "line": 1701
+          },
+          {
+            "source": "shinobij.client/src/screens/world-map/coast-run.css",
+            "line": 434
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
@@ -2737,7 +2761,7 @@
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 2786
+            "line": 2701
           },
           {
             "source": "shinobij.client/src/styles/index/14-menu-panels-bloodline-vn.css",
@@ -2865,6 +2889,17 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 489,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/world-map/coast-run.css",
+            "line": 428
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 500,
         "occurrences": [
@@ -2886,35 +2921,35 @@
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 85
+            "line": 142
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 137
+            "line": 208
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 188
+            "line": 225
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 214
-          },
-          {
-            "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 255
+            "line": 277
           },
           {
             "source": "shinobij.client/src/components/veinbreaking.css",
             "line": 107
           },
           {
-            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
-            "line": 107
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 78
           },
           {
             "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
-            "line": 131
+            "line": 146
+          },
+          {
+            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
+            "line": 174
           },
           {
             "source": "shinobij.client/src/features/sunscar/rally-render.css",
@@ -3013,6 +3048,10 @@
           {
             "source": "shinobij.client/src/components/RankUpCelebration.css",
             "line": 87
+          },
+          {
+            "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
+            "line": 256
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -3124,6 +3163,17 @@
       {
         "direction": "max",
         "axis": "height",
+        "valuePx": 530,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 70
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
         "valuePx": 540,
         "occurrences": [
           {
@@ -3185,6 +3235,17 @@
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
             "line": 7104
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 555,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/world-map/coast-run.css",
+            "line": 415
           }
         ]
       },
@@ -3265,7 +3326,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/EchoesOfWar.css",
-            "line": 998
+            "line": 996
           },
           {
             "source": "shinobij.client/src/screens/PetLadder.css",
@@ -3309,11 +3370,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/28-desktop-scaling.css",
-            "line": 868
+            "line": 810
           },
           {
             "source": "shinobij.client/src/styles/index/29-clan-exchange-storefront.css",
-            "line": 786
+            "line": 740
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
@@ -3436,6 +3497,14 @@
         "valuePx": 599,
         "occurrences": [
           {
+            "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
+            "line": 219
+          },
+          {
+            "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
+            "line": 253
+          },
+          {
             "source": "shinobij.client/src/styles/ink-facilities.css",
             "line": 16
           },
@@ -3507,6 +3576,10 @@
           {
             "source": "shinobij.client/src/components/sector-buildings.css",
             "line": 52
+          },
+          {
+            "source": "shinobij.client/src/components/underground/expedition-ui.css",
+            "line": 101
           },
           {
             "source": "shinobij.client/src/components/veinbreaking.css",
@@ -3624,6 +3697,10 @@
         "valuePx": 600,
         "occurrences": [
           {
+            "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
+            "line": 256
+          },
+          {
             "source": "shinobij.client/src/styles/ink-facilities.css",
             "line": 8
           },
@@ -3685,35 +3762,31 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 75
-          },
-          {
-            "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 137
-          },
-          {
-            "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 198
-          },
-          {
-            "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 214
-          },
-          {
-            "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 234
-          },
-          {
-            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
-            "line": 106
-          },
-          {
-            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
-            "line": 116
-          },
-          {
-            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
             "line": 142
+          },
+          {
+            "source": "shinobij.client/src/components/underground-sector.css",
+            "line": 211
+          },
+          {
+            "source": "shinobij.client/src/components/underground-sector.css",
+            "line": 225
+          },
+          {
+            "source": "shinobij.client/src/components/underground-sector.css",
+            "line": 257
+          },
+          {
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 78
+          },
+          {
+            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
+            "line": 145
+          },
+          {
+            "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
+            "line": 153
           },
           {
             "source": "shinobij.client/src/pet-portrait-preview.css",
@@ -3818,6 +3891,10 @@
           {
             "source": "shinobij.client/src/components/WorldCrisisNewsEntry.css",
             "line": 25
+          },
+          {
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 64
           },
           {
             "source": "shinobij.client/src/screens/HunterBoard.apex.css",
@@ -4064,6 +4141,21 @@
       {
         "direction": "max",
         "axis": "height",
+        "valuePx": 695,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
+            "line": 245
+          },
+          {
+            "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
+            "line": 253
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
         "valuePx": 699,
         "occurrences": [
           {
@@ -4095,7 +4187,7 @@
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 234
+            "line": 257
           },
           {
             "source": "shinobij.client/src/components/veinbreaking.css",
@@ -4161,7 +4253,7 @@
           },
           {
             "source": "shinobij.client/src/features/catacombs/catacombs.css",
-            "line": 42
+            "line": 165
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
@@ -4169,7 +4261,11 @@
           },
           {
             "source": "shinobij.client/src/screens/EchoesOfWar.css",
-            "line": 843
+            "line": 841
+          },
+          {
+            "source": "shinobij.client/src/screens/world-map/coast-run.css",
+            "line": 415
           },
           {
             "source": "shinobij.client/src/styles/clan-overview.css",
@@ -4229,6 +4325,17 @@
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
             "line": 7068
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 719,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/world-map/coast-run.css",
+            "line": 428
           }
         ]
       },
@@ -4333,6 +4440,10 @@
             "line": 1376
           },
           {
+            "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
+            "line": 219
+          },
+          {
             "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
             "line": 686
           },
@@ -4414,6 +4525,17 @@
       {
         "direction": "max",
         "axis": "width",
+        "valuePx": 748,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/world-map/coast-launch.css",
+            "line": 115
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
         "valuePx": 750,
         "occurrences": [
           {
@@ -4488,7 +4610,7 @@
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
-            "line": 2750
+            "line": 2664
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -4528,7 +4650,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
-            "line": 203
+            "line": 73
           },
           {
             "source": "shinobij.client/src/styles/index/34-hollow-gate-combat-director.css",
@@ -4899,6 +5021,10 @@
         "valuePx": 820,
         "occurrences": [
           {
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 163
+          },
+          {
             "source": "shinobij.client/src/screens/PetLadder.css",
             "line": 25
           },
@@ -4908,7 +5034,7 @@
           },
           {
             "source": "shinobij.client/src/screens/world-map/CoastWorld.css",
-            "line": 109
+            "line": 110
           },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
@@ -4965,7 +5091,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/29-clan-exchange-storefront.css",
-            "line": 785
+            "line": 739
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
@@ -5018,7 +5144,7 @@
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
-            "line": 179
+            "line": 202
           },
           {
             "source": "shinobij.client/src/features/dojo-circuit/dojo-circuit.css",
@@ -5026,7 +5152,7 @@
           },
           {
             "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
-            "line": 108
+            "line": 147
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
@@ -5082,7 +5208,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/28-desktop-scaling.css",
-            "line": 850
+            "line": 797
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -5132,6 +5258,10 @@
         "valuePx": 901,
         "occurrences": [
           {
+            "source": "shinobij.client/src/components/underground/perspective.css",
+            "line": 185
+          },
+          {
             "source": "shinobij.client/src/styles/caravan-run.css",
             "line": 93
           },
@@ -5163,12 +5293,27 @@
         "valuePx": 920,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/world-map/coast-run.css",
+            "line": 406
+          },
+          {
             "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
             "line": 676
           },
           {
             "source": "shinobij.client/src/styles/town-hall-aaa.css",
             "line": 632
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 930,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 59
           }
         ]
       },
@@ -5206,7 +5351,7 @@
           },
           {
             "source": "shinobij.client/src/screens/world-map/CoastWorld.css",
-            "line": 138
+            "line": 139
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",

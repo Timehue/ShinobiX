@@ -6,6 +6,7 @@ import { kv } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import { normalizeTitleKey } from '../_titles-registry.js';
 import { promoSupporterFlag } from '../_subscription.js';
 import type { PlayGamesRewardBundle } from '../../shared/play-games-rewards.js';
@@ -66,6 +67,10 @@ const defaultDependencies: PlayRewardClaimDependencies = {
                     playRewardPurchaseReceipts: [...receipts, purchaseDigest],
                 },
                 value: { alreadyOwned: false },
+                // Economy telemetry (I-19): the Ryo cache, once per purchase digest.
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `play.reward-ryo:${purchaseDigest}`, player: playerName, source: 'play.reward-ryo', before: character, after: committed.character });
+                },
             };
         });
         if (!result.ok) return result;
@@ -80,7 +85,15 @@ const defaultDependencies: PlayRewardClaimDependencies = {
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             const next = applyPlayRewardBundle(character, bundle, purchaseDigest);
             if (!next) return { ok: true as const, character, value: { alreadyOwned: true }, write: false };
-            return { ok: true as const, character: next, value: { alreadyOwned: false } };
+            return {
+                ok: true as const,
+                character: next,
+                value: { alreadyOwned: false },
+                // Economy telemetry (I-19): the bundle's ryo, Fate Shards and Bone Charms.
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `play.reward-bundle:${purchaseDigest}`, player: playerName, source: 'play.reward-bundle', before: character, after: committed.character });
+                },
+            };
         });
         if (!result.ok) return result;
         return {

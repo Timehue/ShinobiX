@@ -34,6 +34,7 @@ import { awardClanPoints } from '../_clan-points.js';
 import { settlementFingerprint } from '../_durable-settlement.js';
 import { mutatePlayerSave, type PlayerSaveRecord } from '../save/_mutate-player-save.js';
 import { mentorHistoryFromStudentSave, parseMentorPaidRecord } from './_mentor-history.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import {
     MENTOR_MILESTONES,
     claimableMilestones,
@@ -474,6 +475,14 @@ async function payRecipient(settlement: MentorSettlement, role: 'teacher' | 'stu
                 ok: true as const,
                 character: { ...next, [MENTOR_RECEIPTS_FIELD]: [receipt, ...kept] },
                 value: { kind: 'applied' as const, receipt },
+                // Economy telemetry, once per committed receipt: the sensei's
+                // Honor Seals or the student's ryo. Here rather than in the
+                // route so the settlement reconciler's payments log too.
+                afterCommit: (committed) => {
+                    const txnBase = `clan.mentor:${settlement.id}:${role}`;
+                    if (role === 'teacher') void recordEconomySaveDeltas({ txnBase, player: slug, source: 'clan.mentor.sensei', before: character, after: committed.character });
+                    else void recordEconomySaveDeltas({ txnBase, player: slug, source: 'clan.mentor.student', before: character, after: committed.character });
+                },
             };
         });
         if (!out.ok) return { status: 'exception', reason: 'recipient-missing' };

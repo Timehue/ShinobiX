@@ -5,10 +5,12 @@ import type { AiFightSettleResult } from '../lib/ai-fight-settle';
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import type { SoloPveTerminalReason } from '../../../shared/solo-pve-terminal';
 import { EncounterDifficultyBadge } from './EncounterDifficultyBadge';
+import { PartyVictory } from './PartyVictory';
 
 /** Result presentation for the already token-settled canonical fight. */
 export default function AiFightResultCard({
     won,
+    partyVictory,
     draw,
     terminalReason,
     settleState,
@@ -25,6 +27,7 @@ export default function AiFightResultCard({
     onExit,
 }: {
     won: boolean;
+    partyVictory?: import('../../../shared/expedition-combat').ExpeditionVictory;
     draw: boolean;
     terminalReason?: SoloPveTerminalReason;
     settleState: "idle" | "pending" | "settled" | "failed";
@@ -82,6 +85,7 @@ export default function AiFightResultCard({
             <div className="story-fight-complete-card">
                 <p className="story-fight-complete-kicker">Victory</p>
                 <h2>{opponentName} defeated.</h2>
+                {partyVictory && <PartyVictory result={partyVictory} />}
                 {enemyAvatar && <img src={enemyAvatar} alt="" style={{ width: 72, height: 72, objectFit: "contain", borderRadius: '50%', margin: '0 auto 8px' }} />}
                 {encounter ? <EncounterDifficultyBadge encounter={encounter} /> : opponentLevel ? <p>Lv {opponentLevel}</p> : null}
                 {queuedOpponentName && <p role="status">Next encounter: {queuedOpponentName}. Continue when ready.</p>}

@@ -52,6 +52,7 @@ import { roadFleeCost, type RoadFleeCost } from '../../shared/road-flee.js';
 import { banditTollMutation } from './_road-toll.js';
 import { MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
 import { isCoastSector } from '../../shared/world-maps.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 const OPAQUE_ID = /^[A-Za-z0-9_-]{8,96}$/;
 // A day, so a reply lost late in a long session still replays rather than
@@ -100,10 +101,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const receiptKey = roadFleeReceiptKey(playerName, fleeId);
         const committed = await mutatePlayerSave<Reply>(playerName, async ({ character: char, record, saveKey }) => {
-            if (kind === 'toll') return banditTollMutation(
-                { character: char, record, saveKey, playerName }, fleeId,
-                typeof body.wandererId === 'string' ? body.wandererId : '', sector, Date.now(),
-            );
+            if (kind === 'toll') {
+                const toll = banditTollMutation(
+                    { character: char, record, saveKey, playerName }, fleeId,
+                    typeof body.wandererId === 'string' ? body.wandererId : '', sector, Date.now(),
+                );
+                if (!toll.ok) return toll;
+                // The ryo toll paid to the bandit (a replay or refusal writes nothing).
+                return {
+                    ...toll,
+                    afterCommit: (done) => {
+                        void recordEconomySaveDeltas({ txnBase: `road.toll:${playerName}:${fleeId}`, player: playerName, source: 'road.toll', before: char, after: done.character });
+                    },
+                };
+            }
             const totals = { hp: num(char.hp), ryo: num(char.ryo) };
             const answer = (reply: Reply) => ({ ok: true as const, write: false, character: char, value: reply });
 
@@ -162,6 +173,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 onUnconfirmedWrite: async () => {
                     const stored = await kv.get<Record<string, unknown>>(saveKey).catch(() => undefined);
                     if (stored && Number(stored._saveVersion ?? 0) === Number(record._saveVersion ?? 0)) await handBack();
+                },
+                // The ryo the flee cost (HP is not an economy currency).
+                afterCommit: (done) => {
+                    void recordEconomySaveDeltas({ txnBase: `road.flee:${playerName}:${fleeId}`, player: playerName, source: 'road.flee', before: char, after: done.character });
                 },
             };
         });

@@ -39,6 +39,18 @@ export function normalizeHollowGateLedger(run: Pick<HollowGateRunToken, 'rewardL
     };
 }
 
+/**
+ * Economy telemetry for the end of a run (settle, or a death inside a fight or
+ * a trap) and for a Sanctify checkpoint: the run loot that stays in the wallet.
+ * Run loot reaches the save as it drops and is mirrored in the ledger, and every
+ * in-run spend logs its own sink, so what the run adds is its ledger credit less
+ * whatever the reconcile clawed back. It can be negative when the clawback takes
+ * back more than the run credited (wallet gains the ledger never saw).
+ */
+export function hollowGateRunLootKept(current: unknown, reconciled: unknown, ledgerCredited: unknown): number {
+    return amount(ledgerCredited) - Math.max(0, amount(current) - amount(reconciled));
+}
+
 /** Add one server-derived reward source. Reusing the source identity is a no-op. */
 export function creditHollowGateLedger(
     run: HollowGateRunToken,

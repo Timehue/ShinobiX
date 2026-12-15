@@ -54,6 +54,24 @@ class PromptTest(unittest.TestCase):
                     for word in ("coat", "emblem", "frost", "silver", "contour line", "cast shadow"):
                         self.assertNotIn(word, text, (facing, kind))
 
+    def test_neutral_light_is_consistent_and_an_old_render_keeps_its_billed_instructions(self):
+        with TemporaryDirectory() as root:
+            edits = Path(root) / "edits"
+            old = Path(root) / "earlier"
+            (old / "s-walk-1").mkdir(parents=True)
+            (old / "s-walk-1" / "submitting").touch()
+            self.assertFalse(whole_figures.neutral_light_for(old))
+            self.assertTrue(whole_figures.neutral_light_for(edits))
+            (edits / "s-walk-1").mkdir()
+            (edits / "s-walk-1" / "submitting").touch()
+            self.assertTrue(whole_figures.neutral_light_for(edits))
+            for facing in whole_figures.FACINGS:
+                for kind in ("walk", "run"):
+                    text = whole_figures.prompt(facing, kind, True)
+                    self.assertIn("No yellow color cast", text)
+                    self.assertIn("bright fringe or halo", text)
+                    self.assertEqual(text.rsplit("\n", 1)[0], whole_figures.prompt(facing, kind, True, neutral_light=False))
+
     def test_side_runs_hide_the_far_arm_and_fronts_show_both(self):
         self.assertIn("do not paint the far arm", whole_figures.prompt("e", "run", True))
         self.assertIn("Both arms show", whole_figures.prompt("s", "run", True))

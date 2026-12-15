@@ -539,7 +539,7 @@ export function SectorWanderer({
                             : <WorldStandingFigure kind={standingKind} name={wanderer.name} />}
                     </span>
                 </span>
-                <span className="sector-wanderer-label" style={{ ["--label-lane"]: labelLane } as CSSProperties}>
+                <span className="sector-wanderer-label" style={{ ["--label-lane"]: labelLane, borderBottomColor: wanderer.tellTint } as CSSProperties}>
                     {!routine && questMarker && <NpcQuestMarker marker={questMarker} />}
                     {wanderer.name}
                 </span>

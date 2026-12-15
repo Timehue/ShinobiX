@@ -11,6 +11,7 @@
 //
 // (tsx is needed because the id set is derived live from the catalog and
 // the Echoes encounter decks, so the set can never drift from the game.)
+import { FIGURE_LIGHTING } from './figure-art.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,17 +44,15 @@ for (const card of CHRONICLE_CARD_CATALOG) {
 
 const PROMPT =
     'Isolate the single main creature or character from this card artwork onto a fully transparent background. ' +
-    'Keep the exact same painting style, colors, lighting, pose and details as the original. ' +
+    'Keep the painting style, colors, pose and details of the original. ' + FIGURE_LIGHTING + ' ' +
     'Remove the entire background, scenery and any frame completely. ' +
     'Show the full body where possible, grounded at the bottom of the image. No text, no logos, no watermark.';
 
-// Player-side variant: the same creature seen from behind, so the player's
-// own summons read as facing up-field at the enemy (the Duel Links stage
-// convention). Fed from the finished front cut-out to keep identity.
+// Use the finished front cut-out to keep the rear pose recognizable.
 const BACK_PROMPT =
     'Repaint this exact same creature or character seen from BEHIND, in a back view, facing away from the viewer ' +
     'toward the distance as if confronting an enemy far ahead. Same character, same equipment, same painting style, ' +
-    'same colors and lighting. Fully transparent background, full body, grounded at the bottom of the image. ' +
+    'same colors. Fully transparent background, full body, grounded at the bottom of the image. ' + FIGURE_LIGHTING + ' ' +
     'No text, no logos, no watermark.';
 
 const outDir = path.join(CLIENT, 'public', 'chronicle', 'figures');

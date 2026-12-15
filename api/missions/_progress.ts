@@ -12,6 +12,7 @@ import {
 } from '../_settlement-receipts.js';
 import { mutatePlayerSave, type PlayerCharacter } from '../save/_mutate-player-save.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
+import { recordEconomyTxn } from '../_economy.js';
 import {
     type Profession,
     type MissionKind,
@@ -1002,15 +1003,23 @@ export async function settlePendingNewbieRyoGrants(playerName: string): Promise<
         return { saveVersion: null, deferred: true };
     }
     if (owed.length === 0) return { saveVersion: null, deferred: false };
-    return settleOwedGrants(playerName, 'newbie ryo', owed, (grant) => payMissionGrant(
-        playerName,
-        grant,
-        settlementFingerprint({ kind: NEWBIE_RYO_RECEIPT_KIND, ryo: grant.ryo, missionIds: grant.missionIds }),
-        // Ryo belongs to no profession: a completion earned before the player
-        // chose one is still paid (see reportNewbieEvent).
-        (character) => ({
-            character: { ...character, ryo: Number(character.ryo ?? 0) + grant.ryo },
-            receipt: { kind: NEWBIE_RYO_RECEIPT_KIND, missionIds: grant.missionIds, ryo: grant.ryo },
-        }),
-    ), (ids) => clearSettledRyoGrants(playerName, ids));
+    return settleOwedGrants(playerName, 'newbie ryo', owed, async (grant) => {
+        const payment = await payMissionGrant(
+            playerName,
+            grant,
+            settlementFingerprint({ kind: NEWBIE_RYO_RECEIPT_KIND, ryo: grant.ryo, missionIds: grant.missionIds }),
+            // Ryo belongs to no profession: a completion earned before the player
+            // chose one is still paid (see reportNewbieEvent).
+            (character) => ({
+                character: { ...character, ryo: Number(character.ryo ?? 0) + grant.ryo },
+                receipt: { kind: NEWBIE_RYO_RECEIPT_KIND, missionIds: grant.missionIds, ryo: grant.ryo },
+            }),
+        );
+        // Economy telemetry (I-19), once per committed credit: a replayed or
+        // void grant credited nothing, and the grant id is its receipt.
+        if (payment.status === 'paid') {
+            void recordEconomyTxn({ txnId: `mission.newbie-daily:${grant.id}`, player: playerName, currency: 'ryo', delta: grant.ryo, source: 'mission.newbie-daily' });
+        }
+        return payment;
+    }, (ids) => clearSettledRyoGrants(playerName, ids));
 }

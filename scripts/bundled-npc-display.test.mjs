@@ -50,6 +50,21 @@ test('bundled sector actors always display style A with resident gaits', () => {
     assert.equal(avatar.playerGaits, undefined);
 });
 
+test('underground residents and party figures turn without taking the local player’s equipment', () => {
+    for (const file of ['features/catacombs/CatacombsMobs.tsx', 'components/TrailFigures.tsx']) {
+        for (const actor of props(file, 'HollowGateAvatar')) {
+            assert.ok(actor.facing, file+' supplies a direction');
+            for (const prop of ['self', 'sprintStyle', 'equipped']) assert.equal(actor[prop], undefined, file+' '+prop);
+        }
+    }
+    for (const file of ['features/hollowGate/HollowGateShrineView.tsx', 'screens/DungeonMap.tsx', 'features/catacombs/CatacombsScreen.tsx']) {
+        const players = props(file, 'HollowGateAvatar').filter(actor => actor.self === 'true');
+        assert.equal(players.length, 1, file+' identifies exactly one local player');
+        assert.ok(players[0].facing, file+' supplies a player direction');
+        assert.match(players[0].modelKind, /starterModel\(/);
+    }
+});
+
 test('resident peers retain their equipped model, selected style and player gaits', () => {
     const [peer] = props('components/ContinuousWorldPeers.tsx', 'SectorModelFigure');
     assert.equal(peer.equipped, '{model}');

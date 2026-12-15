@@ -15,6 +15,7 @@ import { withKvLock } from './_lock.js';
 import { mergePreservingImages } from './_utils.js';
 import { carriedRegenCursor, settleIdleRecovery, versionedPlayerRecord } from './save/_mutate-player-save.js';
 import { commitPlayerSave } from './save/_commit-player-save.js';
+import { recordEconomyTxn } from './_economy.js';
 import { scanKv } from './_storage-scan.js';
 
 type MercenaryHireStore = Pick<KvLike, 'get' | 'set' | 'compareSet'> & Partial<Pick<KvLike, 'compareSetMany'>>;
@@ -351,6 +352,21 @@ function projectSourceEntry(
     return mergePreservingImages(versioned.record, current) as Record<string, unknown>;
 }
 
+/**
+ * Economy telemetry for a committed mercenary hire's Honor Seal debit. Logging
+ * only, after the commit; never fails the hire.
+ */
+function recordMercenarySealDebit(marker: WarMercenaryFundingMarker, receipt: WarMercenaryDebitReceipt): void {
+    void recordEconomyTxn({
+        txnId: `village.war.mercenary:${marker.fingerprint}`,
+        player: marker.player,
+        currency: 'honorSeals',
+        delta: -marker.costSeals,
+        source: 'village.war.mercenary',
+        balanceAfter: receipt.balanceAfter,
+    });
+}
+
 function validatePlan(plan: WarMercenaryHirePlan): WarMercenaryHireIdentity {
     const identity = cleanIdentity(plan);
     if (!identity || !plan.warKey.trim() || !plan.ownerId.trim() || positiveSafeInteger(plan.now) === null
@@ -586,12 +602,14 @@ async function debitSource(
             // The Honor Seal debit commits its currency ledger row in the same
             // transaction as the save.
             if (await commitPlayerSave(store, marker.sourceKey, intent.row, desired)) {
+                recordMercenarySealDebit(marker, receipt);
                 return { status: 'committed', row: desired, receipt, replayed: false };
             }
         } catch (error) {
             const recovered = await store.get<Record<string, unknown>>(marker.sourceKey).catch(() => null);
             const recoveredReceipt = recovered ? sourceEntryFromRow(recovered, marker) : null;
             if (recovered && recoveredReceipt?.state === 'committed' && recoveredReceipt.ownerId === marker.ownerId) {
+                recordMercenarySealDebit(marker, recoveredReceipt);
                 return { status: 'committed', row: recovered, receipt: recoveredReceipt, replayed: false };
             }
             throw error;

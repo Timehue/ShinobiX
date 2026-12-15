@@ -73,6 +73,62 @@ test('an adjacent solid furnishing rejects movement without charging threat or s
 });
 const visitOf = (result: Awaited<ReturnType<typeof action>>) => result.body.visit as StrongholdVisit;
 
+test('a declaration replaces the map, admits only attackers, opens the vault for one window and restores the ordinary map', async t => {
+    const { newSectorWarSession, sectorWarKey } = await import('../_sector-war.js');
+    const { saveSectorWar, loadSectorWar } = await import('../_sector-war-store.js');
+    const { strongholdVaultReady, strongholdVisitKey } = await import('./_stronghold.js');
+    const { newInfiltration, orderOffers, orderObjective } = await import('../../shared/stronghold-siege.js');
+    const { STRONGHOLD_ROOMS, STRONGHOLD_VAULT } = await import('../../shared/sector-stronghold.js');
+    const name = 'siegerunner', defender = 'siegewatcher';
+    await seed(name, 100);
+    await seed(defender, 100, sector, 'Moonshadow Village');
+    const beforeWar = visitOf(await action(name, 'stronghold-enter', { sector }));
+    assert.equal(beforeWar.siege, undefined);
+    const war = { ...newSectorWarSession({ sector, attackerVillage: 'Frostfang Village', defenderVillage: 'Moonshadow Village',
+        winCondition: 'combat', now: Date.now() }), infiltration: newInfiltration(5) };
+    t.after(async () => { await kv.del(sectorWarKey(war.id)); });
+    await saveSectorWar(war);
+    let visit = visitOf(await action(name, 'stronghold-state', { sector }));
+    assert.equal(visit.siege?.count, 0);
+    const other = visitOf(await action(defender, 'stronghold-enter', { sector }));
+    assert.equal(visit.siege?.instance, other.siege?.instance);
+    assert.equal((await action(defender, 'stronghold-order', { sector, version: other.version, kind: 0, route: 0 })).status, 403);
+    const key = strongholdVisitKey(name, sector);
+    for (let i = 0; i < 3; i++) {
+        const kind = orderOffers(visit.siege!.instance, 1, i).find(k => k !== 3)!;
+        const accepted = await action(name, 'stronghold-order', { sector, version: visit.version, kind, route: 0 });
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        visit = visitOf(accepted);
+        for (let stage = 0; stage < 3; stage++) {
+            const order = visit.order!;
+            assert.equal(order.stage, stage);
+            const { original, room } = orderObjective(order, visit.siege!.instance);
+            const target = STRONGHOLD_ROOMS[room]!;
+            // Set the trusted position directly to isolate the order transaction from patrol combat.
+            await kv.set(key, { ...visit, tile: (target.y + 2) * 37 + target.x + 3 });
+            const input = { sector, version: visit.version, id: order.id, mark: original };
+            const next = await action(name, 'stronghold-order', input);
+            assert.equal(next.status, 200, JSON.stringify(next.body));
+            visit = visitOf(next);
+            assert.notEqual((await action(name, 'stronghold-order', input)).status, 200);
+        }
+        assert.equal(visit.siege?.count, i + 1);
+    }
+    assert.ok(visit.siege!.until > Date.now());
+    await kv.set(key, { ...visit, tile: STRONGHOLD_VAULT - 1 });
+    assert.equal(await strongholdVaultReady(name, sector, 'prior-war'), false);
+    assert.equal(await strongholdVaultReady(name, sector, visit.siege!.instance), true);
+    const live = (await loadSectorWar(war.id))!;
+    await saveSectorWar({ ...live, infiltration: { ...live.infiltration!, until: Date.now() - 1 } });
+    visit = visitOf(await action(name, 'stronghold-state', { sector }));
+    assert.equal(visit.siege?.cycle, 2);
+    assert.equal(visit.siege?.count, 0);
+    await kv.del(sectorWarKey(war.id));
+    visit = visitOf(await action(name, 'stronghold-state', { sector }));
+    assert.equal(visit.siege, undefined);
+    assert.equal(visit.tile, STRONGHOLD_SPAWN);
+});
+
 test('a new patrol settles earned HP and a restored patrol retains its sealed HP', async t => {
     let now = Date.UTC(2026, 9, 29, 12);
     t.mock.method(Date, 'now', () => now);

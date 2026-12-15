@@ -95,13 +95,21 @@ export function isHighFrequencyEconSource(source: string): boolean {
 }
 
 /**
- * Player-to-player transfer legs. The currency changes hands rather than
- * entering or leaving the economy, so they stay out of econ:agg's created and
+ * Transfer legs: player to player, a player's purse to their own bank vault,
+ * or a member to the clan seal pool and back. The currency changes hands rather
+ * than entering or leaving the economy (a pool spend is logged as its own sink), so they stay out of econ:agg's created and
  * destroyed totals (one 100-FS lot at 140k would otherwise add 14M to both).
  * The day and player rows keep them for volume; the Exchange fee is recorded
  * separately as the real sink, `exchange.fee`.
  */
-export const ECON_TRANSFER_SOURCES: ReadonlySet<string> = new Set(['sunscar.exchange']);
+export const ECON_TRANSFER_SOURCES: ReadonlySet<string> = new Set([
+    'sunscar.exchange',
+    // Ryo moved between a player's purse and their own bank vault.
+    'bank.transfer',
+    // Honor Seals moved from a member into the clan seal pool, and back out to a member.
+    'clan.seal-pool.donate',
+    'clan.seal-pool.distribute',
+]);
 export function isTransferEconSource(source: string): boolean { return ECON_TRANSFER_SOURCES.has(source); }
 
 /**
@@ -112,6 +120,19 @@ export function isTransferEconSource(source: string): boolean { return ECON_TRAN
  */
 export const ECON_PURCHASE_SOURCES: ReadonlySet<string> = new Set(['tebex.shards']);
 export function isPurchaseEconSource(source: string): boolean { return ECON_PURCHASE_SOURCES.has(source); }
+
+/**
+ * Admin balance corrections: an admin save edit, a snapshot restore, a refund an
+ * admin pushed through by hand. Every one is logged under a source starting
+ * `admin.` so the day rows and econ:agg still show the currency it moved, but it
+ * is not something the player earned or spent: the per-player exploit alarm,
+ * the "Fate Shards earned" readout, the PvP purse and the sink-reach counts
+ * leave it out. Without this, restoring a lost balance tripped the alarm.
+ */
+export const ECON_ADMIN_SOURCE_PREFIX = 'admin.';
+export function isAdminEconSource(source: string): boolean {
+    return source === 'admin' || source.startsWith(ECON_ADMIN_SOURCE_PREFIX);
+}
 
 function isEconCurrency(v: unknown): v is EconCurrency {
     return typeof v === 'string' && (ECON_CURRENCIES as readonly string[]).includes(v);
@@ -162,6 +183,72 @@ export function recordEconomyTxn(
 ): Promise<void> {
     return withoutKvLeaseContext(() => runBackgroundWork(() => recordEconomyTxnCore(txn, opts)))
         .then(() => undefined);
+}
+
+/**
+ * Every economy currency a save write moved, as `after − before`, zero changes
+ * left out. Pure. A field missing or non-numeric on either side reads as 0, so
+ * a currency the write first creates still shows its whole credit.
+ */
+export function econSaveDeltas(
+    before: Record<string, unknown> | null | undefined,
+    after: Record<string, unknown> | null | undefined,
+): Partial<Record<EconCurrency, number>> {
+    const out: Partial<Record<EconCurrency, number>> = {};
+    if (!before || !after) return out;
+    const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+    for (const currency of ECON_CURRENCIES) {
+        const delta = Math.round(num(after[currency]) - num(before[currency]));
+        if (delta !== 0) out[currency] = delta;
+    }
+    return out;
+}
+
+/**
+ * Record what one committed save write did to the economy currencies, under one
+ * source tag: the writer hands over the character it read and the character it
+ * committed, and every currency that moved becomes one txn (faucet +, sink −).
+ * For writers whose reward is spread across many fields and helpers, where
+ * re-deriving each amount would duplicate the reward logic.
+ *
+ * The same rules as recordEconomyTxn apply: call it only after the commit (or
+ * from afterCommit), never inside the mutation callback. `txnBase` should name
+ * the commit, e.g. `<source>:<player>:v<_saveVersion>`, since a replay commits
+ * nothing and so can never reuse a committed version. Best-effort; never throws.
+ */
+export function recordEconomySaveDeltas(
+    input: {
+        txnBase: string;
+        player: string;
+        source: string;
+        before: Record<string, unknown> | null | undefined;
+        after: Record<string, unknown> | null | undefined;
+        ts?: number;
+    },
+    opts: { kv?: EconKv; list?: boolean } = {},
+): Promise<void> {
+    let deltas: Partial<Record<EconCurrency, number>>;
+    try {
+        deltas = econSaveDeltas(input.before, input.after);
+    } catch (e) {
+        console.error('[economy] recordEconomySaveDeltas failed:', e);
+        return Promise.resolve();
+    }
+    // One currency at a time: every txn touches the same recent list and
+    // player rows, so running them in parallel would only contend those locks.
+    return (async () => {
+        for (const [currency, delta] of Object.entries(deltas) as Array<[EconCurrency, number]>) {
+            await recordEconomyTxn({
+                txnId: `${input.txnBase}:${currency}`,
+                player: input.player,
+                currency,
+                delta,
+                source: input.source,
+                balanceAfter: Number(input.after?.[currency]),
+                ...(input.ts !== undefined ? { ts: input.ts } : {}),
+            }, opts);
+        }
+    })();
 }
 
 /** Each store is updated under its own lock and its own failure boundary, so a
@@ -319,12 +406,12 @@ export function econPercentiles(values: number[]): EconPercentiles | null {
 
 /**
  * Play-earned faucet total for one currency in a player's day: created by
- * sources that are neither transfers nor real-money purchases.
+ * sources that are not transfers, real-money purchases or admin corrections.
  */
 function faucetCreated(row: EconPlayerDayRow, currency: EconCurrency, sourcePrefix = ''): number {
     let total = 0;
     for (const [source, count] of Object.entries(row[currency] ?? {})) {
-        if (isTransferEconSource(source) || isPurchaseEconSource(source) || !source.startsWith(sourcePrefix)) continue;
+        if (isTransferEconSource(source) || isPurchaseEconSource(source) || isAdminEconSource(source) || !source.startsWith(sourcePrefix)) continue;
         total += Number(count?.c) || 0;
     }
     return total;
@@ -378,7 +465,7 @@ export function summarizePlayerEconomy(days: Record<string, Record<string, EconP
                 for (const [source, count] of Object.entries(bySource ?? {})) {
                     if (!sourcePlayers.has(source)) sourcePlayers.set(source, new Set());
                     sourcePlayers.get(source)!.add(player);
-                    if ((Number(count?.d) || 0) > 0 && !isTransferEconSource(source)) {
+                    if ((Number(count?.d) || 0) > 0 && !isTransferEconSource(source) && !isAdminEconSource(source)) {
                         if (!sinkPlayers.has(source)) sinkPlayers.set(source, new Set());
                         sinkPlayers.get(source)!.add(player);
                     }

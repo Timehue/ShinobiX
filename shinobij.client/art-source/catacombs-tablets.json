@@ -1,0 +1,15 @@
+{
+  "set": "Catacombs stair inscriptions",
+  "paintedBy": "Original Shinobi Journey art made with image generation. Four symbols share one transparent sheet.",
+  "poses": 0,
+  "totalBytes": 16784,
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/catacombs-tablets-v1.webp",
+      "bytes": 16784,
+      "sha256": "8c025d2488ea5c0c1af14c61e010d8c2643df060a7b8ffa9ea85556a912f9792",
+      "width": 192,
+      "height": 192
+    }
+  ]
+}

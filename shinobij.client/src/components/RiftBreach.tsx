@@ -1,11 +1,16 @@
+import { project } from './underground/projection';
 import { useId } from 'react';
 import type { CSSProperties } from 'react';
 import type { RiftBreachSite } from '../lib/rift-breach-layout';
 
 export function RiftBreach({ site, active }: { site: RiftBreachSite; active: boolean }) {
     const id = useId().replaceAll(':', '');
+    const p = project(site.x, site.y);
+    // The rim is a painted ellipse. Keep its mouth open toward the camera
+    // and let the energy rise vertically from the very same centre.
+    const axis = Math.abs(site.angle) === 90 ? project(0, -1) : project(1, 0);
     return <g className={`rift-breach${active ? ' is-awake' : ''}`} data-room={site.roomId} data-anchor-cells={site.cells.join(',')}
-        transform={`translate(${site.x} ${site.y}) rotate(${site.angle})`} opacity={active ? 1 : .3}>
+        transform={`translate(${p.x} ${p.y}) matrix(${axis.x},${axis.y * .62},0,1,0,0)`} opacity={active ? 1 : .3}>
         <defs>
             <radialGradient id={`${id}-spill`}><stop stopColor="var(--hg-floor-accent)" stopOpacity=".3" /><stop offset="1" stopColor="var(--hg-floor-accent)" stopOpacity="0" /></radialGradient>
         </defs>
@@ -18,11 +23,11 @@ export function RiftBreach({ site, active }: { site: RiftBreachSite; active: boo
 /** Animate cached painted sprites with opacity/transform. SVG path animation
  * would repeatedly rasterize the effect instead of reusing its bitmap. */
 export function RiftEnergyOverlay({ site, tilePx }: { site: RiftBreachSite; tilePx: number }) {
-    const style: CSSProperties = { left: (site.x - 2) * tilePx, top: (site.y - 2) * tilePx,
-        width: 4 * tilePx, height: 3.5 * tilePx, transform: `rotate(${site.angle}deg)`, transformOrigin: '50% 57.142857%',
+    const p = project(site.x, site.y);
+    const style: CSSProperties = { left: (p.x - 2) * tilePx, top: (p.y - 2) * tilePx,
+        width: 4 * tilePx, height: 3.5 * tilePx, transformOrigin: '50% 57.142857%',
         '--rift-wisp-rise': `${-tilePx * .45}px`, '--rift-mote-rise': `${-tilePx * .85}px` } as CSSProperties;
     return <div className="rift-energy-overlay" style={style} aria-hidden="true">
-        <span className="rift-breach-spill" />
         {Array.from({ length: 3 }, (_, i) => <span key={i} className="rift-energy-ribbon" style={{
             left: `${(2 + (i - 1) * .36) / 4 * 100 - 11}%`, animationDelay: `${-i * 2}s` }}>
             <img src="/underground/rift-energy-plume-v2.webp" alt="" draggable={false} style={i === 1 ? { transform: 'scaleX(-1)' } : undefined} />

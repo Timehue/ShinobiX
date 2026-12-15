@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Shinobi Journey · Underground walk-through</title>
+    <style>
+        html,body { margin:0; background:#0b111a; color:#eee2c6; color-scheme:dark; font:16px/1.4 system-ui,sans-serif }
+        * { box-sizing:border-box }
+        .tour { display:grid; grid-template-rows:auto minmax(0,1fr); height:100vh; height:100dvh }
+        .tour header { display:flex; gap:14px; align-items:center; padding:10px 18px; border-bottom:1px solid #55432f; background:#15191e }
+        .tour b { font:22px Georgia,serif; color:#ebc98b }
+        .tour small { flex:1; color:#cac9c2 }
+        .tour button,.tour select { background:#10151b; border:1px solid #856f46; color:#f0debb; border-radius:5px;
+            font:inherit; padding:8px; min-height:44px; min-width:0; cursor:pointer }
+        .tour button:focus-visible,.tour select:focus-visible { outline:2px solid #8adace; outline-offset:2px }
+        .tour iframe { border:0; width:100%; height:100% }
+        .walkthrough { max-width:1300px; margin:auto; padding:12px }
+        .walkthrough button { cursor:pointer }
+        @media(max-width:820px) {
+            .tour header { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:8px; gap:6px }
+            .tour b { display:none }
+            .tour small { grid-column:span 2; text-align:center; font-size:12px }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="module" src="./expedition.tsx"></script>
+</body>
+</html>

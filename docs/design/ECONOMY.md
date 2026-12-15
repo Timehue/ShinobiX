@@ -71,9 +71,9 @@ Not tradeable between players: Honor Seals and Mythic Seals.
 
 ## Telemetry
 
-Implemented in `api/_economy.ts` (`recordEconomyTxn`), read by
-`api/admin/economy.ts` and the admin Diagnostics panel. Everything is in the
-`kv_store` table.
+Implemented in `api/_economy.ts` (`recordEconomyTxn`, and
+`recordEconomySaveDeltas` for a write that logs whatever its save diff moved), read by `api/admin/economy.ts` and the admin Diagnostics panel.
+Everything is in the `kv_store` table.
 
 | Key | Holds | Kept |
 |---|---|---|
@@ -86,20 +86,36 @@ Implemented in `api/_economy.ts` (`recordEconomyTxn`), read by
 
 Rules the readout applies:
 
-- **Transfers** (`sunscar.exchange`) are kept out of `econ:agg`; the Exchange
-  fee is logged separately as the real sink.
+- **Transfers** (`sunscar.exchange`, `bank.transfer`, `clan.seal-pool.donate`,
+  `clan.seal-pool.distribute`) are kept out of `econ:agg`; the Exchange fee and
+  any spend from the clan seal pool are logged separately as the real sinks.
 - **Real-money purchases** (`tebex.shards`) count in `econ:agg` and the day
   rows, but not in the per-player exploit alarm or "Fate Shards earned".
+- **Admin balance corrections** (any source starting `admin.`: `admin.save-edit`,
+  `admin.snapshot-restore`, `admin.reconcile.stake-refund`,
+  `admin.title-revoke.refund`) count in `econ:agg` and the day rows under their
+  own source, but are not player earnings or spending: the exploit alarm,
+  "Fate Shards earned", the PvP purse and the sink-reach counts leave them out.
 - **Exploit alarm** (report only): more than 250,000 play-earned ryo a day
   excluding bank interest, bank interest above its 1M cap, or more than 52
   play-earned Fate Shards a day.
 
-**Coverage gap.** 41 routes that change currency are not logged yet; they are
-listed in `PENDING_CURRENCY_WRITERS` in `api/_economy-writer-census.test.ts`
-(Hollow Gate, Battle Towers, story settle, world explore, daily and weekly
-missions, bank and village transfers, and others). Until that list is empty,
-the created and destroyed totals undercount, so read faucet:sink ratios with
-care.
+**Coverage.** Every route the writer census
+(`api/_economy-writer-census.test.ts`) finds changing a currency now logs it,
+and `PENDING_CURRENCY_WRITERS` is empty, so a new writer fails the test until it
+logs. Autosaves log what they moved as `save.autosave` (`save.first` for a new
+character's starting purse). Admin save edits, snapshot restores and stake
+refunds an admin reconciles log under their `admin.` sources.
+
+Hollow Gate runs: loot is credited to the save as it drops, and every spend
+made during a run (consumables, attunement, forging a key) logs its own sink.
+When a run ends (extract, death, trap death, combat death or Sanctify), the
+route logs only the loot the player keeps: the run's ledger credit less any
+amount clawed back at settle. A spend made mid-run is therefore counted once.
+
+Paths that are not logged by design: Hollow Gate runs that expire or are
+replaced without settling, and requests that fail after the save commits but
+before the log write.
 
 ## Open questions
 

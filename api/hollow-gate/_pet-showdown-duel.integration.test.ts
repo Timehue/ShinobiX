@@ -247,6 +247,21 @@ async function sendPet(): Promise<{ runId: string; binding: HollowGateCombatBind
     return { runId, binding: (await kv.get<HollowGateCombatBinding>(hollowGateCombatBindingKey(runId)))! };
 }
 
+test('prison duels field a spirit for every ready companion and keep the same opponents on resume', async () => {
+    const run = await seed();
+    run.wanderers = { '1': [{ role: 'medic', origin: 1, tile: 1, nodeId: 'floor:1:tile:1', pursuit: 'tide' }] };
+    await kv.set(runKey, run);
+    setFieldSizeRoll(() => 3);
+    const { runId } = await sendPet();
+    const opened = await openDuel(runId);
+    assert.equal(opened.status, 200, JSON.stringify(opened.body));
+    const { state } = opened.body;
+    assert.equal(state.enemyTeamName, 'Escaped Spirits');
+    assert.equal(state.enemy.length, 3);
+    for (const opponent of state.enemy) assert.match(opponent.name, /^Chainbound /);
+    assert.deepEqual((await openDuel(runId)).body.state.enemy, state.enemy);
+});
+
 const sessionKey = (sessionId: string) => `pet:showdown:${PLAYER}:${sessionId}`;
 const readSession = (sessionId: string) => kv.get<SessionRecord>(sessionKey(sessionId));
 async function decide(sessionId: string, outcome: 'win' | 'loss') {

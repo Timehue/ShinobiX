@@ -689,6 +689,7 @@ export function AiFightHost({
                 ) : undefined}
                 renderResult={(ctx) => request.returnScreen === 'dojoCircuit' ? <Suspense fallback={null}><CircuitCombatResult playerName={character.name} won={ctx.won} draw={ctx.draw} terminalReason={ctx.terminalReason} settleState={ctx.settleState} onRetry={ctx.retry} onExit={closeFight} /></Suspense> : (
                     <Suspense fallback={null}><AiFightResultCard
+                        partyVictory={ctx.partyVictory}
                         won={ctx.won}
                         draw={ctx.draw}
                         terminalReason={ctx.terminalReason}

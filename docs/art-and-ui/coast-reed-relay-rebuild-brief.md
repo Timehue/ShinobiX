@@ -78,7 +78,7 @@ on the sector map, so no quest fight in 113 is touched.
    `Smuggler's cache` (the cache the long way opens).
 2. **The Convoy Road** (act II). The rutted road the convoy holds, with a small
    wayside shrine. Stations: `Tripwire`, `Convoy carts`, `Wayside shrine`
-   (where the party takes a boon), `Hagino's pack` (the keeper's checkpoint camp).
+   (where the party takes a Shrine Blessing), `Hagino's pack` (the keeper's checkpoint camp).
 3. **The Ford** (act III and the champion). The crossing itself at evening,
    stepping stones and posts, the far bank. Stations: `Ambush shallows`,
    `Wardens' post`, `Sabaki's stone` (the champion stands here).
@@ -123,7 +123,7 @@ Work on a local branch. Do not push, merge or deploy.
 ## 7. Already wired on the game side (Claude)
 
 - `shared/coast-expeditions.ts`: the Relay Ford expedition (routes, acts, foes,
-  Infamy, boons, Hagino's pack).
+  Infamy, blessings, Hagino's pack).
 - `api/coast/expedition.ts`: the server run. Fights use the Tower arena.
 - `shinobij.client/src/screens/world-map/CoastWorld.tsx`: `EXPEDITION_AT`
   already lists `brackwater-gate-113`, so the gate opens the expedition as soon

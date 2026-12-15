@@ -2,43 +2,166 @@
 .catacombs { max-width: 1180px; margin: 0 auto; }
 /* A card fight takes the whole window, as it does in the Card Hall, so the page column steps aside for it. */
 .catacombs:has(.chronicle-shell--duel-active) { max-width: none; margin: 0; }
-.catacombs-lobby { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; padding: 14px; }
-.catacombs-hud, .catacombs-run > .catacombs-note { margin: 8px 12px 0; }
-.catacombs-art { width: 100%; height: auto; border-radius: 8px; }
-.catacombs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.catacombs-head h2 { margin: 0; }
-.catacombs-lead { margin: 0; color: var(--text-dim); }
-.catacombs-facts, .catacombs-members, .catacombs-party { list-style: none; margin: 0; padding: 0; }
-.catacombs-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
-.catacombs-members { display: grid; gap: 6px; }
-.catacombs-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--slate-600); border-radius: 8px; }
-.catacombs-shelf { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; }
-.catacombs-shelf-art { flex: none; width: 44px; height: 44px; object-fit: contain; border-radius: 6px; }
-.catacombs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.catacombs-lobby button, .catacombs-hud button { min-height: 44px; }
-.catacombs-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.catacombs-inline input { flex: 1 1 140px; min-height: 44px; min-width: 0; }
-.catacombs-code b { letter-spacing: .12em; font-size: 18px; user-select: all; }
-.catacombs-code, .catacombs-note, .catacombs-muted { margin: 0; }
-.catacombs-muted { color: var(--text-dim); font-size: 13px; }
-.catacombs-ready { color: #a7c49c; font-size: 13px; }
-.catacombs-note { padding: 8px 10px; border-radius: 8px; border: 1px solid #e6c47766; color: var(--sj-text-primary); font-size: 14px; }
-.catacombs-run:not([hidden]) { display: grid; gap: 10px; }
-.catacombs-hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.catacombs-hud-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
-.catacombs-timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; }
-.catacombs-timer.is-low { color: #df9782; }
-.catacombs-party { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--text-dim); }
-.catacombs-party b { color: inherit; }
-.catacombs-party .is-left { opacity: .55; }
+.catacombs .catacombs-hall {
+    margin:0 auto; max-width:880px; padding:0; border:1px solid var(--exp-edge); border-radius:5px;
+    background:var(--exp-panel); box-shadow:0 12px 50px #0004; container-type:inline-size; overflow:hidden;
+}
+.catacombs-head {
+    display:grid; align-content:center; justify-items:start; gap:22px; padding:24px 4%;
+    background:linear-gradient(90deg,#0d1217ab,transparent 52%), url('/underground/catacombs-title-v1.webp') 55% 51% / cover;
+    min-height:clamp(185px,26cqw,240px); border-bottom:1px solid var(--exp-edge);
+}
+.catacombs-head .expedition-heading h2 { font-size:clamp(26px,4cqw,36px); }
+.catacombs-head button img { margin-right:4px; }
+.catacombs-lobby { display:grid; padding:20px 4% 24px; gap:16px; line-height:1.45; overflow-wrap:anywhere; }
+.catacombs-lead { margin:0; color:var(--exp-paper); }
+.catacombs-facts, .catacombs-members, .catacombs-party { list-style:none; margin:0; padding:0; }
+.catacombs-facts, .catacombs-command, .catacombs-entry, .catacombs-code, .catacombs-row {
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px;
+}
+.catacombs-facts, .catacombs-code, .catacombs-row {
+    background:linear-gradient(90deg,#09090c55,#090a0d22); border-block:1px solid #a9946d30; padding:12px;
+}
+.catacombs-facts { color:var(--exp-dim); font-size:14px; }
+.catacombs-facts img, .catacombs-row img { margin-right:5px; }
+.catacombs-facts b, .catacombs-party b { color:var(--exp-paper); }
+.catacombs-facts [data-unmet], .catacombs-facts [data-unmet] b { color:#ffa995; }
+.catacombs-members { display:grid; min-width:0; }
+.catacombs-row { min-height:54px; border-top:none; }
+.catacombs-entry { gap:16px; }
+.catacombs-shelf { display:flex; align-items:center; gap:12px; flex:1 1 260px; min-width:0; }
+.catacombs-shelf-art { flex:none; width:58px; height:58px; object-fit:contain; border-radius:3px; }
+.catacombs-price { display:inline-block; color:var(--exp-script); font-size:14px; margin-left:6px; }
+.catacombs-stock { display:block; color:#d8d0c3; }
+.catacombs-bounty { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding-block:0 12px; color:var(--exp-dim); }
+.catacombs-bounty strong { font:400 28px/1.25 Marcellus,serif; color:var(--exp-accent); }
+.catacombs-checkout { flex:1 1 210px; justify-content:flex-end; }
+.catacombs-checkout:has(input) { flex-basis:100%; }
+.catacombs-actions, .catacombs-inline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.catacombs-depart { border-top:1px solid var(--exp-edge); padding-top:14px; }
+.catacombs-depart button:last-child { margin-left:auto; }
+.catacombs-invites { max-height:152px; overflow-y:auto; padding:4px; }
+.catacombs-entry .catacombs-inline { max-width:420px; }
+.catacombs-inline input, .catacombs-inline select {
+    flex:1 1 132px; height:44px; min-width:0; max-width:100%; padding:0 12px;
+    background:#111113; border:1px solid #786855; color:var(--exp-paper); border-radius:3px; font-size:16px;
+}
+.catacombs-code { background:#202e2d80; border-color:#8dbfaf47; }
+.catacombs-code b { letter-spacing:.14em; margin-left:8px; font-size:18px; user-select:all; color:#afebd8; }
+.catacombs-muted { color:var(--exp-dim); font-size:14px; margin:0; }
+.catacombs-ready { color:#abd6bd; font-size:14px; }
+.catacombs-ready::before { content:''; display:inline-block; width:6px; height:6px; rotate:45deg; margin:0 7px 2px 0; background:currentColor; }
+.catacombs-note { margin:0; padding:9px 14px; border-left:3px solid var(--exp-script); background:#34281f; color:var(--exp-paper); line-height:1.4; font-size:14px; }
+.catacombs-note strong { color:var(--exp-script); }
+.catacombs-run:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+.catacombs-hud { container-type:inline-size; background:#171719; color:var(--exp-paper); }
+.catacombs-hud .expedition-bar { justify-content:space-between; gap:10px 24px; }
+.catacombs-stats { text-align:right; min-width:70px; color:var(--exp-dim); font-size:13px; line-height:1.2; font-variant-numeric:tabular-nums; }
+.catacombs-timer { display:block; font-size:24px; font-weight:600; color:var(--exp-script); letter-spacing:.035em; }
+.catacombs-timer.is-low { color:#ff9f8c; }
+.catacombs-meters { display:grid; gap:5px; flex:1 1 200px; max-width:270px; order:-1; }
+.catacombs-hud .expedition-heading { order:-2; flex-basis:224px; }
+.catacombs-command { padding:6px 16px; gap:6px 12px; }
+.catacombs-party { display:flex; flex-wrap:wrap; gap:5px 14px; font-size:13px; color:var(--exp-dim); overflow-wrap:anywhere; }
+.catacombs [data-you] b { color:#acdfd4; }
+.catacombs-party .is-left { color:#b6ada5; }
+.catacombs-signals summary {
+    display:flex; align-items:center; gap:6px; min-height:44px; padding:5px 10px; list-style:none; border:1px solid #61584e;
+    color:#e6dfd2; font-size:14px; font-weight:600; border-radius:3px; cursor:pointer; background:#222123;
+}
+.catacombs-signals summary::-webkit-details-marker { display:none; }
+.catacombs-signals summary::after { content:''; width:6px; height:6px; rotate:45deg; border:solid currentColor; border-width:0 1px 1px 0; margin:-3px 4px 0; }
+.catacombs-signals[open] summary::after { rotate:225deg; margin-top:3px; }
+.catacombs-signals[open] { flex-basis:100%; }
+.catacombs-signals > div { display:flex; gap:6px; flex-wrap:wrap; margin-top:5px; }
+.catacombs-signals button { flex:1; }
+.catacombs-hud .expedition-actions button.catacombs-mend {
+    display:inline-flex; align-items:center; justify-content:center; gap:5px; background:linear-gradient(#244138,#142d28); border-color:#659f8c; color:#cef7e5;
+}
+.catacombs-hud .catacombs-treatment {
+    box-sizing:border-box; width:min(460px,100% - 24px); max-width:none; max-height:calc(100dvh - 24px); margin:auto;
+    padding:clamp(14px,4vw,24px); background:var(--exp-panel),#111415; color:var(--exp-paper);
+    border:1px solid #a98c65; box-shadow:inset 0 0 0 4px #121415, inset 0 0 0 5px #a98c6559,0 16px 70px #000a;
+    overflow:auto; overscroll-behavior:contain; border-radius:5px; font-variant-numeric:tabular-nums;
+}
+.catacombs-treatment::backdrop { background:#02070bd9; }
+.catacombs-treatment header { display:flex; align-items:center; gap:10px; }
+.catacombs-treatment h3 { margin:0; font:400 23px/1.1 Marcellus,serif; }
+.catacombs-treatment header button { margin-left:auto; }
+.catacombs-treatment p { color:var(--exp-dim); font-size:14px; margin:14px 0 0; line-height:1.4; }
+.catacombs-treatment p[role=alert] { margin:0 0 8px; color:#ffd3c4; }
+.catacombs-patients, .catacombs-doses, .catacombs-balance { display:flex; gap:8px; margin-top:18px; }
+.catacombs-patients { flex-wrap:wrap; }
+.catacombs-hud .catacombs-patients button[aria-pressed] { flex:1; background:#111213; color:var(--exp-dim); border-color:#5b5551; }
+.catacombs-hud .catacombs-patients button[aria-pressed=true] { background:#363028; border-color:#c19669; color:#ffe3b5; }
+.catacombs-patients button[aria-pressed=true]::before { content:""; display:inline-block; width:7px; height:7px; rotate:45deg; margin:0 8px 2px 0; background:var(--exp-script); }
+.catacombs-balance { justify-content:space-between; color:var(--exp-dim); line-height:1.4; font-size:14px; }
+.catacombs-balance b { display:block; color:var(--exp-paper); font-size:17px; }
+.catacombs-balance span:last-child { text-align:right; }
+.catacombs-balance span:last-child b, .catacombs-doses span { color:#a6deec; }
+.expedition-ui .catacombs-treatment .catacombs-doses button {
+    flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:9px; padding:15px 6px;
+    border-color:#659f8c; background:linear-gradient(#243a34,#172922); line-height:1.25;
+}
+.catacombs-doses button b { display:flex; align-items:center; justify-content:center; flex:1; }
+.catacombs-doses strong { color:#b6f2d3; font:400 clamp(18px,5vw,23px)/1.1 Marcellus,serif; }
+@container (max-width:675px) {
+    .catacombs-head {
+        padding:clamp(101px,28cqw,166px) 14px 14px; gap:12px;
+        background:linear-gradient(0deg,#121518 0 29%,#101317ce 39%,transparent 67%),url('/underground/catacombs-title-v1.webp') 64% 0 / max(100%,460px) auto no-repeat;
+    }
+    .catacombs-lobby { padding:14px; gap:12px; }
+    .catacombs-hud .expedition-heading h2 { font-size:21px; line-height:1.15; }
+    .catacombs-checkout { justify-content:flex-start; }
+    .catacombs-facts { display:grid; }
+    .catacombs-entry { display:grid; grid-template-columns:minmax(0,1fr); }
+    .catacombs-inline label { flex:1 0 100%; }
+    .catacombs-shelf-art { width:46px; height:46px; }
+    .catacombs-hud .expedition-bar { gap:7px 6px; }
+    .catacombs-hud .expedition-heading { flex-basis:170px; }
+    .catacombs-meters { grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr)); flex-basis:100%; max-width:none; order:1; gap:5px 12px; }
+    .catacombs-command { padding:7px 10px; }
+    .catacombs-command .catacombs-actions { gap:6px; }
+}
 /* The floor's boss: its fight sprite, two tiles tall, standing just behind its tile so a member on the tile is at its feet. */
-/* The Keeper kneels at the back left of his tile (the tiles behind and beside are always open floor),
-   so a member who steps up to him stands beside him and not on top of him. */
-.hg-painted-prop.catacombs-prop { inset: -32% auto auto -22%; width: 80%; height: 80%; }
+/* The animated Keeper, still painting and tap target share the back of the tile. */
+.catacombs-run [data-angled] .hg-cell > [data-actor=catacombs-keeper] { --figure-width: 85%; --figure-floor: 82%; }
+.catacombs-run [data-angled] .hg-cell.is-keeper > .catacombs-prop {
+    inset: auto 7.5% 82%; width: 85%; height: 85%; filter: drop-shadow(0 3px 2px #070913a8);
+}
+.catacombs-run [data-angled] .hg-cell.is-keeper > .scene-hit { bottom: 72%; height: 79%; }
+.catacombs-run [data-shrine=right] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { translate: 87% 4%; }
+.catacombs-run [data-shrine=front] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { translate: 0 68%; }
+.catacombs-run [data-angled][data-shrine] > .hg-avatar.hg-party-figure[data-flank] { translate: var(--party-offset) -12%; }
+@media (prefers-reduced-motion: no-preference) {
+    .catacombs-run [data-angled] > .hg-avatar:not(.hg-party-figure, .hg-wanderer) { transition: translate 170ms ease-out; }
+}
 /* The chest is painted on its own plinth. It is drawn a third of a tile back (the tile behind is always
    open floor), so a member on the tile stands on the plinth's front edge and not inside the chest. */
 .hg-painted-prop.catacombs-prop.is-chest { inset: -40% -5% 30% -5%; width: 110%; height: 110%; }
 .hg-painted-prop.catacombs-boss { inset: auto auto 55% -50%; width: 200%; height: 200%; z-index: 5; }
+.catacombs-inscriptions p { margin:0 0 8px; line-height:1.4; }
+.catacombs-inscriptions button { margin:0 5px 8px 0; min-height:44px; }
+.catacombs-inscriptions button[aria-pressed=true] { color:#c1fff1; border-color:#90cebd; }
+.catacombs-tablets { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-tablets button { display:grid; justify-items:center; gap:3px; margin:0; padding:5px 0; background:#111a21; color:#ddf4ee; border:1px solid #658274; border-radius:5px; font-size:12px; }
+.catacombs-tablets i { width:44px; height:44px; background:url('/underground/catacombs-tablets-v1.webp') 0 0 / 200% 200%; }
+.catacombs-tablets [data-sign=Bell] { background-position:100% 0; }
+.catacombs-tablets [data-sign=Cedar] { background-position:0 100%; }
+.catacombs-tablets [data-sign=Rain] { background-position:100% 100%; }
+.catacombs-run [data-angled] .hg-avatar[data-flank=left] { translate:-74% -22%; }
+.catacombs-run [data-angled] .hg-avatar[data-flank=right] { translate:74% -22%; }
+.catacombs-run .hg-cave-waypoint[data-stair] { left:50%; transform:translateX(-50%); }
+.catacombs-run [data-angled] .hg-cell[aria-current]:not([data-caption-below]) .hg-cave-waypoint[data-stair] { bottom:calc(53% + min(82px, var(--hg-tile))); }
+.catacombs-run [data-angled] .hg-cell:not([data-caption-below]) .hg-cave-waypoint[data-stair] { top:auto; bottom:130%; }
+.catacombs-run .hg-cell .hg-cave-waypoint[data-reading] { font-size:10px; text-align:center; border-color:#8edbc7; }
+.hg-cave-waypoint[data-reading] b { display:block; color:#adf1db; }
+.hg-cave-waypoint[data-reading=read] b { color:#cfdae0; }
+.catacombs-trace { position:absolute; inset:0; pointer-events:none; transform:var(--ground-plane); }
+.catacombs-trace::before { content:""; position:absolute; inset:30%; border-top:3px solid #a5ffdd; border-right:3px solid #a5ffdd; transform:rotate(45deg); filter:drop-shadow(0 2px 1px #001914); }
+.catacombs-trace[data-turn=north]::before { rotate:-90deg; }
+.catacombs-trace[data-turn=south]::before { rotate:90deg; }
+.catacombs-trace[data-turn=west]::before { rotate:180deg; }
 @media (max-width: 700px) {
     .catacombs-run .hg-viewport { height: max(240px, calc(100dvh - 300px)); }
 }

@@ -59,11 +59,11 @@ export const PROFESSION_INFO: ProfessionInfo[] = [
             "Per-target heal cooldown shrinks as you rank up, and you can discharge yourself from the hospital instantly for free",
             "+50% XP for Raid-Assist heals (allies fresh from a fight)",
             "Rank 10: see & heal injured villagers anywhere in the world",
-            "The Catacombs: heal a teammate or yourself, in a fight or between fights, for 1 chakra per 5 HP restored",
+            "Heal yourself or a clanmate in the Catacombs. Between fights, restore 50% of maximum HP or heal fully. Each 5 HP restored costs 1 chakra.",
         ],
         rankHighlights: [
             { rank: "Rank 1", perk: "Heal admitted allies · 5-min per-target cooldown" },
-            { rank: "Catacombs", perk: "Heal teammates in and between fights · 1 chakra per 5 HP" },
+            { rank: "Catacombs", perk: "Heal in combat · Half or full heal between fights" },
             { rank: "Rank 10", perk: "World-wide healing · 1.5-min per-target cooldown" },
         ],
     },

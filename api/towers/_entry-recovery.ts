@@ -1,5 +1,6 @@
 import { safeName } from '../_utils.js';
 import { mutatePlayerSave, type PlayerSaveMutationResult } from '../save/_mutate-player-save.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import {
     refundTowerDirectEntryReservation,
@@ -45,6 +46,10 @@ export async function compensateConfirmedMissingTowerEntry(input: {
                 ok: true,
                 character: refund.character,
                 value: { found: true, changed: true },
+                // The refunded entry ryo, once per committed refund (the receipt makes a retry a no-op).
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `tower.entry-recovery:${hostSlug}:v${committed._saveVersion}`, player: hostSlug, source: 'tower.entry-recovery', before: character, after: committed.character });
+                },
                 // The refund already recorded its Hollow Gate provenance; the
                 // version bump records it again from the pre-refund character
                 // and must reach the same answer, not the default 'external'.

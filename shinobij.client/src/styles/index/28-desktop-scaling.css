@@ -758,60 +758,7 @@ textarea:focus-visible,
     pointer-events: none;
 }
 
-/* ── Floors (seamless — no per-cell borders; a soft checker breathes) ── */
-.hg-floor-room {
-    background: var(--sj-surface-low);
-}
-.hg-floor-corridor {
-    background: var(--sj-surface-low);
-}
-
-/* ── Doors: a framed threshold set into the wall line ── */
-.hg-door {
-    background: var(--sj-surface-low);
-}
-.hg-door::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-        transparent;
-    pointer-events: none;
-}
-
-/* ── Walls: flat tops vs south-facing faces (the depth pass) ── */
-.hg-wall-top {
-    background: #1a1128;
-}
-.hg-wall-face {
-    background: #3c2b5a;
-}
-.hg-wall-face::before {
-    /* cap (top third, same tone as wall tops) + brick courses + edge light */
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-        linear-gradient(180deg, #1a1128 0%, #1a1128 32%, rgba(26, 17, 40, 0) 33%),
-        linear-gradient(180deg, rgba(0, 0, 0, 0) 32%, rgba(233, 213, 255, 0.14) 33%, rgba(233, 213, 255, 0) 46%),
-        repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 10px, rgba(0, 0, 0, 0.22) 10px 12px),
-        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0 14px, rgba(0, 0, 0, 0.14) 14px 16px),
-        linear-gradient(0deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0) 26%);
-    pointer-events: none;
-}
-.hg-wall-face::after {
-    /* floor-contact highlight — the lit seam where face meets ground */
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 3px;
-    background: rgba(233, 213, 255, 0.10);
-    pointer-events: none;
-}
-
-/* ── Fog states (declared AFTER terrain so they win the cascade) ── */
+/* The scene paints terrain. Cells hold interaction targets and content. */
 .hg-cell.hg-dim { filter: brightness(0.36) saturate(0.3); }
 .hg-cell.hg-dark { background: #06040e; box-shadow: none; }
 .hg-dark::before,
@@ -855,14 +802,9 @@ textarea:focus-visible,
         align-items: start;
     }
     .hg-controls {
-        position: sticky;
-        bottom: max(6px, env(safe-area-inset-bottom, 6px));
-        z-index: 20;
         padding: 8px;
-        border: 1px solid rgba(168, 85, 247, 0.45);
-        border-radius: 10px;
-        background: rgba(8, 4, 18, 0.94);
-        box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+        border: 1px solid var(--sj-border-soft);
+        background: var(--sj-surface-low);
     }
 }
 @media (max-width: 560px) {

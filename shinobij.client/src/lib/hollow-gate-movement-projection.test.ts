@@ -28,6 +28,16 @@ test("movement projection chains rapid steps and emits each tile event once", ()
     assert.equal(start.playerX, 1, "the source run stays unchanged");
 });
 
+test("steps preserve saved descriptions and leave new prose to the resolved encounter", () => {
+    const start = run();
+    start.tiles[3] = { ...start.tiles[3]!, flavor: 'The seal is broken.' };
+    const first = projectHollowGateMovement(start, 1, 0)!;
+    assert.equal(first.nextRun.tiles[2]!.flavor, undefined);
+    const second = projectHollowGateMovement(first.nextRun, 1, 0)!;
+    assert.equal(second.nextRun.tiles[3]!.flavor, start.tiles[3]!.flavor);
+    assert.equal(second.effect.justResolved?.tile.flavor, start.tiles[3]!.flavor);
+});
+
 test("walls and bounds do not commit movement or a server step", () => {
     const start = run();
     assert.equal(projectHollowGateMovement(start, 0, -1), null);

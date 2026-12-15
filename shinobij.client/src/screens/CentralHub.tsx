@@ -1,6 +1,7 @@
 import { jutsuArtSrc } from "../lib/jutsu-art";
 import { GameLettering } from "../components/GameLettering";
 import { FIRST_PACT_MIN_LEVEL } from "../../../shared/first-pact-entry";
+import { TrailInvite } from "../components/TrailInvite";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
 import "../styles/jutsu-frames.css";
 import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST } from "../lib/hollow-gate-prices";
@@ -29,9 +30,9 @@ import {
     // Craft-material + recipe glyphs (forge tab).
     GiSwapBag, GiAnimalHide, GiFeather, GiFangs, GiHornInternal, GiMeat, GiSnowflake1,
     GiClawSlashes, GiWolfHead, GiFishScales, GiSpikedDragonHead, GiCrystalGrowth,
-    GiSpinalCoil, GiGems, GiCrystalCluster, GiHood, GiWaterDrop,
+    GiSpinalCoil, GiGems, GiCrystalCluster, GiHood,
 } from "../components/icons/LightweightGameIcons";
-import { ELEMENTAL_DUNGEONS, dungeonKeysFor, totalDungeonKeys, type DungeonElement } from "../../../shared/elemental-dungeons";
+import { ELEMENTAL_DUNGEONS, dungeonKeysFor, totalDungeonKeys } from "../../../shared/elemental-dungeons";
 import type { IconType } from "../components/icons/LightweightGameIcons";
 // Currency/material rewards reuse the game's own emblem set so they match the HUD.
 import { GameIcon, ShinobiCurrencyIcon } from "../components/icons/GameIcon";
@@ -136,15 +137,6 @@ const MATERIAL_ICON: Record<string, IconType> = {
     [VEIL_OF_THE_HOLLOW_ID]: GiHood,
 };
 
-// Door glyphs for the five Elemental Relic Dungeons, until their painted key icons land.
-const DUNGEON_ELEMENT_ICON: Record<DungeonElement, ReactElement> = {
-    Fire: <GiFlame size={30} />,
-    Water: <GiWaterDrop size={30} />,
-    Wind: <GameIcon name="leaf" size={30} />,
-    Earth: <GiStoneStack size={30} />,
-    Lightning: <GameIcon name="bolt" size={30} />,
-};
-
 // The server's reroll prices (api/awakening/_roll.ts reads the same table).
 const { single: ONE_COST, both: BOTH_COST } = AWAKENING_REROLL_COST;
 
@@ -178,7 +170,7 @@ export function CentralHub({
     savedBloodlines: SavedBloodline[];
     triggeredEvents: string[];
     setTriggeredEvents: React.Dispatch<React.SetStateAction<string[]>>;
-    onStartDungeon: (event: CreatorEvent) => void;
+    onStartDungeon: (event: CreatorEvent, relayCode?: string) => void;
     onOpenBloodlineMaker: (rank: Rank, element?: string) => void;
     onVersionedCharacter?: VersionedCharacterCommit;
     onServerVersion?: (version?: number) => void;
@@ -217,6 +209,7 @@ export function CentralHub({
     } | null>(null);
     const [showCelestialPanel, setShowCelestialPanel] = useState(false);
     const [showDungeonPanel, setShowDungeonPanel] = useState(false);
+    const [relayCode, setRelayCode] = useState('');
     const [showCrafter, setShowCrafter] = useState(initialPanel === "crafter");
     const selectRequestedPanel = useCallback((panel: "crafter" | "awakening") => {
         if (panel === "awakening") {
@@ -847,7 +840,7 @@ export function CentralHub({
                     art: relicDungeonArt,
                     artPosition: "center 36%",
                     text: "Spend a Dungeon Key to breach one of five relic vaults with equal strength curves.",
-                    action: () => setShowDungeonPanel(true),
+                    action: () => { setRelayCode(''); setShowDungeonPanel(true); },
                 },
                 {
                     name: "World Bosses",
@@ -1061,19 +1054,20 @@ export function CentralHub({
 
             {showDungeonPanel && (
                 <Modal open={showDungeonPanel} onClose={() => setShowDungeonPanel(false)} bare ariaLabel="Relic Dungeons" size="lg" className="central-dialog-shell central-dialog-shell--relic">
-                    <div className="relic-command-panel">
+                    <div className="expedition-ui relic-command-panel">
                         <header className="relic-command-header" style={{ "--relic-header-art": `url(${centralCommandHero})` } as CSSProperties}>
                             <button type="button" className="relic-command-close" onClick={() => setShowDungeonPanel(false)} aria-label="Return to Central">← <span>Central</span></button>
                             <div className="relic-command-title">
-                                <span><GiDungeonGate /> Frontier district · sealed vault network</span>
+                                <span><GiDungeonGate /> Frontier district · five vaults</span>
                                 <h2>Relic Dungeons</h2>
-                                <p>Choose an element. Each door takes its own key, or a Dungeon Key, which opens any of them. A full clear awards a Dungeon Legendary Relic.</p>
+                                <p>Spend the matching key or a Dungeon Key to enter. Break all three seals to earn a Dungeon Legendary Relic.</p>
                             </div>
                             <div className="relic-key-balance" aria-label={`${dungeonKeyCount} Dungeon Keys available`}>
-                                <GameIcon name="gate" size={22} />
+                                <GameArtIcon kind="key" size={31} />
                                 <span>Dungeon keys<strong>{dungeonKeyCount}</strong></span>
                             </div>
                         </header>
+                        {!character.activeDungeonRun?.token && <TrailInvite value={relayCode} change={setRelayCode} dungeon />}
                         <div className="relic-command-grid">
                             {craftDungeonEvents.map((event) => {
                                 const element = dungeonElementForEvent(event.id);
@@ -1084,16 +1078,15 @@ export function CentralHub({
                                     <button
                                         key={event.id}
                                         className="relic-command-card"
-                                        data-biome={event.biome}
+                                        style={{ "--vault-art": `url("/underground/trial-${element.toLowerCase()}-v1.webp")` } as CSSProperties}
                                         data-element={element.toLowerCase()}
                                         onClick={() => {
                                             setShowDungeonPanel(false);
-                                            onStartDungeon(event);
+                                            onStartDungeon(event, relayCode || undefined);
                                         }}
                                         disabled={!hasKey || character.level < event.levelReq}
                                     >
-                                        <span className="relic-command-card-glow" aria-hidden="true" />
-                                        <span className="relic-command-card-icon">{DUNGEON_ELEMENT_ICON[element]}</span>
+                                        <span className="relic-command-card-icon"><GameArtIcon kind={`element${element}`} size={42} /></span>
                                         <span className="relic-command-card-copy">
                                             <small>{ELEMENTAL_DUNGEONS[element].keyName} · {keys.elemental} held{keys.wildcard > 0 ? ` · ${keys.wildcard} Dungeon Key${keys.wildcard === 1 ? "" : "s"}` : ""}</small>
                                             <strong>{event.name}</strong>

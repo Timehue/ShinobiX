@@ -65,6 +65,7 @@ export interface VillageWarMapView {
 }
 
 export interface SectorWarContest {
+    siege?: { target: number; count: number; until: number };
     id: string;
     sector: number;
     attackerVillage: string;
@@ -163,6 +164,7 @@ export const GARRISON_UNLOCK_IDLE_MS = 2 * 60 * 60 * 1000;
 export function garrisonAssaultable(c: SectorWarContest, now: number = Date.now()): boolean {
     if (c.winCondition !== "combat" || c.flipped) return false;
     if (now >= (Number(c.endsAt) || 0)) return false; // the whistle has gone
+    if (c.siege) return c.siege.until > now;
     const lastLive = Math.max(Number(c.lastLiveBattleAt ?? 0) || 0, Number(c.startedAt ?? 0) || 0);
     return lastLive > 0 && now - lastLive >= GARRISON_UNLOCK_IDLE_MS;
 }

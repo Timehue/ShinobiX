@@ -25,9 +25,10 @@ class CostumePromptTest(unittest.TestCase):
         asset = "2" * 32
 
         def request(_portrait, _source, _template, correction, _previous, *, sector_guide, head_turnaround,
-                    torso_fit=False, reference_identity=False):
+                    torso_fit=False, reference_identity=False, neutral_light=False):
             return {"guide": sector_guide, "prompt": paint_portrait.PROMPT + (
-                paint_portrait.HEAD_TURNAROUND if head_turnaround else ""), "correction": correction}
+                paint_portrait.HEAD_TURNAROUND if head_turnaround else "") + (
+                        paint_portrait.MODEL_LIGHT if neutral_light else ""), "correction": correction}
 
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -58,6 +59,8 @@ class CostumePromptTest(unittest.TestCase):
                     self.assertEqual(submit.call_count, 2 if enabled else 1)
                     first_binding = json.loads((folder/"edit-1/completed.json").read_bytes())["binding"]
                     self.assertEqual(first_binding.get("headTurnaround", False), enabled)
+                    self.assertEqual(first_binding.get("neutralLight", False), enabled)
+                    self.assertEqual([call.kwargs["neutral_light"] for call in build.call_args_list], [enabled] * 3)
 
 
 class RepairTest(unittest.TestCase):
@@ -75,7 +78,7 @@ class RepairTest(unittest.TestCase):
 
     @staticmethod
     def request(_portrait, _source, _template, correction, previous, *, sector_guide, head_turnaround,
-                torso_fit=False, reference_identity=False, attempt=2):
+                torso_fit=False, reference_identity=False, attempt=2, neutral_light=True):
         return {"correction": correction, "previous": sha256(previous).hexdigest() if previous else None,
                 "torsoFit": torso_fit, "attempt": attempt}
 
@@ -125,7 +128,7 @@ class PaletteTest(unittest.TestCase):
 
     @staticmethod
     def request(_portrait, _source, _template, correction, _previous, *, sector_guide, head_turnaround,
-                palette_prompt=False, torso_fit=False, reference_identity=False):
+                palette_prompt=False, torso_fit=False, reference_identity=False, neutral_light=True):
         return {"guide": sector_guide, "correction": correction, "palette": palette_prompt}
 
     def test_new_jobs_name_the_palette_and_correct_the_painting(self):
@@ -260,6 +263,11 @@ class PaletteTest(unittest.TestCase):
             # Without the style reference there is no image 3 to warn about.
             bare = paint_portrait.edit_request(upload, "1" * 64, template, None, sector_guide=None,
                                                reference_identity=True)["prompt"]
+            previous = paint_portrait.edit_request(upload, "1" * 64, template, None, neutral_light=False)["prompt"]
+        self.assertNotIn(paint_portrait.MODEL_LIGHT, previous)
+        self.assertIn("No yellow color cast", bare)
+        self.assertEqual(prompts[False], previous.replace(paint_portrait.HEAD_TURNAROUND,
+                                                         paint_portrait.HEAD_TURNAROUND + paint_portrait.MODEL_LIGHT))
         self.assertNotIn(paint_portrait.REFERENCE_IDENTITY, prompts[False])
         self.assertTrue(prompts[True].endswith(paint_portrait.SECTOR_MATERIALS + paint_portrait.REFERENCE_IDENTITY))
         self.assertNotIn(paint_portrait.REFERENCE_IDENTITY, bare)

@@ -211,8 +211,8 @@ import { loadPlayerApi, warmPlayerApi } from "./lib/player-api-loader";
 const WorldMap = lazyWithRetry(() => import("./screens/WorldMap").then(m => ({ default: m.WorldMap })), "worldMap");
 const WorldCrisis = lazyWithRetry(() => import("./screens/WorldCrisis").then(m => ({ default: m.WorldCrisis })), "worldCrisis");
 const loadMissionCatalog = () => import("./data/missions");
-const mutateDungeonRunServer = (playerName: string, action: "start" | "settle" | "abandon", token = "", presentationEventId?: string) =>
-    import("./lib/dungeon-api").then((api) => api.mutateDungeonRunServer(playerName, action, token, presentationEventId));
+const mutateDungeonRunServer = (playerName: string, action: "start" | "settle" | "abandon", token = "", presentationEventId?: string, relayCode?: string) =>
+    import("./lib/dungeon-api").then((api) => api.mutateDungeonRunServer(playerName, action, token, presentationEventId, relayCode));
 const loadDungeonPresentation = () => retryDynamicImport(() => import('./lib/dungeon-presentation'));
 import { fetchPlayerCombatSave, stripDataUrlImages, stringifyPvpSessionPayload, pvpSessionEnvironment, pvpResultReturn, pvpBattleIdForPresence, leavePvpSpectator, preparePvpResultReturn, confirmRankedPvpContext, preloadPvpChallengeModules, pvpChallengeAcceptanceMessage, hasVersionedPvpClaimSnapshot } from "./lib/pvp-session";
 import { readPvpBrowserBreadcrumb, type PvpRecoveryContext } from "./lib/pvp-pending-session";
@@ -499,7 +499,6 @@ export type { CreatorEvent, PendingArenaStoryBattle, StoryStep };
 // is loaded ON DEMAND — see ./lib/hollow-gate-generator-loader for why that is free.
 import { loadHollowGateMovementDrain, loadHollowGateTileRuntime } from "./lib/hollow-gate-generator-loader";
 import { buildHollowGateRunFromStart, HOLLOW_GATE_FLOOR_LOAD_FAILED } from "./lib/hollow-gate-run-build";
-import { hollowGateEncounterPresentation } from "./lib/hollow-gate-presentation";
 import { resumeHollowGateServerRun, settleHollowGateRunOnly, startHollowGateServerRun, attachStartedRun, clearHollowGateRunLocal, reportHollowGateRunError } from "./lib/hollow-gate-server";
 import { returnToWorldBossHollowBeast } from "./lib/world-boss-hub-navigation";
 import { startHollowGateCombat, settleHollowGateCombat, type HollowGateCombatKind, type HollowGateCombatSettleResult, type HollowGateServerFight } from "./lib/hollow-gate-combat-api";
@@ -4383,7 +4382,7 @@ export default function App() {
     function dungeonEventTemplate() {
         return canonicalNarrativeEvent(hiddenDungeonVnEvent, creatorEvents.find((event) => event.id === DUNGEON_VN_ID));
     }
-    async function triggerDungeonEncounter(returnScreen: Screen = "worldMap", dungeonOverride?: CreatorEvent, freeRunToken = "") {
+    async function triggerDungeonEncounter(returnScreen: Screen = "worldMap", dungeonOverride?: CreatorEvent, freeRunToken = "", relayCode?: string) {
         if (!character || dungeonActionRef.current) return;
         let event = dungeonOverride ?? dungeonEventTemplate();
         if (character.level < event.levelReq) return;
@@ -4396,7 +4395,7 @@ export default function App() {
             dungeonActionRef.current = true;
             try {
                 const { dungeonEventForRun } = await loadDungeonPresentation();
-                const result = await mutateDungeonRunServer(character.name, "start", '', ELEMENTAL_DUNGEONS[element].id);
+                const result = await mutateDungeonRunServer(character.name, "start", '', ELEMENTAL_DUNGEONS[element].id, relayCode);
                 commitVersionedCharacter(result.character, result._saveVersion); // The key is spent even if refused as stale: enter the run.
                 setActiveDungeonRunToken(result.token);
                 event = dungeonEventForRun(result.character.activeDungeonRun, creatorEvents, event);
@@ -4559,9 +4558,9 @@ export default function App() {
         if (isPetOnExpedition(pet)) return false;
         return Boolean(pet.unlockedForPve);
     }
-    async function enterHollowGateShrine(eventCfg?: HollowGateEventConfig) {
+    async function enterHollowGateShrine(eventCfg?: HollowGateEventConfig, relayCode?: string) {
         return hollowGateEntryPreview.run(signal => enterHollowGateShrineFlow({
-            eventCfg, character, setHollowGateRun, setHollowGateLog, setHollowGateEvent, setHollowGateHiddenChamber,
+            eventCfg, relayCode, character, setHollowGateRun, setHollowGateLog, setHollowGateEvent, setHollowGateHiddenChamber,
             setCharacter, setCurrentBiome, setCurrentWeather, setScreen, setHollowGateIntroPage, pushHollowGateLog, commitCharacter: commitVersionedCharacter, currentRunToken: () => hollowGateMovementRunRef.current?.runToken ?? characterRef.current?.hollowGateRun?.runToken ?? characterRef.current?.lastHollowGateStart?.token,
             signal, canEnter: () => screenRef.current === 'worldMap' && !sealedFightEngagedRef.current && !isPresenceBattleActive(),
             isCurrent: character ? capturePvpCreateScope(character.name).isCurrent : () => false,
@@ -4696,7 +4695,7 @@ export default function App() {
             void startHollowGateBattle({ isBoss: true, nodeId: sealed?.nodeId ?? `floor:${hollowGateRun?.floor ?? 1}:ambush:boss-threat` });
             return;
         }
-        pushHollowGateLog("Footsteps converge in the side passages. A Hollow Hound lunges from the mist.");
+        pushHollowGateLog(hollowGateRun?.wanderers?.[0]?.pursuit === 'tide' ? "A chain snaps. A spirit rises through the grating." : hollowGateRun?.wanderers?.[0]?.device || hollowGateRun?.variant?.id.startsWith('rift-') ? "The torch gutters. A sentry bars your way." : "Footsteps converge in the side passages. A Hollow Hound lunges from the mist.");
         void startHollowGateBattle({ isAmbush: true, nodeId: sealed?.nodeId });
     }
     async function finishHollowGateCardAmbush() {
@@ -4732,14 +4731,15 @@ export default function App() {
         const floor = hollowGateRun?.floor ?? 1;
         const currentCombatScope = () => characterRef.current?.name === character.name && hollowGateRunScopeMatches(hollowGateMovementRunRef.current, hollowGateRun);
         const kind: HollowGateCombatKind = opts.isBoss ? "boss" : opts.isAmbush ? "ambush" : opts.isBeast ? "beast" : opts.isElite ? "elite" : "battle";
-        const houndPresentation = hollowGateEncounterPresentation(floor, kind);
         const nodeId = opts.nodeId ?? `floor:${floor}:ambush:threat-${hollowGateRun?.playerX ?? 0}-${hollowGateRun?.playerY ?? 0}-${hollowGateRun?.tiles.filter((tile) => tile.resolved).length ?? 0}`;
         const activePet = activeCarriedPets<Pet>(character).find((pet) => pet.id === character.activePetId);
         const petReady = Boolean(activePet?.unlockedForPve && !isPetOnExpedition(activePet));
         if (!opts.forceMode && petReady && activePet && !hollowGateRun?.wanderers?.some(n => n.nodeId === nodeId)) {
+            const houndPresentation = (await import("./lib/hollow-gate-presentation")).hollowGateEncounterPresentation(floor, kind, hollowGateRun?.wanderers?.[0]?.pursuit === 'tide', hollowGateRun?.wanderers?.[0]?.device?.region, hollowGateRun?.variant?.id);
+            if (!currentCombatScope() || hollowGateCombatStartRef.current) return;
             setHollowGateEvent({
-                title: houndPresentation.name,
-                body: `${opts.isBoss ? "The Alpha seals the way forward." : `${houndPresentation.epithet} blocks the corridor.`}\n\nIts spectral chakra gathers into ${houndPresentation.signature}.\n\nChoose who enters combat. Shinobi combat uses the normal mission/explore PvE arena. Pet combat is a Pet Colosseum duel led by ${activePet.name}: 1v1, 2v2 or 3v3 at random, with partners from your ready carried pets. A pet defeat deals 33% max HP recoil, stopping at 1 HP, and does not clear this encounter.`,
+                title: houndPresentation.name, image: houndPresentation.image,
+                body: `${houndPresentation.name} blocks the way.\n\nIts spectral chakra gathers into ${houndPresentation.signature}.\n\nPet combat is a Pet Colosseum duel led by ${activePet.name}: 1v1, 2v2 or 3v3 at random, with partners from your ready carried pets. A pet defeat costs 33% of maximum HP, stopping at 1 HP, and leaves the encounter unresolved.`,
                 kind: opts.isBoss ? "boss" : "pet_battle",
                 choices: [
                     {
@@ -4817,7 +4817,7 @@ export default function App() {
             onHollowGateBattleWin({ isBoss: fight.kind === "boss", isAmbush: fight.kind === "ambush", nodeId: fight.nodeId });
         } else if (result.escaped) {
             setHollowGateRun((previous) => hollowGateRunAfterUnresolvedFight(previous, result.character?.hollowGateRun));
-            pushHollowGateLog("You withdraw from the Hollow Hound. The path remains open and Threat resets.");
+            pushHollowGateLog("You withdraw. The path remains open and Threat resets.");
         } else if (result.revived) {
             setHollowGateRun((previous) => hollowGateRunAfterUnresolvedFight(previous, result.character?.hollowGateRun, { secondWindArmed: false }));
             pushHollowGateLog("Second Wind pulls you back from defeat at half health.");
@@ -5502,7 +5502,7 @@ export default function App() {
                         setMissionProgress={setMissionProgress}
                         sharedImages={sharedImages}
                         onDungeonFound={(token) => { void triggerDungeonEncounter("worldMap", undefined, token); }}
-                        onEnterHollowGate={() => { void enterHollowGateShrine(); }}
+                        onEnterHollowGate={(code) => { void enterHollowGateShrine(undefined, code); }}
                         hollowGateEventConfig={hollowGateEventConfig}
                         onEnterHollowGateEvent={(cfg) => { void enterHollowGateShrine(cfg); }}
                         onDescendRift={(rift: HollowRift) => { void enterHollowGateShrine(riftEventConfig(rift)); }}
@@ -5539,7 +5539,7 @@ export default function App() {
                         savedBloodlines={savedBloodlines}
                         triggeredEvents={triggeredEvents}
                         setTriggeredEvents={setTriggeredEvents}
-                        onStartDungeon={(event) => { void triggerDungeonEncounter("centralHub", event); }}
+                        onStartDungeon={(event, code) => { void triggerDungeonEncounter("centralHub", event, "", code); }}
                         onVersionedCharacter={commitVersionedCharacter}
                         onServerVersion={(version) => { acceptExternalSaveVersion(version, character.name); }}
                         creatorItems={creatorItems}

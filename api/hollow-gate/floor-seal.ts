@@ -10,7 +10,10 @@ import { hollowGateRunKey, type HollowGateRunToken } from './_run-token.js';
 import { hollowGateMarkVisited, validateHollowGateFloorManifest } from './_floor-manifest.js';
 import { hollowGateCombatBindingKey, type HollowGateCombatBinding } from './_combat-session.js';
 import { hollowGateEncounterRecovery } from './_encounter-recovery.js';
+import { placeDeepSites } from '../../shared/deep-shrine.js';
+import { placeSluices } from '../../shared/drowned-prison.js';
 import { createHollowGateWanderers } from '../../shared/hollow-gate-wanderers.js';
+import { nextPursuitBeat, pursuitForFloor } from '../../shared/hollow-pursuit.js';
 import { hollowGateWanderersForRun } from './_wanderers.js';
 import { hollowGateSeededFloor } from './_seeded-floor.js';
 import { hollowGateAffixFloorExtras } from '../../shared/hollow-gate-depth.js';
@@ -83,7 +86,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             if (body.floorFeaturesVersion === 1 && !run.floorFeatures?.[String(floor)]) {
                 const protectedTiles = [run.position ? run.position.y * validation.manifest.width + run.position.x : -1,
-                    ...(run.wanderers?.[String(floor)]?.map(n => n.tile) ?? [])];
+                    ...(run.wanderers?.[String(floor)]?.map(n => n.tile) ?? []), ...(run.wanderers?.[String(floor)]?.[0]?.sluices?.wheels ?? []),
+                    ...(run.wanderers?.[String(floor)]?.[0]?.device?.sites ?? [])];
                 run.floorFeatures = { ...run.floorFeatures, [String(floor)]: deriveHollowGateFloorFeatures(validation.manifest, tiles, protectedTiles) };
                 if (existing) await kv.set(runKey, run);
             }
@@ -91,7 +95,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // gaining invisible hunters during a rolling release.
             if (body.wanderersVersion === 1 && !run.wanderers?.[String(floor)]) {
                 const save = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
-                run.wanderers = { ...run.wanderers, [String(floor)]: createHollowGateWanderers(hollowGatePhysicalBoard(run, validation.manifest), run.seed, save?.character?.village) };
+                const pursuit = existing ? undefined : pursuitForFloor(floor, run.variantId);
+                const board = hollowGatePhysicalBoard(run, validation.manifest);
+                const roster = createHollowGateWanderers(board, run.seed, save?.character?.village);
+                const deep = !run.variantId && body.deepShrineVersion === 1
+                    && (pursuit === 'vault' || pursuit === 'sound' || pursuit === 'abyss') ? pursuit : undefined;
+                if ((pursuit === 'tide' || deep) && roster[0]) {
+                    const reserved = new Set(roster.map(n => n.tile));
+                    if (deep && seeded) {
+                        roster[0].device = { region: deep, sites: placeDeepSites(board, reserved, seeded.tiles), used: [], remaining: 0 };
+                    } else if (pursuit === 'tide') {
+                        seeded?.tiles.forEach((t, i) => { if (t.secret) reserved.add(i); });
+                        roster[0].sluices = placeSluices(board, reserved);
+                    }
+                }
+                run.wanderers = { ...run.wanderers, [String(floor)]: pursuit
+                    ? roster.map(n => ({ ...n, pursuit, beat: nextPursuitBeat(pursuit, run.stepVersion ?? 0) })) : roster };
                 if (existing) await kv.set(runKey, run);
             }
             if (existing) {

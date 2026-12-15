@@ -633,9 +633,9 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         </div>
                     </div>
 
-                    {/* Relics — permanent run-long boons, bought with Valor (rolled shelf + owned strip) */}
+                    {/* Relics — run-long blessings, bought with Valor (rolled shelf + owned strip) */}
                     <div>
-                        <h4 style={{ margin: "0 0 6px", color: "var(--sj-text-secondary)" }}>Relics <span className="hint" style={nativePresentationStyle4}>· permanent run-long boons · a fresh selection from {GAUNTLET_RELICS.length} relics rotates in each round (reroll for more)</span></h4>
+                        <h4 style={{ margin: "0 0 6px", color: "var(--sj-text-secondary)" }}>Relics <span className="hint" style={nativePresentationStyle4}>· lasting blessings for this run · each round offers a fresh choice from {GAUNTLET_RELICS.length} relics (reroll for more)</span></h4>
                         {run.relics.length > 0 && (
                             <div style={nativePresentationStyle1}>
                                 {run.relics.map((id) => { const d = relicDef(id); const art = relicArt(id); return (
