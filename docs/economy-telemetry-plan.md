@@ -2,7 +2,7 @@
 
 Status: **implemented** in `api/_economy.ts` (`recordEconomyTxn`) and read by
 `api/admin/economy.ts`. This file is the original design and is kept as
-history. For current keys, retention and alarm rules see `docs/ECONOMY.md`;
+history. For current keys, retention and alarm rules see `docs/design/ECONOMY.md`;
 for which routes still do not record their deltas see
 `PENDING_CURRENCY_WRITERS` in `api/_economy-writer-census.test.ts`, which
 overrides the hook table below. As built, `econ:txns` keeps the last 1,000
@@ -179,5 +179,5 @@ of guessing.
   **Hollow Gate settle endpoint** (`docs/hollow-gate-augments.md`, a new
   instrumented faucet).
 - Extends the reliability/observability layer
-  (`docs/reliability-observability-plan-2026-06-12.md`) and reuses `_audit.ts` +
+  (`docs/plans/reliability-observability-plan-2026-06-12.md`) and reuses `_audit.ts` +
   the Diagnostics panel.

@@ -21,7 +21,7 @@ work is confined to the ~30 sites that *write* XP.
   points; eligible player PvP wins grant 6. Since 2026-11-02 UTC, PvE wins share
   the 120-point daily budget with hunt and field claims (`DAILY_STAT_POINT_CAP`),
   and PvP wins have their own 50-point budget (`DAILY_PVP_STAT_CAP`), both in
-  `shared/combat-growth-rules.ts`; see `docs/ECONOMY.md`. Growth follows the invested-stat/pool split and rank caps in
+  `shared/combat-growth-rules.ts`; see `docs/design/ECONOMY.md`. Growth follows the invested-stat/pool split and rank caps in
   `api/_stat-growth.ts`; the reservation is replay-safe.
 - **Progressive curve:** thresholds rise smoothly from 193 points at Level 2 to
   29,000 at Level 100. Level 30 is 6,100; Level 80 is 19,500, so Levels 80–100

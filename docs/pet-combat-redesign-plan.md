@@ -5,8 +5,8 @@
 > the 3D models (like Oni Hound). If we need to change the combat system to make
 > the fights more thrilling, let's do it."* So this plan is allowed to **replace
 > the combat engine itself**, not just its presentation. It is the companion to
-> the renderer plan in `docs/autobattler-visual-plan.md` (the look) and
-> `docs/anime-fight-plan.md` (the juice) — this one is the **simulation**.
+> the renderer plan in `docs/plans/autobattler-visual-plan.md` (the look) and
+> `docs/plans/anime-fight-plan.md` (the juice) — this one is the **simulation**.
 
 > [!IMPORTANT]
 > Current-runtime correction (2026-08-15): the public Pet Ranked queue described
@@ -361,7 +361,7 @@ owner has twice said isn't landing. My recommendation is the redesign, staged.
 ## Sources & companions
 
 Combat-feel + autobattler craft and the 2.5D/juice references are catalogued in
-`docs/autobattler-visual-plan.md` and `docs/anime-fight-plan.md`. Determinism
+`docs/plans/autobattler-visual-plan.md` and `docs/plans/anime-fight-plan.md`. Determinism
 model + integration facts: this plan's §0–§1 are grounded in
 `shinobij.client/src/lib/pet-battle-sim.ts`, `shinobij.client/src/types/pet.ts`,
 `api/pet/ranked-start.ts`, and `api/pet/battle-result.ts`.

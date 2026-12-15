@@ -1,6 +1,6 @@
 # Standard-PvE enemy AI
 
-**Status:** current, 2026-10-16. Replaces `docs/pve-ai-smarter-plan.md`, whose
+**Status:** current, 2026-10-16. Replaces `docs/plans/pve-ai-smarter-plan.md`, whose
 premise (a browser-owned `Arena.tsx` reducer) no longer exists.
 
 Standard PvE runs entirely on the server, on the Solo-PvE runtime

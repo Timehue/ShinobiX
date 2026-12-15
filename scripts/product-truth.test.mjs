@@ -41,8 +41,8 @@ test('current progression truth names only Genin and Chunin as holds', () => {
 
 test('rollout-era wording survives only with a prominent historical marker', () => {
     const historical = [
-        'PUBLIC_BETA_LAUNCH_RECOMMENDATION.md',
-        'FEATURE_FLAG_RELEASE_MATRIX.md',
+        'docs/PUBLIC_BETA_LAUNCH_RECOMMENDATION.md',
+        'docs/FEATURE_FLAG_RELEASE_MATRIX.md',
         'docs/BETA_LIVE_OPERATIONS.md',
         'docs/RELEASE_NOTES_v0.1.0-beta.md',
     ];

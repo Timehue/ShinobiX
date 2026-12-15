@@ -10,8 +10,8 @@ on:
     paths:
       - '.github/workflows/clan-boss-operation.yml'
       - '.env.example'
-      - 'FEATURE_FLAG_RELEASE_MATRIX.md'
-      - 'RELEASE_CHECKLIST.md'
+      - 'docs/FEATURE_FLAG_RELEASE_MATRIX.md'
+      - 'docs/RELEASE_CHECKLIST.md'
       - 'package.json'
       - 'package-lock.json'
       - 'server.ts'
@@ -46,8 +46,8 @@ on:
     paths:
       - '.github/workflows/clan-boss-operation.yml'
       - '.env.example'
-      - 'FEATURE_FLAG_RELEASE_MATRIX.md'
-      - 'RELEASE_CHECKLIST.md'
+      - 'docs/FEATURE_FLAG_RELEASE_MATRIX.md'
+      - 'docs/RELEASE_CHECKLIST.md'
       - 'package.json'
       - 'package-lock.json'
       - 'server.ts'

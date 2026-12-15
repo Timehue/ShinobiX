@@ -10,8 +10,8 @@ Tyler authorized completing the plan, making needed artwork, tying its systems t
 
 Canonical ownership:
 
-- [Overall plan](../clans-and-clan-wars-plan.md): wider clan meaning, Hall, projects, investments, identity and Exchange.
-- [War design](../clan-war-overhaul-design.md): lifecycle, eligibility, queues, scoring, shrine, defenses and rewards.
+- [Overall plan](../plans/clans-and-clan-wars-plan.md): wider clan meaning, Hall, projects, investments, identity and Exchange.
+- [War design](../design/clan-war-overhaul-design.md): lifecycle, eligibility, queues, scoring, shrine, defenses and rewards.
 - `shared/clan-war-campaign.ts`: campaign parameters, frozen eligibility, budgets, matching and safe projections.
 - `api/clan/war/_campaign-*`, the registered queue route and existing PvP/MPvP/pet/Chronicle hosts: server admission, trusted outcomes, recovery and settlement.
 - `shared/clan-program.ts` and registered `api/clan/program.ts`: verified Hall goals, material project and assignments.

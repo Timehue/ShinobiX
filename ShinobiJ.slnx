@@ -1,6 +1,0 @@
-<Solution>
-  <Project Path="shinobij.client/shinobij.client.esproj">
-    <Build />
-    <Deploy />
-  </Project>
-</Solution>

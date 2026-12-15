@@ -4,11 +4,11 @@ The owner asked for a full view of the economy, and for everything given out to 
 rebalanced, prices included. This is the record of what was measured, what changed and
 why, and which levers exist to tune it after launch.
 
-> **Later changes.** This is a dated record. Live values are in `docs/ECONOMY.md` and
+> **Later changes.** This is a dated record. Live values are in `docs/design/ECONOMY.md` and
 > the code. Since this pass, the shared 60-point daily stat budget was split on
 > 2026-11-02 UTC into a 120-point budget for hunt and field claims and PvE wins
 > (`DAILY_STAT_POINT_CAP`, code default 120) and a separate 50-point PvP budget
-> (`docs/stat-budget-cutover-20261102.md`). It ships with the planned server
+> (`docs/operations/stat-budget-cutover-20261102.md`). It ships with the planned server
 reset. Code comments that say "2026-10 rebalance" point here.
 
 ## 1. How it was measured
@@ -213,7 +213,7 @@ Two pet values in this pass were replaced by newer owner-merged designs on `main
   upkeep. Feeding and opportunity costs are excluded. The old 26,000 figure was
   not a valid maximum. Pet XP and material odds are not scaled. The older x0.4
   `TAMER_RYO_MULT` applies only to expeditions launched before version 2.
-- Pet food. Pet growth v2 (`docs/pet-growth-food-redesign.md`) makes Elemental and
+- Pet food. Pet growth v2 (`docs/design/pet-growth-food-redesign.md`) makes Elemental and
   Ancient Treats Crafter-only, prices Treats at 1,600 ryo on the shelf (authored 400,
   scaled x4 like every consumable in `shared/shop-pricing.ts`) and Golden Apples at 40 Fate
   Shards, and caps food XP at 2,000 per pet per day. The rebalance's 200 / 400 shop
