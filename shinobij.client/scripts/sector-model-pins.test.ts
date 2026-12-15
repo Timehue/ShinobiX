@@ -37,7 +37,7 @@ test('a newly pinned bundled or public portrait resolves through the compiled re
     const fetch = globalThis.fetch;
     t.after(() => {globalThis.fetch=fetch;});
     globalThis.fetch = async url => {
-        assert.equal(new URL(String(url)).pathname.endsWith(metadata.fileName), true);
+        assert.equal(new URL(String(url), "file:///").pathname.endsWith(metadata.fileName), true);
         return new Response(metadata.source);
     };
     const module = path.join(root,'compiled.mjs');
