@@ -4,6 +4,9 @@ import { drainBackgroundWork } from './_background-work.js';
 import { assertKvLockContext, currentKvLockContext, poisonKvLockContext, withKvLeaseContext } from './_kv-lock-context.js';
 import {
     recordEconomyTxn,
+    recordEconomySaveDeltas,
+    econSaveDeltas,
+    isTransferEconSource,
     readEconomySnapshot,
     applyTxnToAgg,
     duplicateTxnIds,
@@ -31,6 +34,7 @@ import {
     ECON_EXPLOIT_RYO_PER_DAY,
     ECON_EXPLOIT_FS_PER_DAY,
     isPurchaseEconSource,
+    isAdminEconSource,
     EXCHANGE_SAMPLE_DAILY_CAP,
     EXCHANGE_SAMPLE_PAIR_DAILY_CAP,
     EXCHANGE_SAMPLE_TTL_SECONDS,
@@ -310,6 +314,29 @@ test('a bought shard pack is not play-earned, so it never trips the shard alarm'
     assert.equal(summary.window.fateShardsEarned?.max, ECON_EXPLOIT_FS_PER_DAY + 1, 'bought shards are not counted as earned');
 });
 
+test('an admin balance correction is not player earnings, so it never trips the alarm', () => {
+    const moved = (c: number, d = 0) => ({ c, d, n: 1 });
+    for (const source of ['admin.save-edit', 'admin.snapshot-restore', 'admin.reconcile.stake-refund', 'admin.title-revoke.refund']) {
+        assert.equal(isAdminEconSource(source), true, source);
+    }
+    assert.equal(isAdminEconSource('administer.thing'), false);
+    assert.equal(isAdminEconSource('mission.claim'), false);
+    const summary = summarizePlayerEconomy({ [TODAY]: {
+        restored: {
+            ryo: { 'admin.snapshot-restore': moved(ECON_EXPLOIT_RYO_PER_DAY * 4), 'mission.claim': moved(100) },
+            fateShards: { 'admin.save-edit': moved(500, 20) },
+        },
+        farmer: { fateShards: { 'admin.save-edit': moved(10), 'mission.claim': moved(ECON_EXPLOIT_FS_PER_DAY + 1) } },
+    } });
+    const today = summary.days[0];
+    assert.deepEqual(today.exploitAlarms, [
+        { player: 'farmer', ryo: 0, fateShards: ECON_EXPLOIT_FS_PER_DAY + 1 },
+    ], 'a restored balance is not flagged; play-earned shards over the line still are');
+    assert.equal(today.sourcePlayers['admin.save-edit'], 2, 'admin corrections still show in the per-source readout');
+    assert.equal(summary.window.fateShardsEarned?.max, ECON_EXPLOIT_FS_PER_DAY + 1, 'admin-granted shards are not counted as earned');
+    assert.equal(summary.window.sinkPlayers['admin.save-edit'], undefined, 'an admin removal is not a player sink');
+});
+
 // ─── Exchange thermometer (BTEI-07) ───────────────────────────────────────────
 
 function sale(over: Partial<Parameters<typeof exchangeResourceSample>[0]> = {}) {
@@ -445,4 +472,48 @@ test('readExchangeResourceReport reads the recorded samples back by day', async 
     assert.equal(report.today, TODAY);
     assert.equal(report.series[13].daily.fateShards.median, 150_000);
     assert.equal(report.series[13].daily.fateShards.distinctPairs, 5);
+});
+
+test('econSaveDeltas returns what moved per economy currency, and nothing for a missing side', () => {
+    assert.deepEqual(
+        econSaveDeltas({ ryo: 100, fateShards: 5, honorSeals: 3, level: 4 }, { ryo: 250, fateShards: 5, honorSeals: 0, level: 9, auraDust: 7 }),
+        { ryo: 150, honorSeals: -3, auraDust: 7 },
+    );
+    assert.deepEqual(econSaveDeltas(null, { ryo: 10 }), {});
+    assert.deepEqual(econSaveDeltas({ ryo: 10 }, undefined), {});
+    assert.deepEqual(econSaveDeltas({}, { ryo: 500 }), { ryo: 500 }, 'a first save counts its starting purse');
+    assert.deepEqual(econSaveDeltas({ ryo: 'oops' }, { ryo: 40 }), { ryo: 40 }, 'a non-number reads as zero');
+});
+
+test('recordEconomySaveDeltas records one txn per moved currency, keyed by the commit', async () => {
+    const store = memKv();
+    await recordEconomySaveDeltas({
+        txnBase: 'aura.feed:rill:v7',
+        player: 'rill',
+        source: 'aura.feed',
+        before: { ryo: 1000, auraStones: 4, fateShards: 2 },
+        after: { ryo: 900, auraStones: 6, fateShards: 2 },
+    }, { kv: store });
+    const list = store._m.get(ECON_TXN_LIST_KEY) as EconTxn[];
+    assert.deepEqual(
+        list.map((t) => [t.txnId, t.currency, t.delta, t.balanceAfter]).sort(),
+        [['aura.feed:rill:v7:auraStones', 'auraStones', 2, 6], ['aura.feed:rill:v7:ryo', 'ryo', -100, 900]],
+    );
+    assert.deepEqual(store._m.get(econAggKey('ryo')), { created: 0, destroyed: 100 });
+});
+
+test('recordEconomySaveDeltas writes nothing when no currency moved', async () => {
+    const store = memKv();
+    await recordEconomySaveDeltas({ txnBase: 'x', player: 'p', source: 'save.autosave', before: { ryo: 5 }, after: { ryo: 5 } }, { kv: store });
+    assert.equal(store._m.get(ECON_TXN_LIST_KEY), undefined);
+});
+
+test('bank and clan seal pool moves are transfers, kept out of created/destroyed', async () => {
+    for (const source of ['bank.transfer', 'clan.seal-pool.donate', 'clan.seal-pool.distribute']) {
+        assert.ok(isTransferEconSource(source), source);
+    }
+    const store = memKv();
+    await recordEconomyTxn({ txnId: 't1', player: 'rill', currency: 'ryo', delta: -500, source: 'bank.transfer' }, { kv: store });
+    const agg = store._m.get(econAggKey('ryo')) as { created: number; destroyed: number } | undefined;
+    assert.ok(!agg || (agg.created === 0 && agg.destroyed === 0));
 });

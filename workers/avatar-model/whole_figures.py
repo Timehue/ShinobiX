@@ -141,7 +141,7 @@ def hands_line(facing, kind):
     return "Count the hands in every frame: " + hand_rule(facing, kind)
 
 
-def prompt(facing, kind, styled, note=None):
+def prompt(facing, kind, styled, note=None, *, neutral_light=True):
     """The painter's instructions for one sheet. image 1 is the guide, image 2 the portrait, image 3 the look."""
     view, face = VIEWS[facing]
     view = view.format(moving="walking" if kind == "walk" else "moving")
@@ -197,6 +197,9 @@ def prompt(facing, kind, styled, note=None):
         f"Keep the {count} figures apart on a fully transparent background, with no floor, shadow, text, frame, speed lines "
         "or extra figure.",
     ]
+    if neutral_light:
+        lines.append("Keep daylight neutral and white-balanced in every pose. Use clean dark edges. No yellow color cast, "
+                     "gold rim light, bright fringe or halo. Keep actual yellow and gold details on the outfit.")
     if note:
         lines.append("An earlier painting of this sheet was refused because " + note + " Do not repeat that.")
     return "\n".join(lines)
@@ -659,7 +662,7 @@ def ask_moderation(painting_png, api_key):
 
 # --- One model -------------------------------------------------------------------------------------------------------
 
-def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=print, threads=8):
+def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=print, threads=8, *, neutral_light=True):
     """Paint every facing it can and write the pool. Never raises for a refused or failed sheet: the facing keeps the
     rig's frames. check(painting, facing, kind) answers like check_verdict; moderate(painting) is True when the
     painting may be used. Only a moderated sheet is pooled or sets the look of another. Returns a summary."""
@@ -688,7 +691,8 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=pri
             images = [guide_png, portrait_png] + ([style] if style else [])
             name = f"{facing}-{kind}"
             try:
-                painting = paint(name, attempt, edit_body(prompt(facing, kind, style is not None, note), images))
+                text = prompt(facing, kind, style is not None, note, neutral_light=neutral_light)
+                painting = paint(name, attempt, edit_body(text, images))
             except PaintingRefused as error:
                 log(f"whole-figure {name} attempt {attempt} painting refused: {error}")
                 report[facing][kind] = "painting-refused"
@@ -781,6 +785,15 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=pri
     return report
 
 
+def neutral_light_for(edits):
+    """Pin the lighting before the first submission. Existing operations hash the old prompt."""
+    revision = edits / "neutral-light"
+    if not revision.is_file() and not any(edits.glob("*/submitting")):
+        edits.mkdir(parents=True, exist_ok=True)
+        revision.touch(exist_ok=True)
+    return revision.is_file()
+
+
 def run(guides, portrait, work, pool, job, api_key, log=print, max_edits=MAX_EDITS):
     """The worker entry: real painter, check and moderation, at most max_edits paintings (the share of the job's
     durable allowance this render reserved, modal_sprite_worker.reserve_whole_figure_edits). Returns the summary."""
@@ -801,5 +814,5 @@ def run(guides, portrait, work, pool, job, api_key, log=print, max_edits=MAX_EDI
     paint = painter(edits, job, reserve, lambda body, operation: submit_edit(body, api_key, operation))
     report = paint_pool(guides, portrait, work, pool, paint,
                         lambda painting, facing, kind: ask_check(painting, facing, kind, api_key, portrait_png=portrait),
-                        lambda painting: ask_moderation(painting, api_key), log)
+                        lambda painting: ask_moderation(painting, api_key), log, neutral_light=neutral_light_for(edits))
     return dict(facings=report, edits=billing(edits))

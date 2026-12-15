@@ -124,7 +124,22 @@ export const hollowGateIntroPages: Array<{ title: string; imageKey: string; line
 
 /** Run-specific first-entry copy. Rift variants are free, short assignments and
  * never inherit the keyed five-floor shrine or Alpha biography. */
-export function hollowGateIntroPagesFor(variant?: HollowGateVariant): typeof hollowGateIntroPages {
+export function hollowGateIntroPagesFor(variant?: HollowGateVariant, prison = false): typeof hollowGateIntroPages {
+    if (prison && !variant) return [
+        { ...hollowGateIntroPages[0]!, title: 'The Drowned Prison', lines: [
+            'Your key turns. River water pours through the broken torii and a small wooden ferry bumps against the steps.',
+            'There are thirty places to sit. The ledger on the bow lists thirty-one prisoners.',
+        ] },
+        { ...hollowGateIntroPages[1]!, title: 'The Sluice Wheels', lines: [
+            'Escaped spirits haunt the cells. Patrols chase faster at high water.',
+            'Step on a brass wheel to drive nearby patrols back. Each gate opens once for the whole party. Contact can still start a fight.',
+            'Find a marked exit to leave. Use Emergency Forfeit if the Gate stops answering.',
+        ] },
+        { ...hollowGateIntroPages[2]!, title: 'The Last Crossing', lines: [
+            'Follow the stairs through five floors. The Ferryman guards the passage to the deeper shrine. Fight him yourself or send a ready companion.',
+            ...hollowGateIntroPages[2]!.lines.slice(1, 3),
+        ] },
+    ];
     if (!variant?.id.startsWith("rift-")) return hollowGateIntroPages;
     const depth = Math.max(1, Math.floor(variant.maxFloor ?? 1));
     const boss = variant.bossName || "the rift's controlling form";

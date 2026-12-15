@@ -22,8 +22,8 @@ export const goatstoneTerraces: DistrictPainting = {
     borders: [
         {neighbor: 39, neighborOffset: [32, -16],
             slices: [
-                {source: land + 'from-39.avif?v=777e9222', rect: [5, -17, 9, 29], gutter: 4},
-                {source: land + 'toward-39.avif?v=6d25847d', rect: [14, -17, 25, 29], gutter: 4},
+                {source: land + 'from-39.avif?v=90b6f1cb', rect: [5, -17, 9, 29], gutter: 4},
+                {source: land + 'toward-39.avif?v=f67accde', rect: [14, -17, 25, 29], gutter: 4},
                 {source: land + 'spring-gully.webp?v=55ef6950', rect: [10, -1, 8, 13]},
             ],
         },

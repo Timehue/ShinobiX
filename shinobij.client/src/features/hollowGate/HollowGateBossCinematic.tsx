@@ -6,6 +6,7 @@ type HollowGateBossCinematicProps = {
     title: string;
     eyebrow: string;
     body: string;
+    runSummary?: string;
     image: string;
     actionLabel: string;
     onContinue: () => void;
@@ -21,6 +22,7 @@ export function HollowGateBossCinematic({
     title,
     eyebrow,
     body,
+    runSummary,
     image,
     actionLabel,
     onContinue,
@@ -47,6 +49,15 @@ export function HollowGateBossCinematic({
                     <p className="hg-boss-cinematic__eyebrow">{eyebrow}</p>
                     <h2 id={`hg-boss-${mode}-title`}>{title}</h2>
                     <p id={`hg-boss-${mode}-body`}>{body}</p>
+                    {runSummary && <details className="hg-run-summary">
+                        <summary>Run summary</summary>
+                        <dl>{runSummary.split('\n').map(line => {
+                            const split = line.indexOf(': ');
+                            return split < 0 ? null : <div key={line}>
+                                <dt>{line.slice(0, split)}</dt><dd>{line.slice(split + 2)}</dd>
+                            </div>;
+                        })}</dl>
+                    </details>}
                     <div className="hg-boss-cinematic__actions">
                         <button autoFocus disabled={exitPending} className="hg-boss-cinematic__primary" onClick={continueWithSting}>
                             {actionLabel}

@@ -1,0 +1,61 @@
+.kiln-banner { position:relative; overflow:hidden; border-bottom:1px solid #9f653a; }
+.kiln-banner img { display:block; width:100%; aspect-ratio:3; object-fit:cover; object-position:50% 38%; }
+.kiln-panel header { color:#ffda99; letter-spacing:.1em; font:bold 12px/1.5 'Source Sans 3',sans-serif; text-transform:uppercase; padding:12px 16px; }
+.kiln-banner header { position:absolute; inset:auto 0 0; background:linear-gradient(transparent,#170b06ea); padding-top:28px; text-shadow:0 1px 4px #000; }
+.kiln-panel h3,.kiln-record strong { display:block; color:#fff0d4; letter-spacing:0; font:400 clamp(23px,4vw,32px)/1.2 Marcellus,serif; margin:0; text-transform:none; }
+.kiln-body { padding:0 clamp(8px,2vw,18px) 14px; }
+.kiln-panel p { margin:12px 0; color:#e0d3c0; font:inherit; }
+.kiln-panel p[role=status],.kiln-panel strong { color:#ffd092; }
+.kiln-track {
+    display:grid; grid-template-columns: .72fr repeat(4,1fr) .92fr; gap:2px; margin:auto;
+    max-width:450px; align-items:center; background:radial-gradient(ellipse,#4e2f1a,#150f0b 72%);
+}
+.kiln-panel .kiln-stone {
+    display:block; width:100%; height:auto; aspect-ratio:1; padding:0; border:0; border-radius:3px;
+    background:radial-gradient(circle at 50% 40%,#493b30,#211d19); box-shadow:inset 0 0 0 1px #725238;
+    touch-action:manipulation; cursor:pointer; opacity:1; filter:none;
+}
+.kiln-stone svg { width:100%; height:100%; display:block; }
+.kiln-stone path:first-child { stroke:#967651; }
+.kiln-stone path:nth-child(2) { stroke:#130f0a; }
+.kiln-stone path:nth-child(3) { stroke:#948778; }
+.kiln-stone circle { fill:#948778; }
+.kiln-stone[data-hot=true] path:first-child { stroke:#ce8137; }
+.kiln-stone[data-hot=true] path:nth-child(2) { stroke:#e44812; }
+.kiln-stone[data-hot=true] path:nth-child(3) { stroke:#ffe189; }
+.kiln-stone[data-hot=true] circle { fill:#fff5bd; }
+.kiln-inlet,.kiln-flue { font-size:clamp(12px,2.8vw,15px); text-align:center; line-height:1.2; }
+.kiln-inlet { grid-area:2 / 1; color:#ffbc71; }
+.kiln-inlet span { display:block; font-size:20px; }
+.kiln-flue { grid-column:6; position:relative; align-self:stretch; }
+.kiln-flue svg { position:absolute; inset:0; width:100%; height:100%; }
+.kiln-flue b { position:absolute; inset:auto 0 0; color:#e2ceaf; }
+.kiln-flue[data-lit=true] { background:radial-gradient(ellipse closest-side,#ff651550,transparent); }
+.kiln-flue[data-lit=true] b { color:#ffd48f; }
+.kiln-flue[data-lit=true][data-wanted=false] b { color:#ff9788; }
+.kiln-beats { display:flex; gap:5px; transform:skew(-22deg); margin:14px 2px 0; }
+.kiln-beats i { flex:1; height:5px; background:linear-gradient(90deg,#d96528,#ffd381); box-shadow:0 0 8px #e664283d; }
+.kiln-beats i[data-spent=true] { background:#524439; box-shadow:none; }
+.kiln-panel button:focus-visible { outline:3px solid #fff5d2; outline-offset:1px; z-index:1; }
+.kiln-record { margin:0 auto 12px; max-width:560px; background:#231913; }
+.kiln-record img { width:100%; display:block; }
+.kiln-record figcaption { color:#e0d3c0; padding:12px 16px; }
+.kiln-record strong { margin:0 0 6px; }
+.dungeon-map .hg-board .kiln-marker {
+    position:relative; z-index:3; display:block; align-self:end; justify-self:center;
+    width:128%; height:148%; min-width:0; min-height:0; border:0; padding:0; cursor:pointer;
+    background:transparent; box-shadow:none;
+    transform:translateY(-25%); pointer-events:auto;
+}
+.kiln-marker img { display:block; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 5px 4px #070201); }
+.kiln-marker:focus-visible { outline:2px solid #def6ff; outline-offset:2px; }
+@media (hover: hover) {
+    .kiln-marker:enabled:hover { filter:brightness(1.12); }
+    .kiln-stone:enabled:hover { filter:brightness(1.35); }
+}
+@media (prefers-reduced-motion:no-preference) {
+    .kiln-stone[data-turn] svg { animation:kilnTurn .17s ease-out; }
+    @keyframes kilnTurn { from { transform:rotate(-90deg); } }
+    .kiln-stone[data-hot=true] circle { animation: kilnGlow 1.6s ease-in-out infinite alternate; }
+    @keyframes kilnGlow { to { opacity:.5; } }
+}

@@ -43,7 +43,7 @@ import {
     COAST_ELITE_STAT_PCT,
     COAST_HARDENED_HP_PCT,
     COAST_NEXT_STAGE,
-    COAST_REINFORCEMENT_EXTRA,
+    coastExpeditionRanks,
     COAST_REINFORCEMENT_HP_PCT,
     COAST_REINFORCEMENT_STAT_PCT,
     COAST_SCHOOL_FAVOUR_PCT,
@@ -145,9 +145,7 @@ export function buildCoastExpeditionEncounter(input: {
         jutsu: resolveAiProfileJutsu(profile.jutsuIds, input.admin),
     } as EnemyTemplate;
     const aiId = `coast-exp-${foe.key}`;
-    const count = Math.max(1, Math.min(3, foe.count));
-    // Reinforcements add lighter fighters, up to three in all (COAST_REINFORCEMENT_HP_PCT).
-    const extra = input.infamyIds.includes('reinforcements') ? Math.max(0, Math.min(3, count + COAST_REINFORCEMENT_EXTRA) - count) : 0;
+    const { count, extra } = coastExpeditionRanks(foe.count, input.infamyIds);
     const reinforcementId = `${aiId}-reinforcement`;
     const reinforcement: EnemyTemplate = {
         ...template,

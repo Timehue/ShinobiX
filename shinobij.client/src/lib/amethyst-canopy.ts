@@ -27,7 +27,7 @@ export const amethystCanopy: DistrictPainting = {
         {neighbor: 21, neighborOffset: [16, 16],
             slices: [
                 {source: land + 'from-21.avif?v=e8cf97ec', rect: [6, -1, 13, 16], gutter: 4},
-                {source: land + 'toward-21.avif?v=cca53ec1', rect: [6, 15, 15, 13], gutter: 4},
+                {source: land + 'toward-21.avif?v=21969a5d', rect: [6, 15, 15, 13], gutter: 4},
             ],
         },
     ],

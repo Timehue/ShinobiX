@@ -771,8 +771,6 @@
         linear-gradient(to bottom, #000 78%, transparent 99%);
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
-    filter:
-        drop-shadow(0 0 30px color-mix(in srgb, var(--band, #d9c88a) 46%, transparent));
 }
 /* Kinetic streaks trailing each fighter along the slash axis. */
 .echoes-vs-panel::before {

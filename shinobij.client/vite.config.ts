@@ -29,6 +29,13 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     // The journal, mission lists and walkable map landmarks are opened on demand.
     ['/src/lib/hollow-rifts.ts', ['REPEAT_REPORTS', 'FIRST_CLEAR_REACTIONS']],
     ['/src/data/hollow-gate-flavor.ts', ['hollowGateFlavorPool', 'hollowGateIntroPages']],
+    ['/src/lib/hollow-gate-presentation.ts', ['legacyDepths', 'prisonDepths', 'deepFloors']],
+    ['/src/lib/rift-stories.ts', ['riftStories']],
+    ['/shared/hollow-pursuit.ts', ['pursuitGuides']],
+    ['/shared/catacombs-tactics.ts', ['catacombsTactics']],
+    ['/shared/stronghold-siege.ts', ['ORDERS']],
+    ['/shared/stone-vault.ts', ['plans']],
+    ['/shared/storm-temple.ts', ['patterns']],
     ['/src/lib/vn-presentation.ts', ['ASHEN_CHAPTER', 'ASHEN_INTERLUDE']],
     ['/src/lib/coast-journal-art.ts', ['rewards']],
     ['/shared/coast-broker-catalog.ts', ['POOLS']],
@@ -295,6 +302,10 @@ function runtimePublicAssetsPlugin() {
     const isRuntimePath = (sourcePath: string) => {
         const relative = path.relative(PUBLIC_ROOT, sourcePath).replace(/\\/g, '/');
         return !PUBLIC_LOCAL_ONLY_ASSETS.has(relative)
+            // The projected rooms build closed bays from the board. Retain
+            // the old painted closures for authoring and verify their receipts.
+            && !/^underground\/catacombs-(?:gallery|charnel|deep)-(?:hall|room-[ab]|small)-v1-sealed\.webp$/.test(relative)
+            && !/^underground\/(?:crypt|relic)-[a-z-]+-v1-sealed\.webp$/.test(relative)
             // Painted-sector edit receipts are authoring/test inputs, not runtime data.
             && !/^sector-life\/[^/]+\.json$/.test(relative)
             && !PUBLIC_AUTHORING_PREFIXES.some((prefix) => relative === prefix || relative.startsWith(`${prefix}/`));

@@ -1,6 +1,7 @@
 // Real exploration views with deterministic layout/presence fixtures. Reward
 // authority and war settlement are covered by the backend integration tests.
-import { build } from 'esbuild';
+import { followCamera } from '../src/components/underground/projection.ts';
+import { buildUndergroundQa } from './build-underground-qa.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
@@ -8,25 +9,19 @@ import assert from 'node:assert/strict';
 import { chromium, webkit } from '@playwright/test';
 import { STRONGHOLD_ROOMS, STRONGHOLD_DIMS } from '../../shared/sector-stronghold.ts';
 import { hollowRifts } from '../src/data/hollow-rifts.ts';
-const tmp = resolve('.tmp/underground-sector-qa-' + process.pid);
-const output = resolve(process.argv.find(a => a.startsWith('--output='))?.slice(9) ?? '../docs/stronghold/underground-audit');
-await mkdir(tmp, { recursive: true });
+const output = resolve(process.argv.find(a => a.startsWith('--output='))?.slice(9) ?? '../.ci-evidence/underground-sector-' + process.pid);
 await mkdir(output, { recursive: true });
-await build({ entryPoints: ['scripts/fixtures/underground-sector-qa.tsx'], bundle: true, jsx: 'automatic', outfile: tmp + '/preview.js',
-    plugins: [{ name: 'public-assets', setup(build) { build.onResolve({ filter: /^\// }, args => ({ path: args.path, external: true })); } }],
-    loader: { '.css': 'css', '.webp': 'file', '.png': 'file', '.svg': 'file', '.woff2': 'file', '.woff': 'file', '.jpg': 'file' },
-    define: { 'import.meta.env.PROD': 'false', 'import.meta.env.DEV': 'true', 'import.meta.env.MODE': '"test"' }, logLevel: 'error' });
+const bundle = await buildUndergroundQa();
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const server = createServer(async (req, res) => {
     try {
         const path = new URL(req.url, 'http://localhost').pathname;
         if (path === '/') {
             res.setHeader('Content-Type', 'text/html');
-            return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/preview.css"><style>html,body,#root{margin:0;min-height:100%;background:#080d14}body{padding:0}.hollow-gate-shrine{width:100%;box-sizing:border-box}</style></head><body><div id="root"></div><script src="/preview.js"></script></body></html>');
+            return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/preview.css"><style>html,body,#root{margin:0;min-height:100%;background:#080d14}body{padding:0}.hollow-gate-shrine{width:100%;box-sizing:border-box}</style></head><body><div id="root"></div><script type="module" src="/preview.js"></script></body></html>');
         }
         res.setHeader('Content-Type', mime[extname(path)] ?? 'application/octet-stream');
-        const file = path.startsWith('/preview.') ? await readFile(resolve(tmp, '.' + path))
-            : await readFile(resolve('public', '.' + path)).catch(() => readFile(resolve(tmp, '.' + path)));
+        const file = bundle.get(path) ?? await readFile(resolve('public', '.' + path));
         return res.end(file);
     } catch { res.statusCode = 404; res.end(); }
 });
@@ -46,6 +41,56 @@ const engineFilter = process.argv.find(a => a.startsWith('--engine='))?.slice(9)
 const sceneFilter = process.argv.find(a => a.startsWith('--scene='))?.slice(8);
 if (engineFilter && !['chromium', 'webkit'].includes(engineFilter)) throw new Error('Choose chromium or webkit.');
 if (sceneFilter && !['stronghold', 'obsidian', 'cave', 'rift'].includes(sceneFilter)) throw new Error('Unknown underground scene.');
+// Check the actual SVG clip and the hit targets independently of the renderer.
+// The canvas draws the vertical walls. Only known floor belongs in the mask.
+async function checkExploredGround(page) {
+    const { known, painted, misplaced } = await page.locator('.scene-floor').evaluate(terrain => {
+        const board = terrain.parentElement;
+        const frame = terrain.viewBox.baseVal;
+        const group = terrain.querySelector('g[clip-path]');
+        const ground = group.transform.baseVal.getItem(0).matrix;
+        const screen = group.getScreenCTM();
+        const known = [], misplaced = [];
+        for (const cell of board.querySelectorAll('.hg-cell:not(.hg-dark):not(.hg-secret)')) {
+            if (cell.getAttribute('aria-label').startsWith('Wall,')) continue;
+            const x = Number(cell.getAttribute('aria-colindex')) - 1;
+            const y = Number(cell.getAttribute('aria-rowindex')) - 1;
+            const point = new DOMPoint(x, y).matrixTransform(ground);
+            if (point.x < frame.x - 2 || point.y < frame.y - 2 ||
+                point.x > frame.x + frame.width + 2 || point.y > frame.y + frame.height + 2) continue;
+            known.push(x + ',' + y);
+            const p = new DOMPoint(x + .5, y + .5).matrixTransform(screen);
+            const r = cell.getBoundingClientRect();
+            if (Math.hypot(r.x + r.width / 2 - p.x, r.y + r.height / 2 - p.y) > 1) misplaced.push([x, y]);
+        }
+        const clip = terrain.querySelector('clipPath path').getAttribute('d');
+        const painted = Array.from(clip.matchAll(/M(\d+) (\d+)h1v1h-1Z/g), m => m[1] + ',' + m[2]);
+        return { known: known.sort(), painted: painted.sort(), misplaced };
+    });
+    assert(known.length > 0);
+    assert.deepEqual(painted, known, 'the floor mask matches the explored ground');
+    assert.deepEqual(misplaced, [], 'projected cells match their painted centres');
+}
+
+async function checkRiftTitle(page, rift, depth) {
+    const heading = page.locator('.hg-cave-header');
+    assert.equal((await heading.locator('.hg-rift-depth').textContent()).trim(),
+        'Depth ' + String(depth).padStart(2, '0') + ' / ' + String(rift.floors).padStart(2, '0'));
+    assert(await heading.locator('.act-label').evaluate(el => {
+        const color = getComputedStyle(el).getPropertyValue('--hg-floor-accent').trim();
+        const ref = document.createElement('span');
+        ref.style.color = color;
+        el.appendChild(ref);
+        const themed = color && getComputedStyle(el).color === getComputedStyle(ref).color;
+        ref.remove();
+        return themed;
+    }), 'rift title follows its theme palette');
+}
+
+async function readyTerrain(page) {
+    await page.locator('.scene-surface[data-material=slate]:is([data-theme=prison],[data-fittings=ready])').waitFor();
+}
+
 const performanceSamples = [];
 function sampleMovementFrames(page) {
     return page.evaluate(() => new Promise(resolve => {
@@ -77,20 +122,20 @@ try {
                     const page = await browser.newPage({ viewport, reducedMotion: 'reduce', hasTouch: true }); watch(page);
                     const query = `?rift=${rift.id}&floor=${rift.floors}&legacyAtlas&keys=12000&shards=123456789&ryo=900000&risk&threat=95`;
                     await page.goto(url + query);
-                    await page.locator('.underground-terrain').waitFor();
+                    await readyTerrain(page);
                     await page.waitForLoadState('networkidle');
                     await page.screenshot({ path: `${output}/${engineName}-${rift.id}-final-risk.png` });
                     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${rift.id} risk/threat HUD overflows`);
                     assert.equal(await page.locator('.underground-depths li').count(), rift.floors);
-                    assert.equal((await page.locator('.hg-floor-identity strong').last().textContent())?.trim(), rift.bossName, 'guardian intel uses the actual final boss');
+                    assert.equal((await page.locator('.hg-floor-identity__hound small').textContent())?.trim(), rift.bossName, 'guardian intel uses the actual final boss');
                     for (const button of await page.getByRole('button', { name: /^Move / }).all()) {
                         const box = await button.boundingBox();
                         assert(box && box.x >= 0 && box.x + box.width <= viewport.width + 1 && box.y >= 0 && box.y + box.height <= viewport.height + 1, 'final-depth HUD keeps controls on screen');
                     }
                     await page.goto(url + query + '&completed');
-                    await page.locator('.underground-terrain').waitFor();
+                    await readyTerrain(page);
                     assert.match(await page.locator('.hg-cave-header h2').innerText(), /The Rift Falls Silent/);
-                    assert.equal(await page.locator('.hg-rift-badge').innerText(), 'RIFT');
+                    await checkRiftTitle(page, rift, rift.floors);
                     checks.push({ engine: engineName, rift: rift.id, floor: rift.floors, viewport, riskHud: true, completion: true });
                     await page.close();
                 }
@@ -102,21 +147,19 @@ try {
                     await page.route('**/api/**', route => route.fulfill({ json: { ok: true } }));
                     await page.goto(`${url}?rift=${rift.id}&legacyAtlas`);
                     await page.bringToFront();
-                    await page.locator('.underground-terrain').waitFor();
+                    await readyTerrain(page);
                     await page.waitForLoadState('networkidle');
                     assert.equal(await page.locator('.underground-world--rift').getAttribute('data-hg-rift'), rift.id);
-                    assert.equal(await page.locator('.hg-rift-badge').innerText(), 'RIFT');
+                    await checkRiftTitle(page, rift, 1);
                     assert(await page.locator('.rift-breach.is-awake').count() > 0, 'the arrival chamber visibly contains the power source');
                     assert(await page.locator('.cavern-chamber-floor').count() > 0, 'rift chambers use their painted rift rooms');
                     assert.equal(await page.locator('.rift-energy-ribbon').first().evaluate(el => getComputedStyle(el).animationName), 'none', 'reduced motion preserves static mystical scenery');
-                    assert.equal(await page.locator('.hg-cave-header .act-label').evaluate(el => getComputedStyle(el).color), await page.locator('.hg-rift-badge').evaluate(el => getComputedStyle(el).color), 'rift title follows its theme palette');
                     assert.equal(await page.locator('.hg-cell').evaluateAll(cells => cells.some(cell => cell.style.background)), false, 'legacy atlas must not cover the cavern');
-                    assert.equal(await page.locator('.hg-cell .hg-icon-img').count() > 0, true, 'assigned content icons remain available');
+                    assert.equal(await page.locator('.hg-cell img[src="/underground/cavern-prop-exit-v1.webp"]').count(), 1,
+                        'the exit uses the painted doorway on the floor');
                     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${rift.id} overflows horizontally`);
                     assert.equal(await page.locator('.underground-depths li').count(), rift.floors);
-                    const mask = await page.locator('.underground-terrain clipPath').first().evaluate(el => [...el.children].map(tile => Number(tile.getAttribute('data-tile'))));
-                    const known = await page.locator('.hg-cell').evaluateAll(cells => cells.map(cell => (Number(cell.getAttribute('aria-rowindex')) - 1) * Number(cell.parentElement.getAttribute('aria-colcount')) + Number(cell.getAttribute('aria-colindex')) - 1));
-                    assert(mask.length > 0 && mask.every(i => known.includes(i)), 'rift scenery remains inside explored terrain');
+                    await checkExploredGround(page);
                     const before = await page.locator('body').getAttribute('data-tile');
                     const current = page.locator('.hg-cell[aria-current="location"]');
                     const row = Number(await current.getAttribute('aria-rowindex')), column = Number(await current.getAttribute('aria-colindex'));
@@ -135,7 +178,11 @@ try {
                     const palette = await page.locator('.underground-world').evaluate(el => getComputedStyle(el).getPropertyValue('--hg-floor-accent').trim());
                     await page.getByText('Floor map & expedition journal', { exact: true }).click();
                     await page.locator('.hg-minimap').waitFor({ state: 'visible' });
-                    await page.getByRole('button', { name: 'Emergency Forfeit', exact: true }).click();
+                    const leave = page.locator('.hg-expedition-journal img[src="/ui/icon-96/gate.webp"]').first();
+                    await leave.waitFor();
+                    assert(await leave.evaluate(img => img.complete && img.naturalWidth > 0 && img.parentElement.textContent === 'Leave'),
+                        'the journal keeps the assigned icon for the exit');
+                    await page.getByRole('button', { name: 'Emergency forfeit', exact: true }).click();
                     await page.getByRole('heading', { name: 'Returned to sector' }).waitFor();
                     checks.push({ engine: engineName, rift: rift.id, viewport, palette, movement: true, exit: true, legacyAtlasSuppressed: true });
                     await page.close();
@@ -222,7 +269,8 @@ try {
                     });
                     await page.goto(`${url}?mode=stronghold&raidHost&village=Frostfang%20Village&level=${level}`);
                     await page.locator('.stronghold-hush-station').waitFor();
-                    assert.match(await page.locator('.stronghold-hush-station').innerText(), /Village vault · Protected/);
+                    assert.match(await page.locator('.stronghold-tile:has(.stronghold-hush-station)').getAttribute('aria-description'),
+                        /Village vault · Protected/);
                     await page.getByRole('button', { name: 'Move right', exact: true }).click();
                     const dialog = page.getByRole('dialog', { name: 'Your village’s Anbu' }); await dialog.waitFor();
                     assert.match(await dialog.innerText(), /Your own treasury cannot be raided/);
@@ -251,12 +299,12 @@ try {
                     const query = scene === 'stronghold' ? '?mode=stronghold&war=card' : scene === 'obsidian' ? '?mode=stronghold&sector=99' : scene === 'rift' ? '?floor=3&event' : '?floor=2';
                     await page.goto(url + query);
                     await page.bringToFront();
-                    await page.locator('.underground-terrain').waitFor();
+                    await readyTerrain(page);
                     if (mobile && engineName === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
                     if (mobile) await page.waitForLoadState('networkidle');
                     const world = await page.locator(scene === 'stronghold' || scene === 'obsidian' ? '.stronghold-map' : '.hg-board').boundingBox();
                     assert(world && world.width > 500 && world.height > 300, 'world scale is preserved independently of the raster window');
-                    const terrain = await page.locator('.underground-terrain').boundingBox();
+                    const terrain = await page.locator('.scene-surface').boundingBox();
                     const playfield = await page.locator(scene === 'stronghold' || scene === 'obsidian' ? '.stronghold-viewport' : '.hg-viewport').boundingBox();
                     assert(terrain && playfield && terrain.width >= playfield.width && terrain.height >= playfield.height, 'the raster window covers the complete playfield');
                     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `${scene} overflows horizontally`);
@@ -271,7 +319,7 @@ try {
                         await recordMovementFrames(frames, engineName, scene, viewport);
                         await page.locator('.stronghold-peer').click();
                         await page.getByRole('dialog').waitFor();
-                        if (scene === 'stronghold') assert.match(await page.getByRole('dialog').innerText(), /Card Battle.*active sector war/s);
+                        if (scene === 'stronghold') assert.match(await page.getByRole('dialog').innerText(), /card battle.*active sector war/s);
                         await page.getByRole('button', { name: 'Cancel', exact: true }).click();
                         await page.getByRole('button', { name: 'Dungeon intel', exact: true }).click();
                         await page.getByRole('dialog').waitFor();
@@ -279,7 +327,7 @@ try {
                         assert.equal(visit.steps, 1, 'intel dialog fences movement');
                         await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
                         if (scene === 'stronghold') {
-                            await page.getByRole('button', { name: 'Open Card Battle', exact: true }).click();
+                            await page.getByRole('button', { name: 'Open card battle', exact: true }).click();
                             assert.equal(await page.locator('body').getAttribute('data-table'), 'card');
                             await page.getByRole('button', { name: 'Fight garrison', exact: true }).click();
                             assert.equal(await page.locator('body').getAttribute('data-garrison'), 'card');
@@ -292,16 +340,11 @@ try {
                     } else {
                         await page.locator('.hg-viewport').scrollIntoViewIfNeeded();
                         const before = await page.locator('body').getAttribute('data-tile');
-                        assert(Number(await page.locator('.hg-board').getAttribute('data-tile-size')) > (viewport.width > 900 ? 96 : 48), 'the cave uses world-scale chambers');
-                        const fogMask = await page.evaluate(() => {
-                            const terrain = document.querySelector('.underground-terrain');
-                            const [left, top, width, height] = terrain.getAttribute('data-render-window').split(',').map(Number);
-                            const known = [...document.querySelectorAll('.hg-cell:not(.hg-dark)')].map(cell => ({ x: Number(cell.style.gridColumnStart) - 1, y: Number(cell.style.gridRowStart) - 1 }))
-                                .filter(cell => cell.x >= left && cell.x < left + width && cell.y >= top && cell.y < top + height).map(cell => `${cell.x},${cell.y}`).sort();
-                            const drawn = [...terrain.querySelectorAll('clipPath[id$="-known"] rect')].map(rect => `${rect.getAttribute('x')},${rect.getAttribute('y')}`).sort();
-                            return { known, drawn };
-                        });
-                        assert.deepEqual(fogMask.drawn, fogMask.known, 'the raster window retains exactly the known fog cells and reveals no unknown tile');
+                        const tile = Number(await page.locator('.hg-board').getAttribute('data-tile-size'));
+                        const { width: w, height: h } = playfield;
+                        assert.equal(tile, followCamera({ w, h }, 0, 0, undefined, false).tile);
+                        assert(tile >= 44, 'the normal zoom leaves room for a touch target');
+                        await checkExploredGround(page);
                         const choices = page.locator('.hg-cell.hg-clickable');
                         const count = await choices.count();
                         let chosen = false;
@@ -325,7 +368,7 @@ try {
                         await page.screenshot({ path: `${output}/${engineName}-${scene}-${viewport.width}x${viewport.height}.png` });
                         await page.getByText('Floor map & expedition journal', { exact: true }).click();
                         await page.locator('.hg-minimap').waitFor({ state: 'visible' });
-                        await page.getByRole('button', { name: 'Emergency Forfeit', exact: true }).click();
+                        await page.getByRole('button', { name: 'Emergency forfeit', exact: true }).click();
                     }
                     await page.getByRole('heading', { name: 'Returned to sector' }).waitFor();
                     checks.push({ engine: engineName, scene, viewport, movement: true, exit: true });
@@ -353,7 +396,8 @@ try {
                 const sizes = await actor.evaluate(el => [el.style.width, document.querySelector('.hg-avatar:not(.hg-wanderer)').style.width]);
                 assert.equal(sizes[0], sizes[1], 'NPC and player share the same pin size');
                 assert.equal(await page.locator('.hg-cell[style*="linear-gradient"]').count(), 0, 'content has no colored floor blocks');
-                assert.equal(await actor.locator('img').evaluate(img => img.complete && img.naturalWidth > 0), true);
+                await actor.locator('.expedition-actor[data-ready]').waitFor();
+                assert(await actor.locator('.world-standing-figure').evaluate(img => img.complete && img.naturalWidth > 0));
                 await page.screenshot({ path: `${output}/${engineName}-npc-${npc}-${viewport.width}.png` });
                 if (npc === 'medic' || npc === 'wayfarer') {
                     await actor.click(); await page.getByRole('dialog').waitFor().catch(async error => { await page.screenshot({ path: `${output}/npc-failure.png` }); console.error(await page.locator('body').evaluate(el => ({ ...el.dataset })), errors); throw error; });
@@ -371,7 +415,7 @@ try {
                 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); watch(page);
                 await page.route('**/api/**', route => route.fulfill({ json: { ok: true } }));
                 await page.goto(`${url}?floor=2&npc=medic&confirmForfeit`); await page.getByRole('button', { name: /^Wandering Medic,/ }).click();
-                await page.getByRole('button', { name: 'Emergency Forfeit Run', exact: true }).click();
+                await page.getByRole('button', { name: 'Emergency forfeit run', exact: true }).click();
                 await page.getByRole('alertdialog', { name: 'Emergency Forfeit', exact: true }).waitFor();
                 assert.equal(await page.locator('.hg-event-dialog').evaluate(el => el.open), false, 'encounter yields to the real game confirmation');
                 await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await page.getByRole('dialog').waitFor();
@@ -380,7 +424,7 @@ try {
                 assert.equal(await page.locator('.hg-event-dialog').evaluate(el => el.open), false, 'encounter yields to reauthentication');
                 await page.locator('input[type="password"]').fill('qa-password');
                 await page.getByRole('button', { name: /Continue/ }).click(); await page.locator('.hg-event-dialog[open]').waitFor();
-                await page.getByRole('button', { name: 'Emergency Forfeit Run', exact: true }).click();
+                await page.getByRole('button', { name: 'Emergency forfeit run', exact: true }).click();
                 await page.getByRole('button', { name: 'Forfeit Run', exact: true }).click(); await page.getByRole('heading', { name: 'Returned to sector' }).waitFor();
                 checks.push({ engine: engineName, emergencyForfeit: true, nativeModalYield: true, reauth: true }); await page.close();
             }
@@ -434,21 +478,27 @@ try {
                 const purposes = await props.evaluateAll(nodes => nodes.map(el => el.dataset.purpose));
                 assert.equal(await page.locator('.underground-floor-feature,.underground-doorway').count(), 0, 'no oblique prop or passage stamps over a painted stronghold');
                 assert.equal(await page.locator('.stronghold-tile[style*="background-image"]').count(), 0, 'legacy tile art cannot cover the room painting');
-                const bayAlignment = await page.locator(`.underground-architecture-bay[data-room="${room.id}"]`).evaluateAll(bays => bays.map(bay => {
-                    const cells = bay.dataset.collision.split(',').map(index => document.querySelector(`.stronghold-tile[data-tile="${index}"]`)?.getBoundingClientRect());
-                    if (cells.some(cell => !cell)) return false;
-                    // A nested SVG's element bounds may include off-viewport
-                    // image content. Measure its clipped viewport in screen
-                    // coordinates, which is the actual painted ground region.
-                    const view = bay.viewBox.baseVal, matrix = bay.getScreenCTM();
-                    const start = new DOMPoint(view.x, view.y).matrixTransform(matrix);
-                    const end = new DOMPoint(view.x + view.width, view.y + view.height).matrixTransform(matrix);
-                    const bounds = { left: start.x, top: start.y, right: end.x, bottom: end.y };
-                    if (bay.getAttribute('overflow') !== 'hidden') return false;
-                    return Math.abs(bounds.left - Math.min(...cells.map(c => c.left))) < 1
-                        && Math.abs(bounds.right - Math.max(...cells.map(c => c.right))) < 1
-                        && Math.abs(bounds.top - cells[0].top) < 1 && Math.abs(bounds.bottom - cells[0].bottom) < 1;
-                }));
+                const bayAlignment = await props.evaluateAll(stations => {
+                    // Put each front edge back into board coordinates. Every
+                    // segment must land on the matching blocked cell, even when
+                    // the bay rises more than one tile above the ground.
+                    const inverse = document.querySelector('.scene-floor g[clip-path]').getScreenCTM().inverse();
+                    return stations.map(station => {
+                        const bay = station.querySelector('.underground-architecture-bay');
+                        if (!bay || bay.getAttribute('overflow') !== 'hidden') return false;
+                        const cells = station.dataset.collision.split(',');
+                        const view = bay.viewBox.baseVal;
+                        const matrix = bay.getScreenCTM();
+                        return view.width === cells.length && cells.every((index, i) => {
+                            const cell = document.querySelector('.stronghold-tile[data-tile="' + index + '"]');
+                            if (!cell || cell.getAttribute('role') === 'button') return false;
+                            const r = cell.getBoundingClientRect();
+                            const center = new DOMPoint(r.x + r.width / 2, r.y + r.height / 2).matrixTransform(inverse);
+                            const edge = new DOMPoint(view.x + i + .5, view.y + view.height).matrixTransform(matrix).matrixTransform(inverse);
+                            return Math.abs(center.x - edge.x) < .03 && edge.y - center.y > .25 && edge.y - center.y <= .51;
+                        });
+                    });
+                });
                 assert(bayAlignment.length > 0 && bayAlignment.every(Boolean), 'painted architecture exactly matches the authoritative collision cells');
                 await page.screenshot({ path: `${output}/${engineName}-room-${room.id}.png` });
                 checks.push({ engine: engineName, room: room.name, purposes, collisionArtAligned: true, noLegacyOverlays: true }); await page.close();
@@ -480,7 +530,7 @@ try {
                 watch(page);
                 await page.route('**/api/**', route => route.fulfill({ json: { ok: true } }));
                 await page.goto(`${url}?floor=${floor}&explored${mobile && floor === 2 ? '&shards=123456789&keys=12000&ryo=80000&risk' : ''}`);
-                await page.locator('.underground-terrain').waitFor();
+                await readyTerrain(page);
                 await page.screenshot({ path: `${output}/${engineName}-depth-${floor}${mobile ? `-${viewport.width}` : ''}.png` });
                 let playfield;
                 if (mobile) {
@@ -491,7 +541,7 @@ try {
                         const box = await button.boundingBox();
                         assert(box && box.width >= 44 && box.height >= 44 && box.y >= 0 && box.y + box.height <= viewport.height + 1, `depth ${floor} at ${viewport.width}×${viewport.height} keeps touch movement on screen: ${JSON.stringify(box)}`);
                     }
-                    const lore = await page.locator('.hg-floor-notes summary').boundingBox();
+                    const lore = await page.locator('.hg-floor-notes > summary').boundingBox();
                     if (viewport.width < 620) assert(lore && lore.height >= 44, 'mobile lore remains a full touch target');
                 }
                 checks.push({ engine: engineName, floor, viewport, playfield, palette: await page.locator('.underground-world').evaluate(el => getComputedStyle(el).getPropertyValue('--under-highlight')) });

@@ -3,7 +3,8 @@ import { postRhythm } from "../../lib/npc-rest";
 import { useNpcLook } from "../../lib/npc-looks";
 import { Modal } from "../../components/ui/Modal";
 import { coastRegionOf } from "../../../../shared/world-maps";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
+import { WorldCrossing } from "../../lib/world-player-position";
 import { PostGesture } from "../../components/PostGesture";
 import type { CoastDuty } from "./coast-duty";
 import { WorldStandingFigure } from "../../components/WorldStandingFigure";
@@ -16,7 +17,7 @@ import type { NpcMarker } from "../../lib/npc-quest-marker";
 import bandit from "../../assets/wanderers/bandit-3.webp";
 import fox from "../../assets/coliseum/demo-emberfox.webp";
 import shade from "../../assets/wanderers/riftspawn.webp";
-import { centre, coastRoutine, patrolCircuit } from "./coast-grid";
+import { centre, coastPatrolRoutes, coastRoutine, patrolCircuit } from "./coast-grid";
 import { useCoastRead, type Patrol, type Patrols } from "./coast-service";
 
 const portraits: Record<string, string> = { "ambush-bandit-3": bandit, "ember-fox": fox, riftspawn: shade,
@@ -28,9 +29,10 @@ const portraits: Record<string, string> = { "ambush-bandit-3": bandit, "ember-fo
  * a keeper or boss the player's quests put there (`coast.figures` in the quest
  * list, api/quests/_coast-presence.ts). What choosing it does is the caller's.
  */
-export function CoastFigure({ tile, feet, seatedArt, mask, round, patrol = false, scale = 1, model: preferred, label, disabled, pick, image, speakingTile, marker, prop, duty }: { duty?: CoastDuty; round?: number[]; prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
+export function CoastFigure({ tile, feet, seatedArt, mask, round, patrol = false, scale = 1, model: preferred, label, disabled, pick, image, speakingTile, marker, prop, duty, worker = false }: { worker?: boolean; duty?: CoastDuty; round?: number[]; prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
     const model = useNpcLook(preferred + "/" + tile + "/" + label, label, preferred, seatedArt || preferred.startsWith("cinderhold-") ? 0 : marker ? 1 : patrol ? 4 : 2);
     const rhythm = postRhythm(label);
+    const crossing = useContext(WorldCrossing);
     const motion = useMemo(() => round ? patrolCircuit(tile, round) : mask && !seatedArt ? coastRoutine(mask, tile, patrol, speakingTile) : undefined, [mask, tile, patrol, seatedArt, speakingTile, round]);
     const { anchor: button, figure, base } = useCoastFigure<HTMLButtonElement>(scale, tile, motion, "walk", !patrol);
     const detail = !seatedArt && feet && scale === ROOM_MODEL_SCALE ? roomModelDetail(model) : undefined;
@@ -40,7 +42,7 @@ export function CoastFigure({ tile, feet, seatedArt, mask, round, patrol = false
             <span className={"coast-work-prop prop-" + prop.kind + (prop.done ? " is-finished" : "")} />
         </span>}
         <button type="button" data-npc-look={model} ref={button} className={"coast-site coast-patrol" + (feet ? " stairs-person" : "") + (seatedArt ? " stairs-seated" : "")} style={{ ...(feet ? { left: feet[0] + "%", top: feet[1] + "%" } : centre(tile)), "--post-cycle": rhythm.period + "ms", "--post-offset": -rhythm.offset + "ms" } as React.CSSProperties} disabled={disabled}
-            aria-label={label} title={label} onKeyDown={event => event.stopPropagation()}
+            inert={crossing && worker} aria-label={label} title={label} onKeyDown={event => event.stopPropagation()}
             onPointerDown={event => { if (event.isPrimary) event.currentTarget.setPointerCapture(event.pointerId); }}
             onClick={event => { event.stopPropagation(); pick(); }}>
             {feet && (seatedArt || (image && model === preferred)) ? <img className="sector-avatar-sprite" src={seatedArt ?? detail?.src ?? image} alt=""
@@ -91,9 +93,10 @@ function PatrolFigure({ patrol, sector, mask, disabled, notify }: { mask: readon
 export function CoastPatrols({ sector, mask, disabled, notify }: { mask: readonly string[]; sector: number; disabled: boolean; notify: (s: string) => void }) {
     const [attempt, retry] = useState(0);
     const { data, error } = useCoastRead<Patrols>("patrols", attempt);
+    const patrols = useMemo(() => coastPatrolRoutes(mask, data?.patrols ?? []), [mask, data]);
     if (error || (data && data.sector !== sector)) return <button type="button" className="coast-patrol-retry" onClick={event => {
         event.stopPropagation(); retry(value => value + 1);
     }}>{error || "Patrols are still checking this sector."} Retry</button>;
-    return data?.patrols.filter(p => !p.beaten).map(p => <PatrolFigure mask={mask} key={p.id} patrol={p} sector={sector} disabled={disabled} notify={notify} />);
+    return patrols.filter(p => !p.beaten).map(p => <PatrolFigure mask={mask} key={p.id} patrol={p} sector={sector} disabled={disabled} notify={notify} />);
 }
 

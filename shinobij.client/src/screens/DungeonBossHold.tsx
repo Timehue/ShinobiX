@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Character } from "../types/character";
 import type { TileCard } from "../data/tile-cards";
 import { CardClashDuel } from "./CardClashDuel";
+import { ExpeditionHeading } from '../components/underground/ExpeditionUI';
 import { DungeonPetBattle } from "./Dungeon";
 
 /**
@@ -49,12 +50,13 @@ export default function DungeonBossHold({ hold, bossName, character, creatorCard
     }
     const duel = card ? "Card duel" : "beast duel";
     return (
-        <div className="card cinematic-card dungeon-boss-hold" role="dialog" aria-labelledby="dungeon-boss-hold-title">
-            <p className="act-label">{bossName}</p>
-            <h2 id="dungeon-boss-hold-title">The {hold.name} rises</h2>
+        <div className="card expedition-ui expedition-sheet dungeon-boss-hold" role="dialog" aria-labelledby="dungeon-boss-hold-title">
+            <ExpeditionHeading id="dungeon-boss-hold-title" icon={card ? 'cardHall' : 'petTamer'} label={bossName}>
+                The {hold.name} rises
+            </ExpeditionHeading>
             <p>Win the {duel} to break it, and the fight goes on. Each lost duel costs 20% of your max HP.</p>
             {lost && <p className="hint" role="status">You lost that duel. You can try again.</p>}
-            <div className="menu vn-decision-controls">
+            <div className="expedition-actions">
                 <button className="danger-button" onClick={onGiveUp}>Give up the fight</button>
                 <button className="admin-button" onClick={() => setDueling(true)}>Start the {duel}</button>
             </div>

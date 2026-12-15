@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { EXPEDITION_AT } from '../shinobij.client/src/lib/coast-run-floor.js';
 import { test } from 'node:test';
 import { builtinAiProfile } from '../api/_ai-profile-catalog.js';
 import { coastSitesInSector } from './coast-world.js';
@@ -30,9 +29,10 @@ test('every trial foe fights with a kit the game has, keys are unique, and the m
 });
 
 test('every trial, the Throne and every expedition is entered only from its own painted site in its sector', () => {
-    const coastWorld = readFileSync(resolve('shinobij.client/src/screens/world-map/CoastWorld.tsx'), 'utf8');
-    for (const def of [...Object.values(COAST_EXPEDITIONS), ...Object.values(COAST_WARLORD_RUNS)]) {
-        const entries = [...coastWorld.matchAll(/"([a-z0-9-]+)": "([a-z0-9-]+)"/g)].filter((match) => match[2] === def.id).map((match) => match[1]!);
+    const runs = [...Object.values(COAST_EXPEDITIONS), ...Object.values(COAST_WARLORD_RUNS)];
+    assert.equal(Object.keys(EXPEDITION_AT).length, runs.length);
+    for (const def of runs) {
+        const entries = Object.keys(EXPEDITION_AT).filter(site => EXPEDITION_AT[site] === def.id);
         const gate = coastSitesInSector(def.sector).find((site) => site.id === def.gateSite);
         assert.ok(gate, `${def.id}: ${def.gateSite} is in sector ${def.sector}`);
         assert.ok(gate.sprite && gate.scene, `${def.id}: ${def.gateSite} is painted`);

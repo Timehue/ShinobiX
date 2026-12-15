@@ -1,6 +1,15 @@
 import type { ChroniclePresentationEvent } from "./chronicle-duel";
+import { isLeviathan } from "./chronicle-figure-art";
 
 type Side = "p1" | "p2";
+
+// Match both the light and the sound to the power visible in the painting.
+// The caption and the rules continue to use the card's printed element.
+export function summonElement(card: { id: string; element?: string }) {
+  if (card.id === "legacy-hundred-storms") return "Lightning";
+  if (card.id === "legacy-deathless-ember") return "Fire";
+  return card.element ?? "";
+}
 
 /** How much ceremony a Monster gets, by its printed ATK: up to 1900 a short
  *  beat, 3000 and over the full entrance and the heavy blow. */
@@ -9,15 +18,27 @@ export function chronicleMotionTier(attack: number | undefined): ChronicleMotion
   return attack == null ? "standard" : attack >= 3_000 ? "big" : attack <= 1_900 ? "small" : "standard";
 }
 
+// Durations in seconds. Reserve enough room for the full projectile path
+// when setting the queue clock, even if the rig uses a shorter beam.
+export function chronicleCastTiming(attack: number | undefined) {
+  const power = Math.min(1, Math.max(0, ((attack ?? 1800) - 300) / 3500));
+  return { power, windup: .22 + .42 * power, flight: .16 + .12 * power };
+}
+
 /** Per tier: contact (ms), whole run (ms), how far toward the target the
  *  attacker travels, the burst size against the target's width, and the
- *  summon cut-in's length (ms). Contact sits at 43% of the run (45% big),
+ *  summon's entrance, steady hold and exit (ms). Contact sits at 43% of the run (45% big),
  *  where chronicle-duel.css puts it in the keyframes. */
 const TIERS = {
-  small: { impact: 220, run: 510, reach: 0.55, burst: 1.7, cutIn: 800 },
-  standard: { impact: 330, run: 760, reach: 0.7, burst: 2.3, cutIn: 1_250 },
-  big: { impact: 520, run: 1_160, reach: 0.78, burst: 3.3, cutIn: 1_800 },
+  small: { impact: 220, run: 510, reach: 0.55, burst: 1.7, enter: 200, hold: 1000, exit: 250 },
+  standard: { impact: 330, run: 760, reach: 0.7, burst: 2.3, enter: 250, hold: 1400, exit: 300 },
+  big: { impact: 520, run: 1_160, reach: 0.78, burst: 3.3, enter: 350, hold: 1850, exit: 400 },
 } as const;
+
+export function chronicleSummonTiming(tier: ChronicleMotionTier, compact = false) {
+  const { enter, hold, exit } = compact ? { enter: 100, hold: 850, exit: 150 } : TIERS[tier];
+  return { enter, hold, exit, land: enter + hold + exit / 2, total: enter + hold + exit };
+}
 
 /** Extra time a big Monster's summon or attack holds the duel's pacing. */
 export function chronicleTierHoldMs(tier: ChronicleMotionTier): number {
@@ -88,8 +109,8 @@ export function chronicleMonsterClash(events: readonly ChroniclePresentationEven
   return null;
 }
 
-function motionAllowed(): boolean {
-  return typeof window.matchMedia === "function"
+export function motionAllowed(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
     && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     && !document.documentElement.classList.contains("lite-fx");
 }
@@ -102,23 +123,24 @@ function restartClass(el: Element | null | undefined, cls: string, durationMs: n
   window.setTimeout(() => el.classList.remove(cls), durationMs);
 }
 
-/** A painted plate bursting at the foot of a zone, with an optional number. */
-function landBurst(table: HTMLElement, zone: HTMLElement, plate: string, tier: ChronicleMotionTier, number?: string): void {
+/** The zone gets the impact. Only the duelist's HP meter gets a damage number. */
+function landBurst(table: HTMLElement, zone: HTMLElement, plate: string, tier: ChronicleMotionTier, breaking = false) {
   const bounds = table.getBoundingClientRect();
   const end = zone.getBoundingClientRect();
   const scale = bounds.width / table.offsetWidth || 1;
   const burst = document.createElement("span");
   burst.className = `chronicle-clash-burst ${tier}${plate ? "" : " plateless"}`;
+  if (breaking) burst.classList.add("breaking");
   burst.setAttribute("aria-hidden", "true");
   burst.style.left = `${(end.left + end.width / 2 - bounds.left) / scale}px`;
   burst.style.top = `${(end.top + end.height - bounds.top) / scale}px`;
-  burst.style.setProperty("--clash-burst", `${Math.round(Math.min(tier === "big" ? 440 : 300, Math.max(100, end.width / scale * TIERS[tier].burst)))}px`);
+  burst.style.setProperty("--clash-burst", `${Math.round(Math.min(tier === "big" ? 440 : 300, Math.max(85, end.width / scale * (breaking ? 1.65 : TIERS[tier].burst))))}px`);
   burst.style.setProperty("--clash-plate", plate ? `url(${JSON.stringify(plate)})` : "none");
-  if (number) burst.appendChild(document.createElement("b")).textContent = number;
   table.appendChild(burst);
   restartClass(zone, "fx-clash-hit", 520);
   restartClass(table.querySelector(".chronicle-playmat"), tier === "big" ? "impact-heavy" : "impact", tier === "big" ? 640 : 450);
-  window.setTimeout(() => burst.remove(), tier === "big" ? 1_500 : 1_150);
+  window.setTimeout(() => burst.remove(), breaking ? 260 : tier === "big" ? 1_500 : 1_150);
+  return burst;
 }
 
 /**
@@ -136,8 +158,8 @@ export function playChronicleMonsterClash(
   from: HTMLElement | null | undefined,
   to: HTMLElement | null | undefined,
   element: string | undefined,
-  damage: number | undefined,
   tier: ChronicleMotionTier = "standard",
+  signal?: AbortSignal,
 ): number {
   const table = from?.closest<HTMLElement>(".chronicle-table");
   if (!from || !to || !table || !motionAllowed()) return 0;
@@ -157,16 +179,51 @@ export function playChronicleMonsterClash(
   from.style.setProperty("--clash-ms", `${run}ms`);
   from.dataset.clashTier = tier;
   restartClass(from, "fx-clash", run);
-  window.setTimeout(() => landBurst(table, to, chronicleClashPlate(element), tier, damage ? `−${damage.toLocaleString()}` : undefined), impact);
+  onImpact(table, to, impact, chronicleClashPlate(element), tier, signal);
   return impact;
 }
 
+function onImpact(table: HTMLElement, zone: HTMLElement, delay: number, plate: string, tier: ChronicleMotionTier, signal?: AbortSignal) {
+  const breaking = !!zone.querySelector(".chronicle-card-ghost.destroyed");
+  let burst: HTMLElement | undefined;
+  const timer = window.setTimeout(() => {
+    if (signal?.aborted || !zone.isConnected || document.hidden || !motionAllowed()) return;
+    burst = landBurst(table, zone, plate, tier, breaking);
+  }, delay);
+  signal?.addEventListener("abort", () => {
+    window.clearTimeout(timer);
+    burst?.remove();
+  }, { once: true });
+}
+
 /** The landing of a blow the motion layer (lib/chronicle-motion) painted:
- *  only the damage number, the target's hit pulse and the mat's jolt. */
-export function landChronicleClashResult(to: HTMLElement | null | undefined, damage: number | undefined, tier: ChronicleMotionTier, delayMs: number): void {
+ *  only the target's hit pulse and the mat's jolt. */
+export function landChronicleClashResult(to: HTMLElement | null | undefined, tier: ChronicleMotionTier, delayMs: number, signal?: AbortSignal): void {
   const table = to?.closest<HTMLElement>(".chronicle-table");
   if (!to || !table) return;
-  window.setTimeout(() => landBurst(table, to, "", tier, damage ? `−${damage.toLocaleString()}` : undefined), delayMs);
+  onImpact(table, to, delayMs, "", tier, signal);
+}
+
+// On short screens the player can be scrolled down to the hand. Frame the
+// portrait in the visible part of the mat without moving their scroll position.
+export function fitChronicleCutIn(stage: HTMLElement, cutIn: HTMLElement, zone?: HTMLElement | null) {
+  const field = stage.getBoundingClientRect();
+  const shell = stage.closest(".chronicle-shell")?.getBoundingClientRect();
+  const scale = field.width / stage.offsetWidth || 1;
+  const top = Math.max(0, Math.max(shell?.top ?? 0, 0) - field.top);
+  const bottom = Math.max(0, field.bottom - Math.min(shell?.bottom ?? innerHeight, innerHeight));
+  const fit = field.height - top - bottom >= 130;
+  cutIn.style.setProperty("--cut-top", (fit ? top / scale : 0) + "px");
+  cutIn.style.setProperty("--cut-bottom", (fit ? bottom / scale : 0) + "px");
+  if (zone) {
+    // Finish on the actual standing height. Wide swimmers and tall
+    // upright figures share a slot, but their feet sit at different levels.
+    const painted = zone.querySelector(".chronicle-figure-wrap.loaded img.chronicle-figure")?.getBoundingClientRect();
+    const dest = painted?.height ? painted : zone.getBoundingClientRect();
+    cutIn.style.setProperty("--cut-landing-height", (dest.height / scale) + "px");
+    cutIn.style.setProperty("--cut-target-x", (dest.left + dest.width / 2 - field.left) / scale + "px");
+    cutIn.style.setProperty("--cut-target-y", (dest.top + dest.height / 2 - field.top - (fit ? top : 0)) / scale + "px");
+  }
 }
 
 /**
@@ -178,32 +235,43 @@ export function landChronicleClashResult(to: HTMLElement | null | undefined, dam
  */
 export function playChronicleSummonCutIn(
   stage: HTMLElement | null | undefined,
-  card: { name: string; image?: string; element?: string } | undefined,
+  card: { id: string; name: string; image?: string; element?: string; rarity?: string; attack?: number } | undefined,
   figure: string | undefined,
   side: "me" | "foe",
   elementColor: string | undefined,
   tier: ChronicleMotionTier = "standard",
   zone?: HTMLElement | null,
   focus: [number, number, number] = [50, 30, 36],
-): void {
-  if (!stage || !card?.image || !motionAllowed()) return;
-  stage.querySelector(".chronicle-summon-cut-in")?.remove();
-  const length = TIERS[tier].cutIn;
+  compact = false,
+  signal?: AbortSignal,
+) {
+  if (!stage || !card || zone?.dataset.faceDown || !motionAllowed() || signal?.aborted) return;
+  const timing = chronicleSummonTiming(tier, compact);
+  const length = timing.total;
   const cutIn = document.createElement("div");
   cutIn.className = `chronicle-summon-cut-in ${side} ${tier}`;
   cutIn.setAttribute("aria-hidden", "true");
   cutIn.style.setProperty("--cut-ms", `${length}ms`);
+  cutIn.style.setProperty("--cut-enter", `${timing.enter}ms`);
+  cutIn.style.setProperty("--cut-out", `${timing.enter + timing.hold}ms`);
+  cutIn.style.setProperty("--cut-exit", `${timing.exit}ms`);
+  if (!compact) fitChronicleCutIn(stage, cutIn, zone);
+  cutIn.classList.add(compact ? "compact" : "staged");
+  if (figure && isLeviathan(card.id)) cutIn.classList.add("leviathan");
+  if (card.element) cutIn.dataset.element = card.element;
   if (elementColor) cutIn.style.setProperty("--chronicle-element", elementColor);
   const band = document.createElement("span");
   band.className = "chronicle-summon-cut-in__band";
-  band.style.backgroundImage = `url(${JSON.stringify(card.image)})`;
+  if (card.image) band.style.backgroundImage = `url(${JSON.stringify(card.image)})`;
   // The card art is portrait and the band is a wide strip: stretched across
   // it, only a sliver showed. A window in the band frames the Monster's main
   // part instead (focus: its centre and height, in percent of the art).
   const art = document.createElement("span");
   art.className = "chronicle-summon-cut-in__art";
   const pic = document.createElement("img");
-  pic.src = card.image;
+  pic.fetchPriority = "high";
+  pic.onerror = () => pic.remove();
+  if (card.image) pic.src = card.image;
   pic.alt = "";
   const [x, y, h] = focus;
   // Never narrower than the window (the art is about 0.7 wide to 1 tall), so
@@ -216,6 +284,7 @@ export function playChronicleSummonCutIn(
   if (figure) {
     const img = document.createElement("img");
     img.className = "chronicle-summon-cut-in__figure";
+    img.fetchPriority = "high";
     img.src = figure;
     img.alt = "";
     // A figure that fails to load leaves the painted band on its own.
@@ -224,10 +293,21 @@ export function playChronicleSummonCutIn(
   }
   const name = document.createElement("strong");
   name.textContent = card.name;
+  if (!compact && card.rarity) {
+    cutIn.dataset.rarity = card.rarity;
+    name.dataset.caption = [card.rarity, card.element, card.attack != null ? "ATK " + card.attack : ""].filter(Boolean).join("  ·  ");
+  }
   cutIn.appendChild(name);
   stage.appendChild(cutIn);
-  window.setTimeout(() => cutIn.remove(), length);
-  const table = zone?.closest<HTMLElement>(".chronicle-table");
-  if (tier === "big" && zone && table)
-    window.setTimeout(() => landBurst(table, zone, chronicleClashPlate(card.element), "big"), length - 280);
+  const timer = window.setTimeout(() => cutIn.remove(), length);
+  signal?.addEventListener("abort", () => {
+    window.clearTimeout(timer);
+    cutIn.remove();
+  }, { once: true });
+  return cutIn;
+}
+
+export function landChronicleSummon(zone: HTMLElement, element: string | undefined, tier: ChronicleMotionTier = "big") {
+  const table = zone.closest<HTMLElement>(".chronicle-table");
+  if (table && !zone.dataset.faceDown && motionAllowed()) return landBurst(table, zone, chronicleClashPlate(element), tier);
 }

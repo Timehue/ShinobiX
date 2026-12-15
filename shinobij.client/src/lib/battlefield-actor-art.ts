@@ -52,6 +52,8 @@ import clanGolemSprite from "../assets/combat-actors/bosses/clan-boss-golem-idle
 import { worldBossDefinitionForVisual, worldBossDefinitionForGuardVisual } from "../../../shared/world-boss-event";
 import { STORY_COMBAT_IDENTITIES } from '../../../shared/story-combat-identity';
 import { narrativeEnemyIdentity } from '../../../shared/narrative-enemy-identity';
+import { riftCast } from '../../../shared/rift-guardians';
+import { deepArt, deepFigures } from '../../../shared/deep-shrine';
 import { parseWandererId, WANDERER_RIFT_INDEX } from '../../../shared/wanderer-roster';
 
 const HOLLOW_HOUND_SPRITE = "/hollow-gate/hollow-hound-idle.webp";
@@ -152,6 +154,9 @@ const BUNDLED_AI_BATTLE_SPRITES: Record<string, string> = {
     ...RIFT_BOSS_SPRITES,
     ...TOWER_BATTLE_SPRITES,
     "academy-spar-dummy": "/combat-actors/narrative/academy-training-dummy.webp",
+    ...Object.fromEntries([...deepFigures, ...Object.values(riftCast)].map(([id]) => [id, deepArt(id)])),
+    "ferryman": "/underground/ferryman-v1.webp",
+    "escaped-spirit": "/underground/escaped-spirit-v1.webp",
     "hollow-hound": HOLLOW_HOUND_SPRITE,
     "boss-hollow-gate-warden": HOLLOW_HOUND_SPRITE,
     "ashen-dragon": apexEmberDrakeSprite,

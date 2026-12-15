@@ -5,6 +5,7 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { cors, safeName } from '../_utils.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { feedAuraSphere } from './_feed.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -21,7 +22,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             const fed = feedAuraSphere(character, body.actionId);
             if (!fed.ok) return { ok: false as const, status: 409, error: fed.reason };
-            return { ok: true as const, character: fed.character, value: { alreadyApplied: fed.alreadyApplied, cost: fed.cost } };
+            return {
+                ok: true as const,
+                character: fed.character,
+                value: { alreadyApplied: fed.alreadyApplied, cost: fed.cost },
+                // Aura Dust the feed spent (a replay spends nothing, so logs nothing).
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `aura.feed:${playerName}:v${committed._saveVersion}`, player: playerName, source: 'aura.feed', before: character, after: committed.character });
+                },
+            };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });

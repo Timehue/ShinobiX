@@ -948,7 +948,7 @@
     content: '' !important;
     position: absolute !important;
     inset: 0 !important;
-    background: rgba(2, 6, 23, 0.52) !important;
+    background: rgb(14 13 13 / 18%) !important;
     pointer-events: none !important;
     z-index: 1 !important;
   }

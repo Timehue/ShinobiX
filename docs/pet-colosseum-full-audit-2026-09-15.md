@@ -101,7 +101,7 @@ The three complete-bout runs each completed 5,120 battles: all 160 catalog templ
 
 The Guard probe preserves turn priority: a faster attacker can act before Guard. Higher-level ordinary techniques produced some one-shots under the existing progression rules. This audit did not alter balance.
 
-The full test inventory, commands, runtime, results, and simulation JSON are in [the logic audit evidence](../output/pet-colosseum-logic-audit-20260915/README.md), with [the compact summary](../output/pet-colosseum-logic-audit-20260915/summary.json). The run used Node 24.15.0; the repository pins Node 22.
+The full test inventory, commands, runtime, results, and simulation JSON are in the logic audit evidence, with [the compact summary](../output/pet-colosseum-logic-audit-20260915/summary.json). The run used Node 24.15.0; the repository pins Node 22.
 
 ## Evidence and limitations
 
@@ -131,7 +131,7 @@ Mist Lynx (`rare-12`, sheet 16) has sharply folded, somewhat flattened contact f
 - **Full-pose screen:** all 22,978 sampled poses have valid finite data and acceptable coarse bounds. Residual local-stretch advisories affect 9,545 pose samples across 154 identities, down from 9,680. No repaired pet's advisory count increased; unrepaired counts are unchanged. The scanner intentionally returns exit 1 for these advisories, so this is **not a clean full-animation quality certification**. See [numerical summary](../output/pet-colosseum-model-audit-20260915/numerical-audit-summary.json). The confirmed and suspected limb findings above remain open.
 - **Model regressions:** `node --import tsx --test` across the model resolver, roster, combat performance, impostor/LOD selection, animation assets, Raijin repair, and bird repair suites passes **72/72**. The separate **32/32** face-only run is a subset of those checks. See [final test log](../output/pet-colosseum-model-audit-20260915/model-tests-final.log).
 - **Gameplay regressions:** **261/261** tests across 27 files pass, alongside the fresh simulations described above. No engine balance or economy rules were changed.
-- **Browser:** all 18 rendering/layout cases, touch and command flows, retry recovery, terminal presentation, cleanup, six maintained VFX cases, and both-side facing checks pass. Preserved browser reports are in [the browser evidence folder](../output/pet-colosseum-model-audit-20260915/browser/README.md). These retain the representative/local-harness limitations already stated.
+- **Browser:** all 18 rendering/layout cases, touch and command flows, retry recovery, terminal presentation, cleanup, six maintained VFX cases, and both-side facing checks pass. Preserved browser reports are in the browser evidence folder. These retain the representative/local-harness limitations already stated.
 - **Build and code checks:** client `tsc -p tsconfig.app.json --noEmit` and server `tsc -p tsconfig.cpanel.json --noEmit` pass. The focused production Vite QA build passes. Scoped ESLint, Node syntax checks, and diff whitespace checks pass. The full application release/deployment pipeline was not run.
 
 At completion of the September 15 audit, changes were local and had not been deployed. The evidence paths above refer to the retained local audit workspace.

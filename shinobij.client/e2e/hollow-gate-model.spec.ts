@@ -1,5 +1,6 @@
 import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
 import { test, expect, type Page } from '@playwright/test';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -18,6 +19,9 @@ async function openNpc(page: Page, role: string, reduced = false, mode?: '2d' | 
         const file = new URL(route.request().url()).pathname.slice('/fixture-art/'.length);
         if (mode === 'missing' && file.startsWith('hollow-hound/')) return route.abort();
         if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-f0-9]{64}\.(json|gz|264|webp)$/.test(file)) return route.abort();
+        // A missing-art test can run without the separate player gait package.
+        // Send an actual failed request to the renderer in that environment.
+        if (mode === 'missing' && !existsSync(resolve(content, file))) return route.abort();
         return route.fulfill({ body: await readFile(resolve(content, file)) });
     });
     await page.goto('/e2e/fixtures/hollow-gate-consumable.html?' + new URLSearchParams({ modelNpc: role }));
@@ -47,7 +51,7 @@ for (const [role, name, kind] of [
             }).observe(element, { attributeFilter: ['data-frame', 'data-gait', 'data-facing'] });
         });
         for (let step = 0; step < 8; step++) {
-            await page.getByRole('button', { name: 'Advance NPC fixture', exact: true }).evaluate(element => element.click());
+            await page.getByRole('button', { name: 'Advance NPC fixture', exact: true }).evaluate((element: HTMLButtonElement) => element.click());
             await page.waitForTimeout(260);
         }
         await expect(sprite).toHaveAttribute('data-clip', 'idle');
@@ -88,7 +92,11 @@ for (const reduced of [false, true]) test(`Hollow Hound encounter uses its ${red
 });
 
 for (const mode of ['2d', 'missing'] as const) test(`Hollow Hound keeps its body with ${mode} model art`, async ({ page }, info) => {
+    const failure = mode === 'missing'
+        ? page.waitForEvent('requestfailed', req => new URL(req.url()).pathname.startsWith('/fixture-art/hollow-hound/'))
+        : undefined;
     const { errors } = await openNpc(page, 'hound', false, mode);
+    if (failure) await failure;
     const sprite = page.locator('.hg-hound-standing');
     await expect(sprite).toHaveAttribute('src', worldStandingFigureUrl('hollow-hound'));
     await expect(sprite).toBeVisible();

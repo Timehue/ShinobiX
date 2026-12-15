@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { CATACOMBS_FLOOR_DEPTH, catacombsBoard, catacombsFloors, catacombsStairArrival } from '../../shared/catacombs';
 import { catacombsBossTiles } from '../../shared/catacombs-boss';
+import { catacombsHealChoices } from '../../shared/catacombs-professions';
 import { CHRONICLE_FIXED_FALLBACK_DECK, createMatch, projectMatchForViewer } from '../../shared/chronicle-duel';
 
 const SEED = 'catacombs-e2e-seed';
@@ -17,7 +18,7 @@ const BOSS_NAME = 'The Ossuary Warden';
 type MockCall = { by: string; closesAt: number; joined: string[]; fightRunId: string | null };
 
 /** The server side of the Catacombs, in the page: a party of two and one run. */
-async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
+async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; waitingAt?: number; mateHp?: number; spent?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
     const level = options.level ?? 85;
     const floor1 = floors['1'];
     const tile = options.at ?? floor1.downs[0];
@@ -31,7 +32,8 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         knockedOutUntil: null as number | null,
         hp: options.hp ?? null as number | null,
         healed: [] as string[],
-        healSpent: 0,
+        healSpent: options.spent ?? 0,
+        mateHp: options.mateHp ?? null as number | null,
         heals: [] as Array<Record<string, unknown>>,
         mob: options.mobAt === undefined ? null : { tile: options.mobAt, by: null as string | null, fights: 0, dead: false },
         meets: [] as string[],
@@ -67,7 +69,13 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         id: RUN_ID, seed: SEED, floorDepth: CATACOMBS_FLOOR_DEPTH, startedAt: Date.now() - 60_000, endsAt: Date.now() + 29 * 60_000, now: Date.now(), status: state.over ? 'settled' : 'active',
         members: [
             { slug: ME, displayName: 'AuditNinja', floor: state.position.floor, x: state.position.x, y: state.position.y, left: false, points: state.over ? 57 : 0 },
-            { slug: 'kaede', displayName: 'Kaede', floor: 2, x: mateAt % floors['2'].width, y: Math.floor(mateAt / floors['2'].width), left: false, starterWorldModel: 'starter-two', points: state.over ? 9 : 0 },
+            ...(options.waitingAt == null ? [
+                { slug: 'kaede', displayName: 'Kaede', floor: 2, x: mateAt % floors['2'].width, y: Math.floor(mateAt / floors['2'].width), left: false, starterWorldModel: 'starter-two', points: state.over ? 9 : 0 },
+            ] : ['Kaede', 'Sora'].map(displayName => ({
+                slug: displayName.toLowerCase(), displayName, floor: 1, left: false, starterWorldModel: 'starter-two',
+                hp: displayName === 'Kaede' ? state.mateHp : null,
+                x: options.waitingAt! % floor1.width, y: Math.floor(options.waitingAt! / floor1.width),
+            }))),
         ],
         visited: {},
         you: { slug: ME, ...state.position, hp: state.hp, fightRunId: null, knockedOutUntil: state.knockedOutUntil,
@@ -107,12 +115,26 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         mob.by = null; mob.dead = true;
         await route.fulfill({ json: { ok: true, run: run() } });
     });
-    // A Healer's between-fight heal: this mock restores the member in full for 200 chakra.
+    // The nearby clanmate has a different maximum from the Healer.
     await page.route(url => url.pathname === '/api/catacombs/heal', async route => {
-        state.heals.push(route.request().postDataJSON());
-        const restored = 9_000 - (state.hp ?? 9_000);
-        state.hp = null; state.healSpent += 200;
-        await route.fulfill({ json: { ok: true, heal: { target: ME, restored, cost: 200, chakraLeft: 0 }, run: run() } });
+        const request = route.request();
+        const body = request.method() === 'GET' ? null : request.postDataJSON();
+        const target = body?.target ?? new URL(request.url()).searchParams.get('target') ?? ME;
+        const maxHp = target === ME ? 9_000 : 12_003;
+        const hp = (target === ME ? state.hp : state.mateHp) ?? maxHp;
+        const chakraLeft = 9_000 - state.healSpent;
+        const choices = catacombsHealChoices(hp, maxHp, chakraLeft);
+        if (!body) return route.fulfill({ json: { ok: true, target, hp, maxHp, chakraLeft, choices } });
+        state.heals.push(body);
+        const choice = choices.find(p => p.percent === body.percent);
+        if (!choice || body.expectedHp !== hp || body.expectedMaxHp !== maxHp || body.expectedChakra !== chakraLeft)
+            return route.fulfill({ status: 409, json: { error: 'Health changed.', errorCode: 'heal-changed' } });
+        const { restored, cost } = choice;
+        const next = hp + restored < maxHp ? hp + restored : null;
+        if (target === ME) state.hp = next;
+        else state.mateHp = next;
+        state.healSpent += cost;
+        await route.fulfill({ json: { ok: true, heal: { target, restored, cost, chakraLeft: chakraLeft - cost }, run: run() } });
     });
     await page.route(url => url.pathname === '/api/catacombs/party', async route => {
         if (route.request().method() === 'POST') {
@@ -191,6 +213,7 @@ test('a member returns to the run in progress, takes the stairs and walks a step
     await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
     await expect(runView.getByTestId('catacombs-timer')).toHaveText(/^2[89]:\d\d$/);
     await expect(runView.getByRole('list', { name: 'Party' })).toContainText('Kaede floor 2');
+    await expect(runView.locator('.cavern-stair-flame[data-direction="descend"]').first()).toBeVisible();
     // The HUD and the floor fit the screen together, with no sideways scroll.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await capture(page, testInfo.project.name, 'floor-1-stairs');
@@ -198,6 +221,7 @@ test('a member returns to the run in progress, takes the stairs and walks a step
     // The member starts on the stair down: the HUD offers it, and the next floor opens at its arrival tile.
     await runView.getByTestId('catacombs-stairs').click();
     await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 2 of ${CATACOMBS_FLOOR_DEPTH}`);
+    await expect(runView.locator('.cavern-stair-flame[data-direction="exit"]').first()).toBeVisible();
     expect(state.steps.at(-1)).toMatchObject({ runId: RUN_ID, stairs: 'down' });
     // The teammate waiting on floor 2 is drawn there by name.
     await expect(runView.locator('.hg-avatar-label')).toContainText('Kaede');
@@ -382,30 +406,75 @@ test('a mob that catches a member at a chest takes the reveal away for good', as
 });
 
 test('the Shrine Keeper heals a wounded member once and looks the same after', async ({ page }, testInfo) => {
+    await checkKeeper(page, testInfo.project.name, 'animated');
+});
+
+test('the Shrine Keeper still heals and stays visible when the pose strip fails', async ({ page }, testInfo) => {
+    // Match the automatic retry with its cache-busting query as well.
+    await page.route(url => url.pathname === '/underground/actors/catacombs-keeper-idle-v1.webp', route => route.abort());
+    await checkKeeper(page, testInfo.project.name, 'fallback');
+});
+
+test('a full party can gather at the Shrine Keeper without hiding him', async ({ page }, testInfo) => {
+    await checkKeeper(page, testInfo.project.name, 'party');
+});
+
+async function checkKeeper(page: Page, project: string, mode: 'animated' | 'fallback' | 'party') {
     const floor1 = floors['1'];
     const keeper = floor1.keepers![0];
     const beside = [keeper + 1, keeper - 1, keeper + floor1.width, keeper - floor1.width].find(tile => floor1.walkable[tile] === '1')!;
     const runtime = await installUiAuditRuntime(page, uiAuditSave());
-    const state = await mockCatacombs(page, { started: true, at: beside, hp: 4000 });
+    const state = await mockCatacombs(page, { started: true, at: beside, hp: 4000, waitingAt: mode === 'party' ? keeper : undefined });
     await expectUiAuditBoot(page, runtime, 'catacombs');
 
     const runView = page.getByTestId('catacombs-run');
     const cell = runView.getByRole('gridcell', { name: new RegExp(`^Shrine Keeper, row ${Math.floor(keeper / floor1.width) + 1}, column ${keeper % floor1.width + 1}$`) });
-    await expect(cell.getByTestId('catacombs-npc')).toBeVisible();
-    // The tile is named for the member once they stand on it, so the figure is found by itself.
-    const figure = runView.getByTestId('catacombs-npc');
-    await expect(figure).toBeVisible();
-    expect(await figure.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
-    await capture(page, testInfo.project.name, 'keeper');
-    await cell.click();
+    await expect(cell.getByTestId('catacombs-npc')).toBeAttached();
+    // Stepping onto the Keeper renames his tile to the member's current location.
+    const actor = runView.locator('[data-actor="catacombs-keeper"]');
+    const still = runView.getByTestId('catacombs-npc');
+    const animated = mode !== 'fallback';
+    const figure = animated ? actor : still;
+    const painting = animated ? actor.locator('.actor-rest') : still;
+    const shot = mode === 'animated' ? 'keeper' : 'keeper-' + mode;
+    const visitors = runView.locator('.hg-avatar:not(.hg-wanderer)');
+    await expect(visitors).toHaveCount(mode === 'party' ? 3 : 1);
+    if (!animated) await expect(actor.locator('.actor-rest')).toHaveAttribute('data-image-guard', 'failed');
+    async function expectKeeper() {
+        await expect(figure).toBeVisible();
+        await expect(figure).toBeInViewport();
+        await expect(figure).toHaveCSS('opacity', '1');
+        await expect(painting).toBeVisible();
+        await painting.evaluate(image => (image as HTMLImageElement).decode());
+        if (animated) await expect(still).toHaveCSS('opacity', '0');
+        else await expect(actor).toBeHidden();
+    }
+    const hp = runView.getByTestId('catacombs-hp');
+    await expect(hp).toHaveText('Health 4,000 / 9,000');
+    await expectKeeper();
+    await capture(page, project, shot);
+    if (mode === 'animated') {
+        // The painted figure can be tapped directly as well as the floor at his feet.
+        await figure.scrollIntoViewIfNeeded();
+        const bounds = (await figure.boundingBox())!;
+        await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    } else await cell.click();
     await expect(runView.getByRole('status').filter({ hasText: 'Keeper' })).toHaveText('The Keeper restores you to full health.');
     expect(state.healed).toEqual([`1:${keeper}`]);
-    // He is not faded once he has healed: he looks as he did.
-    await expect(runView.getByText('Health 4,000')).toHaveCount(0);
-    expect(await figure.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
-    await capture(page, testInfo.project.name, 'keeper-healed');
+    await expect(hp).toHaveText('Health 9,000 / 9,000');
+    await expectKeeper();
+    // Visibility alone misses a player painted directly over the Keeper.
+    await expect.poll(async () => {
+        const seat = (await figure.boundingBox())!;
+        return visitors.evaluateAll((members, box) => members.every(member => {
+            const body = member.getBoundingClientRect();
+            const dx = Math.abs(body.x + body.width / 2 - box.x - box.width / 2);
+            return dx > (body.width + box.width) * .35 || body.top > box.y + box.height - 4;
+        }), seat);
+    }).toBe(true);
+    await capture(page, project, shot + '-healed');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-});
+}
 
 test('a wounded Healer heals themselves between fights, and nobody else is offered it', async ({ page }) => {
     // The audit save is a Healer with 9,000 health.
@@ -414,17 +483,92 @@ test('a wounded Healer heals themselves between fights, and nobody else is offer
     await expectUiAuditBoot(page, runtime, 'catacombs');
 
     const runView = page.getByTestId('catacombs-run');
-    const button = runView.getByTestId('catacombs-heal-self');
-    await expect(button).toHaveText('Heal yourself (1◆/5 HP)');
-    // The teammate is on another floor, so there is nobody else to heal.
-    await expect(runView.getByTestId('catacombs-heal-mate')).toHaveCount(0);
+    const button = runView.getByTestId('catacombs-heal');
     await button.click();
+    const dialog = runView.getByRole('dialog', { name: 'Healing arts' });
+    await expect(dialog.getByTestId('catacombs-heal-self')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByTestId('catacombs-heal-mate')).toHaveCount(0);
+    await expect(dialog.getByTestId('catacombs-treat-50')).toHaveCount(0);
+    const full = dialog.getByTestId('catacombs-treat-100');
+    await expect(full).toContainText('+1,000 HP');
+    await expect(full).toContainText('200 chakra');
+    expect(state.heals).toHaveLength(0);
+    await full.click();
     await expect(runView.getByRole('status').filter({ hasText: 'You heal yourself' })).toContainText('for 200 chakra.');
     expect(state.heals).toHaveLength(1);
     expect(state.heals[0].target).toBeUndefined();
     // At full health the offer is gone.
     await expect(button).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('healing shows both prices, follows the selected teammate and cancels with no spend', async ({ page }, info) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, hp: 1_000, mateHp: 1_000, waitingAt: floors['1'].downs[0] });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    const view = page.getByTestId('catacombs-run');
+    const open = view.getByTestId('catacombs-heal');
+    await open.click();
+    const panel = view.getByRole('dialog', { name: 'Healing arts' });
+    const half = panel.getByTestId('catacombs-treat-50');
+    const full = panel.getByTestId('catacombs-treat-100');
+    await expect(half).toContainText('Heal 50% of max HP');
+    await expect(full).toContainText('Heal to 100% HP');
+    await expect(half).toContainText('+4,500 HP');
+    await expect(half).toContainText('900 chakra');
+    await expect(full).toContainText('+8,000 HP');
+    await expect(full).toContainText('1,600 chakra');
+    await panel.getByTestId('catacombs-heal-mate').click();
+    await expect(half).toContainText('+6,002 HP');
+    await expect(half).toContainText('1,201 chakra');
+    await expect(full).toContainText('+11,003 HP');
+    await expect(full).toContainText('2,201 chakra');
+    await expect(full).toBeInViewport();
+    expect(await panel.evaluate(d => d.scrollWidth <= d.clientWidth + 1)).toBe(true);
+    await capture(page, info.project.name, 'treatment');
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(open).toBeFocused();
+    expect(state.heals).toHaveLength(0);
+    await open.click();
+    await panel.getByTestId('catacombs-heal-mate').click();
+    await half.click();
+    await expect(panel).toBeHidden();
+    await expect(view.getByRole('status').filter({ hasText: 'You heal Kaede' })).toContainText('6,002 HP for 1,201 chakra');
+    expect(state.heals).toHaveLength(1);
+    expect(state.heals[0]).toMatchObject({ target: 'kaede', percent: 50, expectedHp: 1000, expectedChakra: 9000, expectedMaxHp: 12003 });
+    expect(state.mateHp).toBe(7002);
+    expect(state.hp).toBe(1000);
+    await open.click();
+    await expect(panel.getByTestId('catacombs-heal-chakra')).toContainText('7,799');
+    await half.click();
+    await expect(view.getByTestId('catacombs-hp')).toHaveText('Health 5,500 / 9,000');
+    expect(state.healSpent).toBe(2101);
+});
+
+test('a low healing reserve shows the affordable amount and refuses a stale choice', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, hp: 1_000, spent: 8_980 });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    await page.getByTestId('catacombs-heal').click();
+    const panel = page.getByRole('dialog', { name: 'Healing arts' });
+    const available = panel.getByTestId('catacombs-treat-100');
+    await expect(available).toContainText('Use remaining chakra');
+    await expect(available).toContainText('+100 HP');
+    await expect(panel.getByTestId('catacombs-treat-50')).toHaveCount(0);
+    state.hp = 1030;
+    await available.click();
+    await expect.poll(() => state.heals.length).toBe(1);
+    expect(state.healSpent).toBe(8980);
+    await expect(panel.getByText('1,030 / 9,000')).toBeVisible();
+    await available.click();
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId('catacombs-hp')).toHaveText('Health 1,130 / 9,000');
+    await page.getByTestId('catacombs-heal').click();
+    await expect(panel.getByText(/No healing chakra left/)).toBeVisible();
+    await expect(panel.getByTestId('catacombs-treat-100')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'Close' }).click();
+    expect(state.healSpent).toBe(9000);
 });
 
 test('a wounded member who is not a Healer is offered no heal', async ({ page }) => {
@@ -434,7 +578,7 @@ test('a wounded member who is not a Healer is offered no heal', async ({ page })
     await mockCatacombs(page, { started: true, hp: 4000 });
     await expectUiAuditBoot(page, runtime, 'catacombs');
     await expect(page.getByTestId('catacombs-hp')).toBeVisible();
-    await expect(page.getByTestId('catacombs-heal-self')).toHaveCount(0);
+    await expect(page.getByTestId('catacombs-heal')).toHaveCount(0);
 });
 
 test('the Shard shop sells a shelf the wallet can pay for and shows what is short', async ({ page }, testInfo) => {
@@ -528,7 +672,11 @@ test('the Hollow Gate shows a run in progress and leads back into it', async ({ 
     await gate.waitFor({ state: 'attached', timeout: 45_000 });
     await gate.click({ timeout: 5_000 }).catch(() => gate.dispatchEvent('click'));
 
-    const entry = page.getByTestId('hollow-gate-catacombs');
+    const dialog = page.getByRole('dialog', { name: 'The Hollow Gate', exact: true });
+    const entry = dialog.getByTestId('hollow-gate-catacombs');
+    await expect(dialog.getByRole('button', { name: 'Enter the shrine' })).toBeVisible();
+    // A road message above the phone sheet used to cover both destinations.
+    await expect(page.locator('.sage-whisper')).toBeHidden({ timeout: 1500 });
     await expect(entry).toContainText('Return to your Catacombs run');
     await expect(entry).toContainText(/Run in progress . about (29|30) min left/);
     await capture(page, testInfo.project.name, 'gate-run-in-progress');

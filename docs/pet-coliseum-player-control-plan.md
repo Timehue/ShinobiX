@@ -14,7 +14,7 @@ Two corrections to the research, discovered while implementing:
 
 ## 1. Why the Coliseum underperforms
 
-The feel overhaul (`docs/pet-coliseum-feel-overhaul.md`) fixed *legibility* — the
+The feel overhaul (`docs/design/pet-coliseum-feel-overhaul.md`) fixed *legibility* — the
 pets plant, telegraph, and the camera cuts to the action. It could not fix
 *agency*, because there is none. The player picks a pet, presses Fight, and
 watches. Every remaining complaint ("boring", "same every time", "I stopped

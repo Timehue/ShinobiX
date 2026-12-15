@@ -13,6 +13,7 @@ import { moraleForCharacter } from '../_war-morale.js';
 import { boostMultiplier } from '../_boost-event.js';
 import { LockContendedError } from '../_lock.js';
 import { jutsuTrainingBonusPct } from './_jutsu-ryo.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 const JUTSU_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const REQUEST_ID = /^[A-Za-z0-9-]{12,80}$/;
@@ -122,7 +123,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             if (!changed.ok) return { ok: false as const, status: 409, error: changed.reason };
             const nextCharacter = { ...(changed.character as Record<string, unknown>), redeemedJutsuTrainingActions: [...receipts, { requestId, action }].slice(-128) };
-            return { ok: true as const, character: nextCharacter, recordPatch: { activeJutsuTraining: changed.active }, value: { activeJutsuTraining: changed.active, replayed: false, cost: changed.cost, refund: 'refund' in changed ? changed.refund : 0 } };
+            return {
+                ok: true as const, character: nextCharacter, recordPatch: { activeJutsuTraining: changed.active }, value: { activeJutsuTraining: changed.active, replayed: false, cost: changed.cost, refund: 'refund' in changed ? changed.refund : 0 },
+                // Lesson fees (ryo or Honor Seals) on start/queue, their refunds on a
+                // cancel, and the ryo finish-now fee; complete/advance move nothing.
+                afterCommit: (committed) => {
+                    const after = committed.character;
+                    if (action === 'finish') void recordEconomySaveDeltas({ txnBase: `training.jutsu-finish:${playerName}:${requestId}`, player: playerName, source: 'training.jutsu-finish', before: character, after });
+                    else if (action === 'cancel' || action === 'cancel-queue') void recordEconomySaveDeltas({ txnBase: `training.jutsu-refund:${playerName}:${requestId}`, player: playerName, source: 'training.jutsu-refund', before: character, after });
+                    else void recordEconomySaveDeltas({ txnBase: `training.jutsu:${playerName}:${requestId}`, player: playerName, source: 'training.jutsu', before: character, after });
+                },
+            };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });

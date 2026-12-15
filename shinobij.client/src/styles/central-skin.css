@@ -2019,36 +2019,14 @@
 }
 
 .relic-command-panel {
-    overflow: hidden;
-    color: #eef5fc;
-    border: 1px solid rgba(105, 194, 236, 0.32);
-    border-radius: 18px;
-    background: var(--sj-surface);
-    box-shadow: 0 34px 90px rgba(0, 0, 0, 0.72), inset 0 1px rgba(255, 255, 255, 0.05);
+    overflow:hidden; border:1px solid var(--exp-edge); border-radius:4px;
+    background:var(--exp-panel),var(--exp-ink);
 }
-
 .relic-command-header {
-    position: relative;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 18px;
-    min-height: 176px;
-    padding: 24px;
-    overflow: hidden;
-    background:
-        linear-gradient(90deg, rgba(3, 8, 18, 0.97), rgba(4, 12, 25, 0.76) 68%, rgba(4, 11, 23, 0.48)),
-        radial-gradient(circle at 76% 0%, rgba(75, 190, 245, 0.2), transparent 40%),
-        var(--relic-header-art) 68% 52% / cover no-repeat;
-    border-bottom: 1px solid rgba(105, 194, 236, 0.18);
-}
-
-.relic-command-header::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 2px;
-    background: transparent;
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:18px;
+    min-height:156px; padding:20px;
+    background:linear-gradient(95deg,#100f11f2,#18171bd9 59%,#100d1266),var(--relic-header-art) 68% 52% / cover;
+    border-bottom:1px solid var(--exp-edge);
 }
 
 .relic-command-close,
@@ -2132,104 +2110,40 @@
     font: 450 12px/1.55 "Source Sans 3", sans-serif;
 }
 
+.relic-command-header .relic-command-close { border:1px solid var(--exp-edge); border-radius:3px; align-self:center; }
+.relic-command-header .relic-command-close span { font-size:11px; }
+.relic-command-header .relic-command-title > span { color:var(--exp-script); font-size:11px; }
+.relic-command-header .relic-command-title h2 { font:400 clamp(23px,3vw,34px)/1.2 Marcellus,serif; letter-spacing:0; text-transform:none; }
+.relic-command-header .relic-command-title p { color:var(--exp-paper); font-size:14px; }
 .relic-key-balance {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 142px;
-    padding: 13px 15px;
-    color: #70d7ff;
-    border: 1px solid rgba(100, 210, 255, 0.32);
-    border-radius: 12px;
-    background: rgba(2, 8, 18, 0.72);
+    display:flex; align-items:center; gap:8px; padding:10px 12px; color:var(--exp-script);
+    border:1px solid var(--exp-edge); background:#131315db;
 }
-
-.relic-key-balance > span { display: grid; gap: 3px; color: #8fa3ba; font: 700 8px/1 "Source Sans 3", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; }
-.relic-key-balance strong { color: #f8f0d6; font: 800 22px/1 var(--font-display); }
-
-.relic-command-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    padding: 18px;
-}
-
+.relic-key-balance > span { display:grid; gap:3px; font-size:12px; }
+.relic-key-balance strong { color:var(--exp-paper); font:400 22px/1 Marcellus,serif; }
+.relic-command-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:16px; }
 .relic-command-card {
-    --vault-rgb: 96, 211, 165;
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    grid-template-columns: 62px minmax(0, 1fr);
-    gap: 13px;
-    min-height: 154px;
-    padding: 16px;
-    overflow: hidden;
-    color: #eef5fc;
-    text-align: left;
-    border: 1px solid rgba(var(--vault-rgb), 0.27);
-    border-radius: 14px;
-    background:
-        var(--sj-surface);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.035), 0 12px 24px rgba(0, 0, 0, 0.3);
-    cursor: pointer;
-    transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    display:grid; grid-template-columns:50px minmax(0,1fr); align-content:space-between; gap:10px;
+    min-height:164px; padding:15px; text-align:left; cursor:pointer; overflow-wrap:anywhere;
+    color:var(--exp-paper); border:1px solid var(--exp-edge); border-radius:3px;
+    background:linear-gradient(90deg,#121215dd,#16171ae0 45%,#17161b77),linear-gradient(transparent,#08080bde),var(--vault-art) center / cover;
+    box-shadow:inset 0 0 0 3px #0003; text-shadow:0 1px 3px #000;
 }
-
-.relic-command-card[data-biome="snow"] { --vault-rgb: 117, 207, 255; }
-.relic-command-card[data-biome="volcano"] { --vault-rgb: 255, 116, 70; }
-.relic-command-card[data-biome="shadow"] { --vault-rgb: 180, 131, 255; }
-.relic-command-card[data-biome="central"] { --vault-rgb: 236, 204, 116; }
-
-.relic-command-card:focus-visible:not(:disabled) {
-    border-color: rgba(var(--vault-rgb), 0.72);
-    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.42), 0 0 26px rgba(var(--vault-rgb), 0.14);
-    outline: none;
-    transform: translateY(-3px);
+.relic-command-card:disabled { cursor:not-allowed; }
+@media (hover:hover) {
+    .relic-command-card:enabled:hover { border-color:var(--exp-script); }
 }
-@media (hover: hover) {
-    .relic-command-card:hover:not(:disabled) {
-        border-color: rgba(var(--vault-rgb), 0.72);
-        box-shadow: 0 18px 36px rgba(0, 0, 0, 0.42);
-        outline: none;
-        transform: translateY(-3px);
-    }
-}
-
-.relic-command-card:disabled { opacity: 0.68; cursor: not-allowed; filter: saturate(0.7); }
-.relic-command-card-glow { position: absolute; z-index: -1; inset: auto -12% -75% 34%; aspect-ratio: 1; border-radius: 50%; background: rgba(var(--vault-rgb), 0.1); filter: blur(12px); }
-
-.relic-command-card-icon {
-    display: grid;
-    place-items: center;
-    width: 60px;
-    height: 60px;
-    color: rgb(var(--vault-rgb));
-    border: 1px solid rgba(var(--vault-rgb), 0.38);
-    border-radius: 50%;
-    background: var(--sj-surface);
-}
-
-.relic-command-card-copy { display: grid; align-content: start; gap: 5px; min-width: 0; }
-.relic-command-card-copy small { color: rgb(var(--vault-rgb)); font: 800 8px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
-.relic-command-card-copy strong { color: #f6edd6; font: 750 14px/1.2 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }
-.relic-command-card-copy > span { color: #a7b5c6; font: 450 10px/1.45 "Source Sans 3", sans-serif; }
-
+.relic-command-card-icon { display:grid; align-self:start; place-items:center; height:50px; }
+.relic-command-card-copy { display:grid; align-content:start; gap:5px; min-width:0; }
+.relic-command-card-copy small { color:var(--exp-script); font:600 13px/1.25 'Source Sans 3',sans-serif; }
+.relic-command-card-copy strong { font:400 19px/1.2 Marcellus,serif; }
+.relic-command-card-copy > span { color:#dedbd4; font:14px/1.35 'Source Sans 3',sans-serif; }
 .relic-command-card-footer {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding-top: 11px;
-    border-top: 1px solid rgba(var(--vault-rgb), 0.15);
-    color: #74879e;
-    font: 700 9px/1.2 "Source Sans 3", sans-serif;
-    letter-spacing: 0.04em;
+    grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:6px; padding-top:10px; border-top:1px solid var(--exp-edge); font:600 13px/1.2 'Source Sans 3',sans-serif;
 }
-
-.relic-command-card-footer b { color: rgb(var(--vault-rgb)); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
+.relic-command-card-footer b { color:var(--exp-script); }
+.relic-command-card:disabled b { color:#ffb4a4; }
 
 /* ── Awakening Stone command sanctum ────────────────────────────────── */
 .ui-modal-card.dlg-aw {
@@ -2759,11 +2673,12 @@
 
     .relic-command-close,
     .aw-command-close { min-width: 52px; padding: 8px; }
-    .relic-command-title h2,
     .aw-command-title h2 { font-size: clamp(24px, 8vw, 34px); }
-    .relic-command-title p,
     .aw-command-title p { font-size: 10.5px; }
-    .relic-key-balance,
+    .relic-command-header { gap:10px; }
+    .relic-key-balance { grid-column:1/-1; padding:3px 9px; }
+    .relic-key-balance > span { display:flex; gap:8px; align-items:center; font-size:14px; }
+    .relic-key-balance strong { font-size:17px; }
     .aw-command-seal { display: none; }
 
     .relic-command-grid,
@@ -2785,8 +2700,6 @@
 
 @media (max-width: 480px) {
     .relic-command-card { grid-template-columns: 48px minmax(0, 1fr); padding: 13px; }
-    .relic-command-card-icon { width: 46px; height: 46px; }
-    .relic-command-card-footer { align-items: flex-start; flex-direction: column; gap: 5px; }
     .aw-command-header { background-position: 58% center; }
     .ui-modal-card.dlg-aw .aw-element-display { margin: 10px 10px 0; }
     .ui-modal-card.dlg-aw .aw-msg { margin: 10px 10px 0; }

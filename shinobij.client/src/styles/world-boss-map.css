@@ -143,11 +143,9 @@
     letter-spacing: .08em;
     text-transform: uppercase;
 }
-/* The week's Clan Boss (components/SectorClanBossStandee): the same board
-   figure, pacing its sector on its walk sheet like the world boss. Its
-   clan-only glow is ember gold rather than the raid's teal. */
+/* The Clan Boss keeps its gold nameplate as it walks the sector. */
 .sector-world-boss-sprite.is-clan-boss {
-    filter: drop-shadow(0 0 8px rgba(255, 190, 92, .72)) drop-shadow(0 5px 5px rgba(0, 0, 0, .75));
+    filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .75));
 }
 .sector-world-boss-name.is-clan-boss { border-color: rgba(255, 206, 120, .65); }
 .atlas-sector-clan-boss:not(.atlas-sector-world-boss, .atlas-sector-weekly-boss, .atlas-sector-current) {

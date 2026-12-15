@@ -146,7 +146,7 @@ curl -sS "$HOST/health?deep=1" -H "authorization: Bearer $DEEP_TOKEN"
 Require `"saveStore": "base-store"` and all `checks` true. Then load several real
 players in-game and confirm progress/inventory are intact. Also change your
 release-health expectation from `EXPECTED_SAVE_STORE=remote-proxy` to
-`EXPECTED_SAVE_STORE=base-store` (docs/BETA_RELEASE_CERTIFICATION.md) — and drop
+`EXPECTED_SAVE_STORE=base-store` (docs/operations/BETA_RELEASE_CERTIFICATION.md) — and drop
 `REQUIRE_DISK_OVERLAY=1` from that command.
 
 **9. Resume.** Remove `MAINTENANCE_MODE`, `DISABLE_SCHEDULED_JOBS`,

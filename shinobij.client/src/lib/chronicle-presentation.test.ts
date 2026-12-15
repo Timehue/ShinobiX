@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CHRONICLE_CARD_CATALOG, CHRONICLE_FIXED_FALLBACK_DECK, applyAction, createMatch, projectMatchForViewer, type ChronicleMatch, type ChroniclePresentationEvent, type ChronicleActionIntent } from "../../../shared/chronicle-duel";
-import { ChronicleBeatQueue, chronicleBeats, chronicleDirectStrike, chronicleEffectTargets, chronicleReplayDelay, chronicleBeatDuration } from "./chronicle-presentation";
+import { chronicleGesture, chronicleGestures } from "./chronicle-effects";
+import { chronicleBeatTiming, ChronicleBeatQueue, chronicleBeats, chronicleDirectStrike, chronicleEffectTargets, chronicleReplayDelay, chronicleBeatDuration } from "./chronicle-presentation";
 
 const cards = Object.fromEntries(CHRONICLE_CARD_CATALOG.map(card => [card.id, card]));
 const names = { p1: "Akari", p2: "Keeper" };
@@ -208,4 +209,97 @@ test("rapid refreshes preserve every queued action and never replay initial hist
   queue.observe(live, cards, names);
   assert.equal(queue.length, 4, "a stale refresh must not replay seen effects");
   assert.deepEqual(Array.from({ length: 4 }, () => queue.take()?.id), ["live-1", "live-2", "live-3", "live-4"]);
+});
+
+test("every support technique has a gesture and counters distinguish intent from destruction", () => {
+  assert.equal(Object.keys(chronicleGestures).length, 40);
+  for (const card of CHRONICLE_CARD_CATALOG)
+    if (card.cardClass !== "monster") assert.ok(chronicleGesture(card), card.name);
+  assert.equal(chronicleGesture(cards["chronicle-kage-judgment-seal"]), "counter");
+});
+
+test("a Mirage response keeps the caster across a pass and never recalls the defender on a counter", () => {
+  const { state: initial, monster } = response("destroyOneMonster");
+  const state = structuredClone(initial);
+  state.responseWindow = null;
+  state.p1.magicTrapZones[1]!.cardId = "chronicle-guardians-reversal";
+  state.p1.monsterZones[1] = { ...state.p2.monsterZones[0]!, instanceId: "protected", owner: "p1", zoneIndex: 1, cardId: monster.id };
+  state.p2.hand = ["chronicle-mirage-displacement"];
+  const cast = act(state, "p2", { action: "activate-magic", handIndex: 0, targetSide: "p1", targetZoneIndex: 1 });
+  assert.ok(cast.responseWindow);
+  const pass = act(cast, "p1", { action: "pass-response" });
+  const counter = act(cast, "p1", { action: "activate-trap", zoneIndex: 1 });
+  for (const viewer of ["p1", "p2"] as const) {
+    const pending = projectMatchForViewer(cast, viewer);
+    const preview = chronicleBeats(pending.events!, cards, names).at(-1)!;
+    assert.equal(preview.pending, true);
+    assert.equal(chronicleEffectTargets(preview)[0]?.label, "PENDING");
+    if (viewer === "p1") assert.equal(chronicleReplayDelay(projectMatchForViewer(state, viewer), pending), 0);
+    for (const result of [pass, counter]) {
+      const next = projectMatchForViewer(result, viewer);
+      const queue = new ChronicleBeatQueue();
+      queue.observe(pending.events!, cards, names);
+      queue.observe(next.events!, cards, names, pending, next);
+      const beat = queue.take()!;
+      const targets = chronicleEffectTargets(beat);
+      assert.equal(beat.source?.actor, result === pass ? "p2" : "p1");
+      if (result === pass) {
+        assert.equal(beat.gesture, "return");
+        assert.ok(targets.some(target => target.label === "RETURNED" && target.index === 1));
+      } else {
+        assert.equal(beat.gesture, "counter");
+        assert.ok(targets.some(target => target.label === "JUTSU NEGATED"));
+        assert.ok(!targets.some(target => target.label === "RETURNED"));
+      }
+      assert.equal(queue.length, 0);
+    }
+  }
+});
+
+test("one cast groups both Shadow Doubles and compact replay never delays an eligible response", () => {
+  const initial = createMatch(names.p1, CHRONICLE_FIXED_FALLBACK_DECK, names.p2, CHRONICLE_FIXED_FALLBACK_DECK, () => 0, 1000);
+  initial.turnNumber = 4;
+  initial.phase = "main1";
+  initial.activePlayer = "p1";
+  initial.p1.hand = [CHRONICLE_CARD_CATALOG.find(c => c.cardClass === "magic" && c.effect.kind === "summonShadowDoubles")!.id];
+  const next = act(initial, "p1", { action: "activate-magic", handIndex: 0 });
+  const queue = new ChronicleBeatQueue();
+  const before = projectMatchForViewer(initial, "p2");
+  const after = projectMatchForViewer(next, "p2");
+  queue.observe(before.events!, cards, names);
+  queue.observe(after.events!, cards, names, before, after);
+  const beat = queue.take()!;
+  assert.equal(beat.arrivals?.length, 2);
+  assert.equal(beat.gesture, "split");
+  assert.equal(queue.length, 0);
+  assert.equal(chronicleBeatTiming(beat, 4).duration, 1100);
+  assert.equal(chronicleReplayDelay(before, after), chronicleBeatTiming(beat, 0).duration + 120);
+  queue.reset();
+  queue.observe(after.events!, cards, names);
+  assert.equal(queue.length, 0);
+});
+
+test("a Snare awaiting Guardian's Reversal has no premature destruction or replayed flip", () => {
+  const { state } = response("destroyOneMonster");
+  state.p2.magicTrapZones[0] = {
+    instanceId: "guardian", cardId: "chronicle-guardians-reversal", owner: "p2",
+    zoneIndex: 0, faceUp: false, setOnTurn: 1,
+  };
+  const threatened = act(state, "p1", { action: "activate-trap", zoneIndex: 1 });
+  assert.equal(threatened.responseWindow?.trigger, "onTrapActivated");
+  const waiting = chronicleBeats(threatened.events!, cards, names).at(-1)!;
+  assert.ok(waiting.pending);
+  assert.ok(!chronicleEffectTargets(waiting).some(target => target.motif === "shatter"));
+  const saved = act(threatened, "p2", { action: "activate-trap", zoneIndex: 0 });
+  const lost = act(threatened, "p2", { action: "pass-response" });
+  for (const side of ["p1", "p2"] as const) {
+    const reversal = chronicleBeats(projectMatchForViewer(saved, side).events!, cards, names).at(-1)!;
+    assert.ok(chronicleEffectTargets(reversal).some(target =>
+      target.label === "SNARE NEGATED" && target.row === "backrow" && target.index === 1));
+    const pass = chronicleBeats(projectMatchForViewer(lost, side).events!, cards, names).at(-1)!;
+    assert.equal(pass.event.kind, "response-passed");
+    assert.equal(pass.source?.kind, "trap-activated");
+    assert.equal(pass.source?.sourceZoneIndex, 1);
+    assert.ok(chronicleEffectTargets(pass).some(target => target.label === "DESTROYED"));
+  }
 });

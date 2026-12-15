@@ -1,0 +1,170 @@
+.hg-watch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 16px;
+    padding: 8px 12px;
+    margin: 6px 0;
+    background: #171514;
+    border-block: 1px solid #665434;
+    font: 15px/1.35 "Source Sans 3", sans-serif;
+    color: #e3dacb;
+}
+.hg-watch strong { font: 17px/1.3 Marcellus, serif; color: #e7c380; }
+.hg-watch b { margin-left: auto; color: #f4d4af; }
+.hg-watch details { width: 100%; }
+.hg-watch summary {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-height: 44px;
+    padding-right: 22px;
+    list-style: none;
+    cursor: pointer;
+}
+.hg-watch summary::-webkit-details-marker { display: none; }
+.hg-watch summary::after { content: '+'; position: absolute; right: 2px; font-size: 19px; }
+.hg-watch details[open] summary::after { content: '−'; }
+.hg-watch details > span { display: block; }
+.hg-watch .hg-watch-art {
+    width: calc(100% + 24px);
+    max-width: none;
+    margin: -8px -12px 5px;
+    height: clamp(68px, 10vw, 132px);
+    object-fit: cover;
+    object-position: center 45%;
+}
+
+.underground-world--prison .hg-watch {
+    position: relative;
+    isolation: isolate;
+    background: #031419;
+    border-color: #477271;
+    color: #dae9e7;
+}
+.underground-world--prison .hg-watch-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    opacity: .56;
+    mask-image: linear-gradient(90deg, #0001, #0002 45%, #000 74%, #0001 88%);
+}
+.underground-world--prison .hg-watch span { max-width: 65%; }
+.underground-world--prison .hg-watch b { color: #a5f8e7; font-size: 14px; }
+@media (max-width: 930px) {
+    .underground-world--prison .hg-watch span { max-width: none; }
+    .underground-world--prison .hg-watch-art { mask-image: none; opacity: .2; }
+    .underground-world--prison .hg-watch { line-height: 1.27; font-size: 14px; }
+}
+@media (max-width: 640px) {
+    .underground-world--prison .hg-watch b { margin-left: 0; }
+    .underground-world--prison .hg-cave-vitals { width: 100%; justify-content: space-between; }
+    .underground-world--prison .hg-resource-belt { width: auto; }
+    .underground-world--prison .hg-floor-notes { margin: 0 0 2px; }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+    .underground-world--prison .hg-viewport .hg-arena-note {
+        bottom: 4px;
+        left: 4px;
+        max-width: calc(100% - 193px);
+        transform: none;
+    }
+}
+@media (max-width: 620px), (max-height: 500px) and (orientation: landscape) {
+    .hg-stage .hg-watch { position: relative; isolation: isolate; margin: 0 0 6px; padding: 3px 8px; }
+    .hg-stage .hg-watch-art {
+        position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; margin: 0;
+        mask-image: none; opacity: .22;
+    }
+    .hg-stage .hg-watch strong { font-size: 15px; }
+    .hg-stage .hg-watch b { font-size: 13px; margin-left: 0; }
+    .hg-stage .hg-watch details > span { padding-bottom: 5px; }
+}
+.hg-board .hg-flood-wheel, .hg-board .hg-spirit {
+    display: block;
+    position: absolute;
+    width: 92%;
+    height: 92%;
+    left: 4%;
+    bottom: 5%;
+    pointer-events: none;
+    object-fit: contain;
+    z-index: 3;
+    filter: drop-shadow(0 2px 2px #030607);
+}
+.hg-board .hg-flood-wheel { filter: drop-shadow(0 3px 3px #011215); }
+.hg-flood-wheel img { width: 100%; height: 90%; object-fit: contain; }
+.hg-flood-wheel small {
+    position: absolute;
+    left: 50%;
+    bottom: 91%;
+    transform: translateX(-50%);
+    padding: 2px 5px;
+    color: #ffde96;
+    background: #130f0cde;
+    border-block: 1px solid #d8984b;
+    font: 600 11px/1.15 "Source Sans 3", sans-serif;
+}
+.hg-board[data-angled] .hg-cell > .hg-flood-wheel[data-spent=true] { filter: grayscale(1); opacity: .67; }
+/* A keyboard destination retains focus when it becomes the player's cell. */
+.underground-world .hg-board .hg-cell[aria-current="location"]:focus { outline: none; }
+.underground-world .hg-board .hg-cell[aria-current="location"]:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: auto 30% 12%;
+    height: 3px;
+    background: #b9f8ef;
+    border-radius: 100%;
+    box-shadow: 0 0 6px #179f98;
+    pointer-events: none;
+}
+.hg-board .hg-cell[aria-current="location"] .hg-flood-wheel { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+    .hg-board .hg-spirit { animation: hg-drift 2.8s ease-in-out infinite alternate; }
+    .hg-board[data-water] .hg-flood-wheel[data-spent=false] img { animation: hg-brass 1.8s ease-in-out infinite alternate; }
+}
+.hg-mm-device { margin: 6%; background: #fff; transform: rotate(45deg); }
+.hg-board[data-angled] .hg-cell:not([data-caption-below]) > .hg-flood-wheel small { bottom: 105%; }
+.hg-board[data-angled] .hg-cell[data-caption-below] > .hg-flood-wheel small { bottom: auto; top: 100%; }
+.hg-board[data-angled] .hg-cell > .hg-flood-wheel small,
+.hg-board[data-angled] .hg-cell > .hg-cave-waypoint { margin-left: var(--site-shift, 0); }
+.hg-board[data-angled] .hg-cell:not([data-caption-below]):has(> .hg-painted-prop.hg-waypoint-prop) > .hg-cave-waypoint {
+    top: auto;
+    bottom: 130%;
+}
+[data-region] .hg-watch { position: relative; isolation: isolate; background: #070e17; border-color: var(--hg-floor-accent-soft); }
+[data-region] .hg-watch-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    opacity: .3;
+    mask-image: linear-gradient(110deg, #0002, #000 77%, #0002);
+}
+[data-region] .hg-watch :is(strong,b), .hg-cave-location [role=status] { color: var(--hg-floor-accent); }
+.hg-cave-location [role=status]:empty { display: none; }
+[data-region] .hg-board .hg-cell > :is(.hg-flood-wheel, .hg-spirit[data-rank]) {
+    filter: drop-shadow(0 3px 2px #02060bc9);
+    animation: none;
+}
+[data-region] .hg-flood-wheel small {
+    color: var(--hg-floor-accent);
+    background: #080f18f2;
+    border-color: var(--hg-floor-accent-soft);
+    white-space: nowrap;
+}
+@media (max-width: 820px) {
+    .underground-world .hg-cave-location[data-cue] { display: block; padding: 5px 8px; max-width: calc(100% - 92px); }
+    .hg-cave-location[data-cue] > :not([role=status]) { display: none; }
+}
+.rift-track { position: relative; pointer-events: none; }
+.rift-track svg { display: block; width: 100%; height: 100%; fill: #e1d8ffd1; stroke: #514268; stroke-width: .6; }
+@keyframes hg-brass { to { filter: brightness(1.22) drop-shadow(0 0 4px #ffd16066); } }
+@keyframes hg-drift { to { translate: 0 -6%; } }

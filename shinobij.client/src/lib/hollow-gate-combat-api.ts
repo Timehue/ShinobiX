@@ -1,5 +1,6 @@
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { SoloPveSession } from './solo-pve-api';
+import { combatInvite } from './trail-invite';
 
 export type HollowGateCombatKind = 'battle' | 'elite' | 'ambush' | 'beast' | 'boss';
 
@@ -52,7 +53,7 @@ export async function startHollowGateCombat(params: {
     const response = await fetch('/api/hollow-gate/combat-start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
+        body: JSON.stringify({ ...params, relayCode: params.mode !== 'pet' ? combatInvite('hollow', params.token) : undefined }),
     });
     const data = await response.json().catch(() => ({})) as Partial<HollowGateCombatStartResult>;
     if (!response.ok || !data.runId) throw new Error(data.error ?? 'The Hollow Gate encounter could not start.');

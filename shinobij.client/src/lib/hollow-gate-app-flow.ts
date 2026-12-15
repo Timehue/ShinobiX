@@ -3,7 +3,10 @@ import { gameConfirm } from "../components/GameAlert";
 import type { HollowGatePetFightRef } from "../components/HollowGatePetFight";
 import type { Character, HollowGateShrineRun, HollowGateTile, VersionedCharacterCommit } from "../types/character";
 import type { Screen } from "../types/core";
-import { hollowGateHoundName } from "../../../shared/hollow-gate-contract";
+import { prisonName, prisonArt } from "../../../shared/drowned-prison";
+import { questRift, riftCast, riftFoe, riftStandee } from '../../../shared/rift-guardians';
+import { deepFoe } from "../../../shared/deep-shrine";
+import { hollowGateHoundName, type HollowGateHoundKind } from "../../../shared/hollow-gate-contract";
 import { hollowGateNextDepthCap } from "../../../shared/hollow-gate-depth";
 import { HOLLOW_GATE_LOSS_HP_PERCENT } from "../../../shared/hollow-gate-loss";
 import { applyAttunementToRun } from "./hollow-gate-attunement";
@@ -13,7 +16,7 @@ import type { HollowGateCombatSettleResult } from "./hollow-gate-combat-api";
 import { loadHollowGateGenerator, warmHollowGateGenerator } from "./hollow-gate-generator-loader";
 import { cacheDynamicImport } from "./lazyWithRetry";
 import { formatHollowGateCombatReward, type HollowGatePveFightRef } from "./hollow-gate-pve";
-import { hollowGateAlphaCinematicImage } from "./hollow-gate-presentation";
+import { hollowGateAlphaCinematicImage } from "./hollow-gate-portraits";
 import {
     finalizeHollowGateRunEnd,
     reportHollowGateRunError,
@@ -23,6 +26,21 @@ import {
     hollowGateBossDisplayName,
     hollowGateRunMaxFloor,
 } from "./hollow-gate-variant";
+
+function encounterName(run: HollowGateShrineRun | null, floor: number, kind: HollowGateHoundKind) {
+    const rift = questRift(run?.variant?.id);
+    if (rift) return riftFoe(rift, kind).name;
+    const watch = run?.wanderers?.[0];
+    return watch?.device ? deepFoe(watch.device.region, kind).name
+        : (watch?.pursuit === 'tide' ? prisonName : hollowGateHoundName)(floor, kind);
+}
+
+/** A board sealed without patrols retains the original defeat notice. A
+ * quest Rift can identify its opponent even with no patrols left on the floor. */
+export function hollowGatePetDefeatOpponent(run: HollowGateShrineRun | null, floor: number, kind: HollowGateHoundKind) {
+    if (!run?.wanderers?.length && !questRift(run?.variant?.id)) return 'The Hollow Hound';
+    return encounterName(run, floor, kind);
+}
 
 type SetState<T> = (value: T | ((previous: T) => T)) => void;
 
@@ -325,7 +343,7 @@ export function useHollowGateAppFlow(params: {
             return;
         }
         const leadName = (character.pets ?? []).find((pet) => pet.id === character.activePetId)?.name ?? "Your companion";
-        pushLog(`[Pet Duel] ${leadName} enters the seal against ${hollowGateHoundName(fight.floor, fight.kind)}.`);
+        pushLog(`[Pet Duel] ${leadName} enters the seal against ${encounterName(run, fight.floor, fight.kind)}.`);
         setPetFight({
             token,
             runId: fight.runId,
@@ -410,27 +428,30 @@ export function useHollowGateAppFlow(params: {
                 latestRun.tiles.map((tile) => tile.kind === "boss" ? { ...tile, resolved: true } : tile),
                 resolved?.nodeId,
             );
+            const rift = questRift(latestRun.variant?.id);
             const isFinalFloor = latestRun.floor >= hollowGateRunMaxFloor(latestRun);
             // A block boss with a deep stair below leaves the run open: a run
             // marked completed is not restored on reload, which would strand it.
             const deeper = isFinalFloor ? hollowGateNextDepthCap({ floorDepth: hollowGateRunMaxFloor(latestRun), variantId: latestRun.variant?.id }) : null;
             setRun({ ...latestRun, activeCombat: undefined, tiles, completed: isFinalFloor && !deeper, threat: 0 });
-            pushLog(`${hollowGateBossDisplayName(latestRun)} falls on Floor ${latestRun.floor}. ${isFinalFloor ? (deeper ? "The floor is cleared, and a deep stair opens below." : "The shrine is cleared!") : "A staircase opens below."}`);
+            pushLog(`${hollowGateBossDisplayName(latestRun)} falls on Floor ${latestRun.floor}. ${isFinalFloor ? (deeper ? "The floor is cleared, and a deep stair opens below." : rift ? "The breach is sealed." : "The shrine is cleared!") : "A staircase opens below."}`);
             if (isFinalFloor) {
                 // Floors 10, 15 and 20 are deep-stair bosses: the shrine was
                 // already reclaimed on floor 5, so they get their own copy.
                 const deepFloor = Boolean(latestRun.depthCap);
+                const prison = latestRun.wanderers?.[0]?.pursuit === 'tide';
+                const region = latestRun.wanderers?.[0]?.device?.region;
                 setEvent({
-                    title: latestRun.variant?.label ? `${latestRun.variant.label} Cleared` : deepFloor ? `Floor ${latestRun.floor} Cleared` : "Hollow Gate Shrine Cleared",
-                    eyebrow: deepFloor ? `DEEP SEAL BROKEN · FLOOR ${latestRun.floor}` : "ALPHA SEAL BROKEN · SHRINE RECLAIMED",
+                    title: rift ? riftCast[rift][3] + ' defeated' : latestRun.variant?.label ? `${latestRun.variant.label} Cleared` : deepFloor ? `Floor ${latestRun.floor} Cleared` : "Hollow Gate Shrine Cleared",
+                    eyebrow: rift ? 'BREACH SEALED · FIELD REPORT' : prison ? 'LAST CROSSING · THE DOCK IS FREE' : deepFloor ? `DEEP SEAL BROKEN · FLOOR ${latestRun.floor}` : "ALPHA SEAL BROKEN · SHRINE RECLAIMED",
                     presentation: "boss-victory",
-                    image: hollowGateAlphaCinematicImage(sharedImages),
-                    body: `${deepFloor
-                        ? `The deep Alpha falls on Floor ${latestRun.floor}. This seal is broken, and the floor is quiet.`
-                        : "The Alpha's howl breaks into a thousand violet sparks. For the first time in generations, clean moonlight reaches the shrine floor.\n\nYou did not destroy its old oath. You released it."}\n\n${latestRun.variant?.id?.startsWith("rift-") ? "Leave the Rift to close the report and collect its quest reward, including the Veil of the Hollow.\n\n" : ""}${deeper ? `A deep stair opens below, toward Floor ${deeper}. Leave now to bank your haul, or go deeper, where the enemies hit harder.\n\n` : ""}RUN SUMMARY\n${buildRunSummary()}`,
+                    image: rift ? riftStandee(riftCast[rift]) : region ? deepFoe(region, 'boss').avatarImage : prison ? prisonArt(true) : hollowGateAlphaCinematicImage(sharedImages),
+                    body: rift ? "Leave the Rift to file your report and collect your reward, including one Veil of the Hollow."
+                        : deeper ? `A stair opens to Floor ${deeper}. Leave to bank your haul or descend to face stronger enemies.` : '',
+                    runSummary: buildRunSummary(),
                     kind: "boss",
                     choices: [{
-                        label: deeper ? "Take rewards + leave" : "Take final rewards + leave",
+                        label: rift ? "Leave the Rift" : deeper ? "Take rewards + leave" : "Take final rewards + leave",
                         tone: "primary",
                         onSelect: () => {
                             setEvent(null);
@@ -469,7 +490,7 @@ export function useHollowGateAppFlow(params: {
         });
         pushLog(isAmbush
             ? "The ambush ends. Threat fades, but the Torch of Reiki keeps burning down. Find a chest or shrine to rekindle it."
-            : `${latestRun.wanderers?.some(n => n.nodeId === resolved?.nodeId) ? 'Hunter' : 'Hollow Hound'} defeated. Threat fades, but the Torch of Reiki keeps burning down.`);
+            : `${latestRun.wanderers?.some(n => n.nodeId === resolved?.nodeId) ? 'Hunter' : questRift(latestRun.variant?.id) ? encounterName(latestRun, latestRun.floor, 'battle') : latestRun.wanderers?.[0]?.device ? 'Sentry' : latestRun.wanderers?.[0]?.pursuit === 'tide' ? 'Spirit' : 'Hollow Hound'} defeated. Threat fades, but the Torch of Reiki keeps burning down.`);
     }
 
     function onPetBattleEnd(result: HollowGateCombatSettleResult, gate: HollowGatePetFightRef) {
@@ -489,12 +510,13 @@ export function useHollowGateAppFlow(params: {
                 isAmbush: gate.kind === "ambush",
                 nodeId: gate.nodeId,
             });
-            pushLog(`${hollowGateHoundName(gate.floor, gate.kind)} is driven back by your pet. The sealed path opens.`);
+            pushLog(`${encounterName(runRef.current, gate.floor, gate.kind)} is driven back by your pet. The sealed path opens.`);
             return;
         }
+        const opponent = hollowGatePetDefeatOpponent(runRef.current, gate.floor, gate.kind);
         setRun((previous) => hollowGateRunAfterPetDefeat(previous, result.character?.hollowGateRun));
         pushLog(result.alreadyReported ? "The pet result was already sealed. No HP or rewards are applied again."
-            : `The Hollow Hound wins the pet duel. The seal takes ${HOLLOW_GATE_LOSS_HP_PERCENT}% of maximum HP, stopping at 1 HP; the encounter remains unresolved.`);
+            : `${opponent} wins the pet duel. The seal takes ${HOLLOW_GATE_LOSS_HP_PERCENT}% of maximum HP, stopping at 1 HP; the encounter remains unresolved.`);
     }
 
     return {

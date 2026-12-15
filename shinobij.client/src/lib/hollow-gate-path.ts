@@ -11,7 +11,6 @@
  * Pure helpers — no App state, unit-tested in hollow-gate-path.test.ts.
  */
 import { computeHollowGateSight } from "./hollow-gate-visibility";
-import { hollowGateFlavorFor } from "../data/hollow-gate-flavor";
 import type { HollowGateShrineRun, HollowGateTile } from "../types/character";
 import type { WingStep } from "./hollow-gate-wings";
 import { undergroundFeatureBlocks } from '../../../shared/underground-floor-collision';
@@ -70,7 +69,9 @@ export function projectHollowGateMove(
     const idx = ny * run.width + nx;
     const tile = run.tiles[idx];
     const tiles = run.tiles.slice();
-    tiles[idx] = { ...tile, revealed: true, flavor: tile.flavor ?? hollowGateFlavorFor(tile.kind) };
+    // The encounter chooses prose for the actual region after the step.
+    // Preserve saved descriptions, but keep the story pools out of movement.
+    tiles[idx] = { ...tile, revealed: true };
     return {
         run: markHollowGateSeen({ ...run, ...(wing.patch ?? {}), playerX: nx, playerY: ny, tiles }),
         effect: {

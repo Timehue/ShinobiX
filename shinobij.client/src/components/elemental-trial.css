@@ -1,0 +1,27 @@
+.element-trial { margin: auto; width: min(100%, 680px); color: #f4efe4; background: #171514; border: 1px solid #b8975a70; font-family: 'Source Sans 3', sans-serif; }
+.element-trial > img { display:block; width:100%; aspect-ratio: 3; object-fit:cover; }
+.element-trial-body { padding: clamp(12px, 2vw, 24px); }
+.element-trial small { color:#d0b17b; text-transform:uppercase; letter-spacing:.14em; }
+.element-trial h3 { font: 400 clamp(24px, 4vw, 34px) Marcellus,serif; color:#f4efe4; margin:4px 0; }
+.element-trial p { color:#cfc9c0; margin: 8px 0 14px; line-height:1.4; }
+.element-trial ol,.element-levers { list-style:none; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); padding:0; margin:0 0 8px; text-align:center; gap:4px; }
+.element-trial li { padding:8px 0; color:#cfc9c0; border-bottom:2px solid #615950; }
+.element-trial li[data-lit=true] { color:#efd09b; border-color:#d1a758; background:#30271a; }
+.element-trial strong,.element-levers span { display:block; font: 600 clamp(11px, 2.6vw, 14px) 'Source Sans 3',sans-serif; }
+.element-trial button { background:#211e1b; border:1px solid #b8975a85; color:#f4efe4; border-radius:0; min-height:46px; padding:6px 1px; font: 18px Marcellus,serif; box-shadow:none; }
+.element-trial button[aria-pressed=true] { background:#8a2a1e; }
+.element-trial button:focus-visible { outline:2px solid #d0b17b; }
+.element-trial footer { display:flex; gap:8px; justify-content:space-between; }
+.element-trial footer button { font-size:16px; padding:8px 12px; }
+.element-trial footer button:last-child { background:#d0b17b; color:#17120e; }
+.element-trial button:disabled { opacity:.55; }
+.dungeon-map [data-route] { background-color: rgb(214 178 101 / 24%); }
+@media (hover: hover) {
+    .element-trial button:hover { outline:2px solid #d0b17b; }
+    .dungeon-map [data-route]:hover { outline: 1px solid #efce8e; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .element-trial li { transition: color .18s, border-color .18s, background-color .18s; }
+    .element-trial > img { animation: trial-appear .35s ease-out; }
+    @keyframes trial-appear { from { opacity:.55; } to { opacity:1; } }
+}

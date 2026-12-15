@@ -2,7 +2,7 @@ import { sharedAvatarFor } from "../../lib/shared-avatar";
 import { displayPlayerName } from "../../../../shared/player-name";
 import { useEmbeddedCombat } from '../../lib/use-embedded-combat';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { advanceStronghold, HUSH_RAID_MIN_LEVEL, strongholdRooms, strongholdTitle, isDeathsGateStronghold, STRONGHOLD_INTEL_ROOM_ID, STRONGHOLD_INTEL_TILE, STRONGHOLD_VAULT, STRONGHOLD_THREAT_PER_STEP, type StrongholdVisit } from '../../../../shared/sector-stronghold';
+import { advanceStronghold, HUSH_RAID_MIN_LEVEL, strongholdRooms, strongholdTitle, isDeathsGateStronghold, STRONGHOLD_INTEL_ROOM_ID, STRONGHOLD_INTEL_TILE, STRONGHOLD_SPAWN, STRONGHOLD_VAULT, STRONGHOLD_THREAT_PER_STEP, type StrongholdVisit } from '../../../../shared/sector-stronghold';
 import type { Character, PlayerRecord } from '../../types/character';
 import type { SoloPveSession } from '../../lib/solo-pve-api';
 import { computeHollowGateVisible } from '../../lib/hollow-gate-visibility';
@@ -11,15 +11,25 @@ import { MOVEMENT_KEYS, useHeldMovementKey } from '../../lib/held-movement-keys'
 import { buildVaultInterior } from './vault-interior';
 import { strongholdRequest, type StrongholdResponse } from './stronghold-api';
 import { StrongholdDialog } from './StrongholdDialog';
+import { ExpeditionActor } from '../../components/underground/ExpeditionActor';
+import { ExpeditionHeading, ExpeditionMeter } from '../../components/underground/ExpeditionUI';
+import { GameArtIcon } from '../../components/GameArtIcon';
+import { ExpeditionDirections } from '../../components/underground/ExpeditionDirections';
+import { attention } from '../../components/underground/actor-motion';
 import { StrongholdDefender } from './StrongholdDefender';
+import { FieldOrders } from './FieldOrders';
+import { courierPosition, orderGuide, propLabel, type OrderProp } from './order-guide';
 import { StrongholdAvatar } from './StrongholdAvatar';
 import { isPlayerModel, useSprintStyle } from '../../lib/player-model';
 import { usePlayerGaits, useWorldModelArtBase } from '../../lib/sector-obstacles';
 import { resolveOwnAvatar } from '../../lib/own-avatar';
 import { UndergroundSectorTerrain } from '../../components/UndergroundSectorTerrain';
+import { UndergroundAtmosphere } from '../../components/UndergroundAtmosphere';
 import { HollowGateFissureArt } from '../../components/HollowGateFissureArt';
-import { HOLLOW_GATE_FISSURE_BEAT_MS, hollowGateArenaFissures, hollowGateFissureState, type HollowGateFissureState } from '../../lib/hollow-gate-arena';
-import { undergroundCamera, undergroundRenderWindow, undergroundRooms, undergroundTileSize } from '../../lib/underground-sector-camera';
+import { useFissureClock } from '../../lib/use-fissure-clock';
+import { hollowGateArenaFissures, hollowGateFissureState, type HollowGateFissureState } from '../../lib/hollow-gate-arena';
+import { exploredCenter, faultEdges, followCamera, mapCamera, sceneBoard, sceneCell, scenePosition } from '../../components/underground/projection';
+import { undergroundRooms } from '../../lib/underground-sector-camera';
 import { sectorContestLabel, sectorContestGarrisonReady, sectorEngagementFor, viewerSectorContest, type SectorWarContestView } from '../../lib/sector-war-engagement';
 import { playerGaitTilesPerSecond } from '../../../../shared/sector-gait-rates';
 import './stronghold.css';
@@ -56,10 +66,10 @@ const sameTiles = (a: readonly number[], b: readonly number[]) => a.length === b
 type TileCellProps = {
     idx: number; width: number; tileSize: number; avatarSize: number; overview: boolean;
     known: boolean; lit: boolean; walkable: boolean; movementBlocked: boolean;
-    wall: boolean; boss: boolean; door: boolean; bloodAltar: boolean; intelCache: boolean; intelMarker: boolean;
-    hushAvatar: string | null; hushName: string; hushCaption: string;
+    site?: OrderProp; wall: boolean; boss: boolean; vaultSeal?: string; door: boolean; bloodAltar: boolean; intelCache: boolean; intelMarker: boolean;
+    hushAvatar: string | null; hushName: string; hushCaption: string; lookRight?: boolean; lookAway?: boolean;
     /** A vault-arena fissure and where it is in its rhythm. */
-    fissure?: HollowGateFissureState;
+    fissure?: HollowGateFissureState; edges?: string;
     onClick: (event: ReactMouseEvent<HTMLDivElement>) => void;
     onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
 };
@@ -70,15 +80,30 @@ type TileCellProps = {
  * the tile from data-tile, and walkability from the role it sets.
  */
 const StrongholdTileCell = memo(function StrongholdTileCell({ idx, width, tileSize, avatarSize, overview, known, lit, walkable, movementBlocked,
-    wall, boss, door, bloodAltar, intelCache, intelMarker, hushAvatar, hushName, hushCaption, fissure, onClick, onKeyDown }: TileCellProps) {
-    return <div data-tile={idx} role={walkable ? 'button' : undefined} aria-disabled={walkable && movementBlocked ? true : undefined} tabIndex={walkable && !movementBlocked ? 0 : -1} aria-label={walkable ? `${boss ? 'Anbu vault' : bloodAltar ? 'Blood Altar' : known && intelMarker ? 'Patrol ledger' : door ? 'Passage' : 'Dungeon floor'}, row ${Math.floor(idx / width) + 1}, column ${idx % width + 1}` : undefined}
-        className={`stronghold-tile ${wall ? 'is-wall' : 'is-floor'}${bloodAltar ? ' is-blood-altar' : ''}${intelCache ? ' is-intel-cache' : ''}`} onClick={onClick}
+    site, wall, boss, vaultSeal, door, bloodAltar, intelCache, intelMarker, hushAvatar, hushName, hushCaption, lookRight, lookAway, fissure, edges, onClick, onKeyDown }: TileCellProps) {
+    return <div data-tile={idx} data-caption-below={lookAway || undefined} aria-description={known && boss ? hushName + ' · ' + hushCaption : undefined}
+        role={walkable ? 'button' : known && vaultSeal ? 'img' : undefined} aria-disabled={walkable && movementBlocked ? true : undefined} tabIndex={walkable && !movementBlocked ? 0 : -1} aria-label={walkable ? `${site ? 'Inspect ' + propLabel(site) : boss ? 'Anbu vault' : bloodAltar ? 'Blood Altar' : known && intelMarker ? 'Patrol ledger' : door ? 'Passage' : 'Dungeon floor'}, row ${Math.floor(idx / width) + 1}, column ${idx % width + 1}` : known ? vaultSeal : undefined}
+        className={`stronghold-tile ${wall ? 'is-wall' : 'is-floor'}${lit ? '' : ' hg-dim'}${bloodAltar ? ' is-blood-altar' : ''}${intelCache ? ' is-intel-cache' : ''}`} onClick={onClick}
         onKeyDown={onKeyDown}
-        style={{ gridColumn: idx % width + 1, gridRow: Math.floor(idx / width) + 1, width: tileSize, height: tileSize, opacity: lit ? 1 : .3 }}>
-        {known && fissure && <HollowGateFissureArt state={fissure} />}
-        {known && bloodAltar && <span className="underground-marker" aria-hidden="true">⚔</span>}
+        style={{ ...sceneCell(idx % width, Math.floor(idx / width)), ...(boss ? { zIndex: 410 } : fissure ? { zIndex: 1 } : {}), opacity: lit ? 1 : .3 }}>
+        {known && walkable && (boss || intelMarker || (site && !movementBlocked)) && <span className="scene-hit" aria-hidden="true" />}
+        {site && <span className="stronghold-order-site" aria-hidden="true">
+            <img alt="" src={'/underground/war-' + site + '-v1.webp'} draggable={false} />
+            <b>{propLabel(site)}</b>
+        </span>}
+        {known && fissure && <HollowGateFissureArt state={fissure} index={idx} edges={edges} />}
+        {known && vaultSeal && <span className="stronghold-seal" aria-hidden="true">
+            <img draggable={false} src="/underground/vault-seal-v1.webp" alt="" />
+            <ExpeditionActor kind="vault-seal" />
+            {!overview && <b>{vaultSeal}</b>}
+        </span>}
+        {known && bloodAltar && <>
+            <img className="stronghold-altar" src="/underground/blood-altar-v1.webp" alt="" draggable={false} />
+            <ExpeditionActor kind="blood-altar" />
+            {walkable && <span className="scene-hit" aria-hidden="true" />}
+        </>}
         {known && intelMarker && <img className="stronghold-ledger-prop" src={patrolLedgerArt} alt="" aria-hidden="true" draggable={false} decoding="async" />}
-        {known && boss && <StrongholdDefender portrait={hushAvatar} name={hushName} caption={hushCaption}
+        {known && boss && <StrongholdDefender lookRight={lookRight} lookAway={lookAway} portrait={hushAvatar} name={hushName} caption={hushCaption}
             size={avatarSize} tileSize={tileSize} overview={overview} />}
     </div>;
 });
@@ -96,7 +121,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     onOpenSectorContest?: () => void;
     onFightSectorGarrison?: () => void;
 }) {
-    const [state, setState] = useState<(StrongholdResponse & { receivedAt: number }) | null>(null);
+    const [state, setState] = useState<(StrongholdResponse & { receivedAt: number; courier?: number }) | null>(null);
     // The step in flight, shown before the server confirms it. advanceStronghold
     // is the rule the server applies, so its answer replaces this unchanged; a
     // refusal clears it and the avatar returns to the confirmed tile.
@@ -145,7 +170,8 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     const playerGaits = usePlayerGaits();
     const sprintStyle = useSprintStyle();
     const equipped = isPlayerModel(character.playerModel) ? character.playerModel : undefined;
-    const base = useMemo(() => buildVaultInterior(sector), [sector]);
+    const siege = state?.visit.siege;
+    const base = useMemo(() => buildVaultInterior(sector, siege?.instance), [sector, siege?.instance]);
     const chamberBounds = useMemo(() => undergroundRooms(base.tiles, base.width), [base]);
     const shownVisit = predicted ?? state?.visit;
     const playerTile = shownVisit?.tile ?? base.playerY * base.width + base.playerX;
@@ -169,19 +195,8 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     // Blood Altar's open duelling floor are unaffected. Movement-only: no damage.
     const fissures = useMemo(() => obsidian || defending ? new Map<number, number>() : hollowGateArenaFissures(base), [base, obsidian, defending]);
     const fissuresInSight = fissures.size > 0 && [...fissures.keys()].some(i => visible.has(i));
-    const [arenaNow, setArenaNow] = useState(() => Date.now());
+    const arenaNow = useFissureClock(fissuresInSight);
     const [arenaNote, setArenaNote] = useState('');
-    useEffect(() => {
-        if (!fissuresInSight) return;
-        let timer = 0;
-        const tick = () => {
-            const now = Date.now();
-            setArenaNow(now);
-            timer = window.setTimeout(tick, HOLLOW_GATE_FISSURE_BEAT_MS - (now % HOLLOW_GATE_FISSURE_BEAT_MS) + 5);
-        };
-        tick();
-        return () => window.clearTimeout(timer);
-    }, [fissuresInSight]);
     // The goal joins the map once it has been seen, or once the War Archives
     // ledger (an earned clue, found by exploring) has been read.
     const goalMarked = seen.has(STRONGHOLD_VAULT) || (!obsidian && !!state?.visit.intelClaimed);
@@ -190,7 +205,24 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     const atIntelCache = !obsidian && playerTile === STRONGHOLD_INTEL_TILE;
     const threat = shownVisit?.threat ?? 0;
     const remaining = Math.ceil((100 - threat) / STRONGHOLD_THREAT_PER_STEP);
-    const presenceTime = state?.receivedAt ?? 0;
+    // Even if a tab loses its connection, never show a defender past the
+    // end of the earned window. The next snapshot starts the new cycle.
+    const [elapsedUntil, setElapsedUntil] = useState(0);
+    const cutoff = siege && (siege.until || siege.endsAt);
+    useEffect(() => {
+        if (!cutoff) return;
+        const timer = window.setTimeout(() => setElapsedUntil(cutoff), Math.max(0, cutoff - Date.now()));
+        return () => window.clearTimeout(timer);
+    }, [cutoff]);
+    const presenceTime = Math.max(state?.receivedAt ?? 0, cutoff === elapsedUntil ? elapsedUntil : 0);
+    const siegeOpen = !!siege && siege.until > presenceTime;
+    const minutes = siegeOpen ? Math.ceil((siege.until - presenceTime) / 60_000) : 0;
+    const windowLeft = [minutes >= 60 && Math.floor(minutes / 60) + 'h', minutes % 60 && minutes % 60 + 'm'].filter(Boolean).join(' ');
+    const refreshing = !!siege && (siege.endsAt <= presenceTime || (!!siege.until && !siegeOpen));
+    const assignment = !refreshing && siege?.attacker === character.village ? shownVisit?.order : undefined;
+    const guide = useMemo(() => assignment && shownVisit ? orderGuide(shownVisit) : undefined, [assignment, shownVisit]);
+    const courier = !refreshing && siege?.attacker === character.village ? state?.courier : undefined;
+    const sealed = !!siege && (!siegeOpen || siege.attacker !== character.village);
     const contest = viewerSectorContest(sectorContest, sector, character.village, presenceTime);
     const selectedEngagement = selectedPeer ? sectorEngagementFor({ contest, sector, myVillage: character.village, targetVillage: selectedPeer.village, now: presenceTime }) : null;
 
@@ -212,7 +244,8 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         const previous = [predictedRef.current?.visited, current.current?.visited].find(tiles => tiles && sameTiles(tiles, next.visit.visited));
         if (previous) next = { ...next, visit: { ...next.visit, visited: previous } };
         current.current = next.visit;
-        setState({ ...next, receivedAt: Date.now() });
+        const receivedAt = Date.now();
+        setState(old => ({ ...next, receivedAt, courier: courierPosition(next.visit, old?.visit, old?.courier) }));
         setError('');
         if (next.patrol) { stopWalk(); stopped.current = true; callbacks.current.onPatrol(next.patrol); }
     }
@@ -266,7 +299,12 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         if (!target || target.kind === 'wall' || target.solid) return false;
         const distance = Math.abs(tile % base.width - visit.tile % base.width) + Math.abs(Math.floor(tile / base.width) - Math.floor(visit.tile / base.width));
         if (distance !== 1) return false;
-        if (target.kind === 'boss') { stopWalk(); if (!defending) onChallenge(); return false; }
+        if (target.kind === 'boss') {
+            stopWalk();
+            // Friendly Anbu open the vault's guard briefing. A sealed vault has no Anbu to speak to.
+            if (!sealed) onChallenge();
+            return false;
+        }
         const stripe = fissures.get(tile);
         if (stripe !== undefined && hollowGateFissureState(stripe, Date.now()) === 'erupting') {
             stopWalk(); setArenaNote('Spirit fire erupts from the fissure. Wait for it to die down, then cross.'); return false;
@@ -325,12 +363,25 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     }
     function startWalk(tile: number) {
         if (!current.current) return;
-        const route = findHollowGatePath({ ...base, playerX: current.current.tile % base.width, playerY: Math.floor(current.current.tile / base.width) }, tile, seen);
+        // A tap beyond the defender must never issue a challenge in passing.
+        // The Blood Altar is ordinary walkable ground, even on a through route.
+        const passable = new Set(seen);
+        if (!obsidian && (sealed || tile !== STRONGHOLD_VAULT)) passable.delete(STRONGHOLD_VAULT);
+        // Only an explicit entry into the Armory should put a rescue at risk.
+        const order = current.current.order;
+        if (order?.kind === 4 && order.stage === 2 && !order.alarm && base.tiles[tile]?.roomId !== 2) {
+            for (const i of passable) if (base.tiles[i].roomId === 2) passable.delete(i);
+        }
+        const route = findHollowGatePath({ ...base, playerX: current.current.tile % base.width, playerY: Math.floor(current.current.tile / base.width) }, tile, passable);
         if (!route?.length) return;
         stopWalk(); path.current = route; continueWalk();
     }
     function walkTo(tile: number) {
         if (document.hidden || movementBlocked || overview || !current.current || stopped.current) return;
+        if (tile === siteTile) {
+            if (!busy.current) { stopWalk(); setIntelOpen(true); }
+            return;
+        }
         // A tap during a step re-targets the walk from where that step lands.
         if (busy.current) { stopWalk(); queued.current = [{ tile }]; return; }
         startWalk(tile);
@@ -392,22 +443,23 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         };
     }, []);
 
-    const tileSize = overview ? Math.min(metrics.width / base.width, metrics.height / base.height) : undergroundTileSize(metrics, chamberBounds, true);
-    const avatarSize = Math.min(56, tileSize * 0.64);
-    const mapWidth = base.width * tileSize, mapHeight = base.height * tileSize;
-    const camera = undergroundCamera({ view: metrics, width: base.width, height: base.height, tileSize,
-        playerX: run.playerX, playerY: run.playerY, room: overview || roomId == null ? undefined : chamberBounds.get(roomId) });
-    // Presence refreshes update actors. The unchanged raster window must retain
-    // its identity so those heartbeats do not redraw the memoized floor SVG.
-    const renderWindow = useMemo(() => overview ? undefined : undergroundRenderWindow({ view: metrics,
-        width: base.width, height: base.height, tileSize, camera: { x: camera.x, y: camera.y } }),
-    [overview, metrics, base.width, base.height, tileSize, camera.x, camera.y]);
+    const scene = obsidian ? 'obsidian' : siege ? 'siege' : 'fortress';
+    const explored = useMemo(() => new Set([...seen, ...visible]), [seen, visible]);
+    const camera = useMemo(() => {
+        const view = { w: metrics.width, h: metrics.height };
+        return overview ? mapCamera(view, base.width, base.height, exploredCenter(base.tiles, base.width, explored))
+            : followCamera(view, run.playerX, run.playerY, roomId == null ? undefined : chamberBounds.get(roomId), false);
+    }, [metrics, overview, base.width, base.height, base.tiles, explored, run.playerX, run.playerY, roomId, chamberBounds]);
+    const tileSize = camera.tile;
+    const avatarSize = Math.min(64, tileSize * .76);
     const peers = state?.peers ?? [];
     const peerTiles = new Map<number, PlayerRecord[]>();
     for (const peer of peers) {
         const tile = peer.stronghold?.tile;
         if (tile != null && visible.has(tile)) peerTiles.set(tile, [...(peerTiles.get(tile) ?? []), peer]);
     }
+    const siteTile = !overview && !predicted && guide?.site != null && guide.site !== playerTile
+        && !peerTiles.has(guide.site) && !base.tiles[guide.site].solid && visible.has(guide.site) ? guide.site : undefined;
     const availablePeers = peers.filter(peer => !peer.inBattle && !(peer.travelingUntil && peer.travelingUntil > (state?.receivedAt ?? 0)));
     async function leave() {
         if (actionPending.current || admissionPending) return;
@@ -437,7 +489,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         setActionError('');
         setReconnect(value => value + 1);
     }
-    const playerList = <div className="stronghold-roster"><h3>Players inside <span>{peers.length + (state ? 1 : 0)}</span></h3>
+    const playerList = <div className="stronghold-roster"><h3><GameArtIcon kind="clanRoster" size={26} />Players inside <span>{peers.length + (state ? 1 : 0)}</span></h3>
         {peers.length === 0 && <p>No other shinobi inside yet.</p>}
         {/* The roster button IS the attack: it skips the confirm dialog that the
             map avatar opens. The panels close so the footer's "Connecting to
@@ -445,46 +497,95 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         {peers.map(peer => <div className="stronghold-roster-row" key={peer.name}><div><b>{displayPlayerName(peer.name)}</b><span>Lv {peer.level} · {peer.inBattle ? 'In battle' : peer.village}</span></div><button className="stronghold-attack" aria-label={`Attack ${displayPlayerName(peer.name)}`} disabled={blocked || !!pending || threat >= 100 || !availablePeers.includes(peer)} onClick={() => { setPlayersOpen(false); setIntelOpen(false); void attack(peer); }}>Attack</button></div>)}
     </div>;
 
-    return <section className={`stronghold-shell underground-world${obsidian ? ' stronghold-obsidian underground-world--obsidian' : ''}`} aria-label={title} data-gamepad-mode="sector">
-        <header className="stronghold-header">
-            <div><span className="stronghold-eyebrow">Dungeon sector · {obsidian ? 'Death’s Gate · Open PvP' : `${targetVillage} territory`}</span><h2>{title}</h2><p>{obsidian ? 'Descend into the ember halls. Rival shinobi await at the Blood Altar.' : defending ? 'Guard duty · Use Players to confront enemy spies inside. Your Anbu stays on defense.' : 'Explore the buried fortress. Reach the Anbu vault through twelve connected chambers.'}</p></div>
-            <div className={`stronghold-threat ${threat >= 80 ? 'is-danger' : ''}`}>
-                <div><b>Threat</b><strong>{threat}%</strong></div>
-                <div role="progressbar" aria-label="Stronghold threat" aria-valuemin={0} aria-valuemax={100} aria-valuenow={threat}><i style={{ width: `${threat}%` }} /></div>
-                <span>{threat >= 100 ? 'Patrol closing in…' : `${remaining} steps until a patrol${threat >= 80 ? ' · Ambush imminent' : ''}`}</span>
+    return <section className={`stronghold-shell expedition-ui underground-world${obsidian ? ' stronghold-obsidian underground-world--obsidian' : ''}`} aria-label={title} data-gamepad-mode="sector">
+        <header className="stronghold-header expedition-bar">
+            <div>
+                <ExpeditionHeading icon={obsidian ? 'biomeVolcano' : 'guard'}
+                    label={obsidian ? 'Death’s Gate · Open PvP' : targetVillage + (defending ? ' · Guard duty' : ' territory')}>
+                    {title}
+                </ExpeditionHeading>
+                <p>{obsidian ? 'Rival shinobi gather at the Blood Altar.' : defending
+                    ? 'Use Players to confront enemy spies. Your Anbu stays on defense.'
+                    : siege && !siegeOpen ? 'Follow infiltration orders to expose the Anbu.' : 'Reach the Anbu vault through twelve connected chambers.'}</p>
             </div>
-            <button className="stronghold-leave" onClick={() => void leave()} disabled={!!pending || admissionPending}>{pending === 'leave' ? 'Leaving…' : 'Leave stronghold'}</button>
+            <div className="stronghold-threat">
+                <ExpeditionMeter kind="threat" label="Threat" name="Stronghold threat" value={threat} max={100} />
+                <span>{threat >= 100 ? 'Patrol closing in…' : remaining + (remaining === 1 ? ' step' : ' steps') + ' until a patrol'}
+                    {threat >= 80 && threat < 100 && <b> · Ambush imminent</b>}</span>
+            </div>
+            <div className="expedition-actions">
+                <button className="stronghold-leave expedition-exit" onClick={() => void leave()} disabled={!!pending || admissionPending}>
+                    {pending === 'leave' ? 'Leaving…' : 'Leave stronghold'}
+                </button>
+            </div>
         </header>
         {obsidian && <div className="stronghold-reward-banner"><strong>1.5× PvP rewards</strong><span>Ryo · Jutsu XP</span></div>}
-        {contest && <div className="stronghold-war-banner" role="status"><span><b>Sector {sector} war · {sectorContestLabel(contest.winCondition)}</b><small>{contest.attackerVillage} vs {contest.defenderVillage} · Eligible battles inside count toward this sector.</small></span>
+        {contest && <div className="stronghold-war-banner expedition-menu" role="status"><span><b>Sector {sector} war · {sectorContestLabel(contest.winCondition)}</b><small>{contest.attackerVillage} vs {contest.defenderVillage} · Eligible battles inside count toward this sector.</small></span>
             {onOpenSectorContest && <button disabled={movementBlocked || !state || threat >= 100} onClick={() => { stopWalk(); onOpenSectorContest(); }}>Open {sectorContestLabel(contest.winCondition).toLowerCase()}</button>}
             {onFightSectorGarrison && sectorContestGarrisonReady(contest, presenceTime) && <button disabled={movementBlocked || !state || threat >= 100} onClick={() => { stopWalk(); onFightSectorGarrison(); }}>Fight garrison</button>}
         </div>}
+        {siege && <div className="stronghold-war-banner siege-banner expedition-menu" data-open={siegeOpen || undefined}>
+            <GameArtIcon kind={siegeOpen ? 'roleAssassin' : 'scroll'} size={32} />
+            <span><b>Infiltration · {siege.count}/{siege.target}</b>
+                <small>{siegeOpen ? `Anbu exposed · ${windowLeft} remaining`
+                    : refreshing ? 'Waiting for new orders…'
+                    : assignment?.alarm && assignment.stage === 2 ? 'Alarm raised · Regroup in Orders'
+                    : assignment?.kind === 3 && assignment.stage === 2 && !assignment.patrolWon ? 'Defeat the next patrol'
+                    : guide ? guide.name + ' · ' + (guide.site != null && siteTile == null ? 'Open Orders here' : guide.hint) : siege.attacker === character.village ? 'Anbu concealed · Choose an order' : 'The Anbu is concealed.'}</small>
+                {courier != null && !assignment?.alarm && <small>Courier in tow · Avoid the Armory</small>}
+                {guide?.alarm && <small className="siege-clock" data-urgent={!guide.alarm.safe || undefined}>
+                    {guide.alarm.distance} to go · {guide.alarm.quiet} quiet steps left
+                </small>}
+            </span>
+            {siege.attacker === character.village && !siegeOpen && !refreshing && <button onClick={() => { stopWalk(); setIntelOpen(true); }}>Orders</button>}
+        </div>}
         <div className="stronghold-body">
-            <div className="stronghold-viewport" ref={viewport}>
+            <div className="stronghold-viewport" data-scene={scene} ref={viewport}>
                 <div className="stronghold-location"><b>{roomName}</b><span>{discovered.size} / {rooms.length} chambers discovered</span></div>
-                <div key={overview ? 'overview' : 'follow'} className="stronghold-map" data-tile-size={tileSize} style={{ width: mapWidth, height: mapHeight, gridTemplateColumns: `repeat(${base.width}, ${tileSize}px)`, gridAutoRows: `${tileSize}px`, alignContent: 'start', transform: `translate(${camera.x}px, ${camera.y}px)` }}>
-                    <UndergroundSectorTerrain tiles={base.tiles} width={base.width} height={base.height} known={seen} visible={visible} mode="stronghold" vault={!obsidian}
-                        renderWindow={renderWindow} />
+                <div key={overview ? 'overview' : 'follow'} className="stronghold-map" data-angled="" data-overview={overview || undefined} data-tile-size={tileSize}
+                    style={sceneBoard(camera, base.width, base.height)}>
+                    <UndergroundSectorTerrain tiles={base.tiles} width={base.width} rooms={chamberBounds} known={explored} visible={visible}
+                        theme={scene} vault={!obsidian} floor={1} camera={camera} />
+                    {siege && !overview && <UndergroundAtmosphere tiles={base.tiles} visible={visible} width={base.width}
+                        player={playerTile} tilePx={tileSize} theme={siegeOpen ? 'Breach' : 'Siege'} />}
                     {run.tiles.map((tile, idx) => {
                         const known = seen.has(idx), lit = visible.has(idx);
                         if (!known && !lit) return null;
-                        const walkable = known && tile.kind !== 'wall' && !tile.solid && idx !== playerTile;
+                        const walkable = known && tile.kind !== 'wall' && !tile.solid && idx !== playerTile && !(sealed && tile.kind === 'boss');
                         return <StrongholdTileCell key={idx} idx={idx} width={base.width} tileSize={tileSize} avatarSize={avatarSize} overview={overview}
-                            known={known} lit={lit} walkable={walkable} movementBlocked={movementBlocked}
-                            wall={tile.kind === 'wall'} boss={tile.kind === 'boss'} door={tile.terrain === 'door'}
+                            site={idx === siteTile ? guide?.prop : undefined} known={known} lit={lit} walkable={walkable} movementBlocked={movementBlocked}
+                            wall={tile.kind === 'wall' || (sealed && tile.kind === 'boss')} boss={!sealed && tile.kind === 'boss'} door={tile.terrain === 'door'}
+                            vaultSeal={sealed && known && tile.kind === 'boss' && siege
+                                ? siegeOpen ? 'Defended vault' : `Sealed · ${siege.count}/${siege.target} infiltrations` : undefined}
                             bloodAltar={obsidian && idx === STRONGHOLD_VAULT} intelCache={intelKnown && idx === STRONGHOLD_INTEL_TILE} intelMarker={!obsidian && idx === STRONGHOLD_INTEL_TILE}
                             hushAvatar={hushAvatar} hushName={hushName} hushCaption={hushCaption}
+                            {...tile.kind === 'boss' && lit ? attention(idx, playerTile, base.width) : {}}
+                            edges={fissures.has(idx) ? faultEdges(fissures, idx, base.width) : undefined}
                             fissure={fissures.has(idx) ? hollowGateFissureState(fissures.get(idx)!, arenaNow) : undefined} onClick={onTileClick} onKeyDown={onTileKeyDown} />;
                     })}
-                    {rooms.filter(room => seen.has((room.y + 2) * base.width + room.x + 3)).map(room => <span key={room.id} className="stronghold-room-label" style={{ left: (room.x + 3.5) * tileSize, top: (room.y + 0.3) * tileSize, fontSize: overview ? 9 : 12 }}>{room.name}</span>)}
+                    {rooms.map(room => {
+                        const center = (room.y + 2) * base.width + room.x + 3;
+                        if (!seen.has(center) || (!overview && room.id === roomId)) return null;
+                        const compact = overview && metrics.width < 620;
+                        const landmark = center === STRONGHOLD_SPAWN ? 'entry' : center === STRONGHOLD_VAULT ? 'vault' : undefined;
+                        if (compact && !landmark) return null;
+                        const at = compact ? scenePosition(room.x + 3.5, room.y + 2.5, tileSize)
+                            : scenePosition(room.x + 3.5, room.y + .35, tileSize, .85);
+                        return <span key={room.id} className="stronghold-room-label" data-landmark={compact ? landmark : undefined}
+                            style={{ ...at, fontSize: compact ? 11 : overview ? 9 : 12 }}>{room.name}</span>;
+                    })}
+                    {!overview && courier != null && <StrongholdAvatar courier name="Courier" tile={courier}
+                        tileX={courier % base.width} tileY={Math.floor(courier / base.width)}
+                        {...attention(courier, playerTile, base.width)} stepMs={STEP_MS}
+                        tileSize={tileSize} size={avatarSize * .94} artBase={null} playerGaits={false} />}
                     <StrongholdAvatar tileX={run.playerX} tileY={run.playerY} tileSize={tileSize} size={avatarSize}
+                        {...attention(playerTile, visible.has(STRONGHOLD_VAULT) ? STRONGHOLD_VAULT : -1, base.width)}
                         stepMs={STEP_MS} name={displayPlayerName(character.name)} portrait={ownAvatar} overview={overview}
                         artBase={modelArtBase} playerGaits={playerGaits} playerModel={equipped} starterWorldModel={character.starterWorldModel} sprintStyle={sprintStyle} self />
                     {!overview && [...peerTiles].map(([tile, occupants]) => {
                         const peer = occupants[0];
                         const avatar = sharedAvatarFor(sharedImages, peer.name) || peer.character?.avatarImage;
-                        return <StrongholdAvatar key={peer.name} tile={tile}
+                        return <StrongholdAvatar key={peer.name} tile={tile} {...attention(tile, playerTile, base.width)}
                             tileX={tile % base.width + (tile === playerTile ? .4 : 0)}
                             tileY={Math.floor(tile / base.width) - (tile === playerTile ? .28 : 0)}
                             tileSize={tileSize} size={avatarSize} stepMs={STEP_MS}
@@ -499,10 +600,14 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
                 </div>
                 {!state && <div className="stronghold-loading" role="status">{error || 'Entering the stronghold…'}{error && <button disabled={!!pending || admissionPending} onClick={reconnectPresence}>Reconnect</button>}</div>}
                 <button className="stronghold-zoom" aria-pressed={overview} onClick={() => setOverview(value => !value)}>{overview ? 'Follow player' : 'View full map'}</button>
-                <button className="stronghold-intel-toggle" onClick={() => { stopWalk(); setIntelOpen(true); }}>Dungeon intel</button>
+                <button className="stronghold-intel-toggle" aria-label="Dungeon intel" onClick={() => { stopWalk(); setIntelOpen(true); }}>
+                    <span>Dungeon </span>intel
+                </button>
             </div>
             {intelOpen && <StrongholdDialog title="Dungeon intel" onClose={() => setIntelOpen(false)}><aside className="stronghold-sidebar">
-                <div className="stronghold-intel"><h3>Stronghold map</h3>
+            {state && !refreshing && siege?.attacker === character.village && <FieldOrders visit={state.visit} room={roomId}
+                busy={intelPending || threat >= 100 || !!state.patrol} act={input => void sendOrder(input)} />}
+            <div className="stronghold-intel"><h3><GameArtIcon kind="map" size={26} />Stronghold map</h3>
                     <svg className="stronghold-minimap" viewBox={`0 0 ${base.width} ${base.height}`} role="img" aria-label={`${discovered.size} of ${rooms.length} chambers discovered. Only explored ground is drawn. Your position is white${goalMarked ? `; the ${obsidian ? 'Blood Altar' : 'vault'} is gold` : ''}.`}>
                         {/* Explored-only: unexplored passages are never drawn, and the goal
                             is marked only once it has been seen or the War Archives ledger
@@ -511,26 +616,28 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
                         {goalMarked && <rect x={STRONGHOLD_VAULT % base.width} y={Math.floor(STRONGHOLD_VAULT / base.width)} width={1} height={1} fill="#e6c477" />}
                         {peers.filter(peer => peer.stronghold && visible.has(peer.stronghold.tile)).map(peer => <circle key={peer.name} cx={peer.stronghold!.tile % base.width + 0.5} cy={Math.floor(peer.stronghold!.tile / base.width) + 0.5} r={0.65} fill="#ef735a" />)}
                         <circle cx={run.playerX + 0.5} cy={run.playerY + 0.5} r={0.8} fill="white" />
-                    </svg><p>White: you · Red: players{goalMarked ? ` · Gold: ${obsidian ? 'Blood Altar' : 'vault'}` : ''} · Only explored ground is drawn.</p>
+                    </svg>
+                    <p>You appear in white and other players in red.{goalMarked && ` Gold marks the ${obsidian ? 'Blood Altar' : 'vault'}.`} Only explored ground is drawn.</p>
                 </div>
                 {playerList}
                 {atIntelCache && <div className="stronghold-intel-cache" aria-live="polite">
                     <h3>War Archives</h3>
                     {state?.visit.intelClaimed
                         ? <p>A patrol ledger marks the southeast vault and a quiet route through the central chambers. Patrol pressure is unchanged.</p>
-                        : <><p>A sealed patrol ledger rests here. Inspect it for route intel; it does not affect patrol pressure.</p>
+                        : <><p>A sealed patrol ledger rests here. Inspect it for route intel. Patrol pressure stays the same.</p>
                             <button disabled={intelPending || !!pending || threat >= 100 || !!state?.patrol} onClick={() => void claimIntel()}>{intelPending ? 'Reading…' : 'Inspect patrol ledger'}</button></>}
                 </div>}
                 <p className="stronghold-hint">Each step adds 4% threat. Defeat the patrol to keep exploring. {obsidian ? 'Rival shinobi gather at the Blood Altar somewhere below. PvP wins anywhere inside earn more than Death’s Gate’s rewards. Patrols do not earn this bonus. Normal reward limits apply.' : 'The Anbu guards the vault somewhere in these halls. Your map records only the ground you have explored.'}</p>
                 <p className="stronghold-hint underground-field-note">Sector {sector} · Shared dungeon<br />Your sector, village allegiance and active war follow you inside. Rival battles use this sector’s combat rules. {obsidian ? 'Patrols keep their normal rewards.' : 'Patrols and the Anbu keep their own rewards and event credit.'}</p>
             </aside></StrongholdDialog>}
         </div>
-        <footer className="stronghold-footer"><div className="stronghold-guidance"><span className={!admissionError && !actionError && !error && !admissionPending && pending !== 'attack' && !state?.combatBlocked && !overview && !arenaNote && !fissuresInSight ? 'stronghold-control-help' : undefined} role={admissionError || actionError ? 'alert' : 'status'}>{admissionError || actionError || error || (admissionPending ? 'Connecting to the Anbu fight… Closing the dialog does not cancel the challenge.' : pending === 'attack' ? 'Connecting to battle…' : state?.combatBlocked ? 'Resolve your PvP fight, then return to face the patrol.' : overview ? 'Map overview · Return to follow view to move.' : arenaNote || (fissuresInSight ? 'Fissures vent spirit fire in a rhythm. Cross a crack once its glow dies down.' : '') || 'Tap a floor tile or use the on-screen arrows. Keyboard: WASD/arrow keys. Controller: left stick moves; D-pad navigates.')}</span>
+        <footer className="stronghold-footer"><div className="stronghold-guidance"><span className={!admissionError && !actionError && !error && !admissionPending && pending !== 'attack' && !state?.combatBlocked && !overview && !arenaNote && !fissuresInSight ? 'stronghold-control-help' : undefined} role={admissionError || actionError ? 'alert' : 'status'}>{admissionError || actionError || error || (admissionPending ? 'Connecting to the Anbu fight… Closing the dialog does not cancel the challenge.' : pending === 'attack' ? 'Connecting to battle…' : state?.combatBlocked ? 'Resolve your PvP fight, then return to face the patrol.' : overview ? 'Map overview · Return to follow view to move.' : arenaNote || (fissuresInSight ? 'Fissures vent spirit fire in a rhythm. Cross a crack once its glow dies down.' : '') || 'Tap a floor tile or move with the arrows, WASD or left stick. Use the D-pad to navigate.')}</span>
             {onRetryAdmission && <button onClick={onRetryAdmission}>Reconnect to challenge</button>}
             {(error || actionError) && state && <button disabled={!!pending || admissionPending} onClick={reconnectPresence}>Reconnect</button>}
             <button className="stronghold-players-toggle" onClick={() => { stopWalk(); setPlayersOpen(true); }}>Players <b>{peers.length + (state ? 1 : 0)}</b></button>
             </div>
-            <div className="stronghold-dpad" aria-label="Movement controls">{([['↑', 0, -1, 'Move up'], ['←', -1, 0, 'Move left'], ['↓', 0, 1, 'Move down'], ['→', 1, 0, 'Move right']] as const).map(([label, dx, dy, name]) => <button key={name} aria-label={name} disabled={movementBlocked || overview || !state || threat >= 100} onClick={() => direction(dx, dy)}>{label}</button>)}</div>
+            <ExpeditionDirections className="stronghold-dpad" move={direction}
+                disabled={movementBlocked || overview || !state || threat >= 100} />
         </footer>
         {playersOpen && <StrongholdDialog title="Shinobi in the stronghold" onClose={() => setPlayersOpen(false)}>{playerList}</StrongholdDialog>}
         {selectedPeer && <StrongholdDialog title={selectedPeer.name} busy={!!pending} onClose={() => setSelectedPeer(null)}>
@@ -541,6 +648,25 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         </StrongholdDialog>}
     </section>;
 
+    async function sendOrder(input: Record<string, unknown>) {
+        const context = lifetime.current;
+        if (!context || busy.current || !current.current) return;
+        busy.current = true;
+        setIntelPending(true);
+        setActionError('');
+        try {
+            const next = await strongholdRequest(character.name, sector, 'order', {
+                ...input, version: current.current.version, presenceId: context.presenceId,
+            }, context.controller.signal);
+            adopt(next, context);
+            if (!next.visit.order || input.kind !== undefined) setIntelOpen(false);
+        } catch (e) {
+            if (context === lifetime.current) { setIntelOpen(false); setActionError((e as Error).message); }
+        } finally {
+            if (context === lifetime.current) busy.current = false;
+            setIntelPending(false);
+        }
+    }
     async function claimIntel() {
         const context = lifetime.current;
         if (!context || busy.current || !current.current || current.current.tile !== STRONGHOLD_INTEL_TILE) return;

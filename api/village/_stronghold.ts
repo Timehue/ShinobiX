@@ -1,5 +1,7 @@
 import { withCombatAdmissionSave } from '../pve/_combat-admission-save.js';
 import { randomUUID } from 'node:crypto';
+import { activeContestOnSector } from '../_sector-war-store.js';
+import { advanceOrder, finishOrder, siegeView } from './_infiltration-orders.js';
 import { kv } from '../_storage.js';
 import { readKvProjection } from '../_storage-projection.js';
 import { readSavePresenceFacts, type SavePresenceFacts } from '../_save-presence-facts.js';
@@ -60,13 +62,14 @@ function snapshot(playerName: string, visit: StrongholdVisit, extra: Record<stri
 }
 
 /** Shared by final-boss admission: the Anbu cannot be reached by skipping patrols. */
-export async function strongholdVaultReady(playerName: string, sector: number): Promise<boolean> {
+export async function strongholdVaultReady(playerName: string, sector: number, instance?: string): Promise<boolean> {
     if (isDeathsGateStronghold(sector)) return false;
     if (sectorPresenceBlock(playerName, sector)) return false;
     const presence = onlineStore.get(playerName);
     if (presence?.pendingAttacker || (presence?.travelingUntil ?? 0) > Date.now()) return false;
     const visit = await kv.get<StrongholdVisit>(strongholdVisitKey(playerName, sector));
     if (!visit?.presenceId || visit.layoutVersion !== STRONGHOLD_LAYOUT_VERSION || visit.patrolId || visit.threat >= 100) return false;
+    if (visit.siege?.instance !== instance) return false;
     if (await unrelatedStrongholdBattle(playerName)) return false;
     const w = STRONGHOLD_DIMS.width;
     return !!strongholdLocation(playerName, sector) && !strongholdLocation(playerName, sector)?.room
@@ -94,7 +97,8 @@ export async function handleStrongholdAction(playerName: string, action: string,
     }
     const presenceBlock = sectorPresenceBlock(playerName, sector);
     if (presenceBlock) return fail(presenceBlock.error, presenceBlock.status);
-    if (action === 'stronghold-enter' || action === 'stronghold-step') {
+    const ordering = action === 'stronghold-order';
+    if (action === 'stronghold-enter' || action === 'stronghold-step' || ordering) {
         // The war rows do not depend on the village, so both reads go at once.
         const [[save], objectiveFor] = await Promise.all([
             readKvProjection(kv, [`save:${playerName}`], { village: ['character', 'village'] }),
@@ -107,11 +111,13 @@ export async function handleStrongholdAction(playerName: string, action: string,
         // lock is its own fenced transaction, so three serial reads cost three
         // times the round trips. The checks below still run in their original
         // order, and nothing is written before the last of them.
-        const needsSaveFacts = action === 'stronghold-enter' || action === 'stronghold-step';
-        const [storedVisit, battleValues, saveFacts] = await Promise.all([
+        const needsSaveFacts = action === 'stronghold-enter' || action === 'stronghold-step' || ordering;
+        const refresh = action === 'stronghold-enter' || action === 'stronghold-state' || ordering;
+        const [storedVisit, battleValues, saveFacts, war] = await Promise.all([
             kv.get<StrongholdVisit>(key),
             action === 'stronghold-patrol-report' ? null : kv.mget(...battleAuthorityKeys(playerName)),
             needsSaveFacts ? strongholdSaveFacts(playerName) : null,
+            refresh && !isDeathsGateStronghold(sector) ? activeContestOnSector(sector, Date.now(), { strict: true }) : null,
         ]);
         let visit = storedVisit;
         const presenceId = typeof body.presenceId === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(body.presenceId) ? body.presenceId : undefined;
@@ -135,8 +141,20 @@ export async function handleStrongholdAction(playerName: string, action: string,
                 steps: 0, threat: 0, version: 0, visited: [STRONGHOLD_SPAWN] };
             await kv.set(key, visit, { ex: TTL });
         }
+        if (refresh && !visit.patrolId && (action === 'stronghold-enter' || (presenceId && visit.presenceId === presenceId))) {
+            const siege = siegeView(war, Date.now());
+            const changed = visit.siege?.instance !== siege?.instance;
+            const tick = changed || visit.siege?.cycle !== siege?.cycle || visit.siege?.until !== siege?.until;
+            if (tick || siege?.count !== visit.siege?.count) {
+                visit = { ...visit, siege, version: visit.version + 1,
+                    ...(tick ? { order: undefined, orderSerial: 0 } : {}),
+                    ...(changed ? { tile: STRONGHOLD_SPAWN, visited: [STRONGHOLD_SPAWN], intelClaimed: false } : {}) };
+                await kv.set(key, visit, { ex: TTL });
+                if (ordering) return snapshot(playerName, visit);
+            }
+        }
         if (action === 'stronghold-enter') {
-            const safeTile = strongholdSafeTile(visit.tile, sector);
+            const safeTile = strongholdSafeTile(visit.tile, sector, visit.siege?.instance);
             visit = { ...visit, presenceId, ...(safeTile !== visit.tile ? { tile: safeTile, version: visit.version + 1, visited: [...new Set([...visit.visited, safeTile])] } : {}) };
             await kv.set(key, visit, { ex: TTL });
         } else if (action !== 'stronghold-patrol-report' && (!presenceId || visit.presenceId !== presenceId)) {
@@ -156,11 +174,30 @@ export async function handleStrongholdAction(playerName: string, action: string,
             await writeSoloPveSession(withSoloPveSettlementReceipt(session, { kind: 'stronghold-patrol', id: session.sessionId, settledAt: Date.now() }));
             if (visit.patrolId === session.sessionId) {
                 visit = { ...visit, patrolId: undefined, threat: 0, version: visit.version + 1,
+                    ...(session.outcome === 'win' && visit.order?.kind === 3 && visit.order.stage === 2
+                        ? { order: { ...visit.order, patrolWon: true } } : {}),
+                    ...(session.outcome !== 'win' ? { order: undefined } : {}),
                     ...(session.outcome !== 'win' ? { tile: STRONGHOLD_SPAWN, presenceId: undefined } : {}) };
                 await kv.set(key, visit, { ex: TTL });
                 if (session.outcome !== 'win') leaveStrongholdPresence(playerName);
             }
             return snapshot(playerName, visit, { ...settled, won: session.outcome === 'win' });
+        }
+        if (ordering) {
+            const player = onlineStore.get(playerName);
+            if (!war || !visit.siege || !saveFacts?.character || saveFacts.character.village !== war.attackerVillage
+                || !strongholdLevelEligible(saveFacts.character.level) || isIncapacitated(saveFacts.character, Date.now())
+                || !player || player.pendingAttacker || player.inBattle || (player.travelingUntil ?? 0) > Date.now())
+                return fail('Only an active member of the attacking village can advance orders.', 403);
+            const next = advanceOrder(visit, body);
+            if (typeof next === 'string') return fail(next);
+            if (visit.order && !next.order && body.abandon !== true) {
+                const siege = await finishOrder(war, visit);
+                if (!siege) return fail('This infiltration cycle has ended.');
+                next.siege = siege;
+            }
+            await kv.set(key, next, { ex: TTL });
+            return snapshot(playerName, next);
         }
         if (action === 'stronghold-intel') {
             if (isDeathsGateStronghold(sector)) return fail('No field cache is available in the Obsidian Stronghold.');

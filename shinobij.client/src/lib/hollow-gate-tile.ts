@@ -12,7 +12,9 @@
  */
 import { hollowGateFlavorFor } from "../data/hollow-gate-flavor";
 import { befriendHollowGatePetServer } from "./hollow-gate-locked-door-api";
-import { hollowGateFloorProfile } from "./hollow-gate-presentation";
+import { deepFoe } from "../../../shared/deep-shrine";
+import { questRift, riftCast } from '../../../shared/rift-guardians';
+import { hollowGateFloorProfile, hollowGateRiftFloorProfile } from "./hollow-gate-presentation";
 import { hollowGateAugmentEffects } from "./hollow-gate-server";
 import { hollowGateRunMaxFloor } from "./hollow-gate-variant";
 import { requireServerSettlement } from "./server-settlement-gate";
@@ -35,6 +37,7 @@ export type HollowGateEventModal = {
     body: string;
     kind: HollowGateTileKind;
     presentation?: "standard" | "boss-victory";
+    runSummary?: string;
     image?: string;
     eyebrow?: string;
     pending?: boolean;
@@ -93,8 +96,33 @@ export function resolveHollowGateTile(
     const traveler = hollowGateRun.wanderers?.find(n => !n.spent && n.tile === idx && hollowGateWandererFriendly(n));
     if (traveler) { openHollowGateTraveler(traveler, ctx); return; }
     if (hollowGateWandererOrigin(hollowGateRun.wanderers, idx)) return;
-    const flavor = hollowGateFlavorFor(tile.kind);
-    const floorProfile = hollowGateFloorProfile(hollowGateRun.floor);
+    const prison = hollowGateRun.wanderers?.[0]?.pursuit === 'tide';
+    const region = hollowGateRun.wanderers?.[0]?.device?.region;
+    const rift = questRift(hollowGateRun.variant?.id);
+    const floorProfile = rift ? hollowGateRiftFloorProfile(hollowGateRun.floor, hollowGateRunMaxFloor(hollowGateRun), riftCast[rift][3], rift)
+        : hollowGateFloorProfile(hollowGateRun.floor, prison, region);
+    const flavor = (rift && ({
+        battle: floorProfile.houndName + ' blocks the way.', elite: 'Elite ' + floorProfile.houndName + ' turns to face you.',
+        boss: riftCast[rift][3] + ' guards the source.', pet_event: floorProfile.petTrace, empty: floorProfile.atmosphere,
+        story: floorProfile.storyTitle, pet_battle: 'Your companion spots a sentry.', tile_game: 'A sentry steps out of the seal.',
+        descend: 'The breach narrows to a passage below.', chest: 'The latch slips open.', shrine: floorProfile.shrineTitle,
+    } as Partial<Record<typeof tile.kind, string>>)[tile.kind]) || (region && ({
+        battle: deepFoe(region, 'battle').name + ' blocks the passage.',
+        elite: deepFoe(region, 'elite').name + ' turns toward you.',
+        boss: floorProfile.houndName + ' stands between you and the ledger.',
+        tile_game: 'A mark appears in the dust.', pet_battle: 'Your companion senses a sentry ahead.',
+        empty: floorProfile.atmosphere, story: floorProfile.storyTitle, pet_event: floorProfile.petTrace,
+        chest: 'A latch lifts with a soft click.', descend: 'An ink trail leads down the steps.',
+    } as Partial<Record<typeof tile.kind, string>>)[tile.kind]) || (prison && ({
+        battle: 'A broken manacle breaks the surface. An escaped spirit follows.',
+        elite: 'A masked spirit tears the bars apart and steps into the passage.',
+        boss: 'The Ferryman lowers his oar across the landing.',
+        pet_battle: 'A spirit surges up through the grating.',
+        tile_game: 'A spirit slips through the broken seal.',
+        empty: floorProfile.atmosphere, story: floorProfile.storyTitle,
+        chest: 'A lacquered box floats against the bars.', pet_event: floorProfile.petTrace,
+        descend: 'Water pours down the stairs. A lantern burns below.',
+    } as Partial<Record<typeof tile.kind, string>>)[tile.kind]) || hollowGateFlavorFor(tile.kind);
     // Mark resolved immediately so re-entering the tile doesn't fire it again.
     // CRITICAL: this MUST use the functional setHollowGateRun(prev => ...) form
     // and apply only the patch fields you actually want to change. The earlier
@@ -164,12 +192,12 @@ export function resolveHollowGateTile(
             // Compatibility migration for runs saved before Tile Showdown was
             // retired. Do not resolve the old tile up front: convert it into the
             // same sealed Hollow Hound choice as every current combat node.
-            pushHollowGateLog(`[Hollow Hound] ${flavor} The obsolete tile seal fractures, revealing claw marks beneath it.`);
+            pushHollowGateLog(flavor);
             void startHollowGateBattle({ nodeId: `floor:${hollowGateRun.floor}:tile:${idx}` });
             return;
         }
         case "pet_battle": {
-            pushHollowGateLog(`[Hollow Hound] ${flavor}`);
+            pushHollowGateLog(flavor);
             void startHollowGateBattle({ isBeast: true, nodeId: `floor:${hollowGateRun.floor}:tile:${idx}` });
             return;
         }
@@ -264,7 +292,7 @@ export function resolveHollowGateTile(
             pushHollowGateLog(flavor);
             setHollowGateEvent({
                 title: floorProfile.storyTitle,
-                body: `${floorProfile.storyEcho}\n\nYou study the engraving. The shrine watches.`,
+                body: rift ? floorProfile.storyEcho : `${floorProfile.storyEcho}\n\nYou study the engraving. The shrine watches.`,
                 kind: "story",
                 choices: [{ label: "Move on", onSelect: () => setHollowGateEvent(null), tone: "primary" }],
             });
@@ -291,21 +319,21 @@ export function resolveHollowGateTile(
         case "exit": {
             // The Exit tile is the LEAVE tile — the only voluntary way out of
             // the shrine. Stepping on it ends the run and returns to worldMap.
-            // The saved run is cleared; re-entering costs another Hollow Gate Key.
+            // Only the standard shrine consumes another key on re-entry.
             pushHollowGateLog(flavor);
             // Berserker's Gamble ("no retreat") seals the Leave tile for the run (HG-only).
             const noRetreat = hollowGateAugmentEffects(hollowGateRun).noRetreat;
             setHollowGateEvent({
-                title: noRetreat ? "The Gate Holds You" : "Leave the Hollow Gate",
+                title: noRetreat ? "The Gate Holds You" : rift ? "Leave the Rift" : "Leave the Hollow Gate",
                 body: noRetreat
                     ? `${flavor}\n\nBerserker's Gamble binds you, so the torii will not let you back out. Clear the Hollow Gate or fall.`
-                    : `${flavor}\n\nThe broken torii on this tile opens back to the world map.\n\nRUN SUMMARY\n${buildHollowGateRunSummary()}\n\nLeaving ends this run. You lose your progress, and you'll need another Hollow Gate Key to return.`,
+                    : `${flavor}\n\nThe broken torii on this tile opens back to the world map.\n\nRUN SUMMARY\n${buildHollowGateRunSummary()}\n\nLeaving ends this run. ${rift ? "Your progress on this dive will be lost. Quest entry uses no Hollow Gate Key." : "You lose your progress, and you'll need another Hollow Gate Key to return."}`,
                 kind: "exit",
                 choices: noRetreat
                     ? [{ label: "Press on", tone: "primary", onSelect: () => setHollowGateEvent(null) }]
                     : [
                         {
-                            label: "Leave shrine",
+                            label: rift ? "Leave the Rift" : "Leave shrine",
                             tone: "danger",
                             onSelect: () => {
                                 setHollowGateEvent(null);

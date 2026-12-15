@@ -47,7 +47,8 @@ export async function drainHollowGateMovement(ctx: Context) {
         ctx.acceptVersion(step._saveVersion, ctx.playerName);
         // Preserve inputs that are visually ahead of this accepted step.
         patch(previous => ({ ...previous, torch: step.torch ?? previous.torch, threat: step.threat ?? previous.threat,
-            wardSteps: step.wardSteps ?? previous.wardSteps, ...(step.wanderers ? { wanderers: step.wanderers } : {}) }));
+            wardSteps: step.wardSteps ?? previous.wardSteps, ...(step.wanderers &&
+                (step.wanderers[0]?.patrolAt ?? 0) >= (previous.wanderers?.[0]?.patrolAt ?? 0) ? { wanderers: step.wanderers } : {}) }));
         if (step.torchSputtered) ctx.log('The Torch of Reiki sputters out. Threat builds faster in the dark.');
         const interaction = hollowGateStepInteraction(ctx.currentRun()!, step, fx);
         if (interaction?.tile.kind === 'descend' && step.ambush) {

@@ -37,6 +37,7 @@ import { findTowerBattleStartConflict, towerBattleActiveErrorBody } from '../_to
 import { sealBossHold } from '../solo-pve/_boss-hold.js';
 import { DUNGEON_BOSS_ACTIVE_TTL_SECONDS, dungeonBossHoldLinks } from '../dungeon/_ai-fight.js';
 import { DUNGEON_WARD_DAMAGE_TAKEN_PCT, dungeonWardTaken } from '../dungeon/_ward.js';
+import { bindExpeditionCombat } from '../dungeon/_expedition-combat.js';
 import {
     AI_FIGHT_HELD_TOKEN_TTL_SECONDS,
     AI_FIGHT_TOKEN_TTL_SECONDS,
@@ -309,6 +310,8 @@ async function sealAiFightEncounter(
                 if (await dungeonWardTaken(playerName, genericAuthority.bossHolds.runToken)) {
                     session.dungeonWard = { element: genericAuthority.bossHolds.element, damageTakenPct: DUNGEON_WARD_DAMAGE_TAKEN_PCT };
                 }
+                await bindExpeditionCombat(session, genericAuthority.bossHolds.runToken, body.relayCode,
+                    { activity: 'dungeon', element: genericAuthority.bossHolds.element });
             }
             await writeSoloPveSession(session);
             return { sessionId, session };

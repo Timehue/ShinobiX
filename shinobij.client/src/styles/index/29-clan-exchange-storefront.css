@@ -86,47 +86,6 @@
     .clan-exchange-identity>:first-child { display: none; }
 }
 
-/* ── The walking avatar (grounded pin, SectorAvatar presentation) ── */
-.hg-avatar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 6;
-    pointer-events: none;
-}
-.hg-avatar-shadow {
-    position: absolute;
-    bottom: 1px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 64%;
-    height: 9px;
-    border-radius: 50%;
-    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 70%);
-}
-.hg-avatar-aura {
-    position: absolute;
-    bottom: -2px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 115%;
-    height: 15px;
-    border-radius: 50%;
-    background: radial-gradient(ellipse, rgba(168, 85, 247, 0.35) 0%, rgba(168, 85, 247, 0) 70%);
-}
-.hg-avatar-sprite {
-    position: absolute;
-    inset: 0;
-    display: block;
-    transform: scaleX(var(--face, 1));
-    transform-origin: 50% 100%;
-}
-.hg-avatar.is-walking .hg-avatar-sprite { animation: hgWalkBob 0.3s ease-in-out infinite; }
-@keyframes hgWalkBob {
-    0%, 100% { translate: 0 0; }
-    50% { translate: 0 -3px; }
-}
-
 /* ── Minimap ── */
 .hg-minimap {
     display: grid;
@@ -146,11 +105,6 @@
 .hg-mm-goal { background: var(--sj-gold-bright); border-radius: 50%; }
 .hg-mm-exit { background: #456148; border-radius: 50%; }
 .hg-mm-you { background: #ffffff; border-radius: 50%; }
-
-@media (prefers-reduced-motion: reduce) {
-    .hg-board { transition: none; }
-    .hg-dest::after, .hg-avatar.is-walking .hg-avatar-sprite { animation: none; }
-}
 
 /* ————— Sector traces: trail signs, shrine standee, traces reader ————— */
 

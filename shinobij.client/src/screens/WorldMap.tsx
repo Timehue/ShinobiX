@@ -382,7 +382,7 @@ function WorldMapContent({
     setMissionProgress: React.Dispatch<React.SetStateAction<Record<string, number>>>;
     sharedImages?: Record<string, string>;
     onDungeonFound: (token: string) => void;
-    onEnterHollowGate?: () => void;
+    onEnterHollowGate?: (relayCode?: string) => void;
     // Active event gate (admin-authored) — shows the event entry in the
     // Hollow Gate menu and hands the config back on entry.
     hollowGateEventConfig?: HollowGateEventConfig | null;

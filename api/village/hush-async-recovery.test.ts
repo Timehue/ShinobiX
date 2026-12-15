@@ -53,7 +53,9 @@ test('a lost start response recovers the exact admitted Anbu run without its bro
 });
 
 test('vault admission settles earned HP once and recovery preserves the sealed fight', async t => {
-    let now = Date.UTC(2026, 9, 29, 12);
+    // PostgreSQL checks the lease against its own clock. Freeze time at
+    // admission and control only the elapsed minute on either side of it.
+    let now = Date.now();
     t.mock.method(Date, 'now', () => now);
     const name = 'hushelapsedhp'; await seed(name);
     const save = (await kv.get<Record<string, unknown>>(`save:${name}`))!;

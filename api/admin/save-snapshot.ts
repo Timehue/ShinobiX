@@ -6,6 +6,7 @@ import { withKvLock, LockContendedError } from '../_lock.js';
 import { nextSaveVersion } from '../save/_save-version.js';
 import { recordHollowGateExternalCredits } from '../hollow-gate/_external-credits.js';
 import { commitPlayerSaveRecord } from '../save/_commit-player-save.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 /*
  * /api/admin/save-snapshot  — admin-only POST
@@ -114,6 +115,10 @@ export class RestoreConflictError extends Error {
     }
 }
 
+function asCharacter(v: unknown): Record<string, unknown> {
+    return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
+}
+
 export async function restoreSnapshotUnderLock(args: {
     playerName: string;
     saveKey: string;
@@ -122,7 +127,7 @@ export async function restoreSnapshotUnderLock(args: {
     store?: Pick<KvLike, 'get' | 'set' | 'compareSet'> & Partial<Pick<KvLike, 'compareSetMany'>>;
     lock?: RestoreLock;
     now?: () => number;
-}): Promise<{ restoredVersion: number; preRestoreKey: string | null }> {
+}): Promise<{ restoredVersion: number; preRestoreKey: string | null; before: Record<string, unknown>; after: Record<string, unknown> }> {
     const store = args.store ?? kv;
     const lock = args.lock ?? withKvLock;
     const now = args.now ?? Date.now;
@@ -155,6 +160,8 @@ export async function restoreSnapshotUnderLock(args: {
         return {
             restoredVersion: Number(restored._saveVersion),
             preRestoreKey,
+            before: asCharacter(live?.character),
+            after: asCharacter(restored.character),
         };
     }, { failClosed: true });
 }
@@ -267,6 +274,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 saveKey,
                 snapshotKey,
                 snapshot: snap,
+            });
+            // An admin correction: log what the restore moved under its own
+            // admin source, so it never counts as play-earned income.
+            void recordEconomySaveDeltas({
+                txnBase: `admin.snapshot-restore:${playerName}:${restored.restoredVersion}`,
+                player: playerName,
+                source: 'admin.snapshot-restore',
+                before: restored.before,
+                after: restored.after,
             });
 
             return res.status(200).json({

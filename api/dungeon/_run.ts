@@ -28,6 +28,7 @@ export const FREE_DUNGEON_DAILY_PROBE_LIMIT = DAILY_SECTOR_EXPLORE_LIMIT;
 export const DUNGEON_CLEAR_REWARD = { boneCharms: 10, auraStones: 5, fateShards: 2 } as const;
 
 export type FreeDungeonProbeReceipt = {
+    floorVersion?: number;
     requestId: string;
     day: string;
     sector: number;
@@ -154,6 +155,7 @@ export function mutateDungeonRun(
                         sector: prior.sector,
                         probeRequestId: requestId,
                         ...elementalRunFields(prior.element ?? dungeonElementForRoll(0)),
+                        floorVersion: prior.floorVersion ?? 1,
                     } }
                     : character,
             };
@@ -214,7 +216,7 @@ export function mutateDungeonRun(
             found,
             token: found ? issuedToken : '',
             at: now,
-            ...(found ? { element } : {}),
+            ...(found ? { element, floorVersion: 2 } : {}),
         };
         const withReceipt: Record<string, unknown> = {
             ...probed,
@@ -238,6 +240,7 @@ export function mutateDungeonRun(
                     sector: Math.floor(Number(sectorRaw)),
                     probeRequestId: requestId,
                     ...elementalRunFields(element),
+                    floorVersion: 2,
                 },
             },
         };
@@ -255,7 +258,7 @@ export function mutateDungeonRun(
         const removed = keyId ? removeOne(character, keyId) : null;
         if (!keyId || !removed) return { ok: false as const, reason: 'dungeon-key-required' as const };
         const started: Record<string, unknown> = { ...character, ...removed, activeDungeonRun: {
-            token: issuedToken, startedAt: now, entry: 'key', spentKeyId: keyId, ...elementalRunFields(element),
+            token: issuedToken, startedAt: now, entry: 'key', spentKeyId: keyId, ...elementalRunFields(element), floorVersion: 2,
         } };
         return { ok: true as const, alreadyApplied: false, token: issuedToken, spentKeyId: keyId, character: started };
     }

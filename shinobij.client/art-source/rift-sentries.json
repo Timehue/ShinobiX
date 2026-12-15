@@ -1,0 +1,322 @@
+{
+  "set": "The seven solo Rifts. The violet sentry remains with the Mirror-Shard Warden.",
+  "paintedBy": "Original Shinobi Journey sprites painted by image generation. Registered and packed with Sharp.",
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/chalk-witness-v1.webp",
+      "bytes": 53004,
+      "sha256": "588d14a4da2948ca5829bd6ca8db637d7403d7cbd0f4f3de3be66c81b1ee178e",
+      "width": 313,
+      "height": 338
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/chalk-witness-idle-v1.webp",
+      "bytes": 48736,
+      "sha256": "be38209ae6190628fe76741947e3d338fbac7692bb2bf7742945e8e27a53cf33",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/briar-seeker-v1.webp",
+      "bytes": 54274,
+      "sha256": "227f1a45b21dba7713ef908891831e93219542aeace2f833a16a3bd3165049c3",
+      "width": 325,
+      "height": 326
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/briar-seeker-idle-v1.webp",
+      "bytes": 49154,
+      "sha256": "bf2041d70e3f67ca45787366d65cbd388787de4eda392e34fc1236ab407f3c38",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/collar-thief-v1.webp",
+      "bytes": 51066,
+      "sha256": "f62b3b9df973f80f2ecdc4d8e841aa709ec0bfe1a1ca65f077995d14717161bc",
+      "width": 312,
+      "height": 294
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/collar-thief-idle-v1.webp",
+      "bytes": 52008,
+      "sha256": "8a974bff58ba24515128bdeac86cf698c266d254a33838d482178f4cbea92462",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/drain-tender-v1.webp",
+      "bytes": 45540,
+      "sha256": "050d0cde19893065a3d88e21b6ac2f2faada69be7e9e00ed041a254aee545a46",
+      "width": 265,
+      "height": 331
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/drain-tender-idle-v1.webp",
+      "bytes": 46672,
+      "sha256": "177c1aa8f0e6b922cab364d9ccd25f81c8f9e532f7f92a1005d2a8cd4a600625",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/husk-dancer-v1.webp",
+      "bytes": 77412,
+      "sha256": "c5d6bb3cc062f4b819e5501e08b15c669b3fae4900eb3e62991daa157f3719f8",
+      "width": 330,
+      "height": 387
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/husk-dancer-idle-v1.webp",
+      "bytes": 59254,
+      "sha256": "73ce459f5ea1cc9ccb0bbcb31bed47552dcd459eecb6592dd2728e31c1adb6f9",
+      "cell": 164,
+      "rows": 1
+    },
+    {
+      "file": "shinobij.client/public/underground/fourfold-vessel-v1.webp",
+      "bytes": 74076,
+      "sha256": "bfd82f8819ec07286fa24e85f81f3f54493bc812addabeca3171e2b0c53803ed",
+      "width": 362,
+      "height": 375
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/fourfold-vessel-idle-v1.webp",
+      "bytes": 73310,
+      "sha256": "a39c808cbbcb2e106bb40e3b78459056ea71347d818e7e7aea76d23af0d6c62e",
+      "cell": 184,
+      "rows": 1
+    }
+  ],
+  "sources": [
+    {
+      "name": "chalk-witness",
+      "sha256": "d2877b223224dca81a6834ec538760492c97c87c6b56e81991d1226ade7eed2b",
+      "dimensions": [
+        1351,
+        1164
+      ],
+      "cells": [
+        [
+          9,
+          30,
+          318,
+          324,
+          185
+        ],
+        [
+          347,
+          28,
+          318,
+          319,
+          522
+        ],
+        [
+          690,
+          9,
+          313,
+          338,
+          861
+        ],
+        [
+          1028,
+          33,
+          313,
+          314,
+          1198
+        ]
+      ]
+    },
+    {
+      "name": "briar-seeker",
+      "sha256": "d2877b223224dca81a6834ec538760492c97c87c6b56e81991d1226ade7eed2b",
+      "dimensions": [
+        1351,
+        1164
+      ],
+      "cells": [
+        [
+          8,
+          470,
+          324,
+          252,
+          177
+        ],
+        [
+          350,
+          438,
+          319,
+          284,
+          515
+        ],
+        [
+          683,
+          396,
+          325,
+          326,
+          854
+        ],
+        [
+          1025,
+          457,
+          321,
+          265,
+          1193
+        ]
+      ]
+    },
+    {
+      "name": "collar-thief",
+      "sha256": "d2877b223224dca81a6834ec538760492c97c87c6b56e81991d1226ade7eed2b",
+      "dimensions": [
+        1351,
+        1164
+      ],
+      "cells": [
+        [
+          14,
+          821,
+          312,
+          292,
+          161
+        ],
+        [
+          352,
+          820,
+          312,
+          293,
+          499
+        ],
+        [
+          691,
+          819,
+          312,
+          294,
+          837
+        ],
+        [
+          1029,
+          819,
+          312,
+          294,
+          1175
+        ]
+      ]
+    },
+    {
+      "name": "drain-tender",
+      "sha256": "5ec452132203e6244b8d7838034c4ee599d89b8f555aee1f18c78da295d422dc",
+      "dimensions": [
+        1353,
+        1163
+      ],
+      "cells": [
+        [
+          33,
+          15,
+          279,
+          324,
+          181
+        ],
+        [
+          349,
+          11,
+          303,
+          328,
+          518
+        ],
+        [
+          723,
+          8,
+          265,
+          331,
+          856
+        ],
+        [
+          1036,
+          15,
+          289,
+          324,
+          1194
+        ]
+      ]
+    },
+    {
+      "name": "husk-dancer",
+      "sha256": "5ec452132203e6244b8d7838034c4ee599d89b8f555aee1f18c78da295d422dc",
+      "dimensions": [
+        1353,
+        1163
+      ],
+      "cells": [
+        [
+          13,
+          375,
+          315,
+          370,
+          174
+        ],
+        [
+          349,
+          368,
+          316,
+          377,
+          512
+        ],
+        [
+          685,
+          358,
+          330,
+          387,
+          851
+        ],
+        [
+          1034,
+          374,
+          307,
+          371,
+          1190
+        ]
+      ]
+    },
+    {
+      "name": "fourfold-vessel",
+      "sha256": "5ec452132203e6244b8d7838034c4ee599d89b8f555aee1f18c78da295d422dc",
+      "dimensions": [
+        1353,
+        1163
+      ],
+      "cells": [
+        [
+          18,
+          793,
+          289,
+          360,
+          167
+        ],
+        [
+          339,
+          781,
+          313,
+          372,
+          505
+        ],
+        [
+          659,
+          778,
+          362,
+          375,
+          844
+        ],
+        [
+          1035,
+          790,
+          287,
+          363,
+          1181
+        ]
+      ]
+    }
+  ],
+  "totalBytes": 684506,
+  "poses": 24
+}

@@ -5,6 +5,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { forgeHollowGateKey, type KeyForgeSource } from './_forge-key.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -27,7 +28,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!forged.ok) {
                 return { ok: false as const, status: 409, error: forged.reason };
             }
-            return { ok: true as const, character: forged.character, value: {} };
+            return {
+                ok: true as const,
+                character: forged.character,
+                value: {},
+                // Hollow Shards or Fate Shards spent on the key (a sink); a
+                // Relic Dungeon key payment moves no currency, so logs nothing.
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `hollowgate.key-forge:${playerName}:v${committed._saveVersion}`, player: playerName, source: 'hollowgate.key-forge', before: character, after: committed.character });
+                },
+            };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         return res.status(200).json({ ok: true, character: result.character, _saveVersion: result._saveVersion });

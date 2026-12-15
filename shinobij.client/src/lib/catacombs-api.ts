@@ -1,6 +1,7 @@
 /** The Catacombs endpoints (api/catacombs/*). Every call names the player; authFetch adds the credential. */
 import type { PlayerModel, StarterWorldModel } from "../../../shared/player-model-ref";
 import type { CatacombsMobKind, CatacombsMobSpec } from "../../../shared/catacombs-mobs";
+import type { CatacombsHealPercent, CatacombsHealPreview } from "../../../shared/catacombs-professions";
 import type { CatacombsShopItem } from "../../../shared/catacombs-shop-catalog";
 import type { Character } from "../types/character";
 
@@ -110,9 +111,13 @@ export const postCatacombsStep = (playerName: string, runId: string, step: Recor
 export type CatacombsMobFight = { mobId: string; kind: CatacombsMobKind; id: string; name: string };
 export const postCatacombsMob = (playerName: string, runId: string, action: "meet" | "join" | "fight" | "settle", mobId?: string) =>
     call<{ run: CatacombsRunView; mobId?: string | null; fight?: CatacombsMobFight; outcome?: string }>("mob", playerName, { runId, action, mobId });
-/** A Healer heals between fights: a teammate in the same room, or themselves when `target` is left out. */
-export const postCatacombsHeal = (playerName: string, runId: string, target?: string) =>
-    call<{ run: CatacombsRunView; heal: { target: string; restored: number; cost: number; chakraLeft: number } }>("heal", playerName, { runId, target });
+/** Only opening the treatment panel requests a quote. Walking and polling never read extra saves. */
+export const fetchCatacombsHeal = (playerName: string, runId: string, target?: string) =>
+    call<CatacombsHealPreview>(`heal?runId=${encodeURIComponent(runId)}&${target ? 'target=' + encodeURIComponent(target) + '&' : ''}`, playerName);
+export const postCatacombsHeal = (playerName: string, runId: string, target?: string, percent: CatacombsHealPercent = 100, offer?: CatacombsHealPreview) =>
+    call<{ run: CatacombsRunView; heal: { target: string; restored: number; cost: number; chakraLeft: number } }>("heal", playerName, {
+        runId, target, percent, expectedHp: offer?.hp, expectedMaxHp: offer?.maxHp, expectedChakra: offer?.chakraLeft,
+    });
 export const postCatacombsBoss = (playerName: string, runId: string, action: "call" | "join" | "fight" | "settle", solo = false, boss?: string) =>
     call<{ run: CatacombsRunView; fightRunId?: string }>("boss", playerName, { runId, action, solo, boss });
 

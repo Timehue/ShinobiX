@@ -80,6 +80,7 @@ export async function sealHollowGateFloor(playerName: string, token: string, run
                 playerY: run.playerY,
                 tiles: run.tiles.map((tile) => ({ kind: tile.kind, terrain: tile.terrain, roomId: tile.roomId })),
                 wanderersVersion: 1,
+                deepShrineVersion: 1,
                 floorFeaturesVersion: 1,
             }),
         });

@@ -41,11 +41,13 @@ import {
     retireHollowGatePetChildLease,
 } from './_pet-authority.js';
 import { recordBetaMetric } from '../_beta-metrics.js';
+import { recordEconomyTxn } from '../_economy.js';
 import { isRiftVariantId, parseRiftQuestSeal, reconcileRiftRunBinding } from '../sector/_rift-quest.js';
 import {
     creditHollowGateLedger,
     HOLLOW_GATE_LEDGER_ITEM_IDS,
     hollowGateDeathRetention,
+    hollowGateRunLootKept,
     normalizeHollowGateLedger,
     reconcileLedgerAmount,
     setCountedItem,
@@ -357,6 +359,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return { receipt: raced ?? receipt, character: char, saveVersion: Number(record._saveVersion ?? 0) };
                 }
 
+                // What a death here keeps of the run (economy telemetry, below).
+                const deathRetained: Partial<Record<(typeof HG_CLAWBACK_KEYS)[number], number>> = {};
                 let next = binding!.combatMode === 'solo-pve' && session
                     ? applySoloPveUsageCosts({ ...char } as Record<string, unknown>, session)
                     : { ...char } as Record<string, unknown>;
@@ -462,12 +466,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const ledger = normalizeHollowGateLedger(run);
                     const retention = hollowGateDeathRetention(next);
                     for (const key of HG_CLAWBACK_KEYS) {
+                        const beforeDeath = next[key];
                         next[key] = reconcileLedgerAmount(
                             next[key],
                             hollowGateProtectedCurrencyBaseline(next, token, key, run.entryCurrencies[key]),
                             ledger.currencies[key as keyof typeof ledger.currencies],
                             retention,
                         );
+                        const kept = hollowGateRunLootKept(beforeDeath, next[key], ledger.currencies[key as keyof typeof ledger.currencies]);
+                        if (kept !== 0) deathRetained[key] = kept;
                     }
                     for (const itemId of HOLLOW_GATE_LEDGER_ITEM_IDS) {
                         const current = itemStackCount(next.itemStacks, itemId);
@@ -516,6 +523,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const updated = await writeVersionedPlayerSaveWithStore(kv, saveKey, record, next,
                     exactRiftBinding ? { activeRiftQuestSeal: exactRiftBinding.seal } : {},
                     { hollowGateCurrencySource: 'run' });
+                // Economy telemetry (I-19), after the commit. Run loot a fight
+                // credits is netted into settle's hollowgate.extract/death txn,
+                // so a win records nothing here. A death ends the run in this
+                // write and settle never sees it, so record the loot the run
+                // kept, exactly as settle's death outcome would.
+                for (const [currency, amount] of Object.entries(deathRetained)) {
+                    void recordEconomyTxn({
+                        txnId: `hollowgate-combat-death:${playerName}:${token}:${currency}`, player: playerName, currency, delta: amount,
+                        source: 'hollowgate.combat-death',
+                        balanceAfter: Number((updated.record.character as Record<string, unknown>)[currency] ?? 0),
+                    }, { list: false });
+                }
                 return { receipt, character: updated.record.character as Record<string, unknown>, saveVersion: updated._saveVersion };
             }, { failClosed: true, ttlSec: 10 });
             if (!banked) return { status: 404, body: { error: 'Player save not found.' } };

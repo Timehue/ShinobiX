@@ -15,6 +15,7 @@ import { endJourneyForWorldAction } from '../first-pact/_journey-presence.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import { saveUnchangedSince } from '../save/_save-unchanged.js';
 import { applySectorExploreReward, rollCoastExploreOutcome, rollSectorExploreOutcome } from './_explore.js';
 import { isCoastSector, isExplorableSector } from '../../shared/world-maps.js';
@@ -467,6 +468,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // without reserving again and a release would refund a spent slot.
                 onUnconfirmedWrite: async () => {
                     if (!(await saveUnchangedSince(saveKey, record))) pool.committed = true;
+                },
+                // Economy telemetry (I-19): the quiet-tile ryo this fresh explore
+                // paid (a chest, battle, gather or pet/dungeon settle pays none here).
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `explore.tile:${playerName}:${requestId}`, player: playerName, source: 'explore.tile', before: character, after: committed.character });
                 },
                 character: { ...nextCharacter, redeemedSectorExplorations: [...receipts.slice(-149), receipt],
                     ...(outcome?.kind === 'gather' && outcome.find ? { pendingGatherFinds: [...pendingGatherFinds(character), outcome.find] } : {}),

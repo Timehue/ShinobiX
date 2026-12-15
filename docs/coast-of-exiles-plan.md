@@ -1,6 +1,6 @@
 # Coast of Exiles: plan for the coast world (levels 75-100)
 
-The [NPC placement guide](npc-world-placement-plan.md) maps the keepers, crews and faction bosses across all five regions.
+The [NPC placement guide](plans/npc-world-placement-plan.md) maps the keepers, crews and faction bosses across all five regions.
 
 Written 2026-12-06. Source: the 12-page "Coast of Exiles / owner review" deck posted in Discord #random on 2026-12-06, plus the owner's rulings on it the same day. Most of it was built on 2026-12-06 to 12-08; the italic notes under each phase in section 13 say what is built and what still waits for art.
 
@@ -20,7 +20,7 @@ These came from the owner on 2026-12-06 and are not open questions.
 
 Every number in this plan is a first decision by Claude and can be changed by the owner.
 
-**Owner rulings 2026-12-07:** the specialty goods' prices and limits (Fate Cord and Trait Cord 120 Tide Coins, 2 a week; Tracked Whistle 90, 3 a week), the coast wild-pet table and the expedition numbers (Infamy costs, Spoils, boons, shop prices, the 1,000 Tide Coin bank cap) are approved as drafted. In an expedition party every member's daily run counts. The champions' names and the faction job pay are still DRAFT.
+**Owner rulings 2026-12-07:** the specialty goods' prices and limits (Fate Cord and Trait Cord 120 Tide Coins, 2 a week; Tracked Whistle 90, 3 a week), the coast wild-pet table and the expedition numbers (Infamy costs, Spoils, blessings, shop prices, the 1,000 Tide Coin bank cap) are approved as drafted. In an expedition party every member's daily run counts. The champions' names and the faction job pay are still DRAFT.
 
 **Owner rulings 2026-12-09:** champion names, trial boss names and titles, job pay (40 Tide Coins, 15 standing), clan lead pay (60/20), Rounds credit, the Standing Record's 50, the rematch depot numbers and The Folded Cut (Kakeya's name included) are approved as drafted. Job sizes about doubled (10 explores, 6 gathers, 2 patrols, 3 garrison wins, 10 materials). King of the Hill pays 12 iron sand, 8 binding fiber, 8 heartwood bark, 4 rime crystal and 120 Tide Coins, once a day per player. Each trial badge pays 2,000 ryo once. Still DRAFT: party health scaling, boss strength and the Warlord forms.
 
@@ -36,7 +36,7 @@ Every number in this plan is a first decision by Claude and can be changed by th
 | Clan Hall projects, rewards table | Nine live Clan Objectives with the same bars, finales and Field/Veteran/Elite rewards | `shared/clan-objectives.ts`, `api/clan/_objective-*.ts` |
 | Revenge rematch | "Avenge the Clan" already seals a recorded rival and pays a `rival-banner` | `api/clan/_clan-rival.ts` |
 | Live brackets | Single-elimination tournaments (pet, 2v2, ranked, standard, tile-card) with signup and ready check | `api/tournaments/`, `shared/tournaments.ts` |
-| Expeditions with boons and banking | Hollow Gate run token, augments, weekly affixes, extract-or-continue | `api/hollow-gate/` |
+| Expeditions with blessings and banking | Hollow Gate run token, augments, weekly affixes, extract-or-continue | `api/hollow-gate/` |
 | Standing | Choice options stamp `character.questStandings` strings, already read by quest lines | `api/quests/_engine.ts` |
 | Broker shop | Clan Exchange and Catacombs shop (weekly limits, locked cards, server prices) | `ClanExchange.tsx`, `features/catacombs/CatacombsShop.tsx` |
 | Announcements | `announce()` | `api/_announce.ts` |
@@ -210,7 +210,7 @@ Each broker screen is a new tab inside the existing coast building view, built f
 | Faction | Specialty goods (pledged members only) | Faction action (needs pledge, matching banner and clan Dojo) |
 |---|---|---|
 | Broken Banner | Cartographer's Seal: shows the next act's route before you commit, in an expedition | **Rally Standard**: planted at an active clan objective finale or expedition lobby. Same-faction allies who already have access may join. Each arrival fills one party slot, and the call closes when full or finished. It never moves anyone across the world map. |
-| The Nameless | Illuminated Page: adds one more boon option at the first shrine, up to 4 | **Third route**: once per expedition, reveals a third route at a two-route fork. The party picks one and the others close. |
+| The Nameless | Illuminated Page: adds one more blessing option at the first shrine, up to 4 | **Third route**: once per expedition, reveals a third route at a two-route fork. The party picks one and the others close. |
 | Black Veil | Blind Stock: one random ordinary good from the stock of every broker the player has dealt with (any standing above zero), with every item equally likely | **Contraband freight**: load one paid freight slot on a Tide Run or an expedition. The direct checkpoint shows a 1-in-3 seizure chance. A detour adds an escort fight and skips the inspection. Seizure or a lost escort pays nothing. |
 | Iron Sovereigns | Fate Cord: before forging a personal weapon, choose whether it rolls one or two effect tags | **Clan blade twice**: a Sovereign-banner clan may finish Forge a Legendary Blade twice and own two named blades. Two eligible members carry one each. Other banners can field one. |
 | Wild Ascendants | Trait Cord: choose which parent's ordinary trait passes on in breeding | **Tracked Whistle**: blow it toward an unlocked coast region. One of that region's beasts answers from a den, rolled with Explore's rarity odds, and 0.05% of whistles call a legendary instead. The hunter travels to the den sector, sees the beast there and tries to capture it. One trail at a time per hunter. Capture uses the normal odds. (**OWNER 2026-12-08**: pick a region, not a species, and travel to the den.) |
@@ -248,17 +248,17 @@ Notes:
 
 ## 9. Expeditions (deck pages 11-12)
 
-There is one expedition per region, so the five regions are the five territories of the Warlord trials. Each expedition starts at a new expedition gate (section 4a). Its acts are played on their own painted floors, not on the sector map, so the quest fights in the same sector are not affected.
+Each of the five regions has one expedition. All five expeditions, three Warlord trials and the Throne use three-quarter maps for both scouting and active runs. See [the guide to all 27 floors](underground-expeditions.md#the-unmapped-coast) for the controls, routes and champions. Quest fights in the surrounding sector are separate.
 
-| Region | Expedition gate | Opens when | Champion (reuses a model; new portrait) |
+| Region | Expedition gate | Opens when | Champion |
 |---|---|---|---|
-| 1 Saltstair | The Emptied Garrison, 107 | Crossing War I done | to be named |
-| 2 Brackwater | **Relay Ford, 113** (first one built) | region 2 open | to be named |
-| 3 Briarwood | Antler Run, 121 | region 3 open | to be named |
-| 4 Whitecrown | Horned Rim Climb, 131 | region 4 open | to be named |
-| 5 Hushcrown | Keelroot Descent, 147 | region 5 open | to be named |
+| 1 Saltstair | The Emptied Garrison, 107 | Crossing War I done | Commander Tsurugi |
+| 2 Brackwater | Relay Ford, 113 | region 2 open | Sabaki of the Ford |
+| 3 Briarwood | Antler Run, 121 | region 3 open | Kojika the Stag Mask |
+| 4 Whitecrown | Horned Rim Climb, 131 | region 4 open | Iwakaze of the Rim |
+| 5 Hushcrown | Keelroot Descent, 147 | region 5 open | Mother Nekko |
 
-**Party size.** An expedition can be played alone or by a party of up to 3. The deck has the party choose a route, and the Rally Standard fills party slots, so solo-only would not work. It is built on the **Catacombs run model** (`api/catacombs/_run.ts`: party through the Tower party, a sealed `endsAt`, per-member rows, settled once). It borrows Hollow Gate's augment catalogue for boons and its weekly affix types for Infamy. Hollow Gate's run token is solo only, so it is not the base.
+**Party size.** Go alone or form a group of two or three. A Rally Standard opens the room to the faction. Each member sees the same decisions, recommends a choice and keeps their own appearance on the floor. Only the leader commits a choice. The server seals the party, timer and shared run and keeps a payment record for each member.
 
 **How an expedition runs.** The run row is owned by the server, entry is sealed, encounters are resolved on the server, and the run ends with extract or forfeit.
 
@@ -270,14 +270,14 @@ There is one expedition per region, so the five regions are the five territories
   - reinforcements (more enemies);
   - the Hollow Gate weekly affix types: elites, enemy HP, traps, and the torch or threat clock.
   - Higher Infamy pays more and is needed for stamps.
-- **Shape the build.** At a shrine the player chooses a boon (the Hollow Gate augment catalogue, reworded for the coast), takes a school favour, reveals more offers, or asks for a combination.
+- **At the shrine.** Choose a Shrine Blessing or take a school favour. The party can spend 10 Spoils once to reveal up to two more useful options. A healthy party draws from the five persistent blessings. A wounded party also has a chance to draw Second Wind for immediate healing.
 - **Bank or continue.** At each checkpoint the player can bank the faction currency earned so far (Spoils turn into Tide Coins, and the player's standing goes to their pledged faction), or go on to the next act. Losing a fight ends the run and forfeits anything not yet banked. Hagino's travelling shop takes Spoils during the run for supplies or recovery.
 - **Limits.**
   - One expedition run per day per player across all five (owner, 2026-12-06).
   - The deck's minimum effective level of 83 for a region-1 Proven clear uses the player's level minus 2.
-  - Boons expire when the run ends.
+  - Blessings expire when the run ends.
 
-**Reed Relay is the first playable one (deck page 11).** Both courier routes are playable in it. The others follow once it has been played and tuned.
+**Free exploration.** Enter a site to inspect landmarks and cross floors before setting out. Existing quest gates apply. The briefing displays the selected Infamy, time limit, Spoils rate and entry rule. The five expeditions share a daily allowance. The trials and Throne do not consume it.
 
 ## 10. Live and weekly competitions (deck pages 9-10)
 
@@ -389,9 +389,9 @@ Each phase ends playable, tested and mergeable on its own.
 - The clan check: an officer posts Hidden Training Grounds on the coast, two members on separate shifts finish the objectives within their caps, the finale unlocks once, a member who missed the fight gets the correct capped training gain, and the bonus ends after seven days. Hidden Training Grounds is live already, so this phase only proves it works with coast play and adds a live Express journey for it.
 
 *Phase 1 as built (2026-12-06, not yet merged):*
-- *Expedition: `shared/coast-expeditions.ts` (data), `api/coast/_expedition.ts` (run row, choices, payout), `api/coast/_expedition-fight.ts` (Tower arena fights, `session.catacombs` marks the outer run), `api/coast/expedition.ts` (endpoint), `CoastExpedition.tsx` (opened from the Relay House until Codex's Relay Ford gate is admitted). Solo for now; the run row is shaped for a party of 3. **Every number marked DRAFT in `shared/coast-expeditions.ts` (Infamy costs, Spoils, boons, shop prices, the 1,000 Tide Coin bank cap) waits for the owner's approval.***
+- *Expedition: `shared/coast-expeditions.ts` (data), `api/coast/_expedition.ts` (run row, choices, payout), `api/coast/_expedition-fight.ts` (Tower arena fights, `session.catacombs` marks the outer run), `api/coast/expedition.ts` (endpoint), `CoastExpedition.tsx` (opened from the Relay House until Codex's Relay Ford gate is admitted). Solo for now; the run row is shaped for a party of 3. **Every number marked DRAFT in `shared/coast-expeditions.ts` (Infamy costs, Spoils, blessings, shop prices, the 1,000 Tide Coin bank cap) waits for the owner's approval.***
 - *Clan check: `api/clan/_objective-coast.integration.test.ts` proves the whole Hidden Training Grounds run from coast activities. The live journey in `e2e-live/clan-objective-express.spec.ts` mines on the coast and watches the dojo bar move.*
-- *Codex: `docs/coast-reed-relay-rebuild-brief.md` (the 113 trial, sent), `docs/coast-world-rebuild-waves-brief.md` (waves 2 to 5, sent after the owner approves the trial).*
+- *Codex: `docs/art-and-ui/coast-reed-relay-rebuild-brief.md` (the 113 trial, sent), `docs/coast-world-rebuild-waves-brief.md` (waves 2 to 5, sent after the owner approves the trial).*
 
 *Phase 2 started: `api/coast/_faction.ts` + `api/coast/faction.ts` (standing, invitations at Proven, the pledge with its 7-day wait and the between-contests rule), and a Faction standing section in the World Quests journal. Pledging gets its button on the broker tab, which comes with the painted hideouts.*
 
@@ -399,11 +399,11 @@ Each phase ends playable, tested and mergeable on its own.
 
 *Delivery jobs built 2026-12-07 (Claude). A fifth job kind, `deliver`: each broker now posts 3 of the 5 kinds a day. A delivery has nothing to count; its claim ("Hand in" on the broker tab) takes the materials from the save in the same receipted write that pays, or refuses with `missing-materials`. DRAFT: 5 of the broker's material (Banner and Veil binding fiber, Sovereigns iron sand, Wild river fish, Nameless field herb), same 40 Tide Coins + 15 standing. A job taken today now stays taken even if a deploy changes the day's draw.*
 
-*Broker common goods built (server): `shared/coast-broker-catalog.ts` + `api/coast/_broker-shop.ts` (actions `brokers` and `buy` on `/api/coast/faction`), on the Catacombs shop pattern. Each broker has a themed pool of six existing ordinary items (pills, consumables, materials, pet treats; no new items, no currency exchange) and shows five a week, picked by week and broker. Trusted standing (100) buys; price in Tide Coins; weekly limits per player; one save write per purchase with a receipt, so a replay charges nothing. DRAFT prices and limits. The screen is the broker tab inside the painted hideouts (Codex wave 2). Specialty goods come with the systems they change (expedition route reveal and shrine boon, forging, breeding).*
+*Broker common goods built (server): `shared/coast-broker-catalog.ts` + `api/coast/_broker-shop.ts` (actions `brokers` and `buy` on `/api/coast/faction`), on the Catacombs shop pattern. Each broker has a themed pool of six existing ordinary items (pills, consumables, materials, pet treats; no new items, no currency exchange) and shows five a week, picked by week and broker. Trusted standing (100) buys; price in Tide Coins; weekly limits per player; one save write per purchase with a receipt, so a replay charges nothing. DRAFT prices and limits. The screen is the broker tab inside the painted hideouts (Codex wave 2). Specialty goods come with the systems they change (expedition route reveal and shrine blessing, forging, breeding).*
 
 *Rounds credit built: `api/quests/_coast-rounds-credit.ts`, called from the claim in `api/quests/lines.ts` inside the same save write. The claim takes a `faction` field; with none (or an unknown one) the pledge gets the credit, and with no pledge the tier pays as before. DRAFT: 10 Tide Coins and 5 standing per point of the tier's weight (3/5/7/10 → 30-100 coins, 15-50 standing). The journal shows a Credit picker beside Claim reward on Rounds tiers, and the claim sentence names the faction and what it paid.*
 
-*Specialty goods built (three of five): Cartographer's Seal (Banner), Illuminated Page (Nameless) and Blind Stock (Veil), in `shared/coast-broker-catalog.ts`, sold by the broker shop to the faction's pledged members only. Seal and Page are kept in the new server-owned `character.coastGoods` (registered in both ownership lists) and used on an expedition with the `prep` action by any member: the good leaves the save with a receipt keyed to the run, so a retry never takes a second. The Page must be used before the shrine and makes it offer 4 boons (6 after "reveal more"); the Seal shows the next act's fights at every checkpoint. Blind Stock draws one item, every one equally likely, from the pools of brokers the player has any standing with; the draw is the server's and a replay returns the same item. DRAFT prices: Seal and Page 120, Blind Stock 70. The Fate Cord and Trait Cord wait for the forging and breeding changes they need.*
+*Specialty goods built (three of five): Cartographer's Seal (Banner), Illuminated Page (Nameless) and Blind Stock (Veil), in `shared/coast-broker-catalog.ts`, sold by the broker shop to the faction's pledged members only. Seal and Page are kept in the new server-owned `character.coastGoods` (registered in both ownership lists) and used on an expedition with the `prep` action by any member: the good leaves the save with a receipt keyed to the run, so a retry never takes a second. The Page must be used before the shrine and makes it offer four blessings (up to six after revealing more); the Seal shows the next act's fights at every checkpoint. Blind Stock draws one item, every one equally likely, from the pools of brokers the player has any standing with; the draw is the server's and a replay returns the same item. DRAFT prices: Seal and Page 120, Blind Stock 70. The Fate Cord and Trait Cord wait for the forging and breeding changes they need.*
 
 *Fate Cord built 2026-12-07 (Claude). Sold by the Iron Sovereigns broker to pledged members (DRAFT: 120 Tide Coins, 2 a week) and kept in `character.coastGoods['fate-cord']`. When rolling a named weapon at the forge, a player who holds one may choose 1 or 2 tags (`fateCord` on `/api/craft/named` action `roll`). The roll still costs its full price. One cord leaves the save in the same write as the roll, so a replayed request spends nothing more. Which tags, and every percentage, are rolled as normal (`rollNamedForge(..., { tagCount })`). Armor rolls refuse a cord, and an expedition refuses it as prep.*
 
@@ -472,17 +472,17 @@ Each phase ends playable, tested and mergeable on its own.
 - *A trial pays nothing repeatable. Spoils are earned only to spend at the shrine and the pack, a trial cannot be banked (`trial-no-bank`) or carry freight, and a won trial fills no clan bar and earns no Seal. So it does not use the day's expedition, and a lost trial can be tried again at once. The owner approved keeping trials separate from the daily expedition on 2026-12-07.*
 - *First clear: winning the boss records the trial on the `coast:warlord:<slug>` row and writes its title to the server-owned title vault, under a receipt. Titles: Standard Sunderer, Bellward Hunter, Oathless, and Conqueror of Exiles for the Throne. They are registered as server-credited in `api/_titles-registry.ts`.*
 - *Where: each is entered from a site already in its sector (`hushcrown-mine-143`, `hushcrown-shrine-141`, `hushcrown-fish-145`, `hushcrown-fort-150`) and from its own painted site once Codex's wave lands (`hushcrown-trial-143/141/145`, `hushcrown-throne-150`). The journal's Warlord section lists the trials and the Throne once the stamps are in.*
-- *Balance sim, 2026-12-07 (Claude): `scripts/coast-expedition-balance-sim.ts` plays every expedition and trial through the real Tower engine with the Tower story reference builds, 4 seeds. "Fresh" is the boss alone at full health (best case); "whole run" is every fight on the Intercept route with health carried and no boon or pack (worst case). Nothing was changed; three things wait for the owner:*
+- *Balance sim, 2026-12-07 (Claude): `scripts/coast-expedition-balance-sim.ts` plays every expedition and trial through the real Tower engine with the Tower story reference builds, 4 seeds. "Fresh" is the boss alone at full health (best case); "whole run" is every fight on the Intercept route with health carried and no blessing or pack (worst case). Nothing was changed; three things wait for the owner:*
   - *A party of 3 met the same boss as one player. Expedition fights set `balanceFor` to the party's own size (`api/coast/_expedition-fight.ts`), so the Tower party scaling never applies. A party of 3 beat every trial boss in about 6 rounds and won every whole trial run with about 55% health left (the Throne 75% of runs, 34% left).*
   - ***Owner ruling 2026-12-07: "scale slightly for parties of 2 and 3, more of a reward for playing with people."** Built: every expedition and trial foe has +30% health for a party of 2 and +60% for a party of 3 (`COAST_PARTY_HP_PCT`, DRAFT); damage is not scaled, and a party never meets one boss's worth per member. After it, a party of 3 beats a trial boss in about 10 rounds, wins every whole trial run with about 30% health left, and beats the Throne's boss fresh every time but loses the worst-case whole Throne run. Solo is unchanged.*
-  - *Infamy 8 at level 100 is never finished, even by a party of 3: every whole run was lost. The Warlord stamps need Infamy 8 clears, so the trials may be shut in practice. With boons and the pack a real run does better than this worst case, but not by a known amount. **Owner ruling 2026-12-07: leave it hard.** Infamy 8 is not eased.*
+  - *Infamy 8 at level 100 is never finished, even by a party of 3: every whole run was lost. The Warlord stamps need Infamy 8 clears, so the trials may be shut in practice. With blessings and the pack a real run does better than this worst case, but not by a known amount. **Owner ruling 2026-12-07: leave it hard.** Infamy 8 is not eased.*
   - ***Superseded 2026-12-08: the balance sim was wrong, not the expeditions.** The sim first said Infamy 8 could not be won, even by a careful party of 3, and that solo runs and some schools could not win at Infamy 0. Each finding came from a badly built sim fighter, not from the game:
     - *It used the Story progression fighter: a starter bloodline, six jutsu, one weapon tag, no relic and no items.*
     - *The replacement endgame fighter first spread its stat points evenly, leaving the four generals short of the cap.*
     - *It filled its utility slots by slot number (earth-1, lightning-1, and so on), which by chance gave Ninjutsu Lifesteal and left Taijutsu and Bukijutsu with no healing at all. Every school deals and takes about the same damage; healing decided who won.*
     - *The sim chose 40-AP utilities alphabetically and never cast self-target ones.*
     - *It gave each school only the two kit designs the PvP sim pairs with it. A forged jutsu's school is the player's choice, so any kit design can be forged for any school.*
-  - ***The sim now (`scripts/endgame-fighter-fixture.ts`, owner's specification 2026-12-08).** Level 100. The strongest forged A-rank kit, which is Sustain for every school (all eight kit designs were tried as each school). 15 jutsu picked by one rule for every school: about nine 60-AP hits, two of them healing, and 40-AP utilities with two healing, a damage boost and a guard. Two builds: best (mastery 50) and typical (mastery 40). Stats cap the school's offence and defence and the four generals first. A named weapon with two average tags, Legendary named armour, the school's relic, and a full pouch. The simulated player chooses utilities for the moment and uses its items. Careful play: the best shrine boon, a field dressing after acts I and II, a full mend before the champion. 8 seeds, all five expeditions.*
+  - ***The sim now (`scripts/endgame-fighter-fixture.ts`, owner's specification 2026-12-08).** Level 100. The strongest forged A-rank kit, which is Sustain for every school (all eight kit designs were tried as each school). 15 jutsu picked by one rule for every school: about nine 60-AP hits, two of them healing, and 40-AP utilities with two healing, a damage boost and a guard. Two builds: best (mastery 50) and typical (mastery 40). Stats cap the school's offence and defence and the four generals first. A named weapon with two average tags, Legendary named armour, the school's relic, and a full pouch. The simulated player chooses utilities for the moment and uses its items. Careful play: the best shrine blessing, a field dressing after acts I and II, a full mend before the champion. 8 seeds, all five expeditions.*
   - ***Result: the expeditions are easier than they looked, and the schools are even.** Without Lone Blade, and with Reinforcements at full strength:*
 
     | Party | Infamy 0, best / typical | Infamy 2 (Picked Men), best / typical | Infamy 4 (Picked Men, Hardened), best / typical | Infamy 8, best / typical |

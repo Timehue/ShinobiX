@@ -1,7 +1,7 @@
 # Codex brief: the coast world after the Reed Relay trial
 
 Written by Claude, 2026-12-06. This is the follow-up to
-`docs/coast-reed-relay-rebuild-brief.md`. **Do not start any of it until the owner
+`docs/art-and-ui/coast-reed-relay-rebuild-brief.md`. **Do not start any of it until the owner
 has approved the Reed Relay (113) trial.** After that, the same method, the same
 proof at real game size, and the same stop for the owner apply to every wave.
 

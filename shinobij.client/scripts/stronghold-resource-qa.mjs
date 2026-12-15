@@ -262,11 +262,17 @@ export async function auditStrongholdResources({ browser, fixture, prepare, read
             const quiet = await page.evaluate(() => window.resourceSnapshot());
             assert.equal(inside.frames, 0, 'hidden exterior still schedules animation frames');
             assert.equal(quiet.canvasDraws, inside.canvasDraws, 'hidden exterior still paints');
-            assert.equal(await page.locator('canvas').count(), 0, 'hidden exterior retains its canvases');
+            // The room now paints its terrain on one static canvas. Only that
+            // surface may remain while the exterior is suspended.
+            const terrain = page.locator('.stronghold-shell canvas.underground-terrain.scene-surface');
+            assert.equal(await terrain.count(), 1, 'the active room needs one terrain surface');
+            assert.ok(await terrain.isVisible(), 'the interior terrain must be visible');
+            assert.equal(await page.locator('canvas').count(), 1, 'a canvas remains alongside the active room terrain');
             await sampleExterior(`suspended exterior ${cycle}`);
             checks.push({ backdrop, inputProfile, cycle, outsideFrames: outside.frames, outsideWebgl: outside.webglActive, webglRenderers: outside.webglRenderers, insideFrames: inside.frames, insideWebgl: inside.webglActive });
             await page.getByTestId('stronghold-qa-unmount').evaluate(button => button.click());
             outside = await readyExterior(inside.canvasDraws, `resumed exterior ${cycle}`);
+            assert.equal(await page.locator('canvas.scene-surface').count(), 0, 'room terrain survived the return to the sector');
         }
         await page.close();
     }

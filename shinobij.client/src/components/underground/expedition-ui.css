@@ -1,0 +1,107 @@
+/* The ink frame belongs to menus and readouts. It never filters the painted board. */
+.expedition-ui {
+    --exp-ink: #151516;
+    --exp-paper: var(--sj-text-primary, #f0ede5);
+    --exp-dim: #c1bbb1;
+    --exp-edge: #95754e80;
+    --exp-script: #e3c596;
+    --exp-accent: var(--under-highlight, #a3d8d2);
+    --exp-panel: linear-gradient(105deg,#151516ed,#1e1e20bf), url('/ui/sector-ink-panel-v1.webp') center / cover;
+    color: var(--exp-paper);
+    font-family: 'Source Sans 3', sans-serif;
+}
+/* A road message can arrive while choosing a doorway. Keep the actions clear until the dialog closes. */
+body:has(.shrine-entry, .shrine-blessings, .relic-command-panel) > .sage-whisper { visibility:hidden; }
+.expedition-heading { display:flex; align-items:center; gap:12px; min-width:0; }
+.expedition-heading > div { min-width:0; overflow-wrap:anywhere; }
+.expedition-emblem {
+    width:44px; height:48px; display:grid; place-items:center; flex:none; position:relative; isolation:isolate;
+}
+.expedition-emblem::before {
+    content:""; position:absolute; inset:6px 4px; z-index:-1; rotate:45deg; border:1px solid var(--exp-edge);
+    background:linear-gradient(145deg,#4e413333,#090909a3); outline:1px solid #a88b593d; outline-offset:-4px;
+}
+.expedition-emblem img { filter:drop-shadow(0 2px 3px #000a); }
+.expedition-ui .expedition-heading h2 {
+    margin:3px 0 0; font:400 clamp(19px,2vw,25px)/1.12 Marcellus, Georgia, serif;
+    letter-spacing:.012em; color:var(--exp-paper); text-shadow:0 2px 4px #0009;
+}
+.expedition-ui .expedition-kicker, .expedition-ui .expedition-caption {
+    color:var(--exp-script); font:700 11px/1.25 'Source Sans 3',sans-serif; text-transform:uppercase; letter-spacing:.14em;
+}
+.expedition-bar {
+    display:flex; gap:14px; align-items:center; flex-wrap:wrap; background:var(--exp-panel);
+    padding:12px 18px; border-bottom:1px solid var(--exp-edge);
+}
+.expedition-bar > .expedition-heading { flex:1 1 190px; }
+.expedition-meter { min-width:0; font-size:13px; line-height:1.25; color:var(--exp-dim); font-variant-numeric:tabular-nums; }
+.expedition-meter > div:first-child { display:flex; align-items:center; gap:6px; justify-content:space-between; }
+.expedition-meter b { color:var(--exp-paper); font-weight:600; text-align:end; }
+.expedition-meter [role=progressbar] {
+    background:#090909; box-shadow:inset 0 0 0 1px #d2bb9633; margin-top:4px; height:6px; overflow:hidden;
+    clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);
+}
+.expedition-meter i { display:block; height:100%; background:linear-gradient(90deg,#91382f,#e07b69); }
+.expedition-meter[data-meter=chakra] i { background:linear-gradient(90deg,#296575,#8dcad1); }
+.expedition-meter[data-meter=threat] i { background:linear-gradient(90deg,#7e5340,#dfab63); }
+.expedition-meter[data-low] b { color:#ffac94; }
+.expedition-meter[data-low][data-meter=threat] i { background:#e77260; }
+.card.expedition-sheet {
+    margin:auto; width:min(100%,720px); background:var(--exp-panel), var(--exp-ink); text-align:left;
+    border:1px solid var(--exp-edge); padding:clamp(14px,3vw,28px); border-radius:4px;
+}
+.expedition-sheet .expedition-heading { padding-bottom:14px; margin-bottom:16px; border-bottom:1px solid var(--exp-edge); }
+.expedition-sheet .expedition-actions { justify-content:space-between; padding-top:14px; margin-top:16px; border-top:1px solid var(--exp-edge); }
+.expedition-sheet p { line-height:1.5; color:var(--exp-dim); }
+.expedition-sheet [role=alert] { color:#ffb8a4; }
+.expedition-pick { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+.expedition-pick select { min-height:44px; padding:6px 10px; max-width:100%; }
+.expedition-drawer {
+    width:100%; box-sizing:border-box; margin:0; padding:0 clamp(10px,2vw,18px); text-align:left;
+    background:var(--exp-panel); color:var(--exp-paper); border-top:1px solid var(--exp-edge);
+    font:15px/1.4 'Source Sans 3',sans-serif; overflow-wrap:anywhere;
+}
+.expedition-drawer > summary {
+    display:flex; align-items:center; gap:9px; min-height:48px; padding:8px 0;
+    list-style:none; cursor:pointer; color:var(--exp-script); font:400 16px/1.32 Marcellus,serif;
+}
+.expedition-drawer > summary::-webkit-details-marker { display:none; }
+.expedition-drawer > summary::after {
+    content:''; margin:-4px 5px 0 auto; width:7px; height:7px; flex:none; rotate:45deg; border:solid currentColor; border-width:0 1px 1px 0;
+}
+.expedition-drawer[open] > summary::after { rotate:225deg; margin-top:4px; }
+.expedition-drawer[open] > summary { margin-bottom:10px; border-bottom:1px solid #a28b623d; }
+.expedition-drawer[open] { padding-bottom:8px; }
+.expedition-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.expedition-ui :is(.expedition-actions,.expedition-menu) button {
+    color:var(--exp-paper); min-height:44px; height:auto; padding:8px 15px; max-width:100%;
+    border:1px solid #a88450; border-radius:3px; background:linear-gradient(#51402c,#382b20);
+    box-shadow:inset 0 0 0 2px #100c0b66, inset 0 1px #ffffff24, 0 2px 4px #0004;
+    font:650 14px/1.2 'Source Sans 3',sans-serif; white-space:normal; text-wrap:pretty;
+    overflow-wrap:anywhere; text-shadow:0 1px 1px #080605; cursor:pointer;
+}
+.expedition-ui :is(.expedition-actions,.expedition-menu) button:is(.secondary,.danger-button) {
+    background:linear-gradient(#282629,#1c1b1c); border-color:#61584e; color:#e6dfd2;
+}
+.expedition-ui :is(.expedition-actions,.expedition-menu) button:is(.danger-button,.expedition-exit) {
+    border-color:#8d574d; color:#ffc1ae; background:linear-gradient(#392423,#281d1c);
+}
+.expedition-ui :is(.expedition-actions,.expedition-menu) button:disabled {
+    opacity:1; color:#aaa399; background:#201f20; border-color:#393739; cursor:default; box-shadow:none;
+}
+.expedition-ui :is(button,summary,input,select):focus-visible { outline:2px solid #b7e8ed; outline-offset:2px; }
+@media (hover:hover) {
+    .expedition-ui :is(.expedition-actions,.expedition-menu) button:enabled:hover {
+        border-color:var(--exp-script); filter:brightness(1.18);
+    }
+}
+@media (prefers-reduced-motion:no-preference) {
+    .expedition-meter i { transition:width .24s ease-out; }
+}
+@media (max-width:600px) {
+    .expedition-bar { gap:8px 12px; padding:9px 11px; }
+    .expedition-heading { gap:9px; }
+    .expedition-emblem { width:36px; height:40px; }
+    .expedition-ui .expedition-kicker { font-size:10px; letter-spacing:.1em; }
+    .expedition-ui :is(.expedition-actions,.expedition-menu) button { padding-inline:10px; }
+}

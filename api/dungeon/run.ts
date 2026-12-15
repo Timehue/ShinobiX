@@ -22,6 +22,7 @@ import { kv } from '../_storage.js';
 import { LockContendedError } from '../_lock.js';
 import { cleanPetEncounterPointer, petEncounterRequestKey, petEncounterPointerIsResolved } from '../pet/_encounter-pointer.js';
 import { readActivePetEncounter } from '../pet/_active-encounter.js';
+import { prepareTrailSeat } from './_seal-relay.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req); if (req.method === 'OPTIONS') return res.status(200).end(); if (req.method !== 'POST') return res.status(405).end();
@@ -120,6 +121,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const activeAfter = out.character.activeDungeonRun && typeof out.character.activeDungeonRun === 'object'
                 ? out.character.activeDungeonRun as Record<string, unknown>
                 : null;
+            const join = action === 'start' && !out.alreadyApplied && body.relayCode != null;
+            const seat = join ? await prepareTrailSeat(playerName, out.token, body.relayCode,
+                { activity: 'dungeon', element: activeAfter?.element }) : null;
+            if (join) {
+                if (!activeAfter || seat?.activity !== 'dungeon') return { ok: false as const, status: 409,
+                    error: 'Check your party code, the chosen element and the open seats. No key was spent.' };
+                activeAfter.partyPattern = seat.pattern;
+            }
             const authoritativeSector = action === 'probe-free' && activeAfter?.entry === 'free'
                 ? Math.floor(Number(activeAfter.sector))
                 : action === 'probe-free' && 'sector' in out && Number.isSafeInteger(Number(out.sector))
@@ -129,7 +138,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 : action === 'probe-free'
                     ? Math.floor(Number(body.sector))
                     : undefined;
-            return { ok: true as const, character: out.character, value: {
+            return { ok: true as const, character: out.character, atomicProof: seat?.atomicProof, value: {
                 token: out.token,
                 found: 'found' in out ? out.found : undefined,
                 alreadyApplied: out.alreadyApplied,
@@ -165,6 +174,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             : null;
         return res.status(200).json({ ok: true, ...result.value, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: result.character, _saveVersion: result._saveVersion });
     } catch (error) {
+        if (req.body?.relayCode && error instanceof Error && error.message === 'player-save-version-conflict') {
+            return res.status(409).json({ error: 'Your party or save changed. Check your seat and try again.' });
+        }
         if (error instanceof LockContendedError) {
             return res.status(503).json({ error: 'Your dungeon request is busy. Try again in a moment.', reason: 'busy', retryable: true });
         }

@@ -5,6 +5,7 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { cors, safeName } from '../_utils.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { buyHollowGateAttunement } from './_attunement.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -21,7 +22,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             const bought = buyHollowGateAttunement(character, body.id);
             if (!bought.ok) return bought;
-            return { ok: true as const, character: bought.character, value: { cost: bought.cost, rank: bought.rank } };
+            return {
+                ok: true as const,
+                character: bought.character,
+                value: { cost: bought.cost, rank: bought.rank },
+                // The Hollow Shards the rank cost (a sink).
+                afterCommit: (committed) => {
+                    void recordEconomySaveDeltas({ txnBase: `hollowgate.attune:${playerName}:v${committed._saveVersion}`, player: playerName, source: 'hollowgate.attune', before: character, after: committed.character });
+                },
+            };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });

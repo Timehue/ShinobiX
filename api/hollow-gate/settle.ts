@@ -32,6 +32,7 @@ import { soloPveSessionKey } from '../solo-pve/_store.js';
 import {
     HOLLOW_GATE_LEDGER_ITEM_IDS,
     hollowGateDeathRetention,
+    hollowGateRunLootKept,
     normalizeHollowGateLedger,
     reconcileLedgerAmount,
     setCountedItem,
@@ -168,7 +169,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // boss is back on an ordinary floor and walks to the exit again.
         const floorBossResolved = resolvedIds.some((entry) => Number(/^(\d+):boss:/.exec(entry)?.[1]) >= settledFloor);
         if (outcome === 'extract' && run.chosenAugmentId === 'berserkers-gamble' && !bossResolved) {
-            return res.status(409).json({ error: "Berserker's Gamble seals retreat until the final Hollow Hound Alpha falls." });
+            return res.status(409).json({ error: "Berserker's Gamble seals retreat until the final guardian falls." });
         }
 
         if (outcome === 'extract' && !floorBossResolved) {
@@ -188,6 +189,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const ledger = normalizeHollowGateLedger(run);
 
         const credited = {} as Record<string, number>;
+        // The loot this run keeps, for economy telemetry (hollowGateRunLootKept).
+        const lootKept = {} as Record<string, number>;
         let fragmentsClampedTo: number | null = null;
         const saveKey = `save:${playerName}`;
         const result = await withKvLock(saveKey, async () => {
@@ -217,6 +220,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 );
                 next[k] = value;
                 credited[k] = Math.max(0, value - protectedBaseline);
+                lootKept[k] = hollowGateRunLootKept(c[k], value, ledger.currencies[k]);
             }
             for (const itemId of HOLLOW_GATE_LEDGER_ITEM_IDS) {
                 const current = itemStackCount(next.itemStacks, itemId);
@@ -324,12 +328,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             });
             return res.status(200).json({ ok: true, alreadyReported: true, character: result.character, _saveVersion: result._saveVersion, ...creditField });
         }
-        // Economy telemetry (I-19): one net txn per currency the run banked, at
-        // its end. `credited` is already net of in-run spends (Sanctify and the
-        // other shard consumables), so those are not recorded again as sinks.
-        // Unlisted: a full run touches up to seven currencies.
-        for (const [currency, amount] of Object.entries(credited)) {
-            if (amount > 0) {
+        // Economy telemetry (I-19): one txn per currency the run kept, at its
+        // end: the loot the run credited less the clawback. Not `credited`,
+        // which is net of in-run spends that log their own sinks (consumables,
+        // attunement, key forging) and so would count each spend twice. Can be
+        // negative when the clawback takes back wallet gains the run never
+        // credited. Unlisted: a full run touches up to seven currencies.
+        for (const [currency, amount] of Object.entries(lootKept)) {
+            if (amount !== 0) {
                 void recordEconomyTxn({
                     txnId: `hollowgate:${playerName}:${token}:${currency}`, player: playerName, currency, delta: amount,
                     source: outcome === 'death' ? 'hollowgate.death' : 'hollowgate.extract',

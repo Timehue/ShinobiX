@@ -2,6 +2,7 @@ import type { Character } from "../types/character";
 import type { SoloPveSession } from "./solo-pve-api";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import { setSharedDailyStatBudget } from "./progression-dials-store";
+import { combatInvite } from './trail-invite';
 import type {
     WorldAiFightContext,
     WorldAiFightPendingChain,
@@ -76,6 +77,7 @@ export async function startAiFight(params: {
                 ...(params.worldExploreRequestId ? { worldExploreRequestId: params.worldExploreRequestId } : {}),
                 ...(params.raidToken ? { raidToken: params.raidToken } : {}),
                 ...(params.dungeonRunToken ? { dungeonRunToken: params.dungeonRunToken } : {}),
+                ...(params.battleKind === 'dungeon' ? { relayCode: combatInvite('dungeon', params.dungeonRunToken) } : {}),
                 ...(params.worldEncounter ? { worldEncounter: params.worldEncounter } : {}),
                 ...(params.encounterId ? { encounterId: params.encounterId } : {}),
             }),

@@ -208,7 +208,7 @@ export const ChronicleCardView = memo(function ChronicleCardView({
         aria-hidden="true"
       />
       <header className="chronicle-card__header">
-        <strong className="chronicle-card__name">{card.name}</strong>
+        <strong className="chronicle-card__name" data-wide={compact && /[\p{L}’']{10,}/u.test(card.name) || undefined}>{card.name}</strong>
         {card.cardClass === "monster" ? (
           <span
             className="chronicle-card__element"

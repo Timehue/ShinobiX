@@ -177,6 +177,7 @@ export function soloPveSessionForArena(session: SoloPveSession): ServerArenaSess
         hollowGateRoundLimit: roundLimit,
         ...(session.bossForms ? { bossForms: session.bossForms } : {}),
         ...(session.bossHold ? { bossHold: session.bossHold } : {}),
+        ...(session.expedition ? { expedition: session.expedition } : {}),
         terminalReason: session.terminalReason,
         runtimeVersion: session.version,
         map: { width: 12, height: 10, biome: session.environment.biome, blockedTiles: session.environment.blockedTiles },

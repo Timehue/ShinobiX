@@ -65,7 +65,7 @@ def stance_reference():
 def battle_request(portrait_png, sheet_png, rejected=None, reason=None):
     """The first painting, or its one repair: the refused painting and what was wrong with it."""
     images = [paint_portrait.image_input(png) for png in (portrait_png, sheet_png, stance_reference())]
-    prompt = PROMPT
+    prompt = PROMPT + paint_portrait.MODEL_LIGHT
     if rejected is not None:
         images.append(paint_portrait.image_input(rejected))
         prompt += ("\nImage 4 is a first painting that was refused: " + REPAIRS[reason] +

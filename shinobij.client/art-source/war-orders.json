@@ -1,0 +1,85 @@
+{
+  "set": "War orders. Courier and nine mission props for declared sector wars.",
+  "paintedBy": "Original Shinobi Journey art made with image generation. The courier has front and rear poses with four frames per row. Registered and packed with Sharp.",
+  "poses": 16,
+  "totalBytes": 241374,
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/actors/war-courier-idle-v1.webp",
+      "bytes": 66020,
+      "sha256": "3aac61c25a7f9b648a059c2cf594245f5093fcc01d67877066bf77260ffed7a6",
+      "cell": 156,
+      "rows": 2
+    },
+    {
+      "file": "shinobij.client/public/underground/actors/war-courier-step-v1.webp",
+      "bytes": 64088,
+      "sha256": "5fd24a45daa1cd8514217c5211c91f240aeef9c3b61f24fce904c382e07ceda7",
+      "cell": 156,
+      "rows": 2
+    },
+    {
+      "file": "shinobij.client/public/underground/war-dispatch-v1.webp",
+      "bytes": 11232,
+      "sha256": "665c05717cac0b66b5a029793f46ea99f4b3a2bd237c86ded29dc7895e4f0665",
+      "width": 168,
+      "height": 139
+    },
+    {
+      "file": "shinobij.client/public/underground/war-binding-v1.webp",
+      "bytes": 9862,
+      "sha256": "0f69642b2b5755ac9191f58e3a10b3b05e88a5bc418cea7c95c0063e62b257e4",
+      "width": 98,
+      "height": 168
+    },
+    {
+      "file": "shinobij.client/public/underground/war-wagon-v1.webp",
+      "bytes": 12500,
+      "sha256": "02db1492322e8aec3f508c1f8b970904a6fb0b532ce5a31c4b2230b4d6235cb0",
+      "width": 168,
+      "height": 148
+    },
+    {
+      "file": "shinobij.client/public/underground/war-helm-v1.webp",
+      "bytes": 11790,
+      "sha256": "99cd72d7a4ca8717d3521a0dfca96c8e89bf6841fd6bea45134e8555da4aab21",
+      "width": 135,
+      "height": 168
+    },
+    {
+      "file": "shinobij.client/public/underground/war-cell-v1.webp",
+      "bytes": 16142,
+      "sha256": "674178720efe75d4b5b62df249901cb215a2738283b0388b779c13eb0fc9df8c",
+      "width": 151,
+      "height": 168
+    },
+    {
+      "file": "shinobij.client/public/underground/war-bell-v1.webp",
+      "bytes": 14006,
+      "sha256": "d1c6b9f0b47a3536aa033e962415e88b93176baec409dd71ed54395b84a1ccae",
+      "width": 155,
+      "height": 168
+    },
+    {
+      "file": "shinobij.client/public/underground/war-masks-v1.webp",
+      "bytes": 14370,
+      "sha256": "b179d3b2ef816941c37192bca6ac0648609d3b8f6cc05dd92d4bd635f11c1731",
+      "width": 168,
+      "height": 164
+    },
+    {
+      "file": "shinobij.client/public/underground/war-falcon-v1.webp",
+      "bytes": 8590,
+      "sha256": "85ebf4a4e00a8b13960bd579e3de0179df0a5f7bede0386ee61faf4609fe4dd3",
+      "width": 101,
+      "height": 168
+    },
+    {
+      "file": "shinobij.client/public/underground/war-sluice-v1.webp",
+      "bytes": 12774,
+      "sha256": "da5f3688c35d7f4f73871a219c33434b7dd865ae62c2d1c8c1b8395fd43dda37",
+      "width": 168,
+      "height": 163
+    }
+  ]
+}

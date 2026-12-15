@@ -10,7 +10,7 @@ export async function seedWorldActor(request: APIRequestContext, context: Browse
     const registration = await request.post('/api/player-auth', { data: { action: 'register', name, password: 'ContinuousJourney!1234' } });
     expect(registration.status(), await registration.text()).toBe(200);
     const token = String((await registration.json()).token), headers = { 'x-player-name': name, 'x-player-token': token };
-    const save = { ...uiAuditSave(), ...overrides, currentSector: location.sector, currentTile: location.tile, worldPosition: position, worldGeoV: 2 };
+    const save: ReturnType<typeof uiAuditSave> = { ...uiAuditSave(), ...overrides, currentSector: location.sector, currentTile: location.tile, worldPosition: position, worldGeoV: 2 };
     save.character = { ...uiAuditSave().character, ...overrides.character, name, village: 'Ashen Leaf Village', storyVillage: 'Ashen Leaf Village', equippedJutsuIds: [], jutsuMastery: [],
         wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)) };
     save.triggeredEvents = (save.triggeredEvents as string[]).map(event => event.replace('stormveil-village', 'ashen-leaf-village'));

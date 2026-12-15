@@ -1,33 +1,58 @@
-.stronghold-shell { box-sizing: border-box; width: 100%; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); gap: 14px; color: var(--sj-text-primary); background: var(--sj-void); font-family: var(--font-body); }
+.stronghold-shell {
+    box-sizing:border-box; width:100%; height:100dvh; min-height:0; overflow:hidden;
+    display:flex; flex-direction:column; gap:6px; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background:var(--sj-void);
+}
 .stronghold-overlay { position: fixed; inset: 0; z-index: var(--z-modal, 1100); overflow-y: auto; background: var(--sj-surface); }
 .stronghold-shell * { box-sizing: border-box; }
-.stronghold-shell button, .stronghold-dialog button { min-height: 44px; min-width: 44px; border-radius: 0; border: 1px solid var(--sj-border-strong); padding: 9px 12px; background: var(--sj-surface); color: var(--sj-gold-bright); font: 600 13px/1.3 var(--font-body); cursor: pointer; touch-action: manipulation; }
-.stronghold-shell button:disabled, .stronghold-dialog button:disabled { opacity: .45; cursor: default; }
-.stronghold-shell button:focus-visible, .stronghold-dialog button:focus-visible { outline: 3px solid var(--sj-gold-bright); outline-offset: 3px; }
-.stronghold-shell button:active:not(:disabled), .stronghold-dialog button:active:not(:disabled) { background: var(--sj-surface-high); }
-.stronghold-shell button:not(.stronghold-peer), .stronghold-dialog button { transform: none; }
-.stronghold-header { display: flex; align-items: center; gap: 28px; }
-.stronghold-war-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 8px 12px; border: 1px solid #9f7d4c; background: var(--sj-surface); font-size: 12px; }
-.stronghold-war-banner > span { flex: 1; min-width: 180px; }
-.stronghold-war-banner small { display: block; margin-top: 3px; color: #c1b4a5; }
-.stronghold-header > div:first-child { flex: 1; }
-.stronghold-eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--sj-gold-bright); }
-.stronghold-header h2 { margin: 4px 0; font: 400 clamp(20px, 2vw, 30px)/1.25 var(--font-display); color: var(--sj-text-primary); border: 0; padding: 0; }
-.stronghold-header p { margin: 0; color: var(--sj-text-secondary); font-size: 12px; }
-.stronghold-threat { width: 260px; flex-shrink: 0; }
-.stronghold-threat > div:first-child { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 7px; }
-.stronghold-threat [role=progressbar] { height: 8px; background: var(--sj-surface-high); overflow: hidden; }
-.stronghold-threat i { display: block; height: 100%; background: var(--sj-border-strong); transition: width .2s; }
-.stronghold-threat > span { display: block; font-size: 12px; color: var(--sj-text-secondary); margin-top: 7px; }
-.stronghold-threat.is-danger { color: #df9782; }
-.stronghold-threat.is-danger i { background: #cb5d48; }
-.stronghold-threat.is-danger [role=progressbar] { border: 1px solid var(--sj-danger); }
+.stronghold-shell button, .stronghold-dialog button {
+    min-height:44px; min-width:44px; border-radius:3px; padding:8px 12px; border:1px solid #716050;
+    color:#f1e8da; background:#1c1b1be8; font:600 14px/1.25 'Source Sans 3',sans-serif;
+    cursor:pointer; touch-action:manipulation;
+}
+.stronghold-shell button:disabled { opacity:.55; cursor:default; }
+.stronghold-shell button:not(.stronghold-peer), .stronghold-dialog button { transform:none; }
+.stronghold-header { flex-wrap:nowrap; }
+.stronghold-war-banner {
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:6px 16px; background:var(--exp-panel);
+    border-block:1px solid var(--exp-edge); font-size:14px; line-height:1.28;
+}
+.stronghold-war-banner > span { flex:1 1 154px; }
+.stronghold-war-banner.siege-banner { border-left:3px solid #b79059; }
+.stronghold-war-banner.siege-banner[data-open] { border-left-color:#76beaa; }
+.siege-banner[data-open] small { color:#abdfd2; }
+.siege-orders { border-block:1px solid var(--exp-edge); padding:10px 0; }
+.siege-orders > header { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.siege-orders > header img { flex:none; object-fit:contain; }
+.siege-orders > header h3 { margin:0; }
+.siege-orders .siege-clock, .siege-banner .siege-clock { color:#97e3da; font-variant-numeric:tabular-nums; }
+.siege-orders .siege-clock[data-urgent], .siege-banner .siege-clock[data-urgent] { color:#ffb7a6; }
+.siege-orders strong,.siege-banner b { color:var(--exp-script); font:400 16px/1.3 Marcellus,serif; }
+.siege-orders > div { padding:12px 0; border-top:1px solid var(--exp-edge); }
+.siege-offer { display:flex; gap:6px; flex-wrap:wrap; }
+.siege-offer > :is(strong,p) { flex-basis:100%; }
+.siege-offer button { flex:1 1 145px; }
+.siege-orders > .siege-marks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.stronghold-dialog .siege-orders .siege-marks button { margin:0; padding:5px 2px; }
+.stronghold-dialog .siege-orders .siege-abandon { display:block; margin:12px 0 2px; color:#efc2b7; background:transparent; border-color:#a27769; }
+@media (max-width:365px) {
+    .siege-orders > .siege-marks { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .stronghold-dialog .siege-marks button { display:flex; align-items:center; justify-content:center; gap:4px; }
+    .stronghold-dialog .siege-marks button img { width:28px; height:28px; margin:0; }
+}
+.siege-orders button img { display:block; margin:0 auto 4px; }
+.siege-orders-art, .stronghold-entry-art { width:100%; height:clamp(90px,18vh,170px); object-fit:cover; display:block; margin-bottom:12px; }
+.stronghold-war-banner small { display:block; margin-top:2px; color:var(--exp-dim); font-size:14px; }
+.stronghold-header > div:first-child { flex:1; min-width:0; }
+.stronghold-header p { margin:5px 0 0 56px; font-size:14px; color:var(--exp-dim); }
+.stronghold-threat { width:255px; flex-shrink:0; }
+.stronghold-threat > span { display:block; font-size:13px; color:var(--exp-dim); margin-top:5px; }
+.stronghold-threat > span b { color:#ffac94; }
 .stronghold-body { display: flex; gap: 16px; min-height: 0; flex: 1; }
 .stronghold-viewport { position: relative; flex: 1; min-width: 0; overflow: hidden; border: 1px solid var(--sj-border-soft); background: var(--sj-surface-low); isolation: isolate; touch-action: manipulation; }
 .stronghold-map { display: grid; position: absolute; left: 0; top: 0; transition: transform .2s linear; user-select: none; }
 .stronghold-tile { background-position: center; background-size: cover; position: relative; transition: opacity .2s; }
-.stronghold-tile.is-floor { background-color: #465c68; background-image: repeating-linear-gradient(0deg, transparent 0 48%, #11223040 49% 50%), repeating-linear-gradient(90deg, transparent 0 48%, #11223040 49% 50%); cursor: pointer; }
-.stronghold-tile.is-wall { background-color: var(--sj-surface); background-image: repeating-linear-gradient(0deg, transparent 0 22%, #070e1880 23% 25%); box-shadow: inset 0 -5px 9px #03091180; }
+.stronghold-tile.is-floor { cursor:pointer; }
 /* The War Archives desk: painted art standing on the tile, not a glyph or an outlined square. */
 .stronghold-ledger-prop { position: absolute; left: 50%; bottom: 2%; width: 96%; height: auto; transform: translateX(-50%); pointer-events: none; user-select: none; }
 .stronghold-hush-station { position: absolute; left: 50%; top: 50%; width: 56px; height: 72px; transform: translate(-50%, -100%); pointer-events: none; display: grid; justify-items: center; align-items: start; }
@@ -36,9 +61,19 @@
 .stronghold-hush-station > b { position: absolute; top: calc(100% + 3px); width: max-content; max-width: 180px; padding: 5px 8px; border: 1px solid #b99b614f; color: #efd5a6; background: var(--sj-surface-low); text-align: center; font: 600 11px/1.3 var(--font-body); }
 .stronghold-hush-station small { display: block; color: var(--sj-text-secondary); font-size: 9px; margin-top: 3px; }
 .stronghold-hush-station.has-sector-model > .stronghold-hush { opacity: 0; }
-.stronghold-player, .stronghold-peer { position: absolute; transform: translate(-50%, -50%); z-index: 3; display: grid; place-items: center; }
+.stronghold-order-site { position:absolute; inset:auto 0 39%; height:105%; pointer-events:none; }
+.stronghold-order-site::before { content:""; position:absolute; inset:auto -5% -2%; height:33%; background:radial-gradient(ellipse,#010411da,transparent 70%); }
+.stronghold-order-site img { position:relative; width:100%; height:100%; object-fit:contain; object-position:bottom; filter:drop-shadow(0 2px 2px #0409138a); }
+.stronghold-order-site b { position:absolute; bottom:102%; left:50%; transform:translateX(-50%); width:max-content; background:#130f12ed; color:#ffebc9; border-bottom:1px solid #ad8565; font:600 11px/1.25 var(--font-body); padding:3px 6px; }
+.stronghold-tile:focus-visible .stronghold-order-site b { color:white; border-color:#fff; }
+@media (hover:hover) {
+    .stronghold-tile:hover .stronghold-order-site b { color:white; border-color:#fff; }
+}
+.stronghold-player, .stronghold-courier, .stronghold-peer { position: absolute; transform: translate(-50%, -50%); z-index: 3; display: grid; place-items: center; }
 .stronghold-avatar { position: absolute; bottom: 50%; pointer-events: none; }
-.stronghold-player { pointer-events: none; }
+.stronghold-player, .stronghold-courier { pointer-events: none; }
+[data-angled] .stronghold-courier { z-index:590; }
+.stronghold-courier .stronghold-avatar:not(:has(> .pose-ready))::before { content:"Courier"; position:absolute; bottom:8%; padding:3px 6px; background:#0b151b; color:#c2eceb; font-size:11px; }
 .stronghold-avatar img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
 .stronghold-shell button.stronghold-peer, .stronghold-shell button.stronghold-peer:active:not(:disabled) { border: 0; border-radius: 50%; padding: 0; background: transparent; box-shadow: none; cursor: pointer; transform: translate(-50%, -50%); }
 .stronghold-peer-avatar { border-color: #fb7185; pointer-events: none; }
@@ -46,100 +81,115 @@
 .stronghold-motion-avatar { transition: none; }
 .stronghold-motion-avatar > .sector-model-figure { top: 50%; }
 .stronghold-motion-avatar.has-sector-model > .stronghold-avatar { visibility: hidden; }
-.stronghold-motion-avatar.has-sector-model::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--sector-model-height) * .45); height: calc(var(--sector-model-height) * .13); border: 1px solid #ffda83; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.stronghold-motion-avatar.has-sector-model::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--sector-model-height) * .45); height: calc(var(--sector-model-height) * .13); background: radial-gradient(ellipse, #030610b8, transparent 71%); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
 .stronghold-room-label { position: absolute; transform: translateX(-50%); color: var(--sj-gold-bright); pointer-events: none; white-space: nowrap; letter-spacing: .04em; }
-.stronghold-location { position: absolute; z-index: 5; top: 14px; left: 14px; display: grid; gap: 4px; padding: 10px 14px; background: var(--sj-surface-low); border: 1px solid var(--sj-border-soft); pointer-events: none; }
-.stronghold-location b { font-size: 14px; color: var(--sj-gold-bright); }.stronghold-location span { font-size: 11px; color: var(--sj-gold-bright); }
-.stronghold-zoom { position: absolute; right: 12px; bottom: 12px; z-index: 5; background: var(--sj-surface-low); }
-.stronghold-sidebar { width: 270px; flex-shrink: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.stronghold-sidebar h3 { font-size: 14px; margin: 0 0 10px; display: flex; justify-content: space-between; color: var(--sj-gold-bright); font-family: var(--font-display); font-weight: 400; }
-.stronghold-sidebar p { font-size: 12px; color: var(--sj-text-secondary); line-height: 1.6; margin: 8px 0 0; }
-.stronghold-intel, .stronghold-roster { background: var(--sj-surface-low); border: 1px solid var(--sj-border-soft); padding: 14px; }
-.stronghold-intel-cache { background: var(--sj-surface-low); border: 1px solid var(--sj-border-strong); padding: 14px; }
-.stronghold-intel-cache h3 { margin: 0 0 8px; color: var(--sj-text-primary); }
-.stronghold-intel-cache p { margin: 0 0 10px; line-height: 1.45; }
-.stronghold-intel-cache button { min-height: 42px; border: 1px solid #b8975a; padding: 8px 12px; color: #17120e; background: #d0b17b; cursor: pointer; }
-.stronghold-intel-cache button:disabled { opacity: .55; cursor: not-allowed; }
+.stronghold-location {
+    position:absolute; z-index:5; top:12px; left:12px; display:grid; gap:3px; padding:7px 12px;
+    background:linear-gradient(90deg,#131216eb,#15141687); border-left:2px solid var(--exp-edge); pointer-events:none;
+}
+.stronghold-location b { font:400 17px/1.2 Marcellus,serif; color:var(--exp-paper); }
+.stronghold-location span { font-size:13px; color:var(--exp-dim); }
+.stronghold-zoom { position:absolute; right:12px; bottom:12px; z-index:5; }
+.stronghold-sidebar { display:flex; flex-direction:column; gap:14px; }
+.stronghold-sidebar h3, .stronghold-roster h3 {
+    display:flex; align-items:center; gap:8px; margin:0 0 9px;
+    color:var(--exp-script); font:400 18px/1.25 Marcellus,serif;
+}
+.stronghold-sidebar h3 span { margin-left:auto; }
+.stronghold-sidebar p { font-size:14px; color:var(--exp-dim); line-height:1.42; margin:4px 0 10px; }
+.stronghold-intel-cache { border:1px solid var(--exp-edge); padding:12px; }
 .stronghold-minimap { display: block; width: 100%; background: var(--sj-void); }
 .stronghold-roster-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--sj-border-soft); padding: 10px 0; }
-.stronghold-roster-row > div { min-width: 0; display: grid; gap: 4px; color: var(--sj-gold-bright); }.stronghold-roster-row b { font-size: 14px; overflow-wrap: anywhere; color: var(--sj-gold-bright); }.stronghold-roster-row span { font-size: 12px; color: var(--sj-gold-bright); }
+.stronghold-roster-row > div { min-width:0; display:grid; gap:4px; overflow-wrap:anywhere; }
+.stronghold-roster-row span { font-size:13px; color:var(--exp-dim); }
 .stronghold-roster-row button { flex-shrink: 0; }
-.stronghold-hint { padding: 0 8px; }
-.stronghold-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--sj-text-secondary); font-size: 12px; min-height: 40px; }
-.stronghold-dpad { display: flex; gap: 6px; }.stronghold-dpad button { min-width: 44px; min-height: 44px; }
-.stronghold-guidance { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.stronghold-shell .stronghold-players-toggle { display: none; }
+.stronghold-footer {
+    display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 14px;
+    background:var(--exp-panel); color:var(--exp-dim); font-size:14px; flex:none;
+}
+.stronghold-dpad { display:flex; gap:6px; }
+.stronghold-guidance { display:flex; align-items:center; gap:12px; min-width:0; }
+.stronghold-players-toggle { white-space:nowrap; }
+.stronghold-players-toggle b { padding:2px 6px; background:#6c4139; color:white; }
 .stronghold-loading { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 16px; justify-content: center; align-items: center; z-index: 8; background: var(--sj-surface-low); padding: 24px; text-align: center; }
-.stronghold-dialog { box-sizing: border-box; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin: auto; padding: 0; border: 1px solid var(--sj-border-strong); background: #211e1b; color: #f4efe4; box-shadow: none; overflow: auto; overscroll-behavior: contain; font: 14px/1.6 var(--font-body); }
-.stronghold-dialog::backdrop { background: rgb(14 13 13 / 85%); }
-.stronghold-dialog-content { padding: 20px; }
-.stronghold-dialog-heading { display: flex; align-items: center; gap: 14px; justify-content: space-between; }
-.stronghold-dialog-heading h2 { color: var(--sj-text-primary); font-size: 20px; line-height: 1.3; margin: 0; overflow-wrap: anywhere; }
-.stronghold-dialog-heading button { flex: none; font-size: 24px; padding: 0; }
-.stronghold-dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.stronghold-dialog-actions > button { flex: 1; }
-.stronghold-dialog .stronghold-attack { background: var(--sj-seal); border-color: #c4705f; color: #fff; }
-.stronghold-dialog .stronghold-roster { padding: 0; border: 0; background: none; margin-top: 20px; }
-.stronghold-dialog .stronghold-roster h3 { display: none; }
+.stronghold-dialog {
+    box-sizing:border-box; width:min(520px,100vw - 20px);
+    max-height:calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin:auto; padding:0; border:1px solid var(--exp-edge); background:var(--exp-panel),var(--exp-ink);
+    box-shadow:0 16px 50px #0009; overflow:auto; overscroll-behavior:contain; font:15px/1.48 'Source Sans 3',sans-serif;
+    scroll-padding-top:78px;
+}
+.stronghold-dialog::backdrop { background:#0a090bc9; }
+.stronghold-dialog-content { padding:0 16px 16px; }
+.stronghold-dialog-heading {
+    display:flex; align-items:center; gap:12px; justify-content:space-between;
+    position:sticky; top:0; z-index:1; padding:9px 16px; margin:0 -16px 10px; background:var(--exp-panel),var(--exp-ink);
+    border-bottom:1px solid var(--exp-edge);
+}
+.stronghold-dialog-heading h2 { margin:0; overflow-wrap:anywhere; font:400 21px/1.2 Marcellus,serif; color:var(--exp-paper); }
+.stronghold-dialog .stronghold-dialog-heading button.secondary { flex:none; font-size:23px; padding:0; }
+.stronghold-dialog-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+.stronghold-dialog-actions > button { flex:1 1 115px; }
+.stronghold-dialog .expedition-menu .stronghold-attack { background:#623532; border-color:#bc7965; }
+.stronghold-dialog .stronghold-roster h3 { display:none; }
+.stronghold-sidebar .stronghold-roster h3 { display:flex; }
 .stronghold-boss-portrait { display: block; width: 140px; height: 140px; object-fit: contain; margin: 12px auto; }
 .stronghold-error { padding: 12px; background: #331c17; border: 1px solid #b4657a; }
 .stronghold-recovery { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 70dvh; padding: 24px; text-align: center; }
-.stronghold-obsidian { color: #f2e5dc; background: var(--sj-void); }
-.stronghold-obsidian .stronghold-header h2 { color: #ffdfb2; }
-.stronghold-obsidian .stronghold-eyebrow { color: #edb493; }
-.stronghold-obsidian .stronghold-viewport { border-color: #765047; background: #120c10; }
-.stronghold-obsidian .stronghold-tile.is-floor { background-color: #554247; background-image: repeating-linear-gradient(0deg, transparent 0 48%, #130e1780 49% 50%), repeating-linear-gradient(90deg, transparent 0 48%, #130e1780 49% 50%); }
-.stronghold-obsidian .stronghold-tile.is-wall { background-color: #2d202c; background-image: repeating-linear-gradient(160deg, transparent 0 23%, #100b1380 24% 25%); box-shadow: inset 0 -5px 9px #08050c, inset 0 -1px #e865362e; }
-.stronghold-obsidian .stronghold-tile.is-blood-altar { background-image: none; }
-.stronghold-obsidian .stronghold-location, .stronghold-obsidian .stronghold-intel, .stronghold-obsidian .stronghold-roster { background: #23191eea; border-color: #62443e; }
-.stronghold-obsidian .stronghold-room-label { color: #e4b49d; }
-.stronghold-obsidian .stronghold-threat > span { color: #f0bbad; }
-.stronghold-obsidian button { border-color: #846156; background-color: #3c2830; }
-.stronghold-obsidian button:focus-visible { outline-color: #ffce92; }
-.stronghold-obsidian button:active:not(:disabled) { background-color: #664137; }
+.stronghold-shell.stronghold-obsidian { --exp-script:#edb493; --exp-edge:#985b50ab; background:#110b11; }
+.stronghold-obsidian .stronghold-room-label { color:#e4b49d; }
 .stronghold-reward-banner { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding: 8px 14px; border: 1px solid #a66f42; background: var(--sj-surface); color: #f5d3b2; font-size: 12px; }
 .stronghold-reward-banner strong { color: #ffdda2; font-size: 14px; }
-.stronghold-reward-detail { background: #432b24; border: 1px solid #946345; padding: 12px; color: #ffe1ba; }
-.stronghold-obsidian-portrait { filter: sepia(.65) saturate(1.4) hue-rotate(320deg); }
-.sector-obsidian-stronghold { filter: sepia(.6) saturate(1.5) hue-rotate(320deg); }
+.stronghold-reward-detail { padding:9px 12px; color:#f1d9b9; background:#281f1b; border-left:2px solid var(--exp-edge); }
 .sector-obsidian-stronghold span { border-color: #d48c57; }
 @media (max-width: 620px) { .stronghold-reward-banner { padding: 6px 10px; font-size: 11px; }.stronghold-reward-banner strong { font-size: 12px; } }
 @media (max-height: 500px) and (orientation: landscape) { .stronghold-reward-banner { padding: 4px 10px; font-size: 11px; }.stronghold-reward-banner strong { font-size: 12px; } }
-@media (max-width: 900px) {
-    .stronghold-shell { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); gap: 8px; }
-    .stronghold-header { gap: 10px; }.stronghold-header p { display: none; }
-    .stronghold-header h2 { font-size: 20px; }.stronghold-threat { width: 220px; }
-    .stronghold-sidebar { display: none; }.stronghold-shell .stronghold-players-toggle { display: flex; align-items: center; gap: 12px; }
-    .stronghold-peer-label { display: none; }
-    .stronghold-players-toggle b { padding: 2px 8px; background: var(--sj-seal); color: #fff; }
+@media (max-width:900px) {
+    .stronghold-header { gap:10px; padding:8px 10px; }
+    .stronghold-header p, .stronghold-peer-label { display:none; }
+    .stronghold-threat { width:220px; }
+    .stronghold-footer { padding:7px 10px; }
 }
-@media (max-width: 620px) {
-    .stronghold-header { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; }
-    .stronghold-header h2 { font-size: 18px; }.stronghold-eyebrow { font-size: 10px; letter-spacing: .07em; }
-    .stronghold-threat { grid-column: 1 / -1; grid-row: 2; width: auto; min-width: 0; }
-    .stronghold-threat > div:first-child { margin-bottom: 5px; }.stronghold-threat > span { margin-top: 5px; }
-    .stronghold-shell .stronghold-leave { font-size: 12px; max-width: 95px; }
-    .stronghold-location { top: 8px; left: 8px; padding: 7px 10px; }.stronghold-location b { font-size: 13px; }
-    .stronghold-footer { flex: none; gap: 10px; font-size: 12px; align-items: center; }
-    .stronghold-guidance { flex: 1; display: grid; gap: 8px; }.stronghold-guidance > span { line-height: 1.4; max-height: 52px; overflow-y: auto; }
-    .stronghold-players-toggle { justify-content: space-between; }
-    .stronghold-dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); gap: 4px; flex: none; }
-    .stronghold-dpad button { font-size: 21px; padding: 0; }.stronghold-dpad button:first-child { grid-column: 2; }.stronghold-dpad button:nth-child(2) { grid-column: 1; }
-    .stronghold-room-label { display: none; }
-    .stronghold-dialog-content { padding: 16px; }
+@media (max-width:620px) {
+    .stronghold-header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+    .stronghold-header .expedition-kicker { font-size:10px; letter-spacing:.07em; }
+    .stronghold-threat { grid-column:1/-1; grid-row:2; width:auto; }
+    .stronghold-threat > span { margin-top:3px; }
+    .stronghold-shell .stronghold-header .stronghold-leave { font-size:13px; max-width:93px; }
+    .stronghold-location { top:7px; left:7px; padding:6px 9px; }
+    .stronghold-location b { font-size:15px; }
+    .stronghold-location span, .stronghold-war-banner small { font-size:12px; }
+    .stronghold-footer { font-size:13px; padding:6px; }
+    .stronghold-footer { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+    .stronghold-guidance { display:contents; }
+    .stronghold-guidance > span { grid-column:1/-1; line-height:1.3; max-height:70px; overflow-y:auto; }
+    .stronghold-guidance > button:not(.stronghold-players-toggle) { grid-column:1/-1; }
+    .stronghold-players-toggle { justify-content:space-between; }
 }
-@media (max-height: 500px) and (orientation: landscape) {
-    .stronghold-header h2 { font-size: 17px; }.stronghold-header p, .stronghold-eyebrow { display: none; }
-    .stronghold-header { display: flex; }.stronghold-header > div:first-child { flex: 1; }.stronghold-threat { width: 200px; }.stronghold-threat > span { font-size: 11px; }
-    .stronghold-sidebar { display: none; }.stronghold-shell .stronghold-players-toggle { display: flex; }
-    .stronghold-location { top: 6px; left: 6px; padding: 5px 10px; }.stronghold-location span { display: none; }
-    .stronghold-guidance { display: flex; }.stronghold-guidance > span { max-width: 270px; }.stronghold-dpad { display: flex; }.stronghold-dpad button { width: 44px; }
-    .stronghold-boss-portrait { width: 80px; height: 80px; }
+@media (max-width:360px) {
+    .stronghold-header .expedition-emblem, .stronghold-war-banner > img, .stronghold-intel-toggle span { display:none; }
+    .stronghold-shell .stronghold-intel-toggle { text-transform:capitalize; }
+    .stronghold-shell .stronghold-zoom, .stronghold-shell .stronghold-intel-toggle { right:6px; padding:5px 7px; font-size:12px; }
 }
-@media (pointer: coarse) {
-    .stronghold-shell button, .stronghold-dialog button { min-width: 48px; min-height: 48px; }
+@media (max-height:500px) and (orientation:landscape) {
+    .stronghold-header { display:flex; padding:3px 8px; }
+    .stronghold-header .expedition-emblem, .stronghold-header p, .stronghold-header .expedition-kicker, .stronghold-location span { display:none; }
+    .stronghold-threat { width:200px; }
+    .stronghold-threat > span { font-size:11px; }
+    .stronghold-location { top:6px; left:6px; padding:5px 10px; }
+    .stronghold-footer { display:flex; }
+    .stronghold-guidance { display:flex; gap:6px; }
+    .stronghold-guidance > span { max-width:270px; overflow:auto; max-height:46px; }
+    .stronghold-boss-portrait { width:80px; height:80px; }
+    .stronghold-shell { gap:2px; }
+    .stronghold-shell .stronghold-war-banner, .stronghold-footer { padding-block:3px; }
 }
-@media (pointer: coarse) and (max-width: 620px) {
-    .stronghold-dpad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); }
+@media (pointer:coarse) {
+    .stronghold-shell button, .stronghold-dialog button,
+    .stronghold-shell .expedition-actions button, .stronghold-shell .expedition-menu button, .stronghold-dialog .expedition-menu button {
+        min-width:48px; min-height:48px;
+    }
 }
-@media (prefers-reduced-motion: reduce) { .stronghold-map, .stronghold-player, .stronghold-peer, .stronghold-tile, .stronghold-threat i { transition: none; } }
+@media (prefers-reduced-motion:reduce) {
+    .stronghold-map, .stronghold-player, .stronghold-peer, .stronghold-tile { transition:none; }
+}

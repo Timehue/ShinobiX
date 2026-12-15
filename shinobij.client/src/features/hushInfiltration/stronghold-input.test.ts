@@ -16,6 +16,6 @@ test("Anbu Stronghold connects the live gamepad mapper to its tile-movement hand
     for (const [key, step] of Object.entries({ arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] })) {
         assert.deepEqual(MOVEMENT_KEYS[key], step, key);
     }
-    assert.match(source, /Controller: left stick moves; D-pad navigates\./,
+    assert.match(source, /move with the arrows, WASD or left stick\. Use the D-pad to navigate\./,
         "players can discover the controller mapping in the game");
 });

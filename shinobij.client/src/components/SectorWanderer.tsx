@@ -15,7 +15,7 @@
  * fight start and the priced flee, so nothing here touches combat, rewards, or saves.
  */
 import { type CSSProperties, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { WorldPlayerPosition } from '../lib/world-player-position';
+import { WorldCrossing, WorldPlayerPosition } from '../lib/world-player-position';
 import type { Biome } from "../types/core";
 import type { Wanderer } from "../lib/wanderers";
 import { postRhythm } from "../lib/npc-rest";
@@ -144,6 +144,7 @@ export function SectorWanderer({
     const homeTile = safeSectorTile(sector, wanderer.homeTile);
     const walkable = (tile: number) => isWalkableTile(sector, tile, sectorObstaclesOn());
     const worldPlayer = useContext(WorldPlayerPosition);
+    const crossing = useContext(WorldCrossing);
     const npcLayer = useSectorNpcLayer();
     const nativeWork=worldPlayer!==null&&wanderer.verb==='angler'&&(sector===6||sector===18);
     const service=useSectorServiceRoutine(sector,wanderer.id,nativeWork),routine=suppliedRoutine??service??undefined;
@@ -515,6 +516,7 @@ export function SectorWanderer({
                 tabIndex={0}
                 aria-label={routine ? `${routine.name}: ${presentation!.activity}. Talk` : wanderer.name}
                 data-life-resident={routine?.id}
+                inert={crossing && !!routine}
                 data-npc-look={modelKind ?? wanderer.roadBeastArt?.speciesId}
                 onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); if (!event.repeat) handleClick(); } }}
                 onPointerDown={event => { if (event.isPrimary) event.currentTarget.setPointerCapture(event.pointerId); }}
@@ -537,7 +539,7 @@ export function SectorWanderer({
                             : <WorldStandingFigure kind={standingKind} name={wanderer.name} />}
                     </span>
                 </span>
-                <span className="sector-wanderer-label" style={{ ["--label-lane"]: labelLane } as CSSProperties}>
+                <span className="sector-wanderer-label" style={{ ["--label-lane"]: labelLane, borderBottomColor: wanderer.tellTint } as CSSProperties}>
                     {!routine && questMarker && <NpcQuestMarker marker={questMarker} />}
                     {wanderer.name}
                 </span>

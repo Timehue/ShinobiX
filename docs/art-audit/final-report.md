@@ -4,7 +4,7 @@ Follow-up: [integration and avatar sizing review](sizing-review.md) verifies all
 
 The accessible local artwork pass is complete: **145 approved WebP assets (124 backgrounds/illustrations, 21 portraits), integrated and runtime verified**, with 185 accurate existing assets retained. This is a substantial continuity and presentation upgrade; it is not a claim of AAA budget, animation or voice-production parity. Nothing was deployed or written to production data.
 
-Research on CLANNAD, STEINS;GATE, STEINS;GATE ELITE and ATRI informed the production approach: stable identities and locations, story-state-specific imagery, and deliberate important-moment illustrations. Official sources, the distinction between verified facts and art-direction judgments, and the compact reference canon are in [the research and canon sheet](../vn-art-direction-2026-09-17.md). No reference-game artwork was imported.
+Research on CLANNAD, STEINS;GATE, STEINS;GATE ELITE and ATRI informed the production approach: stable identities and locations, story-state-specific imagery, and deliberate important-moment illustrations. Official sources, the distinction between verified facts and art-direction judgments, and the compact reference canon are in [the research and canon sheet](../art-and-ui/vn-art-direction-2026-09-17.md). No reference-game artwork was imported.
 
 ## 1. Coverage
 

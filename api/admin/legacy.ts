@@ -17,6 +17,7 @@ import { getEraViews, getEraState, checkEraUnlocks, unlockEra, ERA_STATE_KEY, ER
 import type { EraMetric, EraStatus } from '../_era-defs.js';
 import { CUSTOM_TITLE_LOG_KEY, type CustomTitleLogEntry } from '../_titles-registry.js';
 import { sageMetricKey } from '../legacy/sage.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 
 /*
  * POST /api/admin/legacy — the Legacy admin MVP (docs/legacy-system-plan.md §16).
@@ -241,7 +242,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     customTitle: '',
                     ...(refund ? { fateShards: Math.max(0, Number(char.fateShards ?? 0)) + 10 } : {}),
                 };
-                return { ok: true, character: updated, value: { status: 200, body: { ok: true, previous, refunded: refund ? 10 : 0 } } };
+                return {
+                    ok: true, character: updated, value: { status: 200, body: { ok: true, previous, refunded: refund ? 10 : 0 } },
+                    // Economy telemetry for the admin-granted Fate Shard refund
+                    // (nothing moves when refund is false). Logging only. Keyed by
+                    // commit time: this route must not name the save version
+                    // (api/save/_version-echo-coverage.test.ts), and afterCommit
+                    // runs once, only for the attempt that committed.
+                    afterCommit: (committed) => {
+                        void recordEconomySaveDeltas({ txnBase: `admin.title-revoke.refund:${player}:${Date.now()}`, player, source: 'admin.title-revoke.refund', before: char, after: committed.character });
+                    },
+                };
             }));
             const out = revoked.ok ? revoked.value : { status: 404, body: { error: 'Save not found.' } };
             if (out.status === 200 && (out.body as { ok?: boolean }).ok) {

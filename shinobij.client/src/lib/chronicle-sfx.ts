@@ -1,3 +1,4 @@
+import { summonElement } from "./chronicle-clash";
 import {
   playGameSfx,
   primeGameAudio,
@@ -8,6 +9,7 @@ import { isAudioMuted, setAudioMuted } from "./pet-music";
 export type ChronicleSfx =
   | "draw"
   | "summon"
+  | "landing"
   | "set"
   | "activate"
   | "snare"
@@ -26,29 +28,18 @@ export type ChronicleSfx =
   | "reveal-legendary"
   | "reveal-mythic";
 
-const CHRONICLE_CUES: Record<
-  ChronicleSfx,
-  { cue: GameSfxCue; gain?: number; playbackRate?: number }
-> = {
-  draw: { cue: "paper", gain: 0.65, playbackRate: 1.03 },
-  summon: { cue: "reveal", gain: 0.82, playbackRate: 0.96 },
-  set: { cue: "card-place" },
-  activate: { cue: "reveal", gain: 0.62, playbackRate: 1.04 },
-  snare: { cue: "omen", gain: 0.74, playbackRate: 1.16 },
-  guard: { cue: "guard", gain: 0.72 },
-  recall: { cue: "evade", gain: 0.65, playbackRate: 0.9 },
-  heal: { cue: "chakra-positive", gain: 0.6 },
-  attack: { cue: "impact-light", gain: 0.88 },
-  destroy: { cue: "impact-heavy", gain: 0.94 },
-  victory: { cue: "victory-seal" },
-  defeat: { cue: "omen", gain: 0.68, playbackRate: 0.92 },
-  "pack-tear": { cue: "foil-tear" },
-  "pack-pop": { cue: "pack-pop" },
-  "card-flip": { cue: "card-place", gain: 0.72, playbackRate: 1.06 },
-  "reveal-rare": { cue: "reveal", gain: 0.58, playbackRate: 1.04 },
-  "reveal-epic": { cue: "reveal", gain: 0.72 },
-  "reveal-legendary": { cue: "reveal", gain: 0.92, playbackRate: 0.97 },
-  "reveal-mythic": { cue: "mythic", gain: 0.88 },
+type Cue = { cue: GameSfxCue; gain?: number; playbackRate?: number };
+// Absence is deliberate. Neither the card motion nor a pending intent
+// predicts a result. Only exceptional pack reveals interrupt the quiet.
+export const CHRONICLE_CUES: Partial<Record<ChronicleSfx, Cue>> = {
+  guard: { cue: "duel-ward", gain: .79 },
+  recall: { cue: "duel-vanish", gain: .78 },
+  heal: { cue: "duel-renew" },
+  destroy: { cue: "duel-fracture", gain: .72 },
+  victory: { cue: "duel-flourish", gain: .9 },
+  defeat: { cue: "duel-vanish", gain: .69, playbackRate: .86 },
+  "reveal-legendary": { cue: "duel-ward", gain: .84, playbackRate: 1.12 },
+  "reveal-mythic": { cue: "duel-flourish", gain: .81, playbackRate: 1.05 },
 };
 
 export function chronicleSfxMuted(): boolean {
@@ -63,37 +54,39 @@ export function setChronicleSfxMuted(next: boolean): void {
 export function primeChronicleSfx(): void {
   if (isAudioMuted()) return;
   primeGameAudio([
-    "paper",
-    "card-place",
-    "foil-tear",
-    "pack-pop",
-    "reveal",
-    "mythic",
-    "impact-light",
-    "impact-heavy",
-    "victory-seal",
-    "omen",
-    "guard",
-    "evade",
-    "chakra-positive",
+    "duel-water", "duel-fire", "duel-wind", "duel-earth", "duel-lightning",
+    "duel-fracture", "duel-collapse", "duel-renew", "duel-ward",
+    "duel-vanish", "duel-strike", "duel-flourish",
   ]);
+}
+
+const elements: Record<string, GameSfxCue> = {
+  Fire: "duel-fire", Earth: "duel-earth", Lightning: "duel-lightning",
+  Wind: "duel-wind", Water: "duel-water",
+};
+
+export function elementVoice(element?: string) {
+  return element && Object.hasOwn(elements, element) ? elements[element] : undefined;
+}
+
+export function summonVoice(card: { id: string; element?: string }) {
+  return elementVoice(summonElement(card));
 }
 
 export function playChronicleSfx(kind: ChronicleSfx): void {
   if (isAudioMuted()) return;
-  const mapped = CHRONICLE_CUES[kind];
-  playGameSfx(mapped.cue, {
-    gain: mapped.gain,
-    playbackRate: mapped.playbackRate,
-  });
+  const main = CHRONICLE_CUES[kind];
+  if (main) playGameSfx(main.cue, main);
 }
 
 /** Map a battle-log line to a cue. Order matters: a destruction line often
  * also names the attack that caused it. Bookkeeping lines remain silent. */
 export function classifyChronicleLogLine(line: string): ChronicleSfx | null {
+  // Older saves also drive their public banner from this cue.
+  if (/\bsets a monster\b/i.test(line)) return null;
   if (/destroy/i.test(line)) return "destroy";
   if (/damage step|attacks directly/i.test(line)) return "attack";
-  if (/summons|sets a monster/i.test(line)) return "summon";
+  if (/summons/i.test(line)) return "summon";
   if (/sets a snare/i.test(line)) return "set";
   if (/activates|may respond/i.test(line)) return "activate";
   if (/draws? /i.test(line)) return "draw";

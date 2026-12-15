@@ -7,6 +7,18 @@ import { sfxDeliveryPath } from "./audio-delivery";
 import { isAudioBackgrounded, subscribeAudioLifecycle } from "./audio-lifecycle";
 
 export type GameSfxCue =
+  | "duel-flourish"
+  | "duel-fracture"
+  | "duel-collapse"
+  | "duel-fire"
+  | "duel-water"
+  | "duel-wind"
+  | "duel-earth"
+  | "duel-lightning"
+  | "duel-strike"
+  | "duel-ward"
+  | "duel-vanish"
+  | "duel-renew"
   | "impact-light"
   | "impact-heavy"
   | "guard"
@@ -41,13 +53,25 @@ export type GameAmbienceCue =
 type AudioCueDefinition = {
   path: string;
   gain: number;
-  group: "impact" | "movement" | "status" | "terminal" | "ritual" | "story";
+  group: "impact" | "movement" | "status" | "terminal" | "ritual" | "story" | "duel";
   cooldownMs: number;
   voiceLimit: number;
   rateJitter?: number;
 };
 
 const SFX_DEFINITIONS: Record<GameSfxCue, AudioCueDefinition> = {
+  "duel-flourish": { path: "/sfx/production/duel-flourish.wav", gain: 0.21, group: "duel", cooldownMs: 450, voiceLimit: 3 },
+  "duel-fracture": { path: "/sfx/production/duel-fracture.wav", gain: 0.275, group: "duel", cooldownMs: 140, voiceLimit: 3, rateJitter: .016 },
+  "duel-collapse": { path: "/sfx/production/duel-collapse.wav", gain: 0.31, group: "duel", cooldownMs: 360, voiceLimit: 3, rateJitter: .012 },
+  "duel-fire": { path: "/sfx/production/duel-fire.wav", gain: 0.22, group: "duel", cooldownMs: 150, voiceLimit: 3, rateJitter: 0.017 },
+  "duel-water": { path: "/sfx/production/duel-water.wav", gain: 0.205, group: "duel", cooldownMs: 150, voiceLimit: 3, rateJitter: 0.017 },
+  "duel-wind": { path: "/sfx/production/duel-wind.wav", gain: 0.19, group: "duel", cooldownMs: 150, voiceLimit: 3, rateJitter: 0.017 },
+  "duel-earth": { path: "/sfx/production/duel-earth.wav", gain: 0.235, group: "duel", cooldownMs: 150, voiceLimit: 3, rateJitter: 0.017 },
+  "duel-lightning": { path: "/sfx/production/duel-lightning.wav", gain: 0.2, group: "duel", cooldownMs: 150, voiceLimit: 3, rateJitter: 0.017 },
+  "duel-strike": { path: "/sfx/production/duel-strike.wav", gain: 0.23, group: "duel", cooldownMs: 320, voiceLimit: 3, rateJitter: .014 },
+  "duel-ward": { path: "/sfx/production/duel-ward.wav", gain: 0.15, group: "duel", cooldownMs: 580, voiceLimit: 3 },
+  "duel-vanish": { path: "/sfx/production/duel-vanish.wav", gain: 0.16, group: "duel", cooldownMs: 360, voiceLimit: 3, rateJitter: .012 },
+  "duel-renew": { path: "/sfx/production/duel-renew.wav", gain: 0.14, group: "duel", cooldownMs: 150, voiceLimit: 3, rateJitter: 0.017 },
   "impact-light": {
     path: "/sfx/production/impact-light.wav",
     gain: 0.34,
@@ -262,14 +286,127 @@ export function shouldPreemptGameSfxChannel(incomingPriority: number, incumbentP
   return incomingPriority >= incumbentPriority;
 }
 
+type SfxOptions = {
+  gain?: number;
+  playbackRate?: number;
+  pan?: number;
+  channel?: string;
+  priority?: number;
+  delayMs?: number;
+  signal?: AbortSignal;
+};
+
+function contextClass() {
+  return window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+}
+function cueRate(definition: AudioCueDefinition, rate = 1) {
+  const jitter = definition.rateJitter ? (Math.random() * 2 - 1) * definition.rateJitter : 0;
+  return Math.max(.85, Math.min(1.15, rate + jitter));
+}
+
+// Some embedded browsers can play media files but expose no Web Audio
+// mixer. Use the same recordings and settings only on those browsers.
+// Never start a second player over a suspended or muted audio context.
+function mediaOnly() {
+  return typeof window !== "undefined" && !context && !contextClass() && typeof Audio === "function";
+}
+const mediaVoices = new Map<() => void, () => void>();
+function syncDuelMedia() {
+  for (const sync of mediaVoices.values()) sync();
+}
+// Warm the HTTP cache without mounting media. Some native players
+// advance a paused file in the background as soon as its URL is set.
+const primedDuelMedia = new Set<string>();
+function primeDuelMedia(path: string) {
+  if (primedDuelMedia.has(path) || typeof fetch !== "function") return;
+  primedDuelMedia.add(path);
+  void fetch(sfxDeliveryPath(path)).then(response => {
+    if (!response.ok) { primedDuelMedia.delete(path); return; }
+    return response.arrayBuffer();
+  }).catch(() => primedDuelMedia.delete(path));
+}
+
+function playDuelMedia(definition: AudioCueDefinition, options: SfxOptions) {
+  if (mediaVoices.size >= definition.voiceLimit) return;
+  const { path } = definition;
+  const { signal, delayMs = 0 } = options;
+  let el: HTMLAudioElement;
+  try {
+    el = new Audio();
+    el.muted = true;
+    el.preload = "auto";
+  } catch { return; }
+  const gain = definition.gain * Math.max(0, Math.min(2, options.gain ?? 1));
+  const due = performance.now() + delayMs;
+  let timer = 0, expiry = 0;
+  const stop = () => {
+    if (!mediaVoices.delete(stop)) return;
+    window.clearTimeout(timer);
+    window.clearTimeout(expiry);
+    signal?.removeEventListener("abort", stop);
+    el.onended = el.onplaying = null;
+    el.muted = true;
+    el.pause();
+  };
+  const sync = () => {
+    if (isAudioMuted() || isAudioBackgrounded()) return stop();
+    // Centre the mono sample at the same per-speaker level as the panner.
+    const volume = MASTER_GAIN * getAudioVolume() * gain * Math.SQRT1_2;
+    try { el.volume = volume; } catch { return stop(); }
+    // Fixed-volume players must never turn a soft cue into a full-volume hit.
+    if (!Number.isFinite(el.volume) || el.volume > volume + .001) stop();
+  };
+  // Keep watching between cues so a pageshow after a stop restores sound.
+  unsubscribeMute ??= subscribeAudioMute(syncDuelMedia);
+  unsubscribeLifecycle ??= subscribeAudioLifecycle(syncDuelMedia);
+  mediaVoices.set(stop, sync);
+  signal?.addEventListener("abort", stop, { once: true });
+  const started = () => {
+    if (!mediaVoices.has(stop)) return;
+    signal?.removeEventListener("abort", stop);
+    window.clearTimeout(expiry);
+    // A disconnected media device may never deliver 'ended'.
+    expiry = window.setTimeout(stop, 5000);
+  };
+  el.onplaying = started;
+  el.onended = stop;
+  const rate = cueRate(definition, options.playbackRate);
+  const play = (url: string) => {
+    if (!mediaVoices.has(stop)) return;
+    if (signal?.aborted || performance.now() - due > 180) return stop();
+    sync();
+    if (!mediaVoices.has(stop)) return;
+    try {
+      // Request playback at contact. Waiting for a separate canplay event
+      // can lose the entire cue when the main thread is rendering a summon.
+      el.src = url;
+      el.preservesPitch = false;
+      el.defaultPlaybackRate = el.playbackRate = rate;
+      el.muted = false;
+      void el.play().catch(error => {
+        // Only a failed recording can fall back to the WAV. Respect blocked
+        // playback, cancellation and the original impact deadline.
+        if (url !== path && error?.name !== "NotAllowedError" &&
+            (el.error || error?.name === "NotSupportedError")) play(path);
+        else stop();
+      });
+    } catch { stop(); }
+  };
+  const begin = () => play(sfxDeliveryPath(path));
+  expiry = window.setTimeout(() => {
+    // The native decoder can be playing before its event reaches JS.
+    if (!el.paused && (el.currentTime > 0 || el.readyState >= 3)) started();
+    else stop();
+  }, delayMs + 180);
+  if (delayMs) timer = window.setTimeout(begin, delayMs);
+  else begin();
+}
+
 function audioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
   try {
     if (!context) {
-      const Context = window.AudioContext
-        ?? (window as typeof window & {
-          webkitAudioContext?: typeof AudioContext;
-        }).webkitAudioContext;
+      const Context = contextClass();
       if (!Context) return null;
       context = new Context();
 
@@ -409,6 +546,8 @@ function startSfx(
   pan = 0,
   channel?: string,
   priority = 0,
+  when = 0,
+  signal?: AbortSignal,
 ): void {
   const ctx = audioContext();
   if (!ctx || isAudioMuted() || isAudioBackgrounded()) return;
@@ -433,13 +572,7 @@ function startSfx(
   const source = ctx.createBufferSource();
   const gain = ctx.createGain();
   source.buffer = buffer;
-  const jitter = definition.rateJitter
-    ? (Math.random() * 2 - 1) * definition.rateJitter
-    : 0;
-  source.playbackRate.value = Math.max(
-    0.85,
-    Math.min(1.15, (playbackRate ?? 1) + jitter),
-  );
+  source.playbackRate.value = cueRate(definition, playbackRate);
   gain.gain.value = definition.gain * Math.max(0, Math.min(2, gainScale));
   source.connect(gain);
   const panner = typeof ctx.createStereoPanner === "function"
@@ -453,11 +586,17 @@ function startSfx(
     gain.connect(output(ctx));
   }
 
-  const voice = { source, startedAt: performance.now() / 1_000, channel, priority };
+  const delay = Math.max(0, when - ctx.currentTime);
+  const voice = { source, startedAt: performance.now() / 1_000 + delay, channel, priority };
   voices.push(voice);
   voicesByGroup.set(definition.group, voices);
   if (channel) voicesByChannel.set(channel, voice);
+  const cancelPending = () => {
+    if (ctx.currentTime < when) source.stop();
+  };
+  if (delay) signal?.addEventListener("abort", cancelPending, { once: true });
   source.addEventListener("ended", () => {
+    signal?.removeEventListener("abort", cancelPending);
     source.disconnect();
     gain.disconnect();
     panner?.disconnect();
@@ -470,7 +609,8 @@ function startSfx(
     }
     if (channel && voicesByChannel.get(channel) === voice) voicesByChannel.delete(channel);
   });
-  source.start();
+  if (delay) source.start(when);
+  else source.start();
 }
 
 const DEFAULT_PRIME_CUES: Array<GameSfxCue | GameAmbienceCue> = [
@@ -483,14 +623,24 @@ export function primeGameAudio(
   cues: Array<GameSfxCue | GameAmbienceCue> = DEFAULT_PRIME_CUES,
 ): void {
   if (isAudioMuted() || isAudioBackgrounded()) return;
+  if (mediaOnly()) {
+    for (const cue of cues) {
+      if (cue.startsWith("ambience-")) continue;
+      const definition = SFX_DEFINITIONS[cue as GameSfxCue];
+      if (definition.group === "duel") primeDuelMedia(definition.path);
+    }
+    return;
+  }
   const ctx = audioContext();
   if (!ctx) return;
   if (ctx.state === "suspended") void ctx.resume().catch(() => {});
   for (const cue of cues) {
-    const path = cue.startsWith("ambience-")
-      ? AMBIENCE_PATHS[cue as GameAmbienceCue]
-      : SFX_DEFINITIONS[cue as GameSfxCue].path;
-    void loadBuffer(path);
+    if (cue.startsWith("ambience-")) {
+      void loadBuffer(AMBIENCE_PATHS[cue as GameAmbienceCue]);
+      continue;
+    }
+    const definition = SFX_DEFINITIONS[cue as GameSfxCue];
+    void loadBuffer(definition.path);
   }
   if (ambienceRequest && !ambienceVoice) {
     startGameAmbience(ambienceRequest, ambienceOptions);
@@ -499,26 +649,31 @@ export function primeGameAudio(
 
 export function playGameSfx(
   cue: GameSfxCue,
-  options: { gain?: number; playbackRate?: number; pan?: number; channel?: string; priority?: number } = {},
+  options: SfxOptions = {},
 ): void {
-  if (isAudioMuted() || isAudioBackgrounded()) return;
+  if (isAudioMuted() || isAudioBackgrounded() || options.signal?.aborted) return;
   const definition = SFX_DEFINITIONS[cue];
   const now = performance.now();
   const last = lastPlayedAt.get(cue) ?? Number.NEGATIVE_INFINITY;
   if (now - last < definition.cooldownMs) return;
   lastPlayedAt.set(cue, now);
+  if (definition.group === "duel" && mediaOnly()) return playDuelMedia(definition, options);
 
-  const cached = buffers.get(definition.path);
+  // Anchor a layered impact to the audio clock. A slow render or an
+  // asynchronous decode must not add another frame to the second transient.
+  const when = options.delayMs ? (audioContext()?.currentTime ?? 0) + options.delayMs / 1000 : 0;
+  const path = definition.path;
+  const cached = buffers.get(path);
   if (cached) {
-    startSfx(cue, cached, options.gain ?? 1, options.playbackRate, options.pan, options.channel, options.priority);
+    startSfx(cue, cached, options.gain ?? 1, options.playbackRate, options.pan, options.channel, options.priority, when, options.signal);
     return;
   }
 
   const requestedAt = now;
   const generation = playbackGeneration;
-  void loadBuffer(definition.path).then((buffer) => {
-    if (!buffer || generation !== playbackGeneration || performance.now() - requestedAt > 180) return;
-    startSfx(cue, buffer, options.gain ?? 1, options.playbackRate, options.pan, options.channel, options.priority);
+  void loadBuffer(path).then((buffer) => {
+    if (!buffer || options.signal?.aborted || generation !== playbackGeneration || performance.now() - requestedAt > 180) return;
+    startSfx(cue, buffer, options.gain ?? 1, options.playbackRate, options.pan, options.channel, options.priority, when, options.signal);
   });
 }
 
@@ -605,6 +760,8 @@ if (import.meta.hot) {
     unsubscribeMute = null;
     unsubscribeLifecycle?.();
     unsubscribeLifecycle = null;
+    for (const stop of mediaVoices.keys()) stop();
+    primedDuelMedia.clear();
     stopGameAmbience(80);
     for (const active of ambienceSources) stopAmbienceImmediately(active);
     stopAllVoices();

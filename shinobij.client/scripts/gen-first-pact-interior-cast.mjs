@@ -10,6 +10,7 @@
 //
 // Cell order is the slicer's order, and the slicer's order is the interior
 // order in lib/first-pact-interiors.ts. Do not reshuffle one without the other.
+import { FIGURE_LIGHTING } from './figure-art.mjs';
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,9 +32,7 @@ function envKey(name) {
     return "";
 }
 
-// Deliberately worded like sunken-court-cast-atlas.txt: same world, same
-// framing, same light, so an indoor face and the street face outside its door
-// cannot look like they came from two art directors.
+// Match the Sunken Court street cast in framing, cloth and architectural palette.
 const PROMPT = [
     "Create a production-ready 3 columns by 2 rows character portrait atlas for a dark painterly fantasy city,",
     "the ancient Sunken Court. EXACTLY six equal portrait cells, flush edge-to-edge, consistent framing from the chest",
@@ -41,9 +40,9 @@ const PROMPT = [
     "",
     "STYLE, which matters more than any single description below: rich, glossy, high-detail AAA fantasy RPG dialogue",
     "portraits in the manner of premium hand-painted concept art. Saturated jewel tones — deep indigo, teal-cyan glass,",
-    "warm amber lamplight, brass and gold trim — with a strong warm rim light along one shoulder and the jaw and a cool",
-    "teal fill opposite. Crisp rendered fabric, embroidered civic garments with brass fittings and fine gold edging.",
-    "This is NOT a muted brown oil portrait and NOT a flat museum painting: the contrast is high and the colour luminous.",
+    "brass and gold trim. Crisp rendered fabric and embroidered civic garments with brass fittings.",
+    FIGURE_LIGHTING,
+    "Keep the contrast high and the background colors luminous.",
     "",
     "BACKGROUND in every cell: luminous deep-blue vaulted interior architecture behind the figure, softly out of focus —",
     "carved stone piers, tall shelves of bound records, small points of amber lantern light and panels of glowing",
@@ -75,11 +74,11 @@ const PROMPT = [
 ].join("\n");
 
 const outPath = path.resolve(arg("out", path.join(CLIENT, "src/assets/first-pact/interior-cast-atlas-source.png")));
-const key = envKey("OPENAI_API_KEY");
 
 console.log("model:  gpt-image-1 1536x1024 quality=high");
 console.log(`out:    ${path.relative(CLIENT, outPath)}`);
 if (flag("dry-run")) { console.log("\n--- prompt ---\n" + PROMPT); process.exit(0); }
+const key = envKey("OPENAI_API_KEY");
 if (!key) { console.error("error: OPENAI_API_KEY not found in env or shinobij.client/.env"); process.exit(1); }
 
 // This offline generator intentionally sends its curated prompt and configured API credential to OpenAI.

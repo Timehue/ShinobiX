@@ -1,9 +1,9 @@
 # Refactor plan — 2026-10-02
 
 **Verdict: a refactor is worth doing, but a targeted one.** The
-[2026-09-08 pass](refactor-pass-plan-2026-09-08.md) finished the ownership work
+2026-09-08 pass finished the ownership work
 it set out to do. It is verified in the
-[completion audit](refactor-roadmap-completion-audit.md). Three things remain:
+completion audit. Three things remain:
 
 - duplicated code that keeps drifting;
 - a dormant storage path;

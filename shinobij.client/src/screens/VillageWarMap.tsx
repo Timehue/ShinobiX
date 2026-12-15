@@ -483,11 +483,13 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                             {contest && contest.winCondition === "pet" && (myVillage === contest.attackerVillage || myVillage === contest.defenderVillage) && (
                                                 <button className="vwm-declare" disabled={!!busy} onClick={() => launchPetBattle(contest.id)}><GameArtIcon kind="petTamer" size={17} /> Pet battle</button>
                                             )}
+                                            {contest?.siege && <small>Infiltration {contest.siege.count}/{contest.siege.target} · {contest.siege.until > Date.now()
+                                                ? `Anbu exposed until ${new Date(contest.siege.until).toLocaleTimeString()}` : 'Complete orders inside the stronghold'}</small>}
                                             {contest && contest.winCondition === "combat" && contest.attackerVillage === myVillage && garrisonAssaultable(contest) && (
                                                 <button
                                                     className="vwm-declare"
                                                     disabled={!!busy}
-                                                    title="No defender has fought here for hours. Assault the sector's Anbu garrison instead. A real Solo PvE fight against the defending village's sealed Anbu; worth less than beating a real defender."
+                                                    title="Assault the defending village’s Anbu garrison. A win scores fewer points than beating a live defender."
                                                     onClick={() => launchGarrisonAssault(sec.sector)}
                                                 >
                                                     <GameArtIcon kind="guard" size={17} /> Assault garrison

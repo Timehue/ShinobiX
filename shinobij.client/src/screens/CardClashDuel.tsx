@@ -18,6 +18,7 @@ import {
 import { chronicleDuelistAvatar } from "../lib/chronicle-duelist-art";
 import { playEchoesSfx } from "../lib/echoes-sfx";
 import { ChronicleDuelBoard } from "../components/ChronicleDuelBoard";
+import { motionAllowed } from "../lib/chronicle-clash";
 import { chronicleReplayDelay } from "../lib/chronicle-presentation";
 import "../styles/chronicle-duel.css";
 
@@ -129,9 +130,12 @@ export function CardClashDuel({
         if (steps.length > 0) {
             let previous = duel;
             for (const step of steps) {
+                // A final, actionable projection can be shown immediately.
+                if (step === steps.at(-1) && (final.responseWindow?.responder === final.viewerSide ||
+                    (!final.responseWindow && final.activePlayer === final.viewerSide && final.status === "active"))) break;
                 setAiActing(step.activePlayer !== step.viewerSide || Boolean(step.responseWindow && step.responseWindow.responder !== step.viewerSide));
                 setDuel(step);
-                const beat = chronicleReplayDelay(previous, step);
+                const beat = chronicleReplayDelay(previous, step, !motionAllowed());
                 await new Promise<void>((resolve) => window.setTimeout(resolve, beat));
                 if (replayToken.current !== token) return false;
                 previous = step;

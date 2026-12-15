@@ -1,5 +1,7 @@
 import { CombatAdmissionConflictError, withCombatAdmissionSave } from '../pve/_combat-admission-save.js';
 import { handleStrongholdAction, strongholdVaultReady } from './_stronghold.js';
+import { siegeView } from './_infiltration-orders.js';
+import { activeContestOnSector } from '../_sector-war-store.js';
 import { villageCampaignStronghold } from '../_village-war-campaign.js';
 import { seatedKageOf } from '../_sector-war-garrison-defender.js';
 import { safeLogValue } from '../_safe-log.js';
@@ -250,7 +252,11 @@ async function doStart(req: VercelRequest, res: VercelResponse, identity: Identi
         // a hospitalized raider, and no daily attempt is spent refusing it.
         if (!identity.admin && isIncapacitated(char)) return hospitalized;
 
-        if (!identity.admin && !await strongholdVaultReady(playerName, sector)) {
+        const contest = await activeContestOnSector(sector, Date.now(), { strict: true });
+        if (contest?.infiltration && (contest.attackerVillage !== raiderVillage || contest.infiltration.until <= Date.now())) {
+            return { status: 409 as const, body: { error: 'Only the attacking village may enter during an open infiltration window.' } };
+        }
+        if (!identity.admin && !await strongholdVaultReady(playerName, sector, siegeView(contest, Date.now())?.instance)) {
             return { status: 409 as const, body: { error: 'Reach the Anbu inside the stronghold and clear any patrol first.' } };
         }
 
@@ -293,7 +299,11 @@ async function doStart(req: VercelRequest, res: VercelResponse, identity: Identi
 
         // Persist a resumable prepared run before consuming the daily attempt.
         const commit = () => withCombatAdmissionSave(playerName, async (fresh) => {
-            if (!identity.admin && !await strongholdVaultReady(playerName, sector)) {
+            const siege = await activeContestOnSector(sector, Date.now(), { strict: true });
+            if (siege?.infiltration && (siege.attackerVillage !== raiderVillage || siege.infiltration.until <= Date.now())) {
+                return { status: 409 as const, body: { error: 'The Anbu is behind the defensive seals.' } };
+            }
+            if (!identity.admin && !await strongholdVaultReady(playerName, sector, siegeView(siege, Date.now())?.instance)) {
                 return { status: 409 as const, body: { error: 'Reach the Anbu inside the stronghold and clear any patrol first.' } };
             }
             rec = await augmentSaveWithForgedDefs(fresh);

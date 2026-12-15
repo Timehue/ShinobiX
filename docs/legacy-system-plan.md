@@ -30,7 +30,7 @@ valid active trials remain intact. Qualification and rarity stay hidden. Paid
 Fate Shard replacement is separate future work; a free trial reroll changes
 objectives within the accepted identity only. These rules supersede conflicting
 historical unlock and balance proposals below. Validation status belongs to
-[the refresh work state](legacy-refresh-work-state.md).
+the refresh work state.
 
 **Current acquisition rules (2026-10-02):** tracking continues to level 100;
 level 50 is the first Sage-offer level. Late-game qualification remains valid.
@@ -831,7 +831,7 @@ wording.
 
 ## 14. Era system
 
-Current working-tree implementation extension: [World Era Chapters](era-chapters.md) gives all five eras sequential personal campaigns with rank-qualified combat missions, full Gate victories and same-run examinations. I–III use Story Tower examinations; IV/V add Master/Grandmaster workloads and public four-player Spire examinations, with level and any-rarity Legacy-stage admission. Historical short-chapter titles do not satisfy the campaigns or unlock a successor. World V separately gates its Survey, while existing gameplay and Legacy trials retain their admission rules. Unlock delivery checks receipt-backed announcement, Hall and title completion before marking effects done. The chapter document owns these rules; this section retains the original world-effort design. Production deployment is separate from these local changes.
+Current working-tree implementation extension: [World Era Chapters](design/era-chapters.md) gives all five eras sequential personal campaigns with rank-qualified combat missions, full Gate victories and same-run examinations. I–III use Story Tower examinations; IV/V add Master/Grandmaster workloads and public four-player Spire examinations, with level and any-rarity Legacy-stage admission. Historical short-chapter titles do not satisfy the campaigns or unlock a successor. World V separately gates its Survey, while existing gameplay and Legacy trials retain their admission rules. Unlock delivery checks receipt-backed announcement, Hall and title completion before marking effects done. The chapter document owns these rules; this section retains the original world-effort design. Production deployment is separate from these local changes.
 
 ### 14.1 Definitions & state
 

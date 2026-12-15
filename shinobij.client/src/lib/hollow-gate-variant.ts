@@ -15,6 +15,8 @@
  */
 import { HOLLOW_GATE_MAX_FLOOR, HOLLOW_GATE_SHRINE_W, HOLLOW_GATE_SHRINE_H } from "../constants/game";
 import type { HollowGateEventConfig, HollowGateShrineRun, HollowGateVariant } from "../types/character";
+import { questRift, riftCast } from '../../../shared/rift-guardians';
+import { deepFoe } from "../../../shared/deep-shrine";
 import { HOLLOW_GATE_DEPTH } from "../../../shared/hollow-gate-contract";
 import { HOLLOW_GATE_DEEP_MAX_FLOOR } from "../../../shared/hollow-gate-depth";
 
@@ -53,9 +55,13 @@ export function hollowGateVariantDims(variant?: HollowGateVariant | null): { wid
 }
 
 /** Display name of the run's final boss (logs, objectives, clear modal). */
-export function hollowGateBossDisplayName(run: Pick<HollowGateShrineRun, "variant"> | null | undefined): string {
+export function hollowGateBossDisplayName(run: (Pick<HollowGateShrineRun, "variant"> & Partial<Pick<HollowGateShrineRun, "wanderers">>) | null | undefined): string {
+    const rift = questRift(run?.variant?.id);
+    if (rift) return riftCast[rift][3];
     const name = run?.variant?.bossName?.trim();
-    return name || "Hollow Hound Alpha";
+    const watch = run?.wanderers?.[0];
+    return name || (!run?.variant && watch?.device ? deepFoe(watch.device.region, 'boss').name
+        : watch?.pursuit === 'tide' ? 'The Ferryman' : "Hollow Hound Alpha");
 }
 
 /**

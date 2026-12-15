@@ -36,7 +36,7 @@ import facilityBlacksmith from "../assets/village-icons/blacksmith-anvil.webp";
 import facilityLogbook from "../assets/village-icons/logbook.webp";
 import facilityPremiumShop from "../assets/village-icons/premium-shop.webp";
 
-export type GameArtIconKind = "vitality" | "attack" | "guard" | "speed" | "mission" | "ryo" | "fateShard" | "boneCharm"
+export type GameArtIconKind = "vitality" | "attack" | "guard" | "speed" | "mission" | "ryo" | "fateShard" | "hollowShard" | "boneCharm"
     | "roleDefender" | "roleTracker" | "roleAssassin" | "roleSage"
     | "elementFire" | "elementWater" | "elementWind" | "elementEarth" | "elementLightning"
     | "biomeForest" | "biomeSnow" | "biomeVolcano" | "biomeCentral" | "biomeShadow"
@@ -56,6 +56,7 @@ const ART: Record<GameArtIconKind, string> = {
     mission: "/ui/clan-missions/clan-mission-mission.webp",
     ryo: "/ui/clan-missions/clan-mission-donation.webp",
     fateShard: "/item-elemental-shard.webp",
+    hollowShard: "/ui/game-icons/hollow-shard.webp",
     boneCharm: "/ui/game-icons/bone-charm.webp",
     // Gathering emblems: painted to match the crossed-kunai hunt emblem
     // (attack) that they sit beside in the profile card's daily limits.

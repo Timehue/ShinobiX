@@ -15,8 +15,23 @@ import {
 } from '../../../shared/clan-war-campaign.js';
 import { applyLazyClanWarExpiry, CLAN_WAR_MAX_DURATION_MS, CLAN_WAR_REMATCH_COOLDOWN_SEC, clanWarCooldownKey, clanWarKey, clanWarPairId, isClanWarRowKey, type ClanWar } from './_storage.js';
 import { CLAN_DECLARATION_LOCK, claimClanWarReservations, releasePendingClanWarReservations } from './_declaration-reservations.js';
+import { recordEconomyTxn } from '../../_economy.js';
 
 type ClanRecord = Record<string, unknown>;
+
+/**
+ * Economy telemetry for a declaration's Honor Seal cost, a sink (paid to no
+ * one). Called only once the payment has committed, and keyed by the
+ * declaration's transaction so the one cost logs once. A pool-funded war has
+ * no player debit: the Seals leave the clan pool, logged under the declarer.
+ */
+function recordDeclarationCost(player: string, transactionId: string, cost: number, funding: 'personal' | 'pool', balanceAfter?: number): void {
+    if (funding === 'pool') {
+        void recordEconomyTxn({ txnId: `clan.war.declare:${transactionId}`, player, currency: 'honorSeals', delta: -cost, source: 'clan.war.declare.pool' });
+    } else {
+        void recordEconomyTxn({ txnId: `clan.war.declare:${transactionId}`, player, currency: 'honorSeals', delta: -cost, source: 'clan.war.declare', ...(balanceAfter !== undefined ? { balanceAfter } : {}) });
+    }
+}
 function storedDate(raw: unknown, fallback: number): number {
     const value = Number(raw);
     return Number.isSafeInteger(value) && value > 0 ? value : fallback;
@@ -125,6 +140,9 @@ export async function declareClanWarCampaign(input: { playerName: string; toClan
                 resource: 'honorSeals', amount: journal.amount, meta: { fromClan: from, toClan: to },
                 decide: () => ({ ok: false, status: 409, error: 'This paid declaration needs reconciliation before another can start.' }),
             });
+            // An earlier attempt's debit landed but its credit did not, so that
+            // attempt never logged the cost; this call finished it.
+            if (replay.resumed) recordDeclarationCost(player, transactionId, journal.amount, 'personal', Number(replay.character.honorSeals));
             return { war: replay.shared as unknown as ClanWar, character: replay.character, _saveVersion: replay._saveVersion };
         }
         const save = await kv.get<Record<string, unknown>>(`save:${player}`);
@@ -177,7 +195,11 @@ export async function declareClanWarCampaign(input: { playerName: string; toClan
             await claimClanWarReservations({ clans: war.clans, warId: war.id, instanceId, transactionId, now });
             if(input.funding==='pool'){
                 const {publishPoolDeclaration}=await import('./_pool-declaration.js');
-                return await publishPoolDeclaration({war,fromClan:from,playerName:player,cost,transactionId});
+                const published = await publishPoolDeclaration({war,fromClan:from,playerName:player,cost,transactionId});
+                // A live prior journal returned above, and a refunded one makes
+                // publishPoolDeclaration refuse, so a return here is this call's commit.
+                recordDeclarationCost(player, transactionId, cost, 'pool');
+                return published;
             }
             const outcome = await runSaveDebitSaga<Record<string, unknown>, ClanWarDeclarePlan, Record<string, never>>({
                 definition: CLAN_WAR_DECLARE_SAGA, playerName: player, requestId: input.requestId,
@@ -195,6 +217,7 @@ export async function declareClanWarCampaign(input: { playerName: string; toClan
                 },
                 messages: { refunded: 'The war could not open; your Honor Seals were returned.', pending: 'The payment is recorded. Retry this declaration to finish it without another charge.' },
             });
+            if (!outcome.replayed) recordDeclarationCost(player, transactionId, cost, 'personal', Number(outcome.character.honorSeals));
             return { war: outcome.shared as unknown as ClanWar, character: outcome.character, _saveVersion: outcome._saveVersion };
         } catch (error) {
             const proof = await kv.get<EconomyTxRecord>(economyTxKey(transactionId)).catch(() => undefined);

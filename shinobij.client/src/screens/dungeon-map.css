@@ -1,0 +1,30 @@
+.dungeon-map.expedition-ui { padding:0; container-type:inline-size; }
+.dungeon-map .hg-viewport { border:1px solid var(--exp-edge); border-radius:0; }
+.dungeon-map .expedition-bar { gap:10px; }
+.dungeon-seals { list-style:none; display:flex; gap:10px; padding:0; margin:0; }
+.dungeon-seals li {
+    display:flex; align-items:center; justify-content:center; gap:4px; font-size:14px;
+    color:#bbb3aa; padding:4px 9px; border-bottom:2px solid #605346;
+}
+.dungeon-seals li[aria-current] { color:#f6dfbd; border-color:#d5af72; background:linear-gradient(transparent,#ae854534); }
+.dungeon-seals li[data-cleared] { color:#a1d8bf; border-color:currentColor; }
+.dungeon-seals img { object-fit:contain; }
+.dungeon-orders {
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 20px;
+    padding:10px 16px; background:var(--exp-panel); color:var(--exp-dim);
+}
+.dungeon-orders > div:first-child { flex:1 1 310px; }
+.dungeon-orders .expedition-actions { flex:0 1 auto; }
+.dungeon-orders p { margin:0; font-size:15px; line-height:1.38; }
+.dungeon-orders .dungeon-goal { color:var(--exp-script); font-weight:600; }
+@container (max-width:600px) {
+    .dungeon-map .expedition-bar { padding:7px 10px; gap:4px; }
+    .dungeon-seals { width:100%; gap:6px; }
+    .dungeon-seals li { padding:2px; flex:1; font-size:13px; }
+    .dungeon-seals img { width:25px; height:25px; }
+    .dungeon-orders { padding:10px; gap:7px; }
+    .dungeon-orders p { font-size:14px; }
+    .dungeon-orders .expedition-actions { width:100%; }
+    .dungeon-orders .danger-button { margin-right:auto; }
+    .dungeon-orders .expedition-actions:has(> :nth-child(3)) > :last-child { flex-basis:100%; }
+}

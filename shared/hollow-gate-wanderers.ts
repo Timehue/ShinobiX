@@ -1,4 +1,7 @@
 /** Stable identities; only the API advances positions or grants gifts. */
+import { nextPursuitBeat, type Pursuit } from './hollow-pursuit.js';
+import { advanceDevice, type DeepDevice } from './deep-shrine.js';
+import { turnSluices, type Sluices } from './drowned-prison.js';
 export type HollowGateWandererRole = 'medic' | 'wayfarer' | 'bandit' | 'night-ninja' | 'patrol';
 export type HollowGateWanderer = {
     role: HollowGateWandererRole;
@@ -9,6 +12,15 @@ export type HollowGateWanderer = {
     village?: string;
     spent?: boolean;
     hunting?: boolean;
+    pursuit?: Pursuit;
+    stride?: number;
+    beat?: string;
+    /** One shared copy on the first patrol record, even after its gift is spent. */
+    sluices?: Sluices;
+    device?: DeepDevice;
+    lured?: boolean;
+    patrolAt?: number;
+    path?: import('./expedition-path.js').ExpeditionPath;
 };
 export type HollowGatePendingEncounter = { nodeId: string; kind: 'battle' | 'ambush' | 'boss' | 'card' };
 export const hollowGateWandererFriendly = (npc: HollowGateWanderer) => npc.role === 'medic' || npc.role === 'wayfarer';
@@ -46,30 +58,67 @@ export function createHollowGateWanderers(board: Board, seed: string, village?: 
 
 /** Step-paced movement, with shortest-path pursuit through actual passages.
  * Other event nodes stay clear so an NPC cannot hide stairs, loot or the boss. */
-export function advanceHollowGateWanderers(board: Board, npcs: readonly HollowGateWanderer[], player: { x: number; y: number }, step: number, withdrawn: readonly string[] = []): HollowGateWanderer[] {
+export function advanceHollowGateWanderers(board: Board, npcs: readonly HollowGateWanderer[], player: { x: number; y: number }, step: number, withdrawn: readonly string[] = [], from?: { x: number; y: number }, held?: ReadonlySet<string>): HollowGateWanderer[] {
     const target = player.y * board.width + player.x;
     const origins = new Set(npcs.filter(n => !hollowGateWandererFriendly(n)).map(n => n.origin));
-    const open = (n: number) => n === target || !board.nodes[String(n)] || origins.has(n);
+    const device = npcs[0]?.device;
+    const open = (n: number) => n === target || (!device?.sites.includes(n) && (!board.nodes[String(n)] || origins.has(n)));
     const occupied = new Set(npcs.filter(n => !n.spent).map(n => n.tile));
-    return npcs.map(npc => {
-        if (npc.spent) return npc;
+    const last = from ? from.y * board.width + from.x : target;
+    const stride = target - last;
+    const hunters = npcs.filter(n => !n.spent && !hollowGateWandererFriendly(n) && !withdrawn.includes(`${board.floor}:battle:${n.nodeId}`));
+    const caller = hunters.some(n => n.hunting);
+    const sworn = hunters.slice().sort((a, b) => hash(a.nodeId) - hash(b.nodeId))[0];
+    const clearLine = (tile: number) => {
+        const vertical = tile % board.width === target % board.width;
+        if (!vertical && Math.floor(tile / board.width) !== Math.floor(target / board.width)) return false;
+        const delta = Math.sign(target - tile) * (vertical ? board.width : 1);
+        for (let n = tile; n !== target; n += delta) if (board.walkable[n] !== '1') return false;
+        return true;
+    };
+    const water = npcs[0]?.sluices;
+    const sluices = water && turnSluices(water, target);
+    const flushing = water && (water.current > 0 || water.opened.length !== sluices?.opened.length);
+    const effect = device && advanceDevice(device, target, stride, step);
+    const moved = npcs.map(npc => {
+        if (npc.spent || held?.has(npc.nodeId)) return npc;
         const friendly = hollowGateWandererFriendly(npc);
         const escaped = withdrawn.includes(`${board.floor}:battle:${npc.nodeId}`);
-        const queue = [target], distances = new Map<number, number>([[target, 0]]);
+        const rule = friendly ? undefined : npc.pursuit;
+        const lure = rule === 'vault' ? effect?.lure : undefined;
+        const quiet = (rule === 'sound' && effect?.hush) || (rule === 'abyss' && effect?.still);
+        const returning = lure == null && (rule === 'vault' || rule === 'nest') && hollowGateWandererDistance(npc.origin, target, board.width) > (rule === 'nest' ? 4 : 6);
+        const goal = lure ?? (returning ? npc.origin : rule === 'echo' ? last : target);
+        const queue = [goal], distances = new Map<number, number>([[goal, 0]]);
         for (let i = 0; i < queue.length; i++) {
             const n = queue[i], d = distances.get(n)!;
-            if (d >= 9) continue;
+            if (d >= (rule === 'pack' ? caller ? 12 : 6 : 9)) continue;
             for (const next of neighbors(n, board)) if (open(next) && !distances.has(next)) { distances.set(next, d + 1); queue.push(next); }
         }
-        const hunting = !friendly && !escaped && distances.has(npc.tile);
+        const beat = rule && nextPursuitBeat(rule, step - 1);
+        const lastStride = device?.region === 'sound' ? device.stride : npc.stride;
+        const rattle = lastStride !== undefined && stride !== lastStride;
+        const decoy = rule === 'falseName' && sworn !== npc;
+        const swept = rule === 'tide' && flushing && distances.has(npc.tile);
+        const lured = lure != null && !escaped && distances.has(npc.tile);
+        const hunting = !quiet && !lured && !swept && !friendly && !escaped && !returning && !decoy && distances.has(npc.tile)
+            && beat !== 'Ebb' && (rule !== 'sound' || rattle) && (rule !== 'stalker' || clearLine(npc.tile));
+        const state = rule ? { ...npc, ...(rule === 'vault' ? { lured } : {}), hunting, stride, beat: nextPursuitBeat(rule, step) } : { ...npc, hunting };
+        const pace = friendly ? 4 : lured || swept || (hunting && beat === 'High water') || rule === 'engine' || (hunting && (rule === 'sound' || rule === 'stalker' || rule === 'abyss')) ? 1
+            : rule === 'mirror' || npc.role === 'night-ninja' ? 2 : 3;
         // Neighbors pause for conversation; hunters move at a readable cadence.
-        if (hollowGateWandererDistance(npc.tile, target, board.width) <= 1 || escaped
-            || step % (friendly ? 4 : npc.role === 'night-ninja' ? 2 : 3) !== 0) return { ...npc, hunting };
-        const candidates = neighbors(npc.tile, board).filter(n => open(n) && n !== target && !occupied.has(n));
-        candidates.sort((a, b) => hunting ? (distances.get(a) ?? 99) - (distances.get(b) ?? 99)
+        if (quiet || (lured && distances.get(npc.tile) === 1) || npc.tile === target || (!swept && !lured && hollowGateWandererDistance(npc.tile, target, board.width) <= 1) || escaped
+            || step % pace !== 0 || beat === 'Locked' || (returning && npc.origin === npc.tile)) return state;
+        const candidates = neighbors(npc.tile, board).filter(n => open(n) && n !== target && !occupied.has(n) && !sluices?.wheels.includes(n)
+            && (!lured || (distances.get(n) ?? Infinity) < distances.get(npc.tile)!)
+            && (!swept || (distances.get(n) ?? 99) > distances.get(npc.tile)!));
+        candidates.sort((a, b) => hunting || lured || returning || decoy || swept ? (decoy || swept ? -1 : 1) * ((distances.get(a) ?? 99) - (distances.get(b) ?? 99))
             : Number(a === npc.previousTile) - Number(b === npc.previousTile) || hash(`${npc.nodeId}:${step}:${a}`) - hash(`${npc.nodeId}:${step}:${b}`));
-        const tile = candidates[0] ?? npc.tile;
+        const tile = rule === 'mirror' ? candidates.find(t => t === npc.tile - stride) ?? npc.tile : candidates[0] ?? npc.tile;
         occupied.delete(npc.tile); occupied.add(tile);
-        return { ...npc, tile, previousTile: npc.tile, hunting };
+        return { ...state, tile, previousTile: npc.tile };
     });
+    if (sluices && moved[0]) moved[0] = { ...moved[0], sluices, beat: nextPursuitBeat('tide', step) };
+    if (effect && moved[0]) moved[0] = { ...moved[0], device: effect.device, beat: nextPursuitBeat(effect.device.region, step) };
+    return moved;
 }

@@ -9,6 +9,7 @@ import { LockContendedError } from '../../_lock.js';
 import { getDurableSettlement, settlementFingerprint, settlementTransactionId } from '../../_durable-settlement.js';
 import { settleCrossKeyTransfer, SettlementValidationError } from '../../_cross-key-settlement.js';
 import { loadPool, savePool, type ClanSealPool } from './_storage.js';
+import { recordEconomyTxn } from '../../_economy.js';
 
 // Clan leader (clanFounder = true) distributes Honor Seals from the clan
 // pool to a clan member. Recipient must be in the same clan.
@@ -137,6 +138,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 },
             }),
         });
+
+        // Economy telemetry: the member's Honor Seals credit, a pool-to-player
+        // transfer. Logged once, by the call that completed the settlement (a
+        // replay moved nothing; an earlier attempt that died after the credit
+        // never reached here), keyed by the settlement so a repeat is visible.
+        if (!transfer.replayed) {
+            void recordEconomyTxn({
+                txnId: `clan.seal-pool.distribute:${transactionId}`,
+                player: recipientName,
+                currency: 'honorSeals',
+                delta: amount,
+                source: 'clan.seal-pool.distribute',
+            });
+        }
 
         // The settlement result carries the RECIPIENT's save version. The
         // client adopts any top-level _saveVersion as the caller's own, so it

@@ -333,7 +333,7 @@ export function requestRealtime(event: string, payload: unknown): Promise<unknow
     });
 }
 
-const CATACOMBS_EVENTS = ['catacombs:step', 'catacombs:kick'] as const;
+const CATACOMBS_EVENTS = ['catacombs:step', 'catacombs:kick', 'catacombs:signal'] as const;
 type CatacombsHandler = (event: typeof CATACOMBS_EVENTS[number], data: unknown) => void;
 const catacombsHandlers = new Set<CatacombsHandler>();
 export function onCatacombs(fn: CatacombsHandler): () => void {

@@ -1,5 +1,9 @@
 import { canonicalHollowGateDepth, type HollowGateHoundKind } from "./hollow-gate-contract.js";
 
+import { riftArena } from './rift-arena.js';
+import { riftCast, type RiftId } from './rift-guardians.js';
+import { deepCast, deepSignatures, type DeepRegion } from "./deep-shrine.js";
+
 export type HollowGateCombatTone = "ward" | "lantern" | "tide" | "hunt" | "alpha";
 export type HollowGateMusicIntensity = "calm" | "pressure" | "climax";
 export type HollowGateCombatDirective = {
@@ -19,6 +23,7 @@ export type HollowGateCombatDirective = {
 };
 export type HollowGateCombatDirectorInput = {
     enemyVisual?: string;
+    riftCourt?: RiftId;
     floor: unknown;
     kind: HollowGateHoundKind;
     turn: number;
@@ -96,12 +101,87 @@ function houndCombatDirective(input: HollowGateCombatDirectorInput): HollowGateC
     return alpha(turn, 1, width, height);
 }
 
-/** Rift bosses and human shrine opponents inherit the floor rules, not the
- * Hollow Hound's identity. Only copy changes here; all mechanical fields come
- * from the same director above. Old sessions without a visual keep their copy. */
+// Each deep court teaches its first pattern in ordinary encounters. The
+// pulse tempo and penalties are the sealed floor's. Only the shape changes.
+// The bell's origin stays fixed, even if either fighter moves during a turn.
+function deepCourt(region: DeepRegion, input: HollowGateCombatDirectorInput, base: HollowGateCombatDirective) {
+    const { phase } = base;
+    const width = Math.max(3, Math.floor(input.gridWidth ?? 12)), height = Math.max(3, Math.floor(input.gridHeight ?? 10));
+    const turn = Math.max(1, Math.floor(Number(input.turn) || 1));
+    const period = 4 - phase, pulse = Math.floor(turn / period);
+    const middle = Math.floor(width / 2) + Math.floor(height / 2) * width;
+    const hit = (x: number, y: number) => {
+        if (region === 'vault') {
+            // Column pairs weigh against one another, then a single column.
+            return phase === 1 ? (x + pulse) % 3 === 0 : phase === 2 ? (Math.floor(x / 2) + pulse) % 2 === 0 : (x + turn) % 2 === 0;
+        }
+        if (region === 'sound') {
+            const ring = distance(middle, y * width + x, width);
+            return phase === 3 ? (x + y + turn) % 2 === 0 : (ring + pulse) % (phase === 1 ? 3 : 2) === 0;
+        }
+        // Water crosses the chamber in rows, then splits diagonally in two.
+        return phase === 1 ? (y + pulse) % 3 === 0 : phase === 2 ? (y + pulse) % 2 === 0 : (y - Math.floor(x / 2) + turn) % 2 === 0;
+    };
+    const phaseName = deepSignatures[region][phase - 1]!;
+    const title = region === 'vault'
+        ? ['The scales tilt across the columns', 'The scales trade columns in pairs', 'The balance flips every turn'][phase - 1]!
+        : region === 'sound'
+        ? ['A bell sends rings from the center', 'The echo strikes alternate rings', 'The bells break into a staggered rhythm'][phase - 1]!
+        : ['Black water sweeps the rows', 'The tide swaps rows on each pulse', 'Ink floods the diagonal channels'][phase - 1]!;
+    const active = base.hazardDamagePct > 0;
+    const remaining = period - (turn % period);
+    return { ...base, floor: Number(input.floor), phaseName, title, signature: phaseName,
+        instruction: active ? 'Reach a marked safe tile before the strike.' : remaining === 1 ? 'Pulse next round. Leave room to move.' : 'Two rounds until the pulse.',
+        hazardTiles: active ? tilesWhere(width, height, hit) : EMPTY,
+        safeTiles: active ? tilesWhere(width, height, (x, y) => !hit(x, y)) : EMPTY,
+    };
+}
+
+/** A guard can occupy the only route out of a corner. Check the two
+ * walkable steps before sealing a new boss pattern, while both positions
+ * are fixed. If every route is cut off, spare one adjacent hex. */
+function leaveAnExit(input: HollowGateCombatDirectorInput, cue: HollowGateCombatDirective) {
+    const { enemyPos, playerPos } = input;
+    if (input.kind !== 'boss' || !cue.hazardTiles.includes(playerPos)) return cue;
+    const width = Math.max(3, Math.floor(input.gridWidth ?? 12));
+    const near = (i: number) => distance(i, playerPos, width) === 1 && i !== enemyPos;
+    if (cue.safeTiles.some(near)) return cue;
+    const steps = cue.hazardTiles.filter(near);
+    if (!steps.length || cue.safeTiles.some(i => i !== enemyPos && steps.some(t => distance(t, i, width) === 1))) return cue;
+    const exit = steps[0]!;
+    return { ...cue, safeTiles: [...cue.safeTiles, exit].sort((a, b) => a - b),
+        hazardTiles: cue.hazardTiles.filter(i => i !== exit) };
+}
+
+/** Original sessions retain the rule they were shown. Custom court geometry
+ * requires both the quest from the session and the matching guardian. */
 export function hollowGateCombatDirective(input: HollowGateCombatDirectorInput): HollowGateCombatDirective {
     const directive = houndCombatDirective(input);
     if (!input.enemyVisual || input.enemyVisual === 'hollow-hound') return directive;
+    if (input.kind === 'boss' && input.riftCourt && riftCast[input.riftCourt]?.[2] === input.enemyVisual) {
+        return leaveAnExit(input, riftArena(input.riftCourt, input, directive));
+    }
+    if (Number(input.floor) > 5) {
+        const region = (Object.keys(deepCast) as DeepRegion[]).find(key => deepCast[key].some(([id]) => id === input.enemyVisual));
+        if (region) return leaveAnExit(input, deepCourt(region, input, directive));
+    }
+    if (input.enemyVisual === 'ferryman' || input.enemyVisual === 'escaped-spirit') {
+        const active = directive.hazardDamagePct > 0;
+        const [phaseName, title, instruction] = directive.floor === 1
+            ? ['Broken Chains', active ? 'The cell drains burst' : 'Chains rattle beneath the grates', 'Every third round, leave the orange lanes before the surge.']
+            : directive.floor === 2
+            ? ['Borrowed Light', directive.phaseName === 'Lanternlight' ? 'The lantern exposes the thief' : 'The thief slips under the surface', directive.phaseName === 'Lanternlight' ? 'Strike now for 25% more damage.' : 'Guard in darkness. Incoming damage rises 14% and your attacks lose 8%.']
+            : directive.floor === 3
+            ? ['Undertow', active ? 'The walls spill black water' : 'The current recedes', 'On high water, reach the blue center before the flood hits.']
+            : directive.floor === 4
+            ? ['Iron Tether', 'The bailiff draws the chain taut', 'Stay adjacent for 18% more damage. At four or more hexes the bailiff hits 22% harder.']
+            : directive.phase === 1
+            ? ['First Toll', active ? 'The ferry bell sounds' : 'A lantern marks the crossing', 'Every third round, shelter inside the violet column.']
+            : directive.phase === 2
+            ? ['Crosscurrent', active ? 'The locks spill into alternating lanes' : 'The current reverses', 'Move onto an unmarked lane. Flooded lanes swap with each pulse.']
+            : ['Last Crossing', 'The landing breaks apart', 'Stand on a glowing seal. Safe tiles flip every round.'];
+        return { ...directive, phaseName, title, instruction, signature: phaseName };
+    }
     if (input.kind === 'boss' || directive.floor === 5) {
         const phase = directive.phase;
         return { ...directive,

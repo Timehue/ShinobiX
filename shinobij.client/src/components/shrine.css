@@ -1,0 +1,39 @@
+.ui-modal-card.shrine-entry { width:min(95vw,510px); border-radius:4px; }
+.shrine-doors { background:var(--exp-panel),var(--exp-ink); border:1px solid var(--exp-edge); }
+.shrine-doors header {
+    display:flex; align-items:end; min-height:clamp(90px,18vh,154px); padding:16px;
+    background:linear-gradient(20deg,#090c0f 5%,#090d10d6 29%,transparent 70%),url('/underground/depth-tide-v1.webp') center / cover;
+}
+.shrine-route, .shrine-purse, .shrine-blessing, .shrine-admission, .shrine-doors footer {
+    display:flex; align-items:center; gap:10px; min-width:0; padding:14px 16px;
+}
+.shrine-doors button.shrine-route {
+    width:100%; min-height:70px; border:solid var(--exp-edge); border-width:1px 0; border-radius:0; text-align:left;
+    background-color:#181719; color:var(--exp-paper); font:400 18px/1.25 Marcellus,serif; cursor:pointer; overflow-wrap:anywhere;
+}
+.shrine-doors button.shrine-crypt {
+    min-height:94px;
+    background:linear-gradient(90deg,#0d1115 6%,#10151bd9 39%,transparent),url('/underground/catacombs-title-v1.webp') center 44% / cover;
+    text-shadow:0 1px 3px #000;
+}
+@media (hover:hover) {
+    .shrine-doors button.shrine-route:hover { color:var(--exp-script); border-color:currentColor; }
+}
+.shrine-route::after { content:"›"; margin-left:auto; font-size:28px; text-shadow:0 1px 4px #000; }
+.shrine-route small, .shrine-blessings small { display:block; margin-top:4px; font:14px/1.34 'Source Sans 3',sans-serif; color:#d8d3c8; }
+.shrine-admission, .shrine-doors footer { justify-content:space-between; border-top:1px solid var(--exp-edge); }
+.shrine-doors footer { border:0; }
+.shrine-admission > span { font-size:14px; color:var(--exp-script); }
+.shrine-purse { background:var(--exp-panel); border-left:3px solid #6c9b92; }
+.shrine-blessings strong { color:var(--exp-script); font:400 17px/1.25 Marcellus,serif; }
+.shrine-blessings strong span { font:600 14px/1 'Source Sans 3',sans-serif; margin-left:4px; color:#9ecfc4; }
+.shrine-blessings [role=status] { color:#a4d9ba; }
+.shrine-blessings [data-error] { color:#ffb7a1; }
+.shrine-blessing { justify-content:space-between; border-bottom:1px solid var(--exp-edge); padding-inline:0; flex-wrap:wrap; }
+.shrine-blessing > div { flex:1 1 190px; }
+.shrine-blessing button { flex:0 1 142px; }
+.shrine-blessings .expedition-menu > button { width:100%; margin-top:16px; }
+@media (max-width:430px) {
+    .shrine-admission, .shrine-doors footer { padding:12px; }
+    .shrine-admission button, .shrine-blessing button { flex:1 1 100%; }
+}

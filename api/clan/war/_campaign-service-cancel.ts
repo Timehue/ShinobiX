@@ -7,6 +7,7 @@ import {CLAN_DECLARATION_LOCK,releaseEndedClanWarReservations} from './_declarat
 import {finalizeClanWarEnd,clanWarCooldownKey,type ClanWar} from './_storage.js';
 import {ClanWarQueueRefusal} from './_campaign-queue.js';
 import {refundCampaignPersonalFee} from './_campaign-rewards.js';
+import {recordEconomyTxn} from '../../_economy.js';
 import {reconcileClanWarCampaign,reconcileClanWarBattleResults} from './_campaign-reconcile.js';
 import type {ClanSealPool} from '../seal-pool/_storage.js';
 
@@ -67,6 +68,11 @@ export async function cancelClanWarForService(input:{warId:string;instanceId:str
                 }
                 try{if(!kv.compareSetMany||!(await kv.compareSetMany(ops)))throw new Error('Campaign fee compensation was contended. Retry the same instance.');}
                 catch(error){if(!storedValueEquals(await kv.get(key).catch(()=>null),next))throw error;}
+                // Economy telemetry (I-19), after the commit: the Seals return to
+                // the clan pool, logged under the declarer as the pool-funded
+                // declaration's cost was (clan.war.declare.pool).
+                if(payment.funding==='pool')void recordEconomyTxn({txnId:`clan.war.declare.refund:${payment.transactionId}`,player:payment.payerName,
+                    currency:'honorSeals',delta:payment.amount,source:'clan.war.declare.pool-refund'});
                 return next;
             },{failClosed:true});
             war=payment.funding==='pool'?await withKvLock(`clan-seal-pool:${payment.clan.toLowerCase()}`,finish,{failClosed:true}):await finish();

@@ -6,6 +6,7 @@ import { withKvLock } from '../_lock.js';
 import { cors, safeName } from '../_utils.js';
 import { completeEconomyTx, economyTxKey, type EconomyTxRecord } from '../_economy-tx.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { recordEconomyTxn, type EconCurrency } from '../_economy.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { resumeSaveDebitSaga, SaveDebitRefusal } from '../_save-debit-saga.js';
 import { settlementFingerprint, settlementTransactionId } from '../_durable-settlement.js';
@@ -136,6 +137,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!refunded.ok) throw new Error(refunded.status === 404 ? 'Player save not found.' : refunded.error);
                 const { alreadyRefunded } = refunded.value;
                 const character = refunded.character;
+                // An admin correction, logged under its own admin source so it
+                // never counts as play-earned income (see isAdminEconSource).
+                if (!alreadyRefunded) {
+                    void recordEconomyTxn({
+                        txnId: `admin.reconcile.stake-refund:${tx.id}`,
+                        player: playerName,
+                        currency: refundResource as EconCurrency,
+                        delta: amount,
+                        source: 'admin.reconcile.stake-refund',
+                        balanceAfter: num((character as Record<string, unknown> | undefined)?.[refundResource]),
+                    });
+                }
                 const completed = await completeEconomyTx(tx.id, {
                     note: `Admin reconciled a failed ${refundResource} stake refund.`,
                     meta: { ...(tx.meta ?? {}), reconciledAt: Date.now(), reconciledBy: 'admin' },

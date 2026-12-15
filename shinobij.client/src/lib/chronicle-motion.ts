@@ -1,11 +1,9 @@
 /**
  * Chronicle Showdown's bone motion layer. A rigged Monster's own painted
  * figure is laid on a fine mesh and bent by a few soft bones (head, limbs,
- * wings, tail, cape), so it casts, flinches and dies as one piece of art
- * instead of a slideshow of separate paintings. Every effect it throws is
- * one of the game's painted plates, which this layer only moves, scales and
- * fades. The rigs and each Monster's spell and death live in
- * public/chronicle/motion/rigs.json, fetched when a duel opens.
+ * wings, tail, cape). On destruction the same mesh separates along lit
+ * fractures. The spell plates take the colour of the cast. The shards take
+ * the printed element of the defeated card. Rigs load when a duel opens.
  *
  * Grandeur follows printed ATK: a 300 ATK Monster casts a quick, small
  * spell; a 3800 ATK one winds up longer, throws bigger and freezes the frame
@@ -16,6 +14,11 @@
  * board (the raked desktop mat counter-rotates them), so the flat overlay
  * matches them, and it never repaints the raked layer underneath.
  */
+import { lightAt } from "./chronicle-light";
+import { prepareChronicleBatch } from "./chronicle-particles";
+import { chronicleCastTiming } from "./chronicle-clash";
+import { drawShardLight, fractureSites, MASK_SIZE, shardFlight, shatterStyle, SHARD_FLIGHT_SECONDS, type ShatterStyle } from "./chronicle-shatter";
+
 type Pt = [number, number];
 type Role = "head" | "tail" | "cape" | "limbL" | "limbR" | "wingL" | "wingR";
 type Bone = { r: Role; a: Pt; b: Pt; s: number; p: Pt; g?: ["x" | "y", "<" | ">", number] };
@@ -68,6 +71,7 @@ export type ChronicleMotionFigure = {
   element?: string;
   /** The live figure image, hidden while the overlay draws it. */
   img?: HTMLImageElement | null;
+  standIn?: HTMLElement;
 };
 
 const PLATE = (name: string) => `/combat-vfx/${name}.webp`;
@@ -83,25 +87,59 @@ const HIT_EXTRA: Record<string, string> = {
 };
 const PLAIN = "/chronicle/fx/direct-impact-v1.webp";
 const PLATES = [...new Set([...Object.values(CORE), ...Object.values(SMALL), ...Object.values(HIT_EXTRA), PLAIN,
-  PLATE("coast-rime-lock-v1"), PLATE("slash"), PLATE("spark-status-smart"), PLATE("burn-status-smart")])];
+  PLATE("coast-rime-lock-v1"), PLATE("slash"), PLATE("spark-status-smart")])];
+
+type PackedBone = [Role, Pt, Pt, number, Pt, Bone["g"]?];
+type JointRole = [Role] | [Role, "x" | "y", "<" | ">"];
+type JointData = [number, number, number, number, number, number, number, number, number?];
+type PackedView = [Pt, Pt, Pt, (PackedBone | JointData)[], number?];
+type PackedRig = Omit<Rig, "front" | "back"> & { front: PackedView; back: PackedView };
+
+// Local source, cached tuple rigs and current builds share the same pose code.
+export function readChronicleRigs(data: { cards?: Record<string, Rig>; roles?: JointRole[]; rigs?: Record<string, PackedRig> } | null) {
+  if (!data?.rigs) return data?.cards ?? {};
+  const legacy = (values: PackedBone | JointData): values is PackedBone => typeof values[0] === "string";
+  const joint = (values: PackedBone | JointData): Bone => {
+    if (legacy(values)) {
+      const [r, a, b, s, p, g] = values;
+      return g ? { r, a, b, s, p, g } : { r, a, b, s, p };
+    }
+    const [index, x, y, endX, endY, s, px, py, threshold] = values;
+    const role = data.roles?.[index];
+    if (!role || (role.length === 3) !== (threshold !== undefined)) throw new Error("Missing joint role or gate");
+    const bone: Bone = { r: role[0], a: [x, y], b: [endX, endY], s, p: [px, py] };
+    if (role.length === 3 && threshold !== undefined) bone.g = [role[1], role[2], threshold];
+    return bone;
+  };
+  const view = ([size, root, cast, joints, k]: PackedView): View => ({
+    size, root, cast, ...(k === undefined ? {} : { k }),
+    bones: joints.map(joint),
+  });
+  const result: Record<string, Rig> = {};
+  for (const [id, rig] of Object.entries(data.rigs)) {
+    result[id] = { ...rig, front: view(rig.front), back: view(rig.back) };
+  }
+  return result;
+}
 
 let rigs: Record<string, Rig> | null = null;
 let loading: Promise<void> | null = null;
 let host: HTMLElement | null = null;
+let motionSession = 0;
 
 /** Fetches the rigs once; the board calls it when a duel opens, naming the
  *  table so the layer stacks just under its damage numbers. */
 export function primeChronicleMotion(table?: HTMLElement | null): Promise<void> {
   if (table) host = table;
-  if (rigs || typeof fetch !== "function") return Promise.resolve();
-  loading ??= fetch("/chronicle/motion/rigs.json")
+  if (typeof fetch !== "function") return Promise.resolve();
+  const session = motionSession;
+  loading ??= fetch("/chronicle/motion/rigs.json?v=5")
     .then(response => (response.ok ? response.json() : null))
-    .then((data: { cards?: Record<string, Rig> } | null) => {
-      rigs = data?.cards ?? {};
-      if (motionAllowed()) for (const src of PLATES) void texture(src);
-    })
+    .then(data => { rigs = readChronicleRigs(data); })
     .catch(() => { rigs = {}; });
-  return loading;
+  return loading.then(() => {
+    if (session === motionSession && motionAllowed()) gl();
+  });
 }
 
 function motionAllowed(): boolean {
@@ -123,8 +161,8 @@ export function chronicleMotionRigged(cardId: string | undefined): boolean {
 // ── Mesh ─────────────────────────────────────────────────────────────────
 /** Per-vertex weights for the life layer (breath, fur ripple, follow-through). */
 type Life = { swell: Float32Array; flutter: Float32Array; drag: Float32Array; phase: Float32Array; cx: number; cy: number };
-type Mesh = { view: View; rest: Float32Array; uv: Float32Array; weights: Float32Array[]; index: Uint16Array; pieces: Map<number, Pieces>; life?: Life };
-type Pieces = { rest: Float32Array; uv: Float32Array; piece: Uint16Array; seeds: Pt[]; rand: Float32Array };
+type Mesh = { view: View; fractureSeed: number; rest: Float32Array; uv: Float32Array; weights: Float32Array[]; index: Uint16Array; pieces: Map<number, Pieces>; life?: Life };
+type Pieces = { rest: Float32Array; uv: Float32Array; piece: Uint16Array; edge: Float32Array; seeds: Pt[]; rand: Float32Array };
 const meshes = new Map<string, Mesh>();
 
 function segDist(x: number, y: number, a: Pt, b: Pt): number {
@@ -133,10 +171,30 @@ function segDist(x: number, y: number, a: Pt, b: Pt): number {
   return Math.hypot(x - a[0] - abx * t, y - a[1] - aby * t);
 }
 
+export function chronicleFrontRig(id: string) {
+  return rigs?.[id]?.front;
+}
+
+// Both the close-up and the board use the same soft joint boundaries.
+export function chronicleBoneWeight(bone: Bone, x: number, y: number) {
+  let gate = 1;
+  if (bone.g) {
+    const v = bone.g[0] === "x" ? x : y;
+    gate = clamp01((bone.g[1] === "<" ? bone.g[2] - v : v - bone.g[2]) / bone.s);
+    gate = gate * gate * (3 - 2 * gate);
+  }
+  const d = segDist(x, y, bone.a, bone.b);
+  return gate * Math.exp(-(d * d) / (2 * bone.s * bone.s));
+}
+
+function meshKey(cardId: string, back: boolean) {
+  return `${cardId}:${back ? "b" : "f"}`;
+}
+
 function meshFor(cardId: string, back: boolean): Mesh | null {
   const rig = rigs?.[cardId];
   if (!rig) return null;
-  const key = `${cardId}:${back ? "b" : "f"}`;
+  const key = meshKey(cardId, back);
   const cached = meshes.get(key);
   if (cached) return cached;
   const view = back ? rig.back : rig.front;
@@ -150,16 +208,7 @@ function meshFor(cardId: string, back: boolean): Mesh | null {
     rest[i * 2] = x; rest[i * 2 + 1] = y; uv[i * 2] = x / w; uv[i * 2 + 1] = y / h;
     let total = 0;
     view.bones.forEach((bone, j) => {
-      // The gate fades the bone out over one falloff width up to its line, so
-      // the paint shears smoothly there instead of tearing along a hard cut.
-      let gate = 1;
-      if (bone.g) {
-        const v = bone.g[0] === "x" ? x : y;
-        gate = clamp01((bone.g[1] === "<" ? bone.g[2] - v : v - bone.g[2]) / bone.s);
-        gate = gate * gate * (3 - 2 * gate);
-      }
-      const d = segDist(x, y, bone.a, bone.b);
-      weights[j][i] = gate * Math.exp(-(d * d) / (2 * bone.s * bone.s));
+      weights[j][i] = chronicleBoneWeight(bone, x, y);
       total += weights[j][i];
     });
     if (total > 1) for (const weight of weights) weight[i] /= total;
@@ -171,7 +220,11 @@ function meshFor(cardId: string, back: boolean): Mesh | null {
     index.set([i, i + 1, i + cols, i + 1, i + cols + 1, i + cols], n);
     n += 6;
   }
-  const mesh = { view, rest, uv, weights, index, pieces: new Map() };
+  // Keep one stable fracture pattern per view. A mixed row should not
+  // open along identical seams or throw identical pieces in lockstep.
+  let fractureSeed = 17;
+  for (const ch of key) fractureSeed = (fractureSeed * 131 + ch.charCodeAt(0)) % 2147483647;
+  const mesh = { view, fractureSeed, rest, uv, weights, index, pieces: new Map() };
   meshes.set(key, mesh);
   return mesh;
 }
@@ -212,52 +265,105 @@ function lifeFor(mesh: Mesh): Life {
   return (mesh.life = { swell, flutter, drag, phase, cx, cy });
 }
 
+// A tiny coverage map read once from the decoded image. This never reads
+// the GPU framebuffer. Discard it with the corresponding texture.
+const masks = new WeakMap<WebGLTexture, Uint16Array>();
+let maskCanvas: CanvasRenderingContext2D | null | undefined;
+function cacheCoverage(tex: WebGLTexture, img: HTMLImageElement) {
+  try {
+    if (maskCanvas === undefined) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = MASK_SIZE;
+      maskCanvas = canvas.getContext("2d", { willReadFrequently: true });
+    }
+    if (!maskCanvas) return;
+    maskCanvas.clearRect(0, 0, MASK_SIZE, MASK_SIZE);
+    maskCanvas.drawImage(img, 0, 0, MASK_SIZE, MASK_SIZE);
+    const pixels = maskCanvas.getImageData(0, 0, MASK_SIZE, MASK_SIZE).data;
+    const filled: number[] = [];
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 112) filled.push(i >> 2);
+    masks.set(tex, Uint16Array.from(filled));
+  } catch {
+    // Restrictive image readback settings still allow a full mesh break.
+    maskCanvas = undefined;
+  }
+}
+
 /** The figure split into `count` pieces along a Voronoi break. */
-function piecesFor(mesh: Mesh, count: number): Pieces {
+function piecesFor(mesh: Mesh, count: number, tex: WebGLTexture): Pieces {
   const cached = mesh.pieces.get(count);
   if (cached) return cached;
-  let seed = count * 7919 + 17;
+  let seed = (count * 7919 + mesh.fractureSeed) % 2147483647 || 1;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const [w, h] = mesh.view.size;
-  const seeds: Pt[] = Array.from({ length: count }, () => [rnd() * w, rnd() * h]);
+  const seeds = fractureSites(w, h, count, rnd, masks.get(tex));
   const tris = mesh.index.length / 3;
+  const first = new Int16Array(mesh.rest.length / 2).fill(-1);
+  const edge = new Float32Array(tris * 3);
   const rest = new Float32Array(tris * 6), uv = new Float32Array(tris * 6), piece = new Uint16Array(tris * 3);
   for (let t = 0; t < tris; t++) {
     const ids = [mesh.index[t * 3], mesh.index[t * 3 + 1], mesh.index[t * 3 + 2]];
     const cx = (mesh.rest[ids[0] * 2] + mesh.rest[ids[1] * 2] + mesh.rest[ids[2] * 2]) / 3;
     const cy = (mesh.rest[ids[0] * 2 + 1] + mesh.rest[ids[1] * 2 + 1] + mesh.rest[ids[2] * 2 + 1]) / 3;
     let best = 0, bestD = Infinity;
-    seeds.forEach(([sx, sy], k) => { const d = (sx - cx) ** 2 + (sy - cy) ** 2; if (d < bestD) { bestD = d; best = k; } });
+    for (let k = 0; k < count; k++) {
+      const d = (seeds[k][0] - cx) ** 2 + (seeds[k][1] - cy) ** 2;
+      if (d < bestD) { bestD = d; best = k; }
+    }
     ids.forEach((id, v) => {
       rest[(t * 3 + v) * 2] = mesh.rest[id * 2]; rest[(t * 3 + v) * 2 + 1] = mesh.rest[id * 2 + 1];
       uv[(t * 3 + v) * 2] = mesh.uv[id * 2]; uv[(t * 3 + v) * 2 + 1] = mesh.uv[id * 2 + 1];
       piece[t * 3 + v] = best;
+      if (first[id] === -1) first[id] = best;
+      else if (first[id] !== best) first[id] = -2;
     });
   }
   const rand = new Float32Array(count * 4).map(() => rnd());
-  const out = { rest, uv, piece, seeds, rand };
+  for (let i = 0; i < mesh.index.length; i++) edge[i] = first[mesh.index[i]] === -2 ? 1 : 0;
+  const out = { rest, uv, piece, edge, seeds, rand };
   mesh.pieces.set(count, out);
   return out;
 }
 
 /** How many pieces each death breaks the figure into. */
-const PIECES: Record<Death, number> = { shatter: 46, ash: 260, implode: 80, crumble: 24, scatter: 140, poof: 0 };
-const warmed = new Set<string>();
+// Share topology across materials. Only the ballistic and erosion profiles
+// change on impact, including when a sweep hits an entire board at once.
+const PIECES = 56;
+const warmed = new Map<string, { mesh: string }>();
+
+function prepareWhenIdle(work: () => void, timeout: number) {
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(work, { timeout });
+  else window.setTimeout(work, timeout);
+}
 
 /** Builds a figure's mesh, death pieces and texture while the board is idle,
  *  so its first spell or death does not stall a frame. */
 export function warmChronicleMotion(cardId: string, src: string): void {
-  if (warmed.has(src) || !chronicleMotionRigged(cardId)) return;
-  warmed.add(src);
-  const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 200));
-  idle(() => {
+  if (!chronicleMotionRigged(cardId)) return;
+  const known = warmed.get(src);
+  if (known) {
+    warmed.delete(src);
+    warmed.set(src, known);
+    return;
+  }
+  const back = src.endsWith("-back.webp");
+  const entry = { mesh: meshKey(cardId, back) };
+  warmed.set(src, entry);
+  // A full animated row can consume every idle period. Spread the fallback
+  // deadlines across the ten slots and prioritize the first strike over debris.
+  const slot = (warmed.size - 1) % 10;
+  prepareWhenIdle(() => {
+    if (warmed.get(src) !== entry) return;
     const clip = rigs![cardId].clip;
-    if (clip && !src.endsWith("-back.webp")) video(clip.src);
-    const mesh = meshFor(cardId, src.endsWith("-back.webp"));
-    const count = PIECES[rigs![cardId].death];
-    if (mesh && count) idle(() => piecesFor(mesh, count));
-    void texture(src);
-  });
+    if (clip && !back) video(clip.src);
+    const mesh = meshFor(cardId, back);
+    void texture(src).then(tex => {
+      if (!tex || !mesh || warmed.get(src) !== entry) return;
+      prepareWhenIdle(() => {
+        if (warmed.get(src) === entry) piecesFor(mesh, PIECES, tex);
+      }, 480 + slot * 65);
+    });
+  }, 120 + slot * 22);
 }
 
 // ── Poses ────────────────────────────────────────────────────────────────
@@ -286,14 +392,20 @@ function bone(p: Pose, role: Role): Xf {
   return (p.bones[role] ??= { r: 0, tx: 0, ty: 0 });
 }
 function breathe(p: Pose, t: number): void {
-  const b = (2 * Math.PI * t) / 2.6;
-  p.swell += 0.022 * Math.sin(b);
-  bone(p, "head").r += deg(1.8) * Math.sin(b);
-  p.root.ty += 1.2 * Math.sin(b);
-  bone(p, "tail").r += deg(6) * Math.sin((2 * Math.PI * t) / 1.9);
-  bone(p, "cape").r += deg(3) * Math.sin((2 * Math.PI * t) / 1.4);
-  bone(p, "wingL").r += deg(3) * Math.sin(b);
-  bone(p, "wingR").r -= deg(3) * Math.sin(b);
+  // Inhale quickly, hold, then let the head and tips follow the rib cage.
+  // The small glance has a longer period and never moves the planted feet.
+  const b = 2 * Math.PI * t / 2.83;
+  const chest = Math.sin(b) + .16 * Math.sin(b * 2 + .88);
+  const glance = Math.sin(.77 * t) * Math.max(0, Math.cos(t * 1.22)) ** 4;
+  const head = bone(p, "head");
+  p.swell += .024 * chest;
+  head.r += deg(1.65) * Math.sin(b - .47) + deg(1.28) * glance;
+  head.ty -= 1.23 * Math.sin(b - .22);
+  head.tx += 1.8 * glance;
+  bone(p, "tail").r += deg(5.1) * Math.sin(t * 2.9 - .44) + deg(1.35) * Math.sin(b - 1);
+  bone(p, "cape").r += deg(2.9) * Math.sin(t * 3.67 + .4 * chest);
+  bone(p, "wingL").r += deg(2.9) * Math.sin(b - .55) + deg(.73) * Math.sin(t * 4.9);
+  bone(p, "wingR").r -= deg(2.9) * Math.sin(b - .68) + deg(.73) * Math.sin(t * 4.9 - .3);
 }
 
 /** Which way the blow goes: on screen (`dir`, unit), in the figure's own
@@ -413,6 +525,8 @@ function castPose(p: Pose, spell: Spell, u: number, w: number, end: number, a: n
 
 // ── GL ───────────────────────────────────────────────────────────────────
 type Gl = {
+  program: WebGLProgram;
+  batch?: ReturnType<typeof prepareChronicleBatch>;
   ctx: WebGLRenderingContext; canvas: HTMLCanvasElement;
   loc: { pos: number; uv: number; va: number };
   u: Record<string, WebGLUniformLocation | null>;
@@ -422,12 +536,28 @@ type Gl = {
   ready: Map<string, WebGLTexture>;
 };
 let glState: Gl | null | undefined;
+let platesPrimed = false;
+
+function fitOverlay(canvas: HTMLCanvasElement, preparing = false) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
+  // Allocate ordinary viewports before the first hit. Very large AA
+  // surfaces should only consume that memory once an action needs them.
+  if (!preparing || w * h <= 2_400_000) {
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+  }
+  return dpr;
+}
 
 /** The overlay: one fixed canvas above the board. */
 function gl(): Gl | null {
-  if (glState !== undefined) return glState;
-  glState = null;
-  glState = makeGl("chronicle-motion-layer");
+  if (glState === undefined) glState = makeGl("chronicle-motion-layer");
+  if (glState && rigs && !platesPrimed) {
+    platesPrimed = true;
+    fitOverlay(glState.canvas, true);
+    for (const src of PLATES) void texture(src, glState);
+  }
   return glState;
 }
 
@@ -438,16 +568,28 @@ function makeGl(className: string): Gl | null {
   canvas.setAttribute("aria-hidden", "true");
   const ctx = canvas.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: true });
   if (!ctx) return null;
+  // A context reset invalidates the programs and textures backing the
+  // hidden images. Show the original artwork now. Recreate only the lost
+  // renderer when the board next requests motion, even on a rematch.
+  canvas.addEventListener("webglcontextlost", () => {
+    if (glState?.canvas !== canvas && idleGlState?.canvas !== canvas) return;
+    const table = host;
+    releaseChronicleMotion(table);
+    if (glState?.canvas === canvas) glState = undefined;
+    if (idleGlState?.canvas === canvas) idleGlState = undefined;
+    if (table?.isConnected) host = table;
+  });
   const compile = (type: number, src: string) => { const s = ctx.createShader(type)!; ctx.shaderSource(s, src); ctx.compileShader(s); return s; };
   const prog = ctx.createProgram()!;
   ctx.attachShader(prog, compile(ctx.VERTEX_SHADER, `
-    attribute vec2 pos; attribute vec2 uv; attribute float va; uniform vec2 res; uniform vec2 shift;
-    varying vec2 vuv; varying float vva;
-    void main() { vuv = uv; vva = va; gl_Position = vec4((pos + shift) / res * 2.0 - 1.0, 0.0, 1.0) * vec4(1.0, -1.0, 1.0, 1.0); }`));
+    attribute vec2 pos; attribute vec2 uv; attribute vec3 va; uniform vec2 res; uniform vec2 shift;
+    varying vec2 vuv; varying float vva; varying float edge; varying float facet;
+    void main() { vuv = uv; vva = va.x; edge = va.y; facet = va.z; gl_Position = vec4((pos + shift) / res * 2.0 - 1.0, 0.0, 1.0) * vec4(1.0, -1.0, 1.0, 1.0); }`));
   ctx.attachShader(prog, compile(ctx.FRAGMENT_SHADER, `
-    precision mediump float; varying vec2 vuv; varying float vva;
+    precision mediump float; varying vec2 vuv; varying float vva; varying float edge; varying float facet;
     uniform sampler2D tex; uniform float flash; uniform float alpha; uniform float tint; uniform float grade;
-    uniform vec3 tintColor; uniform vec4 sil; uniform float key;
+    uniform vec3 tintColor; uniform vec4 sil; uniform float key; uniform vec3 fracture;
+    uniform vec3 spill; uniform vec4 beam;
     void main() {
       vec4 c = texture2D(tex, vuv);
       if (key > 0.0) {
@@ -464,20 +606,67 @@ function makeGl(className: string): Gl | null {
       float l = dot(c.rgb, vec3(0.3, 0.55, 0.15));
       c.rgb = mix(c.rgb, tintColor * (0.35 * c.a + 0.75 * l), tint);
       c.rgb = mix(c.rgb, vec3(c.a), flash * 0.85);
+      if (dot(spill,spill) > .00001 && c.a > .0) {
+        // Occlusion and colour changes along the incident direction pick
+        // out lit edges in the fur and armour. Leave clear pixels clear.
+        vec2 d = beam.xy;
+        vec4 adjacent = texture2D(tex, vuv + d * .023);
+        float rim = clamp((c.a - adjacent.a) * 1.36,0.,1.);
+        float detail = max(0.,l - dot(adjacent.rgb,vec3(.3,.55,.15)));
+        float grazing = smoothstep(-.28,.54, dot(vuv - .5,d) + .16 * beam.z);
+        float ripple = sin(37. * vuv.y + 3. * sin(vuv.x*11. + 7.*beam.z) + 21. * beam.z);
+        float pool = beam.w * smoothstep(.16,.97,ripple);
+        float diffuse = (.12 + .82 * l + detail) * (.51 + .64 * pool);
+        c.rgb += spill * c.a * grazing * (.76 * rim + diffuse);
+        c.rgb = min(c.rgb, vec3(c.a));
+      }
+      if (fracture.x > 0.0) {
+        float age = fracture.y;
+        float flight = age - fracture.z;
+        float rough = sin(39.0*vuv.x + cos(vuv.y*43.0))*.041 + sin(75.0*vuv.y + vuv.x*47.0)*.029;
+        float radius = length((vuv-vec2(.47,.52))*vec2(.88,1.0));
+        float wave = smoothstep(radius+rough,radius+rough+.12,age*.9/fracture.z);
+        float seam = smoothstep(.52,.95,edge) * wave;
+        float flare = 1.0 - smoothstep(.015,.31,abs(flight));
+        vec3 light = mix(tintColor,vec3(1.0),.48 * smoothstep(.85,1.0,edge) * flare);
+        // Light follows the shared edges of the real triangle groups. Keep
+        // the interior paint legible until the pieces have flown apart.
+        float separated = smoothstep(.0,.092,flight);
+        c.rgb *= 1.0 + separated * min(0.,facet);
+        c.rgb += light * c.a * separated * max(0.,facet) * (.58 + .42 * flare);
+        c.rgb = mix(c.rgb,light*c.a,seam*(.41+.59*flare));
+        c.rgb += tintColor*c.a*.32*wave*flare*smoothstep(.16,.85,edge);
+        if (fracture.x < 2.5 && flight > .11) {
+          float grain = fract(sin(dot(floor(vuv*115.),vec2(11.71,17.83)))*173.34);
+          bool burn = fracture.x < 1.5;
+          float depth = (burn ? 1.0-vuv.y : vuv.y) + rough + grain*.112;
+          float front = depth - (flight - .14) * (burn ? 2.13 : 1.84);
+          float rim = 1.0 - smoothstep(.018,.15,abs(front));
+          if (burn) {
+            c.rgb *= .28 + .72*smoothstep(.02,.25,front);
+            light = mix(vec3(1.,.11,.008),vec3(1.,.88,.36),rim*grain);
+          }
+          c.rgb = mix(c.rgb,light*c.a,rim);
+          c *= smoothstep(-.06,.01,front);
+        }
+      }
       gl_FragColor = c * alpha * vva;
     }`));
   ctx.linkProgram(prog);
   if (!ctx.getProgramParameter(prog, ctx.LINK_STATUS)) return null;
+  // The overlay shares its context with one batch of travelling embers,
+  // arcs and spray. Idle thumbnails never allocate the second program.
+  const batch = className === "chronicle-motion-layer" ? prepareChronicleBatch(ctx) : undefined;
   ctx.useProgram(prog);
   ctx.enable(ctx.BLEND);
   const u: Gl["u"] = {};
-  for (const name of ["res", "shift", "flash", "alpha", "tint", "grade", "tintColor", "sil", "key"]) u[name] = ctx.getUniformLocation(prog, name);
+  for (const name of ["res", "shift", "flash", "alpha", "tint", "grade", "tintColor", "sil", "key", "fracture", "spill", "beam"]) u[name] = ctx.getUniformLocation(prog, name);
   const make = () => ctx.createBuffer()!;
   const buf = { pos: make(), uv: make(), va: make(), idx: make(), quadUv: make() };
   ctx.bindBuffer(ctx.ARRAY_BUFFER, buf.quadUv);
   ctx.bufferData(ctx.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1]), ctx.STATIC_DRAW);
   return {
-    ctx, canvas, u, buf, textures: new Map(), ready: new Map(),
+    ctx, canvas, u, buf, batch, program: prog, textures: new Map(), ready: new Map(),
     loc: { pos: ctx.getAttribLocation(prog, "pos"), uv: ctx.getAttribLocation(prog, "uv"), va: ctx.getAttribLocation(prog, "va") },
   };
 }
@@ -490,23 +679,51 @@ function texture(src: string, g: Gl | null = gl()): Promise<WebGLTexture | null>
   pending = new Promise<WebGLTexture | null>(resolve => {
     const img = new Image();
     img.decoding = "async";
-    img.onload = () => {
+    const unavailable = () => {
+      if (textures.get(src) === pending) textures.delete(src);
+      resolve(null);
+    };
+    img.onerror = unavailable;
+    img.onload = async () => {
+      // A loaded image can still be waiting for its first decoded pixels.
+      // Never hide the painted fallback behind an empty GPU texture.
+      try { await img.decode?.(); } catch { return unavailable(); }
+      // Decoding can finish after eviction or even in a different match.
+      if (textures.get(src) !== pending) return resolve(null);
       const { ctx } = g;
-      const tex = ctx.createTexture()!;
+      const tex = ctx.createTexture();
+      if (!tex) return unavailable();
       ctx.bindTexture(ctx.TEXTURE_2D, tex);
       ctx.pixelStorei(ctx.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      ctx.texImage2D(ctx.TEXTURE_2D, 0, ctx.RGBA, ctx.RGBA, ctx.UNSIGNED_BYTE, img);
+      try {
+        ctx.texImage2D(ctx.TEXTURE_2D, 0, ctx.RGBA, ctx.RGBA, ctx.UNSIGNED_BYTE, img);
+        if (ctx.getError() !== ctx.NO_ERROR) {
+          ctx.deleteTexture(tex);
+          return unavailable();
+        }
+      } catch {
+        ctx.deleteTexture(tex);
+        return unavailable();
+      }
       ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER, ctx.LINEAR);
       ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_S, ctx.CLAMP_TO_EDGE);
       ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_T, ctx.CLAMP_TO_EDGE);
+      if (g === glState && src.includes("/figures/")) cacheCoverage(tex, img);
       ready.set(src, tex);
       resolve(tex);
     };
-    img.onerror = () => resolve(null);
     img.src = src;
   });
   textures.set(src, pending);
   return pending;
+}
+
+function releaseTexture(g: Gl | null | undefined, src: string) {
+  if (!g) return;
+  const tex = g.ready.get(src);
+  if (tex) g.ctx.deleteTexture(tex);
+  g.ready.delete(src);
+  g.textures.delete(src);
 }
 
 // ── Clips ────────────────────────────────────────────────────────────────
@@ -571,7 +788,7 @@ function drawClip(g: Gl, actor: ClipActor, t: number): void {
   ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_T, ctx.CLAMP_TO_EDGE);
   // The last moments fade back to the still figure, which is shown again under it.
   const fade = clamp01((actor.end - t) / FADE);
-  if (!actor.shown) { actor.shown = true; if (actor.fig.img) actor.fig.img.style.visibility = "hidden"; }
+  if (!actor.shown) { actor.shown = true; actor.fig.standIn?.remove(); if (actor.fig.img) actor.fig.img.style.visibility = "hidden"; }
   if (fade < 1 && actor.fig.img) actor.fig.img.style.visibility = "";
   const { rect, mirrored } = actor.fig;
   const [bx, by, bw] = actor.clip.box, [cw, ch] = actor.clip.size;
@@ -598,8 +815,10 @@ function drawClip(g: Gl, actor: ClipActor, t: number): void {
 type Actor = {
   fig: ChronicleMotionFigure; mesh: Mesh; start: number; end: number;
   pose: (t: number) => Pose;
-  /** Death by pieces: how the pieces move, from `breakAt` on. */
-  shatter?: { count: number; breakAt: number; move: (t: number, i: number, cx: number, cy: number, r: Float32Array, h: number) => [number, number, number, number] };
+  shatter?: {
+    contact: number; style: ShatterStyle; strength: number; side: number;
+    vertices?: Float32Array; alphaEdge?: Float32Array; fallback?: () => void;
+  };
   shown: boolean;
   /** Follow-through: a spring that chases the body's lunge, so loose parts
    *  trail it and swing past when it stops (screen px, px/s, last time). */
@@ -658,16 +877,16 @@ function acting(fig: ChronicleMotionFigure, on: boolean): void {
  *  they do above the still figures: the overlay is cut out around each one.
  *  Refreshed a few times a second, since the plates ride the board's shakes
  *  and the pop-up comes and goes. */
-let lastClip = "";
-function cutPlateHoles(canvas: HTMLCanvasElement): void {
+export function cutPlateHoles(canvas: HTMLCanvasElement): void {
   // Measured every frame (a handful of reads, no writes before them), so a
   // pop-up is cut out the frame it appears; the clip is only rewritten when
   // it changes.
   const box = canvas.getBoundingClientRect();
+  const scale = box.width / canvas.offsetWidth || 1;
   const holes: { x: number; y: number; w: number; h: number; rad: number }[] = [];
   const text = document.createRange();
   // The effect pop-up is read the same way: a Monster passes under it.
-  for (const plate of document.querySelectorAll<HTMLElement>(".chronicle-playmat .chronicle-zone > small, .chronicle-effect-callout")) {
+  for (const plate of document.querySelectorAll<HTMLElement>(".chronicle-playmat .chronicle-zone > small, .chronicle-effect-callout, .chronicle-effect-target.shatter b")) {
     const r = plate.getBoundingClientRect();
     const style = getComputedStyle(plate);
     if (r.width < 2 || r.height < 2 || style.visibility === "hidden" || parseFloat(style.opacity) < 0.15) continue;
@@ -677,8 +896,8 @@ function cutPlateHoles(canvas: HTMLCanvasElement): void {
     text.selectNodeContents(plate);
     const tr = text.getBoundingClientRect();
     const left = tr.width ? Math.min(r.left, tr.left) : r.left, right = tr.width ? Math.max(r.right, tr.right) : r.right;
-    const w = right - left + 2, h = r.height + 2;
-    const x = left - box.left - 1, y = r.top - box.top - 1;
+    const w = (right - left) / scale + 2, h = r.height / scale + 2;
+    const x = (left - box.left) / scale - 1, y = (r.top - box.top) / scale - 1;
     // The pill's own shape, so the figure is cut only where the plate is.
     holes.push({ x, y, w, h, rad: Math.min(parseFloat(style.borderTopLeftRadius) || 0, h / 2, w / 2) });
   }
@@ -696,14 +915,14 @@ function cutPlateHoles(canvas: HTMLCanvasElement): void {
     }
   }
   const f = (v: number) => v.toFixed(1);
-  let path = `M0 0H${box.width}V${box.height}H0Z`;
+  let path = `M0 0H${box.width / scale}V${box.height / scale}H0Z`;
   for (const { x, y, w, h, rad } of holes) {
     path += `M${f(x + rad)} ${f(y)}h${f(w - 2 * rad)}a${f(rad)} ${f(rad)} 0 0 1 ${f(rad)} ${f(rad)}v${f(h - 2 * rad)}`
       + `a${f(rad)} ${f(rad)} 0 0 1 ${f(-rad)} ${f(rad)}h${f(2 * rad - w)}a${f(rad)} ${f(rad)} 0 0 1 ${f(-rad)} ${f(-rad)}`
       + `v${f(2 * rad - h)}a${f(rad)} ${f(rad)} 0 0 1 ${f(rad)} ${f(-rad)}Z`;
   }
   const clip = holes.length ? `path(evenodd, "${path}")` : "";
-  if (clip !== lastClip) { canvas.style.clipPath = clip; lastClip = clip; }
+  if (clip !== canvas.style.clipPath) canvas.style.clipPath = clip;
 }
 
 function tick(): void {
@@ -712,17 +931,14 @@ function tick(): void {
   if (!g) return;
   const t = now();
   const { ctx, canvas } = g;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  dprNow = dpr;
+  dprNow = fitOverlay(canvas);
   const W = window.innerWidth, H = window.innerHeight;
-  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  }
   ctx.viewport(0, 0, canvas.width, canvas.height);
   ctx.uniform2f(g.u.res, W, H);
   ctx.clearColor(0, 0, 0, 0);
   ctx.clear(ctx.COLOR_BUFFER_BIT);
   cutPlateHoles(canvas);
+  if (g.batch) g.batch.brush.count = 0;
   for (let i = actors.length - 1; i >= 0; i--) {
     const actor = actors[i];
     if (t >= actor.end) {
@@ -731,17 +947,23 @@ function tick(): void {
       if (!actors.some(other => other.fig.key === actor.fig.key)) { idleHold(actor.fig.key, false); acting(actor.fig, false); }
     }
   }
+  for (const actor of actors) if (actor.shatter && g.ready.has(actor.fig.src)) drawBreakWake(g, actor, t);
   for (const actor of actors) if (t >= actor.start) drawActor(g, actor, t);
   for (let i = clipActors.length - 1; i >= 0; i--) {
     const c = clipActors[i];
     if (t >= c.end) {
       clipActors.splice(i, 1);
       c.video.pause();
+      if (c.tex) ctx.deleteTexture(c.tex);
       if (c.fig.img && !actors.some(other => other.fig.img === c.fig.img)) c.fig.img.style.visibility = "";
     } else if (t >= c.start) drawClip(g, c, t);
   }
   for (let i = fxs.length - 1; i >= 0; i--) if (t >= fxs[i].end) fxs.splice(i, 1);
   drawQuads(g, fxs.filter(fx => t >= fx.start).flatMap(fx => fx.draw(t - fx.start)));
+  if (g.batch?.brush.count) {
+    g.batch.render(W, H, true, false);
+    ctx.useProgram(g.program);
+  }
   if (actors.length || fxs.length || clipActors.length) frame = requestAnimationFrame(tick);
   else canvas.style.display = "none";
 }
@@ -794,9 +1016,19 @@ function bend(mesh: Mesh, p: Pose, time: number, amp: number, put: (i: number, x
 
 function drawActor(g: Gl, actor: Actor, t: number): void {
   const tex = g.ready.get(actor.fig.src);
-  if (!tex) return;
+  if (!tex) {
+    // If the texture missed contact, finish on the retained local image.
+    // A late decode must never start a second defeat.
+    const f = actor.shatter;
+    if (f?.fallback && t >= actor.start + f.contact && actor.fig.standIn?.isConnected) {
+      actor.end = 0;
+      f.fallback();
+    }
+    return;
+  }
   if (!actor.shown) {
     actor.shown = true;
+    actor.fig.standIn?.remove();
     if (actor.fig.img) actor.fig.img.style.visibility = "hidden";
     idleHold(actor.fig.key, true);
     acting(actor.fig, true);
@@ -815,21 +1047,54 @@ function drawActor(g: Gl, actor: Actor, t: number): void {
     mv.vy += ((p.push[1] - mv.y) / dt - mv.vy) * k;
   }
   mv.x = p.push[0]; mv.y = p.push[1]; mv.t = local;
-  const shatterT = actor.shatter ? local - actor.shatter.breakAt : -1;
-  if (actor.shatter && shatterT >= 0) {
-    const pieces = piecesFor(mesh, actor.shatter.count);
+  const fracture = actor.shatter;
+  if (fracture && local >= fracture.contact) {
+    const { rect, mirrored } = actor.fig;
+    const { style, strength, side } = fracture;
+    const k = rect.width / mesh.view.size[0];
+    const cx = rect.left + rect.width * .5, cy = rect.top + heightPx * .52;
+    // Low, wide silhouettes still need a readable arc on the table.
+    const span = Math.max(heightPx, rect.width * .87);
+    const flight = local - fracture.contact - style.split;
+    const rise = style.element === "Earth" || style.element === "Water" ? heightPx : span;
+    // Compress into the blow while the cracks travel. The pieces are
+    // back on their shared vertices at separation, with the feet pinned.
+    const shock = Math.sin(Math.PI * clamp01(1 + flight / style.split)) * strength;
+    const pieces = piecesFor(mesh, PIECES, tex);
     const n = pieces.piece.length;
-    positions = new Float32Array(n * 2); alphas = new Float32Array(n);
-    const centers = pieces.seeds.map(([x, y]) => place(actor, x, y));
+    positions = fracture.vertices ??= new Float32Array(n * 2);
+    alphas = fracture.alphaEdge ??= new Float32Array(n * 3);
+    // Thousands of triangle corners share the same few dozen rigid pieces.
+    // Compute their ballistic motion and two rotations once per piece.
+    const transforms = pieces.seeds.map(([x, y], id) => {
+      const [ox, oy] = place(actor, x, y);
+      const q = pieces.rand.subarray(id * 4, id * 4 + 4);
+      const p = shardFlight(style, flight, (ox - cx) / rect.width, (oy - cy) / heightPx, q, strength, side);
+      // The cut face turns through a high side light. A full rotation
+      // alternates a dark reverse face with a brief travelling reflection.
+      const c = Math.cos(p.spin), s = Math.sin(p.spin);
+      const tilt = Math.cos(p.tilt), nz = Math.sin(p.tilt);
+      const half = Math.abs(.79 * tilt + nz * (.48 * c * side - .38 * s));
+      const facet = .58 * half ** 14 - .11 * (1 - tilt) - .16 * nz * nz;
+      return {
+        x: ox + p.x * span, y: oy + p.y * rise, ox, oy, a: p.a, wet: p.wet,
+        tilt, depth: nz * .7 / heightPx, c, s, facet,
+      };
+    });
     for (let v = 0; v < n; v++) {
-      const id = pieces.piece[v], [cx, cy] = centers[id];
-      const [sx, sy] = place(actor, pieces.rest[v * 2], pieces.rest[v * 2 + 1]);
-      const [dx, dy, rot, a] = actor.shatter.move(shatterT, id, cx, cy, pieces.rand.subarray(id * 4, id * 4 + 4), heightPx);
-      const c = Math.cos(rot), s = Math.sin(rot), ox = sx - cx, oy = sy - cy;
-      positions[v * 2] = cx + ox * c - oy * s + dx;
-      positions[v * 2 + 1] = cy + ox * s + oy * c + dy;
-      alphas[v] = a;
+      const p = transforms[pieces.piece[v]];
+      const sx = rect.left + (mirrored ? rect.width - pieces.rest[v * 2] * k : pieces.rest[v * 2] * k);
+      const sy = rect.top + pieces.rest[v * 2 + 1] * k;
+      const dx = sx - p.ox, dy = sy - p.oy;
+      const perspective = 1 / Math.max(.65, 1 + dx * p.depth);
+      const pin = shock * (1 - pieces.uv[v * 2 + 1]);
+      positions[v * 2] = p.x + (dx * p.tilt * p.c - dy * p.s) * perspective + pin * (.042 * rect.width * side + .045 * (sx - cx));
+      positions[v * 2 + 1] = p.y + (dx * p.tilt * p.s + dy * p.c) * perspective + pin * .067 * heightPx;
+      alphas[v * 3] = p.a;
+      alphas[v * 3 + 1] = pieces.edge[v];
+      alphas[v * 3 + 2] = p.facet;
     }
+    if (g.batch) drawShardLight(g.batch.brush, style, flight, cx, cy, rise, transforms, side);
     count = n; indexed = false;
     attr(g, loc.uv, buf.uv, pieces.uv, 2);
   } else {
@@ -867,7 +1132,7 @@ function drawActor(g: Gl, actor: Actor, t: number): void {
     ctx.bufferData(ctx.ELEMENT_ARRAY_BUFFER, mesh.index, ctx.DYNAMIC_DRAW);
   }
   attr(g, loc.pos, buf.pos, positions, 2);
-  if (alphas) attr(g, loc.va, buf.va, alphas, 1);
+  if (alphas) attr(g, loc.va, buf.va, alphas, 3);
   else { ctx.disableVertexAttribArray(loc.va); ctx.vertexAttrib1f(loc.va, 1); }
   ctx.bindTexture(ctx.TEXTURE_2D, tex);
   ctx.uniform1f(u.alpha, p.alpha);
@@ -884,7 +1149,42 @@ function drawActor(g: Gl, actor: Actor, t: number): void {
   ctx.uniform1f(u.flash, p.flash);
   ctx.uniform1f(u.tint, p.tint);
   ctx.uniform3f(u.tintColor, ...p.tintColor);
+  if (fracture && alphas) {
+    const { element, split } = fracture.style;
+    ctx.uniform3f(u.fracture, element === "Fire" ? 1 : element === "Water" ? 2 : 3, local - fracture.contact, split);
+  }
   draw();
+  if (alphas) ctx.uniform3f(u.fracture, 0, 0, 0);
+}
+
+// Painted secondary motion underneath the separated pieces. Keep the water
+// line fixed at the foot of the slot while the jet rises and falls. A gust
+// narrows, pulls upward and leaves the foreground ribbons spinning freely.
+function drawBreakWake(g: Gl, actor: Actor, t: number) {
+  const f = actor.shatter;
+  if (!f) return;
+  const age = t - actor.start - f.contact - f.style.split;
+  if (age < 0 || age > .77) return;
+  const { rect } = actor.fig;
+  const unit = Math.max(rect.height, rect.width * .87);
+  const x = rect.left + rect.width / 2, base = rect.top + rect.height;
+  if (f.style.element === "Water") {
+    const burst = seg(age, 0, .42), splash = seg(age, .11, .77);
+    const rise = Math.sin(Math.PI * Math.pow(splash, .66));
+    const jet = unit * (1.2 * rise + .17);
+    drawQuads(g, [
+      { src: HIT_EXTRA.Water, x, y: base - .54 * rect.height,
+        w: unit * (.53 + 1.18 * easeOut(burst)), rot: -.48 * f.side * burst,
+        alpha: .81 * Math.sin(Math.PI * Math.sqrt(burst)) },
+      { src: SMALL.Water, x, y: base - .32 * jet, w: unit * (.52 + 1.19 * easeOut(splash)), h: jet,
+        alpha: .9 * rise },
+    ]);
+  } else if (f.style.element === "Wind") {
+    const u = seg(age, 0, .71);
+    const v = Math.sin(Math.PI * u);
+    drawQuads(g, [{ src: CORE.Wind, x: x + f.side * u * .22 * unit, y: base - unit * (.37 + .68 * u),
+      w: unit * (.46 + .7 * v), h: unit * (.7 + .8 * v), rot: f.side * (.14 - .28 * u), alpha: .47 * v }]);
+  }
 }
 
 function drawQuads(g: Gl, quads: Quad[]): void {
@@ -924,7 +1224,7 @@ type Idle = {
   key: string; cardId: string; src: string; img: HTMLImageElement; back: boolean;
   canvas: HTMLCanvasElement; c2d: CanvasRenderingContext2D;
   /** Where in its breath this figure starts, so a row never breathes in step. */
-  phase: number;
+  phase: number; tempo: number; positions?: Float32Array;
   started: number; live: boolean; layout: string;
 };
 const idles = new Map<string, Idle>();
@@ -936,6 +1236,20 @@ function idleGl(): Gl | null {
   return idleGlState;
 }
 
+// Opening an inspection panel shifts the board. Retain the actual slot
+// even after React has removed its figure, so a defeat stays on the slot.
+const figureSlots = new WeakMap<HTMLImageElement, { slot: HTMLElement; clearance: number }>();
+function atCurrentSlot(fig: ChronicleMotionFigure): ChronicleMotionFigure {
+  const anchor = fig.img && figureSlots.get(fig.img);
+  if (!anchor?.slot.isConnected) return fig;
+  const bounds = anchor.slot.getBoundingClientRect();
+  if (!bounds.width) return fig;
+  const rect = { ...fig.rect };
+  rect.left = bounds.left + (bounds.width - rect.width) / 2;
+  rect.top = bounds.bottom - rect.height - anchor.clearance * bounds.height;
+  return { ...fig, rect };
+}
+
 /**
  * The figures standing on the board now. New rigged ones start idling once
  * their entrance has played; ones that left (or changed art) stop and give
@@ -945,6 +1259,15 @@ export function syncChronicleIdle(figures: Iterable<ChronicleMotionFigure>): voi
   const want = new Map<string, ChronicleMotionFigure>();
   if (motionAllowed()) {
     for (const fig of figures) {
+      const slot = fig.img?.closest<HTMLElement>(".monster-zone");
+      if (slot?.isConnected && fig.img?.isConnected) {
+        // A swimming figure floats above the stat plate. Preserve that
+        // height when the live image hands off to the defeat animation.
+        const bounds = slot.getBoundingClientRect();
+        if (bounds.height) figureSlots.set(fig.img, {
+          slot, clearance: (bounds.bottom - fig.rect.top - fig.rect.height) / bounds.height,
+        });
+      }
       if (fig.img?.isConnected && fig.img.parentElement && meshFor(fig.cardId, fig.src.endsWith("-back.webp"))) want.set(fig.key, fig);
     }
   }
@@ -967,10 +1290,64 @@ export function syncChronicleIdle(figures: Iterable<ChronicleMotionFigure>): voi
     for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
     idles.set(key, {
       key, cardId: fig.cardId, src: fig.src, img: fig.img, back: fig.src.endsWith("-back.webp"),
-      canvas, c2d, phase: (hash % 1000) / 1000 * 2.6, started: -1, live: false, layout: "",
+      canvas, c2d, phase: (hash % 1000) / 1000 * 2.83, tempo: .89 + (hash % 113) / 458, started: -1, live: false, layout: "",
     });
   }
+  trimFigureCache();
   if (idles.size && !idleFrame) idleFrame = requestAnimationFrame(idleTick);
+}
+
+// Keep one full table of recent departures. Their React slots may disappear
+// before the resolution queue reaches the blow. Never evict a live actor.
+function trimFigureCache() {
+  const spare = 10;
+  if (warmed.size <= spare) return;
+  const active = new Set([...idles.values()].map(fig => fig.src));
+  for (const a of actors) active.add(a.fig.src);
+  for (const c of clipActors) active.add(c.fig.src);
+  const past = [...warmed.keys()].filter(src => !active.has(src));
+  for (let i = 0; i < past.length - spare; i++) {
+    const src = past[i];
+    meshes.delete(warmed.get(src)!.mesh);
+    warmed.delete(src);
+    releaseTexture(glState, src);
+    releaseTexture(idleGlState, src);
+  }
+}
+
+/** End the table's ownership of the shared renderers, including any
+ * unfinished load, lingering blow or hidden canvas. Retain the rig catalog
+ * and shader programs so a rematch can start without compiling again. */
+export function releaseChronicleMotion(table: HTMLElement | null) {
+  if (host !== table) return;
+  host = null;
+  motionSession++;
+  platesPrimed = false;
+  if (idleFrame) cancelAnimationFrame(idleFrame);
+  if (frame) cancelAnimationFrame(frame);
+  frame = idleFrame = idleLast = 0;
+  for (const idle of idles.values()) dropIdle(idle);
+  for (const { fig } of [...actors, ...clipActors]) {
+    if (fig.img) fig.img.style.visibility = "";
+    fig.standIn?.remove();
+    acting(fig, false);
+  }
+  for (const clip of clipActors) if (clip.tex) glState?.ctx.deleteTexture(clip.tex);
+  actors.length = clipActors.length = fxs.length = 0;
+  for (const v of videos.values()) {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  }
+  videos.clear();
+  warmed.clear();
+  meshes.clear();
+  for (const g of [glState, idleGlState]) {
+    if (!g) continue;
+    for (const src of g.textures.keys()) releaseTexture(g, src);
+    g.canvas.remove();
+    g.canvas.width = g.canvas.height = 1;
+  }
 }
 
 function dropIdle(idle: Idle): void {
@@ -1001,6 +1378,10 @@ function idleTick(ts: number): void {
   }
 }
 
+function breathClock(idle: Idle | undefined, absolute: number, local: number) {
+  return idle && idle.started >= 0 ? (absolute - idle.started) * idle.tempo + idle.phase : local;
+}
+
 function drawIdle(g: Gl, idle: Idle, t: number): void {
   const tex = g.ready.get(idle.src), mesh = meshFor(idle.cardId, idle.back);
   const { img, canvas } = idle;
@@ -1024,7 +1405,7 @@ function drawIdle(g: Gl, idle: Idle, t: number): void {
     canvas.width = cw; canvas.height = ch;
   }
   if (idle.started < 0) idle.started = t;
-  const local = t - idle.started, clock = local + idle.phase;
+  const local = t - idle.started, clock = breathClock(idle, t, local);
   // Fades in from the still art over the first moment, so the swap never jumps.
   const ramp = easeOut(clamp01(local / 0.8));
   const p = blankPose();
@@ -1033,7 +1414,7 @@ function drawIdle(g: Gl, idle: Idle, t: number): void {
   p.root.ty *= ramp; p.swell *= ramp;
   const amp = mesh.view.size[1] * 0.0035 * ramp;
   const k = (w / mesh.view.size[0]) * dpr, off = pad * dpr;
-  const positions = new Float32Array(mesh.rest.length);
+  const positions = idle.positions ??= new Float32Array(mesh.rest.length);
   bend(mesh, p, clock, amp, (i, x, y) => { positions[i * 2] = off + x * k; positions[i * 2 + 1] = off + y * k; });
   const { ctx, u, loc, buf } = g, gc = g.canvas;
   if (gc.width < cw || gc.height < ch) { gc.width = Math.max(gc.width, cw); gc.height = Math.max(gc.height, ch); }
@@ -1051,6 +1432,12 @@ function drawIdle(g: Gl, idle: Idle, t: number): void {
   ctx.disableVertexAttribArray(loc.va); ctx.vertexAttrib1f(loc.va, 1);
   ctx.bindTexture(ctx.TEXTURE_2D, tex);
   ctx.blendFunc(ctx.ONE, ctx.ONE_MINUS_SRC_ALPHA);
+  const light = lightAt(img, t * 1000);
+  if (light) {
+    ctx.uniform3f(u.spill, light.red, light.green, light.blue);
+    const flip = img.classList.contains("chronicle-figure--flip");
+    ctx.uniform4f(u.beam, flip ? -light.x : light.x, light.y, light.phase, light.water ? 1 : 0);
+  } else ctx.uniform3f(u.spill, 0, 0, 0);
   // The raw art: the canvas wears the figure's own CSS filter, as the image did.
   ctx.uniform1f(u.alpha, 1); ctx.uniform4f(u.sil, 0, 0, 0, 0); ctx.uniform2f(u.shift, 0, 0);
   ctx.uniform1f(u.grade, 0); ctx.uniform1f(u.flash, 0); ctx.uniform1f(u.tint, 0); ctx.uniform1f(u.key, 0);
@@ -1078,27 +1465,30 @@ function bloom(at: number, x: number, y: number, src: string, from: number, to: 
 }
 
 // ── Spells ───────────────────────────────────────────────────────────────
-function grandeur(attack: number | undefined): number {
-  return clamp01(((attack ?? 1800) - 300) / 3500);
-}
-
 /**
  * The attacker casts its spell at the target. Returns when the blow lands
  * (ms), or 0 when this Monster has no rig or motion is off. A target that
  * survives and has a rig flinches; one that dies is left to the caller.
  */
-export function playChronicleMotionAttack(attacker: ChronicleMotionFigure, target: { rect: Box; figure?: ChronicleMotionFigure; survives: boolean }): number {
+export function playChronicleMotionAttack(attacker: ChronicleMotionFigure, target: { rect: Box; figure?: ChronicleMotionFigure; survives: boolean }, signal?: AbortSignal): number {
   const rig = rigs?.[attacker.cardId];
-  if (!rig || !chronicleMotionRigged(attacker.cardId)) return 0;
+  if (!rig || signal?.aborted || !chronicleMotionRigged(attacker.cardId)) return 0;
+  const firstFx = fxs.length;
+  attacker = atCurrentSlot(attacker);
+  if (target.figure) {
+    const figure = atCurrentSlot(target.figure);
+    target = { ...target, rect: figure.rect, figure };
+  }
   // A new action takes the figure over from anything still settling.
   for (let i = actors.length - 1; i >= 0; i--) if (actors[i].fig.key === attacker.key) actors.splice(i, 1);
-  const g = grandeur(attacker.attack), G = 0.55 + 0.85 * g, a = 0.6 + 0.6 * g;
+  const { power: g, windup, flight: travel } = chronicleCastTiming(attacker.attack);
+  const G = 0.55 + 0.85 * g, a = 0.6 + 0.6 * g;
   const back = attacker.src.endsWith("-back.webp");
   const t0 = now();
   endClips(attacker.key, t0);
   // A Monster with a generated clip plays it (front view only); the spell leaves on its beat.
   const clip = !back && rig.clip && videos.get(rig.clip.src)?.readyState ? rig.clip : undefined;
-  const W = clip ? clip.release : 0.22 + 0.42 * g, F = rig.spell === "beam" ? 0.06 : 0.16 + 0.12 * g;
+  const W = clip ? clip.release : windup, F = rig.spell === "beam" ? 0.06 : travel;
   const T = W + F, stop = 0.03 + 0.07 * g, end = T + stop + 0.45 + 0.5 * g;
   const unit = Math.max(attacker.rect.height, target.rect.height) * 0.5 * G;
   const [sx, sy] = pointOf(attacker, "cast", back);
@@ -1124,7 +1514,7 @@ export function playChronicleMotionAttack(attacker: ChronicleMotionFigure, targe
   if (clip) addClip(attacker, clip, t0);
   else addActor(attacker, t0, t0 + end, t => {
     const p = blankPose();
-    breathe(p, t);
+    breathe(p, breathClock(idles.get(attacker.key), t0 + t, t));
     const u = t < T ? t : t < T + stop ? T : t - stop;   // the frame holds on contact
     castPose(p, rig.spell, u, W, end - stop, a, aim);
     // The blow landing kicks back through the caster: a short jolt away from
@@ -1219,15 +1609,16 @@ export function playChronicleMotionAttack(attacker: ChronicleMotionFigure, targe
   }
   // Impact: the element's plates burst on the target.
   const scale = rig.spell === "pebble" ? 0.6 : 1;
-  bloom(t0 + T, tx, ty - unit * 0.1, small, unit * 1.6 * scale, unit * 3.2 * scale, 0.7);
-  bloom(t0 + T, tx, ty - unit * 0.2, HIT_EXTRA[el] ?? PLAIN, unit * 1.2 * scale, unit * 3.2 * scale, 0.55, 0.5);
+  // Clear the strike as the target's own glowing seams open.
+  bloom(t0 + T, tx, ty - unit * 0.1, small, unit * 1.6 * scale, unit * 3.2 * scale, target.survives ? .7 : .205);
+  bloom(t0 + T, tx, ty - unit * 0.2, HIT_EXTRA[el] ?? PLAIN, unit * 1.2 * scale, unit * 3.2 * scale, target.survives ? .55 : .155, .5);
   if (target.survives && target.figure && rigs?.[target.figure.cardId]) {
     const push: Pt = [tx - cx, ty - cy], len = Math.hypot(...push) || 1;
     const fig = target.figure;
     for (let i = actors.length - 1; i >= 0; i--) if (actors[i].fig.key === fig.key) actors.splice(i, 1);
     addActor(fig, t0, t0 + T + stop + 0.7, t => {
       const p = blankPose();
-      breathe(p, t);
+      breathe(p, breathClock(idles.get(fig.key), t0 + t, t));
       const v = t - T;
       if (v > 0) {
         const k = Math.exp(-Math.max(0, v - stop) * 7) * Math.min(1, v / 0.04);
@@ -1240,6 +1631,16 @@ export function playChronicleMotionAttack(attacker: ChronicleMotionFigure, targe
       return p;
     });
   }
+  if (signal) {
+    const owned = [
+      ...actors.filter(actor => actor.start === t0 && (actor.fig === attacker || actor.fig === target.figure)),
+      ...clipActors.filter(clip => clip.fig === attacker && clip.start === t0),
+      ...fxs.slice(firstFx),
+    ];
+    signal.addEventListener("abort", () => {
+      for (const layer of owned) layer.end = 0;
+    }, { once: true });
+  }
   return Math.round(T * 1000);
 }
 
@@ -1247,91 +1648,31 @@ export function playChronicleMotionAttack(attacker: ChronicleMotionFigure, targe
  * The Monster's own death, `delayMs` from now (when the blow lands). `from`
  * is where the blow came from, on screen. Returns false when it has no rig.
  */
-export function playChronicleMotionDeath(fig: ChronicleMotionFigure, delayMs = 0, from?: Pt): boolean {
-  const rig = rigs?.[fig.cardId];
-  if (!rig || !chronicleMotionRigged(fig.cardId)) return false;
-  const g = grandeur(fig.attack), G = 0.6 + 0.6 * g;
+export function playChronicleMotionDeath(fig: ChronicleMotionFigure, delayMs = 0, from?: Pt, signal?: AbortSignal, fallback?: () => void): boolean {
+  if (signal?.aborted || !chronicleMotionRigged(fig.cardId)) return false;
+  fig = atCurrentSlot(fig);
+  if (!fig.rect.width || !fig.rect.height) return false;
   const t0 = now() + delayMs / 1000;
-  const r = fig.rect, cxs = r.left + r.width / 2, cys = r.top + r.height * 0.55, H = r.height;
-  const [bx, by] = from ?? [cxs - H, cys + H];
-  // Until the blow lands the figure keeps standing: its own attack draws it if
-  // one is playing, otherwise the death does, breathing, from now.
+  // An attacker lost in the exchange must finish casting before it breaks.
   let owned = false;
   for (const other of actors) if (other.fig.key === fig.key) { other.end = Math.min(other.end, t0); owned = true; }
   for (const other of clipActors) if (other.fig.key === fig.key) { other.end = Math.min(other.end, t0 + FADE); owned = true; }
   const wait = owned ? 0 : delayMs / 1000;
-  const flashed = (p: Pose, t: number) => { p.flash = Math.max(0, 1 - t / 0.14); return p; };
-  let pieces = 0, breakAt = 0.3, life: number;
-  let move: NonNullable<Actor["shatter"]>["move"] = () => [0, 0, 0, 1];
-  let pose: Actor["pose"] = t => flashed(blankPose(), t);
-  switch (rig.death) {
-    case "shatter":
-      pieces = PIECES.shatter; breakAt = 0.36; life = 1.5;
-      pose = t => { const p = flashed(blankPose(), t); p.tint = easeOut(seg(t, 0.08, 0.34)); p.tintColor = [0.55, 0.8, 1]; return p; };
-      move = (t, _i, x, y, q, h) => {
-        const dx = x - bx, dy = y - by, l = Math.hypot(dx, dy) || 1, sp = (0.9 + 1.1 * q[0]) * h * G;
-        return [(dx / l) * sp * t, (dy / l) * sp * t - (0.6 + 0.6 * q[1]) * h * t + 2.6 * h * t * t, (q[2] - 0.5) * 9 * t, 1 - clamp01((t - 0.35 * q[3]) / 0.7)];
-      };
-      bloom(t0 + breakAt, cxs, cys, PLATE("coast-rime-lock-break-v1"), H * 0.6, H * 1.9 * G, 0.8, -0.5);
-      bloom(t0 + breakAt, cxs, cys, PLATE("water"), H * 0.5, H * 1.2 * G, 0.6);
-      break;
-    case "ash":
-      pieces = PIECES.ash; breakAt = 0.18; life = 1.9;
-      pose = t => { const p = flashed(blankPose(), t); p.tint = easeOut(seg(t, 0.05, 0.3)) * 0.6; p.tintColor = [0.25, 0.14, 0.08]; return p; };
-      move = (t, _i, x, y, q, h) => {
-        // It burns from the feet up.
-        const v = Math.max(0, t - (1 - clamp01((y - r.top) / h)) * 0.35 - q[0] * 0.1);
-        return [Math.sin(v * 6 + q[1] * 6) * 0.08 * h * v + (x - cxs) * 0.2 * v, -(0.25 + 0.4 * q[2]) * h * v * G, (q[3] - 0.5) * 3 * v, v ? 1 - clamp01((v - 0.15) / 0.6) : 1];
-      };
-      bloom(t0 + 0.05, cxs, r.top + H * 0.92, PLATE("burn-status-smart"), H * 0.6, H * 1.4 * G, 1.2);
-      bloom(t0 + 0.2, cxs, cys, PLATE("fire"), H * 0.6, H * 1.5 * G, 0.9);
-      break;
-    case "implode":
-      pieces = PIECES.implode; breakAt = 0.12; life = 1.3;
-      pose = t => { const p = flashed(blankPose(), t); p.tint = 0.5; p.tintColor = [0.8, 0.75, 1]; return p; };
-      move = (t, _i, x, y, q) => {
-        const pull = easeIn(clamp01(t / 0.3)) * 0.85, out = Math.max(0, t - 0.3) * (2.4 + 2 * q[0]);
-        return [(cxs - x) * pull + (x - cxs) * out, (cys - y) * pull + (y - cys) * out, (q[1] - 0.5) * 12 * t, 1 - clamp01((t - 0.32) / 0.35)];
-      };
-      bloom(t0 + 0.42, cxs, cys, PLATE("lightning60"), H * 0.4, H * 2.2 * G, 0.6, 0.8);
-      bloom(t0 + 0.4, cxs, cys, PLATE("spark-status-smart"), H * 0.3, H * 1.3 * G, 0.5);
-      break;
-    case "crumble":
-      pieces = PIECES.crumble; breakAt = 0.28; life = 1.6;
-      pose = t => { const p = flashed(blankPose(), t); p.tint = easeOut(seg(t, 0.06, 0.28)) * 0.85; p.tintColor = [0.6, 0.56, 0.5]; return p; };
-      move = (t, _i, _x, y, q, h) => {
-        const v = Math.max(0, t - (1 - clamp01((y - r.top) / h)) * 0.22);
-        return [(q[0] - 0.5) * 0.2 * h * v, 2.4 * h * v * v, (q[1] - 0.5) * 2 * v, 1 - clamp01((v - 0.45) / 0.45)];
-      };
-      bloom(t0 + 0.4, cxs, r.top + H * 0.95, PLATE("earth60"), H * 0.5, H * 1.6 * G, 0.9);
-      bloom(t0 + 0.3, cxs, r.top + H * 0.9, PLATE("earth"), H * 0.4, H * 1.2 * G, 0.8);
-      break;
-    case "scatter": {
-      pieces = PIECES.scatter; breakAt = 0.15; life = 1.5;
-      const side = cxs >= bx ? 1 : -1;
-      move = (t, _i, x, _y, q, h) => {
-        const lead = side > 0 ? clamp01((r.left + r.width - x) / r.width) : clamp01((x - r.left) / r.width);
-        const v = Math.max(0, t - lead * 0.25);
-        return [side * (0.8 + 1.2 * q[0]) * h * v * G, -(0.2 + 0.5 * q[1]) * h * v + Math.sin(v * 10 + q[2] * 6) * 0.05 * h, (q[3] - 0.5) * 14 * v, 1 - clamp01((v - 0.3) / 0.6)];
-      };
-      bloom(t0 + 0.12, cxs, cys, PLATE("wind60"), H * 0.5, H * 1.8 * G, 0.8, side * 2);
-      break;
-    }
-    default: // poof
-      life = 0.9;
-      pose = t => {
-        const p = flashed(blankPose(), t), k = easeIn(seg(t, 0.1, 0.45));
-        p.root.sy = 1 - 0.85 * k; p.root.sx = 1 + 0.25 * k; p.alpha = 1 - seg(t, 0.3, 0.55);
-        return p;
-      };
-      bloom(t0 + 0.2, cxs, r.top + H * 0.85, PLATE("earth"), H * 0.5, H * 1.4 * G, 0.6);
-  }
-  const dying = pose;
-  addActor(fig, t0 - wait, t0 + life, t => {
-    if (t >= wait) return dying(t - wait);
+  const style = shatterStyle(fig.element);
+  const { rect } = fig, cx = rect.left + rect.width * .5, cy = rect.top + rect.height * .52;
+  const side = from && Math.abs(cx - from[0]) > 1 ? Math.sign(cx - from[0]) : Math.sin(cx * .076 + cy) < 0 ? -1 : 1;
+  const strength = .88 + .26 * chronicleCastTiming(fig.attack).power;
+  const actor = addActor(fig, t0 - wait, t0 + style.split + SHARD_FLIGHT_SECONDS, t => {
     const p = blankPose();
-    breathe(p, t);
+    const age = t - wait;
+    if (age < 0) breathe(p, breathClock(idles.get(fig.key), t0 + age, t));
+    else {
+      p.flash = .51 * Math.max(0, 1 - age / .112);
+      p.tint = .58 * easeOut(seg(age, .045, style.split + .08));
+      p.tintColor = [...style.tint];
+    }
     return p;
-  }, pieces ? { count: pieces, breakAt: breakAt + wait, move } : undefined);
-  return true;
+  }, { contact: wait, style, strength, side, fallback });
+  if (actor && signal) signal.addEventListener("abort", () => { actor.end = 0; }, { once: true });
+  return Boolean(actor);
 }

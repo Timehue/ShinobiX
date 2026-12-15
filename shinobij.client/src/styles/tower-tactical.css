@@ -861,10 +861,10 @@
 }
 
 /* Actor anchors include transparent sprite margins, so rectangular outlines
-   obscure the circular ground markers. Glow the visible art silhouette instead. */
+   obscure the circular ground markers. Keep the focus cue on the silhouette. */
 .tower-board-actor:focus-visible .battlefield-actor,
 .battlefield-actor.tower-actor-highlight--active {
-    filter: drop-shadow(0 0 5px rgba(230, 196, 119, 0.95));
+    filter: brightness(1.12) drop-shadow(0 1px 1px #060a14) drop-shadow(0 0 1px #fff);
 }
 
 .tower-boss-barrier {

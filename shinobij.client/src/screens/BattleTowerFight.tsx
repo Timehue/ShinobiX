@@ -929,7 +929,7 @@ export function BattleTowerFight({
         const impact = () => {
             if (!liteFx) for (const reaction of reactions) {
                 const anchor = findBattlefieldActor(gridLayerRef.current, reaction.id);
-                anchor?.animate?.([{ filter: "brightness(1.8) drop-shadow(0 0 9px #e3c77e)" }, { filter: "brightness(1)" }], { duration: 240, easing: "ease-out" });
+                anchor?.animate?.([{ filter: "brightness(1.8)" }, { filter: "brightness(1)" }], { duration: 240, easing: "ease-out" });
             }
             for (const reaction of reactions) {
                 playBattlefieldReaction(

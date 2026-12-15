@@ -48,6 +48,7 @@ import { withKvLock, LockContendedError } from '../_lock.js';
 import { mirrorSlotContent } from '../_content-store.js';
 import { currencyLedgerKey, decreaseOnlyCurrencyDrops, recordCurrencyLedgerEvent } from '../_currency-ledger.js';
 import { commitPlayerSaveRecord } from './_commit-player-save.js';
+import { recordEconomySaveDeltas } from '../_economy.js';
 import { exceedsRowGrowthCap, ROW_GROWTH_CAPS, ROW_TOO_LARGE_ERROR } from '../_row-growth-cap.js';
 import { isPasswordlessRecord } from '../player-auth.js';
 import { captureServerProductEvent } from '../_product-analytics.js';
@@ -1481,6 +1482,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         // Measurement only (the sanitizer already allowed it): no live
                         // flow spends them through an autosave, so a steady count is
                         // a stale tab writing back an old wallet.
+                        // Economy telemetry: whatever this autosave moved in the
+                        // wallet (a first save counts its starting purse). Logging
+                        // only, after the commit; never fails the save.
+                        if (identityName && afterCharacter) {
+                            void recordEconomySaveDeltas({
+                                txnBase: `save:${name}:v${Number((payload as Record<string, unknown>)._saveVersion ?? 0)}`,
+                                player: identityName,
+                                source: existing ? 'save.autosave' : 'save.first',
+                                before: existing ? beforeCharacter : {},
+                                after: afterCharacter,
+                            }, { list: false });
+                        }
                         if (identityName) {
                             const drops = decreaseOnlyCurrencyDrops(beforeCharacter, afterCharacter);
                             if (drops.length > 0) {
@@ -1686,6 +1699,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         });
                     }
                     await kv.hset(REGISTRY_KEY, { [name]: registryEntry });
+                    // Economy telemetry: an admin edit that moved the wallet.
+                    // Logging only, after the commit.
+                    if (!isClanSave && !isAdminContentSlot(name)) {
+                        const editedCharacter = (payload as Record<string, unknown>).character;
+                        if (editedCharacter && typeof editedCharacter === 'object') {
+                            void recordEconomySaveDeltas({
+                                txnBase: `admin.save-edit:${name}:${Date.now()}`,
+                                player: name,
+                                source: 'admin.save-edit',
+                                before: ((existing as Record<string, unknown> | null)?.character ?? {}) as Record<string, unknown>,
+                                after: editedCharacter as Record<string, unknown>,
+                            });
+                        }
+                    }
                     // Keep the canonical content store in step with a legacy
                     // publish, so a slot write can never leave the store stale
                     // (dual-read would then serve older content). Best-effort:
