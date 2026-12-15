@@ -1893,14 +1893,18 @@ const PET_MOVE_TAKES_JS_CSS_FAIL_BYTES = 12 * 1024;
 // approved trimming first and covering the remaining gap. This adds 180 KiB
 // to the product total only, with about 3 KiB for build variation.
 const UNDERGROUND_COAST_JS_CSS_FAIL_BYTES = 180 * 1024;
-// Village Home measured 10,720,196 B against 10,656,843 B in the production
-// image. Add 64 KiB to the product total only, leaving 2,183 B at that size.
-const VILLAGE_HOME_JS_CSS_FAIL_BYTES = 64 * 1024;
+// 2026-12-15. Dependabot's minor client updates (PR #249) first measured
+// 10,722,484 B against 10,656,843 B, 65,641 B over, and the owner chose to raise
+// the limit. React, three and the react-three libraries were then held back
+// (a Pet Gauntlet nameplate went missing with them), which removes most of that
+// growth; main already sat within a few KB of the limit. This keeps 70 KiB of
+// room on the product total only. Revert to drop it.
+const DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES = 70 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
     + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES
-    + VILLAGE_HOME_JS_CSS_FAIL_BYTES);
+    + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }
