@@ -3,7 +3,7 @@
 ## Current runtime — October 11, 2026
 
 Pet Arena and the ranked Pet Colosseum now use the two-human, twelve-species
-command lifecycle in [Pet Arena](pet-tactics-prototype.md). Beastfront remains
+command lifecycle in [Pet Arena](design/pet-tactics-prototype.md). Beastfront remains
 AI-driven. All battle menus share the accepted slate/gold presentation; native
 NPC/story/wild commands use the same cinematic renderer and a responsive squad,
 move and target console. Direct challenges enter the current command room. The continuous-time owned-pet
@@ -18,7 +18,7 @@ historical descriptors and input-only territorial/retained ranked proofs keep
 their sealed legacy rules. The numeric source remains the server engine;
 [the October 11 audit](audits/pet-battle-unification/README.md) records evidence
 and limitations. Broader full-roster competitive expansion remains in the
-[balance plan](pet-battle-balance-plan-2026-10-10.md).
+[balance plan](plans/pet-battle-balance-plan-2026-10-10.md).
 
 ## Historical launch design
 
@@ -944,7 +944,7 @@ replace. `pet-music.ts` now carries a third theme, and both entry points
 **Track:** `shinobij.client/public/music/showdown-lantern-duel.mp3` — "Lantern
 Duel", 1:48, 2,552,915 bytes. Generated on Suno (the owner's account, Simple
 mode) from this exact prompt, recorded here so it can be regenerated or
-extended without guesswork — the same convention `docs/pet-home-art-manifest.md`
+extended without guesswork — the same convention `docs/art-and-ui/pet-home-art-manifest.md`
 uses for generated art:
 
 > Instrumental battle theme for a shinobi creature-duel arena. Driving taiko and

@@ -83,7 +83,7 @@ measurement. Re-run `npm run soak -- --url=https://your-staging-host
 --players=200` against a real staging Postgres before treating 100-200 as
 certified; no staging host currently exists in this repo's configuration.
 
-The formal `release-audit/RELEASE_AUDIT.md` verdict (25 invited concurrent
+The formal release audit verdict (25 invited concurrent
 players, one replica) predates this measurement and was set because this
 exact test hadn't been run yet, not because a problem was found. This section
 does not itself re-certify a higher number — that requires the staging run

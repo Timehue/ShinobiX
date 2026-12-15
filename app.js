@@ -18,7 +18,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 // SUPABASE_HARDCODED_IP when the local network cannot resolve the Supabase hostname;
 // source code deliberately contains no project hostname or fallback IP because
 // those are host-specific and can rotate.
-const { buildHardcodedDnsMap, makeCustomLookup } = require('./supabase-dns.cjs');
+const { buildHardcodedDnsMap, makeCustomLookup } = require('./scripts/supabase-dns.cjs');
 const HARDCODED_DNS = buildHardcodedDnsMap(process.env);
 const HARDCODED_DNS_ENABLED = Object.keys(HARDCODED_DNS).length > 0;
 

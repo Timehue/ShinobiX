@@ -12,10 +12,10 @@
 > mock's prices/quantities as *placeholders*; rebalance them. Mark owned sectors
 > visibly on the world map. No regressions to the (substantial) systems that
 > already exist.
-> **Companion docs:** [`economy-progression-redesign.md`](./economy-progression-redesign.md),
+> **Companion docs:** [`economy-progression-redesign.md`](design/economy-progression-redesign.md),
 > [`economy-telemetry-plan.md`](./economy-telemetry-plan.md),
 > [`auth-and-anti-cheat-patterns.md`](./auth-and-anti-cheat-patterns.md),
-> [`professions.md`](./professions.md), [`ui-design-system.md`](./ui-design-system.md).
+> [`professions.md`](./professions.md), [`ui-design-system.md`](art-and-ui/ui-design-system.md).
 
 ---
 
@@ -449,7 +449,7 @@ balance‑sensitive progression system, (b) be conceptually wrong (the mock's
 maintenance is a *village* cost paid from a *village* economy), and (c) risk save
 churn on every player. Hard‑rule territory.
 
-**Current structures (owner-approved 2026-10-12):** The cross-war rules in [Village campaign economy](village-war-objectives-plan.md#shared-war-economy-and-settlement) supersede the initial building proposals.
+**Current structures (owner-approved 2026-10-12):** The cross-war rules in [Village campaign economy](plans/village-war-objectives-plan.md#shared-war-economy-and-settlement) supersede the initial building proposals.
 
 | Structure | Current effect | Ties into |
 |---|---|---|
