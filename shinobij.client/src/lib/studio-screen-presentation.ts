@@ -105,6 +105,7 @@ export const STUDIO_SCREEN_PRESENTATION: Record<Screen, StudioScreenPresentation
   // The paid Coliseum bout shares the Showdown presentation — same arena.
   petColiseum: atFacility(companion, "pet-yard"),
   petLadder: atFacility(companion, "pet-yard"),
+  villageHome: atFacility(civic, "village-home"),
   home: atFacility(companion, "home"),
   pets: atFacility(companion, "pet-yard"),
   shinobiTiles: atFacility(combat, "card-hall"),

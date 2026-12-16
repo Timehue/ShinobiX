@@ -1,12 +1,17 @@
 /* HUD only. The stage, terrain, roads, markers and actor layers are separate. */
 :root {
+  --sj-ink-frame: #856d44;
+  --sj-ink-rule: rgb(184 151 90 / 38%);
+  --sj-ink-paper: #171514;
+  --sj-ink-inset: #211e1b;
+
   .app-shell .sector-hud, .app-shell .sector-hud-panel, .app-shell .sector-routes,
   .sage-whisper, .screen-hint-banner:not(.screen-hint-collapsed), .screen-hint-battle-trigger,
   .fp-hud, .fp-side-objective, .fp-world-actions button, .fp-district-toast {
-    --hud-border: rgb(184 151 90 / 38%);
-    background-color: #171514;
+    --hud-border: var(--sj-ink-rule);
+    background-color: var(--sj-ink-paper);
     background-image: none;
-    border-color: #856d44;
+    border-color: var(--sj-ink-frame);
     border-radius: 0;
     color: #f4efe4;
     text-shadow: none;
@@ -19,7 +24,7 @@
   }
   .app-shell :is(.world-atlas-frame, .wm-topbar, .wm-village-bar, .sector-chat,
     .sector-chat-frame, .sector-nearby, .sector-hud-panel-heading) {
-    border-color: rgb(184 151 90 / 38%) !important;
+    border-color: var(--sj-ink-rule) !important;
     border-radius: 0 !important;
     box-shadow: none;
   }
@@ -30,7 +35,7 @@
     .sector-roster-note, .sector-gather-line) { color: #cfc9c0 !important; }
   .app-shell :is(.sector-chat-log, .sector-hud button, .sector-hud-panel button,
     .sector-biome-token, .wm-village-chip) {
-    background: #211e1b !important;
+    background: var(--sj-ink-inset) !important;
     border-color: rgb(184 151 90 / 44%) !important;
     border-radius: 0 !important;
     color: #f4efe4 !important;

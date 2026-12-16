@@ -1,15 +1,33 @@
-import type { Screen } from "../types/core";
+import { useSyncExternalStore } from "react";
+import type { Biome, Screen, WeatherType } from "../types/core";
 import { villagePageImage } from "../lib/village-page-image";
-import type { Biome, WeatherType } from "../types/core";
 import type { Character } from "../types/character";
 import { SceneAmbience } from "../components/SceneAmbience";
 import { SceneCritters } from "../components/SceneCritters";
 import { DayNightSky } from "../components/DayNightSky";
 import { JourneyGuide } from "../components/JourneyGuide";
 import { preloadScreen } from "../lib/screen-preload";
-import { VILLAGE_FACILITIES } from "../lib/facility-presentation";
+import { VILLAGE_FACILITIES, type FacilityEntry, type FacilityId } from "../lib/facility-presentation";
 import { VillageFacilityTile } from "../components/VillageFacilityTile";
-import { CircuitNotice } from '../features/dojo-circuit/CircuitEntry';
+import { VillageSafetySeal } from "../components/VillageSafetySeal";
+import { CircuitNotice } from "../features/dojo-circuit/CircuitEntry";
+import "../styles/village-map.css";
+
+// Keep keyboard traversal in the same order as the visible rows. The last
+// four compact destinations are the market stalls at the village entrance.
+const phoneOrder: FacilityId[] = [
+    "story-hall", "town-hall", "clan-hall",
+    "battle-arena", "stat-training", "jutsu-training",
+    "home", "village-home", "hospital",
+    "mission-hall", "world-map", "card-hall",
+    "shop", "bank", "cafeteria", "tavern",
+];
+const phoneFacilities = [...VILLAGE_FACILITIES].sort((a, b) => phoneOrder.indexOf(a.id) - phoneOrder.indexOf(b.id));
+const phoneMap = typeof window !== "undefined" ? window.matchMedia?.("(max-width: 599px)") : null;
+function subscribeToMap(change: () => void) {
+    phoneMap?.addEventListener("change", change);
+    return () => phoneMap?.removeEventListener("change", change);
+}
 
 // Ambience tuned to each village's painted scene: snow over Frostfang, drifting
 // petals over Moonshadow, leaves over the forest villages, rain over Stormveil's
@@ -22,15 +40,18 @@ const VILLAGE_AMBIENCE: Record<string, { biome: Biome; weather?: WeatherType }> 
 };
 
 export function Village({ character, setScreen }: { character: Character; setScreen: (screen: Screen) => void }) {
+    const compact = useSyncExternalStore(subscribeToMap, () => !!phoneMap?.matches, () => false);
     const characterVillage = character.village;
+    const tile = (location: FacilityEntry) => (
+        <VillageFacilityTile key={location.screen} id={location.id} village={characterVillage}
+            preload={() => preloadScreen(location.screen, character.storyVillage || character.village)}
+            enter={() => setScreen(location.screen)} />
+    );
     const ambience = VILLAGE_AMBIENCE[characterVillage] ?? VILLAGE_AMBIENCE["Frostfang Village"];
 
     return (
         <div className="stormveil-village-screen">
             <CircuitNotice village={characterVillage} playerName={character.name} onOpen={() => setScreen('dojoCircuit')} />
-            <div className="village-save-bar">
-                <div className="village-safe-zone">SAFE ZONE</div>
-            </div>
 
             <div
                 className="stormveil-map"
@@ -40,11 +61,10 @@ export function Village({ character, setScreen }: { character: Character; setScr
                 <SceneAmbience className="amb-under" biome={ambience.biome} weather={ambience.weather} />
                 <SceneCritters className="amb-under" biome={ambience.biome} density={0.9} />
                 <JourneyGuide key={character.name} character={character} setScreen={setScreen} />
-                {VILLAGE_FACILITIES.map((location) => (
-                    <VillageFacilityTile key={location.screen} id={location.id} village={characterVillage}
-                        preload={() => preloadScreen(location.screen, character.storyVillage || character.village)}
-                        enter={() => setScreen(location.screen)} />
-                ))}
+                <nav className="village-destinations" aria-label="Village destinations">
+                    {compact ? phoneFacilities.map(tile) : VILLAGE_FACILITIES.map(tile)}
+                    <VillageSafetySeal village={characterVillage} />
+                </nav>
             </div>
         </div>
     );

@@ -15,6 +15,7 @@ import { useSocialLock } from "../lib/account-status";
 import { GiCrown, GiLaurelCrown, GiTalk } from "../components/icons/LightweightGameIcons";
 import { FacilityHero } from "../components/FacilityHero";
 import { useVillageChat } from "../lib/use-village-chat";
+import { postTavernMessage } from "../lib/village-chat-api";
 import { displayPlayerName } from "../../../shared/player-name";
 import { GLOBAL_CHAT_ROOM } from "../../../shared/chat-push";
 import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
@@ -124,18 +125,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
         const reply = replyingTo;
         setReplyingTo(null);
         try {
-            const res = await fetch(`/api/village/chat?village=${encodeURIComponent(room)}`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    author: character.name,
-                    text,
-                    rank: character.rankTitle,
-                    customTitle: character.customTitle,
-                    level: character.level,
-                    ...(reply ? { replyTo: { author: reply.author, text: reply.text } } : {}),
-                }),
-            });
+            const res = await postTavernMessage(room, character, text, reply);
             if (res.ok) {
                 setMessages(await res.json());
             } else {

@@ -231,6 +231,7 @@ const FirstPact = lazyWithRetry(() => import("./screens/FirstPactJourney").then(
 const PetLadder = lazyWithRetry(() => import("./screens/PetLadder").then(m => ({ default: m.PetLadder })), "petLadder");
 import { type PetArenaOpponent } from "./data/pet-arena-opponents";
 const PetYard = lazyWithRetry(() => import("./screens/PetYard").then(m => ({ default: m.PetYard })), "pets");
+const VillageHome = lazyWithRetry(() => import("./screens/VillageHome"), "villageHome");
 const Home = lazyWithRetry(() => import("./screens/Home").then(m => ({ default: m.Home })), "home");
 const ClanWarTileCardDuel = lazyWithRetry(() => import("./screens/ClanWarTileCardDuel").then(m => ({ default: m.ClanWarTileCardDuel })), "tilecardsDuel");
 const ShinobiCouncilHall = lazyWithRetry(() => import("./screens/ShinobiCouncilHall").then(m => ({ default: m.ShinobiCouncilHall })), "shinobiCouncil");
@@ -1221,7 +1222,7 @@ export default function App() {
 
     const saveSessionEpochRef = useRef(0);
     const pvpCreateScopeAbortRef = useRef(new AbortController());
-
+    const [practiceSlot, setPracticeSlot] = useState<HTMLDivElement | null>(null);
     const [, setPendingAiProfileId] = useState("");
     const { pvpBattleId, setPvpBattleId, pvpRole, setPvpRole,
         pvpBattleContext, setPvpBattleContext, pvpSeedSession, setPvpSeedSession,
@@ -5106,6 +5107,7 @@ export default function App() {
             >
                 {/* Suspense for lazy screens; the per-screen ErrorBoundary (keyed by screen) isolates a render crash to one view so the nav stays usable and navigating away clears it. Small lazy extras get their own null boundary so they never blank the screen. */}
                 <Suspense fallback={<ScreenLoadingFallback screen={screen} travelingUntil={isTraveling ? travelingUntil : 0} />}>
+                {!activeTriggeredEvent && character && (screen === "villageHome" || (screen === "pvpBattle" && pvpBattleContext?.spectatingFromScreen === "villageHome")) && <ScreenErrorBoundary><VillageHome key={character.name} character={character} syncing={saveCoordinator.beginCharacterSync} commit={commitVersionedCharacter} spectating={screen !== "villageHome"} practiceSlot={practiceSlot} lesson={activeJutsuTraining} bloodlines={savedBloodlines} jutsus={creatorJutsus} roster={playerRoster} images={sharedImages} leave={() => navigate("village")} watch={id => { setPvpBattleContext({ spectatingFromScreen: "villageHome" }); setPvpBattleId(id); setPvpRole("p1"); setScreen("pvpBattle"); }} /></ScreenErrorBoundary>}
                 <ScreenErrorBoundary key={screen}>
                 {character && ['home', 'pets', 'inventory', 'shinobiTiles'].includes(screen) && (
                     <Suspense fallback={null}><ExchangeReturnPrompt key={character.name} account={character.name} onReturn={() => navigate('sunscarFestival')} /></Suspense>
@@ -5983,6 +5985,7 @@ export default function App() {
                             isSpar={!pvpBattleContext?.mode || (pvpBattleContext.mode === "standard" && !pvpBattleContext.clanWarPoints && !pvpBattleContext.sectorAttack)}
                             battleMode={pvpBattleContext?.mode ?? "standard"}
                             spectatorOrigin={pvpBattleContext?.spectatingFromScreen != null || pvpBattleContext?.spectatingFromSector != null}
+                            practiceSlotRef={pvpBattleContext?.spectatingFromScreen === "villageHome" ? setPracticeSlot : undefined}
                             onWin={handlePvpWin}
                             onRewardClaim={handlePvpRewardClaim}
                             onCompletionConfirmed={() => setPvpCompletionConfirmed(true)}

@@ -59,6 +59,7 @@ export type Screen =
     | "petColiseum"   // the PAID arena bout (Showdown engine, reward loop)
     | "petLadder"
     | "home"
+    | "villageHome"
     | "pets"
     | "shinobiTiles"
     | "eventPetBattle"

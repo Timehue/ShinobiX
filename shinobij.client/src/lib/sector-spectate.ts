@@ -4,8 +4,7 @@ import { parsePvpSessionProjection } from './pvp-session-runtime';
 import type { ArenaSpectatorFight } from './world-state';
 
 /** Read the spectator board directly, without waiting for the shared world poll. */
-export async function fetchArenaActiveFights(request: typeof fetch = fetch): Promise<ArenaSpectatorFight[]> {
-    const signal = AbortSignal.timeout(10_000);
+export async function fetchArenaActiveFights(request: typeof fetch = fetch, signal = AbortSignal.timeout(10_000)): Promise<ArenaSpectatorFight[]> {
     const feed = await request(`${GAME_STATE_API}?activeFights=1`, { cache: 'no-store', signal });
     if (!feed.ok) throw new Error('Could not load live fights. Try again.');
     const data = await feed.json() as { arenaActiveFights?: ArenaSpectatorFight[] };
@@ -23,19 +22,22 @@ export async function findSectorSpectatorBattle(target: string, viewer: string, 
     return verifyPvpSpectatorBattle(fight.battleId, viewer, target, request);
 }
 
+export class UnavailableSpectatorBattle extends Error {}
+
 /** Check the sealed live session before opening any spectator entry point. */
 export async function verifyPvpSpectatorBattle(
     battleId: string, viewer: string, target?: string, request: typeof fetch = fetch,
     signal: AbortSignal = AbortSignal.timeout(10_000),
 ): Promise<string> {
     const response = await request(`/api/pvp/session?id=${encodeURIComponent(battleId)}`, { cache: 'no-store', signal });
-    if (!response.ok) throw new Error(response.status === 404 ? 'This fight has ended.' : 'Could not open this fight. Try again.');
+    if (response.status === 404) throw new UnavailableSpectatorBattle('This fight has ended.');
+    if (!response.ok) throw new Error('Could not open this fight. Try again.');
     const parsed = parsePvpSessionProjection(await response.json(), battleId);
     if (parsed.kind !== 'session' || parsed.session.status !== 'active')
-        throw new Error('This fight has ended or is no longer available.');
+        throw new UnavailableSpectatorBattle('This fight has ended or is no longer available.');
     const fighters = [parsed.session.p1.name, parsed.session.p2.name].map(accountKey);
     if (target && !fighters.includes(accountKey(target)))
-        throw new Error('This fight has ended or is no longer available.');
-    if (fighters.includes(accountKey(viewer))) throw new Error('You are a participant in this fight. Resume it from your battle screen.');
+        throw new UnavailableSpectatorBattle('This fight has ended or is no longer available.');
+    if (fighters.includes(accountKey(viewer))) throw new UnavailableSpectatorBattle('You are a participant in this fight. Resume it from your battle screen.');
     return battleId;
 }

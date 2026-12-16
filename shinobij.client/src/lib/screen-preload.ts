@@ -75,6 +75,7 @@ const SCREEN_PRELOADERS: Partial<Record<Screen, () => Promise<unknown>>> = {
     settings: () => import("../screens/Settings"),
     inventory: () => import("../screens/Inventory"),
     pets: () => import("../screens/PetYard"),
+    villageHome: () => import("../screens/VillageHome"),
     home: () => import("../screens/Home"),
     bloodlineMaker: () => import("../screens/BloodlineMaker"),
     professions: () => import("../screens/Professions"),

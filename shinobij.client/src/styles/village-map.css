@@ -1,0 +1,139 @@
+/* The guide and the map share the painting. Expanding the guide pushes the
+   destinations down so the first row remains usable during onboarding. */
+.stormveil-village-screen .stormveil-map {
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+}
+.stormveil-map > .journey-guide {
+    position: relative;
+    inset: auto;
+    margin: 10px auto 4px;
+    flex: none;
+    max-width: calc(100% - 20px);
+}
+.village-destinations {
+    position: relative;
+    z-index: 2;
+    flex: 1 0 auto;
+    /* Reserve enough of the painting below the last row for the seal,
+       even when a fully expanded guide leaves very little room. */
+    min-height: clamp(416px, 65dvh, 564px);
+    container-type: inline-size;
+    box-sizing: border-box;
+}
+.stormveil-map > .scene-critters { opacity: .56; }
+@media (min-width: 980px) {
+    .stormveil-map { min-height: calc(100dvh - 120px - var(--academy-guide-clearance, 0px)); }
+}
+@media (min-width: 600px) and (max-width: 979px) {
+    .stormveil-map { min-height: 480px; }
+}
+@media (max-width: 979px) {
+    .stormveil-map::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: rgb(14 13 13 / 18%);
+        pointer-events: none;
+        z-index: 1;
+    }
+}
+@media (min-width: 600px) {
+    .village-destinations .facility-tile {
+        position: absolute !important;
+        left: var(--map-x) !important;
+        top: var(--map-y) !important;
+        transform: translate(-50%, -50%) !important;
+        width: max-content !important;
+        max-width: 15cqw !important;
+    }
+    .village-destinations .facility-tile:focus-visible {
+        z-index: 8 !important;
+        transform: translate(-50%, -50%) scale(1.07) !important;
+    }
+    @media (hover: hover) {
+        .village-destinations .facility-tile:hover {
+            z-index: 8 !important;
+            transform: translate(-50%, -50%) scale(1.07) !important;
+        }
+    }
+    .village-destinations .facility-tile .stormveil-map-icon-frame {
+        width: clamp(52px, min(10.5cqw, 9.5dvh), 78px);
+        height: auto;
+        aspect-ratio: 1;
+    }
+    .village-destinations .facility-tile[data-facility="village-home"] .stormveil-map-icon-frame {
+        width: clamp(60px, min(12cqw, 11dvh), 90px);
+    }
+    :root .app-shell.screen-village .village-destinations .stormveil-map-label .village-lettering {
+        max-width: min(14.6cqw, 108px);
+    }
+}
+@media (max-width: 599px) {
+    /* Reserve equal space for the sky and the seal. Size the icons to the
+       available row height, including when the guide is open. */
+    .village-destinations {
+        container-type: size;
+        --seal-space: clamp(40px, 12dvh - 28px, 58px);
+        min-height: calc(300px + 2 * var(--seal-space));
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-rows: repeat(5, minmax(0, 1fr));
+        align-items: center;
+        justify-items: center;
+        padding: var(--seal-space) 8px;
+    }
+    .coach-banner-open .village-destinations { --seal-space: 40px; }
+    .village-destinations .facility-tile {
+        grid-column: span 4;
+        min-width: 44px;
+        height: min(100% - 7px, 18cqw + 16px, 92px);
+        max-width: 100% !important;
+        gap: 3px;
+    }
+    .village-destinations .facility-tile:nth-of-type(n+13) {
+        grid-column: span 3;
+    }
+    .village-destinations .facility-tile[data-facility="village-home"] {
+        height: min(100% - 3px, 20cqw + 16px, 100px);
+    }
+    .village-destinations .facility-tile .stormveil-map-icon-frame {
+        flex: none;
+        width: auto;
+        height: calc(100% - 16px);
+        aspect-ratio: 1;
+    }
+    :root .app-shell.screen-village .village-destinations .stormveil-map-label .village-lettering {
+        max-width: min(22cqw, 87px);
+    }
+}
+
+.village-safe-zone {
+    position: absolute;
+    bottom: clamp(6px, 1.5dvh, 18px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(84cqw, clamp(222px, 38dvh, 342px));
+    aspect-ratio: 342 / 64;
+    pointer-events: none;
+    user-select: none;
+    filter: drop-shadow(0 3px 3px #030a14bc);
+}
+.village-safe-zone svg { width: 100%; height: 100%; display: block; }
+@media (max-width: 599px) {
+    .village-safe-zone {
+        bottom: clamp(2px, var(--seal-space) / 3 - 12px, 6px);
+        width: min(82cqw, clamp(192px, 3 * var(--seal-space) + 74px, 248px));
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.lite-fx) .village-seal-reflection {
+        animation: village-shield-glint 920ms ease-out 260ms both;
+    }
+}
+@keyframes village-shield-glint {
+    from { opacity: 0; transform: translateX(-38px); }
+    40% { opacity: .28; }
+    to { opacity: 0; transform: translateX(38px); }
+}

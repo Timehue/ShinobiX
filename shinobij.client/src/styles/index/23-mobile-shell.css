@@ -919,61 +919,11 @@
   height: 136px !important;
 }
 
-/* =============================================
-   VILLAGE MAP — MOBILE OVERRIDES
-   The background image comes from an inline style
-   (so it works for all villages). On mobile we:
-   - Add a ::before overlay to darken the image
-     so buttons are readable against it
-   - Switch buttons from absolute-positioned to a
-     flex-wrap grid so none overlap
-   - Push safe-zone badge below the button grid
-
-   Breakpoint is 979px (not 800px) so it covers the WHOLE sub-desktop range:
-   the data-vp fit rules below only start at "md" (≥980px), so 801–979px
-   (portrait tablets ~810/834px, landscape phones) used to fall through to the
-   base .stormveil-map { min-height: 820px } and clip the bottom building row.
-   979px hands off cleanly to "md" at 980px — no gap, no overlap. ≤800px is
-   unchanged (same rules, just a wider ceiling). */
-
+/* The village guide shares the space between the HUD and bottom menu. */
 @media (max-width: 979px) {
-  .stormveil-village-screen {
-    min-height: unset !important;
-    margin-top: 18px !important; /* tight on mobile — vertical space is scarce */
-  }
-
-  /* Keep the inline-style background image visible;
-     this pseudo-element darkens it without removing it */
-  .stormveil-map::before {
-    content: '' !important;
-    position: absolute !important;
-    inset: 0 !important;
-    background: rgb(14 13 13 / 18%) !important;
-    pointer-events: none !important;
-    z-index: 1 !important;
-  }
-
-  .stormveil-map {
-    position: relative !important;
-    min-height: 480px !important; /* enough to show the image */
-    /* Switch from absolute-child positioning to flex wrap */
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 8px !important;
-    padding: 12px 12px 72px !important; /* bottom pad clears safe-zone */
-    justify-content: center !important;
-    align-content: flex-start !important;
-  }
-
   .journey-guide {
-    position: relative !important;
-    left: unset !important;
-    top: unset !important;
-    width: 100% !important;
-    z-index: 3 !important;
-    flex: 1 1 100% !important;
-    order: -1 !important;
-    margin-bottom: 4px !important;
+    width: 100%;
+    margin-bottom: 4px;
   }
 
   .journey-guide-list li {
@@ -1000,12 +950,5 @@
 
   .journey-guide-collapsed div {
     flex: 1 1 180px;
-  }
-
-  /* Safe-zone badge — sits at the bottom of stormveil-village-screen,
-     below all the flex-wrapped buttons */
-  .village-save-bar {
-    bottom: 10px !important;
-    z-index: 5 !important;
   }
 }

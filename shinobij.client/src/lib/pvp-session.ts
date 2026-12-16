@@ -84,6 +84,7 @@ export function pvpResultReturn(context: PvpRecoveryContext | null, currentSecto
     return {
         returnTarget,
         returnLabel: returnTarget === "worldMap" ? `Return to Sector ${context?.spectatingFromSector ?? context?.sector ?? currentSector}`
+            : returnTarget === "villageHome" ? "Return Home"
             : returnTarget === "firstPact" ? "Return to the road" : returnTarget === "clan" ? "Return to Clan War"
                 : returnTarget === "townHall" ? "Return to Town Hall"
                     : returnTarget === "arenaDistrict" ? (context?.spectatingFromScreen ? "Return to Spectator Board" : "Return to Ranked Arena") : "Return to Arena",

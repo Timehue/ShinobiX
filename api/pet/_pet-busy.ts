@@ -1,3 +1,4 @@
+import { homeTrainingBusy } from '../../shared/residence.js';
 import { isBreedableTemplate, resolvePetTemplateId } from './_owned-pet.js';
 import type { PetBreedingSession } from './_breeding-requirements.js';
 
@@ -51,7 +52,7 @@ export function petBusyReason(
     const combatBusy = petCombatBusyReason(character, pet, now);
     if (combatBusy) return combatBusy;
     // Training can continue during combat, but still locks roster/breeding changes.
-    if (pet.training) return 'pet-is-training';
+    if (pet.training || homeTrainingBusy(character, 'pet', id, now)) return 'pet-is-training';
     if (festivalAssignedPetIds(character).has(id)) return 'pet-is-at-festival';
     if (options.includeActive !== false && String(character.activePetId ?? '') === id) return 'pet-is-active';
     if (options.includeReserve !== false && String(character.activePetId2v2 ?? '') === id) return 'pet-is-reserve';
