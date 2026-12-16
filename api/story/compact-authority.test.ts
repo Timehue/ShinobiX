@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { ApiRequest, ApiResponse } from '../_vercel.js';
+import type { SoloPveSession } from '../solo-pve/_session.js';
+import { compactAnchors, createCompactRun, type CompactCampaign, type CompactBattleKind } from '../../shared/compact-case.js';
+import { COMPACT_CHAPTERS } from '../../shared/compact-story.js';
+import { COMPACT_CLANS, COMPACT_HIDEOUTS, type CompactClan } from '../../shared/compact-hideouts.js';
+import { compactCutoff, compactCycleOf, COMPACT_WORLD_KEY, emptyCompactCycle, type CompactWorldCycle } from '../../shared/compact-world.js';
+
+process.env.NODE_ENV = 'test';
+process.env.SHINOBIX_QA_MEMORY_KV = '1';
+process.env.SESSION_SECRET = 'compact-integration-no-production-auth';
+process.env.COMPACT_STORY_PREVIEW = '1';
+
+type Reply = { case: CompactCampaign; cycle: CompactWorldCycle; session?: SoloPveSession; _saveVersion: number; error?: string };
+const cycle = compactCycleOf(Date.now());
+const fixture = (owner: string, clan: CompactClan = 'caldera', defeated = true) => {
+    const compactCase: CompactCampaign = {
+        schema: 1, revision: 7, phase: 'compound', started: true, clues: {}, disposition: 'release',
+        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], dossier: ['terms-oath'], ending: 'truce' },
+        extracted: { runId: 'finale', at: 1, route: 'front' },
+        operation: { ...createCompactRun('sealed-' + owner, clan, 'front'), purpose: 'world', guarded: true, clan,
+            cycle, cutoff: compactCutoff(cycle), pos: compactAnchors(clan)[defeated ? 'exit' : 'commander'], signalled: true, defeated },
+        world: { cycle, ruler: clan, clues: { who: 'contact', access: 'service', where: 'fortress' } },
+    };
+    return { currentSector: COMPACT_HIDEOUTS[clan].sector, _saveVersion: 5,
+        character: { compactCase, name: owner, village: 'Stormveil Village', level: 100, storyProgress: 8, specialty: 'Ninjutsu',
+            hp: 18000, maxHp: 18000, chakra: 1050, maxChakra: 1050, stamina: 1050, maxStamina: 1050,
+            stats: { strength: 1500, ninjutsuOffense: 1500, ninjutsuDefense: 1500, taijutsuOffense: 1500,
+                taijutsuDefense: 1500, bukijutsuDefense: 1500, genjutsuDefense: 1500 }, jutsu: [],
+            inventory: [], pets: [], equipment: {}, ryo: 600, unspentStats: 0, starterCardsClaimed: true, tileCards: [] } };
+};
+async function send(name: string, command?: Record<string, unknown>, revision = 7) {
+    const { issuePlayerToken } = await import('../_auth.js');
+    const handler = (await import('./compact.js')).default as unknown as (req: ApiRequest, res: ApiResponse) => Promise<unknown>;
+    const req = { method: command ? 'POST' : 'GET', query: { playerName: name }, body: { playerName: name, command, revision },
+        headers: { 'x-player-token': issuePlayerToken(name.toLowerCase()) }, socket: { remoteAddress: '198.51.100.33' } };
+    let status = 200, body: unknown;
+    const res = { setHeader() { return this; }, status(code: number) { status = code; return this; },
+        json(value: unknown) { body = value; return this; }, end() { return this; } };
+    await handler(req as unknown as ApiRequest, res as unknown as ApiResponse);
+    return { status, body: body as Reply };
+}
+const vote = (support: string) => ({ type: 'world-extract', support });
+
+test('multi-account race, same-player two tabs, restored character and exact rollover all preserve one vote per account', async t => {
+    const { kv } = await import('../_storage.js');
+    const { compactInfluenceKey } = await import('./compact.js');
+    const users = ['checkfox', 'checkhare', 'checkowl'];
+    await kv.set(COMPACT_WORLD_KEY, emptyCompactCycle(cycle));
+    for (const name of users) await kv.set('save:' + name, fixture(name));
+    const replies = await Promise.all([
+        send('CheckFOX', vote('iron')), send('checkfox', vote('iron')), send('checkhare', vote('census')), send('checkowl', vote('iron')),
+    ]);
+    for (const reply of replies) assert.equal(reply.status, 200, reply.body.error ?? 'missing response');
+    assert.equal(replies[0]!.body._saveVersion, replies[1]!.body._saveVersion);
+    const saved = await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY);
+    assert.equal(saved!.qualifyingExtractions, 3);
+    assert.deepEqual(saved!.support, { caldera: 0, iron: 2, census: 1 });
+    assert.deepEqual(await kv.get(compactInfluenceKey('checkfox', cycle)), replies[0]!.body.case.world!.receipt);
+    const restored = fixture('checkfox');
+    restored._saveVersion = 8;
+    await kv.set('save:checkfox', restored);
+    const practice = await send('checkfox', vote('census'));
+    assert.equal(practice.body.case.world!.receipt?.reason, 'already-counted');
+    assert.deepEqual(await kv.get(COMPACT_WORLD_KEY), saved);
+    const late = fixture('checklate');
+    await kv.set('save:checklate', late);
+    const cutoff = compactCutoff(cycle);
+    t.mock.timers.enable({ apis: ['Date'], now: cutoff });
+    const view = (await send('checklate')).body;
+    assert.equal(view.cycle.ruler, 'iron');
+    assert.equal(view.case.operation?.commander, 'kuroto');
+    const stale = (await send('checklate', vote('census'))).body;
+    assert.equal(stale.case.world?.receipt?.reason, 'after-cutoff');
+    assert.equal(stale.case.operation, undefined);
+    assert.equal(stale.cycle.reviews.length, 1);
+    assert.equal(stale.cycle.reviews[0]!.reason, 'more-support');
+    assert.equal(stale.cycle.qualifyingExtractions, 0);
+    assert.deepEqual(stale.case.story, late.character.compactCase.story);
+    const refreshed = (await send('checklate', { type: 'world-brief' }, stale.case.revision)).body;
+    assert.deepEqual(refreshed.case.world?.clues, {});
+    assert.equal(refreshed.case.world?.ruler, 'iron');
+    assert.deepEqual(refreshed.cycle, stale.cycle);
+});
+
+test('atomic extraction is all or nothing, including committed-but-lost response and failed readback', async t => {
+    const { kv } = await import('../_storage.js');
+    const { compactInfluenceKey } = await import('./compact.js');
+    const name = 'checkreceipt', key = 'save:' + name;
+    const before = fixture(name);
+    const proof = compactInfluenceKey(name, cycle);
+    await kv.set(COMPACT_WORLD_KEY, emptyCompactCycle(cycle));
+    await kv.set(key, before);
+    assert.equal((await send(name, { type: 'extract' })).status, 409);
+    assert.equal((await send(name, vote('caldera'))).status, 409);
+    assert.ok(kv.compareSetMany);
+    const atomic = kv as typeof kv & { compareSetMany: NonNullable<typeof kv.compareSetMany> };
+    const compare = atomic.compareSetMany.bind(atomic);
+    const get = kv.get.bind(kv);
+    let attempts = 0, readbackPending = false, lost = false;
+    t.mock.method(atomic, 'compareSetMany', async (...args: Parameters<typeof atomic.compareSetMany>) => {
+        if (!args[0].some(op => op.key === proof)) return compare(...args);
+        assert.ok(args[0].some(op => op.key === key));
+        assert.ok(args[0].some(op => op.key === COMPACT_WORLD_KEY));
+        if (++attempts === 1) return false;
+        const ok = await compare(...args);
+        if (attempts === 2 && ok) {
+            readbackPending = true;
+            throw new Error('test: committed but acknowledgement lost');
+        }
+        return ok;
+    });
+    t.mock.method(kv, 'get', (async <T>(read: string): Promise<T | null> => {
+        if (readbackPending && read === key) {
+            lost = true;
+            readbackPending = false;
+            throw new Error('test: immediate readback unavailable');
+        }
+        return get<T>(read);
+    }) as typeof kv.get);
+    const refused = await send(name, vote('iron'));
+    assert.ok([409, 503].includes(refused.status), String(refused.status));
+    assert.equal(await kv.get(proof), null);
+    assert.deepEqual(await kv.get(key), before);
+    assert.deepEqual(await kv.get(COMPACT_WORLD_KEY), emptyCompactCycle(cycle));
+    const lostReply = await send(name, vote('iron'));
+    assert.ok(lostReply.status >= 500 && lost);
+    const retry = await send(name, vote('census'));
+    assert.equal(retry.status, 200);
+    assert.equal(attempts, 2);
+    const loaded = (await send(name)).body;
+    assert.equal(retry.body._saveVersion, loaded._saveVersion);
+    assert.equal(loaded._saveVersion, before._saveVersion + 1);
+    assert.equal(loaded.case.world?.receipt?.support, 'iron');
+    assert.equal(loaded.case.operation, undefined);
+    assert.equal(loaded.cycle.qualifyingExtractions, 1);
+    assert.deepEqual(loaded.cycle.support, { caldera: 0, iron: 1, census: 0 });
+    assert.deepEqual(await kv.get(proof), loaded.case.world?.receipt);
+});
+
+test('real encounters pin each commander, valid authored techniques, distinct telegraphs and no clan mutation', async () => {
+    const { kv } = await import('../_storage.js');
+    const { compactFightProfile, COMPACT_BOSS_PLANS } = await import('./_compact-combat.js');
+    const { resolveAiProfileJutsu } = await import('../_ai-opponent-loadout.js');
+    const { sessionIsSpar } = await import('../missions/_ai-fight-outcome.js');
+    const mechanics = new Set<string>();
+    for (const clan of COMPACT_CLANS) {
+        const name = 'checkboss' + clan;
+        const def = COMPACT_HIDEOUTS[clan];
+        const initial = fixture(name, clan, false);
+        await kv.set(COMPACT_WORLD_KEY, emptyCompactCycle(cycle, clan));
+        await kv.set('save:' + name, initial);
+        const command = { type: 'start-fight', kind: 'commander' };
+        const started = await send(name, command);
+        assert.equal(started.status, 200, started.body.error ?? 'missing encounter');
+        const session = started.body.session!;
+        assert.equal(session.encounter.id, def.commanderId);
+        assert.ok(sessionIsSpar(session));
+        assert.equal(session.bossForms?.plan.id, COMPACT_BOSS_PLANS[clan].id);
+        mechanics.add(session.bossForms!.plan.phases[0]!.mechanic!.kind);
+        assert.equal((await send(name)).body.session?.sessionId, session.sessionId);
+        assert.equal((await send(name, { type: 'settle-fight', won: true }, started.body.case.revision)).status, 409);
+        assert.equal((await send(name, vote('undermine'), started.body.case.revision)).status, 409);
+        for (const kind of ['commander', 'rival', 'operative', 'pursuit', 'patrol'] as CompactBattleKind[]) {
+            const profile = compactFightProfile(kind, 100, clan, true, initial.character.compactCase.operation, true);
+            const ids = profile.jutsuIds as string[];
+            const techniques = resolveAiProfileJutsu(ids);
+            assert.deepEqual(techniques.map(move => move.id).sort(), [...ids].sort());
+        }
+        assert.equal(await kv.get('save:' + def.commanderId), null);
+    }
+    assert.equal(mechanics.size, 3);
+});

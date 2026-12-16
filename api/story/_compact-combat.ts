@@ -1,6 +1,6 @@
 import type { BossTransformationPlan } from '../../shared/boss-transformations.js';
-import { COMPACT_RITSU, type CompactBattleKind } from '../../shared/compact-case.js';
-import { COMPACT_HIDEOUTS, type CompactClan } from '../../shared/compact-hideouts.js';
+import { COMPACT_RITSU, compactEncounterName, type CompactRun, type CompactBattleKind } from '../../shared/compact-case.js';
+import type { CompactClan } from '../../shared/compact-hideouts.js';
 import type { SoloPveAiProfile } from '../solo-pve/_ai-encounter.js';
 
 export const COMPACT_FURNACE: BossTransformationPlan = {
@@ -31,9 +31,11 @@ export const COMPACT_CENSUS_ECHO: BossTransformationPlan = {
     phases: [{
         id: 'decoy-lights', atHpPct: 80, formName: 'Decoy Lights', aura: 'moon',
         cutscene: { speaker: 'Virath', lines: ['One light casts a shadow. You can still walk away from it.'] },
-        summary: 'The shadowed light is the live signal. Interrupt that charged strike.',
-        mechanic: { kind: 'charged-strike', name: 'The Shadowed Signal', damagePct: 13, breakPct: 8, everyRounds: 2,
-            staggerDamageTakenMult: 1.1, tell: 'Two lights wink out. The steady light casts a shadow. Break that charge with damage or a stun.' },
+        summary: 'The flickering lights are decoys. Virath burns 4% of his health each turn to keep the steady one lit. Survive its stronger strikes.',
+        damageMult: 1.15,
+        moveset: { add: ['starter-gen-fire-aoe'], favor: ['starter-gen-fire-aoe', 'starter-gen-lightning-5'] },
+        mechanic: { kind: 'limit-burn', name: 'The Shadowed Signal', burnPct: 4,
+            tell: 'When the steady lantern casts a shadow, guard. The other lights drain Virath.' },
     }],
 };
 
@@ -41,22 +43,27 @@ export const COMPACT_BOSS_PLANS: Readonly<Record<CompactClan, BossTransformation
     caldera: COMPACT_FURNACE, iron: COMPACT_IRON_GUARD, census: COMPACT_CENSUS_ECHO,
 };
 
-export function compactFightProfile(kind: CompactBattleKind, playerLevel: number, clan: CompactClan = 'caldera', hard = false): SoloPveAiProfile {
-    const boss = kind === 'commander';
+export function compactFightProfile(kind: CompactBattleKind, playerLevel: number, clan: CompactClan = 'caldera', hard = false,
+    run?: CompactRun, rematch = false): SoloPveAiProfile {
+    const boss = kind === 'commander' && run?.purpose !== 'outpost';
+    const name = compactEncounterName(kind, run, clan);
+    const id = kind === 'rival' ? COMPACT_RITSU.id : name.toLowerCase();
     const level = Math.max(15, Math.min(hard ? 100 : 65, Math.floor(playerLevel) || 15));
     const strength = Math.round(level * (boss ? 5.5 : 4));
-    const def = COMPACT_HIDEOUTS[clan];
+    const ally = kind === 'rival';
     const kit = clan === 'iron' ? ['starter-tai-earth-1', 'starter-universal-flicker']
-        : clan === 'census' ? ['starter-gen-shadow-1', 'starter-universal-flicker'] : ['starter-nin-fire-2', 'starter-nin-fire-5'];
+        : clan === 'census' ? ['starter-gen-fire-2', 'starter-gen-lightning-5', 'starter-universal-flicker'] : ['starter-nin-fire-2', 'starter-nin-fire-5'];
     return {
-        id: boss ? def.commanderId : COMPACT_RITSU.id, name: boss ? def.commander : COMPACT_RITSU.name,
-        level, specialty: !boss || clan === 'iron' ? 'Taijutsu' : clan === 'census' ? 'Genjutsu' : 'Ninjutsu',
+        id, name,
+        level, specialty: ally || clan === 'iron' || !boss && clan === 'caldera' ? 'Taijutsu' : clan === 'census' ? 'Genjutsu' : 'Ninjutsu',
         hp: Math.round((boss ? 760 : 540) + level * level * (boss ? 1.1 : .7)),
         maxChakra: 220 + level * 6, maxStamina: 220 + level * 6,
         stats: { strength, speed: strength, intelligence: strength, willpower: strength,
             ninjutsuOffense: strength, taijutsuOffense: strength, bukijutsuOffense: strength, genjutsuOffense: strength,
             ninjutsuDefense: strength, taijutsuDefense: strength, bukijutsuDefense: strength, genjutsuDefense: strength },
-        jutsuIds: boss ? kit : ['starter-universal-flicker'],
-        ...(boss ? { avatarImage: def.portrait, bossTransformation: COMPACT_BOSS_PLANS[clan] } : {}),
+        jutsuIds: ally ? ['starter-universal-flicker', 'starter-tai-earth-1', ...(rematch ? ['starter-tai-fire-2'] : [])]
+            : boss || clan !== 'caldera' ? kit : ['starter-tai-fire-2', 'starter-universal-flicker'],
+        avatarImage: ally ? '/portraits/wanderer-courier.webp' : `/npc-portraits/${id}.avif`,
+        ...(boss ? { bossTransformation: COMPACT_BOSS_PLANS[clan] } : {}),
     };
 }

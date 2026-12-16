@@ -7,6 +7,7 @@ import { battleLockedFor, isIncapacitated } from '../_elapsed-state.js';
 import { findTowerBattleStartConflict } from '../_tower-battle-guard.js';
 import { LockContendedError, withKvLock } from '../_lock.js';
 import { kv } from '../_storage.js';
+import { onlineStore } from '../_realtime/online-store.js';
 import { loadAdminCombatContent } from '../_admin-content.js';
 import { mutatePlayerSave, type PlayerSaveMutation } from '../save/_mutate-player-save.js';
 import { settleHeldFights } from '../pve/_held-fights.js';
@@ -15,7 +16,7 @@ import { STANDARD_PVE_AI_POLICY } from '../solo-pve/_ai-turn-policy.js';
 import { abandonSoloPveSession } from '../solo-pve/_abandon.js';
 import { readSoloPveSession, repairSoloPveSessionPublication, writeSoloPveSession } from '../solo-pve/_store.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
-import { emptyCompactCampaign, COMPACT_DISPOSITIONS, COMPACT_RITSU,
+import { emptyCompactCampaign, COMPACT_DISPOSITIONS,
     COMPACT_ROUTES, type CompactBattleKind, type CompactCampaign } from '../../shared/compact-case.js';
 import { compactFightProfile } from './_compact-combat.js';
 import { applyCompactCampaign, compactStorySite, type CompactPersonalCommand } from '../../shared/compact-campaign.js';
@@ -34,7 +35,7 @@ export function parseCompactCommand(raw: unknown): CompactRequest | null {
         case 'begin': case 'extract': case 'leave': case 'settle-fight': case 'continue-story': case 'read-chapter': case 'survey': case 'world-brief':
             return { type: data.type };
         case 'cameo': return data.impression === 'seal' || data.impression === 'name' ? { type: 'cameo', impression: data.impression } : null;
-        case 'choose': return COMPACT_DISPOSITIONS.some(x => x === data.disposition) ? { type: 'choose', disposition: data.disposition as typeof COMPACT_DISPOSITIONS[number] } : null;
+        case 'world-decide': case 'choose': return COMPACT_DISPOSITIONS.some(x => x === data.disposition) ? { type: data.type, disposition: data.disposition as typeof COMPACT_DISPOSITIONS[number] } : null;
         case 'inspect': return typeof data.leadId === 'string' && data.leadId.length < 64 ? { type: 'inspect', leadId: data.leadId } : null;
         case 'breach': return COMPACT_ROUTES.some(x => x === data.route) ? { type: 'breach', route: data.route as typeof COMPACT_ROUTES[number] } : null;
         case 'world-inspect': return typeof data.leadId === 'string' && data.leadId.length < 64 ? { type: 'world-inspect', leadId: data.leadId } : null;
@@ -44,17 +45,21 @@ export function parseCompactCommand(raw: unknown): CompactRequest | null {
             .some(choice => choice === data.choice) ? { type: 'story-decision', choice: data.choice as CompactDecision } : null;
         case 'act': return data.site === 'watch' || data.site === 'bell' ? { type: 'act', site: data.site } : null;
         case 'step': return typeof data.dx === 'number' && typeof data.dy === 'number' ? { type: 'step', dx: data.dx, dy: data.dy } : null;
-        case 'start-fight': return data.kind === 'rival' || data.kind === 'commander' ? { type: 'start-fight', kind: data.kind } : null;
+        case 'start-fight': return data.kind === 'rival' || data.kind === 'commander' || data.kind === 'operative'
+            || data.kind === 'patrol' || data.kind === 'pursuit' ? { type: 'start-fight', kind: data.kind } : null;
         default: return null;
     }
 }
 
 function worldCommand(command: CompactRequest): command is CompactWorldCommand {
-    return command.type === 'world-brief' || command.type === 'world-inspect' || command.type === 'world-breach' || command.type === 'world-extract';
+    return command.type === 'world-decide' || command.type === 'world-brief' || command.type === 'world-inspect' || command.type === 'world-breach' || command.type === 'world-extract';
 }
 async function worldView(current: CompactCampaign, now: number) {
-    return current.story?.ending ? advanceCompactCycle(await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY), now) : undefined;
+    return current.story?.ending && current.phase !== 'chapter-end'
+        ? advanceCompactCycle(await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY), now) : undefined;
 }
+
+export const compactInfluenceKey = (owner: string, cycle: number) => `compact:influence:${cycle}:${safeName(owner)}`;
 
 function campaignOf(char: Record<string, unknown>): CompactCampaign {
     const saved = char.compactCase as CompactCampaign | undefined;
@@ -107,23 +112,39 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 return { ok: true, character, write: false, value: { case: current, session: started, message: 'The case changed. The board is up to date.' } };
             }
             const now = Date.now();
-            const ctx = { level: Number(character.level) || 0, sector: Number(record.currentSector) || 0, now };
-            if ((command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-breach')
-                && (record.pendingTravel || await battleLockedFor(owner))) {
+            const presence = onlineStore.get(owner);
+            const online = presence && now - presence.lastSeenAt < 30_000 ? presence : null;
+            // A recent continuous-map crossing can precede the travel save.
+            // Both sources are server-owned. The browser never supplies a sector.
+            const ctx = { level: Number(character.level) || 0, sector: Number(online?.sector ?? record.currentSector) || 0, now };
+            const traveling = !!record.pendingTravel || (online?.travelingUntil ?? 0) > now;
+            if ((command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-breach'
+                || command.type === 'story-decision' && current.story?.chapter === 35)
+                && (traveling || online?.inBattle || await battleLockedFor(owner))) {
                 return refuse(409, 'Finish travel or combat before checking this site.');
             }
             if (worldCommand(command)) {
                 const previous = await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY);
+                const run = current.operation;
+                const influenceKey = command.type === 'world-extract' && run?.cycle != null ? compactInfluenceKey(owner, run.cycle) : null;
+                const marked = influenceKey && await kv.get(influenceKey);
                 const at = Date.now();
                 const cycle = advanceCompactCycle(previous, at);
-                const next = applyCompactWorld(current, command, cycle, { ...ctx, now: at,
+                // A separate short-lived receipt also prevents restored/older
+                // character snapshots from counting twice in the same review.
+                const latest = marked && current.world && run?.cycle === cycle.cycle
+                    ? { ...current, world: { ...current.world, influencedCycle: cycle.cycle } } : current;
+                const next = applyCompactWorld(latest, command, cycle, { ...ctx, now: at,
                     ...(command.type === 'world-breach' ? { runId: randomUUID() } : {}) });
                 if (!next.ok) return refuse(409, next.error);
                 const updated = next.updatedCycle ?? cycle;
                 // The player's exact extraction receipt and the counted review
                 // update are one CAS. A failed write cannot consume only one.
                 const atomicProof = updated === previous ? undefined
-                    : { key: COMPACT_WORLD_KEY, expected: previous, value: updated };
+                    : { key: COMPACT_WORLD_KEY, expected: previous, value: updated,
+                        ...(next.updatedCycle && influenceKey ? { additionalOps: [{
+                            op: 'cas' as const, key: influenceKey, expected: null, value: next.state.world!.receipt!, ex: 14 * 86_400,
+                        }] } : {}) };
                 return { ok: true, atomicProof, character: { ...character, compactCase: next.state },
                     value: { case: next.state, session: null, message: next.message, cycle: updated, serverNow: at } };
             }
@@ -137,7 +158,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     return { ok: true, character, write: false, value: { case: current, session: started } };
                 }
                 const rivalSector = current.story ? compactStorySite(current.story) : 59;
-                if (command.kind === 'rival' && (ctx.sector !== rivalSector || record.pendingTravel))
+                if (traveling) return refuse(409, 'Finish travel before starting an encounter.');
+                if (command.kind === 'operative') {
+                    const cycle = await worldView(current, now);
+                    if (!cycle || current.world?.cycle !== cycle.cycle || current.world.ruler !== cycle.ruler)
+                        return refuse(409, 'The review changed the sighting. Open the new brief.');
+                }
+                if (command.kind === 'rival' && ctx.sector !== rivalSector)
                     return refuse(409, `Meet Ritsu in sector ${rivalSector}.`);
                 const id = `compact-${randomUUID()}`;
                 const next = applyCompactCampaign(current, { type: 'battle-started', id, kind: command.kind }, ctx);
@@ -149,16 +176,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 // A held fight may update the save, so retry instead of seeding
                 // this spar from the stale pre-settlement snapshot.
                 if (held.settled) return refuse(409, 'Your previous fight was settled. Try again.');
-                const clan = current.operation?.clan ?? 'caldera';
+                const clan = (command.kind === 'operative' ? current.world?.ruler : current.operation?.clan) ?? 'caldera';
                 const def = COMPACT_HIDEOUTS[clan];
                 const hard = current.operation?.purpose === 'finale' || current.operation?.purpose === 'world';
-                const profile = compactFightProfile(command.kind, ctx.level, clan, hard);
+                const profile = compactFightProfile(command.kind, ctx.level, clan, hard, current.operation, current.story?.chapter === 35);
                 const session = buildSoloPveAiEncounter({
                     sessionId: id, playerName: owner, save: record, profile, admin: await loadAdminCombatContent(), now,
                     spar: true, difficultyMode: 'STORY', aiTurnPolicy: STANDARD_PVE_AI_POLICY,
-                    encounter: { kind: `compact-${command.kind}`, id: command.kind === 'rival' ? COMPACT_RITSU.id : def.commanderId, bindingId: id },
+                    encounter: { kind: `compact-${command.kind}`, id: profile.id, bindingId: id },
                     environment: { biome: command.kind === 'rival' ? 'central' : 'volcano' },
-                    locationLabel: command.kind === 'rival' ? rivalSector === 59 ? 'Northroad Saddle' : 'Ashbrook Hills' : def.title,
+                    locationLabel: command.kind === 'rival' ? rivalSector === 59 ? 'Northroad Saddle' : 'Ashbrook Hills'
+                        : command.kind === 'operative' ? def.contact.split(' · ')[0] : def.title,
                 });
                 // The durable pointer commits first. If publication fails, a
                 // later status/settle request can find or safely reset it.
@@ -188,13 +216,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             if (!next.ok) return refuse(409, next.error);
             return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };
         });
-        const result = worldCommand(command) ? await withKvLock(COMPACT_WORLD_KEY, mutate, { failClosed: true }) : await mutate();
+        const changesWorld = worldCommand(command) || command.type === 'start-fight' && command.kind === 'operative';
+        const result = changesWorld ? await withKvLock(COMPACT_WORLD_KEY, mutate, { failClosed: true }) : await mutate();
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         const now = result.value.serverNow ?? Date.now();
         return res.status(200).json({ ...result.value, character: result.character, _saveVersion: result._saveVersion,
             cycle: result.value.cycle ?? await worldView(result.value.case, now), serverNow: now });
     } catch (error) {
         if (error instanceof SyntaxError) return res.status(400).json({ error: 'Invalid case action.' });
+        if (error instanceof Error && error.message === 'player-save-version-conflict')
+            return res.status(409).json({ error: 'The case changed in another session. Reload the board to continue.' });
         if (error instanceof LockContendedError) return res.status(503).json({ error: 'The case is busy. Try again shortly.' });
         console.error('[story/compact]', error);
         return res.status(500).json({ error: 'The case could not sync. Reopen the board to recover.' });

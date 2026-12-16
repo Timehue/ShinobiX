@@ -1,5 +1,5 @@
 import {
-    compactCanInteract, createCompactRun,
+    compactCanExtract, createCompactRun, type CompactDisposition,
     type CompactCampaign, type CompactClueRole, type CompactContext, type CompactLead, type CompactResult, type CompactRoute,
 } from './compact-case.js';
 import { COMPACT_CLANS, COMPACT_HIDEOUTS, type CompactClan } from './compact-hideouts.js';
@@ -24,8 +24,10 @@ export type CompactWorldReceipt = {
 export type CompactWorldCase = {
     cycle: number; ruler: CompactClan; clues: Partial<Record<CompactClueRole, string>>;
     influencedCycle?: number; receipt?: CompactWorldReceipt;
+    contact?: 'pending' | CompactDisposition; aidSpent?: true;
 };
 export type CompactWorldCommand = { type: 'world-brief' } | { type: 'world-inspect'; leadId: string }
+    | { type: 'world-decide'; disposition: CompactDisposition }
     | { type: 'world-breach'; route: CompactRoute } | { type: 'world-extract'; support: CompactSupport };
 
 export function compactCycleOf(now: number): number {
@@ -54,9 +56,14 @@ export function advanceCompactCycle(value: CompactWorldCycle | null | undefined,
     const previous = value.ruler;
     const winner = value.qualifyingExtractions ? successor.clan : previous;
     const lastRuled = { ...value.lastRuled, [previous]: value.cycle, [winner]: cycle };
-    const reviews: CompactReview[] = [...value.reviews, { cycle: value.cycle, winner, previous,
-        reason: value.qualifyingExtractions ? successor.reason : 'no-extraction' }].slice(-8);
-    return emptyCompactCycle(cycle, winner, lastRuled, reviews);
+    const review: CompactReview = { cycle: value.cycle, winner, previous,
+        reason: value.qualifyingExtractions ? successor.reason : 'no-extraction' };
+    const reviews = [...value.reviews, review].slice(-8);
+    // Long periods without players must not cause an unbounded catch-up loop.
+    for (let week = Math.max(value.cycle + 1, cycle - 8); week < cycle; week++) {
+        reviews.push({ cycle: week, previous: winner, winner, reason: 'no-extraction' });
+    }
+    return emptyCompactCycle(cycle, winner, lastRuled, reviews.slice(-8));
 }
 
 // Each role has two independent sources. One clue never stands for two roles;
@@ -95,7 +102,7 @@ export function compactWorldReady(board?: CompactWorldCase) {
 }
 export function compactWorldService(board?: CompactWorldCase) {
     // Every alternate access source still opens the ordinary entrance.
-    return board?.clues.access?.endsWith('-service') === true;
+    return board?.clues.access?.endsWith('-service') === true || board?.contact === 'turn' && !board.aidSpent;
 }
 export type CompactWorldResult = CompactResult & { updatedCycle?: CompactWorldCycle };
 export function applyCompactWorld(state: CompactCampaign, command: CompactWorldCommand, cycle: CompactWorldCycle, ctx: CompactContext): CompactWorldResult {
@@ -108,7 +115,7 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
     const board = state.world;
     if (command.type === 'world-extract') {
         const run = state.operation;
-        if (!run?.clan || run.purpose !== 'world' || run.cycle == null || run.cutoff == null || !run.defeated || !compactCanInteract(run, 'exit'))
+        if (!run?.clan || run.purpose !== 'world' || run.cycle == null || run.cutoff == null || !compactCanExtract(run))
             return refuse('Defeat the commander and reach the exit first.');
         if (command.support === run.clan) return refuse('Only a challenger can receive support.');
         const reason = run.cycle !== cycle.cycle || ctx.now >= run.cutoff ? 'after-cutoff'
@@ -126,6 +133,21 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
                 : 'You extracted. Your account has already contributed to this review.', updated);
     }
     if (state.operation) return refuse('Finish or withdraw from the current operation first.');
+    if (command.type === 'world-decide') {
+        if (!board || board.contact !== 'pending') return refuse('There is no pending decision.');
+        const contact = command.disposition;
+        const def = COMPACT_HIDEOUTS[board.ruler];
+        const evidence = board.ruler + '-testimony';
+        const stale = board.cycle !== cycle.cycle;
+        return accept({
+            story: { ...state.story, dossier: [...new Set([...state.story.dossier, evidence + '-' + contact])] },
+            world: { ...board, contact, ...(contact === 'question' ? { clues: { ...board.clues, who: evidence } } : {}) },
+        }, stale ? 'That operation ended. The encounter stays in your dossier. Open the new brief for current leads.'
+            : contact === 'question' ? `${def.operative} names ${def.commander}. A replacement takes over the post.`
+                : contact === 'turn' ? `${def.operative} will open the ${def.serviceName.toLowerCase()} once. The ordinary route stays open.`
+                    : `${def.operative} remembers your mercy. They will draw the patrol away from your next front approach.`);
+    }
+    if (board?.contact === 'pending') return refuse('Decide what to do with the operative first.');
     if (command.type === 'world-brief') {
         if (board?.cycle === cycle.cycle && board.ruler === cycle.ruler) return refuse('The active brief is already open.');
         return accept({ world: { cycle: cycle.cycle, ruler: cycle.ruler, clues: {},
@@ -137,7 +159,8 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
     if (command.type === 'world-inspect') {
         const lead = compactWorldLeads(board.ruler).find(item => item.id === command.leadId);
         if (!lead || lead.sector !== ctx.sector) return refuse('Check that lead at its named location.');
-        if (board.clues[lead.role]) return refuse('This role has already been confirmed.');
+        if (board.clues[lead.role] && !(lead.role === 'access' && lead.id.endsWith('-service') && !compactWorldService(board)))
+            return refuse('This role has already been confirmed.');
         return accept({ world: { ...board, clues: { ...board.clues, [lead.role]: lead.id } },
             story: { ...state.story, dossier: [...new Set([...state.story.dossier, lead.id])] },
         }, lead.evidence);
@@ -145,8 +168,12 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
     const def = COMPACT_HIDEOUTS[cycle.ruler];
     if (!compactWorldReady(board) || !ctx.runId || def.sector !== ctx.sector) return refuse(`Confirm the clues and go to ${def.location}.`);
     if (command.route === 'service' && !compactWorldService(board)) return refuse('You only confirmed the ordinary entrance.');
-    return accept({ phase: 'compound', operation: {
+    const help = board.contact === 'release' && !board.aidSpent && command.route === 'front';
+    const favor = board.contact === 'turn' && !board.aidSpent && command.route === 'service';
+    return accept({ phase: 'compound', world: { ...board, ...(help || favor ? { aidSpent: true } : {}) }, operation: {
         ...createCompactRun(ctx.runId, cycle.ruler, command.route), clan: cycle.ruler, purpose: 'world',
+        guarded: true, signalled: help,
         cycle: cycle.cycle, cutoff: compactCutoff(cycle.cycle),
-    } }, `Entered ${def.title}. The ruler and review are fixed for this run.`);
+    } }, help ? `${def.operative} draws the patrol away from the gate.` : favor ? `${def.operative} opens the service entrance this once.`
+        : `Entered ${def.title}. The ruler and review are fixed for this run.`);
 }

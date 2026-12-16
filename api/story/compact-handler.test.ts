@@ -9,8 +9,10 @@ process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'compact-story-preview-test-secret';
 
 test('a private versioned Compact case can extract once through real combat and state handlers', async () => {
-    const { default: compact, parseCompactCommand } = await import('./compact.js');
-    const { default: combat } = await import('../solo-pve/action.js');
+    type Handler = (req: ApiRequest, res: ApiResponse) => Promise<unknown>;
+    const { default: compactHandler, parseCompactCommand } = await import('./compact.js');
+    const compact = compactHandler as unknown as Handler;
+    const combat = (await import('../solo-pve/action.js')).default as unknown as Handler;
     const { kv } = await import('../_storage.js');
     const { issuePlayerToken } = await import('../_auth.js');
     const { writeSoloPveSession } = await import('../solo-pve/_store.js');
@@ -98,14 +100,26 @@ test('a private versioned Compact case can extract once through real combat and 
     const alreadyChosen = await change({ type: 'choose', disposition: 'release' }, choiceRevision);
     assert.equal(alreadyChosen.case.disposition, 'turn');
     assert.equal((await send(compact, 'POST', { command: { type: 'inspect', leadId: 'empty-tally' }, revision: state.revision })).status, 409);
+    async function nextChapter() {
+        await change({ type: 'continue-story' });
+        await change({ type: 'read-chapter' });
+    }
+    await nextChapter();
+    await change({ type: 'inspect', leadId: 'convoy-wheel-scar' });
+    await change({ type: 'inspect', leadId: 'convoy-second-tally' });
+    await nextChapter();
     await moveToSector(60);
-    await change({ type: 'inspect', leadId: 'empty-tally' });
+    await change({ type: 'story-decision', choice: 'hear-out' });
+    await nextChapter();
+    assert.deepEqual(state.clues, { where: 'convoy-verified-wagon' });
+    assert.deepEqual((await send(compact, 'GET')).body.case, state);
+    await change({ type: 'inspect', leadId: 'carter-statement' });
     await moveToSector(58);
     await change({ type: 'inspect', leadId: 'watch-change' });
     await change({ type: 'breach', route: 'service' });
     for (const [dx, dy] of routeTo(state.operation!, 'commander')) await change({ type: 'step', dx, dy });
     const commander = (await change({ type: 'start-fight', kind: 'commander' })).session!;
-    assert.equal(commander.bossForms?.plan.phases[0]?.mechanic?.kind, 'charged-strike');
+    assert.equal(commander.encounter.id, 'kat');
     assert.ok(sessionIsSpar(commander));
     await verifiedFinisher(commander);
     await change({ type: 'settle-fight' });
@@ -114,10 +128,14 @@ test('a private versioned Compact case can extract once through real combat and 
     for (const [dx, dy] of routeTo(state.operation!, 'exit')) await change({ type: 'step', dx, dy });
     const beforeExtract = state.revision;
     const extraction = await change({ type: 'extract' });
-    assert.equal(extraction.case.phase, 'complete');
+    assert.equal(extraction.case.phase, 'decision');
     const replay = await change({ type: 'extract' }, beforeExtract);
     assert.deepEqual(replay.case.extracted, extraction.case.extracted);
     assert.equal(replay._saveVersion, extraction._saveVersion);
+    await change({ type: 'story-decision', choice: 'cover' });
+    assert.equal(state.phase, 'chapter-end');
+    assert.equal(state.story?.chapter, 50);
+    assert.equal((await send(compact, 'POST', { command: { type: 'continue-story' }, revision: state.revision })).status, 409);
     for (const key of ['ryo', 'hp', 'chakra', 'stamina', 'storyProgress', 'inventory', 'unspentStats'] as const) {
         assert.deepEqual(extraction.character[key], saved[key], key);
     }

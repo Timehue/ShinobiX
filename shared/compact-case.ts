@@ -1,4 +1,5 @@
-import { elementalFloorWalkable } from './elemental-dungeon-floor.js';
+import { elementalFloorTiles, elementalFloorWalkable } from './elemental-dungeon-floor.js';
+import { planUndergroundFloorFeatures, undergroundFeatureBlocks, type UndergroundFloorFeature } from './underground-floor-features.js';
 import { hollowGateSeededRandom } from './hollow-gate-seeded-floor.js';
 import type { CompactStoryLedger } from './compact-story.js';
 import type { CompactWorldCase } from './compact-world.js';
@@ -18,7 +19,7 @@ export type CompactDisposition = typeof COMPACT_DISPOSITIONS[number];
 export type CompactClueRole = typeof COMPACT_CLUE_ROLES[number];
 export type CompactRoute = typeof COMPACT_ROUTES[number];
 export type CompactAlert = 'quiet' | 'suspicious' | 'lockdown';
-export type CompactBattleKind = 'rival' | 'commander';
+export type CompactBattleKind = 'rival' | 'commander' | 'operative' | 'patrol' | 'pursuit';
 export type CompactLead = { id: string; role: CompactClueRole; sector: number; landmark: string; action: string; evidence: string };
 export type CompactSite = 'watch' | 'bell' | 'commander' | 'exit';
 export type CompactRun = {
@@ -27,6 +28,7 @@ export type CompactRun = {
     signalled: boolean; bellCut: boolean; defeated: boolean; seen?: number[];
     purpose?: 'outpost' | 'scout' | 'finale' | 'world';
     cycle?: number; cutoff?: number;
+    guarded?: true; pursuitCleared?: true; ambushTriggered?: true;
 };
 export type CompactCampaign = {
     schema: 1; revision: number;
@@ -36,7 +38,7 @@ export type CompactCampaign = {
     phase: 'entry' | 'rival' | 'choice' | 'investigation' | 'compound' | 'chapter-intro' | 'chapter-end' | 'decision' | 'complete';
     story?: CompactStoryLedger;
     world?: CompactWorldCase;
-    encounter?: { id: string; kind: CompactBattleKind };
+    encounter?: { id: string; kind: CompactBattleKind; cycle?: number };
     operation?: CompactRun;
     extracted?: { runId: string; at: number; route: CompactRoute };
 };
@@ -109,17 +111,37 @@ export function compactAnchors(clan: CompactClan = 'caldera') {
         commander: floor.rooms.sanctum.anchor, exit: floor.rooms.gate.anchor + 2,
     } as const;
 }
-export function compactWalkable(run: CompactRun, cell: number) {
+// The shared painter and server use exactly the same collision plan. Protect
+// both entrances, the patrol lane and all interaction anchors from furniture.
+const features = new Map<CompactClan, UndergroundFloorFeature[]>();
+export function compactFeatures(clan: CompactClan = 'caldera'): UndergroundFloorFeature[] {
+    const existing = features.get(clan);
+    if (existing) return existing;
+    const floor = compactFloor(clan), anchors = compactAnchors(clan);
+    const tiles = elementalFloorTiles(floor, true).map(t => ({ ...t, kind: t.kind === 'wall' ? 'wall' : 'empty' }));
+    const plan = planUndergroundFloorFeatures(tiles, floor.width, false, false, anchors.front, [
+        ...Object.values(anchors), ...compactPatrolLane(COMPACT_HIDEOUTS[clan].seed, clan),
+    ]);
+    features.set(clan, plan);
+    return plan;
+}
+export function compactPassageOpen(run: CompactRun) {
+    return !run.guarded || run.route === 'service' || run.signalled || run.defeated;
+}
+export function compactTerrainOpen(run: CompactRun, cell: number) {
     const floor = compactFloor(run.clan);
-    return elementalFloorWalkable(floor, cell, true)
+    return elementalFloorWalkable(floor, cell, compactPassageOpen(run))
         // The service access is isolated in Lockdown; the main corridors remain open.
         && !(run.alert === 'lockdown' && floor.tiles[cell]?.roomId === floor.rooms.side.id
             && floor.tiles[run.pos]?.roomId !== floor.rooms.side.id);
 }
+export function compactWalkable(run: CompactRun, cell: number) {
+    return compactTerrainOpen(run, cell) && !undergroundFeatureBlocks(compactFeatures(run.clan), cell);
+}
 export function compactSight(run: CompactRun): number[] {
     const { tiles, width } = compactFloor(run.clan);
     const x = run.pos % width, y = Math.floor(run.pos / width), room = tiles[run.pos]?.roomId;
-    return tiles.flatMap((tile, i) => compactWalkable(run, i) &&
+    return tiles.flatMap((tile, i) => compactTerrainOpen(run, i) &&
         ((room != null && room === tile.roomId) || Math.abs(i % width - x) + Math.abs(Math.floor(i / width) - y) <= 4) ? [i] : []);
 }
 export function compactPatrolAt(run: CompactRun): number {
@@ -130,6 +152,19 @@ export function compactCanInteract(run: CompactRun, site: CompactSite) {
     const target = compactAnchors(run.clan)[site];
     const width = compactFloor(run.clan).width;
     return Math.abs(run.pos % width - target % width) + Math.abs(Math.floor(run.pos / width) - Math.floor(target / width)) <= 1;
+}
+export function compactPursuit(run: CompactRun) {
+    return !!run.guarded && run.defeated && run.alert === 'lockdown' && !run.pursuitCleared;
+}
+export function compactCanExtract(run: CompactRun) {
+    // Even under lockdown the emergency stair is a guaranteed non-combat exit.
+    return run.defeated && compactCanInteract(run, compactPursuit(run) ? 'bell' : 'exit');
+}
+export function compactEncounterName(kind: CompactBattleKind, run?: CompactRun, clan: CompactClan = run?.clan ?? 'caldera') {
+    const def = COMPACT_HIDEOUTS[clan];
+    if (kind === 'rival') return COMPACT_RITSU.name;
+    if (kind === 'patrol' || kind === 'pursuit') return def.patrol;
+    return kind === 'operative' || run?.purpose === 'outpost' ? def.operative : def.commander;
 }
 export function createCompactRun(id: string, clan: CompactClan, route: CompactRoute): CompactRun {
     const def = COMPACT_HIDEOUTS[clan];
@@ -151,6 +186,20 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
         return accept({ phase: 'rival', started: true });
     }
     if (command.type === 'battle-started') {
+        if (state.encounter) return refuse('Finish the encounter first.');
+        if (command.kind === 'operative') {
+            const board = state.world;
+            if (state.phase !== 'complete' || state.operation || !state.story?.ending || !board || board.contact || board.clues.who
+                || ctx.sector !== COMPACT_HIDEOUTS[board.ruler].contactSector) return refuse('Find the named operative at the current sighting.');
+            return accept({ encounter: { id: command.id, kind: command.kind, cycle: board.cycle } });
+        }
+        if (command.kind === 'patrol' || command.kind === 'pursuit') {
+            const run = state.operation;
+            if (state.phase !== 'compound' || !run || !(command.kind === 'patrol'
+                ? !run.defeated && !run.signalled && compactCanInteract(run, 'watch')
+                : compactPursuit(run) && compactCanInteract(run, 'exit'))) return refuse('There is no patrol here.');
+            return accept({ encounter: { id: command.id, kind: command.kind } });
+        }
         if (state.operation?.purpose === 'scout' && command.kind === 'commander') return refuse('This is a scouting run. Read the plans instead.');
         if (state.encounter || (command.kind === 'rival' ? state.phase !== 'rival'
             : state.phase !== 'compound' || !state.operation || state.operation.defeated
@@ -163,10 +212,25 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
             return accept({ encounter: undefined, phase: command.won ? 'choice' : 'rival' },
                 command.won ? 'Ritsu lowers their guard. Decide what to do next.' : 'Ritsu will meet you again.');
         }
+        if (state.encounter.kind === 'operative') {
+            if (!state.world || state.world.cycle !== state.encounter.cycle) return refuse('That sighting has moved.');
+            return accept({ encounter: undefined, world: { ...state.world, ...(command.won ? { contact: 'pending' as const } : {}) } },
+                command.won ? 'The operative yields. Your decision is pending.' : 'The operative slipped away. The other sources are still available.');
+        }
         if (!state.operation) return refuse('The operation has already ended.');
+        if (state.encounter.kind === 'pursuit') {
+            if (command.won) return accept({ encounter: undefined, operation: { ...state.operation, pursuitCleared: true } },
+                'The patrol withdraws. The main stair is open.');
+            return accept({ encounter: undefined, operation: { ...state.operation, defeated: false,
+                pos: compactAnchors(state.operation.clan).commander } }, 'The patrol cut you off. You are back at the last checkpoint, before the final room.');
+        }
+        if (state.encounter.kind === 'patrol' && command.won) {
+            return accept({ encounter: undefined, operation: { ...state.operation, signalled: true, alert: 'lockdown' } },
+                'The patrol falls back and the inner door opens. Lockdown: the alarm stair remains a safe exit.');
+        }
         if (command.won) {
             return accept({ encounter: undefined, operation: { ...state.operation, defeated: true } },
-                `${COMPACT_HIDEOUTS[state.operation.clan ?? 'caldera'].commander} is down. It only counts when you reach the exit.`);
+                `${compactEncounterName('commander', state.operation)} yields. ${state.operation.alert === 'lockdown' ? 'Use the alarm stair or face the pursuit at the main exit.' : 'Reach the exit to finish.'}`);
         }
         if (command.expired) {
             return accept({ encounter: undefined, operation: { ...state.operation, pos: compactAnchors(state.operation.clan).front } },
@@ -203,7 +267,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     if (state.phase !== 'compound' || !run) return refuse('There is no active operation.');
     if (command.type === 'leave') return accept({ phase: 'investigation', operation: undefined }, 'You withdrew with your intel.');
     if (command.type === 'extract') {
-        if (!run.defeated || !compactCanInteract(run, 'exit')) return refuse('Defeat Kuroto and reach the extraction stair.');
+        if (!compactCanExtract(run)) return refuse('Defeat Kuroto and reach the extraction stair.');
         return accept({ phase: 'complete', operation: undefined, extracted: { runId: run.id, at: ctx.now, route: run.route } });
     }
     if (command.type === 'act') {
@@ -213,8 +277,14 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
             return accept({ operation: { ...run, signalled: true } }, COMPACT_HIDEOUTS[run.clan ?? 'caldera'].watchLine);
         }
         if (run.bellCut) return refuse('The bell line is already cut.');
-        return accept({ operation: { ...run, bellCut: true, alert: run.alert === 'lockdown' ? 'suspicious' : 'quiet' } },
-            COMPACT_HIDEOUTS[run.clan ?? 'caldera'].bellLine);
+        if (run.clan === 'census' && !run.signalled && !run.defeated && !run.ambushTriggered) {
+            return accept({ operation: { ...run, alert: 'lockdown', ambushTriggered: true } },
+                'The swaying lantern was a decoy. Lockdown. The steady light still casts a shadow; its passage remains open.');
+        }
+        const noisy = run.clan === 'iron' && !compactPassageOpen(run) && run.alert === 'quiet';
+        return accept({ operation: { ...run, bellCut: true, signalled: run.signalled || run.clan !== 'census',
+            alert: noisy || run.alert === 'lockdown' ? 'suspicious' : 'quiet' } },
+            noisy ? 'The chain drops loudly. The gate opens, but the watch is suspicious.' : COMPACT_HIDEOUTS[run.clan ?? 'caldera'].bellLine);
     }
     if (command.type !== 'step' || !Number.isInteger(command.dx) || !Number.isInteger(command.dy) || Math.abs(command.dx) + Math.abs(command.dy) !== 1)
         return refuse('Choose a neighbouring tile.');

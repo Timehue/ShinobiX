@@ -11,6 +11,8 @@ export type CompactStoryLedger = {
     cover?: 'cover' | 'expose';
     promise?: 'protect-families' | 'keep-evidence';
     intent?: 'trust' | 'prepare-alone';
+    favorSpent?: true;
+    releaseHelp?: true;
     dossier: string[];
     ending?: CompactEnding;
 };
@@ -106,12 +108,12 @@ export function compactEndingLine(ending: CompactEnding, story: CompactStoryLedg
     if (ending === 'enemy') return R('You put my name in the report and kept the page I asked you to let go. That’s your right. If you need another courier, don’t look for me.');
     return R(story.cover === 'cover'
         ? 'You kept my name out of the report. That makes this a truce, not a promise. Leave a spare copy if the road changes.'
-        : 'The report carried my name. I still opened the stair. That’s enough for a truce. Meet me on a road without a gate next time.');
+        : 'The report carried my name. You still gave the families time to leave. That’s enough for a truce. Meet me on a road without a gate next time.');
 }
 export function compactDispositionEcho(disposition?: string): CompactLine {
-    if (disposition === 'release') return R('You let me walk away at the saddle. I remembered that on the way here.');
+    if (disposition === 'release') return R('You let me walk away at the saddle. I remembered. I’ll draw the watch off the first gate, but that doesn’t make me yours.');
     if (disposition === 'turn') return R('I gave you a stair, not my whole allegiance. You are the first person to let me mean both of those things.');
-    return R('You asked a fair question at the saddle. I gave you enough of the truth to end the fight, and no more.');
+    return R('You made me name Kuroto. They gave my route to Kat that night. If you want to know where I go now, ask me here.');
 }
 export function compactCoverEcho(story: CompactStoryLedger): CompactLine {
     return R(story.cover === 'cover'

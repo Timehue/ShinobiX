@@ -1,5 +1,5 @@
 import {
-    applyCompactCommand, COMPACT_LEADS, compactCanInteract, createCompactRun,
+    applyCompactCommand, COMPACT_LEADS, compactCanExtract, compactCanInteract, createCompactRun,
     type CompactCampaign, type CompactClueRole, type CompactCommand, type CompactContext,
     type CompactInternalCommand, type CompactLead, type CompactResult,
 } from './compact-case.js';
@@ -62,9 +62,8 @@ export function compactStoryEvidenceReady(state: CompactCampaign): boolean {
 export function compactPersonalService(state: CompactCampaign): boolean {
     const ledger = state.story;
     if (!ledger) return state.disposition === 'turn';
-    if (ledger.chapter === 50) return state.disposition === 'turn' || ledger.exchange === 'hear-out';
-    return ledger.cover === 'cover' && ledger.promise === 'protect-families'
-        && (state.disposition === 'turn' || ledger.exchange === 'hear-out');
+    if (ledger.chapter === 50) return (state.disposition === 'turn' && !ledger.favorSpent) || ledger.exchange === 'hear-out';
+    return ledger.cover === 'cover' && ledger.promise === 'protect-families';
 }
 export function compactStorySite(ledger: CompactStoryLedger) {
     return ledger.chapter === 35 ? 60 : 59;
@@ -120,7 +119,7 @@ export function applyCompactCampaign(state: CompactCampaign, command: CompactPer
         if (chapter === 100) return accept({ phase: 'investigation',
             clues: { who: 'terms-council', where: 'scout-verified-archive', access: 'scout-verified-exit' } });
         if (chapter === 50) return accept({ phase: 'investigation',
-            clues: { ...(state.disposition === 'question' || state.disposition === 'turn' ? { who: 'ritsu-testimony' } : {}),
+            clues: { ...(state.disposition === 'question' ? { who: 'ritsu-testimony' } : {}),
                 where: 'convoy-verified-wagon' } });
         return accept({ phase: 'investigation' });
     }
@@ -129,7 +128,8 @@ export function applyCompactCampaign(state: CompactCampaign, command: CompactPer
             : command.disposition === 'turn' ? 'Ritsu offers a service route if their cover holds.' : 'Ritsu names Kuroto of the Caldera Oath.',
         { disposition: command.disposition });
     }
-    if (command.type === 'story-decision' && !state.encounter) {
+    if (command.type === 'story-decision') {
+        if (state.encounter) return refuse('Finish the encounter first.');
         if (!compactChoiceOptions(story, state.phase).some(option => option.id === command.choice)) return refuse('That choice is not currently available.');
         switch (command.choice) {
             case 'rematch':
@@ -165,7 +165,14 @@ export function applyCompactCampaign(state: CompactCampaign, command: CompactPer
             return refuse(`Confirm the leads and reach ${hold.location}.`);
         if (command.route === 'service' && !compactPersonalService(state)) return refuse('Use the ordinary entrance; the contact is unavailable.');
         const purpose = chapter === 50 ? 'outpost' : chapter === 85 ? 'scout' : 'finale';
-        return accept({ phase: 'compound', operation: { ...createCompactRun(ctx.runId, clan, command.route), purpose } });
+        const favor = chapter === 50 && command.route === 'service' && state.disposition === 'turn' && !story.favorSpent;
+        const releaseHelp = chapter === 50 && command.route === 'front' && state.disposition === 'release' && !story.releaseHelp;
+        return accept({ phase: 'compound',
+            story: { ...story, ...(favor ? { favorSpent: true } : {}), ...(releaseHelp ? { releaseHelp: true } : {}) },
+            operation: { ...createCompactRun(ctx.runId, clan, command.route), purpose, guarded: true,
+                commander: purpose === 'outpost' ? hold.operative.toLowerCase() : hold.commanderId, signalled: releaseHelp },
+        }, releaseHelp ? 'Ritsu returns your mercy. The patrol follows the blue wagon out and the gate stands open.'
+            : favor ? 'Ritsu uses the one favor and unlatches the service door.' : undefined);
     }
     if (command.type === 'survey') {
         const operation = state.operation;
@@ -175,7 +182,8 @@ export function applyCompactCampaign(state: CompactCampaign, command: CompactPer
     }
     if (command.type === 'extract') {
         const operation = state.operation;
-        if (state.phase !== 'compound' || !operation?.defeated || !compactCanInteract(operation, 'exit') || state.encounter)
+        if (operation?.purpose === 'world') return refuse('Choose how the operation influences the review.');
+        if (state.phase !== 'compound' || !operation || !compactCanExtract(operation) || state.encounter)
             return refuse('Finish the operation and reach its exit.');
         const patch = { operation: undefined, extracted: { runId: operation.id, at: ctx.now, route: operation.route } };
         if (chapter === 50) return accept({ ...patch, phase: 'decision' }, 'The outpost is behind you. Ritsu waits for your choice.');
@@ -186,5 +194,5 @@ export function applyCompactCampaign(state: CompactCampaign, command: CompactPer
     const next = applyCompactCommand(state, command, ctx);
     if (next.ok && state.operation?.purpose === 'world' && !next.state.operation) return { ...next, state: { ...next.state, phase: 'complete' } };
     if (!next.ok || command.type !== 'battle-ended' || !command.won || chapter !== 35 || state.encounter?.kind !== 'rival') return next;
-    return finish('Ritsu yields, then names the gate and the service stair.');
+    return finish('Ritsu yields and names the ordinary gate.', { encounter: undefined });
 }
