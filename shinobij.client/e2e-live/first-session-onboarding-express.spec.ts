@@ -155,10 +155,13 @@ async function createCharacter(page: Page, playerName: string, password: string)
     await page.getByRole('button', { name: 'Choose village' }).click();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline' }).click();
-    await page.locator('.cc-bloodline-card').first().click();
+    const ashenEyes = page.locator('.cc-bloodline-card').filter({ hasText: 'Blood Gaze Rupture' });
+    await ashenEyes.click();
+    await expect(ashenEyes.locator('.cc-panel-move').filter({ hasText: 'Blood Gaze Rupture' }).locator('em')).toHaveText('Siphon 20%');
     await page.getByRole('button', { name: 'Choose avatar' }).click();
     await page.locator('.cc-avatar-card').first().click();
     await page.getByRole('button', { name: 'Preview Shinobi' }).click();
+    await expect(page.getByLabel('Starter jutsu').locator('li').filter({ hasText: 'Blood Gaze Rupture' }).locator('em')).toHaveText('Siphon 20%');
     await page.getByRole('button', { name: 'Name and password' }).click();
     await page.getByLabel('Name').fill(playerName);
     await page.locator('#cc-password').fill(password);

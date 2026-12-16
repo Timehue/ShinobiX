@@ -31,7 +31,7 @@ test('first contract is optional, accessible, responsive and survives a failed r
     await expectUiAuditBoot(page, runtime, 'village');
     const journal = page.getByRole('dialog', { name: 'First Contract field journal' });
     await expect(journal).toHaveCount(0);
-    const trigger = page.locator('.fc-ribbon').getByRole('button', { name: /Choose a route/ });
+    const trigger = page.locator('.fc-ribbon').getByRole('button', { name: /View assignments/ });
     await trigger.click();
     await expect(journal).toBeVisible();
     await expect(journal.getByRole('heading', { name: 'Your legend starts here.' })).toBeVisible();
@@ -92,7 +92,11 @@ test('a saved first-step completion reopens the guide with step one grayed out a
         ...offered(), route: 'combat', completedRoutes: ['combat'],
         selectedAt: Date.now() - 60_000, completedAt: Date.now(), evidence: { kind: 'combat-claim' },
     });
-    const runtime = await installUiAuditRuntime(page, save);
+    // A real Academy graduate can now get the level-5+ daily notice:
+    // claiming Combat ends today's automatic first-session hold.
+    Object.assign(save.character, { level: 10, element: 'Fire' });
+    Object.assign(save.character.firstContract, { source: 'academy' });
+    const runtime = await installUiAuditRuntime(page, save, true);
     await page.route('**/api/player/academy-narrative', async (request) => {
         expect(request.request().postDataJSON().action).toBe('discovery');
         const character = {
@@ -106,12 +110,23 @@ test('a saved first-step completion reopens the guide with step one grayed out a
     await expectUiAuditBoot(page, runtime, 'village');
     const journal = page.getByRole('dialog', { name: 'First Contract field journal' });
     await expect(journal).toBeVisible();
+    const briefing = page.getByRole('dialog', { name: 'Daily Briefing' });
+    // Check its DOM too, not just its accessible role: the regression had
+    // a visible journal which the briefing had made inert.
+    await expect(page.locator('.daily-briefing-modal-shell')).toHaveCount(0);
+    await expect(journal.getByRole('button', { name: 'Close field journal' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(journal.getByRole('button', { name: /Discovery Beyond the village gate/ })).toBeFocused();
     await expect(journal).toContainText('Step 1 of 3 complete');
     await expect(journal.getByRole('button', { name: /Combat Prove your technique/ })).toBeDisabled();
     await expect(journal.getByRole('button', { name: /Discovery Beyond the village gate/ })).toBeEnabled();
     await journal.getByRole('button', { name: /Discovery Beyond the village gate/ }).click();
     await expect(journal).toHaveCount(0);
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
+    await expect(briefing).toBeVisible();
+    await expect(briefing.getByRole('button', { name: /claim/i }).first()).toBeVisible();
+    await briefing.getByRole('button', { name: 'Close briefing' }).click();
+    await expect(briefing).toHaveCount(0);
 });
 
 test('a saved second-step completion grays out steps one and two and unlocks the companion assignment', async ({ page }) => {
