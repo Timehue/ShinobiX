@@ -31,8 +31,8 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
             let frameTime: number | undefined;
             let motionTime = 0;
             const requestFrame = window.requestAnimationFrame;
-            // Passive, bounded diagnostics only: never change which transforms
-            // are sampled. The gate below reads them to spot a suspension.
+            // Passive, bounded diagnostics only: never discount a slow frame or
+            // change which transforms contribute to the wall-time pace gate.
             const diagnostics = {
                 frameGaps: [] as { at: number; elapsed: number; hidden: boolean }[],
                 slowCallbacks: [] as { at: number; duration: number; name: string; source: string }[],
@@ -132,39 +132,21 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
         }).readBanditTravel());
         const lengths=samples.slice(1).map((b,i)=>{
             const a=samples[i],distance=Math.hypot(b.x-a.x,b.y-a.y)*1080/b.width;
-            return {distance,seconds:(b.wallTime-a.wallTime)/1000,motionSeconds:(b.motionTime-a.motionTime)/1000};
+            return {distance,seconds:(b.wallTime-a.wallTime)/1000};
         });
         await info.attach('bandit-travel.json',{body:JSON.stringify({samples,lengths,diagnostics}),contentType:'application/json'});
         // Measure the entire final 120 pixels in real elapsed time, including
-        // delayed callbacks and waypoint crossings.
-        let distance=0, seconds=0, motionSeconds=0;
+        // delayed callbacks and waypoint crossings. motionTime is diagnostic only.
+        let distance=0, seconds=0;
         for (const step of lengths.reverse()) {
             if (distance>=120) break;
             const used=Math.min(120-distance,step.distance);
             distance+=used;
             seconds+=used/step.distance*step.seconds;
-            motionSeconds+=used/step.distance*step.motionSeconds;
         }
         expect(distance).toBe(120);
-        // The one exception to real elapsed time: a frame that arrives more than
-        // one second late. advanceAuthoredGroundMotion deliberately treats that
-        // as a suspension and moves one bounded step instead of catching up, so
-        // the wall clock across it is not the authored pace by design. On main
-        // run 49642902491 (2026-12-15) WebKit measured 74, 60, 60 and 55 px/s,
-        // which is the 120 px/s pace with about one second dropped, in line with
-        // the 1-2.5 s main-thread stalls traced on CI WebKit on 2026-11-18. Only
-        // then is the pace read from motionTime, which counts every ordinary late
-        // frame in full and only that suspension as the game's one 50 ms step; a
-        // slow walk with no such frame still fails on the wall clock.
-        const windowStart=samples.length>0?samples.at(-1)!.wallTime-seconds*1000:0;
-        const gaps=(diagnostics.frameGaps as {at:number;elapsed:number}[]).filter(g=>g.at>=windowStart);
-        const suspended=reducedMotion==='no-preference'&&gaps.some(g=>g.elapsed>1_000);
-        const pace=distance/(suspended?motionSeconds:seconds);
-        const why=`wall ${(distance/seconds).toFixed(1)} px/s, motion ${(distance/motionSeconds).toFixed(1)} px/s, `
-            +`gaps over 100 ms in the last 120 px: ${JSON.stringify(gaps.map(g=>Math.round(g.elapsed)))}, `
-            +`slow callbacks: ${(diagnostics.slowCallbacks as unknown[]).length}`;
-        expect(pace,why).toBeGreaterThan(104);
-        expect(pace,why).toBeLessThan(136);
+        expect(distance/seconds).toBeGreaterThan(104);
+        expect(distance/seconds).toBeLessThan(136);
     });
 }
 
