@@ -8,6 +8,9 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 test('Home stations, journal and social rooms share one practice until leaving', async ({ page }, testInfo) => {
     test.setTimeout(100_000);
+    // CI phones can auto-select lite effects, which hold the courtyard still.
+    // Pin full effects so runner hardware cannot change what this certifies.
+    await page.addInitScript(() => localStorage.setItem('liteFx.v1', '0'));
     const save = uiAuditSave();
     save.character!.activePetId = 'rare-26:home';
     save.character!.pets = [{ ...rawPetPool.find(p => p.id === 'rare-26')!, id: 'rare-26:home', templateId: 'rare-26', level: 1 }];
