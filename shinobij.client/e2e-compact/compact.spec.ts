@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type Page, type TestInfo, type Locator } from '@playwright/test';
 import { test, API_CONNECTION_RETRIES } from '../e2e-live/helpers/reconnecting-request';
 import { ADMIN } from '../e2e-live/helpers/expedition-player';
@@ -11,10 +11,11 @@ import { sectorPositionModel } from '../../api/_coast-walk-space';
 import { PROGRESSION_EXAM_HOLDS } from '../../shared/progression-holds';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
 import {
-    compactAnchors, compactCanInteract, compactFloor, compactPursuit, compactWalkable, createCompactRun, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
+    compactAnchors, compactCanInteract, compactFloor, compactPatrolAt, compactPursuit, compactWalkable, createCompactRun, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
 } from '../../shared/compact-case';
 import { COMPACT_CHAPTERS } from '../../shared/compact-story';
-import { compactCutoff, compactCycleOf, type CompactWorldCycle } from '../../shared/compact-world';
+import { compactCutoff, compactCycleOf, compactWorldLeads, type CompactWorldCycle } from '../../shared/compact-world';
+import type { CompactClan } from '../../shared/compact-hideouts';
 import { COMPACT_HIDEOUTS } from '../../shared/compact-hideouts';
 
 const api = '/api/story/compact';
@@ -789,7 +790,7 @@ test('older expedition retains its commander, patrol and exit without voting in 
     const hold = COMPACT_HIDEOUTS[clan];
     const cycle = compactCycleOf(Date.now()) - 1;
     const run: CompactRun = { ...createCompactRun('earlier-' + clan, clan, 'front'), guarded: true,
-        purpose: 'world', cycle, cutoff: compactCutoff(cycle) };
+        purpose: 'world', cycle, cutoff: compactCutoff(cycle), siteRules: undefined };
     const original: CompactCampaign = {
         ...emptyCompactCampaign(), phase: 'compound', started: true, revision: 31, operation: run,
         story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'truce', dossier: [] },
@@ -1120,5 +1121,171 @@ test('a late rift receipt waits for the duel, result and disposition before reac
     await expect(page.locator('.cvn-root')).toContainText('Senna Graveward');
     await expect(page.locator('.mission-arena-fight, .compact-casebook')).toHaveCount(0);
     expect((await p.status()).case.disposition).toBe('turn');
+    expect(p.errors).toEqual([]);
+});
+
+const approaches = [
+    { name: 'Iron freight', clan: 'iron', path: 'freight' },
+    { name: 'Iron chain', clan: 'iron', path: 'chain' },
+    { name: 'Sanctuary decoy then steady light', clan: 'census', path: 'decoy' },
+    { name: 'War Compound watch cord', clan: 'caldera', path: 'signal' },
+] as const;
+
+for (const route of approaches) test('new hideout: ' + route.name, async ({ page, request }, info) => {
+    const control = process.env.COMPACT_CHECKPOINT_CONTROL;
+    test.skip(!control || process.env.COMPACT_FIXTURE_RULER !== route.clan, 'test-only local review fixture required');
+    test.setTimeout(240_000);
+    const hold = COMPACT_HIDEOUTS[route.clan];
+    const touch = mobile(info);
+    if (touch && route.path === 'freight') await page.setViewportSize({ width: 320, height: 740 });
+    const firstSector = route.clan === 'caldera' ? 59 : hold.sector;
+    const story: CompactCampaign['story'] = { chapter: 100, completed: [...COMPACT_CHAPTERS], dossier: [], ending: 'ally' };
+    const p = await player(request, page, info, 100, firstSector, {
+        ...emptyCompactCampaign(), phase: 'complete', story, started: true,
+    });
+    const choose = async (label: string, type: string) => {
+        const response = responseFor(page, type);
+        await press(button(page, label), info);
+        const answer = await response;
+        expect(answer.status(), await answer.text()).toBe(200);
+        return (await answer.json() as CaseReply).case;
+    };
+    const reopen = async () => {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const open = button(page, 'Open case'), close = button(page, 'Close case');
+        await expect(open.or(close).filter({ visible: true }).first()).toBeVisible();
+        if (await open.isVisible()) await press(open, info);
+        await expect(close).toBeEnabled();
+    };
+    const dossier = await choose('Open current operation brief', 'world-brief');
+    expect(dossier.world?.ruler).toBe(route.clan);
+    for (const role of ['who', 'where', 'access'] as const) {
+        const lead = compactWorldLeads(route.clan).find(lead => lead.role === role && lead.sector === (role === 'access' ? hold.sector : firstSector))!;
+        if (role === 'access' && firstSector !== hold.sector) {
+            const trip = await request.post('/api/player/travel', {
+                headers: p.headers, data: { destinationSector: hold.sector, mode: 'map' },
+            });
+            expect(trip.status(), await trip.text()).toBe(200);
+            await expect.poll(async () => (await (await request.get('/api/player/world-move', { headers: p.headers })).json()).sector,
+                { timeout: 15_000 }).toBe(hold.sector);
+            await reopen();
+        }
+        await choose(lead.action, 'world-inspect');
+    }
+    let run = (await choose(hold.frontName + ' · Watched', 'world-breach')).operation!;
+    expect(run).toMatchObject({ clan: route.clan, siteRules: 2, route: 'front', alert: 'quiet' });
+    const map = page.getByRole('region', { name: hold.title + ' map' });
+    const compound = page.locator('.compact-compound');
+    await expect(map).toBeVisible();
+    const step = async (name: 'up' | 'down' | 'left' | 'right') => {
+        const sent = responseFor(page, 'step');
+        if (touch) await press(button(page, 'Move ' + name), info);
+        else await page.keyboard.press('Arrow' + name[0]!.toUpperCase() + name.slice(1));
+        const response = await sent;
+        expect(response.status(), await response.text()).toBe(200);
+        run = (await response.json() as CaseReply).case.operation!;
+        await expect(compound).toHaveAttribute('data-pos', String(run.pos));
+        await expect(button(page, 'Move up')).toBeEnabled();
+    };
+    async function seeProp(label: string) {
+        const prop = map.getByRole('img', { name: label });
+        await expect(prop).toBeVisible();
+        expect(await prop.locator('img').evaluate(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)).toBe(true);
+        const [frame, mark] = await Promise.all([map.boundingBox(), prop.boundingBox()]);
+        expect(frame && mark).toBeTruthy();
+        expect(mark!.x + mark!.width / 2).toBeGreaterThan(frame!.x);
+        expect(mark!.x + mark!.width / 2).toBeLessThan(frame!.x + frame!.width);
+        expect(mark!.y + mark!.height / 2).toBeGreaterThan(frame!.y);
+        expect(mark!.y + mark!.height / 2).toBeLessThan(frame!.y + frame!.height);
+        return prop;
+    }
+    if (route.path === 'freight') {
+        // Take the west aisle from the entrance. Forward moves already needed
+        // to reach the door are the ones that keep the cart in sight.
+        const w = compactFloor('iron').width;
+        const anchor = compactAnchors('iron').watch;
+        const beforeManifest = path(run, 'watch');
+        await walk(page, info, run, 'watch');
+        run = (await p.status()).case.operation!;
+        expect(run.patrolStep).toBe(beforeManifest.length);
+        expect(run.pos).toBe(anchor + w);
+        await seeProp('Freight cart with two iron bands');
+        run = (await choose('Read the shift manifest', 'act')).operation!;
+        expect(run.freight).toEqual({});
+        // On desktop this key also proves that removing Read did not lose focus.
+        await step('up');
+        await step('up');
+        expect(run.pos).toBe(anchor - w);
+        const cart = await seeProp('Cleared freight cart with two iron bands');
+        await expect(cart).toHaveAttribute('data-cart', 'moving');
+        const firstCartCell = await cart.getAttribute('data-cell');
+        await page.screenshot({ path: info.outputPath('freight-at-first-crossing.png'), animations: 'disabled' });
+        const pinned = run;
+        if (!touch) {
+            writeFileSync(control!, 'review-census', { flag: 'wx', mode: 0o600 });
+            await expect.poll(async () => (await p.status()).cycle.ruler).toBe('census');
+        }
+        await reopen();
+        expect((await p.status()).case.operation).toEqual(pinned);
+        await expect(cart).toHaveAttribute('data-cell', String(firstCartCell));
+        await step('up');
+        await expect(cart).not.toHaveAttribute('data-cell', String(firstCartCell));
+        await step('up');
+        await step('up');
+        await expect(compound.getByRole('status')).toContainText('Inspection beam raised');
+        await page.screenshot({ path: info.outputPath('freight-inspection-beam.png'), animations: 'disabled' });
+        await step('up');
+        expect(run).toMatchObject({ signalled: true, alert: 'quiet', freight: { crossed: true } });
+        expect(run.chainPulledAt).toBeUndefined();
+        if (touch) {
+            expect(p.errors).toEqual([]);
+            return; // Narrow viewport geometry is checked separately from the boss run.
+        }
+    } else if (route.path === 'chain') {
+        await walk(page, info, run, 'bell');
+        run = (await p.status()).case.operation!;
+        const oldWatch = compactPatrolAt(run);
+        run = (await choose('Drop the chain · Loud', 'act')).operation!;
+        expect(run).toMatchObject({ signalled: true, bellCut: true, alert: 'suspicious' });
+        expect(compactPatrolAt(run)).not.toBe(oldWatch);
+        await expect(compound.getByText('The watch is searching the chain hall.')).toBeVisible();
+        await expect(map.locator('.compact-marker--patrol')).toBeVisible();
+        await page.screenshot({ path: info.outputPath('chain-watch.png'), animations: 'disabled' });
+    } else if (route.path === 'decoy') {
+        await walk(page, info, run, 'bell');
+        await seeProp('Swaying lantern with no shadow');
+        run = (await choose('Inspect swaying lantern', 'act')).operation!;
+        expect(run).toMatchObject({ alert: 'lockdown', ambushTriggered: true, signalled: false });
+        await expect(button(page, 'Inspect swaying lantern')).toHaveCount(0);
+        await walk(page, info, run, 'watch');
+        await seeProp('Steady lantern with a shadow');
+        run = (await choose('Inspect steady lantern', 'act')).operation!;
+        expect(run).toMatchObject({ alert: 'lockdown', signalled: true });
+        await page.screenshot({ path: info.outputPath('sanctuary-steady.png'), animations: 'disabled' });
+    } else {
+        await walk(page, info, run, 'watch');
+        await expect(map.locator('.compact-scenery--watch-cord i')).toHaveCount(2);
+        run = (await choose('Inspect watch signal', 'act')).operation!;
+        await expect(map.getByText('Watch diverted')).toBeVisible();
+        expect(run.signalled).toBe(true);
+    }
+    await walk(page, info, run, 'commander');
+    const start = responseFor(page, 'start-fight');
+    await press(button(page, 'Confront ' + hold.commander), info);
+    await readScene(page, info, route.clan + '-confrontation');
+    const launched = await start;
+    expect(launched.status(), await launched.text()).toBe(200);
+    const battle = await launched.json() as CaseReply;
+    expect(battle.case.operation?.commander).toBe(hold.commanderId);
+    await playFight(page, info, battle.session!, p.status);
+    const won = (await p.status()).case.operation!;
+    expect(won.defeated).toBe(true);
+    if (route.path === 'decoy') expect(compactPursuit(won)).toBe(true);
+    await walk(page, info, won, compactPursuit(won) ? 'bell' : 'exit');
+    await choose(route.path === 'freight' ? 'Extract' : 'Extract and undermine ' + hold.faction, 'world-extract');
+    const settled = await p.status();
+    expect(settled.case.story).toMatchObject({ chapter: story.chapter, ending: story.ending, completed: story.completed });
+    expect(settled.case.world?.receipt?.reason).toBe(route.path === 'freight' ? 'after-cutoff' : 'counted');
+    expect(settled.case.operation).toBeUndefined();
     expect(p.errors).toEqual([]);
 });

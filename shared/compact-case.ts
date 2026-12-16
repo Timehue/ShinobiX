@@ -5,6 +5,10 @@ import { hollowGateSeededRandom } from './hollow-gate-seeded-floor.js';
 import type { CompactStoryLedger } from './compact-story.js';
 import type { CompactWorldCase } from './compact-world.js';
 import { COMPACT_HIDEOUTS, compactHideoutFloor, type CompactClan } from './compact-hideouts.js';
+import {
+    COMPACT_SITE_RULES, compactAdvanceFreight, compactChainPatrolCell, compactFreightBayOccupied,
+    compactFreightBeamOpen, compactFreightDoor, compactReadFreight, compactUsesFreight, compactUsesSiteRules, type CompactFreight,
+} from './compact-hideout-flow.js';
 
 export const COMPACT_LAYOUT = 1;
 export const COMPACT_SEED = 'compact-war-compound-v1';
@@ -31,6 +35,8 @@ export type CompactRun = {
     /** Start-of-run movement allowance, pinned even when the ruler changes. */
     patrolWindow?: number;
     guarded?: true; pursuitCleared?: true; ambushTriggered?: true;
+    /** Omitted by runs started before the new hideout interactions. */
+    siteRules?: typeof COMPACT_SITE_RULES; freight?: CompactFreight; chainPulledAt?: number;
 };
 export type CompactCampaign = {
     schema: 1; revision: number;
@@ -117,17 +123,22 @@ export function compactFeatures(clan: CompactClan = 'caldera'): UndergroundFloor
     return plan;
 }
 export function compactPassageOpen(run: CompactRun) {
-    return !run.guarded || run.route === 'service' || run.signalled || run.defeated;
+    return !run.guarded || run.route === 'service' || run.signalled || run.defeated || compactFreightBeamOpen(run);
 }
 export function compactTerrainOpen(run: CompactRun, cell: number) {
     const floor = compactFloor(run.clan);
-    return elementalFloorWalkable(floor, cell, compactPassageOpen(run))
+    // The freight only opens the west passage. After the fight, both
+    // routes are open again for extraction.
+    const freight = compactFreightBeamOpen(run) || compactUsesFreight(run) && run.freight?.crossed && !run.defeated;
+    const open = freight ? compactFreightDoor(cell) : compactPassageOpen(run);
+    return elementalFloorWalkable(floor, cell, open)
         // The service access is isolated in Lockdown; the main corridors remain open.
         && !(run.alert === 'lockdown' && floor.tiles[cell]?.roomId === floor.rooms.side.id
             && floor.tiles[run.pos]?.roomId !== floor.rooms.side.id);
 }
 export function compactWalkable(run: CompactRun, cell: number) {
-    return compactTerrainOpen(run, cell) && !undergroundFeatureBlocks(compactFeatures(run.clan), cell);
+    return compactTerrainOpen(run, cell) && !compactFreightBayOccupied(run, cell)
+        && !undergroundFeatureBlocks(compactFeatures(run.clan), cell);
 }
 export function compactSight(run: CompactRun): number[] {
     const { tiles, width } = compactFloor(run.clan);
@@ -137,7 +148,7 @@ export function compactSight(run: CompactRun): number[] {
 }
 export function compactPatrolAt(run: CompactRun): number {
     const lane = compactPatrolLane(run.seed, run.clan);
-    return lane[run.patrolStep % lane.length]!;
+    return compactChainPatrolCell(run) ?? lane[run.patrolStep % lane.length]!;
 }
 export function compactPatrolWindowLeft(run: CompactRun) {
     return Math.max(0, (run.purpose === 'world' ? run.patrolWindow ?? 0 : 0) - run.patrolStep);
@@ -146,6 +157,20 @@ export function compactCanInteract(run: CompactRun, site: CompactSite) {
     const target = compactAnchors(run.clan)[site];
     const width = compactFloor(run.clan).width;
     return Math.abs(run.pos % width - target % width) + Math.abs(Math.floor(run.pos / width) - Math.floor(target / width)) <= 1;
+}
+export function compactPatrolActive(run: CompactRun) {
+    return !run.defeated && !compactPatrolWindowLeft(run) && (!run.signalled || compactChainPatrolCell(run) !== undefined);
+}
+export function compactCanFightPatrol(run: CompactRun) {
+    return compactPatrolActive(run) && compactCanInteract(run, compactChainPatrolCell(run) === undefined ? 'watch' : 'bell');
+}
+export function compactWatchAvailable(run: CompactRun) {
+    return !run.defeated && !run.signalled && !(compactUsesFreight(run) && run.freight);
+}
+export function compactBellAvailable(run: CompactRun) {
+    return !run.defeated && !run.bellCut &&
+        !(compactUsesSiteRules(run) && run.clan === 'census' && (run.ambushTriggered || run.signalled)) &&
+        !(compactUsesFreight(run) && run.freight?.crossed);
 }
 export function compactPursuit(run: CompactRun) {
     return !!run.guarded && run.defeated && run.alert === 'lockdown' && !run.pursuitCleared;
@@ -164,7 +189,7 @@ export function createCompactRun(id: string, clan: CompactClan, route: CompactRo
     const def = COMPACT_HIDEOUTS[clan];
     return { id, layout: COMPACT_LAYOUT, seed: def.seed, commander: def.commanderId, ...(clan !== 'caldera' ? { clan } : {}),
         route, pos: compactAnchors(clan)[route], alert: 'quiet', patrolStep: 0,
-        signalled: false, bellCut: false, defeated: false };
+        signalled: false, bellCut: false, defeated: false, siteRules: COMPACT_SITE_RULES };
 }
 export function applyCompactCommand(state: CompactCampaign, command: CompactCommand | CompactInternalCommand, ctx: CompactContext): CompactResult {
     const refuse = (error: string): CompactResult => ({ ok: false, error });
@@ -190,7 +215,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
         if (command.kind === 'patrol' || command.kind === 'pursuit') {
             const run = state.operation;
             if (state.phase !== 'compound' || !run || !(command.kind === 'patrol'
-                ? !run.defeated && !run.signalled && !compactPatrolWindowLeft(run) && compactCanInteract(run, 'watch')
+                ? compactCanFightPatrol(run)
                 : compactPursuit(run) && compactCanInteract(run, 'exit'))) return refuse('There is no patrol here.');
             return accept({ encounter: { id: command.id, kind: command.kind } });
         }
@@ -219,7 +244,8 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
                 pos: compactAnchors(state.operation.clan).commander } }, 'The patrol cut you off. You are back at the last checkpoint, before the final room.');
         }
         if (state.encounter.kind === 'patrol' && command.won) {
-            return accept({ encounter: undefined, operation: { ...state.operation, signalled: true, alert: 'lockdown' } },
+            return accept({ encounter: undefined, operation: { ...state.operation, signalled: true, alert: 'lockdown',
+                    ...(state.operation.chainPulledAt !== undefined ? { chainPulledAt: undefined } : {}) } },
                 'The patrol falls back and the inner door opens. Lockdown: the alarm stair remains a safe exit.');
         }
         if (command.won) {
@@ -266,14 +292,31 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     }
     if (command.type === 'act') {
         if (!compactCanInteract(run, command.site)) return refuse('Move closer.');
+        const updated = compactUsesSiteRules(run);
+        if (updated && run.defeated) return refuse('The chamber is clear. Use the exit.');
         if (command.site === 'watch') {
             if (run.signalled) return refuse('You have already read the guard’s signal.');
+            if (compactUsesFreight(run)) {
+                if (run.freight) return refuse('You have already checked the manifest.');
+                return accept({ operation: { ...run, freight: compactReadFreight(run) } },
+                    'Two iron bands. The inspector raises the beam for the cart with that mark.');
+            }
             return accept({ operation: { ...run, signalled: true } }, COMPACT_HIDEOUTS[run.clan ?? 'caldera'].watchLine);
         }
         if (run.bellCut) return refuse('The bell line is already cut.');
-        if (run.clan === 'census' && !run.signalled && !run.defeated && !run.ambushTriggered) {
-            return accept({ operation: { ...run, alert: 'lockdown', ambushTriggered: true } },
-                'The swaying lantern was a decoy. Lockdown. The steady light still casts a shadow; its passage remains open.');
+        if (compactUsesFreight(run) && run.freight?.crossed) return refuse('You are already past inspection.');
+        if (run.clan === 'census') {
+            if (updated && !compactBellAvailable(run)) return refuse('The swaying lantern is a decoy.');
+            if (!run.signalled && !run.defeated && !run.ambushTriggered) {
+                return accept({ operation: { ...run, alert: 'lockdown', ambushTriggered: true } }, updated
+                    ? 'The lantern swings in your hand. From behind the wall, a bell answers.'
+                    : 'The swaying lantern was a decoy. Lockdown. The steady light still casts a shadow; its passage remains open.');
+            }
+        }
+        if (compactUsesFreight(run) && !compactPassageOpen(run)) {
+            return accept({ operation: { ...run, bellCut: true, signalled: true, chainPulledAt: run.patrolStep,
+                alert: run.alert === 'lockdown' ? 'lockdown' : 'suspicious' } },
+                'The chain hits the stone. The gate rises. The watch is heading for this hall.');
         }
         const noisy = run.clan === 'iron' && !compactPassageOpen(run) && run.alert === 'quiet';
         return accept({ operation: { ...run, bellCut: true, signalled: run.signalled || run.clan !== 'census',
@@ -288,10 +331,11 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     if (x < 0 || y < 0 || x >= floor.width || y >= floor.height || !compactWalkable(run, pos))
         return refuse('That way is blocked.');
     const next = { ...run, pos, patrolStep: run.patrolStep + 1 };
-    if (!run.signalled && !run.defeated && !compactPatrolWindowLeft(run) && (pos === compactPatrolAt(run) || pos === compactPatrolAt(next))) {
+    if (compactPatrolActive(run) && (pos === compactPatrolAt(run) || pos === compactPatrolAt(next))) {
         next.alert = run.alert === 'quiet' ? 'suspicious' : 'lockdown';
     }
-    next.seen = [...new Set([...(run.seen ?? []), ...compactSight(run), ...compactSight(next)])];
-    return accept({ operation: next }, next.alert === run.alert ? undefined :
+    const freight = compactAdvanceFreight(run, next), moved = freight.operation;
+    moved.seen = [...new Set([...(run.seen ?? []), ...compactSight(run), ...compactSight(moved)])];
+    return accept({ operation: moved }, moved.alert === run.alert ? freight.message :
         next.alert === 'lockdown' ? 'A guard rang the bell. The service stair closes; the main route is still open.' : 'The patrol saw movement. The compound is suspicious.');
 }

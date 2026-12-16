@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-    compactAnchors, compactCanExtract, compactCanInteract, compactEncounterName, compactFeatures, compactFloor,
-    compactPassageOpen, compactPatrolAt, compactPatrolWindowLeft, compactPursuit, compactSight, compactTerrainOpen, type CompactCommand, type CompactRun,
+    compactAnchors, compactBellAvailable, compactCanExtract, compactCanFightPatrol, compactCanInteract,
+    compactEncounterName, compactFeatures, compactFloor, compactPassageOpen, compactPatrolActive,
+    compactPatrolAt, compactPatrolWindowLeft, compactPursuit, compactSight, compactTerrainOpen,
+    compactWatchAvailable, type CompactCommand, type CompactRun,
 } from '../../../../shared/compact-case';
 import { WorldStandingFigure } from '../../components/WorldStandingFigure';
 import { UndergroundSectorTerrain } from '../../components/UndergroundSectorTerrain';
@@ -10,7 +12,10 @@ import { followCamera, sceneBoard, scenePosition } from '../../components/underg
 import { COMPACT_CLANS, COMPACT_HIDEOUTS } from '../../../../shared/compact-hideouts';
 import type { Character } from '../../types/character';
 import type { CompactSupport } from '../../../../shared/compact-world';
+import { compactFreightBeamOpen, compactUsesFreight, compactUsesSiteRules } from '../../../../shared/compact-hideout-flow';
+import { CompactScenery } from './CompactScenery';
 
+const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const keys: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], a: [-1, 0],
     ArrowUp: [0, -1], w: [0, -1], ArrowRight: [1, 0], d: [1, 0], ArrowDown: [0, 1], s: [0, 1] };
 
@@ -27,8 +32,21 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
     const pursuit = compactPursuit(run);
     const handover = !run.signalled && !run.defeated ? compactPatrolWindowLeft(run) : 0;
     const open = compactPassageOpen(run);
-    const targets = { watch: run.signalled ? 'Passed' : hold.watchName, bell: pursuit ? 'Escape stair' : run.bellCut ? 'Disabled' : hold.bellName,
-        commander: run.defeated ? 'Cleared' : run.purpose === 'scout' ? 'Archive' : foe, exit: pursuit ? 'Pursuit' : 'Exit' };
+    const updated = compactUsesSiteRules(run);
+    const caldera = updated && (run.clan ?? 'caldera') === 'caldera';
+    const iron = compactUsesFreight(run);
+    const census = updated && run.clan === 'census';
+    const beam = compactFreightBeamOpen(run);
+    const targets = {
+        watch: run.signalled ? caldera ? run.bellCut ? 'Watch scattered' : 'Watch diverted' : 'Passed' : iron && run.freight ? 'Manifest checked' : hold.watchName,
+        bell: pursuit ? 'Escape stair' : run.bellCut ? caldera ? 'Cord cut' : 'Disabled'
+            : census && run.ambushTriggered ? 'Spent decoy' : hold.bellName,
+        commander: run.defeated ? 'Cleared' : run.purpose === 'scout' ? 'Archive' : foe, exit: pursuit ? 'Pursuit' : 'Exit',
+    };
+    const instruction = pursuit ? 'Take the escape stair by the alarm, or face the patrol at the main exit.'
+        : run.defeated ? 'The stair is in the entrance hall. Only extraction finishes this operation.'
+        : !updated ? !open ? hold.crossing : 'Inner gate open. Walk with the arrows, WASD or the controls below.'
+        : run.chainPulledAt !== undefined ? 'The watch is searching the chain hall.' : undefined;
     const old = run.cutoff != null && sessionNow >= run.cutoff;
     const viewport = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState({ w: 360, h: 320 });
@@ -38,6 +56,23 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
             : { ...tile, kind: 'wall', terrain: 'wall' })), [run, floor]);
     const sight = useMemo(() => new Set(compactSight(run)), [run]);
     const known = useMemo(() => new Set([...(run.seen ?? []), ...sight]), [run.seen, sight]);
+    // Props beyond a divider should not show through its painted wall just
+    // because a square is close enough to reveal on the dungeon board.
+    const propSight = useMemo(() => {
+        const visible = new Set([run.pos]);
+        let edge = [run.pos];
+        for (let range = 0; range < 4; range++) {
+            const next: number[] = [];
+            for (const cell of edge) for (const [dx, dy] of steps) {
+                const x = cell % floor.width + dx, y = Math.floor(cell / floor.width) + dy;
+                const n = y * floor.width + x;
+                if (x < 0 || x >= floor.width || !sight.has(n) || visible.has(n)) continue;
+                visible.add(n); next.push(n);
+            }
+            edge = next;
+        }
+        return visible;
+    }, [floor.width, run.pos, sight]);
     useEffect(() => {
         const element = viewport.current;
         if (!element) return;
@@ -49,6 +84,12 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
     }, []);
     const camera = followCamera(size, x, y, chambers.get(floor.tiles[run.pos]?.roomId ?? -1), false);
     const move = (dx: number, dy: number) => { if (!busy && active) act({ type: 'step', dx, dy }); };
+    function touchSite(site: 'watch' | 'bell') {
+        // The action can disappear. Keep the map in focus for the next key
+        // without scrolling a touch player away from their controls.
+        viewport.current?.focus({ preventScroll: true });
+        act({ type: 'act', site });
+    }
     function marker(cell: number, label: string, kind: string) {
         return <span key={kind} className={`compact-marker compact-marker--${kind}`}
             style={scenePosition(cell % floor.width + .5, Math.floor(cell / floor.width) + .5, camera.tile)}>{label}</span>;
@@ -61,23 +102,23 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
             if (dir && active) { event.preventDefault(); event.stopPropagation(); move(...dir); }
         }}>
         <div className="compact-heading"><div><h4>{hold.title}</h4><p role="status">Alert: {run.alert} · {pursuit ? 'Alarm stair open · Patrol at main exit' : run.defeated ? 'Reach the extraction stair'
-            : !open ? 'Inner gate closed' : run.purpose === 'scout' ? 'Find the archive' : `Find ${foe}`}</p>
+            : beam ? 'Inspection beam raised' : !open ? 'Inner gate closed'
+            : run.purpose === 'scout' ? 'Find the archive' : `Find ${foe}`}</p>
             {run.cutoff != null && <p className="hint">{old ? 'Old review: extraction will not count toward the new ruler.' : `Review cutoff: ${new Date(run.cutoff).toLocaleString()}`}</p>}</div>
             <button disabled={busy || !active} onClick={() => act({ type: 'leave' })}>Withdraw</button></div>
         {handover > 0 && <p className="hint">Outer patrol away · {handover} moves left</p>}
-        <p className="hint">{pursuit ? 'Take the escape stair by the alarm, or face the patrol at the main exit.'
-            : run.defeated ? 'The stair is in the entrance hall. Only extraction finishes this operation.'
-                : !open ? hold.crossing : 'Inner gate open. Walk with the arrows, WASD or the controls below.'}</p>
+        {instruction && <p className="hint">{instruction}</p>}
         <div ref={viewport} className="compact-viewport" tabIndex={0} role="region" aria-label={`${hold.title} map`}>
             <div className="compact-scene grid-floor" style={sceneBoard(camera, floor.width, floor.height)}>
                 <UndergroundSectorTerrain tiles={tiles} width={floor.width} rooms={chambers}
                     floor={run.layout} known={known} visible={sight} camera={camera} theme="fortress"
                     vault={false} features={compactFeatures(run.clan)} />
+                <CompactScenery run={run} tile={camera.tile} visible={propSight} />
                 {Object.entries(targets).map(([k, label]) => {
                     const cell = anchors[k as 'watch' | 'bell' | 'commander' | 'exit'];
                     return sight.has(cell) ? marker(cell, label, k) : null;
                 })}
-                {!handover && !run.signalled && !run.defeated && sight.has(patrol) && marker(patrol, '◆', 'patrol')}
+                {compactPatrolActive(run) && sight.has(patrol) && marker(patrol, '◆', 'patrol')}
                 <span className="compact-player" style={{ ...scenePosition(x + .5, y + .5, camera.tile),
                     width: camera.tile * .94, height: camera.tile * 1.42 }}>
                     <WorldStandingFigure accountName={character.name} name="You" kind={character.starterWorldModel} />
@@ -86,13 +127,15 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
         </div>
         <div className="compact-operations-actions">
             <ExpeditionDirections className="stronghold-dpad" move={move} disabled={busy || !active} />
-            {compactCanInteract(run, 'watch') && !run.signalled && !run.defeated && <>
-                <button disabled={busy || !active} onClick={() => act({ type: 'act', site: 'watch' })}>Inspect {hold.watchName.toLowerCase()}</button>
-                {!handover && <button disabled={busy || !active} onClick={() => patrolFight('patrol')}>Fight {hold.patrol} · Lockdown</button>}
-            </>}
-            {compactCanInteract(run, 'bell') && !run.bellCut && !run.defeated &&
-                <button disabled={busy || !active} onClick={() => act({ type: 'act', site: 'bell' })}>
-                    {run.clan === 'census' && !run.ambushTriggered ? 'Inspect' : 'Disable'} {hold.bellName.toLowerCase()}</button>}
+            {compactCanInteract(run, 'watch') && compactWatchAvailable(run) &&
+                <button disabled={busy || !active} onClick={() => touchSite('watch')}>
+                    {iron ? 'Read the shift manifest' : `Inspect ${hold.watchName.toLowerCase()}`}</button>}
+            {compactCanFightPatrol(run) &&
+                <button disabled={busy || !active} onClick={() => patrolFight('patrol')}>Fight {hold.patrol} · Lockdown</button>}
+            {compactCanInteract(run, 'bell') && compactBellAvailable(run) &&
+                <button disabled={busy || !active} onClick={() => touchSite('bell')}>
+                    {iron && !open ? 'Drop the chain · Loud'
+                        : `${run.clan === 'census' && !run.ambushTriggered ? 'Inspect' : 'Disable'} ${hold.bellName.toLowerCase()}`}</button>}
             {compactCanInteract(run, 'commander') && !run.defeated && (run.purpose === 'scout'
                 ? <button disabled={busy || !active} onClick={survey}>Copy the plans</button>
                 : <button disabled={busy || !active} onClick={confront}>Confront {foe}</button>)}
