@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COMPACT_DISPOSITIONS, emptyCompactCampaign, type CompactCampaign } from '../../../../shared/compact-case';
+import { COMPACT_DISPOSITIONS, createCompactRun, emptyCompactCampaign, type CompactCampaign } from '../../../../shared/compact-case';
+import { COMPACT_CLANS, COMPACT_HIDEOUTS } from '../../../../shared/compact-hideouts';
+import { sectorName } from '../../../../shared/sector-geo';
 import { COMPACT_CHAPTERS, compactEnding, type CompactStoryLedger } from '../../../../shared/compact-story';
 import { compactScene, type Scene } from './compact-scenes';
 
@@ -22,6 +24,24 @@ test('missing the Academy and skipping the previous aftermath still leaves the e
         const mill = read({ kind: 'chapter', chapter: 75 }, { ...state, story, phase: 'chapter-intro' });
         assert.match(mill.map(line => line.text).join(' '), /carter.*guide.*promised.*signed pass.*address/i);
         assert.ok(mill.some(line => line.speaker === 'Player' && /promised/.test(line.text)));
+    }
+});
+
+test('a change of ruler cannot move an Academy memory or a personal journal entry to the current hideout', () => {
+    const story: CompactStoryLedger = { chapter: 100, completed: [...COMPACT_CHAPTERS], dossier: [], ending: 'truce' };
+    for (const clan of COMPACT_CLANS) {
+        const state: CompactCampaign = { ...emptyCompactCampaign(), story, phase: 'compound', impression: 'name',
+            operation: { ...createCompactRun('weekly', clan, 'front'), clan, purpose: 'world' } };
+        function check(scene: Scene, location: string) {
+            const pages = compactScene(scene, state, 'Mitsuki').vnPages!;
+            assert.deepEqual([...new Set(pages.map(page => page.scene))], [location]);
+        }
+        check({ kind: 'memory' }, 'Academy yard');
+        check({ kind: 'replay', chapter: 15 }, sectorName(59)!);
+        check({ kind: 'replay', chapter: 35 }, sectorName(60)!);
+        check({ kind: 'replay', chapter: 75 }, 'The old mill');
+        check({ kind: 'replay', chapter: 100 }, sectorName(58)!);
+        check({ kind: 'boss' }, sectorName(COMPACT_HIDEOUTS[clan].sector)!);
     }
 });
 
