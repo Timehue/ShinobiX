@@ -99,6 +99,15 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     if (state) expect(initial.character.compactCase).toMatchObject({ phase: state.phase });
     const heartbeat = await request.post('/api/player/heartbeat', { headers, data: { name, sector, character: initial.character } });
     expect(heartbeat.status(), await heartbeat.text()).toBe(200);
+    // A closed optional card must not fetch its story or the tactical UI.
+    // Resolve the actual hashed chunk rather than relying on source names in URL.
+    const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8')) as Record<string, { file: string }>;
+    const reader = '/' + manifest['src/features/compact/CompactCasebook.tsx'].file;
+    const requests: string[] = [];
+    page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (path === reader || path === api) requests.push(path);
+    });
     const errors: string[] = [];
     page.on('response', response => {
         const path = new URL(response.url()).pathname;
@@ -127,8 +136,12 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     if (level < 15) await enterAcademyJournal(page, info);
     await expect(journal).toBeVisible({ timeout: 45_000 });
     await dismissStartupNotices(page);
+    await expect(button(page, 'Open case')).toBeEnabled();
+    expect(requests).toEqual([]);
     await press(button(page, 'Open case'), info);
-    await expect(button(page, 'Close case')).toBeVisible();
+    await expect(button(page, 'Close case')).toBeEnabled();
+    expect(requests.filter(path => path === api)).toHaveLength(1);
+    expect(requests).toContain(reader);
     const relogin = async () => {
         const logged = await request.post('/api/player-auth', { data: { action: 'verify', name, password } });
         expect(logged.status(), await logged.text()).toBe(200);

@@ -9,7 +9,9 @@ review and browser gates pass. A passing preview-off image is not enough.
 
 ## Playing the story
 
-Open **Logbook → The Compact**. A new player can read an optional Academy
+Open **Logbook → The Compact**. The closed card doesn't load the reader,
+map or combat interface. Opening a case or resuming a fight loads them on
+demand. A new player can read an optional Academy
 dispatch after the introductory scenes. Remember the broken seal or the
 changed name. Missing this scene does not cost a chapter; Ritsu has an
 alternate introduction. A veteran opens the same chapters in order without

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Character, VersionedCharacterCommit } from '../../types/character';
 import type { Jutsu, SavedBloodline } from '../../types/combat';
 import { Modal } from '../../components/ui/Modal';
@@ -17,14 +17,13 @@ import {
 import {
     compactCutoff, compactSuccessor, compactWorldLeads, compactWorldReady, compactWorldService, COMPACT_WORLD_ROLES,
 } from '../../../../shared/compact-world';
-import { fetchCompact, rememberCompactJournal, returningToCompact, type Action, type Reply } from './compact-client';
+import { fetchCompact, type Action, type Reply } from './compact-client';
 import { compactScene, type Scene } from './compact-scenes';
 import { TriggeredVisualNovel } from '../../components/TriggeredVisualNovel';
 import { MissionArenaFight } from '../../screens/MissionArenaFight';
 import { soloPveArenaTransport, soloPveSessionForArena } from '../../lib/solo-pve-arena-adapter';
 import { useSharedNow } from '../../lib/use-shared-now';
 import { CompactCompound } from './CompactCompound';
-import './compact.css';
 
 const RITSU_PORTRAIT = '/portraits/wanderer-courier.webp'; // Placeholder pending original character art.
 const CLUE_LABELS = { who: 'Who is in charge', where: 'Where the trail ends', access: 'A way inside' };
@@ -103,17 +102,17 @@ function CompactLeads({ chapter, roles, leads, clues, currentSector, inspect, go
 }
 
 export default function CompactCasebook({ character, currentSector, goToSector, onVersionedCharacter,
-    onBattleActive, onSceneActive, savedBloodlines, creatorJutsus }: {
+    onBattleActive, onSceneActive, savedBloodlines, creatorJutsus, renderJournal }: {
+    renderJournal: (body: ReactNode, busy: boolean) => ReactNode;
     onSceneActive?: (active: boolean) => void;
     character: Character; currentSector: number; goToSector: (sector: number) => void;
     onVersionedCharacter: VersionedCharacterCommit; onBattleActive?: (active: boolean) => void;
     savedBloodlines: SavedBloodline[]; creatorJutsus: Jutsu[];
 }) {
     const [loaded, setLoaded] = useState<Reply | null>(null);
-    const [open, setOpen] = useState(() => returningToCompact(character.name) || !!character.compactCase?.encounter);
     const [intentOpen, setIntentOpen] = useState(false);
     const [needsSync, setNeedsSync] = useState(false);
-    const [busy, setBusy] = useState(open);
+    const [busy, setBusy] = useState(true);
     const [message, setMessage] = useState('');
     const [scene, setScene] = useState<Scene | null>(null);
     const [classic] = useState(() => getReaderMode() === 'classic');
@@ -126,7 +125,6 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const awaiting = useRef(false);
     const result = useRef<Reply | null>(null);
     const now = useSharedNow() + clockOffset;
-    const [reopen] = useState(open);
     const modalOpen = !!scene || fightOpen;
     useEffect(() => {
         if (!modalOpen) return;
@@ -135,7 +133,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     }, [modalOpen, onSceneActive]);
     useEffect(() => {
         const controller = new AbortController();
-        if (reopen) void fetchCompact(character.name, controller.signal).then(body => {
+        void fetchCompact(character.name, controller.signal).then(body => {
             if (controller.signal.aborted) return;
             setLoaded(body);
             if (typeof body.serverNow === 'number') setClockOffset(body.serverNow - Date.now());
@@ -143,7 +141,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         }).catch(() => { if (!controller.signal.aborted) setMessage('Reopen the case to refresh it.'); })
             .finally(() => { if (!controller.signal.aborted) setBusy(false); });
         return () => { controller.abort(); live.current?.abort(); };
-    }, [character.name, reopen]);
+    }, [character.name]);
     useEffect(() => {
         if (!fightOpen) return;
         onBattleActive?.(true);
@@ -158,7 +156,6 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const session = loaded?.session;
     const cycle = loaded?.cycle;
     const canResume = session && (session.status === 'done' || session.expiresAt > now);
-    if (level > 10 && level < COMPACT_MIN_LEVEL || level <= 10 && character.firstContract && !character.firstContract.acknowledgedAt) return null;
 
     async function request(action?: Action, holdForResult = false) {
         if (awaiting.current) throw new Error('The case is syncing.');
@@ -188,11 +185,6 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     function narrate(nextScene: Scene) { setPage(0); setLine(0); setScene(nextScene); }
     function startFight(kind: CompactBattleKind) {
         void request({ type: 'start-fight', kind }).then(reply => { if (reply.session) setFightOpen(true); }).catch(explain);
-    }
-    function showBoard(nextOpen: boolean) {
-        setOpen(nextOpen);
-        rememberCompactJournal(character.name, nextOpen);
-        if (nextOpen) void request().catch(explain);
     }
     function finishScene() {
         setScene(null);
@@ -246,10 +238,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         pageIndex={page} lineIndex={line} setPageIndex={setPage} setLineIndex={setLine}
         onCancel={() => setScene(null)} onComplete={finishScene} onBattle={() => undefined}
         surface="immersive" finishOnLastLine advanceOnClick cancelLabel="Close scene" />;
-    return <section className="summary-box mission-board-section compact-casebook" aria-label="The Compact">
-        <div className="compact-heading"><div><h3>The Compact</h3><p className="hint">An optional Cinderhold investigation.</p></div>
-            <button type="button" aria-expanded={open} onClick={() => showBoard(!open)} disabled={busy}>{open ? 'Close case' : 'Open case'}</button></div>
-        {open && <>
+    return renderJournal(<>
             {message && <p role="status" className="compact-message">{message}</p>}
             {needsSync && state && <button disabled={busy} onClick={() => void request().catch(explain)}>Refresh case</button>}
             {!state && !busy && <button type="button" onClick={() => void request().catch(explain)}>Reload case</button>}
@@ -355,8 +344,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                             </>}
                 </div>}
             </>}
-        </>}
         {storyView && (classic ? <Modal open bare ariaLabel="Compact story" size="lg"
             onClose={() => setScene(null)} disableBackdropClose>{storyView}</Modal> : storyView)}
-    </section>;
+    </>, busy);
 }

@@ -1,3 +1,4 @@
+import { compactAcademyLevel, COMPACT_MIN_LEVEL } from './compact-entry.js';
 import { elementalFloorTiles, elementalFloorWalkable } from './elemental-dungeon-floor.js';
 import { planUndergroundFloorFeatures, undergroundFeatureBlocks, type UndergroundFloorFeature } from './underground-floor-features.js';
 import { hollowGateSeededRandom } from './hollow-gate-seeded-floor.js';
@@ -8,7 +9,7 @@ import { COMPACT_HIDEOUTS, compactHideoutFloor, type CompactClan } from './compa
 export const COMPACT_LAYOUT = 1;
 export const COMPACT_SEED = 'compact-war-compound-v1';
 export const COMPACT_RITSU = { id: 'compact-ritsu', name: 'Ritsu' } as const;
-export const COMPACT_MIN_LEVEL = 15;
+export { COMPACT_MIN_LEVEL };
 export const COMPACT_ENTRY_SECTOR = 58;
 export const COMPACT_DISPOSITIONS = ['question', 'release', 'turn'] as const;
 export const COMPACT_CLUE_ROLES = ['who', 'where', 'access'] as const;
@@ -165,7 +166,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     const accept = (patch: Partial<CompactCampaign>, message?: string): CompactResult =>
         ({ ok: true, state: { ...state, ...patch, revision: state.revision + 1 }, ...(message ? { message } : {}) });
     if (command.type === 'cameo') {
-        if (ctx.level < 1 || ctx.level > 10 || state.started || state.impression) return refuse('This Academy memory is no longer available.');
+        if (!compactAcademyLevel(ctx.level) || state.started || state.impression) return refuse('This Academy memory is no longer available.');
         return accept({ impression: command.impression }, 'The detail stays with you.');
     }
     if (ctx.level < COMPACT_MIN_LEVEL) return refuse('The first case opens at level 15.');

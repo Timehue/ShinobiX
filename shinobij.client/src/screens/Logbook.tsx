@@ -45,8 +45,8 @@ import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 import { openAwakeningStone, openGoal } from "../lib/activity-spine-navigation";
 
-const CompactCasebook = import.meta.env.VITE_COMPACT_STORY_PREVIEW === '1'
-    ? lazy(() => import('../features/compact/CompactCasebook')) : null;
+const CompactEntry = import.meta.env.VITE_COMPACT_STORY_PREVIEW === '1'
+    ? lazy(() => import('../features/compact/CompactEntry')) : null;
 
 export function Logbook({
     character,
@@ -460,7 +460,7 @@ export function Logbook({
     return (
         <div className="card logbook-screen">
             <h2><GameLettering text="Logbook" /></h2>
-            {CompactCasebook && !ceremony && !academyGuided && <Suspense fallback={null}><CompactCasebook key={character.name} character={character}
+            {CompactEntry && !ceremony && !academyGuided && <Suspense fallback={null}><CompactEntry key={character.name} character={character}
                 onSceneActive={onCompactSceneActive}
                 currentSector={currentSector} onVersionedCharacter={onVersionedCharacter} onBattleActive={onCompactBattleActive}
                 savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus}

@@ -44,7 +44,11 @@ function path(run: CompactRun, site: CompactSite) {
 
 test('Academy cameo is optional, single-write, and does not bypass level 15', () => {
     let state = emptyCompactCampaign();
-    assert.equal(applyCompactCommand(state, { type: 'begin' }, { ...context, level: 10 }).ok, false);
+    for (const level of [0, 1, 10, 11, 14, 15]) {
+        const remembered = applyCompactCommand(state, { type: 'cameo', impression: 'seal' }, { ...context, level });
+        assert.equal(remembered.ok, level >= 1 && level <= 10);
+        assert.equal(applyCompactCommand(state, { type: 'begin' }, { ...context, level }).ok, level >= 15);
+    }
     state = apply(state, { type: 'cameo', impression: 'seal' }, { level: 8 });
     assert.equal(state.impression, 'seal');
     assert.equal(applyCompactCommand(state, { type: 'cameo', impression: 'name' }, { ...context, level: 8 }).ok, false);
