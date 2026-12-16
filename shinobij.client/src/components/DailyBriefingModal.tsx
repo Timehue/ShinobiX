@@ -17,12 +17,13 @@
  * rendered through a portal to <body>, so it shows full-screen on desktop AND
  * mobile regardless of the host's CSS — without touching App.tsx's line budget.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GameArtIcon } from "./GameArtIcon";
 import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import { currentDateKey } from "../lib/utils";
 import { normalizeOnboardingStep } from "../lib/onboarding-step";
+import { isFirstContractJournalOpen, subscribeFirstContractJournal } from "../lib/first-contract";
 import { firstSessionQuiet } from "../lib/first-session-quiet";
 import { getCharacterElements } from "../lib/elements";
 import { useSharedNow } from "../lib/use-shared-now";
@@ -85,7 +86,8 @@ export function DailyBriefingModal({
     const hasAwakenedFirstElement = getCharacterElements(character).length > 0;
     // A fresh graduate's first field-journal step comes first (capped at 30 min).
     const quiet = firstSessionQuiet(character, now);
-    const shouldShow = character.level >= MIN_LEVEL && !dismissed && tutorialDone && hasAwakenedFirstElement && !quiet && !storyActive;
+    const journalOpen = useSyncExternalStore(subscribeFirstContractJournal, isFirstContractJournalOpen, () => false);
+    const shouldShow = character.level >= MIN_LEVEL && !dismissed && tutorialDone && hasAwakenedFirstElement && !quiet && !storyActive && !journalOpen;
 
     // The login reward is collected by an explicit Claim button (not auto-granted).
     // `claim` holds the server result once collected this session; the save's

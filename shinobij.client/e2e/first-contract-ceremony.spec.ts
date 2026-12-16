@@ -9,15 +9,23 @@ test('illustrated first-contract cards remain usable in the Academy return cerem
         currentSector: 0,
         character: {
             ...save.character,
+            level: 10,
+            rankTitle: 'Academy Student',
             onboardingStep: 'sectorReturn',
+            academyTrialClaimed: true,
+            academyChecklistClaimed: false,
             academyVow: 'unbound',
             academySectorVisited: true,
             academyFieldSeal: true,
+            element: '',
+            elements: [],
         },
     });
     await page.goto('/#/village', { waitUntil: 'networkidle' });
     const ceremony = page.getByRole('dialog', { name: 'Your next step is yours.' });
     await expect(ceremony).toBeVisible();
+    await expect(ceremony.getByText('Your first element is free. Visit the Awakening Stone now, or start with Combat and come back later.')).toBeVisible();
+    await expect(ceremony.getByRole('button', { name: 'Visit the Awakening Stone' })).toBeEnabled();
     await expect(ceremony.locator('.fc-route-art')).toHaveCount(3);
     await expect(ceremony.getByRole('button', { name: /Combat Prove your technique/ })).toBeEnabled();
     await expect(ceremony.getByRole('button', { name: /Discovery Beyond the village gate/ })).toBeDisabled();

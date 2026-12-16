@@ -8,6 +8,21 @@ export const FIRST_CONTRACT_COPY = {
     companion: { title: 'A moment for your companion', label: 'Companion', line: 'Visit your companion in the Pet Yard and give it some attention.', why: 'Use the free Pet interaction, or an owned treat, to care for the companion travelling with you.', screen: 'pets', action: 'Visit Pet Yard', success: 'You took time to care for one of your companions.', next: 'Visit your companion' },
 } satisfies Record<FirstContractRoute, { title: string; label: string; line: string; why: string; screen: Screen; action: string; success: string; next: string }>;
 
+// The journal and the default daily briefing live in separate lazy trees.
+// Showing the journal defers the briefing without marking it seen.
+const journalListeners = new Set<() => void>();
+let journalOpen = false;
+export const isFirstContractJournalOpen = () => journalOpen;
+export function subscribeFirstContractJournal(listener: () => void) {
+    journalListeners.add(listener);
+    return () => { journalListeners.delete(listener); };
+}
+export function setFirstContractJournalOpen(open: boolean) {
+    if (journalOpen === open) return;
+    journalOpen = open;
+    journalListeners.forEach((listener) => listener());
+}
+
 export const FIRST_CONTRACT_OPEN = 'shinobi:first-contract-open';
 // The desktop rail that asks for the journal and the FirstContractHost that
 // opens it load as separate lazy chunks, so a click can arrive before the host

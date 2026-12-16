@@ -150,13 +150,10 @@ export function AcademyReturnCeremony(props: SharedProps & {
                         <button type="button" className="asm-primary" autoFocus disabled={saving} onClick={() => { void acceptSeal(); }}>{saving ? "Saving…" : "Accept the Field Seal"}</button>
                         <button type="button" className="asm-skip" onClick={props.onSkip}>Skip Academy</button>
                     </> : <>
-                        {/* The free awakening is the handoff's real first step,
-                            so it leads as the primary action, not a grey link
-                            under the three route cards. */}
                         {awakenFirst ? <>
-                            <p className="asm-body">You finished the Academy. Awaken your element at the Awakening Stone first. It's free.</p>
+                            <p className="asm-body">Your first element is free. Visit the Awakening Stone now, or start with Combat and come back later.</p>
                             <button type="button" className="asm-primary" disabled={saving} onClick={() => { void finish('centralHub', undefined, 'openAwakening'); }}>Visit the Awakening Stone</button>
-                        </> : <p className="asm-body">You finished the Academy. Pick your first assignment. Your Logbook tracks the rest.</p>}
+                        </> : <p className="asm-body">Start with Combat to unlock the next field assignment. Your Logbook tracks your progress.</p>}
                         <FirstContractRoutes onChoose={(route) => { void finish(FIRST_CONTRACT_COPY[route].screen, route); }} busy={saving} hasCompanion={props.character.pets.length > 0} />
                         <button type="button" className="asm-skip" disabled={saving} onClick={() => { void finish("village"); }}>Stay in the village for now</button>
                     </>}

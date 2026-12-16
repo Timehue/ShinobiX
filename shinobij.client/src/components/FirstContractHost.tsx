@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { readFirstContract, firstContractReturnedLater, completedFirstContractRoutes, nextFirstContractRoute, type FirstContractRoute } from '../../../shared/first-contract';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { Screen } from '../types/core';
 import type { ActiveTraining } from '../types/combat';
 import { commitAcademyNarrativeAction, type AcademyNarrativeAction } from '../lib/academy-narrative-api';
-import { FIRST_CONTRACT_COPY, FIRST_CONTRACT_OPEN, claimFirstContractOpen, firstContractPreparation } from '../lib/first-contract';
+import { FIRST_CONTRACT_COPY, FIRST_CONTRACT_OPEN, claimFirstContractOpen, firstContractPreparation, setFirstContractJournalOpen } from '../lib/first-contract';
 import { openFirstContractActivity } from '../lib/first-contract-navigation';
 import { academyVowDefinition } from '../lib/academy-narrative';
 import { captureProductEvent } from '../lib/analytics';
-import { useBodyScrollLock } from '../lib/useBodyScrollLock';
+import { Modal } from './ui/Modal';
 import { useSharedNow } from '../lib/use-shared-now';
 import { FirstContractRoutes } from './FirstContractRoutes';
 import { firstContractNextGoal } from '../lib/first-contract-next-goal';
@@ -32,7 +31,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
     const [basics, setBasics] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const dialogRef = useRef<HTMLElement>(null);
+    const openerRef = useRef<HTMLElement>(null);
     const errorRef = useRef<HTMLParagraphElement>(null);
     const actionLock = useRef(false);
     const mounted = useRef(true);
@@ -46,6 +45,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
             // Other non-combat screens keep their journal shortcut functional
             // without opening another overlay above their own specialized UI.
             if (!allowed) navigate('logbook');
+            openerRef.current = document.activeElement as HTMLElement | null;
             setOpen(true); setChoosing(false);
         };
         window.addEventListener(FIRST_CONTRACT_OPEN, show);
@@ -55,17 +55,18 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
     }, [allowed, eligible, navigate]);
     const completionPromptKey = state?.completedAt && nextRoute ? `${state.completedAt}:${nextRoute}` : null;
     const completionPrompt = Boolean(completionPromptKey && dismissedCompletionKey !== completionPromptKey);
-    const modal = (open || completionPrompt) && allowed;
-    useBodyScrollLock(modal);
+    const allRoutesComplete = completedRoutes.length === 3;
+    const laterDay = Boolean(allRoutesComplete && state && firstContractReturnedLater(state, now) && !state.returnedAt);
+    const suppressed = Boolean(state?.acknowledgedAt && !laterDay && !open && screen !== 'logbook');
+    const modal = (open || completionPrompt) && allowed && !suppressed;
+    useLayoutEffect(() => {
+        if (!modal) return;
+        setFirstContractJournalOpen(true);
+        return () => { setFirstContractJournalOpen(false); };
+    }, [modal]);
     useEffect(() => {
         if (error) errorRef.current?.focus();
     }, [error]);
-    useEffect(() => {
-        if (!modal) return;
-        const previous = document.activeElement as HTMLElement | null;
-        dialogRef.current?.focus();
-        return () => { if (previous?.isConnected) previous.focus(); };
-    }, [modal]);
     useEffect(() => {
         if (!allowed || !state) return;
         const milestone = state.completedAt ? 'activity-completed' : state.route ? 'route-active' : 'journal-offered';
@@ -74,10 +75,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
         eventKeys.current.add(key);
         captureProductEvent('first_hour_milestone', { source: 'first-contract', stateCategory: milestone, mode: state.route ?? 'undecided' });
     }, [allowed, state]);
-    if (!allowed || !state) return null;
-    const allRoutesComplete = completedRoutes.length === 3;
-    const laterDay = allRoutesComplete && firstContractReturnedLater(state, now) && !state.returnedAt;
-    if (state.acknowledgedAt && !laterDay && !open && screen !== 'logbook') return null;
+    if (!allowed || !state || suppressed) return null;
     const route = state.route;
     const copy = route ? FIRST_CONTRACT_COPY[route] : null;
     const complete = Boolean(state.completedAt);
@@ -148,16 +146,13 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
     </>;
     return <>
         {screen !== 'worldMap' && <section className="fc-ribbon" aria-label="First Contract">
-            <span className="fc-ribbon-mark" aria-hidden="true">01</span><div><span className="fc-eyebrow">{laterDay ? 'Welcome back' : complete ? 'Assignment complete' : 'Your first contract'}</span><strong>{complete ? 'A new entry in your field journal' : copy?.title ?? 'Choose your next step'}</strong></div>
-            <button type="button" onClick={(event) => { event.currentTarget.focus(); setOpen(true); }}>{laterDay ? 'Continue' : complete ? 'Read your entry' : route ? 'View assignment' : 'Choose a route'} <span aria-hidden="true">↗</span></button>
+            <span className="fc-ribbon-mark" aria-hidden="true">01</span><div><span className="fc-eyebrow">{laterDay ? 'Welcome back' : complete ? 'Assignment complete' : 'Your first contract'}</span><strong>{complete ? 'A new entry in your field journal' : copy?.title ?? 'Your field assignments'}</strong></div>
+            <button type="button" onClick={(event) => { openerRef.current = event.currentTarget; setOpen(true); }}>{laterDay ? 'Continue' : complete ? 'Read your entry' : route ? 'View assignment' : 'View assignments'} <span aria-hidden="true">↗</span></button>
         </section>}
-        {modal && createPortal(<div className="fc-backdrop"><section className="fc-journal" ref={dialogRef} role="dialog" aria-modal="true" aria-label="First Contract field journal" tabIndex={-1} onKeyDown={(event) => {
-            if (event.key === 'Escape') { event.stopPropagation(); closeJournal(); }
-            if (event.key !== 'Tab') return;
-            const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), [href], [tabindex="0"]'));
-            const first = controls[0], last = controls.at(-1);
-            if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus(); }
-            else if (!event.shiftKey && (document.activeElement === last || document.activeElement === event.currentTarget)) { event.preventDefault(); first?.focus(); }
-        }}><button className="fc-close" type="button" aria-label="Close field journal" onClick={closeJournal}>×</button><div className="fc-journal-scroll">{content}</div></section></div>, document.body)}
+        <Modal open={modal} onClose={closeJournal} ariaLabel="First Contract field journal" bare
+            disableBackdropClose backdropClassName="fc-backdrop" className="fc-journal" returnFocusRef={openerRef}>
+            <button className="fc-close" type="button" aria-label="Close field journal" onClick={closeJournal}>×</button>
+            <div className="fc-journal-scroll">{content}</div>
+        </Modal>
     </>;
 }

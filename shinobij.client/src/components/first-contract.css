@@ -44,28 +44,23 @@
 }
 .fc-ribbon button { flex-shrink: 0; }
 
-.fc-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 100500;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    padding: 24px;
+.ui-modal-backdrop.fc-backdrop {
+    --dialog-viewport-margin: 24px;
     background: rgb(14 13 13 / 86%);
+    backdrop-filter: none;
 }
-.fc-journal {
-    position: relative;
-    width: min(1120px, 100%);
-    max-height: calc(100dvh - 48px);
-    overflow: hidden;
+.ui-modal-card.fc-journal {
+    max-width: 1120px;
     border: 1px solid #d5a96a85;
     background: #171514;
     animation: game-toast-in .28s ease-out;
 }
+.fc-journal > .ui-modal-body--bare {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+}
 .fc-journal-scroll {
-    max-height: calc(100dvh - 50px);
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -241,9 +236,7 @@
 .asm-ceremony:has(.fc-routes) .asm-copy { width: 100%; grid-row: 1; }
 
 @media (max-width: 760px) {
-    .fc-backdrop { padding: 10px; }
-    .fc-journal { max-height: calc(100dvh - 20px); }
-    .fc-journal-scroll { max-height: calc(100dvh - 22px); }
+    .ui-modal-backdrop.fc-backdrop { --dialog-viewport-margin: 10px; }
     .fc-journal-hero { min-height: 124px; padding: 16px 47% 16px 14px; }
     .fc-journal-hero .fc-eyebrow { font-size: 10px; letter-spacing: 1.2px; line-height: 1.2; }
     .fc-journal-art { width: 62%; background-position: 96% center; }
@@ -275,5 +268,5 @@
     .asm-ceremony .fc-routes { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .fc-journal { animation: none; }
+    .ui-modal-card.fc-journal { animation: none; }
 }
