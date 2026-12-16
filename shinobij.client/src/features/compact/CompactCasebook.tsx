@@ -245,7 +245,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         readOnlyReplay={scene.kind === 'replay' || scene.kind === 'memory'}
         pageIndex={page} lineIndex={line} setPageIndex={setPage} setLineIndex={setLine}
         onCancel={() => setScene(null)} onComplete={finishScene} onBattle={() => undefined}
-        surface="immersive" finishOnLastLine cancelLabel="Close scene" />;
+        surface="immersive" finishOnLastLine advanceOnClick cancelLabel="Close scene" />;
     return <section className="summary-box mission-board-section compact-casebook" aria-label="The Compact">
         <div className="compact-heading"><div><h3>The Compact</h3><p className="hint">An optional Cinderhold investigation.</p></div>
             <button type="button" aria-expanded={open} onClick={() => showBoard(!open)} disabled={busy}>{open ? 'Close case' : 'Open case'}</button></div>

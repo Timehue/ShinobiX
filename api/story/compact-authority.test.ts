@@ -43,6 +43,27 @@ async function send(name: string, command?: Record<string, unknown>, revision = 
 }
 const vote = (support: string) => ({ type: 'world-extract', support });
 
+test('an unrelated combat cannot extract a run, spend the review or strand a later retry', async () => {
+    const { kv } = await import('../_storage.js');
+    const { battleLockKey } = await import('../_elapsed-state.js');
+    const name = 'reviewbusy';
+    const original = fixture(name);
+    const before = emptyCompactCycle(cycle);
+    await kv.set(COMPACT_WORLD_KEY, before);
+    await kv.set('save:' + name, original);
+    await kv.set(battleLockKey(name), 'a different fight');
+    try {
+        assert.equal((await send(name, vote('census'))).status, 409);
+        assert.deepEqual(await kv.get(COMPACT_WORLD_KEY), before);
+        assert.deepEqual(await kv.get('save:' + name), original);
+    } finally {
+        await kv.del(battleLockKey(name));
+    }
+    const retry = await send(name, vote('census'));
+    assert.equal(retry.status, 200, retry.body.error ?? 'the review retry must be accepted');
+    assert.equal(retry.body.cycle.qualifyingExtractions, 1);
+});
+
 test('multi-account race, same-player two tabs, restored character and exact rollover all preserve one vote per account', async t => {
     const { kv } = await import('../_storage.js');
     const { compactInfluenceKey } = await import('./compact.js');
@@ -178,4 +199,45 @@ test('real encounters pin each commander, valid authored techniques, distinct te
         assert.equal(await kv.get('save:' + def.commanderId), null);
     }
     assert.equal(mechanics.size, 3);
+});
+
+test('recovery retires a lapsed or missing fight without a nested save lock, a free win or stale projection', async () => {
+    const { kv } = await import('../_storage.js');
+    const { soloPveSessionKey, readSoloPveSession } = await import('../solo-pve/_store.js');
+    const { battleLockedFor } = await import('../_elapsed-state.js');
+    for (const mode of ['lapsed', 'missing', 'superseded'] as const) {
+        const owner = 'case' + mode;
+        const initial = fixture(owner, 'caldera', false);
+        await kv.set('save:' + owner, initial);
+        const open = await send(owner, { type: 'start-fight', kind: 'commander' });
+        assert.equal(open.status, 200, open.body.error ?? 'could not start encounter');
+        const session = open.body.session!;
+        const key = soloPveSessionKey(session.sessionId);
+        const projection = 'battle-state:' + owner;
+        assert.equal(await battleLockedFor(owner), true);
+        if (mode === 'lapsed') {
+            await kv.set(key, { ...session, createdAt: Date.now() - 1_900_000,
+                lastActionAt: Date.now() - 1_900_000, expiresAt: Date.now() - 1000 });
+        } else await kv.del(key);
+        if (mode === 'superseded') {
+            await kv.set(projection, { version: 1, kind: 'solo-pve', sessionId: 'newer-fight', startedAt: Date.now(), expiresAt: Date.now() + 60_000 });
+        }
+        const settle = { type: 'settle-fight' };
+        const done = await send(owner, settle, open.body.case.revision);
+        assert.equal(done.status, 200, done.body.error ?? 'could not recover encounter');
+        assert.equal(done.body.case.encounter, undefined);
+        assert.equal(done.body.case.operation?.id, initial.character.compactCase.operation!.id);
+        assert.equal(done.body.case.operation?.pos, compactAnchors('caldera').front);
+        assert.equal(done.body.case.operation?.defeated, false);
+        assert.deepEqual(done.body.case.world, initial.character.compactCase.world);
+        assert.deepEqual(done.body.case.story, initial.character.compactCase.story);
+        assert.equal(await battleLockedFor(owner), mode === 'superseded');
+        if (mode === 'lapsed') assert.equal((await readSoloPveSession(session.sessionId))?.terminalReason, 'lapsed');
+        const repeat = await send(owner, settle, open.body.case.revision);
+        assert.deepEqual(repeat.body.case, done.body.case);
+        if (mode === 'superseded') {
+            assert.equal((await kv.get<{ sessionId: string }>(projection))?.sessionId, 'newer-fight');
+            assert.equal((await send(owner, { type: 'start-fight', kind: 'commander' }, done.body.case.revision)).status, 409);
+        }
+    }
 });

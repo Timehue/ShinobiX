@@ -183,6 +183,7 @@ export function CinematicVisualNovelStage({
     presentation,
     surface = "immersive",
     allowStageAdvance,
+    advanceOnClick = false,
     onAdvance,
     onCancel,
     cancelLabel = "Skip",
@@ -204,6 +205,7 @@ export function CinematicVisualNovelStage({
     presentation: ResolvedVnPresentation;
     surface?: "immersive" | "preview";
     allowStageAdvance: boolean;
+    advanceOnClick?: boolean;
     onAdvance: () => void;
     onCancel: () => void;
     cancelLabel?: string;
@@ -444,6 +446,18 @@ export function CinematicVisualNovelStage({
     } as CSSProperties), [presentation.backgroundImage, presentation.backgroundPosition]);
 
     const atmosphere = !reduced && !liteFx && presentation.atmosphere !== "none";
+    // If a scene sits over live choices, dismissing it on touch-down can
+    // send the same gesture's later click to the newly exposed button.
+    const onStagePress = (event: { target: EventTarget }) => {
+        rootRef.current?.focus({ preventScroll: true });
+        const target = event.target as HTMLElement;
+        if (settingsOpen && !target.closest(".cvn-settings-wrap")) {
+            setSettingsOpenKey("");
+            return;
+        }
+        if (target.closest("button, input, textarea, select, a")) return;
+        advanceByPlayer();
+    };
     const content = (
         <div
             ref={rootRef}
@@ -454,16 +468,7 @@ export function CinematicVisualNovelStage({
             aria-modal={immersive ? "true" : undefined}
             aria-label={`${pageTitle} visual novel scene`}
             data-gamepad-mode={immersive ? "visual-novel" : undefined}
-            onPointerDown={(event) => {
-                rootRef.current?.focus({ preventScroll: true });
-                const target = event.target as HTMLElement;
-                if (settingsOpen && !target.closest(".cvn-settings-wrap")) {
-                    setSettingsOpenKey("");
-                    return;
-                }
-                if (target.closest("button, input, textarea, select, a")) return;
-                advanceByPlayer();
-            }}
+            {...(advanceOnClick ? { onClick: onStagePress } : { onPointerDown: onStagePress })}
         >
             <div className={`cvn-backdrop motion-${presentation.backgroundMotion}`} aria-hidden="true" />
             <div className="cvn-depth-haze" aria-hidden="true" />

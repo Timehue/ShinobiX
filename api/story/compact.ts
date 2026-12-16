@@ -13,8 +13,10 @@ import { mutatePlayerSave, type PlayerSaveMutation } from '../save/_mutate-playe
 import { settleHeldFights } from '../pve/_held-fights.js';
 import { buildSoloPveAiEncounter } from '../solo-pve/_ai-encounter.js';
 import { STANDARD_PVE_AI_POLICY } from '../solo-pve/_ai-turn-policy.js';
-import { abandonSoloPveSession } from '../solo-pve/_abandon.js';
-import { readSoloPveSession, repairSoloPveSessionPublication, writeSoloPveSession } from '../solo-pve/_store.js';
+import { terminalizeLapsedSoloPveSession } from '../solo-pve/_abandon.js';
+import { augmentSaveWithForgedDefs } from '../_forged-item-registry.js';
+import { retireBattlePresence } from '../_realtime/battle-projection.js';
+import { readSoloPveSession, repairSoloPveSessionPublication, repairSoloPveTerminalPublication, writeSoloPveSession } from '../solo-pve/_store.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
 import { emptyCompactCampaign, COMPACT_DISPOSITIONS,
     COMPACT_ROUTES, type CompactBattleKind, type CompactCampaign } from '../../shared/compact-case.js';
@@ -61,9 +63,17 @@ async function worldView(current: CompactCampaign, now: number) {
 
 export const compactInfluenceKey = (owner: string, cycle: number) => `compact:influence:${cycle}:${safeName(owner)}`;
 
+class UnsupportedCase extends Error {}
 function campaignOf(char: Record<string, unknown>): CompactCampaign {
     const saved = char.compactCase as CompactCampaign | undefined;
-    return saved?.schema === 1 ? saved : emptyCompactCampaign();
+    if (saved == null) return emptyCompactCampaign();
+    // A rollback must never turn a later save format into an empty case. A
+    // revision-zero request could otherwise overwrite all the player's choices.
+    if (saved.schema !== 1 || !Number.isSafeInteger(saved.revision) || saved.revision < 0
+        || !saved.clues || typeof saved.clues !== 'object' || Array.isArray(saved.clues)
+        || !['entry', 'rival', 'choice', 'investigation', 'compound', 'chapter-intro', 'chapter-end', 'decision', 'complete'].includes(saved.phase))
+        throw new UnsupportedCase();
+    return saved;
 }
 function compactPreviewEnabled(): boolean {
     return process.env.COMPACT_STORY_PREVIEW === '1';
@@ -84,6 +94,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const body = req.method === 'POST'
             ? (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {})
             : req.query;
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'Invalid case action.' });
         const owner = safeName(String(body.playerName ?? ''));
         if (!owner) return res.status(400).json({ error: 'Choose a character.' });
         if (!enforceRateLimit(req, res, 'compact-preauth', 480, 60_000)) return;
@@ -101,6 +112,34 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const session = current.encounter ? boundFight(await readSoloPveSession(current.encounter.id), owner, current) : null;
             const now = Date.now();
             return res.status(200).json({ case: current, session, _saveVersion: saved._saveVersion, cycle: await worldView(current, now), serverNow: now });
+        }
+
+        // Combat settlement and projection retirement fence regeneration under
+        // the player's save lock too. Never call them inside mutatePlayerSave:
+        // the nested lock can strand an expired fight. Re-read the binding and
+        // revision in the mutation below before advancing any case state.
+        if (command.type === 'start-fight' || command.type === 'settle-fight') {
+            const snapshot = await kv.get<{ character?: Record<string, unknown> }>(`save:${owner}`);
+            if (!snapshot?.character) return res.status(404).json({ error: 'Character not found.' });
+            const current = campaignOf(snapshot.character);
+            if (current.revision === body.revision && command.type === 'start-fight' && !current.encounter) {
+                if (await battleLockedFor(owner) || await findTowerBattleStartConflict([owner]))
+                    return res.status(409).json({ error: 'Finish your other fight before continuing.' });
+                const held = await settleHeldFights(owner);
+                if (!held.ok) return res.status(held.status).json({ error: held.error });
+            }
+            if (current.revision === body.revision && command.type === 'settle-fight' && current.encounter) {
+                const { id } = current.encounter;
+                const stored = await readSoloPveSession(id);
+                const match = boundFight(stored, owner, current);
+                if (stored && !match) return res.status(409).json({ error: 'That encounter belongs to a different case.' });
+                if (!match) await retireBattlePresence(kv, owner, id);
+                else if (match.status === 'done') await repairSoloPveTerminalPublication(match);
+                else if (match.expiresAt <= Date.now()) {
+                    const retired = await terminalizeLapsedSoloPveSession(id);
+                    if (!retired.ok) return res.status(retired.status).json({ error: retired.error });
+                }
+            }
         }
 
         // This preview uses the normal combat admission boundary, but no trial,
@@ -121,9 +160,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             if (command.type === 'cameo' && (character.onboardingStep !== 'done'
                 || character.firstContract && !(character.firstContract as { acknowledgedAt?: number }).acknowledgedAt))
                 return refuse(409, 'Finish the current Academy scene first.');
-            if ((command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-breach'
-                || command.type === 'story-decision' && current.story?.chapter === 35)
-                && (traveling || online?.inBattle || await battleLockedFor(owner))) {
+            const siteAction = command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-breach'
+                || command.type === 'story-decision' && current.story?.chapter === 35 || command.type === 'act' || command.type === 'survey'
+                || command.type === 'extract' || command.type === 'world-extract';
+            // Movement cannot settle an objective: use presence between sites,
+            // then recheck the durable combat lock for each interaction.
+            if ((siteAction || command.type === 'step') && (traveling || online?.inBattle || siteAction && await battleLockedFor(owner))) {
                 return refuse(409, 'Finish travel or combat before checking this site.');
             }
             if (worldCommand(command)) {
@@ -174,17 +216,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 if (!next.ok) return refuse(409, next.error);
                 if (isIncapacitated(character) || await battleLockedFor(owner) || await findTowerBattleStartConflict([owner]))
                     return refuse(409, 'Finish your other fight or recover before continuing.');
-                const held = await settleHeldFights(owner);
-                if (!held.ok) return refuse(held.status, held.error);
-                // A held fight may update the save, so retry instead of seeding
-                // this spar from the stale pre-settlement snapshot.
-                if (held.settled) return refuse(409, 'Your previous fight was settled. Try again.');
                 const clan = (command.kind === 'operative' ? current.world?.ruler : current.operation?.clan) ?? 'caldera';
                 const def = COMPACT_HIDEOUTS[clan];
                 const hard = current.operation?.purpose === 'finale' || current.operation?.purpose === 'world';
                 const profile = compactFightProfile(command.kind, ctx.level, clan, hard, current.operation, current.story?.chapter === 35);
                 const session = buildSoloPveAiEncounter({
-                    sessionId: id, playerName: owner, save: record, profile, admin: await loadAdminCombatContent(), now,
+                    sessionId: id, playerName: owner, save: await augmentSaveWithForgedDefs(record) ?? record,
+                    profile, admin: await loadAdminCombatContent(), now,
                     rosterKit: compactRosterKit(profile.id), spar: true, difficultyMode: 'STORY', aiTurnPolicy: STANDARD_PVE_AI_POLICY,
                     encounter: { kind: `compact-${command.kind}`, id: profile.id, bindingId: id },
                     environment: { biome: command.kind === 'rival' ? 'central' : 'volcano' },
@@ -201,19 +239,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             }
             if (command.type === 'settle-fight') {
                 if (!current.encounter) return { ok: true, character, write: false, value: { case: current, session: null } };
-                if (started?.status === 'active' && started.expiresAt > now) return refuse(409, 'That encounter is still active.');
-                if (started?.status === 'active') {
-                    const abandoned = await abandonSoloPveSession(started.sessionId, owner);
-                    if (!abandoned.ok) return refuse(409, 'The encounter changed. Try again.');
-                    if (abandoned.session.outcome === 'win') {
-                        const next = applyCompactCampaign(current, { type: 'battle-ended', id: current.encounter.id, won: true }, ctx);
-                        if (!next.ok) return refuse(409, next.error);
-                        return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };
-                    }
-                }
+                if (started?.status === 'active') return refuse(409, 'That encounter is still active.');
                 const next = applyCompactCampaign(current, { type: 'battle-ended', id: current.encounter.id,
                     won: started?.status === 'done' && started.winner === 'player' && started.outcome === 'win',
-                    expired: !started || started.expiresAt <= now && started.status === 'active' || !!started.terminalEvidence?.lapsedAt }, ctx);
+                    expired: !started || !!started.terminalEvidence?.lapsedAt }, ctx);
                 if (!next.ok) return refuse(409, next.error);
                 return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };
             }
@@ -229,6 +258,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         return res.status(200).json({ ...result.value, character: result.character, _saveVersion: result._saveVersion,
             cycle: result.value.cycle ?? await worldView(result.value.case, now), serverNow: now });
     } catch (error) {
+        if (error instanceof UnsupportedCase) return res.status(409).json({ error: 'This version cannot read your case. Your progress has not changed.' });
         if (error instanceof SyntaxError) return res.status(400).json({ error: 'Invalid case action.' });
         if (error instanceof Error && error.message === 'player-save-version-conflict')
             return res.status(409).json({ error: 'The case changed in another session. Reload the board to continue.' });

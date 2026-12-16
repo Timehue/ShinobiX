@@ -52,8 +52,10 @@ export function compactScene(scene: Scene, state: CompactCampaign, player: strin
         vnPages: lines.map((line, i) => ({
             id: `compact-line-${i}`, title, scene: 'Cinderhold', speaker: line.speaker, image,
             dialogue: [line.text], lines: [{ speaker: line.speaker, text: line.text }],
+            // The reader also primes the next page. Keep unnamed/offscreen
+            // voices out of its portrait slot, without changing their speaker label.
             ...(line.portrait ? { rightName: line.speaker, rightImage: line.portrait }
-                : line.speaker === 'Player' ? { rightName: 'Narrator' } : { offscreenVoices: true }),
+                : { rightName: 'Narrator', offscreenVoices: line.speaker !== 'Player' }),
             cinematic: { mode: 'cinematic', tone: scene.kind === 'boss' ? 'danger' : scene.kind === 'conclusion' ? 'warm' : 'neutral',
                 atmosphere: 'embers', transition: i === 0 ? 'crossfade' : 'cut', cue: i === 0 ? 'paper' : 'none' },
         })),

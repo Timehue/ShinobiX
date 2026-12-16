@@ -3180,7 +3180,7 @@ export default function App() {
         if (screenResetsSector(screen, visitingTownHospital)) setCurrentSector(0);
     }, [screen, visitingTownHospital]);
 
-    const hasPendingNarrativeDelivery = !!character && !!nextNarrativeDelivery(character, triggeredEvents);
+    const hasPendingNarrativeDelivery = compactSceneActive || (!!character && !!nextNarrativeDelivery(character, triggeredEvents));
     const storyScenesHeld = useStoryScenePacing(character, screen, activeTriggeredEvent?.id ?? null); // first-session hold + one auto scene per visit
     useEffect(() => {
         if (!character || activeTriggeredEvent || storyFightOpen) return;

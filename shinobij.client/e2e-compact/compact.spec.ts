@@ -7,15 +7,16 @@ import { uniqueNameStamp } from '../e2e-live/helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
 import {
-    compactCanInteract, compactFloor, compactWalkable, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
+    compactCanInteract, compactFloor, compactPursuit, compactWalkable, createCompactRun, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
 } from '../../shared/compact-case';
 import { COMPACT_CHAPTERS } from '../../shared/compact-story';
-import { compactCycleOf } from '../../shared/compact-world';
+import { compactCutoff, compactCycleOf } from '../../shared/compact-world';
+import { COMPACT_HIDEOUTS } from '../../shared/compact-hideouts';
 
 const api = '/api/story/compact';
 // Local balance fixture only: never load or sign in to an existing character.
 const endgame = JSON.parse(readFileSync('../scripts/fixtures/maxed-fighter-2026-12-08.json', 'utf8')) as {
-    character: Json & { equippedJutsuIds: string[] }; savedBloodlines: unknown[]; creatorItems: unknown[];
+    character: Json & { equippedJutsuIds: string[] }; savedBloodlines: { jutsus: { name: string; id: string }[] }[]; creatorItems: unknown[];
 };
 const mobile = (info: TestInfo) => info.project.name.includes('mobile');
 const press = (target: Locator, info: TestInfo) => mobile(info) ? target.tap() : target.click();
@@ -30,6 +31,21 @@ type CaseReply = { case: CompactCampaign; session: Fight | null; _saveVersion: n
 const lastCase = (name: string, request: APIRequestContext, headers: Record<string, string>) =>
     request.get(api + '?playerName=' + name, { headers }).then(async r => { expect(r.status(), await r.text()).toBe(200); return r.json() as Promise<CaseReply>; });
 
+// The introductory village VN has priority at Academy level. Close it as a
+// player would, and prove the optional Compact dispatch wasn't stacked over it.
+async function enterAcademyJournal(page: Page, info: TestInfo) {
+    const chronicle = page.getByRole('dialog', { name: 'Two Names visual novel scene' });
+    const journal = page.locator('.compact-casebook');
+    await expect(chronicle.or(journal).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
+    if (await chronicle.isVisible()) {
+        await expect(journal).toHaveCount(0);
+        await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(1);
+        await press(chronicle.getByRole('button', { name: 'Skip' }), info);
+        await expect(chronicle).toBeHidden();
+    }
+    await expect(journal).toBeVisible();
+}
+
 async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign) {
     expect(new URL(String(info.project.use.baseURL)).hostname).toBe('127.0.0.1');
     const name = 'case' + uniqueNameStamp(stamp => ['case' + stamp], { head: mobile(info) ? 'm' : 'd' });
@@ -43,7 +59,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
         'starter-nin-fire-5'];
     const character = {
         name, village: 'Moonshadow Village', storyVillage: 'Moonshadow Village', specialty: 'Ninjutsu', bloodline: 'None', elements: level < 15 ? [] : gear.elements,
-        level, rankTitle: level < 15 ? 'Academy Student' : 'Special Jonin', xp: 0, unspentStats: 0, storyProgress: 99,
+        level, rankTitle: level < 15 ? 'Academy Student' : 'Special Jonin', xp: 0, unspentStats: 0, storyProgress: level === 100 ? 9 : 0,
         onboardingStep: 'done', academyChecklistClaimed: true, starterCardsClaimed: true,
         examsPassed: level < 15 ? [] : ['genin', 'chunin', 'jonin'], profession: 'vanguard', professionChosenAt: 1,
         hp: 10000, maxHp: 10000, chakra: 10000, maxChakra: 10000, stamina: 10000, maxStamina: 10000,
@@ -51,7 +67,11 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
         stats: Object.fromEntries(['strength', 'speed', 'intelligence', 'willpower', 'bukijutsuOffense', 'bukijutsuDefense',
             'taijutsuOffense', 'taijutsuDefense', 'genjutsuOffense', 'genjutsuDefense', 'ninjutsuOffense', 'ninjutsuDefense']
             .map(key => [key, level < 15 ? 5 : 2500])),
-        ryo: 1000, inventory: [], itemStacks: [], pets: [], tileCards: [], jutsuMastery: kit.map(jutsuId => ({ jutsuId, level: 50, xp: 0 })),
+        ryo: 1000, inventory: [], itemStacks: [], pets: [], tileCards: [], // Normal saves include unequipped forged techniques too. Without this
+        // entry the first ordinary background save backfills it at rank one.
+        jutsuMastery: [...kit.map(jutsuId => ({ jutsuId, level: 50, xp: 0 })),
+            ...(level !== 100 ? [] : endgame.savedBloodlines[0].jutsus.filter(j => !kit.includes(j.id))
+                .map(j => ({ jutsuId: j.id, level: 1, xp: 0 })))],
         equippedJutsuIds: kit, pendingCombatMissionClaims: [], seenHints: ['worldMap'], dailyTilesExplored: 0,
         totalTilesExplored: 0, totalAiKills: 0, ...(state ? { compactCase: state } : {}),
     };
@@ -100,15 +120,17 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     await page.goto('/#/logbook', { waitUntil: 'domcontentloaded' });
     const gate = button(page, 'Continue as ' + name);
     const journal = page.locator('.compact-casebook');
-    await expect(gate.or(journal).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
+    const entry = level < 15 ? journal.or(page.getByRole('dialog', { name: 'Two Names visual novel scene' })) : journal;
+    await expect(gate.or(entry).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
     await dismissStartupNotices(page);
     if (await gate.isVisible()) await gate.click();
+    if (level < 15) await enterAcademyJournal(page, info);
     await expect(journal).toBeVisible({ timeout: 45_000 });
     await dismissStartupNotices(page);
     await press(button(page, 'Open case'), info);
     await expect(button(page, 'Close case')).toBeVisible();
     const relogin = async () => {
-        const logged = await request.post('/api/player-auth', { data: { action: 'login', name, password } });
+        const logged = await request.post('/api/player-auth', { data: { action: 'verify', name, password } });
         expect(logged.status(), await logged.text()).toBe(200);
         const fresh = String((await logged.json()).token);
         return read({ ...headers, 'x-player-token': fresh });
@@ -160,11 +182,14 @@ async function walk(page: Page, info: TestInfo, run: CompactRun, target: Compact
 async function readScene(page: Page, info: TestInfo, screenshot = 'compact-story') {
     const scene = page.getByRole('dialog', { name: /visual novel scene$/ });
     await expect(scene).toBeVisible();
+    const title = await scene.getAttribute('aria-label');
     await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(1);
     await scene.screenshot({ path: info.outputPath(screenshot + '.png'), animations: 'disabled' });
     for (let i = 0; i < 48 && await scene.isVisible(); i++) {
         const resume = scene.getByRole('button', { name: 'Resume battle' });
         if (await resume.isVisible()) { await press(resume, info); break; }
+        // A final touch must not also activate an underlying replay or choice.
+        if (await scene.getAttribute('aria-label') !== title) throw new Error('A second scene opened under the same gesture.');
         const area = await scene.boundingBox();
         if (!area) break;
         const x = area.x + area.width * .47, y = area.y + area.height * .42;
@@ -230,7 +255,7 @@ async function playFight(page: Page, info: TestInfo, initial: Fight, status?: ()
             continue;
         }
         const options = await ready.evaluateAll(nodes => nodes.map(el => el.getAttribute('title')?.split(' |')[0]));
-        const forged = (endgame.savedBloodlines[0] as { jutsus: { name: string }[] }).jutsus;
+        const forged = endgame.savedBloodlines[0].jutsus;
         const priorities = [forged[3].name, forged[2].name, 'Stone Eye Mirage', forged[0].name, 'Obsidian Edge',
             'Cinderfang Lance', 'Emberheart Kindling', forged[1].name, 'Flash Step Counter', 'Torrent Chain Slash',
             'Voltaic Surge Focus', 'Raikou Knee Strike', 'Stone Needle Volley', 'Meteor Axe Kick'];
@@ -272,6 +297,7 @@ test('optional Academy dispatch persists and cannot grant duplicate intel', asyn
     const before = await p.status();
     expect(before.case.impression).toBe('seal');
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await enterAcademyJournal(page, info);
     await expect(page.getByText(/duplicate dispatch stays/i)).toBeVisible();
     expect((await p.status()).case).toEqual(before.case);
     expect(p.errors).toEqual([]);
@@ -400,6 +426,8 @@ test('world contact finds the convoy clues, returns to the Logbook, and reads th
     if (await back.isVisible()) await press(back, info);
     const marker = button(page, 'The Compact: Compact evidence');
     await expect(marker).toBeVisible({ timeout: 25_000 });
+    await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false');
+    await expect(marker).toBeInViewport();
     await page.screenshot({ path: info.outputPath('field-contact.png') });
     await press(marker, info);
     const modal = page.getByRole('dialog', { name: 'Compact evidence' });
@@ -423,5 +451,225 @@ test('world contact finds the convoy clues, returns to the Logbook, and reads th
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(button(page, 'Close case')).toBeVisible();
     expect((await p.status()).case.story?.completed).toEqual([15, 25]);
+    expect(p.errors).toEqual([]);
+});
+
+test('whole campaign: all eight chapters, actual encounters and an irreversible ending before the world brief', async ({ page, request }, info) => {
+    test.setTimeout(480_000);
+    // No Academy memory, no progress injected. Run both the allied service route
+    // (desktop) and the least-helpful choices with only the front gate (touch).
+    const allied = !mobile(info);
+    const p = await player(request, page, info, 100, 59);
+    // Use normal map travel and its server-settled location. Changing only the
+    // save's sector never grants authority to meet a contact in another sector.
+    const arrive = async (sector: number) => {
+        const before = await p.status();
+        expect(before.case.encounter).toBeUndefined();
+        expect(before.case.operation).toBeUndefined();
+        const trip = await request.post('/api/player/travel', { headers: p.headers, data: { destinationSector: sector, mode: 'map' } });
+        expect(trip.status(), await trip.text()).toBe(200);
+        await expect.poll(async () => (await (await request.get('/api/player/world-move', { headers: p.headers })).json()).sector,
+            { timeout: 15_000 }).toBe(sector);
+        expect((await p.read()).character.compactCase).toEqual(before.case);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const gate = button(page, 'Continue as ' + p.name);
+        const journal = page.locator('.compact-casebook');
+        await expect(gate.or(journal).filter({ visible: true }).first()).toBeVisible({ timeout: 35_000 });
+        await dismissStartupNotices(page);
+        if (await gate.isVisible()) await press(gate, info);
+        await expect(journal).toBeVisible();
+        if (await button(page, 'Open case').isVisible()) await press(button(page, 'Open case'), info);
+        await expect(button(page, 'Close case')).toBeEnabled();
+    };
+    const choose = async (label: string | RegExp, type: string): Promise<CaseReply> => {
+        const response = responseFor(page, type);
+        await press(button(page, label), info);
+        const reply = await response;
+        expect(reply.status(), await reply.text()).toBe(200);
+        return reply.json();
+    };
+    const breach = async () => {
+        if (!allied) await expect(button(page, /^Service stair/)).toHaveCount(0);
+        const start = await choose(allied ? /^Service stair/ : /^Front gate/, 'breach');
+        const run = start.case.operation!;
+        expect(run.route).toBe(allied ? 'service' : 'front');
+        await expect(page.locator('.compact-player')).toBeVisible();
+        await walk(page, info, run, 'bell');
+        const cut = await choose('Disable alarm cord', 'act');
+        expect(cut.case.operation?.bellCut).toBe(true);
+        await walk(page, info, cut.case.operation!, 'commander');
+        return cut.case.operation!;
+    };
+    const leave = async (run: CompactRun) => {
+        await walk(page, info, run, compactPursuit(run) ? 'bell' : 'exit');
+        const outside = await choose('Extract', 'extract');
+        expect(outside.case.extracted?.runId).toBe(run.id);
+        expect(outside.case.phase).toBe('chapter-end');
+        expect(outside.cycle).toBeUndefined();
+        return outside;
+    };
+    const chapter = async (label: string) => {
+        await press(button(page, 'Read the chapter'), info);
+        await readScene(page, info, label);
+    };
+    const aftermath = async (label: string) => {
+        await press(button(page, 'Read the aftermath'), info);
+        await readScene(page, info, label + '-after');
+        await expect(button(page, 'Read the chapter')).toBeVisible();
+    };
+    await press(button(page, 'Meet the courier'), info);
+    await readScene(page, info, 'meeting');
+    const duel = await choose('Duel Ritsu', 'start-fight');
+    await playFight(page, info, duel.session!);
+    await choose(allied ? /^Release ·/ : /^Question ·/, 'choose');
+    await aftermath('meeting');
+    await chapter('convoy');
+    await choose('Check the wheel marks', 'inspect');
+    await choose('Compare the duplicate tally', 'inspect');
+    await aftermath('convoy');
+    await arrive(60);
+    await chapter('rematch');
+    if (allied) await choose('Hear Ritsu out at the wagon', 'story-decision');
+    else {
+        await choose('Ask again in a rematch', 'story-decision');
+        const next = await choose('Rematch Ritsu', 'start-fight');
+        await playFight(page, info, next.session!);
+    }
+    await aftermath('rematch');
+    await chapter('outpost');
+    if (allied) await choose('Question the waiting carter', 'inspect');
+    await arrive(58);
+    await choose('Watch the change of guard', 'inspect');
+    const small = await breach();
+    expect(small.purpose).toBe('outpost');
+    const outpostFight = responseFor(page, 'start-fight');
+    await press(button(page, 'Confront Kat'), info);
+    await readScene(page, info, 'outpost-gate');
+    await playFight(page, info, (await (await outpostFight).json() as CaseReply).session!);
+    const gate = (await p.status()).case.operation!;
+    await walk(page, info, gate, compactPursuit(gate) ? 'bell' : 'exit');
+    const report = await choose('Extract', 'extract');
+    expect(report.case.phase).toBe('decision');
+    await choose(allied ? 'Keep Ritsu’s name out of the report' : 'Name Ritsu in the report', 'story-decision');
+    await aftermath('outpost');
+    await chapter('terms');
+    await choose('Read Kuroto’s seal', 'inspect');
+    await arrive(61);
+    await choose('Read the corridor manifest', 'inspect');
+    await arrive(57);
+    await choose('Read the rejected Census slate', 'inspect');
+    await aftermath('terms');
+    await chapter('promise');
+    await choose(allied ? 'Help the families disappear safely' : 'Keep the signed evidence', 'story-decision');
+    await aftermath('promise');
+    await arrive(58);
+    await chapter('scout');
+    await press(button(page, /^Speak to Ritsu about the exit/), info);
+    await readScene(page, info, 'intent');
+    await choose(allied ? 'Ask Ritsu to watch the fallback stair' : 'Say you will handle the exit alone', 'story-decision');
+    await choose('Sight the archive vent', 'inspect');
+    await choose('Mark the extraction stair', 'inspect');
+    await breach();
+    const plans = await choose('Copy the plans', 'survey');
+    expect(plans.case.story?.completed).not.toContain(85);
+    expect(plans.case.story?.intent).toBe(allied ? 'trust' : 'prepare-alone');
+    await leave(plans.case.operation!);
+    await press(button(page, 'Read the aftermath'), info);
+    await readScene(page, info, 'scout-aftermath');
+    await press(button(page, 'Read the chapter'), info);
+    await readScene(page, info, 'finale');
+    const finale = await breach();
+    expect(finale.purpose).toBe('finale');
+    const entrance = responseFor(page, 'start-fight');
+    await press(button(page, 'Confront Kuroto'), info);
+    await readScene(page, info, 'confrontation');
+    const fight = (await (await entrance).json() as CaseReply).session!;
+    await playFight(page, info, fight, p.status);
+    const win = await p.status();
+    expect(win.case.story?.ending).toBeUndefined();
+    expect(win.case.story?.completed).not.toContain(100);
+    expect(win.cycle).toBeUndefined();
+    const outside = await leave(win.case.operation!);
+    expect(outside.case.story?.ending).toBe(allied ? 'ally' : 'enemy');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(button(page, 'Speak to Ritsu')).toBeVisible();
+    await expect(button(page, 'Open current operation brief')).toHaveCount(0);
+    await press(button(page, 'Speak to Ritsu'), info);
+    await readScene(page, info, 'ending');
+    await expect(button(page, 'Open current operation brief')).toBeVisible();
+    const finished = await p.status();
+    expect(finished.case.phase).toBe('complete');
+    expect(finished.case.story?.completed).toEqual(COMPACT_CHAPTERS);
+    expect(finished.cycle.qualifyingExtractions).toBe(0);
+    await press(page.locator('.compact-history summary'), info);
+    await press(button(page, /^Replay: The seat goes empty/), info);
+    await readScene(page, info, 'replayed-ending');
+    expect((await p.status()).case).toEqual(finished.case);
+    const brief = await choose('Open current operation brief', 'world-brief');
+    expect(brief.case.world?.ruler).toBe('caldera');
+    expect(brief.case.story).toEqual(finished.case.story);
+    expect(p.errors).toEqual([]);
+});
+
+test('older expedition retains its commander, patrol and exit without voting in a new review', async ({ request, page }, info) => {
+    // Simulate a sign-in after rollover, not a clock/authority change while playing.
+    const clan = mobile(info) ? 'census' : 'iron';
+    const hold = COMPACT_HIDEOUTS[clan];
+    const cycle = compactCycleOf(Date.now()) - 1;
+    const run: CompactRun = { ...createCompactRun('earlier-' + clan, clan, 'front'), guarded: true,
+        purpose: 'world', cycle, cutoff: compactCutoff(cycle) };
+    const original: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'compound', started: true, revision: 31, operation: run,
+        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'truce', dossier: [] },
+        extracted: { runId: 'story', route: 'front', at: run.cutoff! - 1 },
+        world: { cycle, ruler: clan, clues: { who: 'contact', where: 'orders', access: clan + '-front' } },
+    };
+    const p = await player(request, page, info, 100, hold.sector, original);
+    const map = page.locator('.compact-compound');
+    await expect(map.getByText(hold.title, { exact: true })).toBeVisible();
+    await expect(map.getByText(/Old review/)).toBeVisible();
+    await expect(button(page, 'Move up')).toBeEnabled();
+    await map.screenshot({ path: info.outputPath(clan + '-compound.png') });
+    const use = async (label: string) => {
+        const action = responseFor(page, 'act');
+        await press(button(page, label), info);
+        const reply = await action;
+        expect(reply.status(), await reply.text()).toBe(200);
+        return ((await reply.json()) as CaseReply).case.operation!;
+    };
+    let current = run;
+    if (clan === 'census') {
+        await walk(page, info, current, 'bell');
+        current = await use('Inspect ' + hold.bellName.toLowerCase());
+        expect(current).toMatchObject({ ambushTriggered: true, alert: 'lockdown', signalled: false });
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(button(page, 'Move up')).toBeEnabled();
+        expect((await p.status()).case.operation).toEqual(current);
+    }
+    await walk(page, info, current, 'watch');
+    current = await use('Inspect ' + hold.watchName.toLowerCase());
+    expect(current.signalled).toBe(true);
+    await walk(page, info, current, 'commander');
+    const start = responseFor(page, 'start-fight');
+    await press(button(page, 'Confront ' + hold.commander), info);
+    await readScene(page, info, clan + '-confrontation');
+    const response = await start;
+    expect(response.status(), await response.text()).toBe(200);
+    const battle = (await response.json()) as CaseReply;
+    expect(battle.case.operation?.commander).toBe(hold.commanderId);
+    await playFight(page, info, battle.session!, p.status);
+    const won = (await p.status()).case.operation!;
+    expect(won.defeated).toBe(true);
+    await walk(page, info, won, compactPursuit(won) ? 'bell' : 'exit');
+    await expect(button(page, /^Extract and back/)).toHaveCount(0);
+    const finish = responseFor(page, 'world-extract');
+    await press(button(page, 'Extract'), info);
+    const extracted = await finish;
+    expect(extracted.status(), await extracted.text()).toBe(200);
+    const result = await p.status();
+    expect(result.case.operation).toBeUndefined();
+    expect(result.case.world?.receipt).toMatchObject({ operationId: run.id, reason: 'after-cutoff', counted: false });
+    expect(result.case.story).toEqual(original.story);
+    expect(result.cycle.qualifyingExtractions).toBe(0);
     expect(p.errors).toEqual([]);
 });

@@ -25,8 +25,8 @@ test('a private versioned Compact case can extract once through real combat and 
         inventory: [], pets: [], equipment: {}, ryo: 600, unspentStats: 0, starterCardsClaimed: true, tileCards: [] };
     await kv.set(`save:${owner}`, { currentSector: 59, _saveVersion: 1, character: saved });
     type Body = { case: CompactCampaign; session: SoloPveSession | null; character: typeof saved; _saveVersion: number; applied?: boolean };
-    async function send(handler: typeof compact, method: 'GET' | 'POST', data?: Record<string, unknown>, identity = owner) {
-        const req = { method, query: { playerName: owner }, body: { playerName: owner, ...data },
+    async function send(handler: typeof compact, method: 'GET' | 'POST', data?: Record<string, unknown> | string, identity = owner) {
+        const req = { method, query: { playerName: owner }, body: typeof data === 'string' ? data : { playerName: owner, ...data },
             headers: { 'x-player-token': issuePlayerToken(identity) }, socket: { remoteAddress: '198.51.100.94' } };
         let status = 200;
         let body: unknown;
@@ -39,6 +39,15 @@ test('a private versioned Compact case can extract once through real combat and 
     assert.equal((await send(compact, 'GET')).status, 404, 'disabled on ordinary builds');
     process.env.COMPACT_STORY_PREVIEW = '1';
     assert.equal((await send(compact, 'GET', undefined, 'someoneelse')).status, 401);
+    for (const value of ['null', '[]', 'true', '{']) assert.equal((await send(compact, 'POST', value)).status, 400);
+    for (const compactCase of [{ schema: 2, revision: 0, phase: 'entry', clues: {}, reserved: 'future decision' }, { schema: 1, revision: 0 }]) {
+        const newer = { currentSector: 59, _saveVersion: 1, character: { ...saved, compactCase } };
+        await kv.set(`save:${owner}`, newer);
+        assert.equal((await send(compact, 'GET')).status, 409);
+        assert.equal((await send(compact, 'POST', { revision: 0, command: { type: 'begin' } })).status, 409);
+        assert.deepEqual(await kv.get(`save:${owner}`), newer);
+    }
+    await kv.set(`save:${owner}`, { currentSector: 59, _saveVersion: 1, character: saved });
     assert.equal(parseCompactCommand({ type: 'battle-ended', id: 'arbitrary', won: true }), null);
     const first = await send(compact, 'GET');
     assert.equal(first.status, 200);

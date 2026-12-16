@@ -1,47 +1,102 @@
-# The Compact: first solo case
+# The Compact: opt-in Cinderhold campaign
 
-This is a default-off preview of the personal story, not a live Cinderhold clan
-change. Set `COMPACT_STORY_PREVIEW=1` on a disposable server and
-`VITE_COMPACT_STORY_PREVIEW=1` when building its client. Both switches are
-required. Do not enable them on production for this first slice.
+This feature is **off by default**. Use a disposable account and isolated
+Express test storage. The client build needs `VITE_COMPACT_STORY_PREVIEW=1`
+and the test server needs `COMPACT_STORY_PREVIEW=1`. Either switch alone is
+insufficient. The shipped deployment configuration does not enable it.
+Do not enable in production until the preview-on Production Image, normal
+review and browser gates pass. A passing preview-off image is not enough.
 
-## Test flight
+## Playing the story
 
-1. Open **Logbook → The Compact**. The optional Academy dispatch remembers
-   either the wax seal or the wrong name. A level-15 or higher character can
-   start without having seen the dispatch. The courier is Ritsu of the Caldera
-   Oath. Preview uses an existing generic courier portrait until Ritsu has
-   approved art.
-2. Reach Northroad Saddle (59), reopen the Compact case, and duel Ritsu. Come
-   back to the Logbook after reloading mid-fight or before picking a
-   disposition. Try Question, Release and Turn on different disposable saves.
-3. Confirm who, where and a way inside. The Logbook names each landmark;
-   inspect it from its sector. Each category has alternate sources and any
-   disposition can finish the case. At Cinder Foothills (58), choose the
-   front gate, or the service stair if Ritsu vouched for you.
-4. Use the arrow keys/WASD on the board or the four touch buttons. The map
-   reuses Dungeon room prefabs, Hollow Gate's seeded random helper, and
-   the painted underground renderer. Watch the patrol, use the watch and
-   bell interactions, and verify Lockdown still leaves a route to Kuroto
-   and the extraction stair. The patrol advances on movement, not while
-   reading text. Withdraw and retry without losing the case clues.
-5. Confront Kuroto and test breaking the white-coal charge. A win opens
-   extraction rather than finishing the operation immediately. Reach the
-   exit and extract. Reload before and after extracting; duplicate/stale
-   requests must return the committed state without doing it twice.
+Open **Logbook → The Compact**. A new player can read an optional Academy
+dispatch after the introductory scenes. Remember the broken seal or the
+changed name. Missing this scene does not cost a chapter; Ritsu has an
+alternate introduction. A veteran opens the same chapters in order without
+leveling up again. Use a contact on the world map or the casebook while in
+the correct sector. The server verifies location and travel.
 
-Run focused contracts with:
+| Level | Personal objective |
+| --- | --- |
+| Academy | Read the wrong dispatch, or skip it. |
+| 15 | Meet and duel Ritsu at Northroad Saddle (59). Question, release or turn the courier. |
+| 25 | Compare two independent accounts of the empty wagons. |
+| 35 | Return to the wagon in Ashbrook Hills (60). Hear Ritsu out or call for a rematch. |
+| 50 | Enter the outpost at Cinder Foothills (58), confront Kat, get out and decide whose name goes in the report. |
+| 65 | Find the signatures behind the order. Each part of the case has two sources. |
+| 75 | Decide whether to protect the families or keep the evidence. |
+| 85 | Optionally speak to Ritsu. Scout the compound, copy the plans and extract. |
+| 100 | Confront Kuroto and extract before the closing conversation. Choices determine ally, enemy or truce. |
+
+The story journal replays finished scenes without spending a favor, starting
+combat or changing decisions. Read the aftermath to move on. A character
+below the next level can come back later. No story or board action replaces
+the village campaign.
+
+## Inside a hideout
+
+The front route is always available. The quieter route may require a
+specific clue or a one-use favor. Arrow keys and the touch pad move one
+tile at a time. Check the watch, alarm, patrol and extraction sites.
+Alert advances through Quiet, Suspicious and Lockdown from actions, not
+reading time. Lockdown can change the escape route, not seal the player
+inside. Winning a fight is not extraction.
+
+| Ruler | Operation | Signature |
+| --- | --- | --- |
+| Caldera Oath · Kuroto | War Compound | Interrupt Furnace Break with enough damage or a stun. |
+| The Iron Seal · Renji | Iron Citadel | Taijutsu and Bukijutsu exploit Seam Guard. |
+| The Census · Virath | Hidden Sanctuary | Survive the stronger strikes while Decoy Lights burns Virath’s health. |
+
+The map uses the shared dungeon floor generator, painted underground
+terrain, patrol rules and walkable anchors. The normal solo arena resolves
+the fight. It does **not** settle ordinary PvE, clan, raid or dungeon
+rewards. There is no entry charge, PvP score, XP, wallet, achievement,
+mastery, inventory or quest payout. Ritsu is a story contact, not a seeded
+villager. Faction labels do not rename existing clans.
+
+## Shared operations and recovery
+
+After the closing conversation, open the current operation brief. Confirm
+who, where and a way inside. Each has an alternate source without a
+random drop or mandatory informant. An optional encounter can change a
+route or patrol. Extract to support a challenger or undermine the ruler
+without supporting either challenger.
+
+- The weekly review rolls over Monday at 00:00 UTC on the next interaction.
+  The first qualifying extraction per normalized account counts. With no
+  qualifying extraction the ruler stays. Otherwise support decides between
+  the challengers; ties go to the one out of office longest, then stable
+  faction order. The personal story does not reset.
+- A run keeps its ruler, floor and cutoff. A late finish cannot change the
+  settled review. A second extraction is practice, not another vote.
+- Reopen the case after a disconnect. Resume the same fight, settle its
+  outcome or recover the checkpoint if it expired. A pending disposition
+  waits for the player. A failed run keeps decisions and confirmed clues.
+  A missing reply after extraction is safe to retry: the character receipt,
+  review and one-account marker are written together.
+- The character owns a versioned, server-controlled `compactCase`. Ordinary
+  save uploads cannot replace it. Leave unsupported case formats untouched.
+  If rolling back a preview, let testers exit battles first, disable both
+  switches and retain case and review records. Do not edit live clan keys.
+
+## Local checks
+
+From the repository root with the normal dependencies installed:
 
 ```sh
-node --import tsx --test shared/compact-case.test.ts api/story/compact-handler.test.ts server-routes.test.ts api/save/_state-ownership-parity.test.ts api/pve/_held-fights-routes.test.ts
+node --import tsx --import ./scripts/test-asset-hooks.mjs --test shared/compact*.test.ts api/story/compact*.test.ts
+npm run build:server
+VITE_COMPACT_STORY_PREVIEW=1 npm run build:client
+cd shinobij.client
+npx playwright test -c playwright.compact.config.ts e2e-compact/compact.spec.ts --project=compact-desktop -g 'whole campaign' --workers=1 --list
 ```
 
-The API test uses real authenticated game/combat handlers, in-memory storage,
-and controlled finishing blows, not a test of encounter balance or wild-world
-travel. Before enabling: play a full desktop and phone journey, including
-reachability/return to the Logbook from each landmark, actual tactical wins
-at entry level and on a veteran, and the supported desktop/mobile browser
-lanes. Run the normal production image/size gates. No changes to loot,
-XP grants, currency, clans, roaming actors, or the public rotation belong
-in this preview. Later story chapters and physical-device verification
-are outside this slice.
+Check that one case is listed, then repeat the last command without
+`--list`. Repeat separately for `compact-mobile`. Other focused titles
+cover the Academy, a returning player, a world contact, default entry
+with a lost extraction response and pinned expeditions after a review. The fixture signs in disposable local
+characters only. The long playthrough uses actual map travel, not injected
+chapter progress. The mobile project emulates touch in Chromium, not a
+physical phone. Ritsu currently uses the existing courier portrait;
+dedicated artwork is not provided.
