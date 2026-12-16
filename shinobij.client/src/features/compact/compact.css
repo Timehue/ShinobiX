@@ -12,10 +12,33 @@
 .compact-scene { position: absolute; top: 0; left: 0; }
 .compact-marker { position: absolute; z-index: 2; transform: translate(-50%,-65%); pointer-events: none;
   font: 700 .72rem/1.1 system-ui; color: #fff6dc; background: #1e1721ec; padding: .24rem .36rem; border-radius: .28rem; white-space: nowrap; }
-.compact-marker--you { z-index: 4; background: #17605d; box-shadow: 0 0 0 2px #d5eed6; }
+.compact-player { position: absolute; z-index: 4; pointer-events: none; transform: translate(-50%,-85%); filter: drop-shadow(0 0 3px #f0cb7c); }
+.compact-player img { display:block; width:100%; height:100%; object-fit:contain; }
 .compact-marker--patrol { color: #ffd79a; background: #813e28; }
 .compact-operations-actions .stronghold-dpad { display:flex; gap:.35rem; }
 .compact-operations-actions .stronghold-dpad button { min-width: min(44px,20vw); display:grid; place-items:center; padding:.3rem; }
 .compact-history, .compact-world { margin-top: .75rem; padding-top: .65rem; border-top: 1px solid #785d3c88; }
 .compact-history ul, .compact-standings { display: flex; flex-wrap: wrap; gap: .4rem .75rem; padding: 0; list-style: none; }
 .compact-standings li { border: 1px solid #785d3c55; border-radius: .4rem; padding: .4rem .55rem; }
+
+.compact-road-marker { position:absolute; z-index:9; transform:translate(-50%,-50%); width:44px; height:44px; padding:3px;
+    pointer-events:auto; display:grid; place-items:center; border:2px solid #c8a464; color:#f7db93; background:#221b1af2;
+    box-shadow:0 3px 12px #000b; border-radius:50%; font-size:1.15rem; }
+.compact-road-marker img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.compact-field-contact { display:grid; gap:.6rem; }
+.compact-field-contact button { min-height:44px; }
+.compact-casebook,.compact-casebook > * { min-width:0; overflow-wrap:anywhere; }
+.compact-casebook button { max-width:100%; white-space:normal; line-height:1.3; }
+.compact-casebook :is(button,summary):focus-visible,.compact-road-marker:focus-visible { outline:2px solid #f6dc91; outline-offset:3px; }
+.compact-cast { display:flex; gap:.75rem; flex-wrap:wrap; padding:.4rem 0; }
+.compact-cast figure { display:grid; justify-items:center; margin:0; max-width:6.5rem; text-align:center; gap:.2rem; }
+.compact-cast img { width:3.5rem; height:3.5rem; object-fit:cover; border-radius:50%; border:1px solid #957446; }
+.compact-cast small { display:block; opacity:.84; }
+.compact-casebook .compact-history .compact-dossier { display:grid; padding-left:1.25rem; list-style:disc; }
+.compact-history summary { cursor:pointer; min-height:44px; padding-block:.55rem; }
+.compact-compound[data-state=lockdown] .compact-viewport { border-color:#dc7345; }
+.compact-compound[data-state=suspicious] .compact-viewport { border-color:#ddb962; }
+.compact-casebook .compact-actions button,.compact-operations-actions > button { padding:.55rem .8rem; }
+.compact-casebook button:disabled { opacity:.72; }
+.compact-casebook .compact-operations-actions .stronghold-dpad { position:static; inset:auto; transform:none; width:auto; height:auto; display:flex; flex-wrap:nowrap; }
+.compact-casebook .compact-operations-actions .stronghold-dpad button { position:static; inset:auto; transform:none; width:44px; min-height:44px; min-width:44px; flex-shrink:0; }

@@ -1251,7 +1251,7 @@ export default function App() {
     // mission no longer burns the daily slot or inflates clan contribution.
     const [missionBattleActive, setMissionBattleActive] = useState(false);
     const [endlessBattleActive, setEndlessBattleActive] = useState(false);
-
+    const [compactSceneActive, setCompactSceneActive] = useState(false);
     // ── Hollow Gate Shrine crawler state ──────────────────────────────────────
     const [hollowGateRun, setHollowGateRun] = useState<HollowGateShrineRun | null>(null);
     // Keep a synchronous movement projection so rapid inputs plan from the
@@ -5010,7 +5010,7 @@ export default function App() {
                         setScreen={stableNavigate} currentScreen={screen}
                         activeTraining={activeTraining}
                         activeJutsuTraining={activeJutsuTraining}
-                        storyActive={Boolean(activeTriggeredEvent) || academyAwakeningRequested}
+                        storyActive={Boolean(activeTriggeredEvent) || academyAwakeningRequested || compactSceneActive}
                     />
                     </Suspense>
                 )}
@@ -5457,7 +5457,7 @@ export default function App() {
 
                 {!activeTriggeredEvent && character && <Suspense fallback={null}><CircuitReturnRibbon name={character.name} screen={screen} onReturn={() => navigate('dojoCircuit')} /></Suspense>}
                 {!activeTriggeredEvent && screen === 'dojoCircuit' && character && <DojoCircuit key={character.name} character={character} setScreen={navigate} />}
-                {character?.firstContract && <Suspense fallback={null}><FirstContractHost key={character.name} character={character} screen={screen} blocked={Boolean(activeTriggeredEvent) || hideBattleChrome || introCinematicActive || worldExplorePresentationActive} navigate={navigate} onVersionedCharacter={commitVersionedCharacter} activeTraining={activeTraining} /></Suspense>}
+                {character?.firstContract && <Suspense fallback={null}><FirstContractHost key={character.name} character={character} screen={screen} blocked={compactSceneActive || Boolean(activeTriggeredEvent) || hideBattleChrome || introCinematicActive || worldExplorePresentationActive} navigate={navigate} onVersionedCharacter={commitVersionedCharacter} activeTraining={activeTraining} /></Suspense>}
                 {!activeTriggeredEvent && screen === "village" && character && (<>
                     <Suspense fallback={null}>
                         <NextGoalPin character={character} navigate={navigate} />
@@ -5593,7 +5593,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "jutsuTraining" && character && <JutsuTrainingHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} activeJutsuTraining={activeJutsuTraining} setActiveJutsuTraining={setActiveJutsuTrainingNow} onBack={goBack} />}
                 {!activeTriggeredEvent && screen === "missions" && character && <Missions key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} creatorMissions={creatorMissions} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onBack={goBack} onMissionBattleStart={() => setMissionBattleActive(true)} onMissionBattleEnd={() => setMissionBattleActive(false)} sharedImages={sharedImages} creatorItems={creatorItems} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} />}
                 {!activeTriggeredEvent && screen === "hunting" && character && <HunterBoard character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} setScreen={navigate} />}
-                {!activeTriggeredEvent && screen === "logbook" && character && <Logbook onCompactBattleActive={setMissionBattleActive} character={character} updateCharacter={setCharacter} creatorAis={playableAis} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorMissions={creatorMissions} creatorEvents={creatorEvents} creatorRaids={creatorRaids} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
+                {!activeTriggeredEvent && screen === "logbook" && character && <Logbook onCompactSceneActive={setCompactSceneActive} onCompactBattleActive={setMissionBattleActive} character={character} updateCharacter={setCharacter} creatorAis={playableAis} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorMissions={creatorMissions} creatorEvents={creatorEvents} creatorRaids={creatorRaids} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
                 {!activeTriggeredEvent && screen === "townHall" && character && <TownHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorItems={creatorItems} allServerPlayers={allServerPlayers} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} sharedImages={sharedImages} setScreen={navigate} onBack={goBack} />}
                 {!activeTriggeredEvent && screen === "clan" && character && <ClanHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} creatorItems={creatorItems} savedBloodlines={savedBloodlines} setScreen={navigateFacility} sharedImages={sharedImages} onRecordBattle={recordBattle} onLaunchClanWarBattle={launchClanWarBattle} />}
                 {!activeTriggeredEvent && screen === "bank" && character && <Bank character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} />}

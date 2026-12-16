@@ -18,7 +18,7 @@ import { readSoloPveSession, repairSoloPveSessionPublication, writeSoloPveSessio
 import type { SoloPveSession } from '../solo-pve/_session.js';
 import { emptyCompactCampaign, COMPACT_DISPOSITIONS,
     COMPACT_ROUTES, type CompactBattleKind, type CompactCampaign } from '../../shared/compact-case.js';
-import { compactFightProfile } from './_compact-combat.js';
+import { compactFightProfile, compactRosterKit } from './_compact-combat.js';
 import { applyCompactCampaign, compactStorySite, type CompactPersonalCommand } from '../../shared/compact-campaign.js';
 import { COMPACT_HIDEOUTS, isCompactClan } from '../../shared/compact-hideouts.js';
 import { advanceCompactCycle, applyCompactWorld, COMPACT_WORLD_KEY, type CompactWorldCommand, type CompactWorldCycle } from '../../shared/compact-world.js';
@@ -118,6 +118,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             // Both sources are server-owned. The browser never supplies a sector.
             const ctx = { level: Number(character.level) || 0, sector: Number(online?.sector ?? record.currentSector) || 0, now };
             const traveling = !!record.pendingTravel || (online?.travelingUntil ?? 0) > now;
+            if (command.type === 'cameo' && (character.onboardingStep !== 'done'
+                || character.firstContract && !(character.firstContract as { acknowledgedAt?: number }).acknowledgedAt))
+                return refuse(409, 'Finish the current Academy scene first.');
             if ((command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-breach'
                 || command.type === 'story-decision' && current.story?.chapter === 35)
                 && (traveling || online?.inBattle || await battleLockedFor(owner))) {
@@ -182,12 +185,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 const profile = compactFightProfile(command.kind, ctx.level, clan, hard, current.operation, current.story?.chapter === 35);
                 const session = buildSoloPveAiEncounter({
                     sessionId: id, playerName: owner, save: record, profile, admin: await loadAdminCombatContent(), now,
-                    spar: true, difficultyMode: 'STORY', aiTurnPolicy: STANDARD_PVE_AI_POLICY,
+                    rosterKit: compactRosterKit(profile.id), spar: true, difficultyMode: 'STORY', aiTurnPolicy: STANDARD_PVE_AI_POLICY,
                     encounter: { kind: `compact-${command.kind}`, id: profile.id, bindingId: id },
                     environment: { biome: command.kind === 'rival' ? 'central' : 'volcano' },
                     locationLabel: command.kind === 'rival' ? rivalSector === 59 ? 'Northroad Saddle' : 'Ashbrook Hills'
                         : command.kind === 'operative' ? def.contact.split(' · ')[0] : def.title,
                 });
+                // The common profile sanitizer intentionally excludes AVIF.
+                // Only use a fixed, local portrait from this trusted story roster.
+                if (profile.avatarImage === `/npc-portraits/${profile.id}.avif`) session.enemy.character.avatarImage = profile.avatarImage;
                 // The durable pointer commits first. If publication fails, a
                 // later status/settle request can find or safely reset it.
                 return { ok: true, character: { ...character, compactCase: next.state },

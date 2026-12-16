@@ -156,6 +156,13 @@ test('real encounters pin each commander, valid authored techniques, distinct te
         assert.equal(started.status, 200, started.body.error ?? 'missing encounter');
         const session = started.body.session!;
         assert.equal(session.encounter.id, def.commanderId);
+        const roster = (await import('../../shared/npc-village-roster.js')).NPC_VILLAGE_ROSTER;
+        const npc = roster.find(entry => entry.id === def.commanderId)!;
+        assert.equal(session.enemy.character.avatarImage, npc.avatar);
+        assert.equal(session.enemy.character.bloodlineName, npc.bloodline.name);
+        assert.equal(session.enemy.character.specialty, npc.specialty);
+        const actual = new Set((session.enemy.character.jutsu as { id: string }[]).map(j => j.id));
+        assert.ok(npc.bloodline.jutsus.every(j => actual.has(j.id)), 'commander keeps the full Cinderhold kit');
         assert.ok(sessionIsSpar(session));
         assert.equal(session.bossForms?.plan.id, COMPACT_BOSS_PLANS[clan].id);
         mechanics.add(session.bossForms!.plan.phases[0]!.mechanic!.kind);

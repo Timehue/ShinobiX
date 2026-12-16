@@ -1,0 +1,427 @@
+import { readFileSync } from 'node:fs';
+import { expect, type APIRequestContext, type Page, type TestInfo, type Locator } from '@playwright/test';
+import { test, API_CONNECTION_RETRIES } from '../e2e-live/helpers/reconnecting-request';
+import { ADMIN } from '../e2e-live/helpers/expedition-player';
+import { dismissStartupNotices } from '../e2e-live/helpers/mission-hall-entry';
+import { uniqueNameStamp } from '../e2e-live/helpers/player-names';
+import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
+import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
+import {
+    compactCanInteract, compactFloor, compactWalkable, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
+} from '../../shared/compact-case';
+import { COMPACT_CHAPTERS } from '../../shared/compact-story';
+import { compactCycleOf } from '../../shared/compact-world';
+
+const api = '/api/story/compact';
+// Local balance fixture only: never load or sign in to an existing character.
+const endgame = JSON.parse(readFileSync('../scripts/fixtures/maxed-fighter-2026-12-08.json', 'utf8')) as {
+    character: Json & { equippedJutsuIds: string[] }; savedBloodlines: unknown[]; creatorItems: unknown[];
+};
+const mobile = (info: TestInfo) => info.project.name.includes('mobile');
+const press = (target: Locator, info: TestInfo) => mobile(info) ? target.tap() : target.click();
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+type Json = Record<string, unknown>;
+type Fight = {
+    bossForms?: { seq: number }; round: number; ap: { player: number };
+    sessionId: string; status: 'active' | 'done'; winner?: string; version: number;
+    player: { pos: number }; enemy: { pos: number; hp: number }; environment: { blockedTiles: number[] };
+};
+type CaseReply = { case: CompactCampaign; session: Fight | null; _saveVersion: number; cycle: { qualifyingExtractions: number } };
+const lastCase = (name: string, request: APIRequestContext, headers: Record<string, string>) =>
+    request.get(api + '?playerName=' + name, { headers }).then(async r => { expect(r.status(), await r.text()).toBe(200); return r.json() as Promise<CaseReply>; });
+
+async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign) {
+    expect(new URL(String(info.project.use.baseURL)).hostname).toBe('127.0.0.1');
+    const name = 'case' + uniqueNameStamp(stamp => ['case' + stamp], { head: mobile(info) ? 'm' : 'd' });
+    const password = 'IsolatedPlaytest!356';
+    const register = await request.post('/api/player-auth', { data: { action: 'register', name, password } });
+    expect(register.status(), await register.text()).toBe(200);
+    const token = String((await register.json()).token);
+    const headers = { 'x-player-name': name, 'x-player-token': token };
+    const gear = endgame.character;
+    const kit = level < 15 ? [] : [...gear.equippedJutsuIds.filter(id => id !== 'starter-tai-lightning-2' && !id.startsWith('admin-')),
+        'starter-nin-fire-5'];
+    const character = {
+        name, village: 'Moonshadow Village', storyVillage: 'Moonshadow Village', specialty: 'Ninjutsu', bloodline: 'None', elements: level < 15 ? [] : gear.elements,
+        level, rankTitle: level < 15 ? 'Academy Student' : 'Special Jonin', xp: 0, unspentStats: 0, storyProgress: 99,
+        onboardingStep: 'done', academyChecklistClaimed: true, starterCardsClaimed: true,
+        examsPassed: level < 15 ? [] : ['genin', 'chunin', 'jonin'], profession: 'vanguard', professionChosenAt: 1,
+        hp: 10000, maxHp: 10000, chakra: 10000, maxChakra: 10000, stamina: 10000, maxStamina: 10000,
+        ...(level === 100 ? { equipment: gear.equipment, auraSphereLevel: gear.auraSphereLevel, equippedBloodlineId: gear.equippedBloodlineId } : {}),
+        stats: Object.fromEntries(['strength', 'speed', 'intelligence', 'willpower', 'bukijutsuOffense', 'bukijutsuDefense',
+            'taijutsuOffense', 'taijutsuDefense', 'genjutsuOffense', 'genjutsuDefense', 'ninjutsuOffense', 'ninjutsuDefense']
+            .map(key => [key, level < 15 ? 5 : 2500])),
+        ryo: 1000, inventory: [], itemStacks: [], pets: [], tileCards: [], jutsuMastery: kit.map(jutsuId => ({ jutsuId, level: 50, xp: 0 })),
+        equippedJutsuIds: kit, pendingCombatMissionClaims: [], seenHints: ['worldMap'], dailyTilesExplored: 0,
+        totalTilesExplored: 0, totalAiKills: 0, ...(state ? { compactCase: state } : {}),
+    };
+    const save = '/api/save/' + name;
+    const seed = await request.post(save + '?signal=1', { headers: { 'x-admin-password': ADMIN },
+        data: { character, ...(level === 100 ? { savedBloodlines: endgame.savedBloodlines, creatorItems: endgame.creatorItems } : {}),
+            worldGeoV: WORLD_GEO_VERSION, currentSector: sector, acceptedMissionIds: [], missionProgress: {},
+            triggeredEvents: ['builtin-awakening-lv2', 'builtin-aura-sphere-lv9', 'builtin-hidden-dungeon',
+                ...[20, 30, 42, 58, 70, 80, 88, 92].map(l => 'story-interlude-moonshadow-village-' + l)] } });
+    expect(seed.status(), await seed.text()).toBe(200);
+    expect((await request.post(save + '?ack=1', { headers })).status()).toBe(200);
+    const read = async (auth = headers) => {
+        const reply = await request.get(save, { headers: auth });
+        expect(reply.status(), await reply.text()).toBe(200);
+        return await reply.json() as { character: Json; missionProgress?: Json; currentSector: number; _saveVersion: number };
+    };
+    const sync = async () => {
+        const reply = await request.post('/api/achievements/sync', { headers, data: { playerName: name } });
+        expect(reply.status(), await reply.text()).toBe(200);
+    };
+    await sync();
+    const initial = await read();
+    expect(initial.character.unlockedAchievements ?? []).not.toContain('pve-first');
+    expect(initial.currentSector).toBe(sector);
+    if (state) expect(initial.character.compactCase).toMatchObject({ phase: state.phase });
+    const heartbeat = await request.post('/api/player/heartbeat', { headers, data: { name, sector, character: initial.character } });
+    expect(heartbeat.status(), await heartbeat.text()).toBe(200);
+    const errors: string[] = [];
+    page.on('response', response => {
+        const path = new URL(response.url()).pathname;
+        if (response.status() >= 400 && /^\/(underground|npc-portraits|portraits)\//.test(path)) errors.push(path);
+    });
+    await page.addInitScript(({ name, token, initial, version }) => {
+        if (localStorage.getItem('compact-fixture') === name) return;
+        localStorage.setItem('ninjav-admin-build-v1', JSON.stringify({ currentAccountName: name }));
+        localStorage.setItem('ninjav-player-accounts-v1', JSON.stringify({ [name]: { token } }));
+        localStorage.setItem('shinobix:activePlayerPersist', name);
+        localStorage.setItem('shinobix:activeTokenPersist', token);
+        localStorage.setItem('ninjav-save-preview-v1:' + name, JSON.stringify(initial));
+        localStorage.setItem('shinobix:storage-notice-ack', '1');
+        localStorage.setItem('patchNotes.lastSeenVersion.v1', version);
+        localStorage.setItem('dailyBriefing.seen.v1', new Date().toISOString().slice(0, 10));
+        localStorage.setItem('compact-fixture', name);
+    }, { name, token, initial, version: LATEST_PATCH_NOTE?.version ?? '' });
+    page.on('pageerror', err => errors.push(err.message));
+    await page.goto('/#/logbook', { waitUntil: 'domcontentloaded' });
+    const gate = button(page, 'Continue as ' + name);
+    const journal = page.locator('.compact-casebook');
+    await expect(gate.or(journal).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
+    await dismissStartupNotices(page);
+    if (await gate.isVisible()) await gate.click();
+    await expect(journal).toBeVisible({ timeout: 45_000 });
+    await dismissStartupNotices(page);
+    await press(button(page, 'Open case'), info);
+    await expect(button(page, 'Close case')).toBeVisible();
+    const relogin = async () => {
+        const logged = await request.post('/api/player-auth', { data: { action: 'login', name, password } });
+        expect(logged.status(), await logged.text()).toBe(200);
+        const fresh = String((await logged.json()).token);
+        return read({ ...headers, 'x-player-token': fresh });
+    };
+    return { name, headers, read, sync, initial, relogin, errors, status: () => lastCase(name, request, headers) };
+}
+
+const stepLabels = [
+    ['Move up', 0, -1, 'ArrowUp'], ['Move left', -1, 0, 'ArrowLeft'],
+    ['Move down', 0, 1, 'ArrowDown'], ['Move right', 1, 0, 'ArrowRight'],
+] as const;
+function path(run: CompactRun, target: CompactSite) {
+    const queue = [{ pos: run.pos, path: [] as (typeof stepLabels[number])[] }];
+    const seen = new Set([run.pos]);
+    const width = compactFloor(run.clan).width;
+    for (const current of queue) {
+        const probe = { ...run, pos: current.pos };
+        if (compactCanInteract(probe, target)) return current.path;
+        for (const step of stepLabels) {
+            const [, dx, dy] = step;
+            const x = current.pos % width + dx;
+            const pos = current.pos + dx + dy * width;
+            if (x < 0 || x >= width || seen.has(pos) || !compactWalkable(probe, pos)) continue;
+            queue.push({ pos, path: [...current.path, step] });
+            seen.add(pos);
+        }
+    }
+    throw new Error('No route to ' + target);
+}
+function responseFor(page: Page, command: string) {
+    return page.waitForResponse(r => new URL(r.url()).pathname === api && r.request().method() === 'POST'
+        && r.request().postDataJSON().command.type === command, { timeout: 35_000 });
+}
+async function walk(page: Page, info: TestInfo, run: CompactRun, target: CompactSite) {
+    const board = page.locator('.compact-compound');
+    if (!mobile(info)) await page.locator('.compact-viewport').focus();
+    for (const [label, , , key] of path(run, target)) {
+        const result = responseFor(page, 'step');
+        if (mobile(info)) await button(page, label).tap();
+        else await page.keyboard.press(key);
+        const reply = await result;
+        expect(reply.status(), await reply.text()).toBe(200);
+        run = ((await reply.json()) as CaseReply).case.operation!;
+        await expect(board).toHaveAttribute('data-pos', String(run.pos));
+        await expect(button(page, 'Move up')).toBeEnabled();
+    }
+    return run;
+}
+async function readScene(page: Page, info: TestInfo, screenshot = 'compact-story') {
+    const scene = page.getByRole('dialog', { name: /visual novel scene$/ });
+    await expect(scene).toBeVisible();
+    await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(1);
+    await scene.screenshot({ path: info.outputPath(screenshot + '.png'), animations: 'disabled' });
+    for (let i = 0; i < 48 && await scene.isVisible(); i++) {
+        const resume = scene.getByRole('button', { name: 'Resume battle' });
+        if (await resume.isVisible()) { await press(resume, info); break; }
+        const area = await scene.boundingBox();
+        if (!area) break;
+        const x = area.x + area.width * .47, y = area.y + area.height * .42;
+        if (mobile(info)) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+        // The standard VN protects the next page from an immediately repeated tap.
+        await page.waitForTimeout(230);
+    }
+    await expect(scene).toBeHidden();
+}
+
+function neighbors(pos: number) {
+    const x = pos % 12, y = Math.floor(pos / 12);
+    const offsets = x % 2 ? [[1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1], [0, 1]]
+        : [[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [0, 1]];
+    return offsets.map(([dx, dy]) => [x + dx, y + dy]).filter(([x, y]) => x >= 0 && x < 12 && y >= 0 && y < 10)
+        .map(([x, y]) => y * 12 + x);
+}
+function distance(a: number, b: number) {
+    const q = a % 12 - b % 12;
+    const r = Math.floor(a / 12) - Math.floor(a % 12 / 2) - Math.floor(b / 12) + Math.floor(b % 12 / 2);
+    return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+}
+function nextCombatTile(session: Fight) {
+    const queue = [{ pos: session.player.pos, path: [] as number[] }];
+    const seen = new Set([session.player.pos, ...session.environment.blockedTiles]);
+    for (const item of queue) {
+        for (const tile of neighbors(item.pos)) {
+            if (tile === session.enemy.pos) return item.path[0] ?? tile;
+            if (!seen.has(tile)) { seen.add(tile); queue.push({ pos: tile, path: [...item.path, tile] }); }
+        }
+    }
+    return null;
+}
+async function playFight(page: Page, info: TestInfo, initial: Fight, status?: () => Promise<CaseReply>) {
+    let session = initial;
+    const arena = page.locator('.mission-arena-fight');
+    await expect(arena).toBeVisible();
+    const commands = arena.locator('.shinobi-command-bar');
+    const wait = commands.getByRole('button', { name: /^Wait\b/ });
+    for (let turn = 0; turn < 65 && session.status === 'active'; turn++) {
+        await expect(wait).toBeEnabled({ timeout: 25_000 });
+        if (session.bossForms?.seq && !initial.bossForms?.seq) {
+            await readScene(page, info, 'boss-reveal');
+            if (status) expect((await status()).session).toMatchObject({
+                sessionId: session.sessionId, version: session.version, round: session.round, ap: session.ap,
+            });
+            initial = session;
+        }
+        const ready = arena.locator('button[id^="mission-jutsu-select-"]:enabled:not(.jutsu-on-cooldown)').filter({ visible: true }).and(arena.locator('button:not(#mission-jutsu-select-starter-universal-flicker)'));
+        const flicker = arena.locator('#mission-jutsu-select-starter-universal-flicker:enabled:not(.jutsu-on-cooldown)');
+        if (distance(session.player.pos, session.enemy.pos) > 4 && await flicker.isVisible()) {
+            await press(flicker, info);
+            const moves = arena.locator('button.hex-tile.dash-target-tile');
+            await expect(moves.first()).toBeVisible();
+            const cells = await moves.evaluateAll(tiles => tiles.map(tile => Number(tile.getAttribute('data-tile'))));
+            const dest = cells.sort((a, b) => distance(a, session.enemy.pos) - distance(b, session.enemy.pos))[0];
+            const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/solo-pve/action'
+                && r.request().postDataJSON()?.type === 'jutsu', { timeout: 25_000 });
+            await press(arena.locator('button.hex-tile[data-tile="' + dest + '"]'), info);
+            const result = await (await response).json();
+            expect(result.applied).toBe(true);
+            session = result.session;
+            continue;
+        }
+        const options = await ready.evaluateAll(nodes => nodes.map(el => el.getAttribute('title')?.split(' |')[0]));
+        const forged = (endgame.savedBloodlines[0] as { jutsus: { name: string }[] }).jutsus;
+        const priorities = [forged[3].name, forged[2].name, 'Stone Eye Mirage', forged[0].name, 'Obsidian Edge',
+            'Cinderfang Lance', 'Emberheart Kindling', forged[1].name, 'Flash Step Counter', 'Torrent Chain Slash',
+            'Voltaic Surge Focus', 'Raikou Knee Strike', 'Stone Needle Volley', 'Meteor Axe Kick'];
+        const ordered = options.map((name, idx) => ({ idx, rank: priorities.includes(name ?? '') ? priorities.indexOf(name ?? '') : 100 }))
+            .sort((a, b) => a.rank - b.rank);
+        const jutsu = ready.nth(ordered[0]?.idx ?? 0);
+        const cast = distance(session.player.pos, session.enemy.pos) <= 4 && options.length > 0;
+        const tile = cast ? session.enemy.pos : nextCombatTile(session);
+        const attack = tile === session.enemy.pos;
+        const move = cast ? jutsu : commands.getByRole('button', { name: attack ? /^Attack\b/ : /^Move\b/ });
+        const enabled = tile != null && await move.isEnabled();
+        const type = cast ? 'jutsu' : enabled ? attack ? 'basicAttack' : 'move' : 'wait';
+        const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/solo-pve/action'
+            && r.request().method() === 'POST' && r.request().postDataJSON()?.type === type, { timeout: 30_000 });
+        if (enabled) {
+            await press(move, info);
+            await press(arena.locator('button.hex-tile[data-tile="' + tile + '"]'), info);
+        } else await press(wait, info);
+        const reply = await response;
+        expect(reply.ok(), await reply.text()).toBeTruthy();
+        const result = await reply.json();
+        expect(result.applied).toBe(true);
+        session = result.session;
+    }
+    expect(session.status).toBe('done');
+    expect(session.winner).toBe('player');
+    const complete = page.getByRole('dialog', { name: 'Compact encounter result' });
+    await expect(complete).toBeVisible();
+    await press(complete.getByRole('button', { name: 'Return to the case' }), info);
+    await expect(arena).toBeHidden();
+}
+
+test('optional Academy dispatch persists and cannot grant duplicate intel', async ({ request, page }, info) => {
+    const p = await player(request, page, info, 5, 59);
+    await press(button(page, 'Read the dispatch'), info);
+    await readScene(page, info);
+    await press(button(page, 'Remember the split seal'), info);
+    await expect(page.getByText(/duplicate dispatch stays/i)).toBeVisible();
+    const before = await p.status();
+    expect(before.case.impression).toBe('seal');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/duplicate dispatch stays/i)).toBeVisible();
+    expect((await p.status()).case).toEqual(before.case);
+    expect(p.errors).toEqual([]);
+});
+
+test('veteran skips cameo, meets Ritsu, restores pending choice and replays without changing it', async ({ request, page }, info) => {
+    const p = await player(request, page, info, 100, 59);
+    await press(button(page, 'Meet the courier'), info);
+    await readScene(page, info);
+    const requestStart = responseFor(page, 'start-fight');
+    await press(button(page, 'Duel Ritsu'), info);
+    const start = await (await requestStart).json() as CaseReply;
+    expect(start.session).toBeTruthy();
+    await playFight(page, info, start.session!);
+    await expect(button(page, /^Question/)).toBeVisible();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await press(button(page, /^Turn ·/), info);
+    await expect(button(page, 'Read the aftermath')).toBeVisible();
+    const before = await p.status();
+    expect(before.case.disposition).toBe('turn');
+    await press(page.locator('.compact-history summary'), info);
+    await press(button(page, /^Replay:/), info);
+    await readScene(page, info);
+    expect((await p.status()).case).toEqual(before.case);
+    expect(p.errors).toEqual([]);
+});
+
+test('default entry, real Kuroto reload, extraction reply loss, single credit and unchanged earnings after relogin', async ({ request, page }, info) => {
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'complete', started: true, revision: 25, disposition: 'question',
+        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'truce', dossier: [] },
+        extracted: { runId: 'story', route: 'front', at: Date.now() },
+        world: { cycle: compactCycleOf(Date.now()), ruler: 'caldera', clues: { who: 'caldera-orders', where: 'caldera-wagons' } },
+    };
+    const p = await player(request, page, info, 100, 58, state);
+    const wallet = (character: Json) => Object.fromEntries([
+        'ryo', 'fateShards', 'hollowShards', 'unspentStats', 'inventory', 'itemStacks', 'jutsuMastery', 'totalAiKills', 'aiKills',
+        'defeatedAiIds', 'unlockedAchievements', 'rewardedAchievements', 'completedQuestIds', 'dailyMissionsCompleted',
+        'pendingCombatMissionClaims', 'clanPoints', 'storyProgress', 'completedEvents',
+    ].map(key => [key, character[key]]));
+    await press(button(page, 'Observe the front gate'), info);
+    await expect(button(page, /^Front gate/)).toBeEnabled();
+    const before = await p.read(), initial = await p.status();
+    const enter = responseFor(page, 'world-breach');
+    await press(button(page, /^Front gate/), info);
+    const started = await (await enter).json() as CaseReply;
+    await expect(page.locator('.compact-player')).toBeVisible();
+    await expect(button(page, 'Move up')).toBeEnabled();
+    await page.locator('.compact-compound').screenshot({ path: info.outputPath('war-compound.png') });
+    const atWatch = await walk(page, info, started.case.operation!, 'watch');
+    expect(compactCanInteract(atWatch, 'watch')).toBe(true);
+    const openGate = responseFor(page, 'act');
+    await press(button(page, 'Inspect watch signal'), info);
+    let run = ((await (await openGate).json()) as CaseReply).case.operation!;
+    if (run.alert === 'lockdown') {
+        await walk(page, info, run, 'bell');
+        const cut = responseFor(page, 'act');
+        await press(button(page, 'Disable alarm cord'), info);
+        run = ((await (await cut).json()) as CaseReply).case.operation!;
+    }
+    await walk(page, info, run, 'commander');
+    const face = responseFor(page, 'start-fight');
+    await press(button(page, 'Confront Kuroto'), info);
+    await readScene(page, info);
+    const fight = (await (await face).json() as CaseReply).session!;
+    await expect(page.locator('.mission-arena-fight')).toBeVisible();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.mission-arena-fight')).toBeVisible({ timeout: 35_000 });
+    const resumed = await p.status();
+    expect(resumed.session?.sessionId).toBe(fight.sessionId);
+    await playFight(page, info, resumed.session!, p.status);
+    const defeated = await p.status();
+    expect(defeated.case.phase).toBe('compound');
+    expect(defeated.case.operation?.defeated).toBe(true);
+    expect(defeated.case.world?.receipt).toBeUndefined();
+    expect(defeated.cycle.qualifyingExtractions).toBe(initial.cycle.qualifyingExtractions);
+    await walk(page, info, defeated.case.operation!, 'exit');
+    const extraction = await p.status();
+    let lost = false;
+    await page.route('**/api/story/compact', async route => {
+        if (!lost && route.request().method() === 'POST' && route.request().postDataJSON().command.type === 'world-extract') {
+            const committed = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });
+            expect(committed.status()).toBe(200);
+            lost = true;
+            return route.abort('failed');
+        }
+        return route.fallback();
+    });
+    await press(button(page, 'Extract and back The Iron Seal'), info);
+    await expect(button(page, 'Refresh case')).toBeVisible();
+    expect(lost).toBe(true);
+    const retry = await request.post(api, { headers: p.headers, data: { playerName: p.name, revision: extraction.case.revision,
+        command: { type: 'world-extract', support: 'census' } } });
+    expect(retry.status()).toBe(200);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/Last operation extracted · counted/)).toBeVisible();
+    const done = await p.status();
+    expect(done.case.world?.receipt).toMatchObject({ operationId: run.id, counted: true, support: 'iron' });
+    expect(done.cycle.qualifyingExtractions).toBe(initial.cycle.qualifyingExtractions + 1);
+    await p.sync();
+    const relogged = await p.relogin();
+    expect(wallet(relogged.character)).toEqual(wallet(before.character));
+    expect(relogged.missionProgress).toEqual(before.missionProgress);
+    expect(relogged.character.unlockedAchievements).not.toContain('pve-first');
+    expect(relogged.character.compactCase).toEqual(done.case);
+    expect(p.errors).toEqual([]);
+});
+
+test('world contact finds the convoy clues, returns to the Logbook, and reads the classic aftermath', async ({ page, request }, info) => {
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'investigation', started: true, revision: 7, disposition: 'release',
+        story: { chapter: 25, completed: [15], dossier: [] },
+    };
+    await page.addInitScript(() => localStorage.setItem('vnReaderMode.v1', 'classic'));
+    const p = await player(request, page, info, 100, 59, state);
+    await press(button(page, 'Close case'), info);
+    const map = button(page, 'World Map');
+    if (!await map.isVisible()) await press(button(page, /Open menu|Show menu/).first(), info);
+    await press(map.first(), info);
+    const shell = page.locator('.app-shell[data-screen="worldMap"]');
+    const enter = button(page, 'Enter World Map');
+    await expect(shell.or(enter).first()).toBeVisible({ timeout: 35_000 });
+    if (await enter.isVisible()) await press(enter, info);
+    const back = button(page, /Return to Sector 59\b/);
+    await expect.poll(async () => await back.isVisible() || await page.locator('.continuous-world-map').isVisible()).toBe(true);
+    if (await back.isVisible()) await press(back, info);
+    const marker = button(page, 'The Compact: Compact evidence');
+    await expect(marker).toBeVisible({ timeout: 25_000 });
+    await page.screenshot({ path: info.outputPath('field-contact.png') });
+    await press(marker, info);
+    const modal = page.getByRole('dialog', { name: 'Compact evidence' });
+    await expect(modal).toBeVisible();
+    await press(modal.getByRole('button', { name: 'Check the wheel marks' }), info);
+    await expect(modal.getByRole('button', { name: 'Check the wheel marks' })).toHaveCount(0);
+    expect((await p.status()).case.clues.where).toBe('convoy-wheel-scar');
+    await press(modal.getByRole('button', { name: 'Compare the duplicate tally' }), info);
+    await expect(button(page, 'Read the aftermath')).toBeVisible();
+    await press(button(page, 'Read the aftermath'), info);
+    const scene = page.getByRole('dialog', { name: 'Compact story' });
+    await expect(scene).toBeVisible();
+    await expect(scene.getByText(/Claim reward|Begin battle/)).toHaveCount(0);
+    await scene.screenshot({ path: info.outputPath('classic-story.png') });
+    for (let step = 0; step < 30 && await scene.isVisible(); step++) {
+        await press(scene.locator('.vn-controls button').last(), info);
+        await page.waitForTimeout(225);
+    }
+    await expect(scene).toBeHidden();
+    await expect.poll(async () => (await p.status()).case.story?.completed).toContain(25);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(button(page, 'Close case')).toBeVisible();
+    expect((await p.status()).case.story?.completed).toEqual([15, 25]);
+    expect(p.errors).toEqual([]);
+});

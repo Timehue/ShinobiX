@@ -8,7 +8,6 @@ import { COMPACT_HIDEOUTS, compactHideoutFloor, type CompactClan } from './compa
 export const COMPACT_LAYOUT = 1;
 export const COMPACT_SEED = 'compact-war-compound-v1';
 export const COMPACT_RITSU = { id: 'compact-ritsu', name: 'Ritsu' } as const;
-export const COMPACT_KUROTO = { id: 'kuroto', name: 'Kuroto', portrait: '/npc-portraits/kuroto.avif' } as const;
 export const COMPACT_MIN_LEVEL = 15;
 export const COMPACT_ENTRY_SECTOR = 58;
 export const COMPACT_DISPOSITIONS = ['question', 'release', 'turn'] as const;
@@ -72,17 +71,6 @@ export const COMPACT_LEADS: readonly CompactLead[] = [
     { id: 'ash-latch', role: 'access', sector: 58, landmark: 'Cinder Foothills · a latch beneath the wagon rail',
         action: 'Examine the wagon latch', evidence: 'The main entrance opens from the ash side, even without a contact.' },
 ];
-
-export const COMPACT_INTRO = {
-    cameo: ['An unnamed courier slides two dispatches under the same cup. “One is mine. Don’t open either of them.”',
-        'They take the clean copy and leave you with the duplicate. There is a split flame on the wax and a different name in the margin.'],
-    opening: '“I’m Ritsu. Caldera Oath courier.” They set an empty ration tin on the table. “A whole convoy has gone missing. Before I tell you whose orders put it on the road, show me you can keep up.”',
-    seal: '“Still watching the wax? Good. A seal is a promise, not proof.”',
-    name: '“You noticed the changed name. Someone was hoping you wouldn’t.”',
-    skipped: '“We haven’t met. But I heard your instructor say you don’t take a sealed order at face value.”',
-    boss: 'Kuroto looks past you, toward the empty loading racks. “People eat because I keep the road open.” He plants his feet by the furnace. “Stand too close when the coals turn white and you’ll find out what keeps it open.”',
-    aftermath: 'You reach the open air with the duplicate order. Under it is Ritsu’s list of families. Every one of them had been struck off the ration ledger.',
-} as const;
 
 export function emptyCompactCampaign(): CompactCampaign {
     return { schema: 1, revision: 0, clues: {}, phase: 'entry' };

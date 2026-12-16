@@ -145,6 +145,8 @@ import { serverNow } from "../lib/server-clock";
 import { storyReckoningActionFailure } from "../lib/story-reckoning-feedback";
 const HushVaultRaid = lazy(() => import("../features/hushInfiltration/HushVaultRaid").then(m => ({ default: m.HushVaultRaid }))); const WorldBossQueueHost = lazy(() => import("../components/WorldBossQueueHost").then(m => ({ default: m.WorldBossQueueHost })));
 const CoastCrossing = lazy(() => import("./world-map/CoastCrossing"));
+const CompactFieldContact = import.meta.env.VITE_COMPACT_STORY_PREVIEW === '1'
+    ? lazy(() => import('../features/compact/CompactFieldContact')) : null;
 const QuestLinesPanel = lazy(() => import("../components/QuestLinesPanel")); const CoastWorld = lazy(() => import("./world-map/CoastWorld")); // the Unmapped Coast (lazy)
 import { useQuestLines, questStepHere, mooredBoatToast, BOAT_LANDMARK, coastSageWaiting } from "../lib/use-quest-lines"; import { isCoastSector, COAST_LANDING_SECTOR, COAST_MIN_LEVEL } from "../../../shared/world-maps";
 import { SceneCritters } from "../components/SceneCritters";
@@ -4581,6 +4583,10 @@ function WorldMapContent({
                         }
                         overlayLayer={
                             <>
+                            {CompactFieldContact && !vaultRaid && sectorIsCurrent && character.compactCase?.started && !combatActive && !isTraveling &&
+                                <Suspense fallback={null}><CompactFieldContact key={character.name + selectedSector}
+                                    character={character} sector={selectedSector} tile={sectorPlayerPos} commit={onVersionedCharacter}
+                                    openLogbook={() => setScreen("logbook")} /></Suspense>}
                             {!vaultRaid && <SectorVillageEntrance sector={selectedSector} village={character.village} present={sectorIsCurrent}
                                 onEnter={name => { const village = locations.find(l => l.type === "village" && l.name === name); if (village) enterLandmark(village, true); }} />}
                             {!vaultRaid&&<ClanShrineGateway character={character} sector={selectedSector} present={sectorIsCurrent} blocked={combatActive||isTraveling} sharedImages={sharedImages} onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen}/>}

@@ -1,6 +1,9 @@
 import type { BossTransformationPlan } from '../../shared/boss-transformations.js';
 import { COMPACT_RITSU, compactEncounterName, type CompactRun, type CompactBattleKind } from '../../shared/compact-case.js';
 import type { CompactClan } from '../../shared/compact-hideouts.js';
+import { NPC_VILLAGE_ROSTER } from '../../shared/npc-village-roster.js';
+import type { NpcBloodlineKit } from '../_npc-bloodlines.js';
+import { normalizePlayerBloodlineJutsus } from '../bloodlines/_jutsu-schema.js';
 import type { SoloPveAiProfile } from '../solo-pve/_ai-encounter.js';
 
 export const COMPACT_FURNACE: BossTransformationPlan = {
@@ -43,6 +46,14 @@ export const COMPACT_BOSS_PLANS: Readonly<Record<CompactClan, BossTransformation
     caldera: COMPACT_FURNACE, iron: COMPACT_IRON_GUARD, census: COMPACT_CENSUS_ECHO,
 };
 
+/** Story projections use the same identity and kit as the NPCs, not NPC account saves. */
+export function compactRosterKit(id: string): NpcBloodlineKit | undefined {
+    const line = NPC_VILLAGE_ROSTER.find(npc => npc.id === id)?.bloodline;
+    if (!line) return;
+    return { key: line.id, name: line.name, rank: line.rank, element: line.specialElement,
+        jutsu: normalizePlayerBloodlineJutsus(line.jutsus, line.rank) };
+}
+
 export function compactFightProfile(kind: CompactBattleKind, playerLevel: number, clan: CompactClan = 'caldera', hard = false,
     run?: CompactRun, rematch = false): SoloPveAiProfile {
     const boss = kind === 'commander' && run?.purpose !== 'outpost';
@@ -51,18 +62,22 @@ export function compactFightProfile(kind: CompactBattleKind, playerLevel: number
     const level = Math.max(15, Math.min(hard ? 100 : 65, Math.floor(playerLevel) || 15));
     const strength = Math.round(level * (boss ? 5.5 : 4));
     const ally = kind === 'rival';
-    const kit = clan === 'iron' ? ['starter-tai-earth-1', 'starter-universal-flicker']
-        : clan === 'census' ? ['starter-gen-fire-2', 'starter-gen-lightning-5', 'starter-universal-flicker'] : ['starter-nin-fire-2', 'starter-nin-fire-5'];
+    const npc = NPC_VILLAGE_ROSTER.find(entry => entry.id === id);
+    const specialty = npc?.specialty ?? 'Taijutsu';
+    const kit = specialty === 'Taijutsu' ? ['starter-tai-earth-1', 'starter-universal-flicker']
+        : specialty === 'Genjutsu' ? ['starter-gen-fire-2', 'starter-gen-lightning-5', 'starter-universal-flicker'] : ['starter-nin-fire-2', 'starter-nin-fire-5'];
     return {
         id, name,
-        level, specialty: ally || clan === 'iron' || !boss && clan === 'caldera' ? 'Taijutsu' : clan === 'census' ? 'Genjutsu' : 'Ninjutsu',
+        level, specialty,
+        ...(npc ? { npcBloodline: npc.bloodline.rank } : {}),
+        ...(boss ? { isBossAi: true } : {}),
         hp: Math.round((boss ? 760 : 540) + level * level * (boss ? 1.1 : .7)),
         maxChakra: 220 + level * 6, maxStamina: 220 + level * 6,
         stats: { strength, speed: strength, intelligence: strength, willpower: strength,
             ninjutsuOffense: strength, taijutsuOffense: strength, bukijutsuOffense: strength, genjutsuOffense: strength,
             ninjutsuDefense: strength, taijutsuDefense: strength, bukijutsuDefense: strength, genjutsuDefense: strength },
         jutsuIds: ally ? ['starter-universal-flicker', 'starter-tai-earth-1', ...(rematch ? ['starter-tai-fire-2'] : [])]
-            : boss || clan !== 'caldera' ? kit : ['starter-tai-fire-2', 'starter-universal-flicker'],
+            : kit,
         avatarImage: ally ? '/portraits/wanderer-courier.webp' : `/npc-portraits/${id}.avif`,
         ...(boss ? { bossTransformation: COMPACT_BOSS_PLANS[clan] } : {}),
     };

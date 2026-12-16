@@ -11,7 +11,7 @@ import { COMPACT_HIDEOUTS } from './compact-hideouts.js';
 
 export type CompactPersonalCommand = CompactCommand | { type: 'continue-story' } | { type: 'read-chapter' }
     | { type: 'story-decision'; choice: CompactDecision } | { type: 'survey' };
-const CHAPTER_LEADS: Partial<Record<CompactChapter, readonly CompactLead[]>> = {
+export const CHAPTER_LEADS: Partial<Record<CompactChapter, readonly CompactLead[]>> = {
     25: [
         { id: 'convoy-blue-cover', role: 'where', sector: 60, landmark: 'Ashbrook Hills · the carter with the patched blue cover',
             action: 'Check the carter’s account', evidence: 'The empty wagon had already turned toward Cinder Foothills when the carter saw it.' },

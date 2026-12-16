@@ -66,6 +66,7 @@ export function Logbook({
     onVersionedCharacter,
     onServerVersion,
     onCompactBattleActive,
+    onCompactSceneActive,
 }: {
     character: Character;
     updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>;
@@ -84,6 +85,7 @@ export function Logbook({
     onVersionedCharacter: VersionedCharacterCommit;
     onServerVersion: (version: unknown) => boolean;
     onCompactBattleActive?: (active: boolean) => void;
+    onCompactSceneActive?: (active: boolean) => void;
     // Adopt the save version returned by the server-settled war-mission claim,
     // so the next autosave isn't rejected as stale.
 }) {
@@ -458,7 +460,8 @@ export function Logbook({
     return (
         <div className="card logbook-screen">
             <h2><GameLettering text="Logbook" /></h2>
-            {CompactCasebook && !ceremony && <Suspense fallback={null}><CompactCasebook key={character.name} character={character}
+            {CompactCasebook && !ceremony && !academyGuided && <Suspense fallback={null}><CompactCasebook key={character.name} character={character}
+                onSceneActive={onCompactSceneActive}
                 currentSector={currentSector} onVersionedCharacter={onVersionedCharacter} onBattleActive={onCompactBattleActive}
                 savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus}
                 goToSector={sector => { setSectorTravelIntent(character.name, sector); setScreen("worldMap"); }} /></Suspense>}

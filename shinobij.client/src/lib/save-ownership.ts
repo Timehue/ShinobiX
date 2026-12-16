@@ -90,7 +90,7 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     'sunscarExchangeReceipts',
     // Server array ledgers
     'redeemedTrainingTokens', 'redeemedJutsuTrainingActions', 'redeemedAiFightRewards',
-    'aiFightRewardSettlements', 'combatMissionClaimSettlements', 'worldAiChainWins',
+    'compactCase', 'aiFightRewardSettlements', 'combatMissionClaimSettlements', 'worldAiChainWins',
     'worldAiChainHeals', 'worldAiContextWins', 'worldAiPendingChain', 'worldAiPendingOutcome',
     'serverHuntTrails', 'serverFieldMissionRuns', 'raidProgressionSettlements',
     'redeemedShopPurchases', 'redeemedShopSales', 'redeemedCrafts', 'redeemedNamedForges',

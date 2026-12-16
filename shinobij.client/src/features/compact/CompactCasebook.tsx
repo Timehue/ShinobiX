@@ -1,25 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Character, VersionedCharacterCommit } from '../../types/character';
 import type { Jutsu, SavedBloodline } from '../../types/combat';
-import type { CreatorEvent } from '../../types/vn';
+import { Modal } from '../../components/ui/Modal';
+import { getReaderMode } from '../../lib/reader-preference';
 import {
-    COMPACT_ENTRY_SECTOR, COMPACT_INTRO, COMPACT_MIN_LEVEL, COMPACT_RITSU, compactCaseReady, compactServiceAvailable,
+    COMPACT_ENTRY_SECTOR, COMPACT_MIN_LEVEL, compactCaseReady, compactServiceAvailable, compactEncounterName,
     type CompactBattleKind, type CompactCampaign, type CompactClueRole, type CompactLead,
 } from '../../../../shared/compact-case';
 import {
-    compactChoiceOptions, compactPersonalService, compactStoryEvidenceReady, compactStoryLeads, compactStoryRoles, compactStorySite,
-    type CompactPersonalCommand,
+    CHAPTER_LEADS, compactChoiceOptions, compactPersonalService, compactStoryEvidenceReady, compactStoryLeads, compactStoryRoles, compactStorySite,
 } from '../../../../shared/compact-campaign';
 import { COMPACT_CLANS, COMPACT_HIDEOUTS } from '../../../../shared/compact-hideouts';
 import {
-    compactCoverEcho, compactDispositionEcho, compactEndingLine, compactNextChapter, COMPACT_STORY,
-    type CompactChapter, type CompactLine,
+    compactNextChapter, COMPACT_STORY, type CompactChapter,
 } from '../../../../shared/compact-story';
 import {
     compactCutoff, compactSuccessor, compactWorldLeads, compactWorldReady, compactWorldService, COMPACT_WORLD_ROLES,
-    type CompactWorldCommand, type CompactWorldCycle,
 } from '../../../../shared/compact-world';
-import type { SoloPveSession } from '../../lib/solo-pve-api';
+import { fetchCompact, rememberCompactJournal, returningToCompact, type Action, type Reply } from './compact-client';
+import { compactScene, type Scene } from './compact-scenes';
 import { TriggeredVisualNovel } from '../../components/TriggeredVisualNovel';
 import { MissionArenaFight } from '../../screens/MissionArenaFight';
 import { soloPveArenaTransport, soloPveSessionForArena } from '../../lib/solo-pve-arena-adapter';
@@ -27,15 +26,13 @@ import { useSharedNow } from '../../lib/use-shared-now';
 import { CompactCompound } from './CompactCompound';
 import './compact.css';
 
-type Action = CompactPersonalCommand | CompactWorldCommand | { type: 'start-fight'; kind: CompactBattleKind } | { type: 'settle-fight' };
-type Reply = {
-    case: CompactCampaign; session: SoloPveSession | null; character?: Character; _saveVersion?: number; message?: string;
-    cycle?: CompactWorldCycle; serverNow?: number;
-};
-type Scene = { kind: 'cameo' | 'opening' | 'boss' | 'aftermath' }
-    | { kind: 'chapter' | 'conclusion' | 'replay'; chapter: CompactChapter };
 const RITSU_PORTRAIT = '/portraits/wanderer-courier.webp'; // Placeholder pending original character art.
-const CLUE_LABELS = { who: 'Who sent the order', where: 'Where the wagons went', access: 'A way inside' };
+const CLUE_LABELS = { who: 'Who is in charge', where: 'Where the trail ends', access: 'A way inside' };
+const LABELS: Partial<Record<CompactChapter, Partial<typeof CLUE_LABELS>>> = {
+    25: { where: 'Which wagon moved', access: 'What it carried' },
+    65: { who: 'Caldera Oath', where: 'The Iron Seal', access: 'The Census' },
+    85: { where: 'The archive', access: 'A way out' },
+};
 const CONFIRMED: Readonly<Record<string, string>> = {
     'ritsu-testimony': 'Ritsu names Kuroto of the Caldera Oath.',
     'convoy-verified-wagon': 'Your verified wagon route leads to the War Compound.',
@@ -46,60 +43,57 @@ const CONFIRMED: Readonly<Record<string, string>> = {
 const REVIEW_REASONS = { 'no-extraction': 'nobody extracted after defeating the ruler',
     'more-support': 'more challenger support', 'longest-out': 'longest time out of power', 'stable-order': 'the standing clan order settled the tie' };
 
-function compactScene(scene: Scene, state: CompactCampaign): CreatorEvent {
-    let title: string;
-    let lines: readonly CompactLine[];
-    const ledger = state.story;
-    if (scene.kind === 'cameo') {
-        title = 'The wrong dispatch';
-        lines = COMPACT_INTRO.cameo.map(text => ({ speaker: 'Courier', text, portrait: RITSU_PORTRAIT }));
-    } else if (scene.kind === 'opening') {
-        title = COMPACT_STORY[15].title;
-        lines = [{ speaker: 'Ritsu', text: state.impression ? COMPACT_INTRO[state.impression] : COMPACT_INTRO.skipped, portrait: RITSU_PORTRAIT },
-            ...COMPACT_STORY[15].intro];
-    } else if (scene.kind === 'boss') {
-        const hold = COMPACT_HIDEOUTS[state.operation?.clan ?? 'caldera'];
-        title = hold.title;
-        lines = [{ speaker: hold.commander, text: hold.confrontation, portrait: hold.portrait }];
-    } else if (scene.kind === 'aftermath') {
-        title = 'The empty wagons';
-        lines = [{ speaker: '', text: COMPACT_INTRO.aftermath }];
-    } else if ('chapter' in scene) {
-        const beat = COMPACT_STORY[scene.chapter];
-        title = beat.title;
-        if (scene.kind === 'conclusion') {
-            lines = scene.chapter === 100 && ledger?.ending ? [...beat.close, compactEndingLine(ledger.ending, ledger)] : beat.close;
-        } else if (scene.kind === 'replay') {
-            lines = scene.chapter === 100 && ledger?.ending
-                ? [...beat.intro, ...beat.close, compactEndingLine(ledger.ending, ledger)] : [...beat.intro, ...beat.close];
-        } else {
-            lines = scene.chapter === 35 ? [compactDispositionEcho(state.disposition), ...beat.intro]
-                : scene.chapter === 75 && ledger ? [compactCoverEcho(ledger), ...beat.intro] : beat.intro;
-        }
-    } else {
-        title = COMPACT_STORY[15].title;
-        lines = COMPACT_STORY[15].intro;
+function evidenceFor(id: string) {
+    if (CONFIRMED[id]) return CONFIRMED[id];
+    for (const clan of COMPACT_CLANS) {
+        const def = COMPACT_HIDEOUTS[clan];
+        if (id === clan + '-testimony') return `${def.operative} identifies ${def.commander}.`;
+        if (id.startsWith(clan + '-testimony-')) return `${def.operative} · ${id.split('-').at(-1)}`;
+        const found = compactWorldLeads(clan).find(lead => lead.id === id);
+        if (found) return found.evidence;
     }
-    return {
-        id: `compact-${scene.kind}-${'chapter' in scene ? scene.chapter : state.story?.chapter ?? 15}`,
-        name: title, icon: '◇', biome: 'volcano', eventKind: 'visualNovel', trigger: 'manual',
-        levelReq: 1, xpReward: 0, ryoReward: 0, staminaReward: 0, dialogue: lines.map(line => line.text),
-        vnPages: lines.map((line, i) => ({
-            id: `compact-line-${i}`, title, scene: 'Cinderhold', speaker: line.speaker, dialogue: [line.text],
-            ...(line.speaker && line.portrait ? { leftName: line.speaker, leftImage: line.portrait } : {}),
-            cinematic: { mode: 'cinematic', tone: 'danger', atmosphere: 'embers', cue: i === 0 ? 'paper' : 'none' },
-        })),
-    };
+    return Object.values(CHAPTER_LEADS).flat().find(lead => lead.id === id)?.evidence ?? 'Evidence recorded.';
 }
 
-function CompactLeads({ roles, leads, clues, currentSector, inspect, goToSector, busy }: {
+function Dossier({ state }: { state: CompactCampaign }) {
+    const ledger = state.story;
+    if (!ledger) return null;
+    const faces = [{ name: 'Ritsu', portrait: RITSU_PORTRAIT, role: ledger.ending ?? 'Courier' }];
+    if (ledger.chapter >= 50) faces.push({ name: 'Kat', portrait: '/npc-portraits/kat.avif', role: 'Outpost officer' });
+    for (const clan of COMPACT_CLANS) {
+        const def = COMPACT_HIDEOUTS[clan];
+        if (ledger.chapter >= 65 || (clan === 'caldera' && (state.disposition === 'question' || state.clues.who))) {
+            faces.push({ name: def.commander, portrait: def.portrait, role: def.faction });
+        }
+        if (clan !== 'caldera' && ledger.dossier.some(id => id.startsWith(clan + '-testimony-'))) {
+            faces.push({ name: def.operative, portrait: '/npc-portraits/' + def.operative.toLowerCase() + '.avif', role: def.faction });
+        }
+    }
+    return <>
+        <div className="compact-cast">{faces.map(face => <figure key={face.name}>
+            <img src={face.portrait} alt="" /><figcaption>{face.name}<small>{face.role}</small></figcaption>
+        </figure>)}</div>
+        <h5>Confirmed links</h5>
+        <ul className="compact-dossier">
+            {state.disposition === 'question' && <li>Ritsu named Kuroto. Kat took over the route.</li>}
+            {state.disposition === 'release' && <li>You released Ritsu at Northroad Saddle.</li>}
+            {state.disposition === 'turn' && <li>Ritsu agreed to open one door.{ledger.favorSpent && ' The favor was used.'}</li>}
+            {ledger.cover && <li>{ledger.cover === 'cover' ? 'You left the courier out of your report.' : 'You named Ritsu in your report.'}</li>}
+            {ledger.promise && <li>{ledger.promise === 'keep-evidence' ? 'You kept the signed page to defend the guide.' : 'You protected the families’ addresses.'}</li>}
+            {ledger.dossier.map(id => <li key={id}>{evidenceFor(id)}</li>)}
+        </ul>
+    </>;
+}
+
+function CompactLeads({ chapter, roles, leads, clues, currentSector, inspect, goToSector, busy }: {
+    chapter?: CompactChapter;
     roles: readonly CompactClueRole[]; leads: readonly CompactLead[]; clues: CompactCampaign['clues'];
     currentSector: number; inspect: (leadId: string) => void; goToSector: (sector: number) => void; busy: boolean;
 }) {
     return <div className="compact-leads">{roles.map(role => <article key={role}>
-        <h5>{CLUE_LABELS[role]}</h5>
+        <h5>{chapter && LABELS[chapter]?.[role] || CLUE_LABELS[role]}</h5>
         {clues[role] ? <p><strong>Confirmed.</strong> {leads.find(lead => lead.id === clues[role])?.evidence
-            ?? CONFIRMED[clues[role] ?? ''] ?? 'This evidence is already in your dossier.'}</p>
+            ?? evidenceFor(clues[role]!)}</p>
             : <><p className="hint">Unconfirmed leads</p>{leads.filter(lead => lead.role === role).map(lead => <div key={lead.id}>
                 <p>{lead.landmark}</p>
                 {currentSector === lead.sector ? <button disabled={busy} onClick={() => inspect(lead.id)}>{lead.action}</button>
@@ -109,16 +103,20 @@ function CompactLeads({ roles, leads, clues, currentSector, inspect, goToSector,
 }
 
 export default function CompactCasebook({ character, currentSector, goToSector, onVersionedCharacter,
-    onBattleActive, savedBloodlines, creatorJutsus }: {
+    onBattleActive, onSceneActive, savedBloodlines, creatorJutsus }: {
+    onSceneActive?: (active: boolean) => void;
     character: Character; currentSector: number; goToSector: (sector: number) => void;
     onVersionedCharacter: VersionedCharacterCommit; onBattleActive?: (active: boolean) => void;
     savedBloodlines: SavedBloodline[]; creatorJutsus: Jutsu[];
 }) {
     const [loaded, setLoaded] = useState<Reply | null>(null);
-    const [open, setOpen] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const [open, setOpen] = useState(() => returningToCompact(character.name) || !!character.compactCase?.encounter);
+    const [intentOpen, setIntentOpen] = useState(false);
+    const [needsSync, setNeedsSync] = useState(false);
+    const [busy, setBusy] = useState(open);
     const [message, setMessage] = useState('');
     const [scene, setScene] = useState<Scene | null>(null);
+    const [classic] = useState(() => getReaderMode() === 'classic');
     const [page, setPage] = useState(0);
     const [line, setLine] = useState(0);
     const [cameoChoice, setCameoChoice] = useState(false);
@@ -128,7 +126,24 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const awaiting = useRef(false);
     const result = useRef<Reply | null>(null);
     const now = useSharedNow() + clockOffset;
-    useEffect(() => () => { live.current?.abort(); }, []);
+    const [reopen] = useState(open);
+    const modalOpen = !!scene || fightOpen;
+    useEffect(() => {
+        if (!modalOpen) return;
+        onSceneActive?.(true);
+        return () => onSceneActive?.(false);
+    }, [modalOpen, onSceneActive]);
+    useEffect(() => {
+        const controller = new AbortController();
+        if (reopen) void fetchCompact(character.name, controller.signal).then(body => {
+            if (controller.signal.aborted) return;
+            setLoaded(body);
+            if (typeof body.serverNow === 'number') setClockOffset(body.serverNow - Date.now());
+            if (body.session && (body.session.status === 'done' || body.session.expiresAt > (body.serverNow ?? Date.now()))) setFightOpen(true);
+        }).catch(() => { if (!controller.signal.aborted) setMessage('Reopen the case to refresh it.'); })
+            .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+        return () => { controller.abort(); live.current?.abort(); };
+    }, [character.name, reopen]);
     useEffect(() => {
         if (!fightOpen) return;
         onBattleActive?.(true);
@@ -143,7 +158,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const session = loaded?.session;
     const cycle = loaded?.cycle;
     const canResume = session && (session.status === 'done' || session.expiresAt > now);
-    if (level > 10 && level < COMPACT_MIN_LEVEL) return null;
+    if (level > 10 && level < COMPACT_MIN_LEVEL || level <= 10 && character.firstContract && !character.firstContract.acknowledgedAt) return null;
 
     async function request(action?: Action, holdForResult = false) {
         if (awaiting.current) throw new Error('The case is syncing.');
@@ -153,13 +168,8 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         setBusy(true);
         setMessage('');
         try {
-            const res = await fetch(action ? '/api/story/compact' : `/api/story/compact?playerName=${encodeURIComponent(character.name)}`,
-                action ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-                    body: JSON.stringify({ playerName: character.name, revision: state?.revision, command: action }) }
-                    : { cache: 'no-store', signal: controller.signal });
-            const body = await res.json() as Reply & { error?: string };
-            if (!res.ok) throw new Error(body.error ?? 'The case could not sync.');
-            if (controller.signal.aborted) throw new Error('The case was closed.');
+            const body = await fetchCompact(character.name, controller.signal, action, state?.revision);
+            setNeedsSync(false);
             if (body.character) onVersionedCharacter(body.character, body._saveVersion);
             if (typeof body.serverNow === 'number') setClockOffset(body.serverNow - Date.now());
             if (holdForResult) result.current = body;
@@ -170,7 +180,10 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
             if (!controller.signal.aborted) setBusy(false);
         }
     }
-    const explain = (error: unknown) => setMessage(error instanceof Error ? error.message : 'The case could not sync.');
+    const explain = (error: unknown) => {
+        setMessage(error instanceof Error ? error.message : 'The case could not sync.');
+        setNeedsSync(true);
+    };
     function act(action: Action) { void request(action).catch(explain); }
     function narrate(nextScene: Scene) { setPage(0); setLine(0); setScene(nextScene); }
     function startFight(kind: CompactBattleKind) {
@@ -178,19 +191,24 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     }
     function showBoard(nextOpen: boolean) {
         setOpen(nextOpen);
+        rememberCompactJournal(character.name, nextOpen);
         if (nextOpen) void request().catch(explain);
     }
     function finishScene() {
         setScene(null);
         if (scene?.kind === 'cameo') setCameoChoice(true);
+        if (scene?.kind === 'intent') setIntentOpen(true);
         if (scene?.kind === 'opening' && state?.phase === 'entry') act({ type: 'begin' });
         if (scene?.kind === 'boss') startFight('commander');
         if (scene?.kind === 'chapter') act({ type: 'read-chapter' });
         if (scene?.kind === 'conclusion' && (next == null || level >= next)) act({ type: 'continue-story' });
     }
     if (fightOpen && session && state?.encounter) {
-        const rival = state.encounter.kind === 'rival';
-        const hold = COMPACT_HIDEOUTS[state.operation?.clan ?? 'caldera'];
+        const kind = state.encounter.kind;
+        const rival = kind === 'rival';
+        const clan = (kind === 'operative' ? state.world?.ruler : state.operation?.clan) ?? 'caldera';
+        const hold = COMPACT_HIDEOUTS[clan];
+        const foe = compactEncounterName(kind, state.operation, clan);
         const finish = () => {
             if (!result.current) return;
             setLoaded(result.current);
@@ -200,13 +218,13 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         };
         return <MissionArenaFight key={session.sessionId} character={character} runId={session.sessionId}
             initialSession={soloPveSessionForArena(session)} transport={soloPveArenaTransport}
-            missionName={rival ? chapter === 35 ? 'The second meeting' : 'Someone knows your name' : `${hold.title} · ${hold.commander}`}
+            missionName={rival ? chapter === 35 ? 'The second meeting' : 'Someone knows your name' : `${hold.title} · ${foe}`}
             savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus}
-            enemyAvatarOverride={rival ? RITSU_PORTRAIT : hold.portrait}
+            enemyAvatarOverride={rival ? RITSU_PORTRAIT : '/npc-portraits/' + foe.toLowerCase() + '.avif'}
             settleFn={() => request({ type: 'settle-fight' }, true)} settleOnAnyDone onExit={finish}
             renderResult={({ won, settleState, retry }) => <div className="story-fight-complete" role="dialog" aria-label="Compact encounter result">
                 <div className="story-fight-complete-card"><h2>{won ? 'Victory' : 'Encounter ended'}</h2>
-                    <p>{rival ? 'Ritsu waits for your answer.' : won ? 'The extraction stair is open.' : 'Your confirmed leads stay in the Logbook.'}</p>
+                    <p>{result.current?.message ?? (won ? 'Confirming the encounter with the Logbook.' : 'Your confirmed leads stay in the Logbook.')}</p>
                     {settleState === 'failed' ? <button onClick={retry}>Retry confirmation</button> :
                         settleState === 'settled' ? <button onClick={finish}>Return to the case</button> : <p>Confirming the result…</p>}
                 </div>
@@ -215,16 +233,25 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const rivalSector = ledger ? compactStorySite(ledger) : 59;
     const choices = ledger && state ? compactChoiceOptions(ledger, state.phase) : [];
     const world = state?.world;
+    const officer = world ? COMPACT_HIDEOUTS[world.ruler] : null;
     const worldLive = cycle && now < compactCutoff(cycle.cycle);
     const hasCurrentBrief = worldLive && world?.cycle === cycle.cycle && world.ruler === cycle.ruler;
     const successor = cycle ? compactSuccessor(cycle) : null;
     const review = cycle?.reviews.at(-1);
     const activeWorldRun = state?.operation?.purpose === 'world' ? state.operation : null;
+    // The cinematic reader owns its own portal and keyboard focus. Only the
+    // inline classic reader needs the game's dialog wrapper.
+    const storyView = scene && state && <TriggeredVisualNovel event={compactScene(scene, state, character.name)} character={character}
+        readOnlyReplay={scene.kind === 'replay' || scene.kind === 'memory'}
+        pageIndex={page} lineIndex={line} setPageIndex={setPage} setLineIndex={setLine}
+        onCancel={() => setScene(null)} onComplete={finishScene} onBattle={() => undefined}
+        surface="immersive" finishOnLastLine cancelLabel="Close scene" />;
     return <section className="summary-box mission-board-section compact-casebook" aria-label="The Compact">
         <div className="compact-heading"><div><h3>The Compact</h3><p className="hint">An optional Cinderhold investigation.</p></div>
             <button type="button" aria-expanded={open} onClick={() => showBoard(!open)} disabled={busy}>{open ? 'Close case' : 'Open case'}</button></div>
         {open && <>
             {message && <p role="status" className="compact-message">{message}</p>}
+            {needsSync && state && <button disabled={busy} onClick={() => void request().catch(explain)}>Refresh case</button>}
             {!state && !busy && <button type="button" onClick={() => void request().catch(explain)}>Reload case</button>}
             {!state && busy && <p role="status">Opening the case…</p>}
             {state && <>
@@ -235,7 +262,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                 </div> : state.phase === 'entry' ? <>
                     <h4>{level < COMPACT_MIN_LEVEL ? 'The wrong dispatch' : COMPACT_STORY[15].title}</h4>
                     {level < COMPACT_MIN_LEVEL ? state.impression
-                        ? <p>The duplicate dispatch stays in your memory. Ritsu’s case opens at level 15.</p>
+                        ? <p>The duplicate dispatch stays in your memory. The courier returns at level 15.</p>
                         : cameoChoice ? <div className="compact-actions"><button disabled={busy} onClick={() => act({ type: 'cameo', impression: 'seal' })}>Remember the split seal</button>
                             <button disabled={busy} onClick={() => act({ type: 'cameo', impression: 'name' })}>Remember the changed name</button></div>
                             : <button onClick={() => narrate({ kind: 'cameo' })}>Read the dispatch</button>
@@ -255,15 +282,17 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                             <button disabled={busy} onClick={() => narrate({ kind: 'conclusion', chapter })}>{chapter === 100 ? 'Speak to Ritsu' : 'Read the aftermath'}</button>
                             {next && level >= next && <button disabled={busy} onClick={() => act({ type: 'continue-story' })}>Skip scene and continue</button>}</>
                             : state.phase === 'decision' ? <><h4>{beat?.title}</h4><p>{beat?.returnLine}</p>
+                                {chapter === 50 && <p>Ritsu waits outside. “I lied about the convoy. That doesn’t make those houses empty. What will you put in your report?”</p>}
                                 {chapter === 35 && currentSector !== 60 ? <button onClick={() => goToSector(60)}>View Ashbrook Hills</button>
                                     : <div className="compact-actions">{choices.map(choice => <button key={choice.id} disabled={busy}
                                         onClick={() => act({ type: 'story-decision', choice: choice.id })}>{choice.label}</button>)}</div>}</>
                                 : state.phase === 'investigation' ? <>
                                     <h4>{beat?.title ?? 'Investigation board · The empty wagons'}</h4>
                                     {beat && <p className="hint">{beat.returnLine}</p>}
-                                    {!!choices.length && <div className="compact-actions">{choices.map(choice => <button key={choice.id} disabled={busy}
+                                    {!!choices.length && !intentOpen && <button disabled={busy} onClick={() => narrate({ kind: 'intent' })}>Speak to Ritsu about the exit · Optional</button>}
+                                    {!!choices.length && intentOpen && <div className="compact-actions">{choices.map(choice => <button key={choice.id} disabled={busy}
                                         onClick={() => act({ type: 'story-decision', choice: choice.id })}>{choice.label}</button>)}</div>}
-                                    <CompactLeads roles={chapter ? compactStoryRoles(chapter) : COMPACT_WORLD_ROLES} leads={compactStoryLeads(state)}
+                                    <CompactLeads chapter={chapter} roles={chapter ? compactStoryRoles(chapter) : COMPACT_WORLD_ROLES} leads={compactStoryLeads(state)}
                                         clues={state.clues} currentSector={currentSector} goToSector={goToSector} busy={busy}
                                         inspect={leadId => act({ type: 'inspect', leadId })} />
                                     {(ledger ? compactStoryEvidenceReady(state) : compactCaseReady(state)) && <div><h4>War Compound · Cinder Foothills</h4>
@@ -274,7 +303,8 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                                         </div> : <button onClick={() => goToSector(COMPACT_ENTRY_SECTOR)}>View Cinder Foothills</button>}
                                     </div>}
                                 </> : state.operation ? <CompactCompound key={state.operation.id} run={state.operation} busy={busy} act={act}
-                                    confront={() => narrate({ kind: 'boss' })} active={!scene} sessionNow={now}
+                                    character={character} practice={!!cycle && world?.influencedCycle === cycle.cycle}
+                                    patrolFight={startFight} confront={() => narrate({ kind: 'boss' })} active={!scene} sessionNow={now}
                                     survey={() => act({ type: 'survey' })} influence={support => act({ type: 'world-extract', support })} />
                                     : state.extracted && <><h4>Case closed · Extracted</h4>
                                         {ledger?.ending ? <p>Ritsu’s decision: <strong>{ledger.ending}</strong>. Your personal story is finished.</p>
@@ -283,6 +313,8 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                                     </>}
                 {ledger && !state.encounter && !state.operation && !!ledger.completed.length && <details className="compact-history">
                     <summary>Story journal · {ledger.dossier.length} confirmed leads</summary>
+                    <Dossier state={state} />
+                    {state.impression && <button onClick={() => narrate({ kind: 'memory' })}>Replay: The wrong dispatch</button>}
                     <ul>{ledger.completed.map(item => <li key={item}><button onClick={() => narrate({ kind: 'replay', chapter: item })}>Replay: {COMPACT_STORY[item].title}</button></li>)}</ul>
                 </details>}
                 {state.phase === 'complete' && ledger?.ending && cycle && !state.operation && <div className="compact-world">
@@ -293,12 +325,27 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                     {review && <p>Last review: {COMPACT_HIDEOUTS[review.winner].faction} · {REVIEW_REASONS[review.reason]}.</p>}
                     <ul className="compact-standings">{COMPACT_CLANS.map(clan => <li key={clan}>{COMPACT_HIDEOUTS[clan].faction}: {clan === cycle.ruler ? 'ruler' : `${cycle.support[clan]} support`}</li>)}</ul>
                     {world?.receipt && <p className="hint">Last operation extracted · {world.receipt.counted ? 'counted' : world.receipt.reason === 'after-cutoff' ? 'after review cutoff' : 'already contributed'}.</p>}
-                    {!worldLive ? <p>Review cutoff passed. Refresh to open the new brief.</p>
+                    {world?.contact === 'pending' && officer ? <><p>{officer.operative} yields. How will you respond?</p>
+                        <div className="compact-actions">
+                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'question' })}>Question · Confirm the commander</button>
+                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'release' })}>Release · Divert the next patrol</button>
+                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'turn' })}>Turn · One service favor</button>
+                        </div></> : !worldLive ? <p>Review cutoff passed. Refresh to open the new brief.</p>
                         : !hasCurrentBrief ? <button disabled={busy} onClick={() => act({ type: 'world-brief' })}>Open current operation brief</button>
                             : <>
+                                {world.influencedCycle === cycle.cycle && <p>Practice only. Your contribution to this review is already recorded.</p>}
+                                {officer && !world.contact && !world.clues.who && <div>
+                                    <h5>Optional contact · {officer.operative}</h5><p>{officer.contact}</p>
+                                    {currentSector === officer.contactSector
+                                        ? <button disabled={busy} onClick={() => startFight('operative')}>Confront {officer.operative}</button>
+                                        : <button onClick={() => goToSector(officer.contactSector)}>View sector {officer.contactSector}</button>}
+                                </div>}
                                 <CompactLeads roles={COMPACT_WORLD_ROLES} leads={compactWorldLeads(cycle.ruler)} clues={world.clues}
                                     currentSector={currentSector} goToSector={goToSector} busy={busy}
                                     inspect={leadId => act({ type: 'world-inspect', leadId })} />
+                                {officer && world.clues.access && !compactWorldService(world) && currentSector === officer.sector &&
+                                    <button disabled={busy} onClick={() => act({ type: 'world-inspect', leadId: world.ruler + '-service' })}>
+                                        Inspect the {officer.serviceName.toLowerCase()} · Optional</button>}
                                 {compactWorldReady(world) && (currentSector === COMPACT_HIDEOUTS[cycle.ruler].sector
                                     ? <div className="compact-actions"><button disabled={busy} onClick={() => act({ type: 'world-breach', route: 'front' })}>
                                         {COMPACT_HIDEOUTS[cycle.ruler].frontName} · Watched</button>
@@ -309,9 +356,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                 </div>}
             </>}
         </>}
-        {scene && state && <TriggeredVisualNovel event={compactScene(scene, state)} character={character}
-            pageIndex={page} lineIndex={line} setPageIndex={setPage} setLineIndex={setLine}
-            onCancel={() => setScene(null)} onComplete={finishScene} onBattle={() => undefined}
-            surface="immersive" finishOnLastLine cancelLabel="Close scene" />}
+        {storyView && (classic ? <Modal open bare ariaLabel="Compact story" size="lg"
+            onClose={() => setScene(null)} disableBackdropClose>{storyView}</Modal> : storyView)}
     </section>;
 }

@@ -26,7 +26,7 @@ import { attachNarrativeGroupCombat } from './_group-combat.js';
 import { combatSpawnPositions } from '../combat-core/spawns.js';
 import { equipPveAiItems } from '../combat-core/ai-items.js';
 import { LOADOUT_CAP_BASE } from '../_entitlements.js';
-import { gateNpcBloodlineRank, npcBloodlineKitFor, npcBloodlineRankForProfile, sealNpcBloodline } from '../_npc-bloodlines.js';
+import { gateNpcBloodlineRank, npcBloodlineKitFor, npcBloodlineRankForProfile, sealNpcBloodline, type NpcBloodlineKit } from '../_npc-bloodlines.js';
 import { equipNpcPlayerPouch, npcBodyLevel, npcBossHpMultiplier, npcJutsuMastery, npcPlayerBody } from '../_npc-player-body.js';
 
 export type SoloPveAiProfile = Record<string, unknown> & { id: string };
@@ -116,7 +116,7 @@ function fighterFromHydratedCharacter(character: Record<string, unknown>, pos: n
     };
 }
 
-function buildEnemy(profile: SoloPveAiProfile, admin: AdminCombatContent | null, banded: boolean, aiTurnPolicy?: SoloPveAiPolicy, supplementTactics = true, playerBody = supplementTactics): PvpFighter {
+function buildEnemy(profile: SoloPveAiProfile, admin: AdminCombatContent | null, banded: boolean, aiTurnPolicy?: SoloPveAiPolicy, supplementTactics = true, playerBody = supplementTactics, rosterKit?: NpcBloodlineKit): PvpFighter {
     const level = integer(profile.level, 1, 100, 20);
     const rawStats = profile.stats && typeof profile.stats === 'object' ? profile.stats as Record<string, unknown> : {};
     const numericStats: Record<string, number> = {};
@@ -161,7 +161,7 @@ function buildEnemy(profile: SoloPveAiProfile, admin: AdminCombatContent | null,
     const learnedIds = new Set(jutsu.filter(entry => !originalIds.has(entry.id)).map(entry => entry.id));
     const progressiveMastery = ['weaker', 'standard', 'dangerous', 'elite', 'final-kage'].includes(String(profile.pveDifficulty));
     if (supplementTactics && playerBody) {
-        return buildPlayerBodyEnemy(profile, admin, { level, specialty, numericStats, jutsu, learnedIds, progressiveMastery, aiProgram: aiProgram.rules, aiTurnPolicy });
+        return buildPlayerBodyEnemy(profile, admin, { level, specialty, numericStats, jutsu, learnedIds, progressiveMastery, aiProgram: aiProgram.rules, aiTurnPolicy, rosterKit });
     }
     const mastery = pveAiMasteryForEncounter(level, profile.pveDifficulty);
     const weapon =pveChallengeWeapon(level, profile.pveDifficulty, classifiedChallenge && !!aiTurnPolicy, profile.pveTemplateId ?? profile.id);
@@ -251,13 +251,16 @@ function buildPlayerBodyEnemy(profile: SoloPveAiProfile, admin: AdminCombatConte
     learnedIds: Set<string>;
     progressiveMastery: boolean;
     aiProgram: unknown[];
+    rosterKit?: NpcBloodlineKit;
     aiTurnPolicy?: SoloPveAiPolicy;
 }): PvpFighter {
     const { level, specialty } = input;
     const seed = String(profile.pveTemplateId ?? profile.id);
     const bodyLevel = npcBodyLevel(level, profile);
     const bloodlineRank = gateNpcBloodlineRank(npcBloodlineRankForProfile(profile), bodyLevel);
-    const kit = bloodlineRank ? npcBloodlineKitFor(seed, bloodlineRank) : null;
+    // The sealed roster may supply an NPC's own moves, never above its level gate.
+    const kit = !bloodlineRank ? null : input.rosterKit?.rank === bloodlineRank
+        ? input.rosterKit : npcBloodlineKitFor(seed, bloodlineRank);
     const signature = input.jutsu.map((entry) => {
         const description = profile.missionTactics === true && profile.missionJutsuDescriptions && typeof profile.missionJutsuDescriptions === 'object'
             ? (profile.missionJutsuDescriptions as Record<string, unknown>)[String(entry.id)] : undefined;
@@ -341,6 +344,8 @@ export function buildSoloPveAiEncounter(params: {
     admin: AdminCombatContent | null;
     /** @deprecated Accepted only for wire compatibility; never combat-authoritative. */
     hostLoadout?: Record<string, unknown>;
+    /** Optional fixed kit supplied only by a trusted server-side roster, never a request profile. */
+    rosterKit?: NpcBloodlineKit;
     scaling?: SoloPveAiScaling;
     difficultyMode?: PveBandMode | false;
     weeklyBossRoundBudget?: number;
@@ -413,7 +418,7 @@ export function buildSoloPveAiEncounter(params: {
             && Array.isArray(profile.rules) && profile.rules.some(rule => rule && typeof rule === 'object'
                 && rule.condition === 'always' && rule.action === 'end_turn'));
     const enemy = buildEnemy(profile, params.admin, banded, planner, !scriptedTeaching,
-        !OWN_DIFFICULTY_CURVE_KINDS.has(String(params.encounter?.kind ?? '')));
+        !OWN_DIFFICULTY_CURVE_KINDS.has(String(params.encounter?.kind ?? '')), params.rosterKit);
     const continuous = params.continuousVitals === true;
     // The continuity and spar flags ride on the ENCOUNTER, so settlement can
     // read them back out of a stored session without a schema change or a
