@@ -35,7 +35,7 @@ test('the keeper admits the winner and the daily visitor can be approached from 
     await interact();
     await page.getByRole('button',{name:'Enter Cedar House',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Cedar House',exact:true})).toBeVisible();
-    await expect.poll(()=>page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/warfront-impostors/roster/mythic-3.webp')))).toBe(true);
+    await expect.poll(()=>page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/wild-mythic-3.webp')))).toBe(true);
     await page.screenshot({path:info.outputPath('cedar-house.png')});
     await interact();
     await expect(page.getByRole('button',{name:'Approach Solar Stag'})).toBeVisible();

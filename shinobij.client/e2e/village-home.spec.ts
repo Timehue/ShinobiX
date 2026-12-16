@@ -1,13 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { GLOBAL_CHAT_ROOM } from '../../shared/chat-push';
+import { rawPetPool } from '../src/data/pet-pool';
 import { advanceHome } from '../../api/village/_home';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 test('Home stations, journal and social rooms share one practice until leaving', async ({ page }, testInfo) => {
     test.setTimeout(100_000);
-    const runtime = await installUiAuditRuntime(page);
+    const save = uiAuditSave();
+    save.character!.activePetId = 'rare-26:home';
+    save.character!.pets = [{ ...rawPetPool.find(p => p.id === 'rare-26')!, id: 'rare-26:home', templateId: 'rare-26', level: 1 }];
+    const runtime = await installUiAuditRuntime(page, save);
     const cinema = testInfo.project.name === 'chromium-desktop';
     if (cinema) await page.addInitScript(() => localStorage.setItem('shinobij:residence:cinematic', '1'));
     const battleId = 'home-spectator-fixture';
@@ -91,6 +95,11 @@ test('Home stations, journal and social rooms share one practice until leaving',
     await map.getByRole('button', { name: 'Enter Home', exact: true }).click();
     const home = page.getByRole('region', { name: 'Village Home' });
     await expect(home).toBeVisible();
+    const pet = home.locator('.rh-pet .rh-sheet');
+    await expect(pet).toHaveAttribute('src', /wild-rare-26\.webp/);
+    await expect.poll(() => pet.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const initial = await pet.evaluate(img => (img as HTMLElement).style.transform);
+    await expect.poll(() => pet.evaluate(img => (img as HTMLElement).style.transform)).not.toBe(initial);
     const signs = home.locator('.rh-marker img');
     await expect(signs).toHaveCount(9);
     await expect.poll(() => signs.evaluateAll(nodes => new Set(nodes
@@ -204,6 +213,12 @@ test('Home stations, journal and social rooms share one practice until leaving',
     await click('Start practice');
     if (cinema) await click('Show menus');
     await expect(home.locator('.rh-status')).toContainText('Harvesting');
+    await click('Companion pen');
+    await click('Switch practice');
+    const trainee = home.locator('.rh-pet.is-training');
+    await expect(trainee).toBeVisible();
+    await expect.poll(() => trainee.evaluate(el => (el as HTMLElement).style.translate), { timeout: 10000 }).toMatch(/-/);
+    if (cinema) await click('Show menus');
     await click('‹ Village');
     await expect.poll(() => actions.at(-1)).toBe('stop');
 });

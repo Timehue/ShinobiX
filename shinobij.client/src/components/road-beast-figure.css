@@ -34,6 +34,35 @@
     to { transform: translate(-50%, -25%); }
 }
 
+.road-beast-frame.field-pet {
+    bottom: -3%;
+    left: 0;
+    width: 100%;
+    transform-origin: 50% 97%;
+    transform: scale(var(--road-beast-scale, 1));
+}
+
+.sector-avatar-body .field-pet > img {
+    width: 800%;
+    height: 800%;
+    transform: translateX(-12.5%);
+    animation: fieldPetIdle 1.16s steps(4, end) infinite;
+}
+
+.sector-wanderer-figure.is-walking .field-pet > img {
+    animation: fieldPetWalk .62s steps(4, end) infinite;
+}
+
+@keyframes fieldPetIdle {
+    to { transform: translate(-12.5%, -50%); }
+}
+
+@keyframes fieldPetWalk {
+    from { transform: translate(-25%, -50%); }
+    to { transform: translate(-25%, -100%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .sector-avatar-body .field-pet > img { animation: none; }
     .sector-wanderer-figure .sector-avatar-body .road-beast-frame > img { animation: none; }
 }

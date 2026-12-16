@@ -35,10 +35,9 @@ try{
         await page.addInitScript('globalThis.__name = fn => fn');
         await page.goto('http://127.0.0.1:'+(server.address() as AddressInfo).port);
         for(const [species,name] of PET_TACTICS_IDENTITIES){
-            if(!Object.hasOwn(scaleByName,name))continue;
             const key=wildSheetName(species);
             if(process.argv.length>2&&!process.argv.slice(2).some(arg=>arg===key||arg===species))continue;
-            const cell=Math.ceil((scaleByName[name]*82+12)/4)*4;
+            const cell=Math.ceil(((scaleByName[name]??.9)*82+12)/4)*4;
             const png=await page.evaluate(async ({species,cell})=>{
                 const {loadWildModel}=await import('/model.js');
                 const controller=new AbortController(),pixels=320;

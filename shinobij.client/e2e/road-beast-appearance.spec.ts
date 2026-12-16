@@ -40,7 +40,7 @@ test("the Lone Black Cat keeps its species from the road into the duel", async (
         });
     }
     if (fallback) {
-        for (const file of ["warfront-impostors/roster/standard-2.webp", "warfront-lod/roster/standard-2.glb", "pet-portraits/shinobi-v1/standard-2.webp"]) {
+        for (const file of ["wild-standard-2.webp", "warfront-impostors/roster/standard-2.webp", "warfront-lod/roster/standard-2.glb", "pet-portraits/shinobi-v1/standard-2.webp"]) {
             await page.route(`**/${file}*`, route => route.fulfill({ status: 404, body: "" }));
         }
     }
@@ -65,7 +65,7 @@ test("the Lone Black Cat keeps its species from the road into the duel", async (
     }
     const figure = page.locator(".sector-wanderer-figure").filter({ hasText: "Lone Black Cat" });
     const cat = figure.locator(".sector-avatar-body img");
-    await expect(cat).toHaveAttribute("src", fallback ? /\/pet-poses\/standard-2-idle\.webp/ : /\/warfront-impostors\/roster\/standard-2\.webp/);
+    await expect(cat).toHaveAttribute("src", fallback ? /\/pet-poses\/standard-2-idle\.webp/ : /\/wild-standard-2\.webp/);
     await expect.poll(() => cat.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     if (!fallback) await page.locator(".continuous-world-map").screenshot({ path: testInfo.outputPath("road.png") });
     if (!hatchery) await figure.click();
