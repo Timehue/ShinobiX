@@ -518,39 +518,6 @@ html[data-vp="lg"] .arena-fullscreen .jutsu-layout-card {
     padding: clamp(5px, 0.55vw, 11px) !important;
 }
 
-/* Village stormveil map: fit the whole town scene within the viewport so the
-   bottom row of building tiles is always visible.
-
-   This used to be gated to data-vp="xl" (1400–2199px wide) on the assumption
-   that "xl == 1080p desktop". But the clip is driven by viewport HEIGHT, not
-   width: any desktop bucket on a short viewport (1366×768 laptops → "lg",
-   ultrawides ≥2200px → "xxl", small windows → "md") kept the fixed 820px
-   min-height and pushed the bottom ~3 building tiles below the fold. So the
-   fit rule now covers every desktop bucket (md/lg/xl/xxl). Mobile (≤800px) is
-   unaffected — its own media query relaxes the map to natural height + scroll. */
-html[data-vp="md"] .stormveil-village-screen,
-html[data-vp="lg"] .stormveil-village-screen,
-html[data-vp="xl"] .stormveil-village-screen,
-html[data-vp="xxl"] .stormveil-village-screen {
-    min-height: unset !important;
-    margin-top: 96px !important;
-}
-
-html[data-vp="md"] .stormveil-map,
-html[data-vp="lg"] .stormveil-map,
-html[data-vp="xl"] .stormveil-map,
-html[data-vp="xxl"] .stormveil-map {
-    /* Fill the viewport below the 96px top margin so the town scene is as large
-       as fits and the bottom building-tile row stays visible, with no dead band
-       at the bottom on tall/ultrawide screens. The earlier `- var(--banner-h) -
-       156px` over-reserved ~120px (the banner is collapsed here) and left a
-       ~170px band at 2005×1271. 131px ≈ the 96px top margin + the screen's own
-       top offset + a small bottom margin; verified to fill (≤22px band) and not
-       overflow at 1366×768, 1365×911, and 2005×1271. */
-    min-height: calc(100dvh - 131px) !important;
-    max-height: calc(100dvh - 131px) !important;
-}
-
 /* ── xxl: 1440p+ desktop (≥2200px) — comfortable layout ── */
 html[data-vp="xxl"] {
     --banner-h: clamp(130px, 13dvh, 175px);

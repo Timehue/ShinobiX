@@ -1184,7 +1184,7 @@ export function CentralHub({
                                             <div className="archives-jutsu-list">
                                                 <strong>Techniques ({bl.jutsus.length})</strong>
                                                 {bl.jutsus.map((j) => {
-                                                    const art = jutsuArtSrc(j.id, j.image);
+                                                    const art = jutsuArtSrc(j.id, j.image, j.name);
                                                     return (
                                                         <div key={j.id} className="archives-jutsu-row">
                                                             {art && <span className="archives-jutsu-art"><img src={art} alt={j.name} className="archives-jutsu-img" loading="lazy" decoding="async" /></span>}

@@ -19,7 +19,8 @@
     :is(.jutsu-workbench-art, .technique-thumb, .jutsu-plan-art, .jutsu-mobile-info-hero > span, .archives-jutsu-art, .jutsu-signature-art, .jutsu-art-frame) {
         position: relative !important;
         overflow: hidden !important;
-        background: #100f0d !important;
+        /* Preserve the element seal when a technique has no illustration. */
+        background-color: #100f0d !important;
         box-shadow: none !important;
         border-color: var(--jutsu-frame-shadow) !important;
     }
@@ -176,35 +177,113 @@
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
         font: 700 10px "Source Sans 3", sans-serif !important;
     }
-    .profile-page-card .jutsu-collection-grid { grid-auto-rows: max-content !important; }
-    .profile-page-card .jutsu-collection-card { padding: 5px !important; min-height: auto !important; }
-    .profile-page-card .jutsu-collection-copy { padding: 10px 22px 5px 5px !important; text-align: left !important; }
-    .profile-page-card .jutsu-collection-copy strong {
-        min-height: 32px !important;
-        font: 600 12px/1.3 "Source Sans 3", sans-serif !important;
-        color: #f4efe4 !important;
+    .profile-page-card .jutsu-collection-grid {
+        grid-auto-rows: max-content !important;
+        align-items: stretch !important;
+        scrollbar-color: #96794f #141211;
     }
-    .profile-page-card .jutsu-collection-copy small { margin-top: 5px !important; color: #cfc9c0 !important; font-size: 9px !important; }
-    .profile-page-card .jutsu-collection-card .jutsu-workbench-level { top: 6px !important; bottom: auto !important; right: 6px !important; }
-    .profile-page-card .jutsu-equipped-badge {
-        color: #d4c092 !important;
-        background: rgba(16, 15, 14, 0.88) !important;
-        border-color: rgba(201, 173, 117, 0.35) !important;
-        font-size: 8px !important;
-        letter-spacing: 0.02em !important;
-        padding: 3px 5px !important;
+    .profile-page-card .jutsu-collection-card {
+        container-type: inline-size;
+        display: flex;
+        padding: 5px !important;
+        min-height: auto !important;
     }
-    .profile-page-card .jutsu-quick-equip {
+    .profile-page-card .jutsu-collection-card:not(.is-list) > .jutsu-collection-select {
+        display: flex !important;
+        flex-direction: column;
+        align-self: stretch !important;
+        align-items: stretch;
+        justify-content: flex-start !important;
+        white-space: normal;
+    }
+    .profile-page-card .jutsu-collection-card .jutsu-workbench-art { flex: none; }
+    .profile-page-card .jutsu-collection-card .jutsu-workbench-level {
+        top: 7px !important;
+        bottom: auto !important;
         right: 7px !important;
-        bottom: 8px !important;
-        background: var(--sj-surface-high) !important;
-        border-color: #56606d !important;
+        font-size: 12px !important;
+    }
+    .profile-page-card .jutsu-collection-copy {
+        display: flex !important;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        min-height: 60px;
+        box-sizing: border-box;
+        padding: 8px 52px 5px 5px !important;
+        text-align: left !important;
+        overflow-wrap: anywhere;
+    }
+    .profile-page-card .jutsu-collection-copy strong {
+        min-height: 0 !important;
+        font: 650 16px/1.24 var(--font-body) !important;
+        color: #f4efe4 !important;
+        text-wrap: pretty;
+        white-space: normal;
+    }
+    .profile-page-card .jutsu-collection-copy small {
+        margin-top: 3px !important;
+        color: #d2cabe !important;
+        font: 500 13px/1.3 var(--font-body) !important;
+        white-space: normal !important;
+    }
+    .profile-page-card .jutsu-collection-copy .jutsu-bloodline-chip {
+        color: #e1bc7e;
+        font-size: 11px;
+        line-height: 1.3;
+        white-space: normal;
+    }
+    .profile-page-card .jutsu-equipped-badge {
+        color: #b2e8d0 !important;
+        background: #0c211ef0 !important;
+        border: 1px solid #508674 !important;
         border-radius: 0 !important;
-        color: #d7dee8 !important;
+        font-size: 10px !important;
+        letter-spacing: 0.04em !important;
+        padding: 3px 5px !important;
     }
     .profile-page-card .jutsu-collection-card.is-list .jutsu-workbench-art {
         width: 72px !important;
         height: 72px !important;
+    }
+    .profile-page-card .jutsu-collection-card.is-list .jutsu-collection-copy {
+        padding: 3px 0 !important;
+    }
+    .profile-page-card .jutsu-collection-card.is-list .jutsu-equipped-badge {
+        font-size: 9px !important;
+        padding-inline: 3px !important;
+    }
+    @container (max-width: 176px) {
+        .profile-page-card .jutsu-collection-card:not(.is-list) .jutsu-collection-copy {
+            justify-content: flex-start;
+            padding: 7px 2px 2px !important;
+            min-height: 74px;
+        }
+        .profile-page-card .jutsu-collection-card:not(.is-list) .jutsu-collection-copy strong {
+            font-size: 14px !important;
+            margin-bottom: auto;
+        }
+        .profile-page-card .jutsu-collection-card:not(.is-list) .jutsu-collection-copy small,
+        .profile-page-card .jutsu-collection-card:not(.is-list) .jutsu-bloodline-chip {
+            font-size: 12px !important;
+            padding-right: 48px;
+        }
+        .profile-page-card .jutsu-collection-card:not(.is-list) .jutsu-bloodline-chip {
+            min-width: 0;
+            font-size: 11px !important;
+            text-transform: none !important;
+            letter-spacing: 0 !important;
+            white-space: normal !important;
+        }
+        .profile-page-card .jutsu-collection-card:not(.is-list) .jutsu-collection-copy small {
+            min-height: 28px;
+            align-content: end;
+        }
+        .profile-page-card .jutsu-collection-card:not(.is-list) .jutsu-collection-copy small:last-child {
+            min-height: 46px;
+            align-content: center;
+        }
     }
     :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-detail-hero { height: auto !important; }
     :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-detail-art { aspect-ratio: 1 !important; height: auto !important; min-height: 0 !important; }
@@ -244,6 +323,17 @@
             grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
         }
         .profile-page-card .jutsu-loadout-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+    }
+    /* The profile rail can leave a desktop collection narrower than a tablet. */
+    .profile-page-card .jutsu-collection-section { container: collection / inline-size; }
+    @container collection (max-width: 770px) {
+        .profile-page-card .jutsu-collection-grid:not(.is-list-view) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    }
+    @container collection (max-width: 625px) {
+        .profile-page-card .jutsu-collection-grid:not(.is-list-view) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+    }
+    @container collection (max-width: 468px) {
+        .profile-page-card .jutsu-collection-grid:not(.is-list-view) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
     }
     /* Training Hall library, list view (the header toggle picks it). */
     .jutsu-training-screen .technique-grid.is-list-view { grid-template-columns: minmax(0, 1fr) !important; }

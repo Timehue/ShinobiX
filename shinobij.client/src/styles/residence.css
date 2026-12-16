@@ -202,6 +202,9 @@
 }
 .rh-list img { display:block; width:clamp(37px,4.7cqw,50px); height:auto; aspect-ratio:1; object-fit:contain; transition:transform 180ms; }
 .rh-list strong { font-weight:600; }
+:root .app-shell .rh-home .rh-list button.rh-profession {
+  grid-column:1/-1; flex-direction:row; gap:10px; min-height:54px; padding-block:5px;
+}
 .rh-list button:not(:nth-child(3n+1))::before,.rh-list button:nth-child(n+4)::after {
   content:""; position:absolute; background:linear-gradient(var(--axis,0deg),transparent,#cbab7369,transparent);
 }

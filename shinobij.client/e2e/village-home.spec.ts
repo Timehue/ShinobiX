@@ -7,7 +7,14 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 test('Home stations, journal and social rooms share one practice until leaving', async ({ page }, testInfo) => {
     test.setTimeout(100_000);
-    const runtime = await installUiAuditRuntime(page);
+    const save = uiAuditSave();
+    const profession = testInfo.project.name === 'chromium-compact' ? undefined
+        : testInfo.project.name.startsWith('webkit') ? 'petTamer'
+        : testInfo.project.name === 'chromium-mobile' || testInfo.project.name === 'firefox-desktop' ? 'vanguard' : 'healer';
+    save.character!.profession = profession;
+    // At level 13 the village elder requires a profession before entering Home.
+    if (!profession) save.character!.level = 12;
+    const runtime = await installUiAuditRuntime(page, save);
     const cinema = testInfo.project.name === 'chromium-desktop';
     if (cinema) await page.addInitScript(() => localStorage.setItem('shinobij:residence:cinematic', '1'));
     const battleId = 'home-spectator-fixture';
@@ -92,10 +99,11 @@ test('Home stations, journal and social rooms share one practice until leaving',
     const home = page.getByRole('region', { name: 'Village Home' });
     await expect(home).toBeVisible();
     const signs = home.locator('.rh-marker img');
-    await expect(signs).toHaveCount(9);
+    const markerCount = profession === 'healer' || profession === 'vanguard' ? 8 : 7;
+    await expect(signs).toHaveCount(markerCount);
     await expect.poll(() => signs.evaluateAll(nodes => new Set(nodes
         .filter((node): node is HTMLImageElement => node instanceof HTMLImageElement && node.naturalWidth > 0)
-        .map(img => img.currentSrc)).size)).toBe(9);
+        .map(img => img.currentSrc)).size)).toBe(markerCount);
     const badTargets = await home.locator('.rh-pin').evaluateAll(nodes => {
         const pins = nodes.map(el => ({ label: el.getAttribute('aria-label'), box: el.getBoundingClientRect() }));
         return pins.filter(({ box: a }, index) => a.width < 44 || a.height < 44 || pins.slice(index + 1).some(({ box: b }) =>
@@ -104,6 +112,20 @@ test('Home stations, journal and social rooms share one practice until leaving',
     });
     expect(badTargets).toEqual([]);
     const click = (name: string) => home.getByRole('button', { name, exact: true }).click();
+    const list = home.locator('.rh-list');
+    const jobs = { healer: 'Healer', vanguard: 'Vanguard', petTamer: 'Pet Tamer' };
+    await expect(list.getByRole('button')).toHaveCount(profession ? 7 : 6);
+    await expect(list.locator('.rh-profession')).toHaveText(profession ? [jobs[profession]] : []);
+    await expect(home.getByRole('button', { name: 'Training yard' })).toHaveCount(profession === 'vanguard' ? 1 : 0);
+    await expect(home.getByRole('button', { name: 'Apothecary' })).toHaveCount(profession === 'healer' ? 1 : 0);
+    if (profession) {
+        await click(jobs[profession]);
+        await expect(home.locator('.rh-focus h3')).toHaveText(jobs[profession]);
+        await click('‹ All activities');
+    }
+    await click('Pet Training');
+    await expect(home.getByRole('button', { name: 'Pet Tamer', exact: true })).toHaveCount(profession === 'petTamer' ? 1 : 0);
+    await click('‹ All activities');
     await expect(home.getByRole('button', { name: /Cinematic|Sound (on|off)/i })).toHaveCount(0);
     await click('Koi pond');
     await click('Start practice');
