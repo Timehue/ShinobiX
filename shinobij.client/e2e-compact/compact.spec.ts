@@ -5,9 +5,11 @@ import { ADMIN } from '../e2e-live/helpers/expedition-player';
 import { dismissStartupNotices } from '../e2e-live/helpers/mission-hall-entry';
 import { uniqueNameStamp } from '../e2e-live/helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
+import { earnedForLevel, maxHpForLevel, maxChakraForLevel, maxStaminaForLevel, rankFromLevel } from '../../api/_xp-engine';
+import { PROGRESSION_EXAM_HOLDS } from '../../shared/progression-holds';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
 import {
-    compactCanInteract, compactFloor, compactPursuit, compactWalkable, createCompactRun, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
+    compactAnchors, compactCanInteract, compactFloor, compactPursuit, compactWalkable, createCompactRun, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
 } from '../../shared/compact-case';
 import { COMPACT_CHAPTERS } from '../../shared/compact-story';
 import { compactCutoff, compactCycleOf } from '../../shared/compact-world';
@@ -55,21 +57,26 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     const token = String((await register.json()).token);
     const headers = { 'x-player-name': name, 'x-player-token': token };
     const gear = endgame.character;
-    const kit = level < 15 ? [] : [...gear.equippedJutsuIds.filter(id => id !== 'starter-tai-lightning-2' && !id.startsWith('admin-')),
+    const rankFixture = level >= 15 && level < 100;
+    const points = earnedForLevel(level);
+    const kit = level < 15 ? [] : rankFixture ? ['starter-nin-fire-2', 'starter-universal-flicker'] : [...gear.equippedJutsuIds.filter(id => id !== 'starter-tai-lightning-2' && !id.startsWith('admin-')),
         'starter-nin-fire-5'];
     const character = {
-        name, village: 'Moonshadow Village', storyVillage: 'Moonshadow Village', specialty: 'Ninjutsu', bloodline: 'None', elements: level < 15 ? [] : gear.elements,
-        level, rankTitle: level < 15 ? 'Academy Student' : 'Special Jonin', xp: 0, unspentStats: 0, storyProgress: level === 100 ? 9 : 0,
+        name, village: 'Moonshadow Village', storyVillage: 'Moonshadow Village', specialty: 'Ninjutsu', bloodline: 'None', elements: level < 15 ? [] : rankFixture ? ['Fire'] : gear.elements,
+        level, rankTitle: rankFromLevel(level), xp: 0, unspentStats: 0, storyProgress: level >= 15 ? 9 : 0,
         onboardingStep: 'done', academyChecklistClaimed: true, starterCardsClaimed: true,
-        examsPassed: level < 15 ? [] : ['genin', 'chunin', 'jonin'], profession: 'vanguard', professionChosenAt: 1,
+        examsPassed: PROGRESSION_EXAM_HOLDS.filter(gate => level > gate.level).map(gate => gate.exam), profession: 'vanguard', professionChosenAt: 1,
         hp: 10000, maxHp: 10000, chakra: 10000, maxChakra: 10000, stamina: 10000, maxStamina: 10000,
+        ...(rankFixture ? { hp: maxHpForLevel(level), maxHp: maxHpForLevel(level),
+            chakra: maxChakraForLevel(level), maxChakra: maxChakraForLevel(level),
+            stamina: maxStaminaForLevel(level), maxStamina: maxStaminaForLevel(level) } : {}),
         ...(level === 100 ? { equipment: gear.equipment, auraSphereLevel: gear.auraSphereLevel, equippedBloodlineId: gear.equippedBloodlineId } : {}),
         stats: Object.fromEntries(['strength', 'speed', 'intelligence', 'willpower', 'bukijutsuOffense', 'bukijutsuDefense',
             'taijutsuOffense', 'taijutsuDefense', 'genjutsuOffense', 'genjutsuDefense', 'ninjutsuOffense', 'ninjutsuDefense']
-            .map(key => [key, level < 15 ? 5 : 2500])),
+            .map((key, index) => [key, rankFixture ? 10 + Math.floor(points / 12) + Number(index < points % 12) : level < 15 ? 5 : 2500])),
         ryo: 1000, inventory: [], itemStacks: [], pets: [], tileCards: [], // Normal saves include unequipped forged techniques too. Without this
         // entry the first ordinary background save backfills it at rank one.
-        jutsuMastery: [...kit.map(jutsuId => ({ jutsuId, level: 50, xp: 0 })),
+        jutsuMastery: [...kit.map(jutsuId => ({ jutsuId, level: rankFixture ? Math.floor(level / 3) : 50, xp: 0 })),
             ...(level !== 100 ? [] : endgame.savedBloodlines[0].jutsus.filter(j => !kit.includes(j.id))
                 .map(j => ({ jutsuId: j.id, level: 1, xp: 0 })))],
         equippedJutsuIds: kit, pendingCombatMissionClaims: [], seenHints: ['worldMap'], dailyTilesExplored: 0,
@@ -96,6 +103,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     const initial = await read();
     expect(initial.character.unlockedAchievements ?? []).not.toContain('pve-first');
     expect(initial.currentSector).toBe(sector);
+    if (rankFixture) expect(initial.character).toMatchObject({ level, maxHp: maxHpForLevel(level), rankTitle: rankFromLevel(level) });
     if (state) expect(initial.character.compactCase).toMatchObject({ phase: state.phase });
     const heartbeat = await request.post('/api/player/heartbeat', { headers, data: { name, sector, character: initial.character } });
     expect(heartbeat.status(), await heartbeat.text()).toBe(200);
@@ -243,7 +251,7 @@ async function playFight(page: Page, info: TestInfo, initial: Fight, status?: ()
     const wait = commands.getByRole('button', { name: /^Wait\b/ });
     for (let turn = 0; turn < 65 && session.status === 'active'; turn++) {
         await expect(wait).toBeEnabled({ timeout: 25_000 });
-        if (session.bossForms?.seq && !initial.bossForms?.seq) {
+        if ((session.bossForms?.seq ?? 0) > (initial.bossForms?.seq ?? 0)) {
             await readScene(page, info, 'boss-reveal');
             if (status) expect((await status()).session).toMatchObject({
                 sessionId: session.sessionId, version: session.version, round: session.round, ap: session.ap,
@@ -298,6 +306,7 @@ async function playFight(page: Page, info: TestInfo, initial: Fight, status?: ()
     await expect(complete).toBeVisible();
     await press(complete.getByRole('button', { name: 'Return to the case' }), info);
     await expect(arena).toBeHidden();
+    return session;
 }
 
 test('optional Academy dispatch persists and cannot grant duplicate intel', async ({ request, page }, info) => {
@@ -418,13 +427,7 @@ test('default entry, real Kuroto reload, extraction reply loss, single credit an
     expect(p.errors).toEqual([]);
 });
 
-test('world contact finds the convoy clues, returns to the Logbook, and reads the classic aftermath', async ({ page, request }, info) => {
-    const state: CompactCampaign = {
-        ...emptyCompactCampaign(), phase: 'investigation', started: true, revision: 7, disposition: 'release',
-        story: { chapter: 25, completed: [15], dossier: [] },
-    };
-    await page.addInitScript(() => localStorage.setItem('vnReaderMode.v1', 'classic'));
-    const p = await player(request, page, info, 100, 59, state);
+async function openCaseMap(page: Page, info: TestInfo) {
     await press(button(page, 'Close case'), info);
     const map = button(page, 'World Map');
     if (!await map.isVisible()) await press(button(page, /Open menu|Show menu/).first(), info);
@@ -436,6 +439,67 @@ test('world contact finds the convoy clues, returns to the Logbook, and reads th
     const back = button(page, /Return to Sector 59\b/);
     await expect.poll(async () => await back.isVisible() || await page.locator('.continuous-world-map').isVisible()).toBe(true);
     if (await back.isVisible()) await press(back, info);
+}
+
+test('lost opening acknowledgement: refresh projects Ritsu onto the same map without a reload', async ({ request, page }, info) => {
+    const p = await player(request, page, info, 100, 59);
+    let commits = 0;
+    await page.route('**/api/story/compact', async route => {
+        if (route.request().method() !== 'POST' || route.request().postDataJSON().command.type !== 'begin') return route.fallback();
+        const committed = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });
+        expect(committed.status()).toBe(200);
+        commits++;
+        return route.abort('failed');
+    });
+    await press(button(page, 'Meet the courier'), info);
+    await readScene(page, info);
+    await expect(button(page, 'Refresh case')).toBeVisible();
+    const stored = await p.status();
+    expect(stored.case.phase).toBe('rival');
+    await press(button(page, 'Refresh case'), info);
+    await expect(button(page, 'Duel Ritsu')).toBeEnabled();
+    await openCaseMap(page, info);
+    const marker = button(page, 'The Compact: Ritsu');
+    await expect(marker).toBeVisible({ timeout: 25_000 });
+    await press(marker, info);
+    await expect(page.getByRole('dialog', { name: 'Ritsu' }).getByRole('button', { name: 'Duel Ritsu' })).toBeEnabled();
+    expect((await p.status()).case).toEqual(stored.case);
+    expect(commits).toBe(1);
+    expect(p.errors).toEqual([]);
+});
+
+test('expired operative decision stays in the dossier and promises no current operation benefits', async ({ request, page }, info) => {
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'complete', started: true, revision: 33,
+        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'truce', dossier: [] },
+        extracted: { runId: 'finale', route: 'front', at: Date.now() - 10 * 86400_000 },
+        world: { cycle: compactCycleOf(Date.now()) - 1, ruler: 'caldera', clues: {}, contact: 'pending' },
+    };
+    const p = await player(request, page, info, 100, 58, state);
+    await expect(page.getByText(/for your dossier only/)).toBeVisible();
+    await expect(page.getByText(/Likely successor:|Divert the next patrol|One service favor|Confirm the commander/)).toHaveCount(0);
+    await expect(button(page, 'Release')).toBeEnabled();
+    await expect(button(page, 'Question')).toBeEnabled();
+    await press(button(page, 'Turn'), info);
+    await expect(button(page, 'Open current operation brief')).toBeEnabled();
+    await press(button(page, 'Open current operation brief'), info);
+    await expect.poll(async () => (await p.status()).case.world?.cycle).toBe(compactCycleOf(Date.now()));
+    const current = await p.status();
+    expect(current.case.world?.contact).toBeUndefined();
+    expect(current.case.world?.clues).toEqual({});
+    expect(current.case.story?.dossier.some(entry => entry.endsWith('-turn'))).toBe(true);
+    expect(current.cycle.qualifyingExtractions).toBe(0);
+    expect(p.errors).toEqual([]);
+});
+
+test('world contact finds the convoy clues, returns to the Logbook, and reads the classic aftermath', async ({ page, request }, info) => {
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'investigation', started: true, revision: 7, disposition: 'release',
+        story: { chapter: 25, completed: [15], dossier: [] },
+    };
+    await page.addInitScript(() => localStorage.setItem('vnReaderMode.v1', 'classic'));
+    const p = await player(request, page, info, 100, 59, state);
+    await openCaseMap(page, info);
     const marker = button(page, 'The Compact: Compact evidence');
     await expect(marker).toBeVisible({ timeout: 25_000 });
     await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false');
@@ -466,11 +530,12 @@ test('world contact finds the convoy clues, returns to the Logbook, and reads th
     expect(p.errors).toEqual([]);
 });
 
-test('whole campaign: all eight chapters, actual encounters and an irreversible ending before the world brief', async ({ page, request }, info) => {
+for (const truce of [false, true]) test(truce ? 'Turn and truce: spend one favor, then keep the signed page' : 'whole campaign: all eight chapters, actual encounters and an irreversible ending before the world brief', async ({ page, request }, info) => {
     test.setTimeout(480_000);
     // No Academy memory, no progress injected. Run both the allied service route
     // (desktop) and the least-helpful choices with only the front gate (touch).
-    const allied = !mobile(info);
+    const allied = !truce && !mobile(info);
+    let favorSpent = false;
     const p = await player(request, page, info, 100, 59);
     // Use normal map travel and its server-settled location. Changing only the
     // save's sector never grants authority to meet a contact in another sector.
@@ -501,10 +566,15 @@ test('whole campaign: all eight chapters, actual encounters and an irreversible 
         return reply.json();
     };
     const breach = async () => {
-        if (!allied) await expect(button(page, /^Service stair/)).toHaveCount(0);
-        const start = await choose(allied ? /^Service stair/ : /^Front gate/, 'breach');
+        const service = allied || (truce && !favorSpent);
+        if (!service) await expect(button(page, /^Service stair/)).toHaveCount(0);
+        const start = await choose(service ? /^Service stair/ : /^Front gate/, 'breach');
         const run = start.case.operation!;
-        expect(run.route).toBe(allied ? 'service' : 'front');
+        expect(run.route).toBe(service ? 'service' : 'front');
+        if (truce && service) {
+            expect(start.case.story?.favorSpent).toBe(true);
+            favorSpent = true;
+        }
         await expect(page.locator('.compact-player')).toBeVisible();
         await walk(page, info, run, 'bell');
         const cut = await choose('Disable alarm cord', 'act');
@@ -533,7 +603,7 @@ test('whole campaign: all eight chapters, actual encounters and an irreversible 
     await readScene(page, info, 'meeting');
     const duel = await choose('Duel Ritsu', 'start-fight');
     await playFight(page, info, duel.session!);
-    await choose(allied ? /^Release ·/ : /^Question ·/, 'choose');
+    await choose(truce ? /^Turn ·/ : allied ? /^Release ·/ : /^Question ·/, 'choose');
     await aftermath('meeting');
     await chapter('convoy');
     await choose('Check the wheel marks', 'inspect');
@@ -549,7 +619,7 @@ test('whole campaign: all eight chapters, actual encounters and an irreversible 
     }
     await aftermath('rematch');
     await chapter('outpost');
-    if (allied) await choose('Question the waiting carter', 'inspect');
+    if (allied || truce) await choose('Question the waiting carter', 'inspect');
     await arrive(58);
     await choose('Watch the change of guard', 'inspect');
     const small = await breach();
@@ -562,7 +632,7 @@ test('whole campaign: all eight chapters, actual encounters and an irreversible 
     await walk(page, info, gate, compactPursuit(gate) ? 'bell' : 'exit');
     const report = await choose('Extract', 'extract');
     expect(report.case.phase).toBe('decision');
-    await choose(allied ? 'Keep Ritsu’s name out of the report' : 'Name Ritsu in the report', 'story-decision');
+    await choose(allied || truce ? 'Keep Ritsu’s name out of the report' : 'Name Ritsu in the report', 'story-decision');
     await aftermath('outpost');
     await chapter('terms');
     await choose('Read Kuroto’s seal', 'inspect');
@@ -602,7 +672,7 @@ test('whole campaign: all eight chapters, actual encounters and an irreversible 
     expect(win.case.story?.completed).not.toContain(100);
     expect(win.cycle).toBeUndefined();
     const outside = await leave(win.case.operation!);
-    expect(outside.case.story?.ending).toBe(allied ? 'ally' : 'enemy');
+    expect(outside.case.story?.ending).toBe(truce ? 'truce' : allied ? 'ally' : 'enemy');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(button(page, 'Speak to Ritsu')).toBeVisible();
     await expect(button(page, 'Open current operation brief')).toHaveCount(0);
@@ -613,6 +683,7 @@ test('whole campaign: all eight chapters, actual encounters and an irreversible 
     expect(finished.case.phase).toBe('complete');
     expect(finished.case.story?.completed).toEqual(COMPACT_CHAPTERS);
     expect(finished.cycle.qualifyingExtractions).toBe(0);
+    await expect(page.getByText('Likely successor:')).toHaveCount(0);
     await press(page.locator('.compact-history summary'), info);
     await press(button(page, /^Replay: The seat goes empty/), info);
     await readScene(page, info, 'replayed-ending');
@@ -684,4 +755,34 @@ test('older expedition retains its commander, patrol and exit without voting in 
     expect(result.case.story).toEqual(original.story);
     expect(result.cycle.qualifyingExtractions).toBe(0);
     expect(p.errors).toEqual([]);
+});
+
+// These are progression fixtures, not a level-up simulation. Split exactly
+// the earned points at each rank evenly, with two starter techniques, no
+// forged gear, bloodline or pet, and ordinary resource pools.
+for (const level of [15, 35, 50] as const) test('rank fixture L' + level + ' plays the actual story encounter', async ({ page, request }, info) => {
+    const outpost = level === 50;
+    const run = { ...createCompactRun('kat-outpost', 'caldera', 'front'), purpose: 'outpost' as const,
+        commander: 'kat', pos: compactAnchors('caldera').commander, bellCut: true };
+    const state: CompactCampaign | undefined = level === 15 ? undefined : {
+        ...emptyCompactCampaign(), phase: outpost ? 'compound' : 'rival', started: true, revision: 12, disposition: 'release',
+        ...(outpost ? { operation: run } : {}),
+        story: { chapter: level, completed: COMPACT_CHAPTERS.filter(c => c < level), dossier: [], exchange: 'rematch' },
+    };
+    const p = await player(request, page, info, level, outpost ? 58 : level === 35 ? 60 : 59, state);
+    if (level === 15) {
+        await press(button(page, 'Meet the courier'), info);
+        await readScene(page, info);
+    }
+    const response = responseFor(page, 'start-fight');
+    await press(button(page, outpost ? 'Confront Kat' : level === 35 ? 'Rematch Ritsu' : 'Duel Ritsu'), info);
+    if (outpost) await readScene(page, info);
+    const fight = ((await (await response).json()) as CaseReply).session!;
+    const ended = await playFight(page, info, fight, p.status);
+    const stored = await p.status();
+    expect(stored.case.encounter).toBeUndefined();
+    if (outpost) expect(stored.case.operation?.defeated).toBe(true);
+    else expect(stored.case.phase).toBe(level === 15 ? 'choice' : 'chapter-end');
+    expect(p.errors).toEqual([]);
+    console.log('Rank encounter', { level, winner: ended.winner, round: ended.round, hp: (ended.player as { hp?: number }).hp });
 });

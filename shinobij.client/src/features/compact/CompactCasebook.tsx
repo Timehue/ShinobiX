@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Character, VersionedCharacterCommit } from '../../types/character';
+import type { BeginCharacterSync, Character, VersionedCharacterCommit } from '../../types/character';
 import type { Jutsu, SavedBloodline } from '../../types/combat';
 import { Modal } from '../../components/ui/Modal';
 import { getReaderMode } from '../../lib/reader-preference';
@@ -17,7 +17,7 @@ import {
 import {
     compactCutoff, compactSuccessor, compactWorldLeads, compactWorldReady, compactWorldService, COMPACT_WORLD_ROLES,
 } from '../../../../shared/compact-world';
-import { fetchCompact, type Action, type Reply } from './compact-client';
+import { fetchCompact, readCompact, type Action, type Reply } from './compact-client';
 import { compactScene, type Scene } from './compact-scenes';
 import { TriggeredVisualNovel } from '../../components/TriggeredVisualNovel';
 import { MissionArenaFight } from '../../screens/MissionArenaFight';
@@ -101,9 +101,10 @@ function CompactLeads({ chapter, roles, leads, clues, currentSector, inspect, go
     </article>)}</div>;
 }
 
-export default function CompactCasebook({ character, currentSector, goToSector, onVersionedCharacter,
+export default function CompactCasebook({ character, currentSector, goToSector, onVersionedCharacter, beginCharacterSync,
     onBattleActive, onSceneActive, savedBloodlines, creatorJutsus, renderJournal }: {
     renderJournal: (body: ReactNode, busy: boolean) => ReactNode;
+    beginCharacterSync: BeginCharacterSync;
     onSceneActive?: (active: boolean) => void;
     character: Character; currentSector: number; goToSector: (sector: number) => void;
     onVersionedCharacter: VersionedCharacterCommit; onBattleActive?: (active: boolean) => void;
@@ -121,6 +122,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const [cameoChoice, setCameoChoice] = useState(false);
     const [fightOpen, setFightOpen] = useState(false);
     const [clockOffset, setClockOffset] = useState(0);
+    const openingRevision = useRef(character.compactCase?.revision ?? 0);
     const live = useRef<AbortController | null>(null);
     const awaiting = useRef(false);
     const result = useRef<Reply | null>(null);
@@ -133,7 +135,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     }, [modalOpen, onSceneActive]);
     useEffect(() => {
         const controller = new AbortController();
-        void fetchCompact(character.name, controller.signal).then(body => {
+        void readCompact(character.name, controller.signal, openingRevision.current, beginCharacterSync).then(body => {
             if (controller.signal.aborted) return;
             setLoaded(body);
             if (typeof body.serverNow === 'number') setClockOffset(body.serverNow - Date.now());
@@ -141,7 +143,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         }).catch(() => { if (!controller.signal.aborted) setMessage('Reopen the case to refresh it.'); })
             .finally(() => { if (!controller.signal.aborted) setBusy(false); });
         return () => { controller.abort(); live.current?.abort(); };
-    }, [character.name]);
+    }, [character.name, beginCharacterSync]);
     useEffect(() => {
         if (!fightOpen) return;
         onBattleActive?.(true);
@@ -155,7 +157,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const level = character.level;
     const session = loaded?.session;
     const cycle = loaded?.cycle;
-    const canResume = session && (session.status === 'done' || session.expiresAt > now);
+    const canResume = loaded?.resumeRequired || session && (session.status === 'done' || session.expiresAt > now);
 
     async function request(action?: Action, holdForResult = false) {
         if (awaiting.current) throw new Error('The case is syncing.');
@@ -165,9 +167,10 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         setBusy(true);
         setMessage('');
         try {
-            const body = await fetchCompact(character.name, controller.signal, action, state?.revision);
+            const body = action ? await fetchCompact(character.name, controller.signal, action, state?.revision)
+                : await readCompact(character.name, controller.signal, character.compactCase?.revision ?? 0, beginCharacterSync);
             setNeedsSync(false);
-            if (body.character) onVersionedCharacter(body.character, body._saveVersion);
+            if (action && body.character) onVersionedCharacter(body.character, body._saveVersion);
             if (typeof body.serverNow === 'number') setClockOffset(body.serverNow - Date.now());
             if (holdForResult) result.current = body;
             else { setLoaded(body); setMessage(body.message ?? ''); }
@@ -228,7 +231,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const officer = world ? COMPACT_HIDEOUTS[world.ruler] : null;
     const worldLive = cycle && now < compactCutoff(cycle.cycle);
     const hasCurrentBrief = worldLive && world?.cycle === cycle.cycle && world.ruler === cycle.ruler;
-    const successor = cycle ? compactSuccessor(cycle) : null;
+    const successor = worldLive && cycle.qualifyingExtractions > 0 ? compactSuccessor(cycle) : null;
     const review = cycle?.reviews.at(-1);
     const activeWorldRun = state?.operation?.purpose === 'world' ? state.operation : null;
     // The cinematic reader owns its own portal and keyboard focus. Only the
@@ -246,7 +249,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
             {state && <>
                 {ledger && state.phase !== 'complete' && !activeWorldRun && <p className="hint">Personal story · Level {chapter} · {beat?.title}</p>}
                 {state.encounter ? <div className="compact-actions">
-                    {canResume ? <button type="button" disabled={busy} onClick={() => startFight(state.encounter!.kind)}>{session.status === 'done' ? 'Review fight result' : 'Resume fight'}</button>
+                    {canResume ? <button type="button" disabled={busy} onClick={() => startFight(state.encounter!.kind)}>{session?.status === 'done' ? 'Review fight result' : 'Resume fight'}</button>
                         : <button type="button" disabled={busy} onClick={() => act({ type: 'settle-fight' })}>Recover last checkpoint</button>}
                 </div> : state.phase === 'entry' ? <>
                     <h4>{level < COMPACT_MIN_LEVEL ? 'The wrong dispatch' : COMPACT_STORY[15].title}</h4>
@@ -309,16 +312,19 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                 {state.phase === 'complete' && ledger?.ending && cycle && !state.operation && <div className="compact-world">
                     <div className="compact-heading"><h4>World operations · {COMPACT_HIDEOUTS[cycle.ruler].title}</h4>
                         <button disabled={busy} onClick={() => void request().catch(explain)}>Refresh review</button></div>
-                    <p><strong>Ruling:</strong> {COMPACT_HIDEOUTS[cycle.ruler].faction} · <strong>Likely successor:</strong> {successor && COMPACT_HIDEOUTS[successor.clan].faction}</p>
+                    <p><strong>Ruling:</strong> {COMPACT_HIDEOUTS[cycle.ruler].faction}{successor
+                        ? <> · <strong>Likely successor:</strong> {COMPACT_HIDEOUTS[successor.clan].faction}</>
+                        : worldLive ? ' · No qualifying extractions. The current ruler stays.' : null}</p>
                     <p className="hint">Review: {new Date(compactCutoff(cycle.cycle)).toLocaleString()} · {cycle.qualifyingExtractions} counted operations</p>
                     {review && <p>Last review: {COMPACT_HIDEOUTS[review.winner].faction} · {REVIEW_REASONS[review.reason]}.</p>}
                     <ul className="compact-standings">{COMPACT_CLANS.map(clan => <li key={clan}>{COMPACT_HIDEOUTS[clan].faction}: {clan === cycle.ruler ? 'ruler' : `${cycle.support[clan]} support`}</li>)}</ul>
                     {world?.receipt && <p className="hint">Last operation extracted · {world.receipt.counted ? 'counted' : world.receipt.reason === 'after-cutoff' ? 'after review cutoff' : 'already contributed'}.</p>}
                     {world?.contact === 'pending' && officer ? <><p>{officer.operative} yields. How will you respond?</p>
+                        {!hasCurrentBrief && <p>The review has closed. This choice is for your dossier only.</p>}
                         <div className="compact-actions">
-                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'question' })}>Question · Confirm the commander</button>
-                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'release' })}>Release · Divert the next patrol</button>
-                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'turn' })}>Turn · One service favor</button>
+                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'question' })}>Question{hasCurrentBrief && ' · Confirm the commander'}</button>
+                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'release' })}>Release{hasCurrentBrief && ' · Divert the next patrol'}</button>
+                            <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'turn' })}>Turn{hasCurrentBrief && ' · One service favor'}</button>
                         </div></> : !worldLive ? <p>Review cutoff passed. Refresh to open the new brief.</p>
                         : !hasCurrentBrief ? <button disabled={busy} onClick={() => act({ type: 'world-brief' })}>Open current operation brief</button>
                             : <>

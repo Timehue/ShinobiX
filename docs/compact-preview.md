@@ -82,6 +82,22 @@ without supporting either challenger.
   If rolling back a preview, let testers exit battles first, disable both
   switches and retain case and review records. Do not edit live clan keys.
 
+### Layout and recovery contract
+
+Layout version 1 is immutable. Each run records its clan, seed, commander,
+route and position, and review rollover keeps the same version-1 floor.
+Collision, anchors and rendering currently resolve from that version's
+checked-in clan definitions, not a serialized floor. **Do not edit a live
+layout or its generator in place.** For future changes retain v1 generation
+and rendering for in-flight runs and dispatch by a new layout version, or
+migrate at an explicit, tested safe checkpoint with the old clues intact.
+
+A case read only includes a character when the requested local revision
+differs. That snapshot uses the normal versioned character reconciler, so
+Refresh case can restore a map contact without replacing pending edits.
+An active fight reopens only with its own live battle marker. Resume can
+restore a missing marker but must never replace a different fight.
+
 ## Local checks
 
 From the repository root with the normal dependencies installed:
@@ -96,9 +112,9 @@ npx playwright test -c playwright.compact.config.ts e2e-compact/compact.spec.ts 
 
 Check that one case is listed, then repeat the last command without
 `--list`. Repeat separately for `compact-mobile`. Other focused titles
-cover the Academy, a returning player, a world contact, default entry
+cover the Academy, lost acknowledgements, a returning player, a world contact, default entry
 with a lost extraction response and pinned expeditions after a review. The fixture signs in disposable local
 characters only. The long playthrough uses actual map travel, not injected
 chapter progress. The mobile project emulates touch in Chromium, not a
-physical phone. Ritsu currently uses the existing courier portrait;
+physical phone. Rank encounter fixtures use the server’s level curve; they do not simulate the grind to that level. Ritsu currently uses the existing courier portrait;
 dedicated artwork is not provided.

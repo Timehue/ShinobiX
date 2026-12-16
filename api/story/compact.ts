@@ -15,7 +15,7 @@ import { buildSoloPveAiEncounter } from '../solo-pve/_ai-encounter.js';
 import { STANDARD_PVE_AI_POLICY } from '../solo-pve/_ai-turn-policy.js';
 import { terminalizeLapsedSoloPveSession } from '../solo-pve/_abandon.js';
 import { augmentSaveWithForgedDefs } from '../_forged-item-registry.js';
-import { retireBattlePresence } from '../_realtime/battle-projection.js';
+import { battleStateKey, isBattleStateProjection, retireBattlePresence } from '../_realtime/battle-projection.js';
 import { readSoloPveSession, repairSoloPveSessionPublication, repairSoloPveTerminalPublication, writeSoloPveSession } from '../solo-pve/_store.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
 import { emptyCompactCampaign, COMPACT_DISPOSITIONS,
@@ -84,6 +84,34 @@ function boundFight(session: SoloPveSession | null, owner: string, current: Comp
         && session.encounter.kind === `compact-${expected.kind}` && session.encounter.bindingId === expected.id ? session : null;
 }
 
+// The durable fight can outlive its separate busy marker. Never open an
+// interactive arena from a GET (or a stale POST) while another fight owns
+// that marker. Only an explicit, revision-checked Resume can repair it.
+async function entryFor(owner: string, session: SoloPveSession | null, now: number) {
+    if (!session || session.status !== 'active' || session.expiresAt <= now) return { session };
+    const marker = await kv.get(battleStateKey(owner));
+    if (!isBattleStateProjection(marker) || marker.kind !== 'solo-pve' ||
+        marker.sessionId !== session.sessionId || marker.expiresAt <= now) return { session: null, resumeRequired: true };
+    return { session };
+}
+
+class ConcurrentBattle extends Error {}
+async function repairMissingMarker(owner: string, session: SoloPveSession) {
+    const key = battleStateKey(owner);
+    // There is a read/write window even under our save lock: publication
+    // by a different combat host must win over this recovery. Restrict the
+    // shared Solo-PvE publisher's marker write to a missing key only.
+    await repairSoloPveSessionPublication(session.sessionId, { kv: {
+        get: <T>(k: string) => kv.get<T>(k),
+        set: async (k, value, options) => {
+            if (k !== key) return kv.set(k, value, options);
+            if (!await kv.compareSet(key, null, value, { ex: options?.ex })) throw new ConcurrentBattle();
+            return 'OK';
+        },
+        hset: (k, fields) => kv.hset(k, fields),
+    } });
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
     cors(res, req);
     res.setHeader('Cache-Control', 'no-store');
@@ -111,7 +139,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const current = campaignOf(saved.character);
             const session = current.encounter ? boundFight(await readSoloPveSession(current.encounter.id), owner, current) : null;
             const now = Date.now();
-            return res.status(200).json({ case: current, session, _saveVersion: saved._saveVersion, cycle: await worldView(current, now), serverNow: now });
+            // Send the owner readback only if requested and the local case
+            // differs. Its version must be reconciled with pending edits,
+            // never adopted on the strength of a partial case response.
+            const refresh = typeof body.knownRevision === 'string' && /^\d+$/.test(body.knownRevision)
+                && Number(body.knownRevision) !== current.revision;
+            return res.status(200).json({ case: current, ...await entryFor(owner, session, now),
+                ...(refresh ? { character: saved.character } : {}), _saveVersion: saved._saveVersion,
+                cycle: await worldView(current, now), serverNow: now });
         }
 
         // Combat settlement and projection retirement fence regeneration under
@@ -196,9 +231,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             if (command.type === 'start-fight') {
                 if (started) {
                     if (started.status === 'active' && started.expiresAt > now) {
-                        const projection = await kv.get<{ sessionId?: string }>(`battle-state:${owner}`);
-                        if (!projection) await repairSoloPveSessionPublication(started.sessionId);
-                        else if (projection.sessionId !== started.sessionId) return refuse(409, 'Finish your other fight before returning to the case.');
+                        const projection = await kv.get(battleStateKey(owner));
+                        if (!projection) await repairMissingMarker(owner, started);
+                        else if (!isBattleStateProjection(projection) || projection.kind !== 'solo-pve' ||
+                            projection.sessionId !== started.sessionId || projection.expiresAt <= now)
+                            return refuse(409, 'Finish your other fight before returning to the case.');
                     }
                     return { ok: true, character, write: false, value: { case: current, session: started } };
                 }
@@ -255,13 +292,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const result = changesWorld ? await withKvLock(COMPACT_WORLD_KEY, mutate, { failClosed: true }) : await mutate();
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         const now = result.value.serverNow ?? Date.now();
-        return res.status(200).json({ ...result.value, character: result.character, _saveVersion: result._saveVersion,
+        return res.status(200).json({ ...result.value, ...await entryFor(owner, result.value.session, now), character: result.character, _saveVersion: result._saveVersion,
             cycle: result.value.cycle ?? await worldView(result.value.case, now), serverNow: now });
     } catch (error) {
         if (error instanceof UnsupportedCase) return res.status(409).json({ error: 'This version cannot read your case. Your progress has not changed.' });
         if (error instanceof SyntaxError) return res.status(400).json({ error: 'Invalid case action.' });
         if (error instanceof Error && error.message === 'player-save-version-conflict')
             return res.status(409).json({ error: 'The case changed in another session. Reload the board to continue.' });
+        if (error instanceof ConcurrentBattle) return res.status(409).json({ error: 'Another fight started. Finish it before resuming the case.' });
         if (error instanceof LockContendedError) return res.status(503).json({ error: 'The case is busy. Try again shortly.' });
         console.error('[story/compact]', error);
         return res.status(500).json({ error: 'The case could not sync. Reopen the board to recover.' });

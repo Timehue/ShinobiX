@@ -33,12 +33,18 @@ export const COMPACT_CENSUS_ECHO: BossTransformationPlan = {
     id: 'compact-virath-census-echo', lethalGuard: false,
     phases: [{
         id: 'decoy-lights', atHpPct: 80, formName: 'Decoy Lights', aura: 'moon',
-        cutscene: { speaker: 'Virath', lines: ['One light casts a shadow. You can still walk away from it.'] },
-        summary: 'The flickering lights are decoys. Virath burns 4% of his health each turn to keep the steady one lit. Survive its stronger strikes.',
-        damageMult: 1.15,
+        cutscene: { speaker: 'Virath', lines: ['You saw the light. Did you see its shadow?'] },
+        summary: 'Swaying lantern, no shadow. This is a feint. Virath takes half damage and spends 4% of his health each turn.',
+        damageTakenMult: .5,
         moveset: { add: ['starter-gen-fire-aoe'], favor: ['starter-gen-fire-aoe', 'starter-gen-lightning-5'] },
-        mechanic: { kind: 'limit-burn', name: 'The Shadowed Signal', burnPct: 4,
-            tell: 'When the steady lantern casts a shadow, guard. The other lights drain Virath.' },
+        mechanic: { kind: 'limit-burn', name: 'False Signal', burnPct: 4,
+            tell: 'No shadow, no charged strike. Save a hard hit or a stun for the steady light.' },
+    }, {
+        id: 'steady-light', atHpPct: 45, formName: 'Steady Lantern', aura: 'moon',
+        cutscene: { speaker: 'Virath', lines: ['Look down. That shadow is yours.'] },
+        summary: 'The lantern holds still and casts a shadow. The decoy shield is gone. Interrupt the real charge with damage or a stun.',
+        mechanic: { kind: 'charged-strike', name: 'The Shadowed Signal', damagePct: 14, breakPct: 8, everyRounds: 3,
+            staggerDamageTakenMult: 1.35, tell: 'A steady light casts a shadow. Deal 8% of Virath’s maximum HP or stun him before his next turn.' },
     }],
 };
 

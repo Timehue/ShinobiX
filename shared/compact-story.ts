@@ -38,7 +38,9 @@ export const COMPACT_DISPATCH = [
 export const COMPACT_GATE_SCENE = [
     n('A child knocks on the wall twice. Ritsu slides a flour sack through a gap left by a loose brick. Another pair of hands reaches in after it.'),
     p('Your tally says no one lives here.'),
-    R('That’s my mother on the other side. Last month she took in three more. The Census crossed them all out.'),
+    R('That’s my mother. Mina, with an a. Last month she took in three more.'),
+    p('Mina’s door is on the collection list. I saw twelve marks beside it.'),
+    R('One for every month since the Census listed her as dead. They still come for her share.'),
     kat('You. Step away from the wall.'),
     R('The stair is still clear. Do what you came to do.'),
 ] as const;
@@ -94,7 +96,7 @@ export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> =
             p('If the flour went up to the furnace, why does that porter have flour on the bottoms of his feet?'),
             R('Come down at the change of guard. I’ll show you where he walked.')],
         close: [n('The report dries on the sill. A family crosses the yard with everything they own in one flour sack.'),
-            R('I won’t pretend I didn’t lie. Just don’t call those doors empty.')],
+            R('Mina leaves the loose brick out at night. Says the next family won’t know where to knock.')],
         returnLine: 'If you lose the outpost run, the duplicate tally stays yours. The front gate remains available.',
     },
     65: {
@@ -106,16 +108,20 @@ export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> =
             n('Virath dips a brush. A woman across the desk spells out her name for the third time.'),
             V('You’ve come with the wrong witness. I can enter you today if I remove somebody else. Who would you like it to be?')],
         close: [n('All three seals appear on the same district order. Kuroto chose the patrol, Renji closed the corridor, Virath scratched out the names.'),
-            R('It takes three signatures to keep a disappearance tidy. Only one of us has to make it messy.')],
+            n('The carter presses a signed page into your hands. The front clears him to guide the families out. On the back, in his own hand, is every door he’ll visit.'),
+            p('I’ll send him ahead to the old mill. You and I are the only ones who know where he’ll wait.'),
+            R('I can keep the patrol off that road.'),
+            p('He’s got a child at home. I need your word.'),
+            R('I promise. He’ll get home safe.')],
         returnLine: 'Review the three factions’ signatures in the Logbook. The original personal case does not move with public leadership.',
     },
     75: {
         title: 'The broken promise',
-        intro: [n('The guide you sent ahead has been detained. The patrol waited for him at the old mill. Only one other person knew the meeting place.'),
+        intro: [n('The carter’s blue cover hangs from the mill rail. Renji’s patrol has taken your guide.'),
             p('You promised me he’d be safe.'),
-            R('I told Renji which road to watch. It was the only way to get his people away from the door before the families left.'),
-            p('Your guide can’t prove where he was without that signed page.'),
-            R('I know. The page has every address on it.')],
+            R('I sent Renji to the mill. His men were at my mother’s door. I had to get them away before the families came out.'),
+            p('That signed page would get him out.'),
+            R('Turn it over. If you hand it in, they’ll have every address.')],
         close: [R('Either way, the guide will know who made that choice. I’ll be the one to tell him.')],
         returnLine: 'Your promise stays recorded. If the contact is gone, use the ordinary approach and the fallback leads.',
     },
@@ -177,7 +183,7 @@ export function compactConclusion(chapter: CompactChapter, story: CompactStoryLe
     switch (chapter) {
         case 15:
             lines.unshift(disposition === 'turn' ? R('I can get you through one door. In return you keep me on the road.')
-                : disposition === 'release' ? R('You’re letting me go? I haven’t even given you a name.')
+                : disposition === 'release' ? R('You’re letting me go? I haven’t even told you who signed the order.')
                     : R('Kuroto signed the order. If they find out I told you, I’ll lose this route.'));
             break;
         case 35:

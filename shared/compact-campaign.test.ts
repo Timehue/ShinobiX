@@ -7,7 +7,7 @@ import {
 } from './compact-case.js';
 import { applyCompactCampaign, compactPersonalService, compactStoryLeads, compactStoryRoles, type CompactPersonalCommand } from './compact-campaign.js';
 import { COMPACT_CLANS, COMPACT_HIDEOUTS } from './compact-hideouts.js';
-import { COMPACT_CHAPTERS, COMPACT_STORY } from './compact-story.js';
+import { COMPACT_CHAPTERS, COMPACT_STORY, COMPACT_GATE_SCENE, compactConclusion } from './compact-story.js';
 import {
     advanceCompactCycle, applyCompactWorld, compactCutoff, compactCycleOf, compactSuccessor, compactWorldLeads, compactWorldReady,
     compactWorldService, emptyCompactCycle, COMPACT_WEEK_MS, type CompactWorldCommand,
@@ -270,5 +270,18 @@ test('world contacts, independent evidence, post-review outcomes, repeat practic
             assert.deepEqual(renewed.state.world?.clues, {});
             assert.deepEqual(renewed.state.story, state.story);
         }
+    }
+});
+
+test('veterans learn who Mina is and make the mill promise before the guide is taken, on either report path', () => {
+    const gate = COMPACT_GATE_SCENE.map(line => line.text).join(' ');
+    assert.match(gate, /mother. Mina/);
+    assert.match(gate, /listed her as dead/);
+    for (const cover of ['cover', 'expose'] as const) {
+        const story = { chapter: 65 as const, completed: [], dossier: [], cover };
+        const report = compactConclusion(50, story).map(line => line.text).join(' ');
+        assert.match(report, /Mina/);
+        const terms = compactConclusion(65, story).map(line => line.text).join(' ');
+        assert.match(terms, /carter.*signed page.*guide.*every door.*old mill.*I promise/);
     }
 });

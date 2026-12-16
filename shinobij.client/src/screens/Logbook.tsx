@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import "../styles/hub-screens-skin.css";
 import type React from "react";
 import type { Screen } from "../types/core";
-import type { Character, VersionedCharacterCommit } from "../types/character";
+import type { BeginCharacterSync, Character, VersionedCharacterCommit } from "../types/character";
 import type { CreatorAi } from "../types/creator-ai";
 import type { CreatorMission, CreatorRaid } from "../types/missions";
 import type { Jutsu, SavedBloodline } from "../types/combat";
@@ -65,6 +65,7 @@ export function Logbook({
     setScreen,
     onVersionedCharacter,
     onServerVersion,
+    beginCharacterSync,
     onCompactBattleActive,
     onCompactSceneActive,
 }: {
@@ -84,6 +85,7 @@ export function Logbook({
     setScreen: (screen: Screen) => void;
     onVersionedCharacter: VersionedCharacterCommit;
     onServerVersion: (version: unknown) => boolean;
+    beginCharacterSync: BeginCharacterSync;
     onCompactBattleActive?: (active: boolean) => void;
     onCompactSceneActive?: (active: boolean) => void;
     // Adopt the save version returned by the server-settled war-mission claim,
@@ -461,7 +463,7 @@ export function Logbook({
         <div className="card logbook-screen">
             <h2><GameLettering text="Logbook" /></h2>
             {CompactEntry && !ceremony && !academyGuided && <Suspense fallback={null}><CompactEntry key={character.name} character={character}
-                onSceneActive={onCompactSceneActive}
+                onSceneActive={onCompactSceneActive} beginCharacterSync={beginCharacterSync}
                 currentSector={currentSector} onVersionedCharacter={onVersionedCharacter} onBattleActive={onCompactBattleActive}
                 savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus}
                 goToSector={sector => { setSectorTravelIntent(character.name, sector); setScreen("worldMap"); }} /></Suspense>}

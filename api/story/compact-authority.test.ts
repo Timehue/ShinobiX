@@ -12,7 +12,7 @@ process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'compact-integration-no-production-auth';
 process.env.COMPACT_STORY_PREVIEW = '1';
 
-type Reply = { case: CompactCampaign; cycle: CompactWorldCycle; session?: SoloPveSession; _saveVersion: number; error?: string };
+type Reply = { character?: { name: string; compactCase: CompactCampaign }; resumeRequired?: boolean; case: CompactCampaign; cycle: CompactWorldCycle; session?: SoloPveSession; _saveVersion: number; error?: string };
 const cycle = compactCycleOf(Date.now());
 const fixture = (owner: string, clan: CompactClan = 'caldera', defeated = true) => {
     const compactCase: CompactCampaign = {
@@ -30,10 +30,10 @@ const fixture = (owner: string, clan: CompactClan = 'caldera', defeated = true) 
                 taijutsuDefense: 1500, bukijutsuDefense: 1500, genjutsuDefense: 1500 }, jutsu: [],
             inventory: [], pets: [], equipment: {}, ryo: 600, unspentStats: 0, starterCardsClaimed: true, tileCards: [] } };
 };
-async function send(name: string, command?: Record<string, unknown>, revision = 7) {
+async function send(name: string, command?: Record<string, unknown>, revision = 7, knownRevision?: string) {
     const { issuePlayerToken } = await import('../_auth.js');
     const handler = (await import('./compact.js')).default as unknown as (req: ApiRequest, res: ApiResponse) => Promise<unknown>;
-    const req = { method: command ? 'POST' : 'GET', query: { playerName: name }, body: { playerName: name, command, revision },
+    const req = { method: command ? 'POST' : 'GET', query: { playerName: name, knownRevision }, body: { playerName: name, command, revision },
         headers: { 'x-player-token': issuePlayerToken(name.toLowerCase()) }, socket: { remoteAddress: '198.51.100.33' } };
     let status = 200, body: unknown;
     const res = { setHeader() { return this; }, status(code: number) { status = code; return this; },
@@ -240,4 +240,82 @@ test('recovery retires a lapsed or missing fight without a nested save lock, a f
             assert.equal((await send(owner, { type: 'start-fight', kind: 'commander' }, done.body.case.revision)).status, 409);
         }
     }
+});
+
+test('compact readback sends a versioned owner snapshot only on a requested case mismatch', async () => {
+    const { kv } = await import('../_storage.js');
+    const owner = 'casereadback';
+    const saved = fixture(owner);
+    await kv.set('save:' + owner, saved);
+    const revision = saved.character.compactCase.revision;
+    for (const known of [undefined, String(revision), 'bad']) {
+        const response = await send(owner, undefined, revision, known);
+        assert.equal(response.status, 200);
+        assert.equal(response.body.character, undefined);
+    }
+    const changed = await send(owner, undefined, revision, '0');
+    assert.equal(changed.body._saveVersion, saved._saveVersion);
+    assert.equal(changed.body.character?.name, owner);
+    assert.deepEqual(changed.body.character?.compactCase, changed.body.case);
+});
+
+test('active Compact fight cannot auto-enter or overwrite a missing or superseding battle marker', async () => {
+    const { kv } = await import('../_storage.js');
+    const { readSoloPveSession } = await import('../solo-pve/_store.js');
+    const owner = 'casereentry';
+    await kv.set('save:' + owner, fixture(owner, 'caldera', false));
+    const start = { type: 'start-fight', kind: 'commander' };
+    const opened = await send(owner, start);
+    assert.equal(opened.status, 200, opened.body.error ?? 'expected the commander encounter');
+    const id = opened.body.session!.sessionId;
+    const revision = opened.body.case.revision;
+    const key = 'battle-state:' + owner;
+    assert.equal((await send(owner)).body.session?.sessionId, id);
+    await kv.del(key);
+    const pending = await send(owner);
+    assert.equal(pending.body.session, null);
+    assert.equal(pending.body.resumeRequired, true);
+    assert.equal(await kv.get(key), null, 'a read must not republish presence');
+    const repaired = await send(owner, start, revision);
+    assert.equal(repaired.status, 200, repaired.body.error ?? 'expected the existing session to resume');
+    assert.equal(repaired.body.session?.sessionId, id);
+    assert.equal((await kv.get<{ sessionId: string }>(key))?.sessionId, id);
+    const newer = { version: 1, kind: 'pvp', sessionId: 'another-fight', startedAt: Date.now(), expiresAt: Date.now() + 60_000 };
+    await kv.set(key, newer);
+    for (const response of [await send(owner), await send(owner, start, revision - 1)]) {
+        assert.equal(response.body.session, null);
+        assert.equal(response.body.resumeRequired, true);
+    }
+    assert.equal((await send(owner, start, revision)).status, 409);
+    assert.deepEqual(await kv.get(key), newer);
+    assert.equal((await readSoloPveSession(id))?.status, 'active');
+    assert.equal((await send(owner)).body.case.revision, revision);
+});
+
+test('Virath: a swaying decoy never charges; a steady shadow can be interrupted with damage or a stun', async () => {
+    const { COMPACT_CENSUS_ECHO } = await import('./_compact-combat.js');
+    const forms = await import('../../shared/boss-transformations.js');
+    assert.deepEqual(forms.validateBossTransformationPlan(COMPACT_CENSUS_ECHO), []);
+    const state = forms.createBossTransformationState(COMPACT_CENSUS_ECHO);
+    const boss = { name: 'Virath', maxHp: 1000, hp: 800 };
+    forms.enterBossForms(state, boss, 2);
+    assert.match(forms.bossFormView(state, 2)!.summary!, /Swaying lantern, no shadow/);
+    assert.equal(forms.bossFormDamageTakenMult(state, 2), .5);
+    assert.equal(forms.bossLimitBurn(state, boss), 40);
+    assert.equal(forms.bossChargeTurn(state, boss, 2), null);
+    boss.hp = 450;
+    forms.enterBossForms(state, boss, 4);
+    assert.match(forms.bossFormView(state, 4)!.summary!, /casts a shadow/);
+    assert.equal(forms.bossFormDamageTakenMult(state, 4), 1);
+    assert.equal(forms.bossLimitBurn(state, boss), 0);
+    assert.equal(forms.bossChargeTurn(state, boss, 4), null, 'the reader does not consume the preparation turn');
+    assert.equal(forms.bossChargeTurn(state, boss, 5)?.kind, 'armed');
+    assert.equal(forms.bossFormView(state, 5)!.charging?.name, 'The Shadowed Signal');
+    const held = structuredClone(state);
+    const stunned = structuredClone(state);
+    assert.equal(forms.checkBossChargeBreak(state, { hp: 371 }, 6), undefined);
+    assert.ok(forms.checkBossChargeBreak(state, { hp: 370 }, 6));
+    assert.ok(forms.checkBossChargeBreak(stunned, boss, 6, true));
+    assert.equal(forms.bossChargeTurn(state, boss, 6), null);
+    assert.equal(forms.bossChargeTurn(held, boss, 6)?.kind, 'detonate');
 });
