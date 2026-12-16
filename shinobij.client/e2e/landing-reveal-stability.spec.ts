@@ -99,9 +99,7 @@ test('the landing painting fills the viewport and its mist respects reduced moti
     expect(await readFrame()).toBe(stillFrame);
 });
 
-test('Moonshadow mist follows the open village and the selected character preview', async ({ page }, testInfo) => {
-    // Desktop Safari stops drawing frames under the Moonshadow canvas, so the game leaves it out there.
-    const misted = testInfo.project.name !== 'webkit-desktop';
+test('Moonshadow mist follows the open village and the selected character preview', async ({ page }) => {
     await page.route('**/api/**', route => route.fulfill({ json: {} }));
     await page.addInitScript(() => localStorage.setItem('shinobix:storage-notice-ack', '1'));
     await page.goto('/');
@@ -110,8 +108,7 @@ test('Moonshadow mist follows the open village and the selected character previe
     const mist = page.locator('.cc-flow .flowing-mist');
     const moon = page.locator('.cc-village-card').filter({ hasText: 'Moonshadow' });
     await moon.click();
-    if (misted) await expect(moon.locator('.flowing-mist')).toBeVisible();
-    else await expect(moon.locator('.flowing-mist')).toHaveCount(0);
+    await expect(moon.locator('.flowing-mist')).toBeVisible();
     await expect(moon.locator('.cc-panel-weather')).toHaveCount(0);
     await page.locator('.cc-village-card').filter({ hasText: 'Stormveil' }).click();
     await expect(mist).toHaveCount(0);
@@ -123,12 +120,11 @@ test('Moonshadow mist follows the open village and the selected character previe
     await page.locator('.cc-avatar-card').first().click();
     await page.getByRole('button', { name: 'Preview shinobi', exact: true }).click();
     const review = page.locator('.cc-scene.is-shadow');
-    if (misted) await expect(review.locator('.flowing-mist')).toBeVisible();
-    else await expect(review.locator('.flowing-mist')).toHaveCount(0);
+    await expect(review.locator('.flowing-mist')).toBeVisible();
     await expect(review.locator('.cc-scene-haze, .cc-panel-weather')).toHaveCount(0);
     await expect(review.locator('.cc-scene-element')).toBeVisible();
     await expect(review.locator('.cc-scene-figure')).toBeVisible();
-    if (misted) await expect(mist).toHaveCSS('pointer-events', 'none');
+    await expect(mist).toHaveCSS('pointer-events', 'none');
     if ((page.viewportSize()?.width ?? 0) <= 720) {
         await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(1);
         for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
