@@ -16,6 +16,7 @@ import {
 } from '../../../../shared/compact-story';
 import {
     compactCutoff, compactSuccessor, compactWorldLeads, compactWorldReady, compactWorldService, COMPACT_WORLD_ROLES,
+    type CompactWorldCase, type CompactWorldCycle,
 } from '../../../../shared/compact-world';
 import { fetchCompact, readCompact, type Action, type Reply } from './compact-client';
 import { compactScene, type Scene } from './compact-scenes';
@@ -43,6 +44,19 @@ const CONFIRMED: Readonly<Record<string, string>> = {
 };
 const REVIEW_REASONS = { 'no-extraction': 'nobody extracted after defeating the ruler',
     'more-support': 'more challenger support', 'longest-out': 'longest time out of power', 'stable-order': 'the standing clan order settled the tie' };
+
+function lastExtraction(world: CompactWorldCase, cycle: CompactWorldCycle) {
+    const receipt = world.receipt!;
+    // The server also receives 'undermine' for a practice or late exit. Only
+    // a counted receipt records influence, even if the offer changed in flight.
+    if (!receipt.counted) return receipt.reason === 'after-cutoff'
+        ? 'not counted (after review cutoff)' : 'not counted (practice only, already contributed)';
+    if (receipt.support !== 'undermine') return `counted: backed ${COMPACT_HIDEOUTS[receipt.support].faction}`;
+    // New briefs keep the previous receipt. Never substitute the new ruler
+    // when the relevant weekly review has fallen out of the history.
+    const ruler = world.cycle === receipt.cycle ? world.ruler : cycle.reviews.find(r => r.cycle === receipt.cycle)?.previous;
+    return `counted: undermined ${ruler ? COMPACT_HIDEOUTS[ruler].faction : 'that week’s ruler'}`;
+}
 
 function evidenceFor(id: string) {
     if (CONFIRMED[id]) return CONFIRMED[id];
@@ -321,7 +335,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                     <p className="hint">Review: {new Date(compactCutoff(cycle.cycle)).toLocaleString()} · {cycle.qualifyingExtractions} counted operations</p>
                     {review && <p>Last review: {COMPACT_HIDEOUTS[review.winner].faction} · {REVIEW_REASONS[review.reason]}.</p>}
                     <ul className="compact-standings">{COMPACT_CLANS.map(clan => <li key={clan}>{COMPACT_HIDEOUTS[clan].faction}: {clan === cycle.ruler ? 'ruler' : `${cycle.support[clan]} support`}</li>)}</ul>
-                    {world?.receipt && <p className="hint">Last operation extracted · {world.receipt.counted ? 'counted' : world.receipt.reason === 'after-cutoff' ? 'after review cutoff' : 'already contributed'}.</p>}
+                    {world?.receipt && <p className="hint">Last operation extracted · {lastExtraction(world, cycle)}.</p>}
                     {world?.contact === 'pending' && officer ? <><p>{officer.operative} yields. How will you respond?</p>
                         {!hasCurrentBrief && <p>The review has closed. This choice is for your dossier only.</p>}
                         <div className="compact-actions">

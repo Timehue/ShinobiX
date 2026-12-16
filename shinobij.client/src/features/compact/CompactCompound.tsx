@@ -101,7 +101,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
             {compactCanExtract(run) && (run.purpose === 'world'
                 ? <div className="compact-actions">{!old && !practice && COMPACT_CLANS.filter(clan => clan !== run.clan).map(clan =>
                     <button key={clan} disabled={busy || !active} onClick={() => influence(clan)}>Extract and back {COMPACT_HIDEOUTS[clan].faction}</button>)}
-                    <button disabled={busy || !active} onClick={() => influence('undermine')}>{old ? 'Extract' : practice ? 'Extract · Practice only' : 'Extract without backing a challenger'}</button></div>
+                    <button disabled={busy || !active} onClick={() => influence('undermine')}>{old ? 'Extract' : practice ? 'Extract · Practice only' : `Extract and undermine ${hold.faction}`}</button></div>
                 : <button disabled={busy || !active} onClick={() => act({ type: 'extract' })}>Extract</button>)}
         </div>
     </div>;

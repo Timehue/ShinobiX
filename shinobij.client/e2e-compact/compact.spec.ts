@@ -14,7 +14,7 @@ import {
     compactAnchors, compactCanInteract, compactFloor, compactPursuit, compactWalkable, createCompactRun, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
 } from '../../shared/compact-case';
 import { COMPACT_CHAPTERS } from '../../shared/compact-story';
-import { compactCutoff, compactCycleOf } from '../../shared/compact-world';
+import { compactCutoff, compactCycleOf, type CompactWorldCycle } from '../../shared/compact-world';
 import { COMPACT_HIDEOUTS } from '../../shared/compact-hideouts';
 
 const api = '/api/story/compact';
@@ -31,7 +31,7 @@ type Fight = {
     sessionId: string; status: 'active' | 'done'; winner?: string; version: number;
     player: { pos: number }; enemy: { pos: number; hp: number }; environment: { blockedTiles: number[] };
 };
-type CaseReply = { case: CompactCampaign; session: Fight | null; _saveVersion: number; cycle: { qualifyingExtractions: number } };
+type CaseReply = { case: CompactCampaign; session: Fight | null; _saveVersion: number; cycle: CompactWorldCycle };
 const lastCase = (name: string, request: APIRequestContext, headers: Record<string, string>) =>
     request.get(api + '?playerName=' + name, { headers }).then(async r => { expect(r.status(), await r.text()).toBe(200); return r.json() as Promise<CaseReply>; });
 
@@ -470,7 +470,7 @@ test('default entry without the enemy dispatch, real Kuroto reload, extraction r
         command: { type: 'world-extract', support: 'census' } } });
     expect(retry.status()).toBe(200);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/Last operation extracted · counted/)).toBeVisible();
+    await expect(page.getByText('Last operation extracted · counted: backed The Iron Seal.', { exact: true })).toBeVisible();
     const done = await p.status();
     expect(done.case.world?.receipt).toMatchObject({ operationId: run.id, counted: true, support: 'iron' });
     expect(done.case.world?.rivalTip).toBeUndefined();
@@ -986,3 +986,40 @@ for (const level of [15, 35, 50] as const) test('rank fixture L' + level + ' pla
     expect(p.errors).toEqual([]);
     console.log('Rank encounter', { level, winner: ended.winner, round: ended.round, hp: (ended.player as { hp?: number }).hp });
 });
+
+for (const reason of ['counted', 'already-counted', 'after-cutoff'] as const) {
+    test('world exit and saved receipt: ' + reason, async ({ request, page }, info) => {
+        const counted = reason === 'counted', practice = reason === 'already-counted';
+        const cycle = compactCycleOf(Date.now()) - Number(reason === 'after-cutoff');
+        const run: CompactRun = { ...createCompactRun('exit-' + reason, 'caldera', 'front'), clan: 'caldera',
+            purpose: 'world', cycle, cutoff: compactCutoff(cycle), guarded: true, signalled: true,
+            defeated: true, pos: compactAnchors('caldera').exit };
+        const state: CompactCampaign = {
+            ...emptyCompactCampaign(), phase: 'compound', started: true, revision: 31, operation: run,
+            story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'ally', dossier: [] },
+            extracted: { runId: 'story', route: 'front', at: 1 },
+            world: { cycle, ruler: 'caldera', clues: { who: 'caldera-orders', where: 'caldera-wagons', access: 'caldera-front' },
+                ...(practice ? { influencedCycle: cycle } : {}) },
+        };
+        const p = await player(request, page, info, 100, 58, state);
+        const before = await p.status();
+        await expect(button(page, /^Extract and back /)).toHaveCount(counted ? 2 : 0);
+        await expect(button(page, /^Extract and undermine /)).toHaveCount(counted ? 1 : 0);
+        await expect(button(page, /without backing/)).toHaveCount(0);
+        const label = counted ? 'Extract and undermine Caldera Oath' : practice ? 'Extract · Practice only' : 'Extract';
+        const finish = responseFor(page, 'world-extract');
+        await press(button(page, label), info);
+        const response = await finish;
+        expect(response.status(), await response.text()).toBe(200);
+        const receipt = 'Last operation extracted · ' + (counted ? 'counted: undermined Caldera Oath.'
+            : practice ? 'not counted (practice only, already contributed).' : 'not counted (after review cutoff).');
+        await expect(page.getByText(receipt, { exact: true })).toBeVisible();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(page.getByText(receipt, { exact: true })).toBeVisible();
+        const done = await p.status();
+        expect(done.case.world?.receipt).toMatchObject({ operationId: run.id, support: 'undermine', reason, counted });
+        expect(done.cycle.qualifyingExtractions).toBe(before.cycle.qualifyingExtractions + Number(counted));
+        expect(done.cycle.support).toEqual(before.cycle.support);
+        expect(p.errors).toEqual([]);
+    });
+}

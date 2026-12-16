@@ -31,9 +31,14 @@ export async function fetchCompact(name: string, signal: AbortSignal, action?: A
     return body;
 }
 
-export async function fetchCompactCheckpoint(name: string, signal: AbortSignal): Promise<CompactCheckpoint | null> {
+export async function fetchCompactCheckpoint(name: string, signal: AbortSignal): Promise<CompactCheckpoint | { retryIn: number } | null> {
     const response = await fetch(`/api/story/compact?playerName=${encodeURIComponent(name)}&view=checkpoint`, { cache: 'no-store', signal });
-    return response.ok ? await response.json() as CompactCheckpoint : null;
+    if (response.ok) return await response.json() as CompactCheckpoint;
+    if (response.status === 408 || response.status === 429 || response.status >= 500) {
+        const seconds = Number(response.headers.get('Retry-After'));
+        return { retryIn: seconds > 0 ? Math.min(seconds, 3600) * 1000 : response.status === 429 ? 60_000 : 0 };
+    }
+    return null;
 }
 
 // A lost acknowledgement (or another tab) may advance the case without

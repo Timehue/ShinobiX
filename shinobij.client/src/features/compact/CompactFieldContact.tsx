@@ -6,11 +6,12 @@ import { serverNow } from '../../lib/server-clock';
 import { Modal } from '../../components/ui/Modal';
 import { lifeRestTile } from '../../../../shared/sector-life';
 import { compactStoryLeads, compactStorySite, compactStoryEvidenceReady } from '../../../../shared/compact-campaign';
-import { compactCutoff, compactCycleOf, compactWorldLeads, compactWorldReady, compactWorldService, COMPACT_CHECKPOINT_WATCH,
+import { compactCycleOf, compactWorldLeads, compactWorldReady, compactWorldService, COMPACT_CHECKPOINT_WATCH,
     type CompactCheckpoint } from '../../../../shared/compact-world';
 import { COMPACT_CHECKPOINT_SECTOR, COMPACT_CHECKPOINT_TILE } from '../../../../shared/compact-entry';
 import { COMPACT_HIDEOUTS } from '../../../../shared/compact-hideouts';
-import { fetchCompact, fetchCompactCheckpoint, rememberCompactJournal, type Action } from './compact-client';
+import { fetchCompact, rememberCompactJournal, type Action } from './compact-client';
+import { watchCompactCheckpoint } from './compact-checkpoint';
 import { CompactDispatch } from './CompactDispatch';
 import { WorldStandingFigure } from '../../components/WorldStandingFigure';
 import './compact.css';
@@ -25,37 +26,7 @@ const CHECKPOINT_PROPS = {
 function useCheckpoint(name: string, sector: number) {
     const [view, setView] = useState<CompactCheckpoint | null>(null);
     useEffect(() => {
-        if (sector !== COMPACT_CHECKPOINT_SECTOR) return;
-        const controller = new AbortController();
-        let timer: ReturnType<typeof setTimeout>;
-        let pending = false;
-        let seen = -1;
-        const refresh = async () => {
-            if (pending || controller.signal.aborted) return;
-            pending = true;
-            try {
-                const result = await fetchCompactCheckpoint(name, controller.signal);
-                if (controller.signal.aborted) return;
-                if (!result) { setView(null); return; }
-                seen = result.cycle;
-                setView(result);
-                clearTimeout(timer);
-                timer = setTimeout(refresh, Math.max(1_000, compactCutoff(seen) - result.serverNow + 500));
-            } catch {
-                // Do not draw the old watch as authoritative after a failed
-                // cutoff refresh. Entering again or waking the tab can retry.
-                if (!controller.signal.aborted) setView(null);
-            }
-            finally { pending = false; }
-        };
-        const wake = () => { if (!document.hidden && seen !== compactCycleOf(serverNow())) void refresh(); };
-        void refresh();
-        document.addEventListener('visibilitychange', wake);
-        return () => {
-            controller.abort();
-            clearTimeout(timer);
-            document.removeEventListener('visibilitychange', wake);
-        };
+        if (sector === COMPACT_CHECKPOINT_SECTOR) return watchCompactCheckpoint(name, setView);
     }, [name, sector]);
     return sector === COMPACT_CHECKPOINT_SECTOR ? view : null;
 }

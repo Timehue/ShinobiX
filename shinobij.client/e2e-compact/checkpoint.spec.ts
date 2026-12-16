@@ -153,9 +153,28 @@ test('painted checkpoint handover keeps both touch crossings clear and old opera
         await confirmBoth('caldera');
         writeFileSync(control!, 'review-census', { flag: 'wx', mode: 0o600 });
         await expect.poll(ruler).toBe('census');
-        // The ordinary off-path post refreshes at the cutoff while this
-        // player remains on the map; no reload or second control is needed.
+        // Fail the first cutoff read, then leave the retry unanswered.
+        // No page reload, manual interaction or second control may be needed.
+        let attempts = 0;
+        await other.route('**/api/story/compact?*', route => {
+            const req = route.request();
+            if (new URL(req.url()).searchParams.get('view') !== 'checkpoint') return route.continue();
+            expect(req.method()).toBe('GET');
+            attempts++;
+            if (attempts === 1) return route.fulfill({ status: 503, body: 'Unavailable' });
+            if (attempts === 2) return; // the client must abort its own stalled GET
+            return route.continue();
+        });
         await other.clock.fastForward(241_000);
+        await expect.poll(() => attempts).toBe(1);
+        await expect(sign).toHaveCount(0);
+        await expect(solo).toHaveCount(1);
+        await expect.poll(() => attempts).toBe(2);
+        await expect(sign).toHaveCount(0);
+        await expect(other.getByRole('dialog').filter({ visible: true })).toHaveCount(0);
+        await other.clock.fastForward(8_100);
+        await expect(sign).toHaveCount(0);
+        await expect.poll(() => attempts).toBe(3);
         await confirmBoth('census');
     } finally { await observer.close(); }
     await page.bringToFront();
