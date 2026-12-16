@@ -59,8 +59,36 @@ runs:
       env:
         BROWSERS: ${{ inputs.browsers }}
         INSTALL_LOG: ${{ inputs.log }}
-      # $BROWSERS is unquoted on purpose: it is a word list.
-      run: npx --prefix shinobij.client playwright install --with-deps $BROWSERS 2>&1 | tee "$INSTALL_LOG"
+      # Why the Microsoft apt source is set aside: on run 49711455279
+      # (2026-12-16) both attempts of e2e-warfront 2-of-2 stopped here before a
+      # single test ran. The runner image lists packages.microsoft.com as an apt
+      # source; it answered 403 ("no longer signed"), and the `apt-get update`
+      # that --with-deps runs treats any failed source as fatal. Every package
+      # Playwright installs comes from Ubuntu's own archive, so that source is
+      # moved aside for the install and put back afterwards. The single retry
+      # covers a mirror that fails for a moment; it does not hide a real error,
+      # because the second attempt fails the step the same way.
+      run: |
+        aside="$RUNNER_TEMP/apt-sources-aside"
+        mkdir -p "$aside"
+        while IFS= read -r source; do
+          sudo mv "$source" "$aside/"
+          echo "Set aside apt source $(basename "$source") for the browser install."
+        done < <(grep -lsF 'packages.microsoft.com' /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources || true)
+        status=1
+        for attempt in 1 2; do
+          # $BROWSERS is unquoted on purpose: it is a word list.
+          if npx --prefix shinobij.client playwright install --with-deps $BROWSERS 2>&1 | tee -a "$INSTALL_LOG"; then
+            status=0
+            break
+          fi
+          if [ "$attempt" = 1 ]; then
+            echo "::warning::Browser install failed; trying once more in 20 seconds."
+            sleep 20
+          fi
+        done
+        if compgen -G "$aside/*" > /dev/null; then sudo mv "$aside"/* /etc/apt/sources.list.d/; fi
+        exit "$status"
 
     - name: Collect OS packages for the cache
       if: steps.restore.outputs.cache-hit != 'true'

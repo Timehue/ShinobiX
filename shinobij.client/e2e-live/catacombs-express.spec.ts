@@ -140,20 +140,45 @@ function quietTiles(run: LiveRun) {
     };
 }
 
+/** How long one sealed step takes from send to reply, for projecting a run of steps ahead. */
+const STEP_ESTIMATE_MS = 150;
+
 /**
- * Walk a member the API drives to a tile of floor 1, one sealed step at a time, by the way that keeps
- * clear of the mobs' roads where it can. False when a mob caught them on the way.
+ * The way from a member's tile to a floor-1 tile, chosen to keep clear of the mobs' roads where it
+ * can, with its cost (lower is safer) and the means to read the mobs along it by the server clock.
  *
- * The server checks for mobs only when a member steps, so a member the API drives is safe while
- * they stand still. Each step therefore waits (for a while) until no mob is near the next tile or
- * in its room, where it would catch them or set off after them.
+ * Some floors carry every mob through the way in's room or a corridor out of step with each
+ * other, so a few tiles are never clear by the room rule walkTo waits for: some mob is always
+ * in that room. The way avoids such tiles where it can, and walkTo crosses the rest in one go.
  */
-async function walkTo(request: APIRequestContext, member: Member, run: LiveRun, target: number): Promise<boolean> {
-    const floor = catacombsFloors(run.seed)['1'];
-    const { width, walkable } = floor;
+function plan(run: LiveRun, target: number) {
+    const { width, walkable } = catacombsFloors(run.seed)['1'];
     const gap = (a: number, b: number) => Math.abs(a % width - b % width) + Math.abs(Math.floor(a / width) - Math.floor(b / width));
-    const roads = run.mobs.filter((mob) => mob.floor === 1).flatMap((mob) => mob.path);
-    const cost = (tile: number) => 1 + (roads.some((road) => gap(road, tile) <= 2) ? 40 : 0);
+    const mobs = run.mobs.filter((mob) => mob.floor === 1);
+    const roads = mobs.flatMap((mob) => mob.path);
+    const rooms = catacombsRoomIds(run.seed, 1);
+    const ahead = Date.now() - run.now;
+    // Milliseconds into the run, by the server clock, at local time `at`.
+    const elapsed = (at: number) => at - ahead - run.startedAt;
+    const touching = (tile: number, at: number) => mobs.some((mob) => [-1_200, 0, 1_200]
+        .some((slack) => gap(catacombsMobTile(mob, elapsed(at) + slack), tile) <= 2));
+    const nearAt = (tile: number, at: number) => mobs.some((mob) => [-1_200, 0, 1_200].some((slack) => {
+        const where = catacombsMobTile(mob, elapsed(at) + slack);
+        return gap(where, tile) <= 2 || (rooms[tile]! >= 0 && rooms[where] === rooms[tile]);
+    }));
+    const neverClearMemo = new Map<number, boolean>();
+    /** Whether the room rule keeps this tile blocked for two whole minutes from now. */
+    const neverClear = (tile: number) => {
+        if (!neverClearMemo.has(tile)) {
+            const now = Date.now();
+            let clear = false;
+            for (let wait = 0; wait < 120_000 && !clear; wait += 300) clear = !nearAt(tile, now + wait);
+            neverClearMemo.set(tile, !clear);
+        }
+        return neverClearMemo.get(tile)!;
+    };
+    const cost = (tile: number) => 1 + (roads.some((road) => gap(road, tile) <= 2) ? 40 : 0)
+        + (tile !== target && neverClear(tile) ? 100_000 : 0);
     const start = run.you.y * width + run.you.x;
     const best = new Map<number, number>([[start, 0]]), from = new Map<number, number>();
     const open = [start];
@@ -167,20 +192,46 @@ async function walkTo(request: APIRequestContext, member: Member, run: LiveRun, 
             if (total < (best.get(next) ?? Infinity)) { best.set(next, total); from.set(next, here); open.push(next); }
         }
     }
-    expect(best.has(target), 'the boss tile can be reached from the way in').toBe(true);
     const road: number[] = [];
-    for (let tile = target; tile !== start; tile = from.get(tile)!) road.unshift(tile);
-    let here = start;
-    const rooms = catacombsRoomIds(run.seed, 1);
-    const mobs = run.mobs.filter((mob) => mob.floor === 1);
-    const ahead = Date.now() - run.now;
-    const near = (tile: number) => mobs.some((mob) => [-1_200, 0, 1_200].some((slack) => {
-        const at = catacombsMobTile(mob, Date.now() - ahead - run.startedAt + slack);
-        return gap(at, tile) <= 2 || (rooms[tile]! >= 0 && rooms[at] === rooms[tile]);
-    }));
-    const patienceEnds = Date.now() + 90_000;
-    for (const next of road) {
-        while (near(next) && Date.now() < patienceEnds) await new Promise((done) => setTimeout(done, 300));
+    if (best.has(target)) for (let tile = target; tile !== start; tile = from.get(tile)!) road.unshift(tile);
+    return { width, start, road, cost: best.get(target) ?? Infinity, touching, nearAt, neverClear };
+}
+
+/**
+ * Walk a member the API drives to a tile of floor 1, one sealed step at a time, by plan()'s way.
+ * False when a mob caught them on the way.
+ *
+ * The server checks for mobs only when a member steps, so a member the API drives is safe while
+ * they stand still. Each step therefore waits (up to a minute) until no mob is near the next tile
+ * or in its room, where it would catch them or set off after them.
+ *
+ * A stretch of tiles that are never clear by that rule is crossed in one go instead, once no mob's
+ * road will touch any of them, or the tile after, at the moment the member would be there. For the
+ * next 20 seconds a mob may be chasing, so steps then wait only for no mob within two tiles.
+ *
+ * Why: until 2026-12-16 every step waited on the room rule under one 90-second patience for the
+ * whole walk. Replayed against the real handlers over 800 runs, both walkers then failed in
+ * about 1 run in 90, always by running out of patience at a never-clear tile and stepping on into
+ * the mobs; this walk failed in about 1 run in 300. It lowers that chance; it does not remove it.
+ */
+async function walkTo(request: APIRequestContext, member: Member, run: LiveRun, target: number): Promise<boolean> {
+    const { width, start, road, touching, nearAt, neverClear } = plan(run, target);
+    expect(road.at(-1), 'the boss tile can be reached from the way in').toBe(target);
+    const pause = () => new Promise((done) => setTimeout(done, 300));
+    let here = start, dashEnd = -1, chasedUntil = 0;
+    for (const [index, next] of road.entries()) {
+        if (index > dashEnd && neverClear(next)) {
+            let end = index;
+            while (end + 1 < road.length && neverClear(road[end + 1]!)) end += 1;
+            const stretch = road.slice(index, end + 2);
+            const waitEnds = Date.now() + 60_000;
+            while (stretch.some((tile, steps) => touching(tile, Date.now() + steps * STEP_ESTIMATE_MS)) && Date.now() < waitEnds) await pause();
+            dashEnd = end + 1;
+            chasedUntil = Date.now() + 20_000;
+        } else if (index > dashEnd) {
+            const waitEnds = Date.now() + 60_000;
+            while ((Date.now() < chasedUntil ? touching(next, Date.now()) : nearAt(next, Date.now())) && Date.now() < waitEnds) await pause();
+        }
         const reply = await request.post('/api/catacombs/step', { headers: member.headers, data: { playerName: member.name, runId: run.id,
             requestId: `live-cata-${Date.now()}-${requests += 1}`, floor: 1, fromX: here % width, fromY: Math.floor(here / width), toX: next % width, toY: Math.floor(next / width) } });
         const body = await reply.json() as { mobId?: string; errorCode?: string };
@@ -227,14 +278,16 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
     for (const mate of mates) await expect(runView.getByRole('list', { name: 'Party' })).toContainText(mate.name);
 
-    // One clanmate walks to a floor-1 boss through the real step endpoint and calls the party. A mob
-    // may catch the first walker on the way; the other then walks to the floor's second boss.
+    // One clanmate walks to a floor-1 boss through the real step endpoint and calls the party: the
+    // boss whose way plan() rates safest. A mob may catch the first walker on the way; the other
+    // then walks from the way in.
     const stateOf = async (member: Member) => (await catacombs(request, member, 'state')).run as unknown as LiveRun;
     let caller: Member | null = null;
-    for (const [index, mate] of mates.entries()) {
+    for (const mate of mates) {
         const seen = await stateOf(mate);
         const bosses = Object.values(seen.bosses).filter((boss) => boss.floor === 1);
-        if (!await walkTo(request, mate, seen, bosses[index % bosses.length]!.tile)) continue;
+        const safest = bosses.map((boss) => ({ tile: boss.tile, cost: plan(seen, boss.tile).cost })).sort((a, b) => a.cost - b.cost)[0]!;
+        if (!await walkTo(request, mate, seen, safest.tile)) continue;
         await catacombs(request, mate, 'boss', { runId: seen.id, action: 'call' });
         caller = mate;
         break;
