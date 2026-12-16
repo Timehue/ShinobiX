@@ -160,6 +160,35 @@ test('atomic extraction is all or nothing, including committed-but-lost response
     assert.deepEqual(await kv.get(proof), loaded.case.world?.receipt);
 });
 
+test('Ritsu keeps a peer body and learns the rematch move only after the first duel', async () => {
+    const { kv } = await import('../_storage.js');
+    const { maxHpForLevel } = await import('../_xp-engine.js');
+    for (const level of [15, 35] as const) {
+        const owner = 'courier' + level;
+        const record = fixture(owner);
+        record.currentSector = level === 15 ? 59 : 60;
+        record.character.level = level;
+        record.character.compactCase = {
+            schema: 1, revision: 7, started: true, phase: 'rival', clues: {},
+            story: { chapter: level, completed: COMPACT_CHAPTERS.filter(c => c < level), dossier: [],
+                ...(level === 35 ? { exchange: 'rematch' } : {}) },
+        };
+        await kv.set('save:' + owner, record);
+        const opened = await send(owner, { type: 'start-fight', kind: 'rival' });
+        assert.equal(opened.status, 200, opened.body.error ?? 'expected the Ritsu duel to start');
+        const rival = opened.body.session!.enemy.character;
+        assert.equal(rival.name, 'Ritsu');
+        assert.equal(rival.level, level);
+        assert.equal(rival.maxHp, maxHpForLevel(level));
+        assert.equal(rival.bloodlineName, undefined);
+        assert.deepEqual(rival.npcFillJutsuIds, []);
+        assert.deepEqual((rival.jutsu as { id: string }[]).map(j => j.id), [
+            'starter-universal-flicker', 'starter-tai-earth-1', 'starter-tai-earth-2',
+            ...(level === 35 ? ['starter-tai-fire-2'] : []),
+        ]);
+    }
+});
+
 test('real encounters pin each commander, valid authored techniques, distinct telegraphs and no clan mutation', async () => {
     const { kv } = await import('../_storage.js');
     const { compactFightProfile, COMPACT_BOSS_PLANS } = await import('./_compact-combat.js');

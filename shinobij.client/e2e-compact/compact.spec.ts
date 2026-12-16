@@ -5,6 +5,7 @@ import { ADMIN } from '../e2e-live/helpers/expedition-player';
 import { dismissStartupNotices } from '../e2e-live/helpers/mission-hall-entry';
 import { uniqueNameStamp } from '../e2e-live/helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
+import { starterSavedBloodlines } from '../src/data/jutsu';
 import { earnedForLevel, maxHpForLevel, maxChakraForLevel, maxStaminaForLevel, rankFromLevel } from '../../api/_xp-engine';
 import { PROGRESSION_EXAM_HOLDS } from '../../shared/progression-holds';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
@@ -59,24 +60,45 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     const gear = endgame.character;
     const rankFixture = level >= 15 && level < 100;
     const points = earnedForLevel(level);
-    const kit = level < 15 ? [] : rankFixture ? ['starter-nin-fire-2', 'starter-universal-flicker'] : [...gear.equippedJutsuIds.filter(id => id !== 'starter-tai-lightning-2' && !id.startsWith('admin-')),
+    const starterLine = level === 50 ? starterSavedBloodlines.find(line => line.id === 'starter-bloodline-inferno-cataclysm')! : null;
+    const kit = level < 15 ? [] : rankFixture ? ['starter-nin-fire-1', 'starter-nin-fire-2', 'starter-nin-fire-3',
+        'starter-nin-fire-4', 'starter-nin-fire-5', 'starter-nin-fire-6', 'starter-universal-flicker',
+        ...(starterLine?.jutsus.map(j => j.id) ?? [])]
+        : [...gear.equippedJutsuIds.filter(id => id !== 'starter-tai-lightning-2' && !id.startsWith('admin-')),
         'starter-nin-fire-5'];
+    // Ordinary catalog sets, not forged overrides. L50 uses the same
+    // equipment tier the encounter gives Kat at the outpost.
+    const trainingGear = level < 35
+        ? { hand: 'rookie-chain-sickle', head: 'leather-headband', body: 'reinforced-vest',
+            waist: 'leather-belt', legs: 'padded-leggings', feet: 'shinobi-boots' }
+        : level < 50 ? { hand: 'mistfang-tanto', head: 'iron-kabuto', body: 'rare-chest-plate',
+            waist: 'chain-obi', legs: 'rare-greaves', feet: 'rare-tabi' }
+            : { hand: 'frostbite-cleaver', head: 'epic-war-helm', body: 'epic-war-cuirass',
+                waist: 'epic-war-obi', legs: 'epic-war-greaves', feet: 'rare-tabi' };
+    const shares = level === 50 ? 16 : 13;
+    const portion = Math.floor(points / shares);
+    const trained = (key: string, index: number) => {
+        const weight = level === 50 ? (key === 'ninjutsuOffense' || key === 'taijutsuDefense' ? 3 : 1)
+            : key === 'ninjutsuOffense' ? 2 : 1;
+        return 10 + portion * weight + Number(index < points % shares);
+    };
     const character = {
         name, village: 'Moonshadow Village', storyVillage: 'Moonshadow Village', specialty: 'Ninjutsu', bloodline: 'None', elements: level < 15 ? [] : rankFixture ? ['Fire'] : gear.elements,
         level, rankTitle: rankFromLevel(level), xp: 0, unspentStats: 0, storyProgress: level >= 15 ? 9 : 0,
         onboardingStep: 'done', academyChecklistClaimed: true, starterCardsClaimed: true,
         examsPassed: PROGRESSION_EXAM_HOLDS.filter(gate => level > gate.level).map(gate => gate.exam), profession: 'vanguard', professionChosenAt: 1,
         hp: 10000, maxHp: 10000, chakra: 10000, maxChakra: 10000, stamina: 10000, maxStamina: 10000,
-        ...(rankFixture ? { hp: maxHpForLevel(level), maxHp: maxHpForLevel(level),
+        ...(rankFixture ? { equipment: trainingGear, hp: maxHpForLevel(level), maxHp: maxHpForLevel(level),
             chakra: maxChakraForLevel(level), maxChakra: maxChakraForLevel(level),
             stamina: maxStaminaForLevel(level), maxStamina: maxStaminaForLevel(level) } : {}),
+        ...(starterLine ? { bloodline: starterLine.name, equippedBloodlineId: starterLine.id } : {}),
         ...(level === 100 ? { equipment: gear.equipment, auraSphereLevel: gear.auraSphereLevel, equippedBloodlineId: gear.equippedBloodlineId } : {}),
         stats: Object.fromEntries(['strength', 'speed', 'intelligence', 'willpower', 'bukijutsuOffense', 'bukijutsuDefense',
             'taijutsuOffense', 'taijutsuDefense', 'genjutsuOffense', 'genjutsuDefense', 'ninjutsuOffense', 'ninjutsuDefense']
-            .map((key, index) => [key, rankFixture ? 10 + Math.floor(points / 12) + Number(index < points % 12) : level < 15 ? 5 : 2500])),
+            .map((key, index) => [key, rankFixture ? trained(key, index) : level < 15 ? 5 : 2500])),
         ryo: 1000, inventory: [], itemStacks: [], pets: [], tileCards: [], // Normal saves include unequipped forged techniques too. Without this
         // entry the first ordinary background save backfills it at rank one.
-        jutsuMastery: [...kit.map(jutsuId => ({ jutsuId, level: rankFixture ? Math.floor(level / 3) : 50, xp: 0 })),
+        jutsuMastery: [...kit.map(jutsuId => ({ jutsuId, level: rankFixture ? Math.min(level, 30) : 50, xp: 0 })),
             ...(level !== 100 ? [] : endgame.savedBloodlines[0].jutsus.filter(j => !kit.includes(j.id))
                 .map(j => ({ jutsuId: j.id, level: 1, xp: 0 })))],
         equippedJutsuIds: kit, pendingCombatMissionClaims: [], seenHints: ['worldMap'], dailyTilesExplored: 0,
@@ -85,6 +107,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     const save = '/api/save/' + name;
     const seed = await request.post(save + '?signal=1', { headers: { 'x-admin-password': ADMIN },
         data: { character, ...(level === 100 ? { savedBloodlines: endgame.savedBloodlines, creatorItems: endgame.creatorItems } : {}),
+            ...(starterLine ? { savedBloodlines: [starterLine] } : {}),
             worldGeoV: WORLD_GEO_VERSION, currentSector: sector, acceptedMissionIds: [], missionProgress: {},
             triggeredEvents: ['builtin-awakening-lv2', 'builtin-aura-sphere-lv9', 'builtin-hidden-dungeon',
                 ...[20, 30, 42, 58, 70, 80, 88, 92].map(l => 'story-interlude-moonshadow-village-' + l)] } });
@@ -243,7 +266,9 @@ function nextCombatTile(session: Fight) {
     }
     return null;
 }
-async function playFight(page: Page, info: TestInfo, initial: Fight, status?: () => Promise<CaseReply>) {
+async function playFight(page: Page, info: TestInfo, initial: Fight, status?: () => Promise<CaseReply>,
+    tactic: 'normal' | 'counter-frenzy' | 'hold' = 'normal') {
+    const counterFrenzy = tactic === 'counter-frenzy';
     let session = initial;
     const arena = page.locator('.mission-arena-fight');
     await expect(arena).toBeVisible();
@@ -251,6 +276,15 @@ async function playFight(page: Page, info: TestInfo, initial: Fight, status?: ()
     const wait = commands.getByRole('button', { name: /^Wait\b/ });
     for (let turn = 0; turn < 65 && session.status === 'active'; turn++) {
         await expect(wait).toBeEnabled({ timeout: 25_000 });
+        if (tactic === 'hold') {
+            const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/solo-pve/action'
+                && r.request().postDataJSON()?.type === 'wait', { timeout: 25_000 });
+            await press(wait, info);
+            const result = await (await response).json();
+            expect(result.applied).toBe(true);
+            session = result.session;
+            continue;
+        }
         if ((session.bossForms?.seq ?? 0) > (initial.bossForms?.seq ?? 0)) {
             await readScene(page, info, 'boss-reveal');
             if (status) expect((await status()).session).toMatchObject({
@@ -274,10 +308,26 @@ async function playFight(page: Page, info: TestInfo, initial: Fight, status?: ()
             session = result.session;
             continue;
         }
+        // Kat opens with Magma Frenzy. Attack spam lets her keep the
+        // overclock, lifesteal and both damage buffs for the whole burst.
+        const clear = commands.getByRole('button', { name: /^Clear\b/ });
+        if (counterFrenzy && session.round === 2 && await clear.isEnabled()) {
+            const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/solo-pve/action'
+                && r.request().postDataJSON()?.type === 'clear', { timeout: 25_000 });
+            await press(clear, info);
+            await press(arena.locator('button.hex-tile[data-tile="' + session.enemy.pos + '"]'), info);
+            const result = await (await response).json();
+            expect(result.applied).toBe(true);
+            session = result.session;
+            continue;
+        }
         const options = await ready.evaluateAll(nodes => nodes.map(el => el.getAttribute('title')?.split(' |')[0]));
         const forged = endgame.savedBloodlines[0].jutsus;
-        const priorities = [forged[3].name, forged[2].name, 'Stone Eye Mirage', forged[0].name, 'Obsidian Edge',
-            'Cinderfang Lance', 'Emberheart Kindling', forged[1].name, 'Flash Step Counter', 'Torrent Chain Slash',
+        const priorities = counterFrenzy ? ['Molten Rainfall', 'Ash Cloud Breaker', 'Cinderfang Lance', 'Cinder Shot',
+            'Emberdraw Bolt', 'Emberheart Kindling', 'Crater Lance', 'Obsidian Afterglow', 'Blazing Dragon Arc', 'Lava Burst Coffin']
+            : [forged[3].name, forged[2].name, 'Stone Eye Mirage', forged[0].name, 'Obsidian Edge',
+            'Cinder Shot', 'Ash Cloud Breaker', 'Cinderfang Lance',
+            'Emberheart Kindling', forged[1].name, 'Flash Step Counter', 'Torrent Chain Slash',
             'Voltaic Surge Focus', 'Raikou Knee Strike', 'Stone Needle Volley', 'Meteor Axe Kick'];
         const ordered = options.map((name, idx) => ({ idx, rank: priorities.includes(name ?? '') ? priorities.indexOf(name ?? '') : 100 }))
             .sort((a, b) => a.rank - b.rank);
@@ -301,7 +351,7 @@ async function playFight(page: Page, info: TestInfo, initial: Fight, status?: ()
         session = result.session;
     }
     expect(session.status).toBe('done');
-    expect(session.winner).toBe('player');
+    expect(session.winner).toBe(tactic === 'hold' ? 'enemy' : 'player');
     const complete = page.getByRole('dialog', { name: 'Compact encounter result' });
     await expect(complete).toBeVisible();
     await press(complete.getByRole('button', { name: 'Return to the case' }), info);
@@ -465,6 +515,36 @@ test('lost opening acknowledgement: refresh projects Ritsu onto the same map wit
     await expect(page.getByRole('dialog', { name: 'Ritsu' }).getByRole('button', { name: 'Duel Ritsu' })).toBeEnabled();
     expect((await p.status()).case).toEqual(stored.case);
     expect(commits).toBe(1);
+    expect(p.errors).toEqual([]);
+});
+
+test('two tabs: reopening a stale case updates its map contact without an extra write or reload', async ({ request, page }, info) => {
+    const p = await player(request, page, info, 100, 59);
+    const other = await page.context().newPage();
+    other.on('pageerror', error => p.errors.push(error.message));
+    await other.goto('/#/logbook', { waitUntil: 'domcontentloaded' });
+    const gate = button(other, 'Continue as ' + p.name);
+    const open = button(other, 'Open case');
+    await expect(gate.or(open).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
+    await dismissStartupNotices(other);
+    if (await gate.isVisible()) await press(gate, info);
+    await expect(open).toBeVisible({ timeout: 45_000 });
+    await dismissStartupNotices(other);
+    await press(open, info);
+    await expect(button(other, 'Meet the courier')).toBeEnabled();
+    await page.bringToFront();
+    await press(button(page, 'Meet the courier'), info);
+    await readScene(page, info);
+    await expect(button(page, 'Duel Ritsu')).toBeEnabled();
+    const current = await p.status();
+    await other.bringToFront();
+    await press(button(other, 'Close case'), info);
+    await press(open, info);
+    await expect(button(other, 'Duel Ritsu')).toBeEnabled();
+    await openCaseMap(other, info);
+    await press(button(other, 'The Compact: Ritsu'), info);
+    await expect(other.getByRole('dialog', { name: 'Ritsu' }).getByRole('button', { name: 'Duel Ritsu' })).toBeEnabled();
+    expect((await p.status()).case).toEqual(current.case);
     expect(p.errors).toEqual([]);
 });
 
@@ -757,16 +837,45 @@ test('older expedition retains its commander, patrol and exit without voting in 
     expect(p.errors).toEqual([]);
 });
 
+const outpostClues = { who: 'foreman-copy', where: 'convoy-verified-wagon', access: 'watch-change' };
+
+test('outpost defeat keeps the evidence and one-use help spent, including after a reload', async ({ page, request }, info) => {
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'compound', started: true, revision: 12, disposition: 'release',
+        clues: outpostClues,
+        operation: { ...createCompactRun('kat-defeat', 'caldera', 'front'), purpose: 'outpost',
+            commander: 'kat', pos: compactAnchors('caldera').commander, bellCut: true, guarded: true },
+        story: { chapter: 50, completed: COMPACT_CHAPTERS.filter(c => c < 50),
+            dossier: ['foreman-copy', 'watch-change'], exchange: 'rematch', releaseHelp: true },
+    };
+    const p = await player(request, page, info, 50, 58, state);
+    const reply = responseFor(page, 'start-fight');
+    await press(button(page, 'Confront Kat'), info);
+    await readScene(page, info);
+    const battle = (await (await reply).json()) as CaseReply;
+    await playFight(page, info, battle.session!, p.status, 'hold');
+    const lost = (await p.status()).case;
+    expect(lost).toMatchObject({ phase: 'investigation', disposition: 'release', clues: outpostClues, story: state.story });
+    expect(lost.encounter).toBeUndefined();
+    expect(lost.operation).toBeUndefined();
+    expect(lost.extracted).toBeUndefined();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(button(page, /^Front gate/)).toBeEnabled({ timeout: 45_000 });
+    expect((await p.status()).case).toEqual(lost);
+    expect(p.errors).toEqual([]);
+});
+
 // These are progression fixtures, not a level-up simulation. Split exactly
-// the earned points at each rank evenly, with two starter techniques, no
-// forged gear, bloodline or pet, and ordinary resource pools.
+// the earned points, six trained fire starters and Flicker, and no pet.
+// L15/35 learn Ninjutsu first. L50 uses a Ninjutsu/Taijutsu-defense build
+// and the character-creation Inferno bloodline against Kat's Magma Fang.
 for (const level of [15, 35, 50] as const) test('rank fixture L' + level + ' plays the actual story encounter', async ({ page, request }, info) => {
     const outpost = level === 50;
     const run = { ...createCompactRun('kat-outpost', 'caldera', 'front'), purpose: 'outpost' as const,
         commander: 'kat', pos: compactAnchors('caldera').commander, bellCut: true };
     const state: CompactCampaign | undefined = level === 15 ? undefined : {
         ...emptyCompactCampaign(), phase: outpost ? 'compound' : 'rival', started: true, revision: 12, disposition: 'release',
-        ...(outpost ? { operation: run } : {}),
+        ...(outpost ? { operation: run, clues: outpostClues } : {}),
         story: { chapter: level, completed: COMPACT_CHAPTERS.filter(c => c < level), dossier: [], exchange: 'rematch' },
     };
     const p = await player(request, page, info, level, outpost ? 58 : level === 35 ? 60 : 59, state);
@@ -778,7 +887,7 @@ for (const level of [15, 35, 50] as const) test('rank fixture L' + level + ' pla
     await press(button(page, outpost ? 'Confront Kat' : level === 35 ? 'Rematch Ritsu' : 'Duel Ritsu'), info);
     if (outpost) await readScene(page, info);
     const fight = ((await (await response).json()) as CaseReply).session!;
-    const ended = await playFight(page, info, fight, p.status);
+    const ended = await playFight(page, info, fight, p.status, outpost ? 'counter-frenzy' : 'normal');
     const stored = await p.status();
     expect(stored.case.encounter).toBeUndefined();
     if (outpost) expect(stored.case.operation?.defeated).toBe(true);

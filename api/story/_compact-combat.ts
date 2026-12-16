@@ -75,14 +75,17 @@ export function compactFightProfile(kind: CompactBattleKind, playerLevel: number
     return {
         id, name,
         level, specialty,
-        ...(npc ? { npcBloodline: npc.bloodline.rank } : {}),
+        ...(ally ? { npcBloodline: 'none' } : npc ? { npcBloodline: npc.bloodline.rank } : {}),
         ...(boss ? { isBossAi: true } : {}),
         hp: Math.round((boss ? 760 : 540) + level * level * (boss ? 1.1 : .7)),
         maxChakra: 220 + level * 6, maxStamina: 220 + level * 6,
         stats: { strength, speed: strength, intelligence: strength, willpower: strength,
             ninjutsuOffense: strength, taijutsuOffense: strength, bukijutsuOffense: strength, genjutsuOffense: strength,
             ninjutsuDefense: strength, taijutsuDefense: strength, bukijutsuDefense: strength, genjutsuDefense: strength },
-        jutsuIds: ally ? ['starter-universal-flicker', 'starter-tai-earth-1', ...(rematch ? ['starter-tai-fire-2'] : [])]
+        // Granite Elbow marks but deals no direct damage. Give Ritsu an
+        // actual follow-up in the first duel; the rematch adds a drain.
+        jutsuIds: ally ? ['starter-universal-flicker', 'starter-tai-earth-1', 'starter-tai-earth-2',
+            ...(rematch ? ['starter-tai-fire-2'] : [])]
             : kit,
         avatarImage: ally ? '/portraits/wanderer-courier.webp' : `/npc-portraits/${id}.avif`,
         ...(boss ? { bossTransformation: COMPACT_BOSS_PLANS[clan] } : {}),

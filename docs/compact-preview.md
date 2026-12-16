@@ -112,9 +112,21 @@ npx playwright test -c playwright.compact.config.ts e2e-compact/compact.spec.ts 
 
 Check that one case is listed, then repeat the last command without
 `--list`. Repeat separately for `compact-mobile`. Other focused titles
-cover the Academy, lost acknowledgements, a returning player, a world contact, default entry
-with a lost extraction response and pinned expeditions after a review. The fixture signs in disposable local
-characters only. The long playthrough uses actual map travel, not injected
-chapter progress. The mobile project emulates touch in Chromium, not a
-physical phone. Rank encounter fixtures use the server’s level curve; they do not simulate the grind to that level. Ritsu currently uses the existing courier portrait;
-dedicated artwork is not provided.
+cover the Academy, lost acknowledgements, two tabs, a returning player, a
+world contact, default entry with a lost extraction response, all three
+endings and pinned expeditions after a review. The fixture signs in
+disposable local characters only. The long playthrough uses actual map
+travel, not injected chapter progress. The mobile project emulates touch
+in Chromium, not a physical phone.
+
+The rank fixtures use the server’s level curve, not a grind to that
+level. They are reproducible routes, not win-rate estimates. The level
+15 and 35 duels use catalog gear and fire starters without a pet or
+bloodline. Ritsu keeps a normal player body and gains a new drain move
+at the rematch. The level 50 outpost test is a prepared build: matching
+equipment tier, Inferno Cataclysm, focused Ninjutsu offense and Taijutsu
+defense. Use Clear after Kat activates Magma Frenzy. A less prepared
+character can lose this fight; test the return to briefing too.
+
+Ritsu currently uses the existing courier portrait. Dedicated artwork
+is not provided.
