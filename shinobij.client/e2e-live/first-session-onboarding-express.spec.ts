@@ -679,7 +679,7 @@ test(`a new player completes the full persisted Academy first session against bu
     // Begin the optional assignment in the second authenticated session. The
     // guided contract now unlocks combat, discovery, and companion care in order;
     // this journey verifies the first choice persists across a real login.
-    await page.locator('.fc-ribbon').getByRole('button', { name: /Choose a route/ }).click();
+    await page.locator('.fc-ribbon').getByRole('button', { name: 'View assignments', exact: true }).click();
     await page.screenshot({ path: testInfo.outputPath('first-contract-live-routes.png') });
     const contractJournal = page.getByRole('dialog', { name: 'First Contract field journal' });
     await expect(contractJournal.getByRole('button', { name: /Combat Prove your technique/ })).toBeEnabled();
