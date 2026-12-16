@@ -155,10 +155,13 @@ async function createCharacter(page: Page, playerName: string, password: string)
     await page.getByRole('button', { name: 'Choose village' }).click();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline' }).click();
-    await page.locator('.cc-bloodline-card').first().click();
+    const ashenEyes = page.locator('.cc-bloodline-card').filter({ hasText: 'Blood Gaze Rupture' });
+    await ashenEyes.click();
+    await expect(ashenEyes.locator('.cc-panel-move').filter({ hasText: 'Blood Gaze Rupture' }).locator('em')).toHaveText('Siphon 20%');
     await page.getByRole('button', { name: 'Choose avatar' }).click();
     await page.locator('.cc-avatar-card').first().click();
     await page.getByRole('button', { name: 'Preview Shinobi' }).click();
+    await expect(page.getByLabel('Starter jutsu').locator('li').filter({ hasText: 'Blood Gaze Rupture' }).locator('em')).toHaveText('Siphon 20%');
     await page.getByRole('button', { name: 'Name and password' }).click();
     await page.getByLabel('Name').fill(playerName);
     await page.locator('#cc-password').fill(password);
@@ -676,7 +679,7 @@ test(`a new player completes the full persisted Academy first session against bu
     // Begin the optional assignment in the second authenticated session. The
     // guided contract now unlocks combat, discovery, and companion care in order;
     // this journey verifies the first choice persists across a real login.
-    await page.locator('.fc-ribbon').getByRole('button', { name: /Choose a route/ }).click();
+    await page.locator('.fc-ribbon').getByRole('button', { name: 'View assignments', exact: true }).click();
     await page.screenshot({ path: testInfo.outputPath('first-contract-live-routes.png') });
     const contractJournal = page.getByRole('dialog', { name: 'First Contract field journal' });
     await expect(contractJournal.getByRole('button', { name: /Combat Prove your technique/ })).toBeEnabled();

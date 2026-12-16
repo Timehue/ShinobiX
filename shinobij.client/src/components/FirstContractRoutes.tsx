@@ -12,7 +12,7 @@ export function FirstContractRoutes({ onChoose, busy = false, hasCompanion = tru
 }) {
     const completed = new Set(completedRoutes);
     const activeRoute = FIRST_CONTRACT_ROUTES.find((route) => !completed.has(route));
-    return <div className="fc-routes" role="group" aria-label="Choose your first assignment">
+    return <div className="fc-routes" role="group" aria-label="Field assignments in order">
         {FIRST_CONTRACT_ROUTES.map((route, index) => {
             const copy = FIRST_CONTRACT_COPY[route];
             const unavailable = route === 'companion' && !hasCompanion;

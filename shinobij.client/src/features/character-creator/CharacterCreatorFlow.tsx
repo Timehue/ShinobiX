@@ -1,4 +1,5 @@
 import { createCharacter } from "../../lib/create-character";
+import { scaleJutsuTagsForDisplay } from "../../lib/jutsu-scaling";
 import { displayPlayerName } from "../../../../shared/player-name";
 import { starterBloodlineOffense, starterBloodlines, starterSavedBloodlines } from "../../data/jutsu";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
@@ -69,6 +70,13 @@ const BLOODLINE_PANELS: Record<string, ReturnType<typeof panelArt>> = {
 import { PLAYER_PASSWORD_MAX_LENGTH, PLAYER_PASSWORD_MIN_LENGTH, PLAYER_NAME_MAX_LENGTH } from "../../lib/player-auth-policy";
 import type { SignupCredential } from "../../lib/guest-play";
 import "./character-creator.css";
+
+// First-save creation seeds the starter bloodline kit at level 1.
+function starterJutsuTagLabel(jutsu: Parameters<typeof scaleJutsuTagsForDisplay>[0]): string {
+    return scaleJutsuTagsForDisplay(jutsu, 1).tags
+        .map((tag) => tag.percent ? `${tag.name} ${tag.percent}%` : tag.name)
+        .join(" · ");
+}
 
 const STEP_ORDER = CREATOR_STEPS.map((step) => step.id);
 const AGE_SCREEN_KEY = "ageScreen.v1";
@@ -380,7 +388,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                                                 {(bloodlineData?.jutsus ?? []).map((jutsu) => (
                                                     <span key={jutsu.id} className="cc-panel-move">
                                                         <strong>{jutsu.name}</strong>
-                                                        <em>{jutsu.tags.map((tag) => (tag.percent ? `${tag.name} ${tag.percent}%` : tag.name)).join(" · ")}</em>
+                                                        <em>{starterJutsuTagLabel(jutsu)}</em>
                                                         <span>{jutsu.description}</span>
                                                     </span>
                                                 ))}
@@ -455,7 +463,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                                     <li key={jutsu.id}>
                                         <b>{jutsu.ap} AP</b>
                                         <strong><InkWord text={jutsu.name} /></strong>
-                                        <em>{jutsu.tags.map((tag) => (tag.percent ? `${tag.name} ${tag.percent}%` : tag.name)).join(" · ")}</em>
+                                        <em>{starterJutsuTagLabel(jutsu)}</em>
                                         <span>{jutsu.description}</span>
                                     </li>
                                 ))}
