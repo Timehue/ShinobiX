@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { FlowingMist } from "../../components/FlowingMist";
+import { isDesktopSafari } from "../../lib/desktop-safari";
 
 /**
  * Leaves on the wind, each its own sprite so it can tumble. They come in three
@@ -54,7 +55,8 @@ export type CreatorPanelOption = {
 /** Only the open Moonshadow panel and its character preview need a running canvas. */
 export function CreatorWeatherLayer({ weather, open = true }: { weather?: { art: string; motion: CreatorPanelWeather }; open?: boolean }) {
     if (!weather) return null;
-    if (weather.motion === "smoke") return open ? <FlowingMist moonshadow /> : null;
+    // Desktop Safari stops drawing frames under this canvas, so it goes without the mist.
+    if (weather.motion === "smoke") return open && !isDesktopSafari() ? <FlowingMist moonshadow /> : null;
     if (weather.motion !== "leaves") {
         return <span className={`cc-panel-weather is-${weather.motion}`} style={{ backgroundImage: `url("${weather.art}")` }} />;
     }
