@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { BeginCharacterSync, Character, VersionedCharacterCommit } from '../../types/character';
 import type { Jutsu, SavedBloodline } from '../../types/combat';
 import { Modal } from '../../components/ui/Modal';
@@ -138,18 +138,13 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const [line, setLine] = useState(0);
     const [cameoChoice, setCameoChoice] = useState(false);
     const [fightOpen, setFightOpen] = useState(false);
+    const [handoff, setHandoff] = useState(false);
     const [clockOffset, setClockOffset] = useState(0);
     const openingRevision = useRef(character.compactCase?.revision ?? 0);
     const live = useRef<AbortController | null>(null);
     const awaiting = useRef(false);
     const result = useRef<Reply | null>(null);
     const now = useSharedNow() + clockOffset;
-    const modalOpen = !!scene || fightOpen;
-    useEffect(() => {
-        if (!modalOpen) return;
-        onSceneActive?.(true);
-        return () => onSceneActive?.(false);
-    }, [modalOpen, onSceneActive]);
     useEffect(() => {
         const controller = new AbortController();
         void readCompact(character.name, controller.signal, openingRevision.current, beginCharacterSync).then(body => {
@@ -176,11 +171,28 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const cycle = loaded?.cycle;
     const canResume = loaded?.resumeRequired || session && (session.status === 'done' || session.expiresAt > now);
 
+    // Keep ownership through a line → decision or line → fight transition,
+    // never for an idle Logbook, a travel link, or an unopened optional scene.
+    const choices = ledger && state ? compactChoiceOptions(ledger, state.phase) : [];
+    const prompt = state && !state.encounter && (state.phase === 'choice'
+        || state.phase === 'entry' && level < COMPACT_MIN_LEVEL && cameoChoice && !state.impression
+        || state.phase === 'decision' && (chapter !== 35 || currentSector === 60)
+        || state.phase === 'investigation' && intentOpen && choices.length > 0
+        || state.phase === 'complete' && state.world?.contact === 'pending');
+    const ownsReader = !!scene || fightOpen || handoff || !!prompt || (!loaded && busy && !!character.compactCase?.encounter);
+    useLayoutEffect(() => {
+        if (!ownsReader) return;
+        onSceneActive?.(true);
+        return () => onSceneActive?.(false);
+    }, [ownsReader, onSceneActive]);
+
     async function request(action?: Action, holdForResult = false) {
         if (awaiting.current) throw new Error('The case is syncing.');
         const controller = new AbortController();
         live.current = controller;
         awaiting.current = true;
+        if (action?.type === 'start-fight' || action?.type === 'begin' || action?.type === 'read-chapter'
+            || action?.type === 'continue-story' || action?.type === 'extract') setHandoff(true);
         setBusy(true);
         setMessage('');
         try {
@@ -189,12 +201,13 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
             setNeedsSync(false);
             if (action && body.character) onVersionedCharacter(body.character, body._saveVersion);
             if (typeof body.serverNow === 'number') setClockOffset(body.serverNow - Date.now());
+            if (action?.type === 'start-fight' && body.session) setFightOpen(true);
             if (holdForResult) result.current = body;
             else { setLoaded(body); setMessage(body.message ?? ''); }
             return body;
         } finally {
             awaiting.current = false;
-            if (!controller.signal.aborted) setBusy(false);
+            if (!controller.signal.aborted) { setBusy(false); setHandoff(false); }
         }
     }
     const explain = (error: unknown) => {
@@ -204,7 +217,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     function act(action: Action) { void request(action).catch(explain); }
     function narrate(nextScene: Scene) { setPage(0); setLine(0); setScene(nextScene); }
     function startFight(kind: CompactBattleKind) {
-        void request({ type: 'start-fight', kind }).then(reply => { if (reply.session) setFightOpen(true); }).catch(explain);
+        act({ type: 'start-fight', kind });
     }
     function finishScene() {
         setScene(null);
@@ -243,7 +256,6 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
             </div>} />;
     }
     const rivalSector = ledger ? compactStorySite(ledger) : 59;
-    const choices = ledger && state ? compactChoiceOptions(ledger, state.phase) : [];
     const world = state?.world;
     const officer = world ? COMPACT_HIDEOUTS[world.ruler] : null;
     const worldLive = cycle && now < compactCutoff(cycle.cycle);

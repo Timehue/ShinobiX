@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Character, VersionedCharacterCommit } from '../../types/character';
 import { WorldCrossing, WorldPlayerPosition } from '../../lib/world-player-position';
 import { lifeWorkMarker } from '../../lib/life-work-marker';
@@ -33,7 +33,8 @@ function useCheckpoint(name: string, sector: number) {
 
 /** A private road contact, never a roaming or claimable world NPC. The board
  * remains usable when another sprite overlaps the same patch of ground. */
-export default function CompactFieldContact({ character, sector, tile, commit, openLogbook }: {
+export default function CompactFieldContact({ character, sector, tile, commit, openLogbook, onSceneActive }: {
+    onSceneActive?: (active: boolean) => void;
     character: Character; sector: number; tile: number; commit: VersionedCharacterCommit; openLogbook: () => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -43,6 +44,11 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
     const crossing = useContext(WorldCrossing);
     const position = useContext(WorldPlayerPosition)?.current;
     const watch = useCheckpoint(character.name, sector);
+    useLayoutEffect(() => {
+        if (!open) return;
+        onSceneActive?.(true);
+        return () => onSceneActive?.(false);
+    }, [open, onSceneActive]);
     useEffect(() => () => live.current?.abort(), []);
     const saved = character.compactCase;
     const state = saved && !saved.operation && !saved.encounter ? saved : undefined;

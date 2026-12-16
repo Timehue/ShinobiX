@@ -343,6 +343,7 @@ function WorldMapContent({
     creatorItems: wmCreatorItems,
     onServerVersion,
     onVersionedCharacter,
+    onCompactSceneActive,
     onOwnSaveRead,
     onRecordBattle,
     capturePvpCreateScope,
@@ -404,6 +405,7 @@ function WorldMapContent({
     // befriending), so the next autosave isn't rejected as stale.
     onServerVersion?: (version?: number) => boolean;
     onVersionedCharacter: VersionedCharacterCommit;
+    onCompactSceneActive?: (active: boolean) => void;
     onOwnSaveRead: OwnSaveReadCommit;
     onRecordBattle?: (entry: import("../types/character").BattleHistoryEntry) => void;
     capturePvpCreateScope: (ownerName: string) => { signal: AbortSignal; isCurrent: () => boolean };
@@ -4588,6 +4590,7 @@ function WorldMapContent({
                                 (character.compactCase?.started || selectedSector === COMPACT_CHECKPOINT_SECTOR) &&
                                 <Suspense fallback={null}><CompactFieldContact key={character.name + selectedSector}
                                     character={character} sector={selectedSector} tile={sectorPlayerPos} commit={onVersionedCharacter}
+                                    onSceneActive={onCompactSceneActive}
                                     openLogbook={() => setScreen("logbook")} /></Suspense>}
                             {!vaultRaid && <SectorVillageEntrance sector={selectedSector} village={character.village} present={sectorIsCurrent}
                                 onEnter={name => { const village = locations.find(l => l.type === "village" && l.name === name); if (village) enterLandmark(village, true); }} />}

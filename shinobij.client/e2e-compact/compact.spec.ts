@@ -50,7 +50,7 @@ async function handleAcademyIntro(page: Page, info: TestInfo) {
     return () => visits;
 }
 
-async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign, tile?: number) {
+async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign, tile?: number, pendingEnding = false) {
     expect(new URL(String(info.project.use.baseURL)).hostname).toBe('127.0.0.1');
     const name = 'case' + uniqueNameStamp(stamp => ['case' + stamp], { head: mobile(info) ? 'm' : 'd' });
     const password = 'IsolatedPlaytest!356';
@@ -104,6 +104,8 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
                 .map(j => ({ jutsuId: j.id, level: 1, xp: 0 })))],
         equippedJutsuIds: kit, pendingCombatMissionClaims: [], seenHints: ['worldMap'], dailyTilesExplored: 0,
         totalTilesExplored: 0, totalAiKills: 0, ...(state ? { compactCase: state } : {}),
+        ...(pendingEnding ? { storyEpilogues: [{ version: 1, chapterEventId: 'story-moonshadow-village-100-8',
+            lane: 'honorable', status: 'pending', presentationTraits: [] }] } : {}),
     };
     const save = '/api/save/' + name;
     const seed = await request.post(save + '?signal=1', { headers: { 'x-admin-password': ADMIN },
@@ -1023,3 +1025,100 @@ for (const reason of ['counted', 'already-counted', 'after-cutoff'] as const) {
         expect(p.errors).toEqual([]);
     });
 }
+
+// Hold only the actual village content download. The normal story host sees
+// a pending receipt, and the local Express case still owns every decision.
+async function delayedVillageScene(request: APIRequestContext, page: Page, info: TestInfo, cancel: boolean) {
+    const classic = !mobile(info);
+    if (classic) await page.addInitScript(() => localStorage.setItem('vnReaderMode.v1', 'classic'));
+    const download = '**/assets/epilogues-moonshadow-*.json';
+    const gate = Promise.withResolvers<void>();
+    let attempts = 0;
+    await page.route(download, async route => {
+        attempts++;
+        await gate.promise;
+        await route.continue();
+    });
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'chapter-intro', revision: 10, started: true,
+        story: { chapter: 75, completed: [15, 25, 35, 50, 65], dossier: [], cover: 'cover' },
+    };
+    try {
+        const p = await player(request, page, info, 100, 59, state, undefined, true);
+        await expect.poll(() => attempts).toBe(1);
+        await press(button(page, 'Read the chapter'), info);
+        const scene = page.getByRole('dialog', { name: classic ? 'Compact story' : /The broken promise visual novel scene/i });
+        await expect(scene).toBeVisible();
+        const loaded = page.waitForResponse(download);
+        gate.resolve();
+        await (await loaded).finished();
+        await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(1);
+        await expect(page.locator('.compact-casebook')).toHaveCount(1);
+        await expect.poll(() => scene.evaluate(el => el.contains(document.activeElement))).toBe(true);
+        if (cancel) {
+            await press(scene.getByRole('button', { name: classic ? 'Skip visual novel scene' : 'Skip', exact: true }), info);
+        } else {
+            if (classic) {
+                for (let step = 0; step < 12 && await scene.isVisible(); step++) {
+                    await press(scene.locator('.vn-controls button').last(), info);
+                    await page.waitForTimeout(225);
+                }
+            } else await readScene(page, info, 'delayed-village');
+            const choose = button(page, 'Keep the signed evidence');
+            await expect(choose).toBeEnabled();
+            await expect.poll(async () => (await p.status()).case.phase).toBe('decision');
+            await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(0);
+            await press(choose, info);
+        }
+        const ending = classic ? page.locator('.visual-novel.admin-vn-play .act-label').filter({ hasText: /epilogue/i })
+            : page.locator('.cvn-root');
+        await expect(ending).toBeVisible();
+        await expect(page.locator('.compact-casebook')).toHaveCount(0);
+        const saved = (await p.status()).case;
+        if (cancel) {
+            expect(saved.phase).toBe('chapter-intro');
+            expect(saved.story?.promise).toBeUndefined();
+        } else expect(saved.story?.promise).toBe('keep-evidence');
+        expect(attempts).toBe(1);
+        expect(p.errors).toEqual([]);
+    } finally { gate.resolve(); }
+}
+
+test('a late village ending waits through the Compact reader and its decision, then opens once', async ({ request, page }, info) => {
+    await delayedVillageScene(request, page, info, false);
+});
+
+test('closing the Compact chapter releases the queued ending without making a decision', async ({ request, page }, info) => {
+    await delayedVillageScene(request, page, info, true);
+});
+
+test('a late rift receipt waits for the duel, result and disposition before reaching the reader', async ({ request, page }, info) => {
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'rival', revision: 11, started: true,
+        story: { chapter: 15, completed: [], dossier: [] },
+    };
+    const p = await player(request, page, info, 100, 59, state);
+    // Add a pending delivery to this isolated account, not the client. The
+    // server's real start-fight response is the first time the player sees it.
+    const save = '/api/save/' + p.name;
+    const current = await p.read();
+    const seeded = await request.post(save + '?signal=1', { headers: { 'x-admin-password': ADMIN },
+        data: { ...current, character: { ...current.character, riftFirstClears: { 'rift-legacy-echo': { at: 1 } } } } });
+    expect(seeded.status(), await seeded.text()).toBe(200);
+    expect((await request.post(save + '?ack=1', { headers: p.headers })).status()).toBe(200);
+    const start = responseFor(page, 'start-fight');
+    await press(button(page, 'Duel Ritsu'), info);
+    const reply = await (await start).json();
+    expect(reply.character.riftFirstClears).toHaveProperty('rift-legacy-echo');
+    await expect(page.locator('.mission-arena-fight')).toBeVisible();
+    await expect(page.locator('.cvn-root')).toHaveCount(0);
+    await playFight(page, info, reply.session, p.status);
+    const disposition = button(page, /^Turn ·/);
+    await expect(disposition).toBeEnabled();
+    await expect(page.locator('.cvn-root')).toHaveCount(0);
+    await press(disposition, info);
+    await expect(page.locator('.cvn-root')).toContainText('Senna Graveward');
+    await expect(page.locator('.mission-arena-fight, .compact-casebook')).toHaveCount(0);
+    expect((await p.status()).case.disposition).toBe('turn');
+    expect(p.errors).toEqual([]);
+});

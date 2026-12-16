@@ -1252,6 +1252,13 @@ export default function App() {
     const [missionBattleActive, setMissionBattleActive] = useState(false);
     const [endlessBattleActive, setEndlessBattleActive] = useState(false);
     const [compactSceneActive, setCompactSceneActive] = useState(false);
+    // Child layout effects claim the reader before this commit’s passive
+    // triggers run. Queued deliveries still use the ordinary release rules.
+    const compactClaim = useRef(false);
+    const onCompactSceneActive = useCallback((active: boolean) => {
+        compactClaim.current = active;
+        setCompactSceneActive(active);
+    }, []);
     // ── Hollow Gate Shrine crawler state ──────────────────────────────────────
     const [hollowGateRun, setHollowGateRun] = useState<HollowGateShrineRun | null>(null);
     // Keep a synchronous movement projection so rapid inputs plan from the
@@ -3184,7 +3191,7 @@ export default function App() {
     const storyScenesHeld = useStoryScenePacing(character, screen, activeTriggeredEvent?.id ?? null); // first-session hold + one auto scene per visit
     useEffect(() => {
         if (!character || activeTriggeredEvent || storyFightOpen) return;
-        if (hasPendingNarrativeDelivery) return;
+        if (hasPendingNarrativeDelivery || compactClaim.current) return;
         if (isBattleFlowScreen(screen, sealedFightOpen)) return;
         if (storyScenesHeld || character.level < 9 || triggeredEvents.includes(AURA_SPHERE_VN_ID) || dismissedStoryScenesRef.current.has(AURA_SPHERE_VN_ID)) return;
         const alreadyHasAuraSphere = character.inventory.includes(AURA_SPHERE_ITEM_ID) || Object.values(character.equipment).includes(AURA_SPHERE_ITEM_ID);
@@ -3210,7 +3217,7 @@ export default function App() {
     }, [character?.name]);
     useEffect(() => {
         if (!character || activeTriggeredEvent || storyFightOpen) return;
-        if (hasPendingNarrativeDelivery) return;
+        if (hasPendingNarrativeDelivery || compactClaim.current) return;
         if (isBattleFlowScreen(screen, sealedFightOpen)) return;
         if (storyScenesHeld || normalizeOnboardingStep(character.onboardingStep) !== "done") return; // never consume a VN beneath the cinematic/tutorial
         const candidate = creatorEvents.find(
@@ -3235,7 +3242,7 @@ export default function App() {
     // Ordering/reward rules live in lib/story-trigger; opening a scene pays nothing.
     useEffect(() => {
         if (!character || activeTriggeredEvent || storyFightOpen) return;
-        if (hasPendingNarrativeDelivery) return;
+        if (hasPendingNarrativeDelivery || compactClaim.current) return;
         // Don't interrupt battle flows — let the VN fire after the player returns.
         if (isBattleFlowScreen(screen, sealedFightOpen)) return;
         // Gate the village story behind tutorial completion (skip sets "done").
@@ -3251,7 +3258,7 @@ export default function App() {
             const forcedId = forcedStoryChapterRef.current;
             const resolved = await resolveStoryContinuation(() => forcedId ? currentStoryChapterTrigger(character) : nextStoryTrigger(character, triggeredEvents, [...dismissedStoryScenesRef.current]), character.name, () => currentAccountNameRef.current || characterRef.current?.name || "", () => stale);
             const next = resolved.current ? resolved.value : null;
-            if (!next || vnTriggerClaimRef.current || sealedFightEngagedRef.current || isBattleFlowScreen()) return;
+            if (!next || compactClaim.current || vnTriggerClaimRef.current || sealedFightEngagedRef.current || isBattleFlowScreen()) return;
             if (forcedId === next.eventId) forcedStoryChapterRef.current = null;
             vnTriggerClaimRef.current = true;
             // Keep current story text and branches; saved copies supply art only.
@@ -3277,7 +3284,7 @@ export default function App() {
         accountIsCurrent: (name: string) => saveConflictAccountKey(name) === activeSaveAccountKey(),
         setCharacter,
         openEpilogue: (event: CreatorEvent) => {
-            if (vnTriggerClaimRef.current) return;
+            if (compactClaim.current || vnTriggerClaimRef.current) return;
             vnTriggerClaimRef.current = true;
             setActiveTriggerReturnScreen(event.id.startsWith("story-epilogue-") ? "storyHall" : screen);
             setTriggerPage(0); setTriggerLine(0); setActiveTriggeredEvent(event);
@@ -5471,6 +5478,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "worldMap" && character && (
                     <WorldMap
                         key={worldMapKey} onLaunchClanWarBattle={launchClanWarBattle}
+                        onCompactSceneActive={onCompactSceneActive}
                         onLaunchWeeklyBoss={() => navigate("weeklyBoss")}
                         onExplorePresentationActiveChange={setWorldExplorePresentationActive}
                         onEntryEncounterActiveChange={hollowGateEntryPreview.onEncounterActiveChange}
@@ -5593,7 +5601,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "jutsuTraining" && character && <JutsuTrainingHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} activeJutsuTraining={activeJutsuTraining} setActiveJutsuTraining={setActiveJutsuTrainingNow} onBack={goBack} />}
                 {!activeTriggeredEvent && screen === "missions" && character && <Missions key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} creatorMissions={creatorMissions} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onBack={goBack} onMissionBattleStart={() => setMissionBattleActive(true)} onMissionBattleEnd={() => setMissionBattleActive(false)} sharedImages={sharedImages} creatorItems={creatorItems} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} />}
                 {!activeTriggeredEvent && screen === "hunting" && character && <HunterBoard character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorAis={playableAis} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} setScreen={navigate} />}
-                {!activeTriggeredEvent && screen === "logbook" && character && <Logbook beginCharacterSync={saveCoordinator.beginCharacterSync} onCompactSceneActive={setCompactSceneActive} onCompactBattleActive={setMissionBattleActive} character={character} updateCharacter={setCharacter} creatorAis={playableAis} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorMissions={creatorMissions} creatorEvents={creatorEvents} creatorRaids={creatorRaids} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
+                {!activeTriggeredEvent && screen === "logbook" && character && <Logbook beginCharacterSync={saveCoordinator.beginCharacterSync} onCompactSceneActive={onCompactSceneActive} onCompactBattleActive={setMissionBattleActive} character={character} updateCharacter={setCharacter} creatorAis={playableAis} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorMissions={creatorMissions} creatorEvents={creatorEvents} creatorRaids={creatorRaids} acceptedMissionIds={acceptedMissionIds} setAcceptedMissionIds={setAcceptedMissionIds} missionProgress={missionProgress} setMissionProgress={setMissionProgress} currentSector={currentSector} setScreen={navigate} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
                 {!activeTriggeredEvent && screen === "townHall" && character && <TownHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} creatorItems={creatorItems} allServerPlayers={allServerPlayers} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} sharedImages={sharedImages} setScreen={navigate} onBack={goBack} />}
                 {!activeTriggeredEvent && screen === "clan" && character && <ClanHall character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} creatorItems={creatorItems} savedBloodlines={savedBloodlines} setScreen={navigateFacility} sharedImages={sharedImages} onRecordBattle={recordBattle} onLaunchClanWarBattle={launchClanWarBattle} />}
                 {!activeTriggeredEvent && screen === "bank" && character && <Bank character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} />}
