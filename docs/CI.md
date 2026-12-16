@@ -112,15 +112,22 @@ The four WebKit Chronicle Snare cases (390x844 and 1366x768, each in the mobile
 and the desktop WebKit project) are not in those slices. They run in
 `CI / e2e-responsive-chronicle-webkit` (`e2e_responsive_chronicle_webkit`,
 20 minutes): one worker on a fresh runner, against the same verified release
-artifact. The job records runner and browser diagnostics, and it fails unless
-`--list` shows exactly those four cases and all four ran and passed. On main run
+artifact. The job records runner and browser diagnostics. On main run
 `44654347768` the 1366x768 case lost its WebKit page ("Target crashed") inside a
 crowded smoke slice, on a tree that had passed on its PR. Only the mobile copies
 moved at first. On main run `44818321539` the `webkit-desktop` copy of the same
 1366x768 case then failed in slice 4: the page crashed, and on the retry it hung
 right after the board rendered. The desktop copies moved into the lane as well.
-The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's two
-projects, and `webkit-mobile` and `webkit-desktop` always skip the cases, so each
+The same lane runs the four WebKit copies of the bandit pace test
+(`npc-prompt-event-copy.spec.ts`, with and without reduced motion, in the mobile
+and the desktop WebKit project), so it fails unless `--list` shows exactly eight
+cases in two files and all eight ran and passed. That test times the bandit in
+real elapsed time against fixed limits. On run `49874275127` (slice 6) the
+`webkit-desktop` copy measured 102.8 against the 104 minimum while a World Map
+test ran on the slice's other worker, and it passed on its retry. Its limits and
+its wall-time rule are unchanged; only where it runs moved.
+The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's four
+projects, and `webkit-mobile` and `webkit-desktop` always skip those cases, so each
 runs exactly once. `CI / e2e-responsive` requires this job too.
 
 The CSP check, the Stronghold modes and the dedicated suites run beside the
