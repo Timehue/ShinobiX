@@ -1,0 +1,18 @@
+.compact-casebook { border-color: var(--gold-border, #785d3c); }
+.compact-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
+.compact-casebook :is(h3,h4,h5,p) { margin-block: .3rem; }
+.compact-casebook button { min-height: 44px; }
+.compact-leads { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); gap: .7rem; margin-block: .6rem; }
+.compact-leads article { border: 1px solid #785d3c88; border-radius: .55rem; padding: .7rem; }
+.compact-leads article > div + div { margin-top: .65rem; padding-top: .5rem; border-top: 1px solid #785d3c55; }
+.compact-actions,.compact-operations-actions { display: flex; flex-wrap: wrap; gap: .48rem; margin-top: .65rem; }
+.compact-message { color: #f5dca3; }
+.compact-viewport { background: #110d11; position: relative; overflow: hidden; isolation: isolate; height: clamp(17rem,44svh,28rem); border-radius: .55rem; border: 1px solid #785d3c; }
+.compact-viewport:focus-visible { outline: 2px solid #f5dca3; outline-offset: 3px; }
+.compact-scene { position: absolute; top: 0; left: 0; }
+.compact-marker { position: absolute; z-index: 2; transform: translate(-50%,-65%); pointer-events: none;
+  font: 700 .72rem/1.1 system-ui; color: #fff6dc; background: #1e1721ec; padding: .24rem .36rem; border-radius: .28rem; white-space: nowrap; }
+.compact-marker--you { z-index: 4; background: #17605d; box-shadow: 0 0 0 2px #d5eed6; }
+.compact-marker--patrol { color: #ffd79a; background: #813e28; }
+.compact-operations-actions .stronghold-dpad { display:flex; gap:.35rem; }
+.compact-operations-actions .stronghold-dpad button { min-width: min(44px,20vw); display:grid; place-items:center; padding:.3rem; }
