@@ -19,7 +19,7 @@ export const COMPACT_HIDEOUTS: Readonly<Record<CompactClan, CompactHideout>> = {
         frontName: 'Front gate', serviceName: 'Service stair', watchName: 'Watch signal', bellName: 'Alarm cord',
         watchLine: 'Two taps draw the watch away. You can pass without raising the alarm.',
         bellLine: 'You cut the alarm cord. The guards lose their signal.',
-        confrontation: '“People eat because I keep the road open.” Kuroto plants his feet by the furnace. “Stand too close when the coals turn white and you’ll find out what keeps it open.”',
+        confrontation: '“If I leave this post, who gets the flour over the pass?” Kuroto plants his feet by the furnace. “You? Then stand here when the coals turn white.”',
         backdrop: '/underground/fortress-room-base-v3.webp',
     },
     iron: {
@@ -31,7 +31,7 @@ export const COMPACT_HIDEOUTS: Readonly<Record<CompactClan, CompactHideout>> = {
         frontName: 'Inspection gate', serviceName: 'Supply conduit', watchName: 'Shift manifest', bellName: 'Chain release',
         watchLine: 'The manifest shows the inspection shift. You pass with a cart on its way out.',
         bellLine: 'You unhook the chain that carries the alarm between the supply halls.',
-        confrontation: 'Renji straightens a bar that the last cart bent. “A gate means someone gets through. Ask who would be waiting on the road if I broke mine.” He raises the inner plate. Its join is unarmored.',
+        confrontation: 'Renji straightens a bent gate bar. “I told him that cart was too wide.” He raises the inner plate. The seam is bare when he moves.',
         backdrop: '/underground/fortress-corridor-floor-v3.webp',
     },
     census: {
@@ -43,7 +43,7 @@ export const COMPACT_HIDEOUTS: Readonly<Record<CompactClan, CompactHideout>> = {
         frontName: 'Witness door', serviceName: 'Decoy passage', watchName: 'Steady lantern', bellName: 'Swaying lantern',
         watchLine: 'Two lanterns sway without wind. The steady one marks the living watcher. You leave the decoys looking the other way.',
         bellLine: 'You silence the only bell that casts a shadow. The false alarms no longer carry.',
-        confrontation: '“I never touched a ration.” Virath holds two slates at the same angle. Only one casts a shadow. “I did decide who still counted as a person when the next cart arrived.”',
+        confrontation: '“A missing ration? Of course.” Virath holds two slates to the light. Only one casts a shadow. “First I’ll need proof that the family exists.”',
         backdrop: '/underground/fortress-room-base-v3.webp',
     },
 };

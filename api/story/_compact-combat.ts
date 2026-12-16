@@ -10,7 +10,7 @@ export const COMPACT_FURNACE: BossTransformationPlan = {
     id: 'compact-kuroto-furnace', lethalGuard: false,
     phases: [{
         id: 'white-coal', atHpPct: 65, formName: 'White-Coal Guard', aura: 'flame',
-        cutscene: { speaker: 'Kuroto', lines: ['You pushed too far. The furnace is mine.'] },
+        cutscene: { speaker: 'Kuroto', lines: ['There. See the white in those coals?'] },
         summary: 'The furnace winds up a strike. Break the charge with damage or a stun.',
         mechanic: { kind: 'charged-strike', name: 'Furnace Break', damagePct: 17, breakPct: 12, everyRounds: 3,
             staggerDamageTakenMult: 1.25, tell: 'The coals turn white. Damage Kuroto or stun him before his next turn.' },

@@ -29,33 +29,33 @@ const kat = (text: string): CompactLine => ({ speaker: 'Kat', text, portrait: '/
 const carter = (text: string): CompactLine => ({ speaker: 'Carter', text });
 
 export const COMPACT_DISPATCH = [
-    n('The rain has driven half the Academy under the eaves. A courier about your age sets a chipped cup on your assignment.'),
-    { speaker: 'Courier', portrait: '/portraits/wanderer-courier.webp', text: 'Hold these down for me? I’m due at the east gate. Give one to the woman with the blue wagon.' },
+    n('Half the Academy is sheltering from the rain. A courier your age lays two dispatches on your assignment and weighs them down with a chipped cup.'),
+    { speaker: 'Courier', portrait: '/portraits/wanderer-courier.webp', text: 'Mind these for me? I’m late for the east gate. Give one to the woman with the blue wagon.' },
     p('Which one?'),
-    n('The courier is already across the yard. Two copies. The wax bears the same split flame, but on one of them someone has changed “Mino” to “Mina.”'),
+    n('The courier is already across the yard. Both seals show a split flame. On one copy, someone has changed “Mino” to “Mina.”'),
 ] as const;
 
 export const COMPACT_GATE_SCENE = [
-    n('A child knocks on the wall twice. Ritsu slides a flour sack through a gap left by a loose brick. Another pair of hands reaches in after it.'),
+    n('A child knocks twice. Ritsu pulls a loose brick from the wall and passes a bag of flour through. A woman on the other side hands it to the next family.'),
     p('Your tally says no one lives here.'),
-    R('That’s my mother. Mina, with an a. Last month she took in three more.'),
-    p('Mina’s door is on the collection list. I saw twelve marks beside it.'),
-    R('One for every month since the Census listed her as dead. They still come for her share.'),
+    R('That’s my mother. Mina, with an a. She took in three more last month.'),
+    p('Mina’s on the collection list. Twelve marks beside her door.'),
+    R('One for every month since the Census listed her as dead. She still has to pay.'),
     kat('You. Step away from the wall.'),
-    R('The stair is still clear. Do what you came to do.'),
+    R('The stair’s clear. I can get them down if you keep her here.'),
 ] as const;
 
 export const COMPACT_FINAL_CONFRONTATION = [
     n('A list of names hangs over the coals. Kuroto holds the cord.'),
-    K('My brother signed that oath. He died bringing those carts up the pass. Do I ask the next family for a son and tell them the promise was optional?'),
-    p('Ask Mina. You’ve been collecting your share from her for a year. According to this page, she isn’t even alive.'),
+    K('My brother swore the Caldera Oath. He died hauling those carts over the pass. Do I tell the next man he can stay home if he asks?'),
+    p('This page says Mina’s dead. How did your men collect from her twelve times this past year?'),
     K('Then you’ve brought me a page to correct.'),
-    p('I brought you a witness.'),
-    K('Stay close when the coals turn white. You’ll learn what I gave for that road.'),
+    p('I was at her door, Kuroto. I’m your witness.'),
+    K('Keep watching. Tell me what you see when the coals turn white.'),
 ] as const;
 
-export const COMPACT_INTENT_SCENE = [n('Ritsu takes a piece of chalk from the same chipped cup. Two lines on the stone: one to the furnace, one back out.'),
-    R('I’ll be at the second line if you want me there. This time I need you to say it.')];
+export const COMPACT_INTENT_SCENE = [n('Ritsu tips a stub of chalk out of a chipped cup and draws two lines on the stone. One leads to the furnace, the other back down the stair.'),
+    R('I can watch the stair for you. After the mill, I’m asking first. Do you want me there?')];
 
 
 /** Born in the ration stair below Cinderhold, Ritsu took the courier’s oath to
@@ -67,34 +67,34 @@ export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> =
         title: 'Someone knows your name',
         intro: [n('The courier has beaten you to the toll post. Their sandals are dry. Yours are full of river mud.'),
             p('How did you get here first?'),
-            R('There’s a footbridge under the mill. Nobody on the patrol map ever had to carry flour. I’m Ritsu. Caldera Oath courier.'),
-            R('They sent me to find out if you were following the blue wagon. If you’re taking me in, show me you can keep up.')],
-        close: [R('I carried the duplicate. If you want the rest, look for the wagon with the patched blue cover.')],
+            R('Footbridge under the mill. You only try the ford once with a sack of flour. I’m Ritsu. I run dispatches for the Caldera Oath.'),
+            R('They sent me to see who was following the blue wagon. If you’re taking me in, you’ll have to catch me.')],
+        close: [R('Look for the patch in the blue cover. That’s the wagon I made the second copy for.')],
         returnLine: 'Ritsu is still at the split-flame toll post on Northroad Saddle.',
     },
     25: {
         title: 'The empty wagons',
-        intro: [n('The patched blue cover is still wet. The carter has hung it over the hitching rail to dry.'),
-            carter('Half the pass washed out. I turned back before the first bell. Check the wheels if you don’t believe me.'),
+        intro: [n('The carter hangs a blue wagon cover over the hitching rail. Water drips through the stitching on the patch.'),
+            carter('Half the pass washed out. I turned back before first bell. Go on, look at the wheels.'),
             kat('The load never left this yard. Here. A blank tally and a key that hasn’t left my belt.'),
-            p('There are two sets of numbers on that sheet. What were you counting?'),
+            p('If nothing left the yard, why draw up a tally?'),
             kat('Ask your carter. He signed the bottom.')],
-        close: [n('The track ends at the Foothills. The duplicate tally names the same wagon the carter described. Neither story was entirely false.'),
-            R('The wagon left empty. The marked weight was people, not grain. Find me at the hills before you tell anyone.')],
+        close: [n('The patched wagon went to Cinder Foothills. Its number appears on both tallies. Only the night copy shows a count.'),
+            R('That’s how many people climbed in after he left the yard. Meet me at Ashbrook Hills before you tell anyone.')],
         returnLine: 'The Logbook keeps either account until you compare it with an independent lead.',
     },
     35: {
         title: 'The second meeting',
-        intro: [R('I used to carry two dispatches because I thought paper was easier to save than people. Now I’m not sure who I handed either copy to.'),
-            R('You can ask me again with your guard up. Or leave your hands where I can see them, and let me tell you about the families.')],
-        close: [R('Watch the cord at the gate. Two knots means the second bell. Even the Oath has to let the empty wagons out.')],
+        intro: [R('The watch gets the copy with the wagon number. The one I take to the families tells them where to wait.'),
+            R('You want another round? Fine. If you want to know where those families go, sit down here and I’ll show you.')],
+        close: [R('See the two knots on the gate cord? At second bell they open the front gate to let the empty wagons out.')],
         returnLine: 'Ritsu waits beside the wagon at Ashbrook Hills. You can return for the exchange or the rematch.',
     },
     50: {
         title: 'Behind the gate', clan: 'caldera',
         intro: [n('Kat signs the night guard into a small outpost below the War Compound. A clerk counts flour on the way in and empty crates on the way out.'),
-            p('If the flour went up to the furnace, why does that porter have flour on the bottoms of his feet?'),
-            R('Come down at the change of guard. I’ll show you where he walked.')],
+            p('I thought the flour went up to the furnace. Why do those white footprints go down the stairs?'),
+            R('Wait for the guard to change. I’ll take you down.')],
         close: [n('The report dries on the sill. A family crosses the yard with everything they own in one flour sack.'),
             R('Mina leaves the loose brick out at night. Says the next family won’t know where to knock.')],
         returnLine: 'If you lose the outpost run, the duplicate tally stays yours. The front gate remains available.',
@@ -104,14 +104,14 @@ export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> =
         intro: [n('Three statements are attached to the order. In the first, a guard asks Kuroto to excuse a family from watch duty.'),
             K('I buried the last three people who volunteered. If one household can buy its way out, who stands the next watch?'),
             n('At the freight lift Renji checks a cart, then crosses a number off the wall himself.'),
-            I('The chain takes eight. That cart carries nine. Tell me which one you’ll leave here and I’ll stamp the pass.'),
+            I('The chain takes eight. I count nine. Pick one to wait and I’ll stamp your pass.'),
             n('Virath dips a brush. A woman across the desk spells out her name for the third time.'),
-            V('You’ve come with the wrong witness. I can enter you today if I remove somebody else. Who would you like it to be?')],
-        close: [n('All three seals appear on the same district order. Kuroto chose the patrol, Renji closed the corridor, Virath scratched out the names.'),
-            n('The carter presses a signed page into your hands. The front clears him to guide the families out. On the back, in his own hand, is every door he’ll visit.'),
-            p('I’ll send him ahead to the old mill. You and I are the only ones who know where he’ll wait.'),
+            V('I’m afraid that witness won’t do. I can fit you on today’s register if I take someone off. Which name shall I cross out?')],
+        close: [n('You lay the order flat. Kuroto assigned the patrol. Renji closed the corridor. The names were crossed out under Virath’s seal.'),
+            n('The carter hands you a signed page. It authorizes him to guide the families out. On the back he’s listed every door he’ll visit.'),
+            p('I’ll have him wait at the old mill. That stays between us.'),
             R('I can keep the patrol off that road.'),
-            p('He’s got a child at home. I need your word.'),
+            p('He’s got a child at home, Ritsu. I need your word.'),
             R('I promise. He’ll get home safe.')],
         returnLine: 'Review the three factions’ signatures in the Logbook. The original personal case does not move with public leadership.',
     },
@@ -119,25 +119,25 @@ export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> =
         title: 'The broken promise',
         intro: [n('The carter’s blue cover hangs from the mill rail. Renji’s patrol has taken your guide.'),
             p('You promised me he’d be safe.'),
-            R('I sent Renji to the mill. His men were at my mother’s door. I had to get them away before the families came out.'),
-            p('That signed page would get him out.'),
+            R('I sent Renji to the mill. His men were at my mother’s door. The families were already coming down the stairs.'),
+            p('I’ve got his signed pass. That could get him out.'),
             R('Turn it over. If you hand it in, they’ll have every address.')],
-        close: [R('Either way, the guide will know who made that choice. I’ll be the one to tell him.')],
+        close: [R('I’ll tell him who sent Renji. He ought to hear it from me.')],
         returnLine: 'Your promise stays recorded. If the contact is gone, use the ordinary approach and the fallback leads.',
     },
     85: {
         title: 'A way inside', clan: 'caldera',
-        intro: [R('We can hear the furnace from here. After that door, nobody gets to pretend they were just carrying a message.'),
-            p('First I’ll copy the plan in the archive. If that lower stair doesn’t lead outside, neither of us goes in.')],
-        close: [n('You emerge with a sketch of the main corridor and the extraction stair. There is a place for a second line if Ritsu can still get you there.'),
-            R('Don’t wait for my signal if it doesn’t come. The plan is yours now.')],
+        intro: [R('Hear that? The furnace is just through that door. Are you going in after Kuroto?'),
+            p('Not yet. First I’ll copy the plan in the archive. I want to see where that lower stair comes out.')],
+        close: [n('Outside, you mark the lower stair on your copy of the plan. You can barely hear the furnace from here.'),
+            R('Keep the sketch. If the alarm goes up, get out. Don’t wait for me.')],
         returnLine: 'Scout the archive niche and return to the exit. This advance operation never requires the commander fight.',
     },
     100: {
         title: 'The seat goes empty', clan: 'caldera',
-        intro: [R('I want the families back on the ledger. I don’t want you to promise they will be safe forever.'),
-            K('When that bell stops, the other two will hear it first. Don’t mistake my absence for an empty road.')],
-        close: [n('You leave through the stair you marked before the breach. Behind you, the furnace is still warm. Ahead, the first family reads its name back into the record.')],
+        intro: [R('If Kuroto asks which names I want put back, give him the whole list. My mother can wait her turn.'),
+            K('Renji and Virath have been waiting for that bell to stop. You think either of them will leave this road alone?')],
+        close: [n('Out on the road, the first family spells out its name. A clerk writes it back in the ledger.')],
         returnLine: 'The final breach stays Kuroto’s even if the world operation has a different ruler. Only extraction closes it.',
     },
 };
@@ -153,42 +153,42 @@ export function compactEnding(story: CompactStoryLedger, disposition: string | u
 }
 export function compactEndingLine(ending: CompactEnding, story: CompactStoryLedger): CompactLine {
     if (ending === 'ally') return R(story.exchange === 'hear-out'
-        ? 'You listened at the wagon when you could have made me fight. I’m still here. Let’s take the next copy together.'
-        : 'You kept my cover at the gate. Next time I’ll carry the truth where someone can read it. Walk with me?');
-    if (ending === 'enemy') return R('You put my name in the report and kept the page I asked you to let go. That’s your right. If you need another courier, don’t look for me.');
+        ? 'Under the blue cover. You sat there and heard me out once. Give me a hand with the cart?'
+        : 'Here. You left my name out of your report. I’d like it next to yours on this one.');
+    if (ending === 'enemy') return R('I’ve got it. You put me in your report and kept that page of addresses. You’re not getting another name from me.');
     return R(story.cover === 'cover'
-        ? 'You kept my name out of the report. That makes this a truce, not a promise. Leave a spare copy if the road changes.'
-        : 'The report carried my name. You still gave the families time to leave. That’s enough for a truce. Meet me on a road without a gate next time.');
+        ? 'You can take it. You kept me out of your report. We’ll call it even.'
+        : 'Take it. I saw my name in that report. I also saw you get those families out. We’re even.');
 }
 export function compactDispositionEcho(disposition?: string): CompactLine {
-    if (disposition === 'release') return R('You let me walk away at the saddle. I remembered. I’ll draw the watch off the first gate, but that doesn’t make me yours.');
-    if (disposition === 'turn') return R('I gave you a stair, not my whole allegiance. You are the first person to let me mean both of those things.');
-    return R('You made me name Kuroto. They gave my route to Kat that night. If you want to know where I go now, ask me here.');
+    if (disposition === 'release') return R('You let me go at the saddle. If you take the front gate, I can get the guards to follow my wagon.');
+    if (disposition === 'turn') return R('One door, remember? I can unlatch the service stair once. I still have to work this road tomorrow.');
+    return R('I gave you Kuroto’s name. By nightfall Kat had my route.');
 }
 export function compactCoverEcho(story: CompactStoryLedger): CompactLine {
     return R(story.cover === 'cover'
-        ? 'You left my name out when the compound fell. I owed you the warning before you saw the empty contact house.'
-        : 'My name was in your report. I don’t blame you for writing it, but our contact will not put their name beside mine again.');
+        ? 'You left my name out of that report. I should’ve come straight to you.'
+        : 'Our contact saw my name in your report. They won’t open that door for me again.');
 }
 
 /** Reconstruct the authored pages from the ledger, never from live office-holders.
  * The same callbacks are used on first play and in the read-only journal. */
 export function compactOpening(player: string, impression?: 'seal' | 'name'): CompactLine[] {
-    return [R(`${player}? ${impression === 'name' ? 'It was Mina. You turned the two copies over three times to check.'
-        : impression === 'seal' ? 'I saw you press your thumb into the split flame. You almost left half the wax on that cup.'
-            : 'Your instructor told me who to look for. You’re the one person in this village who checks a seal twice.'}`), ...COMPACT_STORY[15].intro];
+    return [R(`${player}? ${impression === 'name' ? 'You asked which copy to give her. The one that said Mina.'
+        : impression === 'seal' ? 'I’m the one who left you those two dispatches. Same split flame on both, remember?'
+            : 'Your instructor said to look for the one who checks a seal twice.'}`), ...COMPACT_STORY[15].intro];
 }
 export function compactConclusion(chapter: CompactChapter, story: CompactStoryLedger, disposition?: string): CompactLine[] {
     const lines = [...COMPACT_STORY[chapter].close];
     switch (chapter) {
         case 15:
-            lines.unshift(disposition === 'turn' ? R('I can get you through one door. In return you keep me on the road.')
+            lines.unshift(disposition === 'turn' ? R('I can get you through one door. In return, you keep me on the road.')
                 : disposition === 'release' ? R('You’re letting me go? I haven’t even told you who signed the order.')
                     : R('Kuroto signed the order. If they find out I told you, I’ll lose this route.'));
             break;
         case 35:
             lines.unshift(story.exchange === 'hear-out'
-                ? n('You let Ritsu hold the report while you read the map. They could tear it up. Instead, they mark a service stair in chalk.')
+                ? n('Ritsu runs a thumb along the fold in your report. You wait for the rip. They lay it aside and mark a service stair on your map in chalk.')
                 : n('Ritsu wipes a split lip. They leave the small map folded, but tap the guard post twice.'));
             break;
         case 50:
@@ -196,12 +196,12 @@ export function compactConclusion(chapter: CompactChapter, story: CompactStoryLe
                 : p('I wrote down what I saw. Including your name.'));
             break;
         case 75:
-            lines.unshift(story.promise === 'keep-evidence' ? n('You seal the page in the guide’s defense. The families bolt the service stair behind them.')
+            lines.unshift(story.promise === 'keep-evidence' ? n('You keep the signed page for the carter’s defense. The families bolt the service door behind them.')
                 : story.cover === 'cover' ? n('You give the families time to leave. One of them slips back to prop the service door for you.')
                     : n('The families get away. The guard knows Ritsu’s name now. Someone has bricked up the service stair.'));
             break;
         case 85:
-            if (story.intent) lines.unshift(story.intent === 'trust' ? p('I’m counting on you at the second line.') : p('When I come out, I want the stair empty.'));
+            if (story.intent) lines.unshift(story.intent === 'trust' ? p('Right there, at the end of that second line. I’m counting on you.') : p('When I come out, I want the stair empty.'));
             break;
         case 100:
             if (story.intent === 'trust') lines.unshift(n('A fresh chalk line shines beneath the soot. Ritsu waited long enough to mark the last step.'));

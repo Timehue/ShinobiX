@@ -279,7 +279,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                 </> : state.phase === 'rival' ? <><h4>Ritsu · Caldera Oath courier</h4><p>{beat?.returnLine ?? 'Ritsu waits at Northroad Saddle.'}</p>
                     {currentSector === rivalSector ? <button disabled={busy} onClick={() => startFight('rival')}>{chapter === 35 ? 'Rematch Ritsu' : 'Duel Ritsu'}</button>
                         : <button onClick={() => goToSector(rivalSector)}>View sector {rivalSector}</button>}</>
-                    : state.phase === 'choice' ? <><h4>Ritsu lowers their guard</h4><p>“You can make me talk. It won’t put that convoy back on the road.”</p>
+                    : state.phase === 'choice' ? <><h4>Ritsu lowers their guard</h4><p>“If it’s the convoy you’re after, you’re late. Go on, ask.”</p>
                         <div className="compact-actions">
                             <button disabled={busy} onClick={() => act({ type: 'choose', disposition: 'question' })}>Question · Confirm who</button>
                             <button disabled={busy} onClick={() => act({ type: 'choose', disposition: 'release' })}>Release · Find another witness</button>
@@ -291,7 +291,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                             <button disabled={busy} onClick={() => narrate({ kind: 'conclusion', chapter })}>{chapter === 100 ? 'Speak to Ritsu' : 'Read the aftermath'}</button>
                             {next && level >= next && <button disabled={busy} onClick={() => act({ type: 'continue-story' })}>Skip scene and continue</button>}</>
                             : state.phase === 'decision' ? <><h4>{beat?.title}</h4><p>{beat?.returnLine}</p>
-                                {chapter === 50 && <p>Ritsu waits outside. “I lied about the convoy. That doesn’t make those houses empty. What will you put in your report?”</p>}
+                                {chapter === 50 && <p>Ritsu waits outside. “They’ll count the missing sacks. Are you putting my name in the report?”</p>}
                                 {chapter === 35 && currentSector !== 60 ? <button onClick={() => goToSector(60)}>View Ashbrook Hills</button>
                                     : <div className="compact-actions">{choices.map(choice => <button key={choice.id} disabled={busy}
                                         onClick={() => act({ type: 'story-decision', choice: choice.id })}>{choice.label}</button>)}</div>}</>
