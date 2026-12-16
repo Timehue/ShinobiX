@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    compactAnchors, compactCanExtract, compactCanInteract, compactEncounterName, compactFeatures, compactFloor, compactPassageOpen,
-    compactPatrolLane, compactWalkable, createCompactRun, emptyCompactCampaign, COMPACT_DISPOSITIONS, COMPACT_ROUTES,
+    applyCompactCommand, compactAnchors, compactCanExtract, compactCanInteract, compactEncounterName, compactFeatures, compactFloor, compactPassageOpen,
+    compactPatrolAt, compactPatrolLane, compactPatrolWindowLeft, compactWalkable, createCompactRun, emptyCompactCampaign, COMPACT_DISPOSITIONS, COMPACT_ROUTES,
     type CompactBattleKind, type CompactCampaign, type CompactContext, type CompactInternalCommand, type CompactRun, type CompactSite,
 } from './compact-case.js';
 import { applyCompactCampaign, compactPersonalService, compactStoryLeads, compactStoryRoles, type CompactPersonalCommand } from './compact-campaign.js';
 import { COMPACT_CLANS, COMPACT_HIDEOUTS } from './compact-hideouts.js';
+import { COMPACT_CHECKPOINT_SECTOR } from './compact-entry.js';
 import { COMPACT_CHAPTERS, COMPACT_STORY, COMPACT_GATE_SCENE, compactConclusion } from './compact-story.js';
 import {
-    advanceCompactCycle, applyCompactWorld, compactCutoff, compactCycleOf, compactSuccessor, compactWorldLeads, compactWorldReady,
+    advanceCompactCycle, applyCompactWorld, compactCheckpoint, compactCutoff, compactCycleOf, compactSuccessor, compactWorldLeads, compactWorldReady,
     compactWorldService, emptyCompactCycle, COMPACT_WEEK_MS, type CompactWorldCommand,
 } from './compact-world.js';
 import { NPC_CLANS } from './npc-clans.js';
@@ -204,6 +205,98 @@ test('review calendar: exact Monday edge, no extraction, counted support, fair t
     assert.equal(gap.ruler, 'census');
     assert.equal(gap.reviews.length, 8);
     assert.equal(gap.reviews.at(-1)!.cycle, gap.cycle - 1);
+});
+
+test('weekly relationships are optional, distinct, tied to the checkpoint and pinned across rollover', () => {
+    for (const clan of COMPACT_CLANS) for (const ending of ['ally', 'truce', 'enemy'] as const) {
+        const old = veteran();
+        const cycle = emptyCompactCycle(47, clan);
+        const gate = COMPACT_HIDEOUTS[clan].sector;
+        const gateCtx = { ...ctx, sector: gate };
+        const checkCtx = { ...ctx, sector: COMPACT_CHECKPOINT_SECTOR };
+        const clues = { who: clan + '-testimony', where: 'travel-proof', access: clan + '-front' };
+        const state: CompactCampaign = { ...old, story: { ...old.story!, ending },
+            world: { cycle: 47, ruler: clan, clues: ending === 'enemy' ? { who: clues.who, access: clues.access } : clues } };
+        const canon = { ...state, world: { ...state.world!, clues } };
+        const open = (q: CompactWorldCommand, c = state, site = gateCtx, review = cycle) =>
+            applyCompactWorld(c, q, review, site);
+        const front = open({ type: 'world-breach', route: 'front' }, canon);
+        assert.ok(front.ok, 'every ending can ignore the dispatch and use the front');
+        assert.equal(front.state.operation?.patrolWindow, undefined);
+        assert.equal(open({ type: 'world-breach', route: 'service' }, canon).ok, false);
+        assert.equal(open({ type: 'world-breach', route: 'front', handover: true }, canon).ok, false);
+        assert.equal(open({ type: 'world-rival' }, state, { ...ctx, sector: 60 }).ok, false);
+        assert.equal(open({ type: 'world-rival', verify: true }, state, checkCtx).ok, false);
+        const read = open({ type: 'world-rival' }, state, checkCtx);
+        assert.ok(read.ok);
+        assert.equal(read.updatedCycle, undefined, 'reading never awards support or credit');
+        assert.equal(open({ type: 'world-rival' }, read.state, checkCtx).ok, false);
+        if (ending === 'ally') {
+            assert.equal(read.state.world?.rivalTip, 'ally');
+            const helped = { ...read.state, world: { ...read.state.world!, contact: 'turn' as const } };
+            const service = open({ type: 'world-breach', route: 'service' }, helped);
+            assert.ok(service.ok);
+            assert.equal(service.state.operation?.pos, compactAnchors(clan).service);
+            assert.equal(service.state.world?.aidSpent, undefined);
+        } else if (ending === 'truce') {
+            assert.equal(read.state.world?.rivalTip, 'truce');
+            const helped = { ...read.state, world: { ...read.state.world!, contact: 'release' as const } };
+            const entry = open({ type: 'world-breach', route: 'front', handover: true }, helped);
+            assert.ok(entry.ok);
+            assert.equal(entry.state.world?.aidSpent, undefined);
+            const run = entry.state.operation!;
+            assert.equal(run.signalled, false, 'the inner gate still needs a solution');
+            assert.equal(compactPatrolWindowLeft(run), 14);
+            const nextReview = advanceCompactCycle({ ...cycle, qualifyingExtractions: 1 }, compactCutoff(47));
+            assert.notEqual(nextReview.ruler, clan);
+            // Approach the watch along the saved patrol lane. The same
+            // physical step after the handover ends can raise the alarm.
+            const target = compactPatrolAt({ ...run, patrolStep: 12 });
+            const width = compactFloor(clan).width;
+            const approach = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+                .map(([dx, dy]) => ({ dx, dy, pos: target - dx - width * dy })).find(cell => compactWalkable(run, cell.pos));
+            assert.ok(approach, 'the patrol has a walkable neighbor');
+            const at = { ...entry.state, operation: { ...run, pos: approach.pos, patrolStep: 12 } };
+            const step = { type: 'step' as const, dx: approach.dx, dy: approach.dy };
+            const quiet = applyCompactCommand(structuredClone(at), step, { ...ctx, now: compactCutoff(47) });
+            assert.ok(quiet.ok);
+            assert.equal(quiet.state.operation?.alert, 'quiet');
+            assert.equal(quiet.state.operation?.clan, clan);
+            assert.equal(compactPatrolWindowLeft(quiet.state.operation!), 1);
+            const normal = applyCompactCommand({ ...at, operation: { ...at.operation, patrolWindow: undefined } }, step, ctx);
+            assert.ok(normal.ok);
+            assert.equal(normal.state.operation?.alert, 'suspicious');
+            assert.equal(open({ type: 'world-rival' }, read.state, { ...checkCtx, now: compactCutoff(47) }, nextReview).ok, false);
+        } else {
+            assert.equal(read.state.world?.rivalTip, 'bait');
+            assert.equal(read.state.world?.clues.where, undefined, 'the false route is never evidence');
+            assert.equal(open({ type: 'world-breach', route: 'front' }, read.state).ok, false);
+            const verified = open({ type: 'world-rival', verify: true }, read.state, checkCtx);
+            assert.ok(verified.ok);
+            assert.equal(verified.state.world?.rivalTip, 'checked');
+            assert.ok(compactWorldReady(verified.state.world));
+            assert.equal(open({ type: 'world-rival', verify: true }, verified.state, checkCtx).ok, false);
+            assert.equal(open({ type: 'world-breach', route: 'front' }, verified.state).ok, true);
+        }
+        const renewed = open({ type: 'world-brief' }, read.state, { ...ctx, now: compactCutoff(47) },
+            advanceCompactCycle(cycle, compactCutoff(47)));
+        assert.ok(renewed.ok);
+        assert.equal(renewed.state.world?.rivalTip, undefined);
+        assert.equal(renewed.state.story?.ending, ending);
+    }
+});
+
+test('the checkpoint changes at the existing weekly boundary without changing the review ledger', () => {
+    const before = compactCutoff(47) - 1;
+    for (const ruler of COMPACT_CLANS) {
+        const winner = COMPACT_CLANS.find(clan => clan !== ruler)!;
+        const voted = { ...emptyCompactCycle(47, ruler), qualifyingExtractions: 1 };
+        voted.support[winner] = 1;
+        const copy = structuredClone(voted);
+        assert.deepEqual(compactCheckpoint(voted, before), { ruler, cycle: 47, serverNow: before });
+        assert.deepEqual(compactCheckpoint(voted, before + 1), { ruler: winner, cycle: 48, serverNow: before + 1 });
+        assert.deepEqual(voted, copy);
+    }
 });
 
 test('world contacts, independent evidence, post-review outcomes, repeat practice and non-combat fallback', () => {

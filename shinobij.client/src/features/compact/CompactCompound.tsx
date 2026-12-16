@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     compactAnchors, compactCanExtract, compactCanInteract, compactEncounterName, compactFeatures, compactFloor,
-    compactPassageOpen, compactPatrolAt, compactPursuit, compactSight, compactTerrainOpen, type CompactCommand, type CompactRun,
+    compactPassageOpen, compactPatrolAt, compactPatrolWindowLeft, compactPursuit, compactSight, compactTerrainOpen, type CompactCommand, type CompactRun,
 } from '../../../../shared/compact-case';
 import { WorldStandingFigure } from '../../components/WorldStandingFigure';
 import { UndergroundSectorTerrain } from '../../components/UndergroundSectorTerrain';
@@ -25,6 +25,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
     const chambers = useMemo(() => new Map(Object.values(floor.rooms).map(r => [r.id, { x: r.x, y: r.y, width: r.w, height: r.h }])), [floor]);
     const foe = compactEncounterName('commander', run);
     const pursuit = compactPursuit(run);
+    const handover = !run.signalled && !run.defeated ? compactPatrolWindowLeft(run) : 0;
     const open = compactPassageOpen(run);
     const targets = { watch: run.signalled ? 'Passed' : hold.watchName, bell: pursuit ? 'Escape stair' : run.bellCut ? 'Disabled' : hold.bellName,
         commander: run.defeated ? 'Cleared' : run.purpose === 'scout' ? 'Archive' : foe, exit: pursuit ? 'Pursuit' : 'Exit' };
@@ -63,6 +64,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
             : !open ? 'Inner gate closed' : run.purpose === 'scout' ? 'Find the archive' : `Find ${foe}`}</p>
             {run.cutoff != null && <p className="hint">{old ? 'Old review: extraction will not count toward the new ruler.' : `Review cutoff: ${new Date(run.cutoff).toLocaleString()}`}</p>}</div>
             <button disabled={busy || !active} onClick={() => act({ type: 'leave' })}>Withdraw</button></div>
+        {handover > 0 && <p className="hint">Outer patrol away · {handover} moves left</p>}
         <p className="hint">{pursuit ? 'Take the escape stair by the alarm, or face the patrol at the main exit.'
             : run.defeated ? 'The stair is in the entrance hall. Only extraction finishes this operation.'
                 : !open ? hold.crossing : 'Inner gate open. Walk with the arrows, WASD or the controls below.'}</p>
@@ -75,7 +77,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
                     const cell = anchors[k as 'watch' | 'bell' | 'commander' | 'exit'];
                     return sight.has(cell) ? marker(cell, label, k) : null;
                 })}
-                {!run.signalled && !run.defeated && sight.has(patrol) && marker(patrol, '◆', 'patrol')}
+                {!handover && !run.signalled && !run.defeated && sight.has(patrol) && marker(patrol, '◆', 'patrol')}
                 <span className="compact-player" style={{ ...scenePosition(x + .5, y + .5, camera.tile),
                     width: camera.tile * .94, height: camera.tile * 1.42 }}>
                     <WorldStandingFigure accountName={character.name} name="You" kind={character.starterWorldModel} />
@@ -86,7 +88,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
             <ExpeditionDirections className="stronghold-dpad" move={move} disabled={busy || !active} />
             {compactCanInteract(run, 'watch') && !run.signalled && !run.defeated && <>
                 <button disabled={busy || !active} onClick={() => act({ type: 'act', site: 'watch' })}>Inspect {hold.watchName.toLowerCase()}</button>
-                <button disabled={busy || !active} onClick={() => patrolFight('patrol')}>Fight {hold.patrol} · Lockdown</button>
+                {!handover && <button disabled={busy || !active} onClick={() => patrolFight('patrol')}>Fight {hold.patrol} · Lockdown</button>}
             </>}
             {compactCanInteract(run, 'bell') && !run.bellCut && !run.defeated &&
                 <button disabled={busy || !active} onClick={() => act({ type: 'act', site: 'bell' })}>

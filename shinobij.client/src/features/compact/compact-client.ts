@@ -2,7 +2,7 @@ import type { BeginCharacterSync, Character } from '../../types/character';
 import type { SoloPveSession } from '../../lib/solo-pve-api';
 import type { CompactBattleKind, CompactCampaign } from '../../../../shared/compact-case';
 import type { CompactPersonalCommand } from '../../../../shared/compact-campaign';
-import type { CompactWorldCommand, CompactWorldCycle } from '../../../../shared/compact-world';
+import type { CompactCheckpoint, CompactWorldCommand, CompactWorldCycle } from '../../../../shared/compact-world';
 
 export type Action = CompactPersonalCommand | CompactWorldCommand | { type: 'start-fight'; kind: CompactBattleKind } | { type: 'settle-fight' };
 export type Reply = {
@@ -29,6 +29,11 @@ export async function fetchCompact(name: string, signal: AbortSignal, action?: A
     if (!res.ok) throw new Error(body.error ?? 'The case could not sync.');
     if (signal.aborted) throw new Error('The case was closed.');
     return body;
+}
+
+export async function fetchCompactCheckpoint(name: string, signal: AbortSignal): Promise<CompactCheckpoint | null> {
+    const response = await fetch(`/api/story/compact?playerName=${encodeURIComponent(name)}&view=checkpoint`, { cache: 'no-store', signal });
+    return response.ok ? await response.json() as CompactCheckpoint : null;
 }
 
 // A lost acknowledgement (or another tab) may advance the case without

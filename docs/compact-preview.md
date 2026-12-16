@@ -128,5 +128,24 @@ equipment tier, Inferno Cataclysm, focused Ninjutsu offense and Taijutsu
 defense. Use Clear after Kat activates Magma Frenzy. A less prepared
 character can lose this fight; test the return to briefing too.
 
-Ritsu currently uses the existing courier portrait. Dedicated artwork
-is not provided.
+Ritsu continues to use the existing courier portrait in the unnamed Academy
+cameo, later dialogue, field marker and duel. New artwork is deferred.
+
+## What visibly changes after the ending
+
+The Northroad Saddle toll post sits off the painted crossing from Cinder
+Foothills. Its duty, standing figure and insignia match the current review
+winner: the Oath watch, Iron Seal freight inspection or the Census register.
+The display uses existing standing poses, orders, a nameplate and a sealed
+file; no new artwork or collectible item ships with it.
+Visiting alone does not open a dialog or spend a vote. The display is
+read-only, uses the same Monday UTC review, and does not move any NPC.
+
+Ritsu leaves one optional weekly dispatch there. An ally unfastens the
+service route without consuming an operative’s favor. A truce lets you
+enter on the front patrol’s handover: 14 legal moves before it returns;
+the inner gate still needs an answer. An enemy sends a false direction.
+Comparing it to the on-site register uncovers where the true trail goes.
+Without the dispatch, all three endings still have the same ordinary leads
+and front entrance. Started operations keep the ruler and route they had
+on entry, even if the checkpoint changes while they are still open.

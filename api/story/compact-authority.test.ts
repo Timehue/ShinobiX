@@ -30,10 +30,10 @@ const fixture = (owner: string, clan: CompactClan = 'caldera', defeated = true) 
                 taijutsuDefense: 1500, bukijutsuDefense: 1500, genjutsuDefense: 1500 }, jutsu: [],
             inventory: [], pets: [], equipment: {}, ryo: 600, unspentStats: 0, starterCardsClaimed: true, tileCards: [] } };
 };
-async function send(name: string, command?: Record<string, unknown>, revision = 7, knownRevision?: string) {
+async function send(name: string, command?: Record<string, unknown>, revision = 7, knownRevision?: string, view?: 'checkpoint') {
     const { issuePlayerToken } = await import('../_auth.js');
     const handler = (await import('./compact.js')).default as unknown as (req: ApiRequest, res: ApiResponse) => Promise<unknown>;
-    const req = { method: command ? 'POST' : 'GET', query: { playerName: name, knownRevision }, body: { playerName: name, command, revision },
+    const req = { method: command ? 'POST' : 'GET', query: { playerName: name, knownRevision, view }, body: { playerName: name, command, revision },
         headers: { 'x-player-token': issuePlayerToken(name.toLowerCase()) }, socket: { remoteAddress: '198.51.100.33' } };
     let status = 200, body: unknown;
     const res = { setHeader() { return this; }, status(code: number) { status = code; return this; },
@@ -42,6 +42,24 @@ async function send(name: string, command?: Record<string, unknown>, revision = 
     return { status, body: body as Reply };
 }
 const vote = (support: string) => ({ type: 'world-extract', support });
+
+test('a visitor sees the voted watch without receiving or mutating private cases or world records', async () => {
+    const { kv } = await import('../_storage.js');
+    const viewer = 'watchvisitor';
+    const previous = { ...emptyCompactCycle(cycle - 1, 'caldera'), qualifyingExtractions: 1 };
+    previous.support.census = 1;
+    await kv.set(COMPACT_WORLD_KEY, previous);
+    const show = () => send(viewer, undefined, 0, undefined, 'checkpoint');
+    const read = await show();
+    assert.equal(read.status, 200);
+    assert.deepEqual(Object.keys(read.body).sort(), ['cycle', 'ruler', 'serverNow']);
+    assert.equal(Reflect.get(read.body, 'ruler'), 'census');
+    assert.equal(Reflect.get(read.body, 'cycle'), cycle);
+    assert.deepEqual(await kv.get(COMPACT_WORLD_KEY), previous);
+    assert.equal(await kv.get('save:' + viewer), null);
+    process.env.COMPACT_STORY_PREVIEW = '0';
+    try { assert.equal((await show()).status, 404); } finally { process.env.COMPACT_STORY_PREVIEW = '1'; }
+});
 
 test('an unrelated combat cannot extract a run, spend the review or strand a later retry', async () => {
     const { kv } = await import('../_storage.js');

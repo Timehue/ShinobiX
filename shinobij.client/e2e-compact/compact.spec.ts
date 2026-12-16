@@ -7,6 +7,7 @@ import { uniqueNameStamp } from '../e2e-live/helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { starterSavedBloodlines } from '../src/data/jutsu';
 import { earnedForLevel, maxHpForLevel, maxChakraForLevel, maxStaminaForLevel, rankFromLevel } from '../../api/_xp-engine';
+import { sectorPositionModel } from '../../api/_coast-walk-space';
 import { PROGRESSION_EXAM_HOLDS } from '../../shared/progression-holds';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
 import {
@@ -49,7 +50,7 @@ async function handleAcademyIntro(page: Page, info: TestInfo) {
     return () => visits;
 }
 
-async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign) {
+async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign, tile?: number) {
     expect(new URL(String(info.project.use.baseURL)).hostname).toBe('127.0.0.1');
     const name = 'case' + uniqueNameStamp(stamp => ['case' + stamp], { head: mobile(info) ? 'm' : 'd' });
     const password = 'IsolatedPlaytest!356';
@@ -108,6 +109,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
     const seed = await request.post(save + '?signal=1', { headers: { 'x-admin-password': ADMIN },
         data: { character, ...(level === 100 ? { savedBloodlines: endgame.savedBloodlines, creatorItems: endgame.creatorItems } : {}),
             ...(starterLine ? { savedBloodlines: [starterLine] } : {}),
+            ...(tile == null ? {} : { currentTile: tile, worldPosition: sectorPositionModel(sector).fallback(sector, tile) }),
             worldGeoV: WORLD_GEO_VERSION, currentSector: sector, acceptedMissionIds: [], missionProgress: {},
             triggeredEvents: ['builtin-awakening-lv2', 'builtin-aura-sphere-lv9', 'builtin-hidden-dungeon',
                 ...[20, 30, 42, 58, 70, 80, 88, 92].map(l => 'story-interlude-moonshadow-village-' + l)] } });
@@ -362,6 +364,10 @@ async function playFight(page: Page, info: TestInfo, initial: Fight, status?: ()
 test('optional Academy dispatch persists and cannot grant duplicate intel', async ({ request, page }, info) => {
     const p = await player(request, page, info, 5, 59);
     await press(button(page, 'Read the dispatch'), info);
+    const scenes = page.getByRole('dialog', { name: /visual novel scene/i });
+    await expect(scenes).toBeVisible();
+    await expect(scenes.getByText('Ritsu', { exact: true })).toHaveCount(0);
+    await expect(scenes.getByRole('img', { name: /Ritsu/i })).toHaveCount(0);
     await readScene(page, info);
     await press(button(page, 'Remember the split seal'), info);
     await expect(page.getByText(/duplicate dispatch stays/i)).toBeVisible();
@@ -396,10 +402,10 @@ test('veteran skips cameo, meets Ritsu, restores pending choice and replays with
     expect(p.errors).toEqual([]);
 });
 
-test('default entry, real Kuroto reload, extraction reply loss, single credit and unchanged earnings after relogin', async ({ request, page }, info) => {
+test('default entry without the enemy dispatch, real Kuroto reload, extraction reply loss, single credit and unchanged earnings after relogin', async ({ request, page }, info) => {
     const state: CompactCampaign = {
         ...emptyCompactCampaign(), phase: 'complete', started: true, revision: 25, disposition: 'question',
-        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'truce', dossier: [] },
+        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'enemy', dossier: [] },
         extracted: { runId: 'story', route: 'front', at: Date.now() },
         world: { cycle: compactCycleOf(Date.now()), ruler: 'caldera', clues: { who: 'caldera-orders', where: 'caldera-wagons' } },
     };
@@ -467,6 +473,7 @@ test('default entry, real Kuroto reload, extraction reply loss, single credit an
     await expect(page.getByText(/Last operation extracted · counted/)).toBeVisible();
     const done = await p.status();
     expect(done.case.world?.receipt).toMatchObject({ operationId: run.id, counted: true, support: 'iron' });
+    expect(done.case.world?.rivalTip).toBeUndefined();
     expect(done.cycle.qualifyingExtractions).toBe(initial.cycle.qualifyingExtractions + 1);
     await p.sync();
     const relogged = await p.relogin();
@@ -838,6 +845,69 @@ test('older expedition retains its commander, patrol and exit without voting in 
 });
 
 const outpostClues = { who: 'foreman-copy', where: 'convoy-verified-wagon', access: 'watch-change' };
+
+for (const ending of ['ally', 'truce', 'enemy'] as const) test('weekly dispatch: ' + ending + ' changes play without granting rewards', async ({ page, request }, info) => {
+    const week = compactCycleOf(Date.now());
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'complete', started: true, revision: 12,
+        extracted: { runId: 'finale', route: 'front', at: 1 },
+        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending, dossier: [] },
+        world: { cycle: week, ruler: 'caldera', clues: { who: 'caldera-orders', access: 'caldera-front',
+            ...(ending === 'enemy' ? {} : { where: 'caldera-wagons' }) } },
+    };
+    const p = await player(request, page, info, 100, 59, state, 61);
+    const before = await p.read();
+    await openCaseMap(page, info);
+    const checkpoint = button(page, 'The Compact: Oath watch');
+    await expect(checkpoint).toHaveAttribute('data-watch', 'caldera', { timeout: 25_000 });
+    await expect(page.getByRole('dialog', { name: 'Oath watch' })).toHaveCount(0);
+    await press(checkpoint, info);
+    const note = page.getByRole('dialog', { name: 'Oath watch' });
+    await expect(note).toContainText('red-sealed orders');
+    const read = responseFor(page, 'world-rival');
+    await press(note.getByRole('button', { name: 'Read Ritsu’s dispatch' }), info);
+    expect((await read).status()).toBe(200);
+    if (ending === 'enemy') {
+        await expect(note).toContainText('lime road');
+        expect((await p.status()).case.world?.clues.where).toBeUndefined();
+        const check = responseFor(page, 'world-rival');
+        await press(note.getByRole('button', { name: 'Compare the duty register' }), info);
+        expect((await check).status()).toBe(200);
+        await expect(note).toContainText('washed out');
+    }
+    const verified = await p.status();
+    expect(verified.case.world?.rivalTip).toBe(ending === 'enemy' ? 'checked' : ending);
+    expect(verified.cycle.qualifyingExtractions).toBe(0);
+    await press(note.getByRole('button', { name: 'Open the case' }), info);
+    const trip = await request.post('/api/player/travel', { headers: p.headers, data: { destinationSector: 58, mode: 'map' } });
+    expect(trip.status(), await trip.text()).toBe(200);
+    await expect.poll(async () => (await (await request.get('/api/player/world-move', { headers: p.headers })).json()).sector,
+        { timeout: 15_000 }).toBe(58);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(button(page, 'Close case')).toBeEnabled({ timeout: 45_000 });
+    await expect(button(page, /^Front gate/)).toBeEnabled();
+    const enter = responseFor(page, 'world-breach');
+    await press(button(page, ending === 'ally' ? /^Service stair/ : ending === 'truce' ? 'Enter during the patrol handover' : /^Front gate/), info);
+    const started = await enter;
+    expect(started.status(), await started.text()).toBe(200);
+    const current = (await started.json() as CaseReply).case.operation!;
+    expect(current).toMatchObject({ cycle: week, clan: 'caldera', route: ending === 'ally' ? 'service' : 'front' });
+    if (ending === 'truce') {
+        await expect(page.getByText('Outer patrol away · 14 moves left')).toBeVisible();
+        await walk(page, info, current, 'watch');
+        const after = (await p.status()).case.operation!;
+        expect(after.alert).toBe('quiet');
+        expect(after.patrolStep).toBeGreaterThan(8);
+        expect(after.patrolStep).toBeLessThan(14);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(page.getByText(/Outer patrol away/)).toBeVisible({ timeout: 45_000 });
+        expect((await p.status()).case.operation).toEqual(after);
+    }
+    const after = await p.read();
+    expect(after.character).toMatchObject({ ryo: before.character.ryo, unspentStats: before.character.unspentStats,
+        inventory: before.character.inventory, totalAiKills: before.character.totalAiKills });
+    expect(p.errors).toEqual([]);
+});
 
 test('outpost defeat keeps the evidence and one-use help spent, including after a reload', async ({ page, request }, info) => {
     const state: CompactCampaign = {

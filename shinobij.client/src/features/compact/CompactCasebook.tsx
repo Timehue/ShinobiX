@@ -24,9 +24,11 @@ import { MissionArenaFight } from '../../screens/MissionArenaFight';
 import { soloPveArenaTransport, soloPveSessionForArena } from '../../lib/solo-pve-arena-adapter';
 import { useSharedNow } from '../../lib/use-shared-now';
 import { CompactCompound } from './CompactCompound';
+import { CompactDispatch } from './CompactDispatch';
+import { COMPACT_CHECKPOINT_SECTOR } from '../../../../shared/compact-entry';
 
-const RITSU_PORTRAIT = '/portraits/wanderer-courier.webp'; // Placeholder pending original character art.
 const CLUE_LABELS = { who: 'Who is in charge', where: 'Where the trail ends', access: 'A way inside' };
+const RITSU_PORTRAIT = '/portraits/wanderer-courier.webp';
 const LABELS: Partial<Record<CompactChapter, Partial<typeof CLUE_LABELS>>> = {
     25: { where: 'Which wagon moved', access: 'What it carried' },
     65: { who: 'Caldera Oath', where: 'The Iron Seal', access: 'The Census' },
@@ -329,6 +331,8 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                         : !hasCurrentBrief ? <button disabled={busy} onClick={() => act({ type: 'world-brief' })}>Open current operation brief</button>
                             : <>
                                 {world.influencedCycle === cycle.cycle && <p>Practice only. Your contribution to this review is already recorded.</p>}
+                                {state.story?.ending && world.rivalTip && <CompactDispatch board={world} ending={state.story.ending}
+                                    here={currentSector === COMPACT_CHECKPOINT_SECTOR} busy={busy} act={act} />}
                                 {officer && !world.contact && !world.clues.who && <div>
                                     <h5>Optional contact · {officer.operative}</h5><p>{officer.contact}</p>
                                     {currentSector === officer.contactSector
@@ -344,6 +348,9 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                                 {compactWorldReady(world) && (currentSector === COMPACT_HIDEOUTS[cycle.ruler].sector
                                     ? <div className="compact-actions"><button disabled={busy} onClick={() => act({ type: 'world-breach', route: 'front' })}>
                                         {COMPACT_HIDEOUTS[cycle.ruler].frontName} · Watched</button>
+                                        {world.rivalTip === 'truce' && <button disabled={busy}
+                                            onClick={() => act({ type: 'world-breach', route: 'front', handover: true })}>
+                                            Enter during the patrol handover</button>}
                                         {compactWorldService(world) && <button disabled={busy} onClick={() => act({ type: 'world-breach', route: 'service' })}>
                                             {COMPACT_HIDEOUTS[cycle.ruler].serviceName} · Quieter</button>}</div>
                                     : <button onClick={() => goToSector(COMPACT_HIDEOUTS[cycle.ruler].sector)}>View {COMPACT_HIDEOUTS[cycle.ruler].location}</button>)}

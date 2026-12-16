@@ -269,6 +269,7 @@ import { useEncounterState } from "../lib/use-encounter-state";
 import { beastPortrait } from "../data/hunter-art";
 
 import { FESTIVAL_SECTOR, isWildSector, MAX_WILD_SECTOR, playableFieldObjectiveSector, sectorName } from "../../../shared/sector-geo";
+import { COMPACT_CHECKPOINT_SECTOR } from "../../../shared/compact-entry";
 import { shrineForSector } from "../../../shared/shrines";
 import { trackerTrailBeastLine, trackerTrailNextSector, trackerTrailTracksLine } from "../../../shared/tracker-trail";
 import { WorldRoadsOverlay, WorldPoiPlates } from "../components/WorldRoadsOverlay";
@@ -4583,7 +4584,8 @@ function WorldMapContent({
                         }
                         overlayLayer={
                             <>
-                            {CompactFieldContact && !vaultRaid && sectorIsCurrent && character.compactCase?.started && !combatActive && !isTraveling &&
+                            {CompactFieldContact && !vaultRaid && sectorIsCurrent && !combatActive && !isTraveling &&
+                                (character.compactCase?.started || selectedSector === COMPACT_CHECKPOINT_SECTOR) &&
                                 <Suspense fallback={null}><CompactFieldContact key={character.name + selectedSector}
                                     character={character} sector={selectedSector} tile={sectorPlayerPos} commit={onVersionedCharacter}
                                     openLogbook={() => setScreen("logbook")} /></Suspense>}

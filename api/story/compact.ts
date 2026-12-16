@@ -23,7 +23,7 @@ import { emptyCompactCampaign, COMPACT_DISPOSITIONS,
 import { compactFightProfile, compactRosterKit } from './_compact-combat.js';
 import { applyCompactCampaign, compactStorySite, type CompactPersonalCommand } from '../../shared/compact-campaign.js';
 import { COMPACT_HIDEOUTS, isCompactClan } from '../../shared/compact-hideouts.js';
-import { advanceCompactCycle, applyCompactWorld, COMPACT_WORLD_KEY, type CompactWorldCommand, type CompactWorldCycle } from '../../shared/compact-world.js';
+import { advanceCompactCycle, applyCompactWorld, compactCheckpoint, COMPACT_WORLD_KEY, type CompactWorldCommand, type CompactWorldCycle } from '../../shared/compact-world.js';
 import type { CompactDecision } from '../../shared/compact-story.js';
 
 type CompactRequest = CompactPersonalCommand | CompactWorldCommand | { type: 'start-fight'; kind: CompactBattleKind } | { type: 'settle-fight' };
@@ -41,7 +41,10 @@ export function parseCompactCommand(raw: unknown): CompactRequest | null {
         case 'inspect': return typeof data.leadId === 'string' && data.leadId.length < 64 ? { type: 'inspect', leadId: data.leadId } : null;
         case 'breach': return COMPACT_ROUTES.some(x => x === data.route) ? { type: 'breach', route: data.route as typeof COMPACT_ROUTES[number] } : null;
         case 'world-inspect': return typeof data.leadId === 'string' && data.leadId.length < 64 ? { type: 'world-inspect', leadId: data.leadId } : null;
-        case 'world-breach': return COMPACT_ROUTES.some(x => x === data.route) ? { type: 'world-breach', route: data.route as typeof COMPACT_ROUTES[number] } : null;
+        case 'world-rival': return data.verify === true ? { type: 'world-rival', verify: true }
+            : data.verify === undefined ? { type: 'world-rival' } : null;
+        case 'world-breach': return COMPACT_ROUTES.some(x => x === data.route) && (data.handover === undefined || data.handover === true)
+            ? { type: 'world-breach', route: data.route as typeof COMPACT_ROUTES[number], ...(data.handover ? { handover: true } : {}) } : null;
         case 'world-extract': return data.support === 'undermine' || isCompactClan(data.support) ? { type: 'world-extract', support: data.support } : null;
         case 'story-decision': return (['rematch', 'hear-out', 'cover', 'expose', 'protect-families', 'keep-evidence', 'trust', 'prepare-alone'] as const)
             .some(choice => choice === data.choice) ? { type: 'story-decision', choice: data.choice as CompactDecision } : null;
@@ -54,7 +57,8 @@ export function parseCompactCommand(raw: unknown): CompactRequest | null {
 }
 
 function worldCommand(command: CompactRequest): command is CompactWorldCommand {
-    return command.type === 'world-decide' || command.type === 'world-brief' || command.type === 'world-inspect' || command.type === 'world-breach' || command.type === 'world-extract';
+    return command.type === 'world-decide' || command.type === 'world-brief' || command.type === 'world-inspect'
+        || command.type === 'world-rival' || command.type === 'world-breach' || command.type === 'world-extract';
 }
 async function worldView(current: CompactCampaign, now: number) {
     return current.story?.ending && current.phase !== 'chapter-end'
@@ -128,6 +132,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (!enforceRateLimit(req, res, 'compact-preauth', 480, 60_000)) return;
         if (await authedPlayer(req, owner) !== owner) return res.status(401).json({ error: 'Sign in again to open this case.' });
         if (!enforceRateLimit(req, res, 'compact-case', 150, 60_000, owner)) return;
+        // A world visitor only needs the current watch, not another player's
+        // case or a read of their own full save. Viewing does not settle reviews.
+        if (req.method === 'GET' && body.view === 'checkpoint') {
+            const stored = await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY);
+            return res.status(200).json(compactCheckpoint(stored, Date.now()));
+        }
 
         const command = req.method === 'POST' ? parseCompactCommand(body.command) : null;
         if (req.method === 'POST' && (!command || !Number.isSafeInteger(body.revision) || body.revision < 0)) {
@@ -195,7 +205,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             if (command.type === 'cameo' && (character.onboardingStep !== 'done'
                 || character.firstContract && !(character.firstContract as { acknowledgedAt?: number }).acknowledgedAt))
                 return refuse(409, 'Finish the current Academy scene first.');
-            const siteAction = command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-breach'
+            const siteAction = command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-rival' || command.type === 'world-breach'
                 || command.type === 'story-decision' && current.story?.chapter === 35 || command.type === 'act' || command.type === 'survey'
                 || command.type === 'extract' || command.type === 'world-extract';
             // Movement cannot settle an objective: use presence between sites,

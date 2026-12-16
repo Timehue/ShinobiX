@@ -3,6 +3,7 @@ import {
     type CompactCampaign, type CompactClueRole, type CompactContext, type CompactLead, type CompactResult, type CompactRoute,
 } from './compact-case.js';
 import { COMPACT_CLANS, COMPACT_HIDEOUTS, type CompactClan } from './compact-hideouts.js';
+import { COMPACT_CHECKPOINT_SECTOR } from './compact-entry.js';
 
 export const COMPACT_WEEK_MS = 7 * 86_400_000;
 const MONDAY_UTC = Date.UTC(1970, 0, 5);
@@ -25,10 +26,39 @@ export type CompactWorldCase = {
     cycle: number; ruler: CompactClan; clues: Partial<Record<CompactClueRole, string>>;
     influencedCycle?: number; receipt?: CompactWorldReceipt;
     contact?: 'pending' | CompactDisposition; aidSpent?: true;
+    rivalTip?: 'ally' | 'truce' | 'bait' | 'checked';
 };
 export type CompactWorldCommand = { type: 'world-brief' } | { type: 'world-inspect'; leadId: string }
     | { type: 'world-decide'; disposition: CompactDisposition }
-    | { type: 'world-breach'; route: CompactRoute } | { type: 'world-extract'; support: CompactSupport };
+    | { type: 'world-rival'; verify?: true }
+    | { type: 'world-breach'; route: CompactRoute; handover?: true } | { type: 'world-extract'; support: CompactSupport };
+
+export type CompactCheckpoint = { ruler: CompactClan; cycle: number; serverNow: number };
+export const COMPACT_CHECKPOINT_WATCH = {
+    caldera: {
+        title: 'Oath watch',
+        sight: 'The Oath guard checks the dispatch cords and stacks red-sealed orders.',
+        bait: 'The empty wagons took the lime road. Look for a gate with two red cords.',
+        tell: 'The log marks the lime road washed out. It lists fresh axle tracks behind the Cinder Foothills watch.',
+    },
+    iron: {
+        title: 'Freight inspection',
+        sight: 'Iron Seal inspectors mark each wagon plate and lower the beam between shipments.',
+        bait: 'The freight lift moved downriver. Follow the wagon with the square iron stamp.',
+        tell: 'The current dispatch has a round seal, not square. The load went up to the Emberspine freight ledge.',
+    },
+    census: {
+        title: 'Witness register',
+        sight: 'Census record keepers cross off names under a steady lantern as travelers pass.',
+        bait: 'A swaying lantern points to the witness door. Look in the next ravine.',
+        tell: 'The tally matches the shadow of a steady lamp at Lantern Vigil. The swaying lamp is a false marker.',
+    },
+} as const satisfies Record<CompactClan, { title: string; sight: string; bait: string; tell: string }>;
+
+export function compactCheckpoint(value: CompactWorldCycle | null | undefined, now: number): CompactCheckpoint {
+    const { ruler, cycle } = advanceCompactCycle(value, now);
+    return { ruler, cycle, serverNow: now };
+}
 
 export function compactCycleOf(now: number): number {
     return Math.floor((now - MONDAY_UTC) / COMPACT_WEEK_MS);
@@ -102,7 +132,10 @@ export function compactWorldReady(board?: CompactWorldCase) {
 }
 export function compactWorldService(board?: CompactWorldCase) {
     // Every alternate access source still opens the ordinary entrance.
-    return board?.clues.access?.endsWith('-service') === true || board?.contact === 'turn' && !board.aidSpent;
+    return independentlyOpenService(board) || board?.contact === 'turn' && !board.aidSpent;
+}
+function independentlyOpenService(board?: CompactWorldCase) {
+    return board?.clues.access?.endsWith('-service') === true || board?.rivalTip === 'ally';
 }
 export type CompactWorldResult = CompactResult & { updatedCycle?: CompactWorldCycle };
 export function applyCompactWorld(state: CompactCampaign, command: CompactWorldCommand, cycle: CompactWorldCycle, ctx: CompactContext): CompactWorldResult {
@@ -156,6 +189,26 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
         } }, `New leads point to ${COMPACT_HIDEOUTS[cycle.ruler].title}.`);
     }
     if (board?.cycle !== cycle.cycle || board.ruler !== cycle.ruler) return refuse('The review changed the operation. Open its new brief.');
+    if (command.type === 'world-rival') {
+        if (ctx.sector !== COMPACT_CHECKPOINT_SECTOR) return refuse('Check the dispatch at the Northroad Saddle toll beam.');
+        const ending = state.story.ending;
+        const watch = COMPACT_CHECKPOINT_WATCH[board.ruler];
+        if (command.verify) {
+            if (ending !== 'enemy' || board.rivalTip !== 'bait') return refuse('There is no unverified dispatch to compare.');
+            const lead = compactWorldLeads(board.ruler).find(item => item.role === 'where')!;
+            const clues = { ...board.clues, where: board.clues.where ?? lead.id };
+            return accept({ world: { ...board, clues, rivalTip: 'checked' },
+                story: { ...state.story, dossier: [...new Set([...state.story.dossier, clues.where])] },
+            }, watch.tell);
+        }
+        if (board.rivalTip) return refuse('You have already read this week’s dispatch.');
+        const rivalTip = ending === 'enemy' ? 'bait' : ending;
+        const def = COMPACT_HIDEOUTS[board.ruler];
+        return accept({ world: { ...board, rivalTip } }, rivalTip === 'ally'
+            ? `Ritsu: I left the ${def.serviceName.toLowerCase()} unlatched. Use the main entrance if that suits you better.`
+            : rivalTip === 'truce' ? 'Ritsu: The front patrol changes at the second bell. Go on the handover, not before.'
+                : `Ritsu’s dispatch: ${watch.bait}`);
+    }
     if (command.type === 'world-inspect') {
         const lead = compactWorldLeads(board.ruler).find(item => item.id === command.leadId);
         if (!lead || lead.sector !== ctx.sector) return refuse('Check that lead at its named location.');
@@ -168,12 +221,16 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
     const def = COMPACT_HIDEOUTS[cycle.ruler];
     if (!compactWorldReady(board) || !ctx.runId || def.sector !== ctx.sector) return refuse(`Confirm the clues and go to ${def.location}.`);
     if (command.route === 'service' && !compactWorldService(board)) return refuse('You only confirmed the ordinary entrance.');
-    const help = board.contact === 'release' && !board.aidSpent && command.route === 'front';
-    const favor = board.contact === 'turn' && !board.aidSpent && command.route === 'service';
+    if (command.handover && (command.route !== 'front' || board.rivalTip !== 'truce'))
+        return refuse('You have not confirmed this patrol handover.');
+    const help = board.contact === 'release' && !board.aidSpent && command.route === 'front' && !command.handover;
+    const favor = board.contact === 'turn' && !board.aidSpent && command.route === 'service' && !independentlyOpenService(board);
     return accept({ phase: 'compound', world: { ...board, ...(help || favor ? { aidSpent: true } : {}) }, operation: {
         ...createCompactRun(ctx.runId, cycle.ruler, command.route), clan: cycle.ruler, purpose: 'world',
         guarded: true, signalled: help,
+        ...(command.handover ? { patrolWindow: 14 } : {}),
         cycle: cycle.cycle, cutoff: compactCutoff(cycle.cycle),
-    } }, help ? `${def.operative} draws the patrol away from the gate.` : favor ? `${def.operative} opens the service entrance this once.`
+    } }, command.handover ? 'The outer patrol is between shifts. You still need to open the inner gate.'
+        : help ? `${def.operative} draws the patrol away from the gate.` : favor ? `${def.operative} opens the service entrance this once.`
         : `Entered ${def.title}. The ruler and review are fixed for this run.`);
 }

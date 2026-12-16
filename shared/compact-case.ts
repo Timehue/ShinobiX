@@ -28,6 +28,8 @@ export type CompactRun = {
     signalled: boolean; bellCut: boolean; defeated: boolean; seen?: number[];
     purpose?: 'outpost' | 'scout' | 'finale' | 'world';
     cycle?: number; cutoff?: number;
+    /** Start-of-run movement allowance, pinned even when the ruler changes. */
+    patrolWindow?: number;
     guarded?: true; pursuitCleared?: true; ambushTriggered?: true;
 };
 export type CompactCampaign = {
@@ -137,6 +139,9 @@ export function compactPatrolAt(run: CompactRun): number {
     const lane = compactPatrolLane(run.seed, run.clan);
     return lane[run.patrolStep % lane.length]!;
 }
+export function compactPatrolWindowLeft(run: CompactRun) {
+    return Math.max(0, (run.purpose === 'world' ? run.patrolWindow ?? 0 : 0) - run.patrolStep);
+}
 export function compactCanInteract(run: CompactRun, site: CompactSite) {
     const target = compactAnchors(run.clan)[site];
     const width = compactFloor(run.clan).width;
@@ -185,7 +190,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
         if (command.kind === 'patrol' || command.kind === 'pursuit') {
             const run = state.operation;
             if (state.phase !== 'compound' || !run || !(command.kind === 'patrol'
-                ? !run.defeated && !run.signalled && compactCanInteract(run, 'watch')
+                ? !run.defeated && !run.signalled && !compactPatrolWindowLeft(run) && compactCanInteract(run, 'watch')
                 : compactPursuit(run) && compactCanInteract(run, 'exit'))) return refuse('There is no patrol here.');
             return accept({ encounter: { id: command.id, kind: command.kind } });
         }
@@ -283,7 +288,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     if (x < 0 || y < 0 || x >= floor.width || y >= floor.height || !compactWalkable(run, pos))
         return refuse('That way is blocked.');
     const next = { ...run, pos, patrolStep: run.patrolStep + 1 };
-    if (!run.signalled && !run.defeated && (pos === compactPatrolAt(run) || pos === compactPatrolAt(next))) {
+    if (!run.signalled && !run.defeated && !compactPatrolWindowLeft(run) && (pos === compactPatrolAt(run) || pos === compactPatrolAt(next))) {
         next.alert = run.alert === 'quiet' ? 'suspicious' : 'lockdown';
     }
     next.seen = [...new Set([...(run.seen ?? []), ...compactSight(run), ...compactSight(next)])];
