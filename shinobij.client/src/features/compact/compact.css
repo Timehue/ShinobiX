@@ -16,3 +16,6 @@
 .compact-marker--patrol { color: #ffd79a; background: #813e28; }
 .compact-operations-actions .stronghold-dpad { display:flex; gap:.35rem; }
 .compact-operations-actions .stronghold-dpad button { min-width: min(44px,20vw); display:grid; place-items:center; padding:.3rem; }
+.compact-history, .compact-world { margin-top: .75rem; padding-top: .65rem; border-top: 1px solid #785d3c88; }
+.compact-history ul, .compact-standings { display: flex; flex-wrap: wrap; gap: .4rem .75rem; padding: 0; list-style: none; }
+.compact-standings li { border: 1px solid #785d3c55; border-radius: .4rem; padding: .4rem .55rem; }

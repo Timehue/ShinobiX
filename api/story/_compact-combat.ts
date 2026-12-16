@@ -1,5 +1,6 @@
 import type { BossTransformationPlan } from '../../shared/boss-transformations.js';
-import { COMPACT_KUROTO, COMPACT_RITSU, type CompactBattleKind } from '../../shared/compact-case.js';
+import { COMPACT_RITSU, type CompactBattleKind } from '../../shared/compact-case.js';
+import { COMPACT_HIDEOUTS, type CompactClan } from '../../shared/compact-hideouts.js';
 import type { SoloPveAiProfile } from '../solo-pve/_ai-encounter.js';
 
 export const COMPACT_FURNACE: BossTransformationPlan = {
@@ -13,19 +14,49 @@ export const COMPACT_FURNACE: BossTransformationPlan = {
     }],
 };
 
-export function compactFightProfile(kind: CompactBattleKind, playerLevel: number): SoloPveAiProfile {
+export const COMPACT_IRON_GUARD: BossTransformationPlan = {
+    id: 'compact-renji-iron-guard', lethalGuard: false,
+    phases: [{
+        id: 'inner-plate', atHpPct: 72, formName: 'Inner Plate', aura: 'obsidian',
+        cutscene: { speaker: 'Renji', lines: ['The outer plate was for arrows. Try the seam on this one.'] },
+        summary: 'The inner plate reduces damage. Taijutsu and Bukijutsu catch the open seam.',
+        damageTakenMult: .7,
+        mechanic: { kind: 'guard-stance', name: 'Seam Guard', weakness: ['Taijutsu', 'Bukijutsu'],
+            weaknessMult: 1.3, tell: 'The inner plates overlap on his chest. The seam is bare when he moves.' },
+    }],
+};
+
+export const COMPACT_CENSUS_ECHO: BossTransformationPlan = {
+    id: 'compact-virath-census-echo', lethalGuard: false,
+    phases: [{
+        id: 'decoy-lights', atHpPct: 80, formName: 'Decoy Lights', aura: 'moon',
+        cutscene: { speaker: 'Virath', lines: ['One light casts a shadow. You can still walk away from it.'] },
+        summary: 'The shadowed light is the live signal. Interrupt that charged strike.',
+        mechanic: { kind: 'charged-strike', name: 'The Shadowed Signal', damagePct: 13, breakPct: 8, everyRounds: 2,
+            staggerDamageTakenMult: 1.1, tell: 'Two lights wink out. The steady light casts a shadow. Break that charge with damage or a stun.' },
+    }],
+};
+
+export const COMPACT_BOSS_PLANS: Readonly<Record<CompactClan, BossTransformationPlan>> = {
+    caldera: COMPACT_FURNACE, iron: COMPACT_IRON_GUARD, census: COMPACT_CENSUS_ECHO,
+};
+
+export function compactFightProfile(kind: CompactBattleKind, playerLevel: number, clan: CompactClan = 'caldera', hard = false): SoloPveAiProfile {
     const boss = kind === 'commander';
-    const level = Math.max(15, Math.min(65, Math.floor(playerLevel) || 15));
+    const level = Math.max(15, Math.min(hard ? 100 : 65, Math.floor(playerLevel) || 15));
     const strength = Math.round(level * (boss ? 5.5 : 4));
-    const profile = boss ? COMPACT_KUROTO : COMPACT_RITSU;
+    const def = COMPACT_HIDEOUTS[clan];
+    const kit = clan === 'iron' ? ['starter-tai-earth-1', 'starter-universal-flicker']
+        : clan === 'census' ? ['starter-gen-shadow-1', 'starter-universal-flicker'] : ['starter-nin-fire-2', 'starter-nin-fire-5'];
     return {
-        id: profile.id, name: profile.name, level, specialty: boss ? 'Ninjutsu' : 'Taijutsu',
-        hp: Math.round((boss ? 760 : 540) + level * level * (boss ? 1.1 : 0.7)),
+        id: boss ? def.commanderId : COMPACT_RITSU.id, name: boss ? def.commander : COMPACT_RITSU.name,
+        level, specialty: !boss || clan === 'iron' ? 'Taijutsu' : clan === 'census' ? 'Genjutsu' : 'Ninjutsu',
+        hp: Math.round((boss ? 760 : 540) + level * level * (boss ? 1.1 : .7)),
         maxChakra: 220 + level * 6, maxStamina: 220 + level * 6,
         stats: { strength, speed: strength, intelligence: strength, willpower: strength,
             ninjutsuOffense: strength, taijutsuOffense: strength, bukijutsuOffense: strength, genjutsuOffense: strength,
             ninjutsuDefense: strength, taijutsuDefense: strength, bukijutsuDefense: strength, genjutsuDefense: strength },
-        jutsuIds: boss ? ['starter-nin-fire-2', 'starter-nin-fire-5'] : ['starter-universal-flicker'],
-        ...(boss ? { avatarImage: COMPACT_KUROTO.portrait, bossTransformation: COMPACT_FURNACE } : {}),
+        jutsuIds: boss ? kit : ['starter-universal-flicker'],
+        ...(boss ? { avatarImage: def.portrait, bossTransformation: COMPACT_BOSS_PLANS[clan] } : {}),
     };
 }

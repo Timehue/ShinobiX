@@ -5,7 +5,7 @@ import { cors, safeName } from '../_utils.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { battleLockedFor, isIncapacitated } from '../_elapsed-state.js';
 import { findTowerBattleStartConflict } from '../_tower-battle-guard.js';
-import { LockContendedError } from '../_lock.js';
+import { LockContendedError, withKvLock } from '../_lock.js';
 import { kv } from '../_storage.js';
 import { loadAdminCombatContent } from '../_admin-content.js';
 import { mutatePlayerSave, type PlayerSaveMutation } from '../save/_mutate-player-save.js';
@@ -15,29 +15,45 @@ import { STANDARD_PVE_AI_POLICY } from '../solo-pve/_ai-turn-policy.js';
 import { abandonSoloPveSession } from '../solo-pve/_abandon.js';
 import { readSoloPveSession, repairSoloPveSessionPublication, writeSoloPveSession } from '../solo-pve/_store.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
-import { applyCompactCommand, emptyCompactCampaign, COMPACT_DISPOSITIONS, COMPACT_KUROTO, COMPACT_RITSU,
-    COMPACT_ROUTES, type CompactBattleKind, type CompactCampaign, type CompactCommand } from '../../shared/compact-case.js';
+import { emptyCompactCampaign, COMPACT_DISPOSITIONS, COMPACT_RITSU,
+    COMPACT_ROUTES, type CompactBattleKind, type CompactCampaign } from '../../shared/compact-case.js';
 import { compactFightProfile } from './_compact-combat.js';
+import { applyCompactCampaign, compactStorySite, type CompactPersonalCommand } from '../../shared/compact-campaign.js';
+import { COMPACT_HIDEOUTS, isCompactClan } from '../../shared/compact-hideouts.js';
+import { advanceCompactCycle, applyCompactWorld, COMPACT_WORLD_KEY, type CompactWorldCommand, type CompactWorldCycle } from '../../shared/compact-world.js';
+import type { CompactDecision } from '../../shared/compact-story.js';
 
-type CompactRequest = CompactCommand | { type: 'start-fight'; kind: CompactBattleKind } | { type: 'settle-fight' };
-type Reply = { case: CompactCampaign; session: SoloPveSession | null; message?: string };
+type CompactRequest = CompactPersonalCommand | CompactWorldCommand | { type: 'start-fight'; kind: CompactBattleKind } | { type: 'settle-fight' };
+type Reply = { case: CompactCampaign; session: SoloPveSession | null; message?: string; cycle?: CompactWorldCycle; serverNow?: number };
 const refuse = (status: number, error: string) => ({ ok: false as const, status, error });
 
 export function parseCompactCommand(raw: unknown): CompactRequest | null {
     if (!raw || typeof raw !== 'object') return null;
     const data = raw as Record<string, unknown>;
     switch (data.type) {
-        case 'begin': case 'extract': case 'leave': case 'settle-fight':
+        case 'begin': case 'extract': case 'leave': case 'settle-fight': case 'continue-story': case 'read-chapter': case 'survey': case 'world-brief':
             return { type: data.type };
         case 'cameo': return data.impression === 'seal' || data.impression === 'name' ? { type: 'cameo', impression: data.impression } : null;
         case 'choose': return COMPACT_DISPOSITIONS.some(x => x === data.disposition) ? { type: 'choose', disposition: data.disposition as typeof COMPACT_DISPOSITIONS[number] } : null;
         case 'inspect': return typeof data.leadId === 'string' && data.leadId.length < 64 ? { type: 'inspect', leadId: data.leadId } : null;
         case 'breach': return COMPACT_ROUTES.some(x => x === data.route) ? { type: 'breach', route: data.route as typeof COMPACT_ROUTES[number] } : null;
+        case 'world-inspect': return typeof data.leadId === 'string' && data.leadId.length < 64 ? { type: 'world-inspect', leadId: data.leadId } : null;
+        case 'world-breach': return COMPACT_ROUTES.some(x => x === data.route) ? { type: 'world-breach', route: data.route as typeof COMPACT_ROUTES[number] } : null;
+        case 'world-extract': return data.support === 'undermine' || isCompactClan(data.support) ? { type: 'world-extract', support: data.support } : null;
+        case 'story-decision': return (['rematch', 'hear-out', 'cover', 'expose', 'protect-families', 'keep-evidence', 'trust', 'prepare-alone'] as const)
+            .some(choice => choice === data.choice) ? { type: 'story-decision', choice: data.choice as CompactDecision } : null;
         case 'act': return data.site === 'watch' || data.site === 'bell' ? { type: 'act', site: data.site } : null;
         case 'step': return typeof data.dx === 'number' && typeof data.dy === 'number' ? { type: 'step', dx: data.dx, dy: data.dy } : null;
         case 'start-fight': return data.kind === 'rival' || data.kind === 'commander' ? { type: 'start-fight', kind: data.kind } : null;
         default: return null;
     }
+}
+
+function worldCommand(command: CompactRequest): command is CompactWorldCommand {
+    return command.type === 'world-brief' || command.type === 'world-inspect' || command.type === 'world-breach' || command.type === 'world-extract';
+}
+async function worldView(current: CompactCampaign, now: number) {
+    return current.story?.ending ? advanceCompactCycle(await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY), now) : undefined;
 }
 
 function campaignOf(char: Record<string, unknown>): CompactCampaign {
@@ -78,12 +94,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             if (!saved?.character) return res.status(404).json({ error: 'Character not found.' });
             const current = campaignOf(saved.character);
             const session = current.encounter ? boundFight(await readSoloPveSession(current.encounter.id), owner, current) : null;
-            return res.status(200).json({ case: current, session, _saveVersion: saved._saveVersion });
+            const now = Date.now();
+            return res.status(200).json({ case: current, session, _saveVersion: saved._saveVersion, cycle: await worldView(current, now), serverNow: now });
         }
 
         // This preview uses the normal combat admission boundary, but no trial,
         // story chapter, mission reward, world score, or clan record.
-        const result = await mutatePlayerSave<Reply>(owner, async ({ character, record }): Promise<PlayerSaveMutation<Reply>> => {
+        const mutate = () => mutatePlayerSave<Reply>(owner, async ({ character, record }): Promise<PlayerSaveMutation<Reply>> => {
             const current = campaignOf(character);
             const started = current.encounter ? boundFight(await readSoloPveSession(current.encounter.id), owner, current) : null;
             if (body.revision !== current.revision) {
@@ -91,9 +108,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             }
             const now = Date.now();
             const ctx = { level: Number(character.level) || 0, sector: Number(record.currentSector) || 0, now };
-            if ((command.type === 'inspect' || command.type === 'breach')
+            if ((command.type === 'inspect' || command.type === 'breach' || command.type === 'world-inspect' || command.type === 'world-breach')
                 && (record.pendingTravel || await battleLockedFor(owner))) {
                 return refuse(409, 'Finish travel or combat before checking this site.');
+            }
+            if (worldCommand(command)) {
+                const previous = await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY);
+                const at = Date.now();
+                const cycle = advanceCompactCycle(previous, at);
+                const next = applyCompactWorld(current, command, cycle, { ...ctx, now: at,
+                    ...(command.type === 'world-breach' ? { runId: randomUUID() } : {}) });
+                if (!next.ok) return refuse(409, next.error);
+                const updated = next.updatedCycle ?? cycle;
+                // The player's exact extraction receipt and the counted review
+                // update are one CAS. A failed write cannot consume only one.
+                const atomicProof = updated === previous ? undefined
+                    : { key: COMPACT_WORLD_KEY, expected: previous, value: updated };
+                return { ok: true, atomicProof, character: { ...character, compactCase: next.state },
+                    value: { case: next.state, session: null, message: next.message, cycle: updated, serverNow: at } };
             }
             if (command.type === 'start-fight') {
                 if (started) {
@@ -104,9 +136,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     }
                     return { ok: true, character, write: false, value: { case: current, session: started } };
                 }
-                if (command.kind === 'rival' && (ctx.sector !== 59 || record.pendingTravel)) return refuse(409, 'Meet Ritsu at Northroad Saddle, sector 59.');
+                const rivalSector = current.story ? compactStorySite(current.story) : 59;
+                if (command.kind === 'rival' && (ctx.sector !== rivalSector || record.pendingTravel))
+                    return refuse(409, `Meet Ritsu in sector ${rivalSector}.`);
                 const id = `compact-${randomUUID()}`;
-                const next = applyCompactCommand(current, { type: 'battle-started', id, kind: command.kind }, ctx);
+                const next = applyCompactCampaign(current, { type: 'battle-started', id, kind: command.kind }, ctx);
                 if (!next.ok) return refuse(409, next.error);
                 if (isIncapacitated(character) || await battleLockedFor(owner) || await findTowerBattleStartConflict([owner]))
                     return refuse(409, 'Finish your other fight or recover before continuing.');
@@ -115,13 +149,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 // A held fight may update the save, so retry instead of seeding
                 // this spar from the stale pre-settlement snapshot.
                 if (held.settled) return refuse(409, 'Your previous fight was settled. Try again.');
-                const profile = compactFightProfile(command.kind, ctx.level);
+                const clan = current.operation?.clan ?? 'caldera';
+                const def = COMPACT_HIDEOUTS[clan];
+                const hard = current.operation?.purpose === 'finale' || current.operation?.purpose === 'world';
+                const profile = compactFightProfile(command.kind, ctx.level, clan, hard);
                 const session = buildSoloPveAiEncounter({
                     sessionId: id, playerName: owner, save: record, profile, admin: await loadAdminCombatContent(), now,
                     spar: true, difficultyMode: 'STORY', aiTurnPolicy: STANDARD_PVE_AI_POLICY,
-                    encounter: { kind: `compact-${command.kind}`, id: command.kind === 'rival' ? COMPACT_RITSU.id : COMPACT_KUROTO.id, bindingId: id },
+                    encounter: { kind: `compact-${command.kind}`, id: command.kind === 'rival' ? COMPACT_RITSU.id : def.commanderId, bindingId: id },
                     environment: { biome: command.kind === 'rival' ? 'central' : 'volcano' },
-                    locationLabel: command.kind === 'rival' ? 'Northroad Saddle' : 'War Compound',
+                    locationLabel: command.kind === 'rival' ? rivalSector === 59 ? 'Northroad Saddle' : 'Ashbrook Hills' : def.title,
                 });
                 // The durable pointer commits first. If publication fails, a
                 // later status/settle request can find or safely reset it.
@@ -135,23 +172,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     const abandoned = await abandonSoloPveSession(started.sessionId, owner);
                     if (!abandoned.ok) return refuse(409, 'The encounter changed. Try again.');
                     if (abandoned.session.outcome === 'win') {
-                        const next = applyCompactCommand(current, { type: 'battle-ended', id: current.encounter.id, won: true }, ctx);
+                        const next = applyCompactCampaign(current, { type: 'battle-ended', id: current.encounter.id, won: true }, ctx);
                         if (!next.ok) return refuse(409, next.error);
                         return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };
                     }
                 }
-                const next = applyCompactCommand(current, { type: 'battle-ended', id: current.encounter.id,
+                const next = applyCompactCampaign(current, { type: 'battle-ended', id: current.encounter.id,
                     won: started?.status === 'done' && started.winner === 'player' && started.outcome === 'win',
                     expired: !started || started.expiresAt <= now && started.status === 'active' || !!started.terminalEvidence?.lapsedAt }, ctx);
                 if (!next.ok) return refuse(409, next.error);
                 return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };
             }
-            const next = applyCompactCommand(current, command, { ...ctx, ...(command.type === 'breach' ? { runId: randomUUID() } : {}) });
+            if (command.type === 'extract' && current.operation?.purpose === 'world') return refuse(409, 'Choose how the operation influences the review.');
+            const next = applyCompactCampaign(current, command, { ...ctx, ...(command.type === 'breach' ? { runId: randomUUID() } : {}) });
             if (!next.ok) return refuse(409, next.error);
             return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };
         });
+        const result = worldCommand(command) ? await withKvLock(COMPACT_WORLD_KEY, mutate, { failClosed: true }) : await mutate();
         if (!result.ok) return res.status(result.status).json({ error: result.error });
-        return res.status(200).json({ ...result.value, character: result.character, _saveVersion: result._saveVersion });
+        const now = result.value.serverNow ?? Date.now();
+        return res.status(200).json({ ...result.value, character: result.character, _saveVersion: result._saveVersion,
+            cycle: result.value.cycle ?? await worldView(result.value.case, now), serverNow: now });
     } catch (error) {
         if (error instanceof SyntaxError) return res.status(400).json({ error: 'Invalid case action.' });
         if (error instanceof LockContendedError) return res.status(503).json({ error: 'The case is busy. Try again shortly.' });
