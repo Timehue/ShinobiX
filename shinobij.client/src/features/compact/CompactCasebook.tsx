@@ -48,6 +48,7 @@ function evidenceFor(id: string) {
     if (CONFIRMED[id]) return CONFIRMED[id];
     for (const clan of COMPACT_CLANS) {
         const def = COMPACT_HIDEOUTS[clan];
+        if (id === clan + '-ritsu-access') return `Ritsu checked the ${def.serviceName.toLowerCase()} and left it unlatched.`;
         if (id === clan + '-testimony') return `${def.operative} identifies ${def.commander}.`;
         if (id.startsWith(clan + '-testimony-')) return `${def.operative} · ${id.split('-').at(-1)}`;
         const found = compactWorldLeads(clan).find(lead => lead.id === id);

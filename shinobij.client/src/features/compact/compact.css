@@ -26,10 +26,11 @@
     pointer-events:auto; display:grid; place-items:center; border:2px solid #c8a464; color:#f7db93; background:#221b1af2;
     box-shadow:0 3px 12px #000b; border-radius:50%; font-size:1.15rem; }
 .compact-road-marker img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
-.compact-duty-marker { background:none; border-color:transparent; box-shadow:none; isolation:isolate; }
-.compact-duty-marker .world-standing-figure { position:absolute; width:44px; height:58px; object-fit:contain;
+.compact-duty-marker { background:none; border-color:transparent; box-shadow:none; text-shadow:0 2px 4px #000; align-items:end; }
+.compact-duty-post { position:absolute; z-index:8; transform:translate(-50%,-50%); width:44px; height:44px; pointer-events:none; }
+.compact-duty-post .world-standing-figure { position:absolute; width:44px; height:58px; object-fit:contain;
     border-radius:0; left:0; bottom:0; pointer-events:none; }
-.compact-duty-marker .compact-duty-standard { position:absolute; left:1.6rem; bottom:.25rem; width:34px; height:34px;
+.compact-duty-post .compact-duty-standard { position:absolute; left:1.6rem; bottom:.25rem; width:34px; height:34px;
     object-fit:contain; border-radius:0; filter:drop-shadow(0 2px 4px #000a); pointer-events:none; }
 .compact-duty-report { display:grid; grid-template-columns:48px 1fr; gap:.65rem; align-items:center; }
 .compact-duty-report img { width:48px; height:48px; object-fit:contain; }

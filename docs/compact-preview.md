@@ -141,8 +141,9 @@ file; no new artwork or collectible item ships with it.
 Visiting alone does not open a dialog or spend a vote. The display is
 read-only, uses the same Monday UTC review, and does not move any NPC.
 
-Ritsu leaves one optional weekly dispatch there. An ally unfastens the
-service route without consuming an operative’s favor. A truce lets you
+Ritsu leaves one optional weekly dispatch there. An ally confirms access and
+unfastens the service route without consuming an operative’s favor. You
+still need to verify who runs the operation and where it is. A truce lets you
 enter on the front patrol’s handover: 14 legal moves before it returns;
 the inner gate still needs an answer. An enemy sends a false direction.
 Comparing it to the on-site register uncovers where the true trail goes.

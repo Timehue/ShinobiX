@@ -216,7 +216,8 @@ test('weekly relationships are optional, distinct, tied to the checkpoint and pi
         const checkCtx = { ...ctx, sector: COMPACT_CHECKPOINT_SECTOR };
         const clues = { who: clan + '-testimony', where: 'travel-proof', access: clan + '-front' };
         const state: CompactCampaign = { ...old, story: { ...old.story!, ending },
-            world: { cycle: 47, ruler: clan, clues: ending === 'enemy' ? { who: clues.who, access: clues.access } : clues } };
+            world: { cycle: 47, ruler: clan, clues: ending === 'enemy' ? { who: clues.who, access: clues.access }
+                : ending === 'ally' ? { where: clues.where } : clues } };
         const canon = { ...state, world: { ...state.world!, clues } };
         const open = (q: CompactWorldCommand, c = state, site = gateCtx, review = cycle) =>
             applyCompactWorld(c, q, review, site);
@@ -233,7 +234,10 @@ test('weekly relationships are optional, distinct, tied to the checkpoint and pi
         assert.equal(open({ type: 'world-rival' }, read.state, checkCtx).ok, false);
         if (ending === 'ally') {
             assert.equal(read.state.world?.rivalTip, 'ally');
-            const helped = { ...read.state, world: { ...read.state.world!, contact: 'turn' as const } };
+            assert.deepEqual(read.state.world?.clues, { where: clues.where, access: clan + '-ritsu-access' });
+            assert.equal(open({ type: 'world-breach', route: 'service' }, read.state).ok, false, 'access alone cannot start the operation');
+            const helped = { ...read.state, world: { ...read.state.world!, contact: 'turn' as const,
+                clues: { ...read.state.world!.clues, who: clues.who } } };
             const service = open({ type: 'world-breach', route: 'service' }, helped);
             assert.ok(service.ok);
             assert.equal(service.state.operation?.pos, compactAnchors(clan).service);

@@ -70,7 +70,26 @@ async function cross(page: Page, canvas: Locator, from: number) {
 const persistedSector = async (request: APIRequestContext, headers: Record<string, string>) =>
     (await (await request.get('/api/player/world-move', { headers })).json()).sector as number;
 
-test('painted checkpoint handover keeps both touch crossings clear and old operations pinned', async ({ page, context, request }, info) => {
+test('production-default suppresses the checkpoint and all Compact browser requests', async ({ page, context, request }, info) => {
+    test.skip(process.env.COMPACT_FLAG_OFF !== '1', 'requires the default-off build and server flag');
+    expect(new URL(String(info.project.use.baseURL)).hostname).toBe('127.0.0.1');
+    const model = sectorPositionModel(59), position = model.fallback(59, 61)!;
+    const visitor = await seedWorldActor(request, context, position, model.location(position), { character: { level: 15 } });
+    const reads: string[] = [];
+    page.on('request', req => {
+        const path = new URL(req.url()).pathname;
+        if (path === api) reads.push(path);
+    });
+    await openWorld(page);
+    await dismissStartupNotices(page);
+    await expect(page.locator('.continuous-world-map > canvas[tabindex]')).toHaveAttribute('data-world-sector', '59');
+    expect(reads).toEqual([]);
+    await expect(page.locator('.compact-duty-post, .compact-road-marker')).toHaveCount(0);
+    const result = await request.get(api + '?playerName=' + visitor.name + '&view=checkpoint', { headers: visitor.headers });
+    expect(result.status()).toBe(404);
+});
+
+test('painted checkpoint handover keeps both touch crossings clear and old operations pinned', async ({ browser, page, context, request }, info) => {
     const control = process.env.COMPACT_CHECKPOINT_CONTROL;
     test.skip(!control || info.project.name !== 'compact-mobile', 'opt-in isolated clock and touch layout');
     test.setTimeout(240_000);
@@ -106,8 +125,40 @@ test('painted checkpoint handover keeps both touch crossings clear and old opera
     expect(await ruler()).toBe('caldera');
     const old = (await act({ type: 'world-breach', route: 'service' })).operation!;
     expect(old).toMatchObject({ clan: 'caldera', commander: 'kuroto', route: 'service', cycle: week });
-    writeFileSync(control!, 'review-census', { flag: 'wx', mode: 0o600 });
-    await expect.poll(ruler).toBe('census');
+    // An early solo contact must not replace or hide the shared watch.
+    const observer = await browser.newContext({ baseURL: String(info.project.use.baseURL), isMobile: true, hasTouch: true,
+        viewport: { width: 390, height: 844 } });
+    try {
+        const near = sectorPositionModel(59);
+        const arrival = near.fallback(59, 61)!;
+        await seedWorldActor(request, observer, arrival, near.location(arrival), {
+            character: { level: 15, storyProgress: 9, storyVillage: 'Ashen Leaf Village',
+                compactCase: { ...emptyCompactCampaign(), phase: 'rival', revision: 9, started: true,
+                    story: { chapter: 15, completed: [], dossier: [] } } },
+        });
+        const other = await observer.newPage();
+        await other.clock.install({ time: Date.now() });
+        await openWorld(other);
+        await dismissStartupNotices(other);
+        const solo = other.getByRole('button', { name: 'The Compact: Ritsu', exact: true });
+        const sign = other.locator('.compact-duty-post');
+        const confirmBoth = async (clan: string) => {
+            await expect(solo).toHaveCount(1);
+            await expect(other.locator('.compact-road-marker')).toHaveCount(1);
+            await expect(sign).toHaveAttribute('data-watch', clan);
+            await expect(sign).toHaveAttribute('aria-hidden', 'true');
+            await expect(sign).toHaveCSS('pointer-events', 'none');
+            await expect(sign).toBeInViewport();
+        };
+        await confirmBoth('caldera');
+        writeFileSync(control!, 'review-census', { flag: 'wx', mode: 0o600 });
+        await expect.poll(ruler).toBe('census');
+        // The ordinary off-path post refreshes at the cutoff while this
+        // player remains on the map; no reload or second control is needed.
+        await other.clock.fastForward(241_000);
+        await confirmBoth('census');
+    } finally { await observer.close(); }
+    await page.bringToFront();
     await cross(page, canvas, 58);
     await expect.poll(() => persistedSector(request, actor.headers)).toBe(59);
     const post = page.getByRole('button', { name: 'The Compact: Witness register', exact: true });

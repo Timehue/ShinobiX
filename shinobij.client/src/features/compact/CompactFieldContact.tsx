@@ -92,7 +92,9 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
     const hasLead = !!(rival || operative || here.length || gate || dispatch);
     if (!duty && !hasLead && !open) return null;
     const point = position?.sector === sector ? position : { col: tile % 12, row: Math.floor(tile / 12) };
-    const marker = lifeWorkMarker(duty && !rival && !operative ? COMPACT_CHECKPOINT_TILE : lifeRestTile(sector, 9), point, [point], false);
+    const watchControl = duty && !rival && !operative;
+    const post = lifeWorkMarker(COMPACT_CHECKPOINT_TILE, point, [], false);
+    const marker = lifeWorkMarker(watchControl ? COMPACT_CHECKPOINT_TILE : lifeRestTile(sector, 9), point, [point], false);
     const title = rival ? 'Ritsu' : operative ? def.operative : gate ? def.title : dispatch && duty ? duty.title : here.length ? 'Compact evidence'
         : duty?.title ?? 'Northroad dispatch';
     const journal = () => {
@@ -118,12 +120,14 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
         }
     };
     return <>
-        {(hasLead || duty) && <button type="button" inert={crossing} className={`compact-road-marker${watch && !rival && !operative ? ' compact-duty-marker' : ''}`} style={marker.style}
+        {watch && <span className="compact-duty-post" data-watch={watch.ruler} style={post.style} aria-hidden="true">
+            <WorldStandingFigure kind={watch.ruler === 'census' ? 'starter-two' : 'starter-one'} />
+            <img className="compact-duty-standard" src={CHECKPOINT_PROPS[watch.ruler]} alt="" />
+        </span>}
+        {(hasLead || duty) && <button type="button" inert={crossing} className={`compact-road-marker${watchControl ? ' compact-duty-marker' : ''}`} style={marker.style}
             data-watch={watch?.ruler}
             onClick={() => { setOpen(true); setNotice(''); }} title={title} aria-label={'The Compact: ' + title}>
-            {rival || operative ? <img src={rival ? '/portraits/wanderer-courier.webp' : '/npc-portraits/' + def.operative.toLowerCase() + '.avif'} alt="" />
-                : watch ? <><WorldStandingFigure kind={watch.ruler === 'census' ? 'starter-two' : 'starter-one'} />
-                    <img className="compact-duty-standard" src={CHECKPOINT_PROPS[watch.ruler]} alt="" /></> : '◆'}
+            {rival || operative ? <img src={rival ? '/portraits/wanderer-courier.webp' : '/npc-portraits/' + def.operative.toLowerCase() + '.avif'} alt="" /> : '◆'}
         </button>}
         {open && <Modal open onClose={() => setOpen(false)} title={title} size="sm" disableBackdropClose={busy}>
             <div className="compact-field-contact">

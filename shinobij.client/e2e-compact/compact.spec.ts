@@ -852,7 +852,7 @@ for (const ending of ['ally', 'truce', 'enemy'] as const) test('weekly dispatch:
         ...emptyCompactCampaign(), phase: 'complete', started: true, revision: 12,
         extracted: { runId: 'finale', route: 'front', at: 1 },
         story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending, dossier: [] },
-        world: { cycle: week, ruler: 'caldera', clues: { who: 'caldera-orders', access: 'caldera-front',
+        world: { cycle: week, ruler: 'caldera', clues: { who: 'caldera-orders', ...(ending === 'ally' ? {} : { access: 'caldera-front' }),
             ...(ending === 'enemy' ? {} : { where: 'caldera-wagons' }) } },
     };
     const p = await player(request, page, info, 100, 59, state, 61);
@@ -877,6 +877,7 @@ for (const ending of ['ally', 'truce', 'enemy'] as const) test('weekly dispatch:
     }
     const verified = await p.status();
     expect(verified.case.world?.rivalTip).toBe(ending === 'enemy' ? 'checked' : ending);
+    if (ending === 'ally') expect(verified.case.world?.clues.access).toBe('caldera-ritsu-access');
     expect(verified.cycle.qualifyingExtractions).toBe(0);
     await press(note.getByRole('button', { name: 'Open the case' }), info);
     const trip = await request.post('/api/player/travel', { headers: p.headers, data: { destinationSector: 58, mode: 'map' } });
@@ -907,6 +908,26 @@ for (const ending of ['ally', 'truce', 'enemy'] as const) test('weekly dispatch:
     expect(after.character).toMatchObject({ ryo: before.character.ryo, unspentStats: before.character.unspentStats,
         inventory: before.character.inventory, totalAiKills: before.character.totalAiKills });
     expect(p.errors).toEqual([]);
+});
+
+test('an active Kat contact shares one control with the separate Northroad duty post', async ({ page, request }, info) => {
+    const week = compactCycleOf(Date.now());
+    const state: CompactCampaign = {
+        ...emptyCompactCampaign(), phase: 'complete', started: true, revision: 12,
+        extracted: { runId: 'finale', route: 'front', at: 1 },
+        story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'ally', dossier: [] },
+        world: { cycle: week, ruler: 'caldera', clues: {} },
+    };
+    await player(request, page, info, 100, 59, state);
+    await openCaseMap(page, info);
+    const sign = page.locator('.compact-duty-post');
+    await expect(sign).toHaveAttribute('data-watch', 'caldera');
+    await expect(sign).toHaveCSS('pointer-events', 'none');
+    await expect(page.locator('.compact-road-marker')).toHaveCount(1);
+    await press(button(page, 'The Compact: Kat'), info);
+    const contact = page.getByRole('dialog', { name: 'Kat' });
+    await expect(contact.getByRole('button', { name: 'Confront Kat' })).toBeEnabled();
+    await expect(contact).toContainText('red-sealed orders');
 });
 
 test('outpost defeat keeps the evidence and one-use help spent, including after a reload', async ({ page, request }, info) => {

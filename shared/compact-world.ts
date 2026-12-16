@@ -204,7 +204,10 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
         if (board.rivalTip) return refuse('You have already read this week’s dispatch.');
         const rivalTip = ending === 'enemy' ? 'bait' : ending;
         const def = COMPACT_HIDEOUTS[board.ruler];
-        return accept({ world: { ...board, rivalTip } }, rivalTip === 'ally'
+        // Ritsu has already checked the unlatched entrance. That is an
+        // independent source for access only; still establish who and where.
+        const access = rivalTip === 'ally' && !board.clues.access ? board.ruler + '-ritsu-access' : undefined;
+        return accept({ world: { ...board, rivalTip, ...(access ? { clues: { ...board.clues, access } } : {}) } }, rivalTip === 'ally'
             ? `Ritsu: I left the ${def.serviceName.toLowerCase()} unlatched. Use the main entrance if that suits you better.`
             : rivalTip === 'truce' ? 'Ritsu: The front patrol changes at the second bell. Go on the handover, not before.'
                 : `Ritsu’s dispatch: ${watch.bait}`);
