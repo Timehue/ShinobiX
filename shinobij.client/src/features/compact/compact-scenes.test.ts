@@ -3,7 +3,7 @@ import test from 'node:test';
 import { COMPACT_DISPOSITIONS, createCompactRun, emptyCompactCampaign, type CompactCampaign } from '../../../../shared/compact-case';
 import { COMPACT_CLANS, COMPACT_HIDEOUTS } from '../../../../shared/compact-hideouts';
 import { sectorName } from '../../../../shared/sector-geo';
-import { COMPACT_CHAPTERS, compactEnding, type CompactStoryLedger } from '../../../../shared/compact-story';
+import { COMPACT_CHAPTERS, COMPACT_FINAL_CONFRONTATION, compactEnding, type CompactStoryLedger } from '../../../../shared/compact-story';
 import { compactScene, type Scene } from './compact-scenes';
 
 function read(scene: Scene, state: CompactCampaign) {
@@ -22,7 +22,7 @@ test('missing the Academy and skipping the previous aftermath still leaves the e
     for (const cover of ['cover', 'expose'] as const) {
         const story: CompactStoryLedger = { chapter: 75, completed: [15, 25, 35, 50, 65], dossier: [], cover };
         const mill = read({ kind: 'chapter', chapter: 75 }, { ...state, story, phase: 'chapter-intro' });
-        assert.match(mill.map(line => line.text).join(' '), /carter.*guide.*promised.*signed pass.*address/i);
+        assert.match(mill.map(line => line.text).join(' '), /carter.*lead.*promised.*signed pass.*address/i);
         assert.ok(mill.some(line => line.speaker === 'Player' && /promised/.test(line.text)));
     }
 });
@@ -69,4 +69,21 @@ test('the mill decision follows the player into the final ledger and journal, in
             }
     assert.equal(signs.size, 5);
     assert.ok(outcomes.has('truce:keep-evidence') && outcomes.has('truce:protect-families'));
+});
+
+
+test('the last confrontation keeps the family’s evidence while the exit scene shows Ritsu’s choice', () => {
+    assert.match(COMPACT_FINAL_CONFRONTATION.map(line => line.text).join(' '), /swore the Oath.*died hauling.*driver.*Mina.*twelve.*her door/);
+    for (const intent of [undefined, 'trust', 'prepare-alone'] as const) {
+        const story: CompactStoryLedger = { chapter: 100, completed: [...COMPACT_CHAPTERS], dossier: [],
+            cover: 'cover', exchange: 'hear-out', promise: 'protect-families', intent, ending: 'ally' };
+        const state: CompactCampaign = { ...emptyCompactCampaign(), story, phase: 'chapter-end' };
+        const finish = read({ kind: 'conclusion', chapter: 100 }, state);
+        assert.equal(finish.length, intent ? 6 : 5);
+        if (intent === 'trust') assert.match(finish[0]!.text, /lower stair.*chalk/);
+        else if (intent === 'prepare-alone') assert.match(finish[0]!.text, /nobody.*foot.*stair/i);
+        else assert.match(finish[0]!.text, /ledger/);
+        assert.match(finish.at(-2)!.text, /blue cover.*hand.*cart/);
+        assert.match(finish.at(-1)!.text, /Ritsu.*handle.*you.*other/i);
+    }
 });

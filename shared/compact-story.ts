@@ -47,10 +47,10 @@ export const COMPACT_GATE_SCENE = [
 
 export const COMPACT_FINAL_CONFRONTATION = [
     n('A list of names hangs over the coals. Kuroto holds the cord.'),
-    K('My brother swore the Caldera Oath. He died hauling those carts over the pass. Do I tell the next man he can stay home if he asks?'),
-    p('This page says Mina’s dead. How did your men collect from her twelve times this past year?'),
+    K('My brother swore the Oath. He died hauling a cart over that pass. Do I send the next driver home?'),
+    p('This says Mina’s dead. Your men collected from her twelve times.'),
     K('Then you’ve brought me a page to correct.'),
-    p('I saw Mina at her door, Kuroto. Burn that page and you’ve still got a witness.'),
+    p('I saw Mina at her door. Go on, burn it.'),
     K('Keep watching. Tell me what you see when the coals turn white.'),
 ] as const;
 
@@ -68,7 +68,7 @@ export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> =
         intro: [n('The courier’s already at the toll post, two dispatches under one arm. Their sandals are dry. Yours are full of river mud.'),
             p('How did you get here first?'),
             R('Footbridge under the mill. You only try the ford once with a sack of flour. I’m Ritsu. I run dispatches for the Caldera Oath.'),
-            R('They sent me to see who was following the blue wagon. If you’re taking me in, you’ll have to catch me.')],
+            R('They sent me to see who was following the blue wagon. That’s far enough.')],
         close: [R('See that patch on the blue cover? I wrote two dispatches for that wagon.')],
         returnLine: 'Ritsu is still at the split-flame toll post on Northroad Saddle.',
     },
@@ -117,12 +117,12 @@ export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> =
     },
     75: {
         title: 'The broken promise',
-        intro: [n('The blue cover hangs from the mill rail. Renji’s patrol has taken the carter who was to guide the families out.'),
+        intro: [n('The blue cover hangs from the mill rail. Renji’s patrol took the carter before he could lead the families out.'),
             p('You promised he’d get home, Ritsu. His kid’s still waiting.'),
-            R('I sent Renji to the mill. His men were at my mother’s door. The families were already coming down the stairs.'),
-            p('The carter had permission. I’ve got his signed pass right here.'),
+            R('I sent Renji here. His men were at my mother’s door while the families were still on the stairs.'),
+            p('The carter had a signed pass. Look.'),
             R('Turn it over. If you hand it in, they’ll have every address.')],
-        close: [R('I’ll tell him who sent Renji. He ought to hear it from me.')],
+        close: [R('If they let me see the carter, I’ll tell him I sent Renji.')],
         returnLine: 'The signed pass could clear the carter. Destroying it keeps the families’ addresses out of Renji’s hands.',
     },
     85: {
@@ -153,9 +153,9 @@ export function compactEnding(story: CompactStoryLedger, disposition: string | u
 }
 export function compactEndingLine(ending: CompactEnding, story: CompactStoryLedger): CompactLine {
     if (ending === 'ally') return R(story.exchange === 'hear-out'
-        ? 'Under the blue cover. You sat there and heard me out once. Give me a hand with the cart?'
+        ? 'Under the blue cover. Give me a hand with the cart?'
         : 'Here. You left my name out of your report. I’d like it next to yours on this one.');
-    if (ending === 'enemy') return R('I’ve got it. You put me in your report and kept that page of addresses. You’re not getting another name from me.');
+    if (ending === 'enemy') return R('I’ve got it. I’m not giving you another name.');
     return R(story.cover === 'cover'
         ? 'You can take it. You kept me out of your report. We’ll call it even.'
         : 'Take it. You put my name in that report, but you kept theirs out of Renji’s hands. We’re even.');
@@ -207,8 +207,8 @@ export function compactConclusion(chapter: CompactChapter, story: CompactStoryLe
             if (story.promise) lines[0] = story.promise === 'keep-evidence'
                 ? n('A clerk writes the first family back into the ledger. You hand over the signed pass for the carter’s defense.')
                 : n('The first family gives the clerk their names twice. Once for the ledger and again as witnesses for the carter.');
-            if (story.intent === 'trust') lines.unshift(n('Ritsu comes in from the lower stair, chalk still on their hands. They kept watch.'));
-            if (story.intent === 'prepare-alone') lines.unshift(n('Nobody waits at the bottom. Ritsu kept that promise, at least.'));
+            if (story.intent === 'trust') lines.unshift(n('Ritsu comes in from the lower stair, chalk still on their hands.'));
+            if (story.intent === 'prepare-alone') lines.unshift(n('Nobody waits at the foot of the stair.'));
             if (story.ending) {
                 lines.push(R('Mina. With an a. It took the clerk four tries to get it right.'),
                     p('And the second copy?'), compactEndingLine(story.ending, story),
