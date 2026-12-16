@@ -36,6 +36,9 @@ test('distant landing artwork loads when the reader reaches its section', async 
 test('the landing painting fills the viewport and its mist respects reduced motion', async ({ page }, info) => {
     const wide = !info.project.use.isMobile;
     if (wide) await page.setViewportSize({ width: 2542, height: 965 });
+    // CI phones can auto-select lite effects, which hold the mist still. Pin full
+    // effects so runner hardware cannot change what this test certifies.
+    await page.addInitScript(() => localStorage.setItem('liteFx.v1', '0'));
     await page.addInitScript(() => localStorage.setItem('shinobix:storage-notice-ack', '1'));
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const hero = page.locator('.landing-hero');
