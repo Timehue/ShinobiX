@@ -530,7 +530,7 @@ could force a 50 MB buffer + parse before a handler's auth check. Player saves g
 a dedicated 1 MB parser, so an oversized save is rejected at the parser boundary
 (matching the save handler's 1 MB cap) rather than after a 5 MB parse.
 
-### 5.5 cPanel DNS fallback cannot recurse (`app.js`, `scripts/supabase-dns.cjs`)
+### 5.5 cPanel DNS fallback cannot recurse (`scripts/app.js`, `scripts/supabase-dns.cjs`)
 
 `makeCustomLookup()` binds the ORIGINAL `dns.lookup` captured **before** the global
 patch, so a failed `resolve4` terminates in Node's real resolver instead of
@@ -561,7 +561,7 @@ session token replaces that:
   (token), readable by same-origin XSS — an accepted intermediate per the plan;
   an HttpOnly cookie + CSRF is the next step.
 
-### 5.7 Anonymous challenge inbox is no longer anon-readable (`supabase-schema.sql`)
+### 5.7 Anonymous challenge inbox is no longer anon-readable (`supabase-migrations/supabase-schema.sql`)
 
 `challenges:*` was removed from the anon SELECT allowlist AND the Realtime
 publication filter. The browser never actually subscribed to it — challenges

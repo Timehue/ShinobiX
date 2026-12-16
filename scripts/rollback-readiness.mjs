@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { validateRollbackReadiness } from './rollback-readiness-lib.mjs';
 
 const [schemaSql, railwayText, packageText] = await Promise.all([
-    readFile('supabase-schema.sql', 'utf8'),
+    readFile('supabase-migrations/supabase-schema.sql', 'utf8'),
     readFile('railway.json', 'utf8'),
     readFile('package.json', 'utf8'),
 ]);

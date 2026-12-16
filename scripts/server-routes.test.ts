@@ -25,7 +25,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
+const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER_TS = join(HERE, 'server.ts');
 const CLIENT_SRC = join(HERE, 'shinobij.client', 'src');
 

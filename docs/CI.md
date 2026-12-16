@@ -40,7 +40,7 @@ same commit as the workflow.
 | --- | --- | ---: | --- |
 | `CI / server-contracts` | `server_contracts` | 15 min | Fail-closed aggregate over the three root test shards (see below). Locked root install; deployment, rollback, mission, asset, pet-breeding, and tooling contracts; then requires every shard to have succeeded. |
 | `CI / server-build-security` | `server_build_security` | 30 min | Locked root install; backup/restore contract, root audit, one server build, checksum/provenance generation, and server artifact production. A high-severity advisory fails the audit at once; only an audit endpoint that returns no verdict is retried, for up to three attempts. |
-| `CI / pg-integration` | `pg_integration` | 30 min | Locked root install; runs `kv.compareSetMany` (the multi-key compare-and-set every currency-moving save write commits through) against a real `postgres:16` service container: jsonb equality, `ON CONFLICT ... WHERE`, `FOR SHARE` holds, rollback, opposite-order batches, and lock-lease fencing. The schema is read from `supabase-schema.sql`. `PG_INTEGRATION_REQUIRED=1` fails the job if the suite would skip. Required through `CI / test-build` (see below), not yet as its own context. |
+| `CI / pg-integration` | `pg_integration` | 30 min | Locked root install; runs `kv.compareSetMany` (the multi-key compare-and-set every currency-moving save write commits through) against a real `postgres:16` service container: jsonb equality, `ON CONFLICT ... WHERE`, `FOR SHARE` holds, rollback, opposite-order batches, and lock-lease fencing. The schema is read from `supabase-migrations/supabase-schema.sql`. `PG_INTEGRATION_REQUIRED=1` fails the job if the suite would skip. Required through `CI / test-build` (see below), not yet as its own context. |
 | `CI / client-quality` | `client_quality` | 35 min | Locked root/client installs; shipped pet rig/animation, Warfront/Rally LOD, and Warfront impostor certification; pet shape-review receipts (see below); lint, the visual-baseline-size gate, and the client audit (with the same retry rule as the root audit). It does not build: `client_build` does, in parallel. |
 | `CI / avatar-recognition` | `avatar_recognition` | 8 min | Pinned Python recognition and dispatcher dependencies; offline portrait-lineup, private-journal, duplicate-request, package delivery, revocation, erasure/CDN-failure and worker recovery tests. Provider keys are empty. Required by the final `CI / test-build` aggregate. |
 | `CI / release-certification` | `release_certification` | 15 min | Downloads and verifies the exact compiled release artifacts, then runs the fresh-account/combat certification against them. |
@@ -304,7 +304,7 @@ and removes its temporary cluster afterward. It never uses an existing database
 URL. Add `--integration-only` to run just the 14 storage integration tests.
 
 Two additional modes use the same isolated cluster and the canonical KV table
-and function definitions from `supabase-schema.sql`:
+and function definitions from `supabase-migrations/supabase-schema.sql`:
 
 ```powershell
 npm run test:ci:postgres -- --pg-bin=.tmp/pg-local/pgsql/bin --stronghold-multiplayer

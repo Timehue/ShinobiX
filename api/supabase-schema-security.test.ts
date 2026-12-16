@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 describe('Supabase KV schema hardening', () => {
-    const schema = readFileSync(join(process.cwd(), 'supabase-schema.sql'), 'utf8');
+    const schema = readFileSync(join(process.cwd(), 'supabase-migrations/supabase-schema.sql'), 'utf8');
 
     it('keeps mutating KV RPC functions off the anonymous Data API', () => {
         for (const signature of [

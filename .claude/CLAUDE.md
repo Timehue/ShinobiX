@@ -22,7 +22,7 @@ both retired; the handlers keep the shape they were first written in for Vercel.
   the `/api`-prefixed path (a harmless holdover from the retired cPanel host). It
   also serves the React SPA static build and provides `/health` and `/restart`.
   Compiles to `dist/server.js`.
-- **`app.js`** (repo root, CommonJS) — local-run entry point only
+- **`scripts/app.js`** (CommonJS) — local-run entry point only
   (`npm start`/`npm run dev`); Railway runs `node dist/server.js` directly. It
   loads `.env`, applies a Supabase DNS/IPv4 workaround left over from cPanel, then
   `require('./dist/server.js')`.
@@ -30,7 +30,7 @@ both retired; the handlers keep the shape they were first written in for Vercel.
   `src/App.tsx`. `authFetch.ts` wraps authenticated API calls; `fingerprint.ts`
   produces the `x-client-fp` header.
 - **Storage** — Supabase Postgres via `@supabase/supabase-js` (and `pg`). Schema in
-  `supabase-schema.sql`. `api/_storage.ts` uses a direct `pg` pool when
+  `supabase-migrations/supabase-schema.sql`. `api/_storage.ts` uses a direct `pg` pool when
   `DATABASE_URL` is set (Railway), the Supabase REST API otherwise, and an
   isolated in-memory store under `SHINOBIX_QA_MEMORY_KV=1` (tests only). Every
   key — `save:*` and `shared:images*` included — lives in the one `kv_store`
@@ -79,7 +79,7 @@ or delete that project outside the repo instead.
 
 There is **no folder-convention auto-routing** — every `api/**` handler must be
 imported and `route()`-registered in `server-api-routes.ts`, or it is
-unreachable. `server-routes.test.ts` enforces this both ways
+unreachable. `scripts/server-routes.test.ts` enforces this both ways
 (client call ↔ registration, and handler file ↔ wiring).
 
 ## Conventions
@@ -99,9 +99,8 @@ unreachable. `server-routes.test.ts` enforces this both ways
   each root is resolved from the repo root, so `shinobij.client/scripts` must be
   spelled out — a bare `scripts` means the repo-root one only. A test file
   **outside** those roots is invisible to the runner unless it is named in the
-  short explicit list at the top of that script — which is why the repo-root
-  `server-routes.test.ts` is listed there. Put new tests under a scan root, or
-  they silently never run.
+  short explicit list at the top of that script. Put new tests under a scan
+  root, or they silently never run.
 - **`*.pg-integration.test.ts` files run against a real Postgres** and skip
   unless `PG_INTEGRATION_DATABASE_URL` names a throwaway database, so `npm test`
   reports them as skipped. `CI / pg-integration` (a `postgres:16` service
