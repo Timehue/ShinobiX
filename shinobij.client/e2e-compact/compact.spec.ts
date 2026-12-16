@@ -31,19 +31,19 @@ type CaseReply = { case: CompactCampaign; session: Fight | null; _saveVersion: n
 const lastCase = (name: string, request: APIRequestContext, headers: Record<string, string>) =>
     request.get(api + '?playerName=' + name, { headers }).then(async r => { expect(r.status(), await r.text()).toBe(200); return r.json() as Promise<CaseReply>; });
 
-// The introductory village VN has priority at Academy level. Close it as a
-// player would, and prove the optional Compact dispatch wasn't stacked over it.
-async function enterAcademyJournal(page: Page, info: TestInfo) {
+// Skipping a village chapter closes it for this session only. It may open
+// again after a reload, even after the journal's first paint. Wait for the
+// actual dialog rather than sampling its visibility once during hydration.
+async function handleAcademyIntro(page: Page, info: TestInfo) {
     const chronicle = page.getByRole('dialog', { name: 'Two Names visual novel scene' });
-    const journal = page.locator('.compact-casebook');
-    await expect(chronicle.or(journal).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
-    if (await chronicle.isVisible()) {
-        await expect(journal).toHaveCount(0);
+    let visits = 0;
+    await page.addLocatorHandler(chronicle, async () => {
+        await expect(page.locator('.compact-casebook')).toHaveCount(0);
         await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(1);
         await press(chronicle.getByRole('button', { name: 'Skip' }), info);
-        await expect(chronicle).toBeHidden();
-    }
-    await expect(journal).toBeVisible();
+        visits++;
+    });
+    return () => visits;
 }
 
 async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign) {
@@ -126,14 +126,13 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
         localStorage.setItem('compact-fixture', name);
     }, { name, token, initial, version: LATEST_PATCH_NOTE?.version ?? '' });
     page.on('pageerror', err => errors.push(err.message));
+    const introVisits = level < 15 ? await handleAcademyIntro(page, info) : () => 0;
     await page.goto('/#/logbook', { waitUntil: 'domcontentloaded' });
     const gate = button(page, 'Continue as ' + name);
     const journal = page.locator('.compact-casebook');
-    const entry = level < 15 ? journal.or(page.getByRole('dialog', { name: 'Two Names visual novel scene' })) : journal;
-    await expect(gate.or(entry).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
+    await expect(gate.or(journal).filter({ visible: true }).first()).toBeVisible({ timeout: 45_000 });
     await dismissStartupNotices(page);
     if (await gate.isVisible()) await gate.click();
-    if (level < 15) await enterAcademyJournal(page, info);
     await expect(journal).toBeVisible({ timeout: 45_000 });
     await dismissStartupNotices(page);
     await expect(button(page, 'Open case')).toBeEnabled();
@@ -148,7 +147,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
         const fresh = String((await logged.json()).token);
         return read({ ...headers, 'x-player-token': fresh });
     };
-    return { name, headers, read, sync, initial, relogin, errors, status: () => lastCase(name, request, headers) };
+    return { name, headers, read, sync, initial, relogin, errors, introVisits, status: () => lastCase(name, request, headers) };
 }
 
 const stepLabels = [
@@ -310,8 +309,8 @@ test('optional Academy dispatch persists and cannot grant duplicate intel', asyn
     const before = await p.status();
     expect(before.case.impression).toBe('seal');
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await enterAcademyJournal(page, info);
-    await expect(page.getByText(/duplicate dispatch stays/i)).toBeVisible();
+    await expect(page.getByText(/duplicate dispatch stays/i)).toBeVisible({ timeout: 45_000 });
+    expect(p.introVisits()).toBeGreaterThan(0);
     expect((await p.status()).case).toEqual(before.case);
     expect(p.errors).toEqual([]);
 });

@@ -3272,7 +3272,7 @@ export default function App() {
     const storyDeliveryProps = {
         character,
         activeEvent: activeTriggeredEvent,
-        blocked: storyFightOpen || isBattleFlowScreen(screen) || screen === "hollowGateShrine" || screen === "echoesOfWar",
+        blocked: storyFightOpen || isBattleFlowScreen(screen) || screen === "hollowGateShrine" || screen === "echoesOfWar" || compactSceneActive,
         triggeredEvents,
         accountIsCurrent: (name: string) => saveConflictAccountKey(name) === activeSaveAccountKey(),
         setCharacter,
