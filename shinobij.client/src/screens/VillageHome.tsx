@@ -9,7 +9,8 @@ import { ResidenceChat } from "../components/ResidenceChat";
 import { residencePreference } from "../lib/residence-preferences";
 import { facilityThumb } from "../lib/facility-thumbs";
 import { ResidenceJournal, ResidenceSpectate } from "../components/ResidenceRooms";
-import { petCardImage } from "../lib/pet-battle-anim";
+import { petCombatModel } from "../lib/pet-3d-models";
+import { petPoseImage } from "../lib/pet-battle-anim";
 import { residenceChoices, skillNames, stations, stationFor, timeText, type Station } from "../lib/residence-scenes";
 import { useResidence } from "../lib/use-residence";
 import { courtyardSound } from "../lib/residence-sound";
@@ -108,7 +109,7 @@ export default function VillageHome({ character, syncing, commit, spectating, pr
                         village={character.village} current={actionStation} preview={social ?? station} activity={live}
                         xpProgress={Math.max(0, 1 - next * homeRate(active?.hidden ?? false) / HOME_UNIT)}
                         select={enter} cinematic={cinematic} hour={new Date(clock).getHours()}
-                        pet={companion ? petCardImage(companion, images) : ""} />
+                        pet={companion ? petPoseImage(companion, images) : ""} model={companion && petCombatModel(companion)?.visualId} />
                     {cinematic ? <button className="rh-return" aria-label="Show menus" onClick={() => setCinema(undefined)} /> : status}
                 </div>}
                 <div className="rh-panel" hidden={!showMenus}>

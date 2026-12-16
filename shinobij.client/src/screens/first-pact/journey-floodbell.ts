@@ -1,3 +1,4 @@
+import {fieldPetFrame} from '../../lib/field-pet-motion';
 import {naturalPattern} from './journey-materials';
 import {canApproachWild,inMeadow,meadowSlot,WILD_SLOTS} from '../../../../shared/first-pact-meadows';
 import { journeyPath } from '../../../../shared/first-pact-path';
@@ -205,9 +206,14 @@ export function floodbellFlock(){
         }).filter(pet=>!gone[pet.slot]);
     };
 }
-export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,extent:number,angle:number,walk:boolean,now:number){
-    const unit=img.naturalWidth/8,face=(Math.round(angle*4/Math.PI)+8)%8,frame=(walk?4:0)+Math.floor(now/(walk?155:290))%4;
+export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,extent:number,angle:number,walk:boolean,now:number,id=''){
+    const unit=img.naturalWidth/4;
+    const {column,row,lift}=fieldPetFrame(id,now,walk,Math.cos(angle)<-.38);
     const side=extent*unit/(unit-4), inset=2*side/unit;
-    c.drawImage(img,unit*face,unit*frame,unit,unit,x-side/2,y-side+inset,side,side);
+    c.save();
+    c.translate(x,y-extent*lift);
+    if(Math.sin(angle)>.01)c.scale(-1,1);
+    c.drawImage(img,unit*column,unit*row,unit,unit,-side/2,-side+inset,side,side);
+    c.restore();
 }
 

@@ -3292,7 +3292,7 @@
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 356
+            "line": 354
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -3869,7 +3869,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 360
+            "line": 358
           }
         ]
       },
@@ -4335,7 +4335,7 @@
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 356
+            "line": 354
           }
         ]
       },
@@ -5517,15 +5517,15 @@
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 337
+            "line": 335
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 360
+            "line": 358
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 367
+            "line": 365
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
