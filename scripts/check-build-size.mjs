@@ -1397,7 +1397,7 @@ try {
             rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-')));
     const campaignBytes = campaignArt.reduce((sum, file) => sum + file.size, 0);
     // Both regional tile tiers plus 161 visit-loaded wildlife sheets, with the usual 64 KiB margin.
-    const campaignArtLimit = 51_884_587 + 64 * 1024;
+    const campaignArtLimit = 47_897_021 + 64 * 1024;
     console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
     if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));

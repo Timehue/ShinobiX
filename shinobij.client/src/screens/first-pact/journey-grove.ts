@@ -8,6 +8,6 @@ const groveScale:Record<string,number>={
 export function paintGroveVisitor(c:CanvasRenderingContext2D, id:string, x:number, feet:number, traveler:number,
     now:number, facing:number, image:(name:string)=>HTMLImageElement|null) {
     const sheet=image(wildSheetName(id)),size=traveler*(groveScale[id]??scaleByName[wildSpeciesName(id)!]??.9);
-    if(sheet)paintPet(c,sheet,x,feet,size,facing,false,now);
+    if(sheet)paintPet(c,sheet,x,feet,size,facing,false,now,id);
     return size;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { fieldPetFrame, petHeading } from "../lib/field-pet-motion";
 import { fieldPetSheet, courtPetPose } from "../lib/field-pet";
 import { courtModel, type CourtPage } from "../lib/residence-model";
 import { usePlayerGaits, useWorldModelArtBase } from "../lib/sector-obstacles";
@@ -24,6 +25,7 @@ function starterSheets() {
 }
 const elements: Record<string, string> = { Water: "#36bbf2", Earth: "#a4775c", Lightning: "#ae93fe", Fire: "#fc5737", Wind: "#a2e7dc" };
 function Sprite({ starter, equipped, station, activity, pet, model: petModel }: { starter: StarterWorldModel; equipped?: PlayerModel; station?: Station; activity?: Choice; pet: string; model?: string }) {
+    const petFeet = useRef({ x: 58, y: 61, right: true, rear: false });
     const petRef = useRef<HTMLSpanElement>(null);
     const drills = activity?.skill === "pet" || activity?.skill === "petTamer";
     const ref = useRef<HTMLCanvasElement>(null);
@@ -87,15 +89,6 @@ function Sprite({ starter, equipped, station, activity, pet, model: petModel }: 
             const delta = Math.min(70, time - previous);
             previous = time;
             const still = flag.matches || document.documentElement.classList.contains("lite-fx");
-            if (companion && animal) {
-                const clock = still ? 0 : Math.max(0, time - start);
-                const p = courtPetPose(clock, drills);
-                companion.style.left = p.x + "%";
-                companion.style.top = p.y + "%";
-                const row = (p.walking ? 4 : 0) + Math.floor(clock / (p.walking ? 155 : 290)) % 4;
-                animal.style.transform = `translate(${-12.5 * p.face}%, ${-12.5 * row}%)`;
-                if (still) companion.style.translate = "";
-            }
             if (still) { feet.current = dest; route.length = 0; }
             while (route.length && distance(feet.current, route[0]) < .15) feet.current = route.shift()!;
             const next = route[0];
@@ -117,6 +110,27 @@ function Sprite({ starter, equipped, station, activity, pet, model: petModel }: 
             if (settling) elapsed = 0;
             const action = walking || settling ? undefined : skill;
             const pose = action && !still ? practicePose(action, elapsed) : null;
+            if (companion && animal) {
+                const clock = still ? 0 : Math.max(0, time - start);
+                const target = courtPetPose(clock, drills);
+                const at = petFeet.current;
+                const dx = target.x - at.x, dy = target.y - at.y;
+                const gap = Math.hypot(dx, dy / 1.5);
+                const moving = !still && gap > .001;
+                const step = moving ? Math.min(1, delta * .03 / gap) : 1;
+                const heading = moving ? petHeading(dx, dy / 1.5, at) : { right: !drills && at.right, rear: false };
+                petFeet.current = { x: at.x + dx * step, y: at.y + dy * step, ...heading };
+                companion.style.left = petFeet.current.x + "%";
+                companion.style.top = petFeet.current.y + "%";
+                const catchBall = action === "pet" && pose?.frame === 7;
+                const jump = drills && !moving && pose && (catchBall || pose.frame === 3 || pose.frame === 6) ? pose : null;
+                const arc = jump ? Math.sin(Math.PI * jump.phase) : 0;
+                const cell = fieldPetFrame(petModel ?? "", clock, moving || arc > .1, heading.rear);
+                const lift = jump ? arc * (catchBall ? 36 : 12) : cell.lift * 100;
+                companion.style.translate = (catchBall ? -13 * arc : 0) + "% " + (-lift) + "%";
+                companion.style.transform = "translate(-50%, -96%) scaleX(" + (heading.right ? -1 : 1) + ")";
+                animal.style.transform = `translate(${-25 * cell.column}%, ${-25 * cell.row}%)`;
+            }
             const page = action ? practicePage.current : travel.current;
             if (action && !page) sheet(prefix + "reactions");
             const img = page?.image ?? sheet(action ? prefix + (pose && pose.frame >= 4 ? "reactions" : "practice")
@@ -142,12 +156,6 @@ function Sprite({ starter, equipped, station, activity, pet, model: petModel }: 
             ctx.drawImage(img, (index + offset) * size, row * size, size, size, edge, edge * 2, 256 - edge * 2, 256 - edge * 2);
             if (!still && action && pose) {
                 practiceEffects(ctx, action, pose.frame, pose.phase, elements[element ?? ""] ?? "#d7f6ff", page ? "starter-two" : starter, page?.tips);
-                if (companion && (action === "pet" || action === "petTamer")) {
-                    const catchBall = action === "pet" && pose.frame === 7;
-                    const lift = catchBall ? 36 : pose.frame === 3 || pose.frame === 6 ? 12 : 0;
-                    const arc = Math.sin(Math.PI * pose.phase);
-                    companion.style.translate = (catchBall ? -13 * arc : 0) + "% " + (-arc * lift) + "%";
-                }
             }
             ctx.restore();
             if (still && !walking) cancelAnimationFrame(frame);

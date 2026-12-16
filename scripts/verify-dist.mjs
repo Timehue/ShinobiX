@@ -279,9 +279,8 @@ const reviewedJourneyArt = [
     'tournament-arrivals', 'two-wells-paper-bank', 'wickbridge-wick-yard',
     'wick-dripstone-pool', 'shaft-speaking-gallery', 'salt-quay-rescue-deck',
 ];
-// 85 directional field sheets replace seven pilot sheets (5,855,698 - 611,964 bytes).
-// The remaining 76 species and starter stages share their sheets across Home and the maps.
-const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 8_187_294 + 64 * 1024;
+// Painted field sheets for all 161 companions are shared by Home and the maps.
+const maxReviewedJourneyArtBytes = 30_765_174 + 10_055_426 + 64 * 1024;
 // 2026-12-03 CATACOMBS (step C-1): the lazy Catacombs screen (ready room and run view) is
 // code, not art. With the production VITE_* settings the tree read 11,382 B over this
 // ceiling. The owner was shown the figure and approved "a 12 KiB asset step". Revert to drop it.

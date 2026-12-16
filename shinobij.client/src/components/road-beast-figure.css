@@ -1,68 +1,55 @@
-/* Each sheet has four square columns. Idle occupies the first row and
-   the first two cells on the next row hold the two walking poses. */
+/* Field paintings face left. The outer avatar mirrors them for rightward travel. */
 .road-beast-frame {
     position: absolute;
-    /* The baked feet sit 82% down a cell. Align them with the ground ring. */
-    bottom: -20%;
-    left: -15%;
-    width: 130%;
+    bottom: -3%;
+    left: 0;
+    width: 100%;
     aspect-ratio: 1;
     overflow: hidden;
-    /* A beast may be drawn larger; it grows up from its feet. */
-    transform-origin: 50% 82%;
+    transform-origin: 50% 97%;
     transform: scaleX(-1) scale(var(--road-beast-scale, 1));
 }
 
-.sector-avatar-body .road-beast-frame > img {
+.sector-avatar-body .field-pet > img {
+    display: block;
     width: 400%;
     height: 400%;
     max-width: none;
     max-height: none;
-    animation: roadBeastIdle 1.6s steps(4, end) infinite;
+    transform: translateY(var(--pet-row, 0%));
+    animation: fieldPetFrames var(--idle-cycle) steps(4, end) infinite;
 }
 
-.sector-wanderer-figure.is-walking .road-beast-frame > img {
-    animation: roadBeastWalk .48s steps(2, end) infinite;
+.pet-facing-away .field-pet { --pet-row: -25%; }
+
+.sector-wanderer-figure:not(.is-walking) .pet-facing-away .field-pet[data-rear-idle="false"] > img {
+    animation: none;
 }
 
-@keyframes roadBeastIdle {
-    to { transform: translateX(-100%); }
+.sector-wanderer-figure.is-walking .field-pet { --pet-row: -50%; }
+.sector-wanderer-figure.is-walking .pet-facing-away .field-pet { --pet-row: -75%; }
+.sector-wanderer-figure.is-walking .field-pet > img { animation-duration: var(--travel-cycle); }
+
+/* Replace the generic avatar bounce with the companion's own stride. */
+.sector-avatar-figure.is-walking .sector-avatar-body:has(> .field-pet) { animation: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.lite-fx) .sector-wanderer-figure.is-walking .field-pet {
+        animation: fieldPetStride var(--travel-cycle) ease-in-out infinite;
+    }
 }
 
-@keyframes roadBeastWalk {
-    from { transform: translate(0, -25%); }
-    to { transform: translate(-50%, -25%); }
+@keyframes fieldPetFrames {
+    from { transform: translate(0, var(--pet-row, 0%)); }
+    to { transform: translate(-100%, var(--pet-row, 0%)); }
 }
 
-.road-beast-frame.field-pet {
-    bottom: -3%;
-    left: 0;
-    width: 100%;
-    transform-origin: 50% 97%;
-    transform: scale(var(--road-beast-scale, 1));
+@keyframes fieldPetStride {
+    0%, 50%, 100% { translate: 0 0; }
+    25%, 75% { translate: 0 var(--pet-lift); }
 }
 
-.sector-avatar-body .field-pet > img {
-    width: 800%;
-    height: 800%;
-    transform: translateX(-12.5%);
-    animation: fieldPetIdle 1.16s steps(4, end) infinite;
-}
-
-.sector-wanderer-figure.is-walking .field-pet > img {
-    animation: fieldPetWalk .62s steps(4, end) infinite;
-}
-
-@keyframes fieldPetIdle {
-    to { transform: translate(-12.5%, -50%); }
-}
-
-@keyframes fieldPetWalk {
-    from { transform: translate(-25%, -50%); }
-    to { transform: translate(-25%, -100%); }
-}
-
+.lite-fx .sector-avatar-body .field-pet > img { animation: none; }
 @media (prefers-reduced-motion: reduce) {
     .sector-avatar-body .field-pet > img { animation: none; }
-    .sector-wanderer-figure .sector-avatar-body .road-beast-frame > img { animation: none; }
 }

@@ -220,7 +220,15 @@ test('Home stations, journal and social rooms share one practice until leaving',
     await click('Switch practice');
     const trainee = home.locator('.rh-pet.is-training');
     await expect(trainee).toBeVisible();
-    await expect.poll(() => trainee.evaluate(el => (el as HTMLElement).style.translate), { timeout: 10000 }).toMatch(/-/);
+    await expect.poll(() => trainee.evaluate(el => parseFloat((el as HTMLElement).style.left))).toBe(83);
+    await expect.poll(() => trainee.evaluate(el => {
+        const box = el.getBoundingClientRect(), court = el.closest('.rh-court')!.getBoundingClientRect();
+        return (box.left + box.width / 2 - court.left) / court.width;
+    })).toBeCloseTo(.83, 2);
+    await expect.poll(() => trainee.evaluate(el => {
+        const lift = parseFloat((el as HTMLElement).style.translate.split(' ')[1]);
+        return lift < -4 && el.querySelector('img')!.style.transform.includes('-50%');
+    }), { timeout: 10000, intervals: [75] }).toBe(true);
     if (cinema) await click('Show menus');
     await click('‹ Village');
     await expect.poll(() => actions.at(-1)).toBe('stop');
