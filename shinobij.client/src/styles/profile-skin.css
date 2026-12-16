@@ -2732,7 +2732,7 @@
 }
 
 .profile-page-card .jutsu-collection-grid.is-list-view {
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 }
 
 .profile-page-card .jutsu-collection-card {
@@ -2868,44 +2868,59 @@
     white-space: nowrap;
 }
 
-.profile-page-card .jutsu-quick-equip {
+.profile-page-card .jutsu-collection-card button.jutsu-quick-equip {
     position: absolute;
-    right: 4px;
-    bottom: 5px;
-    width: 22px;
-    height: 22px;
-    min-height: 0;
+    display: grid;
+    place-items: center;
+    right: 5px;
+    bottom: 10px;
+    width: 48px;
+    height: 48px;
     padding: 0 !important;
-    color: var(--jutsu-frame-highlight);
-    background: rgba(233, 173, 63, 0.16);
-    border: 1px solid var(--jutsu-frame-shadow);
-    border-radius: 50%;
-    font-size: 0.95rem;
-    line-height: 1;
+    border: 0 !important;
+    border-image: none !important;
+    background: transparent !important;
+    color: #e7bd7c !important;
+    box-shadow: none !important;
     cursor: pointer;
+    touch-action: manipulation;
 }
 
-@media (hover: hover) {
-    .profile-page-card .jutsu-quick-equip:hover {
-        color: #071018;
-        background: var(--jutsu-frame-highlight);
-    }
+.profile-page-card .jutsu-collection-card.is-list button.jutsu-quick-equip {
+    position: relative;
+    inset: auto;
 }
 
-.profile-page-card .jutsu-quick-equip:disabled {
-    color: #f1d273;
-    background: rgba(232, 197, 94, 0.1);
-    border-color: rgba(232, 197, 94, 0.34);
+.profile-page-card .jutsu-collection-card button.jutsu-quick-equip:disabled {
+    color: #8aceb2 !important;
     opacity: 1;
     cursor: default;
 }
 
+@media (hover: hover) {
+    .profile-page-card .jutsu-collection-card button.jutsu-quick-equip:enabled:hover {
+        color: #fff0c0 !important;
+    }
+}
+
+@container (max-width: 176px) {
+    .profile-page-card .jutsu-collection-card:not(.is-list) button.jutsu-quick-equip {
+        bottom: 5px;
+        right: 3px;
+    }
+}
+
 .profile-page-card .jutsu-collection-card.is-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 6px;
+    align-items: center;
     min-height: 88px;
 }
 
 .profile-page-card .jutsu-collection-card.is-list .jutsu-collection-select {
     display: grid;
+    min-width: 0;
     grid-template-columns: 72px minmax(0, 1fr);
     align-items: center;
     gap: 8px;
@@ -2918,7 +2933,7 @@
 }
 
 .profile-page-card .jutsu-collection-card.is-list .jutsu-collection-copy {
-    padding: 0 22px 0 0;
+    padding: 3px 0;
     text-align: left;
 }
 
@@ -2946,21 +2961,17 @@
 
 .profile-page-card .jutsu-workbench-tip {
     display: flex;
-    justify-content: center;
+    align-items: center;
     gap: 10px;
-    margin: 0 -18px;
     padding: 10px 12px;
-    color: #8f98a7;
-    background: rgba(10, 19, 31, 0.86);
-    border-top: 1px solid rgba(196, 162, 90, 0.18);
-    font-size: 0.66rem;
-    text-align: center;
+    color: #d5c8b6;
+    border-top: 1px solid rgba(196, 162, 90, 0.22);
+    font-size: 14px;
+    line-height: 1.35;
+    text-align: left;
 }
 
-.profile-page-card .jutsu-workbench-tip strong {
-    color: #efc54b;
-    text-transform: uppercase;
-}
+.profile-page-card .jutsu-workbench-tip img { flex: none; }
 
 .profile-page-card .jutsu-workbench-sidebar {
     min-width: 0;

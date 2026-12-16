@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { FlowingMist } from "../../components/FlowingMist";
 
 /**
  * Leaves on the wind, each its own sprite so it can tumble. They come in three
@@ -50,9 +51,10 @@ export type CreatorPanelOption = {
     children: ReactNode;
 };
 
-/** The weather over a painting: a sliding tile, or leaves that each tumble across. */
-export function CreatorWeatherLayer({ weather }: { weather?: { art: string; motion: CreatorPanelWeather } }) {
+/** Only the open Moonshadow panel and its character preview need a running canvas. */
+export function CreatorWeatherLayer({ weather, open = true }: { weather?: { art: string; motion: CreatorPanelWeather }; open?: boolean }) {
     if (!weather) return null;
+    if (weather.motion === "smoke") return open ? <FlowingMist moonshadow /> : null;
     if (weather.motion !== "leaves") {
         return <span className={`cc-panel-weather is-${weather.motion}`} style={{ backgroundImage: `url("${weather.art}")` }} />;
     }
@@ -134,7 +136,7 @@ export function CreatorPanelSelect({ label, options, selectedId, onSelect, optio
                                 </span>
                             )}
                             {layers?.figure && <img className="cc-panel-figure" src={layers.figure} alt="" />}
-                            <CreatorWeatherLayer weather={layers?.weather} />
+                            <CreatorWeatherLayer weather={layers?.weather} open={open} />
                         </span>
                         <span className="cc-panel-head">
                             {option.kicker && <span className="cc-panel-kicker">{option.kicker}</span>}

@@ -1,4 +1,5 @@
 import { jutsuArtSrc } from "../lib/jutsu-art";
+import { JutsuImage } from "../components/JutsuImage";
 import { GameLettering } from "../components/GameLettering";
 import { playerLensDiscipline } from "../lib/player-lens-discipline";
 import { trainingRecommendation } from "../lib/training-recommendation";
@@ -939,8 +940,8 @@ export function JutsuTrainingHall({
         : 0;
     const tagLensDiscipline = playerLensDiscipline(character, savedBloodlines);
     const mobileInfoJutsu = availableJutsus.find((jutsu) => jutsu.id === mobileJutsuInfoId) ?? null;
-    const selectedArt = selectedJutsu && jutsuArtSrc(selectedJutsu.id, selectedJutsu.image);
-    const mobileArt = mobileInfoJutsu && jutsuArtSrc(mobileInfoJutsu.id, mobileInfoJutsu.image);
+    const selectedArt = selectedJutsu && jutsuArtSrc(selectedJutsu.id, selectedJutsu.image, selectedJutsu.name);
+    const mobileArt = mobileInfoJutsu && jutsuArtSrc(mobileInfoJutsu.id, mobileInfoJutsu.image, mobileInfoJutsu.name);
     const mobileInfoMastery = mobileInfoJutsu ? getJutsuMastery(character, mobileInfoJutsu.id) : null;
     const mobileInfoCost = mobileInfoMastery ? jutsuTrainingCost(mobileInfoMastery.level) : 0;
     const mobileInfoSealLesson = mobileInfoMastery && mobileInfoMastery.level >= ryoTrainCap ? sealLessonFrom(mobileInfoMastery.level, character) : null;
@@ -1117,7 +1118,7 @@ export function JutsuTrainingHall({
                     {selectedJutsu && selectedMastery ? (
                         <>
                             <div className="jutsu-plan-preview">
-                                <span className="jutsu-plan-art">{selectedArt ? <img src={selectedArt} alt="" /> : selectedJutsu.type.slice(0, 3).toUpperCase()}</span>
+                                <span className="jutsu-plan-art">{selectedArt ? <JutsuImage src={selectedArt} /> : selectedJutsu.type.slice(0, 3).toUpperCase()}</span>
                                 <div>
                                     <span>{selectedJutsu.type} · {selectedJutsu.element}{bloodlineLabel(selectedJutsu) && <em className="jutsu-plan-bloodline"> · {bloodlineLabel(selectedJutsu)}</em>}</span>
                                     <strong>{selectedAtCap ? `Level ${selectedMastery.level}` : `Level ${selectedMastery.level} → ${selectedMastery.level + 1}`}</strong>
@@ -1203,7 +1204,7 @@ export function JutsuTrainingHall({
                 {mobileInfoJutsu && mobileInfoMastery && (
                     <div className="jutsu-mobile-info-content">
                         <div className="jutsu-mobile-info-hero">
-                            <span>{mobileArt ? <img src={mobileArt} alt="" /> : mobileInfoJutsu.type.slice(0, 3).toUpperCase()}</span>
+                            <span>{mobileArt ? <JutsuImage src={mobileArt} /> : mobileInfoJutsu.type.slice(0, 3).toUpperCase()}</span>
                             <div><strong>{mobileInfoJutsu.name}</strong><small>{mobileInfoJutsu.type} · {mobileInfoJutsu.element} · Level {mobileInfoMastery.level}</small></div>
                         </div>
                         {renderJutsuDetails(mobileInfoJutsu)}

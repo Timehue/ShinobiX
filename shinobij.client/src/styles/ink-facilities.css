@@ -209,7 +209,7 @@
   }
   .app-shell:not(.screen-start) :is(.central-destination-back, .facility-secondary-action, .sic-avatar-upload-button, .bloodline-awakening-back,
         .bloodline-awakening-stone-link, .menu > button, .profile-build-panel > button,
-        .jutsu-quick-equip, .clan-section-title button, .screen-hint-battle-trigger) {
+        .clan-section-title button, .screen-hint-battle-trigger) {
     background: none;
     border-color: transparent;
     border-image: var(--ink-stroke) !important;
@@ -219,7 +219,7 @@
     backdrop-filter: none;
   }
   .app-shell:not(.screen-start) :is(.facility-primary-action, .start-primary-btn, .jutsu-primary-action, .tavern-send-btn, .sx-primary,
-        .clan-join-grid .summary-box > button, .screen-messages .summary-box button, .rank-up-btn) {
+        .clan-join-grid .summary-box > button, .screen-messages .courier-send, .rank-up-btn) {
     background: none;
     border-color: transparent;
     border-image: var(--gold-stroke) !important;

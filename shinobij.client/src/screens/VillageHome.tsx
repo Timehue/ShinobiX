@@ -28,8 +28,8 @@ const roomIcons = {
 };
 const skillIcons: Record<HomeSkill,string> = {
     jutsu: "scroll", pet: "petHome", hunter: "roleTracker",
-    vanguard: "vanguard", healer: "healer", petTamer: "petTamer",
     mining: "mining", harvesting: "harvesting", fishing: "fishing",
+    vanguard: "vanguard", healer: "healer", petTamer: "petTamer",
 };
 
 export default function VillageHome({ character, syncing, commit, spectating, practiceSlot, lesson, jutsus, bloodlines, images, roster, leave, watch }: Props) {
@@ -53,11 +53,15 @@ export default function VillageHome({ character, syncing, commit, spectating, pr
         return () => window.removeEventListener("keydown", key);
     }, [cinematic]);
     const live = active ? choices.find(c => sameTarget(c, active)) : undefined;
-    const skill = selection === "all" ? undefined : selection ?? active?.skill;
+    // Keep the pet and jutsu empty states available before the first unlock.
+    const available = (k: HomeSkill) => k === "pet" || k === "jutsu" || choices.some(c => c.skill === k);
+    const requested = selection === "all" ? undefined : selection ?? active?.skill;
+    const skill = requested && available(requested) ? requested : undefined;
     const options = choices.filter(c => c.skill === skill);
     const selected = options.find(c => c.id === (targetId || active?.id)) ?? options.find(c => !c.blocked) ?? options[0];
     const practicing = active && selected && sameTarget(active, selected);
     const station = skill ? stationFor(skill) : undefined;
+    const stationSkills = station?.skills.filter(available) ?? [];
     const social = stations.find(s => s.social === room);
     const actionStation = active ? stationFor(active.skill) : social ?? station;
     const companion = base.roamingSlots > 0 ? character.pets.filter(p => !p.expedition && !p.training).find(p => p.id === (active?.skill === "pet" ? active.id : character.activePetId))
@@ -80,7 +84,8 @@ export default function VillageHome({ character, syncing, commit, spectating, pr
     }
     function enter(s: Station) {
         if (s.social) { setRoom(s.social); return; }
-        choose(s.skills.find(k => k === active?.skill) ?? s.skills[0]);
+        const skills = s.skills.filter(available);
+        if (skills.length) choose(skills.find(k => k === active?.skill) ?? skills[0]);
     }
     const status = <div className="rh-status">
         <div><small>{active && <i className="rh-dot" />}{active ? "Practicing" : "Today's practice"}</small>
@@ -106,6 +111,7 @@ export default function VillageHome({ character, syncing, commit, spectating, pr
                         <small>{character.village}</small>
                     </header>}
                     <ResidenceCourt equipped={character.playerModel} starter={starterModel(character.avatarImage || "", character.starterWorldModel)}
+                        stations={stations.filter(s => s.social || s.skills.some(available))}
                         village={character.village} current={actionStation} preview={social ?? station} activity={live}
                         xpProgress={Math.max(0, 1 - next * homeRate(active?.hidden ?? false) / HOME_UNIT)}
                         select={enter} cinematic={cinematic} hour={new Date(clock).getHours()}
@@ -127,8 +133,9 @@ export default function VillageHome({ character, syncing, commit, spectating, pr
                                 : <h3>Choose a practice</h3>}
                             <span>{rate} XP/h</span>
                         </div>
-                        {!station && <div className="rh-list">{(Object.keys(skillIcons) as HomeSkill[]).map(k =>
+                        {!station && <div className="rh-list">{(Object.keys(skillIcons) as HomeSkill[]).filter(available).map(k =>
                             <button key={k} onClick={() => choose(k)} title={stationFor(k).name}
+                                className={k === character.profession ? "rh-profession" : undefined}
                                 aria-current={active?.skill === k ? "true" : undefined}>
                                 <img src={`/ui/icon-96/${skillIcons[k]}.webp`} alt="" width="42" height="42" />
                                 <strong>{skillNames[k]}</strong>
@@ -138,7 +145,7 @@ export default function VillageHome({ character, syncing, commit, spectating, pr
                                 <img width="54" height="54" src={`/ui/icon-96/${skillIcons[skill]}.webp`} alt="" />
                                 <div><small>{station.name}</small><h3>{skillNames[skill]}</h3></div>
                             </div>
-                            {station.skills.length > 1 && <div className="rh-switch">{station.skills.map(k =>
+                            {stationSkills.length > 1 && <div className="rh-switch">{stationSkills.map(k =>
                                 <button key={k} aria-pressed={k === skill} onClick={() => choose(k)}>{skillNames[k]}</button>)}</div>}
                             {(skill === "pet" || skill === "jutsu") && options.length > 0 && <label className="rh-select">
                                 {skill === "pet" ? "Companion" : "Learned jutsu"}

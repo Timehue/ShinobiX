@@ -6,7 +6,7 @@ import { usePlayerGaits, useWorldModelArtBase } from "../lib/sector-obstacles";
 import { isPlayerModel, type PlayerModel } from "../lib/player-model";
 import type { StarterWorldModel } from "../../../shared/player-model-ref";
 import { SceneAmbience } from "./SceneAmbience";
-import { paths, poses, sceneFor, stations, type Choice, type Station } from "../lib/residence-scenes";
+import { paths, poses, sceneFor, type Choice, type Station } from "../lib/residence-scenes";
 import { practiceEffects, practicePose } from "../lib/residence-motion";
 
 type Point = [number, number];
@@ -182,7 +182,8 @@ function Sprite({ starter, equipped, station, activity, pet, model: petModel }: 
     </>;
 }
 
-export function ResidenceCourt({ starter, equipped, village, current, preview, activity, select, cinematic, pet, model, hour, xpProgress }: {
+export function ResidenceCourt({ stations, starter, equipped, village, current, preview, activity, select, cinematic, pet, model, hour, xpProgress }: {
+    stations: Station[];
     starter: StarterWorldModel; equipped?: PlayerModel; village: string; current?: Station; preview?: Station; activity?: Choice; select: (station: Station) => void;
     cinematic: boolean; pet: string; model?: string; hour: number; xpProgress: number;
 }) {

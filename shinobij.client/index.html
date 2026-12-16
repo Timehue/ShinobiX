@@ -39,6 +39,12 @@
       html.landing-guest #boot-splash {
         background-image:linear-gradient(180deg,rgba(14,13,13,.5),rgba(14,13,13,.86)),url("/landing/hero-ink.webp?v=20261211-ink");
       }
+      @media (min-width:1600px), (min-width:1100px) and (min-aspect-ratio:2/1) {
+        html.landing-guest #boot-splash {
+          background-image:linear-gradient(180deg,rgba(14,13,13,.5),rgba(14,13,13,.86)),url("/landing/hero-panorama-v1.webp");
+          background-position:55% 31%;
+        }
+      }
       @media (max-width:560px) {
         html.landing-guest #boot-splash {
           background-image:linear-gradient(180deg,rgba(14,13,13,.5),rgba(14,13,13,.86)),url("/landing/hero-ink-mobile.webp?v=20261211-ink");
