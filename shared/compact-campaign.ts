@@ -14,13 +14,13 @@ export type CompactPersonalCommand = CompactCommand | { type: 'continue-story' }
 export const CHAPTER_LEADS: Partial<Record<CompactChapter, readonly CompactLead[]>> = {
     25: [
         { id: 'convoy-blue-cover', role: 'where', sector: 60, landmark: 'Ashbrook Hills · the carter with the patched blue cover',
-            action: 'Check the carter’s account', evidence: 'The empty wagon had already turned toward Cinder Foothills when the carter saw it.' },
+            action: 'Check the carter’s account', evidence: 'The carter lets you check the wheels. Fresh ash from Cinder Foothills fills the seams in both rims.' },
         { id: 'convoy-wheel-scar', role: 'where', sector: 59, landmark: 'Northroad Saddle · a broken wheel scar leading into the ash',
-            action: 'Check the wheel marks', evidence: 'Only the wagon with the patched blue cover went into the Foothills.' },
+            action: 'Check the wheel marks', evidence: 'Blue stitching hangs from a thorn beside the wheel ruts. They run straight into Cinder Foothills.' },
         { id: 'convoy-second-tally', role: 'access', sector: 59, landmark: 'Northroad Saddle · duplicate notes behind the split-flame toll post',
             action: 'Compare the duplicate tally', evidence: 'The night count was heads, not sacks. It contradicts the quartermaster’s blank sheet.' },
         { id: 'convoy-empty-cradle', role: 'access', sector: 60, landmark: 'Ashbrook Hills · a wooden cradle in the empty wagons’ wake',
-            action: 'Read the tally tucked in the cradle', evidence: 'The driver counted passengers. The same serial appears on the blank official sheet.' },
+            action: 'Read the tally tucked in the cradle', evidence: 'The driver counted passengers. The wagon number matches the one on Kat’s blank tally.' },
     ],
     50: COMPACT_LEADS,
     65: [

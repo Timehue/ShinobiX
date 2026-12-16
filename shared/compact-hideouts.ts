@@ -42,7 +42,7 @@ export const COMPACT_HIDEOUTS: Readonly<Record<CompactClan, CompactHideout>> = {
         sector: 64, location: 'Lantern Vigil', pattern: 5, shortcut: true, seed: 'compact-hidden-sanctuary-v1',
         frontName: 'Witness door', serviceName: 'Decoy passage', watchName: 'Steady lantern', bellName: 'Swaying lantern',
         watchLine: 'Two lanterns sway without wind. The steady one marks the living watcher. You leave the decoys looking the other way.',
-        bellLine: 'You silence the only bell that casts a shadow. The false alarms no longer carry.',
+        bellLine: 'You unhook the bell from the swaying lantern. It rocks in silence.',
         confrontation: '“A missing ration? Of course.” Virath holds two slates to the light. Only one casts a shadow. “First I’ll need proof that the family exists.”',
         backdrop: '/underground/fortress-room-base-v3.webp',
     },
