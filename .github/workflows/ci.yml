@@ -300,7 +300,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_USER: kv_integration
           POSTGRES_PASSWORD: kv_integration

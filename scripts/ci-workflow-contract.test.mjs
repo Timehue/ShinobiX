@@ -376,7 +376,9 @@ test('the storage adapter meets a real Postgres, fails closed, and gates the com
     assert.equal(occurrences('name: CI / pg-integration\n'), 1, 'CI / pg-integration must remain a unique stable check context');
     const job = workflow.split('\n  pg_integration:\n')[1]?.split(/\n  [a-z_]+:\n/)[0];
     assert.ok(job, 'the pg_integration job must exist');
-    assert.match(job, /services:\n\s+postgres:\n\s+image: postgres:16\n/);
+    // Pulled through Google's Docker Hub mirror: Docker Hub rate-limits the shared
+    // GitHub runner addresses, and a refused pull fails this deploy-gating job.
+    assert.match(job, /services:\n\s+postgres:\n\s+image: mirror\.gcr\.io\/library\/postgres:16\n/);
     assert.match(job, /--health-cmd "pg_isready /, 'no step may start before Postgres accepts connections');
     assert.match(job, /node-version-file: \.nvmrc/);
     const step = job.split('      - name: ').find((value) => value.includes('run: node --import tsx --test api/_storage-compare-set-many.pg-integration.test.ts'));
