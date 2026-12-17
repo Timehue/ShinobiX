@@ -1,5 +1,4 @@
 import { test, type Page } from '@playwright/test';
-import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 
 // TEMPORARY probe for two desktop WebKit failures on this branch. Each case logs
 // measurements and never fails. Remove it once the causes are known.
@@ -30,67 +29,49 @@ function sample(page: Page, name: string) {
     }), name));
 }
 
-const creatorCases: Record<string, { open: string; css?: string }> = {
-    moonshadow: { open: 'Moonshadow' },
-    ashen: { open: 'Ashen Leaf' },
-    frostfang: { open: 'Frostfang' },
-    moonNoMotion: { open: 'Moonshadow', css: '.cc-panels *, .cc-panels { transition: none !important; animation: none !important; }' },
-    moonNoMist: { open: 'Moonshadow', css: '.flowing-mist { display: none !important; }' },
+// Second round: every village panel crashed this WebKit page once it stayed open,
+// and only switching off all panel motion kept it alive. Each case below removes
+// one layer, then holds the Ashen Leaf panel open for four seconds.
+const creatorCases: Record<string, { css?: string; lite?: boolean; images?: boolean }> = {
+    full: {},
+    noWeather: { css: '.cc-panel-weather, .cc-panel-leaves { display: none !important; }' },
+    noSway: { css: '.cc-panel-cloth { animation: none !important; }' },
+    noArtMotion: { css: '.cc-panel-art { transition: none !important; transform: none !important; filter: none !important; }' },
+    noPanelTransition: { css: '.cc-panels > .cc-panel.cc-panel, .cc-panel-name, .cc-panel-body, .cc-panel-kicker { transition: none !important; }' },
+    noContainer: { css: '.cc-panel-art.has-layers { container-type: normal !important; }' },
+    lite: { lite: true },
+    realImages: { images: true },
 };
 
-for (const [name, { open, css }] of Object.entries(creatorCases)) {
+for (const [name, { css, lite, images }] of Object.entries(creatorCases)) {
     test(`webkit desktop probe: village ${name}`, async ({ page }, info) => {
         test.skip(info.project.name !== 'webkit-desktop', 'desktop WebKit only');
-        test.setTimeout(80_000);
+        test.setTimeout(60_000);
+        let crashed = false;
+        page.on('crash', () => { crashed = true; });
         await page.route('**/api/**', route => route.fulfill({ json: {} }));
-        await page.addInitScript(() => localStorage.setItem('shinobix:storage-notice-ack', '1'));
-        await page.goto('/');
-        await page.getByTestId('start-create').click();
-        await page.getByRole('button', { name: 'Choose village', exact: true }).click();
-        if (css) await page.addStyleTag({ content: css });
-        const before = await sample(page, 'Stormveil');
-        await page.locator('.cc-village-card').filter({ hasText: open }).click({ timeout: 8000 }).catch(() => undefined);
-        await page.waitForTimeout(1500);
-        const after = await sample(page, 'Stormveil');
-        const later = await sample(page, 'Stormveil');
-        const click = await page.locator('.cc-village-card').filter({ hasText: 'Stormveil' }).click({ timeout: 8000 })
-            .then(() => 'clicked', error => `stalled: ${String(error).split('\n')[0].slice(0, 100)}`);
-        console.log(`WK-PROBE village ${name}: before=${before} after=${after} later=${later} stormveil=${click}`);
+        if (images) await page.route('**/api/img?*', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#203c59"/></svg>' }));
+        await page.addInitScript(fx => {
+            localStorage.setItem('shinobix:storage-notice-ack', '1');
+            localStorage.setItem('liteFx.v1', fx);
+        }, lite ? '1' : '0');
+        const log: string[] = [];
+        try {
+            await page.goto('/');
+            await page.getByTestId('start-create').click();
+            await page.getByRole('button', { name: 'Choose village', exact: true }).click();
+            if (css) await page.addStyleTag({ content: css });
+            log.push(`before=${await sample(page, 'Stormveil')}`);
+            await page.locator('.cc-village-card').filter({ hasText: 'Ashen Leaf' }).click({ timeout: 8000 });
+            for (const wait of [500, 1500, 2000]) {
+                await page.waitForTimeout(wait);
+                log.push(`+${wait}=${await timed(page.evaluate(() => document.getAnimations().length), 4000)}`);
+            }
+            log.push(`after=${await sample(page, 'Stormveil')}`);
+            log.push(`stormveil=${await page.locator('.cc-village-card').filter({ hasText: 'Stormveil' }).click({ timeout: 8000 }).then(() => 'clicked')}`);
+        } catch (error) {
+            log.push(`error=${String(error).split('\n')[0].slice(0, 90)}`);
+        }
+        console.log(`WK-PROBE2 village ${name}: crashed=${crashed} ${log.join(' ')}`);
     });
 }
-
-test('webkit desktop probe: profession art under lite effects', async ({ page }, info) => {
-    test.skip(info.project.name !== 'webkit-desktop', 'desktop WebKit only');
-    test.setTimeout(80_000);
-    await page.addInitScript(() => localStorage.setItem('liteFx.v1', '1'));
-    const save = uiAuditSave();
-    save.character = { ...save.character, profession: undefined };
-    await installUiAuditRuntime(page, save);
-    const requests: string[] = [];
-    page.on('request', request => { if (request.url().includes('/api/img')) requests.push('req'); });
-    page.on('requestfinished', request => { if (request.url().includes('/api/img')) requests.push('done'); });
-    page.on('requestfailed', request => { if (request.url().includes('/api/img')) requests.push(`fail ${request.failure()?.errorText}`); });
-    await page.route('**/api/images?*', route => route.fulfill({ json: { version: '1', ids: ['profession:elder-portrait', 'profession:portrait-petTamer', 'profession:portrait-healer', 'profession:portrait-vanguard'] } }));
-    await page.route('**/api/img?*', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#203c59"/></svg>' }));
-    await page.goto('/#/missions');
-    const choices = page.locator('.pp-card-art > img');
-    const state = () => timed(choices.evaluateAll(nodes => nodes.map(node => {
-        const image = node as HTMLImageElement, style = getComputedStyle(image);
-        const frame = image.parentElement!.getBoundingClientRect(), box = image.getBoundingClientRect();
-        return `${image.complete ? 'c' : 'l'}${image.naturalWidth}x${image.naturalHeight} box${Math.round(box.width)}x${Math.round(box.height)} frame${Math.round(frame.width)}x${Math.round(frame.height)} ${style.objectFit} ${style.transform} ${style.animationName} src…${(image.currentSrc || image.src).slice(-24)}`;
-    })));
-    const log: string[] = [`lite=${await page.locator('html').getAttribute('class')}`];
-    await page.getByRole('button', { name: /Continue/ }).click({ timeout: 10000 }).catch(error => log.push(`continue failed ${String(error).slice(0, 80)}`));
-    await page.waitForTimeout(1500);
-    log.push(`choices ${await state()}`);
-    await page.getByRole('button', { name: /Walk the Healer/ }).focus().catch(() => undefined);
-    await page.locator('.pp-card').first().hover().catch(() => undefined);
-    await page.waitForTimeout(500);
-    log.push(`hover ${await state()}`);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const wait of [200, 1000, 4000]) {
-        await page.waitForTimeout(wait);
-        log.push(`reduced+${wait} ${await state()}`);
-    }
-    console.log(`WK-PROBE profession: ${log.join(' | ')} | requests: ${requests.join(',')}`);
-});
