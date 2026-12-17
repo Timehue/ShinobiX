@@ -12,6 +12,7 @@ import { visiblePoll } from "../lib/poll";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LoadingState } from "../components/ui/LoadingState";
 import { GiChatBubble, GiTrashCan } from "../components/icons/LightweightGameIcons";
+import "../styles/courier.css";
 import courierHero from "../assets/facilities/messages-courier-hero.webp";
 import { ReportControl } from "../components/ReportControl";
 import type { Character } from "../types/character";
@@ -233,36 +234,35 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
     }, [active, busy, deleting]);
 
     return (
-        <div className="card" style={{ maxWidth: 720, margin: "0 auto", padding: 0, overflow: "hidden" }}>
-            <div style={{ position: "relative" }}>
-                <img src={courierHero} alt="" style={{ display: "block", width: "100%", height: 170, objectFit: "cover", objectPosition: "center 32%" }} />
-                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,11,15,.05) 25%, rgba(8,11,15,.94))" }} />
-                <button onClick={onBack} style={{ position: "absolute", top: 10, right: 10 }}>← Back</button>
+        <div className="card courier-desk">
+            <div className="courier-hero">
+                <img src={courierHero} alt="" />
+                <button className="courier-back" onClick={onBack}>← Back</button>
                 <div style={{ position: "absolute", left: 18, right: 18, bottom: 10 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--sj-gold)" }}>Village Post · Courier Desk</div>
                     <h2 style={{ margin: "2px 0 0", fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 400, letterSpacing: ".02em" }}><GameLettering text="Messages" /></h2>
                 </div>
             </div>
-            <div style={{ padding: "12px 14px 14px" }}>
+            <div className="courier-body">
 
             {active ? (
-                <div className="summary-box" style={{ display: "flex", flexDirection: "column" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                        <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                            <strong style={{ color: "#e6c477" }}>{displayPlayerName(active)}</strong>
+                <div className="summary-box courier-thread">
+                    <div className="courier-partner">
+                        <span>
+                            <strong>{displayPlayerName(active)}</strong>
                             <ReportControl targetType="player" targetName={active} context="direct-message" />
                             <button
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void setPlayerBlocked(active, !blocked.has(active))}
-                                style={{ fontSize: 11, padding: "2px 7px", color: blocked.has(active) ? "var(--green-300)" : "var(--red-300)" }}
+                                className="courier-block"
                             >
                                 {blocked.has(active) ? "Unblock" : "Block"}
                             </button>
                         </span>
-                        <button onClick={() => { setActive(null); setError(""); setThreadFailed(null); }}>← Inbox</button>
+                        <button className="courier-back" onClick={() => { setActive(null); setError(""); setThreadFailed(null); }}>← Inbox</button>
                     </div>
-                    <div ref={threadRef} onScroll={(e) => { const el = e.currentTarget; nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64; }} style={{ maxHeight: "50vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, padding: "4px 0" }}>
+                    <div className="courier-log" ref={threadRef} onScroll={(e) => { const el = e.currentTarget; nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64; }}>
                         {thread === null ? (
                             threadFailed === activeKey
                                 ? <p className="hint" role="status">This conversation could not be loaded. It will try again in a moment.</p>
@@ -272,9 +272,9 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                         ) : thread.map((m, i) => {
                             const mine = m.from.toLowerCase() === me;
                             return (
-                                <div key={i} style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "78%", background: mine ? "rgba(116, 173, 189, 0.16)" : "var(--sj-surface-high)", border: `1px solid ${mine ? "rgba(116, 173, 189, 0.45)" : "var(--sj-border-soft)"}`, borderRadius: 10, padding: "6px 10px" }}>
-                                    <div style={{ fontSize: 13, color: "var(--sj-text-secondary)", wordBreak: "break-word" }}>{m.text}</div>
-                                    <div style={{ fontSize: 9, color: "var(--text-dim)", marginTop: 2, textAlign: "right" }}>{timeAgo(m.ts)}</div>
+                                <div key={i} className={mine ? "courier-line is-mine" : "courier-line"}>
+                                    <div>{m.text}</div>
+                                    <time>{timeAgo(m.ts)}</time>
                                 </div>
                             );
                         })}
@@ -282,29 +282,29 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                     {sendLocked ? (
                         <GuestSocialLock compact what="Guest characters can read the mail they are sent, but cannot reply." />
                     ) : (
-                        <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                            <input aria-label={`Reply to ${displayPlayerName(active)}`} enterKeyHint="send" disabled={blocked.has(active) || composeDisabled} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(active, draft); }} placeholder={blocked.has(active) ? `${displayPlayerName(active)} is blocked` : `Message ${displayPlayerName(active)}…`} maxLength={500} style={{ flex: 1 }} />
-                            <button disabled={busy || blocked.has(active) || composeDisabled || !draft.trim()} onClick={() => void send(active, draft)}>Send</button>
+                        <div className="courier-compose">
+                            <input aria-label={`Reply to ${displayPlayerName(active)}`} enterKeyHint="send" disabled={blocked.has(active) || composeDisabled} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !composeDisabled) void send(active, draft); }} placeholder={blocked.has(active) ? `${displayPlayerName(active)} is blocked` : `Message ${displayPlayerName(active)}…`} maxLength={500} />
+                            <button className="courier-send" disabled={busy || blocked.has(active) || composeDisabled || !draft.trim()} onClick={() => void send(active, draft)}>Send</button>
                         </div>
                     )}
-                    {error && <p className="hint" style={{ color: "var(--red-400)", marginTop: 6 }}>{error}</p>}
+                    {error && <p className="courier-error" role="alert">{error}</p>}
                 </div>
             ) : (
                 <>
-                    <div className="summary-box" style={{ marginBottom: 10 }}>
+                    <div className="summary-box courier-new">
                         <strong>New message</strong>
                         {sendLocked ? (
                             <GuestSocialLock compact what="Guest characters cannot start a conversation." />
                         ) : (
-                            <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-                                <input aria-label="Recipient name" value={composeTo} onChange={(e) => setComposeTo(e.target.value)} placeholder="Recipient name" style={{ width: 160 }} />
-                                <input aria-label="Message text" enterKeyHint="send" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(composeTo, draft); }} placeholder="Message…" maxLength={500} style={{ flex: "1 1 200px", minWidth: 0 }} />
-                                <button disabled={busy || composeDisabled || !composeTo.trim() || !draft.trim()} onClick={() => void send(composeTo, draft)}>Send</button>
+                            <div className="courier-compose is-new">
+                                <input aria-label="Recipient name" value={composeTo} onChange={(e) => setComposeTo(e.target.value)} placeholder="Recipient name" />
+                                <input aria-label="Message text" enterKeyHint="send" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !composeDisabled) void send(composeTo, draft); }} placeholder="Message…" maxLength={500} />
+                                <button className="courier-send" disabled={busy || composeDisabled || !composeTo.trim() || !draft.trim()} onClick={() => void send(composeTo, draft)}>Send</button>
                             </div>
                         )}
-                        {error && <p className="hint" style={{ color: "var(--red-400)", marginTop: 6 }}>{error}</p>}
+                        {error && <p className="courier-error" role="alert">{error}</p>}
                     </div>
-                    <div className="summary-box">
+                    <div className="summary-box courier-inbox">
                         <strong>Inbox</strong>
                         {inbox.length === 0 && inboxState === "loading" ? (
                             <LoadingState>Checking the courier desk for your letters…</LoadingState>
@@ -313,25 +313,32 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                         ) : inbox.length === 0 ? (
                             <EmptyState icon={<GiChatBubble size={30} style={{ color: "var(--sj-text-muted)" }} />}>No conversations yet.</EmptyState>
                         ) : (
-                            <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
+                            <div className="courier-letters">
                                 {inbox.map((e) => (
-                                    <div key={e.with} style={{ display: "flex", alignItems: "stretch", gap: 6, minWidth: 0 }}>
-                                        <button onClick={() => { setActive(e.with); setError(""); }} style={{ display: "flex", flex: 1, minWidth: 0, justifyContent: "space-between", alignItems: "center", textAlign: "left", padding: "6px 10px", background: e.unread > 0 ? "var(--slate-800)" : "transparent", border: "1px solid var(--slate-700)", borderRadius: 8 }}>
-                                            <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                                                <strong style={{ color: "var(--sj-text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{displayPlayerName(e.with)}{e.unread > 0 ? ` (${e.unread})` : ""}</strong>
-                                                <small style={{ color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 360 }}>{e.lastText}</small>
+                                    <div key={e.with} className={"courier-row" + (e.unread > 0 ? " is-unread" : "")}>
+                                        <button className="courier-open" onClick={() => { setActive(e.with); setError(""); }}>
+                                            <svg className="courier-letter" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+                                                <path d="M3 6h30v21H3zM3 27l11-10m19 10L22 17M3 6l15 14L33 6" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                                                <circle cx="18" cy="18" r="4.2" fill={e.unread ? "#a13c30" : "#322b24"} stroke="currentColor" />
+                                            </svg>
+                                            <span className="courier-copy">
+                                                <strong>{displayPlayerName(e.with)}</strong>
+                                                <small>{e.lastText}</small>
                                             </span>
-                                            <small style={{ color: "var(--text-muted)", flexShrink: 0, marginLeft: 8 }}>{timeAgo(e.lastTs)}</small>
+                                            <span className="courier-date">
+                                                <time>{timeAgo(e.lastTs)}</time>
+                                                {e.unread > 0 && <b>{e.unread} unread</b>}
+                                            </span>
                                         </button>
                                         <button
+                                            className="courier-delete"
                                             type="button"
                                             aria-label={`Delete conversation with ${displayPlayerName(e.with)}`}
                                             title={`Delete conversation with ${displayPlayerName(e.with)}`}
                                             disabled={busy || deleting !== null}
                                             onClick={() => void deleteConversation(e.with)}
-                                            style={{ width: 42, flex: "0 0 42px", display: "grid", placeItems: "center", padding: 0, color: "var(--red-300)", border: "1px solid rgba(248, 113, 113, .45)", borderRadius: 8, background: "rgba(127, 29, 29, .14)" }}
                                         >
-                                            <GiTrashCan size={17} aria-hidden="true" />
+                                            <GiTrashCan size={20} aria-hidden="true" />
                                         </button>
                                     </div>
                                 ))}

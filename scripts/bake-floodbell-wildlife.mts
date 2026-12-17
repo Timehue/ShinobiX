@@ -3,14 +3,16 @@ import { build } from 'esbuild';
 import { chromium } from '../shinobij.client/node_modules/playwright/index.mjs';
 import type { AddressInfo } from 'node:net';
 import { createServer as httpServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import sharp from 'sharp';
 import { scaleByName, wildSheetName } from '../shared/first-pact-meadows';
 import { PET_TACTICS_IDENTITIES } from '../shared/pet-tactics-catalog';
 
 const root=resolve('shinobij.client/public');
-const output=resolve('shinobij.client/src/assets/first-pact/journey');
+// Keep reference renders separate from the painted runtime sheets packed by pack-field-pets.mts.
+const output=resolve('.ci-evidence/field-models');
+await mkdir(output,{recursive:true});
 const bundle=await build({
     entryPoints:['shinobij.client/src/screens/first-pact/journey-wild-model.ts'],
     bundle:true,format:'esm',platform:'browser',write:false,logLevel:'silent',
@@ -35,10 +37,9 @@ try{
         await page.addInitScript('globalThis.__name = fn => fn');
         await page.goto('http://127.0.0.1:'+(server.address() as AddressInfo).port);
         for(const [species,name] of PET_TACTICS_IDENTITIES){
-            if(!Object.hasOwn(scaleByName,name))continue;
             const key=wildSheetName(species);
             if(process.argv.length>2&&!process.argv.slice(2).some(arg=>arg===key||arg===species))continue;
-            const cell=Math.ceil((scaleByName[name]*82+12)/4)*4;
+            const cell=Math.ceil(((scaleByName[name]??.9)*82+12)/4)*4;
             const png=await page.evaluate(async ({species,cell})=>{
                 const {loadWildModel}=await import('/model.js');
                 const controller=new AbortController(),pixels=320;

@@ -1,0 +1,171 @@
+/* The letter, timestamp and delete affordance sit on one shared ink row. */
+:root .app-shell .card.courier-desk {
+    --letter-rule: 1px solid #b89a6047;
+    --letter-brass: #dfbd84;
+    --letter-text: #f4efe4;
+    container-type: inline-size;
+    margin: 0 auto;
+    padding: 0;
+    min-width: 0;
+    overflow: hidden;
+    width: 100%;
+    max-width: 1140px;
+}
+.courier-hero { position: relative; isolation: isolate; }
+.courier-hero > img {
+    display: block;
+    width: 100%;
+    height: clamp(136px, 18cqw, 180px);
+    object-fit: cover;
+    object-position: center 32%;
+}
+.courier-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #080b0f08 18%, #080b0fe8);
+    pointer-events: none;
+}
+.courier-hero > div,.courier-hero button { z-index: 1; }
+.courier-hero .courier-back { position: absolute; top: 10px; right: 10px; }
+.courier-desk .courier-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(12px, 2cqw, 22px);
+    margin: 0 auto;
+    padding: clamp(10px, 2cqw, 24px);
+}
+:root .app-shell .courier-body .summary-box {
+    padding: clamp(10px, 1.6cqw, 18px);
+    text-align: left;
+    margin: 0;
+    min-width: 0;
+    border: var(--letter-rule);
+}
+.courier-desk .summary-box > strong,.courier-partner > span > strong {
+    font: 400 21px/1.3 var(--font-display, Georgia, serif);
+    color: var(--letter-brass);
+    overflow-wrap: anywhere;
+}
+.courier-compose {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-top: 10px;
+}
+.courier-compose.is-new { grid-template-columns: minmax(150px, 24%) minmax(0, 1fr) auto; }
+:root .app-shell .courier-compose input {
+    min-height: 46px;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    box-sizing: border-box;
+    font-size: 16px;
+    padding: 8px 12px;
+}
+:root .app-shell .courier-desk button.courier-send {
+    min-width: 86px;
+    min-height: 44px;
+    color: #19150f;
+    font-size: 16px;
+    padding: 6px 14px;
+}
+:root .app-shell .courier-desk button:is(.courier-open,.courier-delete,.courier-back,.courier-block) {
+    border: 0;
+    border-image: none!important;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    min-height: 44px;
+    text-transform: none;
+    filter: none;
+    transform: none;
+    cursor: pointer;
+}
+:root .app-shell .courier-desk button.courier-back {
+    background: #100f0ee8;
+    border: var(--letter-rule);
+    padding: 8px 12px;
+    color: var(--letter-text);
+}
+.courier-letters { margin-top: 10px; border-top: var(--letter-rule); }
+.courier-row {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 52px;
+    border-bottom: var(--letter-rule);
+    min-width: 0;
+    align-items: center;
+    background: #151412;
+}
+.courier-row.is-unread {
+    background: linear-gradient(100deg, #39281c, #231f19);
+    box-shadow: inset 3px 0 #c9a26b;
+}
+:root .app-shell .courier-row button.courier-open {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 34px minmax(0,1fr) auto;
+    text-align: left;
+    gap: 14px;
+    min-width: 0;
+    width: 100%;
+    padding: 11px 14px;
+    white-space: normal;
+}
+.courier-letter { width: 34px; color: #b19a78; }
+.is-unread .courier-letter { color: #f0c580; }
+.courier-copy,.courier-date { display: grid; gap: 3px; min-width: 0; }
+.courier-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.courier-desk .courier-copy strong { color: var(--letter-text); font: 650 16px/1.3 var(--font-body); }
+.courier-desk .courier-row.is-unread strong { color: #ffe3b3; }
+.courier-desk .courier-copy small { color: #d4cdc2; font: 450 14px/1.35 var(--font-body); }
+.courier-desk .courier-date { font: 500 13px/1.35 var(--font-body); color: #c6bcb0; text-align: right; }
+.courier-date b { font-weight: 650; color: #edc994; }
+:root .app-shell .courier-row button.courier-delete {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: #df9786;
+    border-left: var(--letter-rule);
+    width: 100%;
+}
+.courier-partner,.courier-partner > span { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.courier-partner { justify-content: space-between; padding-bottom: 10px; border-bottom: var(--letter-rule); }
+:root .app-shell .courier-desk button.courier-block { color: #f3b19f; font-size: 14px; padding: 6px 8px; }
+.courier-log {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 50dvh;
+    overflow: auto;
+    padding: 14px 4px;
+}
+.courier-line {
+    align-self: flex-start;
+    max-width: 83%;
+    background: #2c2520;
+    border-left: 2px solid #bd9565;
+    color: var(--letter-text);
+    font-size: 15px;
+    line-height: 1.4;
+    padding: 9px 13px;
+    overflow-wrap: anywhere;
+}
+.courier-line.is-mine { align-self: flex-end; background: #1c2e2d; border: 0; border-right: 2px solid #709d97; }
+.courier-line time { display: block; font-size: 12px; color: #d1c9be; text-align: right; margin-top: 3px; }
+.courier-desk .courier-error { margin-top: 8px; color: #f4a591; }
+:root .app-shell .courier-desk button:focus-visible { outline: 2px solid #ffe0a6!important; outline-offset: -3px!important; }
+@media (hover:hover) {
+    :root .app-shell .courier-desk button:is(.courier-open,.courier-back):enabled:hover { background: #d3aa6617; }
+    :root .app-shell .courier-desk button:is(.courier-delete,.courier-block):enabled:hover { color: #ffd5c9; background: #642f27; }
+}
+@container (max-width: 560px) {
+    .courier-compose.is-new { grid-template-columns: minmax(0,1fr) auto; }
+    .courier-compose.is-new input:first-child { grid-column: 1/-1; }
+    .courier-row { grid-template-columns: minmax(0,1fr) 44px; }
+    :root .app-shell .courier-row button.courier-open { grid-template-columns: minmax(0,1fr) auto; gap: 6px; padding: 10px 8px; }
+    .courier-letter { display: none; }
+    .courier-desk .courier-date { font-size: 12px; }
+    .courier-desk .courier-hero .ink-lettering { max-width: 62cqw; }
+    :root .app-shell .courier-desk button.courier-send { min-width: 66px; }
+}

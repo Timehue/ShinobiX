@@ -56,12 +56,10 @@
   position:absolute; transform:translate(-50%,-96%); height:auto; pointer-events:none; filter:none!important;
   z-index:3; background:radial-gradient(ellipse 38% 6% at 50% 93%,#12172669,transparent);
 }
-.rh-court .rh-pet { z-index:2; left:58%; top:61%; width:9%; height:15%; object-fit:contain; object-position:bottom; animation:rh-roam 26s ease-in-out infinite; }
+.rh-court .rh-pet { z-index:2; left:58%; top:61%; width:9%; height:auto; aspect-ratio:1; overflow:hidden; }
 .rh-court .rh-pet.is-training { left:83%; top:40%; animation:none; }
-@keyframes rh-roam {
-  0%,14%,100% { translate:0 0; } 28%,40% { translate:-18cqw -7cqw; } 56%,65% { translate:-10cqw 4cqw; }
-  82%,88% { translate:6cqw -4cqw; }
-}
+.rh-pet > img.rh-sheet { display:block; width:400%; height:400%; max-width:none; max-height:none; }
+.rh-pet > img:not(.rh-sheet) { width:100%; height:100%; object-fit:contain; transform:none!important; }
 .rh-court .rh-actor { background:radial-gradient(ellipse 25% 6% at 50% 93%,#12172669,transparent); }
 /* A station's painted sign is smaller than its touch target. Keep the sprite
    and the courtyard visible while the signs sit above the station props. */
@@ -202,6 +200,9 @@
 }
 .rh-list img { display:block; width:clamp(37px,4.7cqw,50px); height:auto; aspect-ratio:1; object-fit:contain; transition:transform 180ms; }
 .rh-list strong { font-weight:600; }
+:root .app-shell .rh-home .rh-list button.rh-profession {
+  grid-column:1/-1; flex-direction:row; gap:10px; min-height:54px; padding-block:5px;
+}
 .rh-list button:not(:nth-child(3n+1))::before,.rh-list button:nth-child(n+4)::after {
   content:""; position:absolute; background:linear-gradient(var(--axis,0deg),transparent,#cbab7369,transparent);
 }

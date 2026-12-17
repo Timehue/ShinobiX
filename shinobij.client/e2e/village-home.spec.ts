@@ -1,13 +1,26 @@
 import { expect, test } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { GLOBAL_CHAT_ROOM } from '../../shared/chat-push';
+import { rawPetPool } from '../src/data/pet-pool';
 import { advanceHome } from '../../api/village/_home';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 test('Home stations, journal and social rooms share one practice until leaving', async ({ page }, testInfo) => {
     test.setTimeout(100_000);
-    const runtime = await installUiAuditRuntime(page);
+    // CI phones can auto-select lite effects, which hold the courtyard still.
+    // Pin full effects so runner hardware cannot change what this certifies.
+    await page.addInitScript(() => localStorage.setItem('liteFx.v1', '0'));
+    const save = uiAuditSave();
+    save.character!.activePetId = 'rare-26:home';
+    save.character!.pets = [{ ...rawPetPool.find(p => p.id === 'rare-26')!, id: 'rare-26:home', templateId: 'rare-26', level: 1 }];
+    const profession = testInfo.project.name === 'chromium-compact' ? undefined
+        : testInfo.project.name.startsWith('webkit') ? 'petTamer'
+        : testInfo.project.name === 'chromium-mobile' || testInfo.project.name === 'firefox-desktop' ? 'vanguard' : 'healer';
+    save.character!.profession = profession;
+    // At level 13 the village elder requires a profession before entering Home.
+    if (!profession) save.character!.level = 12;
+    const runtime = await installUiAuditRuntime(page, save);
     const cinema = testInfo.project.name === 'chromium-desktop';
     if (cinema) await page.addInitScript(() => localStorage.setItem('shinobij:residence:cinematic', '1'));
     const battleId = 'home-spectator-fixture';
@@ -91,11 +104,17 @@ test('Home stations, journal and social rooms share one practice until leaving',
     await map.getByRole('button', { name: 'Enter Home', exact: true }).click();
     const home = page.getByRole('region', { name: 'Village Home' });
     await expect(home).toBeVisible();
+    const pet = home.locator('.rh-pet .rh-sheet');
+    await expect(pet).toHaveAttribute('src', /wild-rare-26\.webp/);
+    await expect.poll(() => pet.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const initial = await pet.evaluate(img => (img as HTMLElement).style.transform);
+    await expect.poll(() => pet.evaluate(img => (img as HTMLElement).style.transform)).not.toBe(initial);
     const signs = home.locator('.rh-marker img');
-    await expect(signs).toHaveCount(9);
+    const markerCount = profession === 'healer' || profession === 'vanguard' ? 8 : 7;
+    await expect(signs).toHaveCount(markerCount);
     await expect.poll(() => signs.evaluateAll(nodes => new Set(nodes
         .filter((node): node is HTMLImageElement => node instanceof HTMLImageElement && node.naturalWidth > 0)
-        .map(img => img.currentSrc)).size)).toBe(9);
+        .map(img => img.currentSrc)).size)).toBe(markerCount);
     const badTargets = await home.locator('.rh-pin').evaluateAll(nodes => {
         const pins = nodes.map(el => ({ label: el.getAttribute('aria-label'), box: el.getBoundingClientRect() }));
         return pins.filter(({ box: a }, index) => a.width < 44 || a.height < 44 || pins.slice(index + 1).some(({ box: b }) =>
@@ -104,6 +123,20 @@ test('Home stations, journal and social rooms share one practice until leaving',
     });
     expect(badTargets).toEqual([]);
     const click = (name: string) => home.getByRole('button', { name, exact: true }).click();
+    const list = home.locator('.rh-list');
+    const jobs = { healer: 'Healer', vanguard: 'Vanguard', petTamer: 'Pet Tamer' };
+    await expect(list.getByRole('button')).toHaveCount(profession ? 7 : 6);
+    await expect(list.locator('.rh-profession')).toHaveText(profession ? [jobs[profession]] : []);
+    await expect(home.getByRole('button', { name: 'Training yard' })).toHaveCount(profession === 'vanguard' ? 1 : 0);
+    await expect(home.getByRole('button', { name: 'Apothecary' })).toHaveCount(profession === 'healer' ? 1 : 0);
+    if (profession) {
+        await click(jobs[profession]);
+        await expect(home.locator('.rh-focus h3')).toHaveText(jobs[profession]);
+        await click('‹ All activities');
+    }
+    await click('Pet Training');
+    await expect(home.getByRole('button', { name: 'Pet Tamer', exact: true })).toHaveCount(profession === 'petTamer' ? 1 : 0);
+    await click('‹ All activities');
     await expect(home.getByRole('button', { name: /Cinematic|Sound (on|off)/i })).toHaveCount(0);
     await click('Koi pond');
     await click('Start practice');
@@ -204,6 +237,20 @@ test('Home stations, journal and social rooms share one practice until leaving',
     await click('Start practice');
     if (cinema) await click('Show menus');
     await expect(home.locator('.rh-status')).toContainText('Harvesting');
+    await click('Companion pen');
+    await click('Switch practice');
+    const trainee = home.locator('.rh-pet.is-training');
+    await expect(trainee).toBeVisible();
+    await expect.poll(() => trainee.evaluate(el => parseFloat((el as HTMLElement).style.left))).toBe(83);
+    await expect.poll(() => trainee.evaluate(el => {
+        const box = el.getBoundingClientRect(), court = el.closest('.rh-court')!.getBoundingClientRect();
+        return (box.left + box.width / 2 - court.left) / court.width;
+    })).toBeCloseTo(.83, 2);
+    await expect.poll(() => trainee.evaluate(el => {
+        const lift = parseFloat((el as HTMLElement).style.translate.split(' ')[1]);
+        return lift < -4 && el.querySelector('img')!.style.transform.includes('-50%');
+    }), { timeout: 10000, intervals: [75] }).toBe(true);
+    if (cinema) await click('Show menus');
     await click('‹ Village');
     await expect.poll(() => actions.at(-1)).toBe('stop');
 });

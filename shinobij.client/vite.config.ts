@@ -136,6 +136,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
+import { compactJsxProps } from './scripts/compact-jsx-props.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
@@ -695,6 +696,16 @@ export default defineConfig({
                 if (source === 'react/jsx-runtime' && importer?.endsWith('.tsx') && !importer.includes('node_modules/')) {
                     return path.resolve(CLIENT_ROOT, 'src/lib/jsx-runtime.ts');
                 }
+            },
+        },
+        {
+            name: 'compact-jsx-props',
+            apply: 'build',
+            enforce: 'post',
+            transform(source, id) {
+                if (!id.endsWith('.tsx') || id.includes('node_modules/')) return;
+                const code = compactJsxProps(source, id);
+                if (code) return { code, map: null };
             },
         },
         plugin(),

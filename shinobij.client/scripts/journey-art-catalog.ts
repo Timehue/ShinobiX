@@ -19,7 +19,7 @@ export function journeyArtCatalog(client:string):Plugin{
         configResolved(config){production=config.command==='build';},
         buildStart(){
             if(!production)return;
-            const files=readdirSync(directory).filter(name=>/^wild-(standard|rare)-\d+\.webp$/.test(name)).sort();
+            const files=readdirSync(directory).filter(name=>/^wild-[a-z0-9-]+\.webp$/.test(name)).sort();
             const revision=createHash('sha256');
             const sheets=files.map(name=>{
                 const source=readFileSync(join(directory,name));

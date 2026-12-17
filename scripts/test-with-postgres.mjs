@@ -73,7 +73,7 @@ try {
     if (multiplayer || undergroundApi) {
         // The browser/API harness needs the same minimal real schema as the
         // storage suite, without Supabase roles or pg_cron. Read it verbatim.
-        const schema = readFileSync(join(root, 'supabase-schema.sql'), 'utf8').replaceAll('\r\n', '\n');
+        const schema = readFileSync(join(root, 'supabase-migrations/supabase-schema.sql'), 'utf8').replaceAll('\r\n', '\n');
         for (const databaseName of databaseNames) {
             const database = new pg.Client({ host: '127.0.0.1', port, user: 'kv_integration', password, database: databaseName, ssl: false });
             try {

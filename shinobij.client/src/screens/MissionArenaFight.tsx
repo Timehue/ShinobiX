@@ -1326,7 +1326,7 @@ export function MissionArenaFight({
         return map;
     }, [savedBloodlines, creatorJutsus, character]);
     const jutsuArt = (j: JutsuLike) => jutsuArtSrc(String(j.id ?? ""),
-        jutsuCatalogById[String(j.id ?? "")]?.image || (typeof j.image === "string" && j.image) || sharedImages?.[`jutsu:${j.id}`]);
+        jutsuCatalogById[String(j.id ?? "")]?.image || (typeof j.image === "string" && j.image) || sharedImages?.[`jutsu:${j.id}`], j.name || jutsuCatalogById[String(j.id ?? "")]?.name);
     // Same story as jutsu: the sealed pvpItems carry combat fields, not art, so
     // weapon/consumable thumbnails resolve from the player's own item catalog by id.
     const itemArtById = useMemo(() => {

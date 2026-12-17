@@ -40,7 +40,7 @@ same commit as the workflow.
 | --- | --- | ---: | --- |
 | `CI / server-contracts` | `server_contracts` | 15 min | Fail-closed aggregate over the three root test shards (see below). Locked root install; deployment, rollback, mission, asset, pet-breeding, and tooling contracts; then requires every shard to have succeeded. |
 | `CI / server-build-security` | `server_build_security` | 30 min | Locked root install; backup/restore contract, root audit, one server build, checksum/provenance generation, and server artifact production. A high-severity advisory fails the audit at once; only an audit endpoint that returns no verdict is retried, for up to three attempts. |
-| `CI / pg-integration` | `pg_integration` | 30 min | Locked root install; runs `kv.compareSetMany` (the multi-key compare-and-set every currency-moving save write commits through) against a real `postgres:16` service container: jsonb equality, `ON CONFLICT ... WHERE`, `FOR SHARE` holds, rollback, opposite-order batches, and lock-lease fencing. The schema is read from `supabase-schema.sql`. `PG_INTEGRATION_REQUIRED=1` fails the job if the suite would skip. Required through `CI / test-build` (see below), not yet as its own context. |
+| `CI / pg-integration` | `pg_integration` | 30 min | Locked root install; runs `kv.compareSetMany` (the multi-key compare-and-set every currency-moving save write commits through) against a real `postgres:16` service container: jsonb equality, `ON CONFLICT ... WHERE`, `FOR SHARE` holds, rollback, opposite-order batches, and lock-lease fencing. The schema is read from `supabase-migrations/supabase-schema.sql`. `PG_INTEGRATION_REQUIRED=1` fails the job if the suite would skip. Required through `CI / test-build` (see below), not yet as its own context. |
 | `CI / client-quality` | `client_quality` | 35 min | Locked root/client installs; shipped pet rig/animation, Warfront/Rally LOD, and Warfront impostor certification; pet shape-review receipts (see below); lint, the visual-baseline-size gate, and the client audit (with the same retry rule as the root audit). It does not build: `client_build` does, in parallel. |
 | `CI / avatar-recognition` | `avatar_recognition` | 8 min | Pinned Python recognition and dispatcher dependencies; offline portrait-lineup, private-journal, duplicate-request, package delivery, revocation, erasure/CDN-failure and worker recovery tests. Provider keys are empty. Required by the final `CI / test-build` aggregate. |
 | `CI / release-certification` | `release_certification` | 15 min | Downloads and verifies the exact compiled release artifacts, then runs the fresh-account/combat certification against them. |
@@ -112,15 +112,27 @@ The four WebKit Chronicle Snare cases (390x844 and 1366x768, each in the mobile
 and the desktop WebKit project) are not in those slices. They run in
 `CI / e2e-responsive-chronicle-webkit` (`e2e_responsive_chronicle_webkit`,
 20 minutes): one worker on a fresh runner, against the same verified release
-artifact. The job records runner and browser diagnostics, and it fails unless
-`--list` shows exactly those four cases and all four ran and passed. On main run
+artifact. The job records runner and browser diagnostics. On main run
 `44654347768` the 1366x768 case lost its WebKit page ("Target crashed") inside a
 crowded smoke slice, on a tree that had passed on its PR. Only the mobile copies
 moved at first. On main run `44818321539` the `webkit-desktop` copy of the same
 1366x768 case then failed in slice 4: the page crashed, and on the retry it hung
 right after the board rendered. The desktop copies moved into the lane as well.
-The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's two
-projects, and `webkit-mobile` and `webkit-desktop` always skip the cases, so each
+The same lane runs the four WebKit copies of the bandit pace test
+(`npc-prompt-event-copy.spec.ts`, with and without reduced motion, in the mobile
+and the desktop WebKit project) and the `webkit-desktop` copy of the Moonshadow
+mist test (`landing-reveal-stability.spec.ts`), so it fails unless `--list` shows
+exactly nine cases in three files and all nine ran and passed. The bandit pace
+test times the bandit in real elapsed time against fixed limits. On run
+`49874275127` (slice 6) the `webkit-desktop` copy measured 102.8 against the 104
+minimum while a World Map test ran on the slice's other worker, and it passed on
+its retry. Its limits and its wall-time rule are unchanged. The Moonshadow mist
+test opens the village panels, the heaviest screen in the game, with full
+motion. On PR #260 its desktop WebKit copy lost the page on every attempt inside
+a crowded smoke slice, while the mobile WebKit copy and the other browsers
+passed. Both tests are unchanged; only where those copies run moved.
+The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's five
+projects, and `webkit-mobile` and `webkit-desktop` always skip those cases, so each
 runs exactly once. `CI / e2e-responsive` requires this job too.
 
 The CSP check, the Stronghold modes and the dedicated suites run beside the
@@ -304,7 +316,7 @@ and removes its temporary cluster afterward. It never uses an existing database
 URL. Add `--integration-only` to run just the 14 storage integration tests.
 
 Two additional modes use the same isolated cluster and the canonical KV table
-and function definitions from `supabase-schema.sql`:
+and function definitions from `supabase-migrations/supabase-schema.sql`:
 
 ```powershell
 npm run test:ci:postgres -- --pg-bin=.tmp/pg-local/pgsql/bin --stronghold-multiplayer

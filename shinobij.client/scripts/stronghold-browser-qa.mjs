@@ -10,6 +10,7 @@ import { chromium, webkit, expect } from '@playwright/test';
 import { build } from 'vite';
 import { jutsuFxFrames } from './jutsu-fx-frames.ts';
 import { sectorModelPins } from './sector-model-pins.ts';
+import { journeyArtCatalog } from './journey-art-catalog.ts';
 import { createBrowserNetworkDiagnostics } from './lib/browser-network-diagnostics.mjs';
 const tmp = resolve('.tmp/stronghold-audit');
 const outputArg = process.argv.find(value => value.startsWith('--output='));
@@ -24,7 +25,7 @@ await build({
     envFile: false,
     mode: 'test',
     logLevel: 'error',
-    plugins: [react(), jutsuFxFrames(root), sectorModelPins(root)],
+    plugins: [react(), jutsuFxFrames(root), sectorModelPins(root), journeyArtCatalog(root)],
     define: { 'import.meta.env.PROD': 'false', 'import.meta.env.DEV': 'true' },
     build: {
         outDir: tmp,

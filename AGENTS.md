@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Project rules live in `CLAUDE.md`. Read it before changing anything. The rule
+Project rules live in `.claude/CLAUDE.md`. Read it before changing anything. The rule
 below applies to every coding agent in this repository, with no exceptions.
 
 ## No other games, in any form

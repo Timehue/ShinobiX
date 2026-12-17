@@ -63,12 +63,12 @@ export function residenceChoices(c: Character, bloodlines: SavedBloodline[], jut
         blocked: p.level >= p.maxLevel ? "Max level" : p.training || p.expedition || assigned(p.id) ? "Companion is busy" : undefined,
     }));
     for (const skill of ["vanguard", "healer", "petTamer"] as const) {
-        const current = c.profession === skill;
-        const value = current ? c.professionXp ?? 0 : 0;
+        if (c.profession !== skill) continue;
+        const value = c.professionXp ?? 0;
         const level = getProfessionRankForXp(skill, value);
         const thresholds = professionThresholds(skill);
         choices.push({ skill, id: "", label: skillNames[skill], level, xp: value - thresholds[level - 1], needed: thresholds[level] - thresholds[level - 1],
-            blocked: !current ? "Requires " + skillNames[skill] + " as your profession" : level >= 10 ? "Max rank" : undefined });
+            blocked: level >= 10 ? "Max rank" : undefined });
     }
     const resources = readResourceGathering(c.resourceGathering);
     for (const skill of ["fishing", "mining", "harvesting", "hunter"] as const) {

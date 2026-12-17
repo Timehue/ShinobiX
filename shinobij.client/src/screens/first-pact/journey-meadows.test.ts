@@ -13,11 +13,14 @@ import {landscape} from './journey-landscape';
 
 it('draws two animals from one sheet with independent headings, actions and grounded body size',()=>{
     const draws:number[][]=[];
-    const ctx={drawImage:(_image:unknown,...args:number[])=>draws.push(args)} as unknown as CanvasRenderingContext2D;
-    const atlas={naturalWidth:384} as HTMLImageElement;
+    const mirrors:number[]=[],feet:number[][]=[];
+    const ctx={save(){},restore(){},translate:(x:number,y:number)=>feet.push([x,y]),scale:(x:number)=>mirrors.push(x),drawImage:(_image:unknown,...args:number[])=>draws.push(args)} as unknown as CanvasRenderingContext2D;
+    const atlas={naturalWidth:192} as HTMLImageElement;
     paintPet(ctx,atlas,30,50,44,Math.PI/2,true,155);
     paintPet(ctx,atlas,70,90,44,-Math.PI/2,false,0);
-    assert.deepEqual(draws,[[96,240,48,48,6,4,48,48],[288,0,48,48,46,44,48,48]]);
+    assert.deepEqual(feet,[[30,48.9],[70,90]]);
+    assert.deepEqual(mirrors,[-1]);
+    assert.deepEqual(draws,[[48,96,48,48,-24,-46,48,48],[0,0,48,48,-24,-46,48,48]]);
 });
 
 it('rolls each slot independently with four rare outcomes out of a hundred',()=>{
@@ -53,10 +56,10 @@ it('every local pool rolls its exact catalog identity with calibrated directiona
                     assert.ok(Object.hasOwn(scaleByName,pet.name)&&Number.isFinite(pet.scale),pet.name);
                     const file=new URL('../../assets/first-pact/journey/'+pet.sheet+'.webp',import.meta.url);
                     const {data,info}=await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-                    const cell=info.width/8;
+                    const cell=info.width/4;
                     assert.ok(Number.isInteger(cell)&&info.height===info.width,pet.name);
                     let span=0;
-                    for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+                    for(let row=0;row<4;row++)for(let col=0;col<4;col++){
                         let left=cell,top=cell,right=-1,bottom=-1;
                         for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
                             if(data[((row*cell+y)*info.width+col*cell+x)*4+3]<24)continue;

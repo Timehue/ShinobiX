@@ -65,6 +65,16 @@ test('each built-in, legacy and clan jutsu resolves its own painting in sealed f
     assert.equal(jutsuArtSrc('custom-move', '/api/img?id=jutsu:custom-move'), '/api/img?id=jutsu:custom-move');
 });
 
+test('published Blitz and Ambush show their paintings on new IDs without changing renamed records', () => {
+    for (const name of ['Blitz', 'Ambush']) {
+        const art = jutsuArtSrc('current-id', '/api/img?id=jutsu:current-id', ' ' + name.toUpperCase() + ' ');
+        assert.equal(art, '/jutsu/published/' + name.toLowerCase() + '-v1.webp');
+        assert.deepEqual(sizeOfWebp(join(clientRoot, 'public', art)), { width: 640, height: 640 });
+    }
+    assert.equal(jutsuArtSrc('starter-universal-blitz', '/original.avif', 'Overload'), '/original.avif');
+    assert.equal(jutsuArtSrc('custom', '/original.avif', 'Blitz of Rain'), '/original.avif');
+});
+
 test('both shops keep bundled paintings when returning saves hydrate older item art', () => {
     const painted = starterItems.filter(item => item.image?.startsWith('/items/'));
     const stale = painted.map(item => ({ ...item, image: '/api/img?id=item:' + item.id }));

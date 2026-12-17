@@ -868,7 +868,9 @@
     inset: 0;
     background: var(--cc-panel-art) center 22% / cover no-repeat;
     filter: brightness(0.46) saturate(0.5);
-    transition: filter 0.5s, transform 7s ease-out;
+    /* The zoom waits for the brightening. With both at once, desktop Linux
+       WebKit without a GPU crashed the page on every run (main as well). */
+    transition: filter 0.5s, transform 7s ease-out 0.5s;
 }
 .cc-panel.is-open .cc-panel-art { filter: none; transform: scale(1.05); }
 .cc-panel-art::after {
@@ -1026,7 +1028,10 @@ html.lite-fx .cc-panel.is-open .cc-panel-art { transform: none; }.cc-layout.is-w
 .cc-panel-weather.is-rain { --cc-fx-w: 512px; --cc-fx-h: 512px; --cc-fx-x: -512px; --cc-fx-y: 2048px; --cc-fx-t: 1.5s; --cc-fx-o: 0.9; }
 .cc-panel-weather.is-snow { --cc-fx-w: 170px; --cc-fx-h: 170px; --cc-fx-x: -680px; --cc-fx-y: 680px; --cc-fx-t: 5s; --cc-fx-o: 0.42; }
 .cc-panel.is-open .cc-panel-weather.is-plume { --cc-fx-w: 700px; --cc-fx-h: 620px; --cc-fx-x: 60px; --cc-fx-y: -620px; --cc-fx-t: 9s; --cc-fx-o: 0.6; -webkit-mask: radial-gradient(ellipse 34% 30% at 50% 12%, #000 30%, transparent 100%); mask: radial-gradient(ellipse 34% 30% at 50% 12%, #000 30%, transparent 100%); }
-.cc-panel-weather.is-smoke { --cc-fx-w: 900px; --cc-fx-h: 100%; --cc-fx-x: 900px; --cc-fx-y: 0; --cc-fx-t: 30s; --cc-fx-o: 0.85; }
+.cc-panel-art .flowing-mist, .cc-scene-art .flowing-mist {
+    mask-image: radial-gradient(ellipse 32% 41% at var(--mist-center, 50%) 27%, transparent 15%, #000 88%);
+}
+.cc-scene-art .flowing-mist { --mist-center: 64%; }
 /* Leaves on the wind (Ashen Leaf): each leaf crosses in gusts, rising and
    dipping as it goes, turning over and spinning. */
 .cc-panel-leaves { position: absolute; inset: 0; pointer-events: none; display: none; }
@@ -1262,9 +1267,28 @@ html.lite-fx .cc-gate-art { animation: none; }
 .cc-scene-title strong { color: #f3e7c6; font-family: var(--font-display); font-size: clamp(30px, 4.2vw, 52px); font-weight: 400; line-height: 1.02; }
 .cc-scene-line { padding-top: 10px; border-top: 2px solid var(--cc-scene-accent); color: #e2dccf; font-family: var(--font-display); font-size: clamp(16px, 1.6vw, 21px); align-self: flex-start; }
 @media (max-width: 720px) {
-    .cc-scene { height: 460px; }
+    /* The review already has a sticky Back button. Keep the whole painting,
+       including the bloodline name, clear of that action row. */
+    .cc-flow:has(.cc-scene) .cc-back-link { display: none; }
+    .cc-stage:has(.cc-scene) .cc-actions {
+        display: grid;
+        grid-template-columns: minmax(68px, 1fr) minmax(0, 2.2fr);
+        gap: 8px;
+        padding-block: 9px max(9px, env(safe-area-inset-bottom, 0px));
+    }
+    .cc-stage:has(.cc-scene) .cc-actions button {
+        padding-inline: 9px;
+        font-size: clamp(14px, 4vw, 16px);
+        letter-spacing: .015em;
+    }
+    .cc-stage:has(.cc-scene) .cc-copy-stack > p { margin-bottom: 12px; }
+    .cc-scene {
+        height: clamp(330px, calc(100svh - 300px - var(--storage-notice-height, 0px)), 460px);
+        scroll-margin-bottom: calc(72px + var(--storage-notice-height, 0px) + env(safe-area-inset-bottom, 0px));
+    }
     .cc-scene-art::after { background: linear-gradient(180deg, rgba(14, 13, 13, 0) 45%, rgba(14, 13, 13, 0.94) 88%); }
     .cc-scene-figure, .cc-scene-element-wrap, .cc-scene-ink { left: 50%; }
+    .cc-scene-art .flowing-mist { --mist-center: 50%; }
     .cc-scene-figure { bottom: 30%; height: 58%; }
     .cc-scene-element-wrap { bottom: var(--cc-el-pb, 21%); width: var(--cc-el-pw, 80cqw); }
     .cc-scene.is-shadow .cc-scene-element-wrap { --cc-el-pb: 16%; }
@@ -1272,7 +1296,15 @@ html.lite-fx .cc-gate-art { animation: none; }
     .cc-scene.is-iron .cc-scene-element-wrap { --cc-el-pb: 23%; }
     .cc-scene-ink { bottom: -14%; }
     .cc-scene-title { left: 0; right: 0; bottom: 16px; max-width: none; align-items: center; text-align: center; }
+    .cc-scene-title strong { font-size: clamp(21px, 7vw, 30px); }
     .cc-scene-line { align-self: center; }
+}
+@media (max-width: 720px) and (max-height: 660px) {
+    .cc-stage:has(.cc-scene) { padding-top: 14px; }
+    .cc-stage:has(.cc-scene) .cc-copy-stack h2 { font-size: 24px; margin-bottom: 8px; }
+    .cc-stage:has(.cc-scene) .cc-copy-stack > p { margin-bottom: 6px; font-size: 13px; line-height: 1.45; }
+    .cc-scene-title { bottom: 9px; gap: 3px; }
+    .cc-scene-line { padding-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .cc-scene *, .cc-scene-art { animation: none !important; }

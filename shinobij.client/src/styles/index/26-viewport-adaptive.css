@@ -518,38 +518,6 @@ html[data-vp="lg"] .arena-fullscreen .jutsu-layout-card {
     padding: clamp(5px, 0.55vw, 11px) !important;
 }
 
-/* Village stormveil map: fit the whole town scene within the viewport so the
-   bottom row of building tiles is always visible.
-
-   This used to be gated to data-vp="xl" (1400–2199px wide) on the assumption
-   that "xl == 1080p desktop". But the clip is driven by viewport HEIGHT, not
-   width: any desktop bucket on a short viewport (1366×768 laptops → "lg",
-   ultrawides ≥2200px → "xxl", small windows → "md") kept the fixed 820px
-   min-height and pushed the bottom ~3 building tiles below the fold. So the
-   fit rule now covers every desktop bucket (md/lg/xl/xxl). Mobile (≤800px) is
-   unaffected — its own media query relaxes the map to natural height + scroll. */
-html[data-vp="md"] .stormveil-village-screen,
-html[data-vp="lg"] .stormveil-village-screen,
-html[data-vp="xl"] .stormveil-village-screen,
-html[data-vp="xxl"] .stormveil-village-screen {
-    min-height: unset !important;
-    /* No top margin: the 96px this once reserved held nothing on desktop and
-       showed as an empty band above the town (owner report, 2026-12-16). */
-    margin-top: 0 !important;
-}
-
-html[data-vp="md"] .stormveil-map,
-html[data-vp="lg"] .stormveil-map,
-html[data-vp="xl"] .stormveil-map,
-html[data-vp="xxl"] .stormveil-map {
-    /* Fill the viewport so the town scene is as large as fits and the bottom
-       building-tile row stays visible, with no dead band above or below it. */
-    /* 35px = the main column's ~12px top padding + the screen's 3px borders
-       + a matching ~14px bottom margin, less any room the Academy guide reserves. */
-    min-height: calc(100dvh - 35px - var(--academy-guide-clearance, 0px)) !important;
-    max-height: calc(100dvh - 35px - var(--academy-guide-clearance, 0px)) !important;
-}
-
 /* ── xxl: 1440p+ desktop (≥2200px) — comfortable layout ── */
 html[data-vp="xxl"] {
     --banner-h: clamp(130px, 13dvh, 175px);

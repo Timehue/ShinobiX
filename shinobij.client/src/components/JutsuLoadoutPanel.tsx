@@ -1,4 +1,5 @@
 import { jutsuArtSrc } from "../lib/jutsu-art";
+import { JutsuImage } from "./JutsuImage";
 import { GameLettering } from "./GameLettering";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { Character } from "../types/character";
@@ -63,12 +64,12 @@ function jutsuGlyph(jutsu: Jutsu) {
 
 function JutsuArtwork({ jutsu, className = "", children }: { jutsu: Jutsu; className?: string; children?: ReactNode }) {
     const [failedImage, setFailedImage] = useState("");
-    const image = jutsuArtSrc(jutsu.id, jutsu.image);
+    const image = jutsuArtSrc(jutsu.id, jutsu.image, jutsu.name);
     const hasArtwork = image && failedImage !== image;
     return (
         <span className={`jutsu-workbench-art ${hasArtwork ? "has-artwork" : "is-fallback"} ${className}`} data-element={jutsu.element}>
             {hasArtwork
-                ? <img src={image} alt="" loading="lazy" decoding="async" onError={() => setFailedImage(image)} />
+                ? <JutsuImage src={image} lazy onError={() => setFailedImage(image)} />
                 : <strong aria-hidden="true">{jutsuGlyph(jutsu)}</strong>}
             {children}
         </span>
@@ -115,14 +116,13 @@ function JutsuCard({
                 }}
             >
                 <JutsuArtwork jutsu={jutsu}>
-                    <span className="jutsu-workbench-level">{mastery.level}</span>
+                    <span className="jutsu-workbench-level">Lv. {mastery.level}</span>
                     {equipped && <span className="jutsu-equipped-badge">Equipped</span>}
                 </JutsuArtwork>
                 <span className="jutsu-collection-copy">
                     <strong>{jutsu.name}</strong>
-                    <small>{jutsu.type} · {jutsu.element}</small>
-                    {/* Collection cards are ~90px wide, so the card carries the
-                        generic mark and the details panel names the bloodline. */}
+                    <small>{jutsu.type === "Any" ? jutsu.element === "None" ? "Any discipline" : jutsu.element
+                        : jutsu.type + (jutsu.element === "None" ? "" : " · " + jutsu.element)}</small>
                     {isBloodline && (
                         <span className="jutsu-bloodline-chip" title={bloodlineName ? `Bloodline jutsu — ${bloodlineName}` : "Bloodline jutsu"}>◆ Bloodline</span>
                     )}
@@ -140,7 +140,15 @@ function JutsuCard({
                     event.stopPropagation();
                     if (!equipped) onEquip();
                 }}
-            >{equipped ? "✓" : "+"}</button>
+            >
+                <svg viewBox="0 0 40 40" width="36" height="36" fill="none" aria-hidden="true">
+                    <circle cx="20" cy="20" r="18" fill="currentColor" fillOpacity=".12" />
+                    <path d="M22 2.5a17.6 17.6 0 1 1-6 .2M4.8 18a15.3 15.3 0 0 1 22-11.8M34.7 22a15 15 0 0 1-15 13"
+                        stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                    <path d={equipped ? "M11 20.2l6 6L29 13.4" : "M11.5 20H28.5M20 11.5V28.5"}
+                        stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+            </button>
         </div>
     );
 }
@@ -523,7 +531,7 @@ export function JutsuLoadoutPanel({
                         <div className="jutsu-collection-heading">
                             <div>
                                 <h3>Learned Jutsu <span className="jutsu-info-dot" title="Only trained, currently usable jutsu are shown">i</span></h3>
-                                <p>Select a jutsu to inspect it. Use + or double-click to equip.</p>
+                                <p>Select a jutsu to inspect it. Use + to equip it.</p>
                             </div>
                             <div className="jutsu-collection-controls">
                                 <label className="jutsu-search">
@@ -592,7 +600,8 @@ export function JutsuLoadoutPanel({
                     </section>
 
                     <footer className="jutsu-workbench-tip">
-                        <strong>● Tip:</strong> Click + to equip <span>•</span> Double-click a card for quick equip <span>•</span> Equipped jutsu stay visible here
+                        <img src="/ui/icon-96/scroll.webp" alt="" width="28" height="28" />
+                        <span>Double-click or double-tap to equip. A check mark shows which jutsu are in your loadout.</span>
                     </footer>
                     </section>
                     )}

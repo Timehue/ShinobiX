@@ -24,7 +24,6 @@ import { journeyFigure, journeyStepMs, pennFigure } from './journey-figures';
 
 import { journeyArt,wildlifeDirectory } from './journey-art';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
-import type { loadWildModel } from './journey-wild-model';
 import { foragingAnimal, wildPose } from './journey-wild-motion';
 import { fieldApproach, fieldInteraction, heading, walkToSite, type localAtlasMark } from './journey-directions';
 
@@ -49,7 +48,7 @@ function artwork(key:string){
     const img=images.get(key)!;
     return img.complete && img.naturalWidth ? img : null;
 }
-import {canApproachWild,meadowSlot,wildSpeciesName,WILD_ARRIVAL_GRACE_MS} from '../../../../shared/first-pact-meadows';
+import {canApproachWild,meadowSlot,wildSheetName,wildSpeciesName,WILD_ARRIVAL_GRACE_MS} from '../../../../shared/first-pact-meadows';
 import {GROVE_AREA} from '../../../../shared/first-pact-grove';
 import {paintGroveVisitor} from './journey-grove';
 
@@ -96,22 +95,9 @@ export default function JourneyMap(props:Props){
     const canvas=useRef<HTMLCanvasElement>(null),live=useRef(props),view=useRef<View>({area:'',left:0,top:0,size:32,stepX:32});
     const modelBase=useWorldModelArtBase(),gaits=usePlayerGaits(),style=useSprintStyle();
     const models=useRef(new Map<string,SectorModelHandle>());
-    const wildlife=useRef<Awaited<ReturnType<typeof loadWildModel>>>(undefined);
-    const position=props.journey.position;
-    const area=journeyArea(position.area)!;
-    const sighting=area.sites.find(s=>s.kind==='animal'||s.style==='turtle');
     const nearbyWild=useRef<number|undefined>(undefined);
     const selectedWild=useRef<number|undefined>(undefined);
     const [wildHint,setWildHint]=useState('');
-    const template=area.id!=='floodbell-road'&&sighting&&journeySiteDistance(sighting,[position.x,position.y])<32
-        ? sighting.style==='turtle'?WICK_GUARDIAN_TEMPLATE:HABITATS[JOURNEY_ROADS[area.district].id].template : undefined;
-    useEffect(()=>{
-        if(!template || !window.WebGL2RenderingContext)return;
-        const request=new AbortController();
-        void import('./journey-wild-model').then(module=>request.signal.aborted?undefined:module.loadWildModel(template,request.signal))
-            .then(paint=>{if(!request.signal.aborted)wildlife.current=paint;}).catch(()=>{/* The painted animal remains interactive. */});
-        return ()=>{request.abort();wildlife.current=undefined;};
-    },[template]);
     const [callout,setCallout]=useState('');
     const [focusSite,setFocusSite]=useState<JourneySite>();
     const registerModel=useCallback((key:string,figure:SectorModelHandle|null)=>{
@@ -887,19 +873,16 @@ export default function JourneyMap(props:Props){
                     else if(guardian||s.kind==='animal'){
                         const extent=figureHeight*(guardian ? .88 : animalSizes[district]/2.16);
                         if(xx < -extent || xx>w+extent || yy < -extent || yy>h+2*extent)return;
-                        const image=!meadow&&wildlife.current?.(now,animalWalking,animalFacing,motion.matches);
+                        const species=guardian?WICK_GUARDIAN_TEMPLATE:home!.template;
+                        const image=fieldAtlas(wildSheetName(species));
                         const wading=guardian?swimming:field.material[Math.round(actorY)*a.width+Math.round(actorX)]==='water';
                         if(wading){
                             c.save();c.beginPath();c.rect(xx-extent,yy-2*extent,2*extent,2*extent);c.clip();
                             c.translate(0,extent*(swimming ? .29 : .18));
                         }
                         if(image){
-                            c.beginPath();c.ellipse(xx,yy-extent*.035,extent*.26,extent*.075,0,0,Math.PI*2);
-                            c.fillStyle='#201e1845';c.fill();
-                            c.drawImage(image,xx-extent*.85,yy-extent*1.16,extent*1.7,extent*1.7);
-                        }else if(meadow&&artwork('slipway-rabbit')){
                             shade(xx,yy,extent*.74,extent*.22);
-                            paintPet(c,artwork('slipway-rabbit')!,xx,yy,extent,animalFacing,animalWalking,motion.matches?0:now);
+                            paintPet(c,image,xx,yy,extent,animalFacing,animalWalking&&!motion.matches,motion.matches?0:now,species);
                         }else prop(guardian?'turtle':['hare','hawk','turtle','fox','heron','hare'][district],xx,yy,extent,extent);
                         if(wading)c.restore();
                         if(active)hit(extent*.65,extent);
@@ -963,7 +946,7 @@ export default function JourneyMap(props:Props){
                             c.beginPath();c.rect(xx-extent,yy-extent*2,extent*2,extent*2);c.clip();
                         }else shade(xx,yy,extent*.65,extent*.22);
                         const feet=yy+(swimming?extent*(pet.wades?.12:.28):0);
-                        paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving,clock+pet.slot*184);
+                        paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving&&!motion.matches,motion.matches?0:clock+pet.slot*184,pet.template);
                         c.restore();
                         figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
                         if(pet.alert||selectedWild.current===pet.slot||rare&&near<5)captions.push({text:pet.name+(rare?' · Rare':'')+(pet.alert?' · On guard':''),x:xx,y:yy-extent-12,distance:0});
