@@ -4099,7 +4099,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1300
+            "line": 1302
           }
         ]
       },
@@ -4245,7 +4245,7 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1181
+            "line": 1183
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
@@ -4458,47 +4458,47 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1181
+            "line": 1183
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1204
+            "line": 1206
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1267
+            "line": 1269
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1300
+            "line": 1302
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1321
+            "line": 1323
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1328
+            "line": 1330
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1342
+            "line": 1344
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1354
+            "line": 1356
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1373
+            "line": 1375
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1397
+            "line": 1399
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1406
+            "line": 1408
           },
           {
             "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
@@ -4639,15 +4639,15 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 952
+            "line": 954
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 967
+            "line": 969
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1110
+            "line": 1112
           },
           {
             "source": "shinobij.client/src/features/clanWar/clan-shrine.css",
@@ -6018,7 +6018,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1341
+            "line": 1343
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",

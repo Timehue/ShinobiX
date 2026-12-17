@@ -868,7 +868,9 @@
     inset: 0;
     background: var(--cc-panel-art) center 22% / cover no-repeat;
     filter: brightness(0.46) saturate(0.5);
-    transition: filter 0.5s, transform 7s ease-out;
+    /* The zoom waits for the brightening. With both at once, desktop Linux
+       WebKit without a GPU crashed the page on every run (main as well). */
+    transition: filter 0.5s, transform 7s ease-out 0.5s;
 }
 .cc-panel.is-open .cc-panel-art { filter: none; transform: scale(1.05); }
 .cc-panel-art::after {
