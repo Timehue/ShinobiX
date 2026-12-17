@@ -149,7 +149,7 @@ export { endlessScaleFactor, endlessWaveReward, endlessTowerMilestoneReward };
 
 import { dailyMissionsCompleted, dailyHuntsCompleted } from "./lib/character-progress";
 import { nextNarrativeDelivery, prepareStorySettlement } from "./lib/story-history";
-import { useStoryScenePacing } from "./lib/use-story-scene-pacing";
+import { useCompactSceneClaim, useStoryScenePacing } from "./lib/use-story-scene-pacing";
 import { regenerateIdleVitals } from "./lib/loaded-vitals";
 import { tickIdleVitals, useIdleVitalsCharacter } from "./lib/idle-vitals-store";
 import { hasEmbeddedCombat } from "./lib/embedded-combat";
@@ -1251,14 +1251,7 @@ export default function App() {
     // mission no longer burns the daily slot or inflates clan contribution.
     const [missionBattleActive, setMissionBattleActive] = useState(false);
     const [endlessBattleActive, setEndlessBattleActive] = useState(false);
-    const [compactSceneActive, setCompactSceneActive] = useState(false);
-    // Child layout effects claim the reader before this commit’s passive
-    // triggers run. Queued deliveries still use the ordinary release rules.
-    const compactClaim = useRef(false);
-    const onCompactSceneActive = useCallback((active: boolean) => {
-        compactClaim.current = active;
-        setCompactSceneActive(active);
-    }, []);
+    const { compactSceneActive, compactClaim, onCompactSceneActive } = useCompactSceneClaim();
     // ── Hollow Gate Shrine crawler state ──────────────────────────────────────
     const [hollowGateRun, setHollowGateRun] = useState<HollowGateShrineRun | null>(null);
     // Keep a synchronous movement projection so rapid inputs plan from the

@@ -23,6 +23,7 @@ import { emptyCompactCampaign, COMPACT_DISPOSITIONS,
 import { compactFightProfile, compactRosterKit } from './_compact-combat.js';
 import { applyCompactCampaign, compactStorySite, type CompactPersonalCommand } from '../../shared/compact-campaign.js';
 import { COMPACT_HIDEOUTS, isCompactClan } from '../../shared/compact-hideouts.js';
+import { COMPACT_ENABLED } from '../../shared/compact-entry.js';
 import { advanceCompactCycle, applyCompactWorld, compactCheckpoint, COMPACT_WORLD_KEY, type CompactWorldCommand, type CompactWorldCycle } from '../../shared/compact-world.js';
 import type { CompactDecision } from '../../shared/compact-story.js';
 
@@ -79,8 +80,18 @@ function campaignOf(char: Record<string, unknown>): CompactCampaign {
         throw new UnsupportedCase();
     return saved;
 }
+// start-fight commits the case's pointer, then writes the session after the
+// commit. A second tab that reads in between sees a pointer with no session.
+// Resetting it then would let the late session write publish an orphaned
+// active fight, so a missing session only counts as lost after this grace.
+export const COMPACT_START_GRACE_MS = 15_000;
+const STARTING = 'The encounter is still starting. Try again in a moment.';
+function encounterStarting(current: CompactCampaign, now: number) {
+    const at = current.encounter?.startedAt;
+    return typeof at === 'number' && now - at < COMPACT_START_GRACE_MS;
+}
 function compactPreviewEnabled(): boolean {
-    return process.env.COMPACT_STORY_PREVIEW === '1';
+    return COMPACT_ENABLED && process.env.COMPACT_STORY_PREVIEW !== '0';
 }
 function boundFight(session: SoloPveSession | null, owner: string, current: CompactCampaign) {
     const expected = current.encounter;
@@ -178,6 +189,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 const stored = await readSoloPveSession(id);
                 const match = boundFight(stored, owner, current);
                 if (stored && !match) return res.status(409).json({ error: 'That encounter belongs to a different case.' });
+                if (!stored && encounterStarting(current, Date.now())) return res.status(409).json({ error: STARTING });
                 if (!match) await retireBattlePresence(kv, owner, id);
                 else if (match.status === 'done') await repairSoloPveTerminalPublication(match);
                 else if (match.expiresAt <= Date.now()) {
@@ -280,13 +292,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 // Only use a fixed, local portrait from this trusted story roster.
                 if (profile.avatarImage === `/npc-portraits/${profile.id}.avif`) session.enemy.character.avatarImage = profile.avatarImage;
                 // The durable pointer commits first. If publication fails, a
-                // later status/settle request can find or safely reset it.
-                return { ok: true, character: { ...character, compactCase: next.state },
-                    value: { case: next.state, session }, afterCommit: () => writeSoloPveSession(session) };
+                // later status/settle request can find or safely reset it,
+                // but only after the start grace (see settle-fight).
+                const state = { ...next.state, encounter: { ...next.state.encounter!, startedAt: now } };
+                return { ok: true, character: { ...character, compactCase: state },
+                    value: { case: state, session }, afterCommit: () => writeSoloPveSession(session) };
             }
             if (command.type === 'settle-fight') {
                 if (!current.encounter) return { ok: true, character, write: false, value: { case: current, session: null } };
                 if (started?.status === 'active') return refuse(409, 'That encounter is still active.');
+                if (!started && encounterStarting(current, now)) return refuse(409, STARTING);
                 const next = applyCompactCampaign(current, { type: 'battle-ended', id: current.encounter.id,
                     won: started?.status === 'done' && started.winner === 'player' && started.outcome === 'win',
                     expired: !started || !!started.terminalEvidence?.lapsedAt }, ctx);

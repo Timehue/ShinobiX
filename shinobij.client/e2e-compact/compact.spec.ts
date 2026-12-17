@@ -51,7 +51,13 @@ async function handleAcademyIntro(page: Page, info: TestInfo) {
     return () => visits;
 }
 
-async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign, tile?: number, pendingEnding = false) {
+// probeWeek: the weekly review is one world row shared by every spec on this
+// server, so a count only means something against the count before the step
+// under test. A player whose story is still open cannot read the review, so
+// the probe first seeds this same account with a finished case, reads the
+// week once, then seeds the real state. It costs no extra registration
+// (the suite already runs close to the per-IP register budget).
+async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign, tile?: number, pendingEnding = false, probeWeek = false) {
     const origin = new URL(String(info.project.use.baseURL));
     expect(origin.hostname).toBe('127.0.0.1');
     // The production-sized preview compiles telemetry placeholders. Keep
@@ -114,6 +120,15 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
             lane: 'honorable', status: 'pending', presentationTraits: [] }] } : {}),
     };
     const save = '/api/save/' + name;
+    let weekly: number | undefined;
+    if (probeWeek) {
+        const compactCase: CompactCampaign = { ...emptyCompactCampaign(), phase: 'complete', started: true, revision: 1,
+            story: { chapter: 100, completed: [...COMPACT_CHAPTERS], ending: 'truce', dossier: [] } };
+        const probe = await request.post(save + '?signal=1', { headers: { 'x-admin-password': ADMIN },
+            data: { character: { ...character, compactCase }, worldGeoV: WORLD_GEO_VERSION, currentSector: sector } });
+        expect(probe.status(), await probe.text()).toBe(200);
+        weekly = (await lastCase(name, request, headers)).cycle!.qualifyingExtractions;
+    }
     const seed = await request.post(save + '?signal=1', { headers: { 'x-admin-password': ADMIN },
         data: { character, ...(level === 100 ? { savedBloodlines: endgame.savedBloodlines, creatorItems: endgame.creatorItems } : {}),
             ...(starterLine ? { savedBloodlines: [starterLine] } : {}),
@@ -188,7 +203,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
         const fresh = String((await logged.json()).token);
         return read({ ...headers, 'x-player-token': fresh });
     };
-    return { name, headers, read, sync, initial, relogin, errors, introVisits, status: () => lastCase(name, request, headers) };
+    return { name, headers, read, sync, initial, relogin, errors, introVisits, weekly, status: () => lastCase(name, request, headers) };
 }
 
 const stepLabels = [
@@ -571,8 +586,12 @@ test('expired operative decision stays in the dossier and promises no current op
         world: { cycle: compactCycleOf(Date.now()) - 1, ruler: 'caldera', clues: {}, contact: 'pending' },
     };
     const p = await player(request, page, info, 100, 58, state);
+    const credited = (await p.status()).cycle!.qualifyingExtractions;
     await expect(page.getByText(/for your dossier only/)).toBeVisible();
-    await expect(page.getByText(/Likely successor:|Divert the next patrol|One service favor|Confirm the commander/)).toHaveCount(0);
+    await expect(page.getByText(/Divert the next patrol|One service favor|Confirm the commander/)).toHaveCount(0);
+    // The successor line is this week's shared review, so it reflects what
+    // earlier specs on this server extracted, not this player's dossier.
+    await expect(page.getByText('Likely successor:')).toHaveCount(credited ? 1 : 0);
     await expect(button(page, 'Release')).toBeEnabled();
     await expect(button(page, 'Question')).toBeEnabled();
     await press(button(page, 'Turn'), info);
@@ -583,7 +602,7 @@ test('expired operative decision stays in the dossier and promises no current op
     expect(current.case.world?.contact).toBeUndefined();
     expect(current.case.world?.clues).toEqual({});
     expect(current.case.story?.dossier.some(entry => entry.endsWith('-turn'))).toBe(true);
-    expect(current.cycle.qualifyingExtractions).toBe(0);
+    expect(current.cycle.qualifyingExtractions).toBe(credited);
     expect(p.errors).toEqual([]);
 });
 
@@ -631,7 +650,8 @@ for (const truce of [false, true]) test(truce ? 'Turn and truce: spend one favor
     // (desktop) and the least-helpful choices with only the front gate (touch).
     const allied = !truce && !mobile(info);
     let favorSpent = false;
-    const p = await player(request, page, info, 100, 59);
+    const p = await player(request, page, info, 100, 59, undefined, undefined, false, true);
+    const credited = p.weekly!;
     // Use normal map travel and its server-settled location. Changing only the
     // save's sector never grants authority to meet a contact in another sector.
     const arrive = async (sector: number) => {
@@ -777,8 +797,8 @@ for (const truce of [false, true]) test(truce ? 'Turn and truce: spend one favor
     const finished = await p.status();
     expect(finished.case.phase).toBe('complete');
     expect(finished.case.story?.completed).toEqual(COMPACT_CHAPTERS);
-    expect(finished.cycle.qualifyingExtractions).toBe(0);
-    await expect(page.getByText('Likely successor:')).toHaveCount(0);
+    expect(finished.cycle.qualifyingExtractions).toBe(credited);
+    await expect(page.getByText('Likely successor:')).toHaveCount(credited ? 1 : 0);
     await press(page.locator('.compact-history summary'), info);
     await press(button(page, /^Replay: The seat goes empty/), info);
     await readScene(page, info, 'replayed-ending');
@@ -803,6 +823,7 @@ test('older expedition retains its commander, patrol and exit without voting in 
         world: { cycle, ruler: clan, clues: { who: 'contact', where: 'orders', access: clan + '-front' } },
     };
     const p = await player(request, page, info, 100, hold.sector, original);
+    const credited = (await p.status()).cycle!.qualifyingExtractions;
     const map = page.locator('.compact-compound');
     await expect(map.getByText(hold.title, { exact: true })).toBeVisible();
     await expect(map.getByText(/Old review/)).toBeVisible();
@@ -848,7 +869,7 @@ test('older expedition retains its commander, patrol and exit without voting in 
     expect(result.case.operation).toBeUndefined();
     expect(result.case.world?.receipt).toMatchObject({ operationId: run.id, reason: 'after-cutoff', counted: false });
     expect(result.case.story).toEqual(original.story);
-    expect(result.cycle.qualifyingExtractions).toBe(0);
+    expect(result.cycle.qualifyingExtractions).toBe(credited);
     expect(p.errors).toEqual([]);
 });
 
@@ -865,6 +886,7 @@ for (const ending of ['ally', 'truce', 'enemy'] as const) test('weekly dispatch:
     };
     const p = await player(request, page, info, 100, 59, state, 61);
     const before = await p.read();
+    const credited = (await p.status()).cycle!.qualifyingExtractions;
     await openCaseMap(page, info);
     const checkpoint = button(page, 'The Compact: Oath watch');
     await expect(checkpoint).toHaveAttribute('data-watch', 'caldera', { timeout: 25_000 });
@@ -886,7 +908,7 @@ for (const ending of ['ally', 'truce', 'enemy'] as const) test('weekly dispatch:
     const verified = await p.status();
     expect(verified.case.world?.rivalTip).toBe(ending === 'enemy' ? 'checked' : ending);
     if (ending === 'ally') expect(verified.case.world?.clues.access).toBe('caldera-ritsu-access');
-    expect(verified.cycle.qualifyingExtractions).toBe(0);
+    expect(verified.cycle.qualifyingExtractions).toBe(credited);
     await press(note.getByRole('button', { name: 'Open the case' }), info);
     const trip = await request.post('/api/player/travel', { headers: p.headers, data: { destinationSector: 58, mode: 'map' } });
     expect(trip.status(), await trip.text()).toBe(200);

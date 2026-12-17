@@ -1,8 +1,9 @@
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 import live from './playwright.live.config';
 
-// Explicit opt-in, built game + real Express routes on isolated memory storage.
-// This is intentionally not part of any production or enabled-by-default suite.
+// Built game + real Express routes on isolated memory storage. CI runs each
+// project as its own invocation (the e2e-compact job): each starts a fresh
+// server, and one server's per-IP register budget fits one project, not both.
 const web = live.webServer as Exclude<PlaywrightTestConfig['webServer'], undefined | unknown[]>;
 export default defineConfig({
     ...live,
@@ -15,7 +16,7 @@ export default defineConfig({
     },
     webServer: { ...web, command: process.env.COMPACT_CHECKPOINT_CONTROL
         ? 'node --import ./e2e-compact/checkpoint-clock.mjs ../dist/server.js' : 'node ../dist/server.js',
-        env: { ...web.env, COMPACT_STORY_PREVIEW: process.env.COMPACT_FLAG_OFF === '1' ? '0' : '1' } },
+        env: { ...web.env, ...(process.env.COMPACT_FLAG_OFF === '1' ? { COMPACT_STORY_PREVIEW: '0' } : {}) } },
     projects: [
         { name: 'compact-desktop', use: { browserName: 'chromium', viewport: { width: 1366, height: 768 } } },
         { name: 'compact-mobile', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },

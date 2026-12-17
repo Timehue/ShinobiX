@@ -1630,6 +1630,107 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The Compact story campaign, hideout entry/extraction, resume and the weekly
+  # review on the real Express handlers. One runner per project: every spec
+  # registers a fresh player (about 24 per project) and one server's real
+  # 25/IP/15m registration budget fits one project, not both. Specs share one
+  # weekly review per server, so they compare review counts to a baseline.
+  e2e_compact_matrix:
+    name: CI / e2e-compact / ${{ matrix.shard }}-of-2
+    needs: release_artifact
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    # The desktop project took 8.1 minutes locally, the whole-campaign case
+    # alone up to 8 minutes of that budget.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Shard 1 is the desktop project, shard 2 the mobile one.
+        shard: [1, 2]
+    env:
+      COMPACT_PROJECT: ${{ matrix.shard == 1 && 'compact-desktop' || 'compact-mobile' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Skips the review-evidence folders; see SPARSE CHECKOUT at the top.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/screenshots/
+            !/docs/evidence/
+            !/docs/audits/
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: shinobij.client/package-lock.json
+      - name: Initialize evidence
+        run: |
+          mkdir -p .ci-evidence/e2e-compact
+          printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nproject=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$COMPACT_PROJECT" > .ci-evidence/e2e-compact/provenance.txt
+      - name: Require successful release artifact
+        if: ${{ needs.release_artifact.result != 'success' }}
+        run: |
+          echo "release-artifact=${{ needs.release_artifact.result }}" | tee .ci-evidence/e2e-compact/upstream-results.log
+          exit 1
+      # playwright.compact.config.ts boots the real Express server, like the
+      # live suites, so it needs the root runtime dependencies too.
+      - name: Install production server dependencies
+        run: npm ci --omit=dev 2>&1 | tee .ci-evidence/e2e-compact/root-install.log
+      - name: Install client dependencies
+        run: npm ci --prefix shinobij.client 2>&1 | tee .ci-evidence/e2e-compact/client-install.log
+      - name: Download joined release artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: release-dist-${{ github.sha }}-${{ github.run_id }}
+          path: .ci-artifacts/release
+      - name: Verify and extract exact release artifact
+        run: |
+          cd .ci-artifacts/release
+          sha256sum -c release-dist.tgz.sha256
+          grep -Fx "sha=$GITHUB_SHA" provenance.txt
+          grep -Fx "run_id=$GITHUB_RUN_ID" provenance.txt
+          artifact_attempt="$(sed -n 's/^run_attempt=//p' provenance.txt)"
+          [[ "$artifact_attempt" =~ ^[1-9][0-9]*$ ]]
+          (( artifact_attempt <= GITHUB_RUN_ATTEMPT ))
+          cd ../..
+          tar -xzf .ci-artifacts/release/release-dist.tgz
+      - name: Install Compact browser
+        uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: chromium
+          log: .ci-evidence/e2e-compact/browser-install.log
+      - name: Compact campaign, hideouts and recovery
+        run: npm run test:e2e:compact --prefix shinobij.client -- --project="$COMPACT_PROJECT" --forbid-only --output=test-results/compact-ci 2>&1 | tee .ci-evidence/e2e-compact/playwright.log
+      - name: Retain Compact browser evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          include-hidden-files: true
+          name: evidence-e2e-compact-${{ matrix.shard }}-of-2-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .ci-evidence/e2e-compact/
+            shinobij.client/playwright-report/
+            shinobij.client/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  e2e_compact:
+    name: CI / e2e-compact
+    needs: e2e_compact_matrix
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require both Compact projects
+        env:
+          COMPACT_PROJECTS: ${{ needs.e2e_compact_matrix.result }}
+        run: |
+          printf 'compact-projects=%s\n' "$COMPACT_PROJECTS"
+          test "$COMPACT_PROJECTS" = success
+
   e2e_village_stores:
     name: CI / e2e-village-stores
     needs: e2e_village_stores_matrix
@@ -1814,6 +1915,7 @@ jobs:
       - e2e_combat
       - e2e_warfront
       - e2e_village_stores
+      - e2e_compact
       - e2e_sector_buildings
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1833,6 +1935,7 @@ jobs:
           E2E_COMBAT: ${{ needs.e2e_combat.result }}
           E2E_WARFRONT: ${{ needs.e2e_warfront.result }}
           E2E_VILLAGE_STORES: ${{ needs.e2e_village_stores.result }}
+          E2E_COMPACT: ${{ needs.e2e_compact.result }}
           E2E_SECTOR_BUILDINGS: ${{ needs.e2e_sector_buildings.result }}
         run: |
           mkdir -p .ci-evidence/test-build
@@ -1851,6 +1954,7 @@ jobs:
             "e2e-combat=$E2E_COMBAT" \
             "e2e-warfront=$E2E_WARFRONT" \
             "e2e-village-stores=$E2E_VILLAGE_STORES" \
+            "e2e-compact=$E2E_COMPACT" \
             "e2e-sector-buildings=$E2E_SECTOR_BUILDINGS" \
             | tee .ci-evidence/test-build/results.log
           test "$SERVER_CONTRACTS" = success
@@ -1866,6 +1970,7 @@ jobs:
           test "$E2E_COMBAT" = success
           test "$E2E_WARFRONT" = success
           test "$E2E_VILLAGE_STORES" = success
+          test "$E2E_COMPACT" = success
           test "$E2E_SECTOR_BUILDINGS" = success
       - name: Retain compatibility aggregate evidence
         if: always()

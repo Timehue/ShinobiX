@@ -44,8 +44,9 @@ import { logbookPriority } from "../lib/logbook-priority";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 import { openAwakeningStone, openGoal } from "../lib/activity-spine-navigation";
+import { COMPACT_ENABLED } from "../../../shared/compact-entry";
 
-const CompactEntry = import.meta.env.VITE_COMPACT_STORY_PREVIEW === '1'
+const CompactEntry = COMPACT_ENABLED
     ? lazy(() => import('../features/compact/CompactEntry')) : null;
 
 export function Logbook({

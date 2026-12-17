@@ -46,7 +46,9 @@ export type CompactCampaign = {
     phase: 'entry' | 'rival' | 'choice' | 'investigation' | 'compound' | 'chapter-intro' | 'chapter-end' | 'decision' | 'complete';
     story?: CompactStoryLedger;
     world?: CompactWorldCase;
-    encounter?: { id: string; kind: CompactBattleKind; cycle?: number };
+    // startedAt is stamped by the server when it commits the pointer. Saves
+    // from before the stamp simply skip the start grace below.
+    encounter?: { id: string; kind: CompactBattleKind; cycle?: number; startedAt?: number };
     operation?: CompactRun;
     extracted?: { runId: string; at: number; route: CompactRoute };
 };

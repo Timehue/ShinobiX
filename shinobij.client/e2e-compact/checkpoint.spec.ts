@@ -70,20 +70,17 @@ async function cross(page: Page, canvas: Locator, from: number) {
 const persistedSector = async (request: APIRequestContext, headers: Record<string, string>) =>
     (await (await request.get('/api/player/world-move', { headers })).json()).sector as number;
 
-test('production-default suppresses the checkpoint and all Compact browser requests', async ({ page, context, request }, info) => {
-    test.skip(process.env.COMPACT_FLAG_OFF !== '1', 'requires the default-off build and server flag');
+// COMPACT_ENABLED=false in shared/compact-entry.ts removes the client chunks at
+// build time, so a browser test cannot switch it. This covers the server's
+// optional kill switch instead: the API is gone and the map shows no post.
+test('server kill switch hides the checkpoint even with the Compact client built in', async ({ page, context, request }, info) => {
+    test.skip(process.env.COMPACT_FLAG_OFF !== '1', 'requires COMPACT_FLAG_OFF=1 (server kill switch)');
     expect(new URL(String(info.project.use.baseURL)).hostname).toBe('127.0.0.1');
     const model = sectorPositionModel(59), position = model.fallback(59, 61)!;
     const visitor = await seedWorldActor(request, context, position, model.location(position), { character: { level: 15 } });
-    const reads: string[] = [];
-    page.on('request', req => {
-        const path = new URL(req.url()).pathname;
-        if (path === api) reads.push(path);
-    });
     await openWorld(page);
     await dismissStartupNotices(page);
     await expect(page.locator('.continuous-world-map > canvas[tabindex]')).toHaveAttribute('data-world-sector', '59');
-    expect(reads).toEqual([]);
     await expect(page.locator('.compact-duty-post, .compact-road-marker')).toHaveCount(0);
     const result = await request.get(api + '?playerName=' + visitor.name + '&view=checkpoint', { headers: visitor.headers });
     expect(result.status()).toBe(404);

@@ -7,6 +7,7 @@
 .compact-leads article { border: 1px solid #785d3c88; border-radius: .55rem; padding: .7rem; }
 .compact-leads article > div + div { margin-top: .65rem; padding-top: .5rem; border-top: 1px solid #785d3c55; }
 .compact-actions,.compact-operations-actions { display: flex; flex-wrap: wrap; gap: .48rem; margin-top: .65rem; }
+.compact-actions > .hint { flex-basis: 100%; margin: 0; }
 .compact-message { color: #f5dca3; }
 .compact-viewport { background: #110d11; position: relative; overflow: hidden; isolation: isolate; height: clamp(17rem,44svh,28rem); border-radius: .55rem; border: 1px solid #785d3c; }
 .compact-viewport:focus-visible { outline: 2px solid #f5dca3; outline-offset: 3px; }

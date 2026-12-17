@@ -270,6 +270,17 @@ test('recovery retires a lapsed or missing fight without a nested save lock, a f
             await kv.set(projection, { version: 1, kind: 'solo-pve', sessionId: 'newer-fight', startedAt: Date.now(), expiresAt: Date.now() + 60_000 });
         }
         const settle = { type: 'settle-fight' };
+        if (mode !== 'lapsed') {
+            // A second tab can see the pointer before the session is written.
+            // Inside the start grace that is "starting", never "lost".
+            const early = await send(owner, settle, open.body.case.revision);
+            assert.equal(early.status, 409);
+            assert.match(early.body.error ?? '', /still starting/);
+            const saved = await kv.get<ReturnType<typeof fixture>>('save:' + owner);
+            const stale = Date.now() - (await import('./compact.js')).COMPACT_START_GRACE_MS - 1;
+            const compactCase = { ...saved!.character.compactCase, encounter: { ...saved!.character.compactCase.encounter!, startedAt: stale } };
+            await kv.set('save:' + owner, { ...saved!, character: { ...saved!.character, compactCase } });
+        }
         const done = await send(owner, settle, open.body.case.revision);
         assert.equal(done.status, 200, done.body.error ?? 'could not recover encounter');
         assert.equal(done.body.case.encounter, undefined);

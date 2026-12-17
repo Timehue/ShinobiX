@@ -51,12 +51,18 @@ function lastExtraction(world: CompactWorldCase, cycle: CompactWorldCycle) {
     // The server also receives 'undermine' for a practice or late exit. Only
     // a counted receipt records influence, even if the offer changed in flight.
     if (!receipt.counted) return receipt.reason === 'after-cutoff'
-        ? 'not counted (after review cutoff)' : 'not counted (practice only, already contributed)';
-    if (receipt.support !== 'undermine') return `counted: backed ${COMPACT_HIDEOUTS[receipt.support].faction}`;
+        ? 'not counted (after review cutoff).' : 'not counted (practice only, already contributed).';
+    // Once that week's review settles, say how it went, so a counted run
+    // shows its effect rather than only its receipt.
+    const review = cycle.reviews.find(r => r.cycle === receipt.cycle);
+    const outcome = !review ? ' The review settles on Monday.'
+        : review.winner === review.previous ? ` ${COMPACT_HIDEOUTS[review.winner].faction} held the seat that week.`
+            : ` ${COMPACT_HIDEOUTS[review.winner].faction} took the seat from ${COMPACT_HIDEOUTS[review.previous].faction} that week.`;
+    if (receipt.support !== 'undermine') return `counted: backed ${COMPACT_HIDEOUTS[receipt.support].faction}.${outcome}`;
     // New briefs keep the previous receipt. Never substitute the new ruler
     // when the relevant weekly review has fallen out of the history.
-    const ruler = world.cycle === receipt.cycle ? world.ruler : cycle.reviews.find(r => r.cycle === receipt.cycle)?.previous;
-    return `counted: undermined ${ruler ? COMPACT_HIDEOUTS[ruler].faction : 'that week’s ruler'}`;
+    const ruler = world.cycle === receipt.cycle ? world.ruler : review?.previous;
+    return `counted: undermined ${ruler ? COMPACT_HIDEOUTS[ruler].faction : 'that week’s ruler'}.${outcome}`;
 }
 
 function evidenceFor(id: string) {
@@ -281,7 +287,10 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                 {ledger && state.phase !== 'complete' && !activeWorldRun && <p className="hint">Personal story · Level {chapter} · {beat?.title}</p>}
                 {state.encounter ? <div className="compact-actions">
                     {canResume ? <button type="button" disabled={busy} onClick={() => startFight(state.encounter!.kind)}>{session?.status === 'done' ? 'Review fight result' : 'Resume fight'}</button>
-                        : <button type="button" disabled={busy} onClick={() => act({ type: 'settle-fight' })}>Recover last checkpoint</button>}
+                        : <>
+                            <p className="hint">Your last fight here was cut off before it finished, so it can’t be resumed. Nothing you found is lost.</p>
+                            <button type="button" disabled={busy} onClick={() => act({ type: 'settle-fight' })}>Return to the last safe point</button>
+                        </>}
                 </div> : state.phase === 'entry' ? <>
                     <h4>{level < COMPACT_MIN_LEVEL ? 'The wrong dispatch' : COMPACT_STORY[15].title}</h4>
                     {level < COMPACT_MIN_LEVEL ? state.impression
@@ -320,6 +329,9 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                                         inspect={leadId => act({ type: 'inspect', leadId })} />
                                     {(ledger ? compactStoryEvidenceReady(state) : compactCaseReady(state)) && <div><h4>War Compound · Cinder Foothills</h4>
                                         {currentSector === COMPACT_ENTRY_SECTOR ? <div className="compact-actions">
+                                            {ledger?.chapter === 50 && (state.disposition === 'turn' && !ledger.favorSpent && compactPersonalService(state)
+                                                || state.disposition === 'release' && !ledger.releaseHelp) &&
+                                                <p className="hint">{state.disposition === 'turn' ? 'Ritsu can open the service stair once.' : 'Ritsu can clear the front gate once.'} That help is used up when you go in, even if the fight goes badly.</p>}
                                             <button disabled={busy} onClick={() => act({ type: 'breach', route: 'front' })}>Front gate · Shorter, watched</button>
                                             {(ledger ? compactPersonalService(state) : compactServiceAvailable(state)) &&
                                                 <button disabled={busy} onClick={() => act({ type: 'breach', route: 'service' })}>Service stair · Longer, quieter</button>}
@@ -350,7 +362,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                     <p className="hint">Review: {new Date(compactCutoff(cycle.cycle)).toLocaleString()} · {cycle.qualifyingExtractions} counted operations</p>
                     {review && <p>Last review: {COMPACT_HIDEOUTS[review.winner].faction} · {REVIEW_REASONS[review.reason]}.</p>}
                     <ul className="compact-standings">{COMPACT_CLANS.map(clan => <li key={clan}>{COMPACT_HIDEOUTS[clan].faction}: {clan === cycle.ruler ? 'ruler' : `${cycle.support[clan]} support`}</li>)}</ul>
-                    {world?.receipt && <p className="hint">Last operation extracted · {lastExtraction(world, cycle)}.</p>}
+                    {world?.receipt && <p className="hint">Last operation extracted · {lastExtraction(world, cycle)}</p>}
                     {world?.contact === 'pending' && officer ? <><p>{officer.operative} yields. How will you respond?</p>
                         {!hasCurrentBrief && <p>The review has closed. This choice is for your dossier only.</p>}
                         <div className="compact-actions">

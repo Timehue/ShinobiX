@@ -145,7 +145,7 @@ import { serverNow } from "../lib/server-clock";
 import { storyReckoningActionFailure } from "../lib/story-reckoning-feedback";
 const HushVaultRaid = lazy(() => import("../features/hushInfiltration/HushVaultRaid").then(m => ({ default: m.HushVaultRaid }))); const WorldBossQueueHost = lazy(() => import("../components/WorldBossQueueHost").then(m => ({ default: m.WorldBossQueueHost })));
 const CoastCrossing = lazy(() => import("./world-map/CoastCrossing"));
-const CompactFieldContact = import.meta.env.VITE_COMPACT_STORY_PREVIEW === '1'
+const CompactFieldContact = COMPACT_ENABLED
     ? lazy(() => import('../features/compact/CompactFieldContact')) : null;
 const QuestLinesPanel = lazy(() => import("../components/QuestLinesPanel")); const CoastWorld = lazy(() => import("./world-map/CoastWorld")); // the Unmapped Coast (lazy)
 import { useQuestLines, questStepHere, mooredBoatToast, BOAT_LANDMARK, coastSageWaiting } from "../lib/use-quest-lines"; import { isCoastSector, COAST_LANDING_SECTOR, COAST_MIN_LEVEL } from "../../../shared/world-maps";
@@ -269,7 +269,7 @@ import { useEncounterState } from "../lib/use-encounter-state";
 import { beastPortrait } from "../data/hunter-art";
 
 import { FESTIVAL_SECTOR, isWildSector, MAX_WILD_SECTOR, playableFieldObjectiveSector, sectorName } from "../../../shared/sector-geo";
-import { COMPACT_CHECKPOINT_SECTOR } from "../../../shared/compact-entry";
+import { COMPACT_CHECKPOINT_SECTOR, COMPACT_ENABLED } from "../../../shared/compact-entry";
 import { shrineForSector } from "../../../shared/shrines";
 import { trackerTrailBeastLine, trackerTrailNextSector, trackerTrailTracksLine } from "../../../shared/tracker-trail";
 import { WorldRoadsOverlay, WorldPoiPlates } from "../components/WorldRoadsOverlay";

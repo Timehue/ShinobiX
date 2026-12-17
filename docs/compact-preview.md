@@ -1,11 +1,15 @@
-# The Compact: opt-in Cinderhold campaign
+# The Compact: Cinderhold campaign
 
-This feature is **off by default**. Use a disposable account and isolated
-Express test storage. The client build needs `VITE_COMPACT_STORY_PREVIEW=1`
-and the test server needs `COMPACT_STORY_PREVIEW=1`. Either switch alone is
-insufficient. The shipped deployment configuration does not enable it.
-Do not enable in production until the preview-on Production Image, normal
-review and browser gates pass. A passing preview-off image is not enough.
+One switch in code turns the whole feature on or off: `COMPACT_ENABLED` in
+`shared/compact-entry.ts`. The API route and both client entry points read
+it, so they cannot disagree, and nothing needs to be set in Railway. It is
+**on**: merging this branch to `main` releases the story. Set it to `false`
+before merging if the story should stay unreleased; Vite then drops the
+Compact chunks and the API answers 404.
+
+The server also honours `COMPACT_STORY_PREVIEW=0` as an optional kill
+switch for the API only (the e2e flag-off check uses it). It is never
+required.
 
 ## Playing the story
 
@@ -79,8 +83,12 @@ without supporting either challenger.
   review and one-account marker are written together.
 - The character owns a versioned, server-controlled `compactCase`. Ordinary
   save uploads cannot replace it. Leave unsupported case formats untouched.
-  If rolling back a preview, let testers exit battles first, disable both
-  switches and retain case and review records. Do not edit live clan keys.
+  If rolling back, let players exit battles first, set `COMPACT_ENABLED`
+  to false and retain case and review records. Do not edit live clan keys.
+- A fight is started by committing the case's pointer, then writing the
+  session. For the first 15 seconds a pointer without a session counts as
+  "starting", not lost, so a second tab cannot reset it and leave an
+  orphaned fight behind.
 
 ### Layout and recovery contract
 
@@ -91,6 +99,13 @@ checked-in clan definitions, not a serialized floor. **Do not edit a live
 layout or its generator in place.** For future changes retain v1 generation
 and rendering for in-flight runs and dispatch by a new layout version, or
 migrate at an explicit, tested safe checkpoint with the old clues intact.
+
+The floors come from the shared Hollow Gate generator, so a Hollow Gate
+change can move them. `shared/compact-hideout-layout.v1.json` freezes all
+three version-1 maps (walls, rooms, terrain, anchors, patrol lane and
+furniture), and `shared/compact-hideout-layout.test.ts` fails if the live
+generator drifts from it. Never regenerate the fixture to make that test
+pass; read the instructions at the top of the test.
 
 A case read only includes a character when the requested local revision
 differs. That snapshot uses the normal versioned character reconciler, so
@@ -104,14 +119,18 @@ From the repository root with the normal dependencies installed:
 
 ```sh
 node --import tsx --import ./scripts/test-asset-hooks.mjs --test shared/compact*.test.ts api/story/compact*.test.ts
-npm run build:server
-VITE_COMPACT_STORY_PREVIEW=1 npm run build:client
+npm run build
 cd shinobij.client
-npx playwright test -c playwright.compact.config.ts e2e-compact/compact.spec.ts --project=compact-desktop -g 'whole campaign' --workers=1 --list
+npm run test:e2e:compact -- --project=compact-desktop
+npm run test:e2e:compact -- --project=compact-mobile
 ```
 
-Check that one case is listed, then repeat the last command without
-`--list`. Repeat separately for `compact-mobile`. Other focused titles
+CI runs the same two commands in the `e2e-compact` job. Run each project as
+its own command: every spec registers a fresh player, and one server's
+per-IP register budget (25 per 15 minutes) fits one project, not both.
+Specs share one weekly review on that server, so compare review counts
+against the count before the step under test, never against zero. Use
+`-g '<title>'` for one case. Other focused titles
 cover the Academy, lost acknowledgements, two tabs, a returning player, a
 world contact, default entry with a lost extraction response, all three
 endings and pinned expeditions after a review. The fixture signs in
