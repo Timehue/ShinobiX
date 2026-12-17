@@ -266,6 +266,10 @@ def misplaced(view, reading, reach=None):
     """One-based poses whose hands contradict the guide. A hand near the hip in the guide may be anywhere."""
     found = set()
     for pose, ((near, far), (n, f)) in enumerate(zip(reading, reach or guide_reach()), 1):
+        if abs(n) < 5 and near in ("ahead", "behind"):
+            # The near hand passes the hip here on its way forward. Painted already ahead, or still
+            # behind, the arm jumps in motion although every pose looks right on its own.
+            found.add(pose)
         if view == "nw":
             # From behind at an angle the trailing near hand lies over the hip and the far arm is mostly
             # out of sight. The walk the owner approved on 2026-12-17 reads that way, so only a near hand

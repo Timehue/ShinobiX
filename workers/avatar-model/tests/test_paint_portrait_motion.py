@@ -929,6 +929,11 @@ class PortraitRelease(unittest.TestCase):
             # A trailing far hand may hide behind the body. A leading one may only on the rear diagonal.
             self.assertEqual(arm_lead.misplaced(view, change(1, ("ahead", "hidden"))), set())
             self.assertEqual(arm_lead.misplaced(view, change(5, ("behind", "hidden"))), set() if view == "nw" else {5})
+        # The near hand passes the hip in pose 7. Early or late, the arm jumps in motion.
+        for view in arm_lead.POSE_VIEWS:
+            self.assertEqual(arm_lead.misplaced(view, change(7, ("ahead", "hip"))), {7})
+            self.assertEqual(arm_lead.misplaced(view, change(7, ("behind", "hip"))), {7})
+            self.assertEqual(arm_lead.misplaced(view, change(7, ("hidden", "hip"))), set())
         # The rear diagonal judges only the near hand, and lets it lie over the hip as it trails.
         self.assertEqual(arm_lead.misplaced("nw", change(5, ("hip", "behind"))), set())
         self.assertEqual(arm_lead.misplaced("nw", change(5, ("ahead", "ahead"))), {5})
