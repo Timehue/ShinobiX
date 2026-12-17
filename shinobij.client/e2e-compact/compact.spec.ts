@@ -52,7 +52,12 @@ async function handleAcademyIntro(page: Page, info: TestInfo) {
 }
 
 async function player(request: APIRequestContext, page: Page, info: TestInfo, level: number, sector: number, state?: CompactCampaign, tile?: number, pendingEnding = false) {
-    expect(new URL(String(info.project.use.baseURL)).hostname).toBe('127.0.0.1');
+    const origin = new URL(String(info.project.use.baseURL));
+    expect(origin.hostname).toBe('127.0.0.1');
+    // The production-sized preview compiles telemetry placeholders. Keep
+    // these disposable actors and all browser requests local.
+    await page.context().route('**/*', route =>
+        new URL(route.request().url()).origin === origin.origin ? route.continue() : route.abort());
     const name = 'case' + uniqueNameStamp(stamp => ['case' + stamp], { head: mobile(info) ? 'm' : 'd' });
     const password = 'IsolatedPlaytest!356';
     const register = await request.post('/api/player-auth', { data: { action: 'register', name, password } });
@@ -1129,7 +1134,7 @@ const approaches = [
     { name: 'Iron chain', clan: 'iron', path: 'chain' },
     { name: 'Sanctuary decoy then steady light', clan: 'census', path: 'decoy' },
     { name: 'War Compound watch cord', clan: 'caldera', path: 'signal' },
-] as const;
+] as const satisfies readonly { name: string; clan: CompactClan; path: string }[];
 
 for (const route of approaches) test('new hideout: ' + route.name, async ({ page, request }, info) => {
     const control = process.env.COMPACT_CHECKPOINT_CONTROL;
@@ -1153,7 +1158,9 @@ for (const route of approaches) test('new hideout: ' + route.name, async ({ page
     const reopen = async () => {
         await page.reload({ waitUntil: 'domcontentloaded' });
         const open = button(page, 'Open case'), close = button(page, 'Close case');
-        await expect(open.or(close).filter({ visible: true }).first()).toBeVisible();
+        const tomorrow = page.getByRole('dialog', { name: 'Daily Briefing' });
+        await expect(open.or(close).or(tomorrow).filter({ visible: true }).first()).toBeVisible();
+        await dismissStartupNotices(page);
         if (await open.isVisible()) await press(open, info);
         await expect(close).toBeEnabled();
     };
@@ -1253,12 +1260,22 @@ for (const route of approaches) test('new hideout: ' + route.name, async ({ page
         await page.screenshot({ path: info.outputPath('chain-watch.png'), animations: 'disabled' });
     } else if (route.path === 'decoy') {
         await walk(page, info, run, 'bell');
-        await seeProp('Swaying lantern with no shadow');
+        const wrong = await seeProp('Swaying lantern with no shadow');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect(wrong).toHaveAttribute('data-lantern', 'swaying');
+        await expect(wrong.locator('.compact-lantern-lamp')).toHaveCSS('animation-name', 'none');
+        await expect(wrong.locator('.compact-lantern-shadow')).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath('sanctuary-decoy-reduced-motion.png'), animations: 'disabled' });
         run = (await choose('Inspect swaying lantern', 'act')).operation!;
         expect(run).toMatchObject({ alert: 'lockdown', ambushTriggered: true, signalled: false });
         await expect(button(page, 'Inspect swaying lantern')).toHaveCount(0);
         await walk(page, info, run, 'watch');
-        await seeProp('Steady lantern with a shadow');
+        const steady = await seeProp('Steady lantern with a shadow');
+        const shadow = steady.locator('.compact-lantern-shadow');
+        await expect(shadow).toBeVisible();
+        const [shade, sign] = await Promise.all([shadow.boundingBox(), map.getByText('Steady lantern', { exact: true }).boundingBox()]);
+        expect(shade && sign).toBeTruthy();
+        expect(shade!.y + shade!.height).toBeLessThanOrEqual(sign!.y + 2);
         run = (await choose('Inspect steady lantern', 'act')).operation!;
         expect(run).toMatchObject({ alert: 'lockdown', signalled: true });
         await page.screenshot({ path: info.outputPath('sanctuary-steady.png'), animations: 'disabled' });

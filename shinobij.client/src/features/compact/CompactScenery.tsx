@@ -31,11 +31,12 @@ export function CompactScenery({ run, tile, visible }: Props) {
         {run.clan === 'census' && <>
             {visible.has(anchors.watch) && <span className="compact-scenery compact-scenery--lantern" style={place(anchors.watch)}
                 role="img" aria-label="Steady lantern with a shadow" data-lantern="steady">
-                <i aria-hidden="true" /><img src="/underground/cavern-lantern-v1.webp" alt="" draggable={false} />
+                <i aria-hidden="true" className="compact-lantern-shadow" />
+                <span className="compact-lantern-lamp"><img src="/sector-map/western-eaves/woodcutters-lantern.avif" alt="" draggable={false} /></span>
             </span>}
             {visible.has(anchors.bell) && <span className="compact-scenery compact-scenery--lantern" style={place(anchors.bell)}
                 role="img" aria-label="Swaying lantern with no shadow" data-lantern="swaying">
-                <img src="/underground/cavern-lantern-v1.webp" alt="" draggable={false} />
+                <span className="compact-lantern-lamp"><img src="/sector-map/western-eaves/woodcutters-lantern.avif" alt="" draggable={false} /></span>
             </span>}
         </>}
     </>;

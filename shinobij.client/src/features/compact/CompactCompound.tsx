@@ -91,7 +91,9 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
         act({ type: 'act', site });
     }
     function marker(cell: number, label: string, kind: string) {
-        return <span key={kind} className={`compact-marker compact-marker--${kind}`}
+        const backedByProp = (caldera || census) && (kind === 'watch' || kind === 'bell') && propSight.has(cell);
+        return <span key={kind} className={`compact-marker compact-marker--${kind}${backedByProp ? ' compact-marker--backed' : ''}`}
+            {...(kind === 'patrol' ? { role: 'img', 'aria-label': hold.patrol + ', patrol' } : {})}
             style={scenePosition(cell % floor.width + .5, Math.floor(cell / floor.width) + .5, camera.tile)}>{label}</span>;
     }
     const patrol = compactPatrolAt(run);

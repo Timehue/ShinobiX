@@ -58,14 +58,19 @@
 .compact-scenery img { display:block; width:100%; height:100%; object-fit:contain; }
 .compact-scenery--cart { width:calc(var(--compact-object-size) * 1.33); height:calc(var(--compact-object-size) * 1.09);
     transform:translate(-50%,-77%); filter:drop-shadow(0 .25rem .15rem #090507c9); transition:left 155ms ease-out,top 155ms ease-out; }
-.compact-cart-bands { position:absolute; inset:42% 33% 31% 39%; background:linear-gradient(90deg,#e1c79d 0 20%,transparent 20% 55%,#e1c79d 55% 75%,transparent 75%);
-    transform:skewY(-13deg); filter:drop-shadow(0 1px 1px #100906); }
+.compact-cart-bands { position:absolute; inset:21% 29% 50% 43%; background:linear-gradient(90deg,#f2dab0 0 22%,transparent 22% 58%,#f2dab0 58% 80%,transparent 80%);
+    transform:skewY(-23deg); filter:drop-shadow(0 1px 1px #100906); }
 .compact-scenery--cart[data-cart=moving] .compact-cart-bands { filter:drop-shadow(0 1px 1px #100906) drop-shadow(0 0 .2rem #e9bd80); }
-.compact-scenery--lantern { width:calc(var(--compact-object-size) * .58); height:calc(var(--compact-object-size) * .85);
-    transform:translate(-50%,-80%); }
-.compact-scenery--lantern i { position:absolute; z-index:-1; left:45%; bottom:4%; width:90%; height:22%;
-    border-radius:70% 30% 70% 40%; background:#0c090de0; transform:rotate(22deg); }
-.compact-scenery--lantern[data-lantern=swaying] img { transform-origin:50% 10%; transform:rotate(10deg); animation:compact-decoy-sway 1.6s ease-in-out infinite alternate; }
+.compact-marker--backed { transform:translate(-50%, .88rem); }
+.compact-scenery--lantern { width:calc(var(--compact-object-size) * .66); height:calc(var(--compact-object-size) * 1.06);
+    transform:translate(-50%,-100%); }
+.compact-lantern-shadow { position:absolute; left:16%; bottom:-8%; width:127%; height:28%;
+    background:#0a0812e0; clip-path:polygon(9% 7%, 25% 2%,100% 46%,96% 77%,73% 94%,0 39%);
+    transform:rotate(15deg); filter:blur(.6px); }
+.compact-lantern-lamp { position:absolute; top:0; left:12%; width:76%; height:84%; overflow:hidden; }
+.compact-lantern-lamp img { position:absolute; left:0; top:0; height:auto; width:100%; }
+.compact-scenery--lantern[data-lantern=swaying] .compact-lantern-lamp {
+    transform-origin:50% 9%; transform:rotate(12deg); animation:compact-decoy-sway 1.6s ease-in-out infinite alternate; }
 @keyframes compact-decoy-sway { to { transform:rotate(-9deg); } }
 .compact-scenery--watch-cord,.compact-scenery--alarm-cord { width:.16rem; height:calc(var(--compact-object-size) * .49);
     transform:translate(-50%,-91%); border-radius:40%; background:linear-gradient(90deg,#4a2d18,#e2a964,#654120); box-shadow:0 0 .13rem #231015; }
@@ -77,5 +82,5 @@
 .compact-scenery--alarm-cord[data-cut=true] { background:linear-gradient(#704a34 0 33%,transparent 33% 69%,#98643e 69% 100%); transform:translate(-50%,-83%) rotate(14deg); }
 @media (prefers-reduced-motion:reduce) {
     .compact-scenery--cart { transition:none; }
-    .compact-scenery--lantern[data-lantern=swaying] img { animation:none; }
+    .compact-scenery--lantern[data-lantern=swaying] .compact-lantern-lamp { animation:none; }
 }
