@@ -3081,6 +3081,10 @@
             "line": 53
           },
           {
+            "source": "shinobij.client/src/features/compact/compact.css",
+            "line": 53
+          },
+          {
             "source": "shinobij.client/src/styles/card-pack-opening.css",
             "line": 1053
           },

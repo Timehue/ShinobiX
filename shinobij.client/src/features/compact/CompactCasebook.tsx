@@ -331,7 +331,9 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                                         {currentSector === COMPACT_ENTRY_SECTOR ? <div className="compact-actions">
                                             {ledger?.chapter === 50 && (state.disposition === 'turn' && !ledger.favorSpent && compactPersonalService(state)
                                                 || state.disposition === 'release' && !ledger.releaseHelp) &&
-                                                <p className="hint">{state.disposition === 'turn' ? 'Ritsu can open the service stair once.' : 'Ritsu can clear the front gate once.'} That help is used up when you go in, even if the fight goes badly.</p>}
+                                                <p className="hint">{state.disposition === 'turn'
+                                                    ? 'Ritsu can open the service stair once. Going in that way uses the favor up, even if the fight goes badly.'
+                                                    : 'Ritsu can clear the front gate once. Going in that way uses the help up, even if the fight goes badly.'}</p>}
                                             <button disabled={busy} onClick={() => act({ type: 'breach', route: 'front' })}>Front gate · Shorter, watched</button>
                                             {(ledger ? compactPersonalService(state) : compactServiceAvailable(state)) &&
                                                 <button disabled={busy} onClick={() => act({ type: 'breach', route: 'service' })}>Service stair · Longer, quieter</button>}

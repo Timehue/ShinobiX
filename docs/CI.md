@@ -299,7 +299,8 @@ all split jobs it depends on succeeded.
 `CI / pg-integration` was added after the ten contexts above were made required.
 It gates merges through `CI / test-build`, which lists it in `needs`. Adding it
 to the protection rule directly is optional, and it follows the rollout below:
-only after GitHub has observed the context on a real run.
+only after GitHub has observed the context on a real run. `CI / e2e-compact`
+was added the same way and gates merges through `CI / test-build` too.
 
 The separate path-filtered `Clan Boss operation certification / certify` and
 manual-only `Visual regression (manual) / visual` workflows remain useful
