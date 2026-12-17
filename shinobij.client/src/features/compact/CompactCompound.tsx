@@ -19,8 +19,8 @@ const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const keys: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], a: [-1, 0],
     ArrowUp: [0, -1], w: [0, -1], ArrowRight: [1, 0], d: [1, 0], ArrowDown: [0, 1], s: [0, 1] };
 
-export function CompactCompound({ run, busy, act, confront, active, survey, influence, sessionNow, character, patrolFight, practice }: {
-    character: Character; patrolFight: (kind: 'patrol' | 'pursuit') => void; practice: boolean;
+export function CompactCompound({ run, busy, act, confront, active, survey, influence, sessionNow, character, patrolFight, practice, message }: {
+    character: Character; patrolFight: (kind: 'patrol' | 'pursuit') => void; practice: boolean; message?: string;
     run: CompactRun; busy: boolean; act: (action: CompactCommand) => void; confront: () => void; active: boolean;
     survey: () => void; influence: (support: CompactSupport) => void; sessionNow: number;
 }) {
@@ -97,19 +97,23 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
             style={scenePosition(cell % floor.width + .5, Math.floor(cell / floor.width) + .5, camera.tile)}>{label}</span>;
     }
     const patrol = compactPatrolAt(run);
+    const withdraw = <button disabled={busy || !active} onClick={() => act({ type: 'leave' })}>Withdraw</button>;
+    const status = <div className="compact-operation-status">
+        <p role="status">Alert: {run.alert} · {pursuit ? 'Alarm stair open · Patrol at main exit' : run.defeated ? 'Reach the extraction stair'
+            : beam ? 'Inspection beam raised' : !open ? 'Inner gate closed' : run.purpose === 'scout' ? 'Find the archive' : `Find ${foe}`}</p>
+        {run.cutoff != null && <p className="hint">{old ? 'Old review: extraction will not count toward the new ruler.'
+            : `Review cutoff: ${new Date(run.cutoff).toLocaleString()}`}</p>}
+    </div>;
     return <div className="compact-compound" data-state={run.alert} data-pos={run.pos} data-run={run.id}
         onKeyDown={event => {
             if (event.altKey || event.metaKey || event.ctrlKey) return;
             const dir = keys[event.key];
             if (dir && active) { event.preventDefault(); event.stopPropagation(); move(...dir); }
         }}>
-        <div className="compact-heading"><div><h4>{hold.title}</h4><p role="status">Alert: {run.alert} · {pursuit ? 'Alarm stair open · Patrol at main exit' : run.defeated ? 'Reach the extraction stair'
-            : beam ? 'Inspection beam raised' : !open ? 'Inner gate closed'
-            : run.purpose === 'scout' ? 'Find the archive' : `Find ${foe}`}</p>
-            {run.cutoff != null && <p className="hint">{old ? 'Old review: extraction will not count toward the new ruler.' : `Review cutoff: ${new Date(run.cutoff).toLocaleString()}`}</p>}</div>
-            <button disabled={busy || !active} onClick={() => act({ type: 'leave' })}>Withdraw</button></div>
-        {handover > 0 && <p className="hint">Outer patrol away · {handover} moves left</p>}
-        {instruction && <p className="hint">{instruction}</p>}
+        {updated ? <div className="compact-heading compact-operation-heading"><h4>{hold.title}</h4>{withdraw}{status}</div>
+            : <div className="compact-heading"><div><h4>{hold.title}</h4>{status}</div>{withdraw}</div>}
+        {!updated && handover > 0 && <p className="hint">Outer patrol away · {handover} moves left</p>}
+        {!updated && instruction && <p className="hint">{instruction}</p>}
         <div ref={viewport} className="compact-viewport" tabIndex={0} role="region" aria-label={`${hold.title} map`}>
             <div className="compact-scene grid-floor" style={sceneBoard(camera, floor.width, floor.height)}>
                 <UndergroundSectorTerrain tiles={tiles} width={floor.width} rooms={chambers}
@@ -117,6 +121,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
                     vault={false} features={compactFeatures(run.clan)} />
                 <CompactScenery run={run} tile={camera.tile} visible={propSight} />
                 {Object.entries(targets).map(([k, label]) => {
+                    if (k === 'watch' && iron && run.freight && !compactCanInteract(run, 'watch')) return null;
                     const cell = anchors[k as 'watch' | 'bell' | 'commander' | 'exit'];
                     return sight.has(cell) ? marker(cell, label, k) : null;
                 })}
@@ -149,5 +154,8 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
                     <button disabled={busy || !active} onClick={() => influence('undermine')}>{old ? 'Extract' : practice ? 'Extract · Practice only' : `Extract and undermine ${hold.faction}`}</button></div>
                 : <button disabled={busy || !active} onClick={() => act({ type: 'extract' })}>Extract</button>)}
         </div>
+        {updated && handover > 0 && <p className="hint">Outer patrol away · {handover} moves left</p>}
+        {updated && (message ? <p role="status" className="compact-message">{message}</p>
+            : instruction && <p className="hint">{instruction}</p>)}
     </div>;
 }

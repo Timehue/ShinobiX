@@ -25,6 +25,7 @@ import { MissionArenaFight } from '../../screens/MissionArenaFight';
 import { soloPveArenaTransport, soloPveSessionForArena } from '../../lib/solo-pve-arena-adapter';
 import { useSharedNow } from '../../lib/use-shared-now';
 import { CompactCompound } from './CompactCompound';
+import { compactUsesSiteRules } from '../../../../shared/compact-hideout-flow';
 import { CompactDispatch } from './CompactDispatch';
 import { COMPACT_CHECKPOINT_SECTOR } from '../../../../shared/compact-entry';
 
@@ -263,6 +264,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
     const successor = worldLive && cycle.qualifyingExtractions > 0 ? compactSuccessor(cycle) : null;
     const review = cycle?.reviews.at(-1);
     const activeWorldRun = state?.operation?.purpose === 'world' ? state.operation : null;
+    const operationNotice = !!state?.operation && compactUsesSiteRules(state.operation);
     // The cinematic reader owns its own portal and keyboard focus. Only the
     // inline classic reader needs the game's dialog wrapper.
     const storyView = scene && state && <TriggeredVisualNovel event={compactScene(scene, state, character.name)} character={character}
@@ -271,7 +273,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
         onCancel={() => setScene(null)} onComplete={finishScene} onBattle={() => undefined}
         surface="immersive" finishOnLastLine advanceOnClick cancelLabel="Close scene" />;
     return renderJournal(<>
-            {message && <p role="status" className="compact-message">{message}</p>}
+            {message && !operationNotice && <p role="status" className="compact-message">{message}</p>}
             {needsSync && state && <button disabled={busy} onClick={() => void request().catch(explain)}>Refresh case</button>}
             {!state && !busy && <button type="button" onClick={() => void request().catch(explain)}>Reload case</button>}
             {!state && busy && <p role="status">Opening the case…</p>}
@@ -324,6 +326,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                                         </div> : <button onClick={() => goToSector(COMPACT_ENTRY_SECTOR)}>View Cinder Foothills</button>}
                                     </div>}
                                 </> : state.operation ? <CompactCompound key={state.operation.id} run={state.operation} busy={busy} act={act}
+                                    message={operationNotice ? message : undefined}
                                     character={character} practice={!!cycle && world?.influencedCycle === cycle.cycle}
                                     patrolFight={startFight} confront={() => narrate({ kind: 'boss' })} active={!scene} sessionNow={now}
                                     survey={() => act({ type: 'survey' })} influence={support => act({ type: 'world-extract', support })} />

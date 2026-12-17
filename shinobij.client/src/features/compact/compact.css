@@ -47,6 +47,11 @@
 .compact-history summary { cursor:pointer; min-height:44px; padding-block:.55rem; }
 .compact-compound[data-state=lockdown] .compact-viewport { border-color:#dc7345; }
 .compact-compound[data-state=suspicious] .compact-viewport { border-color:#ddb962; }
+.compact-operation-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; row-gap:.2rem; }
+.compact-operation-heading .compact-operation-status { grid-column:1 / -1; min-width:0; }
+@media (max-width:520px) {
+    .compact-operation-heading p[role=status] { min-block-size:2.9em; }
+}
 .compact-casebook .compact-actions button,.compact-operations-actions > button { padding:.55rem .8rem; }
 .compact-casebook button:disabled { opacity:.72; }
 .compact-casebook .compact-operations-actions .stronghold-dpad { position:static; inset:auto; transform:none; width:auto; height:auto; display:flex; flex-wrap:nowrap; }

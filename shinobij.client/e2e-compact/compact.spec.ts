@@ -1235,16 +1235,30 @@ for (const route of approaches) test('new hideout: ' + route.name, async ({ page
         await reopen();
         expect((await p.status()).case.operation).toEqual(pinned);
         await expect(cart).toHaveAttribute('data-cell', String(firstCartCell));
+        const layout = () => compound.evaluate(root => {
+            const outer = root.closest('.compact-casebook')!.getBoundingClientRect();
+            const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+            return {
+                withdraw: Math.round(box('.compact-operation-heading button').top - outer.top),
+                map: Math.round(box('.compact-viewport').top - outer.top),
+                directions: Math.round(box('.compact-operations-actions').top - outer.top),
+                width: Math.round(box('.compact-viewport').width),
+            };
+        });
+        const initialLayout = await layout();
         await step('up');
         await expect(cart).not.toHaveAttribute('data-cell', String(firstCartCell));
         await step('up');
         await step('up');
         await expect(compound.getByRole('status')).toContainText('Inspection beam raised');
+        await expect(map.getByText('Manifest checked', { exact: true })).toHaveCount(0);
+        if (touch) expect(await layout()).toEqual(initialLayout);
         await page.screenshot({ path: info.outputPath('freight-inspection-beam.png'), animations: 'disabled' });
         await step('up');
         expect(run).toMatchObject({ signalled: true, alert: 'quiet', freight: { crossed: true } });
         expect(run.chainPulledAt).toBeUndefined();
         if (touch) {
+            expect(await layout()).toEqual(initialLayout);
             expect(p.errors).toEqual([]);
             return; // Narrow viewport geometry is checked separately from the boss run.
         }
@@ -1255,8 +1269,8 @@ for (const route of approaches) test('new hideout: ' + route.name, async ({ page
         run = (await choose('Drop the chain · Loud', 'act')).operation!;
         expect(run).toMatchObject({ signalled: true, bellCut: true, alert: 'suspicious' });
         expect(compactPatrolAt(run)).not.toBe(oldWatch);
-        await expect(compound.getByText('The watch is searching the chain hall.')).toBeVisible();
-        await expect(map.locator('.compact-marker--patrol')).toBeVisible();
+        await expect(compound.getByText('The chain hits the stone. The gate rises. The watch is heading for this hall.')).toBeVisible();
+        await expect(map.getByRole('img', { name: hold.patrol + ', patrol' })).toBeVisible();
         await page.screenshot({ path: info.outputPath('chain-watch.png'), animations: 'disabled' });
     } else if (route.path === 'decoy') {
         await walk(page, info, run, 'bell');
