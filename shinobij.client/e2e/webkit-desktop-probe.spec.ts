@@ -29,18 +29,16 @@ function sample(page: Page, name: string) {
     }), name));
 }
 
-// Second round: every village panel crashed this WebKit page once it stayed open,
-// and only switching off all panel motion kept it alive. Each case below removes
-// one layer, then holds the Ashen Leaf panel open for four seconds.
+// Third round: the page survived with the panel art's fade-in and slow zoom off,
+// and in lite effects. These cases split the fade from the zoom while holding the
+// Ashen Leaf panel open for four seconds.
 const creatorCases: Record<string, { css?: string; lite?: boolean; images?: boolean }> = {
     full: {},
-    noWeather: { css: '.cc-panel-weather, .cc-panel-leaves { display: none !important; }' },
-    noSway: { css: '.cc-panel-cloth { animation: none !important; }' },
-    noArtMotion: { css: '.cc-panel-art { transition: none !important; transform: none !important; filter: none !important; }' },
-    noPanelTransition: { css: '.cc-panels > .cc-panel.cc-panel, .cc-panel-name, .cc-panel-body, .cc-panel-kicker { transition: none !important; }' },
-    noContainer: { css: '.cc-panel-art.has-layers { container-type: normal !important; }' },
-    lite: { lite: true },
-    realImages: { images: true },
+    fullAgain: {},
+    filterInstant: { css: '.cc-panel-art { transition: transform 7s ease-out !important; }' },
+    noFilter: { css: '.cc-panel-art { filter: none !important; transition: transform 7s ease-out !important; }' },
+    noZoom: { css: '.cc-panel-art { transform: none !important; transition: filter 0.5s !important; }' },
+    noLeaves: { css: '.cc-panel-leaves { display: none !important; }' },
 };
 
 for (const [name, { css, lite, images }] of Object.entries(creatorCases)) {
