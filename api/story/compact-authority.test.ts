@@ -10,7 +10,6 @@ import { compactCutoff, compactCycleOf, COMPACT_WORLD_KEY, emptyCompactCycle, ty
 process.env.NODE_ENV = 'test';
 process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'compact-integration-no-production-auth';
-process.env.COMPACT_STORY_PREVIEW = '1';
 
 type Reply = { character?: { name: string; compactCase: CompactCampaign }; resumeRequired?: boolean; case: CompactCampaign; cycle: CompactWorldCycle; session?: SoloPveSession; _saveVersion: number; error?: string };
 const cycle = compactCycleOf(Date.now());
@@ -57,8 +56,6 @@ test('a visitor sees the voted watch without receiving or mutating private cases
     assert.equal(Reflect.get(read.body, 'cycle'), cycle);
     assert.deepEqual(await kv.get(COMPACT_WORLD_KEY), previous);
     assert.equal(await kv.get('save:' + viewer), null);
-    process.env.COMPACT_STORY_PREVIEW = '0';
-    try { assert.equal((await show()).status, 404); } finally { process.env.COMPACT_STORY_PREVIEW = '1'; }
 });
 
 test('an unrelated combat cannot extract a run, spend the review or strand a later retry', async () => {

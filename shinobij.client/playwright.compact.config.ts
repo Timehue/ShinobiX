@@ -15,8 +15,7 @@ export default defineConfig({
             args: ['--disable-dev-shm-usage'] } } : {}),
     },
     webServer: { ...web, command: process.env.COMPACT_CHECKPOINT_CONTROL
-        ? 'node --import ./e2e-compact/checkpoint-clock.mjs ../dist/server.js' : 'node ../dist/server.js',
-        env: { ...web.env, ...(process.env.COMPACT_FLAG_OFF === '1' ? { COMPACT_STORY_PREVIEW: '0' } : {}) } },
+        ? 'node --import ./e2e-compact/checkpoint-clock.mjs ../dist/server.js' : 'node ../dist/server.js' },
     projects: [
         { name: 'compact-desktop', use: { browserName: 'chromium', viewport: { width: 1366, height: 768 } } },
         { name: 'compact-mobile', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },

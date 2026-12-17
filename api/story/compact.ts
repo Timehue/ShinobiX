@@ -91,7 +91,7 @@ function encounterStarting(current: CompactCampaign, now: number) {
     return typeof at === 'number' && now - at < COMPACT_START_GRACE_MS;
 }
 function compactPreviewEnabled(): boolean {
-    return COMPACT_ENABLED && process.env.COMPACT_STORY_PREVIEW !== '0';
+    return COMPACT_ENABLED;
 }
 function boundFight(session: SoloPveSession | null, owner: string, current: CompactCampaign) {
     const expected = current.encounter;

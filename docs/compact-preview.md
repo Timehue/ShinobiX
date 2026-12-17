@@ -7,9 +7,8 @@ it, so they cannot disagree, and nothing needs to be set in Railway. It is
 before merging if the story should stay unreleased; Vite then drops the
 Compact chunks and the API answers 404.
 
-The server also honours `COMPACT_STORY_PREVIEW=0` as an optional kill
-switch for the API only (the e2e flag-off check uses it). It is never
-required.
+No environment variable turns the Compact on or off; that line is the only
+switch.
 
 The client build folds `COMPACT_ENABLED` into a literal
 (`import.meta.env.VITE_COMPACT_ENABLED` in `vite.config.ts`) because an

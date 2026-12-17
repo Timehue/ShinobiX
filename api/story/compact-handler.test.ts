@@ -35,10 +35,7 @@ test('a private versioned Compact case can extract once through real combat and 
         await handler(req as unknown as ApiRequest, res as unknown as ApiResponse);
         return { status, body: body as Body };
     }
-    process.env.COMPACT_STORY_PREVIEW = '0';
-    assert.equal((await send(compact, 'GET')).status, 404, 'the optional kill switch turns the route off');
-    delete process.env.COMPACT_STORY_PREVIEW;
-    assert.notEqual((await send(compact, 'GET')).status, 404, 'on by default: no environment variable is needed');
+    assert.notEqual((await send(compact, 'GET')).status, 404, 'on with no environment variable set');
     assert.equal((await send(compact, 'GET', undefined, 'someoneelse')).status, 401);
     for (const value of ['null', '[]', 'true', '{']) assert.equal((await send(compact, 'POST', value)).status, 400);
     for (const compactCase of [{ schema: 2, revision: 0, phase: 'entry', clues: {}, reserved: 'future decision' }, { schema: 1, revision: 0 }]) {
