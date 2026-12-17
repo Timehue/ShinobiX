@@ -40,7 +40,7 @@ If you do send one, these are the things that actually block a merge:
   tests and still redden CI on a screen it never touched.
 - **`npm run lint` in `shinobij.client/`** for frontend changes.
 
-[CLAUDE.md](../CLAUDE.md) documents the conventions in more depth, including the
+[.claude/CLAUDE.md](../.claude/CLAUDE.md) documents the conventions in more depth, including the
 ones that are load-bearing rather than stylistic: rewards are recomputed
 server-side or gated on a single-use minted token, shared-state writes go through
 `withKvLock`, and every `api/**` handler must be registered by hand in

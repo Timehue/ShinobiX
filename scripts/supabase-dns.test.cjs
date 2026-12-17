@@ -99,7 +99,7 @@ describe('supabase-dns', () => {
     });
 
     it('does not hardcode a Supabase project hostname or fallback IP in bootstrap code', () => {
-        for (const file of ['app.js', 'api/_storage.ts']) {
+        for (const file of ['scripts/app.js', 'api/_storage.ts']) {
             const src = readFileSync(join(process.cwd(), file), 'utf8');
             assert.doesNotMatch(src, /[a-z0-9]{20}\.supabase\.co/i, file);
             assert.doesNotMatch(src, /172\.64\.149\.246/, file);

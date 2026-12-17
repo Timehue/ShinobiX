@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFileSync,writeFileSync,mkdirSync,openSync,readSync,closeSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdirSync,openSync,readSync,closeSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 export const pins=JSON.parse(readFileSync(new URL('./pins.json',import.meta.url)));
@@ -33,7 +33,7 @@ export function buildImage(role,source,output){
  docker(['build','--platform',pins.platform,'--progress=plain','--build-arg','BUILD_COMMIT='+revision,'--label','org.opencontainers.image.revision='+revision,...Object.entries(publicArgs).flatMap(([key,value])=>['--build-arg',key+'='+value]),'--tag',tag,'.'],{cwd:source,stdio:'inherit',timeout:3600000});
  const inspect=JSON.parse(docker(['image','inspect',tag]))[0];validateImage(inspect,role);
  const node=docker(['run','--rm','--network','none','--entrypoint','node',inspect.Id,'--version']).trim();assert.equal(node,'v'+pins.node);
- const schema=readFileSync(join(source,'supabase-schema.sql'),'utf8').replaceAll('\r\n','\n');let selected='';
+ const schema=readFileSync([join(source,'supabase-migrations/supabase-schema.sql'),join(source,'supabase-schema.sql')].find(existsSync),'utf8').replaceAll('\r\n','\n');let selected='';
  for(const[from,to]of[['create table if not exists public.kv_store (','\n);'],...['kv_set_nx','kv_compare_set','kv_incr','kv_hset','kv_hdel'].map(n=>[`create or replace function public.${n}(`,'\n$$;'])]){const start=schema.indexOf(from),end=schema.indexOf(to,start);assert.ok(start>=0&&end>start,'Pinned schema block missing');selected+=schema.slice(start,end+to.length)+'\n';}
  writeFileSync(join(output,'schema.sql'),selected);docker(['image','save','--output',join(output,'image.tar'),inspect.Id]);
  const record={role,source:revision,platform:pins.platform,imageId:inspect.Id,registryManifestDigest:null,archiveSha256:hashFile(join(output,'image.tar')),schemaSha256:hashFile(join(output,'schema.sql')),dockerfileSha256:hashFile(join(source,'Dockerfile')),rootLockSha256:hashFile(join(source,'package-lock.json')),clientLockSha256:hashFile(join(source,'shinobij.client/package-lock.json')),node,config:{user:inspect.Config.User,workingDir:inspect.Config.WorkingDir,entrypoint:inspect.Config.Entrypoint,cmd:inspect.Config.Cmd},layers:inspect.RootFS.Layers,baseImageReference:'node:24.21.0-bookworm-slim',buildArgs:publicArgs,qualified:false,railwayImage:false};

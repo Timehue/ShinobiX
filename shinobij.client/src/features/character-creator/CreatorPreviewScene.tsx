@@ -24,6 +24,7 @@ export function CreatorPreviewScene({ villageArt, villageWeather, accent, figure
     bloodline: string;
     combatType: string;
 }) {
+    const valley = villageWeather?.motion === "smoke";
     return (
         <div className={`cc-scene is-${element}`} style={{ "--cc-scene-accent": accent } as CSSProperties}>
             <svg className="cc-panel-defs" width="0" height="0" aria-hidden="true" focusable="false">
@@ -37,14 +38,17 @@ export function CreatorPreviewScene({ villageArt, villageWeather, accent, figure
             </svg>
             <span className="cc-scene-art" aria-hidden="true">
                 <span className="cc-scene-bg" style={{ backgroundImage: `url("${villageArt}")` }} />
-                {elementHaze && <span className="cc-scene-haze" style={{ backgroundImage: `url("${elementHaze}")` }} />}
+                {/* Keep Moonshadow's moving air behind the shinobi. The ink and
+                    elemental art at their feet sit in front of the same mist. */}
+                {valley ? <CreatorWeatherLayer weather={villageWeather} /> :
+                    elementHaze && <span className="cc-scene-haze" style={{ backgroundImage: `url("${elementHaze}")` }} />}
                 {element === "shadow" && <span className="cc-scene-ink" style={{ backgroundImage: `url("/creator/fx/shadow.webp${ART_VERSION}")` }} />}
                 <span className="cc-scene-element-wrap">
                     <img className="cc-scene-element" src={`/creator/preview/el-${element}.webp${ART_VERSION}`} alt="" />
                 </span>
                 {element === "blood" && <img className="cc-scene-pool" src={`/creator/preview/el-blood-pool.webp${ART_VERSION}`} alt="" />}
                 <img className="cc-scene-figure" src={`/creator/preview/${figure}.webp${ART_VERSION}`} alt="" />
-                <CreatorWeatherLayer weather={villageWeather} />
+                {!valley && <CreatorWeatherLayer weather={villageWeather} />}
             </span>
             <div className="cc-scene-title">
                 <span className="cc-scene-rank">Academy student</span>

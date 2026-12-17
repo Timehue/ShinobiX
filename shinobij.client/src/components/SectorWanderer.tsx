@@ -35,6 +35,7 @@ import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { useSectorModelPins } from '../lib/sector-model-pins';
 import { WorldStandingFigure } from './WorldStandingFigure';
 import { PostGesture } from './PostGesture';
+import { petHeading } from "../lib/field-pet-motion";
 import { RoadBeastFigure } from './RoadBeastFigure';
 import { PET_MENTOR_WANDERER_ID } from "../lib/pet-tutorial-mentor";
 import { sectorTrackerAway } from '../lib/sector-life-art';
@@ -153,6 +154,7 @@ export function SectorWanderer({
         : { col: colOf(homeTile), row: rowOf(homeTile) };
     const posRef = useRef<{ col: number; row: number; pause?: { start: number; end: number } }>(initialPose);
     const facingRef = useRef(1);
+    const petDirection = useRef({ right: true, rear: false });
     const sizeRef = useRef({ w: 0, h: 0 });
     const metricsRef = useRef({ padX: PAD, padY: PAD, gapX: GAP, gapY: GAP });
     const rafRef = useRef(0);
@@ -256,6 +258,16 @@ export function SectorWanderer({
         travelGait.current = gait;
         if (!modelMoving) modelRef.current?.stop();
     }
+    function faceTravel(from: {col: number; row: number}, horizontal: number, threshold: number) {
+        if (wandererRef.current.roadBeastArt) {
+            const { col, row } = posRef.current;
+            const heading = petHeading(col - from.col, row - from.row, petDirection.current);
+            petDirection.current = heading;
+            spriteRef.current?.classList.toggle("pet-facing-away", heading.rear);
+            facingRef.current = heading.right ? 1 : -1;
+        } else if (Math.abs(horizontal) > threshold) facingRef.current = horizontal < 0 ? -1 : 1;
+        applyFacing();
+    }
     function applyFacing() {
         spriteRef.current?.style.setProperty("--face", String(facingRef.current));
         if (wanderer.id === PET_MENTOR_WANDERER_ID) figRef.current?.style.setProperty("--kuro-facing", String(-facingRef.current));
@@ -350,8 +362,8 @@ export function SectorWanderer({
                 // the authored waypoint so a long stride does not fetch a stop at every phase.
                 const endpoint = lifeActorPosition(sector, life, now - routineDebtMs, "next-waypoint");
                 remainingRoadTiles.current = Math.hypot(endpoint.col - motion.position.col, endpoint.row - motion.position.row);
-                if (Math.abs(motion.facingDelta) > .005) facingRef.current = motion.facingDelta < 0 ? -1 : 1;
-                applyFacing(); setWalking(motion.remainingDistance > .02 && !reduced, traveled > .00001 && !reduced); paint();
+                faceTravel(p, motion.facingDelta, .005);
+                setWalking(motion.remainingDistance > .02 && !reduced, traveled > .00001 && !reduced); paint();
                 if(indoors(life,posRef.current,now)){if(figRef.current)figRef.current.style.visibility='hidden';schedule();return;}
                 const near = Math.hypot(pcol - posRef.current.col, prow - posRef.current.row) <= 1.8;
                 if (!near) greetedRef.current = false;
@@ -387,8 +399,7 @@ export function SectorWanderer({
                 const pose = loiterPositionAt(wanderer.id, homeTile,
                     reduced ? Math.floor(now / REDUCED_STEP_MS) * REDUCED_STEP_MS : now, walkable);
                 posRef.current = pose;
-                facingRef.current = pose.facing;
-                applyFacing();
+                faceTravel(p, pose.facing, 0);
                 setWalking(pose.walking && !reduced);
                 paint();
                 const loiterDist = Math.hypot(pcol - pose.col, prow - pose.row);
@@ -450,7 +461,7 @@ export function SectorWanderer({
             });
             posRef.current = motion.position;
             remainingRoadTiles.current = motion.remainingDistance;
-            if (Math.abs(motion.facingDelta) > .02) { facingRef.current = motion.facingDelta < 0 ? -1 : 1; applyFacing(); }
+            faceTravel(p, motion.facingDelta, .02);
             const moving = !reduced && Math.hypot(motion.position.col-p.col,motion.position.row-p.row) > .00001;
             setWalking(moving,moving,gait);
             paint();

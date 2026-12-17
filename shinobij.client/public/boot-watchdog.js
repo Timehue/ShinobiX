@@ -49,6 +49,7 @@
     // suffixes are spelled where they are read below. Same literal-copy rule.
     var SESSION_KEY = 'shinobix:active';
     var LANDING_HERO_DESKTOP = '/landing/hero-ink.webp?v=20261211-ink';
+    var LANDING_HERO_WIDE = '/landing/hero-panorama-v1.webp';
     var LANDING_HERO_MOBILE = '/landing/hero-ink-mobile.webp?v=20261211-ink';
 
     /**
@@ -89,6 +90,8 @@
         try {
             if (window.matchMedia && window.matchMedia('(max-width: 560px)').matches) {
                 landingHero = LANDING_HERO_MOBILE;
+            } else if (window.matchMedia && window.matchMedia('(min-width: 1600px), (min-width: 1100px) and (min-aspect-ratio: 2/1)').matches) {
+                landingHero = LANDING_HERO_WIDE;
             }
         } catch (_error) {
             // A failed viewport query keeps the known-good desktop preload.
