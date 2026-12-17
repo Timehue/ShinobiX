@@ -166,9 +166,13 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
     // scene pays nothing whatever ryo, stamina or currency its editor row
     // carries. Showing that row as a "Reward" with a "Claim" button promised
     // a payout that never came, so every such scene is a plain conversation.
+    // The pet encounter and Ancient Chest scenes stay in this group: their
+    // payoff is the companion or chest step after the last line ("Meet
+    // companion", "Open chest"), never a battle, so they must not fall through
+    // to the "Begin battle" / "Enter battle" controls.
     const isZeroRewardVn = !isStoryChapterEvent
         && event.eventKind === "visualNovel"
-        && !isAuraSphereEvent && !isPetEncounterEvent && !isAncientChestEvent;
+        && !isAuraSphereEvent;
     // Story interludes ("story-interlude-*") and road events ("story-road-*"):
     // VN-only story scenes — no free battle, no XP/ryo (road-event fights come
     // only from choices). The choice itself is the payoff, recorded server-side,
