@@ -972,12 +972,16 @@ class PortraitRelease(unittest.TestCase):
             cells = figures._cells(sheet, 4, 2)
         for name in ("w-walk", "sw-walk", "nw-walk"):
             self.assertEqual(review(name, (right, right)), (None, 2))
-            self.assertEqual(review(name, (slip, slip)), (arm_lead.POSE_REPAINT, 2))
+            self.assertEqual(review(name, (slip, slip)), (arm_lead.repaint_note(name[:-5]), 2))
             self.assertEqual(review(name, (None, None, None)), (arm_lead.POSE_UNREAD, 3))
             repair, _ = review(name, (slip, slip), cells)
             self.assertEqual((type(repair), repair.order), (painter.WalkRepair, (0, 2, 3, 4, 5, 6, 7, 8)))
             many = tuple(("hip", "hip") for _ in range(8))
-            self.assertEqual(review(name, (many, many), cells)[0], arm_lead.POSE_REPAINT)
+            self.assertEqual(review(name, (many, many), cells)[0], arm_lead.repaint_note(name[:-5]))
+            # The rear diagonal is never told to show the far hand in front of the chest.
+            self.assertNotEqual(arm_lead.repaint_note("nw"), arm_lead.POSE_REPAINT)
+            self.assertIn("no hand or fist in front of the chest", arm_lead.repaint_note("nw"))
+            self.assertIn("no hand or fist in front of", painter.direction("nw-walk"))
             # The pose reading replaces the eight-pose limb scores, which misfire on these views.
             swung = lambda body: dict(accepted(body), right_swing=[2, 1, 0, -1, -2, -1, 0, 1])
             self.assertIn("elbow", painter.checks(name, self.images[name], self.images["base"], None, swung))

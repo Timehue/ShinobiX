@@ -191,6 +191,19 @@ POSE_REPAINT = ("In some poses a hand was on the wrong side of the body or missi
                 "red far arm of every cell exactly. Where the guide's hand is ahead of the body paint it ahead, "
                 "where it is behind the hip paint it behind, and show the far hand in front of the chest whenever "
                 "the guide puts it ahead.")
+# Seen from behind at an angle the far arm swings forward out of sight. Asked to show that hand, the
+# painter put a fist in front of the chest for a few poses, which flickers in motion.
+POSE_REPAINT_REAR = ("In some poses a hand was on the wrong side of the body. Match the blue near arm of every "
+                     "cell exactly: ahead of the body where the guide's hand is ahead, low beside the hip as it "
+                     "passes, behind the hip where it trails. The far arm shows only at the screen-right edge "
+                     "of the back, with its hand low behind the hip in poses 8, 1 and 2. In poses 4, 5 and 6 "
+                     "the body hides the far forearm and hand: paint no hand or fist in front of the chest.")
+
+
+def repaint_note(view):
+    return POSE_REPAINT_REAR if view == "nw" else POSE_REPAINT
+
+
 POSE_UNREAD = "The arms could not be read in every pose. Paint both sleeves and hands clearly apart from the coat."
 
 

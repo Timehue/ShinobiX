@@ -210,8 +210,11 @@ def direction(name):
                           if view == "sw" else
                           "At contact 1 the near hand reaches ahead on the screen-left side and the far hand "
                           "trails low on the screen-right side. At contact 5 the near hand trails back across "
-                          "the hip toward screen right, clear of the coat, while the far arm reaches ahead, "
-                          "mostly hidden by the back. The near hand moves on every beat and never rests on the hip.")
+                          "the hip toward screen right, clear of the coat, while the far arm swings ahead "
+                          "out of sight. The far arm shows only at the screen-right edge of the back: in poses "
+                          "4, 5 and 6 the body hides its forearm and hand, so paint no hand or fist in front of "
+                          "the chest or beside the near arm. The near hand moves on every beat and never rests "
+                          "on the hip.")
     phases = "Airborne reach, compress, pass, spring off." if gait == "run" else "Contact, compress, pass, push off."
     return (f"Face {ANGLES[view]} throughout. {action} One continuous cycle. {phases} "
             "Row two repeats these beats leading with the other foot. Arms oppose legs. " + swing)
@@ -414,8 +417,10 @@ def checks(name, registered, portrait, anchor, check, *, original=None, walk=Non
             # Keep the six or seven good poses and redraw only the ones that contradict the guide.
             note = ("Redraw only pose " + " and ".join(map(str, wrong)) + ". Put each hand exactly where that "
                     "cell's blue near arm and red far arm are: ahead of the body, or behind the hip.")
+            if view == "nw":
+                note += " A far hand that the body hides stays hidden: paint no fist in front of the chest."
             return WalkRepair(note, tuple(0 if i in wrong else i for i in range(1, 9)), tuple(original))
-        return arm_lead.POSE_REPAINT
+        return arm_lead.repaint_note(view)
     schema = body["text"]["format"]["schema"]
     views = expected_views(name)
     schema["properties"]["head_aligned"] = {"type": "boolean"}
