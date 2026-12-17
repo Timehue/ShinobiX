@@ -11,6 +11,22 @@ The server also honours `COMPACT_STORY_PREVIEW=0` as an optional kill
 switch for the API only (the e2e flag-off check uses it). It is never
 required.
 
+The client build folds `COMPACT_ENABLED` into a literal
+(`import.meta.env.VITE_COMPACT_ENABLED` in `vite.config.ts`) because an
+imported constant does not let Rollup drop lazy chunks. That name is not an
+environment variable; setting it does nothing.
+
+## Size
+
+The fixed scenes live in `shared/compact-script.ts`. The server reads that
+module as written. The client build ships the same values, unchanged, as one
+content-addressed JSON asset (`shinobij.client/scripts/compact-script-json.ts`),
+and the casebook waits for `compactScriptReady()` before it renders. The
+world-map field contact reads no scene, so it does not wait.
+Edit the words in `compact-script.ts`; the asset follows. The rest of the
+feature takes the 70 KiB `COMPACT_JS_CSS_FAIL_BYTES` step in
+`scripts/check-build-size.mjs`.
+
 ## Playing the story
 
 Open **Logbook → The Compact**. The closed card doesn't load the reader,

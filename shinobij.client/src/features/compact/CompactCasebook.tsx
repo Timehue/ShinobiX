@@ -55,7 +55,7 @@ function lastExtraction(world: CompactWorldCase, cycle: CompactWorldCycle) {
     // Once that week's review settles, say how it went, so a counted run
     // shows its effect rather than only its receipt.
     const review = cycle.reviews.find(r => r.cycle === receipt.cycle);
-    const outcome = !review ? ' The review settles on Monday.'
+    const outcome = !review ? ' The review hasn’t settled yet.'
         : review.winner === review.previous ? ` ${COMPACT_HIDEOUTS[review.winner].faction} held the seat that week.`
             : ` ${COMPACT_HIDEOUTS[review.winner].faction} took the seat from ${COMPACT_HIDEOUTS[review.previous].faction} that week.`;
     if (receipt.support !== 'undermine') return `counted: backed ${COMPACT_HIDEOUTS[receipt.support].faction}.${outcome}`;

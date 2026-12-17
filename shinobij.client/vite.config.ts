@@ -156,6 +156,8 @@ import { playerPasswordPolicyError } from './src/lib/player-auth-policy.ts';
 import { normalizeRecoveryCode, formatRecoveryCode } from './src/lib/recovery-code.ts';
 import { arrivalStandTile, sectorExitById } from '../shared/sector-links.ts';
 import { SHRINE_DEFS } from '../shared/shrines.ts';
+import { COMPACT_ENABLED } from '../shared/compact-entry.ts';
+import { compactScriptJson } from './scripts/compact-script-json.ts';
 import { MAX_WILD_SECTOR } from '../shared/sector-geo.ts';
 import { sectorContractFor, utcDayOf } from '../shared/sector-contracts.ts';
 import { freshSectorChat, isSectorChatSector, sectorChatSince, SECTOR_CHAT_KEEP, SECTOR_CHAT_MAX_CHARS, type SectorChatMessage } from '../shared/sector-chat.ts';
@@ -611,6 +613,11 @@ setInterval(() => {
 
 // https://vitejs.dev/config/
 export default defineConfig({
+    // The Compact's one switch is COMPACT_ENABLED in shared/compact-entry.ts.
+    // An imported constant does not let Rollup drop the lazy Compact chunks,
+    // so the build folds it in as a literal. This is not an environment
+    // variable: setting VITE_COMPACT_ENABLED anywhere has no effect.
+    define: { 'import.meta.env.VITE_COMPACT_ENABLED': JSON.stringify(COMPACT_ENABLED ? '1' : '0') },
     // The supported browsers understand explicit & nesting. Keep adjacent
     // rules under their common parent instead of repeating it in every rule.
     css: isBuildMode ? {
@@ -618,6 +625,7 @@ export default defineConfig({
         lightningcss: { exclude: Features.Nesting },
     } : undefined,
     plugins: [
+        compactScriptJson(),
         incrementalPreloads(),
         paintedDistrictData(),
         worldArtWebp(CLIENT_ROOT),

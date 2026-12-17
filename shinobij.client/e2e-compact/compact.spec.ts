@@ -14,6 +14,7 @@ import {
     compactAnchors, compactCanInteract, compactFloor, compactPatrolAt, compactPursuit, compactWalkable, createCompactRun, emptyCompactCampaign, type CompactCampaign, type CompactRun, type CompactSite,
 } from '../../shared/compact-case';
 import { COMPACT_CHAPTERS } from '../../shared/compact-story';
+import { COMPACT_CHECKPOINT_TILE } from '../../shared/compact-entry';
 import { compactCutoff, compactCycleOf, compactWorldLeads, type CompactWorldCycle } from '../../shared/compact-world';
 import type { CompactClan } from '../../shared/compact-hideouts';
 import { COMPACT_HIDEOUTS } from '../../shared/compact-hideouts';
@@ -115,7 +116,9 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
             ...(level !== 100 ? [] : endgame.savedBloodlines[0].jutsus.filter(j => !kit.includes(j.id))
                 .map(j => ({ jutsuId: j.id, level: 1, xp: 0 })))],
         equippedJutsuIds: kit, pendingCombatMissionClaims: [], seenHints: ['worldMap'], dailyTilesExplored: 0,
-        totalTilesExplored: 0, totalAiKills: 0, ...(state ? { compactCase: state } : {}),
+        // The save writer keeps a key a later write leaves out, so after the
+        // week probe an open story must clear the probe's finished case.
+        totalTilesExplored: 0, totalAiKills: 0, ...(state ? { compactCase: state } : probeWeek ? { compactCase: null } : {}),
         ...(pendingEnding ? { storyEpilogues: [{ version: 1, chapterEventId: 'story-moonshadow-village-100-8',
             lane: 'honorable', status: 'pending', presentationTraits: [] }] } : {}),
     };
@@ -493,7 +496,7 @@ test('default entry without the enemy dispatch, real Kuroto reload, extraction r
         command: { type: 'world-extract', support: 'census' } } });
     expect(retry.status()).toBe(200);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Last operation extracted · counted: backed The Iron Seal.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Last operation extracted · counted: backed The Iron Seal. The review hasn’t settled yet.', { exact: true })).toBeVisible();
     const done = await p.status();
     expect(done.case.world?.receipt).toMatchObject({ operationId: run.id, counted: true, support: 'iron' });
     expect(done.case.world?.rivalTip).toBeUndefined();
@@ -612,7 +615,9 @@ test('world contact finds the convoy clues, returns to the Logbook, and reads th
         story: { chapter: 25, completed: [15], dossier: [] },
     };
     await page.addInitScript(() => localStorage.setItem('vnReaderMode.v1', 'classic'));
-    const p = await player(request, page, info, 100, 59, state);
+    // The evidence marker stands at the checkpoint post. Start the player
+    // there: a phone's camera, centred on the default spawn, does not reach it.
+    const p = await player(request, page, info, 100, 59, state, COMPACT_CHECKPOINT_TILE);
     await openCaseMap(page, info);
     const marker = button(page, 'The Compact: Compact evidence');
     await expect(marker).toBeVisible({ timeout: 25_000 });
@@ -1041,7 +1046,7 @@ for (const reason of ['counted', 'already-counted', 'after-cutoff'] as const) {
         await press(button(page, label), info);
         const response = await finish;
         expect(response.status(), await response.text()).toBe(200);
-        const receipt = 'Last operation extracted · ' + (counted ? 'counted: undermined Caldera Oath.'
+        const receipt = 'Last operation extracted · ' + (counted ? 'counted: undermined Caldera Oath. The review hasn’t settled yet.'
             : practice ? 'not counted (practice only, already contributed).' : 'not counted (after review cutoff).');
         await expect(page.getByText(receipt, { exact: true })).toBeVisible();
         await page.reload({ waitUntil: 'domcontentloaded' });

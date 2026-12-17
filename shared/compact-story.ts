@@ -1,5 +1,3 @@
-import type { CompactClan } from './compact-hideouts.js';
-
 export const COMPACT_CHAPTERS = [15, 25, 35, 50, 65, 75, 85, 100] as const;
 export type CompactChapter = typeof COMPACT_CHAPTERS[number];
 export type CompactEnding = 'ally' | 'enemy' | 'truce';
@@ -16,131 +14,10 @@ export type CompactStoryLedger = {
     dossier: string[];
     ending?: CompactEnding;
 };
-export type CompactLine = { speaker: string; text: string; portrait?: string };
-export type CompactStoryBeat = { title: string; intro: readonly CompactLine[]; close: readonly CompactLine[]; returnLine: string; clan?: CompactClan };
-
-const R = (text: string): CompactLine => ({ speaker: 'Ritsu', text, portrait: '/portraits/wanderer-courier.webp' });
-const K = (text: string): CompactLine => ({ speaker: 'Kuroto', text, portrait: '/npc-portraits/kuroto.avif' });
-const I = (text: string): CompactLine => ({ speaker: 'Renji', text, portrait: '/npc-portraits/renji.avif' });
-const V = (text: string): CompactLine => ({ speaker: 'Virath', text, portrait: '/npc-portraits/virath.avif' });
-const n = (text: string): CompactLine => ({ speaker: 'Narrator', text });
-const p = (text: string): CompactLine => ({ speaker: 'Player', text });
-const kat = (text: string): CompactLine => ({ speaker: 'Kat', text, portrait: '/npc-portraits/kat.avif' });
-const carter = (text: string): CompactLine => ({ speaker: 'Carter', text });
-
-export const COMPACT_DISPATCH = [
-    n('Half the Academy is sheltering from the rain. A courier your age lays two dispatches on your assignment and weighs them down with a chipped cup.'),
-    { speaker: 'Courier', portrait: '/portraits/wanderer-courier.webp', text: 'Mind these for me? I’m late for the east gate. Give one to the woman by the blue wagon.' },
-    p('Which one?'),
-    n('The courier is already across the yard. Both seals show a split flame. On one copy, someone has changed “Mino” to “Mina.”'),
-] as const;
-
-export const COMPACT_GATE_SCENE = [
-    n('A child knocks twice. Ritsu pulls a loose brick from the wall and passes a bag of flour through. A woman on the other side hands it to the next family.'),
-    p('Your tally says no one lives here.'),
-    R('That’s my mother. Mina, with an a. She took in three more last month.'),
-    p('Mina’s on the collection list. Twelve marks beside her door.'),
-    R('One for every month since the Census listed her as dead. She still has to pay.'),
-    kat('You. Step away from the wall.'),
-    R('The stair’s clear. I can get them down if you keep her here.'),
-] as const;
-
-export const COMPACT_FINAL_CONFRONTATION = [
-    n('A list of names hangs over the coals. Kuroto holds the cord.'),
-    K('My brother swore the Oath. He died hauling a cart over that pass. Do I send the next driver home?'),
-    p('This says Mina’s dead. Your men collected from her twelve times.'),
-    K('Then you’ve brought me a page to correct.'),
-    p('I saw Mina at her door. Go on, burn it.'),
-    K('Keep watching. Tell me what you see when the coals turn white.'),
-] as const;
-
-export const COMPACT_INTENT_SCENE = [n('Ritsu tips a stub of chalk out of a chipped cup and draws two lines on the stone. One leads to the furnace, the other back down the stair.'),
-    R('I can watch the stair for you. After the mill, I’m asking first. Do you want me there?')];
-
-
-/** Born in the ration stair below Cinderhold, Ritsu took the courier’s oath to
- * put their household back on the public ledger. When the copied names no
- * longer matched the doors, they started carrying two dispatches: one for
- * the watch and one for the families. They want a witness, not a rescue. */
-export const COMPACT_STORY: Readonly<Record<CompactChapter, CompactStoryBeat>> = {
-    15: {
-        title: 'Someone knows your name',
-        intro: [n('The courier’s already at the toll post, two dispatches under one arm. Their sandals are dry. Yours are full of river mud.'),
-            p('How did you get here first?'),
-            R('Footbridge under the mill. You only try the ford once with a sack of flour. I’m Ritsu. I run dispatches for the Caldera Oath.'),
-            R('They sent me to see who was following the blue wagon. That’s far enough.')],
-        close: [R('See that patch on the blue cover? I wrote two dispatches for that wagon.')],
-        returnLine: 'Ritsu is still at the split-flame toll post on Northroad Saddle.',
-    },
-    25: {
-        title: 'The empty wagons',
-        intro: [n('The carter hangs a blue wagon cover over the hitching rail. Water drips through the stitching on the patch.'),
-            carter('Half the pass washed out. I turned back before first bell. Go on, look at the wheels.'),
-            kat('The load never left this yard. Here. A blank tally and a key that hasn’t left my belt.'),
-            p('If nothing left the yard, why draw up a tally?'),
-            kat('Ask your carter. He signed the bottom.')],
-        close: [n('Both tallies bear the same wagon number. Only the night copy has a column for children.'),
-            R('He stopped just past the yard to let them climb in. Meet me at Ashbrook Hills before you tell anyone.')],
-        returnLine: 'The carter says he turned back. Kat says the load never left.',
-    },
-    35: {
-        title: 'The second meeting',
-        intro: [R('The watch gets the copy with the wagon number. The one I take to the families tells them where to wait.'),
-            R('You can have your rematch. Or you can sit down and let me show you how we get past the watch.')],
-        close: [R('See the two knots on the gate cord? At second bell they open the front gate to let the empty wagons out.')],
-        returnLine: 'Ritsu waits by the blue wagon at Ashbrook Hills.',
-    },
-    50: {
-        title: 'Behind the gate', clan: 'caldera',
-        intro: [n('Kat signs the night guard into a small outpost below the War Compound. A clerk counts flour on the way in and empty crates on the way out.'),
-            p('I thought that flour was for the watch. Why do the white footprints go down the stairs?'),
-            R('Wait for the guard to change. I’ll take you down.')],
-        close: [n('The report dries on the sill. A family crosses the yard with everything they own in one flour sack.'),
-            R('Mina leaves the loose brick out at night. Says the next family won’t know where to knock.')],
-        returnLine: 'The tally puts the blue wagon at the outpost below the War Compound.',
-    },
-    65: {
-        title: 'Terms of the Compact',
-        intro: [n('Three statements are attached to the order. In the first, a guard asks if a family can pay in flour instead of standing watch.'),
-            K('I buried the last three people who volunteered. If one household can buy its way out, who stands the next watch?'),
-            n('At the freight lift, Renji runs a thumb over a mended link and counts the passengers.'),
-            I('Eight’s the limit. Driver, get off. I’m not replacing that chain again.'),
-            n('Virath dips a brush. A woman across the desk spells out her name for the third time.'),
-            V('I have the spelling, madam. I’m asking whose name I should cross out to make room for yours.')],
-        close: [n('You lay the order flat. Kuroto assigned the patrol. Renji closed the corridor. The names were crossed out under Virath’s seal.'),
-            n('The carter hands you a signed page. It authorizes him to guide the families out. On the back he’s listed every door he’ll visit.'),
-            p('I’ll have him wait at the old mill. That stays between us.'),
-            R('I can keep the patrol off that road.'),
-            p('He’s got a child at home, Ritsu. I need your word.'),
-            R('I promise. He’ll get home safe.')],
-        returnLine: 'All three seals are on the same order.',
-    },
-    75: {
-        title: 'The broken promise',
-        intro: [n('The blue cover hangs from the mill rail. Renji’s patrol took the carter before he could lead the families out.'),
-            p('You promised he’d get home, Ritsu. His kid’s still waiting.'),
-            R('I sent Renji here. His men were at my mother’s door while the families were still on the stairs.'),
-            p('The carter had a signed pass. Look.'),
-            R('Turn it over. If you hand it in, they’ll have every address.')],
-        close: [R('If they let me see the carter, I’ll tell him I sent Renji.')],
-        returnLine: 'The signed pass could clear the carter. Destroying it keeps the families’ addresses out of Renji’s hands.',
-    },
-    85: {
-        title: 'A way inside', clan: 'caldera',
-        intro: [R('You can hear the furnace through the archive wall. Are you going in after Kuroto?'),
-            p('Not yet. I want the plans first. I need to know where that lower stair comes out.')],
-        close: [n('Outside, you mark the lower stair on your copy of the plan. You can barely hear the furnace from here.'),
-            R('Keep the sketch. If the alarm goes up, get out. Don’t wait for me.')],
-        returnLine: 'Copy the plans in the archive and get out. Kuroto can wait.',
-    },
-    100: {
-        title: 'The seat goes empty', clan: 'caldera',
-        intro: [R('If Kuroto asks which names I want put back, give him the whole list. My mother can wait her turn.'),
-            K('Hear that bell? The moment it stops, Renji and Virath will both swear this road’s theirs.')],
-        close: [n('Out on the road, the first family spells out its name. A clerk writes it back in the ledger.')],
-        returnLine: 'Defeat Kuroto and get out of the War Compound.',
-    },
-};
+export type { CompactLine, CompactStoryBeat } from './compact-lines.js';
+import { R, n, p, type CompactLine } from './compact-lines.js';
+import { COMPACT_STORY } from './compact-script.js';
+export { COMPACT_DISPATCH, COMPACT_GATE_SCENE, COMPACT_FINAL_CONFRONTATION, COMPACT_INTENT_SCENE, COMPACT_STORY } from './compact-script.js';
 
 export function compactNextChapter(chapter: CompactChapter): CompactChapter | undefined {
     return COMPACT_CHAPTERS[COMPACT_CHAPTERS.indexOf(chapter) + 1];

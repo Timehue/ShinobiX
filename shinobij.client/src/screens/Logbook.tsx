@@ -44,9 +44,9 @@ import { logbookPriority } from "../lib/logbook-priority";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 import { openAwakeningStone, openGoal } from "../lib/activity-spine-navigation";
-import { COMPACT_ENABLED } from "../../../shared/compact-entry";
 
-const CompactEntry = COMPACT_ENABLED
+// Folded from shared/compact-entry.ts COMPACT_ENABLED by vite.config.ts.
+const CompactEntry = import.meta.env.VITE_COMPACT_ENABLED === '1'
     ? lazy(() => import('../features/compact/CompactEntry')) : null;
 
 export function Logbook({

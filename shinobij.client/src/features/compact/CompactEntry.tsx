@@ -1,12 +1,14 @@
 import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
 import { compactAcademyLevel, COMPACT_MIN_LEVEL } from '../../../../shared/compact-entry';
 import { rememberCompactJournal, returningToCompact } from './compact-client';
+import { compactScriptReady } from '../../../../shared/compact-script';
 import './compact.css';
 
 // Merely visiting the Logbook should not import the tactical arena, dungeon
 // generator, painted terrain, or any of the story script. The active case
 // mounts directly on a return visit, including after a mid-fight reload.
-const Casebook = lazy(() => import('./CompactCasebook'));
+// The production build ships the fixed scenes as JSON (compactScriptReady).
+const Casebook = lazy(() => Promise.all([import('./CompactCasebook'), compactScriptReady()]).then(([m]) => m));
 type Props = Omit<ComponentProps<typeof Casebook>, 'renderJournal'>;
 
 export default function CompactEntry(props: Props) {
