@@ -63,7 +63,9 @@ export function verifyAgendaCompletion(
     // treasury its seals, the income it needs to take ground back, but only by
     // doing something for the village that day. Holding ground still pays on
     // its own through per-sector income.
-    if (agendaRallies(heldSectors)) {
+    // The rally replaces the control task only, exactly as the claim handler
+    // decides it (needsRally); a day without a control task asks for nothing.
+    if (seededKinds.includes('control') && agendaRallies(heldSectors)) {
         return rallyDone ? { ok: true } : { ok: false, error: AGENDA_RALLY_UNMET };
     }
     if (seededKinds.includes('control') && heldSectors < AGENDA_CONTROL_TARGET) {

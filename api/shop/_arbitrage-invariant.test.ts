@@ -9,7 +9,7 @@ import { standardSaleUnitValue } from '../../shared/crafting-recipes.js';
  * ⛔ THE INFINITE-RYO GUARD.
  *
  * Sell-back is at most `floor(item.cost / 2)` computed from the BASE catalog
- * cost (api/shop/_sale.ts and api/inventory/_sale.ts; crafted goods sell for
+ * cost (api/inventory/_sale.ts, the only sale route; crafted goods sell for
  * less, shared/crafting-recipes.ts standardSaleUnitValue). Purchase price is
  * `discountedShopCost(cost, shopDiscountPercent(...))`. Nothing in the codebase
  * binds those two numbers together — they live in different modules and neither
