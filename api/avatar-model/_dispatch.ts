@@ -35,7 +35,7 @@ type DispatchJob = {
     providerCalls?: Record<string,string>;
     erasedAt?:number;
     retryCauses?: Partial<Record<ModelRetryCause, number>>;
-    /** All three styles were rendered again once after a failed assembly. */
+    /** The assembly retry was used. Older three-style jobs also rebuild the styles. */
     rebuiltStyles?: true;
     recognition?:RecognitionOperation; recognitionReceipt?:RecognitionReceipt;
     /** The worker attempt of the current likeness ask (its reserved key is <asset>/<master>/recognize/<attempt>).
@@ -329,8 +329,9 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         await kv.compareSetMany?.([...ownerGuards,active,guard,{op:'cas',key,expected:job,value:retry}]);
         return;
     }
-    if (stage==='paint' && (result.status==='invalid-art' ||
-        (result.status==='complete' && (!result.descriptor || !result.sheet)))) {
+    // A refused sheet is a terminal art decision. Never pay to render the entire set again.
+    if ((result.status==='invalid-art' && (stage==='paint' || (stage==='A' && oneStyle(job)))) ||
+        (stage==='paint' && result.status==='complete' && (!result.descriptor || !result.sheet))) {
         await endModelJob(id,job.slug,'output-validation',job);
         return;
     }
@@ -409,11 +410,11 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         } else if ((stage==='paint' && job.attempt>=PAINT_ATTEMPTS) || job.attempt>=MAX_ATTEMPTS) {
             await endModelJob(id,job.slug,'provider-outage',job); return;
         } else if (stage==='finish') {
-            // Assembling the same three renders again fails the same way (Nero, 2026-11-20: three identical
-            // failures). Render the job's styles afresh instead: started side by side they share one machine, so
-            // their shared poses match byte for byte. A second assembly failure after that rebuild ends the job.
+            // Independent renders in a legacy three-style job can disagree on shared poses. Rebuild them
+            // together once. A single painted style has no such conflict. Keep its paid artwork through
+            // a failed encode and only replace it if the worker explicitly reports a lost style above.
             if (job.rebuiltStyles) { await endModelJob(id,job.slug,'provider-outage',job); return; }
-            next={...retryJob(job,'worker-failure'),completed:{},rebuiltStyles:true};
+            next={...retryJob(job,'worker-failure'),completed:oneStyle(job) ? job.completed : {},rebuiltStyles:true};
             delete next.running;
             delete next.startingAt;
         } else next=retryJob(job,'worker-failure');
