@@ -189,7 +189,10 @@ class PortraitRelease(unittest.TestCase):
         self.assertEqual(run(decision=False), ["base"])
         self.assertEqual(run(refuse=True), ["base"])
         for hands in ([2] * 7 + [3], [1] * 7):
-            self.assertEqual(run(check=lambda body: dict(accepted(body), hands=hands)), ["base"] * figures.ATTEMPTS)
+            # A sheet that keeps failing is repainted up to twice the usual tries while the allowance lasts,
+            # and stops at the usual three when the allowance covers no more.
+            self.assertEqual(run(check=lambda body: dict(accepted(body), hands=hands)),
+                             ["base"] * (2 * figures.ATTEMPTS))
 
     def test_only_a_confirmed_faulty_sheet_gets_another_slot(self):
         calls, operations, approved = [], [], []
@@ -681,7 +684,8 @@ class PortraitRelease(unittest.TestCase):
                 painter.draw_set(*args, diagnostic=observe)
             painter.draw_set(*args, trial_review=Path(tmp), movement_preview=True,
                              preview_angles=("nw",), diagnostic=observe)
-            self.assertEqual(observed, ["nw-walk"] * 3 + ["nw-run"] * 3)
+            # The walk keeps repainting while the allowance of seven still leaves the run its first try.
+            self.assertEqual(observed, ["nw-walk"] * 5 + ["nw-run"])
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_turnaround_anchors_rear_motion_and_side_walk_without_copying_a_rejected_row(self):

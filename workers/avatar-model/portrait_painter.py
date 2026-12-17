@@ -892,7 +892,13 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
                             if not fault and name.endswith(("-walk", "-run")):
                                 (trial_review / (name + ".png")).write_bytes(png(page(result, 4)))
                         if fault:
-                            if attempts[name] >= figures.ATTEMPTS:
+                            # One stubborn sheet used to fail the whole model after three tries with
+                            # most of the allowance unspent. Keep repainting it while the allowance
+                            # still covers another try on top of what later sheets are owed, up to
+                            # twice the usual tries.
+                            spent = sum(attempts.values()) + len(retry) + reserved
+                            if attempts[name] >= figures.ATTEMPTS and (
+                                    attempts[name] >= 2 * figures.ATTEMPTS or spent >= budget):
                                 if movement_preview and name != "base":
                                     continue
                                 raise Refused("portrait-quality")
