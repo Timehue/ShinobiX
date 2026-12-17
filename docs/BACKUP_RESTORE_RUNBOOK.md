@@ -46,7 +46,7 @@ Store the resulting gzip outside the repository in encrypted restricted storage.
 
 The `--legacy-overlay` capture from the retired cPanel KV proxy was removed with the overlay on 2026-10-02; passing it to `export` or `drill` now fails with an explanation.
 
-Restore only into a newly created isolated Supabase project. Apply [supabase-schema.sql](../supabase-schema.sql), then run:
+Restore only into a newly created isolated Supabase project. Apply [supabase-migrations/supabase-schema.sql](../supabase-migrations/supabase-schema.sql), then run:
 
 ```powershell
 $env:DATABASE_URL = '<source URL used only for same-target refusal>'

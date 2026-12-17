@@ -69,7 +69,21 @@ const CHRONICLE_WEBKIT_DESKTOP_LANE = {
     grep: CHRONICLE_SNARE_TITLE,
     use: { browserName: 'webkit' as const, viewport: { width: 1366, height: 768 } },
 };
-const chronicleWebkitLane = process.env.E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE === '1' ? [] : [CHRONICLE_WEBKIT_LANE, CHRONICLE_WEBKIT_DESKTOP_LANE];
+// The Moonshadow mist test opens the village panels, the heaviest screen in
+// the game, with full motion. Its webkit-desktop copy lost the page on every
+// attempt inside a crowded smoke shard on PR #260 (shard 6 of run on a0d72c0d,
+// and four runs before it), while the webkit-mobile copy and the other
+// browsers passed. The test is unchanged; its desktop WebKit copy runs in the
+// same one-worker lane, and webkit-desktop skips it.
+const MOONSHADOW_MIST_TITLE = /Moonshadow mist follows the open village and the selected character preview/;
+const MOONSHADOW_WEBKIT_DESKTOP_LANE = {
+    name: 'webkit-desktop-moonshadow-mist',
+    testMatch: '**/landing-reveal-stability.spec.ts',
+    grep: MOONSHADOW_MIST_TITLE,
+    use: { browserName: 'webkit' as const, viewport: { width: 1366, height: 768 } },
+};
+const WEBKIT_DESKTOP_LANE_TITLES = [CHRONICLE_SNARE_TITLE, MOONSHADOW_MIST_TITLE];
+const chronicleWebkitLane = process.env.E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE === '1' ? [] : [CHRONICLE_WEBKIT_LANE, CHRONICLE_WEBKIT_DESKTOP_LANE, MOONSHADOW_WEBKIT_DESKTOP_LANE];
 
 export default defineConfig({
     testDir: './e2e',
@@ -139,7 +153,7 @@ export default defineConfig({
     projects: [
         { name: 'chromium-desktop', use: { browserName: 'chromium', viewport: { width: 1366, height: 768 } } },
         { name: 'firefox-desktop', testIgnore: SCREEN_WALK_SPEC, use: { browserName: 'firefox', viewport: { width: 1366, height: 768 } } },
-        { name: 'webkit-desktop', testIgnore: SCREEN_WALK_SPEC, grepInvert: CHRONICLE_SNARE_TITLE, use: { browserName: 'webkit', viewport: { width: 1366, height: 768 } } },
+        { name: 'webkit-desktop', testIgnore: SCREEN_WALK_SPEC, grepInvert: WEBKIT_DESKTOP_LANE_TITLES, use: { browserName: 'webkit', viewport: { width: 1366, height: 768 } } },
         { name: 'chromium-compact', testIgnore: SCREEN_WALK_SPEC, use: { browserName: 'chromium', viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true } },
         { name: 'chromium-mobile', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
         { name: 'webkit-mobile', grepInvert: CHRONICLE_SNARE_TITLE, use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },

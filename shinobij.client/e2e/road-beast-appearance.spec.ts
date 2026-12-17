@@ -10,6 +10,7 @@ const { createShowdownSession, showdownStateView }: typeof import("../../api/_pe
 test("the Lone Black Cat keeps its species from the road into the duel", async ({ page }, testInfo) => {
     test.setTimeout(90_000);
     const fallback = testInfo.project.name !== "chromium-desktop";
+    if (!fallback) await page.emulateMedia({ reducedMotion: "no-preference" });
     const hatchery = testInfo.project.name === "chromium-mobile";
     // This roster window places a Lone Beast in sector 72. Against a standard
     // companion its seeded species is the Black Cat (standard-2).
@@ -40,7 +41,7 @@ test("the Lone Black Cat keeps its species from the road into the duel", async (
         });
     }
     if (fallback) {
-        for (const file of ["warfront-impostors/roster/standard-2.webp", "warfront-lod/roster/standard-2.glb", "pet-portraits/shinobi-v1/standard-2.webp"]) {
+        for (const file of ["wild-standard-2.webp", "warfront-impostors/roster/standard-2.webp", "warfront-lod/roster/standard-2.glb", "pet-portraits/shinobi-v1/standard-2.webp"]) {
             await page.route(`**/${file}*`, route => route.fulfill({ status: 404, body: "" }));
         }
     }
@@ -65,9 +66,36 @@ test("the Lone Black Cat keeps its species from the road into the duel", async (
     }
     const figure = page.locator(".sector-wanderer-figure").filter({ hasText: "Lone Black Cat" });
     const cat = figure.locator(".sector-avatar-body img");
-    await expect(cat).toHaveAttribute("src", fallback ? /\/pet-poses\/standard-2-idle\.webp/ : /\/warfront-impostors\/roster\/standard-2\.webp/);
+    await expect(cat).toHaveAttribute("src", fallback ? /\/pet-poses\/standard-2-idle\.webp/ : /\/wild-standard-2\.webp/);
     await expect.poll(() => cat.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    if (!fallback) await page.locator(".continuous-world-map").screenshot({ path: testInfo.outputPath("road.png") });
+    if (!fallback) {
+        // Sample the same painted figure at fixed phases without changing its live patrol.
+        const rows = await figure.evaluate(source => {
+            const copy = source.cloneNode(true) as HTMLElement;
+            copy.style.visibility = "hidden";
+            source.after(copy);
+            try {
+                const sheet = copy.querySelector<HTMLImageElement>(".field-pet img")!;
+                const sprite = copy.querySelector(".sector-avatar-sprite")!;
+                return [0, 1, 2, 3].map(row => {
+                    copy.classList.toggle("is-walking", row >= 2);
+                    sprite.classList.toggle("pet-facing-away", row % 2 === 1);
+                    const clip = sheet.getAnimations()[0];
+                    if (clip) {
+                        clip.pause();
+                        clip.currentTime = Number(clip.effect!.getTiming().duration) * .625;
+                    }
+                    const shift = new DOMMatrix(getComputedStyle(sheet).transform);
+                    const side = parseFloat(getComputedStyle(sheet).width) / 4;
+                    return [Math.abs(Math.round(shift.m41 / side)), Math.abs(Math.round(shift.m42 / side))];
+                });
+            } finally { copy.remove(); }
+        });
+        expect(rows).toEqual([[2, 0], [0, 1], [2, 2], [2, 3]]);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(cat).toHaveCSS("animation-name", "none");
+        await page.locator(".continuous-world-map").screenshot({ path: testInfo.outputPath("road.png") });
+    }
     if (!hatchery) await figure.click();
 
     await expect(card.getByRole("heading", { name: "Lone Black Cat" })).toBeVisible();

@@ -5,7 +5,7 @@ import { stablePetModelPresentationBounds } from '../../lib/pet-model-bounds';
 
 /** One transparent model frame is composited with the map's ordinary depth-sorted actors. */
 export async function loadWildModel(template:string, signal:AbortSignal,pixels=160){
-    const source='/pet-models/roster/'+template+'.glb';
+    const source=(template.startsWith('starter-')?'/pet-models/':'/pet-models/roster/')+template+'.glb';
     const entry=WARFRONT_PET_LOD_MANIFEST[source as keyof typeof WARFRONT_PET_LOD_MANIFEST];
     const response=await fetch(entry?.lodUrl??source,{signal});
     if(!response.ok)throw Error('Wild model unavailable');

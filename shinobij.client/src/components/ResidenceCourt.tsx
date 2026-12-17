@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
+import { fieldPetFrame, petHeading } from "../lib/field-pet-motion";
+import { fieldPetSheet, courtPetPose } from "../lib/field-pet";
 import { courtModel, type CourtPage } from "../lib/residence-model";
 import { usePlayerGaits, useWorldModelArtBase } from "../lib/sector-obstacles";
 import { isPlayerModel, type PlayerModel } from "../lib/player-model";
 import type { StarterWorldModel } from "../../../shared/player-model-ref";
 import { SceneAmbience } from "./SceneAmbience";
-import { paths, poses, sceneFor, stations, type Choice, type Station } from "../lib/residence-scenes";
+import { paths, poses, sceneFor, type Choice, type Station } from "../lib/residence-scenes";
 import { practiceEffects, practicePose } from "../lib/residence-motion";
 
 type Point = [number, number];
@@ -22,8 +24,9 @@ function starterSheets() {
     };
 }
 const elements: Record<string, string> = { Water: "#36bbf2", Earth: "#a4775c", Lightning: "#ae93fe", Fire: "#fc5737", Wind: "#a2e7dc" };
-function Sprite({ starter, equipped, station, activity, pet }: { starter: StarterWorldModel; equipped?: PlayerModel; station?: Station; activity?: Choice; pet: string }) {
-    const petRef = useRef<HTMLImageElement>(null);
+function Sprite({ starter, equipped, station, activity, pet, model: petModel }: { starter: StarterWorldModel; equipped?: PlayerModel; station?: Station; activity?: Choice; pet: string; model?: string }) {
+    const petFeet = useRef({ x: 58, y: 61, right: true, rear: false });
+    const petRef = useRef<HTMLSpanElement>(null);
     const drills = activity?.skill === "pet" || activity?.skill === "petTamer";
     const ref = useRef<HTMLCanvasElement>(null);
     const feet = useRef<Point>(center);
@@ -69,6 +72,8 @@ function Sprite({ starter, equipped, station, activity, pet }: { starter: Starte
         if (!canvas || !ctx) return;
         const prefix = starter === "starter-two" ? "starter-two-" : "";
         const companion = petRef.current;
+        const animal = companion?.querySelector("img");
+        const start = performance.now();
         const flag = matchMedia("(prefers-reduced-motion: reduce)");
         const dest = station?.foot ?? center;
         const route: Point[] = [];
@@ -105,6 +110,27 @@ function Sprite({ starter, equipped, station, activity, pet }: { starter: Starte
             if (settling) elapsed = 0;
             const action = walking || settling ? undefined : skill;
             const pose = action && !still ? practicePose(action, elapsed) : null;
+            if (companion && animal) {
+                const clock = still ? 0 : Math.max(0, time - start);
+                const target = courtPetPose(clock, drills);
+                const at = petFeet.current;
+                const dx = target.x - at.x, dy = target.y - at.y;
+                const gap = Math.hypot(dx, dy / 1.5);
+                const moving = !still && gap > .001;
+                const step = moving ? Math.min(1, delta * .03 / gap) : 1;
+                const heading = moving ? petHeading(dx, dy / 1.5, at) : { right: !drills && at.right, rear: false };
+                petFeet.current = { x: at.x + dx * step, y: at.y + dy * step, ...heading };
+                companion.style.left = petFeet.current.x + "%";
+                companion.style.top = petFeet.current.y + "%";
+                const catchBall = action === "pet" && pose?.frame === 7;
+                const jump = drills && !moving && pose && (catchBall || pose.frame === 3 || pose.frame === 6) ? pose : null;
+                const arc = jump ? Math.sin(Math.PI * jump.phase) : 0;
+                const cell = fieldPetFrame(petModel ?? "", clock, moving || arc > .1, heading.rear);
+                const lift = jump ? arc * (catchBall ? 36 : 12) : cell.lift * 100;
+                companion.style.translate = (catchBall ? -13 * arc : 0) + "% " + (-lift) + "%";
+                companion.style.transform = "translate(-50%, -96%) scaleX(" + (heading.right ? -1 : 1) + ")";
+                animal.style.transform = `translate(${-25 * cell.column}%, ${-25 * cell.row}%)`;
+            }
             const page = action ? practicePage.current : travel.current;
             if (action && !page) sheet(prefix + "reactions");
             const img = page?.image ?? sheet(action ? prefix + (pose && pose.frame >= 4 ? "reactions" : "practice")
@@ -130,12 +156,6 @@ function Sprite({ starter, equipped, station, activity, pet }: { starter: Starte
             ctx.drawImage(img, (index + offset) * size, row * size, size, size, edge, edge * 2, 256 - edge * 2, 256 - edge * 2);
             if (!still && action && pose) {
                 practiceEffects(ctx, action, pose.frame, pose.phase, elements[element ?? ""] ?? "#d7f6ff", page ? "starter-two" : starter, page?.tips);
-                if (companion && (action === "pet" || action === "petTamer")) {
-                    const catchBall = action === "pet" && pose.frame === 7;
-                    const lift = catchBall ? 36 : pose.frame === 3 || pose.frame === 6 ? 12 : 0;
-                    const arc = Math.sin(Math.PI * pose.phase);
-                    companion.style.translate = (catchBall ? -13 * arc : 0) + "% " + (-arc * lift) + "%";
-                }
             }
             ctx.restore();
             if (still && !walking) cancelAnimationFrame(frame);
@@ -149,16 +169,23 @@ function Sprite({ starter, equipped, station, activity, pet }: { starter: Starte
         flag.addEventListener("change", restart);
         restart();
         return () => { redraw.current = null; cancelAnimationFrame(frame); flag.removeEventListener("change", restart); if (companion) companion.style.translate = ""; };
-    }, [starter, station, skill, element, pet, sheet]);
+    }, [starter, station, skill, element, pet, petModel, drills, sheet]);
     return <>
-        {pet && <img ref={petRef} className={"rh-pet" + (drills ? " is-training" : "")} src={pet} alt="" draggable="false" />}
+        {(pet || petModel) && <span ref={petRef} className={"rh-pet" + (drills ? " is-training" : "")}>
+            <img key={petModel} className={petModel ? "rh-sheet" : ""} src={petModel ? fieldPetSheet(petModel) : pet}
+                alt="" draggable={false} onError={event => {
+                    const img = event.currentTarget;
+                    if (img.classList.contains("rh-sheet") && pet) { img.className = ""; img.src = pet; }
+                }} />
+        </span>}
         <canvas ref={ref} className="rh-actor" data-starter={starter} width="384" height="256" aria-hidden="true" />
     </>;
 }
 
-export function ResidenceCourt({ starter, equipped, village, current, preview, activity, select, cinematic, pet, hour, xpProgress }: {
+export function ResidenceCourt({ stations, starter, equipped, village, current, preview, activity, select, cinematic, pet, model, hour, xpProgress }: {
+    stations: Station[];
     starter: StarterWorldModel; equipped?: PlayerModel; village: string; current?: Station; preview?: Station; activity?: Choice; select: (station: Station) => void;
-    cinematic: boolean; pet: string; hour: number; xpProgress: number;
+    cinematic: boolean; pet: string; model?: string; hour: number; xpProgress: number;
 }) {
     const scene = sceneFor(village);
     const night = hour >= 19 || hour < 6;
@@ -170,7 +197,7 @@ export function ResidenceCourt({ starter, equipped, village, current, preview, a
             weather={scene.file === "stormveil" ? "rain" : undefined} intensity={0.65} />
         <i className="rh-ring" aria-hidden="true" /><i className="rh-ring rh-late" aria-hidden="true" />
         <i className="rh-lamp" aria-hidden="true" /><i className="rh-lamp rh-east" aria-hidden="true" />
-        <Sprite starter={starter} equipped={equipped} pet={pet} station={current} activity={activity} />
+        <Sprite starter={starter} equipped={equipped} pet={pet} model={model} station={current} activity={activity} />
         {!cinematic && stations.map(s => {
             const live = current === s && !!activity;
             return <button type="button" key={s.name} aria-label={s.name + (s.social ? " · " + s.social : "")}

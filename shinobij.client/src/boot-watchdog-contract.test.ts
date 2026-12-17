@@ -66,6 +66,8 @@ describe("landing hero preload", () => {
 
     it("points at an image that ships", () => {
         const desktopHref = /LANDING_HERO_DESKTOP\s*=\s*'([^']+)'/u.exec(watchdog)?.[1];
+        const wideHref = /LANDING_HERO_WIDE\s*=\s*'([^']+)'/u.exec(watchdog)?.[1];
+        assert.ok(wideHref, "boot-watchdog.js must declare LANDING_HERO_WIDE");
         const mobileHref = /LANDING_HERO_MOBILE\s*=\s*'([^']+)'/u.exec(watchdog)?.[1];
         assert.ok(desktopHref, "boot-watchdog.js must declare LANDING_HERO_DESKTOP");
         assert.ok(mobileHref, "boot-watchdog.js must declare LANDING_HERO_MOBILE");
@@ -81,7 +83,9 @@ describe("landing hero preload", () => {
         assert.match(bootSplashCss, /html\.landing-guest #boot-splash/u,
             "the landing art must be omitted from saved-session restore screens");
         assert.ok(bootSplashCss, "the critical boot splash styles must be inline before the app module starts");
-        for (const href of [desktopHref!, mobileHref!]) {
+        assert.ok(landingSkin.includes(wideHref), "the panorama must use the preloaded painting");
+        assert.ok(bootSplashCss.includes(wideHref), "the wide first-visit splash must use the same panorama");
+        for (const href of [desktopHref!, mobileHref!, wideHref]) {
             const assetPath = new URL(href, "https://shinobijourney.com").pathname;
             const asset = new URL(`../public${assetPath}`, import.meta.url);
             const size = statSync(asset).size;

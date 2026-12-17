@@ -6,19 +6,19 @@
  *
  * 1. Optionally maps Supabase DNS via env, for networks that cannot resolve it.
  * 2. Forces IPv4 for all outbound fetch/undici connections.
- * 3. Loads .env from the same directory.
+ * 3. Loads .env from the repo root.
  * 4. Requires the compiled Express server from dist/server.js.
  */
 
 // Load .env FIRST so the DNS bypass env (and other vars) are available when
 // the DNS map below is built at module load.
-require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 
 // Optional DNS bypass. Configure BOTH SUPABASE_DNS_HOST and
 // SUPABASE_HARDCODED_IP when the local network cannot resolve the Supabase hostname;
 // source code deliberately contains no project hostname or fallback IP because
 // those are host-specific and can rotate.
-const { buildHardcodedDnsMap, makeCustomLookup } = require('./scripts/supabase-dns.cjs');
+const { buildHardcodedDnsMap, makeCustomLookup } = require('./supabase-dns.cjs');
 const HARDCODED_DNS = buildHardcodedDnsMap(process.env);
 const HARDCODED_DNS_ENABLED = Object.keys(HARDCODED_DNS).length > 0;
 
@@ -71,4 +71,4 @@ try {
 }
 
 // Start the compiled Express server.
-require('./dist/server.js');
+require('../dist/server.js');

@@ -2256,7 +2256,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 328
+            "line": 326
           }
         ]
       },
@@ -2267,15 +2267,15 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 333
+            "line": 331
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 344
+            "line": 342
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 352
+            "line": 350
           }
         ]
       },
@@ -2415,7 +2415,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 321
+            "line": 319
           }
         ]
       },
@@ -2653,7 +2653,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3326
+            "line": 3337
           }
         ]
       },
@@ -2781,11 +2781,11 @@
           },
           {
             "source": "shinobij.client/src/styles/jutsu-frames.css",
-            "line": 256
+            "line": 346
           },
           {
             "source": "shinobij.client/src/styles/jutsu-frames.css",
-            "line": 259
+            "line": 349
           },
           {
             "source": "shinobij.client/src/styles/logbook-career.css",
@@ -3055,11 +3055,11 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 378
+            "line": 376
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 405
+            "line": 403
           },
           {
             "source": "shinobij.client/src/styles/pet-yard-model-preview.css",
@@ -3145,7 +3145,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 450
+            "line": 448
           }
         ]
       },
@@ -3292,7 +3292,7 @@
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 356
+            "line": 357
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -3382,23 +3382,27 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 251
+            "line": 248
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 333
+            "line": 331
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 336
+            "line": 334
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 344
+            "line": 342
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 352
+            "line": 350
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 537
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
@@ -3472,11 +3476,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 247
+            "line": 244
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 364
+            "line": 362
           }
         ]
       },
@@ -3510,7 +3514,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 405
+            "line": 403
           },
           {
             "source": "shinobij.client/src/styles/village-map.css",
@@ -3548,11 +3552,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 247
+            "line": 244
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 364
+            "line": 362
           }
         ]
       },
@@ -3714,7 +3718,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 378
+            "line": 376
           },
           {
             "source": "shinobij.client/src/styles/village-map.css",
@@ -3759,7 +3763,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 352
+            "line": 350
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
@@ -3869,7 +3873,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 360
+            "line": 361
           }
         ]
       },
@@ -4084,7 +4088,18 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 344
+            "line": 342
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 660,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1302
           }
         ]
       },
@@ -4133,7 +4148,7 @@
           },
           {
             "source": "shinobij.client/src/styles/jutsu-frames.css",
-            "line": 241
+            "line": 320
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
@@ -4145,7 +4160,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3278
+            "line": 3289
           },
           {
             "source": "shinobij.client/src/styles/story-archive-guidance.css",
@@ -4230,7 +4245,7 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1178
+            "line": 1183
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
@@ -4238,7 +4253,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 450
+            "line": 448
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
@@ -4335,7 +4350,7 @@
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 356
+            "line": 357
           }
         ]
       },
@@ -4443,43 +4458,47 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1178
+            "line": 1183
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1201
+            "line": 1206
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1264
+            "line": 1269
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1291
+            "line": 1302
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1298
+            "line": 1323
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1312
+            "line": 1330
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1324
+            "line": 1344
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1343
+            "line": 1356
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1367
+            "line": 1375
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1376
+            "line": 1399
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1408
           },
           {
             "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
@@ -4560,7 +4579,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 336
+            "line": 334
           }
         ]
       },
@@ -4620,15 +4639,15 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 952
+            "line": 954
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 967
+            "line": 969
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1107
+            "line": 1112
           },
           {
             "source": "shinobij.client/src/features/clanWar/clan-shrine.css",
@@ -4924,11 +4943,11 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 192
+            "line": 189
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 247
+            "line": 244
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -4952,7 +4971,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3173
+            "line": 3184
           },
           {
             "source": "shinobij.client/src/styles/start-skin.css",
@@ -5022,11 +5041,11 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 232
+            "line": 229
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 450
+            "line": 448
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -5099,7 +5118,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 333
+            "line": 331
           }
         ]
       },
@@ -5141,7 +5160,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3255
+            "line": 3266
           }
         ]
       },
@@ -5250,11 +5269,11 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 232
+            "line": 229
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 482
+            "line": 532
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
@@ -5461,7 +5480,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 364
+            "line": 362
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
@@ -5517,15 +5536,15 @@
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 337
+            "line": 338
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 360
+            "line": 361
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
-            "line": 367
+            "line": 368
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -5950,11 +5969,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/jutsu-frames.css",
-            "line": 234
+            "line": 313
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3241
+            "line": 3252
           }
         ]
       },
@@ -5999,7 +6018,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1311
+            "line": 1343
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -6019,7 +6038,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 181
+            "line": 178
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
@@ -6028,6 +6047,17 @@
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
             "line": 1007
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 1100,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 507
           }
         ]
       },
@@ -6201,6 +6231,17 @@
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
             "line": 1876
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 1600,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 507
           }
         ]
       },

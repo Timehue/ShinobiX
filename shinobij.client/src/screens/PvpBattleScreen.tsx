@@ -2661,7 +2661,7 @@ export function PvpBattleScreen({
                                         <div className="combat-equipped-jutsu-grid">
                                             {/* ── Jutsu cards ── */}
                                             {sessionEquippedJutsu.map(j => {
-                                                const art = jutsuArtSrc(j.id, j.image);
+                                                const art = jutsuArtSrc(j.id, j.image, j.name);
                                                 const cooldownRemaining = myCooldowns[j.id] ?? 0;
                                                 const availability = pvpJutsuActionAvailability(j.ap ?? 40, {
                                                     chakraCost: j.chakraCost ?? 0,

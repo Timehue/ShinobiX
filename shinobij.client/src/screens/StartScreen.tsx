@@ -7,6 +7,7 @@ import type { GameArtIconKind } from "../components/GameArtIcon";
 import { IphoneInstallGuide } from "../components/IphoneInstallGuide";
 import { GameplayGallery } from "./start/GameplayGallery";
 import { InkLettering } from "../components/InkLettering";
+import { FlowingMist } from "../components/FlowingMist";
 import { useLandingReveals } from "./start/useLandingReveals";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { LEGAL_PAGE_LINKS, legalPageForPath, type LegalPageSlug } from "../data/legal";
@@ -320,7 +321,10 @@ function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboar
 
             <section className="landing-hero" aria-label="Welcome to Shinobi Journey">
                 {/* Mist that drifts across the painted village, far and near. */}
-                <div className="landing-hero-fx" aria-hidden="true"><span /><span /></div>
+                <div className="landing-hero-fx" aria-hidden="true">
+                    <span /><span />
+                    <FlowingMist />
+                </div>
                 <div className="landing-hero-inner">
                     <div className="landing-hero-copy">
                         <h1 className="landing-title"><BrandLockup variant="hero" /></h1>

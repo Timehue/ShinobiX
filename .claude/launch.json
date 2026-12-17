@@ -11,7 +11,7 @@
     {
       "name": "local-server",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "set PORT=%PORT%&& node app.js"],
+      "runtimeArgs": ["/c", "set PORT=%PORT%&& node scripts/app.js"],
       "port": 3000,
       "autoPort": true
     },

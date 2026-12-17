@@ -171,10 +171,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
   #landing-home .landing-text-link:hover, .landing-footer a:hover, .landing-footer button:hover { color: #f1d399; background: none; }
 }
 @media (min-width: 1700px) {
-    /* Cap the scene, not the viewport: a full-width cover at 2560/3440px
-       crops the runner off the roof. */
-    .landing-hero { --landing-hero-frame: min(100%, 1800px, calc((100svh - 121px) * 2)); background: var(--landing-ink); }
-    .landing-hero::before { content: ''; position: absolute; inset: 0; width: var(--landing-hero-frame); margin-inline: auto; pointer-events: none; background: var(--landing-hero-scene); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 92%, transparent); }
+    .landing-hero-inner { max-width:clamp(1320px,44vw,1880px); }
     .landing-hero-copy { width: 550px; }
     .landing-logo--hero .landing-logo-art { max-height: 325px; }
 }
@@ -257,13 +254,14 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     .landing-hero {
         /* Keep the runner between the lettering and copy as the 2:3 painting grows. */
         --landing-hero-scene: var(--landing-ink);
+        --landing-art-height: calc(302px + var(--landing-art-gap));
         --landing-art-gap: clamp(148px, 100svh - 534px - var(--storage-notice-height, var(--landing-notice-clearance, 0px)), 232px);
         min-height: 0;
         padding: 16px 22px 52px;
     }
     .landing-hero::before {
         bottom: auto;
-        height: calc(302px + var(--landing-art-gap));
+        height: var(--landing-art-height);
         background: linear-gradient(transparent 68%, var(--landing-ink) 99%),
             url('/landing/hero-ink-mobile.webp?v=20261211-ink') center min(0px, calc(342px - 81vw)) / max(100%, 400px) auto no-repeat;
     }
@@ -334,10 +332,10 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     #landing-home .landing-hero-actions .landing-cta { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 8px; font-size: 16px; }
 }
 @media (max-width: 560px) and (max-height: 748px) and (orientation: portrait) {
-    .landing-hero { padding-top: 6px; --landing-art-gap: 134px; }
+    .landing-hero { padding-top: 6px; --landing-art-gap: 134px; --landing-art-height: 354px; }
     .landing-logo--hero .landing-logo-art { max-height: 128px; }
     #landing-home .landing-hero-hook .ink-lettering { height: 29px; }
-    .landing-hero::before { height: 354px; background-position: center, center calc(261px - max(324px, 81vw)); }
+    .landing-hero::before { background-position: center, center calc(261px - max(324px, 81vw)); }
     .landing-hero-actions { margin-top: 12px; }
 }
 
@@ -350,8 +348,8 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     #landing-home .landing-hero-actions .landing-cta { padding-block: 8px; min-height: 44px; font-size: 15px; }
 }
 @media (max-height: 620px) and (min-width: 300px) and (max-width: 560px) and (orientation: portrait) {
-    .landing-hero { --landing-art-gap: 112px; }
-    .landing-hero::before { height: 276px; background-position: center, center calc(205px - max(324px, 81vw)); }
+    .landing-hero { --landing-art-gap: 112px; --landing-art-height: 276px; }
+    .landing-hero::before { background-position: center, center calc(205px - max(324px, 81vw)); }
     .landing-logo--hero .landing-logo-art { max-height: 84px; }
     #landing-home .landing-hero-hook .ink-lettering { height: 24px; }
 }
@@ -465,12 +463,64 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
 
 /* Hero motion: mist drifting over the painted village, and the copy arriving in turn. */
 .landing-hero { overflow: hidden; }
-.landing-hero-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent 22%, #000 52%, #000 94%, transparent); mask: linear-gradient(90deg, transparent 22%, #000 52%, #000 94%, transparent); }
-.landing-hero-fx span { position: absolute; left: 0; right: 0; background: url('/creator/fx/mist.webp?v=20261211g') 0 0 / 1400px 100% repeat-x; }
-.landing-hero-fx span:first-child { top: 10%; height: 56%; opacity: .95; animation: landing-hero-mist 30s linear infinite; }
-.landing-hero-fx span:last-child { top: 40%; height: 60%; opacity: .8; background-size: 2100px 100%; animation: landing-hero-mist-near 19s linear infinite; }
-@keyframes landing-hero-mist { to { background-position: 1400px 0; } }
-@keyframes landing-hero-mist-near { to { background-position: -2100px 0; } }
+.landing-hero-fx {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent 98%);
+}
+/* Low painted haze beneath the curling air, feathered at both ends. */
+.landing-hero-fx span, .landing-hero-fx::before {
+    position: absolute;
+    background: url('/landing/rolling-mist-v1.webp') center / 100% 100% no-repeat;
+    /* Give the folds an ink shadow over the pale cliffs while keeping
+       their lighter edges visible against the tiles and pines. */
+    filter: brightness(.57) contrast(2.35) opacity(.56);
+    mask-image: radial-gradient(ellipse closest-side, #000 32%, #000c 60%, transparent);
+}
+.landing-hero-fx span:first-child {
+    inset: 24% 13% 25% 29%;
+    opacity: .51;
+    animation: landing-hero-mist 13s ease-in-out -4s infinite alternate;
+}
+.landing-hero-fx span:last-of-type {
+    inset: 52% -9% -4% 41%;
+    background-image: url('/landing/valley-mist-v1.webp');
+    filter: brightness(.62) contrast(2.15) opacity(.6);
+    opacity: .48;
+    transform: scaleX(-1);
+    animation: landing-hero-mist-near 17s ease-in-out -7s infinite alternate;
+}
+@keyframes landing-hero-mist {
+    0% { transform: translate(-10%, 9%) rotate(-9deg); opacity: .42; }
+    55% { transform: translate(2%, -4%) rotate(-4deg) scale(1.09); opacity: .64; }
+    100% { transform: translate(13%, -8%) rotate(1deg); opacity: .47; }
+}
+@keyframes landing-hero-mist-near {
+    0% { transform: translate(14%, 4%) scaleX(-1); opacity: .4; }
+    60% { transform: translate(-3%, -6%) scale(-1.08, 1.09); opacity: .57; }
+    100% { transform: translate(-14%, -2%) scaleX(-1); opacity: .38; }
+}
+/* Use the panoramic painting when the standard frame would crop the roof.
+   The minimum keeps the runner in view even on very wide displays. */
+@media (min-width: 1600px), (min-width: 1100px) and (min-aspect-ratio: 2/1) {
+    .landing-hero {
+        --landing-hero-scene: linear-gradient(90deg, #0e0d0d0f, #0e0d0d50 32%, transparent 64%),
+            linear-gradient(0deg, var(--landing-ink), transparent 21%),
+            url('/landing/hero-panorama-v1.webp') 55% 31% / cover no-repeat;
+        min-height: max(21vw, min(850px, 100svh - 121px));
+    }
+    .landing-hero-fx::before {
+        content: "";
+        inset: 29% 71% 8% -14%;
+        opacity: .43;
+        animation: landing-hero-mist 21s ease-in-out -16s infinite alternate-reverse;
+    }
+    .landing-hero-fx { --mist-view: panorama; }
+    .landing-hero-fx span:first-child { inset: 30% 22% 19% 34%; }
+    .landing-hero-fx span:last-of-type { inset: 55% -7% -10% 53%; }
+}
 .landing-hero-copy > * { animation: landing-hero-arrive .9s cubic-bezier(.22, 1, .36, 1) both; }
 .landing-hero-copy > :nth-child(1) { animation-name: landing-hero-logo; animation-duration: 1.2s; }
 .landing-hero-copy > :nth-child(2) { animation-delay: .25s; }
@@ -479,13 +529,24 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
 .landing-hero-copy > :nth-child(n + 5) { animation-delay: .7s; }
 @keyframes landing-hero-arrive { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes landing-hero-logo { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@media (max-width: 900px) { .landing-hero-fx { -webkit-mask: linear-gradient(180deg, #000 30%, transparent 62%); mask: linear-gradient(180deg, #000 30%, transparent 62%); } }
-@media (prefers-reduced-motion: reduce) { .landing-hero-fx { display: none; } }
-html.lite-fx .landing-hero-fx { display: none; }
+@media (max-width: 900px) {
+    .landing-hero-fx { mask-image: linear-gradient(transparent, #000 18%, #000 36%, #0005 50%, transparent 62%); }
+    .landing-hero-fx span:first-child { inset: 21% 8% 49% -32%; }
+    .landing-hero-fx span:last-of-type { inset: 35% -40% 36% 4%; background-image: url('/landing/rolling-mist-v1.webp'); }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+    /* Follow the portrait painting when the install notice changes the copy height. */
+    .landing-hero-fx {
+        --mist-view: portrait;
+        bottom: auto;
+        height: var(--landing-art-height);
+        mask-image: linear-gradient(transparent 30%, #0007 48%, #000 67%, #000 84%, transparent 99%);
+    }
+    .landing-hero-fx span:first-child { inset: 45% 14% 7% -35%; }
+    .landing-hero-fx span:last-of-type { inset: 55% -45% 0 9%; }
+}
+html.lite-fx .landing-hero-fx span, html.lite-fx .landing-hero-fx::before { animation: none; }
 html.lite-fx .landing-hero-copy > * { animation: none; }
-/* Stronger motion: the paintings breathe, and the mist thickens and thins. */
-.landing-hero-fx { animation: landing-hero-gust 11s ease-in-out infinite alternate; }
-@keyframes landing-hero-gust { from { opacity: .55; } to { opacity: 1; } }
 /* The lazily loaded story picture stays still so it can be scrolled into view. */ .landing-feature-card > img, .landing-companion-art img { animation: landing-art-drift 16s ease-in-out infinite alternate; }
 .landing-feature-card:nth-child(odd) > img { animation-duration: 20s; animation-direction: alternate-reverse; }
 @keyframes landing-art-drift { from { scale: 1; translate: 0 0; } to { scale: 1.09; translate: -1.5% -1%; } }

@@ -192,7 +192,7 @@ test('world boss lifecycle and pointer races across two real Postgres workers', 
         dedicated = new pg.Client({ ...clientConfig(), database: databaseName });
         await dedicated.connect();
         const db = dedicated;
-        const schema = readFileSync('supabase-schema.sql', 'utf8').replace(/\r\n/g, '\n');
+        const schema = readFileSync('supabase-migrations/supabase-schema.sql', 'utf8').replace(/\r\n/g, '\n');
         await db.query(schemaStatement(schema, 'create table if not exists public.kv_store (', '\n);'));
         for (const name of ['kv_set_nx', 'kv_compare_set', 'kv_incr', 'kv_hset', 'kv_hdel']) {
             await db.query(schemaStatement(schema, `create or replace function public.${name}(`, '\n$$;'));
@@ -380,7 +380,7 @@ test('model admissions and removal notices commit once across two API workers on
             database = new pg.Client({ ...clientConfig(), database: name });
             await database.connect();
             const db = database;
-            const schema = readFileSync('supabase-schema.sql', 'utf8').replaceAll('\r\n', '\n');
+            const schema = readFileSync('supabase-migrations/supabase-schema.sql', 'utf8').replaceAll('\r\n', '\n');
             await db.query(schemaStatement(schema, 'create table if not exists public.kv_store (', '\n);'));
             for (const fn of ['kv_set_nx', 'kv_compare_set', 'kv_incr', 'kv_hset', 'kv_hdel']) {
                 await db.query(schemaStatement(schema, `create or replace function public.${fn}(`, '\n$$;'));
@@ -543,7 +543,7 @@ describe('kv.compareSetMany on a real Postgres', () => {
             }
         }
 
-        const schema = readFileSync('supabase-schema.sql', 'utf8').replace(/\r\n/g, '\n');
+        const schema = readFileSync('supabase-migrations/supabase-schema.sql', 'utf8').replace(/\r\n/g, '\n');
         await admin.query(schemaStatement(schema, 'create table if not exists public.kv_store (', '\n);'));
         // The key index image manifests list ids by (the shared-row split).
         await admin.query(schemaStatement(schema, 'create index if not exists kv_store_key_pattern_idx', ';'));

@@ -1653,7 +1653,7 @@ export function BattleTowerFight({
     // Painted card art — same source as the main combat UI (jutsu.image, else the shared
     // image cache keyed by `jutsu:<id>` / `item:<id>`).
     const jutsuArt = (j: JutsuLike) => jutsuArtSrc(String(j.id ?? ""),
-        (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`]);
+        (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`], j.name);
     const itemArt = (it: ItemLike) => resolveItemArtwork(
         (typeof it.image === "string" && it.image) || sharedImages?.[`item:${it.id}`],
         starterItemArtworkFor(it.id ?? ""),
