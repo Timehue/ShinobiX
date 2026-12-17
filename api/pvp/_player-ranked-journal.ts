@@ -765,9 +765,13 @@ async function settleSide(
     const legacyFingerprint = legacyRole ? `rating-${legacyRole}` : null;
     // The match's sealed credit weight (I-3). A terminal with no row was sealed
     // before the weight existed and settles at full weight, as it always did.
-    const weightRow = role === 'winner' || role === 'loser'
+    // An ineligible terminal is read too: a short flee or AFK seals the match
+    // a no-contest for the winner but still charges the side that left.
+    const quitterSide = role === 'ineligible' && winnerSide !== 'draw' && winnerSide !== side;
+    const weightRow = role === 'winner' || role === 'loser' || quitterSide
         ? await readRankedWeightRow(store, terminal.matchId)
         : null;
+    const chargeQuitter = quitterSide && weightRow?.quitPenalty === true;
     for (let attempt = 0; attempt < 32; attempt += 1) {
         const record = await store.get<Record<string, unknown>>(saveKey);
         if (!record?.character) throw new Error(`player-ranked-save-unreadable:${slug}`);
@@ -815,6 +819,14 @@ async function settleSide(
             // and fenced by the same settlement stamp.
             rankedPurse = rankedPurseRyo(weightRow, { role, lucky: pvpLuckyActive(character) });
             if (rankedPurse > 0) credited = { ...credited, ryo: Math.max(0, Number(credited.ryo) || 0) + rankedPurse };
+        } else if (!existing && !legacyAlreadySettled && chargeQuitter) {
+            // The quitter's full loss, nothing else: no purse, and the winner's
+            // side stays ineligible (no Elo, wins or stat points).
+            const winnerRating = winnerSide === 'a' ? terminal.aRating : terminal.bRating;
+            const loserRating = winnerSide === 'a' ? terminal.bRating : terminal.aRating;
+            const result = creditRankedOutcome(character, { role: 'loser', winnerRating, loserRating, kind: 'player', weight: 1 });
+            credited = { ...character, ...result.patch };
+            ratingAfter = result.newRating;
         } else if (existing) {
             ratingAfter = existing.ratingAfter;
         }

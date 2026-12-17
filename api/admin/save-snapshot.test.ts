@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import handler, { buildRestoredSave, restoreSnapshotUnderLock, RestoreConflictError, snapshotValidUntil } from './save-snapshot.js';
+import handler, { buildRestoredSave, isRestorableSharedRow, restoreSharedSnapshotUnderLock, restoreSnapshotUnderLock, RestoreConflictError, SHARED_SNAPSHOT_PREFIX, snapshotValidUntil } from './save-snapshot.js';
 import { _makeMemoryKv, kv } from '../_storage.js';
 
 describe('buildRestoredSave', () => {
@@ -138,6 +138,114 @@ describe('restoreSnapshotUnderLock', () => {
         }), RestoreConflictError);
         assert.deepEqual(data.get('save:alice'), { _saveVersion: 4, character: { marker: 'newer' } }, 'the newer commit survives');
         assert.equal(data.has('reset-signal:alice'), false);
+    });
+});
+
+describe('shared (clan) snapshot restore', () => {
+    it('uses the cron prefix', async () => {
+        const cron = await import('../cron/snapshot-saves.js');
+        assert.equal(SHARED_SNAPSHOT_PREFIX, cron.SHARED_SNAPSHOT_PREFIX);
+    });
+
+    it('locks the clan row fail-closed, keeps a pre-restore copy, and writes no ledger', async () => {
+        const data = new Map<string, unknown>([
+            ['save:clan-storm', { name: 'Storm', treasury: { ryo: 10 }, members: ['a'] }],
+        ]);
+        const seen: Array<{ target: string; failClosed: boolean }> = [];
+        const result = await restoreSharedSnapshotUnderLock({
+            name: 'clan-storm',
+            snapshotKey: 'save-snapshot-shared:clan-storm:100',
+            snapshot: { name: 'Storm', treasury: { ryo: 5_000 }, members: ['a'] },
+            store: mapStore(data),
+            lock: async <T>(target: string, fn: () => Promise<T>, opts: { failClosed: true }) => { seen.push({ target, failClosed: opts.failClosed }); return fn(); },
+            now: () => 200,
+        });
+        assert.deepEqual(seen, [{ target: 'save:clan-storm', failClosed: true }]);
+        assert.deepEqual(data.get('save:clan-storm'), { name: 'Storm', treasury: { ryo: 5_000 }, members: ['a'] });
+        assert.deepEqual(data.get('save-snapshot-shared:clan-storm:200'), { name: 'Storm', treasury: { ryo: 10 }, members: ['a'] });
+        assert.equal(result.preRestoreKey, 'save-snapshot-shared:clan-storm:200');
+        assert.equal([...data.keys()].some((k) => k.startsWith('ledger:')), false);
+    });
+
+    it('moves a stored save version forward and refuses when the row changed under it', async () => {
+        const data = new Map<string, unknown>([['save:clan-storm', { _saveVersion: 9, treasury: { ryo: 1 } }]]);
+        await restoreSharedSnapshotUnderLock({
+            name: 'clan-storm', snapshotKey: 'save-snapshot-shared:clan-storm:1',
+            snapshot: { _saveVersion: 3, treasury: { ryo: 2 } }, store: mapStore(data),
+            lock: <T>(_t: string, fn: () => Promise<T>) => fn(), now: () => 5,
+        });
+        assert.deepEqual(data.get('save:clan-storm'), { _saveVersion: 10, treasury: { ryo: 2 } });
+
+        const base = mapStore(data);
+        const racing = { ...base, async compareSet(key: string, expected: unknown, value: unknown) {
+            data.set(key, { treasury: { ryo: 'newer' } });
+            return base.compareSet(key, expected, value);
+        } };
+        await assert.rejects(restoreSharedSnapshotUnderLock({
+            name: 'clan-storm', snapshotKey: 'save-snapshot-shared:clan-storm:1',
+            snapshot: { treasury: { ryo: 3 } }, store: racing,
+            lock: <T>(_t: string, fn: () => Promise<T>) => fn(), now: () => 6,
+        }), RestoreConflictError);
+        assert.deepEqual(data.get('save:clan-storm'), { treasury: { ryo: 'newer' } });
+    });
+
+    it('refuses admin content slots', async () => {
+        assert.equal(isRestorableSharedRow('admin1'), false);
+        assert.equal(isRestorableSharedRow('clan-storm'), true);
+        await assert.rejects(restoreSharedSnapshotUnderLock({
+            name: 'admin1', snapshotKey: 'save-snapshot-shared:admin1:1', snapshot: {}, store: mapStore(new Map()),
+            lock: <T>(_t: string, fn: () => Promise<T>) => fn(),
+        }), /Only clan rows/);
+    });
+
+    it('handler: full admin lists and restores a clan row and records the treasury audit', async () => {
+        const previous = { admin: process.env.ADMIN_PASSWORD };
+        process.env.ADMIN_PASSWORD = 'snapshot-test-admin';
+        const records = new Map<string, unknown>();
+        const original = { keys: kv.keys, get: kv.get, mget: kv.mget, set: kv.set, compareSet: kv.compareSet, delIfEqual: kv.delIfEqual };
+        kv.delIfEqual = (async (key: string, expected: unknown) => {
+            if (records.get(key) !== expected) return false;
+            records.delete(key); return true;
+        }) as typeof kv.delIfEqual;
+        kv.keys = async (pattern: string) => [...records.keys()].filter((k) => k.startsWith(pattern.replace(/\*$/, '')));
+        kv.get = async <T = unknown>(key: string) => (records.get(key) ?? null) as T | null;
+        kv.mget = async (...keys: string[]) => keys.map((k) => records.get(k) ?? null) as never;
+        kv.set = (async (key: string, value: unknown) => { records.set(key, structuredClone(value)); return 'OK'; }) as typeof kv.set;
+        kv.compareSet = (async (key: string, expected: unknown, value: unknown) => {
+            if (JSON.stringify(records.get(key) ?? null) !== JSON.stringify(expected)) return false;
+            records.set(key, structuredClone(value)); return true;
+        }) as typeof kv.compareSet;
+        const ts = Date.now() - 60_000;
+        records.set('save:clan-storm', { name: 'Storm', treasury: { ryo: 1 } });
+        records.set(`save-snapshot-shared:clan-storm:${ts}`, { name: 'Storm', treasury: { ryo: 900 } });
+        const call = async (body: Record<string, unknown>, password = 'snapshot-test-admin') => {
+            const out: { status: number; body: any } = { status: 0, body: null };
+            const res = { setHeader() { return res; }, status(c: number) { out.status = c; return res; }, json(p: unknown) { out.body = p; return res; }, end() { return res; } };
+            await handler({ method: 'POST', headers: { 'x-admin-password': password }, body } as never, res as never);
+            return out;
+        };
+        try {
+            assert.equal((await call({ action: 'list', sharedName: 'clan-storm' }, 'wrong')).status, 401);
+            const listed = await call({ action: 'list', sharedName: 'clan-storm' });
+            assert.equal(listed.status, 200);
+            assert.equal(listed.body.snapshots.length, 1);
+            assert.equal(listed.body.snapshots[0].displayName, 'Storm');
+
+            assert.equal((await call({ action: 'restore', sharedName: 'admin1', snapshotKey: 'save-snapshot-shared:admin1:1' })).status, 400);
+            assert.equal((await call({ action: 'restore', sharedName: 'clan-storm', snapshotKey: `save-snapshot:clan-storm:${ts}` })).status, 400);
+
+            const restored = await call({ action: 'restore', sharedName: 'clan-storm', snapshotKey: `save-snapshot-shared:clan-storm:${ts}` });
+            assert.equal(restored.status, 200, JSON.stringify(restored.body));
+            assert.deepEqual(records.get('save:clan-storm'), { name: 'Storm', treasury: { ryo: 900 } });
+            assert.deepEqual(records.get(restored.body.preRestoreSnapshotKey), { name: 'Storm', treasury: { ryo: 1 } });
+            const audit = [...records.entries()].find(([k]) => k.startsWith('audit:clan-treasury:storm:'));
+            assert.ok(audit, 'the clan treasury audit trail records the restore');
+            assert.deepEqual((audit![1] as any).treasuryBefore, { ryo: 1 });
+            assert.deepEqual((audit![1] as any).treasuryAfter, { ryo: 900 });
+        } finally {
+            Object.assign(kv, original);
+            if (previous.admin === undefined) delete process.env.ADMIN_PASSWORD; else process.env.ADMIN_PASSWORD = previous.admin;
+        }
     });
 });
 

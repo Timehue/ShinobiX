@@ -108,6 +108,8 @@ export const PRESERVE_PATTERNS: readonly string[] = [
     // ── Backups and restore machinery. The whole point of a reset being
     //    survivable.
     'save-snapshot:*',
+    // Clan and admin-content snapshots (api/cron/snapshot-saves.ts).
+    'save-snapshot-shared:*',
     'backup:*',
     'maxout-backup:*',
 

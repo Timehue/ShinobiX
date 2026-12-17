@@ -557,6 +557,99 @@ test("a failed Legacy delivery is repaired by polling and remains exact-once", a
   assert.equal((store.get("legacy:stats:alpha") as { cardClashWins?: number }).cardClashWins, 1);
 });
 
+function installWaitingTable(params: { ageMs: number; p1Deck?: boolean; p2Deck?: boolean; tournament?: boolean }) {
+  const now = Date.now();
+  store.set(SESSION_KEY, {
+    matchId: MATCH_ID, rulesVersion: CHRONICLE_RULES_VERSION,
+    p1Name: "alpha", p2Name: "bravo", status: "awaiting-opponent",
+    ...(params.p1Deck ? { p1Deck: [...CHRONICLE_AI_DECKS.hard] } : {}),
+    ...(params.p2Deck ? { p2Deck: [...CHRONICLE_AI_DECKS.medium] } : {}),
+    ...(params.tournament ? { tournament: { eventId: "e1", bracketMatchId: "b1" } } : {}),
+    createdAt: now - params.ageMs, updatedAt: now - params.ageMs,
+  });
+}
+
+test("the waiting reply names the join deadline", async () => {
+  store.clear();
+  installPlayer("alpha", CHRONICLE_AI_DECKS.hard);
+  store.set(PAIR_KEY, { matchId: MATCH_ID, p1Name: "alpha", p2Name: "bravo", createdAt: Date.now() });
+  const before = Date.now();
+  const joined = await call({ action: "join", matchId: MATCH_ID, playerName: "alpha", deck: CHRONICLE_AI_DECKS.hard });
+  assert.equal(joined.statusCode, 200);
+  const view = (joined.body as { session: { status: string; joinBy: number } }).session;
+  assert.equal(view.status, "awaiting-opponent");
+  assert.ok(view.joinBy >= before + 90_000 && view.joinBy <= Date.now() + 90_000);
+});
+
+test("a no-show past 90 s loses: the present duelist wins, unpaid", async () => {
+  store.clear();
+  installWaitingTable({ ageMs: 95_000, p1Deck: true });
+  const poll = await call({ action: "state", matchId: MATCH_ID, playerName: "alpha" });
+  assert.equal(poll.statusCode, 200);
+  const view = (poll.body as { session: Record<string, unknown> }).session;
+  assert.equal(view.status, "done");
+  assert.equal(view.terminalReason, "no-show");
+  assert.equal(view.winner, "alpha");
+  assert.equal(view.viewerWon, true);
+  assert.equal(poll.body && (poll.body as Record<string, unknown>).chroniclePoints, undefined);
+  const saved = store.get(SESSION_KEY) as Record<string, unknown>;
+  assert.equal(saved.status, "done");
+  assert.equal(saved.legacyCredit, undefined, "no Legacy credit");
+  assert.equal(saved.cpCredit, undefined, "no Chronicle Points");
+  assert.equal(store.get("legacy:stats:alpha"), undefined);
+  // The late duelist cannot start the match against the one who left.
+  const late = await call({ action: "join", matchId: MATCH_ID, playerName: "bravo", deck: CHRONICLE_AI_DECKS.medium });
+  assert.equal(late.statusCode, 200);
+  assert.equal((late.body as { session: { status: string; p1?: unknown } }).session.status, "done");
+  assert.equal((store.get(SESSION_KEY) as { state?: unknown }).state, undefined);
+});
+
+test("a lapsed table nobody joined, or one left unwatched, is void", async () => {
+  store.clear();
+  installWaitingTable({ ageMs: 95_000 });
+  const none = await call({ action: "state", matchId: MATCH_ID, playerName: "alpha" });
+  assert.equal((none.body as { session: Record<string, unknown> }).session.terminalReason, "cancelled-unjoined");
+  assert.equal((none.body as { session: Record<string, unknown> }).session.winner, undefined);
+  store.clear();
+  installWaitingTable({ ageMs: 90_000 + 61_000, p1Deck: true });
+  const stale = await call({ action: "state", matchId: MATCH_ID, playerName: "bravo" });
+  assert.equal((stale.body as { session: Record<string, unknown> }).session.terminalReason, "cancelled-unjoined");
+});
+
+test("inside the window the table keeps waiting; leaving calls it off", async () => {
+  store.clear();
+  installWaitingTable({ ageMs: 30_000, p2Deck: true });
+  const poll = await call({ action: "state", matchId: MATCH_ID, playerName: "bravo" });
+  assert.equal((poll.body as { session: { status: string } }).session.status, "awaiting-opponent");
+  const cancelled = await call({ action: "cancel", matchId: MATCH_ID, playerName: "bravo" });
+  assert.equal(cancelled.statusCode, 200);
+  assert.equal((cancelled.body as { session: Record<string, unknown> }).session.terminalReason, "cancelled-unjoined");
+  const late = await call({ action: "join", matchId: MATCH_ID, playerName: "alpha", deck: CHRONICLE_AI_DECKS.hard });
+  assert.equal((late.body as { session: { status: string } }).session.status, "done");
+  assert.equal((store.get(SESSION_KEY) as { state?: unknown }).state, undefined);
+});
+
+test("a cancel that loses the race to a live match changes nothing", async () => {
+  store.clear();
+  installPlayer("alpha", CHRONICLE_AI_DECKS.hard);
+  installPlayer("bravo", CHRONICLE_AI_DECKS.medium);
+  store.set(PAIR_KEY, { matchId: MATCH_ID, p1Name: "alpha", p2Name: "bravo", createdAt: Date.now() });
+  await call({ action: "join", matchId: MATCH_ID, playerName: "alpha", deck: CHRONICLE_AI_DECKS.hard });
+  await call({ action: "join", matchId: MATCH_ID, playerName: "bravo", deck: CHRONICLE_AI_DECKS.medium });
+  const cancelled = await call({ action: "cancel", matchId: MATCH_ID, playerName: "alpha" });
+  assert.equal(cancelled.statusCode, 200);
+  assert.equal((store.get(SESSION_KEY) as { status: string }).status, "active");
+});
+
+test("a tournament round keeps its round-long wait", async () => {
+  store.clear();
+  installWaitingTable({ ageMs: 10 * 60_000, p1Deck: true, tournament: true });
+  const poll = await call({ action: "state", matchId: MATCH_ID, playerName: "alpha" });
+  assert.equal((poll.body as { session: { status: string } }).session.status, "awaiting-opponent");
+  assert.equal((await call({ action: "cancel", matchId: MATCH_ID, playerName: "alpha" })).statusCode, 200);
+  assert.equal((store.get(SESSION_KEY) as { status: string }).status, "awaiting-opponent");
+});
+
 test("Free-Play winner tracking has no external marker-before-write seam", () => {
   const source = readFileSync(resolve("api/card-clash/match.ts"), "utf8");
   assert.match(source, /persistTerminalAndRepair/);

@@ -17,7 +17,9 @@ describe("AdminPanel source budgets", () => {
         // preview, confirmation copy, local cache clearing) moved out to
         // screens/admin-server-reset.ts.
         // Relic dungeon image operations and markup moved verbatim to a feature panel.
-        const measuredPostExtractionLines = 6293;
+        // 6,293 -> 6,273 (2026-12-16): the Full Server Reset section moved verbatim
+        // to AdminServerResetSection.tsx, next to the new AdminSlimSavesSection.tsx.
+        const measuredPostExtractionLines = 6273;
         const maximumLines = Math.min(measuredPostExtractionLines + 5, 6745);
         assert.ok(sourceLineCount("AdminPanel.tsx") <= maximumLines, `AdminPanel.tsx exceeds ${maximumLines} lines`);
     });

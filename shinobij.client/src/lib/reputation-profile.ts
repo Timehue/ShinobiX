@@ -62,6 +62,15 @@ export function formatBountyAge(updatedAt: number | undefined, now = Date.now())
     return days === 1 ? "1d ago" : `${days}d ago`;
 }
 
+/** "comes down in 3 days" from the server's expiresAt, or null when the head never expires. */
+export function formatBountyExpiry(expiresAt: number | undefined, now = Date.now()): string | null {
+    if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= 0) return null;
+    const hours = Math.ceil((expiresAt - now) / 3_600_000);
+    if (hours <= 1) return "comes down within the hour";
+    if (hours < 48) return `comes down in ${hours} hours`;
+    return `comes down in ${Math.ceil(hours / 24)} days`;
+}
+
 export function bountyBackerLabel(entry: BountyEntry): string {
     const count = Number.isFinite(entry.backerCount)
         ? Math.max(0, Math.floor(Number(entry.backerCount)))

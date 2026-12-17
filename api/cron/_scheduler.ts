@@ -20,9 +20,11 @@ import { runElderElections } from '../village/_elder-council.js';
  * or briefly overlaps old and new processes during a deployment.
  */
 import {
+    formatKeySample,
     isSnapshotMarkerFresh,
     readSnapshotSuccessMarker,
     runSnapshotSaves,
+    type SnapshotRunResult,
 } from './snapshot-saves.js';
 import { runRankedSeasonRollover } from './_ranked-season.js';
 import { runClanBossWeekly } from './_clan-boss-weekly.js';
@@ -57,6 +59,7 @@ import { tickCoastHills } from '../coast/_hill.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
 import { runCurrencyLedgerSweep } from './_currency-ledger-sweep.js';
 import { sweepCatacombsRuns } from '../catacombs/_settle.js';
+import { sweepUnsettledWorldBossMatches } from '../world-boss-event/_settle-match.js';
 
 const KAGE_CLOCK_TICK_MS = 15_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,6 +68,9 @@ const SETTLEMENT_RECONCILIATION_TICK_MS = 5 * 60_000;
 const CLAN_BOSS_PARTY_SWEEP_TICK_MS = 5 * 60_000;
 const TERRITORY_LIFECYCLE_TICK_MS = 5 * 60_000;
 const CATACOMBS_SWEEP_TICK_MS = 60_000;
+// World boss matches whose members left before settling (2-minute grace in
+// _settle-match.ts). One queue row read a minute.
+const WORLD_BOSS_SETTLE_SWEEP_TICK_MS = 60_000;
 // 72h sector wars end at whatever hour they were declared. Settling only in the
 // 03:00 daily pass left a finished war unflipped for up to a day.
 const SECTOR_WAR_SETTLE_TICK_MS = 5 * 60_000;
@@ -113,6 +119,7 @@ const LEASE_TTL = {
     settlementReconciliation: 4 * 60,
     clanBossPartySweep: 4 * 60,
     catacombsSweep: 50,
+    worldBossSettleSweep: 50,
     territoryLifecycle: 4 * 60,
     sectorWarSettle: 4 * 60,
     coastLandSettle: 4 * 60,
@@ -158,6 +165,8 @@ let _clanBossPartySweepRunning = false;
 let _territoryLifecycleRunning = false;
 let _catacombsSweepInterval: ReturnType<typeof setInterval> | null = null;
 let _catacombsSweepRunning = false;
+let _worldBossSettleSweepInterval: ReturnType<typeof setInterval> | null = null;
+let _worldBossSettleSweepRunning = false;
 let _sectorWarSettleRunning = false;
 let _coastLandSettleRunning = false;
 let _battleLapseRunning = false;
@@ -270,6 +279,23 @@ async function fireClanBossPartySweep(): Promise<void> {
         logTickFailure('clan-boss party sweep', err);
     } finally {
         _clanBossPartySweepRunning = false;
+    }
+}
+
+/** Bank and pay world boss matches that finished with nobody left to settle them. */
+async function fireWorldBossSettleSweep(): Promise<void> {
+    if (_worldBossSettleSweepRunning) return;
+    _worldBossSettleSweepRunning = true;
+    try {
+        const leased = await withScheduledJobLease('world-boss-settle-sweep', () => sweepUnsettledWorldBossMatches(), { ttlSec: LEASE_TTL.worldBossSettleSweep, holdUntilExpiryOnSuccess: true });
+        if (!leased.acquired) return;
+        const result = leased.value;
+        if (result.settled.length) console.log(`[cron-scheduler] world boss sweep: settled ${result.settled.length} match(es) nobody settled.`);
+        if (result.failures.length) console.warn(`[cron-scheduler] world boss sweep failures: ${result.failures.slice(0, 5).join('; ')}`);
+    } catch (err) {
+        logTickFailure('world boss settle sweep', err);
+    } finally {
+        _worldBossSettleSweepRunning = false;
     }
 }
 
@@ -498,14 +524,50 @@ function msUntilNextTargetHour(now: number): number {
     return next.getTime() - now;
 }
 
-function scheduleSnapshotRecoveryRetry(): void {
+function scheduleSnapshotRecoveryRetry(delayMs: number = SNAPSHOT_RECOVERY_RETRY_MS): void {
     if (backgroundWorkStopped()) return;
     if (_snapshotRecoveryRetryTimeout || process.env.DISABLE_SNAPSHOT_CRON === '1') return;
+    // The hourly recovery tick already re-runs the catch-up; a retry that long
+    // would only double it.
+    if (delayMs >= SNAPSHOT_RECOVERY_TICK_MS && _snapshotRecoveryInterval) return;
     _snapshotRecoveryRetryTimeout = setTimeout(() => {
         _snapshotRecoveryRetryTimeout = null;
         void runBootSnapshotCatchUp();
-    }, SNAPSHOT_RECOVERY_RETRY_MS);
+    }, delayMs);
     _snapshotRecoveryRetryTimeout.unref?.();
+}
+
+/**
+ * Retry delays for a snapshot run that keeps failing on the SAME player saves.
+ * A save that fails every pass (a corrupt row) used to re-arm a full scan every
+ * five minutes, up to ~288 a day. A new or changed failure set starts at 5 min
+ * again; a transient problem (truncation, write outage, marker write) is not
+ * a repeat and keeps the 5-minute retry.
+ */
+export const SNAPSHOT_RECOVERY_BACKOFF_MS = [5 * 60_000, 15 * 60_000, 60 * 60_000] as const;
+let _snapshotFailureSignature: string | null = null;
+let _snapshotFailureRepeats = 0;
+
+/** Test-only. */
+export function __resetSnapshotRecoveryBackoffForTest(): void {
+    _snapshotFailureSignature = null;
+    _snapshotFailureRepeats = 0;
+}
+
+/** The failing-key set of a run that failed ONLY on specific saves, else null. */
+export function snapshotFailureSignature(result: SnapshotRunResult): string | null {
+    if (result.ok || result.truncated || result.writeOutage || result.emptyKeyspace || result.healthMarkerFailed) return null;
+    if (result.failed.length === 0) return null;
+    return [...result.failed].sort().join('\n');
+}
+
+/** Record a run's outcome; returns the retry delay and how many identical runs preceded it. */
+export function noteSnapshotRunForBackoff(result: SnapshotRunResult): { delayMs: number; repeats: number } {
+    const signature = snapshotFailureSignature(result);
+    _snapshotFailureRepeats = signature !== null && signature === _snapshotFailureSignature ? _snapshotFailureRepeats + 1 : 0;
+    _snapshotFailureSignature = signature;
+    const index = Math.min(_snapshotFailureRepeats, SNAPSHOT_RECOVERY_BACKOFF_MS.length - 1);
+    return { delayMs: SNAPSHOT_RECOVERY_BACKOFF_MS[index], repeats: _snapshotFailureRepeats };
 }
 
 function runBootSnapshotCatchUp(): Promise<void> {
@@ -568,8 +630,15 @@ export async function runBootSnapshotCatchUpCore(): Promise<void> {
             return;
         }
         const result = recovery.value;
+        const backoff = noteSnapshotRunForBackoff(result);
         console.log(`[cron-scheduler] boot catch-up: ${result.snapshotted} saved, ${result.skipped} skipped (${result.unchanged} unchanged), ${result.failed.length} failed (${result.processed}/${result.total}, ${result.elapsedMs}ms${result.truncated ? ', TRUNCATED' : ''}${result.emptyKeyspace ? ', EMPTY KEYSPACE' : ''}${result.writeOutage ? ', WRITE OUTAGE' : ''}${result.healthMarkerFailed ? ', MARKER WRITE FAILED' : ''}); ${result.ok ? 'healthy' : 'UNHEALTHY'}.`);
-        if (!result.ok) scheduleSnapshotRecoveryRetry();
+        if (!result.ok) {
+            if (result.failed.length > 0) {
+                const same = backoff.repeats > 0 ? `the same ${result.failed.length} save(s) as the last ${backoff.repeats} run(s)` : `${result.failed.length} save(s)`;
+                console.warn(`[cron-scheduler] snapshot recovery retry in ${Math.round(backoff.delayMs / 60_000)} min; failing on ${same}: ${formatKeySample(result.failed)}`);
+            }
+            scheduleSnapshotRecoveryRetry(backoff.delayMs);
+        }
     } catch (err) {
         console.error('[cron-scheduler] boot catch-up threw:', (err as Error).message);
         scheduleSnapshotRecoveryRetry();
@@ -631,7 +700,8 @@ async function fireCore(): Promise<void> {
             } else if (r.emptyKeyspace) {
                 console.error('[cron-scheduler] snapshot run found ZERO saves — check DATABASE_URL / SUPABASE_POSTGRES_URL.');
             } else {
-                console.log(`[cron-scheduler] snapshot run: ${r.snapshotted} saved, ${r.skipped} skipped (${r.unchanged} unchanged), ${r.failed.length} failed (${r.processed}/${r.total}, ${r.elapsedMs}ms${r.truncated ? ', TRUNCATED' : ''}).`);
+                noteSnapshotRunForBackoff(r);
+                console.log(`[cron-scheduler] snapshot run: ${r.snapshotted} saved, ${r.skipped} skipped (${r.unchanged} unchanged), ${r.failed.length} failed (${r.processed}/${r.total}, ${r.elapsedMs}ms${r.truncated ? ', TRUNCATED' : ''})${r.failed.length ? `: ${formatKeySample(r.failed)}` : '.'}`);
             }
         } catch (err) {
             console.error('[cron-scheduler] snapshot run threw:', (err as Error).message);
@@ -825,6 +895,10 @@ export function startSnapshotCron(): void {
         _catacombsSweepInterval = setInterval(() => void fireCatacombsSweep(), CATACOMBS_SWEEP_TICK_MS);
         _catacombsSweepInterval.unref?.();
     }
+    if (!_worldBossSettleSweepInterval) {
+        _worldBossSettleSweepInterval = setInterval(() => void fireWorldBossSettleSweep(), WORLD_BOSS_SETTLE_SWEEP_TICK_MS);
+        _worldBossSettleSweepInterval.unref?.();
+    }
     if (!_territoryLifecycleInterval) {
         _territoryLifecycleInterval = setInterval(() => void fireTerritoryLifecycleSweep(), TERRITORY_LIFECYCLE_TICK_MS);
         _territoryLifecycleInterval.unref?.();
@@ -969,6 +1043,7 @@ export function stopSnapshotCron(): void {
     if (_clanBossPartySweepInterval) { clearInterval(_clanBossPartySweepInterval); _clanBossPartySweepInterval = null; }
     if (_territoryLifecycleInterval) { clearInterval(_territoryLifecycleInterval); _territoryLifecycleInterval = null; }
     if (_catacombsSweepInterval) { clearInterval(_catacombsSweepInterval); _catacombsSweepInterval = null; }
+    if (_worldBossSettleSweepInterval) { clearInterval(_worldBossSettleSweepInterval); _worldBossSettleSweepInterval = null; }
     if (_sectorWarSettleInterval) { clearInterval(_sectorWarSettleInterval); _sectorWarSettleInterval = null; }
     if (_coastLandSettleInterval) { clearInterval(_coastLandSettleInterval); _coastLandSettleInterval = null; }
     if (_coastHillInterval) { clearInterval(_coastHillInterval); _coastHillInterval = null; }

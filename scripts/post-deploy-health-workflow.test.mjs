@@ -59,9 +59,38 @@ test('the #176 hardening still holds', () => {
     for (const flag of ['REQUIRE_KNOWN_COMMIT', 'REQUIRE_EXPECTED_COMMIT', 'REQUIRE_FRESH_BACKUP']) {
         assert.match(workflow, new RegExp(`${flag}: '1'`), `${flag} stays on`);
     }
-    assert.match(workflow, /echo "configured=false" >> "\$GITHUB_OUTPUT"\n\s+echo "::error::[^\n]+"\n\s+exit 1/, 'missing secrets fail the run');
     assert.match(workflow, /\^\[0-9a-f\]\{40\}\$/, 'a full intended SHA is required');
     assert.match(workflow, /node scripts\/release-health-check\.mjs "\$PRODUCTION_URL"/);
+});
+
+/** One step of the probe job, from its `- name:` / `- uses:` line to the next. */
+const step = (needle) => workflow.split(/^ {6}- /m).find((block) => block.includes(needle)) ?? '';
+
+test('a missing HEALTH_DEEP_TOKEN still runs the public liveness probe and only warns', () => {
+    const config = step('name: Check probe configuration');
+    // The secret gap must not turn every run red: a broken deploy would look
+    // the same as a good one.
+    assert.doesNotMatch(config, /exit 1/, 'a missing secret no longer fails the run');
+    assert.doesNotMatch(config, /::error::/);
+    assert.match(config, /if \[ -z "\$HEALTH_DEEP_TOKEN" \]; then\n\s+echo "deep=false" >> "\$GITHUB_OUTPUT"\n\s+echo "::warning::[^\n]*HEALTH_DEEP_TOKEN[^\n]*"/,
+        'the skipped deep check is a warning naming the secret that enables it');
+    // PRODUCTION_URL falls back to the live domain in code, not a new variable.
+    assert.match(config, /DEFAULT_PRODUCTION_URL: https:\/\/shinobijourney\.com\n/);
+    assert.match(config, /url="\$\{PRODUCTION_URL:-\$DEFAULT_PRODUCTION_URL\}"/);
+    const utils = readFileSync(new URL('../api/_utils.ts', import.meta.url), 'utf8');
+    assert.ok(utils.includes("'https://shinobijourney.com'"), 'the default is the domain the CORS allowlist serves');
+
+    const wait = step('name: Wait for the new revision to serve');
+    assert.doesNotMatch(wait, /^\s+if:/m, 'the public probe runs with or without the token');
+    assert.match(wait, /PRODUCTION_URL: \$\{\{ steps\.config\.outputs\.url \}\}/);
+    assert.match(wait, /"\$base\/health"/, 'it probes the public liveness route');
+    assert.match(wait, /j\.ok===true/, 'only an ok:true answer counts as serving');
+    assert.match(wait, /::error::Timed out[^\n]*\n\s+exit 1/, 'a failed public probe fails the job');
+
+    const deep = step('name: Deep health probe');
+    assert.match(deep, /if: steps\.config\.outputs\.deep == 'true'/, 'the deep probe runs whenever the token is set');
+    assert.match(deep, /PRODUCTION_URL: \$\{\{ steps\.config\.outputs\.url \}\}/);
+    assert.match(deep, /HEALTH_DEEP_TOKEN: \$\{\{ secrets\.HEALTH_DEEP_TOKEN \}\}/);
 });
 
 test('the header no longer claims the probe cannot block the cutover', () => {

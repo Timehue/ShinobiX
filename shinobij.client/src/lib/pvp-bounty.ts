@@ -7,7 +7,7 @@
 
 import { economyIntentSettled, pendingEconomyIntent, readPendingEconomyIntent } from "./economy-request-intent";
 
-export type BountyEntry = { target: string; amount: number; backerCount?: number; /** Rolling-deploy compatibility; the server no longer returns contributor names. */ contributors?: string[]; updatedAt: number };
+export type BountyEntry = { target: string; amount: number; backerCount?: number; /** Rolling-deploy compatibility; the server no longer returns contributor names. */ contributors?: string[]; updatedAt: number; /** When an unclaimed head comes down and its backers are refunded; absent when it never expires. */ expiresAt?: number };
 export type BountyReceipt = { amount: number; target: string };
 
 export async function fetchBountyBoard(): Promise<BountyEntry[]> {

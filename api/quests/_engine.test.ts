@@ -14,6 +14,7 @@ import {
     resetQuestLine,
     resupplyQuestLineDrop,
     settleQuestLineFight,
+    withQuestReadyLevels,
     type QuestEngineDeps,
     type QuestPresence,
 } from './_engine.js';
@@ -377,4 +378,24 @@ test('the client is shown state and the current stage only', () => {
     assert.equal(ready.lines.find(line => line.id === 'trial')?.state, 'ready');
     const done = questLineViews(deps, parseQuestLines({ done: { trial: { at: 1, marks: 2 } } }), { level: 50, inClan: false });
     assert.deepEqual(done.lines.map(line => line.state), ['done', 'open']);
+});
+
+test('a finished quest pays at the level it was finished at, not when claimed', () => {
+    // Holding a finished quest for a few levels used to raise its ryo by about 30%.
+    const ready: QuestLinesRecord = { ...emptyQuestLines(), active: { later: { stage: 1, at: 1 } } };
+    const stamped = withQuestReadyLevels(deps, ready, 50);
+    assert.equal(stamped.active.later.readyLevel, 50);
+    assert.equal(withQuestReadyLevels(deps, stamped, 70), stamped, 'a stamp is never moved later');
+    assert.equal(parseQuestLines(JSON.parse(JSON.stringify(stamped))).active.later.readyLevel, 50, 'the stamp survives a save round trip');
+
+    const claimedLater = claimQuestLine(deps, stamped, hero({ level: 60 }), 'later', { now: 2 });
+    assert.equal(claimedLater.ok, true);
+    assert.equal(claimedLater.character?.ryo, 100 + 1 * (40 + 50 * 5), 'priced at level 50');
+
+    // A record from before the stamp existed pays as it always did.
+    const unstamped = claimQuestLine(deps, ready, hero({ level: 60 }), 'later', { now: 2 });
+    assert.equal(unstamped.character?.ryo, 100 + 1 * (40 + 60 * 5));
+    // An unfinished quest is not stamped.
+    const midway: QuestLinesRecord = { ...emptyQuestLines(), active: { trial: { stage: 2, at: 1 } } };
+    assert.equal(withQuestReadyLevels(deps, midway, 50), midway);
 });

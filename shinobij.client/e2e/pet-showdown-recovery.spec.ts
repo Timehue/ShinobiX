@@ -204,7 +204,7 @@ test('a lost paid Gauntlet entry reply recovers the same run even after its fee 
         }
         expect(body.requestId).toBe(acceptedId);
         if (!available) return route.abort('failed');
-        return json(route, { runToken: acceptedId, seed: 42, weekKey: 'qa-week', rewardEligible: true, maxRounds: 10,
+        return json(route, { runToken: acceptedId, draws: { 'shop:1:0': 42, 'relic:1:0': 43, 'enemy:1': 44 }, weekKey: 'qa-week', rewardEligible: true, maxRounds: 10,
             rewardedRunsLeft: 3, chargedRyo: 0, resumed: true, balances: { ryo: 0 }, character: paid, _saveVersion: acceptedVersion });
     });
     await page.goto('/#/pets', { waitUntil: 'domcontentloaded' });

@@ -36,6 +36,13 @@ import {
   type ChronicleMatch,
   type ChronicleSideKey,
 } from "../../shared/chronicle-duel.js";
+import {
+  cancelUnstartedFreePlay,
+  freePlayJoinDeadline,
+  isUnstartedFreePlayEnd,
+  settleFreePlayJoinWindow,
+  type FreePlayTerminalReason,
+} from "./_freeplay-join-window.js";
 
 const SESSION_TTL_SEC = 2 * 60 * 60;
 const MATCH_ID_RE =
@@ -84,7 +91,29 @@ type FreePlaySession = {
   updatedAt: number;
   /** Copied from the pair: a tournament round, which pays nothing. */
   tournament?: CardTournamentBinding;
+  /** Set when the table ended before the match began (_freeplay-join-window.ts). */
+  terminalReason?: FreePlayTerminalReason;
+  /** The duelist who waited out a no-show. Unpaid. */
+  noShowWinner?: string;
 };
+/** The reply for a table with no match yet: its wait, or how it ended unstarted. */
+function waitingView(session: FreePlaySession, side: ChronicleSideKey) {
+  const joinBy = freePlayJoinDeadline(session);
+  return {
+    matchId: session.matchId,
+    rulesVersion: CHRONICLE_RULES_VERSION,
+    status: session.status,
+    viewerSide: side,
+    ...(joinBy === null ? {} : { joinBy }),
+    ...(session.terminalReason ? { terminalReason: session.terminalReason } : {}),
+    ...(session.noShowWinner
+      ? {
+          winner: session.noShowWinner,
+          viewerWon: session.noShowWinner === (side === "p1" ? session.p1Name : session.p2Name),
+        }
+      : {}),
+  };
+}
 const sessionKey = (id: string) => `cc-freeplay:${id}`;
 const pairKey = (id: string) => `cc-pair:${id}`;
 function optionalIndex(value: unknown): number | undefined {
@@ -289,6 +318,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             status: 409 as const,
             body: { error: "This duel used retired rules; start a new duel." },
           };
+        // The join window (owner rule for PvP: a no-show loses after 90 s and
+        // the winner is unpaid). A lapsed window settles on whoever asks next;
+        // leaving the waiting screen (`cancel`, or a forfeit before the match
+        // exists) calls the table off with no result.
+        let unstartedEnded = settleFreePlayJoinWindow(session, now);
+        if (!unstartedEnded && (action === "cancel" || action === "forfeit"))
+          unstartedEnded = cancelUnstartedFreePlay(session, now);
+        if (isUnstartedFreePlayEnd(session)) {
+          if (unstartedEnded) await saveSession(session);
+          if (["state", "join", "submit-deck", "cancel", "forfeit"].includes(action))
+            return { status: 200 as const, body: { session: waitingView(session, side) } };
+          return {
+            status: 409 as const,
+            body: { error: "This showdown ended before it began.", session: waitingView(session, side) },
+          };
+        }
+        // A cancel that lost the race to the match starting changes nothing.
+        if (action === "cancel") {
+          if (createdSession) await saveSession(session);
+          return {
+            status: 200 as const,
+            body: { session: session.state ? projectMatchForViewer(session.state, side) : waitingView(session, side) },
+          };
+        }
         const autoAdvanced = autoAdvance(session, now);
         // What the clock settled (a passed turn, or the two-miss forfeit) is
         // kept even when the request that woke it is refused below, so the
@@ -313,12 +366,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               ...points,
               session: session.state
                 ? projectMatchForViewer(session.state, side)
-                : {
-                    matchId,
-                    rulesVersion: CHRONICLE_RULES_VERSION,
-                    status: session.status,
-                    viewerSide: side,
-                  },
+                : waitingView(session, side),
             },
           };
         }
@@ -360,12 +408,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 : { _saveVersion: resolvedDeck.saveVersion }),
               session: session.state
                 ? projectMatchForViewer(session.state, side)
-                : {
-                    matchId,
-                    rulesVersion: CHRONICLE_RULES_VERSION,
-                    status: session.status,
-                    viewerSide: side,
-                  },
+                : waitingView(session, side),
             },
           };
         }

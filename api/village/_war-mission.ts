@@ -63,6 +63,8 @@ export function applyVillageWarMissionClaim(
             villageWarMissionDate: today,
             villageWarRaidProgress: progress,
             villageWarMissionsCompleted: completed + 1,
+            // The daily count above resets; this one is what War Veteran reads.
+            villageWarMissionsLifetime: Math.max(0, Math.floor(num(character.villageWarMissionsLifetime))) + 1,
         },
     };
 }

@@ -105,6 +105,10 @@ beforeEach(async () => {
     for (const key of await kv.keys('challenge-outgoing:*')) await kv.del(key);
     for (const key of await kv.keys('pvp:pvp-*')) await kv.del(key);
     for (const key of await kv.keys('player:ranked-*')) await kv.del(key);
+    // Each test is its own player session: per-player limits (6 ranked
+    // session creates a minute) would otherwise carry across tests.
+    for (const key of await kv.keys('ratelimit:*')) await kv.del(key);
+    (await import('../_ratelimit.js')).__resetRateLimitsForTest();
     for (const player of [ALICE, BOB, CAROL, DAVE]) {
         for (const key of await kv.keys(`player-ip:${player}:*`)) await kv.del(key);
         for (const key of await kv.keys(`player-fp:${player}:*`)) await kv.del(key);
@@ -161,6 +165,127 @@ test('responder recovers a lost queue mirror before and after session activation
     assert.equal(activeRecovery.statusCode, 200, activeRecovery.body?.error);
     assert.equal(activeRecovery.body?.match?.matchId, match.matchId);
     assert.equal(activeRecovery.body?.match?.battleId, battleId);
+});
+
+test('leaving a found match costs a requeue cooldown; leaving the waiting queue is free', async () => {
+    // Merely queued: free to leave and rejoin.
+    assert.equal((await post(rankedQueue, CAROL, { name: CAROL, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, CAROL, { name: CAROL, action: 'leave' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, CAROL, { name: CAROL, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, CAROL, { name: CAROL, action: 'leave' })).statusCode, 200);
+
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    const matched = await post(rankedQueue, BOB, { name: BOB, action: 'poll' });
+    assert.equal(matched.body?.match?.opponent, ALICE);
+    assert.equal(matched.body?.match?.opponentElo, undefined, 'no rating before the battle exists');
+
+    // Bob sees Alice and walks away before the session is created.
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'leave' })).statusCode, 200);
+    const blocked = await post(rankedQueue, BOB, { name: BOB, action: 'join' });
+    assert.equal(blocked.statusCode, 429);
+    assert.equal(blocked.body?.errorCode, 'ranked-dodge-cooldown');
+    assert.match(String(blocked.body?.error), /queue again in 1 min/);
+
+    // Alice did not dodge: her own leave (the match is gone) is free.
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'leave' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+
+    // The cooldown escalates: a second dodge inside the day is five minutes.
+    await kv.set(`pvp:ranked-queue:dodge:${BOB}`, { leaves: [Date.now() - 2 * 60_000] });
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    const again = await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' });
+    assert.equal(again.body?.match?.opponent, BOB);
+    // Alice's poll paired them; Bob sees it on his own poll, then walks.
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'poll' })).body?.match?.opponent, ALICE);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'leave' })).statusCode, 200);
+    const longer = await post(rankedQueue, BOB, { name: BOB, action: 'join' });
+    assert.equal(longer.statusCode, 429);
+    assert.match(String(longer.body?.error), /queue again in 5 min/);
+});
+
+test('leaving a match you were never shown is not a dodge', async () => {
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    // Alice's poll pairs them. Bob presses Leave before his next poll.
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' })).body?.match?.opponent, BOB);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'leave' })).statusCode, 200);
+    assert.equal(await kv.get(`pvp:ranked-queue:dodge:${BOB}`), null, 'Bob never saw Alice');
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    // Alice saw Bob, but the match is already gone, so her leave is free too.
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'leave' })).statusCode, 200);
+    assert.equal(await kv.get(`pvp:ranked-queue:dodge:${ALICE}`), null);
+});
+
+test('a lost poll reply still counts: the match was shown once the server sent it', async () => {
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' })).body?.match?.opponent, BOB);
+    // Bob's poll returns the match (he may ignore it); leaving now is a dodge.
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'poll' })).body?.match?.opponent, ALICE);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'leave' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 429);
+});
+
+test('a leave after the client launch timeout is cleanup, not a dodge', async (t) => {
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'poll' })).body?.match?.opponent, ALICE);
+    // The match never launched; the client gives up and leaves 2.5+ min later.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 160_000 });
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'leave' })).statusCode, 200);
+    assert.equal(await kv.get(`pvp:ranked-queue:dodge:${BOB}`), null, 'no dodge recorded');
+});
+
+test('a matched admission that expires unlaunched penalises neither side', async (t) => {
+    // Not attributable: only the initiator can create the session, but it can
+    // be matched by the opponent's poll while its own tab is already closed
+    // (queue entries stay matchable for 3 min after the last poll), and the
+    // server keeps no record of which side saw the match or tried to launch.
+    const { PLAYER_RANKED_ADMISSION_TTL_MS } = await import('../pet/_ranked-preparation.js');
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'poll' })).body?.match?.opponent, ALICE);
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + PLAYER_RANKED_ADMISSION_TTL_MS + 5_000 });
+    // Any non-leave queue call runs the expiry cleanup.
+    assert.equal((await post(rankedQueue, CAROL, { name: CAROL, action: 'join' })).statusCode, 200);
+    assert.equal(await kv.get(`pvp:ranked-queue:dodge:${ALICE}`), null);
+    assert.equal(await kv.get(`pvp:ranked-queue:dodge:${BOB}`), null);
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+});
+
+test('a leave after a refused launch is not a dodge, for either player', async () => {
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    const match = (await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' })).body?.match;
+    assert.equal(match?.opponent, BOB);
+    // Bob went into another fight, so the match cannot start: Alice's leave is free.
+    const { battleLockKey } = await import('../_elapsed-state.js');
+    await kv.set(battleLockKey(BOB), { battleId: 'pvp-elsewhere', at: Date.now() });
+    try {
+        assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'leave' })).statusCode, 200);
+        assert.equal(await kv.get(`pvp:ranked-queue:dodge:${ALICE}`), null);
+        assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    } finally {
+        await kv.del(battleLockKey(BOB));
+    }
+});
+
+test('a deliberately failed launch request does not excuse a dodge', async () => {
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    const match = (await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' })).body?.match;
+    assert.equal(match?.opponent, BOB);
+    // Alice sends a launch she knows will be refused, then walks away.
+    const launch = await post(session, ALICE, {
+        p1Character: { name: ALICE }, p2Character: { name: BOB },
+        ranked: true, rankedKind: 'player', rankedMatchId: match.matchId,
+        rankedSeasonId: 0, rankedSeasonEpoch: match.seasonEpoch,
+    });
+    assert.notEqual(launch.statusCode, 200);
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'leave' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 429);
 });
 
 test('two ranked queue entries create a ranked-format PvP combat session', async () => {
@@ -341,6 +466,46 @@ test('two ranked queue entries create a ranked-format PvP combat session', async
     const rankedRows = board.body?.boards?.find((entry: { id: string }) => entry.id === 'ranked')?.rows;
     assert.equal(rankedRows?.find((entry: { name: string }) => entry.name === ALICE)?.value, 1012);
     assert.equal(rankedRows?.find((entry: { name: string }) => entry.name === BOB)?.value, 988);
+});
+
+test('a short ranked flee shows the quitter the rating they lost, and the winner no change', async () => {
+    assert.equal((await post(rankedQueue, ALICE, { name: ALICE, action: 'join' })).statusCode, 200);
+    assert.equal((await post(rankedQueue, BOB, { name: BOB, action: 'join' })).statusCode, 200);
+    const match = (await post(rankedQueue, ALICE, { name: ALICE, action: 'poll' })).body?.match;
+    assert.equal(match?.opponent, BOB);
+    const created = await post(session, ALICE, {
+        p1Character: { name: ALICE }, p2Character: { name: BOB }, ranked: true, rankedKind: 'player',
+        rankedMatchId: match.matchId, rankedSeasonId: match.seasonId, rankedSeasonEpoch: match.seasonEpoch,
+    });
+    assert.equal(created.statusCode, 200, created.body?.error);
+    const battleId = String(created.body?.battleId ?? '');
+    for (const player of [ALICE, BOB]) await kv.set(`player-ip:${player}:10.0.0.3`, 1);
+    await kv.set(`player-ip:${ALICE}:86.123.45.67`, 1);
+    await kv.set(`player-ip:${BOB}:8.8.8.8`, 1);
+    await kv.set(`player-fp:${ALICE}:${'a'.repeat(32)}`, 1);
+    await kv.set(`player-fp:${BOB}:${'b'.repeat(32)}`, 1);
+    const lastSession = await kv.get<Record<string, any>>(`pvp:${battleId}`);
+    assert.ok(lastSession);
+    // Bob runs in round 1, ten seconds in: a no-contest for Alice, a loss for Bob.
+    const terminal = {
+        ...lastSession, status: 'done', winner: 'p1', round: 1, fleedBy: 'p2',
+        endedAt: Number(lastSession.createdAt) + 10_000,
+    };
+    await kv.set(`pvp:${battleId}`, terminal);
+    await kv.set(receiptKey(battleId), buildBattleReceipt(terminal as never, terminal.endedAt));
+    const quitter = await post(claimRewards, BOB, { battleId, playerName: BOB, outcome: 'loss', completionVersion: 1 });
+    assert.equal(quitter.statusCode, 200, quitter.body?.error);
+    assert.equal(quitter.body?.rating?.value, 988, 'the quitter is charged a full loss');
+    assert.equal(quitter.body?.rating?.delta, -12, 'and the result card says so, instead of "no change"');
+    assert.equal(quitter.body?.rankedPurse, undefined, 'a quitter is shown no loser purse');
+    const winner = await post(claimRewards, ALICE, { battleId, playerName: ALICE, outcome: 'win', completionVersion: 1 });
+    assert.equal(winner.statusCode, 200, winner.body?.error);
+    assert.equal(winner.body?.rating?.value, 1000);
+    assert.equal(winner.body?.rating?.delta, 0, 'the winner of a no-contest gains nothing');
+    for (const [playerName, outcome] of [[ALICE, 'win'], [BOB, 'loss']] as const) {
+        const ack = await post(claimRewards, playerName, { battleId, playerName, outcome, completionVersion: 1, completionAck: true });
+        assert.equal(ack.statusCode, 200, ack.body?.error);
+    }
 });
 
 test('level 15 and level 100 can enter one ranked fight with maxed jutsu and unchanged saves', async () => {

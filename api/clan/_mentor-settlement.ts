@@ -31,6 +31,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { awardClanPoints } from '../_clan-points.js';
+import { addClanContrib, currentClanContribMonth } from '../_clan-contrib-month.js';
 import { settlementFingerprint } from '../_durable-settlement.js';
 import { mutatePlayerSave, type PlayerSaveRecord } from '../save/_mutate-player-save.js';
 import { mentorHistoryFromStudentSave, parseMentorPaidRecord } from './_mentor-history.js';
@@ -447,10 +448,13 @@ async function payRecipient(settlement: MentorSettlement, role: 'teacher' | 'stu
             let next: Record<string, unknown>;
             let receipt: MentorRewardReceipt;
             if (role === 'teacher') {
+                // The counter is month-stamped (clanContribMonth, server-owned):
+                // a bare add onto last month's stamp was zeroed by the next
+                // writer and never reached this month's roster.
                 const credited = {
                     ...character,
                     honorSeals: num(character.honorSeals) + settlement.teacher.seals,
-                    clanEventContrib: num(character.clanEventContrib) + settlement.teacher.contrib,
+                    ...addClanContrib(character, 'clanEventContrib', currentClanContribMonth(appliedAt), settlement.teacher.contrib),
                 };
                 // One full-batch request, decided now: current week, current
                 // clan, current cap. The receipt records the decision, so a

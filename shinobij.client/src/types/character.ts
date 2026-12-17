@@ -633,6 +633,8 @@ export type Character = {
     clanMissionContrib: number;
     totalStatsTrained?: number;
     totalMissionsCompleted?: number;
+    /** Every village war mission ever claimed (server-owned); villageWarMissionsCompleted is today's. */
+    villageWarMissionsLifetime?: number;
     totalAiKills?: number;
     // Active sector-wanderer quest (display mirror; server seals the real baseline
     // + reward in KV). Additive/optional — old saves read it as "no quest".

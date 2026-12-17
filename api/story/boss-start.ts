@@ -15,6 +15,7 @@ import { settleHeldFights } from '../pve/_held-fights.js';
 import { sectorPlace } from '../../shared/sector-geo.js';
 import { storyKageForVillage, STORY_KAGE_DIFFICULTY_LABEL, STORY_KAGE_RECOVERY } from '../../shared/story-kage.js';
 import { attachStoryTwinCombat } from './_twin-combat.js';
+import { findResumableStoryBoss } from './_resume-boss.js';
 import {
     createStoryCombatBinding,
     storyBossEligibility,
@@ -48,9 +49,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin && await findTowerBattleStartConflict([playerName])) {
             return res.status(409).json(towerBattleActiveErrorBody());
         }
-        // Every fight this player is holding, an earlier attempt at this boss
-        // included, is settled before this one is sealed from the save
-        // (api/pve/_held-fights.ts).
+        // A refreshed tab gets its open (or won but unpaid) fight for this same
+        // milestone back, instead of having it abandoned as a walk-away loss
+        // below and the boss sealed again (./_resume-boss.ts).
+        const resumeSave = await kv.get<Record<string, unknown>>(`save:${playerName}`);
+        const resumeChar = resumeSave?.character as Record<string, unknown> | undefined;
+        const resumeMilestone = resumeChar ? storyBossEligibility(resumeChar) : null;
+        if (resumeChar && resumeMilestone?.ok) {
+            const resumed = await findResumableStoryBoss(playerName, resumeChar, resumeMilestone, Date.now());
+            if (resumed) return res.status(200).json({ ok: true, runId: resumed.sessionId, session: resumed, resumed: true });
+        }
+
+        // Every other fight this player is holding, a lost or lapsed attempt at
+        // this boss included, is settled before this one is sealed from the
+        // save (api/pve/_held-fights.ts).
         const held = await settleHeldFights(playerName);
         if (!held.ok) return res.status(held.status).json({ error: held.error, errorCode: held.reason });
 

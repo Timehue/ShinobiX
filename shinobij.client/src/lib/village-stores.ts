@@ -219,6 +219,19 @@ export function storesDonatedToday(character: object, now: number = Date.now()):
     return { rations: nonNeg(c.rationsDonatedToday), craftPoints: nonNeg(c.craftPointsDonatedToday) };
 }
 
+/**
+ * A village holding no sector rallies for its daily agenda: the member must
+ * have donated to the Village Stores today or finished a war-ground mission.
+ * Mirrors the server's rallyDoneToday (api/_village-agenda.ts).
+ */
+export function villageRallyDoneToday(character: object, now: number = Date.now()): boolean {
+    const c = character as Record<string, unknown>;
+    const today = new Date(now).toISOString().slice(0, 10);
+    const donated = storesDonatedToday(character, now);
+    const warMission = String(c.villageWarMissionDate ?? "") === today && nonNeg(c.villageWarMissionsCompleted) > 0;
+    return donated.rations > 0 || donated.craftPoints > 0 || warMission;
+}
+
 /** "Donated today: 5/40 rations · 320/1,500 materials." */
 export function storesDonationCapLine(character: object, now: number = Date.now()): string {
     const used = storesDonatedToday(character, now);

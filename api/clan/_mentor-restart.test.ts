@@ -126,7 +126,7 @@ if (role) {
         const storePath = join(dir, 'store.json');
         try {
             const seed: StoreFile = { entries: {
-                [`save:${SENSEI}`]: { _saveVersion: 4, character: { name: SENSEI, clan: 'Restart Hall', honorSeals: 10, clanEventContrib: 2, clanPoints: 40, lifetimeClanPoints: 40, createdAt: START - 400 * 86_400_000 } },
+                [`save:${SENSEI}`]: { _saveVersion: 4, character: { name: SENSEI, clan: 'Restart Hall', honorSeals: 10, clanEventContrib: 2, clanContribMonth: '2026-09', clanPoints: 40, lifetimeClanPoints: 40, createdAt: START - 400 * 86_400_000 } },
                 [`save:${STUDENT}`]: { _saveVersion: 2, character: { name: STUDENT, clan: 'Restart Hall', onboardingStep: 'done', level: 1, ryo: 100, createdAt: START - 86_400_000 } },
                 [`clan-mentor:${SENSEI}`]: { students: [{ studentSlug: STUDENT, studentName: 'RestartStudent', startedAt: START - 1_000, claimed: {} }] },
             }, expiries: {} };

@@ -50,7 +50,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!settled.replayed && petUnlockLeftWithoutCopy(settled.character, item.id)) {
                 return { ok: false as const, status: 409, error: PET_UNLOCK_WORN_ERROR };
             }
-            return { ok: true as const, character: settled.character, value: { ...settled.value, replayed: settled.replayed } };
+            // A replay changes nothing, so it must not rewrite the save: a version
+            // bump would make the client's next autosave 409 for no reason.
+            if (settled.replayed) {
+                return { ok: true as const, character: settled.character, value: { ...settled.value, replayed: true }, write: false as const };
+            }
+            return { ok: true as const, character: settled.character, value: { ...settled.value, replayed: false } };
         });
         if (!out.ok) return res.status(out.status).json({ error: out.error });
         if (!out.value.replayed && out.value.ryo > 0) {

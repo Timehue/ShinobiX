@@ -4,8 +4,9 @@ import { cleanOrdinaryPveEncounter, type OrdinaryPveEncounter } from '../../shar
 import { MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
 import { isCoastSector } from '../../shared/world-maps.js';
 
-// Matches the active Solo-PvE session lifetime so a terminal fight never loses
-// its settlement/reconnect authority during the final ten minutes.
+// Matches the active Solo-PvE session lifetime at mint. The session's life then
+// slides with each action, so a fight still being played extends its token
+// (./_ai-fight-extend.ts) rather than losing its settlement authority mid-fight.
 export const AI_FIGHT_TOKEN_TTL_SECONDS = 30 * 60;
 
 /**
@@ -17,8 +18,23 @@ export const AI_FIGHT_TOKEN_TTL_SECONDS = 30 * 60;
  */
 export const AI_FIGHT_HELD_TOKEN_TTL_SECONDS = 150 * 60;
 
-/** The longest life any AI-fight token can carry. */
-export const AI_FIGHT_MAX_TOKEN_TTL_SECONDS = AI_FIGHT_HELD_TOKEN_TTL_SECONDS;
+/**
+ * The longest a token can stay redeemable: a fight still being played keeps
+ * extending its token (./_ai-fight-extend.ts), but never past this from mint.
+ */
+export const AI_FIGHT_EXTENDED_MAX_SECONDS = 6 * 60 * 60;
+
+/** The longest life any AI-fight token can carry, extensions included. */
+export const AI_FIGHT_MAX_TOKEN_TTL_SECONDS = AI_FIGHT_EXTENDED_MAX_SECONDS;
+
+/** When a token stops being redeemable: its mint life, or a later extension,
+ *  never past AI_FIGHT_EXTENDED_MAX_SECONDS from mint. */
+export function aiFightTokenExpiresAt(token: Pick<AiFightToken, 'mintedAt' | 'ttlSeconds' | 'extendedUntil'>): number {
+    const mintedAt = Math.floor(Number(token.mintedAt) || 0);
+    const base = mintedAt + aiFightTokenTtlSeconds(token) * 1000;
+    const extended = Math.floor(Number(token.extendedUntil) || 0);
+    return Math.min(mintedAt + AI_FIGHT_EXTENDED_MAX_SECONDS * 1000, Math.max(base, extended));
+}
 
 /** The life a minted token was given: the held life only when sealed with it. */
 export function aiFightTokenTtlSeconds(token: Pick<AiFightToken, 'ttlSeconds'> | null | undefined): number {
@@ -82,6 +98,9 @@ export type AiFightToken = {
     redemptionAuthorityVersion?: 1;
     /** Set only to AI_FIGHT_HELD_TOKEN_TTL_SECONDS, for a fight sealed with Holds. */
     ttlSeconds?: number;
+    /** Epoch ms the token stays redeemable past its mint life, while its fight is
+     *  still being played (./_ai-fight-extend.ts). Server-written only. */
+    extendedUntil?: number;
 };
 
 export type AiFightRewardClaim =

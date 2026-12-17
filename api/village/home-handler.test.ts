@@ -36,9 +36,12 @@ test('Home visits require authentication and town presence, ignore proposed payo
     assert.equal(await post({ action: 'wake' }), 200);
     assert.equal(await post({ action: 'stop' }), 200);
     assert.equal(await post({ action: 'pulse' }), 409);
-    const save = await kv.get<{ character: { residence: { guide: number; active: unknown } } }>('save:' + name);
-    assert.equal(save?.character.residence.guide, 0);
-    assert.equal(save?.character.residence.active, null);
+    // The live visit sits in its side row (_home-visit.ts); read it the way the busy checks do.
+    const { liveResidence } = await import('./_home-visit.js');
+    const save = await kv.get<{ character: Record<string, unknown> }>('save:' + name);
+    const live = await liveResidence(name, save!.character);
+    assert.equal(live?.guide, 0);
+    assert.equal(live?.active, null);
     assert.equal(await post({ action: 'start' }), 200);
     onlineStore.setInBattle(name, true);
     assert.equal(await post({ action: 'pulse' }), 200);

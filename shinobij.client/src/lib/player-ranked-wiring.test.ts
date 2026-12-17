@@ -94,6 +94,10 @@ describe('player-ranked queue to session wiring', () => {
         assert.match(queue, /RANKED_SESSION_LAUNCH_TIMEOUT_MS/);
         assert.doesNotMatch(queue, /rankedChallengeSettlementDecision/);
         assert.doesNotMatch(queue, /TrackedRankedChallenge/);
+        // Giving up sends "leave", which costs a dodge cooldown once a match is
+        // found: a dropped poll or a 5xx/429 retries before it gives up.
+        assert.match(queue, /if \(retryTransientFailure\(\)\) return;\s*retireAfterPollFailure\("Couldn't reach the ranked queue/);
+        assert.match(queue, /\(response\.status >= 500 \|\| response\.status === 429\) && retryTransientFailure\(\)\) return;/);
         assert.match(source('./pvp-session-create.ts'), /fetchFn\("\/api\/pvp\/session", \{/,
             'the extracted creator is still the only PvP session POST');
     });

@@ -26,6 +26,7 @@ import { bloodlinePoints, jutsuPoints, pointBudgetForRank } from '../api/_jutsu-
 import { CAPPED_AMP_TAGS, FIXED_EFFECT_POWER_TAGS, OPPONENT_AFFECTING_TAGS } from '../api/pvp/_tags.js';
 import { JUTSU_CATALOG } from '../api/pvp/_jutsu-catalog.js';
 import { ITEM_CATALOG } from '../api/pvp/_item-catalog.js';
+import { effectiveItemLevelReq } from '../shared/item-level-gate.js';
 import { PET_CATALOG } from '../api/pet/_catalog.js';
 import { safeName } from '../api/_utils.js';
 import { hasStaffImpersonationName, isCleanPlayerName, isCleanText } from '../api/_text-moderation.js';
@@ -544,22 +545,27 @@ function buildGearBands(a: Authored, slug: string) {
     const weapons = weaponCandidates(a.specialty).filter((w) => allowMythic || w.rarity !== 'mythic');
     const slots: Record<string, CatalogItem[]> = { hand: weapons };
     for (const slot of ARMOR_SLOTS) slots[slot] = armorCandidates(slot, legendaryPrefix);
-    // One seeded pick per (slot, levelReq tier), reused by every band.
+    // Bands follow the level a PLAYER can equip each item at (the effective
+    // gate, shared/item-level-gate.ts), not its printed levelReq: a Legendary
+    // set printed at 40 is a level-65 item for players, so an NPC must not
+    // wear it at 50 either.
+    const req = (item: CatalogItem) => effectiveItemLevelReq(item);
+    // One seeded pick per (slot, gate tier), reused by every band.
     const tierPick = new Map<string, string>();
     for (const [slot, items] of Object.entries(slots)) {
-        const tiers = [...new Set(items.map((i) => i.levelReq!))].sort((x, y) => x - y);
+        const tiers = [...new Set(items.map(req))].sort((x, y) => x - y);
         for (const tier of tiers) {
-            const options = items.filter((i) => i.levelReq === tier).map((i) => i.id).sort();
+            const options = items.filter((i) => req(i) === tier).map((i) => i.id).sort();
             tierPick.set(`${slot}:${tier}`, rng.pick(options));
         }
     }
-    const thresholds = [...new Set(Object.values(slots).flat().map((i) => i.levelReq!))].filter((l) => l <= 100).sort((x, y) => x - y);
+    const thresholds = [...new Set(Object.values(slots).flat().map(req))].filter((l) => l <= 100).sort((x, y) => x - y);
     if (thresholds[0] !== 1) throw new Error(`${a.name}: no level-1 gear`);
     const bands: Array<{ minLevel: number; equipment: Record<string, string> }> = [];
     for (const minLevel of thresholds) {
         const equipment: Record<string, string> = {};
         for (const [slot, items] of Object.entries(slots)) {
-            const tier = Math.max(...items.filter((i) => i.levelReq! <= minLevel).map((i) => i.levelReq!));
+            const tier = Math.max(...items.filter((i) => req(i) <= minLevel).map(req));
             if (!Number.isFinite(tier)) throw new Error(`${a.name}: nothing for ${slot} at ${minLevel}`);
             equipment[slot] = tierPick.get(`${slot}:${tier}`)!;
         }
@@ -1035,7 +1041,7 @@ function bandFor<T extends { minLevel: number }>(bands: readonly T[], level: num
     return chosen;
 }
 
-/** The highest gear band whose minLevel <= level (every item's levelReq <= that minLevel). */
+/** The highest gear band whose minLevel <= level (every item's player level gate, effectiveItemLevelReq, <= that minLevel). */
 export function npcGearForLevel(npc: NpcShinobi, level: number): NpcEquipment {
     return { ...bandFor(npc.gearBands, level).equipment };
 }

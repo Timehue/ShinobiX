@@ -26,6 +26,15 @@ export const BOUNTY_MIN_PLACE = 1_000;        // min ryo per placement
 export const BOUNTY_MAX_PLACE = 1_000_000;    // max ryo per single placement
 export const BOUNTY_MAX_PER_TARGET = 10_000_000; // cap on a single head's pool
 export const BOUNTY_BOARD_MAX = 50;           // most heads tracked at once
+/**
+ * A head nobody collects comes down this many days after it was FIRST posted,
+ * and each backer gets their recorded stake back (the posting fee stays burned).
+ * Without it a head left only when its target lost a duel or deleted their
+ * account, so 50 minimum stakes on inactive accounts could fill the board for
+ * good. Measured from the first posting, so a top-up cannot keep a head alive.
+ */
+export const BOUNTY_EXPIRY_DAYS = 14;
+export const BOUNTY_EXPIRY_MS = BOUNTY_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
 
 export type BountyContribution = { owner: string; ownerId: string; amount: number };
 
@@ -36,7 +45,42 @@ export type Bounty = {
     /** Account-bound stakes; absent/partial on legacy heads. Server-owned. */
     contributions?: BountyContribution[];
     updatedAt: number;
+    /** When this head was first posted; legacy heads fall back to `updatedAt`. */
+    postedAt?: number;
 };
+
+/**
+ * When expiry shipped. A head posted before it has no `postedAt`, so its
+ * clock starts here instead: otherwise every older head would come down on
+ * the first board read after the deploy, before anyone saw it coming.
+ */
+export const BOUNTY_EXPIRY_SINCE = Date.parse('2026-12-17T00:00:00.000Z');
+
+/** When the head was first posted: the clock BOUNTY_EXPIRY_MS runs from. */
+export function bountyPostedAt(head: Pick<Bounty, 'postedAt' | 'updatedAt'>): number {
+    const posted = Math.floor(Number(head.postedAt) || 0);
+    return posted > 0 ? posted : Math.max(Math.floor(Number(head.updatedAt) || 0), BOUNTY_EXPIRY_SINCE);
+}
+
+/**
+ * When this head comes down, or null when it never expires. Only a head whose
+ * whole pool is backed by recorded stakes expires: a refund can then pay every
+ * coin back. An old head with stakes nobody can attribute stays on the board,
+ * as before expiry existed, so its pool is never moved somewhere no player can
+ * see or claim it. Pure.
+ */
+export function bountyExpiresAt(head: Bounty): number | null {
+    const proven = provenBountyContributions(head).reduce((sum, stake) => sum + stake.amount, 0);
+    return proven === head.amount ? bountyPostedAt(head) + BOUNTY_EXPIRY_MS : null;
+}
+
+/** Heads on the board whose expiry has passed. Pure. */
+export function expiredBounties(board: BountyBoard, now: number): Bounty[] {
+    return board.bounties.filter((b) => {
+        const expiresAt = bountyExpiresAt(b);
+        return expiresAt !== null && now >= expiresAt;
+    });
+}
 
 /**
  * A payout in flight (api/pvp/_bounty-claim.ts). The head leaves `bounties`
@@ -81,6 +125,7 @@ function normalizeBounty(b: Bounty): Bounty {
         amount: Math.max(0, Math.floor(Number(b.amount) || 0)),
         contributors: Array.isArray(b.contributors) ? Array.from(new Set(b.contributors.map(lower).filter(Boolean))) : [],
         updatedAt: Math.floor(Number(b.updatedAt) || 0),
+        ...(Math.floor(Number(b.postedAt) || 0) > 0 ? { postedAt: Math.floor(Number(b.postedAt)) } : {}),
     };
     return b.contributions !== undefined ? { ...head, contributions: provenBountyContributions({ ...head, contributions: b.contributions }) } : head;
 }
@@ -229,12 +274,12 @@ export function creditBountyPlacement(board: BountyBoard, plan: BountyPlacementP
         return {
             ...board,
             bounties: board.bounties.map((b) => b === existing
-                ? { ...b, amount: b.amount + amount, contributors: Array.from(new Set([...b.contributors, placerSlug])), contributions: mergeContributions(b, placed), updatedAt: now }
+                ? { ...b, amount: b.amount + amount, contributors: Array.from(new Set([...b.contributors, placerSlug])), contributions: mergeContributions(b, placed), updatedAt: now, postedAt: bountyPostedAt(b) }
                 : b),
         };
     }
     if (board.bounties.length >= BOUNTY_BOARD_MAX) return null;
-    return { ...board, bounties: [...board.bounties, { ...placed, contributions: provenBountyContributions(placed) }] };
+    return { ...board, bounties: [...board.bounties, { ...placed, contributions: provenBountyContributions(placed), postedAt: now }] };
 }
 
 export type ClaimResult = { ok: false; reason: string } | { ok: true; board: BountyBoard; amount: number };

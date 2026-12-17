@@ -25,7 +25,7 @@ import type { GameItem, Jutsu, SavedBloodline } from "../types/combat";
 import { JUTSU_MAX_LEVEL } from "../constants/game";
 import { CombatRoundTimer } from "../components/CombatRoundTimer";
 import { PvpBattleChatForm } from "../components/PvpBattleChatForm";
-import { PVP_PREFIGHT_COUNTDOWN_SECONDS, pvpTurnDeadlineAt } from "../../../shared/pvp-turn";
+import { PVP_PREFIGHT_COUNTDOWN_SECONDS, PVP_TURN_MS, pvpTurnDeadlineAt } from "../../../shared/pvp-turn";
 import { serverNow } from "../lib/server-clock";
 import { CombatSideHud } from "../components/CombatSideHud";
 import { GameArtIcon } from "../components/GameArtIcon";
@@ -1476,8 +1476,13 @@ export function PvpBattleScreen({
         const oppRole = role === "p1" ? "p2" : "p1";
         const oppSkips = session.consecAutoWait?.[oppRole] ?? 0;
         const lastMove = Number(session.lastMoveAt ?? session.createdAt ?? 0);
-        const stale = lastMove > 0 && Date.now() - lastMove >= 90_000;
-        if (oppSkips < 2 && !stale) return;
+        const stale = lastMove > 0 && serverNow() - lastMove >= 90_000;
+        // Two banked skips only count once the opponent's CURRENT turn has also
+        // lapsed: a fighter who reconnects gets their fresh turn (mirrors the
+        // server's claim-afk-win gate).
+        const turnStartedAt = Number((session as { turnStartedAt?: number }).turnStartedAt);
+        const currentTurnLapsed = !Number.isFinite(turnStartedAt) || serverNow() >= turnStartedAt + PVP_TURN_MS;
+        if ((oppSkips < 2 || !currentTurnLapsed) && !stale) return;
         const t = setTimeout(
             () => submitAction("claim-afk-win", undefined, undefined, undefined, { allowWhenNotMyTurn: true }),
             1500,

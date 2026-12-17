@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { KvLike } from '../_storage.js';
-import { AI_FIGHT_MAX_TOKEN_TTL_SECONDS, aiFightTokenTtlSeconds, type AiFightToken } from './_ai-fight-token.js';
+import { AI_FIGHT_MAX_TOKEN_TTL_SECONDS, aiFightTokenExpiresAt, type AiFightToken } from './_ai-fight-token.js';
 
 export const AI_FIGHT_REWARD_SETTLEMENTS_FIELD = 'aiFightRewardSettlements';
 export const AI_FIGHT_ACTIVE_REDEMPTION_LIMIT = 1_024;
@@ -415,6 +415,8 @@ export function inspectAiFightRedemptionAuthority(params: {
     reservedDailyCount?: number;
     /** The sealed token's own life (`AiFightToken.ttlSeconds`). */
     tokenTtlSeconds?: number;
+    /** How far a fight still being played extended it (`AiFightToken.extendedUntil`). */
+    extendedUntil?: number;
 }): AiFightRedemptionInspection {
     const manifest = parseManifest(params.character);
     if (!manifest) return { ok: false, status: 409, error: 'The AI-fight redemption authority is invalid.' };
@@ -438,8 +440,9 @@ export function inspectAiFightRedemptionAuthority(params: {
     }
     const mintedAt = Math.floor(Number(params.mintedAt) || 0);
     // A held Dungeon boss token carries a longer life (api/missions/_ai-fight-token.ts);
-    // anything else, or any other value, gets the ordinary 30 minutes.
-    const expiresAt = mintedAt + aiFightTokenTtlSeconds({ ttlSeconds: params.tokenTtlSeconds }) * 1_000;
+    // anything else, or any other value, gets the ordinary 30 minutes. A fight
+    // still being played extends either (./_ai-fight-extend.ts), up to the cap.
+    const expiresAt = aiFightTokenExpiresAt({ mintedAt, ttlSeconds: params.tokenTtlSeconds, extendedUntil: params.extendedUntil });
     if (mintedAt <= 0 || expiresAt <= params.now) {
         return { ok: false, status: 409, error: 'The AI-fight token has expired.' };
     }

@@ -77,6 +77,8 @@ export type RankedQueueState = Readonly<{
 
 export const RANKED_QUEUE_REQUEST_TIMEOUT_MS = 12_000;
 const RANKED_SESSION_LAUNCH_TIMEOUT_MS = 180_000;
+/** Failed polls in a row retried (3 s apart) before the search gives up and leaves. */
+export const RANKED_QUEUE_TRANSIENT_RETRIES = 2;
 
 function rankedQueuePayload(value: unknown): RankedQueuePayload | null {
     return value && typeof value === "object" && !Array.isArray(value)
@@ -233,6 +235,17 @@ export function useRankedQueue({
         if (!rankedQueueActive || session?.phase !== "queued" || !rankedMutationsAvailable) return;
         let stopped = false;
         let timeout: number | undefined;
+        // A dropped poll or a brief server error is retried before giving up:
+        // giving up sends "leave", and leaving a found match costs a requeue
+        // cooldown on the server (api/pvp/ranked-queue.ts), so one blip right
+        // after pairing used to cost a player their next minute of ranked.
+        let transientFailures = 0;
+        const retryTransientFailure = () => {
+            if (transientFailures >= RANKED_QUEUE_TRANSIENT_RETRIES) return false;
+            transientFailures += 1;
+            scheduleNextPoll();
+            return true;
+        };
 
         const scheduleNextPoll = () => {
             if (!stopped && rankedQueueLifecycle.isCurrent(session)) {
@@ -285,6 +298,8 @@ export function useRankedQueue({
                 }
 
                 const { response, data } = result.value;
+                if ((response.status >= 500 || response.status === 429) && retryTransientFailure()) return;
+                transientFailures = 0;
                 const size = parseRankedQueueSize(data?.queueSize);
                 if (!response.ok || !data || typeof data.enabled !== "boolean"
                     || typeof data.inQueue !== "boolean" || size === null) {
@@ -365,6 +380,7 @@ export function useRankedQueue({
                     }
                     return;
                 }
+                if (retryTransientFailure()) return;
                 retireAfterPollFailure("Couldn't reach the ranked queue. Rejoin to continue searching.");
             }
         };

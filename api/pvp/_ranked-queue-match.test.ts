@@ -1,6 +1,39 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { rankedQueuePopulation, selectRankedOpponent, type QueueEntry } from './ranked-queue.js';
+import {
+    RANKED_DODGE_COOLDOWNS_MS,
+    RANKED_DODGE_WINDOW_MS,
+    rankedDodgeCooldownMessage,
+    rankedDodgeCooldownUntil,
+    rankedQueuePopulation,
+    recordRankedDodge,
+    selectRankedOpponent,
+    type QueueEntry,
+} from './ranked-queue.js';
+
+describe('ranked dodge cooldown', () => {
+    const T = 10 * RANKED_DODGE_WINDOW_MS;
+    it('escalates 1, 5, then 15 minutes inside a rolling day', () => {
+        assert.equal(rankedDodgeCooldownUntil(null, T), 0);
+        let record = recordRankedDodge(null, T);
+        assert.equal(rankedDodgeCooldownUntil(record, T), T + RANKED_DODGE_COOLDOWNS_MS[0]);
+        assert.equal(RANKED_DODGE_COOLDOWNS_MS[0], 60_000);
+        record = recordRankedDodge(record, T + 120_000);
+        assert.equal(rankedDodgeCooldownUntil(record, T + 120_000), T + 120_000 + 5 * 60_000);
+        record = recordRankedDodge(record, T + 600_000);
+        assert.equal(rankedDodgeCooldownUntil(record, T + 600_000), T + 600_000 + 15 * 60_000);
+        record = recordRankedDodge(record, T + 2_000_000);
+        assert.equal(rankedDodgeCooldownUntil(record, T + 2_000_000), T + 2_000_000 + 15 * 60_000, 'caps at 15 minutes');
+    });
+    it('forgets leaves older than the window and ends once served', () => {
+        const record = recordRankedDodge(recordRankedDodge(null, T), T + 1_000);
+        assert.equal(rankedDodgeCooldownUntil(record, T + 1_000 + 5 * 60_000), 0);
+        const dayLater = T + RANKED_DODGE_WINDOW_MS + 2_000;
+        assert.deepEqual(recordRankedDodge(record, dayLater).leaves, [dayLater], 'the next day starts at one minute again');
+        assert.match(rankedDodgeCooldownMessage(T + 90_000, T), /2 min/);
+        assert.match(rankedDodgeCooldownMessage(T + 30_000, T), /30s/);
+    });
+});
 
 const NOW = 1_000_000;
 

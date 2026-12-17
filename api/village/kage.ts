@@ -161,6 +161,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (storyProgress < 9) {
                     return res.status(403).json({ error: `Must complete the village story to unlock the Kage system (progress: ${storyProgress}/9).` });
                 }
+                // A finished story liberates the village it was told in, and no
+                // other: the finale sends storyVillage || village, and a later
+                // village transfer keeps storyVillage. Without this a level-100
+                // player could seat themselves in a foreign sealed village and
+                // collect every village's liberator title.
+                const ownVillage = String(char.storyVillage || char.village || '').trim();
+                if (!ownVillage || ownVillage !== v.trim()) {
+                    return res.status(403).json({ error: 'You can only unlock the Kage system of the village your story was told in.' });
+                }
                 liberatorVerified = true;
             }
             let freshUnlock = false;

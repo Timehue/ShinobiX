@@ -97,6 +97,29 @@ function withActive(record: QuestLinesRecord, id: string, active: ActiveQuestLin
     return { ...record, active: { ...record.active, [id]: active } };
 }
 
+/**
+ * Stamp the player's level on every quest that has just become ready to
+ * claim. The writers call this on each record they commit, so whichever stage
+ * finished the quest (a walk, a clue, a choice, a fight), the claim later pays
+ * at that level. Never mutates its input; returns it unchanged when nothing
+ * new is ready.
+ */
+export function withQuestReadyLevels(
+    deps: Pick<QuestEngineDeps, 'catalogue'>,
+    record: QuestLinesRecord,
+    levelRaw: unknown,
+): QuestLinesRecord {
+    const level = whole(levelRaw) || 1;
+    let active: QuestLinesRecord['active'] | null = null;
+    for (const [id, entry] of Object.entries(record.active)) {
+        const line = Object.hasOwn(deps.catalogue.lines, id) ? deps.catalogue.lines[id] : undefined;
+        if (!line || entry.readyLevel !== undefined || entry.stage < line.stages.length) continue;
+        active ??= { ...record.active };
+        active[id] = { ...entry, readyLevel: level };
+    }
+    return active ? { ...record, active } : record;
+}
+
 /** Move to the next stage. A stage index equal to the stage count means "ready to claim". */
 function nextStage(active: ActiveQuestLine, now: number, patch: Partial<ActiveQuestLine> = {}): ActiveQuestLine {
     return { ...active, ...patch, stage: active.stage + 1, at: now };
@@ -611,7 +634,11 @@ export function claimQuestLine(
     if (!hasInventoryRoom(character, items.length)) return refuse('inventory-full');
 
     const fx = aggregateStageChoiceEffects(line.stages, active.choices);
-    const ryo = Math.round(deps.ryo(whole(character.level) || 1, rewards.weight) * fx.ryoMult);
+    // Priced at the level the quest was finished at (stamped by
+    // withQuestReadyLevels), never higher: holding a finished quest until a
+    // few levels later used to pay about 30% more ryo for the same work.
+    const level = Math.min(whole(character.level) || 1, active.readyLevel ?? Number.MAX_SAFE_INTEGER);
+    const ryo = Math.round(deps.ryo(level, rewards.weight) * fx.ryoMult);
     const fateShards = (rewards.fateShards ?? 0) + fx.bonusFateShards;
     const boneCharms = rewards.boneCharms ?? 0;
     const auraStones = rewards.auraStones ?? 0;

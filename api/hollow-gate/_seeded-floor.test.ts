@@ -91,6 +91,12 @@ test('the seeded floor is recognised; a forged, other-seed or resized one is not
     assert.equal(looksLegal.ok, true, 'the structural checks alone accept the forged board');
     assert.equal(hollowGateSeededFloor(run, 1, forged), null);
 
+    // The manifest only caps traps, so a board with its traps blanked out
+    // passes the structural checks; the seed comparison is what refuses it.
+    const trapless = { ...board, tiles: board.tiles.map(tile => tile.kind === 'trap' ? { ...tile, kind: 'empty' as const } : tile) };
+    assert.ok(board.tiles.some(tile => tile.kind === 'trap'), 'the seeded floor has traps to remove');
+    assert.equal(hollowGateSeededFloor(run, 1, trapless), null, 'a floor with its traps removed');
+
     assert.equal(hollowGateSeededFloor(run, 1, seeded('another-seed')), null, 'another run\'s floor');
     assert.equal(hollowGateSeededFloor(run, 1, { ...board, playerX: board.playerX + 1 }), null, 'a moved spawn');
     assert.equal(hollowGateSeededFloor(run, 2, board), null, 'another floor of the same run');

@@ -34,6 +34,9 @@ bld/
 [Ll]ogs/
 backups/
 *.shinobix-backup.json.gz
+# Format v3 backups (and the .partial file an export writes first). They hold
+# every save, password hashes included: never commit one.
+*.shinobix-kv-v3*
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/

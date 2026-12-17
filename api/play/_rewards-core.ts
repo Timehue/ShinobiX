@@ -15,7 +15,17 @@ export type PlayRewardReceipt = {
     state: 'pending' | 'granted' | 'acknowledged' | 'consumed';
     grantedAt?: number;
     acknowledgedAt?: number;
+    /**
+     * The claiming save's `createdAt`. Names are reusable after an account is
+     * deleted, and the save's own digest receipts go with it, so the name alone
+     * cannot say which account this purchase already paid. Absent on receipts
+     * written before this field existed.
+     */
+    bornAt?: number | null;
 };
+
+/** Options for a grant. `replayOnly` reports an existing grant and never pays. */
+export type PlayRewardGrantOptions = { replayOnly?: boolean };
 
 export type PlayRewardGrantResult = {
     ok: boolean;
@@ -40,11 +50,19 @@ export type PlayRewardClaimDependencies = {
     verifyPurchase: (productId: string, purchaseToken: string) => Promise<PlayRewardPurchaseVerification>;
     acknowledgePurchase: (productId: string, purchaseToken: string) => Promise<void>;
     consumePurchase: (productId: string, purchaseToken: string) => Promise<void>;
-    grantTitle: (playerName: string, title: string) => Promise<PlayRewardGrantResult>;
-    grantRyo: (playerName: string, amount: number, purchaseDigest: string) => Promise<PlayRewardGrantResult>;
-    grantBundle: (playerName: string, bundle: PlayGamesRewardBundle, purchaseDigest: string) => Promise<PlayRewardGrantResult>;
+    grantTitle: (playerName: string, title: string, options?: PlayRewardGrantOptions) => Promise<PlayRewardGrantResult>;
+    grantRyo: (playerName: string, amount: number, purchaseDigest: string, options?: PlayRewardGrantOptions) => Promise<PlayRewardGrantResult>;
+    grantBundle: (playerName: string, bundle: PlayGamesRewardBundle, purchaseDigest: string, options?: PlayRewardGrantOptions) => Promise<PlayRewardGrantResult>;
+    /**
+     * The claiming save's `createdAt` (null when it has none). When provided,
+     * every receipt is bound to it, so a deleted-and-re-registered name cannot
+     * replay a purchase that already paid the old account.
+     */
+    readBornAt?: (playerName: string) => Promise<number | null>;
     now?: () => number;
 };
+
+const LINKED_ELSEWHERE = 'This Play reward receipt is already linked to another account.';
 
 const TOKEN_MAX_LENGTH = 4096;
 
@@ -66,10 +84,10 @@ export async function claimPlayGamesReward(
 
     const digest = createHash('sha256').update(args.purchaseToken, 'utf8').digest('hex');
     const receiptKey = `play:reward:purchase:${digest}`;
-    const applyReward = () => {
-        if (product.kind === 'title') return deps.grantTitle(args.playerName, product.title);
-        if (product.kind === 'bundle') return deps.grantBundle(args.playerName, product.contents, digest);
-        return deps.grantRyo(args.playerName, product.amount, digest);
+    const applyReward = (options?: PlayRewardGrantOptions) => {
+        if (product.kind === 'title') return deps.grantTitle(args.playerName, product.title, options);
+        if (product.kind === 'bundle') return deps.grantBundle(args.playerName, product.contents, digest, options);
+        return deps.grantRyo(args.playerName, product.amount, digest, options);
     };
     const resultFields = () => {
         if (product.kind === 'title') return { title: product.title };
@@ -79,15 +97,25 @@ export async function claimPlayGamesReward(
     return deps.withLock(receiptKey, async () => {
         let receipt = await deps.getReceipt(receiptKey);
         if (receipt && (receipt.playerName !== args.playerName || receipt.productId !== product.productId)) {
-            throw new PlayRewardClaimError(409, 'This Play reward receipt is already linked to another account.');
+            throw new PlayRewardClaimError(409, LINKED_ELSEWHERE);
         }
+        // Bind the receipt to the account, not just its name. A name freed by
+        // an account deletion can be registered again, and the new save has
+        // none of the old save's digest receipts, so a name-only receipt paid
+        // the same purchase once per re-registration.
+        const bornAt = deps.readBornAt ? await deps.readBornAt(args.playerName) : undefined;
+        const bound = receipt !== null && bornAt !== undefined && receipt.bornAt !== undefined;
+        if (bound && receipt!.bornAt !== bornAt) throw new PlayRewardClaimError(409, LINKED_ELSEWHERE);
+        // An older receipt carries no account stamp. Once it has paid, it may
+        // only report the grant the current save already holds, never pay again.
+        const legacyPaid = !!receipt && bornAt !== undefined && receipt.bornAt === undefined && receipt.state !== 'pending';
 
         // A settled receipt needs no Google call. Ryo receipts use the explicit
         // consumed state; an older acknowledged Ryo receipt is retried below
         // so the server can consume it and allow the weekly SKU to be bought again.
         // Titles and bundles are kept (acknowledged), never consumed.
         if (receipt?.state === 'consumed' || (product.kind !== 'ryo' && receipt?.state === 'acknowledged')) {
-            const replayGrant = await applyReward();
+            const replayGrant = await applyReward(legacyPaid ? { replayOnly: true } : undefined);
             if (!replayGrant.ok) throw new PlayRewardClaimError(replayGrant.status ?? 503, replayGrant.error ?? 'Reward delivery failed. Please retry.');
             return {
                 rewardLabel: product.label,
@@ -125,6 +153,7 @@ export async function claimPlayGamesReward(
             productId: product.productId,
             rewardLabel: product.label,
             state: 'pending',
+            ...(bornAt !== undefined ? { bornAt } : {}),
         };
         // Establish account ownership before touching the save. If the
         // process stops after this write, the same owner can safely retry.
@@ -132,7 +161,7 @@ export async function claimPlayGamesReward(
 
         let grant: PlayRewardGrantResult;
         try {
-            grant = await applyReward();
+            grant = await applyReward(legacyPaid ? { replayOnly: true } : undefined);
         } catch {
             throw new PlayRewardClaimError(503, 'The reward is verified; its delivery will retry when you reconnect.');
         }

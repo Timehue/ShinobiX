@@ -172,8 +172,11 @@ export type NewbieMissionTemplate = {
 };
 
 const NEWBIE_BATTLE_POOL: NewbieMissionTemplate[] = [
-    { templateId: 'newbie-battles-2', kind: 'newbie-battle-wins', name: 'Sparring Practice', description: 'Win 2 battles.', target: 2, ryoReward: 120 },
-    { templateId: 'newbie-battles-3', kind: 'newbie-battle-wins', name: 'Proving Ground', description: 'Win 3 battles.', target: 3, ryoReward: 160 },
+    // Only a claimed Mission Hall combat mission advances these
+    // (missions/_progress.ts reportNewbieCombatRunOnce), so the copy says so:
+    // "Win 2 battles" read as any fight, and world, hunt and PvP wins left it at 0.
+    { templateId: 'newbie-battles-2', kind: 'newbie-battle-wins', name: 'Sparring Practice', description: 'Win 2 combat missions at the Mission Hall.', target: 2, ryoReward: 120 },
+    { templateId: 'newbie-battles-3', kind: 'newbie-battle-wins', name: 'Proving Ground', description: 'Win 3 combat missions at the Mission Hall.', target: 3, ryoReward: 160 },
 ];
 
 const NEWBIE_MISSION_POOL: NewbieMissionTemplate[] = [

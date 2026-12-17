@@ -49,7 +49,7 @@ Each player is one JSON row, `save:<name>`, in `kv_store`.
 | **Nightly snapshots** (`save-snapshot:<name>:<ts>`) | A snapshot must capture all parts in the same instant, or a restore can mix days. |
 | **Account deletion and renames** | Deleting or renaming a player must touch every part. |
 | **Disk** (8 GB cap; two past outages from heavy SQL) | The backfill must run in small batches with WAL budgeted, as the shared-split plan did. Never one big `UPDATE`. |
-| **Proof** | Each phase gets real-Postgres tests in `api/_storage-compare-set-many.pg-integration.test.ts`, the one file `CI / pg-integration` runs, before it ships. |
+| **Proof** | Each phase gets real-Postgres tests in `api/_storage-compare-set-many.pg-integration.test.ts`, the storage file `CI / pg-integration` runs (beside `scripts/kv-backup.pg-integration.test.mjs`), before it ships. |
 
 ## Recommendation
 

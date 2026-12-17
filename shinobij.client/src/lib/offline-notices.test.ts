@@ -222,6 +222,15 @@ test('kage-challenge-refunded notice names the village and the refund', () => {
     );
 });
 
+test('bounty-refunded notice names the target and the stake returned', () => {
+    assert.equal(
+        offlineNoticeMessage({ kind: 'bounty-refunded', by: 'sleeper', sector: 0, at: 1, amount: 2500 }),
+        'Nobody claimed your bounty on Sleeper within 14 days, so it came down. Your 2,500-ryo stake was returned.',
+    );
+    assert.equal(parseOfflineNotices([{ kind: 'bounty-refunded', by: 'sleeper', sector: 0, at: 1, amount: 2500 }]).length, 1,
+        'the client accepts the server kind');
+});
+
 test('village-unfed notice names the village, the sector, and where to fix it', () => {
     assert.equal(parseOfflineNotices([{ kind: 'village-unfed', by: 'Moonshadow Village', village: 'Moonshadow Village', sector: 12, at: 1 }]).length, 1);
     assert.equal(

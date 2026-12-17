@@ -295,3 +295,36 @@ test('new banking receipts never fabricate zero-damage facts for older settled m
     assert.equal(stored.bankedDamageByMatch?.[raid.match.matchId],1000);
     assert.equal(Object.hasOwn(stored.bankedDamageByMatch!,'legacy-with-match-only-receipt'),false);
 });
+
+test('a match its team never settled is banked and paid by the background sweep', async () => {
+    // Before, only a member's own settle call banked a match. A team that
+    // closed the game after the fight left its damage and rewards unrecorded.
+    const { sweepUnsettledWorldBossMatches, WORLD_BOSS_UNSETTLED_GRACE_MS } = await import('./_settle-match.js');
+    const raid = await startRaid('nobody-settles', 'hollow-maze-minotaur', 600_000, false);
+    const session = (await towerStore.readSession(raid.match.runId))!;
+    const damage = session.worldBossContributions![raid.slug].damage;
+    session.status = 'done';
+    session.winner = 'enemy';
+    session.objectiveState.failed = true;
+    await towerStore.writeSession(session);
+    await kv.set(eventStore.WORLD_BOSS_ACTIVE_KEY, raid.event.eventId);
+
+    const early = await sweepUnsettledWorldBossMatches(Date.now());
+    assert.deepEqual(early.settled, [], 'the team gets the grace period to settle first');
+
+    const later = Date.now() + WORLD_BOSS_UNSETTLED_GRACE_MS + 1_000;
+    const swept = await sweepUnsettledWorldBossMatches(later);
+    assert.deepEqual(swept.failures, []);
+    assert.deepEqual(swept.settled, [raid.match.matchId]);
+    const event = (await eventStore.readWorldBossEvent(raid.event.eventId))!;
+    assert.equal(event.hp, 600_000 - damage, 'the damage was banked');
+    assert.ok(event.settledMatchIds.includes(raid.match.matchId));
+    assert.equal((await eventStore.readWorldBossMatch(raid.event.eventId, raid.match.matchId))!.status, 'settled');
+
+    // The member coming back later replays the same settlement, not a second one.
+    const replay = await post(settleHandler, { runId: raid.match.runId, playerName: raid.slug });
+    assert.equal(replay.status, 200, JSON.stringify(replay.body));
+    assert.equal(replay.body.bankedDamage, damage);
+    assert.equal((await eventStore.readWorldBossEvent(raid.event.eventId))!.hp, 600_000 - damage);
+    assert.deepEqual((await sweepUnsettledWorldBossMatches(later)).settled, [], 'nothing left to sweep');
+});

@@ -928,6 +928,47 @@ test('Copy and Mirror persist their deferred contracts through the authoritative
     assert.ok(mirrorStored.log.some((line) => line.startsWith('Mirror:')));
 });
 
+test('Mirror does not hand on the thrower\'s half of a Smoke Bomb', async () => {
+    const mirrorJutsu = {
+        id: 'mirror-smoke', name: 'Mirror Smoke', rank: 'C', type: 'Ninjutsu', element: 'None', method: 'SINGLE',
+        range: 4, cooldown: 0, chakraCost: 0, staminaCost: 0, effectPower: 40, apCost: 40,
+        tags: [{ name: 'Mirror', percent: 0 }],
+    };
+    seed(session('mirror-smoke', {
+        p1: withExtraJutsu(fighter('alice', 0, { statuses: [
+            { name: 'Decrease Damage Given', rounds: 1, percent: 100, kind: 'negative', source: 'item-smoke-bomb' },
+            { name: 'Poison', rounds: 1, percent: 6, kind: 'negative' },
+        ] }), mirrorJutsu as never),
+    }));
+    const out = await postMove('alice', {
+        battleId: 'mirror-smoke', role: 'p1', action: 'jutsu', jutsuId: mirrorJutsu.id, moveToken: 'mirror-smoke-token',
+    });
+    assert.equal(out.statusCode, 200);
+    const copied = activeCombatStatuses(storedSession('mirror-smoke').p2.statuses, 2);
+    assert.ok(copied.some((status) => status.name === 'Poison'), 'ordinary debuffs are still mirrored');
+    assert.equal(copied.some((status) => status.source === 'item-smoke-bomb'), false, 'smoke is never copied');
+});
+
+test('two banked skips cannot forfeit an opponent who is back on a fresh turn', async () => {
+    const now = Date.now();
+    seed(session('afk-returned', {
+        activePlayer: 'p2',
+        joined: { p1: true, p2: true },
+        consecAutoWait: { p2: 2 },
+        turnStartedAt: now - 5_000,
+        lastMoveAt: now - 5_000,
+    }));
+    const early = await postMove('alice', { battleId: 'afk-returned', role: 'p1', action: 'claim-afk-win', moveToken: 'afk-returned-1' });
+    assert.match(String((early.body as PvpSession).rejected?.reason), /fresh turn/i);
+    assert.equal(storedSession('afk-returned').status, 'active');
+
+    // The same fresh turn lapsing as well restores the claim.
+    seed({ ...storedSession('afk-returned'), turnStartedAt: now - 50_000 } as PvpSession);
+    const late = await postMove('alice', { battleId: 'afk-returned', role: 'p1', action: 'claim-afk-win', moveToken: 'afk-returned-2' });
+    assert.equal(late.statusCode, 200);
+    assert.equal(storedSession('afk-returned').winner, 'p1');
+});
+
 test('non-stackable negative refresh preserves the active copy through opener and closer phases', async () => {
     const refreshDrain = {
         id: 'refresh-drain', name: 'Refresh Drain', type: 'Ninjutsu', target: 'OPPONENT',

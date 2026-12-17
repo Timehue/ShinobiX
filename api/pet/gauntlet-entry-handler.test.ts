@@ -37,7 +37,7 @@ after(() => {
 
 function request(body: Record<string, unknown> = {}, authToken = token) {
     return {
-        method: 'POST', body: { action: 'start', ...body },
+        method: 'POST', body: { action: 'start', drawMode: 'reveal', ...body },
         headers: { 'content-type': 'application/json', 'x-player-token': authToken },
         socket: { remoteAddress: '127.0.0.1' },
     } as never;
@@ -79,7 +79,8 @@ test('repeated, concurrent and interrupted Gauntlet admissions keep one seal and
     const free = await start(freeId), freeRetry = await start(freeId);
     assert.equal(free.statusCode, 200); assert.equal(freeRetry.statusCode, 200);
     assert.equal(freeRetry.body?.resumed, true);
-    assert.equal(freeRetry.body?.seed, free.body?.seed);
+    assert.deepEqual(freeRetry.body?.draws, free.body?.draws);
+    assert.equal(free.body?.seed, undefined, 'the run secret and seed never leave the server');
     assert.equal(freeRetry.body?._saveVersion, free.body?._saveVersion);
     const paidId = randomUUID();
     const paid = await start(paidId), paidRetry = await start(paidId);
@@ -90,7 +91,7 @@ test('repeated, concurrent and interrupted Gauntlet admissions keep one seal and
     const concurrentId = randomUUID();
     const pair = await Promise.all([start(concurrentId), start(concurrentId)]);
     assert.ok(pair.every(result => result.statusCode === 200));
-    assert.equal(pair[0].body?.seed, pair[1].body?.seed);
+    assert.deepEqual(pair[0].body?.draws, pair[1].body?.draws);
     assert.equal((await kv.get<any>(`save:${player}`)).character.ryo, 7000);
     const interruptedId = randomUUID();
     const before = await kv.get(`save:${player}`);

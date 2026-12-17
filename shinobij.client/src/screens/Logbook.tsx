@@ -281,11 +281,6 @@ export function Logbook({
         }
     }
 
-    function claimRewardEvent(event: CreatorEvent) {
-        if (character.level < event.levelReq) return alert(`Requires level ${event.levelReq}.`);
-        alert(`${event.name} is narrative-only until its reward is published in the server catalog.`);
-    }
-
     function startRaid(raid: CreatorRaid) {
         if (character.level < raid.levelReq) return alert(`Requires level ${raid.levelReq}.`);
         if (!raid.targetSector || !raid.aiProfileId) return alert("This raid has not been published with a verified guard and sector.");
@@ -632,9 +627,10 @@ export function Logbook({
                         <div key={event.id} className="location-button mission-card">
                             <CardVisual image={(event.image || event.avatarImage || '')} icon={event.icon} label={event.name} />
                             <span>{event.name}</span>
-                            <small>Lvl {event.levelReq} | {event.biome} | {rewardSummary(event.ryoReward, event.staminaReward, event.currencyRewards, character)}</small>
+                            {/* Creator events pay nothing (api/events/_claim.ts pays only
+                                the Aura Sphere), so the card shows no reward and no claim. */}
+                            <small>Lvl {event.levelReq} | {event.biome} | Story only, no reward</small>
                             <p>{event.dialogue.join(" ")}</p>
-                            <div className="menu"><button onClick={() => claimRewardEvent(event)}>Claim event reward</button></div>
                         </div>
                     ))}</div>
                 </>

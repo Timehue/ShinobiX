@@ -291,6 +291,68 @@ test('the pre-registration box opens once, is acknowledged (kept) and never cons
     assert.equal(f.ryoBalance(), 10_000);
 });
 
+/**
+ * A fixture whose save is keyed to one account: `reRegister()` deletes the
+ * account and registers the same name again, so the new save holds none of
+ * the old save's digest receipts and a later `createdAt`.
+ */
+function accountFixture() {
+    let bornAt: number | null = 111;
+    let digests = new Set<string>();
+    let fateShards = 0;
+    const f = fixture({
+        readBornAt: async () => bornAt,
+        grantBundle: async (_player, bundle, digest, options) => {
+            const alreadyOwned = digests.has(digest);
+            if (!alreadyOwned && options?.replayOnly) return { ok: false, status: 409, error: 'linked elsewhere' };
+            if (!alreadyOwned) { fateShards += bundle.fateShards; digests.add(digest); }
+            return { ok: true, alreadyOwned, character: { fateShards } };
+        },
+    });
+    return {
+        f,
+        fateShards: () => fateShards,
+        reRegister: (nextBornAt: number | null) => { bornAt = nextBornAt; digests = new Set(); },
+    };
+}
+
+const BOX = 'sj_prereg_first_shinobi_box';
+
+test('a re-registered name cannot reopen a reward box the deleted account already opened', async () => {
+    const a = accountFixture();
+    const purchase = { playerName: PLAYER, productId: BOX, purchaseToken: TOKEN };
+    await claimPlayGamesReward(purchase, a.f.dependencies);
+    assert.equal(a.fateShards(), 50);
+    assert.equal([...a.f.receipts.values()][0]?.bornAt, 111, 'the receipt is bound to the account that opened it');
+
+    a.reRegister(222);
+    await assert.rejects(
+        claimPlayGamesReward(purchase, a.f.dependencies),
+        (error: unknown) => error instanceof PlayRewardClaimError && error.status === 409,
+    );
+    assert.equal(a.fateShards(), 50, 'the box paid once');
+
+    // The same account still gets its idempotent replay.
+    a.reRegister(111);
+    const replay = await claimPlayGamesReward(purchase, a.f.dependencies);
+    assert.equal(replay.granted, false);
+});
+
+test('a receipt from before account binding replays for its save but never pays a new one', async () => {
+    const a = accountFixture();
+    const purchase = { playerName: PLAYER, productId: BOX, purchaseToken: TOKEN };
+    const digest = createHash('sha256').update(TOKEN, 'utf8').digest('hex');
+    a.f.receipts.set(`play:reward:purchase:${digest}`, {
+        version: 1, playerName: PLAYER, productId: BOX, rewardLabel: '1st Shinobi Reward Box', state: 'acknowledged',
+    });
+    a.reRegister(333);
+    await assert.rejects(
+        claimPlayGamesReward(purchase, a.f.dependencies),
+        (error: unknown) => error instanceof PlayRewardClaimError && error.status === 409,
+    );
+    assert.equal(a.fateShards(), 0, 'a legacy receipt cannot pay a save that never held it');
+});
+
 test('a Ryo cache retry after save commit but before receipt journal update does not double-credit', async () => {
     let balance = 0;
     const applied = new Set<string>();

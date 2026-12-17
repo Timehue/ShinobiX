@@ -85,7 +85,7 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
     'battleTowerClearedFloors', 'battleTowerClaimedRewards', 'battleTowerAssistRewardsClaimed',
     'weeklyBossKills', 'claimedWarCrateIds',
     'unlockedAchievements', 'achievementUnlockedAt', 'claimedAchievementRewards',
-    'villageWarMissionDate', 'villageWarRaidProgress', 'villageWarMissionsCompleted',
+    'villageWarMissionDate', 'villageWarRaidProgress', 'villageWarMissionsCompleted', 'villageWarMissionsLifetime',
     'clanBattleContrib', 'clanEventContrib', 'clanMissionContrib', 'clanContribMonth',
     'petEscortBonusReady', 'hunterRank',
     'lastBankInterestAt',

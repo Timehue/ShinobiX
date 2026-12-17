@@ -1,12 +1,12 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
-import { randomUUID, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { kv } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { withKvLock } from '../_lock.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { replayGauntlet } from '../_pet-sim/gauntlet-sim.js';
+import { previewEnemyForRound, replayGauntletRun } from '../_pet-sim/gauntlet-sim.js';
 import { debitGauntletEntry } from './_gauntlet-entry.js';
 import { petGauntletRyoSchedule } from '../../shared/pet-gauntlet-economy.js';
 import { recordEconomyTxn } from '../_economy.js';
@@ -16,16 +16,23 @@ import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_C
  * /api/pet/gauntlet — Pet Gauntlet rewards + weekly leaderboard.
  *
  *   GET  [?week=current|<key>][&top=N]        → { weekKey, total, leaderboard }
- *   POST { action:'start', requestId? }        → { runToken, seed, weekKey, rewardEligible, maxRounds }
+ *   POST { action:'start', requestId?,
+ *          drawMode:'reveal' }                 → { runToken, draws, weekKey, rewardEligible, maxRounds }
+ *   POST { action:'draw', runToken,
+ *          transcript }                        → { draws }
  *   POST { action:'report', runToken,
  *          transcript }                        → { ryo, fateShards, boneCharms, score, rank, ... }
  *
  * SERVER-AUTHORITATIVE (mint-token + SERVER RE-SIMULATION — P1 reward integrity;
  * see docs/DATABASE_AND_BACKGROUND_JOB_AUDIT.md §5 + auth-and-anti-cheat §2):
  *   • `start` seals a single-use entry proof with the Ryo schedule + the daily
- *     rewarded-run eligibility AND a PER-RUN random seed. The seed is server-minted
- *     (was a client random before) so the server can replay the run; variety is
- *     unchanged (each run still gets its own random draw).
+ *     rewarded-run eligibility AND a PER-RUN SECRET that never leaves the server.
+ *     Every random roll (shops, rerolls, enemy squads, each fight) is a named
+ *     draw, HMAC(secret, label). `start` returns only round 1's shop + enemy.
+ *   • `draw` (since 2026-12-17) replays the moves so far, LOCKS THEM IN (the
+ *     report must extend them) and returns only the draws those moves used, so
+ *     a modified client can no longer roll a fight or a reroll offline before
+ *     choosing. Runs sealed before then carry one `seed` and keep their rolls.
  *   • `report` REQUIRES that token and a decision TRANSCRIPT, and RE-SIMULATES the
  *     whole run server-side (replayGauntlet: the ported board sim + state machine +
  *     drift-tested pool). roundsCleared / heartsLeft / premium eligibility come from
@@ -48,7 +55,8 @@ const LB_MAX = 1000;
 // payload can't make the re-sim do unbounded work before the run naturally ends.
 const MAX_TRANSCRIPT = 5000;
 
-interface SealedRun { player: string; weekKey: string; seed: number; rewardEligible: boolean; perRound: number; clearBonus: number; maxRounds: number; startHearts: number; }
+// `secret` seals every run since 2026-12-17; `seed` is a run sealed before then.
+interface SealedRun { player: string; weekKey: string; seed?: number; secret?: string; rewardEligible: boolean; perRound: number; clearBonus: number; maxRounds: number; startHearts: number; }
 interface LbEntry { slug: string; name: string; village?: string; score: number; roundsCleared: number; heartsLeft: number; at: number; }
 
 // Epoch-Monday week index (Jan 1 2024 was a Monday) → stable weekly reset, UTC.
@@ -59,6 +67,32 @@ function weekKeyOf(idx: number): string { return `w${idx}`; }
 const dayStamp = () => new Date().toISOString().slice(0, 10);
 
 const tokenKey = (id: string) => `petgauntlet:tok:${id}`;
+// The moves a `draw` call locked in: the report must start with exactly these.
+const commitKey = (id: string) => `petgauntlet:commit:${id}`;
+interface DrawCommit { len: number; hash: string; }
+const transcriptHash = (moves: unknown[]) => createHash('sha256').update(JSON.stringify(moves)).digest('hex');
+
+/**
+ * Replay a transcript against the run's sealed rolls and return the run plus
+ * every draw the replay read (and the current round's enemy, which the board
+ * previews while drafting). Nothing the replay did not reach is derived, so a
+ * reply never holds a roll for a choice the player has not made yet.
+ */
+function revealDraws(sealed: SealedRun, transcript: unknown[]) {
+    const seen: Record<string, number> = {};
+    const secret = sealed.secret;
+    const source: number | Record<string, number> = secret
+        ? new Proxy(seen, { get: (target, label) => {
+            if (typeof label !== 'string') return undefined;
+            target[label] ??= createHmac('sha256', secret).update(label).digest().readUInt32BE(0);
+            return target[label];
+        } })
+        : Number(sealed.seed) >>> 0;
+    const run = replayGauntletRun(source, transcript);
+    if (secret) previewEnemyForRound(run);
+    // A legacy run's client already holds its seed, so there is nothing to reveal.
+    return { run, draws: secret ? { ...seen } : {} };
+}
 const lbKey = (weekKey: string) => `petgauntlet:lb:${weekKey}`;
 
 const clampInt = (v: unknown, lo: number, hi: number): number => {
@@ -115,6 +149,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // ── start: mint a single-use run token + a SEALED per-run seed ─────────
         if (action === 'start') {
             if (!enforceRateLimit(req, res, 'pet-gauntlet-start', 10, 60_000, me)) return;
+            // A tab still running the pre-2026-12-17 game expects the whole seed.
+            // Refuse it before any fee is charged; it falls back to a free practice run.
+            if (body.drawMode !== 'reveal') return res.status(409).json({ code: 'GAUNTLET_CLIENT_OUTDATED', error: 'Refresh the game to play a rewarded Gauntlet run.' });
             const idx = currentWeekIndex();
             const weekKey = weekKeyOf(idx);
             const requestId = String(body.requestId ?? '');
@@ -123,7 +160,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return await withKvLock(tokenKey(id), async () => {
                 const reply = (sealed: SealedRun, character: Record<string, unknown>, version: number, chargedRyo: number, resumed = false) => {
                     const used = character.petGauntletRewardDate === dayStamp() ? Number(character.petGauntletRewardCount ?? 0) : 0;
-                    return res.status(200).json({ runToken: id, seed: sealed.seed, weekKey: sealed.weekKey, rewardEligible: sealed.rewardEligible,
+                    return res.status(200).json({ runToken: id, draws: revealDraws(sealed, []).draws, legacySeed: sealed.secret ? undefined : sealed.seed, weekKey: sealed.weekKey, rewardEligible: sealed.rewardEligible,
                         maxRounds: sealed.maxRounds, perRound: sealed.perRound, clearBonus: sealed.clearBonus,
                         rewardedRunsLeft: Math.max(0, REWARDED_RUNS_PER_DAY - used), chargedRyo, resumed,
                         balances: { ryo: Number(character.ryo ?? 0) }, character, _saveVersion: version });
@@ -143,7 +180,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (!result.ok) return { ok: false, status: 409, error: `A new Gauntlet run costs ${result.required.toLocaleString()} ryo. Not enough ryo.` };
                     const used = char.petGauntletRewardDate === dayStamp() ? Number(char.petGauntletRewardCount ?? 0) : 0;
                     const schedule = petGauntletRyoSchedule(char.level);
-                    const sealed: SealedRun = { player: me, weekKey, seed: randomInt(1, 0x7fffffff), rewardEligible: used < REWARDED_RUNS_PER_DAY,
+                    const sealed: SealedRun = { player: me, weekKey, secret: randomBytes(32).toString('hex'), rewardEligible: used < REWARDED_RUNS_PER_DAY,
                         perRound: schedule.perRound, clearBonus: schedule.clearBonus, maxRounds: MAX_ROUNDS, startHearts: START_HEARTS };
                     // The existing run-seal row and the save/ledger commit in
                     // one transaction. A lost reply cannot debit another entry.
@@ -156,6 +193,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // zero delta records nothing; a resumed entry charged nothing here.
                 void recordEconomyTxn({ txnId: `pet-gauntlet-entry:${me}:${reservation._saveVersion}`, player: me, currency: 'ryo', delta: -reservation.value.chargedRyo, source: 'pet.gauntlet.fee', balanceAfter: Number(reservation.character.ryo ?? 0) });
                 return reply(reservation.value.sealed, reservation.character, reservation._saveVersion, reservation.value.chargedRyo);
+            }, { failClosed: true });
+        }
+
+        // ── draw: lock in the moves so far, reveal the rolls they used ──────────
+        if (action === 'draw') {
+            if (!enforceRateLimit(req, res, 'pet-gauntlet-draw', 120, 60_000, me)) return;
+            const id = String(body.runToken ?? '');
+            const transcript = body.transcript;
+            if (!id) return res.status(400).json({ error: 'Missing run token.' });
+            if (!Array.isArray(transcript) || transcript.length > MAX_TRANSCRIPT) return res.status(400).json({ error: 'Invalid run transcript.' });
+            return await withKvLock(tokenKey(id), async () => {
+                const sealed = await kv.get<SealedRun>(tokenKey(id));
+                if (!sealed) return res.status(409).json({ code: 'GAUNTLET_REPORT_EXPIRED', error: 'This Gauntlet run has ended.' });
+                if (sealed.player !== me) return res.status(403).json({ error: 'Run token belongs to another player.' });
+                const commit = await kv.get<DrawCommit>(commitKey(id));
+                // Moves already locked in cannot be rewritten: replaying a fight
+                // with another formation is exactly what this step prevents.
+                if (commit && (transcript.length < commit.len || transcriptHash(transcript.slice(0, commit.len)) !== commit.hash)) {
+                    return res.status(409).json({ code: 'GAUNTLET_MOVES_LOCKED', error: 'Those moves are already locked in.' });
+                }
+                const { draws } = revealDraws(sealed, transcript);
+                await kv.set(commitKey(id), { len: transcript.length, hash: transcriptHash(transcript) } satisfies DrawCommit, { ex: TOKEN_TTL_SECONDS });
+                return res.status(200).json({ draws });
             }, { failClosed: true });
         }
 
@@ -189,7 +249,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (transcript != null && (!Array.isArray(transcript) || transcript.length > MAX_TRANSCRIPT)) {
                 return res.status(400).json({ error: 'Invalid run transcript.' });
             }
-            const replay = replayGauntlet(sealed.seed, transcript);
+            const moves: unknown[] = Array.isArray(transcript) ? transcript : [];
+            const commit = await kv.get<DrawCommit>(commitKey(id));
+            if (commit && (moves.length < commit.len || transcriptHash(moves.slice(0, commit.len)) !== commit.hash)) {
+                return res.status(409).json({ code: 'GAUNTLET_MOVES_LOCKED', error: 'This run record does not match the moves already played.' });
+            }
+            const final = revealDraws(sealed, moves).run;
+            const replay = { roundsCleared: final.roundsCleared, heartsLeft: final.hearts, boughtFateShard: final.boughtFateShard, boughtBoneCharm: final.boughtBoneCharm };
             const roundsCleared = clampInt(replay.roundsCleared, 0, sealed.maxRounds);
             const heartsLeft = clampInt(replay.heartsLeft, 0, sealed.startHearts);
             const score = scoreOf(roundsCleared, heartsLeft);
@@ -286,6 +352,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!committed.ok) return res.status(503).json({ error: 'Gauntlet result could not be settled. Please retry.' });
             if (!settled) return res.status(503).json({ error: 'Gauntlet result could not be settled. Please retry.' });
             await kv.del(tokenKey(id));
+            await kv.del(commitKey(id));
             return res.status(200).json({ ryo, fateShards: grantedFateShards, boneCharms: grantedBoneCharms, balances, score, rank, weekKey: sealed.weekKey, roundsCleared, heartsLeft, character: committed.character, _saveVersion: saveVersion });
         }
 

@@ -10,7 +10,7 @@ import { FORGED_ITEM_ID } from '../_forged-item-registry.js';
 import { recordEconomyTxn, recordExchangeResourceSale } from '../_economy.js';
 import { pushOfflineNotice } from '../player/_offline-notices.js';
 import { hasRecentIpOrFpOverlap } from '../_player-ips.js';
-import { prepareAtomicOutboundBudgetCharge, senderTrustTier, withOutboundBudgetGate } from '../player/_transfer-budget.js';
+import { checkOutboundBudget, prepareAtomicOutboundBudgetCharge, senderTrustTier, withOutboundBudgetGate } from '../player/_transfer-budget.js';
 import { isTradeCurrency, type TradeCurrency } from '../player/_trade-core.js';
 
 // The Exchange is a player-to-player transfer channel like /api/player/trade,
@@ -27,10 +27,20 @@ async function refuseSameConnection(player: string, seller: string): Promise<voi
 }
 import { kickPlayer } from '../_realtime/notify.js';
 import { loadSettlementCatalogs, type SettlementCatalogs } from '../shop/_catalog.js';
-import { balance, EXCHANGE_UNLISTABLE_RESOURCES, ExchangeError, exchangeGrantBlocker, exchangeInventory, grantAsset, objects, recoverExchangeDefinitions, removeAsset, sealAsset, type SealedExchangeAsset } from './_exchange-assets.js';
+import { balance, EXCHANGE_UNLISTABLE_RESOURCES, ExchangeError, exchangeGrantBlocker, exchangeInventory, grantAsset, objects, recoverExchangeDefinitions, removeAsset, sealAsset, unavailableReason, type SealedExchangeAsset } from './_exchange-assets.js';
+import { liveHomeCharacter } from '../village/_home-visit.js';
 
 type Obj = Record<string, unknown>;
-export type StoredExchangeListing = ExchangeListing & { sealed: SealedExchangeAsset; fingerprint: string; failure?: string; recoveryKey?: string; saleNoticePending?: boolean };
+type ExchangeBid = { player: string; playerName: string; amount: number };
+/**
+ * `bidHistory` keeps each bidder's best standing bid, highest first, so an
+ * auction whose top bid cannot settle at close falls through to the next
+ * bidder instead of cancelling (a bid is never escrowed, so the top bidder can
+ * spend, bank or be over their transfer budget by close). `failedBidders` are
+ * the bidders already tried at close. Both are server-only.
+ */
+export type StoredExchangeListing = ExchangeListing & { sealed: SealedExchangeAsset; fingerprint: string; failure?: string; recoveryKey?: string; saleNoticePending?: boolean;
+    bidHistory?: ExchangeBid[]; failedBidders?: string[] };
 const LIVE_INDEX = 'sunscar-exchange:live';
 const PENDING_INDEX = 'sunscar-exchange:pending';
 const HISTORY_LIMIT = 100;
@@ -39,7 +49,30 @@ export const exchangeListingKey = (id: string) => `sunscar-exchange:listing:${id
 const pending = (l: ExchangeListing) => ['preparing', 'buying', 'cancelling'].includes(l.state);
 const journal = (c: Obj): string[] => Array.isArray(c.sunscarExchangeReceipts) ? c.sunscarExchangeReceipts as string[] : [];
 const stamp = (c: Obj, marker: string): Obj => ({ ...c, sunscarExchangeReceipts: [...new Set([...journal(c), marker])] });
-export const publicListing = ({ sealed: _sealed, fingerprint: _fp, failure: _failure, recoveryKey: _recovery, saleNoticePending: _notice, ...listing }: StoredExchangeListing): ExchangeListing => ({ ...listing, currency: exchangeCurrency(listing) });
+export const publicListing = ({ sealed: _sealed, fingerprint: _fp, failure: _failure, recoveryKey: _recovery, saleNoticePending: _notice,
+    bidHistory: _bids, failedBidders: _failed, ...listing }: StoredExchangeListing): ExchangeListing => ({ ...listing, currency: exchangeCurrency(listing) });
+
+/** How many distinct bidders an auction remembers for close-time fallthrough. */
+export const AUCTION_BID_HISTORY_LIMIT = 20;
+
+/** Every bidder's best bid, highest first. Listings from before `bidHistory`
+ * existed still have their `highestBid`, so it is always folded in. */
+function auctionBids(listing: StoredExchangeListing): ExchangeBid[] {
+    const best = new Map<string, ExchangeBid>();
+    for (const bid of [...(listing.bidHistory ?? []), ...(listing.highestBid ? [listing.highestBid] : [])]) {
+        const seen = best.get(bid.player);
+        if (!seen || seen.amount < bid.amount) best.set(bid.player, bid);
+    }
+    return [...best.values()].sort((a, b) => b.amount - a.amount);
+}
+
+const bidsName = (listing: StoredExchangeListing, player: string) => auctionBids(listing).some(bid => bid.player === player);
+
+/** Withdraw one bidder's bids; the next best standing bid becomes the high bid. */
+function withdrawBidder(listing: StoredExchangeListing, player: string): Partial<StoredExchangeListing> {
+    const rest = auctionBids(listing).filter(bid => bid.player !== player);
+    return { highestBid: rest[0], bidHistory: rest };
+}
 
 const readinessPreparation = (code: ExchangeReadinessReasonCode): ExchangePreparationTarget | undefined => {
     if (code === 'companion-capacity' || code === 'duplicate-companion') return { screen: 'home', section: 'sanctuary', label: 'Manage companion roster' };
@@ -172,6 +205,14 @@ async function applyLegToSave(listing: StoredExchangeListing, actor: string, leg
             const sealed = sealAsset(await recoverExchangeDefinitions({ ...record, character }), catalogs!, listing.asset.kind, listing.asset.id);
             // Seal the exact current pet/forged definition before removing it.
             listing = await transition(listing, { sealed, asset: sealed.asset });
+            // Home practice lives in its own row between XP ticks
+            // (api/village/_home-visit.ts), so the save alone can miss a pet
+            // that is practicing right now. Check the live state; remove from
+            // the stored character so this write never carries Home state.
+            if (listing.asset.kind === 'pet') {
+                const busy = unavailableReason(await liveHomeCharacter(actor, character), sealed);
+                if (busy) throw new ExchangeError(busy);
+            }
             next = removeAsset(character, sealed, listing.quantity);
             if (budgetCurrency) {
                 const tier = await senderTrustTier(actor, character);
@@ -228,9 +269,20 @@ async function recoverLocked(current: StoredExchangeListing, catalogs?: Settleme
             // ambiguous and leave the reservation intact for receipt recovery.
             if (error instanceof ExchangeError) {
                 if (listing.listingType === 'auction' && (listing.auctionEndsAt ?? Infinity) <= Date.now()) {
-                    // A winning bidder may spend their balance or fill capacity before close.
-                    // In that case close the auction without a sale and return the escrowed asset.
-                    listing = await transition(listing, { state: 'cancelling', buyer: undefined });
+                    // A winning bidder may spend or bank their balance, fill capacity,
+                    // or be over their transfer budget by close. Their refusal must not
+                    // void every honest under-bid, so the sale falls through to the next
+                    // best bidder not yet tried. Only when none can settle does the
+                    // auction close without a sale and return the escrowed asset.
+                    const tried = [...new Set([...(listing.failedBidders ?? []), listing.buyer!])];
+                    const next = auctionBids(listing).find(bid => !tried.includes(bid.player) && bid.player !== listing.seller);
+                    if (next) {
+                        const fee = exchangeFee(next.amount);
+                        await kv.hset(playerIndex(next.player), { [listing.id]: listing.createdAt });
+                        return recoverLocked(await transition(listing, { buyer: next.player, highestBid: next, price: next.amount, fee,
+                            proceeds: next.amount - fee, failedBidders: tried }), catalogs);
+                    }
+                    listing = await transition(listing, { state: 'cancelling', buyer: undefined, failedBidders: tried });
                     // Continue through the normal seller return leg below.
                 } else {
                     const reopened = await transition(listing, { state: 'active', buyer: undefined });
@@ -378,9 +430,20 @@ export async function actOnExchangeListing(player: string, id: string, action: '
             const record = await kv.get<Obj>(`save:${player}`);
             const character = record?.character as Obj | undefined;
             if (!character || balance(character[exchangeCurrency(listing)] ?? 0) < expectedPrice!) throw new ExchangeError(`You need ${expectedPrice!.toLocaleString()} ${EXCHANGE_CURRENCIES[exchangeCurrency(listing)]} available to bid.`);
+            // The winning bid is charged to the same rolling outbound budget as a
+            // purchase (applyLeg). Refuse a bid that budget could not pay now, so
+            // an account that can never settle cannot sit on top of the auction.
+            // Close re-checks it authoritatively and falls through if it fails.
+            const bidCurrency = exchangeCurrency(listing);
+            if (isTradeCurrency(bidCurrency)) {
+                const budget = await checkOutboundBudget(player, bidCurrency, expectedPrice!, await senderTrustTier(player, character));
+                if (!budget.ok) throw new ExchangeError(`Exchange purchases share your daily transfer limit, so this bid could not be paid. ${budget.error}`, 409);
+            }
             const grantBlocker = exchangeGrantBlocker(character, listing.sealed, listing.quantity);
             if (grantBlocker) throw new ExchangeError(`You cannot receive this item yet: ${grantBlocker.message}`);
-            listing = await transition(listing, { highestBid: { player, playerName: String(character.name ?? player), amount: expectedPrice! }, bidCount: (listing.bidCount ?? 0) + 1 });
+            const bid: ExchangeBid = { player, playerName: String(character.name ?? player), amount: expectedPrice! };
+            const bidHistory = [bid, ...auctionBids(listing).filter(b => b.player !== player)].slice(0, AUCTION_BID_HISTORY_LIMIT);
+            listing = await transition(listing, { highestBid: bid, bidHistory, bidCount: (listing.bidCount ?? 0) + 1 });
             await kv.hset(playerIndex(player), { [id]: listing.createdAt });
             return publicListing(listing);
         }
@@ -397,6 +460,13 @@ export async function actOnExchangeListing(player: string, id: string, action: '
         if (listing.state === 'sold' && listing.buyer === player && action === 'buy') return publicListing(listing);
         if (listing.state === 'cancelled' && action === 'cancel') return publicListing(listing);
         if (listing.state !== 'active') throw new ExchangeError('This listing is no longer available.');
+        // Once a bid stands the auction is binding on the seller: pulling it
+        // when bids look low would turn every auction into free price
+        // discovery at the bidders' expense. Account deletion/ban removal goes
+        // through its own path and is unaffected.
+        if (action === 'cancel' && listing.listingType === 'auction' && listing.highestBid) {
+            throw new ExchangeError('This auction already has a bid, so it can no longer be cancelled. It will close for the highest bidder when the timer ends.', 409);
+        }
         if (action === 'buy') await refuseSameConnection(player, listing.seller);
         if (action === 'buy') await kv.hset(playerIndex(player), { [id]: listing.createdAt });
         listing = await transition(listing, action === 'buy' ? { state: 'buying', buyer: player } : { state: 'cancelling' });
@@ -610,7 +680,7 @@ export async function pullExchangeListingsOfBannedPlayer(player: string): Promis
                 const key = exchangeListingKey(id);
                 let listing = await kv.get<StoredExchangeListing>(key);
                 if (!listing) return;
-                if (listing.seller !== player && listing.highestBid?.player !== player) return;
+                if (listing.seller !== player && !bidsName(listing, player)) return;
                 if (listing.state === 'active' && listing.listingType === 'auction' && (listing.auctionEndsAt ?? Infinity) <= Date.now()) {
                     listing = await closeExpiredAuctionLocked(listing);
                 }
@@ -620,8 +690,8 @@ export async function pullExchangeListingsOfBannedPlayer(player: string): Promis
                     listing = await recoverLocked(await transition(listing, { state: 'cancelling' }));
                     if (listing.state === 'cancelled') out.closed.push(id);
                     else throw new Error(`the return leg left the listing ${listing.state}`);
-                } else if (listing.highestBid?.player === player) {
-                    await transition(listing, { highestBid: undefined });
+                } else if (bidsName(listing, player)) {
+                    await transition(listing, withdrawBidder(listing, player));
                 }
             }, { failClosed: true, ttlSec: 60 });
         } catch (error) {
@@ -648,7 +718,7 @@ async function settleDeletedPlayerListings(player: string): Promise<{ closed: st
                 const key = exchangeListingKey(id);
                 let listing = await kv.get<StoredExchangeListing>(key);
                 if (!listing) return;
-                if (listing.seller !== player && listing.buyer !== player && listing.highestBid?.player !== player) return;
+                if (listing.seller !== player && listing.buyer !== player && !bidsName(listing, player)) return;
                 listing = await closeExpiredAuctionLocked(listing).catch(async (error) => {
                     if (!(error instanceof ExchangeError)) throw error;
                     return (await kv.get<StoredExchangeListing>(key)) ?? listing!;
@@ -667,8 +737,8 @@ async function settleDeletedPlayerListings(player: string): Promise<{ closed: st
                     listing = await transition(listing, { state: 'cancelled', completedAt: Date.now(), failure: 'The seller account was deleted.' });
                     await cleanup(listing);
                     out.closed.push(id);
-                } else if (listing.state === 'active' && listing.highestBid?.player === player) {
-                    listing = await transition(listing, { highestBid: undefined });
+                } else if (listing.state === 'active' && bidsName(listing, player)) {
+                    listing = await transition(listing, withdrawBidder(listing, player));
                 }
                 if (pending(listing)) throw new Error('a trade on this listing is still settling');
             }, { failClosed: true, ttlSec: 60 });

@@ -83,7 +83,7 @@ describe('player-token writers keep the idle recovery a player earned', { concur
     it('Pet Gauntlet entry', async () => {
         const name = `${PREFIX}gauntlet`;
         await seedTired(name);
-        const out = await post('../pet/gauntlet.js', name, { action: 'start' });
+        const out = await post('../pet/gauntlet.js', name, { action: 'start', drawMode: 'reveal' });
         assert.equal(out.statusCode, 200, JSON.stringify(out.body));
 
         const character = await stored(name);

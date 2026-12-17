@@ -41,3 +41,30 @@ test('first and later personal finales report only the shared change each actual
     await unlock('laterfixture');
     assert.deepEqual(await kv.get(chat), messages, 'rereading the confirmed grant emits no new achievement');
 });
+
+test('a finished story unlocks only the village it was told in', async () => {
+    const { kv } = await import('../_storage.js');
+    const { issuePlayerToken } = await import('../_auth.js');
+    const handler = (await import('./kage.js')).default as unknown as (req: never, res: never) => Promise<unknown>;
+    async function unlock(player: string, village: string) {
+        const out = { status: 200, body: {} as Record<string, unknown> };
+        const res = {
+            setHeader: () => res, status: (value: number) => { out.status = value; return res; },
+            json: (body: Record<string, unknown>) => { out.body = body; return res; }, end: () => res,
+        };
+        await handler({ method: 'POST', query: {}, body: { action: 'unlock', village, playerName: player }, headers: { 'x-player-token': issuePlayerToken(player), 'x-forwarded-for': '198.51.100.89' }, socket: { remoteAddress: '198.51.100.89' } } as never, res as never);
+        return out;
+    }
+    await kv.set('save:stormfixture', { _saveVersion: 1, character: { name: 'stormfixture', village: 'Stormveil Village', storyVillage: 'Stormveil Village', level: 100, storyProgress: 9 } });
+    const foreign = await unlock('stormfixture', 'Frostfang Village');
+    assert.equal(foreign.status, 403);
+    assert.equal(await kv.get('village:kage:frostfang-village'), null, 'a foreign unlock writes no Kage state');
+    const save = await kv.get<{ character: { serverTitles?: unknown } }>('save:stormfixture');
+    assert.equal(save?.character.serverTitles, undefined, 'a foreign unlock grants no liberator title');
+
+    // A player who transferred after finishing keeps storyVillage: the story's
+    // village still unlocks, the new home village does not.
+    await kv.set('save:movedfixture', { _saveVersion: 1, character: { name: 'movedfixture', village: 'Frostfang Village', storyVillage: 'Stormveil Village', level: 100, storyProgress: 9 } });
+    assert.equal((await unlock('movedfixture', 'Frostfang Village')).status, 403);
+    assert.equal((await unlock('movedfixture', 'Stormveil Village')).status, 200);
+});

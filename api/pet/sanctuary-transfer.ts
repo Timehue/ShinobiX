@@ -11,6 +11,7 @@ import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from
 import { settlePetBreedingSession } from './_breeding-requirements.js';
 import { migrateCharacterOwnedPets, migrateOwnedPet } from './_owned-pet.js';
 import { petBusyReason, petBusyMessage } from './_pet-busy.js';
+import { liveHomeCharacter } from '../village/_home-visit.js';
 import { getPetFromSanctuary, removePetFromSanctuary, storePetInSanctuary } from './_sanctuary.js';
 import { withoutUnbackedPetUnlocks } from './_pet-unlocks.js';
 
@@ -97,7 +98,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return { ok: false, status: 409, error: 'pet-is-in-active-battle', message: 'This companion is still in a pet battle. Finish that fight before moving it to the Sanctuary.' };
                 }
                 const assignmentIds = defensePetIds(tacticalDefense);
-                const busy = petBusyReason(character, carriedPet, Date.now(), {
+                const busy = petBusyReason(await liveHomeCharacter(playerName, character), carriedPet, Date.now(), {
                     includeActive: false,
                     includeReserve: false,
                     assignmentIds,

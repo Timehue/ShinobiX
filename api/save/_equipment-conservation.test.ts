@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { sanitizeCharacterSave } from './[name].js';
 import { applyInventorySale } from '../inventory/_sale.js';
-import { sellCatalogItem } from '../shop/_sale.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import type { SettlementItem } from '../shop/_catalog.js';
 
@@ -124,26 +123,22 @@ for (const flag of [undefined, '0', '1']) describe(`equipment conservation, stri
         assert.deepEqual(save({ ...stale, inventory: [shuriken] }, stale).inventory, []);
     }));
 
-    it('refuses repeat equipped-consumable sales in both handlers and permits one backpack sale', () => withLedger(flag, () => {
+    it('refuses repeat equipped-consumable sales and permits one backpack sale', () => withLedger(flag, () => {
         // Serpent Dust, not Shuriken: a gather-only Shuriken craft sells for
         // nothing since the 2026-10 crafted-goods cap (shared/crafting-recipes.ts),
         // so its refusal would no longer prove the equipped-reference rule.
         // Serpent Dust shares the thrown slot and sells for 7/10 of 2 Wild Feathers.
         const dust = 'thrown-serpent-dust';
-        for (const route of ['inventory', 'shop']) {
+        {
             let current = character({ itemStacks: [{ itemId: dust, count: 1 }] });
             for (let n = 0; n < 3; n++) {
                 current = save({ ...current, equipment: { thrown: dust } }, current);
                 const before = structuredClone(current);
-                const sale = route === 'inventory'
-                    ? applyInventorySale(current, ITEM_CATALOG[dust] as SettlementItem, 'equipped', 1, 'thrown', `audit-sale-${n}`, 100 + n)
-                    : sellCatalogItem(current, dust, 1, 'thrown');
+                const sale = applyInventorySale(current, ITEM_CATALOG[dust] as SettlementItem, 'equipped', 1, 'thrown', `audit-sale-${n}`, 100 + n);
                 assert.equal(sale.ok, false);
                 assert.deepEqual(current, before);
             }
-            const sale = route === 'inventory'
-                ? applyInventorySale(current, ITEM_CATALOG[dust] as SettlementItem, 'backpack', 1, undefined, 'audit-sale-backpack', 200)
-                : sellCatalogItem(current, dust, 1);
+            const sale = applyInventorySale(current, ITEM_CATALOG[dust] as SettlementItem, 'backpack', 1, undefined, 'audit-sale-backpack', 200);
             assert.equal(sale.ok, true);
             if (!sale.ok) return;
             const settled = save(sale.character, sale.character);

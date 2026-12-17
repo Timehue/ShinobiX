@@ -19,7 +19,6 @@ before(async () => {
     ({ issuePlayerToken } = await import('../_auth.js'));
     saleHandlers = [
         ['inventory', (await import('../inventory/sell.js')).default as unknown as SaleHandler],
-        ['shop', (await import('../shop/sell.js')).default as unknown as SaleHandler],
     ];
 });
 

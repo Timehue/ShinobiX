@@ -1,8 +1,10 @@
 /*
  * Client side of the server-authoritative Pet Gauntlet rewards + weekly board.
  *
- * `start` fetches a SERVER-MINTED per-run seed plus a sealed single-use run token; the UI
- * seeds startGauntletRun with that seed so the server can replay the exact run.
+ * `start` fetches a sealed single-use run token plus round 1's rolls. The server
+ * keeps the run's secret; `draw` sends the moves so far, locks them in, and gets
+ * back only the rolls those moves reached (a reroll's new shop, a fight's seed and
+ * the next round), so no roll is known before the choice that leads to it.
  * `report` sends the player's decision TRANSCRIPT (drafts / rerolls / items /
  * relics / premium buys / per-fight placement) — the server RE-SIMULATES the run
  * and pays Ryo/premium from the SERVER-computed roundsCleared/heartsLeft, returning
@@ -28,7 +30,10 @@ export type GauntletAction =
 
 export interface GauntletStart {
     runToken: string;
-    seed: number;
+    /** Round 1's rolls, by gauntletDrawLabel. */
+    draws: Record<string, number>;
+    /** Only for a run sealed before 2026-12-17 and resumed: its single seed. */
+    legacySeed?: number;
     weekKey: string;
     rewardEligible: boolean;
     maxRounds: number;
@@ -89,16 +94,44 @@ export async function startGauntlet(player = ''): Promise<GauntletStart | null> 
         const r = await fetch("/api/pet/gauntlet", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "start", requestId }),
+            body: JSON.stringify({ action: "start", requestId, drawMode: "reveal" }),
         });
         const data = await r.json().catch(() => null) as (GauntletStart & { error?: string }) | null;
         if (!r.ok) {
             if (r.status === 409 && data?.error === 'This Gauntlet entry has already finished. Its reward is saved.') confirmed();
             return null;
         }
-        if (typeof data?.runToken !== 'string' || !Number.isSafeInteger(data.seed)) return null;
+        if (typeof data?.runToken !== 'string') return null;
+        if (!Number.isSafeInteger(data.legacySeed) && !isDrawMap(data.draws)) return null;
         confirmed();
         return data;
+    } catch {
+        return null;
+    }
+}
+
+function isDrawMap(value: unknown): value is Record<string, number> {
+    return !!value && typeof value === 'object' && !Array.isArray(value)
+        && Object.values(value as Record<string, unknown>).every((v) => Number.isSafeInteger(v));
+}
+
+/**
+ * Lock in the moves so far and fetch the rolls they reached. Safe to repeat with
+ * the same moves (a lost reply returns the same rolls). `locked` means the server
+ * holds a different history for this run, and `ended` that the run is gone.
+ */
+export async function drawGauntlet(runToken: string, transcript: GauntletAction[]): Promise<{ draws: Record<string, number> } | { locked: true } | { ended: true } | null> {
+    try {
+        const r = await fetch("/api/pet/gauntlet", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "draw", runToken, transcript }),
+        });
+        const data = await r.json().catch(() => null) as { draws?: unknown; code?: string } | null;
+        if (r.status === 409 && data?.code === 'GAUNTLET_MOVES_LOCKED') return { locked: true };
+        if (r.status === 409 && data?.code === 'GAUNTLET_REPORT_EXPIRED') return { ended: true };
+        if (!r.ok || !isDrawMap(data?.draws)) return null;
+        return { draws: data.draws };
     } catch {
         return null;
     }

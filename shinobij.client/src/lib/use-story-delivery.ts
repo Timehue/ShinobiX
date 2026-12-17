@@ -26,6 +26,12 @@ import { acknowledgeStoryReport, nextPendingStoryReport, recordStoryReportConfli
  * screens for the page, as world-state's nudgeVillageIntel documents for
  * village-intel.
  */
+/** Wait before re-sending a refused story report: 6 s, doubling, at most 10 min. */
+export function storyReportRetryDelay(failuresInARow: number): number {
+    const steps = Math.max(0, Math.min(10, Math.floor(failuresInARow) - 1));
+    return Math.min(10 * 60_000, 6_000 * 2 ** steps);
+}
+
 export function useStoryDelivery({
     character,
     activeEvent,
@@ -48,6 +54,11 @@ export function useStoryDelivery({
     // the effect re-POSTed on every character change (about once a second
     // during idle regen) instead of once per retry.
     const backingOff = useRef(new Set<string>());
+    // Failures in a row per report. A refusal that cannot clear until the
+    // player changes something (a level or progress gate, an unknown event)
+    // used to be re-sent every 6 s for the whole session; each failure now
+    // doubles the wait, up to 10 minutes, and a success forgets the count.
+    const failures = useRef(new Map<string, number>());
     const [retry, setRetry] = useState(0);
     const accountIsCurrentRef = useRef(accountIsCurrent);
     const openEpilogueRef = useRef(openEpilogue);
@@ -65,17 +76,20 @@ export function useStoryDelivery({
         if (inFlight.current.has(key) || backingOff.current.has(key)) return;
         inFlight.current.add(key);
         const retryLater = () => {
+            const count = (failures.current.get(key) ?? 0) + 1;
+            failures.current.set(key, count);
             backingOff.current.add(key);
             window.setTimeout(() => {
                 backingOff.current.delete(key);
                 setRetry((value) => value + 1);
-            }, 6_000);
+            }, storyReportRetryDelay(count));
         };
         const send = report.kind === "interlude"
             ? loadStoryTrigger().then(({ reportStoryInterlude }) => reportStoryInterlude(character, report.eventId, report.trait))
             : import("./story-road-events").then(({ reportStoryRoadEvent }) => reportStoryRoadEvent(character.name, report.eventId, report.trait));
         void send.then((result) => {
             if (result.ok && result.trait === report.trait) {
+                failures.current.delete(key);
                 setCharacter((current) => current?.name.trim().toLowerCase() === account
                     ? acknowledgeStoryReport(current, report)
                     : current);

@@ -506,7 +506,7 @@ import { readFileSync } from "node:fs";
 // left 45 lines above the file by earlier drains, and this takes that slack back too.
 // → 6,061 after the starter-pet art preload moved to lib/academy-sound-default.ts
 // (useAcademyOnboardingEffects, which also owns the Academy sound default).
-const MAX_LINES = 6061;
+const MAX_LINES = 6059;
 
 test("App.tsx stays within its line budget (drain, don't regrow)", () => {
   const src = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");

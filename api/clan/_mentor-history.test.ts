@@ -57,7 +57,7 @@ beforeEach(async () => {
     for (const sensei of [SENSEI, OTHER]) await kv.set(`save:${sensei}`, {
         _saveVersion: 3, _saveAt: time, _regenAt: time,
         character: character(sensei, {
-            clan: 'History Hall', level: 60, honorSeals: 10, clanEventContrib: 2,
+            clan: 'History Hall', level: 60, honorSeals: 10, clanEventContrib: 2, clanContribMonth: '2026-09',
             clanPoints: 40, weeklyClanPoints: 0, lifetimeClanPoints: 40, ryo: 500, createdAt: START - 400 * DAY,
         }),
     });

@@ -2396,7 +2396,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
-            "line": 137
+            "line": 182
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -2801,11 +2801,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
-            "line": 118
-          },
-          {
-            "source": "shinobij.client/src/styles/sunscar-exchange.css",
-            "line": 129
+            "line": 168
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4716,11 +4712,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
-            "line": 117
-          },
-          {
-            "source": "shinobij.client/src/styles/sunscar-exchange.css",
-            "line": 125
+            "line": 161
           }
         ]
       },
@@ -5970,10 +5962,6 @@
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
             "line": 111
-          },
-          {
-            "source": "shinobij.client/src/styles/sunscar-exchange.css",
-            "line": 116
           }
         ]
       },

@@ -6,7 +6,7 @@ process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'forge-sell-replay-isolated-test-secret';
 
 /*
- * An idempotent replay of /craft/forge or /shop/sell returns the stored receipt
+ * An idempotent replay of /craft/forge or /inventory/sell returns the stored receipt
  * and changes nothing, so it must not rewrite the save or bump _saveVersion: a
  * bump makes the client's next autosave 409 for no reason.
  */
@@ -17,7 +17,6 @@ let kv: typeof import('../_storage.js').kv;
 let issuePlayerToken: typeof import('../_auth.js').issuePlayerToken;
 let SUPPLY_CRAFT_RECIPES: typeof import('../../shared/crafting-recipes.js').SUPPLY_CRAFT_RECIPES;
 let ITEM_CATALOG: typeof import('../pvp/_item-catalog.js').ITEM_CATALOG;
-let sellCatalogItem: typeof import('../shop/_sale.js').sellCatalogItem;
 let forge: Handler;
 let sell: Handler;
 
@@ -26,9 +25,9 @@ before(async () => {
     ({ issuePlayerToken } = await import('../_auth.js'));
     ({ SUPPLY_CRAFT_RECIPES } = await import('../../shared/crafting-recipes.js'));
     ({ ITEM_CATALOG } = await import('../pvp/_item-catalog.js'));
-    ({ sellCatalogItem } = await import('../shop/_sale.js'));
     forge = (await import('./forge.js')).default as unknown as Handler;
-    sell = (await import('../shop/sell.js')).default as unknown as Handler;
+    // /shop/sell is retired; /inventory/sell is the one sale route.
+    sell = (await import('../inventory/sell.js')).default as unknown as Handler;
 });
 
 async function call(endpoint: Handler, player: string, body: Json) {
@@ -104,23 +103,23 @@ test('a replayed forge request returns the receipt without bumping _saveVersion'
 
 test('a replayed sell request returns the stored sale without bumping _saveVersion', async () => {
     const player = 'sellreplay1';
-    const itemId = Object.keys(ITEM_CATALOG).find((id) => sellCatalogItem(
-        { name: 'probe', ryo: 0, inventory: [], itemStacks: [{ itemId: id, count: 1 }], equipment: {} }, id, 1).ok);
-    assert.ok(itemId, 'a sellable catalog item exists');
+    // An ordinary catalog item that sells for half its cost.
+    const itemId = 'rustfang-kunai';
+    assert.ok(Object.hasOwn(ITEM_CATALOG, itemId), 'a sellable catalog item exists');
     await kv.set(`save:${player}`, { _saveVersion: 1, character: {
         name: player, ryo: 0, inventory: [], itemStacks: [{ itemId, count: 2 }], equipment: {},
     } });
-    const body = { requestId: 'sell-replay-0001', itemId, qty: 1 };
+    const body = { requestId: 'sell-replay-0001', itemId, quantity: 1, source: 'backpack' };
     const first = await call(sell, player, body);
     assert.equal(first.status, 200, JSON.stringify(first.body));
-    assert.equal(first.body.replayed, false);
+    assert.equal((first.body.settlement as Json).replayed, false);
     const afterFirst = await version(player);
     assert.ok(afterFirst > 1, 'the sale itself bumps the version');
     const ryoAfterFirst = (first.body.character as Json).ryo;
 
     const replay = await call(sell, player, body);
     assert.equal(replay.status, 200, JSON.stringify(replay.body));
-    assert.equal(replay.body.replayed, true);
+    assert.equal((replay.body.settlement as Json).replayed, true);
     assert.equal(await version(player), afterFirst, 'a replay must not rewrite the save');
     assert.equal(replay.body._saveVersion, afterFirst);
     assert.equal((replay.body.character as Json).ryo, ryoAfterFirst, 'no second payout');

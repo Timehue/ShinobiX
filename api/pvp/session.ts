@@ -1116,7 +1116,7 @@ const SESSION_STRIP_CHAR_FIELDS = new Set<string>([
     'battleTowerBestFloor', 'battleTowerRating', 'battleTowerClearedFloors',
     'battleTowerClaimedRewards', 'battleTowerAssistRewardsClaimed', 'battleTowerMilestones',
     'weeklyBossKills', 'claimedWarCrateIds',
-    'villageWarMissionDate', 'villageWarRaidProgress', 'villageWarMissionsCompleted',
+    'villageWarMissionDate', 'villageWarRaidProgress', 'villageWarMissionsCompleted', 'villageWarMissionsLifetime',
     'clanBattleContrib', 'clanEventContrib', 'clanMissionContrib', 'clanContribMonth',
     'petEscortBonusReady', 'hunterRank',
     'lastBankInterestAt',

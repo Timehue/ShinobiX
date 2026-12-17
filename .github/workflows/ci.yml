@@ -343,7 +343,9 @@ jobs:
           # Without this, a renamed or missing URL would skip every test and
           # report green.
           PG_INTEGRATION_REQUIRED: '1'
-        run: node --import tsx --test api/_storage-compare-set-many.pg-integration.test.ts 2>&1 | tee .ci-evidence/pg-integration/pg-integration-tests.log
+        # The second file runs scripts/kv-backup.mjs (nightly backup + restore)
+        # against the same server, in databases of its own.
+        run: node --import tsx --test api/_storage-compare-set-many.pg-integration.test.ts scripts/kv-backup.pg-integration.test.mjs 2>&1 | tee .ci-evidence/pg-integration/pg-integration-tests.log
       - name: Retain pg integration evidence
         if: always()
         continue-on-error: true

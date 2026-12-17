@@ -1545,7 +1545,11 @@ export function MissionArenaFight({
                             </>
                         )}
                         </div>
-                        <CombatGridAppearanceControls appearance={gridAppearance} />
+                        {/* Hidden in the Academy (any onboardingStep but "done",
+                            as normalizeOnboardingStep reads it) unless a look was
+                            already chosen on this browser. */}
+                        <CombatGridAppearanceControls appearance={gridAppearance}
+                            newPlayer={Boolean(character.onboardingStep) && character.onboardingStep !== "done"} />
                     </CombatEnvironmentStrip>
 
                     <CombatApPanel>

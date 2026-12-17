@@ -6,17 +6,26 @@
 # back. It runs the same command the restore runbook uses
 # (docs/BACKUP_RESTORE_RUNBOOK.md): `node scripts/kv-backup.mjs export`.
 #
-# OPT-IN: it does nothing until both repository secrets exist:
+# It needs both repository secrets:
 #   BACKUP_DATABASE_URL   the production pooler URL (read-only role is enough)
 #   KV_BACKUP_PASSPHRASE  the encryption passphrase (AES-256-GCM, scrypt key);
 #                         keep a copy outside GitHub, or the backups cannot be read
-# An unencrypted backup is never uploaded.
+# A missing secret FAILS the run (red, plus the "Nightly backup failed" issue):
+# it used to skip with a notice, which showed green every night while backing
+# up nothing. An unencrypted backup is never uploaded.
 #
-# ⛔ THIS JOB MUST NEVER GO RED. A scheduled run is tied to main's newest commit,
-# and Railway waits for every check suite on a commit before deploying it (see
-# post-deploy-health.yml for the deadlock that caused). So the export step may
-# fail without failing the job; a failure opens (or comments on) a GitHub issue
-# titled "Nightly backup failed" instead, which is the alert.
+# The export is format v3 (streamed NDJSON, docs/BACKUP_RESTORE_RUNBOOK.md) and
+# leaves out the derivable save-snapshot:* history; pass --include-snapshots to
+# keep it.
+#
+# A failed export or upload FAILS the run too, and opens (or comments on) the
+# same "Nightly backup failed" issue. Both steps used to carry
+# continue-on-error, because a scheduled run is tied to main's newest commit
+# and Railway once waited on every check suite there (post-deploy-health.yml
+# has the deadlock). Railway now deploys the `railway-deploy` branch, a
+# different commit published by railway-deploy-branch.yml, which reacts only to
+# the CI workflow, so a red run here cannot block or cancel a deploy. The
+# report step runs on `always()`, so it still fires after a failed step.
 name: Nightly backup
 
 permissions:
@@ -45,11 +54,11 @@ jobs:
         id: config
         run: |
           if [ -z "$DATABASE_URL" ] || [ -z "$KV_BACKUP_PASSPHRASE" ]; then
-            echo "::notice::Nightly backup is not configured (set BACKUP_DATABASE_URL and KV_BACKUP_PASSPHRASE). Skipping."
+            echo "::error::Nightly backup is not configured (set BACKUP_DATABASE_URL and KV_BACKUP_PASSPHRASE). No backup was taken."
             echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       # Only the script and the lockfile: the full tree is ~10 GB of review evidence.
       - uses: actions/checkout@v7
@@ -69,22 +78,36 @@ jobs:
       - name: Export
         id: export
         if: steps.config.outputs.ready == 'true'
-        continue-on-error: true
         run: |
           PG_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/pg'].version")
           npm install --no-save --no-package-lock "pg@${PG_VERSION}"
           mkdir -p backup
-          OUT="backup/kv-$(date -u +%Y%m%dT%H%M%SZ).shinobix-backup.json.gz"
+          # Format v3 sealed in the streaming SJKVENC envelope (not plain gzip).
+          OUT="backup/kv-$(date -u +%Y%m%dT%H%M%SZ).shinobix-kv-v3.enc"
           node scripts/kv-backup.mjs export --out "$OUT"
           # Refuse to upload anything the script did not encrypt.
           head -c 7 "$OUT" | grep -q 'SJKVENC' || { echo "::error::Backup is not encrypted; refusing to upload."; rm -f "$OUT"; exit 1; }
           sha256sum "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
 
+      # Read the backup back before keeping it: decrypt with the same passphrase,
+      # stream every row and check the footer's row count, digest and the GCM
+      # tag. A wrong passphrase, a truncated file or a bad tag fails here, so a
+      # backup that could never be restored is not uploaded as if it were good.
+      # Only counts are printed (inspect's output is redacted, but keep the log small).
+      - name: Verify the backup reads back
+        id: verify
+        if: steps.export.outcome == 'success'
+        env:
+          FILE: ${{ steps.export.outputs.file }}
+        run: |
+          set -euo pipefail
+          node scripts/kv-backup.mjs inspect --in "$FILE" > "$RUNNER_TEMP/inspect.json"
+          node -e "const r = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); if (!r.ok || !r.encrypted) { console.error('::error::Backup did not verify as an encrypted, readable file.'); process.exit(1); } console.log('verified ' + r.format + ': ' + r.baseRowCount + ' rows, ' + r.saveCount + ' saves, sha256 ' + r.baseSha256);" "$RUNNER_TEMP/inspect.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v7
         id: upload
-        if: steps.export.outcome == 'success'
-        continue-on-error: true
+        if: steps.verify.outcome == 'success'
         with:
           name: kv-backup-${{ github.run_id }}
           path: ${{ steps.export.outputs.file }}
@@ -92,7 +115,7 @@ jobs:
           if-no-files-found: error
 
       - name: Report a failed backup
-        if: steps.config.outputs.ready == 'true' && (steps.export.outcome != 'success' || steps.upload.outcome != 'success')
+        if: always() && (steps.config.outcome == 'failure' || (steps.config.outputs.ready == 'true' && (steps.export.outcome != 'success' || steps.verify.outcome != 'success' || steps.upload.outcome != 'success')))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

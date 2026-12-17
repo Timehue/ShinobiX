@@ -334,6 +334,9 @@ test(`a new player completes the full persisted Academy first session against bu
     // cannot cover the vitals or the action tray on a phone.
     await expect(page.locator('.academy-click-bubble')).toContainText('Move into range');
     await expect(page.locator('body > .spar-coach-banner')).toHaveCount(0);
+    // A two-minute player cannot know what "Old" means: the New/Old battlefield
+    // toggle waits until the Academy is finished.
+    await expect(page.getByRole('group', { name: 'Battle grid appearance' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Move/ })).toBeEnabled();
     await page.getByRole('button', { name: /^Move/ }).click();
     const moveReply = page.waitForResponse(response => response.request().method() === 'POST'

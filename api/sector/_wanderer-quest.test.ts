@@ -132,3 +132,17 @@ describe("parseWandererQuestSeal", () => {
         assert.match(endpoint, /activeWandererQuestSeal: null/);
     });
 });
+
+describe("wanderer quest reward level", () => {
+    it("pays at the level the quest was taken at, never more", async () => {
+        const { parseWandererQuestSeal, wandererQuestRewardLevel } = await import("./_wanderer-quest.js");
+        const id = Object.keys(WANDERER_QUESTS)[0];
+        const seal = parseWandererQuestSeal({ id, baseline: 0, at: 1, level: 40 });
+        assert.equal(seal?.level, 40);
+        assert.equal(wandererQuestRewardLevel(seal!, 46), 40, "levelling up before claiming adds nothing");
+        assert.equal(wandererQuestRewardLevel(seal!, 30), 30, "a lower current level is still honoured");
+        const old = parseWandererQuestSeal({ id, baseline: 0, at: 1 });
+        assert.equal(old?.level, undefined);
+        assert.equal(wandererQuestRewardLevel(old!, 46), 46, "a seal from before the stamp pays as before");
+    });
+});

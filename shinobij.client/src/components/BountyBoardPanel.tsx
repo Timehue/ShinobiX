@@ -5,7 +5,7 @@ import { GameArtIcon } from "./GameArtIcon";
 import { gameToast } from "./GameToast";
 import type { Character } from "../types/character";
 import { fetchBountyBoard, hasPendingBountyPlacement, placeBounty, type BountyEntry } from "../lib/pvp-bounty";
-import { bountyBackerLabel, formatBountyAge, formatReputationNumber, sortBountiesByAmount } from "../lib/reputation-profile";
+import { bountyBackerLabel, formatBountyAge, formatBountyExpiry, formatReputationNumber, sortBountiesByAmount } from "../lib/reputation-profile";
 import { rankFromLevel } from "../lib/stats";
 
 /**
@@ -95,7 +95,7 @@ export function BountyBoardPanel({
                 value={bountyAmount}
                 onChange={(e) => setBountyAmount(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
             />
-            <p className="hint">Posting fee: {bountyFee.toLocaleString()} ryo (15%, burned). The full stake goes on the head.</p>
+            <p className="hint">Posting fee: {bountyFee.toLocaleString()} ryo (15%, burned). The full stake goes on the head. If nobody claims it, the bounty comes down 14 days after it was first posted and every backer gets their stake back. The fee is not returned.</p>
             <div className="menu"><button onClick={() => void submitBounty()} disabled={!canPlaceBounty} title={!canPlaceBounty ? "Jonin rank is required to place a bounty." : undefined}>Place bounty</button></div>
 
             <p className="hint" style={{ marginTop: 10 }}>
@@ -109,6 +109,7 @@ export function BountyBoardPanel({
                 <div className="jutsu-list">
                     {sortBountiesByAmount(bounties).map((b, i) => {
                         const isMe = b.target.toLowerCase() === me;
+                        const expiry = formatBountyExpiry(b.expiresAt);
                         return (
                             <div
                                 className="summary-box"
@@ -116,7 +117,7 @@ export function BountyBoardPanel({
                                 style={isMe ? { borderColor: "rgba(248,113,113,0.6)" } : undefined}
                             >
                                 <strong>#{i + 1} {displayPlayerName(b.target)}{isMe ? " (you)" : ""}</strong>
-                                <p className="hint">{bountyBackerLabel(b)} · updated {formatBountyAge(b.updatedAt)}</p>
+                                <p className="hint">{bountyBackerLabel(b)} · updated {formatBountyAge(b.updatedAt)}{expiry ? ` · ${expiry}` : ""}</p>
                                 <span>{formatReputationNumber(b.amount)} ryo</span>
                             </div>
                         );

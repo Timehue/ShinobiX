@@ -533,22 +533,21 @@ html[data-vp="lg"] .stormveil-village-screen,
 html[data-vp="xl"] .stormveil-village-screen,
 html[data-vp="xxl"] .stormveil-village-screen {
     min-height: unset !important;
-    margin-top: 96px !important;
+    /* No top margin: the 96px this once reserved held nothing on desktop and
+       showed as an empty band above the town (owner report, 2026-12-16). */
+    margin-top: 0 !important;
 }
 
 html[data-vp="md"] .stormveil-map,
 html[data-vp="lg"] .stormveil-map,
 html[data-vp="xl"] .stormveil-map,
 html[data-vp="xxl"] .stormveil-map {
-    /* Fill the viewport below the 96px top margin so the town scene is as large
-       as fits and the bottom building-tile row stays visible, with no dead band
-       at the bottom on tall/ultrawide screens. The earlier `- var(--banner-h) -
-       156px` over-reserved ~120px (the banner is collapsed here) and left a
-       ~170px band at 2005×1271. 131px ≈ the 96px top margin + the screen's own
-       top offset + a small bottom margin; verified to fill (≤22px band) and not
-       overflow at 1366×768, 1365×911, and 2005×1271. */
-    min-height: calc(100dvh - 131px) !important;
-    max-height: calc(100dvh - 131px) !important;
+    /* Fill the viewport so the town scene is as large as fits and the bottom
+       building-tile row stays visible, with no dead band above or below it. */
+    /* 35px = the main column's ~12px top padding + the screen's 3px borders
+       + a matching ~14px bottom margin, less any room the Academy guide reserves. */
+    min-height: calc(100dvh - 35px - var(--academy-guide-clearance, 0px)) !important;
+    max-height: calc(100dvh - 35px - var(--academy-guide-clearance, 0px)) !important;
 }
 
 /* ── xxl: 1440p+ desktop (≥2200px) — comfortable layout ── */

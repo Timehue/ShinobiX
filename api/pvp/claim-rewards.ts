@@ -750,17 +750,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             : journal.terminal.aRating;
                         // The result card shows the Elo the journal credited,
                         // at the match's sealed repeat/short-fight weight (I-3).
-                        const weightRow = journal.terminal.rankedEligible
+                        // A short flee or AFK is a no-contest for the winner,
+                        // but the side that left is still charged a full loss
+                        // (_player-ranked-journal.ts), and its card says so.
+                        const quitter = !journal.terminal.rankedEligible && journal.terminal.winner !== 'draw'
+                            && side !== journal.terminal.winner;
+                        const weightRow = journal.terminal.rankedEligible || quitter
                             ? await readRankedWeightRow(kv, journal.terminal.matchId).catch(() => null)
                             : null;
                         const weight = weightRow?.weight ?? 1;
                         const delta = journal.terminal.rankedEligible && journal.terminal.winner !== 'draw'
                             ? weightedRankedDelta(winnerSnapshot, loserSnapshot, weight) * (side === journal.terminal.winner ? 1 : -1)
-                            : 0;
+                            : quitter && weightRow?.quitPenalty === true
+                                ? -weightedRankedDelta(winnerSnapshot, loserSnapshot, 1)
+                                : 0;
                         playerRankedRatingOut = { field: 'rankedRating', value, delta };
                         // And the ranked purse the journal paid from the same row
                         // (owner ruling A9: no silent wallet change).
-                        if (weightRow && journal.terminal.winner !== 'draw') {
+                        // A quitter is charged the loss only: no purse to show.
+                        if (weightRow && journal.terminal.rankedEligible && journal.terminal.winner !== 'draw') {
                             const role = side === journal.terminal.winner ? 'winner' as const : 'loser' as const;
                             const claimer = (await kv.get<{ character?: Record<string, unknown> }>(`save:${claimerSlug}`).catch(() => null))?.character;
                             playerRankedPurseOut = {

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ITEM_CATALOG } from './pvp/_item-catalog.js';
 import { applyInventorySale, isSellableItem } from './inventory/_sale.js';
-import { sellCatalogItem } from './shop/_sale.js';
 import { sealAsset } from './festival/_exchange-assets.js';
 import { CLAN_EXCHANGE_ITEMS } from './clan/_exchange.js';
 import { GEAR_DROP_CHANCE_BP } from './_gear-drops.js';
@@ -39,36 +38,25 @@ describe('gear step drops sell for one flat price', () => {
         }
     });
 
-    it('sells through the direct shop path too', () => {
-        const sold = sellCatalogItem({ ryo: 5, inventory: ['iron-kabuto-s3'], equipment: {} }, 'iron-kabuto-s3', 1);
-        assert.equal(sold.ok, true);
-        if (sold.ok) {
-            assert.equal(sold.sale.unitValue, GEAR_STEP_SELL_RYO);
-            assert.equal(sold.character.ryo, 5 + GEAR_STEP_SELL_RYO);
-            assert.deepEqual((sold.character as Record<string, unknown>).inventory, []);
-        }
-    });
-
     it('prices every one of the 110 step items the same way', () => {
         const ids = Object.keys(ITEM_CATALOG).filter(isStepItemId);
         assert.equal(ids.length, 110);
         for (const id of ids) {
             assert.equal(isSellableItem(stepItem(id)), true, id);
-            const sold = sellCatalogItem({ ryo: 0, inventory: [id], equipment: {} }, id, 1);
-            assert.equal(sold.ok && sold.sale.unitValue, GEAR_STEP_SELL_RYO, id);
+            const sold = applyInventorySale(character({ ryo: 0, inventory: [id] }), stepItem(id), 'backpack', 1, undefined, `step-price-${id}`, 100);
+            assert.equal(sold.ok && sold.value.ryo, GEAR_STEP_SELL_RYO, id);
         }
     });
 
     it('does not make other free items sellable, nor an invented id that only looks like a step', () => {
         assert.equal(isSellableItem(stepItem('ranked-format-mantle')), false);
-        assert.equal(sellCatalogItem({ ryo: 0, inventory: ['ranked-format-mantle'], equipment: {} }, 'ranked-format-mantle', 1).ok, false);
+        assert.equal(applyInventorySale(character({ inventory: ['ranked-format-mantle'] }), stepItem('ranked-format-mantle'), 'backpack', 1, undefined, 'stepsale-mantle', 100).ok, false);
         const invented = { id: 'my-forged-blade-s1', name: 'Forged', slot: 'hand', rarity: 'epic', cost: 0, weaponEp: 99 } as SettlementItem;
         assert.equal(isSellableItem(invented), false);
-        assert.equal(sellCatalogItem({ ryo: 0, inventory: ['my-forged-blade-s1'], equipment: {} }, 'my-forged-blade-s1', 1).ok, false);
+        assert.equal(applyInventorySale(character({ inventory: ['my-forged-blade-s1'] }), invented, 'backpack', 1, undefined, 'stepsale-invented', 100).ok, false);
     });
 
     it('does not sell a step item the player does not own', () => {
-        assert.equal(sellCatalogItem({ ryo: 0, inventory: [], equipment: {} }, 'cloth-hood-s1', 1).ok, false);
         assert.equal(applyInventorySale(character(), stepItem('cloth-hood-s1'), 'backpack', 1, undefined, 'stepsale00000003', 100).ok, false);
     });
 });

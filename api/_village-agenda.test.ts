@@ -8,7 +8,7 @@
  */
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { seededVillageAgenda, verifyAgendaCompletion, VILLAGE_AGENDA_POOL } from './_village-agenda.js';
+import { agendaRallies, rallyDoneToday, seededVillageAgenda, verifyAgendaCompletion, VILLAGE_AGENDA_POOL } from './_village-agenda.js';
 
 const POOL_KINDS = new Set(VILLAGE_AGENDA_POOL.map((t) => t.kind));
 const VILLAGES = ['Stormveil Village', 'Ashen Leaf Village', 'Frostfang Village', 'Moonshadow Village'];
@@ -38,9 +38,29 @@ describe('seededVillageAgenda', () => {
 });
 
 describe('verifyAgendaCompletion', () => {
-    it('rejects the claim when "control" is seeded but the village holds 0 sectors', () => {
-        const r = verifyAgendaCompletion(['missions', 'control', 'pet'], 0);
-        assert.equal(r.ok, false);
+    it('lets a village that holds no sector rally instead of locking it out', () => {
+        // A conquered village used to lose its daily agenda income exactly when
+        // it needed it to recover.
+        assert.equal(agendaRallies(0), true);
+        assert.equal(verifyAgendaCompletion(['missions', 'control', 'pet'], 0, true).ok, true);
+        assert.equal(agendaRallies(2), false);
+    });
+
+    it('a rally is not free: the claimer must have helped the village today', () => {
+        const refused = verifyAgendaCompletion(['control'], 0);
+        assert.equal(refused.ok, false);
+        assert.match(refused.ok ? '' : refused.error, /Village Stores/);
+        const today = '2026-12-16';
+        assert.equal(rallyDoneToday({}, today), false);
+        assert.equal(rallyDoneToday(null, today), false);
+        assert.equal(rallyDoneToday({ storesDonatedDate: today, rationsDonatedToday: 2 }, today), true);
+        assert.equal(rallyDoneToday({ storesDonatedDate: today, craftPointsDonatedToday: 50 }, today), true);
+        assert.equal(rallyDoneToday({ storesDonatedDate: today, rationsDonatedToday: 0, craftPointsDonatedToday: 0 }, today), false);
+        assert.equal(rallyDoneToday({ storesDonatedDate: '2026-12-15', rationsDonatedToday: 5 }, today), false, "yesterday's donation");
+        assert.equal(rallyDoneToday({ villageWarMissionDate: today, villageWarMissionsCompleted: 1 }, today), true);
+        assert.equal(rallyDoneToday({ villageWarMissionDate: today, villageWarMissionsCompleted: 0, villageWarRaidProgress: 2 }, today), false, 'raids without a finished mission');
+        // A village that holds ground is unaffected by the rally.
+        assert.equal(verifyAgendaCompletion(['control'], 1).ok, true);
     });
 
     it('passes when "control" is seeded and the village holds >= 1 sector', () => {

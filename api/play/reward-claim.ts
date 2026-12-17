@@ -13,7 +13,20 @@ import type { PlayGamesRewardBundle } from '../../shared/play-games-rewards.js';
 import { acknowledgePlayRewardPurchase, consumePlayRewardPurchase, verifyPlayRewardPurchase } from './_google-publisher.js';
 import { claimPlayGamesReward, PlayRewardClaimError, type PlayRewardClaimDependencies, type PlayRewardReceipt } from './_rewards-core.js';
 
-const defaultDependencies: PlayRewardClaimDependencies = {
+/** A replay-only claim found no grant in this save: the receipt paid another account. */
+const NOT_THIS_ACCOUNT = { ok: false as const, status: 409, error: 'This Play reward receipt is already linked to another account.' };
+
+/** The save's server-stamped `createdAt`, or null when it has none. */
+export async function readSaveBornAt(playerName: string): Promise<number | null> {
+    const save = await kv.get<{ character?: { createdAt?: unknown } }>(`save:${playerName}`);
+    const raw = save?.character?.createdAt;
+    const createdAt = Number(raw);
+    return raw !== undefined && raw !== null && Number.isFinite(createdAt) ? createdAt : null;
+}
+
+/** The production wiring. Exported so tests run the real save writes with only Google faked. */
+export const defaultDependencies: PlayRewardClaimDependencies = {
+    readBornAt: readSaveBornAt,
     getReceipt: (key) => kv.get<PlayRewardReceipt>(key),
     setReceipt: (key, value) => kv.set(key, value),
     withLock: (key, action) => withKvLock(key, action, {
@@ -25,7 +38,7 @@ const defaultDependencies: PlayRewardClaimDependencies = {
     verifyPurchase: verifyPlayRewardPurchase,
     acknowledgePurchase: acknowledgePlayRewardPurchase,
     consumePurchase: consumePlayRewardPurchase,
-    grantTitle: async (playerName, title) => {
+    grantTitle: async (playerName, title, options) => {
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             const serverTitles = Array.isArray(character.serverTitles)
                 ? character.serverTitles.filter((value): value is string => typeof value === 'string')
@@ -34,6 +47,7 @@ const defaultDependencies: PlayRewardClaimDependencies = {
             if (alreadyOwned) {
                 return { ok: true as const, character, value: { alreadyOwned: true }, write: false };
             }
+            if (options?.replayOnly) return NOT_THIS_ACCOUNT;
             return {
                 ok: true as const,
                 character: { ...character, serverTitles: [...serverTitles, title] },
@@ -48,7 +62,7 @@ const defaultDependencies: PlayRewardClaimDependencies = {
             saveVersion: result._saveVersion,
         };
     },
-    grantRyo: async (playerName, amount, purchaseDigest) => {
+    grantRyo: async (playerName, amount, purchaseDigest, options) => {
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             const receipts = Array.isArray(character.playRewardPurchaseReceipts)
                 ? character.playRewardPurchaseReceipts.filter((value): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value))
@@ -56,6 +70,7 @@ const defaultDependencies: PlayRewardClaimDependencies = {
             if (receipts.includes(purchaseDigest)) {
                 return { ok: true as const, character, value: { alreadyOwned: true }, write: false };
             }
+            if (options?.replayOnly) return NOT_THIS_ACCOUNT;
             const balance = Math.max(0, Math.floor(Number(character.ryo) || 0));
             return {
                 ok: true as const,
@@ -81,10 +96,11 @@ const defaultDependencies: PlayRewardClaimDependencies = {
             saveVersion: result._saveVersion,
         };
     },
-    grantBundle: async (playerName, bundle, purchaseDigest) => {
+    grantBundle: async (playerName, bundle, purchaseDigest, options) => {
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             const next = applyPlayRewardBundle(character, bundle, purchaseDigest);
             if (!next) return { ok: true as const, character, value: { alreadyOwned: true }, write: false };
+            if (options?.replayOnly) return NOT_THIS_ACCOUNT;
             return {
                 ok: true as const,
                 character: next,

@@ -41,7 +41,7 @@ test('terminal cleanup invalidates cached battle evidence and preserves a later 
     assert.equal(await store.get(`pvp:pending-session:${name}`), newerPointer);
 
     await store.del(`pvp:pending-session:${name}`);
-    await store.set(`battle-lock:${name}`, { battleId: 'new-tower' });
+    await store.set(`battle-lock:${name}`, { battleId: 'new-tower', kind: 'battleTowers', screen: 'battleTowers', startedAt: Date.now(), meta: { runId: 'new-tower' } });
     await releasePvpTerminalPresence(store, terminal);
     assert.equal(onlineStore.moveToTile(name, 11), null);
     onlineStore.remove(name);

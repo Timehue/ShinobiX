@@ -15,11 +15,18 @@ export function useCombatGridAppearance(biome: string, targeting: boolean) {
         try { return localStorage.getItem(PREFERENCE_KEY) === "new" ? "new" : "old"; }
         catch { return "old"; }
     });
+    // Whether this browser has ever picked a look. A player who chose either
+    // one keeps seeing the New/Old toggle even inside the Academy.
+    const [chosen, setChosen] = useState(() => {
+        try { return localStorage.getItem(PREFERENCE_KEY) !== null; }
+        catch { return false; }
+    });
     const [showGrid, setShowGrid] = useState(false);
     return {
-        look, showGrid, setShowGrid,
+        look, chosen, showGrid, setShowGrid,
         setLook: (value: Look) => {
             setLook(value);
+            setChosen(true);
             try { localStorage.setItem(PREFERENCE_KEY, value); } catch { /* Optional preference. */ }
         },
         boardProps: {

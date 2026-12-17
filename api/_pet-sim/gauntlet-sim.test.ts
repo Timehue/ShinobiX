@@ -12,6 +12,8 @@ import {
     beginFight,
     applyRoundResult,
     boardModsFromRelics,
+    gauntletDrawLabel,
+    gauntletFightSeed,
 } from '../../shinobij.client/src/lib/pet-gauntlet.js';
 import { applySynergiesToSquad } from '../../shinobij.client/src/lib/pet-synergies.js';
 import { runPetGridBattle, BOARD_COLS } from '../../shinobij.client/src/lib/pet-board-sim.js';
@@ -30,9 +32,8 @@ import { replayGauntlet, type GauntletAction } from './gauntlet-sim.js';
  */
 
 // Client fight wiring — a verbatim mirror of components/PetGauntlet.tsx
-// (fightSeed / enemyUnits / startRound), with accuracy:false (the client Gauntlet
-// fight is pinned off so client + server agree deterministically).
-const fightSeed = (run: { seed: number; round: number }) => (run.seed * 7919 + run.round * 104729) >>> 0;
+// (gauntletFightSeed / enemyUnits / startRound), with accuracy:false (the client
+// Gauntlet fight is pinned off so client + server agree deterministically).
 function clientEnemyUnits(pets: Pet[]) {
     const rows: Pet[][] = [[], [], []];
     for (const pet of pets) {
@@ -51,12 +52,12 @@ function clientFightWon(run: ReturnType<typeof startGauntletRun>, place: Place[]
     const squad = applySynergiesToSquad(applyGauntletBuffs(fieldedPets(run), run.buffs));
     const playerUnits = squad.map((pet, i) => ({ pet, row: place[i]?.row ?? 2, col: place[i]?.col ?? 0 }));
     const enemy = enemySquadForRound(run);
-    const result = runPetGridBattle(playerUnits, clientEnemyUnits(enemy), fightSeed(run), { playerMods: boardModsFromRelics(run.relics), accuracy: false });
+    const result = runPetGridBattle(playerUnits, clientEnemyUnits(enemy), gauntletFightSeed(run), { playerMods: boardModsFromRelics(run.relics), accuracy: false });
     return result.result === 'win';
 }
 
 // Drive the CLIENT engine with a transcript, mirroring replayGauntlet's dispatch.
-function runClient(seed: number, actions: GauntletAction[]) {
+function runClient(seed: number | Record<string, number>, actions: GauntletAction[]) {
     let run = startGauntletRun(seed);
     for (const a of actions) {
         if (run.status === 'won' || run.status === 'lost') break;
@@ -102,6 +103,36 @@ test('server replayGauntlet matches the live client run (roundsCleared / hearts 
         const server = replayGauntlet(seed, actions);
         assert.deepEqual(server, client, `seed ${seed}: server re-sim must equal the client run`);
     }
+});
+
+// Every roll a run can ask for, as server-revealed draws (any fixed values do).
+function revealedDraws(salt: number): Record<string, number> {
+    const draws: Record<string, number> = {};
+    let x = salt >>> 0;
+    const next = () => { x = (Math.imul(x ^ (x >>> 15), 2246822519) + 0x9e3779b9) >>> 0; return x; };
+    for (let round = 1; round <= 10; round++) {
+        for (let k = 0; k <= 6; k++) { draws[gauntletDrawLabel.shop(round, k)] = next(); draws[gauntletDrawLabel.relic(round, k)] = next(); }
+        draws[gauntletDrawLabel.enemy(round)] = next();
+        for (let hearts = 1; hearts <= 3; hearts++) draws[gauntletDrawLabel.fight(round, hearts)] = next();
+    }
+    return draws;
+}
+
+test('server replay matches the live client run from revealed draws too', () => {
+    for (const salt of [3, 99, 2026]) {
+        const draws = revealedDraws(salt);
+        assert.deepEqual(replayGauntlet(draws, scriptedActions()), runClient(draws, scriptedActions()), `draw set ${salt}`);
+    }
+});
+
+test('a fight retried after a loss rolls a new fight; a pre-2026-12-17 seed keeps its old rolls', () => {
+    const draws = revealedDraws(7);
+    const first = { draws, round: 4, hearts: 3 };
+    const retry = { draws, round: 4, hearts: 2 };
+    assert.notEqual(gauntletFightSeed(first), gauntletFightSeed(retry));
+    // The legacy single-seed formula, bit for bit (it ignores hearts).
+    assert.equal(gauntletFightSeed({ seed: 42, round: 4, hearts: 3 }), (42 * 7919 + 4 * 104729) >>> 0);
+    assert.equal(gauntletFightSeed({ seed: 42, round: 4, hearts: 2 }), (42 * 7919 + 4 * 104729) >>> 0);
 });
 
 test('a fabricated transcript that never fields/wins pays 0 (fights are re-simulated)', () => {

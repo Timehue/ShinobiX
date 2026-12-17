@@ -1,8 +1,12 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { chmod, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { Readable, Transform, pipeline as pipeStreams } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { StringDecoder } from 'node:string_decoder';
 import { pathToFileURL } from 'node:url';
-import { gzip, gunzip } from 'node:zlib';
+import { createGunzip, createGzip, gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import pg from 'pg';
 
@@ -385,8 +389,10 @@ async function writeJson(path, value) {
 // A backup holds every kv_store row: password hashes, recovery digests,
 // session epochs, IP and fingerprint linkage. When KV_BACKUP_PASSPHRASE is set
 // the gzip bytes are sealed with AES-256-GCM under a key derived by scrypt.
+// Envelope v1 below (whole-buffer, tag up front) is what format v2 files use;
+// exports now write format v3 in the streaming envelope v2 (see further down).
 //
-//   bytes 0-7    magic "SJKVENC" + format version (0x01)
+//   bytes 0-7   magic "SJKVENC" + format version (0x01)
 //   bytes 8-23   scrypt salt (random, 16 bytes)
 //   bytes 24-35  GCM IV (random, 12 bytes)
 //   bytes 36-51  GCM auth tag (16 bytes)
@@ -477,42 +483,463 @@ function warnPlaintextBackup() {
     ].join('\n'));
 }
 
-async function exportBackup(outPath) {
-    if (!outPath) throw new Error('Pass --out <backup.json.gz>.');
+// ── Streaming format v3 ─────────────────────────────────────────────────────
+//
+// v2 held the whole table in one JSON document, so one `JSON.stringify` (on
+// export) and one `JSON.parse` (on restore) had to fit in a single V8 string,
+// which is capped at ~512 MB. Ninety days of `save-snapshot:*` rows put the
+// table past that, and the export threw `Invalid string length`. v3 never holds
+// the table in one string:
+//
+//   gzip( NDJSON )            one JSON object per line:
+//     line 1      {"t":"header","format":"shinobix-kv-v3","createdAt",...,"source",
+//                  "consistency":"repeatable-read-snapshot","includeSnapshots",
+//                  "excludedPrefixes"}
+//     lines 2..n  {"t":"row","key","value","expires_at","updated_at"}  in key order
+//     last line   {"t":"footer","rowCount","sha256","saveCount","completedAt"}
+//
+// `sha256` is the same row digest v2 recorded (digestRows), computed as the rows
+// stream past. A file without its footer is truncated and is refused.
+//
+// Sealed (KV_BACKUP_PASSPHRASE set), the gzip bytes go through AES-256-GCM as a
+// stream. GCM's tag is only known once the last byte is sealed, so envelope v2
+// puts it at the END:
+//
+//   bytes 0-7    magic "SJKVENC" + envelope version (0x02)
+//   bytes 8-23   scrypt salt (16)      bytes 24-35  GCM IV (12)
+//   bytes 36..   ciphertext of the gzip stream
+//   last 16      GCM auth tag
+//
+// The 36 header bytes are bound as AAD, as in envelope v1. Decryption releases
+// plaintext before the tag is checked, so nothing acts on it irreversibly until
+// the stream has ended cleanly: a restore inserts inside a transaction that
+// commits only after the tag, the footer and the digest all check out.
+//
+// Older files still read: envelope v1 (tag up front) and plaintext gzip holding
+// one v2 JSON document are decoded whole, as before.
+export const FORMAT_V3 = 'shinobix-kv-v3';
+export const SNAPSHOT_PREFIX = 'save-snapshot:';
+const ENCRYPTED_MAGIC_V2 = Buffer.from([0x53, 0x4a, 0x4b, 0x56, 0x45, 0x4e, 0x43, 0x02]); // "SJKVENC" v2 (streaming)
+const GZIP_MAGIC = Buffer.from([0x1f, 0x8b]);
+const DECRYPT_FAILED = 'Could not decrypt the backup: wrong KV_BACKUP_PASSPHRASE, or the file is corrupt.';
+export const DEFAULT_EXPORT_PAGE_ROWS = 500;
+const RESTORE_BATCH_ROWS = 500;
+const RESTORE_BATCH_BYTES = 8 * 1024 * 1024;
+
+/** Incremental form of digestRows: the same bytes, one row at a time. */
+export function createRowDigest() {
+    const hash = createHash('sha256');
+    let count = 0;
+    return {
+        add(row) {
+            hash.update(JSON.stringify([row.key, row.value, row.expires_at, row.updated_at]) + '\n');
+            count += 1;
+        },
+        get count() { return count; },
+        hex() { return hash.copy().digest('hex'); },
+    };
+}
+
+/** Streaming AES-256-GCM seal, envelope v2: header first, auth tag last. */
+export function createEncryptStream(passphrase) {
+    if (!passphrase) throw new Error('A passphrase is required to encrypt a backup.');
+    const salt = randomBytes(SALT_BYTES);
+    const iv = randomBytes(IV_BYTES);
+    const header = Buffer.concat([ENCRYPTED_MAGIC_V2, salt, iv]);
+    const cipher = createCipheriv('aes-256-gcm', backupKey(passphrase, salt), iv);
+    cipher.setAAD(header);
+    let headerSent = false;
+    const sendHeader = (stream) => { if (!headerSent) { stream.push(header); headerSent = true; } };
+    return new Transform({
+        transform(chunk, _encoding, callback) {
+            sendHeader(this);
+            callback(null, cipher.update(chunk));
+        },
+        flush(callback) {
+            sendHeader(this);
+            this.push(cipher.final());
+            this.push(cipher.getAuthTag());
+            callback();
+        },
+    });
+}
+
+/**
+ * Streaming open of envelope v2. Holds back the trailing 16 bytes (the tag) and
+ * verifies them in flush(); a wrong passphrase, a tampered byte or a truncated
+ * file fails the stream there at the latest.
+ */
+export function createDecryptStream(passphrase) {
+    let head = Buffer.alloc(0);
+    let tail = Buffer.alloc(0);
+    let decipher = null;
+    return new Transform({
+        transform(chunk, _encoding, callback) {
+            try {
+                let body = chunk;
+                if (!decipher) {
+                    head = Buffer.concat([head, chunk]);
+                    if (head.length < HEADER_BYTES) return callback();
+                    const header = head.subarray(0, HEADER_BYTES);
+                    if (!header.subarray(0, ENCRYPTED_MAGIC_V2.length).equals(ENCRYPTED_MAGIC_V2)) {
+                        throw new Error('Not a streaming encrypted backup (unknown header or format version).');
+                    }
+                    if (!passphrase) throw new Error('This backup is encrypted; set KV_BACKUP_PASSPHRASE to read it.');
+                    const salt = header.subarray(ENCRYPTED_MAGIC_V2.length, ENCRYPTED_MAGIC_V2.length + SALT_BYTES);
+                    const iv = header.subarray(ENCRYPTED_MAGIC_V2.length + SALT_BYTES, HEADER_BYTES);
+                    decipher = createDecipheriv('aes-256-gcm', backupKey(passphrase, salt), iv);
+                    decipher.setAAD(Buffer.from(header));
+                    body = head.subarray(HEADER_BYTES);
+                    head = null;
+                }
+                const buffered = Buffer.concat([tail, body]);
+                if (buffered.length <= TAG_BYTES) { tail = buffered; return callback(); }
+                tail = Buffer.from(buffered.subarray(buffered.length - TAG_BYTES));
+                return callback(null, decipher.update(buffered.subarray(0, buffered.length - TAG_BYTES)));
+            } catch (error) {
+                return callback(error);
+            }
+        },
+        flush(callback) {
+            if (!decipher || tail.length < TAG_BYTES) return callback(new Error('Encrypted backup is truncated.'));
+            try {
+                decipher.setAuthTag(tail);
+                this.push(decipher.final());
+                return callback();
+            } catch {
+                return callback(new Error(DECRYPT_FAILED));
+            }
+        },
+    });
+}
+
+async function* splitLines(stream) {
+    const decoder = new StringDecoder('utf8');
+    let pending = '';
+    for await (const chunk of stream) {
+        pending += decoder.write(chunk);
+        let start = 0;
+        let newline;
+        while ((newline = pending.indexOf('\n', start)) >= 0) {
+            yield pending.slice(start, newline);
+            start = newline + 1;
+        }
+        pending = pending.slice(start);
+    }
+    pending += decoder.end();
+    if (pending.length) yield pending;
+}
+
+async function sniffEnvelope(file) {
+    const handle = await open(file, 'r');
+    try {
+        const probe = Buffer.alloc(ENCRYPTED_MAGIC.length);
+        const { bytesRead } = await handle.read(probe, 0, probe.length, 0);
+        const head = probe.subarray(0, bytesRead);
+        if (head.length === ENCRYPTED_MAGIC.length && head.equals(ENCRYPTED_MAGIC)) return 'enc-v1';
+        if (head.length === ENCRYPTED_MAGIC_V2.length && head.equals(ENCRYPTED_MAGIC_V2)) return 'enc-v2';
+        if (head.length >= 2 && head.subarray(0, 2).equals(GZIP_MAGIC)) return 'gzip';
+        return 'unknown';
+    } finally {
+        await handle.close();
+    }
+}
+
+function legacyHandle(payload, encrypted) {
+    validatePayload(payload);
+    const saveCount = payload.base.rows.filter((row) => String(row.key).startsWith('save:')).length;
+    return {
+        format: payload.format,
+        encrypted,
+        payload,
+        createdAt: payload.createdAt,
+        source: payload.source,
+        includeSnapshots: true,
+        overlayEntries: payload.overlay.entries,
+        async *rows() { yield* payload.base.rows; },
+        summary() { return { rowCount: payload.base.rowCount, sha256: payload.base.sha256, saveCount }; },
+        close() {},
+    };
+}
+
+function parseLine(line) {
+    try { return JSON.parse(line); } catch { throw new Error('Backup line is not valid JSON; the file is corrupt or truncated.'); }
+}
+
+/**
+ * Open a backup of any supported format. A v2 file is decoded whole (as it
+ * always was). A v3 file is read up to its header line only; `rows()` streams
+ * the rest and throws at the end unless the footer, row count and digest match.
+ * `summary()` is valid once `rows()` has been drained.
+ */
+export async function openBackup(file, passphrase) {
+    const envelope = await sniffEnvelope(file);
+    if (envelope === 'enc-v1') return legacyHandle(await decodeBackupFile(await readFile(file), passphrase), true);
+    if (envelope === 'unknown') throw new Error('Unrecognised backup file: neither gzip nor an SJKVENC envelope.');
+    const encrypted = envelope === 'enc-v2';
+    if (encrypted && !passphrase) throw new Error('This backup is encrypted; set KV_BACKUP_PASSPHRASE to read it.');
+    const source = createReadStream(file);
+    const stages = encrypted ? [source, createDecryptStream(passphrase), createGunzip()] : [source, createGunzip()];
+    const output = pipeStreams(...stages, () => undefined);
+    const friendly = (error) => {
+        if (typeof error?.code === 'string' && error.code.startsWith('Z_')) {
+            return new Error(encrypted ? DECRYPT_FAILED : 'Backup is not a valid gzip stream; the file is corrupt or truncated.');
+        }
+        return error;
+    };
+    const lines = splitLines(output)[Symbol.asyncIterator]();
+    const close = () => { source.destroy(); output.destroy(); };
+    let first;
+    try {
+        first = await lines.next();
+    } catch (error) {
+        close();
+        throw friendly(error);
+    }
+    if (first.done) { close(); throw new Error('Backup file is empty.'); }
+    const header = parseLine(first.value);
+    if (header?.format === 'shinobix-kv-v2') {
+        // A v2 document is one line, so reaching it means the stream ended.
+        close();
+        return legacyHandle(header, encrypted);
+    }
+    if (header?.t !== 'header' || header.format !== FORMAT_V3) {
+        close();
+        throw new Error('Unsupported or incomplete backup format.');
+    }
+    const digest = createRowDigest();
+    let saveCount = 0;
+    let footer = null;
+    let drained = false;
+    return {
+        format: FORMAT_V3,
+        encrypted,
+        header,
+        createdAt: header.createdAt,
+        source: header.source,
+        includeSnapshots: Boolean(header.includeSnapshots),
+        overlayEntries: [],
+        async *rows() {
+            try {
+                while (true) {
+                    let next;
+                    try { next = await lines.next(); } catch (error) { throw friendly(error); }
+                    if (next.done) break;
+                    if (!next.value) continue;
+                    if (footer) throw new Error('Backup has data after its footer; refusing a tampered file.');
+                    const record = parseLine(next.value);
+                    if (record?.t === 'row') {
+                        if (typeof record.key !== 'string') throw new Error('Backup row has no key.');
+                        if (!header.includeSnapshots && record.key.startsWith(SNAPSHOT_PREFIX)) {
+                            throw new Error('Backup header excludes save-snapshot:* rows but the file holds one.');
+                        }
+                        const row = { key: record.key, value: record.value, expires_at: record.expires_at ?? null, updated_at: record.updated_at };
+                        digest.add(row);
+                        if (row.key.startsWith('save:')) saveCount += 1;
+                        yield row;
+                    } else if (record?.t === 'footer') {
+                        footer = record;
+                    } else {
+                        throw new Error('Backup holds an unknown record type.');
+                    }
+                }
+                if (!footer) throw new Error('Backup is truncated: it has no footer line.');
+                if (footer.rowCount !== digest.count || footer.sha256 !== digest.hex()) {
+                    throw new Error('Base-store checksum or row count mismatch.');
+                }
+                if (saveCount === 0 || footer.saveCount !== saveCount) {
+                    throw new Error('Base-only backup contains no save:* keys; refusing an incomplete backup.');
+                }
+                drained = true;
+            } finally {
+                close();
+            }
+        },
+        summary() {
+            if (!drained) throw new Error('Backup summary requested before every row was read and verified.');
+            return { rowCount: digest.count, sha256: digest.hex(), saveCount };
+        },
+        close,
+    };
+}
+
+/**
+ * Pick redacted representative records as rows stream past, the same choice
+ * representativeRecords makes over a base-only record list. Samples keep the
+ * key (to query the restored target); strip it with publicSample before output.
+ */
+export function createRepresentativeCollector(requestedKeys = []) {
+    const wanted = [...new Set(requestedKeys)];
+    const wantedSet = new Set(wanted);
+    const found = new Map();
+    const seenCategories = new Set();
+    const automatic = [];
+    const sample = (record) => ({
+        key: record.key,
+        label: safeKeyLabel(record.key),
+        category: categoryForKey(record.key),
+        store: 'base',
+        valueSha256: digestValue(record.value),
+    });
+    return {
+        add(record) {
+            if (wanted.length) {
+                if (wantedSet.has(record.key) && !found.has(record.key)) found.set(record.key, sample(record));
+                return;
+            }
+            const category = categoryForKey(record.key);
+            if (category === 'other' || seenCategories.has(category)) return;
+            seenCategories.add(category);
+            automatic.push(sample(record));
+        },
+        samples() {
+            if (!wanted.length) return automatic;
+            return wanted.map((key) => {
+                const found_ = found.get(key);
+                if (!found_) throw new Error(`Requested representative key was not present in the backup (label ${safeKeyLabel(key)}).`);
+                return found_;
+            });
+        },
+    };
+}
+
+export function publicSample({ key: _key, ...rest }) {
+    return rest;
+}
+
+/** Read a backup end to end, verifying it, without touching any database. */
+export async function inspectBackupFile(file, passphrase, requestedKeys = []) {
+    const handle = await openBackup(file, passphrase);
+    if (handle.payload) {
+        const payload = handle.payload;
+        const topology = backupStorageTopology(payload.base.rows, payload.overlay.entries);
+        return {
+            format: handle.format, encrypted: handle.encrypted, createdAt: payload.createdAt, includeSnapshots: true,
+            baseRowCount: payload.base.rowCount, overlayKeyCount: payload.overlay.keyCount, ...topology,
+            baseSha256: payload.base.sha256, overlaySha256: payload.overlay.sha256,
+            representatives: representativeRecords(allRecords(payload), requestedKeys),
+        };
+    }
+    const collector = createRepresentativeCollector(requestedKeys);
+    for await (const row of handle.rows()) collector.add(row);
+    const summary = handle.summary();
+    return {
+        format: handle.format, encrypted: handle.encrypted, createdAt: handle.createdAt, includeSnapshots: handle.includeSnapshots,
+        baseRowCount: summary.rowCount, overlayKeyCount: 0,
+        expectedSaveStore: 'base-store', enableDiskOverlay: false,
+        baseSaveCount: summary.saveCount, overlaySaveCount: 0, saveCount: summary.saveCount,
+        baseSha256: summary.sha256, overlaySha256: digestOverlay([]),
+        representatives: collector.samples().map(publicSample),
+    };
+}
+
+/*
+ * v3 pages and digests rows in BYTE order of the key (the text_pattern_ops
+ * operators ~<~ / ~>~), not in the database's default collation. The digest is
+ * order-sensitive, and a restore re-reads the target in its own order: with
+ * `order by key`, a source and a target with different collations (en_US vs C,
+ * which order `-`, `:` and case differently) would refuse every restore with a
+ * digest mismatch. Byte order is the same everywhere, and the schema's
+ * kv_store_key_pattern_idx (key text_pattern_ops) serves it as an index scan.
+ * Legacy v2 files were digested in the source's `order by key`, so their
+ * restore keeps verifying in the target's default order (digestTarget).
+ */
+const KEY_AFTER_BYTES = 'key ~>~ $1';
+const ORDER_BY_KEY_BYTES = 'order by key using ~<~';
+
+export function exportPageSql(includeSnapshots, afterKey) {
+    const where = [];
+    if (afterKey !== null) where.push(KEY_AFTER_BYTES);
+    if (!includeSnapshots) where.push(`key not like '${SNAPSHOT_PREFIX}%'`);
+    const limitParam = afterKey !== null ? '$2' : '$1';
+    return `select key, value, expires_at, updated_at from public.kv_store${where.length ? ` where ${where.join(' and ')}` : ''} ${ORDER_BY_KEY_BYTES} limit ${limitParam}`;
+}
+
+/** The page query a restore verifies the target with. */
+export function targetPageSql(hasAfter, byteOrder = true) {
+    const after = byteOrder ? KEY_AFTER_BYTES : 'key > $1';
+    const order = byteOrder ? ORDER_BY_KEY_BYTES : 'order by key';
+    return `select key, value, expires_at, updated_at from public.kv_store${hasAfter ? ` where ${after}` : ''} ${order} limit ${hasAfter ? '$2' : '$1'}`;
+}
+
+/**
+ * Stream every kv_store row to `file` as format v3, a page at a time (keyset
+ * pagination by key), inside one REPEATABLE READ READ ONLY transaction: every
+ * page reads the same snapshot, which replaces v2's read-twice-and-compare
+ * bracketing. `save-snapshot:*` rows are skipped unless includeSnapshots is set.
+ * Writes to `<file>.partial` and renames on success, so a failed export never
+ * leaves a plausible-looking file behind.
+ */
+export async function exportBackupToFile(client, {
+    file, passphrase = '', includeSnapshots = false, pageRows = DEFAULT_EXPORT_PAGE_ROWS, source = null, createdAt = new Date().toISOString(),
+}) {
+    const absolute = resolve(file);
+    const partial = `${absolute}.partial`;
+    await mkdir(dirname(absolute), { recursive: true });
+    const digest = createRowDigest();
+    let saveCount = 0;
+    const header = {
+        t: 'header', format: FORMAT_V3, createdAt, source,
+        consistency: 'repeatable-read-snapshot', includeSnapshots: Boolean(includeSnapshots),
+        excludedPrefixes: includeSnapshots ? [] : [SNAPSHOT_PREFIX],
+    };
+    async function* lines() {
+        yield Buffer.from(JSON.stringify(header) + '\n');
+        let afterKey = null;
+        while (true) {
+            const params = afterKey !== null ? [afterKey, pageRows] : [pageRows];
+            const { rows } = await client.query(exportPageSql(includeSnapshots, afterKey), params);
+            if (!rows.length) break;
+            let chunk = '';
+            for (const row of rows) {
+                const record = { key: row.key, value: row.value, expires_at: row.expires_at ?? null, updated_at: row.updated_at };
+                digest.add(record);
+                if (String(row.key).startsWith('save:')) saveCount += 1;
+                chunk += JSON.stringify({ t: 'row', ...record }) + '\n';
+            }
+            yield Buffer.from(chunk);
+            afterKey = rows[rows.length - 1].key;
+            if (rows.length < pageRows) break;
+        }
+        // Completeness guard: live player saves live in the base rows; an
+        // export that finds none is capturing the wrong database.
+        if (saveCount === 0) throw new Error('Backup contains no save:* keys; refusing an incomplete backup.');
+        yield Buffer.from(JSON.stringify({ t: 'footer', rowCount: digest.count, sha256: digest.hex(), saveCount, completedAt: new Date().toISOString() }) + '\n');
+    }
+    let transactionOpen = false;
+    try {
+        await client.query('begin isolation level repeatable read read only');
+        transactionOpen = true;
+        const stages = [Readable.from(lines()), createGzip({ level: 6 })];
+        if (passphrase) stages.push(createEncryptStream(passphrase));
+        stages.push(createWriteStream(partial, { mode: 0o600 }));
+        await pipeline(...stages);
+        await client.query('commit');
+        transactionOpen = false;
+        await rename(partial, absolute);
+        await chmod(absolute, 0o600).catch(() => undefined);
+    } catch (error) {
+        if (transactionOpen) await client.query('rollback').catch(() => undefined);
+        await rm(partial, { force: true }).catch(() => undefined);
+        throw error;
+    }
+    return {
+        file: absolute, encrypted: Boolean(passphrase), format: FORMAT_V3, createdAt, source,
+        includeSnapshots: Boolean(includeSnapshots), rowCount: digest.count, sha256: digest.hex(), saveCount,
+    };
+}
+
+async function exportBackup(outPath, { includeSnapshots = false, pageRows = DEFAULT_EXPORT_PAGE_ROWS } = {}) {
+    if (!outPath) throw new Error('Pass --out <backup file>.');
     const started = Date.now();
     const client = await connect(process.env.DATABASE_URL, 'DATABASE_URL');
     try {
         const source = await identity(client, process.env.DATABASE_URL);
-        const { rows, overlay, consistencyAttempt } = await captureBracketedStores(
-            async () => (await client.query(`select key, value, expires_at, updated_at from public.kv_store order by key`)).rows,
-            async () => retiredOverlayRecord(),
-        );
-        // Completeness guard: live player saves must be present SOMEWHERE. With
-        // the overlay retired they live in the base rows; a backup that finds
-        // them in neither store is capturing the wrong database.
-        if (!overlay.entries.length && !rows.some((row) => String(row.key).startsWith('save:'))) {
-            throw new Error('Backup contains no save:* keys in either store; refusing an incomplete backup.');
-        }
-        const payload = {
-            format: 'shinobix-kv-v2', createdAt: new Date().toISOString(), source, consistencyAttempt,
-            base: { rowCount: rows.length, sha256: digestRows(rows), rows },
-            overlay,
-        };
-        validatePayload(payload);
-        const file = resolve(outPath);
         const passphrase = backupPassphrase();
         if (!passphrase) warnPlaintextBackup();
-        await writeBackupFile(file, await encodeBackupFile(payload, passphrase));
-        return { payload, file, encrypted: Boolean(passphrase), durationMs: Date.now() - started };
+        const summary = await exportBackupToFile(client, { file: outPath, passphrase, includeSnapshots, pageRows, source });
+        return { ...summary, durationMs: Date.now() - started };
     } finally { await client.end(); }
-}
-
-async function readBackup(inPath) {
-    if (!inPath) throw new Error('Pass --in <backup.json.gz>.');
-    const file = resolve(inPath);
-    const bytes = await readFile(file);
-    const payload = validatePayload(await decodeBackupFile(bytes, backupPassphrase()));
-    return { payload, file, encrypted: isEncryptedBackup(bytes) };
 }
 
 export async function verifyRestoreRepresentatives(target, payload, requestedKeys) {
@@ -548,16 +975,122 @@ export const RESTORE_RAISE_WRITE_SEQ_SQL = `update public.kv_store
     where key like 'save:%' and key not like 'save:clan-%'
       and jsonb_typeof(value) = 'object' and jsonb_typeof(value -> 'character') = 'object'`;
 
+export const RESTORE_INSERT_BATCH_SQL = `insert into public.kv_store(key,value,expires_at,updated_at)
+    select * from unnest($1::text[], $2::jsonb[], $3::timestamptz[], $4::timestamptz[])`;
+
+/** Query representative samples (with keys) back from the restored target. */
+export async function verifyRepresentativeSamples(target, samples) {
+    for (const sample of samples) {
+        if (sample.store !== 'base') throw new Error(`Representative ${sample.label} is not a base-store record.`);
+        const result = await target.query(`select value from public.kv_store where key = $1`, [sample.key]);
+        if (result.rowCount !== 1) throw new Error(`Representative base record missing for label ${sample.label}.`);
+        if (digestValue(result.rows[0].value) !== sample.valueSha256) throw new Error(`Representative verification failed for label ${sample.label}.`);
+    }
+    return samples.map((sample) => ({ ...publicSample(sample), verified: true }));
+}
+
+/**
+ * Digest the target table a page at a time (keyset by key), in the order the
+ * backup was digested: byte order for v3, the default collation for v2.
+ */
+async function digestTarget(target, pageRows, byteOrder = true) {
+    const digest = createRowDigest();
+    let saveCount = 0;
+    let afterKey = null;
+    while (true) {
+        const hasAfter = afterKey !== null;
+        const params = hasAfter ? [afterKey, pageRows] : [pageRows];
+        const { rows } = await target.query(targetPageSql(hasAfter, byteOrder), params);
+        for (const row of rows) {
+            digest.add(row);
+            if (String(row.key).startsWith('save:')) saveCount += 1;
+        }
+        if (rows.length < pageRows) break;
+        afterKey = rows[rows.length - 1].key;
+    }
+    return { rowCount: digest.count, sha256: digest.hex(), saveCount };
+}
+
+/**
+ * Insert a backup's rows into an EMPTY target in one transaction, in batches,
+ * then verify the whole table (count + digest, paged), the representative
+ * records and the save topology before committing. Any failure, including a
+ * v3 file whose footer, digest or GCM tag turns out wrong at the very end,
+ * rolls the target back. The caller has already checked identity, schema and
+ * emptiness.
+ */
+export async function restoreRowsIntoTarget(target, handle, requestedKeys = [], {
+    batchRows = RESTORE_BATCH_ROWS, batchBytes = RESTORE_BATCH_BYTES, verifyPageRows = DEFAULT_EXPORT_PAGE_ROWS,
+} = {}) {
+    // A pre-cutover overlay backup cannot be served (v2 only; v3 has no overlay).
+    assertBaseOnlyRestore(handle.overlayEntries);
+    const collector = createRepresentativeCollector(requestedKeys);
+    let transactionOpen = false;
+    try {
+        await target.query('begin');
+        transactionOpen = true;
+        let batch = { keys: [], values: [], expires: [], updated: [], bytes: 0 };
+        const flush = async () => {
+            if (!batch.keys.length) return;
+            await target.query(RESTORE_INSERT_BATCH_SQL, [batch.keys, batch.values, batch.expires, batch.updated]);
+            batch = { keys: [], values: [], expires: [], updated: [], bytes: 0 };
+        };
+        for await (const row of handle.rows()) {
+            collector.add(row);
+            const value = JSON.stringify(row.value);
+            batch.keys.push(row.key);
+            batch.values.push(value);
+            batch.expires.push(row.expires_at ?? null);
+            batch.updated.push(row.updated_at);
+            batch.bytes += value.length + row.key.length;
+            if (batch.keys.length >= batchRows || batch.bytes >= batchBytes) await flush();
+        }
+        await flush();
+        // rows() has now verified the file itself (footer, digest, GCM tag).
+        const expected = handle.summary();
+        // Verify through the same transaction before making the restored base
+        // durable. A checksum or representative mismatch can then roll the
+        // entire target back instead of leaving a populated failed drill.
+        const restored = await digestTarget(target, verifyPageRows, handle.format === FORMAT_V3);
+        if (restored.rowCount !== expected.rowCount || restored.sha256 !== expected.sha256) {
+            throw new Error('Post-restore base-store verification mismatch.');
+        }
+        if (restored.saveCount === 0) throw new Error('Base-only backup contains no save:* keys; refusing an incomplete backup.');
+        const representatives = await verifyRepresentativeSamples(target, collector.samples());
+        // After the byte-for-byte checks above, never before them.
+        const writeSeqRaised = (await target.query(RESTORE_RAISE_WRITE_SEQ_SQL)).rowCount ?? 0;
+        await target.query('commit');
+        transactionOpen = false;
+        return {
+            format: handle.format,
+            includeSnapshots: handle.includeSnapshots,
+            targetOverlay: { kind: 'none' }, targetOverlayDir: null,
+            applicationValidation: { expectedSaveStore: 'base-store', enableDiskOverlay: false, requireDiskOverlay: false },
+            baseRowCount: restored.rowCount, overlayKeyCount: 0,
+            saveCount: restored.saveCount, baseSaveCount: restored.saveCount, overlaySaveCount: 0,
+            baseSha256: restored.sha256, overlaySha256: digestOverlay([]), representatives, writeSeqRaised,
+        };
+    } catch (error) {
+        if (transactionOpen) await target.query('rollback').catch(() => undefined);
+        throw error;
+    } finally {
+        handle.close();
+    }
+}
+
 async function restoreBackup(inPath, requestedKeys = []) {
     if (process.env.ALLOW_ISOLATED_RESTORE !== '1') throw new Error('Set ALLOW_ISOLATED_RESTORE=1 for an explicitly isolated target.');
     if (sameConnection(process.env.DATABASE_URL, process.env.TARGET_DATABASE_URL)) throw new Error('Refusing to restore into the source database endpoint.');
+    if (!inPath) throw new Error('Pass --in <backup file>.');
     const started = Date.now();
-    const { payload, file } = await readBackup(inPath);
-    // Before any connection: a pre-cutover overlay backup cannot be served.
-    assertBaseOnlyRestore(payload.overlay.entries);
-    const target = await connect(process.env.TARGET_DATABASE_URL, 'TARGET_DATABASE_URL');
+    const file = resolve(inPath);
+    const handle = await openBackup(file, backupPassphrase());
+    let target;
     let sourceClient;
     try {
+        // Before any connection: a pre-cutover overlay backup cannot be served.
+        assertBaseOnlyRestore(handle.overlayEntries);
+        target = await connect(process.env.TARGET_DATABASE_URL, 'TARGET_DATABASE_URL');
         const targetId = await identity(target, process.env.TARGET_DATABASE_URL);
         if (process.env.DATABASE_URL) {
             sourceClient = await connect(process.env.DATABASE_URL, 'DATABASE_URL');
@@ -569,40 +1102,19 @@ async function restoreBackup(inPath, requestedKeys = []) {
         await inspectTargetSchema(target);
         const count = Number((await target.query(`select count(*)::int n from public.kv_store`)).rows[0].n);
         if (count > 0) throw new Error('Target kv_store is not empty; refusing overwrite.');
-        let transactionOpen = false;
-        try {
-            await target.query('begin');
-            transactionOpen = true;
-            for (const row of payload.base.rows) {
-                await target.query(`insert into public.kv_store(key,value,expires_at,updated_at) values($1,$2::jsonb,$3,$4)`, [row.key, JSON.stringify(row.value), row.expires_at, row.updated_at]);
-            }
-            // Verify through the same transaction before making the restored base
-            // durable. A checksum or representative mismatch can then roll the
-            // entire target back instead of leaving a populated failed drill.
-            const { rows } = await target.query(`select key, value, expires_at, updated_at from public.kv_store order by key`);
-            if (rows.length !== payload.base.rowCount || digestRows(rows) !== payload.base.sha256) throw new Error('Post-restore base-store verification mismatch.');
-            const representatives = await verifyRestoreRepresentatives(target, payload, requestedKeys);
-            const storagePlan = restoreApplicationStoragePlan(rows, []);
-            // After the byte-for-byte checks above, never before them.
-            const writeSeqRaised = (await target.query(RESTORE_RAISE_WRITE_SEQ_SQL)).rowCount ?? 0;
-            await target.query('commit');
-            transactionOpen = false;
-            return {
-                file, target: targetId, targetOverlay: storagePlan.targetOverlay, targetOverlayDir: storagePlan.targetOverlayDir,
-                applicationValidation: storagePlan.applicationValidation,
-                baseRowCount: rows.length, overlayKeyCount: 0,
-                saveCount: storagePlan.saveCount, baseSaveCount: storagePlan.baseSaveCount, overlaySaveCount: storagePlan.overlaySaveCount,
-                baseSha256: digestRows(rows), overlaySha256: digestOverlay([]), representatives, writeSeqRaised,
-                durationMs: Date.now() - started,
-            };
-        } catch (error) {
-            if (transactionOpen) await target.query('rollback').catch(() => undefined);
-            throw error;
-        }
+        const restored = await restoreRowsIntoTarget(target, handle, requestedKeys);
+        return { file, target: targetId, ...restored, durationMs: Date.now() - started };
     } finally {
+        handle.close();
         if (sourceClient) await sourceClient.end().catch(() => undefined);
-        await target.end().catch(() => undefined);
+        if (target) await target.end().catch(() => undefined);
     }
+}
+
+function exportOptions(args) {
+    const pageRows = args.has('--page-rows') ? Number(args.one('--page-rows')) : DEFAULT_EXPORT_PAGE_ROWS;
+    if (!Number.isInteger(pageRows) || pageRows < 1 || pageRows > 50000) throw new Error('--page-rows must be an integer from 1 to 50000.');
+    return { includeSnapshots: args.has('--include-snapshots'), pageRows };
 }
 
 async function run(argv = process.argv.slice(2)) {
@@ -610,15 +1122,15 @@ async function run(argv = process.argv.slice(2)) {
     const args = argsOf(rest);
     if (mode === 'export') {
         assertNoLegacyOverlayExport(args.has('--legacy-overlay'));
-        const out = await exportBackup(args.one('--out'));
-        const topology = backupStorageTopology(out.payload.base.rows, out.payload.overlay.entries);
-        console.log(JSON.stringify({ ok: true, mode, file: out.file, encrypted: out.encrypted, durationMs: out.durationMs, baseRowCount: out.payload.base.rowCount, overlayKeyCount: out.payload.overlay.keyCount, saveCount: topology.saveCount, baseSaveCount: topology.baseSaveCount, overlaySaveCount: topology.overlaySaveCount, expectedSaveStore: topology.expectedSaveStore, baseSha256: out.payload.base.sha256, overlaySha256: out.payload.overlay.sha256 }));
+        const out = await exportBackup(args.one('--out'), exportOptions(args));
+        console.log(JSON.stringify({ ok: true, mode, file: out.file, format: out.format, encrypted: out.encrypted, includeSnapshots: out.includeSnapshots, durationMs: out.durationMs, baseRowCount: out.rowCount, overlayKeyCount: 0, saveCount: out.saveCount, baseSaveCount: out.saveCount, overlaySaveCount: 0, expectedSaveStore: 'base-store', baseSha256: out.sha256, overlaySha256: digestOverlay([]) }));
         return;
     }
     if (mode === 'inspect') {
-        const { payload, file, encrypted } = await readBackup(args.one('--in'));
-        const topology = backupStorageTopology(payload.base.rows, payload.overlay.entries);
-        console.log(JSON.stringify({ ok: true, mode, file, encrypted, createdAt: payload.createdAt, baseRowCount: payload.base.rowCount, overlayKeyCount: payload.overlay.keyCount, saveCount: topology.saveCount, baseSaveCount: topology.baseSaveCount, overlaySaveCount: topology.overlaySaveCount, expectedSaveStore: topology.expectedSaveStore, baseSha256: payload.base.sha256, overlaySha256: payload.overlay.sha256, representatives: representativeRecords(allRecords(payload), args.all('--representative-key')) }));
+        if (!args.one('--in')) throw new Error('Pass --in <backup file>.');
+        const file = resolve(args.one('--in'));
+        const out = await inspectBackupFile(file, backupPassphrase(), args.all('--representative-key'));
+        console.log(JSON.stringify({ ok: true, mode, file, ...out }));
         return;
     }
     if (mode === 'restore') {
@@ -629,22 +1141,23 @@ async function run(argv = process.argv.slice(2)) {
     if (mode === 'drill') {
         assertNoLegacyOverlayExport(args.has('--legacy-overlay'));
         const drillStartedAt = new Date();
-        const exported = await exportBackup(args.one('--out'));
+        const exported = await exportBackup(args.one('--out'), exportOptions(args));
         const restored = await restoreBackup(exported.file, args.all('--representative-key'));
         const completedAt = new Date();
+        const overlaySha256 = digestOverlay([]);
         const evidence = {
-            format: 'shinobix-restore-evidence-v2', ok: true,
+            format: 'shinobix-restore-evidence-v2', ok: true, backupFormat: exported.format, includeSnapshots: exported.includeSnapshots,
             drillStartedAt: drillStartedAt.toISOString(), completedAt: completedAt.toISOString(),
             totalDurationMs: completedAt.getTime() - drillStartedAt.getTime(), exportDurationMs: exported.durationMs,
-            restoreDurationMs: restored.durationMs, recoveryPointAgeMsAtCompletion: completedAt.getTime() - new Date(exported.payload.createdAt).getTime(),
-            source: { base: exported.payload.source, overlay: exported.payload.overlay.source },
+            restoreDurationMs: restored.durationMs, recoveryPointAgeMsAtCompletion: completedAt.getTime() - new Date(exported.createdAt).getTime(),
+            source: { base: exported.source, overlay: retiredOverlayRecord().source },
             target: { base: restored.target, overlay: restored.targetOverlay },
-            sourceAndTargetDiffer: JSON.stringify(exported.payload.source.endpoint) !== JSON.stringify(restored.target.endpoint),
+            sourceAndTargetDiffer: JSON.stringify(exported.source.endpoint) !== JSON.stringify(restored.target.endpoint),
             baseRowCount: restored.baseRowCount, overlayKeyCount: restored.overlayKeyCount,
             saveCount: restored.saveCount, baseSaveCount: restored.baseSaveCount, overlaySaveCount: restored.overlaySaveCount,
             applicationValidation: restored.applicationValidation,
             baseSha256: restored.baseSha256, overlaySha256: restored.overlaySha256,
-            fullDatasetVerified: restored.baseSha256 === exported.payload.base.sha256 && restored.overlaySha256 === exported.payload.overlay.sha256,
+            fullDatasetVerified: restored.baseSha256 === exported.sha256 && restored.baseRowCount === exported.rowCount && restored.overlaySha256 === overlaySha256,
             representatives: restored.representatives,
         };
         if (!evidence.sourceAndTargetDiffer || !evidence.fullDatasetVerified) throw new Error('Restore evidence invariants failed.');
@@ -652,7 +1165,7 @@ async function run(argv = process.argv.slice(2)) {
         console.log(JSON.stringify({ ok: true, mode, evidenceFile, targetOverlayDir: restored.targetOverlayDir, ...evidence }));
         return;
     }
-    throw new Error('Usage: kv-backup.mjs export --out <file> | inspect --in <file> | restore --in <file> | drill --out <file> --evidence-out <file>');
+    throw new Error('Usage: kv-backup.mjs export --out <file> [--include-snapshots] [--page-rows N] | inspect --in <file> | restore --in <file> | drill --out <file> --evidence-out <file> [--include-snapshots]');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

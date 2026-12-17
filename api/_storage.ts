@@ -101,7 +101,7 @@ const _noCachePrefixes = [
     // and read almost never (admin restore). The LRU caps entries, not bytes, so
     // write-through caching parked up to 5,000 full saves in process memory per
     // run; a restore must also read the stored row, not a renewed copy's cache.
-    'save-snapshot:',
+    'save-snapshot:', 'save-snapshot-shared:',
     'presence:', 'challenges:', 'reset-signal:', 'admin-lock:', 'auth:', 'auth-session:', 'world:travel-lease:',
     // Natural-wanderer cooldown proofs are NX claims shared by all workers.
     // A process-local cached null can make an idempotent readback look absent.

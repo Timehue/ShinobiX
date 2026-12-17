@@ -84,14 +84,19 @@ describe('battle authority — presence immunity is proven, never claimed', () =
         assert.deepEqual(reads, []);
     });
 
-    it('a Tower lease or the legacy lock marker proves a fight without a read', async () => {
-        const lease = { battleId: 'tower-1', kind: 'tower-battle', screen: 'towerBattle', startedAt: NOW, meta: { runId: 'tower-1' } };
+    it('a Tower lease proves a fight without a read; a client-written legacy marker proves nothing', async () => {
+        const lease = { battleId: 'tower-1', kind: 'battleTowers', screen: 'battleTowers', startedAt: NOW, meta: { runId: 'tower-1' } };
         const tower = await resolveBattleAuthority(SLUG, evidence({ battleLock: lease }), deps());
         assert.equal(tower.inBattle, true);
         assert.deepEqual(reads, []);
         invalidateBattleAuthority(SLUG);
+        // /api/battle/lock `start` writes this from the player's own client, so
+        // counting it would hand out attack immunity on request.
         const legacy = await resolveBattleAuthority(SLUG, evidence({ battleLock: { battleId: 'old', kind: 'arena' } }), deps());
-        assert.deepEqual(legacy, { inBattle: true, source: 'legacy-lock' });
+        assert.deepEqual(legacy, { inBattle: false, source: null });
+        invalidateBattleAuthority(SLUG);
+        const tiles = await resolveBattleAuthority(SLUG, evidence({ battleLock: { battleId: 'rift', kind: 'hollowGateTiles', screen: 'hollowGateTiles' } }), deps());
+        assert.equal(tiles.inBattle, false);
     });
 
     it('a Solo-PvE projection proves a fight only while its session is active and unexpired', async () => {

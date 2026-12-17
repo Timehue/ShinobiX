@@ -43,7 +43,7 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     // Shop and premium writers. The purchase tag is 'shop.purchase', not
     // 'shop.item-purchase': settle.ts owns that literal (one tag per file).
     { file: 'api/shop/purchase.ts', sources: ['shop.purchase'] },
-    { file: 'api/shop/sell.ts', sources: ['shop.sell'] },
+    // /shop/sell is retired (410); NPC buy-back goes through /inventory/sell.
     { file: 'api/bloodlines/forge.ts', sources: ['bloodline.forge'] },
     { file: 'api/awakening/roll.ts', sources: ['awakening.reroll'] },
     { file: 'api/tebex/webhook.ts', sources: ['tebex.shards'] },
@@ -64,7 +64,9 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     { file: 'api/player/heal.ts', sources: ['hospital.pay-skip'] },
     { file: 'api/festival/_exchange.ts', sources: ['sunscar.exchange', 'exchange.fee'] },
     { file: 'api/player/cafeteria.ts', sources: ['cafeteria.meal', 'cafeteria.cook'] },
-    { file: 'api/player/stat-respec.ts', sources: ['profile.respec-stats'] },
+    // /player/stat-respec is retired (410); the paid reset lives on
+    // /profile/settle, whose template tag `profile.${action}` writes
+    // profile.respec-stats.
     { file: 'api/player/profile-title.ts', sources: ['profile.purchase-title', 'profile.purchase-title-style', 'profile.purchase-title-icon'] },
     // The Crafter's fee sink and currency recipes, the mastery respec fee.
     { file: 'api/craft/forge.ts', sources: ['craft.fee', 'craft.currency'] },
