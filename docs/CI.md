@@ -112,15 +112,21 @@ The four WebKit Chronicle Snare cases (390x844 and 1366x768, each in the mobile
 and the desktop WebKit project) are not in those slices. They run in
 `CI / e2e-responsive-chronicle-webkit` (`e2e_responsive_chronicle_webkit`,
 20 minutes): one worker on a fresh runner, against the same verified release
-artifact. The job records runner and browser diagnostics, and it fails unless
-`--list` shows exactly those four cases and all four ran and passed. On main run
+artifact. The job records runner and browser diagnostics. On main run
 `44654347768` the 1366x768 case lost its WebKit page ("Target crashed") inside a
 crowded smoke slice, on a tree that had passed on its PR. Only the mobile copies
 moved at first. On main run `44818321539` the `webkit-desktop` copy of the same
 1366x768 case then failed in slice 4: the page crashed, and on the retry it hung
 right after the board rendered. The desktop copies moved into the lane as well.
-The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's two
-projects, and `webkit-mobile` and `webkit-desktop` always skip the cases, so each
+The same lane runs the `webkit-desktop` copy of the Moonshadow mist test
+(`landing-reveal-stability.spec.ts`), so it fails unless `--list` shows exactly
+five cases in two files and all five ran and passed. That test opens the village
+panels, the heaviest screen in the game, with full motion. On PR #260 its
+desktop WebKit copy lost the page on every attempt inside a crowded smoke slice,
+while the mobile WebKit copy and the other browsers passed. The test is
+unchanged; only where its desktop WebKit copy runs moved.
+The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's
+three projects, and `webkit-mobile` and `webkit-desktop` always skip those cases, so each
 runs exactly once. `CI / e2e-responsive` requires this job too.
 
 The CSP check, the Stronghold modes and the dedicated suites run beside the
