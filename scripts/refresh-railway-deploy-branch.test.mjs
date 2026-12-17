@@ -403,7 +403,11 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
     const stale = source;
     assert.throws(() => execFileSync(bash, [executable.replaceAll('\\', '/'), source, 'railway-deploy'], {
         cwd: partial, encoding: 'utf8', windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'],
+        // A fixed, different date: within the same second as the first publish,
+        // commit-tree rebuilds the identical commit, the push is "up to date" and
+        // git never checks the lease (seen on fast Linux CI runners).
         env: { ...process.env, EXPECT_DEPLOY_TIP: stale,
+            GIT_AUTHOR_DATE: '2001-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2001-01-01T00:00:00Z',
             GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' },
     }), /stale info|rejected/);
     assert.equal(git(origin, 'rev-parse', 'refs/heads/railway-deploy'), published, 'a refused lease leaves the branch alone');
