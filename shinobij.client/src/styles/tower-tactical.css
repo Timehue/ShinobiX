@@ -2040,3 +2040,70 @@ html body > #combat.combat-instance.screen-battleTowerFight .tower-header-action
         align-self: stretch;
     }
 }
+
+/* In the wide tray Tower's cards match every other fight: art on the left,
+   cost, name and the three stats in the column beside it (ink-combat.css).
+   The full-card art and overlaid name above would cover that column. */
+@container shinobi-combat (min-width: 980px) and (min-height: 501px) {
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-button {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) 62px !important;
+        grid-template-rows: 19px minmax(0, 1fr) 28px !important;
+        align-items: stretch !important;
+        gap: 0 !important;
+        padding: 0 !important;
+        font-variant-numeric: tabular-nums;
+    }
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-button > :is(.combat-jutsu-thumb, .combat-jutsu-name, .combat-jutsu-info, .combat-jutsu-resources) {
+        position: relative !important;
+        inset: auto !important;
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        transform: none !important;
+        box-sizing: border-box;
+    }
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-thumb {
+        grid-area: 1 / 1 / 4 / 2 !important;
+        height: 100% !important;
+        border-right: 1px solid var(--sj-border-soft);
+        border-radius: 0 !important;
+    }
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-resources {
+        grid-area: 1 / 2;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        padding: 1px 1px 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: var(--sj-gold-bright);
+        font-size: 9px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-button:not(:has(> .combat-jutsu-resources)) > .combat-jutsu-name { grid-row: 1 / 3 !important; }
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-info {
+        grid-area: 3 / 2 !important;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        height: auto !important;
+        padding: 0 2px !important;
+        background: transparent !important;
+        font-size: 9px !important;
+        white-space: normal !important;
+    }
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-card-wrap > .combat-cd-badge { inset: auto auto 4px 4px !important; }
+    #combat.tower-tactical-combat .tower-action-dock .combat-jutsu-name {
+        grid-area: 2 / 2 !important;
+        align-self: center;
+        padding: 0 1px 1px !important;
+        background: transparent !important;
+        font: 600 10.5px/13px var(--font-body) !important;
+        letter-spacing: -.026em !important;
+        -webkit-line-clamp: 3 !important;
+        line-clamp: 3 !important;
+    }
+}
