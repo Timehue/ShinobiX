@@ -118,15 +118,21 @@ crowded smoke slice, on a tree that had passed on its PR. Only the mobile copies
 moved at first. On main run `44818321539` the `webkit-desktop` copy of the same
 1366x768 case then failed in slice 4: the page crashed, and on the retry it hung
 right after the board rendered. The desktop copies moved into the lane as well.
-The same lane runs the `webkit-desktop` copy of the Moonshadow mist test
-(`landing-reveal-stability.spec.ts`), so it fails unless `--list` shows exactly
-five cases in two files and all five ran and passed. That test opens the village
-panels, the heaviest screen in the game, with full motion. On PR #260 its
-desktop WebKit copy lost the page on every attempt inside a crowded smoke slice,
-while the mobile WebKit copy and the other browsers passed. The test is
-unchanged; only where its desktop WebKit copy runs moved.
-The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's
-three projects, and `webkit-mobile` and `webkit-desktop` always skip those cases, so each
+The same lane runs the four WebKit copies of the bandit pace test
+(`npc-prompt-event-copy.spec.ts`, with and without reduced motion, in the mobile
+and the desktop WebKit project) and the `webkit-desktop` copy of the Moonshadow
+mist test (`landing-reveal-stability.spec.ts`), so it fails unless `--list` shows
+exactly nine cases in three files and all nine ran and passed. The bandit pace
+test times the bandit in real elapsed time against fixed limits. On run
+`49874275127` (slice 6) the `webkit-desktop` copy measured 102.8 against the 104
+minimum while a World Map test ran on the slice's other worker, and it passed on
+its retry. Its limits and its wall-time rule are unchanged. The Moonshadow mist
+test opens the village panels, the heaviest screen in the game, with full
+motion. On PR #260 its desktop WebKit copy lost the page on every attempt inside
+a crowded smoke slice, while the mobile WebKit copy and the other browsers
+passed. Both tests are unchanged; only where those copies run moved.
+The smoke steps set `E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE=1` to drop the lane's five
+projects, and `webkit-mobile` and `webkit-desktop` always skip those cases, so each
 runs exactly once. `CI / e2e-responsive` requires this job too.
 
 The CSP check, the Stronghold modes and the dedicated suites run beside the

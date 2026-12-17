@@ -300,7 +300,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_USER: kv_integration
           POSTGRES_PASSWORD: kv_integration
@@ -765,6 +765,9 @@ jobs:
     # unchanged and required here; the smoke shards skip them. Main run
     # 44818321539 then lost the same 1366x768 case in the webkit-desktop copy,
     # so that copy runs here too.
+    # The four WebKit copies of the bandit pace test run here too: it times the
+    # bandit in real elapsed time, and on run 49874275127 a busy second worker
+    # held its frames back in a smoke shard. Its limits are unchanged.
     # The webkit-desktop copy of the Moonshadow mist test runs here too: it lost
     # its page in a crowded smoke shard on every run of PR #260. It is unchanged.
     # (E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE, see playwright.config.ts).
@@ -825,27 +828,29 @@ jobs:
             echo "## playwright"; node -p "require('./shinobij.client/node_modules/@playwright/test/package.json').version"
             echo "## browsers"; ls -1 "$HOME/.cache/ms-playwright"
           } 2>&1 | tee .ci-evidence/e2e-responsive-chronicle-webkit/diagnostics-before.log
-      - name: Require exactly the four Chronicle Snare cases and the Moonshadow mist case
+      - name: Require exactly the four Chronicle Snare, four bandit pace and one Moonshadow mist cases
         run: |
-          npm run test:e2e --prefix shinobij.client -- --project=webkit-mobile-chronicle-snare --project=webkit-desktop-chronicle-snare --project=webkit-desktop-moonshadow-mist --list 2>&1 | tee .ci-evidence/e2e-responsive-chronicle-webkit/list.log
+          npm run test:e2e --prefix shinobij.client -- --project=webkit-mobile-chronicle-snare --project=webkit-desktop-chronicle-snare --project=webkit-mobile-bandit-pace --project=webkit-desktop-bandit-pace --project=webkit-desktop-moonshadow-mist --list 2>&1 | tee .ci-evidence/e2e-responsive-chronicle-webkit/list.log
           grep -F 'Snare response, battle preview and result stay usable at 390x844' .ci-evidence/e2e-responsive-chronicle-webkit/list.log
           grep -F 'Snare response, battle preview and result stay usable at 1366x768' .ci-evidence/e2e-responsive-chronicle-webkit/list.log
+          grep -F 'a bandit runs to the player at the authored pace (no-preference)' .ci-evidence/e2e-responsive-chronicle-webkit/list.log
+          grep -F 'a bandit runs to the player at the authored pace (reduce)' .ci-evidence/e2e-responsive-chronicle-webkit/list.log
           grep -F 'Moonshadow mist follows the open village and the selected character preview' .ci-evidence/e2e-responsive-chronicle-webkit/list.log
-          grep -Fx 'Total: 5 tests in 2 files' .ci-evidence/e2e-responsive-chronicle-webkit/list.log
-      - name: WebKit Chronicle Snare response, battle preview and result, and Moonshadow mist
+          grep -Fx 'Total: 9 tests in 3 files' .ci-evidence/e2e-responsive-chronicle-webkit/list.log
+      - name: WebKit Chronicle Snare response, battle preview and result, bandit pace and Moonshadow mist
         timeout-minutes: 15
         env:
           # Browser process output (including a WebKit crash) lands in the log.
           DEBUG: pw:browser
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/.ci-evidence/e2e-responsive-chronicle-webkit/results.json
-        run: npm run test:e2e --prefix shinobij.client -- --project=webkit-mobile-chronicle-snare --project=webkit-desktop-chronicle-snare --project=webkit-desktop-moonshadow-mist --workers=1 --forbid-only --reporter=line,json,html 2>&1 | tee .ci-evidence/e2e-responsive-chronicle-webkit/playwright.log
-      - name: Require all five cases to have run and passed
+        run: npm run test:e2e --prefix shinobij.client -- --project=webkit-mobile-chronicle-snare --project=webkit-desktop-chronicle-snare --project=webkit-mobile-bandit-pace --project=webkit-desktop-bandit-pace --project=webkit-desktop-moonshadow-mist --workers=1 --forbid-only --reporter=line,json,html 2>&1 | tee .ci-evidence/e2e-responsive-chronicle-webkit/playwright.log
+      - name: Require all nine cases to have run and passed
         run: |
           node -e '
             const r = require(process.argv[1]);
             const s = r.stats;
             console.log(JSON.stringify(s));
-            if (s.unexpected !== 0 || s.skipped !== 0 || s.expected + s.flaky !== 5) process.exit(1);
+            if (s.unexpected !== 0 || s.skipped !== 0 || s.expected + s.flaky !== 9) process.exit(1);
           ' "$GITHUB_WORKSPACE/.ci-evidence/e2e-responsive-chronicle-webkit/results.json" 2>&1 | tee .ci-evidence/e2e-responsive-chronicle-webkit/results.log
       - name: Record runner diagnostics after the run
         if: always()

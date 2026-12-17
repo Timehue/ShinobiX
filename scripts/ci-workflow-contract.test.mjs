@@ -246,7 +246,7 @@ test('built CSP and every Stronghold audit feed the required responsive gate wit
     assert.ok(aggregate.includes('test "$RESPONSIVE_CHRONICLE_WEBKIT" = success'), 'the required aggregate must fail when the Chronicle WebKit lane fails');
 });
 
-test('the WebKit Chronicle Snare and Moonshadow mist cases run once, required, in their own one-worker lane', () => {
+test('the WebKit Chronicle Snare, bandit pace and Moonshadow mist cases run once, required, in their own one-worker lane', () => {
     const lane = workflow.split('  e2e_responsive_chronicle_webkit:\n')[1]?.split('\n  e2e_responsive_matrix:\n')[0];
     assert.ok(lane, 'Chronicle WebKit lane job is missing');
     assert.equal(occurrences('name: CI / e2e-responsive-chronicle-webkit\n'), 1);
@@ -256,21 +256,25 @@ test('the WebKit Chronicle Snare and Moonshadow mist cases run once, required, i
     assert.ok(lane.includes('sha256sum -c release-dist.tgz.sha256'));
     assert.ok(lane.includes('tar -xzf .ci-artifacts/release/release-dist.tgz'));
     assert.doesNotMatch(lane, /npm run build\b/);
-    assert.ok(lane.includes("grep -Fx 'Total: 5 tests in 2 files'"), 'the lane must prove all five cases are scheduled');
+    assert.ok(lane.includes("grep -Fx 'Total: 9 tests in 3 files'"), 'the lane must prove all nine cases are scheduled');
+    assert.ok(lane.includes("grep -F 'a bandit runs to the player at the authored pace (no-preference)'"));
+    assert.ok(lane.includes("grep -F 'a bandit runs to the player at the authored pace (reduce)'"));
     assert.ok(lane.includes("grep -F 'Moonshadow mist follows the open village and the selected character preview'"));
-    assert.match(lane, /--project=webkit-mobile-chronicle-snare --project=webkit-desktop-chronicle-snare --project=webkit-desktop-moonshadow-mist --workers=1 --forbid-only/);
-    assert.ok(lane.includes('s.expected + s.flaky !== 5'), 'the lane must prove all five cases ran and passed');
+    assert.match(lane, /--project=webkit-mobile-chronicle-snare --project=webkit-desktop-chronicle-snare --project=webkit-mobile-bandit-pace --project=webkit-desktop-bandit-pace --project=webkit-desktop-moonshadow-mist --workers=1 --forbid-only/);
+    assert.ok(lane.includes('s.expected + s.flaky !== 9'), 'the lane must prove all nine cases ran and passed');
     assert.match(lane, /name: Retain Chronicle WebKit evidence\n\s+if: always\(\)/);
     // The smoke shards skip the lane projects, and webkit-mobile and webkit-desktop always skip the cases.
     const smoke = responsiveShards().split('      - name: ').find(value => value.startsWith('Cross-browser responsive and accessibility smoke\n'));
     assert.match(smoke, /E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE: '1'/);
     const config = readFileSync(new URL('../shinobij.client/playwright.config.ts', import.meta.url), 'utf8');
-    assert.match(config, /name: 'webkit-mobile', grepInvert: CHRONICLE_SNARE_TITLE,/);
-    assert.match(config, /const WEBKIT_DESKTOP_LANE_TITLES = \[CHRONICLE_SNARE_TITLE, MOONSHADOW_MIST_TITLE\];/);
+    assert.match(config, /const WEBKIT_MOBILE_LANE_TITLES = \[CHRONICLE_SNARE_TITLE, BANDIT_PACE_TITLE\];/);
+    assert.match(config, /const WEBKIT_DESKTOP_LANE_TITLES = \[CHRONICLE_SNARE_TITLE, BANDIT_PACE_TITLE, MOONSHADOW_MIST_TITLE\];/);
+    assert.match(config, /name: 'webkit-mobile', grepInvert: WEBKIT_MOBILE_LANE_TITLES,/);
     assert.match(config, /name: 'webkit-desktop', testIgnore: SCREEN_WALK_SPEC, grepInvert: WEBKIT_DESKTOP_LANE_TITLES,/);
-    assert.match(config, /name: 'webkit-desktop-moonshadow-mist',/);
     assert.match(config, /name: 'webkit-desktop-chronicle-snare',/);
-    assert.match(config, /process\.env\.E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE === '1' \? \[\] : \[CHRONICLE_WEBKIT_LANE, CHRONICLE_WEBKIT_DESKTOP_LANE, MOONSHADOW_WEBKIT_DESKTOP_LANE\]/);
+    assert.match(config, /name: 'webkit-desktop-bandit-pace',/);
+    assert.match(config, /name: 'webkit-desktop-moonshadow-mist',/);
+    assert.match(config, /process\.env\.E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE === '1' \? \[\] : \[CHRONICLE_WEBKIT_LANE, CHRONICLE_WEBKIT_DESKTOP_LANE, BANDIT_PACE_WEBKIT_LANE, BANDIT_PACE_WEBKIT_DESKTOP_LANE, MOONSHADOW_WEBKIT_DESKTOP_LANE\]/);
     assert.match(config, /\.\.\.chronicleWebkitLane,/);
 });
 
@@ -379,7 +383,9 @@ test('the storage adapter meets a real Postgres, fails closed, and gates the com
     assert.equal(occurrences('name: CI / pg-integration\n'), 1, 'CI / pg-integration must remain a unique stable check context');
     const job = workflow.split('\n  pg_integration:\n')[1]?.split(/\n  [a-z_]+:\n/)[0];
     assert.ok(job, 'the pg_integration job must exist');
-    assert.match(job, /services:\n\s+postgres:\n\s+image: postgres:16\n/);
+    // Pulled through Google's Docker Hub mirror: Docker Hub rate-limits the shared
+    // GitHub runner addresses, and a refused pull fails this deploy-gating job.
+    assert.match(job, /services:\n\s+postgres:\n\s+image: mirror\.gcr\.io\/library\/postgres:16\n/);
     assert.match(job, /--health-cmd "pg_isready /, 'no step may start before Postgres accepts connections');
     assert.match(job, /node-version-file: \.nvmrc/);
     const step = job.split('      - name: ').find((value) => value.includes('run: node --import tsx --test api/_storage-compare-set-many.pg-integration.test.ts'));
