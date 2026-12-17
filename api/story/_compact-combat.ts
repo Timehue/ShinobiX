@@ -87,7 +87,7 @@ export function compactFightProfile(kind: CompactBattleKind, playerLevel: number
         jutsuIds: ally ? ['starter-universal-flicker', 'starter-tai-earth-1', 'starter-tai-earth-2',
             ...(rematch ? ['starter-tai-fire-2'] : [])]
             : kit,
-        avatarImage: ally ? '/portraits/wanderer-courier.webp' : `/npc-portraits/${id}.avif`,
+        avatarImage: ally ? '/npc-portraits/ritsu.avif' : `/npc-portraits/${id}.avif`,
         ...(boss ? { bossTransformation: COMPACT_BOSS_PLANS[clan] } : {}),
     };
 }

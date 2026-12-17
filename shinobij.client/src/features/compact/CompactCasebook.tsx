@@ -30,7 +30,7 @@ import { CompactDispatch } from './CompactDispatch';
 import { COMPACT_CHECKPOINT_SECTOR } from '../../../../shared/compact-entry';
 
 const CLUE_LABELS = { who: 'Who is in charge', where: 'Where the trail ends', access: 'A way inside' };
-const RITSU_PORTRAIT = '/portraits/wanderer-courier.webp';
+const RITSU_PORTRAIT = '/npc-portraits/ritsu.avif';
 const LABELS: Partial<Record<CompactChapter, Partial<typeof CLUE_LABELS>>> = {
     25: { where: 'Which wagon moved', access: 'What it carried' },
     65: { who: 'Caldera Oath', where: 'The Iron Seal', access: 'The Census' },

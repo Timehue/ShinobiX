@@ -33,7 +33,7 @@ function objectKeys(objectName: string): string[] {
 test("all bundled battlefield sprites are optimized transparent WebP cutouts", async () => {
     const paths = webpFiles(assetDir).map(path => ({ path, sizes: [160, 192, 384] }));
     assert.equal(paths.length, 49, "the imported combat sprite set drifted");
-    for (const [folder, count, size] of [["starters", 2, 192], ["cinderhold", 30, 148], ["named", 26, 148]] as const) {
+    for (const [folder, count, size] of [["starters", 2, 192], ["cinderhold", 30, 148], ["named", 27, 148]] as const) {
         const authored = webpFiles(join(clientRoot, "public", "combat-actors", folder));
         assert.equal(authored.length, count, folder);
         paths.push(...authored.map(path => ({ path, sizes: [size] })));
@@ -57,6 +57,12 @@ test("all bundled battlefield sprites are optimized transparent WebP cutouts", a
         assert.ok(transparent / pixels >= 0.2, `${path} is not an isolated cutout`);
         assert.ok(visible / pixels >= 0.02, `${path} has too little visible actor art`);
     }
+});
+
+test("the Compact's Ritsu fights in their own painted body", () => {
+    const sprite = battlefieldAiSprite("compact-ritsu");
+    assert.equal(sprite, "/combat-actors/named/ritsu-idle.webp");
+    assert.ok(statSync(join(clientRoot, "public", sprite.slice(1))).size > 0);
 });
 
 test("the established rival miner keeps his own body before the generic defensive role", () => {

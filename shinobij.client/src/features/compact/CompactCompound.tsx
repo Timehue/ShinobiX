@@ -118,7 +118,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
             <div className="compact-scene grid-floor" style={sceneBoard(camera, floor.width, floor.height)}>
                 <UndergroundSectorTerrain tiles={tiles} width={floor.width} rooms={chambers}
                     floor={run.layout} known={known} visible={sight} camera={camera} theme="fortress"
-                    vault={false} features={compactFeatures(run.clan)} />
+                    vault={false} features={compactFeatures(run.clan)} fortressArt={hold.floorArt} />
                 <CompactScenery run={run} tile={camera.tile} visible={propSight} />
                 {Object.entries(targets).map(([k, label]) => {
                     if (k === 'watch' && iron && run.freight && !compactCanInteract(run, 'watch')) return null;

@@ -1,6 +1,6 @@
 import type { CreatorEvent } from '../../types/vn';
 import type { CompactCampaign } from '../../../../shared/compact-case';
-import { COMPACT_HIDEOUTS } from '../../../../shared/compact-hideouts';
+import { COMPACT_HIDEOUTS, type CompactClan } from '../../../../shared/compact-hideouts';
 import {
     COMPACT_STORY, COMPACT_DISPATCH, COMPACT_FINAL_CONFRONTATION, COMPACT_GATE_SCENE, COMPACT_INTENT_SCENE,
     compactConclusion, compactOpening, compactCoverEcho, compactDispositionEcho, type CompactChapter, type CompactLine,
@@ -8,10 +8,15 @@ import {
 
 export type Scene = { kind: 'cameo' | 'memory' | 'opening' | 'boss' | 'intent' | 'aftermath' }
     | { kind: 'chapter' | 'conclusion' | 'replay'; chapter: CompactChapter };
-const road = '/scenes/story/story-road-border-smoke.webp';
-const hall = '/scenes/story/cinematic/ashen-register-hall-wide.webp';
-const orders = '/scenes/story/cinematic/ashen-annex-charts.webp';
-const stair = '/scenes/story/cinematic/ashen-annex-steps.webp';
+// Painted for the Compact (art-source/compact-v1): one shot per chapter's place, and one inside each hideout.
+const art = (name: string) => `/scenes/story/cinematic/compact/${name}.webp`;
+const chapterArt: Record<CompactChapter, string> = {
+    15: art('northroad-toll-post'), 25: art('wagon-yard'), 35: art('ashbrook-hills'), 50: art('ration-stair-wall'),
+    65: art('terms-order'), 75: art('old-mill'), 85: art('war-compound-archive'), 100: art('war-compound-furnace'),
+};
+const hideoutArt: Record<CompactClan, string> = {
+    caldera: art('war-compound-furnace'), iron: art('iron-citadel-gate'), census: art('census-sanctuary'),
+};
 const chapterSites: Partial<Record<CompactChapter, string>> = {
     15: 'Northroad Saddle', 25: 'The wagon yard', 35: 'Ashbrook Hills', 75: 'The old mill',
 };
@@ -23,12 +28,12 @@ export function compactScene(scene: Scene, state: CompactCampaign, player: strin
     let title = beat.title;
     // Journal entries keep their own setting after the player travels or the weekly ruler changes.
     let location = beat.clan ? COMPACT_HIDEOUTS[beat.clan].location : chapterSites[chapter] ?? 'Cinderhold';
-    let image = chapter === 65 ? hall : chapter === 85 ? orders : chapter === 50 || chapter === 100 ? stair : road;
+    let image = chapterArt[chapter];
     let lines: readonly CompactLine[];
     if (scene.kind === 'cameo' || scene.kind === 'memory') {
         title = 'The wrong dispatch';
         location = 'Academy yard';
-        image = orders;
+        image = art('academy-yard-rain');
         lines = COMPACT_DISPATCH;
     } else if (scene.kind === 'opening') {
         lines = compactOpening(player, state.impression);
@@ -38,10 +43,10 @@ export function compactScene(scene: Scene, state: CompactCampaign, player: strin
         const hold = COMPACT_HIDEOUTS[state.operation?.clan ?? 'caldera'];
         title = state.operation?.purpose === 'outpost' ? 'Behind the gate' : hold.title;
         location = hold.location;
-        image = hall;
+        image = state.operation?.purpose === 'outpost' ? chapterArt[50] : hideoutArt[state.operation?.clan ?? 'caldera'];
         lines = state.operation?.purpose === 'outpost' ? COMPACT_GATE_SCENE
             : state.operation?.purpose === 'finale' ? COMPACT_FINAL_CONFRONTATION
-                : [{ speaker: hold.commander, text: hold.confrontation, portrait: hold.portrait }];
+                : [{ speaker: hold.commander, text: hold.confrontation, portrait: `/portraits/cinematic/compact/${hold.commanderId}.webp` }];
     } else if (scene.kind === 'aftermath' || !ledger) {
         location = 'Cinderhold';
         lines = [{ speaker: 'Narrator', text: 'The duplicate order is dry at last. Under it, a list of families struck off the ration ledger.' }];

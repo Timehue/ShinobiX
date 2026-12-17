@@ -163,8 +163,14 @@ equipment tier, Inferno Cataclysm, focused Ninjutsu offense and Taijutsu
 defense. Use Clear after Kat activates Magma Frenzy. A less prepared
 character can lose this fight; test the return to briefing too.
 
-Ritsu continues to use the existing courier portrait in the unnamed Academy
-cameo, later dialogue, field marker and duel. New artwork is deferred.
+The Compact has its own art (`shinobij.client/art-source/compact-v1`, painted
+2026-12-16). Ritsu, Kuroto, Renji, Virath, Kat and the carter each have a full
+visual-novel portrait for their lines and confrontations. Ritsu also has a square avatar (casebook and duel card) and a battle figure.
+Each chapter's place has its own scene, and so does the inside of each hideout.
+Each hideout map has its own room and corridor floors. Ritsu's world model
+(walk and run, eight facings) is published to the art host and pinned as
+`src/data/sector-models/ritsu.json`. On the road, Ritsu stands there in that
+model's standing pose instead of a round badge.
 
 ## What visibly changes after the ending
 

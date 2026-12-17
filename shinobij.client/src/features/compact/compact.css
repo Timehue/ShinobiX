@@ -14,7 +14,7 @@
 .compact-scene { position: absolute; top: 0; left: 0; }
 .compact-marker { position: absolute; z-index: 2; transform: translate(-50%,-65%); pointer-events: none;
   font: 700 .72rem/1.1 system-ui; color: #fff6dc; background: #1e1721ec; padding: .24rem .36rem; border-radius: .28rem; white-space: nowrap; }
-.compact-player { position: absolute; z-index: 4; pointer-events: none; transform: translate(-50%,-85%); filter: drop-shadow(0 0 3px #f0cb7c); }
+.compact-player { position: absolute; z-index: 4; pointer-events: none; transform: translate(-50%,-85%); filter: drop-shadow(0 .25rem .15rem #090507c9); }
 .compact-player img { display:block; width:100%; height:100%; object-fit:contain; }
 .compact-marker--patrol { color: #ffd79a; background: #813e28; }
 .compact-operations-actions .stronghold-dpad { display:flex; gap:.35rem; }
@@ -28,6 +28,10 @@
     box-shadow:0 3px 12px #000b; border-radius:50%; font-size:1.15rem; }
 .compact-road-marker img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
 .compact-duty-marker { background:none; border-color:transparent; box-shadow:none; text-shadow:0 2px 4px #000; align-items:end; }
+/* Ritsu stands on the road in their own world model (sector-models/ritsu) instead of a round badge. */
+.compact-rival-marker { background:none; border-color:transparent; box-shadow:none; padding:0; border-radius:0; }
+.compact-rival-marker .world-standing-figure { position:absolute; left:0; bottom:0; width:44px; height:42px; object-fit:contain; object-position:bottom;
+    border-radius:0; filter:drop-shadow(0 .25rem .15rem #090507c9); }
 .compact-duty-post { position:absolute; z-index:8; transform:translate(-50%,-50%); width:44px; height:44px; pointer-events:none; }
 .compact-duty-post .world-standing-figure { position:absolute; width:44px; height:58px; object-fit:contain;
     border-radius:0; left:0; bottom:0; pointer-events:none; }

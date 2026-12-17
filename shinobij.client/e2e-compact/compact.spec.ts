@@ -544,6 +544,12 @@ test('lost opening acknowledgement: refresh projects Ritsu onto the same map wit
     await openCaseMap(page, info);
     const marker = button(page, 'The Compact: Ritsu');
     await expect(marker).toBeVisible({ timeout: 25_000 });
+    await expect(marker.locator('img.world-standing-figure')).toHaveAttribute('src', /\/world-figures\/v1\/ritsu\.webp/);
+    await marker.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1500);
+    const spot = await marker.boundingBox();
+    if (spot) await page.screenshot({ path: info.outputPath('ritsu-on-road.png'),
+        clip: { x: Math.max(0, spot.x - 150), y: Math.max(0, spot.y - 120), width: 340, height: 240 } });
     await press(marker, info);
     await expect(page.getByRole('dialog', { name: 'Ritsu' }).getByRole('button', { name: 'Duel Ritsu' })).toBeEnabled();
     expect((await p.status()).case).toEqual(stored.case);

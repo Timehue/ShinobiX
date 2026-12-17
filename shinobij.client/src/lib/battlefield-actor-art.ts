@@ -141,6 +141,8 @@ const TOWER_BATTLE_SPRITES: Record<string, string> = {
 };
 
 const BUNDLED_AI_BATTLE_SPRITES: Record<string, string> = {
+    // The Compact's rival (art-source/compact-v1); the id is COMPACT_RITSU.id.
+    "compact-ritsu": "/combat-actors/named/ritsu-idle.webp",
     "builtin-ai-academy-sparring": academySparringSprite,
     "builtin-ai-mist-sentinel": mistSentinelSprite,
     "builtin-ai-ember-duelist": emberDuelistSprite,

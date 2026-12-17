@@ -13,7 +13,7 @@ export function compactScriptReady(): Promise<void> {
 
 export const COMPACT_DISPATCH = [
     n('Half the Academy is sheltering from the rain. A courier your age lays two dispatches on your assignment and weighs them down with a chipped cup.'),
-    { speaker: 'Courier', portrait: '/portraits/wanderer-courier.webp', text: 'Mind these for me? I’m late for the east gate. Give one to the woman by the blue wagon.' },
+    { speaker: 'Courier', portrait: '/portraits/cinematic/compact/ritsu.webp', text: 'Mind these for me? I’m late for the east gate. Give one to the woman by the blue wagon.' },
     p('Which one?'),
     n('The courier is already across the yard. Both seals show a split flame. On one copy, someone has changed “Mino” to “Mina.”'),
 ] as const;

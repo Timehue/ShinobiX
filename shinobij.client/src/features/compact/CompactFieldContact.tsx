@@ -101,10 +101,11 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
             <WorldStandingFigure kind={watch.ruler === 'census' ? 'starter-two' : 'starter-one'} />
             <img className="compact-duty-standard" src={CHECKPOINT_PROPS[watch.ruler]} alt="" />
         </span>}
-        {(hasLead || duty) && <button type="button" inert={crossing} className={`compact-road-marker${watchControl ? ' compact-duty-marker' : ''}`} style={marker.style}
+        {(hasLead || duty) && <button type="button" inert={crossing} className={`compact-road-marker${watchControl ? ' compact-duty-marker' : ''}${rival ? ' compact-rival-marker' : ''}`} style={marker.style}
             data-watch={watch?.ruler}
             onClick={() => { setOpen(true); setNotice(''); }} title={title} aria-label={'The Compact: ' + title}>
-            {rival || operative ? <img src={rival ? '/portraits/wanderer-courier.webp' : '/npc-portraits/' + def.operative.toLowerCase() + '.avif'} alt="" /> : '◆'}
+            {rival ? <WorldStandingFigure kind="ritsu" />
+                : operative ? <img src={'/npc-portraits/' + def.operative.toLowerCase() + '.avif'} alt="" /> : '◆'}
         </button>}
         {open && <Modal open onClose={() => setOpen(false)} title={title} size="sm" disableBackdropClose={busy}>
             <div className="compact-field-contact">
