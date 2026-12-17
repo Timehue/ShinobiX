@@ -303,6 +303,7 @@ describe('ranked weight row', () => {
         const store = _makeMemoryKv();
         const flee = await sealRankedWeightRow(store, { session: ranked({ round: 1, loserHp: 900, fleedBy: 'p2', durationMs: 10_000 }), matchId: 'm-flee', a: 'alpha', b: 'beta', terminalAt: T0, ttlSeconds: 3600 });
         assert.equal(flee.weight, 0);
+        assert.equal(flee.quitPenalty, true, 'the fleeing side is still charged');
         const shortKo = await sealRankedWeightRow(store, { session: ranked({ round: 2, durationMs: 40_000 }), matchId: 'm-ko', a: 'alpha', b: 'beta', terminalAt: T0 + 600_000, ttlSeconds: 3600 });
         assert.equal(shortKo.shortMult, 0.5, 'publication time cannot lengthen a 40 s fight');
         assert.equal(shortKo.weight, 0.5);
@@ -310,9 +311,10 @@ describe('ranked weight row', () => {
         for (const id of ['m3', 'm4', 'm5']) {
             weights.push((await sealRankedWeightRow(store, { session: ranked(), matchId: id, a: 'alpha', b: 'beta', terminalAt: T0, ttlSeconds: 3600 })).weight);
         }
-        assert.deepEqual(weights, [0.5, 0.25, 0], 'the pair’s 3rd, 4th and 5th results today');
+        // The short flee took no slot, so these are the pair's 2nd-4th counted results.
+        assert.deepEqual(weights, [1, 0.5, 0.25], 'a zero-value flee does not use up the pair’s daily slots');
         const again = await sealRankedWeightRow(store, { session: ranked({ round: 1, loserHp: 900, fleedBy: 'p2' }), matchId: 'm3', a: 'alpha', b: 'beta', terminalAt: T0, ttlSeconds: 3600 });
-        assert.equal(again.weight, 0.5, 'a retry reuses the sealed row');
+        assert.equal(again.weight, 1, 'a retry reuses the sealed row');
         assert.equal(parseRankedWeightRow({ v: 1, weight: 2 }), null);
     });
     it('a store without incr prices the match as the pair’s first', async () => {

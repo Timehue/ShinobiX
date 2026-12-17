@@ -153,9 +153,9 @@ test('the Gauntlet logs its entry fee as a sink and its run payout once', async 
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const player = 'petgauntlettelemetry';
     await kv.set(`save:${player}`, { _saveVersion: 1, character: { name: player, level: 90, ryo: 2_000 } });
-    const free = await call(gauntlet, player, { action: 'start' }, '198.51.100.42');
+    const free = await call(gauntlet, player, { action: 'start', drawMode: 'reveal' }, '198.51.100.42');
     assert.equal(free.body.chargedRyo, 0);
-    const charged = await call(gauntlet, player, { action: 'start' }, '198.51.100.42');
+    const charged = await call(gauntlet, player, { action: 'start', drawMode: 'reveal' }, '198.51.100.42');
     assert.equal(charged.body.chargedRyo, 1_500);
     assert.deepEqual((await listed(player, 'pet.gauntlet.fee')).map((txn) => txn.delta), [-1_500], 'the free run logs nothing');
 

@@ -34,7 +34,8 @@ import { UPGRADE_IMAGES, HOLLOW_GATE_IMAGE } from "../data/upgrade-images";
 import { clearWarMapCache, contestVillageUnfed, fetchWarMap, upgradeWarStructure, type SectorWarContest } from "../lib/village-war-map";
 import { storesLedgerEmptyLine, storesLedgerScopeLine, storesSpendAuthorityLine, villageSupplyCall } from "../lib/village-stores-signposts";
 import { provisionValue } from "../../../shared/gathering-materials";
-import { DAILY_CRAFT_POINT_DONATION_CAP, DAILY_RATION_DONATION_CAP, DEPOT_CONVERSION_POINTS_PER_WR, readStores, storesCreditNote, storesDonationBucket, storesDonationCapLine, storesDonationGate, storesLedgerRows, storesPollDisagrees, storesRowValues } from "../lib/village-stores";
+import { DAILY_CRAFT_POINT_DONATION_CAP, DAILY_RATION_DONATION_CAP, DEPOT_CONVERSION_POINTS_PER_WR, readStores, storesCreditNote, storesDonationBucket, storesDonationCapLine, storesDonationGate, storesLedgerRows, storesPollDisagrees, storesRowValues, villageRallyDoneToday } from "../lib/village-stores";
+import { serverNow } from "../lib/server-clock";
 import { MAX_WILD_SECTOR } from "../../../shared/sector-geo";
 import { VILLAGE_DONATION_RYO_VALUE, VILLAGE_RARE_MERIT_DAILY_RYO, villageRareMeritUsedToday, type VillageDonationCurrency } from "../../../shared/treasury-donation-split";
 import { STRUCTURE_IMAGES } from "../data/war-ui-images";
@@ -1068,8 +1069,14 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
         if (task.kind === "explore") return character.dailyTilesExplored ?? 0;
         if (task.kind === "ai") return character.dailyAiKills ?? 0;
         if (task.kind === "pet") return character.dailyPetWins ?? 0;
-        if (task.kind === "control") return heldSectorCount;
+        // A village holding no sector rallies instead: the task is met once
+        // this member has helped the village today, as the server's
+        // rallyDoneToday rule (api/_village-agenda.ts) checks.
+        if (task.kind === "control") return heldSectorCount > 0 ? heldSectorCount : villageRallyDoneToday(character, serverNow()) ? task.target : 0;
         return 0;
+    }
+    function agendaLabel(task: VillageAgendaTask) {
+        return task.kind === "control" && !(heldSectorCount > 0) ? "Rally: donate to the Village Stores or finish a war-ground mission" : task.label;
     }
     const agendaComplete = agenda.tasks.every(task => agendaProgress(task) >= task.target);
     const agendaClaimed = character.claimedVillageAgendaDate === agenda.date;
@@ -1224,7 +1231,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                 </section>
             </div>
             <section className="town-action-center"><div className="town-section-heading"><p className="act-label">Ready now</p><h3><GameLettering text="Village priorities" /></h3></div><div className="town-priority-grid">
-                <article className="town-priority-card" data-state={agendaClaimed ? "done" : agendaComplete ? "ready" : "progress"}><div><span>Daily Agenda</span><strong>{agendaClaimed ? "Claimed" : agendaComplete ? "Rewards ready" : `${agenda.tasks.filter(task => agendaProgress(task) >= task.target).length}/${agenda.tasks.length} goals`}</strong></div><div className="town-task-list">{agenda.tasks.map(task => <span key={task.id}>{task.label}<b>{Math.min(agendaProgress(task), task.target).toLocaleString()} / {task.target.toLocaleString()}</b></span>)}</div><button disabled={!agendaComplete || agendaClaimed} onClick={claimVillageAgenda}>{agendaClaimed ? "Claimed today" : agendaComplete ? "Claim rewards" : "In progress"}</button></article>
+                <article className="town-priority-card" data-state={agendaClaimed ? "done" : agendaComplete ? "ready" : "progress"}><div><span>Daily Agenda</span><strong>{agendaClaimed ? "Claimed" : agendaComplete ? "Rewards ready" : `${agenda.tasks.filter(task => agendaProgress(task) >= task.target).length}/${agenda.tasks.length} goals`}</strong></div><div className="town-task-list">{agenda.tasks.map(task => <span key={task.id}>{agendaLabel(task)}<b>{Math.min(agendaProgress(task), task.target).toLocaleString()} / {task.target.toLocaleString()}</b></span>)}</div><button disabled={!agendaComplete || agendaClaimed} onClick={claimVillageAgenda}>{agendaClaimed ? "Claimed today" : agendaComplete ? "Claim rewards" : "In progress"}</button></article>
                 <article className="town-priority-card" data-state={mapControlClaimed ? "done" : heldSectorCount ? "ready" : "locked"}><div><span>Map Control</span><strong>{heldSectorCount} sector{heldSectorCount === 1 ? "" : "s"}</strong></div><p>+{mapControlRyo.toLocaleString()} ryo · {mapControlIsVanguard ? `+${mapControlHonor} Honor Seals` : `+${mapControlFateShards} Fate Shard${mapControlFateShards === 1 ? "" : "s"}`} · +{mapControlBone} Bone Charm{mapControlBone === 1 ? "" : "s"}</p><button disabled={!heldSectorCount || mapControlClaimed} onClick={claimMapControlRewards}>{mapControlClaimed ? "Claimed today" : heldSectorCount ? "Claim territory yield" : "No controlled sectors"}</button></article>
                 <article className="town-priority-card" data-state={character.guardQueued ? "ready" : "progress"}><div><span>Village Guard</span><strong>{character.guardQueued ? "On duty" : `${guardList.length} active`}</strong></div><p>Town defense bonus +{getTownDefenseGuardBonus(character).toFixed(2)}% while queued.</p><button onClick={() => setTab("guard")}>{character.guardQueued ? "Review guard post" : "Open guard post"}</button></article>
             </div></section>

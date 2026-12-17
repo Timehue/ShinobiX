@@ -6,7 +6,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { withKvLock } from '../_lock.js';
 import { invalidateProcCache } from '../_proc-cache.js';
-import { seededVillageAgenda, verifyAgendaCompletion } from '../_village-agenda.js';
+import { agendaRallies, rallyDoneToday, seededVillageAgenda, verifyAgendaCompletion } from '../_village-agenda.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { MERIT_DAILY_AGENDA, meritNum } from './_village-merit.js';
@@ -174,9 +174,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Re-derive today's seeded agenda and verify it BEFORE crediting or
         // placing any NX marker. The current pool only contains "control"
         // (sectors held): world:territory:* is written by server endpoints, so
-        // the count cannot be faked. Rejecting here (no marker placed) lets the
-        // player re-claim once they genuinely meet it. Admins skip - they may
-        // test without holding territory.
+        // the count cannot be faked. A village holding none rallies instead:
+        // the claimer must have helped the village today, which is checked on
+        // the full save inside the personal credit below. A refusal (no marker
+        // placed) lets the player re-claim once they meet it. Admins skip -
+        // they may test without holding territory.
+        let needsRally = false;
         if (!identity.admin) {
             const seededKinds = seededVillageAgenda(village, date).map((task) => task.kind);
             let heldSectors = 0;
@@ -191,8 +194,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return res.status(503).json({ error: 'Could not read territory. Please retry.' });
                 }
             }
-            const gate = verifyAgendaCompletion(seededKinds, heldSectors);
-            if (!gate.ok) return res.status(403).json({ error: gate.error });
+            needsRally = seededKinds.includes('control') && agendaRallies(heldSectors);
+            if (!needsRally) {
+                const gate = verifyAgendaCompletion(seededKinds, heldSectors);
+                if (!gate.ok) return res.status(403).json({ error: gate.error });
+            }
         }
 
         // The occupation tax, assessed by the server on a path every member
@@ -215,6 +221,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // The day receipt commits with the reward, so re-running the whole
             // personal credit after a lost compare-and-set pays at most once.
             const out = await retryOnSaveVersionConflict(() => mutatePlayerSave<Personal>(playerName, ({ character: char }) => {
+                // Today's claim already paid: answer it again whatever the rally says.
+                if (needsRally && char.claimedVillageAgendaDate !== date) {
+                    const gate = verifyAgendaCompletion(['control'], 0, rallyDoneToday(char, date));
+                    if (!gate.ok) return { ok: false as const, status: 403, error: gate.error };
+                }
                 const applied = applyAgendaPersonalReward(char, date);
                 const nextChar = applied.character;
                 return {

@@ -277,6 +277,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 paysReward,
                 reservedDailyCount: dailyReservation?.dailyCount,
                 tokenTtlSeconds: tokenData.ttlSeconds,
+                extendedUntil: tokenData.extendedUntil,
             });
             if (!authority.ok) return authority;
             if (authority.replayed) {

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import {
     assertBaseOnlyRestore,
     assertNoLegacyOverlayExport,
@@ -25,7 +25,28 @@ import {
     validatePayload,
     validateTargetSchemaEvidence,
     verifyRestoreRepresentatives,
+    exportBackupToFile,
+    inspectBackupFile,
+    openBackup,
+    restoreRowsIntoTarget,
+    RESTORE_RAISE_WRITE_SEQ_SQL,
+    FORMAT_V3,
+    exportPageSql,
+    targetPageSql,
 } from './kv-backup.mjs';
+
+describe('v3 key order is collation independent', () => {
+    it('pages the export and the v3 restore check in byte order, v2 checks in the default order', () => {
+        for (const sql of [exportPageSql(false, 'k'), exportPageSql(true, 'k'), targetPageSql(true)]) {
+            assert.match(sql, / where key ~>~ \$1/);
+            assert.match(sql, / order by key using ~<~ limit \$2$/);
+        }
+        assert.match(exportPageSql(false, null), /where key not like 'save-snapshot:%' order by key using ~<~ limit \$1$/);
+        assert.match(targetPageSql(false), /from public\.kv_store order by key using ~<~ limit \$1$/);
+        // Legacy v2 sha256 was computed in the source's `order by key`.
+        assert.equal(targetPageSql(true, false), 'select key, value, expires_at, updated_at from public.kv_store where key > $1 order by key limit $2');
+    });
+});
 
 const baseRows = [
     { key: 'pvp:battle-1', value: { winner: 'alice' }, expires_at: null, updated_at: '2026-07-12T00:00:02.000Z' },
@@ -378,8 +399,7 @@ describe('backup encryption at rest (L14)', () => {
         assert.throws(() => encryptBackupBytes(Buffer.from('x'), ''), /passphrase is required/);
     });
 
-    it('writes backup files owner-only (0600), tightening an existing file', { skip: process.platform === 'win32' && 'POSIX modes only' }, async () => {
-        const dir = await mkdtemp(join(tmpdir(), 'kv-backup-mode-'));
+    it('writes backup files owner-only (0600), tightening an existing file', { skip: process.platform === 'win32' && 'POSIX modes only' }, async () => {        const dir = await mkdtemp(join(tmpdir(), 'kv-backup-mode-'));
         try {
             const fresh = join(dir, 'nested', 'a.json.gz');
             await writeBackupFile(fresh, Buffer.from('x'));
@@ -392,5 +412,290 @@ describe('backup encryption at rest (L14)', () => {
         } finally {
             await rm(dir, { recursive: true, force: true });
         }
+    });
+});
+
+// ── Streaming format v3 ─────────────────────────────────────────────────────
+
+/**
+ * A small in-memory stand-in for a pg client: enough SQL to page kv_store by
+ * key, run the restore's batch insert, read one key, raise _writeSeq, and
+ * roll a transaction back. Unknown SQL throws, so a new query is noticed.
+ */
+function fakeDb(initialRows = []) {
+    let rows = structuredClone(initialRows);
+    let snapshot = null;
+    const log = [];
+    const sorted = () => [...rows].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    return {
+        log,
+        get rows() { return sorted(); },
+        async query(sql, params = []) {
+            log.push(sql.trim().split('\n')[0]);
+            if (/^begin/i.test(sql)) { snapshot = structuredClone(rows); return { rowCount: 0, rows: [] }; }
+            if (sql === 'commit') { snapshot = null; return { rowCount: 0, rows: [] }; }
+            if (sql === 'rollback') { rows = snapshot ?? rows; snapshot = null; return { rowCount: 0, rows: [] }; }
+            if (sql.startsWith('insert into public.kv_store')) {
+                const [keys, values, expires, updated] = params;
+                keys.forEach((key, index) => {
+                    if (rows.some((row) => row.key === key)) throw new Error(`duplicate key ${key}`);
+                    rows.push({
+                        key,
+                        value: JSON.parse(values[index]),
+                        expires_at: expires[index] ? new Date(expires[index]) : null,
+                        updated_at: new Date(updated[index]),
+                    });
+                });
+                return { rowCount: keys.length, rows: [] };
+            }
+            if (sql === RESTORE_RAISE_WRITE_SEQ_SQL) {
+                let raised = 0;
+                for (const row of rows) {
+                    if (!row.key.startsWith('save:') || row.key.startsWith('save:clan-')) continue;
+                    if (!row.value || typeof row.value !== 'object' || typeof row.value.character !== 'object') continue;
+                    row.value = { ...row.value, _writeSeq: (Number.isInteger(row.value._writeSeq) ? row.value._writeSeq : 0) + 1 };
+                    raised += 1;
+                }
+                return { rowCount: raised, rows: [] };
+            }
+            if (/where key = \$1/.test(sql)) {
+                const row = rows.find((candidate) => candidate.key === params[0]);
+                return { rowCount: row ? 1 : 0, rows: row ? [{ value: structuredClone(row.value) }] : [] };
+            }
+            if (/from public\.kv_store/.test(sql) && /limit \$\d/.test(sql)) {
+                // v3 pages in byte order (~>~ / using ~<~); JS string order is
+                // the same for the ASCII and BMP keys these tests use.
+                const hasAfter = /key (?:~>~|>) \$1/.test(sql);
+                const skipSnapshots = /not like 'save-snapshot:%'/.test(sql);
+                const limit = params[params.length - 1];
+                const page = sorted()
+                    .filter((row) => (!hasAfter || row.key > params[0]) && !(skipSnapshots && row.key.startsWith('save-snapshot:')))
+                    .slice(0, limit);
+                return { rowCount: page.length, rows: structuredClone(page) };
+            }
+            throw new Error(`fake pg: unexpected SQL: ${sql}`);
+        },
+    };
+}
+
+function manyRows(count) {
+    const rows = [];
+    const at = Date.UTC(2026, 11, 1);
+    for (let i = 0; i < count; i += 1) {
+        const id = String(i).padStart(5, '0');
+        const kind = i % 6;
+        const key = kind === 0 ? `save:p${id}`
+            : kind === 1 ? `save-snapshot:p${id}:${at + i}`
+                : kind === 2 ? `pvp:battle-${id}`
+                    : kind === 3 ? `receipt:shop:${id}`
+                        : kind === 4 ? `save:clan-${id}`
+                            : `misc:${id}`;
+        const value = kind === 0 || kind === 1
+            ? { character: { level: i % 99, name: `p${id}`, bio: 'line one\nline "two" — 忍' }, _writeSeq: i }
+            : { n: i, text: 'x'.repeat(i % 50) };
+        rows.push({
+            key,
+            value,
+            expires_at: i % 7 === 0 ? new Date(at + 90 * 86400000 + i) : null,
+            updated_at: new Date(at + i * 1000),
+        });
+    }
+    return rows;
+}
+
+const sortedByKey = (rows) => [...rows].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+const withoutSnapshots = (rows) => rows.filter((row) => !row.key.startsWith('save-snapshot:'));
+const withoutWriteSeq = (rows) => rows.map((row) => {
+    if (!row.value || typeof row.value !== 'object') return row;
+    const { _writeSeq: _seq, ...value } = row.value;
+    return { ...row, value };
+});
+
+async function withTempDir(fn) {
+    const dir = await mkdtemp(join(tmpdir(), 'kv-backup-v3-'));
+    try { return await fn(dir); } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+async function drain(handle) {
+    const rows = [];
+    for await (const row of handle.rows()) rows.push(row);
+    return rows;
+}
+
+describe('streaming backup format v3', () => {
+    const PASS = 'correct horse battery staple';
+    const SOURCE = { endpoint: { host: 'fake' }, database: 'fake' };
+
+    it('round-trips many rows as plaintext NDJSON, paged, and skips save-snapshot:* by default', async () => {
+        await withTempDir(async (dir) => {
+            const source = manyRows(3000);
+            const db = fakeDb(source);
+            const file = join(dir, 'plain.backup');
+            const out = await exportBackupToFile(db, { file, pageRows: 97, source: SOURCE });
+            const expected = sortedByKey(withoutSnapshots(source));
+            assert.equal(out.format, FORMAT_V3);
+            assert.equal(out.encrypted, false);
+            assert.equal(out.includeSnapshots, false);
+            assert.equal(out.rowCount, expected.length);
+            assert.equal(out.sha256, digestRows(expected), 'v3 records the same digest v2 did');
+            assert.match(db.log[0], /^begin isolation level repeatable read read only$/i, 'every page reads one snapshot');
+            assert.ok(db.log.filter((sql) => /limit/.test(sql)).length > 20, 'paged, not one query');
+            assert.ok(db.log.includes('commit'));
+
+            const bytes = await readFile(file);
+            assert.deepEqual([...bytes.subarray(0, 2)], [0x1f, 0x8b], 'plaintext v3 is gzip');
+            const lines = gunzipSync(bytes).toString('utf8').trimEnd().split('\n');
+            assert.equal(lines.length, expected.length + 2, 'header + one line per row + footer');
+            assert.equal(JSON.parse(lines[0]).format, FORMAT_V3);
+            assert.equal(JSON.parse(lines.at(-1)).t, 'footer');
+            assert.deepEqual(JSON.parse(lines[0]).excludedPrefixes, ['save-snapshot:']);
+            assert.ok(!lines.slice(1).some((line) => line.includes('save-snapshot:')), 'no snapshot rows');
+
+            const handle = await openBackup(file, '');
+            const rows = await drain(handle);
+            assert.deepEqual(rows.map((row) => row.key), expected.map((row) => row.key));
+            assert.deepEqual(rows[0].value, expected[0].value);
+            assert.equal(handle.summary().sha256, out.sha256);
+
+            const inspected = await inspectBackupFile(file, '');
+            assert.equal(inspected.baseRowCount, expected.length);
+            assert.equal(inspected.saveCount, expected.filter((row) => row.key.startsWith('save:')).length);
+            assert.ok(inspected.representatives.length >= 3);
+            assert.ok(inspected.representatives.every((sample) => !('key' in sample)), 'samples are redacted');
+
+            const target = fakeDb();
+            const restored = await restoreRowsIntoTarget(target, await openBackup(file, ''), [], { batchRows: 128, verifyPageRows: 113 });
+            assert.equal(restored.baseRowCount, expected.length);
+            assert.equal(restored.baseSha256, out.sha256, 'target digest matches the export');
+            assert.ok(target.log.filter((sql) => sql.startsWith('insert')).length > 10, 'inserted in batches');
+            assert.equal(restored.writeSeqRaised, expected.filter((row) => /^save:(?!clan-)/.test(row.key)).length);
+            assert.deepEqual(withoutWriteSeq(target.rows), withoutWriteSeq(expected));
+            const save = target.rows.find((row) => row.key === 'save:p00000');
+            assert.equal(save.value._writeSeq, 1, 'restored saves are raised one above their backup counter');
+        });
+    });
+
+    it('keeps save-snapshot:* rows with includeSnapshots', async () => {
+        await withTempDir(async (dir) => {
+            const source = manyRows(300);
+            const file = join(dir, 'with-snapshots.backup');
+            const out = await exportBackupToFile(fakeDb(source), { file, includeSnapshots: true, pageRows: 50, source: SOURCE });
+            assert.equal(out.rowCount, source.length);
+            assert.equal(out.sha256, digestRows(sortedByKey(source)));
+            const inspected = await inspectBackupFile(file, '');
+            assert.equal(inspected.includeSnapshots, true);
+            assert.equal(inspected.baseRowCount, source.length);
+        });
+    });
+
+    it('round-trips encrypted (envelope v2, tag at the end) and refuses wrong keys and tampering', async () => {
+        await withTempDir(async (dir) => {
+            const source = manyRows(1200);
+            const file = join(dir, 'sealed.backup');
+            const out = await exportBackupToFile(fakeDb(source), { file, passphrase: PASS, pageRows: 200, source: SOURCE });
+            assert.equal(out.encrypted, true);
+            const bytes = await readFile(file);
+            assert.equal(bytes.subarray(0, 7).toString('latin1'), 'SJKVENC', 'the nightly workflow checks this header');
+            assert.equal(bytes[7], 2, 'streaming envelope version');
+            assert.equal(bytes.includes(Buffer.from('save:p')), false, 'no plaintext');
+
+            const inspected = await inspectBackupFile(file, PASS);
+            assert.equal(inspected.encrypted, true);
+            assert.equal(inspected.baseSha256, out.sha256);
+
+            await assert.rejects(openBackup(file, ''), /encrypted; set KV_BACKUP_PASSPHRASE/);
+            await assert.rejects(inspectBackupFile(file, 'wrong'), /wrong KV_BACKUP_PASSPHRASE|corrupt/);
+
+            const target = fakeDb();
+            await restoreRowsIntoTarget(target, await openBackup(file, PASS), [], { batchRows: 100 });
+            assert.deepEqual(withoutWriteSeq(target.rows), withoutWriteSeq(sortedByKey(withoutSnapshots(source))));
+
+            // A flipped byte anywhere fails, and a restore that already inserted
+            // rows is rolled back: GCM is only checked at the end of the stream.
+            for (const offset of [12, 30, Math.floor(bytes.length / 2), bytes.length - 1]) {
+                const tampered = Buffer.from(bytes);
+                tampered[offset] ^= 0xff;
+                const bad = join(dir, `tampered-${offset}.backup`);
+                await writeFile(bad, tampered);
+                const victim = fakeDb();
+                await assert.rejects(
+                    async () => restoreRowsIntoTarget(victim, await openBackup(bad, PASS), [], { batchRows: 50 }),
+                    /wrong KV_BACKUP_PASSPHRASE|corrupt|truncated/,
+                    `byte ${offset}`,
+                );
+                assert.equal(victim.rows.length, 0, `byte ${offset}: target rolled back`);
+                assert.ok(!victim.log.includes('commit'), `byte ${offset}: never committed`);
+            }
+            const truncated = join(dir, 'truncated.backup');
+            await writeFile(truncated, bytes.subarray(0, bytes.length - 40));
+            await assert.rejects(inspectBackupFile(truncated, PASS), /wrong KV_BACKUP_PASSPHRASE|corrupt|truncated/);
+        });
+    });
+
+    it('refuses a plaintext v3 file that lost its footer, gained a line, or had a row edited', async () => {
+        await withTempDir(async (dir) => {
+            const file = join(dir, 'plain.backup');
+            await exportBackupToFile(fakeDb(manyRows(200)), { file, source: SOURCE });
+            const lines = gunzipSync(await readFile(file)).toString('utf8').trimEnd().split('\n');
+            const variant = async (name, body) => {
+                const path = join(dir, name);
+                await writeFile(path, gzipSync(Buffer.from(body.join('\n') + '\n')));
+                return path;
+            };
+            await assert.rejects(inspectBackupFile(await variant('no-footer', lines.slice(0, -1)), ''), /no footer/);
+            await assert.rejects(inspectBackupFile(await variant('after-footer', [...lines, lines[1]]), ''), /after its footer/);
+            const edited = [...lines];
+            edited[2] = edited[2].replace('"n":', '"n":1');
+            await assert.rejects(inspectBackupFile(await variant('edited', edited), ''), /checksum or row count mismatch/);
+            const target = fakeDb();
+            await assert.rejects(
+                async () => restoreRowsIntoTarget(target, await openBackup(await variant('edited-2', edited), ''), [], { batchRows: 10 }),
+                /checksum or row count mismatch/,
+            );
+            assert.equal(target.rows.length, 0);
+            assert.ok(target.log.includes('rollback'));
+        });
+    });
+
+    it('refuses to export a database with no save:* keys and leaves no file behind', async () => {
+        await withTempDir(async (dir) => {
+            const db = fakeDb(manyRows(60).filter((row) => !row.key.startsWith('save:')));
+            const file = join(dir, 'empty.backup');
+            await assert.rejects(exportBackupToFile(db, { file, source: SOURCE }), /no save:\* keys/);
+            await assert.rejects(stat(file), /ENOENT/);
+            await assert.rejects(stat(`${file}.partial`), /ENOENT/);
+            assert.ok(db.log.includes('rollback'));
+        });
+    });
+
+    it('still reads and restores v2 files (envelope v1 and plaintext gzip)', async () => {
+        await withTempDir(async (dir) => {
+            const good = baseOnlyPayload();
+            const sealed = join(dir, 'v2-sealed.json.gz');
+            await writeFile(sealed, await encodeBackupFile(good, PASS));
+            const plain = join(dir, 'v2-plain.json.gz');
+            await writeFile(plain, gzipSync(Buffer.from(JSON.stringify(good))));
+            for (const [file, passphrase, encrypted] of [[sealed, PASS, true], [plain, '', false]]) {
+                const handle = await openBackup(file, passphrase);
+                assert.equal(handle.format, 'shinobix-kv-v2');
+                assert.equal(handle.encrypted, encrypted);
+                assert.deepEqual(await drain(handle), good.base.rows);
+                const inspected = await inspectBackupFile(file, passphrase);
+                assert.equal(inspected.baseSha256, good.base.sha256);
+                const target = fakeDb();
+                const restored = await restoreRowsIntoTarget(target, await openBackup(file, passphrase), ['save:alice']);
+                assert.equal(restored.baseRowCount, good.base.rowCount);
+                assert.equal(restored.representatives[0].category, 'player-save');
+                assert.equal(target.rows.length, good.base.rowCount);
+            }
+            // A pre-cutover overlay file still inspects but never restores, and
+            // the refusal comes before the target is touched.
+            const overlay = join(dir, 'v2-overlay.json.gz');
+            await writeFile(overlay, await encodeBackupFile(payload(), PASS));
+            assert.equal((await inspectBackupFile(overlay, PASS)).overlayKeyCount, overlayEntries.length);
+            const target = fakeDb();
+            await assert.rejects(restoreRowsIntoTarget(target, await openBackup(overlay, PASS)), /retired cPanel overlay/);
+            assert.equal(target.log.length, 0);
+        });
     });
 });

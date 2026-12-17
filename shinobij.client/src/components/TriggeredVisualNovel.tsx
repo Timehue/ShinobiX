@@ -12,7 +12,6 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Character, StoryChoiceReceipt, StoryCursor } from "../types/character";
 import type { CreatorEvent } from "../types/vn";
 import { AURA_SPHERE_VN_ID } from "../constants/game";
-import { rewardSummary } from "../lib/currency";
 import { applyVnTextVars, vnTextVarsFor, defaultVnPortrait, defaultVnScene, hidePlayerPortraitDuringNarration, isChoiceAvailable, resolveVnActorBaseImage, resolveVnAuthoredActorImage, splitDialogueLine, vnSceneCaption } from "../lib/vn";
 import { claimVnAction } from "../lib/vn-action-gate";
 import { biomeLabel } from "../data/world";
@@ -162,13 +161,18 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
     // on such events both footer buttons are traps, not affordances. Story
     // chapters are excluded: their reward rides the chapter boss, so they keep
     // their own labels.
+    // The server pays exactly one scene reward, the Aura Sphere
+    // (api/events/_claim.ts refuses every other id), so an admin-authored
+    // scene pays nothing whatever ryo, stamina or currency its editor row
+    // carries. Showing that row as a "Reward" with a "Claim" button promised
+    // a payout that never came, so every such scene is a plain conversation.
+    // The pet encounter, Ancient Chest and Aura Sphere scenes stay in this
+    // group: their payoff is the companion, chest or item step after the last
+    // line ("Meet companion", "Open chest", "Claim Aura Sphere"), never a
+    // battle, so they must not fall through to the "Begin battle" / "Enter
+    // battle" / "Battle in ..." controls.
     const isZeroRewardVn = !isStoryChapterEvent
-        && event.eventKind === "visualNovel"
-        // `xpReward` is deliberately NOT part of this check any more: character
-        // XP is retired, so a scene carrying only an xpReward now pays literally
-        // nothing — counting it would show a "Claim Reward" button that hands
-        // over an empty reward line.
-        && !event.ryoReward && !event.staminaReward && !Object.values(event.currencyRewards ?? {}).some((amount) => amount > 0);
+        && event.eventKind === "visualNovel";
     // Story interludes ("story-interlude-*") and road events ("story-road-*"):
     // VN-only story scenes — no free battle, no XP/ryo (road-event fights come
     // only from choices). The choice itself is the payoff, recorded server-side,
@@ -541,8 +545,8 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
                                 : isStoryInterlude
                                     ? storyChoiceStatus(character, event.id)
                                     : isStoryChapterEvent
-                                        ? "Defeat the chapter boss in Story Hall to earn stat points and ryo."
-                                        : `Reward: ${rewardSummary(event.ryoReward, event.staminaReward, event.currencyRewards)}`}
+                                        ? "Choose your answer to face the chapter boss and earn stat points and ryo."
+                                        : "A practice battle. It carries no reward."}
                 </span>
             </div>
         </div>
@@ -692,7 +696,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
                         zeroed event reward and skip both. */}
                     {!isSageEvent && !isStoryInterlude && !isStoryEpilogue && !isStoryChapterEvent && <button onClick={() => startBattle()}>Battle in {biomeLabel(event.biome)}</button>}
                     {(!isStoryChapterEvent || isStoryEpilogue) && !isFieldStory && (
-                        <button onClick={completeScene}>{isSageEvent ? "Skip to the offer" : isStoryInterlude || isStoryEpilogue ? "Continue" : "Claim reward + continue"}</button>
+                        <button onClick={completeScene}>{isSageEvent ? "Skip to the offer" : isAuraSphereEvent ? "Claim reward + continue" : "Continue"}</button>
                     )}
                 </div>
                 {!isSageEvent && !isStoryInterlude && !isStoryEpilogue && (
@@ -701,7 +705,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
                             ? <span>Chapter reward: paid when the boss falls. Choose your answer above.</span>
                             : <>
                                 <span>Trigger: {event.trigger === "firstBattleArena" ? "First Battle Arena click" : "First Village exit"}</span>
-                                <span>Reward: {rewardSummary(event.ryoReward, event.staminaReward, event.currencyRewards)}</span>
+                                <span>{isAuraSphereEvent ? "Reward: Aura Sphere item" : "A practice battle. It carries no reward."}</span>
                             </>}
                     </div>
                 )}

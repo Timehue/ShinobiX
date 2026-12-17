@@ -111,6 +111,12 @@ const REPLACE_SUBTREE_KEYS = new Set<string>([
     // put every expired entry back, so the map only grew, and past 2,048
     // entries its reader fails closed and the player's PvP rewards stop.
     'pvpRewardSettlementReceipts',
+    // Same bug, same fix: the clan-war reward writer
+    // (api/clan/war/_campaign-rewards.ts) rebuilds this map whole, dropping
+    // entries older than 60 days. The key-union merge put them all back, so it
+    // only grew, and at 1,024 entries its reader throws: rewards stop and the
+    // war list fails for that player.
+    'clanWarRewardReceipts',
 ]);
 const PROTOTYPE_POLLUTION_KEYS = new Set<string>(['__proto__', 'constructor', 'prototype']);
 

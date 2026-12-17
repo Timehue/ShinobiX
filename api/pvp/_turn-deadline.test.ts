@@ -252,9 +252,14 @@ test('repeated lapses -> the AFK claim becomes available naturally', async () =>
     const warned = await pollSession('lapse-afk');
     assert.equal((warned.body as PvpSession).consecAutoWait?.p1, 2);
     assert.ok((warned.body as PvpSession).log.some((line) => /skipped 2 rounds in a row/.test(line)));
-    // Bob plays again, alice's third turn begins; bob claims during it.
+    // Bob plays again and alice's third turn begins. She may have reconnected,
+    // so the banked streak cannot forfeit her while that turn has time left.
     await postMove('bob', { battleId: 'lapse-afk', role: 'p2', action: 'wait', moveToken: 'bob-w2' });
     assert.equal(stored('lapse-afk').activePlayer, 'p1');
+    const early = await postMove('bob', { battleId: 'lapse-afk', role: 'p2', action: 'claim-afk-win', moveToken: 'bob-claim-early' });
+    assert.match(String((early.body as PvpSession).rejected?.reason), /fresh turn/i);
+    // Once the third turn lapses as well, the claim resolves the fight.
+    seed({ ...stored('lapse-afk'), turnStartedAt: Date.now() - PVP_TURN_MS - 1_000 });
     const claim = await postMove('bob', { battleId: 'lapse-afk', role: 'p2', action: 'claim-afk-win', moveToken: 'bob-claim' });
     assert.equal(claim.statusCode, 200);
     const done = claim.body as PvpSession;

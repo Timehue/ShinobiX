@@ -705,6 +705,8 @@ export async function releaseQueuedPlayerRankedAdmission(
     store: Pick<KvLike, 'get' | 'compareSet'>,
     matchId: string,
     participant: string,
+    /** Set `removed` when THIS call deleted the row (not when it was already gone). */
+    outcome?: { removed?: boolean },
 ): Promise<boolean> {
     const player = safeName(participant);
     if (!isPlayerRankedMatchId(matchId) || !player) return false;
@@ -722,7 +724,10 @@ export async function releaseQueuedPlayerRankedAdmission(
             playerAdmissions: stored.gate.playerAdmissions.filter((entry) => entry.matchId !== matchId),
         };
         try {
-            if (await store.compareSet(PET_RANKED_SEASON_GATE_KEY, stored.raw, next)) return true;
+            if (await store.compareSet(PET_RANKED_SEASON_GATE_KEY, stored.raw, next)) {
+                if (outcome) outcome.removed = true;
+                return true;
+            }
         } catch (error) {
             const recovered = await readGate(store).catch(() => null);
             if (recovered && !recovered.gate.playerAdmissions.some((entry) => entry.matchId === matchId)) return true;

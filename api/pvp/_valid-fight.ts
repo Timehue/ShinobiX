@@ -596,6 +596,12 @@ export type RankedWeightRow = {
     purseBlocked?: 'too-young';
     /** The winner was not established, so the loser is paid no loss purse. */
     lossPurseBlocked?: 'too-young';
+    /**
+     * A short flee or AFK. The match stays a no-contest for the winner (a fed
+     * early forfeit pays nothing), but the fighter who left still takes the
+     * full Elo loss, so quitting a bad matchup early is never free.
+     */
+    quitPenalty?: true;
 };
 export const pvpRankedWeightKey = (matchId: string): string => `pvp:ranked-weight:${matchId}`;
 
@@ -623,6 +629,7 @@ export function parseRankedWeightRow(raw: unknown): RankedWeightRow | null {
         ...(Number.isSafeInteger(shared) && shared >= 1 ? { sharedPairOrdinal: shared } : {}),
         ...(row.purseBlocked === 'too-young' ? { purseBlocked: 'too-young' as const } : {}),
         ...(row.lossPurseBlocked === 'too-young' ? { lossPurseBlocked: 'too-young' as const } : {}),
+        ...(row.quitPenalty === true ? { quitPenalty: true as const } : {}),
     };
 }
 
@@ -669,7 +676,12 @@ export async function sealRankedWeightRow(
     const c = classifyPvpTerminal(o.session, endedAt);
     const shortMult = pvpWinShortMult(c);
     const slotStore = typeof store.incr === 'function' ? store as SlotStore : null;
-    const pairOrdinal = slotStore
+    // A short flee or AFK pays the winner nothing, so it must not use up one
+    // of the pair's daily ranked slots either: the next real fight between
+    // them would otherwise count at a reduced weight. It is priced as the
+    // pair's first and assigned no slot.
+    const quit = shortMult === 0 && (c.kind === 'flee' || c.kind === 'afk');
+    const pairOrdinal = slotStore && !quit
         ? await assignPvpCreditSlot(slotStore, {
             slotKey: pvpRankedPairSlotKey(o.matchId),
             counterKey: pvpRankedPairCounterKey(o.a, o.b, pvpUtcDay(endedAt)),
@@ -702,6 +714,7 @@ export async function sealRankedWeightRow(
         ...(sharedPairOrdinal ? { sharedPairOrdinal } : {}),
         ...(established.loser ? {} : { purseBlocked: 'too-young' as const }),
         ...(established.loser && !established.winner ? { lossPurseBlocked: 'too-young' as const } : {}),
+        ...(quit ? { quitPenalty: true as const } : {}),
     };
     const placed = await store.set(pvpRankedWeightKey(o.matchId), row, { nx: true, ex: o.ttlSeconds });
     if (placed === 'OK') return row;

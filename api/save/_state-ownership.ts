@@ -370,6 +370,9 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('rankedWins', 'character', 'server-owned', 'pvp', ['lifetime-counter-char', 'combat-strip-char']),
     f('rankedLosses', 'character', 'server-owned', 'pvp', ['lifetime-counter-char', 'combat-strip-char']),
     f('villageWarMissionsCompleted', 'character', 'server-owned', 'village-war', ['lifetime-counter-char', 'combat-strip-char']),
+    // Every war mission ever claimed. villageWarMissionsCompleted above is a
+    // DAILY count (2 a day at most), so the War Veteran achievement reads this.
+    f('villageWarMissionsLifetime', 'character', 'server-owned', 'village-war', ['lifetime-counter-char', 'combat-strip-char']),
     f('totalMissionsCompleted', 'character', 'server-owned', 'counters', ['lifetime-counter-char', 'combat-strip-char']),
     f('cardClashWins', 'character', 'server-owned', 'card-clash', ['lifetime-counter-char']),
     f('cardClashLosses', 'character', 'server-owned', 'card-clash', ['lifetime-counter-char']),
@@ -401,7 +404,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('clanBattleContrib', 'character', 'server-clamped', 'clan', ['combat-strip-char'], 'monthly counter: absMax+delta caps (MONTHLY_CLAN_CONTRIB_CAPS)'),
     f('clanEventContrib', 'character', 'server-clamped', 'clan', ['combat-strip-char'], 'monthly counter caps'),
     f('clanMissionContrib', 'character', 'server-clamped', 'clan', ['combat-strip-char'], 'monthly counter caps'),
-    f('clanContribMonth', 'character', 'client-state', 'clan', ['combat-strip-char'], 'month stamp for the client reset'),
+    f('clanContribMonth', 'character', 'server-owned', 'clan', ['server-mirror-char', 'combat-strip-char'], 'the server writers (api/_clan-contrib-month.ts) own the month paired with the clan counters; a client-written stamp relabelled last month\'s totals as this month\'s and paid the clan missions again'),
 
     // ── Daily reset stamps & daily counters ─────────────────────────────────
     f('lastDailyReset', 'character', 'server-clamped', 'dailies', ['monotonic-date-char', 'combat-strip-char'], 'monotonic-forward; gates same-day floors'),

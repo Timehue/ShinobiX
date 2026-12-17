@@ -23,6 +23,7 @@ import {
     isBountyContributor,
     reserveBountyClaim,
     restoreBountyClaim,
+    bountyExpiresAt,
     BOUNTY_KEY,
     BOUNTY_AUDIT_PREFIX,
     type BountyBoard,
@@ -35,6 +36,7 @@ import {
     writeDuelBountyRecord,
     type DuelBountyRecord,
 } from './_bounty-claim.js';
+import { expireStaleBounties } from './_bounty-expiry.js';
 import { pushOfflineNotice } from '../player/_offline-notices.js';
 import { announce } from '../_announce.js';
 import { contractHunterCooldownKey, contractHunterIdFor } from '../../shared/contract-hunter.js';
@@ -73,12 +75,27 @@ function num(v: unknown): number {
 
 /** Public bounty records expose only an aggregate count, never contributor identities. */
 function publicBounty(entry: BountyBoard['bounties'][number]) {
+    // When an unclaimed head comes down and its backers are refunded. Absent on
+    // an older head that never expires (bountyExpiresAt).
+    const expiresAt = bountyExpiresAt(entry);
     return {
         target: entry.target,
         amount: entry.amount,
         backerCount: Array.isArray(entry.contributors) ? entry.contributors.length : 0,
         updatedAt: entry.updatedAt,
+        ...(expiresAt !== null ? { expiresAt } : {}),
     };
+}
+
+/** Lazy head expiry (api/pvp/_bounty-expiry.ts). A busy lock or a failed
+ * refund never blocks the board; the next read or placement retries it. */
+async function expireStaleBountiesQuietly(): Promise<void> {
+    try {
+        const result = await expireStaleBounties();
+        if (result.failures.length) console.error('[pvp/bounty] expiry needs a retry', safeLogValue(result.failures));
+    } catch (error) {
+        console.error('[pvp/bounty] expiry deferred', safeLogValue(error));
+    }
 }
 
 /** Preserve the saga's board -> save order; never wait for a credential writer. */
@@ -94,6 +111,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // ── Board (public, for the bounty-board UI + StartScreen) ────────────────
     if (req.method === 'GET') {
+        await expireStaleBountiesQuietly();
         const board = normalizeBoard(await kv.get<BountyBoard>(BOUNTY_KEY));
         res.setHeader('Cache-Control', 's-maxage=15, stale-while-revalidate=15');
         return res.status(200).json({ bounties: board.bounties.map(publicBounty) });
@@ -154,6 +172,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!identity.admin && targetExists) {
                 try { if (await hasRecentIpOrFpOverlap(playerName, targetSlug)) return res.status(403).json({ error: "You can't place a bounty on someone sharing your connection." }); } catch { /* fail open */ }
             }
+
+            // Take down expired heads first, so they free their board slot and
+            // a stake is never added to a head that is about to be refunded.
+            await expireStaleBountiesQuietly();
 
             // A SaveDebitRefusal or LockContendedError is answered by the outer catch.
             // The saga reenters these leases. Hold auth until the ID/debit commit,

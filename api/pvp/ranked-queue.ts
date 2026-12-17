@@ -24,7 +24,7 @@ import {
 } from './_player-ranked-rollout.js';
 import { rankedSeasonAdmissionsPaused } from '../cron/_ranked-season.js';
 import { rankedLevelEligible, RANKED_LEVEL_WARNING } from '../../shared/ranked-eligibility.js';
-import { isIncapacitated } from '../_elapsed-state.js';
+import { battleLockedFor, isIncapacitated } from '../_elapsed-state.js';
 import { hasRecentIpOrFpOverlapStrict, stampPlayerIp } from '../_player-ips.js';
 
 export type QueueEntry = {
@@ -96,6 +96,86 @@ function admissionsByPlayer(gate: PetRankedSeasonGate | null): Map<string, Playe
 
 function isSettlingAdmission(admission: PlayerRankedAdmission | undefined): boolean {
     return admission?.phase === 'terminal' || admission?.phase === 'cancelled';
+}
+
+/*
+ * Requeue cooldown for leaving a MATCHED admission (dodging). A poll that
+ * pairs two players names the opponent before the session exists; leaving
+ * then used to delete the admission with no cost, so a player could reroll
+ * until they drew a weak opponent or a win-trading partner. Leaving while
+ * merely queued (not yet matched) stays free.
+ */
+export const RANKED_DODGE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/**
+ * A dodge happens within seconds of seeing the opponent. The client gives up
+ * on a match that never launches after 180 s (use-ranked-queue.ts) and leaves
+ * on its own; a leave this late is that cleanup, not a choice, so it is free.
+ */
+export const RANKED_DODGE_LAUNCH_GRACE_MS = 150_000;
+
+/** The opponent cannot fight right now: in another battle, or in the hospital. Fails open (no penalty) on a read error. */
+async function rankedOpponentUnavailable(opponent: string): Promise<boolean> {
+    try {
+        if (await battleLockedFor(opponent)) return true;
+        const save = await kv.get<{ character?: unknown }>(`save:${safeName(opponent)}`);
+        return isIncapacitated(save?.character);
+    } catch {
+        return true;
+    }
+}
+/** 1st, 2nd, and 3rd-or-later matched leave inside the rolling window. */
+export const RANKED_DODGE_COOLDOWNS_MS = [60_000, 5 * 60_000, 15 * 60_000] as const;
+export const RANKED_DODGE_COOLDOWN_ERROR_CODE = 'ranked-dodge-cooldown';
+const dodgeKey = (slug: string) => `${QUEUE_KEY}:dodge:${slug}`;
+/**
+ * Set the first time the server shows a player a match. Pairing happens on
+ * EITHER player's poll, so the other player can press Leave in the seconds
+ * before their own next poll, never having seen who they drew. Only a leave
+ * after seeing the opponent is a dodge. A player can learn the opponent only
+ * from a response that sets this first, so it cannot be skipped.
+ */
+const seenMatchKey = (slug: string, matchId: string) => `${QUEUE_KEY}:seen:${slug}:${matchId}`;
+const SEEN_MATCH_TTL_SECONDS = 15 * 60;
+async function markRankedMatchSeen(slug: string, match: unknown): Promise<void> {
+    const matchId = (match as { matchId?: unknown } | null)?.matchId;
+    if (typeof matchId !== 'string' || !matchId) return;
+    await kv.set(seenMatchKey(slug, matchId), Date.now(), { ex: SEEN_MATCH_TTL_SECONDS, nx: true });
+}
+/** Fails open (no penalty) on a read error, like rankedOpponentUnavailable. */
+async function rankedMatchWasSeen(slug: string, matchId: string): Promise<boolean> {
+    try {
+        return (await kv.get(seenMatchKey(slug, matchId))) !== null;
+    } catch {
+        return false;
+    }
+}
+type RankedDodgeRecord = { leaves: number[] };
+
+function dodgeLeaves(record: unknown, now: number): number[] {
+    const leaves = (record as Partial<RankedDodgeRecord> | null)?.leaves;
+    return Array.isArray(leaves)
+        ? leaves.filter((at): at is number => typeof at === 'number' && Number.isFinite(at) && now - at < RANKED_DODGE_WINDOW_MS && at <= now)
+            .sort((a, b) => a - b)
+        : [];
+}
+
+/** When the player may queue again, or 0 when they may now. */
+export function rankedDodgeCooldownUntil(record: unknown, now: number): number {
+    const leaves = dodgeLeaves(record, now);
+    if (leaves.length === 0) return 0;
+    const step = RANKED_DODGE_COOLDOWNS_MS[Math.min(leaves.length, RANKED_DODGE_COOLDOWNS_MS.length) - 1];
+    const until = leaves[leaves.length - 1] + step;
+    return until > now ? until : 0;
+}
+
+export function recordRankedDodge(record: unknown, now: number): RankedDodgeRecord {
+    return { leaves: [...dodgeLeaves(record, now), now] };
+}
+
+export function rankedDodgeCooldownMessage(until: number, now: number): string {
+    const seconds = Math.max(1, Math.ceil((until - now) / 1000));
+    const wait = seconds >= 60 ? `${Math.ceil(seconds / 60)} min` : `${seconds}s`;
+    return `You left a ranked match after it was found. You can queue again in ${wait}.`;
 }
 
 function rankedPvpActionAllowedDuringSettlement(action: string): boolean {
@@ -206,7 +286,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             } else {
                 const queued = await findPlayerRankedAdmissionForPlayer(kv, safeName(name));
                 if (queued?.phase === 'queued') {
-                    await releaseQueuedPlayerRankedAdmission(kv, queued.matchId, safeName(name));
+                    const outcome: { removed?: boolean } = {};
+                    await releaseQueuedPlayerRankedAdmission(kv, queued.matchId, safeName(name), outcome);
+                    // Walking away from a found match is a dodge: it costs an
+                    // escalating requeue cooldown. Only the leaver pays: a leave
+                    // that finds the match already gone (the opponent left, or
+                    // it expired) is free. So is a leave after the client's own
+                    // launch timeout, when the match never started on its own.
+                    // A match that could not start because the OPPONENT is busy
+                    // (in another fight, or in the hospital) is not a dodge. This
+                    // reads the opponent's real state, which the leaver cannot
+                    // fake; a launch request alone proves nothing. And a match the
+                    // leaver was never shown is not a dodge (seenMatchKey).
+                    const matchedFor = Date.now() - Number(queued.createdAt);
+                    const penalise = outcome.removed === true && !identity.admin && matchedFor < RANKED_DODGE_LAUNCH_GRACE_MS
+                        && await rankedMatchWasSeen(safeName(name), queued.matchId)
+                        && !(await rankedOpponentUnavailable(queued.a === safeName(name) ? queued.b : queued.a));
+                    if (penalise) {
+                        const now = Date.now();
+                        const key = dodgeKey(safeName(name));
+                        await kv.set(key, recordRankedDodge(await kv.get(key), now), {
+                            ex: Math.ceil(RANKED_DODGE_WINDOW_MS / 1000),
+                        });
+                    }
                 }
             }
 
@@ -250,6 +352,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         error: RANKED_LEVEL_WARNING,
                         errorCode: 'ranked-level-locked',
                     });
+                }
+                if (!identity.admin) {
+                    const now = Date.now();
+                    const until = rankedDodgeCooldownUntil(await kv.get(dodgeKey(safeName(name))), now);
+                    if (until > now) {
+                        res.setHeader('Retry-After', String(Math.ceil((until - now) / 1000)));
+                        return res.status(429).json({
+                            error: rankedDodgeCooldownMessage(until, now),
+                            errorCode: RANKED_DODGE_COOLDOWN_ERROR_CODE,
+                            retryAt: until,
+                        });
+                    }
                 }
             }
 
@@ -339,11 +453,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             body: {
                                 inQueue: false,
                                 queueSize: rankedQueuePopulation(active, gate),
-                                match: { ...myMatch, battleId: matchAdmission.battleId },
+                                match: {
+                                    ...myMatch,
+                                    battleId: matchAdmission.battleId,
+                                    opponentElo: player === matchAdmission.a ? matchAdmission.bRating : matchAdmission.aRating,
+                                },
                             },
                         };
                     }
                     if (myMatch && matchAdmission?.phase === 'queued') {
+                        await markRankedMatchSeen(player, myMatch);
                         return { status: 200, body: { inQueue: false, queueSize: rankedQueuePopulation(active, gate), match: myMatch } };
                     }
 
@@ -358,16 +477,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         const playerIsA = player === admitted.a;
                         const recoveredMatch = {
                             opponent: opponentName,
-                            opponentElo: playerIsA ? admitted.bRating : admitted.aRating,
                             opponentLevel: playerIsA ? admitted.bLevel : admitted.aLevel,
                             initiator: player < opponentName,
                             createdAt: admitted.createdAt,
                             matchId: token.matchId,
                             seasonId: token.seasonId,
                             seasonEpoch: token.seasonEpoch,
-                            ...(admitted.phase === 'active' ? { battleId: admitted.battleId } : {}),
+                            ...(admitted.phase === 'active'
+                                ? { battleId: admitted.battleId, opponentElo: playerIsA ? admitted.bRating : admitted.aRating }
+                                : {}),
                         };
                         await kv.set(matchKey(player), recoveredMatch, { ex: MATCH_TTL_SECONDS });
+                        if (admitted.phase === 'queued') await markRankedMatchSeen(player, recoveredMatch);
                         return { status: 200, body: { inQueue: false, queueSize: rankedQueuePopulation(active, gate), match: recoveredMatch } };
                     }
                     if (isSettlingAdmission(admitted ?? undefined)) {
@@ -442,12 +563,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         seasonId: token.seasonId,
                         seasonEpoch: token.seasonEpoch,
                     };
-                    const matchForMe = { ...common, opponent: opponent.name, opponentElo: opponent.elo, opponentLevel: opponent.level, initiator: me.name === initiatorName };
-                    const matchForOpp = { ...common, opponent: me.name, opponentElo: me.elo, opponentLevel: me.level, initiator: opponent.name === initiatorName };
+                    // No opponentElo until the battle exists: a rating shown before
+                    // the session is created only helps a player choose to dodge.
+                    const matchForMe = { ...common, opponent: opponent.name, opponentLevel: opponent.level, initiator: me.name === initiatorName };
+                    const matchForOpp = { ...common, opponent: me.name, opponentLevel: me.level, initiator: opponent.name === initiatorName };
                     await Promise.all([
                         kv.set(QUEUE_KEY, remaining, { ex: KV_TTL_SECONDS }),
                         kv.set(matchKey(me.name), matchForMe, { ex: MATCH_TTL_SECONDS }),
                         kv.set(matchKey(opponent.name), matchForOpp, { ex: MATCH_TTL_SECONDS }),
+                        // Only the poller is shown the match now; the opponent
+                        // sees it on their own next poll.
+                        markRankedMatchSeen(me.name, matchForMe),
                     ]);
 
                     const updatedGate = await readPetRankedSeasonGateFresh(kv);

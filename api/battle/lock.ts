@@ -61,6 +61,8 @@ const HOSPITAL_DURATION_MS = 60_000;
 const BATTLE_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const KIND_RE = /^[A-Za-z0-9:_-]{1,40}$/;
 const SCREEN_RE = /^[A-Za-z0-9_]{1,40}$/;
+/** The only kind (and screen) `start` still accepts: the Hollow Gate rift card screen. */
+const LEGACY_LOCK_KIND = 'hollowGateTiles';
 // Cap on the serialized meta blob so a client can't stuff the lock record.
 const MAX_META_BYTES = 2048;
 
@@ -109,6 +111,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const screen = String(body.screen ?? '');
             if (!BATTLE_ID_RE.test(battleId) || !KIND_RE.test(kind) || !SCREEN_RE.test(screen)) {
                 return res.status(400).json({ error: 'Invalid battle parameters.' });
+            }
+            // The rift card screen is the one live writer (App's BattleLockKeeper).
+            // Any other kind is retired, and an open kind let a client write a
+            // record shaped exactly like a Tower lease, which presence treats
+            // as proof of a fight.
+            if (kind !== LEGACY_LOCK_KIND || screen !== LEGACY_LOCK_KIND) {
+                return res.status(400).json({ error: 'This battle no longer uses a compatibility lock.' });
             }
             let meta: Record<string, unknown> | undefined;
             if (body.meta && typeof body.meta === 'object' && !Array.isArray(body.meta)) {

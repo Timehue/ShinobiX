@@ -38,6 +38,11 @@ export interface CardDuelWaiting {
   /** An open-world Sector War duel names the other duelist and who started it. */
   opponent?: string | null;
   initiator?: string;
+  /** Free play: when the table stops waiting, and how it ended unstarted. */
+  joinBy?: number;
+  terminalReason?: string;
+  winner?: string;
+  viewerWon?: boolean;
 }
 
 /** What a finished duel did to a war, when the host reports it (Sector War). */
@@ -66,6 +71,8 @@ export interface CardClashDuelConfig {
   /** Optional: a wait the server reports that will never become a match (an
    *  open-world duel that was called off). The screen stops polling it. */
   waitingEnded?: (waiting: CardDuelWaiting) => boolean;
+  /** Optional: the heading over an ended wait. Absent → "Duel called off". */
+  waitingEndedTitle?: (waiting: CardDuelWaiting) => string;
   /** Optional: leaving while the duel has not started calls it off, so the
    *  other duelist is never dealt a match nobody is at. Sector War open duels. */
   cancelOnLeave?: boolean;
@@ -356,8 +363,9 @@ export function CardClashDuelScreen({
         setBusy(false);
       }
     } else if (config.cancelOnLeave && !view && !waitEnded) {
-      // Best-effort: an unanswered open duel goes void on its own clock.
-      await post("cancel").catch(() => undefined);
+      // Best-effort: an unanswered open duel goes void on its own clock, so
+      // Back never waits on a slow server for it.
+      void post("cancel").catch(() => undefined);
     }
     setScreen(config.backScreen);
   }
@@ -411,7 +419,7 @@ export function CardClashDuelScreen({
       ) : null}
       {waiting || !view ? (
         <section className="chronicle-panel" aria-live="polite">
-          <h2>{waitEnded ? "Duel called off" : "Preparing the table"}</h2>
+          <h2>{waitEnded ? (waitingInfo && config.waitingEndedTitle?.(waitingInfo)) || "Duel called off" : "Preparing the table"}</h2>
           <p>{config.waitingNote && waitingInfo ? config.waitingNote(waitingInfo) : config.awaitingNote}</p>
           {joinFailed && !waitEnded ? <button disabled={busy} onClick={() => void retryJoin()}>Retry joining battle</button> : null}
           {waitEnded ? null : (

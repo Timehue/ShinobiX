@@ -46,7 +46,7 @@ test('a lost entry reply retries the same admission; an accepted new run gets a 
     globalThis.fetch = async (_url, init) => {
         const body = JSON.parse(String(init?.body)); requests.push(body.requestId);
         if (requests.length === 1) throw new Error('Entry reply lost');
-        return new Response(JSON.stringify({ runToken: body.requestId, seed: 42 }));
+        return new Response(JSON.stringify({ runToken: body.requestId, draws: { 'shop:1:0': 42, 'relic:1:0': 43, 'enemy:1': 44 } }));
     };
     assert.equal(await startGauntlet('EntryRin'), null);
     assert.ok(values.has('pet.gauntlet.entry.v1'));

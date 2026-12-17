@@ -66,7 +66,7 @@ const numeric: Array<[string, string, number]> = [
     ['achievements-25', 'unlockedAchievements.length', 25], ['achievements-75', 'unlockedAchievements.length', 75], ['achievements-100', 'unlockedAchievements.length', 100], ['achievements-125', 'unlockedAchievements.length', 125],
     ['secret-charms-100', 'boneCharms', 100], ['secret-stones-100', 'auraStones', 100], ['secret-mythic-10', 'mythicSeals', 10], ['secret-loadout-full', 'equippedJutsuIds.length', 15],
     ['secret-monthly-50', 'monthlyPvpKills', 50], ['secret-hunter-5', 'hunterRank', 5], ['secret-bestiary-50', 'defeatedAiIds.length', 50], ['secret-bestiary-200', 'defeatedAiIds.length', 200],
-    ['secret-elements-3', 'elements.length', 3], ['secret-menagerie-5', 'pets.length', 5], ['secret-exams-3', 'examsPassed.length', 3], ['secret-war-vet-50', 'villageWarMissionsCompleted', 50],
+    ['secret-elements-3', 'elements.length', 3], ['secret-menagerie-5', 'pets.length', 5], ['secret-exams-3', 'examsPassed.length', 3], ['secret-war-vet-50', 'villageWarMissionsLifetime', 50],
     ['secret-tile-cards-1000', 'tileCards.length', 1000],
 ];
 

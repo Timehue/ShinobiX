@@ -10,7 +10,7 @@ import pg from 'pg';
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
     console.log('node scripts/test-with-postgres.mjs --pg-bin=PATH [--integration-only | --stronghold-multiplayer | --underground-api] [--output=PATH]');
-    console.log('Default: full CI suite. --integration-only: the 14 real-Postgres storage tests.');
+    console.log('Default: full CI suite. --integration-only: the real-Postgres storage and kv-backup tests CI / pg-integration runs.');
     console.log('--stronghold-multiplayer: authenticated mobile browsers and concurrent players backed by fresh Postgres.');
     console.log('--underground-api: Hush recovery/queue and cave traveler integration tests against fresh Postgres.');
     process.exit(0);
@@ -93,7 +93,7 @@ try {
         ? ['--import', 'tsx', 'scripts/stronghold-multiplayer-qa.mjs', '--postgres', ...(outputArg ? [outputArg] : [])]
         : undergroundApi ? ['--import', 'tsx', '--import', './scripts/test-asset-hooks.mjs', '--test', '--test-concurrency=1', 'api/village/hush-async-recovery.test.ts', 'api/hollow-gate/_wanderers.integration.test.ts']
         : args.includes('--integration-only')
-        ? ['--import', 'tsx', '--test', 'api/_storage-compare-set-many.pg-integration.test.ts']
+        ? ['--import', 'tsx', '--test', 'api/_storage-compare-set-many.pg-integration.test.ts', 'scripts/kv-backup.pg-integration.test.mjs']
         : ['--import', 'tsx', 'scripts/run-tests.mjs']; // The exact test:ci runner.
     const env = {
         ...process.env,

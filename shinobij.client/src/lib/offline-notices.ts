@@ -16,10 +16,10 @@
 // lib/village-stores rather than re-implemented.
 
 import { relativeAgo } from './village-stores';
-import { takeUnseenNotices } from './notice-ack';
+import { takeUnseenNotices, withholdNoticeAck } from './notice-ack';
 import { displayPlayerName } from '../../../shared/player-name';
 
-export type OfflineNoticeKind = 'sleeper-kill' | 'merc-raid' | 'duel-no-show' | 'bounty-placed' | 'bounty-claimed' | 'kage-seat-lost' | 'kage-challenge-refunded' | 'village-unfed' | 'village-war-card-defense' | 'world-model-removed';
+export type OfflineNoticeKind = 'sleeper-kill' | 'merc-raid' | 'duel-no-show' | 'bounty-placed' | 'bounty-claimed' | 'bounty-refunded' | 'kage-seat-lost' | 'kage-challenge-refunded' | 'village-unfed' | 'village-war-card-defense' | 'world-model-removed';
 
 export type OfflineNotice = {
     kind: OfflineNoticeKind;
@@ -36,7 +36,7 @@ export type OfflineNotice = {
     tenureMs?: number;
 };
 
-const NOTICE_KINDS: ReadonlySet<string> = new Set<OfflineNoticeKind>(['sleeper-kill', 'merc-raid', 'duel-no-show', 'bounty-placed', 'bounty-claimed', 'kage-seat-lost', 'kage-challenge-refunded', 'village-unfed', 'village-war-card-defense', 'world-model-removed']);
+const NOTICE_KINDS: ReadonlySet<string> = new Set<OfflineNoticeKind>(['sleeper-kill', 'merc-raid', 'duel-no-show', 'bounty-placed', 'bounty-claimed', 'bounty-refunded', 'kage-seat-lost', 'kage-challenge-refunded', 'village-unfed', 'village-war-card-defense', 'world-model-removed']);
 
 function isNotice(v: unknown): v is OfflineNotice {
     if (!v || typeof v !== 'object') return false;
@@ -60,6 +60,7 @@ const NOTICE_ICON: Record<OfflineNoticeKind, string> = {
     'kage-challenge-refunded': 'crown',
     'bounty-placed': 'ryo',
     'bounty-claimed': 'ryo',
+    'bounty-refunded': 'ryo',
     'merc-raid': 'attack',
     'duel-no-show': 'attack',
     'sleeper-kill': 'attack',
@@ -78,6 +79,7 @@ const NOTICE_TONE: Record<OfflineNoticeKind, OfflineNoticeTone> = {
     'kage-challenge-refunded': 'info',
     'bounty-placed': 'info',
     'bounty-claimed': 'grave',
+    'bounty-refunded': 'info',
     'merc-raid': 'grave',
     'duel-no-show': 'grave',
     'sleeper-kill': 'grave',
@@ -123,6 +125,11 @@ export function offlineNoticeBody(n: OfflineNotice): string {
     if (n.kind === 'bounty-claimed') {
         const amount = Math.max(0, Math.floor(Number(n.amount) || 0));
         return `${who} collected the ${amount.toLocaleString()}-ryo bounty on you.`;
+    }
+    if (n.kind === 'bounty-refunded') {
+        // `by` is the bounty's target.
+        const amount = Math.max(0, Math.floor(Number(n.amount) || 0));
+        return `Nobody claimed your bounty on ${who} within 14 days, so it came down. Your ${amount.toLocaleString()}-ryo stake was returned.`;
     }
     if (n.kind === 'merc-raid') {
         return `${who} raided your camp in Sector ${n.sector} while you were away. You were carried to the hospital.`;
@@ -236,7 +243,15 @@ export function applyOfflineNotices(notices: unknown, show?: (message: string) =
     // Under the acknowledgement protocol the server re-delivers a notice until
     // its id is acknowledged, so a lost response or a reconnect can carry the
     // same report again. Show each id once per session (lib/notice-ack).
-    const digest = buildOfflineNoticeDigest(takeUnseenNotices(parseOfflineNotices(notices)));
+    const parsed = parseOfflineNotices(notices);
+    // A notice this bundle cannot read (a kind added after this tab loaded)
+    // must not be acknowledged, or the server drops it unseen. Leaving it out
+    // of the ack keeps it queued for the next tab that can show it.
+    if (Array.isArray(notices) && parsed.length !== notices.length) {
+        const known = new Set<unknown>(parsed);
+        withholdNoticeAck(notices.filter((entry) => !known.has(entry)));
+    }
+    const digest = buildOfflineNoticeDigest(takeUnseenNotices(parsed));
     if (digest.entries.length === 0) return 0;
     if (show) show(offlineNoticeDigestText(digest));
     else void presentOfflineNoticeDigest(digest);

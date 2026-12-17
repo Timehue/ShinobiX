@@ -58,7 +58,8 @@ describe("Pet Home cross-layer integrity wiring", () => {
             assert.ok(!route.includes("petladder:coliseum:def:"));
         }
         assert.ok(progress.includes("battle-lock:${playerName}"));
-        assert.ok(progress.includes("petBusyReason(character, pet"));
+        // Home practice lives in a side row (api/village/_home-visit.ts): the release check must read it.
+        assert.ok(progress.includes("petBusyReason(await liveHomeCharacter(playerName, character), pet"));
         assert.ok(progress.includes("before releasing it"));
     });
 

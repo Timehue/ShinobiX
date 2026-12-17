@@ -52,6 +52,48 @@ function hashSeed(...nums: number[]): number {
     for (const n of nums) { h = Math.imul(h ^ (n >>> 0), 16777619) >>> 0; h = Math.imul(h ^ (n >> 16), 16777619) >>> 0; }
     return h >>> 0;
 }
+// ── Rolls ────────────────────────────────────────────────────────────────────
+// Every random value a run uses is a named DRAW: the shop and relic shelf for a
+// round and reroll count, the round's enemy squad, and each fight attempt (keyed
+// on the hearts left, so a retry after a loss rolls a new fight). A rewarded run
+// carries `draws`, which the server reveals one step at a time, only after the
+// choices before that step are locked in (api/pet/gauntlet.ts, action 'draw').
+// A local practice run, and a run sealed before 2026-12-17, carries one `seed`
+// instead, and every draw is derived from it exactly as before.
+export const gauntletDrawLabel = {
+    shop: (round: number, rerolls: number) => `shop:${round}:${rerolls}`,
+    relic: (round: number, rerolls: number) => `relic:${round}:${rerolls}`,
+    enemy: (round: number) => `enemy:${round}`,
+    fight: (round: number, hearts: number) => `fight:${round}:${hearts}`,
+};
+/** The pre-2026-12-17 single-seed derivation of a draw (bit-for-bit the old rolls). */
+export function seededGauntletDraw(seed: number, label: string): number {
+    const s = seed >>> 0;
+    const [kind, a, b] = label.split(':');
+    const round = Number(a) >>> 0;
+    const n = Number(b) >>> 0;
+    if (kind === 'shop') return hashSeed(s, round, n, 0x5407);
+    if (kind === 'relic') return hashSeed(s, round, n, 0x9e3d);
+    if (kind === 'enemy') return hashSeed(s, round, 0x3a17);
+    if (kind === 'fight') return (s * 7919 + round * 104729) >>> 0;
+    throw new Error(`Unknown Gauntlet draw ${label}.`);
+}
+/** Error thrown when a rewarded run needs a roll the server has not revealed yet. */
+export class GauntletDrawPendingError extends Error {
+    readonly label: string;
+    constructor(label: string) { super(`Gauntlet roll ${label} has not been revealed yet.`); this.label = label; }
+}
+export function gauntletDraw(run: { seed?: number; draws?: Record<string, number> }, label: string): number {
+    const value = run.draws?.[label];
+    if (typeof value === 'number' && Number.isFinite(value)) return value >>> 0;
+    if (typeof run.seed === 'number') return seededGauntletDraw(run.seed, label);
+    throw new GauntletDrawPendingError(label);
+}
+/** The board-fight seed for the current round's current attempt. */
+export function gauntletFightSeed(run: { seed?: number; draws?: Record<string, number>; round: number; hearts: number }): number {
+    return gauntletDraw(run, gauntletDrawLabel.fight(run.round, run.hearts));
+}
+
 function mulberry32(seed: number): () => number {
     let a = seed >>> 0;
     return () => {
@@ -166,8 +208,10 @@ function mergeRelicStat(buffs: GauntletBuffs, stat?: Partial<GauntletBuffs>): Ga
 // ── Run state ─────────────────────────────────────────────────────────────────
 interface GauntletOffer { pet: GauntletPoolPet; cost: number; }
 export type GauntletStatus = 'drafting' | 'fighting' | 'won' | 'lost';
-interface GauntletRun {
-    seed: number; round: number; maxRounds: number; hearts: number; valor: number;
+/** Where a run's rolls come from: revealed `draws`, or one legacy `seed`. */
+export type GauntletDrawSource = { seed?: number; draws?: Record<string, number> };
+export interface GauntletRun {
+    seed?: number; draws?: Record<string, number>; round: number; maxRounds: number; hearts: number; valor: number;
     rerolls: number; instanceCounter: number;
     roster: GauntletPoolPet[]; stars: Record<string, number>; fieldIds: string[];
     shop: GauntletOffer[]; itemsBought: Record<GauntletItemId, number>;
@@ -189,28 +233,29 @@ function instantiate(template: GauntletPoolPet, instanceN: number, statMult = 1)
     };
 }
 
-function rollShop(seed: number, round: number, rerolls: number): GauntletOffer[] {
-    const rng = mulberry32(hashSeed(seed, round, rerolls, 0x5407));
+function rollShop(run: GauntletDrawSource, round: number, rerolls: number): GauntletOffer[] {
+    const rng = mulberry32(gauntletDraw(run, gauntletDrawLabel.shop(round, rerolls)));
     return shopRaritiesForRound(round).slice(0, GAUNTLET_SHOP_SIZE).map((rarity) => {
         const tier = GAUNTLET_POOL_BY_RARITY[rarity] ?? [];
         const pet = tier.length ? tier[Math.floor(rng() * tier.length)] : GAUNTLET_POOL[0];
         return { pet, cost: RARITY_COST[pet.rarity] };
     });
 }
-function rollRelicShop(seed: number, round: number, rerolls: number, owned: RelicId[]): RelicId[] {
-    const rng = mulberry32(hashSeed(seed, round, rerolls, 0x9e3d));
+function rollRelicShop(run: GauntletDrawSource, round: number, rerolls: number, owned: RelicId[]): RelicId[] {
+    const rng = mulberry32(gauntletDraw(run, gauntletDrawLabel.relic(round, rerolls)));
     const pool = GAUNTLET_RELICS.map((d) => d.id).filter((id) => !owned.includes(id));
     return pickN(pool, RELIC_SHOP_SIZE, rng);
 }
 
-function startGauntletRun(seed: number): GauntletRun {
+function startGauntletRun(source: number | Record<string, number>): GauntletRun {
+    const rolls: GauntletDrawSource = typeof source === 'number' ? { seed: source >>> 0 } : { draws: source };
     return {
-        seed: seed >>> 0, round: 1, maxRounds: GAUNTLET_MAX_ROUNDS,
+        ...rolls, round: 1, maxRounds: GAUNTLET_MAX_ROUNDS,
         hearts: GAUNTLET_START_HEARTS, valor: GAUNTLET_START_VALOR, rerolls: 0,
         instanceCounter: 0, roster: [], stars: {}, fieldIds: [],
-        shop: rollShop(seed >>> 0, 1, 0),
+        shop: rollShop(rolls, 1, 0),
         itemsBought: { mend: 0, whetstone: 0, bulwark: 0, vigor: 0 },
-        relics: [], relicShop: rollRelicShop(seed >>> 0, 1, 0, []),
+        relics: [], relicShop: rollRelicShop(rolls, 1, 0, []),
         buffs: { atk: 0, def: 0, hp: 0, spd: 0 },
         roundsCleared: 0, boughtFateShard: false, boughtBoneCharm: false,
         status: 'drafting',
@@ -306,8 +351,8 @@ function rerollShop(run: GauntletRun): GauntletRun {
         ...run,
         valor: run.valor - cost,
         rerolls,
-        shop: rollShop(run.seed, run.round, rerolls),
-        relicShop: rollRelicShop(run.seed, run.round, rerolls, run.relics),
+        shop: rollShop(run, run.round, rerolls),
+        relicShop: rollRelicShop(run, run.round, rerolls, run.relics),
     };
 }
 
@@ -340,7 +385,7 @@ function fieldedPets(run: GauntletRun): GauntletPoolPet[] {
 }
 
 function enemySquadForRound(run: GauntletRun): GauntletPoolPet[] {
-    const rng = mulberry32(hashSeed(run.seed, run.round, 0x3a17));
+    const rng = mulberry32(gauntletDraw(run, gauntletDrawLabel.enemy(run.round)));
     const rarity = enemyRarityForRound(run.round);
     const size = enemySizeForRound(run.round);
     const mult = enemyStatMultForRound(run.round);
@@ -365,8 +410,8 @@ function applyRoundResult(run: GauntletRun, won: boolean): GauntletRun {
         }
         return {
             ...run, status: 'drafting', round: nextRound, valor: run.valor + reward + income, roundsCleared, rerolls: 0,
-            shop: rollShop(run.seed, nextRound, 0),
-            relicShop: rollRelicShop(run.seed, nextRound, 0, run.relics),
+            shop: rollShop(run, nextRound, 0),
+            relicShop: rollRelicShop(run, nextRound, 0, run.relics),
         };
     }
     const hearts = run.hearts - 1;
@@ -376,7 +421,6 @@ function applyRoundResult(run: GauntletRun, won: boolean): GauntletRun {
 }
 
 // ── Fight wiring (port of components/PetGauntlet.tsx enemyUnits / fightSeed) ──
-function fightSeed(run: GauntletRun): number { return (run.seed * 7919 + run.round * 104729) >>> 0; }
 
 function enemyUnits(pets: GauntletPoolPet[]): GridUnit[] {
     const rows: GauntletPoolPet[][] = [[], [], []];
@@ -424,8 +468,21 @@ function cell(c: { row?: number; col?: number } | undefined): { row: number; col
  * the board sim server-side and advances only on a real WIN. Returns the
  * authoritative outcome the reward is paid from.
  */
-export function replayGauntlet(seed: number, transcript: unknown): GauntletReplayResult {
-    let run = startGauntletRun(seed >>> 0);
+export function replayGauntlet(source: number | Record<string, number>, transcript: unknown): GauntletReplayResult {
+    const run = replayGauntletRun(source, transcript);
+    return {
+        roundsCleared: run.roundsCleared,
+        heartsLeft: run.hearts,
+        boughtFateShard: run.boughtFateShard,
+        boughtBoneCharm: run.boughtBoneCharm,
+        status: run.status,
+    };
+}
+
+/** The run state a transcript reaches. `source` is a legacy seed, or a draw map
+ *  (the server passes one that derives each draw on first read). */
+export function replayGauntletRun(source: number | Record<string, number>, transcript: unknown): GauntletRun {
+    let run = startGauntletRun(typeof source === 'number' ? source >>> 0 : source);
     const actions: GauntletAction[] = Array.isArray(transcript) ? (transcript as GauntletAction[]) : [];
     for (const a of actions) {
         if (run.status === 'won' || run.status === 'lost') break;
@@ -459,7 +516,7 @@ export function replayGauntlet(seed: number, transcript: unknown): GauntletRepla
                 const place = Array.isArray(a.place) ? a.place : [];
                 const playerUnits: GridUnit[] = squad.map((pet, i) => ({ pet, ...cell(place[i]) }));
                 const enemy = enemySquadForRound(started);
-                const result = runPetGridBattle(playerUnits, enemyUnits(enemy), fightSeed(started), { playerMods: boardModsFromRelics(started.relics) });
+                const result = runPetGridBattle(playerUnits, enemyUnits(enemy), gauntletFightSeed(started), { playerMods: boardModsFromRelics(started.relics) });
                 run = applyRoundResult(started, result.result === 'win');
                 break;
             }
@@ -467,11 +524,11 @@ export function replayGauntlet(seed: number, transcript: unknown): GauntletRepla
                 break;
         }
     }
-    return {
-        roundsCleared: run.roundsCleared,
-        heartsLeft: run.hearts,
-        boughtFateShard: run.boughtFateShard,
-        boughtBoneCharm: run.boughtBoneCharm,
-        status: run.status,
-    };
+    return run;
+}
+
+/** The enemy squad a drafting run shows for its current round (the UI previews
+ *  it before the fight, so revealing its draw leaks nothing). */
+export function previewEnemyForRound(run: GauntletRun): void {
+    if (run.status === 'drafting') enemySquadForRound(run);
 }

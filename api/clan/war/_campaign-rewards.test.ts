@@ -85,6 +85,20 @@ test('all battle families use the same exactly-once campaign credit and mark it 
         const keys=await kv.keys('*');if(keys.length)await kv.del(...keys);
     }
 });
+test('expired reward receipts are pruned for real, through the save merge',async()=>{
+    // 1,100 stale receipts: past the writer's 1,024 cap, as a save could reach
+    // while the merge kept restoring every pruned entry.
+    const old=Date.now()-61*86_400_000,stale:Record<string,{fingerprint:string;paidAt:number}>={};
+    for(let i=0;i<1100;i++)stale[i.toString(16).padStart(64,'0')]={fingerprint:'f'.repeat(64),paidAt:old};
+    const {war,challenge,now}=await fixture('pet1v1');const result=apply(war,challenge,'from-wins',now);
+    await kv.set(`clan-war:${war.id}`,result.war);
+    const save=await kv.get<Record<string,any>>('save:a-0');save!.character.clanWarRewardReceipts=stale;await kv.set('save:a-0',save);
+    await award(result.war,result.war.campaign!.matches[challenge.id]);
+    const kept=Object.values((await char('a-0')).clanWarRewardReceipts as Record<string,{paidAt:number}>);
+    assert.equal((await char('a-0')).clanPoints,50,'an over-full stale journal no longer blocks the payout');
+    assert.equal(kept.length,1,'only this match\'s receipt is left');
+    assert.ok(kept[0].paidAt>old);
+});
 test('earned points survive departure and are clamped to the current weekly cap without resetting an older week',async()=>{
     const {war,challenge,now}=await fixture();const result=apply(war,challenge,'draw',now);
     await kv.set(`clan-war:${war.id}`,result.war);

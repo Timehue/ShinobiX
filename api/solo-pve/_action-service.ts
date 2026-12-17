@@ -25,6 +25,7 @@ import { reconcileLapsedBattle } from '../_battle-lapse.js';
 import { readBossHoldProofs, settleRaisedBossHolds, type BossHoldProofReader } from './_boss-hold-proof.js';
 import { receivePartyDamage, recordPartyDamage } from '../dungeon/_expedition-combat.js';
 import { commitPartyMove } from './_party-victory.js';
+import { extendAiFightAuthority } from '../missions/_ai-fight-extend.js';
 
 export type SoloPveLock = <T>(
     target: string,
@@ -65,6 +66,9 @@ export type SoloPveActionServiceDeps = {
     reconcileLapsed?: (sessionId: string, ownerSlug: string) => Promise<unknown>;
     /** Which hold duels a Dungeon run has won (defaults to the player's save). */
     holdProofs?: BossHoldProofReader;
+    /** Keep an AI fight's reward authority alive while it is played (defaults
+     *  to the real store unless `write` is stubbed). */
+    extendAuthority?: (session: { sessionId: string; ownerSlug: string; expiresAt: number }, now: number) => Promise<void>;
 };
 
 const activeTtlSeconds = soloPveActiveTtlSeconds;
@@ -211,6 +215,16 @@ export async function executeSoloPveAction(
         await reconcile(lapsedSession.sessionId, lapsedSession.ownerSlug);
         const terminal = await read(lapsedSession.sessionId);
         if (terminal) result.body.session = terminal;
+    }
+    // A fight that is still being played keeps its AI-fight reward token, its
+    // active pointer and any raid reservation alive past their mint life, so
+    // a long fight is never won after its settlement authority lapsed. Run
+    // outside the session lock; best-effort (missions/_ai-fight-extend.ts).
+    const extend = deps.extendAuthority ?? (deps.write ? null : extendAiFightAuthority);
+    if (extend && result.status === 200 && result.body.applied && result.body.session) {
+        const acted = result.body.session;
+        await extend({ sessionId: acted.sessionId, ownerSlug: acted.ownerSlug, expiresAt: acted.expiresAt }, now())
+            .catch((error: unknown) => console.warn('[solo-pve] AI-fight authority extension deferred', acted.sessionId, (error as Error)?.message ?? error));
     }
     if (result.body.session) result.body.session = soloPveSessionForResponse(result.body.session);
     return result;

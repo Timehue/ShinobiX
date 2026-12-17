@@ -87,29 +87,37 @@ jobs:
           node-version-file: .nvmrc
 
       # Forks have no production deployment and are excluded at the job boundary.
-      # Missing production configuration is an actionable failure, not a pass.
+      #
+      # Neither secret is required. PRODUCTION_URL defaults to the live domain
+      # (the same one api/_utils.ts allows for CORS). Without HEALTH_DEEP_TOKEN
+      # the run still checks the public /health liveness probe, which fails the
+      # job when the new revision never serves, and warns that the deep storage
+      # check was skipped. It used to fail every run when the token was unset,
+      # so a broken deploy looked exactly like a good one.
       - name: Check probe configuration
         id: config
         env:
           PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
           HEALTH_DEEP_TOKEN: ${{ secrets.HEALTH_DEEP_TOKEN }}
+          DEFAULT_PRODUCTION_URL: https://shinobijourney.com
         run: |
-          if [ -z "$PRODUCTION_URL" ] || [ -z "$HEALTH_DEEP_TOKEN" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Production readiness was not checked. Configure PRODUCTION_URL and HEALTH_DEEP_TOKEN repository secrets."
-            exit 1
+          url="${PRODUCTION_URL:-$DEFAULT_PRODUCTION_URL}"
+          echo "url=${url%/}" >> "$GITHUB_OUTPUT"
+          if [ -z "$HEALTH_DEEP_TOKEN" ]; then
+            echo "deep=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Deep storage health check skipped: the HEALTH_DEEP_TOKEN repository secret is not set. Only the public /health liveness probe ran. Set HEALTH_DEEP_TOKEN (the same value as the server's) to enable /health?deep=1."
           else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "deep=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Railway posts `success` once the new container has passed its health
-      # check, so this normally matches on the first attempt. The loop covers
-      # the edge of the cutover, and it still refuses to probe whatever happens
-      # to be live and call that a pass.
+      # The public liveness probe, run with or without the token. Railway posts
+      # `success` once the new container has passed its health check, so this
+      # normally matches on the first attempt. The loop covers the edge of the
+      # cutover, and it still refuses to probe whatever happens to be live and
+      # call that a pass: /health must answer ok:true with the deployed commit.
       - name: Wait for the new revision to serve
-        if: steps.config.outputs.configured == 'true'
         env:
-          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+          PRODUCTION_URL: ${{ steps.config.outputs.url }}
           EXPECTED_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.commit || github.event.deployment.sha }}
         run: |
           base="${PRODUCTION_URL%/}"
@@ -127,7 +135,7 @@ jobs:
             # would otherwise abort this script on the first attempt — during
             # exactly the window this loop exists to wait out.
             got="$(curl -fsS --max-time 20 "$base/health" 2>/dev/null \
-              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commit??""))}catch{process.stdout.write("")}})' \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(j.ok===true?String(j.commit??""):"")}catch{process.stdout.write("")}})' \
               | tr '[:upper:]' '[:lower:]' || true)"
             if [ "$got" = "$want" ]; then
               echo "Live revision matches $want after $i attempt(s)."
@@ -140,12 +148,12 @@ jobs:
           exit 1
 
       # The real check: /health?deep=1 exercises the storage layer the game
-      # actually depends on, and 503s when it cannot reach it.
+      # actually depends on, and 503s when it cannot reach it. Needs the token.
       - name: Deep health probe
-        if: steps.config.outputs.configured == 'true'
+        if: steps.config.outputs.deep == 'true'
         env:
           HEALTH_DEEP_TOKEN: ${{ secrets.HEALTH_DEEP_TOKEN }}
-          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+          PRODUCTION_URL: ${{ steps.config.outputs.url }}
           EXPECTED_COMMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.commit || github.event.deployment.sha }}
           EXPECTED_SAVE_STORE: ${{ vars.EXPECTED_SAVE_STORE || 'base-store' }}
           REQUIRE_KNOWN_COMMIT: '1'

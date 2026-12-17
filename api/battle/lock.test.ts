@@ -56,8 +56,8 @@ describe('battle lock concurrency', { concurrency: false }, () => {
             action: 'start',
             playerName,
             battleId: `battle-${index}`,
-            kind: 'arena',
-            screen: 'arena',
+            kind: 'hollowGateTiles',
+            screen: 'hollowGateTiles',
         })));
 
         assert.ok(attempts.every((attempt) => attempt.statusCode === 200));
@@ -69,7 +69,7 @@ describe('battle lock concurrency', { concurrency: false }, () => {
 
     it('a stale resolve cannot clear a newer battle', async () => {
         const playerName = 'battle-lock-stale';
-        await post({ action: 'start', playerName, battleId: 'current', kind: 'arena', screen: 'arena' });
+        await post({ action: 'start', playerName, battleId: 'current', kind: 'hollowGateTiles', screen: 'hollowGateTiles' });
         const stale = await post({ action: 'resolve', playerName, battleId: 'old' });
         assert.equal(stale.statusCode, 200);
         assert.equal((await kv.get<{ battleId?: string }>(`battle-lock:${playerName}`))?.battleId, 'current');
@@ -81,7 +81,7 @@ describe('battle lock concurrency', { concurrency: false }, () => {
             _saveVersion: 4,
             character: { name: playerName, hp: 500, hospitalized: false },
         });
-        await post({ action: 'start', playerName, battleId: 'loss-battle', kind: 'arena', screen: 'arena' });
+        await post({ action: 'start', playerName, battleId: 'loss-battle', kind: 'hollowGateTiles', screen: 'hollowGateTiles' });
 
         const result = await post({ action: 'resolve', playerName, battleId: 'loss-battle', outcome: 'loss' });
         assert.equal(result.statusCode, 200);
@@ -146,8 +146,8 @@ describe('battle lock concurrency', { concurrency: false }, () => {
                 action: 'start',
                 playerName,
                 battleId: runId,
-                kind: 'arena',
-                screen: 'arena',
+                kind: 'hollowGateTiles',
+                screen: 'hollowGateTiles',
             });
             assert.equal(attempt.statusCode, 409);
             assert.equal(attempt.body?.errorCode, 'tower-battle-active');
@@ -156,11 +156,23 @@ describe('battle lock concurrency', { concurrency: false }, () => {
             assert.equal(stored?.meta?.runId, runId, 'meta.runId still identifies the lease to isTowerBattleLock');
         });
 
-        it('leaves every legacy non-Tower lock path working', async () => {
+        it('leaves the rift card lock path working', async () => {
             const playerName = 'battle-lock-legacy-untouched';
-            await post({ action: 'start', playerName, battleId: 'legacy-1', kind: 'storyBoss', screen: 'storyHall' });
+            const started = await post({ action: 'start', playerName, battleId: 'legacy-1', kind: 'hollowGateTiles', screen: 'hollowGateTiles' });
+            assert.equal(started.statusCode, 200);
             const resolved = await post({ action: 'resolve', playerName, battleId: 'legacy-1' });
             assert.equal(resolved.statusCode, 200);
+            assert.equal(await kv.get(`battle-lock:${playerName}`), null);
+        });
+
+        // A client could otherwise write a record shaped exactly like a Tower
+        // lease, which presence counts as a live fight (attack immunity).
+        it('refuses to start any retired kind, including a forged Tower lease', async () => {
+            const playerName = 'battle-lock-forged';
+            const forged = await post({ action: 'start', playerName, battleId: 'tower-forged', kind: 'battleTowers', screen: 'battleTowers', meta: { runId: 'tower-forged' } });
+            assert.equal(forged.statusCode, 400);
+            const arena = await post({ action: 'start', playerName, battleId: 'arena-1', kind: 'arena', screen: 'arena' });
+            assert.equal(arena.statusCode, 400);
             assert.equal(await kv.get(`battle-lock:${playerName}`), null);
         });
     });

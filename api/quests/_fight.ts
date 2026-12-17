@@ -26,7 +26,7 @@ import { countOwned } from '../craft/_forge.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import { coastCastMember } from '../../shared/coast-cast.js';
 import { activeQuestCatalogue } from './_active-catalogue.js';
-import { questResupplyDrop, resupplyQuestLineDrop, settleQuestLineFight } from './_engine.js';
+import { questResupplyDrop, resupplyQuestLineDrop, settleQuestLineFight, withQuestReadyLevels } from './_engine.js';
 import { parseQuestLines, questLinesForStorage } from './_record.js';
 import { questFightHolds, questStageFightId, type QuestLineFight } from './_types.js';
 
@@ -146,6 +146,6 @@ export function applyQuestFightWin(
     if (!decision.ok || !decision.record) return { character };
     return {
         character: decision.character ?? character,
-        recordPatch: { questLines: questLinesForStorage(decision.record, record.questLines) },
+        recordPatch: { questLines: questLinesForStorage(withQuestReadyLevels({ catalogue }, decision.record, character.level), record.questLines) },
     };
 }

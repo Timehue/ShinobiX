@@ -412,17 +412,20 @@ player data.
    Snapshot regeneration requires a diagnosed, intentional UI change.
 6. For an apparent runner or network failure, rerun the failed job as a new run
    attempt and retain both attempts. Repeated infrastructure failures still need
-   a workflow fix; they are not a product pass. **On `main`, a rerun does not
-   revive the deploy.** Railway reads the check suite once; if it was red, the
-   rollout is skipped permanently and a later green attempt never re-triggers it.
-   The signature is the `Railway App` check suite sitting at `queued`/null,
-   timestamped at the original push, while every GitHub Actions suite reads
-   success (`gh api repos/OWNER/REPO/commits/SHA/check-suites`). Recovery is a
-   manual Redeploy in the Railway dashboard, or a new commit re-tipping `main`.
-   Confirm with `curl -fsS https://shinobijourney.com/health` and compare the
-   `commit` field; do not treat a green `Post-deploy health` as that evidence,
-   because it self-skips to success while `PRODUCTION_URL` and
-   `HEALTH_DEEP_TOKEN` are unset.
+   a workflow fix; they are not a product pass. **On `main`, a green rerun does
+   deploy.** Railway builds the `railway-deploy` branch, and the `Railway deploy
+   branch` workflow runs on every CI completion on `main`, reruns included,
+   publishing the newest green main commit that is newer than what is deployed.
+   While main's tip is red, that workflow fails with `main is not green;
+   production is behind`. If production is still behind after a green run, run
+   the workflow manually on `main` with `pin` **unchecked** (a pinned manual run
+   is a rollback and pauses automatic deploys). `/health` reports the
+   `railway-deploy` commit, whose `Railway-Deploy-Source:` trailer names the main
+   commit it serves. Confirm with `curl -fsS https://shinobijourney.com/health`. `Post-deploy health` runs only when Railway posts a
+   deployment status, so a skipped rollout never starts it. Without the
+   `HEALTH_DEEP_TOKEN` secret it checks only the public `/health` (commit and
+   `ok`) against `PRODUCTION_URL` or, by default, `https://shinobijourney.com`,
+   and warns that the deep storage check was skipped.
 7. After a fix, require the entire affected stable check to finish. Use the
    compatibility aggregate only as migration protection, never as evidence that
    an omitted split job ran.

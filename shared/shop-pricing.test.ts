@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEM_CATALOG } from '../api/pvp/_item-catalog.js';
-import { unitSaleValue } from '../api/inventory/_sale.js';
-import { sellCatalogItem } from '../api/shop/_sale.js';
+import { applyInventorySale, unitSaleValue } from '../api/inventory/_sale.js';
+import type { SettlementItem } from '../api/shop/_catalog.js';
 import { saleCostBasis, shopPriceScale, withShopPrice } from './shop-pricing.js';
 
 /** The shelf as it stood before the 2026-10-27 price rise, from the shop screenshot that prompted it. */
@@ -58,11 +58,11 @@ describe('shop price scale', () => {
     });
 
     it('sells a bought piece back for a small fraction of what it cost', () => {
-        const owned = { ryo: 0, inventory: ['cloth-hood'], itemStacks: [], equipment: {} };
-        const sold = sellCatalogItem(owned, 'cloth-hood', 1);
+        const owned = { name: 'seller', ryo: 0, inventory: ['cloth-hood'], itemStacks: [], equipment: {} };
+        const sold = applyInventorySale(owned, ITEM_CATALOG['cloth-hood'] as SettlementItem, 'backpack', 1, undefined, 'price-cloth-hood', 100);
         assert.ok(sold.ok);
-        assert.equal(sold.sale.unitValue, 60);
-        assert.ok(sold.sale.unitValue * 100 < ITEM_CATALOG['cloth-hood'].cost);
+        assert.equal(sold.value.ryo, 60);
+        assert.ok(sold.value.ryo * 100 < ITEM_CATALOG['cloth-hood'].cost);
     });
 
     it('withShopPrice is idempotent and skips creator-style items', () => {

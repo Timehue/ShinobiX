@@ -8,6 +8,7 @@ import { masteryBonus, masteryHasCapstone } from '../_profession-mastery.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { activeBreedingParentIds, festivalAssignedPetIds, petBusyMessage } from '../pet/_pet-busy.js';
 import { homeTrainingBusy } from '../../shared/residence.js';
+import { liveHomeCharacter } from '../village/_home-visit.js';
 import { activeCarriedPetIds, PET_CAP_SUB } from '../_entitlements.js';
 import { removePetItem } from '../pet/_progress.js';
 import { currentPetHappiness } from '../pet/_happiness.js';
@@ -141,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? legacyCountRaw
             : 0;
 
-        const mutation = await mutatePlayerSave<ExpeditionStartDecision>(playerName, ({ record, character }) => {
+        const mutation = await mutatePlayerSave<ExpeditionStartDecision>(playerName, async ({ record, character }) => {
             const pets = Array.isArray(character.pets)
                 ? character.pets as Array<Record<string, unknown>>
                 : [];
@@ -186,7 +187,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
             }
 
-            if (homeTrainingBusy(character, 'pet', petId)) return { ok: false as const, status: 409, error: 'This pet is practicing at Home.' };
+            if (homeTrainingBusy(await liveHomeCharacter(playerName, character), 'pet', petId)) return { ok: false as const, status: 409, error: 'This pet is practicing at Home.' };
             const realLevel = Number(pet.level ?? 0);
             const isTamer = character.profession === 'petTamer';
             const requiredLevel = PET_EXPEDITION_ROUTES[expType].requiredLevel;

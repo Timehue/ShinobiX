@@ -125,10 +125,10 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     'lifetimeWarDamage', 'monthlyPvpKills', 'pvpKillMonth', 'villageMerit', 'elderWinDays', 'elderRankedWinReceipts', 'dailyAiKills', 'totalPetWins',
     'battleTowerBestFloor', 'battleTowerRating', 'battleTowerClearedFloors',
     'totalTournamentsCompleted', 'totalTilesExplored', 'hollowGateWardenKills',
-    'rankedWins', 'rankedLosses', 'villageWarMissionsCompleted', 'totalMissionsCompleted',
+    'rankedWins', 'rankedLosses', 'villageWarMissionsCompleted', 'villageWarMissionsLifetime', 'totalMissionsCompleted',
     'cardClashWins', 'cardClashLosses', 'cardClashDraws', 'echoesOfWar', 'keeperPath', 'hallLadder', 'echoesWitnessChoices', 'eraJourneys', 'firstPactAuraPaid', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
     // Clan
-    'clanPoints', 'weeklyClanPoints', 'weeklyClanPointsWeek', 'lifetimeClanPoints',
+    'clanPoints', 'weeklyClanPoints', 'weeklyClanPointsWeek', 'lifetimeClanPoints', 'clanContribMonth',
     'clanPointHistory', 'clanExchangePurchases', 'clanScrollUses', 'clanObjectiveShardWeek','clanExchangeSettlements', 'clanMissionPointReceipts', 'clanWarRewardReceipts',
     'clanDonationXp',
     'mentorRewardReceipts',

@@ -73,8 +73,8 @@ describe('ranked V2 credit weight', () => {
         const store = await setup();
 
         const flee = await playMatch(store, 1, { round: 1, fled: true, durationMs: 20_000 });
-        assert.equal(flee.journal.terminal.rankedEligible, false, 'a turn-1 flee is a no-contest');
-        assert.deepEqual(await ratings(store), { a: 1000, b: 1000 });
+        assert.equal(flee.journal.terminal.rankedEligible, false, 'a turn-1 flee is a no-contest for the winner');
+        assert.deepEqual(await ratings(store), { a: 1000, b: 988 }, 'the fighter who fled still takes the full loss');
         const alice = (await store.get<Record<string, any>>('save:alice'))!.character;
         assert.equal(alice.rankedWins, 0, 'no rankedWins');
         assert.equal(alice[PLAYER_RANKED_SETTLEMENT_STAMP_FIELD][flee.matchId].combatStatPoints, undefined, 'no stat points');
@@ -82,16 +82,20 @@ describe('ranked V2 credit weight', () => {
         const shortKo = await playMatch(store, 2, { round: 2, durationMs: 40_000 });
         assert.equal(shortKo.journal.terminal.rankedEligible, true);
         assert.equal((await readRankedWeightRow(store, shortKo.matchId))?.weight, 0.5);
-        assert.deepEqual(await ratings(store), { a: 1006, b: 994 });
+        assert.deepEqual(await ratings(store), { a: 1006, b: 982 });
 
+        // The flee used no pair slot, so the short KO was the pair's first
+        // counted result and this one is its second, at full weight.
         const third = await playMatch(store, 3, { round: 6, durationMs: 300_000 });
-        const step = weightedRankedDelta(third.before.a, third.before.b, 0.5);
-        assert.equal((await readRankedWeightRow(store, third.matchId))?.weight, 0.5, 'the pair’s third result today');
-        assert.deepEqual(await ratings(store), { a: 1006 + step, b: 994 - step });
+        const step = weightedRankedDelta(third.before.a, third.before.b, 1);
+        assert.equal((await readRankedWeightRow(store, third.matchId))?.weight, 1, 'the pair’s second counted result today');
+        assert.deepEqual(await ratings(store), { a: 1006 + step, b: 982 - step });
 
         await playMatch(store, 4, { round: 6, durationMs: 300_000 });
-        assert.equal((await readRankedWeightRow(store, `player-ranked-${id(4)}`))?.weight, 0.25);
-        const fifth = await playMatch(store, 5, { round: 6, durationMs: 300_000 });
-        assert.equal(fifth.journal.terminal.rankedEligible, false, 'the pair’s fifth result today counts for nothing');
+        assert.equal((await readRankedWeightRow(store, `player-ranked-${id(4)}`))?.weight, 0.5);
+        await playMatch(store, 5, { round: 6, durationMs: 300_000 });
+        assert.equal((await readRankedWeightRow(store, `player-ranked-${id(5)}`))?.weight, 0.25);
+        const sixth = await playMatch(store, 6, { round: 6, durationMs: 300_000 });
+        assert.equal(sixth.journal.terminal.rankedEligible, false, 'the pair’s fifth counted result today counts for nothing');
     });
 });

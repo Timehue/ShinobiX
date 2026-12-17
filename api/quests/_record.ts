@@ -34,6 +34,9 @@ export interface ActiveQuestLine {
     took?: boolean;
     /** Clues found inside buildings (EnterStage.clues), by key, in the order they were found. */
     found?: string[];
+    /** The player's level when the last stage was finished. The claim prices
+     *  ryo at this level, so waiting to claim does not raise the payout. */
+    readyLevel?: number;
 }
 
 /** One finished quest line. Never trimmed. */
@@ -117,6 +120,8 @@ function parseActive(raw: unknown): ActiveQuestLine | null {
         const found = [...new Set(raw.found.filter((key): key is string => typeof key === 'string' && ID.test(key)))].slice(0, 32);
         if (found.length) active.found = found;
     }
+    const readyLevel = Math.floor(Number(raw.readyLevel));
+    if (Number.isSafeInteger(readyLevel) && readyLevel >= 1 && readyLevel <= 1000) active.readyLevel = readyLevel;
     return active;
 }
 

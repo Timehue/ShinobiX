@@ -78,7 +78,7 @@ beforeEach(async () => {
     Date.now = () => time;
     for (const key of await kv.keys('*')) await kv.del(key);
     await kv.set(SENSEI_KEY, { _saveVersion: 3, _saveAt: time, _regenAt: time, character: character(SENSEI, {
-        clan: 'Mentor Hall', level: 60, honorSeals: BASE.seals, clanEventContrib: BASE.contrib,
+        clan: 'Mentor Hall', level: 60, honorSeals: BASE.seals, clanEventContrib: BASE.contrib, clanContribMonth: '2026-09',
         clanPoints: BASE.clanPoints, weeklyClanPoints: BASE.weekly, lifetimeClanPoints: BASE.lifetime, ryo: 500, createdAt: SENSEI_CREATED,
     }) });
     await kv.set(STUDENT_KEY, { _saveVersion: 2, _saveAt: time, _regenAt: time, character: character(STUDENT, {
@@ -201,6 +201,19 @@ describe('mentor claim economics', { concurrency: false }, () => {
         assert.deepEqual(teacher[0].clanPoints, { requested: 25, awarded: 25, weekKey: '2026-W38', reason: null });
         assert.equal(student[0].settlementId, id);
         assert.equal(student[0].ryo, rewards.MENTOR_STUDENT_RYO);
+    });
+
+    test('1a) a sensei whose clan counters are stamped last month is credited in THIS month', async () => {
+        const save = await read(SENSEI_KEY);
+        await kv.set(SENSEI_KEY, { ...save, character: { ...save.character, clanContribMonth: '2026-08', clanEventContrib: 9, clanBattleContrib: 4 } });
+        const out = await claim();
+        assert.equal(out.status, 200, JSON.stringify(out.body));
+        const sensei = (await read(SENSEI_KEY)).character;
+        // The clan roster counts only the current month's stamp; an unstamped
+        // add onto August used to be zeroed by the next writer.
+        assert.equal(sensei.clanContribMonth, '2026-09');
+        assert.equal(sensei.clanEventContrib, rewards.MENTOR_REWARD_CONTRIB);
+        assert.equal(sensei.clanBattleContrib, 0, 'last month\'s other counters do not carry into this month');
     });
 
     test('1b) a mixed receipt stored before the merge fix loses the other role\'s amounts on the next payment', async () => {

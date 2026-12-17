@@ -90,7 +90,10 @@ export function isWandererQuestId(id: string): boolean {
     return Object.prototype.hasOwnProperty.call(WANDERER_QUESTS, id);
 }
 
-export type WandererQuestSeal = { id: string; baseline: number; at: number };
+/** `level` is the player's level when they took the quest; the reward is
+ *  priced at it (or the current level, if lower), so a finished quest held
+ *  for several levels pays no more. Seals from before 2026-12-16 lack it. */
+export type WandererQuestSeal = { id: string; baseline: number; at: number; level?: number };
 
 export function parseWandererQuestSeal(raw: unknown): WandererQuestSeal | null {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -99,7 +102,14 @@ export function parseWandererQuestSeal(raw: unknown): WandererQuestSeal | null {
     const baseline = Number(value.baseline);
     const at = Number(value.at ?? 0);
     if (!isWandererQuestId(id) || !Number.isFinite(baseline) || !Number.isSafeInteger(at) || at < 0) return null;
-    return { id, baseline, at };
+    const level = Math.floor(Number(value.level));
+    return { id, baseline, at, ...(Number.isSafeInteger(level) && level >= 1 && level <= 1000 ? { level } : {}) };
+}
+
+/** The level a wanderer quest's ryo is priced at. */
+export function wandererQuestRewardLevel(seal: Pick<WandererQuestSeal, 'level'>, currentLevel: number): number {
+    const current = Math.max(1, Math.floor(currentLevel) || 1);
+    return seal.level ? Math.min(current, seal.level) : current;
 }
 
 const clamp = (n: number, lo: number, hi: number) =>

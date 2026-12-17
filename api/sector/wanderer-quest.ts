@@ -7,7 +7,7 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { LockContendedError } from '../_lock.js';
 import { mutatePlayerSave, type PlayerSaveMutationResult } from '../save/_mutate-player-save.js';
 import { isPlayerSaveVersionConflict } from '../save/_projected-write.js';
-import { WANDERER_QUESTS, isWandererQuestId, wandererQuestRyo, wandererQuestComplete, parseWandererQuestSeal, RESET_ON_ACCEPT_METRICS, SURVEY_RESET_FIELDS, validateWandererQuestPick, type WandererQuestSeal } from './_wanderer-quest.js';
+import { WANDERER_QUESTS, isWandererQuestId, wandererQuestRyo, wandererQuestComplete, parseWandererQuestSeal, wandererQuestRewardLevel, RESET_ON_ACCEPT_METRICS, SURVEY_RESET_FIELDS, validateWandererQuestPick, type WandererQuestSeal } from './_wanderer-quest.js';
 import { currentWandererCooldownUntil, naturalWandererOffers, parseNaturalWandererId, resolveNaturalWanderer, withWandererUseState } from './_wanderer-encounter.js';
 import { bumpLegacyStats, legacyEnabled } from '../_legacy-track.js';
 import { bumpEraDiscoveryContribution } from '../_era.js';
@@ -140,7 +140,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     }
                     : {};
                 const baseline = surveyReset ? 0 : num(char[def.metric]);
-                const sealed: WandererQuestSeal = { id: questId, baseline, at: now };
+                const sealed: WandererQuestSeal = { id: questId, baseline, at: now, level: Math.max(1, num(char.level) || 1) };
                 // Display mirror on the save (server never trusts this back).
                 let updated: Record<string, unknown> = { ...char, ...clearedSurvey, activeWandererQuest: { id: questId, target: def.target, baseline } };
                 const reply: Record<string, unknown> = { ok: true, id: questId, target: def.target, baseline };
@@ -216,7 +216,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return { ok: true, character: char, recordPatch: { activeWandererQuestSeal: sealed }, value: { body: reply, echo: true } };
                 }
 
-                const reward = wandererQuestRyo(num(char.level) || 1, def.weight);
+                const reward = wandererQuestRyo(wandererQuestRewardLevel(sealed, num(char.level) || 1), def.weight);
                 const totalRyo = num(char.ryo) + reward;
                 let updated: Record<string, unknown> = { ...char, ryo: totalRyo, activeWandererQuest: null, redeemedWandererQuests: [...receipts.slice(-49), { id: receiptId, ryo: reward }] };
                 const reply: Record<string, unknown> = { ok: true, ryo: reward, totalRyo, activeWandererQuest: null };

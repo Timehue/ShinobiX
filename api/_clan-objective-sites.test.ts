@@ -94,7 +94,7 @@ test('a replayed settle credits too, relying on the event-id dedupe', () => {
 test('co-op and solo fights credit the battle bars where they settle', () => {
     const sites: Array<[string, RegExp]> = [
         ['api/clan-boss/assault-settle.ts', /activity: 'clanBossAssault', eventId: `clanboss:\$\{runId\}`/],
-        ['api/world-boss-event/settle.ts', /activity: 'worldBossFight', eventId: `world-boss:\$\{eventId\}:\$\{matchId\}`/],
+        ['api/world-boss-event/_settle-match.ts', /activity: 'worldBossFight', eventId: `world-boss:\$\{eventId\}:\$\{matchId\}`/],
         ['api/hollow-gate/settle.ts', /legacyQualifyingClear\s*\n?\s*\? await creditClanObjective\(\{ player: playerName, activity: 'hollowGateDive', eventId: `hollow-gate:\$\{token\}`/],
         ['api/dungeon/run.ts', /activity: 'dungeonClear', eventId: `dungeon:\$\{String\(result\.value\.token\)\}`/],
         ['api/endless/run.ts', /action === 'cashout' && runToken[\s\S]{0,200}activity: 'endlessRun', eventId: `endless:\$\{runToken\}`/],

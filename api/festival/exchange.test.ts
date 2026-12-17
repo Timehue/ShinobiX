@@ -426,6 +426,25 @@ it('blocks active, training and ladder-defense pets from being escrowed', async 
     assert.equal((await list({ kind: 'pet', assetId: pet.id })).status, 409);
 });
 
+it('blocks a pet practicing at Home even when only the live visit row shows it', async () => {
+    const { createOwnedPet } = await import('../pet/_owned-pet.js');
+    const { PET_CATALOG } = await import('../pet/_catalog.js');
+    const { homeDay, HOME_TIMEOUT_MS } = await import('../../shared/residence.js');
+    const { homeVisitKey } = await import('../village/_home-visit.js');
+    const pet = createOwnedPet(Object.keys(PET_CATALOG)[0], { origin: 'wild' });
+    const now = Date.now();
+    const lease = (cursor: number) => ({ day: homeDay(now), mark: 'm1', active: { skill: 'pet', id: pet.id, cursor } });
+    // The save's copy of the lease looks abandoned; the live row is current.
+    await patch('seller', { pets: [pet], residence: lease(now - HOME_TIMEOUT_MS - 60_000) });
+    await kv.set(homeVisitKey('seller'), { mark: 'm1', residence: lease(now) });
+    const refused = await list({ kind: 'pet', assetId: pet.id });
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    assert.equal((await record('seller')).character.pets.length, 1);
+    // Once practice really has stopped, the same pet can be listed.
+    await kv.del(homeVisitKey('seller'));
+    assert.equal((await list({ kind: 'pet', assetId: pet.id })).status, 200);
+});
+
 it('does not hold a companion for a retired Colosseum ladder defense, which can never be replaced', async () => {
     const { createOwnedPet } = await import('../pet/_owned-pet.js');
     const { PET_CATALOG } = await import('../pet/_catalog.js');
@@ -715,4 +734,21 @@ it('settles an expired auction before honoring a seller cancel request', async (
     assert.equal(closed.buyer, 'buyer');
     assert.equal(closed.price, 125);
     assert.equal((await record('buyer')).character.inventory.length, 1);
+});
+
+it('refuses a seller cancel once an auction has a bid, but allows it before any bid', async () => {
+    const unbid = (await list({ listingType: 'auction', durationHours: 24, price: 100 })).body.listing.id as string;
+    const cancelled = await post({ action: 'cancel', playerName: 'seller', listingId: unbid });
+    assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+    assert.equal(cancelled.body.listing.state, 'cancelled');
+
+    const id = (await list({ listingType: 'auction', durationHours: 24, price: 100 })).body.listing.id as string;
+    assert.equal((await post({ action: 'bid', playerName: 'buyer', listingId: id, expectedPrice: 125, expectedCurrency: 'ryo' })).status, 200);
+    const refused = await post({ action: 'cancel', playerName: 'seller', listingId: id });
+    assert.equal(refused.status, 409);
+    assert.match(String(refused.body.error), /already has a bid/);
+    const still = (await kv.get<Obj>(`sunscar-exchange:listing:${id}`))!;
+    assert.equal(still.state, 'active');
+    assert.equal((still.highestBid as Obj).player, 'buyer');
+    assert.equal((await record('seller')).character.inventory.length, 2, 'the first auction returned its item; the bid-on one stays in escrow');
 });

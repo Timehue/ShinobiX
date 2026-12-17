@@ -1,4 +1,5 @@
 import { homeTrainingBusy } from '../../shared/residence.js';
+import { liveHomeCharacter } from '../village/_home-visit.js';
 import { safeLogValue } from '../_safe-log.js';
 import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
@@ -50,7 +51,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await mutatePlayerSave<Record<string, unknown>>(playerName, async ({ record, character }) => {
             const receipts = Array.isArray(character.redeemedJutsuTrainingActions) ? (character.redeemedJutsuTrainingActions as Receipt[]).slice(-127) : [];
             if (receipts.some((entry) => entry?.requestId === requestId)) return { ok: true as const, character, recordPatch: { activeJutsuTraining: record.activeJutsuTraining ?? null }, value: { activeJutsuTraining: record.activeJutsuTraining ?? null, replayed: true, cost: 0, refund: 0 } };
-            if ((action === 'start' || action === 'queue') && homeTrainingBusy(character, 'jutsu', String(body.jutsuId ?? '').trim().toLowerCase())) {
+            if ((action === 'start' || action === 'queue') && homeTrainingBusy(await liveHomeCharacter(playerName, character), 'jutsu', String(body.jutsuId ?? '').trim().toLowerCase())) {
                 return { ok: false as const, status: 409, error: 'Stop Home practice before scheduling this jutsu.' };
             }
             let changed;

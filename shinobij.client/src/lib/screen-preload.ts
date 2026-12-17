@@ -48,7 +48,6 @@ const SCREEN_PRELOADERS: Partial<Record<Screen, () => Promise<unknown>>> = {
     arenaDistrict: () => import("../screens/Arena"),
     dojoCircuit: () => import("../screens/DojoCircuit"),
     storyHall: () => import("../screens/StoryBoss"),
-    storyBoss: () => import("../screens/StoryBoss"),
     townHall: () => import("../screens/TownHall"),
     bank: () => import("../screens/Bank"),
     shop: () => import("../components/Shop"),
@@ -96,7 +95,7 @@ export function canPreloadScreen(screen: Screen): boolean {
  * a repeat call after the chunk is cached is a cheap no-op. Never throws.
  */
 export function preloadScreen(screen: Screen, storyVillage?: string): void {
-    if ((screen === "storyHall" || screen === "storyBoss") && storyVillage && isStoryContentVillage(storyVillage)) {
+    if (screen === "storyHall" && storyVillage && isStoryContentVillage(storyVillage)) {
         // Start the validated payload beside the screen chunk. Import and fetch
         // dedupe with the eventual Suspense read; neither blocks other routes.
         void import("./story-content-loader").then(({ preloadStoryContent }) => preloadStoryContent(storyVillage)).catch(() => undefined);

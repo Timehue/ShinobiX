@@ -181,7 +181,7 @@ describe('heartbeat — battle status is proven by the server, never claimed (F0
     });
 
     it('a Tower lease proves a fight without a session read', async () => {
-        await kv.set(`battle-lock:${PLAYER}`, { battleId: 'tower-1', kind: 'tower-battle', screen: 'towerBattle', startedAt: Date.now(), meta: { runId: 'tower-1' } }, { ex: 60 });
+        await kv.set(`battle-lock:${PLAYER}`, { battleId: 'tower-1', kind: 'battleTowers', screen: 'battleTowers', startedAt: Date.now(), meta: { runId: 'tower-1' } }, { ex: 60 });
         await beat({});
         assert.equal(onlineStore.get(PLAYER)?.inBattle, true);
         await kv.del(`battle-lock:${PLAYER}`);

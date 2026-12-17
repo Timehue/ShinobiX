@@ -16,10 +16,14 @@ import { isNpcAccount } from '../../../shared/npc-village-roster.js';
 
 const REWARD_RETENTION_MS = 60 * 86_400_000;
 type Receipt = { fingerprint: string; paidAt: number };
+const READ_LIMIT = 16_384;
 function receipts(character: Record<string, unknown>): Record<string, Receipt> {
     const raw = character.clanWarRewardReceipts;
     if (raw === undefined) return {};
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length > 1024) throw new Error('Clan war reward journal is invalid.');
+    // The writers keep at most 1,024 entries after dropping the expired ones.
+    // A save may hold more from before the merge stopped restoring expired
+    // entries, so the reader allows a wider bound and the next write prunes it.
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length > READ_LIMIT) throw new Error('Clan war reward journal is invalid.');
     const result: Record<string, Receipt> = {};
     for (const [id, entry] of Object.entries(raw)) {
         const row = entry as Receipt;

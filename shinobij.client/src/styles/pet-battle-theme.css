@@ -16,6 +16,10 @@
 .pet-battle-record-error { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30000; max-width: min(90vw, 560px); padding: 12px 16px; background: #331c17; border: 1px solid #d6ad77; border-radius: 0; }
 .pet-native-console { position: relative; width: 100%; max-height: 48dvh; }
 .pet-native-hud .showdown-bottombar { padding: 0; display: block; width: 100%; margin-top: auto; flex-shrink: 0; }
+/* With the player's plates shown, two auto margins split the free space and
+   float the plates over the pets mid-screen. The plates' own auto margin then
+   pins the pair to the bottom instead (owner report, 2026-12-17). */
+.pet-native-hud .showdown-playerbar + .showdown-bottombar { margin-top: 0; }
 .showdown-takeover.pet-native-hud .pet-native-console { position: fixed; bottom: 0; left: 0; overflow-y: auto; }
 .pet-native-hud .showdown-result { position: fixed; z-index: 10; }
 .pet-native-console .pta-orders { max-height: none; }

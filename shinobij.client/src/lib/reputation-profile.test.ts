@@ -7,6 +7,7 @@ import {
     buildReputationProfile,
     findBountyForTarget,
     formatBountyAge,
+    formatBountyExpiry,
     sortBountiesByAmount,
 } from "./reputation-profile";
 
@@ -117,4 +118,9 @@ test("bounty helpers sort, match case-insensitively, and age entries", () => {
     assert.equal(bountyBackerLabel(bounties[1]), "1 backer");
     assert.equal(formatBountyAge(3_600_000, 3_660_000), "just now");
     assert.equal(formatBountyAge(0), "recent");
+    const HOUR = 3_600_000;
+    assert.equal(formatBountyExpiry(undefined), null, "an older bounty that never expires shows no countdown");
+    assert.equal(formatBountyExpiry(10 * 24 * HOUR, 0), "comes down in 10 days");
+    assert.equal(formatBountyExpiry(30 * HOUR, 0), "comes down in 30 hours");
+    assert.equal(formatBountyExpiry(HOUR / 2, 0), "comes down within the hour");
 });

@@ -17,12 +17,12 @@ import type { Character } from "../types/character";
 import { runPetGridBattle, BOARD_COLS, BOARD_ROWS_PER_SIDE, type BoardResult, type GridUnit } from "../lib/pet-board-sim";
 import {
     startGauntletRun, buyOffer, buyItem, buyRelic, buyPremium, premiumUnlocked, rerollShop, releasePet, fieldedPets,
-    enemySquadForRound, enemyStatMultForRound, beginFight, applyRoundResult, applyGauntletBuffs, relicDef, hasFreeReroll, boardModsFromRelics,
+    enemySquadForRound, enemyStatMultForRound, beginFight, applyRoundResult, gauntletFightSeed, applyGauntletBuffs, relicDef, hasFreeReroll, boardModsFromRelics,
     petStar, wouldMerge, offerCost,
     GAUNTLET_REROLL_COST, GAUNTLET_ITEMS, GAUNTLET_RELICS, GAUNTLET_START_HEARTS, GAUNTLET_SHARD_COST, GAUNTLET_CHARM_COST, GAUNTLET_SPIKE_ROUND, itemCost,
     type GauntletRun, type GauntletBuffs,
 } from "../lib/pet-gauntlet";
-import { startGauntlet, reportGauntlet, pendingGauntlet, rememberGauntlet, type GauntletReward, type GauntletAction } from "../lib/pet-gauntlet-api";
+import { startGauntlet, drawGauntlet, reportGauntlet, pendingGauntlet, rememberGauntlet, type GauntletReward, type GauntletAction } from "../lib/pet-gauntlet-api";
 import { gauntletNewRunFee } from "../lib/entry-fee";
 import { petGauntletRyoSchedule } from "../../../shared/pet-gauntlet-economy";
 import { resolveSynergies, applySynergiesToSquad } from "../lib/pet-synergies";
@@ -82,8 +82,6 @@ const ELEMENT_ART_KIND: Record<string, "elementFire" | "elementWater" | "element
 const synergyArtKind = (kind: "element" | "role", match: string) => kind === "element"
     ? ELEMENT_ART_KIND[match] ?? "elementWind"
     : ROLE_ART_KIND[match as PetRole] ?? "roleTracker";
-// Deterministic fight seed from the run + round so a round's fight is reproducible.
-const fightSeed = (run: GauntletRun) => (run.seed * 7919 + run.round * 104729) >>> 0;
 
 function PetMiniCard({ pet, footer, sharedImages = {}, badge }: { pet: Pet; footer?: React.ReactNode; sharedImages?: Record<string, string>; badge?: string }) {
     const role = roleOf(pet);
@@ -176,6 +174,13 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
     // each new run; a run-changing action is recorded next to its setRun call.
     const transcriptRef = useRef<GauntletAction[]>(pending?.transcript ?? []);
     const record = (a: GauntletAction) => { transcriptRef.current.push(a); };
+    // A rewarded run fetches each roll (a reroll's shop, a fight) from the server
+    // after locking in the moves before it. While one is on its way, or failed,
+    // no other move is taken, so the moves stay in the order the server saw.
+    const [rolling, setRolling] = useState(false);
+    const [rollProblem, setRollProblem] = useState<null | "retry" | "ended">(null);
+    const retryRollRef = useRef<(() => void) | null>(null);
+    const rollBusy = rolling || rollProblem !== null;
     const [shopOpen, setShopOpen] = useState(false);                     // the relic bazaar overlay (opened on demand)
     // The active fight: the precomputed board result the board renderer plays.
     const [fight, setFight] = useState<{ result: BoardResult; key: number } | null>(null);
@@ -261,8 +266,11 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
             // Seed the run with the SERVER-MINTED per-run seed so the server can
             // replay it (the reward path is server-authoritative). Offline / no token
             // → an unrewarded local random seed keeps the mode playable.
-            const seed = s?.seed ?? (((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) & 0x7fffffff) >>> 0);
-            setRun(startGauntletRun(seed >>> 0));
+            setRolling(false);
+            setRollProblem(null);
+            retryRollRef.current = null;
+            const practiceSeed = ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) & 0x7fffffff) >>> 0;
+            setRun(startGauntletRun(!s ? practiceSeed : Number.isSafeInteger(s.legacySeed) ? s.legacySeed! >>> 0 : s.draws));
         })();
         return () => { alive = false; };
     }, [nonce, pending]);
@@ -299,6 +307,37 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
     // Non-null alias: TS keeps the guard's narrowing here at top level, but not
     // inside the nested function declarations below — close over `activeRun`.
     const activeRun: GauntletRun = run;
+
+    // A move that needs no new roll.
+    function act(move: GauntletAction, apply: () => void) {
+        if (rollBusy) return;
+        record(move);
+        apply();
+    }
+    // A move that needs a new roll. A practice run (or one sealed before
+    // 2026-12-17) rolls locally from its seed; a rewarded run asks the server.
+    function lockInThen(move: GauntletAction, apply: (rolled: GauntletRun) => void) {
+        if (rollBusy) return;
+        record(move);
+        const base = activeRun;
+        if (!meta || typeof base.seed === "number") { apply(base); return; }
+        const token = meta.token;
+        const attempt = async () => {
+            setRolling(true);
+            setRollProblem(null);
+            let reply: Awaited<ReturnType<typeof drawGauntlet>> = null;
+            for (let tries = 0; tries < 3 && !reply; tries++) {
+                if (tries) await new Promise((done) => setTimeout(done, 700 * tries));
+                reply = await drawGauntlet(token, transcriptRef.current);
+            }
+            setRolling(false);
+            if (!reply) { retryRollRef.current = () => void attempt(); setRollProblem("retry"); return; }
+            retryRollRef.current = null;
+            if (!("draws" in reply)) { setRollProblem("ended"); return; }
+            apply({ ...base, draws: { ...base.draws, ...reply.draws } });
+        };
+        void attempt();
+    }
 
     function clickCell(r: number, c: number) {
         const occupant = activeRun.roster.find((p) => placement[p.id]?.row === r && placement[p.id]?.col === c) ?? null;
@@ -338,14 +377,16 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
         const enemy = enemySquadForRound(activeRun);
         if (!squad.length || !enemy.length) return;
         const playerUnits: GridUnit[] = squad.map((pet) => ({ pet, row: placement[pet.id]?.row ?? 2, col: placement[pet.id]?.col ?? 0 }));
-        // accuracy:false pins the fight deterministic so the server re-sim agrees
-        // regardless of the per-device accuracy flag.
-        const result = runPetGridBattle(playerUnits, enemyUnits(enemy), fightSeed(activeRun), { playerMods: boardModsFromRelics(activeRun.relics), accuracy: false });
         // Record the fight with the placement used (parallel to the fielded order),
-        // so the server re-fights this round with the same positioning.
-        record({ k: "fight", place: playerUnits.map((u) => ({ row: u.row, col: u.col })) });
-        setRun(beginFight(activeRun));
-        setFight({ result, key: activeRun.round });
+        // so the server re-fights this round with the same positioning. The fight's
+        // roll is revealed only once this formation is locked in.
+        lockInThen({ k: "fight", place: playerUnits.map((u) => ({ row: u.row, col: u.col })) }, (rolled) => {
+            // accuracy:false pins the fight deterministic so the server re-sim agrees
+            // regardless of the per-device accuracy flag.
+            const result = runPetGridBattle(playerUnits, enemyUnits(enemy), gauntletFightSeed(rolled), { playerMods: boardModsFromRelics(rolled.relics), accuracy: false });
+            setRun(beginFight(rolled));
+            setFight({ result, key: rolled.round });
+        });
     }
 
     // Watched the board fight → bank the result and return to drafting (or end the run).
@@ -436,11 +477,14 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                 <>
                     {/* Latest event — surfaces the round result (incl. a loss → retry + consolation Valor). */}
                     <p className="hint" style={{ margin: "-2px 0 4px", fontSize: "0.76rem", color: run.log[run.log.length - 1]?.includes("lost") ? "var(--red-300)" : "var(--sj-text-secondary)" }}>{run.log[run.log.length - 1]}</p>
+                    {rolling && <p className="hint" role="status" style={{ margin: 0 }}>Rolling…</p>}
+                    {rollProblem === "retry" && <div role="alert" className="hint" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>The server did not answer, so that move is waiting. <button type="button" style={btn("var(--sj-gold)")} onClick={() => retryRollRef.current?.()}>Try again</button></div>}
+                    {rollProblem === "ended" && <p role="alert" className="hint" style={{ margin: 0, color: "var(--red-300)" }}>This run can no longer be rewarded. Start a new run.</p>}
                     {/* Fielded squad + active synergies */}
                     <div>
                         <div style={nativePresentationStyle0}>
                             <h4 style={{ margin: 0, color: "var(--sj-text-secondary)" }}>Your Formation ({fielded.length}/5)</h4>
-                            <button type="button" style={btn("var(--sj-gold)", fielded.length === 0)} disabled={fielded.length === 0} onClick={startRound}><GameArtIcon kind="attack" size={18} /> Fight round {run.round}</button>
+                            <button type="button" style={btn("var(--sj-gold)", fielded.length === 0 || rollBusy)} disabled={fielded.length === 0 || rollBusy} onClick={startRound}><GameArtIcon kind="attack" size={18} /> Fight round {run.round}</button>
                         </div>
                         {synergies.length > 0 ? (
                             <div style={nativePresentationStyle1}>
@@ -540,7 +584,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                         } />
                                     </div>
                                     </div>
-                                    {selId && <div style={{ textAlign: "center", marginTop: 6 }}><button type="button" style={btn("var(--red-300)")} onClick={() => { record({ k: "release", id: selId }); setRun(releasePet(run, selId)); setSelId(null); }}>✕ Release selected</button></div>}
+                                    {selId && <div style={{ textAlign: "center", marginTop: 6 }}><button type="button" style={btn("var(--red-300)")} onClick={() => act({ k: "release", id: selId }, () => { setRun(releasePet(run, selId)); setSelId(null); })}>✕ Release selected</button></div>}
                                 </div>
                             )}
                     </div>
@@ -561,7 +605,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                     <div>
                         <div style={nativePresentationStyle0}>
                             <h4 style={{ margin: 0, color: "var(--sj-text-secondary)" }}>Recruit Shop</h4>
-                            <button type="button" style={btn("var(--sj-gold)", run.valor < rerollCost)} disabled={run.valor < rerollCost} onClick={() => { record({ k: "reroll" }); setRun(rerollShop(run)); }}>
+                            <button type="button" style={btn("var(--sj-gold)", run.valor < rerollCost)} disabled={run.valor < rerollCost || rollBusy} onClick={() => lockInThen({ k: "reroll" }, (rolled) => setRun(rerollShop(rolled)))}>
                                 <GameArtIcon kind="dice" size={18} /> Reroll ({rerollCost === 0 ? "free" : `${rerollCost}✦`})
                             </button>
                         </div>
@@ -579,7 +623,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                     const blocked = run.valor < cost || (rosterFull && !merges);
                                     return (
                                         <PetMiniCard key={`${offer.pet.id}-${i}`} pet={offer.pet} sharedImages={sharedImages} badge={merges ? `★${nextStar}` : undefined} footer={
-                                            <button type="button" style={btn(merges ? "var(--sj-gold)" : "var(--green-300)", blocked)} disabled={blocked} onClick={() => { record({ k: "buy", i }); setRun(buyOffer(run, i)); }}>
+                                            <button type="button" style={btn(merges ? "var(--sj-gold)" : "var(--green-300)", blocked)} disabled={blocked} onClick={() => act({ k: "buy", i }, () => setRun(buyOffer(run, i)))}>
                                                 {merges ? `Merge ★${nextStar} · ${cost}✦` : rosterFull ? "Roster full" : `Recruit · ${cost}✦`}
                                             </button>
                                         } />
@@ -626,7 +670,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                             {def.max > 1 && <span style={{ fontSize: "0.64rem", color: "var(--sj-text-secondary)" }}>{owned}/{def.max}</span>}
                                         </div>
                                         <p className="hint" style={nativePresentationStyle5}>{def.blurb}</p>
-                                        <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => { record({ k: "item", id: def.id }); setRun(buyItem(run, def.id)); }}>{label}</button>
+                                        <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => act({ k: "item", id: def.id }, () => setRun(buyItem(run, def.id)))}>{label}</button>
                                     </div>
                                 );
                             })}
@@ -655,7 +699,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                             {d.name}
                                         </strong>
                                         <p className="hint" style={nativePresentationStyle5}>{d.blurb}</p>
-                                        <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => { record({ k: "relic", id }); setRun(buyRelic(run, id)); }}>Buy · {d.cost}✦</button>
+                                        <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => act({ k: "relic", id }, () => setRun(buyRelic(run, id)))}>Buy · {d.cost}✦</button>
                                     </div>
                                 ); })}
                         </div>
@@ -677,7 +721,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                         <div key={p.kind} style={{ border: "1px solid var(--sj-gold)", borderRadius: 10, background: "rgba(67,40,8,0.5)", padding: "8px 10px", width: 162 }}>
                                             <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.84rem", color: "var(--sj-gold-bright)" }}><GameArtIcon kind={p.kind} size={25} /> {p.name}</strong>
                                             <p className="hint" style={nativePresentationStyle5}>Bank 1 {p.name} to your account when the run ends.</p>
-                                            <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => { record({ k: "premium", kind: p.kind }); setRun(buyPremium(run, p.kind)); }}>{p.bought ? "Queued ✓" : `Buy · ${p.cost}✦`}</button>
+                                            <button type="button" style={btn("var(--sj-gold)", blocked)} disabled={blocked} onClick={() => act({ k: "premium", kind: p.kind }, () => setRun(buyPremium(run, p.kind)))}>{p.bought ? "Queued ✓" : `Buy · ${p.cost}✦`}</button>
                                         </div>
                                     );
                                 })}

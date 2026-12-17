@@ -165,7 +165,9 @@ describe('authoritative balance response migration', () => {
         assert.match(api, /mutatePlayerSave\(playerName/);
         assert.match(api, /character: out\.character/);
         assert.match(api, /Promise\.allSettled/);
-        assert.match(compatibilityApi, /export \{ default \} from '\.\.\/inventory\/open-war-crate\.js'/);
+        // The old /village/open-war-crate alias is retired: it answers 410.
+        assert.match(compatibilityApi, /status\(410\)/);
+        assert.doesNotMatch(compatibilityApi, /inventory\/open-war-crate\.js/);
         assert.match(clientApi, /fetch\('\/api\/inventory\/open-war-crate'/);
         assert.match(client, /openWarCrate\(character\.name\)/);
         assert.match(client, /onVersionedCharacter\(result\.character, result\._saveVersion\)/);

@@ -201,7 +201,6 @@ const Logbook = lazyWithRetry(() => import("./screens/Logbook").then(m => ({ def
 const HunterBoard = lazyWithRetry(() => import("./screens/ShinobiOutpost").then(m => ({ default: m.ShinobiOutpost })), "hunting");
 const Missions = lazyWithRetry(() => import("./screens/Missions").then(m => ({ default: m.Missions })), "missions");
 const StoryHall = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({ default: m.StoryArchiveHall })), "storyHall");
-const StoryBoss = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({ default: m.StoryBoss })), "storyBoss");
 const TownHall = lazyWithRetry(() => import("./screens/TownHall").then(m => ({ default: m.TownHall })), "townHall");
 const ClanTown = lazyWithRetry(() => import("./screens/world-map/ClanTown"), "clanTown");
 const ClanHall = lazyWithRetry(() => import("./screens/ClanHall").then(m => ({ default: m.ClanHall })), "clan");
@@ -5019,7 +5018,7 @@ export default function App() {
             {/* Portal target for battle HUD — rendered outside center-game to escape stacking context */}
             <div id="battle-hud-portal" />
 
-            {screen !== "start" && character && (screen === "arena" || screen === "storyBoss") && (
+            {screen !== "start" && character && screen === "arena" && (
                 <Suspense fallback={null}>
                     <SectorBanner />
                 </Suspense>
@@ -5561,7 +5560,6 @@ export default function App() {
                         onResumeStory={() => { void resumeStoryFromHall(); }}
                     />
                 )}
-                {!activeTriggeredEvent && screen === "storyBoss" && character && <StoryBoss character={character} updateCharacter={setCharacter} setScreen={setScreen} />}
                 {!activeTriggeredEvent && screen === "training" && character && <Training character={character} savedBloodlines={savedBloodlines} onVersionedCharacter={commitVersionedCharacter} activeTraining={activeTraining} setActiveTraining={setActiveTrainingNow} onBack={goBack} />}
                 {!activeTriggeredEvent && screen === "home" && character && <Home character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} beginCharacterSync={saveCoordinator.beginCharacterSync} onServerVersion={(version) => { acceptExternalSaveVersion(version, character.name); }} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} />}
                 {!activeTriggeredEvent && screen === "pets" && character && <PetYard key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} onImmediateSave={(char) => { void pushSaveToServer(char, currentAccountName).catch(() => {}); }} />}

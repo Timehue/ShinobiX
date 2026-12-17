@@ -21,7 +21,9 @@ import type { SignupCredential } from "../lib/guest-play";
 import {
     useCapabilityMutationAvailability,
     useCapabilityViewAvailability,
+    useLiveCapabilities,
 } from "../lib/live-capabilities-context";
+import { loadPublicCapabilities } from "../lib/live-capabilities";
 import {
     capabilityAdmissionOpenUntilRefused,
     playerLoginAdmissionMessage,
@@ -228,7 +230,7 @@ export function StartScreen({ onCreate, onLogin, onAdmin, onContinueAs, initialN
                             onPlayAsGuest={() => openCreator("guest")}
                             initialName={initialName}
                             notice={notice}
-                            onCreateAccount={openCreator}
+                            onCreateAccount={() => openCreator()}
                         />
                     </div>
                 </div>
@@ -238,7 +240,8 @@ export function StartScreen({ onCreate, onLogin, onAdmin, onContinueAs, initialN
 
     return (
         <LandingMain
-            onOpenCreate={openCreator}
+            onOpenCreate={() => openCreator()}
+            onPlayAsGuest={() => openCreator("guest")}
             registrationOpen={registrationOpen}
             registrationMessage={registrationMessage}
             onOpenLogin={() => {
@@ -264,8 +267,10 @@ const companionTraits = [
     ["crown", "Ranked ladder"],
 ] as const satisfies ReadonlyArray<readonly [GameArtIconKind, string]>;
 
-function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboard, registrationOpen, registrationMessage }: {
+function LandingMain({ onOpenCreate, onPlayAsGuest, onOpenLogin, onOpenGuides, onOpenLeaderboard, registrationOpen, registrationMessage }: {
     onOpenCreate: () => void;
+    /** The same guest door the login gate offers: the creator in guest mode. */
+    onPlayAsGuest: () => void;
     onOpenLogin: () => void;
     onOpenGuides: () => void;
     onOpenLeaderboard: () => void;
@@ -276,6 +281,15 @@ function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboar
     const landingRef = useLandingReveals();
     const [menuOpen, setMenuOpen] = useState(false);
     const year = new Date().getFullYear();
+    // Guest play is offered here only when the server says it is open, exactly
+    // as the login gate decides it. Without SESSION_SECRET the server reports
+    // guestPlay unavailable (a guest would have no way back in), so the button
+    // stays hidden instead of leading to a refused signup.
+    const { snapshot: capabilitySnapshot } = useLiveCapabilities();
+    const guestReady = capabilitySnapshot.capabilities?.guestPlay?.state === "available";
+    useEffect(() => {
+        void loadPublicCapabilities();
+    }, []);
     useEffect(() => {
         if (menuOpen) document.getElementById('landing-navigation')?.querySelector<HTMLButtonElement>('button')?.focus();
     }, [menuOpen]);
@@ -338,6 +352,12 @@ function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboar
                         </div>
                         {!registrationOpen && <p className="landing-cta-note" role="status">{registrationMessage}</p>}
                         <div className="landing-install-row">
+                            {/* Guest play skips the name and password steps.
+                                It sits outside the two hero buttons so their
+                                phone layout is unchanged. */}
+                            {guestReady && registrationOpen && (
+                                <button type="button" className="landing-play-store" data-testid="start-guest" onClick={onPlayAsGuest}>Play as a guest</button>
+                            )}
                             <IphoneInstallGuide />
                             {!isPlayApp() && (
                                 <a className="landing-play-store" href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">Get it on Google Play</a>

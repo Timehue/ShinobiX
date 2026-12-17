@@ -86,3 +86,26 @@ describe('village-war daily mission settlement', () => {
         assert.equal(out.reason, 'no-village');
     });
 });
+
+describe('War Veteran counts every war mission, not just today\'s', () => {
+    it('keeps a lifetime total that survives the daily reset', () => {
+        // villageWarMissionsCompleted resets each day and tops out at 2, so the
+        // 50-mission achievement could never unlock while it read that field.
+        let character: Record<string, unknown> = raider({ villageWarMissionsLifetime: 48 });
+        for (const index of [0, 1]) {
+            const out = applyVillageWarMissionClaim(character, index, TODAY, MONTH);
+            assert.equal(out.ok, true);
+            if (!out.ok) return;
+            character = out.character;
+        }
+        assert.equal(character.villageWarMissionsCompleted, 2);
+        assert.equal(character.villageWarMissionsLifetime, 50);
+
+        const tomorrow = '2026-07-31';
+        const next = applyVillageWarMissionClaim({ ...character, villageWarMissionDate: tomorrow, villageWarRaidProgress: 3, villageWarMissionsCompleted: 0 }, 0, tomorrow, MONTH);
+        assert.equal(next.ok, true);
+        if (!next.ok) return;
+        assert.equal(next.character.villageWarMissionsCompleted, 1, 'the daily count restarts');
+        assert.equal(next.character.villageWarMissionsLifetime, 51, 'the lifetime count does not');
+    });
+});

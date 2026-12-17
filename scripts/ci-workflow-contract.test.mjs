@@ -399,6 +399,16 @@ test('the storage adapter meets a real Postgres, fails closed, and gates the com
     for (const name of ['PG_INTEGRATION_DATABASE_URL', 'PG_INTEGRATION_REQUIRED']) {
         assert.ok(suite.includes(`process.env.${name}`), `the suite must read ${name}, the variable this job sets`);
     }
+    // The nightly backup's export/restore SQL (scripts/kv-backup.mjs) runs here
+    // too, and the local helper runs the same pair of files.
+    assert.match(step, /run: node --import tsx --test api\/_storage-compare-set-many\.pg-integration\.test\.ts scripts\/kv-backup\.pg-integration\.test\.mjs 2>&1/);
+    const backupSuite = readFileSync(new URL('./kv-backup.pg-integration.test.mjs', import.meta.url), 'utf8');
+    for (const name of ['PG_INTEGRATION_DATABASE_URL', 'PG_INTEGRATION_REQUIRED']) {
+        assert.ok(backupSuite.includes(`process.env.${name}`), `the kv-backup suite must read ${name}`);
+    }
+    const helper = readFileSync(new URL('./test-with-postgres.mjs', import.meta.url), 'utf8');
+    assert.ok(helper.includes("'api/_storage-compare-set-many.pg-integration.test.ts', 'scripts/kv-backup.pg-integration.test.mjs'"),
+        'scripts/test-with-postgres.mjs --integration-only runs the same files as CI');
     // Required through the aggregate branch protection already lists, so it
     // gates merges without a protection change that could strand PRs at "Expected".
     const aggregate = workflow.split('\n  test_build:\n')[1];

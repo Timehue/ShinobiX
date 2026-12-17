@@ -3,7 +3,6 @@ import { sharedAvatarFor } from "../lib/shared-avatar";
 import { useWorldMapScouts, scoutDotTitle } from "../lib/use-world-map-scouts";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import { useAcademyBearOnMap } from "../lib/use-academy-bear-on-map";
-import { gainXp } from "../lib/character-level-projection";
 import { AncientChestRewards } from "../components/AncientChestRewards";
 import {ClanShrineGateway} from '../features/clanWar/ClanShrineGateway';
 import type {CwChallenge} from '../lib/clan-war-api';
@@ -116,7 +115,7 @@ import { wandererAvatar, wandererRobberPortrait, questBossPortrait, WANDERER_BOS
 import { anglerTip, roadFightAftermath, roadNemesisActorId, roadNemesisTier, roadNemesisTitle, useRoadCast, wandererForcesChoice, withOrdinaryPvePreview } from "../lib/road-cast";
 import { makeBuiltinAi } from "../lib/combat-ai";
 import { genericPetArenaOpponents, type PetArenaOpponent } from "../data/pet-arena-opponents";
-import { ROAD_WANDERER_PREFIX, roadEventBySynthId, roadEventToCreatorEvent, reportStoryRoadEvent, applyRoadEventChoice } from "../lib/story-road-events";
+import { ROAD_WANDERER_PREFIX, roadEventBySynthId, roadEventToCreatorEvent, applyRoadEventChoice } from "../lib/story-road-events";
 import { readStoryRoadContent } from "../lib/story-road-content-loader";
 import { STORY_RECKONING_ACCEPT_TRAIT, isStoryReckoningId, isStoryReckoningReturnEventId, storyReckoningForEventId, storyReckoningIntroEvent, storyReckoningPayoffEvent, acceptStoryReckoning, reportStoryReckoning, turnInStoryReckoning, abandonStoryReckoning } from "../lib/story-reckonings";
 import type { StoryReckoning } from "../data/story-reckonings";
@@ -157,7 +156,6 @@ import { TravelingOverlay } from "../components/TravelingOverlay";
 
 import { ATLAS_SECTOR_POINTS } from "../data/sector-points";
 import { arrivalStandTile, sectorExits as roadExitsForSector, travelArrivalTile, type SectorExit } from "../../../shared/sector-links";
-import { applyCurrencyRewards, rewardSummary } from "../lib/currency";
 import { startWildPetEncounter, wildPetEncounterFailureMessage } from "../lib/wild-pet-encounter-api";
 import { WildPetBinding, useWarmWildPetBinding } from "../lib/wild-pet-binding-loader";
 import {
@@ -3847,10 +3845,10 @@ function WorldMapContent({
                 setSelectedCreatorEvent(event);
                 return;
             }
-            const leveled = gainXp(character, 0); // XP retired — legacy xpReward ignored
-            const rewarded = applyCurrencyRewards(leveled, event.currencyRewards);
-            updateCharacter({ ...rewarded, ryo: rewarded.ryo + event.ryoReward, stamina: Math.min(rewarded.maxStamina, rewarded.stamina + event.staminaReward) });
-            alert(event.name + "\n\n" + event.dialogue.join("\n") + "\n\n" + rewardSummary(event.ryoReward, event.staminaReward, event.currencyRewards, character));
+            // Creator events pay nothing: ryo, stamina and currencies are
+            // server-owned and api/events/_claim.ts pays only the Aura Sphere,
+            // so a local credit here was dropped on the next save.
+            alert(event.name + "\n\n" + event.dialogue.join("\n"));
         });
     }
     function completeCreatorEvent(event: CreatorEvent) {
@@ -3877,10 +3875,7 @@ function WorldMapContent({
         // tail below would end this scene on an alert saying nothing was gained.
         // The cards ARE the payoff — close the scene and let them open.
         if (event.id === SCRIBE_WANDERER_ID) { setSelectedCreatorEvent(null); closeCodexScene(); return; }
-        const leveled = gainXp(character, 0); // XP retired — legacy xpReward ignored
-        const rewarded = applyCurrencyRewards(leveled, event.currencyRewards);
-        updateCharacter({ ...rewarded, ryo: rewarded.ryo + event.ryoReward, stamina: Math.min(rewarded.maxStamina, rewarded.stamina + event.staminaReward) });
-        alert(event.name + " complete. " + rewardSummary(event.ryoReward, event.staminaReward, event.currencyRewards, character) + ".");
+        // No local credit: the server pays creator events nothing (see above).
         setSelectedCreatorEvent(null);
     }
     function launchCreatorEventFight(event: CreatorEvent, battle?: EventEncounterBattle) {
@@ -4088,9 +4083,10 @@ function WorldMapContent({
                         updateCharacter(prev => {
                             if (!prev) return prev;
                             if (!ev.id.startsWith(ROAD_WANDERER_PREFIX)) return addStoryTrait(prev, t);
+                            // Queues the server report; lib/use-story-delivery
+                            // sends it (with retries), so no direct post here.
                             return applyRoadEventChoice(prev, ev.id, t, receipt);
                         });
-                        if (ev.id.startsWith(ROAD_WANDERER_PREFIX)) void reportStoryRoadEvent(character.name, ev.id, t);
                     }
                 }}
                 sharedImages={sharedImages}

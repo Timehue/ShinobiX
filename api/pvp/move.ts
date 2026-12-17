@@ -960,7 +960,12 @@ function resolveTagStatuses(self: PvpFighter, opponent: PvpFighter, jutsu: Jutsu
             // is skipped exactly as Copy skips a buff tile's buff: a copy kept
             // the field as its source, then vanished at the next settle (or,
             // where no owner settles it, stuck past Cleanse).
-            const mirrored = activeStatuses(s, round).filter(st => st.kind === 'negative' && !st.source?.startsWith('ground:'));
+            // Smoke Bomb's half on the thrower is skipped too. It is the price
+            // of a shared blackout, not a debuff to hand on: a copy carried its
+            // zero-damage rule onto the foe for two fresh rounds after the
+            // thrower's own half had lapsed, a one-sided immunity.
+            const mirrored = activeStatuses(s, round).filter(st => st.kind === 'negative'
+                && !st.source?.startsWith('ground:') && st.source !== 'item-smoke-bomb');
             if (!hasStatus(o, 'Debuff Prevent', round)) {
                 mirrored.forEach(st => {
                     o = addJutsuStatus(o, jutsu, { ...st, rounds: 2 }, round);
@@ -2224,6 +2229,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // POST; refusing then just slipped the resolution another
                     // full round, every round.
                     return finish(withRejected(session, 'You can only claim a forfeit while it is your opponent\'s turn.'));
+                }
+                // Two banked skips describe turns that already lapsed. If the
+                // opponent is now on a fresh turn that still has time on its
+                // clock, they may have reconnected: the streak alone must not
+                // forfeit a player who is back before they can act. The claim
+                // stands again once this turn lapses too.
+                const claimTurnAnchor = Number(session.turnStartedAt ?? session.lastMoveAt ?? session.createdAt);
+                const freshTurn = Number.isFinite(claimTurnAnchor) && Date.now() < claimTurnAnchor + PVP_TURN_MS;
+                if (session.activePlayer === oppRole && oppSkipCount >= 2 && freshTurn) {
+                    // Not logged: the waiting client re-fires this claim on every
+                    // poll until the turn lapses, which would flood the log.
+                    return finish(withRejected(session, `Forfeit claim rejected: ${opp.name} is on a fresh turn. It can be claimed if that turn runs out too.`));
                 }
                 const AFK_FALLBACK_MS = 90_000;
                 const activeTurnStartedAt = Number(session.turnStartedAt ?? session.lastMoveAt ?? session.createdAt);

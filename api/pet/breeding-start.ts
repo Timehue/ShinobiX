@@ -13,6 +13,7 @@ import { settlePetBreedingSession, type PetBreedingSession } from './_breeding-r
 import { migrateCharacterOwnedPets, PET_BREEDING_RULES_VERSION, traitCordCarries } from './_owned-pet.js';
 import { cleanCoastGoods } from '../../shared/coast-broker-catalog.js';
 import { petBreedingEligibility } from './_pet-busy.js';
+import { liveHomeCharacter } from '../village/_home-visit.js';
 import { captureServerProductEvent } from '../_product-analytics.js';
 import { activeCarriedPetIds } from '../_entitlements.js';
 
@@ -94,9 +95,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { ok: false, status: 409, error: 'pet-is-in-active-battle', message: 'Finish or resume your active battle before committing companions to breeding.' };
             }
             const assignmentIds = defensePetIds(tacticalDefense);
-            const eligible1 = petBreedingEligibility(character, parent1, now, { assignmentIds });
+            // Home practice keeps its live visit outside the save (village/_home-visit.ts).
+            const liveCharacter = await liveHomeCharacter(playerName, character);
+            const eligible1 = petBreedingEligibility(liveCharacter, parent1, now, { assignmentIds });
             if (!eligible1.ok) return { ok: false, status: 409, error: eligible1.code, message: eligible1.message };
-            const eligible2 = petBreedingEligibility(character, parent2, now, { assignmentIds });
+            const eligible2 = petBreedingEligibility(liveCharacter, parent2, now, { assignmentIds });
             if (!eligible2.ok) return { ok: false, status: 409, error: eligible2.code, message: eligible2.message };
             if (eligible1.element !== eligible2.element) return { ok: false, status: 409, error: 'element-mismatch' };
             // Every Trait Cord check happens before the roll, so no refusal can depend on the egg.

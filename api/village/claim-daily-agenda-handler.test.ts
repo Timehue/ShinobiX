@@ -74,12 +74,31 @@ async function claim(): Promise<Out> {
 }
 
 describe('the agenda control task counts held WAR sectors only', { concurrency: false }, () => {
-    test('a stray stamp on a wilderness sector does not complete it', async (t) => {
+    test('a village holding no war sector rallies, whatever stray stamps it has', async (t) => {
         holdUtcDay(t);
         await kv.set('world:territory:42', { ownerVillage: VILLAGE }); // the Midlands: never a war sector
+        // A rally is not free: a member who did nothing for the village today is refused.
+        const refused = await claim();
+        assert.equal(refused.status, 403, JSON.stringify(refused.body));
+        assert.match(String(refused.body?.error), /Village Stores/);
+        const afterRefusal = await kv.get<Record<string, any>>(SAVE_KEY);
+        assert.equal(afterRefusal?.character.ryo, 1_000, 'a refused rally pays nothing');
+        assert.notEqual(afterRefusal?.character.claimedVillageAgendaDate, new Date().toISOString().slice(0, 10), 'no day marker, so a later claim can still pay');
+        // After a donation to the Village Stores today, the same claim pays.
+        const today = new Date().toISOString().slice(0, 10);
+        await kv.set(SAVE_KEY, { ...afterRefusal, character: { ...afterRefusal?.character, storesDonatedDate: today, rationsDonatedToday: 3 } });
         const out = await claim();
-        assert.equal(out.status, 403, JSON.stringify(out.body));
-        assert.equal((await kv.get<Record<string, any>>(SAVE_KEY))?.character.ryo, 1_000, 'nothing was paid');
+        assert.equal(out.status, 200, JSON.stringify(out.body));
+        assert.ok((await kv.get<Record<string, any>>(SAVE_KEY))?.character.ryo > 1_000, 'the rally pays the daily reward');
+    });
+
+    test('a finished war-ground mission today also completes the rally', async (t) => {
+        holdUtcDay(t);
+        const today = new Date().toISOString().slice(0, 10);
+        const record = await kv.get<Record<string, any>>(SAVE_KEY);
+        await kv.set(SAVE_KEY, { ...record, character: { ...record?.character, villageWarMissionDate: today, villageWarMissionsCompleted: 1 } });
+        const out = await claim();
+        assert.equal(out.status, 200, JSON.stringify(out.body));
     });
 
     test('a held war sector completes it', async (t) => {

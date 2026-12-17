@@ -99,6 +99,8 @@ const FROZEN = {
         'defeatedAiIds', 'elderFocus', 'examsPassed',
         'lastBankInterestAt', 'bankRyo',
         'villageWarMissionDate', 'villageWarRaidProgress', 'villageWarMissionsCompleted',
+        // Reviewed extension 2026-12-16: lifetime war missions (War Veteran).
+        'villageWarMissionsLifetime',
         'clanBattleContrib', 'clanEventContrib', 'clanMissionContrib', 'clanContribMonth',
         'clanPoints', 'weeklyClanPoints', 'weeklyClanPointsWeek', 'lifetimeClanPoints',
         'clanPointHistory', 'clanExchangePurchases',
@@ -216,7 +218,7 @@ const FROZEN = {
         'lifetimeWarDamage', 'monthlyPvpKills', 'dailyAiKills', 'totalPetWins',
         'totalEndlessTowerWins', 'battleTowerBestFloor', 'battleTowerRating',
         'totalTournamentsCompleted', 'totalTilesExplored', 'hollowGateWardenKills', 'hollowGateDeepestFloor',
-        'rankedWins', 'rankedLosses', 'villageWarMissionsCompleted',
+        'rankedWins', 'rankedLosses', 'villageWarMissionsCompleted', 'villageWarMissionsLifetime',
         'totalStatsTrained', 'totalMissionsCompleted',
         'cardClashWins', 'cardClashLosses', 'cardClashDraws',
     ],
@@ -241,6 +243,7 @@ const FROZEN = {
         'firstContract', // journal milestones are committed by existing authoritative actions, never generic saves
         'elderWinDays', 'elderRankedWinReceipts', 'villageMerit',
         'pvpKillMonth', // Monthly Anbu rankings must not accept a client-written reset month.
+        'clanContribMonth', // Same for the clan counters: a client stamp re-dated last month's totals.
         'serverExploreDate', 'serverExploresToday', 'serverFreeDungeonProbeDate', 'serverFreeDungeonProbesToday', 'redeemedSectorExplorations',
         'serverChestDate', 'serverChestsToday', 'redeemedAncientChests',
         // Relic survey: world/explore appends the biome, quest accept resets it.

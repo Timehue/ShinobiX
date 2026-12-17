@@ -19,7 +19,6 @@ import { isNamedGearId } from '../../shared/named-gear-rules.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import type { SettlementItem } from '../shop/_catalog.js';
 import { applyInventorySale } from './_sale.js';
-import { sellCatalogItem } from '../shop/_sale.js';
 
 /*
  * Crafted goods sell to the NPC for at most 7/10 of what their inputs sell for
@@ -107,14 +106,12 @@ describe('crafted goods sell for at most 7/10 of their inputs', () => {
         }
     });
 
-    it('gathered-only shop items sell on /inventory/sell and /shop/sell', () => {
+    it('gathered-only shop items sell on /inventory/sell', () => {
         for (const id of CRAFTED_SALE_CAP_EXEMPT) {
             const stored = { name: 'seller', ryo: 0, inventory: [], itemStacks: [{ itemId: id, count: 3 }], equipment: {} };
             const item = { ...catalog[id], cost: Number(catalog[id].cost) } as unknown as SettlementItem;
             const inventory = applyInventorySale(stored, item, 'backpack', 2, undefined, `exempt-${id}`, 100);
             assert.equal(inventory.ok && inventory.value.ryo, EXEMPT_PRICES[id] * 2, `${id} on /inventory/sell`);
-            const shop = sellCatalogItem(stored, id, 1);
-            assert.equal(shop.ok && shop.sale.unitValue, EXEMPT_PRICES[id], `${id} on /shop/sell`);
         }
     });
 
@@ -212,22 +209,21 @@ describe('crafted goods sell for at most 7/10 of their inputs', () => {
 
 // The three doors below price through standardSaleUnitValue once the
 // integration edits in handoff A-professions-crafting-gathering (PCG-1) land in
-// api/inventory/_sale.ts, api/shop/_sale.ts and Inventory.tsx.
-describe('both sale routes and the Inventory preview apply the crafted-goods cap', () => {
-    it('refuses a gather-only craft on /inventory/sell and /shop/sell, and changes nothing', () => {
+// api/inventory/_sale.ts and Inventory.tsx. (/shop/sell, the second door, was
+// retired on 2026-12-17; /inventory/sell is the only sale route.)
+describe('the sale route and the Inventory preview apply the crafted-goods cap', () => {
+    it('refuses a gather-only craft on /inventory/sell, and changes nothing', () => {
         for (const id of GATHER_ONLY) {
             const stored = holder(id);
             const before = structuredClone(stored);
             const inventory = applyInventorySale(stored, settlementItem(id), 'backpack', 1, undefined, `capped-${id}`, 100);
             assert.equal(inventory.ok, false, `${id} sold on /inventory/sell`);
             if (!inventory.ok) assert.equal(inventory.status, 400, id);
-            const shop = sellCatalogItem(stored, id, 1);
-            assert.equal(shop.ok, false, `${id} sold on /shop/sell`);
             assert.deepEqual(stored, before, id);
         }
     });
 
-    it('credits exactly the capped unit value on both routes for every crafted output', () => {
+    it('credits exactly the capped unit value for every crafted output', () => {
         let sold = 0;
         for (const [id] of itemRecipes) {
             const unit = standardSaleUnitValue(id, costOf(id));
@@ -235,24 +231,20 @@ describe('both sale routes and the Inventory preview apply the crafted-goods cap
             sold++;
             const inventory = applyInventorySale(holder(id), settlementItem(id), 'backpack', 2, undefined, `capped-${id}`, 100);
             assert.equal(inventory.ok && inventory.value.ryo, unit * 2, `${id} on /inventory/sell`);
-            const shop = sellCatalogItem(holder(id), id, 2);
-            assert.equal(shop.ok && shop.sale.unitValue, unit, `${id} on /shop/sell`);
         }
         assert.ok(sold >= 12, `only ${sold} sellable crafted outputs`);
-        // Spot checks on both doors (item and thrown slots).
+        // Spot checks on an item and a thrown weapon.
         const charm = applyInventorySale(holder('pve-apex-predator-fang'), settlementItem('pve-apex-predator-fang'), 'backpack', 1, undefined, 'capped-apex', 100);
         assert.equal(charm.ok && charm.value.ryo, standardSaleUnitValue('pve-apex-predator-fang', costOf('pve-apex-predator-fang')));
-        const dust = sellCatalogItem(holder('thrown-serpent-dust'), 'thrown-serpent-dust', 1);
-        assert.equal(dust.ok && dust.sale.unitValue, 16);
+        const dust = applyInventorySale(holder('thrown-serpent-dust'), settlementItem('thrown-serpent-dust'), 'backpack', 1, undefined, 'capped-dust', 100);
+        assert.equal(dust.ok && dust.value.ryo, 16);
     });
 
-    it('an ordinary catalog item still sells for half its cost on both routes', () => {
+    it('an ordinary catalog item still sells for half its cost', () => {
         for (const id of ['rustfang-kunai', 'ashen-leaf-saber', 'cloth-hood']) {
             assert.ok(!isNamedGearId(id) && !isStepItemId(id) && !Object.hasOwn(SUPPLY_CRAFT_RECIPES, id), id);
             const inventory = applyInventorySale(holder(id), settlementItem(id), 'backpack', 1, undefined, `plain-${id}`, 100);
             assert.equal(inventory.ok && inventory.value.ryo, half(id), id);
-            const shop = sellCatalogItem(holder(id), id, 1);
-            assert.equal(shop.ok && shop.sale.unitValue, half(id), id);
         }
     });
 

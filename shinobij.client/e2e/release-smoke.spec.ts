@@ -316,6 +316,55 @@ test('the sign-in gate is reachable, complete, and accessible', async ({ page })
     expect(gate.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
 });
 
+// A new visitor can start as a guest straight from the landing page, without
+// finding the guest door under Log in. It opens the same guest-mode creator
+// the gate does: no password fields, the guest note, and the same consent step.
+test('landing offers guest play that opens the guest creator', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const guest = page.getByTestId('start-guest');
+    await expect(guest).toBeVisible();
+    await expect(guest).toHaveText('Play as a guest');
+    // The two hero buttons are unchanged; guest play sits outside that row.
+    await expect(page.locator('#landing-home .landing-hero-actions .landing-cta')).toHaveCount(2);
+
+    await guest.click();
+    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
+    await page.getByRole('button', { name: 'Choose village', exact: true }).click();
+    await page.locator('.cc-village-card').first().click();
+    await page.getByRole('button', { name: 'Choose bloodline', exact: true }).click();
+    await page.locator('.cc-bloodline-card').first().click();
+    await page.getByRole('button', { name: 'Choose avatar', exact: true }).click();
+    await page.locator('.cc-avatar-card').first().click();
+    await page.getByRole('button', { name: 'Preview shinobi', exact: true }).click();
+    await page.getByRole('button', { name: 'Name your shinobi', exact: true }).click();
+    await expect(page.getByLabel('Name')).toBeVisible();
+    await expect(page.getByText('You are playing as a guest', { exact: false })).toBeVisible();
+    await expect(page.locator('#cc-password')).toHaveCount(0);
+    await expect(page.locator('.cc-legal-consent')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+});
+
+test('landing hides guest play when the server reports it unavailable', async ({ page }) => {
+    await page.route('**/api/player/capabilities', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+            ok: true,
+            // What the server reports when SESSION_SECRET is unset.
+            capabilities: Object.fromEntries([
+                'gameplay', 'gameplayMutations', 'registrations', 'googleSignIn',
+                'villageWar', 'hushInfiltration', 'clanBoss',
+                'clanBossParties', 'legacy', 'petBreedingStarts', 'weeklyBossGuardCycle',
+            ].map((id): [string, object] => [id, { state: 'available', reason: 'available' }]).concat([
+                ['guestPlay', { state: 'temporarily-unavailable', reason: 'configuration-unavailable' }],
+            ])),
+        }),
+    }));
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(startCreateButton(page)).toBeVisible();
+    await expect(page.getByTestId('start-guest')).toHaveCount(0);
+});
+
 // Signing up with Google is the longest new path in the app and the only one
 // that crosses a redirect: Google bounces back to `/?gauth=…`, the client trades
 // the ticket for a verdict, and a first-time Google user has to land in the

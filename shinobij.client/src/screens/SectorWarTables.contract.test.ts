@@ -54,9 +54,9 @@ test("the Sector War card table seats a defender who arrived first — and only 
     // The hosts that share the screen set none of it, so they behave as before.
     const clanConfig = duel.slice(duel.indexOf("const CLAN_WAR_DUEL_CONFIG"), duel.indexOf("export function CardClashDuelScreen"));
     assert.ok(clanConfig.length > 0);
-    for (const source of [clanConfig, freePlay]) {
-        assert.doesNotMatch(source, /\bjoinWhenSeatOpens\b|\bwaitingNote\b/);
-    }
+    assert.doesNotMatch(clanConfig, /\bjoinWhenSeatOpens\b|\bwaitingNote\b/);
+    // Free play names its join-window countdown, but never seats from a poll.
+    assert.doesNotMatch(freePlay, /\bjoinWhenSeatOpens\b/);
 });
 
 test("the Sector War pet table hands the defender a picker and offers the next duel", () => {
@@ -87,9 +87,11 @@ test("an open-world Sector War battle opens the war's own screen, without the ta
     assert.match(duel, /\} else if \(config\.cancelOnLeave && !view && !waitEnded\) \{/);
     assert.match(duel, /if \(!stash \|\| !pageVisible \|\| busy \|\| waitEnded\) return;/);
     const clanConfig = duel.slice(duel.indexOf("const CLAN_WAR_DUEL_CONFIG"), duel.indexOf("export function CardClashDuelScreen"));
-    for (const source of [clanConfig, freePlay]) {
-        assert.doesNotMatch(source, /\bwaitingEnded\b|\bcancelOnLeave\b/, "the hosts that share the screen behave as before");
-    }
+    assert.doesNotMatch(clanConfig, /\bwaitingEnded\b|\bcancelOnLeave\b/, "the Clan War host behaves as before");
+    // Free play has a 90 s join window too: a lapsed table stops polling, and
+    // leaving the waiting screen calls it off.
+    assert.match(freePlay, /waitingEnded: freePlayWaitEnded/);
+    assert.match(freePlay, /cancelOnLeave: true/);
 });
 
 test("a battle drawn onto a contest screen that is already showing remounts it", () => {

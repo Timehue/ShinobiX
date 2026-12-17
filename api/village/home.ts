@@ -6,9 +6,10 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { onlineStore } from '../_realtime/online-store.js';
 import { loadAdminJutsuObjects } from '../_admin-jutsu-catalog.js';
 import { LockContendedError } from '../_lock.js';
-import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { mutatePlayerSave, type PlayerSaveMutation } from '../save/_mutate-player-save.js';
 import { HOME_SKILLS, type HomeProgress, type HomeSkill } from '../../shared/residence.js';
 import { advanceHome, type HomeAction } from './_home.js';
+import { liveHomeCharacter, persistHomeDecision } from './_home-visit.js';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
     cors(res, req);
@@ -32,7 +33,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             return res.status(400).json({ error: 'Choose a valid practice target.' });
         }
         const owner = createHash('sha256').update(body.visit).digest('hex');
-        const result = await mutatePlayerSave<{ message: string }>(name, async ({ character, record }) => {
+        const decide = async (character: Record<string, unknown>, record: Record<string, unknown>): Promise<PlayerSaveMutation<{ message: string }>> => {
             const admin = new Map<string, unknown>();
             if (skill === 'jutsu' || (character.residence as HomeProgress | undefined)?.active?.skill === 'jutsu') {
                 for (const [key, entry] of await loadAdminJutsuObjects()) admin.set(key.toLowerCase(), entry);
@@ -53,6 +54,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 return { ok: false as const, status: 409, error: 'Wait for village presence before starting practice.' };
             }
             return advanceHome(character, record, { action, owner, hidden: body.hidden, interrupted: body.interrupted === true, target: action === 'start' ? { skill, id } : undefined }, now, admin);
+        };
+        // Idle check-ins write only the small visit row; see _home-visit.ts.
+        const result = await mutatePlayerSave<{ message: string }>(name, async ({ character: stored, record }) => {
+            const character = await liveHomeCharacter(name, stored);
+            return persistHomeDecision(name, stored, character, await decide(character, record));
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         return res.status(200).json({ ...result.value, character: result.character, _saveVersion: result._saveVersion, serverNow: Date.now() });

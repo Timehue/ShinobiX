@@ -66,8 +66,12 @@ in-process daily snapshot cron.
   `failed to fetch snapshot`. `railway-deploy` is the same commit as `main` with
   the folders `.dockerignore` already excludes removed, so the image is
   identical. `.github/workflows/railway-deploy-branch.yml` rebuilds it with
-  `scripts/refresh-railway-deploy-branch.sh` after CI is green on `main`; run it
-  by hand from the Actions tab after a revert. **Never commit to
+  `scripts/refresh-railway-deploy-branch.sh` after every CI run on `main`,
+  publishing the newest green main commit. A revert merged into `main` needs
+  nothing extra: its green CI publishes it. A **manual** run (Actions tab) is a
+  rollback to the main commit it names and is **pinned by default**: automatic
+  deploys then pause, with a warning on every run, until a manual run with `pin`
+  unchecked. Use an unpinned manual run just to republish. **Never commit to
   `railway-deploy`** (it is force-pushed). If you add a large folder to
   `.dockerignore`, add it to `DROP` in that script too. The real fix is keeping
   the review evidence out of git; until then this branch is why deploys work.
@@ -105,9 +109,10 @@ unreachable. `scripts/server-routes.test.ts` enforces this both ways
   unless `PG_INTEGRATION_DATABASE_URL` names a throwaway database, so `npm test`
   reports them as skipped. `CI / pg-integration` (a `postgres:16` service
   container, with `PG_INTEGRATION_REQUIRED=1` so a skip fails the job) runs
-  **exactly one file**: `api/_storage-compare-set-many.pg-integration.test.ts`,
-  named in `.github/workflows/ci.yml` and `scripts/test-with-postgres.mjs`. Put
-  new real-Postgres tests in that file, or add a new file to both places;
+  **only the files named** in `.github/workflows/ci.yml` and
+  `scripts/test-with-postgres.mjs`: `api/_storage-compare-set-many.pg-integration.test.ts`
+  and `scripts/kv-backup.pg-integration.test.mjs` (the backup export/restore SQL). Put
+  new real-Postgres tests in one of those files, or add a new file to both places;
   otherwise CI never runs it. Use it for any storage behaviour the `pg.Pool`
   shim tests cannot prove.
 - **The Node version lives in exactly one file: `.nvmrc`** (currently `24.21.0`).

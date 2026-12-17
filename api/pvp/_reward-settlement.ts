@@ -131,13 +131,26 @@ export function keepStoredPvpRewardReceipts(
     merged: Record<string, unknown>,
     stored: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> {
-    const storedMap = stored?.[PVP_REWARD_RECEIPTS_FIELD];
+    return keepStoredReceiptMap(merged, stored, PVP_REWARD_RECEIPTS_FIELD);
+}
+
+/**
+ * The same admin-path rule for any keyed receipt map that the generic merge
+ * takes verbatim (REPLACE_SUBTREE_KEYS): stored entries kept, posted on top.
+ * Also used for `clanWarRewardReceipts` (api/clan/war/_campaign-rewards.ts).
+ */
+export function keepStoredReceiptMap(
+    merged: Record<string, unknown>,
+    stored: Record<string, unknown> | null | undefined,
+    field: string,
+): Record<string, unknown> {
+    const storedMap = stored?.[field];
     if (!storedMap || typeof storedMap !== 'object' || Array.isArray(storedMap)) return merged;
-    const posted = merged[PVP_REWARD_RECEIPTS_FIELD];
+    const posted = merged[field];
     if (posted !== undefined && (!posted || typeof posted !== 'object' || Array.isArray(posted))) return merged;
     return {
         ...merged,
-        [PVP_REWARD_RECEIPTS_FIELD]: { ...(storedMap as Record<string, unknown>), ...((posted as Record<string, unknown> | undefined) ?? {}) },
+        [field]: { ...(storedMap as Record<string, unknown>), ...((posted as Record<string, unknown> | undefined) ?? {}) },
     };
 }
 

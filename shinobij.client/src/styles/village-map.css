@@ -24,7 +24,10 @@
 }
 .stormveil-map > .scene-critters { opacity: .56; }
 @media (min-width: 980px) {
-    .stormveil-map { min-height: calc(100dvh - 120px - var(--academy-guide-clearance, 0px)); }
+    /* 35px = the main column's ~12px top padding + the frame's 3px borders + a
+       matching ~14px bottom margin. More left an empty band under the town on
+       PC (owner report, 2026-12-16). */
+    .stormveil-map { min-height: calc(100dvh - 35px - var(--academy-guide-clearance, 0px)); }
 }
 @media (min-width: 600px) and (max-width: 979px) {
     .stormveil-map { min-height: 480px; }

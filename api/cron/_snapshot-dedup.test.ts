@@ -104,7 +104,8 @@ describe('snapshot run health', () => {
         const originalSet = kv.set;
         const records = new Map<string, unknown>([
             ['save:valid-player', { character: { name: 'Valid Player', level: 10 } }],
-            ['save:broken-player', { notCharacter: true }],
+            // A committed player save (it carries the save stamp) that lost its character.
+            ['save:broken-player', { _saveVersion: 4, notCharacter: true }],
         ]);
 
         kv.keys = async (pattern: string) => pattern === 'save:*'
@@ -261,7 +262,7 @@ describe('snapshot run health', () => {
         const records = new Map<string, unknown>([
             ['save:quiet', { character: { name: 'Quiet', level: 3 } }],
             [`save-snapshot:quiet:${dayAgo}`, { character: { name: 'Quiet', level: 3 } }],
-            ['save:broken', { notCharacter: true }],
+            ['save:broken', { _saveVersion: 4, character: null }],
         ]);
         Date.now = () => now;
         kv.keys = async (pattern: string) => {

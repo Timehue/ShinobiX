@@ -751,7 +751,8 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         assert.equal(first.status, 200, JSON.stringify(first.data));
         const bobSave = await kv.get<any>('save:bob');
         const session = await kv.get<any>(`pvp:${first.data.battleId}`);
-        session.activePlayer = 'p2'; session.consecAutoWait = { p2: 2 };
+        // Bob idled out two turns and let the third run out as well.
+        session.activePlayer = 'p2'; session.consecAutoWait = { p2: 2 }; session.turnStartedAt = Date.now() - 10 * 60_000;
         await kv.set(`pvp:${first.data.battleId}`, session);
         const move = (await import('./pvp/move.js')).default as unknown as typeof endpoint;
         const terminal = await call(move, 'alice', { battleId: first.data.battleId, role: 'p1', action: 'claim-afk-win', moveToken: 'campaign-audit-afk' });

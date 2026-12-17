@@ -11,7 +11,6 @@ const dungeon = source("../screens/Dungeon.tsx");
 const coop = source("../components/ArenaCoopLobby.tsx");
 const clanWar = source("../screens/ClanWarPetBattle.tsx");
 const sectorWar = source("../screens/SectorWarPetBattle.tsx");
-const storyBoss = source("../screens/StoryBoss.tsx");
 const petLadder = source("../screens/PetLadder.tsx");
 
 test("outgoing and public Arena pet challenges consume entitlement-projected pets", () => {
@@ -44,7 +43,6 @@ test("shared pet combat entry points consume the active carried projection", () 
     assert.match(coop, /activeCarriedPets\(character\)\.filter/);
     assert.match(clanWar, /pets=\{activeCarriedPets\(character\)\}/);
     assert.match(sectorWar, /pets=\{activeCarriedPets\(character\)\}/);
-    assert.match(storyBoss, /const activeBattlePet = activeCarriedPets<Pet>\(character\)\.find/);
     assert.match(petLadder, /const available = activeCarriedPets<Pet>\(character\)\.filter/);
 });
 

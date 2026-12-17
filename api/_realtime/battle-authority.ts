@@ -10,7 +10,8 @@
  *
  * Evidence, in the order it is consulted (cheapest first):
  *   - `battle-lock:<slug>`: a Tower lease (refreshed per action, released at
- *     terminal) or the legacy marker the regeneration exclusion already honours;
+ *     terminal). The client-written legacy marker under the same key is not
+ *     evidence;
  *   - `battle-state:<slug>`: the projection a fight host writes at start
  *     (battle-projection.ts), verified against the record it names:
  *       solo-pve     an active session not past its gameplay expiry;
@@ -157,9 +158,14 @@ async function resolveUncached(
 ): Promise<BattleAuthority> {
     // A Tower lease is refreshed on every action and released at terminal, so
     // its presence IS the run's liveness for this account. Anything else under
-    // the key is the legacy marker the regen exclusion already honours.
-    if (evidence.battleLock) {
-        return { inBattle: true, source: isTowerBattleLock(evidence.battleLock) ? 'tower' : 'legacy-lock' };
+    // the key is the legacy compatibility marker, which the player's own client
+    // writes through /api/battle/lock with no server proof of a fight. It is
+    // NOT evidence: counting it let a tampered client hold attack immunity
+    // (and dodge the sleeper camp) by re-posting `start` once an hour. Its
+    // one live writer, the Hollow Gate rift card screen, is already proven by
+    // the dive's own `hollow-gate` projection below.
+    if (isTowerBattleLock(evidence.battleLock)) {
+        return { inBattle: true, source: 'tower' };
     }
 
     let lapsed: LapsedBattle | undefined;

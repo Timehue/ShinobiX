@@ -1,9 +1,14 @@
 import type { useCombatGridAppearance } from "../lib/use-combat-grid-appearance";
 import "../styles/combat-grid-appearance.css";
 
-export function CombatGridAppearanceControls({ appearance }: {
+export function CombatGridAppearanceControls({ appearance, newPlayer = false }: {
     appearance: ReturnType<typeof useCombatGridAppearance>;
+    /** Still in the Academy onboarding. "New / Old" means nothing to someone
+     *  two minutes in, so the toggle waits until they graduate, unless this
+     *  browser has already picked a look (that choice must stay changeable). */
+    newPlayer?: boolean;
 }) {
+    if (newPlayer && !appearance.chosen) return null;
     return <div className="combat-grid-appearance-controls" role="group" aria-label="Battle grid appearance">
         <button type="button" aria-pressed={appearance.look === "new"} onClick={() => appearance.setLook("new")} title="Textured battlefield">New</button>
         <span aria-hidden="true">/</span>

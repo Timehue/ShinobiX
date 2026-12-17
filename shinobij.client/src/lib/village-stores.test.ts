@@ -21,6 +21,7 @@ import {
     storesLedgerRows,
     storesPollDisagrees,
     storesRowValues,
+    villageRallyDoneToday,
     DAILY_CRAFT_POINT_DONATION_CAP,
     DAILY_RATION_DONATION_CAP,
     structureMaterialsCost,
@@ -330,4 +331,13 @@ test('the Town Hall stores rows, supply log and vacant-seat path hold their shap
     assert.match(townHall, /onClick=\{\(\) => setScreen\("shinobiCouncil"\)\}/);
     // C3: routine success is a toast, not a modal.
     assert.match(townHall, /gameToast\(\s*credit \?/);
+});
+
+test('a village rally needs a Stores donation or a finished war-ground mission today', () => {
+    assert.equal(villageRallyDoneToday({}, NOW), false);
+    assert.equal(villageRallyDoneToday({ storesDonatedDate: DAY, rationsDonatedToday: 1 }, NOW), true);
+    assert.equal(villageRallyDoneToday({ storesDonatedDate: DAY, craftPointsDonatedToday: 40 }, NOW), true);
+    assert.equal(villageRallyDoneToday({ storesDonatedDate: '2023-11-13', rationsDonatedToday: 9 }, NOW), false);
+    assert.equal(villageRallyDoneToday({ villageWarMissionDate: DAY, villageWarMissionsCompleted: 1 }, NOW), true);
+    assert.equal(villageRallyDoneToday({ villageWarMissionDate: DAY, villageWarMissionsCompleted: 0 }, NOW), false);
 });

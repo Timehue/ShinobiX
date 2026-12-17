@@ -2,6 +2,7 @@ import type { Character } from "../types/character";
 import { rememberedCircuitTrial } from '../features/dojo-circuit/client';
 import type { Screen } from "../types/core";
 import { CardClashDuelScreen, type CardClashDuelConfig } from "./ClanWarTileCardDuel";
+import { freePlayWaitEnded, freePlayWaitEndedTitle, freePlayWaitingNote } from "../lib/card-clash-freeplay-wait";
 
 const FREEPLAY_CARD_CONFIG: CardClashDuelConfig = {
     stashKey: "cardClashFreePlay.v1",
@@ -13,6 +14,12 @@ const FREEPLAY_CARD_CONFIG: CardClashDuelConfig = {
     emptyNote: "The match context was lost. Return to the Card Hall to queue again.",
     emptyBackLabel: "Back to Card Hall",
     awaitingNote: "Waiting for your opponent to join the showdown.",
+    // 90 s join window (api/card-clash/_freeplay-join-window.ts): a countdown
+    // while waiting, the no-show result after, and leaving calls the table off.
+    waitingNote: (waiting) => freePlayWaitingNote(waiting),
+    waitingEnded: freePlayWaitEnded,
+    waitingEndedTitle: freePlayWaitEndedTitle,
+    cancelOnLeave: true,
     forfeitConfirm: "Forfeit the showdown? Your opponent takes the win.",
     // The Chronicle Point line under this note comes from the server's result.
     doneNote: (won, draw) => draw

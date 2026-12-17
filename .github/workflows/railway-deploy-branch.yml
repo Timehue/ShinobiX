@@ -7,9 +7,28 @@
 # never contained those folders, so the deploy branch is the same commit with
 # them removed. scripts/refresh-railway-deploy-branch.sh builds it.
 #
-# It starts only when CI finished green on main, so a red main still never
+# Only a commit whose CI finished green is published, so a red main still never
 # deploys: Railway watches `railway-deploy`, which has no checks of its own, and
 # this workflow is the gate that stands in for them.
+#
+# HOW A RUN DECIDES (every CI completion on main, green or not):
+#   publish the NEWEST commit whose CI run is green, that is on main (an
+#   ancestor of, or equal to, main's tip) and that is strictly newer than the
+#   main commit railway-deploy already serves. Never an older one, never one
+#   off main. This used to publish only the triggering commit and only if it
+#   was still main's tip, so when merges landed faster than CI every green run
+#   saw a newer tip and published nothing, and a red tip then stranded every
+#   earlier green fix with no signal.
+#   If main's tip has a finished, non-green CI run, the run FAILS with an
+#   ::error:: naming that commit and the commit railway-deploy still serves.
+#
+# ROLLBACK PIN. A manual run publishes exactly the commit it names, which must
+# be on main (equal to, or an ancestor of, main's tip; anything else is refused).
+# By default it is PINNED: the deploy commit carries `Railway-Deploy-Pinned: true`
+# and, while railway-deploy serves a pinned commit, automatic runs publish
+# nothing, so the next green CI run cannot silently undo a rollback. Every
+# automatic run while pinned shows a ::warning:: and a summary line saying how
+# to resume: run this workflow manually with main's commit and `pin` unchecked.
 #
 # Safe from the deadlock described in post-deploy-health.yml: that one came from
 # Railway waiting on check suites of main's newest commit. Railway now follows
@@ -24,37 +43,163 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  # Manual refresh from main's current tip (or a given commit). Use it after a
-  # revert, or to rebuild the branch if it was deleted.
+  # Manual publish of main's current tip (or a given main commit). A revert merged
+  # into main needs no manual run: its green CI publishes it. A manual run
+  # publishes exactly the commit it names, without the green/newer checks: that
+  # is how an operator rolls back to an older main commit (pinned, the default),
+  # or rebuilds a deleted branch / lifts a pin (pin unchecked). The commit must
+  # be on main.
   workflow_dispatch:
     inputs:
       commit:
-        description: "Full SHA to deploy (default: the tip of the branch this run was started on)"
+        description: "Full SHA of a main commit to deploy (default: the tip of the branch this run was started on, which must be main)"
         required: false
         type: string
+      pin:
+        description: "Pin this deploy (rollback): automatic deploys pause until a manual run with pin unchecked. Uncheck to resume normal deploys."
+        required: false
+        type: boolean
+        default: true
 
-# Only the newest refresh matters; an older run must not overwrite a newer one.
+# Runs are serialized, never cancelled mid-publish. A queued run that GitHub
+# replaces with a newer one loses nothing: every run recomputes the newest green
+# commit from scratch. The publish push is also leased against the branch tip the
+# decision saw, so a stale decision is refused instead of rolling it back.
 concurrency:
   group: railway-deploy-branch
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  refresh:
+  decide:
+    name: Railway deploy branch / decide
+    if: github.repository == 'Timehue/ShinobiX'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      publish: ${{ steps.pick.outputs.publish }}
+      sha: ${{ steps.pick.outputs.sha }}
+      deploy_tip: ${{ steps.pick.outputs.deploy_tip }}
+      deployed: ${{ steps.pick.outputs.deployed }}
+      tip: ${{ steps.pick.outputs.tip }}
+      tip_ci: ${{ steps.pick.outputs.tip_ci }}
+      pin: ${{ steps.pick.outputs.pin }}
+      pinned: ${{ steps.pick.outputs.pinned }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EVENT: ${{ github.event_name }}
+      CI_SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      MANUAL_SHA: ${{ inputs.commit || github.sha }}
+      # 'true'/'false' on a manual run; empty on workflow_run (never pins).
+      PIN_INPUT: ${{ inputs.pin }}
+    steps:
+      # Blob-less and shallow: only main's scripts/ and, below, commit objects.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: scripts
+
+      - name: Pick the commit to publish
+        id: pick
+        run: |
+          set -euo pipefail
+          # Commits only (tree:0): ancestry needs no trees or blobs.
+          refspecs=(+refs/heads/main:refs/remotes/origin/main)
+          if [ -n "$(git ls-remote origin refs/heads/railway-deploy)" ]; then
+            refspecs+=(+refs/heads/railway-deploy:refs/remotes/origin/railway-deploy)
+          fi
+          git fetch --no-tags --unshallow --filter=tree:0 origin "${refspecs[@]}"
+          tip="$(git rev-parse refs/remotes/origin/main)"
+          deploy_tip="$(git rev-parse -q --verify refs/remotes/origin/railway-deploy || true)"
+          deployed=""
+          pinned=""
+          if [ -n "$deploy_tip" ]; then
+            deployed="$(bash scripts/refresh-railway-deploy-branch.sh --deployed-source "$deploy_tip")"
+            pinned="$(bash scripts/refresh-railway-deploy-branch.sh --pinned "$deploy_tip")"
+          fi
+
+          pin=""
+          resume="run this workflow manually (Actions > Railway deploy branch > Run workflow, on main) with commit $tip (or another green main commit) and 'pin' UNCHECKED"
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            # Only main commits ship: a run started on a feature branch (or a
+            # commit input off main) is refused before anything is published.
+            if ! pick="$(bash scripts/refresh-railway-deploy-branch.sh --on-main "$tip" "$MANUAL_SHA")"; then
+              echo "::error title=Manual deploy refused::$MANUAL_SHA is not on main (not an ancestor of, or equal to, main's tip $tip). Start the run on main, or pass a main commit."
+              echo "manual deploy refused: \`$MANUAL_SHA\` is not on main" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            if [ "$PIN_INPUT" != "false" ]; then
+              pin=true
+              why="manual run, PINNED: automatic deploys pause until a manual run with pin unchecked"
+            else
+              why="manual run, unpinned: clears any rollback pin, automatic deploys resume"
+            fi
+          elif [ -n "$pinned" ]; then
+            # A manual rollback is in force. Never publish over it, and say so on
+            # every automatic run so the pause is never silent.
+            pick=""
+            echo "::warning title=Railway deploys paused by a rollback pin::railway-deploy serves pinned main commit $deployed (a manual rollback). Automatic deploys are paused; main's tip $tip was not published. To resume: $resume."
+          else
+            # Captured first so a failed API call fails the step (a process
+            # substitution would hide it and look like "nothing is green").
+            green_list="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+              --branch main --status success --limit 100 --json headSha --jq '.[].headSha')"
+            mapfile -t green <<< "$green_list"
+            if [ "$CI_CONCLUSION" = "success" ]; then green+=("$CI_SHA"); fi
+            pick="$(bash scripts/refresh-railway-deploy-branch.sh --pick "$tip" "$deployed" "${green[@]}")"
+            why="newest green main commit newer than the deployed ${deployed:-<none>}"
+          fi
+
+          # The newest finished CI run on main's tip; empty while it is running.
+          tip_ci="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$tip" \
+            --status completed --limit 1 --json conclusion --jq '.[0].conclusion // ""')"
+
+          {
+            echo "tip=$tip"
+            echo "tip_ci=$tip_ci"
+            echo "deploy_tip=$deploy_tip"
+            echo "deployed=$deployed"
+            echo "sha=$pick"
+            echo "pin=$pin"
+            echo "pinned=$pinned"
+            if [ -n "$pick" ]; then echo "publish=true"; else echo "publish=false"; fi
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "main tip: \`$tip\` (CI: ${tip_ci:-running})"
+            echo "railway-deploy serves: \`${deployed:-<none>}\`${pinned:+ (PINNED by a manual rollback)}"
+            if [ -n "$pick" ]; then
+              echo "publishing \`$pick\` ($why)"
+            elif [ -n "$pinned" ]; then
+              echo "**Deploys are paused by a rollback pin.** Nothing was published. To resume: $resume."
+            else
+              echo "nothing to publish: no green main commit is newer than what is deployed"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
     name: Railway deploy branch / refresh
-    if: >-
-      github.repository == 'Timehue/ShinobiX' &&
-      (github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success')
+    needs: decide
+    if: needs.decide.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     env:
-      SHA: ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
+      SHA: ${{ needs.decide.outputs.sha }}
+      # Leased push: refused if railway-deploy moved since `decide` read it.
+      EXPECT_DEPLOY_TIP: ${{ needs.decide.outputs.deploy_tip }}
+      # Manual rollback: writes the Railway-Deploy-Pinned trailer. Unset (or
+      # empty) publishes unpinned, which clears an earlier pin.
+      RAILWAY_DEPLOY_PIN: ${{ needs.decide.outputs.pin == 'true' && '1' || '' }}
     steps:
       # Blob-less and shallow: this job only needs the commit's tree and the one
       # script, never the 10 GB of file contents.
@@ -65,25 +210,41 @@ jobs:
           filter: blob:none
           sparse-checkout: scripts
 
-      # A CI run that finished late must not roll the branch back over a newer
-      # main. Only the commit that is main's tip right now is published; the
-      # newer commit's own CI run publishes itself.
-      - name: Skip if main has moved on
-        id: tip
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_run" ]; then
-            tip="$(git ls-remote origin refs/heads/main | cut -f1)"
-            if [ "$tip" != "$SHA" ]; then
-              echo "main is at $tip, not $SHA; a newer run will publish it."
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-
       - name: Publish the lean deploy branch
-        if: steps.tip.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash scripts/refresh-railway-deploy-branch.sh "$SHA" railway-deploy
+
+  # A red main tip used to be a silent skip, so production could sit on an old
+  # commit with nothing to show for it. Now the run itself goes red.
+  main-tip-red:
+    name: Railway deploy branch / main tip is not green
+    needs: [decide, publish]
+    if: >-
+      always() &&
+      github.event_name == 'workflow_run' &&
+      needs.decide.result == 'success' &&
+      needs.decide.outputs.tip_ci != '' &&
+      needs.decide.outputs.tip_ci != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TIP: ${{ needs.decide.outputs.tip }}
+      TIP_CI: ${{ needs.decide.outputs.tip_ci }}
+      PUBLISH_RESULT: ${{ needs.publish.result }}
+      PUBLISHED: ${{ needs.decide.outputs.sha }}
+      DEPLOYED_BEFORE: ${{ needs.decide.outputs.deployed }}
+      PINNED: ${{ needs.decide.outputs.pinned }}
+    steps:
+      - name: Fail loudly
+        run: |
+          serving="$DEPLOYED_BEFORE"
+          if [ "$PUBLISH_RESULT" = "success" ]; then serving="$PUBLISHED"; fi
+          msg="CI on main's tip $TIP finished '$TIP_CI', so it was NOT deployed. railway-deploy serves main commit ${serving:-<none>}, the last green commit published. Fix or re-run CI on main; the next green run publishes automatically."
+          if [ -n "$PINNED" ]; then
+            msg="CI on main's tip $TIP finished '$TIP_CI', so it was NOT deployed. railway-deploy serves PINNED main commit ${serving:-<none>} (a manual rollback); automatic deploys are paused until a manual run with pin unchecked."
+          fi
+          echo "::error title=main is not green; production is behind::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          exit 1

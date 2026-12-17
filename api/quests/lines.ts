@@ -30,6 +30,7 @@ import {
     examineQuestLineClue,
     makeQuestLineItem,
     resetQuestLine,
+    withQuestReadyLevels,
     type QuestDecision,
     type QuestEngineDeps,
 } from './_engine.js';
@@ -277,7 +278,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             return {
                 ok: true,
                 character: next,
-                ...(decision.record ? { recordPatch: { questLines: questLinesForStorage(decision.record, save.questLines) } } : {}),
+                ...(decision.record ? { recordPatch: { questLines: questLinesForStorage(withQuestReadyLevels(deps, decision.record, next.level), save.questLines) } } : {}),
                 value: reply,
             };
         });
