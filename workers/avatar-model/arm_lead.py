@@ -332,7 +332,7 @@ def wrong_poses(view, sheet_png, read):
     return None
 
 
-# A build must not fail because this second reviewer is unreachable. After one more try a
+# A build must not fail because this second reviewer is unreachable. After three more tries a
 # provider error lets the walk through on the rest of its review, as before these checks existed.
 # An answer that arrives but cannot be read still counts against the sheet.
 UNAVAILABLE = object()
@@ -343,13 +343,17 @@ def reviewers(api_key, wait=6):
     import time
 
     def attempt(call, view, sheet_png, otherwise):
-        for last in (False, True):
+        # Four sheets are reviewed at once, so a busy provider is common. Wait longer each time, and
+        # say so when a walk is let through unread.
+        for pause in (wait, 3 * wait, 8 * wait, None):
             try:
                 return call(view, sheet_png, api_key)
-            except (ValueError, OSError):
-                if last:
+            except (ValueError, OSError) as error:
+                print("arm-review-error", call.__name__, view, str(error)[:60], flush=True)
+                if pause is None:
+                    print("arm-review-unavailable", call.__name__, view, flush=True)
                     return otherwise
-                time.sleep(wait)
+                time.sleep(pause)
 
     return (lambda view, sheet_png: attempt(ask, view, sheet_png, "opposite"),
             lambda view, sheet_png: attempt(ask_poses, view, sheet_png, UNAVAILABLE))

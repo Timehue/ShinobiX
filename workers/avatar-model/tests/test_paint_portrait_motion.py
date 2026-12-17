@@ -954,7 +954,7 @@ class PortraitRelease(unittest.TestCase):
         with patch.object(arm_lead, "ask", down), patch.object(arm_lead, "ask_poses", down):
             lead, read = arm_lead.reviewers("key", wait=0)
             self.assertEqual((lead("w", b""), read("w", b"")), ("opposite", arm_lead.UNAVAILABLE))
-        self.assertEqual(calls, ["key"] * 4)
+        self.assertEqual(calls, ["key"] * 8)
 
         def review(name, readings, original=None):
             seen = []
