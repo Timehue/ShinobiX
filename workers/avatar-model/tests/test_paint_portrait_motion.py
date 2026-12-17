@@ -869,9 +869,14 @@ class PortraitRelease(unittest.TestCase):
             verdict, seen = review(name, ({"whole_figures": False}, {"whole_figures": False}), ())
             self.assertEqual((bool(verdict), seen), (True, []))
         # Views the arm reviewer was not scored on, and runs, keep the limb scores.
-        for name in ("nw-walk", "sw-walk", "w-run"):
+        for name in ("nw-walk", "sw-walk"):
             self.assertEqual(review(name, ({}, {}), ()), (None, []))
             self.assertIn("elbow", review(name, (same_side, same_side), ())[0])
+        # Runs: the side run is asked which arm leads, and the limb scores fail none of them.
+        self.assertEqual(review("w-run", (same_side, same_side), ("opposite", "opposite")), (None, ["w", "w"]))
+        self.assertEqual(review("w-run", ({}, {}), ("same", "same"))[0], arm_lead.REPAIRS["w"])
+        for name in ("s-run", "n-run", "sw-run", "nw-run"):
+            self.assertEqual(review(name, (same_side, same_side), ()), (None, []))
 
     def test_arm_lead_reads_the_two_heel_contacts_of_an_enlarged_view(self):
         import arm_lead
@@ -916,16 +921,20 @@ class PortraitRelease(unittest.TestCase):
         for view in arm_lead.POSE_VIEWS:
             self.assertEqual(arm_lead.misplaced(view, right), set())
             self.assertEqual(arm_lead.misplaced(view, change(1, ("behind", "behind"))), {1})
-            self.assertEqual(arm_lead.misplaced(view, change(5, ("behind", "behind"))), {5})
+            self.assertEqual(arm_lead.misplaced(view, change(5, ("behind", "behind"))), set() if view == "nw" else {5})
             # A trailing far hand may hide behind the body. A leading one may only on the rear diagonal.
             self.assertEqual(arm_lead.misplaced(view, change(1, ("ahead", "hidden"))), set())
             self.assertEqual(arm_lead.misplaced(view, change(5, ("behind", "hidden"))), set() if view == "nw" else {5})
+        # The rear diagonal judges only the near hand, and lets it lie over the hip as it trails.
+        self.assertEqual(arm_lead.misplaced("nw", change(5, ("hip", "behind"))), set())
+        self.assertEqual(arm_lead.misplaced("nw", change(5, ("ahead", "ahead"))), {5})
+        self.assertEqual(arm_lead.misplaced("nw", change(1, ("hip", "behind"))), {1})
         said = lambda *readings: (lambda it: lambda view, sheet: next(it))(iter(readings))
         slip, other = change(1, ("hip", "behind")), change(6, ("ahead", "ahead"))
         self.assertEqual(arm_lead.wrong_poses("w", b"", said(right, right)), [])
         self.assertEqual(arm_lead.wrong_poses("w", b"", said(slip, None, slip)), [1])
         self.assertEqual(arm_lead.wrong_poses("w", b"", said(slip, other)), [])
-        self.assertEqual(arm_lead.wrong_poses("nw", b"", said(slip, other)), [1, 6])
+        self.assertEqual(arm_lead.wrong_poses("nw", b"", said(slip, other)), [])
         self.assertIsNone(arm_lead.wrong_poses("sw", b"", said(None, right, None)))
         # An unreachable reviewer lets the walk through. An unreadable answer does not.
         self.assertEqual(arm_lead.wrong_poses("w", b"", said(slip, arm_lead.UNAVAILABLE)), [])

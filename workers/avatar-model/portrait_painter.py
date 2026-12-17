@@ -395,7 +395,9 @@ def checks(name, registered, portrait, anchor, check, *, original=None, walk=Non
     walking = name.endswith("-walk")
     # With an arm-lead reviewer, which arm leads each step is judged on its own enlarged view
     # once everything else has passed. The eight-pose limb scores cannot see it at game size.
-    led = arms is not None and walking and name.split("-")[0] in arm_lead.VIEWS
+    # The side run asks the same question. Scored on 2026-12-17 it called both side runs right; on
+    # front and back runs it contradicted runs the owner had approved, so those are not asked.
+    led = arms is not None and ((walking and name.split("-")[0] in arm_lead.VIEWS) or name == "w-run")
     posed = poses is not None and walking and name.split("-")[0] in arm_lead.POSE_VIEWS
 
     def arm_fault():
@@ -559,7 +561,9 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
         # reports the same motion. Stride, anatomy, outfit and camera faults
         # still count from a single review.
         objection = None
-        if name.endswith("-run") and not coordinated_run(answer, swing_check):
+        # With the arm reviewer, the eight-pose limb scores no longer fail a run. They rejected four of
+        # five runs in a build whose runs matched ones the owner had approved.
+        if name.endswith("-run") and arms is None and not coordinated_run(answer, swing_check):
             objection = tuple(answer[k] for k in ("swing", "right_swing", "left_thigh"))
         elif walking and not led and not posed and not coordinated_walk(answer, swing_check):
             objection = tuple(answer[k] for k in ("swing", "right_swing", "left_ankle"))

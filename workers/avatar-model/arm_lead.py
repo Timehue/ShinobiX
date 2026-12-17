@@ -164,8 +164,7 @@ def fault(view, sheet_png, lead):
 # the other six poses, which is what shows on side and diagonal walks. This reads where each hand is
 # in all eight poses and compares it with the guide. Scored on 2026-12-17 on seven sheets: two
 # readings agreed on every pose of four sheets and it told a steady side walk (one wrong pose) from
-# a rough one (four). On an unreadable back diagonal the readings disagreed, so there one reading is
-# enough to send a pose back.
+# a rough one (four). A pose goes back only when both readings fault it.
 POSE_VIEWS = ("w", "sw", "nw")
 PLACES = ("ahead", "hip", "behind", "hidden")
 _EVERY = (
@@ -267,11 +266,18 @@ def misplaced(view, reading, reach=None):
     """One-based poses whose hands contradict the guide. A hand near the hip in the guide may be anywhere."""
     found = set()
     for pose, ((near, far), (n, f)) in enumerate(zip(reading, reach or guide_reach()), 1):
+        if view == "nw":
+            # From behind at an angle the trailing near hand lies over the hip and the far arm is mostly
+            # out of sight. The walk the owner approved on 2026-12-17 reads that way, so only a near hand
+            # on the wrong side of the body counts here.
+            if abs(n) >= 10 and (near != "ahead" if n > 0 else near == "ahead"):
+                found.add(pose)
+            continue
         if abs(n) >= 10 and near != ("ahead" if n > 0 else "behind"):
             found.add(pose)
         if abs(f) >= 10:
-            # The far hand may hide behind the body when it trails, and behind the back on the rear diagonal.
-            if far == ("behind" if f > 0 else "ahead") or (f > 0 and view != "nw" and far in ("hidden", "hip")):
+            # The far hand may hide behind the body when it trails.
+            if far == ("behind" if f > 0 else "ahead") or (f > 0 and far in ("hidden", "hip")):
                 found.add(pose)
     return found
 
@@ -305,7 +311,7 @@ def wrong_poses(view, sheet_png, read):
             readings.append(misplaced(view, reading))
         if len(readings) == 2:
             first, second = readings
-            return sorted(first | second if view == "nw" else first & second)
+            return sorted(first & second)
     return None
 
 
