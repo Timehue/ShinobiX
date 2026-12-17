@@ -83,7 +83,7 @@ async function createDatabase(control, name, localeClauses) {
 }
 
 async function createKvStore(client) {
-    const schema = (await readFile(new URL('../supabase-schema.sql', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+    const schema = (await readFile(new URL('../supabase-migrations/supabase-schema.sql', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
     await client.query(schemaStatement(schema, 'create table if not exists public.kv_store (', '\n);'));
     await client.query(schemaStatement(schema, 'create index if not exists kv_store_expires_at_idx', ';'));
     await client.query(schemaStatement(schema, 'create index if not exists kv_store_key_pattern_idx', ';'));

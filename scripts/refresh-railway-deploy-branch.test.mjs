@@ -160,7 +160,9 @@ test('decide: a pinned deploy blocks automatic publishing with a warning; an unp
 
     const fakeBin = join(root, 'bin');
     mkdirSync(fakeBin);
-    writeFileSync(join(fakeBin, 'gh'), '#!/bin/sh\ncase "$*" in\n  *"--status success"*) printf \'%s\\n\' $FAKE_GREEN ;;\n  *) printf \'%s\\n\' "$FAKE_TIP_CI" ;;\nesac\n');
+    writeFileSync(join(fakeBin, 'gh'), '#!/bin/sh\ncase "$*" in\n  *"--status success"*) printf \'%s\\n\' $FAKE_GREEN ;;\n  *) printf \'%s\\n\' "$FAKE_TIP_CI" ;;\nesac\n', { mode: 0o755 });
+    // Without the exec bit, Linux PATH lookup skips the fake and finds the
+    // runner's real gh, which exits 4 (not signed in).
     let n = 0;
     const decide = (env) => {
         // A fresh shallow checkout of main every time, as actions/checkout gives.
