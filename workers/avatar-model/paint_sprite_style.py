@@ -92,6 +92,13 @@ def paint(entry, master, digest, style, blender, work, expected_movement=None, b
     revision = movement_revision(blender)
     if expected_movement is not None and revision != expected_movement:
         raise MovementRevisionMismatch("movement-worker-revision-mismatch")
+    if portrait_path is not None and os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
+        from portrait_painter import Refused, render
+        try:
+            return render(master, fit, digest, revision, portrait_path, work, figures_job, figures_budget)
+        except Refused as error:
+            print(error, file=sys.stderr)
+            sys.exit(79)
     battle_sprite = None
     if style == "A":
         battle_sprite = painted_battle_sprite(battle_sprite_path) if battle_sprite_path else None

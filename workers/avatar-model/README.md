@@ -42,6 +42,76 @@ movement archive. They need that private release in their Python import path.
 Passing the standalone tests does not establish the frozen movement release's
 visual quality or a successful hosted generation.
 
+## Complete portrait motion for one-style jobs
+
+This is an opt-in release. Start with
+`powershell -File scripts/deploy-avatar-worker.ps1 -CheckOnly -PortraitMotion`
+to verify all pinned archives, the packaged references and the local dispatch
+and trial tests. This uses the local Modal environment without signing in,
+submitting a job or deploying. It cannot be combined with `-SmokeOnly`.
+Use the private portrait trial below to test a new model without updating
+the deployed worker. For a wider rollout, deploy
+the game server and clients with support for the Home manifest and terminal
+art refusals first. Keep the movement and recognition pins in place. When
+authorized to update the hosted worker, use
+`scripts/deploy-avatar-worker.ps1 -PortraitMotion` with the inputs below.
+`-SmokeOnly -PortraitMotion` checks an existing deployment, including the
+renderer setting, the pinned pose guide and the combat stance. Both commands
+run hosted checks and a portrait read. A smoke pass alone does not test a paid
+paint, publication or equip. Deploy without the switch to return to the earlier
+painter for new jobs. Let in-flight jobs finish before changing the setting.
+
+Only a one-style A request carrying the admitted portrait uses this path.
+Existing multi-style jobs keep their original movement contract. The new
+renderer checks the portrait, fitted master, costume and movement hashes
+before sending artwork. The first painting establishes the outfit. All other
+poses and the separate combat painting use that same reference. The guide
+`portrait-poses-v1.webp` supplies choreography only.
+
+- Each full first pass uses 22 image edits including combat. Repairs share
+  the 32-edit render allowance, with at most three attempts per sheet.
+  The existing 64-edit job cap includes interrupted renders. The initial
+  costume fit, visual checks, moderation and recognition are separate steps.
+- The art checks look for missing limbs, extra hands, a stuck arm, sliding
+  shoulders, clipped silhouettes, opaque or hazy backgrounds and warm fringes.
+  Reviewers also judge head placement relative to the neck and shoulders
+  and report the actual camera view of each idle and movement drawing.
+  A failed head or facing check requires new artwork. Rear movement takes
+  its identity reference from the approved rear poses. Review still checks
+  the result against the original portrait.
+  Walking also gets a separate stride verdict in the same review. Check the
+  order of the two steps and the join from the last pose back to the first.
+  Before review and again after packing, the worker compares all eight
+  drawings in each walk and run at a common scale. Moving an unchanged
+  drawing higher on the page cannot count as another step. Idle and Home
+  actions may intentionally hold a pose.
+- If the first two failing walk reviews agree on both the stride fault and
+  the exact correction, the worker can reorder eight intact drawings or
+  replace one or two specific poses. A reorder consumes a repair round
+  without another image edit. A redraw uses the original strip as a reference
+  and keeps every unaffected pose. Both paths require two fresh passes on
+  the assembled cycle. Disagreement, a bad likeness or broken anatomy calls
+  for a whole new strip within the same limit.
+- A blank or incorrectly sized painting uses a repair for that sheet only.
+  A definitive refusal ends the job. An interrupted request cannot reuse its
+  submission slot. If the final encode fails, the server retries assembly
+  once with the completed painting. An expired worker result can still require
+  a new render. Incomplete motion cannot publish.
+- Check both resolution tiers on a player and a nearby party member. Walk
+  north, cross the screen both ways, turn, sprint and stop. Look for a low
+  passing hand and a planted foot. The same eight facings serve the world,
+  underground maps and Coast. A starter stays available during loading.
+- Check travel and all nine practice activities in Home, also with reduced
+  motion enabled and after changing slots. Each activity loads separately.
+  Confirm the equipped combat image matches the outfit. Recheck the published
+  file hashes, monthly usage and cleanup as in the staging procedure below.
+  A change to delivered artwork needs a fresh recognition result bound to
+  that revision. Never transfer a receipt to different pixels.
+
+For offline coverage with the paint environment and its encoder installed,
+run `python -m unittest discover -s workers/avatar-model/tests -p 'test_paint_portrait_motion.py' -v`.
+The test substitutes the remote responses and exercises the actual packer.
+
 ## One-time hosted setup
 
 Use `shinobix-avatar-staging` for the staged trial. The staging game server's
@@ -301,7 +371,11 @@ the worker before or after the game server; neither depends on the other.
 
 ### Standalone online portrait trial
 
-Run the standalone trial in `shinobix-avatar-staging` to exercise portrait intake, the image provider, all three movement styles and final game packaging in Modal. It uses the same worker functions and requires the `shinobix-avatar-costume-paint` secret described above. It returns an audited game package privately through Modal. The game server, moderation, recognition, R2 publication and equip belong to the full staging test below.
+The standalone trial runs in `shinobix-avatar-staging` and returns a private
+game package. It uses hosted compute, portrait reading and paid image editing.
+It does not deploy the worker, publish art, spend a player's monthly slot or
+run a paid recognition check. The full game server flow, final recognition,
+publication and equip belong to the separate staging test below.
 
 Use the matching intake and motion archives. When testing a candidate pair, set `SPRITE_WORKER_RELEASE_MANIFEST` to its verified manifest. If the staging OpenAI template was saved as `openai-secret`, set `SPRITE_TRIAL_PAINT_SECRET=openai-secret` for this trial. From the project root with the Modal client authenticated:
 
@@ -309,8 +383,23 @@ Use the matching intake and motion archives. When testing a candidate pair, set 
 export SPRITE_INTAKE_ZIP=/path/to/intake.zip
 export SPRITE_MOVEMENT_ZIP=/path/to/motion.zip
 export SPRITE_WORKER_RELEASE_MANIFEST=/path/to/matching-worker-pins.json
-python workers/avatar-model/modal_portrait_trial.py submit /path/to/portrait.png /path/to/new-trial-directory
+python workers/avatar-model/modal_portrait_trial.py submit --portrait-motion /path/to/portrait.png /path/to/new-trial-directory
 ```
+
+Use `--portrait-motion` for the complete portrait painter. It sends the
+portrait to style A once, checks the final combat and Home files and skips
+the legacy video. Start with the current images. Unset the
+`SPRITE_TRIAL_READER_IMAGE_ID`, `SPRITE_TRIAL_MOTION_IMAGE_ID`,
+`SPRITE_TRIAL_ASSEMBLY_IMAGE_ID` and `SPRITE_TRIAL_ASSEMBLY_COMBINER`
+overrides. Omitting the switch retains the earlier three-style trial.
+
+The private motion trial reviews walking and running first, reserving the
+initial edit for every other sheet. If the art budget or quality limit
+prevents a full model, the trial can return accepted movement strips in
+`incomplete-review/` for diagnosis. Check the direction, neck and head
+in motion before accepting any visual result. These files have no model
+manifest and cannot be equipped. A moderation or provider refusal never
+returns this preview. Production jobs still require a complete package.
 
 Submission records the hosted call ID in `submission.json`. The Modal job is detached and continues when the submitting computer disconnects. Image and rendering charges are incurred by the hosted stages. After the job finishes, retrieve and verify the exact returned objects with:
 
@@ -330,7 +419,7 @@ python workers/avatar-model/modal_portrait_trial.py collect /path/to/trial-direc
    submission and stop any local render workers for the unattended portion.
 3. Reopen the account from a second browser. Verify the original job reaches
    the library and that the model can be equipped, seen by a nearby player and
-   moved through all three run styles. Start a fight and verify the battle board
+   moved through the requested run styles. Start a fight and verify the battle board
    loads the WebP named by the equipped manifest and shows the guard from the
    Combat row of the package preview. Record elapsed time, recognition
    outcome, the equipped manifest hash and delivery checks on desktop and mobile.
@@ -344,7 +433,7 @@ python workers/avatar-model/modal_portrait_trial.py collect /path/to/trial-direc
 The server owns entitlement, monthly slots, job IDs and reservations. The worker
 must not select a new design or change a source portrait on retry. Each style
 and assembly call acknowledges its reserved identity before work. Final assembly
-validates all three run styles and the complete delivery graph. Recognition uses
+validates the requested styles and the complete delivery graph. Recognition uses
 the delivered pixels and a persistent private R2 journal before a single paid
 request. A matching passed receipt is required before public publication.
 

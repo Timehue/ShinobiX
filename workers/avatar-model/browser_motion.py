@@ -17,6 +17,35 @@ HEADER_BYTES = 8 * 1024**2
 INDEX_BYTES = 128 * 1024
 PAGE_BYTES = 512 * 1024
 BATTLE_SPRITE_BYTES = 256 * 1024
+HOME_SKILLS = ("fishing", "mining", "harvesting", "vanguard", "healer", "jutsu", "hunter", "pet", "petTamer")
+HOME_PAGE_BYTES = 512 * 1024
+
+
+def check_home_page(key, data):
+    """Check the exact static WebP layout emitted by the Home encoder without importing Pillow here."""
+    expected = (1152, 576) if key == "travel" else (768, 384)
+    if (key not in ("travel", *HOME_SKILLS) or not isinstance(data, bytes) or not 58 <= len(data) <= HOME_PAGE_BYTES
+            or data[:4] != b"RIFF" or int.from_bytes(data[4:8], "little") != len(data) - 8
+            or data[8:16] != b"WEBPVP8X" or int.from_bytes(data[16:20], "little") != 10
+            or data[20:24] != bytes((16, 0, 0, 0)) or data[30:34] != b"ALPH"
+            or int.from_bytes(data[24:27], "little") + 1 != expected[0]
+            or int.from_bytes(data[27:30], "little") + 1 != expected[1]):
+        raise ValueError("Invalid Home sprite dimensions or transparency")
+    # An intact canvas header can conceal a truncated alpha plane or a
+    # differently sized frame. Both chunks must fit, including RIFF padding.
+    alpha = int.from_bytes(data[34:38], "little")
+    frame = 38 + alpha + (alpha & 1)
+    if alpha < 2 or frame + 18 >= len(data) or data[frame:frame + 4] != b"VP8 ":
+        raise ValueError("Invalid Home sprite chunks")
+    length = int.from_bytes(data[frame + 4:frame + 8], "little")
+    start = frame + 8
+    if (length <= 10 or start + length + (length & 1) != len(data)
+            or data[start] & 1 or data[start + 3:start + 6] != b"\x9d\x01\x2a"
+            or int.from_bytes(data[start + 6:start + 8], "little") != expected[0]
+            or int.from_bytes(data[start + 8:start + 10], "little") != expected[1]):
+        raise ValueError("Invalid Home sprite frame")
+
+
 # One decoded pose page. Real pages peak near 6 MB, so 12 MiB failed any costume about twice as wide (owner,
 # 2026-11-20: keep every limit above five avatars' worth). The client's decoder refuses a page over the same
 # figure (shinobij.client/src/lib/sector-pose.worker.ts); scripts/model-atlas-parity.test.mjs keeps them equal.
@@ -131,5 +160,16 @@ def checked_browser_objects(read_bytes, revision, portrait):
     if "battleSprite" in model:
         name = model["battleSprite"]
         objects[name] = read(name, "webp", BATTLE_SPRITE_BYTES)
+    if "home" in model:
+        home = model["home"]
+        if (not isinstance(home, dict) or set(home) != {"travel", *HOME_SKILLS}
+                or not all(isinstance(name, str) for name in home.values())
+                or len(set(home.values())) != len(home) or "battleSprite" not in model
+                or model["battleSprite"] in home.values()):
+            raise ValueError("Incomplete Home motion")
+        for key, name in home.items():
+            data = read(name, "webp", HOME_PAGE_BYTES)
+            check_home_page(key, data)
+            objects[name] = data
     objects[root] = header  # Publish the revision after its pose pages are available.
     return objects

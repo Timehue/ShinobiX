@@ -190,7 +190,7 @@ class PaintRoundTest(unittest.TestCase):
 class BattlePaintingTest(unittest.TestCase):
     """The combat sprite is painted inside the costume call and waits for the style A render."""
 
-    def run_costume(self, battle_step):
+    def run_costume(self, battle_step, *, portrait_motion=False):
         with patch.dict("os.environ", SPRITE_PAINTED_COSTUMES="1"), patch.object(modal, "is_local", return_value=False):
             import modal_sprite_worker as service
 
@@ -243,15 +243,25 @@ class BattlePaintingTest(unittest.TestCase):
             stack.enter_context(patch.object(modal, "current_function_call_id", return_value="fc-first"))
             stack.enter_context(patch.object(subprocess, "run", side_effect=run))
             stack.enter_context(patch.object(service, "run_step", side_effect=lambda command, **_: run(command, check=True)))
+            mode = "1" if portrait_motion else "0"
+            stack.enter_context(patch.dict("os.environ", SPRITE_PORTRAIT_MOTION=mode))
             result = service.paint_costume.local(asset, metadata, sha256(metadata).hexdigest(), portrait, source)
             waiting = service.painted_battle_sprite(asset, painted)
             other_master = service.painted_battle_sprite(asset, "d"*64)
             service.forget_battle_sprite(asset)
             forgotten = service.painted_battle_sprite(asset, painted)
-        self.assertEqual(commands, ["paint_admitted_costume.py", "paint_battle_sprite.py"])
+        expected = ["paint_admitted_costume.py"]
+        if not portrait_motion:
+            expected.append("paint_battle_sprite.py")
+        self.assertEqual(commands, expected)
         self.assertEqual((result["sheet"], result["descriptor"]), (b"sheet", b"descriptor"))
         edits = stores["shinobix-avatar-costume-executions"][asset]["edits"]
         return waiting, other_master, forgotten, edits
+
+    def test_complete_motion_does_not_bill_for_a_second_combat_sprite_during_fitting(self):
+        waiting, _, _, edits = self.run_costume(lambda _: self.fail("combat belongs to motion"), portrait_motion=True)
+        self.assertIsNone(waiting)
+        self.assertEqual([edit["operation"] for edit in edits], ["costume-1"])
 
     def test_a_painted_sprite_waits_for_its_own_master_and_is_billed(self):
         def battle_step(folder):
