@@ -235,7 +235,16 @@ const maxCoastQuestBadgeBytes = 208_432;
 // village", "dont worry about size for this"), 931,936 B.
 // The owner's own song for the intro (public/music/vn/intro-cleave-the-shadow.mp3,
 // "use this song for it"), re-encoded to 128 kbps without its cover art: 2,381,156 B.
-const maxIntroCutsceneArtBytes = 991_652 + 127_508 + 931_936 + 2_381_156;
+// 2026-12-17: the owner made an opening video for each starter look and asked for
+// them "instead of the still clips we have now". public/intro-film holds the two
+// videos (1280x726 H.264, silent since the owner's "mute the videos and use this
+// song": 10,959,365 B and 10,554,498 B), the 20 stills cut from them (1,354,148 B)
+// and the eight clips of Shiranui at the shrine (two idle loops, his nod and his
+// farewell for each film: 5,513,309 B), plus the spirit fox shown over the
+// village (still and loop, 367,059 B): 28,748,379 B. The painted shots
+// (1,796,420 B) and the standees
+// (127,508 B) they replace are gone; only the foxfire overlay (127,168 B) is kept.
+const maxIntroCutsceneArtBytes = 28_748_379 + 127_168 + 2_381_156;
 // The 20 new backdrops named in the Six Shrines scene book are part of the
 // owner's 8,000,000-byte campaign art allowance (2026-11-22). Only their
 // delivered bytes get a separate backdrop partition.

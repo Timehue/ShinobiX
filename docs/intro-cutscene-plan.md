@@ -102,6 +102,30 @@ flat pure magenta (#FF00FF) background, completely uniform, no gradient.
 - The capture spec reruns at phone portrait, phone landscape and PC, and
   the owner sees real captures before anything is pushed.
 
+## 2026-12-17: the owner's films replace the painted shots
+
+The owner made a 44 s opening video for each starter look (starter one and
+starter two) and asked for them "instead of the still clips we have now", with
+the fox scenes raised to match.
+
+- **The film opens the scene**, with its own sound. The three narrator lines
+  ride it as subtitles. Skip jumps to Shiranui's first words. The owner's song
+  starts when the film ends.
+- **Shiranui's stage is footage**: the wide shrine shot, his face for his
+  first words, and his eyes closing for the farewell, all cut from the
+  player's own film. The cutout deity, the painted shrine and the standees
+  are retired.
+- **His explanation replays the film.** Each Gate line shows the matching
+  moment again, slowed and silent (`INTRO_FILMS[...].clips`).
+- **Reduce Motion, or a film that will not load**, tells the same story with
+  one still per shot, cut from the same footage. The e2e suites run this way.
+- A player with their own portrait gets starter one's film.
+
+Files: `public/intro-film/<starter>.mp4` (1280x726 H.264 CRF 26, one keyframe
+a second so replays seek cleanly, AAC 96 kbps, faststart) and
+`public/intro-film/<starter>/<shot>.webp`. Shot table and timings:
+`features/intro-cinematic/introShots.ts`.
+
 ## Possible later step (not in this plan)
 
 Voice-over for Shiranui (an AI voice or a voice actor). It is a separate

@@ -45,7 +45,7 @@ export const ACADEMY_VOWS: readonly AcademyVowDefinition[] = [
         title: "My People",
         quote: "I'll keep the people I love safe.",
         meaning: "If the Gate wants them, it goes through you.",
-        shiranuiResponse: "Then go home to them. The Gate sits under every village road, so keep them close, and watch who leads them.",
+        shiranuiResponse: "Then go back to them. The Gate sits under every village road, so keep them close, and watch who leads them.",
         companionCallback: "Then they're my people too now. We'll keep them safe together.",
         sparCallback: "I'll keep the people I love safe.",
         keepsakeLine: "The sheltered flame on your seal marks your promise to keep your people safe.",

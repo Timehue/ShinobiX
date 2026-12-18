@@ -20,7 +20,6 @@
  * first pass grants the pet and advances to the companion's village arrival;
  * that short second pass advances to "training" and unmounts the overlay.
  */
-import { sharedAvatarFor } from "../../lib/shared-avatar";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Character } from "../../App";
@@ -47,35 +46,104 @@ const CINEMATIC_ELEMENT_ART: Record<string, GameArtIconKind> = {
     Fire: "elementFire", Water: "elementWater", Wind: "elementWind", Lightning: "elementLightning", Earth: "elementEarth",
 };
 import { ACADEMY_VOWS, isAcademyVow, type AcademyVow } from "../../lib/academy-narrative";
-import hollowGateArt from "../../assets/card-clash/loc/hollow-gate.webp";
-// Bespoke gpt-image art (see project memory: generated via the owner's
-// image pipeline): the seated white kitsune deity (transparent cutout) and
-// the waterfall-shrine sanctuary backdrops for both orientations.
-import shiranuiArt from "./assets/shiranui.webp";
-import shiranuiBlink from "./assets/shiranui-blink.webp";
-import shiranuiSpeak from "./assets/shiranui-speak.webp";
-import shrineFallsLandscape from "./assets/shrine-falls-landscape.webp";
-import shrineFallsPortrait from "./assets/shrine-falls-portrait.webp";
 import { introCue, startIntroAmbience, stopIntroAmbience } from "./introCinematicSfx";
-import { introBloodlineArt, introStandeeFor, introVillageScoreKey, introVillageSceneArt } from "./introPlayerScene";
-import { INTRO_FOXFIRE_OVERLAY, INTRO_MIST_OVERLAY, captionHoldMs, introFilmShotFor, introShotPreload } from "./introShots";
+import { introBloodlineArt, introVillageScoreKey } from "./introPlayerScene";
+import {
+    INTRO_CLIP_RATE, INTRO_FOXFIRE_OVERLAY, INTRO_SPIRIT_LOOP, INTRO_SPIRIT_STILL, captionHoldMs, introFilmFor, introFilmShotFor, introShotPreload, introStageArt, introStageClip, introStageLoop,
+    type IntroFilm, type IntroFilmShot, type IntroFilmShotArt, type IntroStageView,
+} from "./introShots";
 import { startVnScore, stopVnScore } from "../../lib/vn-cinematic-score";
 import { isAudioMuted, isAudioMutedWithAcademyDefault, setAcademySoundDefault, setAudioMuted, subscribeAudioMute } from "../../lib/pet-music";
 import { syncPlaybackAudioSession } from "../../lib/academy-sound-default";
 import "./intro-cinematic.css";
-
-const FOX_ART = shiranuiArt;
 
 // Bar scales sized so no starter pegs a bar (Spark Pup's 58 ATK and Pebble
 // Tortoise's 400 HP stay visibly distinct from the runners-up).
 const STAT_MAX = { hp: 420, attack: 60, defense: 45, speed: 50 } as const;
 
 type Phase =
+    | { kind: "film" }
     | { kind: "dialogue"; stage: "pre" | "vowResponse" | "post"; idx: number }
     | { kind: "vow" }
     | { kind: "choose" }
     | { kind: "confirm"; option: StarterPetOption }
     | { kind: "whiteout"; revealing: boolean };
+
+const STAGE_VIEWS: readonly IntroStageView[] = ["shrine", "close", "farewell"];
+
+type IntroClipShot = keyof IntroFilm["clips"];
+
+/** One moment of the opening film, replayed slowed and silent while Shiranui
+ *  explains it. It holds on its last frame; the still is its poster. The same
+ *  element serves every moment in a row: it seeks to the next one and keeps
+ *  showing the last frame until that arrives, so one moment cuts straight to
+ *  the next. (Mounted fresh per moment, each one faded in from nothing and the
+ *  shrine showed through between them: owner, 2026-12-18, "it cuts to the fox
+ *  oddly".) */
+function IntroFilmClip({ film, shot, art }: { film: IntroFilm; shot: IntroClipShot; art: IntroFilmShotArt }) {
+    const ref = useRef<HTMLVideoElement>(null);
+    useEffect(() => {
+        const video = ref.current;
+        if (!video) return;
+        const [from, to] = film.clips[shot];
+        let timer = 0;
+        const begin = () => {
+            video.currentTime = from;
+            video.playbackRate = INTRO_CLIP_RATE;
+            void video.play().catch(() => {});
+            timer = window.setInterval(() => {
+                if (video.currentTime < to) return;
+                video.pause();
+                window.clearInterval(timer);
+            }, 40);
+        };
+        if (video.readyState >= 1) begin();
+        else video.addEventListener("loadedmetadata", begin, { once: true });
+        return () => {
+            video.removeEventListener("loadedmetadata", begin);
+            window.clearInterval(timer);
+        };
+    }, [film, shot]);
+    return (
+        <video
+            ref={ref}
+            className={`icx-film-shot icx-film-clip is-${shot}`}
+            src={film.src}
+            poster={art.src}
+            aria-label={art.alt}
+            muted
+            playsInline
+            preload="auto"
+        />
+    );
+}
+
+/** The living shrine stage: Shiranui idling behind the dialogue and the
+ *  choices. The still under it shows until it can play. With `once` it is a
+ *  single moment (his nod, his farewell) that holds on its last frame. */
+function IntroStageLoop({ src, poster, once = false, onEnded }: { src: string; poster?: string; once?: boolean; onEnded?: () => void }) {
+    const ref = useRef<HTMLVideoElement>(null);
+    useEffect(() => {
+        const video = ref.current;
+        if (!video) return;
+        video.muted = true;
+        void video.play().catch(() => {});
+    }, [src]);
+    return (
+        <video
+            ref={ref}
+            className="icx-scene-loop"
+            src={src}
+            poster={poster}
+            aria-hidden="true"
+            muted
+            loop={!once}
+            playsInline
+            preload="auto"
+            onEnded={onEnded}
+        />
+    );
+}
 
 function MiniStatBar({ label, value, max }: { label: string; value: number; max: number }) {
     const pct = Math.max(4, Math.min(100, Math.round((value / max) * 100)));
@@ -106,27 +174,40 @@ export function IntroCinematic({
     replay?: boolean;
     onClose?: () => void;
 }) {
-    const [phase, setPhase] = useState<Phase>({ kind: "dialogue", stage: "pre", idx: 0 });
+    const reduced = prefersReducedMotion();
+    const liteFx = isLowEndMobile();
+    // Companion mode — the beat AFTER the shrine cinematic's white-out
+    // (onboardingStep === "companionIntro"): the granted pet stands over the
+    // live village screen, speaks its own village intro, and hands off to the
+    // tutorial. Same overlay component so App.tsx mounts exactly one gate.
+    const companionMode = !replay && character.onboardingStep === "companionIntro";
+    // The opening film for this player's starter look. Reduce Motion plays
+    // the same story as stills cut from it.
+    const film = introFilmFor((character as { starterWorldModel?: unknown }).starterWorldModel, character.avatarImage);
+    const opensOnFilm = !companionMode && !reduced;
+    const [phase, setPhase] = useState<Phase>(opensOnFilm ? { kind: "film" } : { kind: "dialogue", stage: "pre", idx: 0 });
+    const [filmFailed, setFilmFailed] = useState(false);
+    const [filmTime, setFilmTime] = useState(0);
+    const filmRef = useRef<HTMLVideoElement>(null);
+    // The choice whose nod has already played (it then gives way to the idle loop).
+    const [nodDoneFor, setNodDoneFor] = useState<string | null>(null);
+    const filmPlayedRef = useRef(false);
     const [chosen, setChosen] = useState<StarterPetOption | null>(null);
     const [committing, setCommitting] = useState(false);
     const [vow, setVow] = useState<AcademyVow>(isAcademyVow(character.academyVow) ? character.academyVow : "unbound");
-    const [avatarFailed, setAvatarFailed] = useState(false);
-    const [foxArtFailed, setFoxArtFailed] = useState(false);
     // Typewriter progress is keyed to the line it belongs to, so switching lines
     // derives back to 0 without a reset-setState inside the effect body.
     const [typed, setTyped] = useState<{ text: string; count: number }>({ text: "", count: 0 });
     const typeTimerRef = useRef<number | null>(null);
     const completedRef = useRef(false);
     const lastCompleteRef = useRef(0);
-    const reduced = prefersReducedMotion();
-    const liteFx = isLowEndMobile();
 
     useBodyScrollLock(true);
 
     // Opening curtain: hold the first line until the title card peaks (summon)
     // or the village gets one clean beat on screen (companion). Reduced motion
     // starts immediately.
-    const [curtainUp, setCurtainUp] = useState(reduced);
+    const [curtainUp, setCurtainUp] = useState(reduced || opensOnFilm);
     useEffect(() => {
         if (curtainUp) return;
         const t = window.setTimeout(() => setCurtainUp(true), character.onboardingStep === "companionIntro" ? 900 : 2400);
@@ -135,11 +216,6 @@ export function IntroCinematic({
     }, []);
 
 
-    // Companion mode — the beat AFTER the shrine cinematic's white-out
-    // (onboardingStep === "companionIntro"): the granted pet stands over the
-    // live village screen, speaks its own village intro, and hands off to the
-    // tutorial. Same overlay component so App.tsx mounts exactly one gate.
-    const companionMode = !replay && character.onboardingStep === "companionIntro";
     const companionPet = companionMode
         ? character.pets.find((p) => p.id === character.activePetId) ?? character.pets[0] ?? STARTER_PETS[0].pet
         : null;
@@ -150,11 +226,6 @@ export function IntroCinematic({
 
     const vowResponseLines = useMemo(() => buildVowResponseLines(vow), [vow]);
     const postLines = useMemo(() => buildPostGiftLines(character.village, vow), [character.village, vow]);
-    const playerAvatar = character.avatarImage
-        || sharedAvatarFor(sharedImages, character.name)
-        || "";
-    const playerStandee = introStandeeFor(playerAvatar);
-    const [standeeFailed, setStandeeFailed] = useState(false);
     const line: CinematicLine | null =
         phase.kind === "dialogue"
             ? (companionMode
@@ -196,16 +267,38 @@ export function IntroCinematic({
         : !curtainUp ? 0 : typed.text === fullText ? typed.count : 0;
     const typingDone = typedCount >= fullText.length;
 
-    // Mouth flap while the deity's words are being written (frame C alternates
-    // with the base at speech cadence; a stale open-mouth flag is harmless
-    // because the frame choice also requires foxTalking).
-    const foxTalking = !companionMode && line?.speaker === "fox" && !typingDone;
-    const [mouthOpen, setMouthOpen] = useState(false);
+    // ── The opening film ────────────────────────────────────────────────
+    const inFilm = phase.kind === "film";
+    function endFilm() {
+        setPhase((p) => (p.kind === "film" ? { kind: "dialogue", stage: "pre", idx: FOX_ENTRANCE_INDEX } : p));
+    }
+    // The film could not play: tell the same story with its stills.
+    function failFilm() {
+        setFilmFailed(true);
+        setPhase((p) => (p.kind === "film" ? { kind: "dialogue", stage: "pre", idx: 0 } : p));
+    }
     useEffect(() => {
-        if (!foxTalking || reduced) return;
-        const id = window.setInterval(() => setMouthOpen((o) => !o), 150);
-        return () => window.clearInterval(id);
-    }, [foxTalking, reduced]);
+        if (!inFilm) return;
+        const video = filmRef.current;
+        if (!video) return;
+        filmPlayedRef.current = true;
+        let live = true;
+        // The film is silent (owner, 2026-12-17: "mute the videos and use
+        // this song over the intro"), so it may always start by itself.
+        video.muted = true;
+        void video.play().catch(() => { if (live) failFilm(); });
+        const tick = window.setInterval(() => setFilmTime(video.currentTime), 200);
+        const watchdog = window.setTimeout(() => { if (video.currentTime < 0.1) failFilm(); }, 10_000);
+        return () => {
+            live = false;
+            window.clearInterval(tick);
+            window.clearTimeout(watchdog);
+        };
+    }, [inFilm]);
+    const filmCaptionIdx = inFilm ? film.captions.findIndex(([from, to]) => filmTime >= from && filmTime < to) : -1;
+    const filmCaption = filmCaptionIdx >= 0 && PRE_GIFT_LINES[filmCaptionIdx]
+        ? resolveCinematicLine(PRE_GIFT_LINES[filmCaptionIdx].text, character.name, "", { village: character.village, bloodline: character.bloodline })
+        : "";
 
     function completeLine() {
         if (typeTimerRef.current !== null) {
@@ -232,6 +325,7 @@ export function IntroCinematic({
     // stands over the live village, whose own music plays.
     const villageScore = introVillageScoreKey(character.village);
     const playScore = () => startVnScore("intro", { then: villageScore });
+    // The song starts with the film's first frame and carries the whole intro.
     useEffect(() => {
         if (companionMode || phase.kind === "whiteout") return;
         startVnScore("intro", { then: villageScore });
@@ -243,7 +337,7 @@ export function IntroCinematic({
         setAudioMuted(next);
         syncPlaybackAudioSession();
         if (!next && !companionMode) {
-            startIntroAmbience();
+            if (!inFilm) startIntroAmbience();
             playScore();
         }
     };
@@ -254,18 +348,18 @@ export function IntroCinematic({
     // startIntroAmbience() retry inside advance() picks it up on first click.
     useEffect(() => {
         syncPlaybackAudioSession();
-        if (companionMode) return;
+        if (companionMode || inFilm) return;
         startIntroAmbience();
-        introCue("title");
+        if (!filmPlayedRef.current) introCue("title");
         return () => stopIntroAmbience(600);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [inFilm]);
 
-    // Warm the five pose cutouts (picker cards) + the speak/farewell frames
-    // during the opening dialogue so none pop in on a cold cache.
+    // Warm the shrine stage, the stills and the five pose cutouts (picker
+    // cards) during the opening so none pop in on a cold cache.
     useEffect(() => {
         if (companionMode) return;
-        [...introShotPreload(character.village), ...STARTER_PETS.map((o) => petPoseImage(o.pet, sharedImages)), shiranuiSpeak, shiranuiBlink, playerStandee ?? playerAvatar, bloodlineArt?.src ?? ""]
+        [...introShotPreload(film.id), ...STARTER_PETS.map((o) => petPoseImage(o.pet, sharedImages)), bloodlineArt?.src ?? ""]
             .filter(Boolean)
             .forEach((src) => { const img = new Image(); img.src = src; void img.decode?.().catch(() => {}); });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -361,6 +455,7 @@ export function IntroCinematic({
     // The gift is not skippable (the companion doubles as the tutorial guide),
     // so Skip fast-forwards to the choice, then from the choice to the exit.
     function skip() {
+        if (phase.kind === "film") { endFilm(); return; }
         if (phase.kind !== "dialogue") return;
         if (companionMode) finishCompanion();
         else if (phase.stage === "pre") setPhase({ kind: "vow" });
@@ -387,25 +482,39 @@ export function IntroCinematic({
     // Actors stay on stage while the white covers them — unmounting at the
     // whiteout's first frame made the deity blink out of the visible scene.
     const inDialogue = phase.kind === "dialogue";
-    // A painted film shot fills the frame; the actors step off while it plays.
-    const filmShotId = !companionMode && inDialogue ? line?.shot : undefined;
-    const filmShot = filmShotId ? introFilmShotFor(filmShotId, character.village) : null;
+    // A film shot fills the frame for this line: the moment replays from the
+    // film, or shows as its still when the film cannot play.
+    const filmShotId: IntroFilmShot | undefined = !companionMode && inDialogue
+        ? line?.shot ?? (line?.villageScene ? "road" : undefined)
+        : undefined;
+    const filmShot = filmShotId ? introFilmShotFor(filmShotId, film.id) : null;
+    const filmClipShot = filmShotId && !reduced && !filmFailed && filmShotId in film.clips ? filmShotId as IntroClipShot : null;
     const showActors = (phase.kind === "dialogue" || departing) && !filmShot;
     const barsOn = inDialogue || departing;
     const rumbling = inDialogue && Boolean(line?.rumble);
     const foxFading = Boolean(line?.fading) || departing;
-    // The deity materializes on its first spoken line ("???"), not during the
-    // narrator establishing shots — the arrival IS the reveal.
-    const foxOnStage = phase.kind !== "dialogue" || phase.stage !== "pre" || phase.idx >= FOX_ENTRANCE_INDEX;
-    const inVillageScene = !companionMode && inDialogue && Boolean(line?.villageScene);
+    // Shiranui is in the shrine footage itself, always seen whole in the wide
+    // view (owner, 2026-12-17: the close-up "fox face looks creepy"). The film
+    // ends on his face, so the close view sits beneath the film only.
+    // He answers each choice the player makes (the vow, then the companion)
+    // with a bow of the head on the first line after it.
+    const reactKey = !companionMode && phase.kind === "dialogue" && phase.idx === 0
+        && (phase.stage === "vowResponse" || phase.stage === "post") ? phase.stage : null;
+    const stageMoves = !reduced && !liteFx;
+    const stageView: IntroStageView = foxFading ? "farewell" : inFilm ? "close" : "shrine";
+    const worldOpen = !companionMode && Boolean(line?.worldReveal);
     const bloodlineFlare = !companionMode && Boolean(line?.bloodlineFlare) && bloodlineArt !== null;
-    const showGiftPet = chosen != null && (departing || (phase.kind === "dialogue" && phase.stage === "post"));
+    // The companion's painted portrait only joins the painted village. Over
+    // the filmed shrine it looked pasted on (owner, 2026-12-17).
+    const showGiftPet = chosen != null && (departing || worldOpen);
     const openingBeat = companionMode
         ? "companion"
         : phase.kind === "vow" || phase.kind === "choose" || phase.kind === "confirm"
             ? "choice"
             : phase.kind === "whiteout"
                 ? "departure"
+                : phase.kind === "film"
+                    ? "awakening"
                 : phase.stage === "post"
                     ? (line?.fading ? "farewell" : line?.worldReveal ? "world" : "bond")
                     : line?.vision
@@ -413,37 +522,66 @@ export function IntroCinematic({
                         : phase.idx < FOX_ENTRANCE_INDEX
                             ? "awakening"
                             : "encounter";
-    const playerPose = openingBeat === "awakening"
-        ? "is-awakening"
-        : openingBeat === "omen"
-            ? "is-braced"
-            : openingBeat === "bond" || openingBeat === "farewell" || openingBeat === "departure"
-                ? "is-bonded"
-                : "is-listening";
+    function onRootClick() {
+        if (!inFilm) { advance(); return; }
+        // Browsers hold music back until the first tap: this one starts it.
+        playScore();
+    }
 
     return createPortal(
         <div
-            className={`icx-root is-beat-${openingBeat} ${companionMode ? "is-companion" : ""} ${revealing ? "is-revealing" : ""} ${rumbling && !reduced ? "is-rumbling" : ""}`}
+            className={`icx-root is-beat-${openingBeat} ${inFilm ? "is-film" : ""} ${companionMode ? "is-companion" : ""} ${revealing ? "is-revealing" : ""} ${rumbling && !reduced ? "is-rumbling" : ""}`}
             role="dialog"
             tabIndex={-1}
             aria-modal="true"
             aria-label={companionMode ? "Companion introduction" : "Shinobi Journey opening cinematic"}
             data-gamepad-mode="visual-novel"
-            style={{
-                "--icx-bg-landscape": `url(${shrineFallsLandscape})`,
-                "--icx-bg-portrait": `url(${shrineFallsPortrait})`,
-                "--icx-village-bg": `url(${villagePageImage(character.village)})`,
-                "--icx-home-scene": `url(${introVillageSceneArt(character.village)})`,
-            } as React.CSSProperties}
-            onClick={advance}
+            style={{ "--icx-village-bg": `url(${villagePageImage(character.village)})` } as React.CSSProperties}
+            onClick={onRootClick}
         >
-            {!companionMode && <div className="icx-scene"><div className="icx-scene-art" /></div>}
-            {/* Opening shot: the player's own village road. It fades to the
-                shrine when the white flash line ends. */}
-            {!companionMode && <div className={`icx-home-scene ${inVillageScene ? "is-on" : ""}`} aria-hidden="true" />}
-            {/* The painted film shot for this line. Keyed by shot, so each cut
-                restarts its camera move. */}
-            {filmShot && filmShotId && (
+            {/* The shrine stage: Shiranui at the falls, cut from the film. The
+                wide view is always painted; the other two fade in over it. */}
+            {!companionMode && (
+                <div className="icx-scene" role="img" aria-label={`${FOX_NAME}, the ancient spirit fox, seated at the waterfall shrine`}>
+                    {STAGE_VIEWS.map((view) => (
+                        <div
+                            key={view}
+                            className={`icx-scene-art is-${view} ${stageView === view ? "is-on" : ""}`}
+                            style={{ backgroundImage: `url(${introStageArt(view === "farewell" && stageMoves ? "shrine" : view, film.id)})` }}
+                        >
+                            {stageMoves && view !== "farewell" && (view === "shrine" || inFilm) && (
+                                <IntroStageLoop src={introStageLoop(view, film.id)} poster={introStageArt(view, film.id)} />
+                            )}
+                            {stageMoves && view === "shrine" && reactKey && nodDoneFor !== reactKey && (
+                                <IntroStageLoop key={reactKey} src={introStageClip("nod", film.id)} once onEnded={() => setNodDoneFor(reactKey)} />
+                            )}
+                            {stageMoves && view === "farewell" && foxFading && (
+                                <IntroStageLoop src={introStageClip("farewell", film.id)} poster={introStageArt("shrine", film.id)} once />
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
+            {/* The opening film. It is silent; the song plays over it. */}
+            {inFilm && (
+                <video
+                    ref={filmRef}
+                    className="icx-film"
+                    src={film.src}
+                    poster={introFilmShotFor("road", film.id).src}
+                    aria-label="The opening film: a strange road, the Hollow Gate, and the shrine."
+                    muted
+                    playsInline
+                    preload="auto"
+                    onEnded={endFilm}
+                    onError={failFilm}
+                />
+            )}
+            {/* The film shot for this line. A still is keyed by shot, so each
+                cut restarts; the replayed clip is one element throughout. */}
+            {filmShot && filmShotId && (filmClipShot ? (
+                <IntroFilmClip key="film-clip" film={film} shot={filmClipShot} art={filmShot} />
+            ) : (
                 <div
                     key={filmShotId}
                     className={`icx-film-shot is-${filmShot.camera} is-${filmShotId}`}
@@ -451,12 +589,8 @@ export function IntroCinematic({
                     aria-label={filmShot.alt}
                     style={{ "--icx-shot": `url(${filmShot.src})` } as React.CSSProperties}
                 />
-            )}
-            {/* Painted mist drifting across the shrine for depth. */}
-            {!companionMode && inDialogue && (filmShotId === "waking" || (!filmShot && !inVillageScene && !line?.worldReveal)) && (
-                <div className="icx-mist-plate" aria-hidden="true" style={{ "--icx-mist-plate": `url(${INTRO_MIST_OVERLAY})` } as React.CSSProperties} />
-            )}
-            {!companionMode && line?.worldReveal && (
+            ))}
+            {worldOpen && (
                 <div
                     className={`icx-world-reveal is-${character.village.toLowerCase().replaceAll(" village", "").replaceAll(" ", "-")}`}
                     aria-hidden="true"
@@ -465,16 +599,18 @@ export function IntroCinematic({
                     <div className="icx-world-atmosphere" />
                 </div>
             )}
+            {/* While the village opens, Shiranui sits over it as a spirit
+                of light, and fades as his light goes. A sibling of the reveal,
+                so its screen blend has the village to blend with. */}
+            {worldOpen && inDialogue && (
+                <div className={`icx-fox-spirit ${foxFading ? "is-fading" : ""}`} role="img" aria-label={`${FOX_NAME}, watching over you`}>
+                    <div className="icx-fox-spirit-art" style={{ backgroundImage: `url(${INTRO_SPIRIT_STILL})` }}>
+                        {stageMoves && <IntroStageLoop src={INTRO_SPIRIT_LOOP} poster={INTRO_SPIRIT_STILL} />}
+                    </div>
+                </div>
+            )}
             {!liteFx && !reduced && (
                 <div className="icx-motes" aria-hidden="true">
-                    {!companionMode && (
-                        <>
-                            <div className="icx-rays" />
-                            <div className="icx-mist" />
-                            <div className="icx-mist m2" />
-                            {Array.from({ length: 6 }, (_, i) => <span key={`p${i}`} className="icx-petal" />)}
-                        </>
-                    )}
                     {/* Spirit motes rise in both beats — the companion carries a
                         little of the shrine's light into the village. */}
                     {Array.from({ length: companionMode ? 4 : 7 }, (_, i) => <span key={i} className="icx-mote" />)}
@@ -493,14 +629,13 @@ export function IntroCinematic({
             <div className={`icx-letterbox bottom ${barsOn ? "is-on" : ""}`} aria-hidden="true" />
 
             {/* One-shot opening title card. */}
-            {!companionMode && !reduced && (
+            {!companionMode && !reduced && (inFilm || filmFailed) && (
                 <div className="icx-title" aria-hidden="true">
-                    <span className="icx-title-kicker">Beyond the Veil</span>
                     <span className="icx-title-main">The Awakening</span>
                 </div>
             )}
 
-            <div className={`icx-stagefill ${inDialogue && line?.speaker === "fox" ? "is-focus" : ""}`}>
+            <div className="icx-stagefill">
                 {showActors && companionMode && companionPet && (
                     <div className={`icx-companion-pet ${!typingDone ? "is-talking" : ""}`}>
                         <img
@@ -510,59 +645,8 @@ export function IntroCinematic({
                         />
                     </div>
                 )}
-                {/* The deity keeps watch (dimmed) while the five spirits present
-                    themselves on the choose/confirm screens. */}
-                {!companionMode && (showActors || phase.kind === "vow" || phase.kind === "choose" || phase.kind === "confirm") && foxOnStage && (
-                    <div className={`icx-fox ${foxFading ? "is-fading" : ""} ${foxTalking ? "is-talking" : ""} ${inDialogue && line?.closeUp ? "is-closeup" : ""} ${phase.kind === "vow" || phase.kind === "choose" || phase.kind === "confirm" ? "is-watching" : ""}`}>
-                        {/* Two stacked frames: the base is ALWAYS painted; the alt
-                            (mouth-open while speaking, eyes-closed while fading) is
-                            layered on top and toggled by OPACITY only. Nothing swaps
-                            the visible src at the 150ms flap cadence, so there is no
-                            decode/flash — the flicker is gone for good. (Idle blink
-                            removed entirely.) */}
-                        <img
-                            className="icx-fox-base"
-                            src={foxArtFailed ? shiranuiSpeak : FOX_ART}
-                            alt={`${FOX_NAME}, the ancient spirit fox`}
-                            onError={() => setFoxArtFailed(true)}
-                        />
-                        <img
-                            className="icx-fox-alt"
-                            src={foxFading ? shiranuiBlink : shiranuiSpeak}
-                            alt=""
-                            aria-hidden="true"
-                            style={{ opacity: foxFading || (foxTalking && mouthOpen) ? 1 : 0 }}
-                        />
-                    </div>
-                )}
                 {showActors && !companionMode && (
                     <>
-                        {playerStandee && !standeeFailed ? (
-                            <div className={`icx-avatar is-standee ${playerPose}`}>
-                                <img
-                                    className="icx-avatar-standee"
-                                    src={playerStandee}
-                                    alt={`${character.name}, your chosen shinobi`}
-                                    onError={() => setStandeeFailed(true)}
-                                />
-                                <span className="icx-avatar-name">{character.name}</span>
-                            </div>
-                        ) : (
-                        <div className={`icx-avatar ${playerPose}`}>
-                            <div className="icx-avatar-portrait">
-                                {playerAvatar && !avatarFailed ? (
-                                    <img
-                                        src={playerAvatar}
-                                        alt={`${character.name}, your chosen shinobi`}
-                                        onError={() => setAvatarFailed(true)}
-                                    />
-                                ) : (
-                                    <span className="icx-avatar-initial">{(character.name || "?").charAt(0).toUpperCase()}</span>
-                                )}
-                            </div>
-                            <span className="icx-avatar-name">{character.name}</span>
-                        </div>
-                        )}
                         {line?.worldReveal && (
                             <div className="icx-world-title" aria-hidden="true">
                                 <span>YOUR JOURNEY BEGINS</span>
@@ -576,24 +660,6 @@ export function IntroCinematic({
                                     alt={chosen.pet.name}
                                     onError={(e) => { e.currentTarget.style.display = "none"; }}
                                 />
-                            </div>
-                        )}
-                        {!reduced && showGiftPet && (
-                            <svg
-                                className="icx-spirit-bond"
-                                viewBox="0 0 1000 500"
-                                preserveAspectRatio="none"
-                                aria-hidden="true"
-                            >
-                                <path className="icx-spirit-bond-glow" d="M 245 270 C 420 90, 650 390, 770 270 S 875 220, 900 235" />
-                                <path className="icx-spirit-bond-core" d="M 245 270 C 420 90, 650 390, 770 270 S 875 220, 900 235" />
-                                <circle className="icx-spirit-bond-spark s1" cx="770" cy="270" r="7" />
-                                <circle className="icx-spirit-bond-spark s2" cx="900" cy="235" r="5" />
-                            </svg>
-                        )}
-                        {line?.vision && !line.shot && (
-                            <div className="icx-vision">
-                                <img src={hollowGateArt} alt="A vision of the Hollow Gate" />
                             </div>
                         )}
                         {bloodlineFlare && bloodlineArt && (
@@ -631,7 +697,11 @@ export function IntroCinematic({
                 </div>
             )}
 
-            {phase.kind === "dialogue" && (
+            {inFilm && filmCaption && (
+                <p key={filmCaptionIdx} className="icx-film-caption" aria-live="polite">{filmCaption}</p>
+            )}
+
+            {(phase.kind === "dialogue" || inFilm) && (
                 <>
                     <button type="button" className="icx-skip" onClick={(e) => { e.stopPropagation(); skip(); }}>
                         Skip ▸
@@ -660,11 +730,7 @@ export function IntroCinematic({
             {phase.kind === "vow" && (
                 <div className="icx-choose icx-vow" onClick={(e) => e.stopPropagation()}>
                     <div className="icx-vow-heading">
-                        <p className="icx-choose-kicker">Name it, and the Gate cannot take it quietly</p>
                         <h2 className="icx-choose-title">What matters most to you?</h2>
-                        <p className="icx-choose-sub">
-                            This shapes later dialogue and your Field Seal. It never changes stats, rewards, or access.
-                        </p>
                     </div>
                     <div className="icx-vow-grid">
                         {ACADEMY_VOWS.map((option) => (

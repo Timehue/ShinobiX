@@ -40,15 +40,17 @@ test("the intro tells its story in short captions", () => {
     }
 });
 
-test("the opening is about the player: their village first, then their bloodline", () => {
-    assert.ok(PRE_GIFT_LINES[0].villageScene, "the first shot is the player's village road");
-    assert.match(PRE_GIFT_LINES[0].text, /\{village\}/);
+// Owner, 2026-12-18: the opening line is "You awoke on a strange road." It no
+// longer names the village; the village is named when the veil opens on it.
+test("the opening is about the player: a strange road first, then their bloodline", () => {
+    assert.ok(PRE_GIFT_LINES[0].villageScene, "the first shot is the road");
+    assert.equal(PRE_GIFT_LINES[0].text, "You awoke on a strange road.");
     assert.ok(PRE_GIFT_LINES.some((line) => line.bloodlineFlare && line.text.includes("{bloodline}")));
     assert.equal(PRE_GIFT_LINES[FOX_ENTRANCE_INDEX].speaker, "fox");
     assert.equal(PRE_GIFT_LINES[FOX_ENTRANCE_INDEX].label, "???", "the fox is unnamed until it introduces itself");
     assert.equal(
-        resolveCinematicLine(PRE_GIFT_LINES[0].text, "Testkage", "", { village: "Ashen Leaf Village" }),
-        "You were on the road home to Ashen Leaf, after a mission no one would put in writing.",
+        resolveCinematicLine("Home to {village}, {name}.", "Testkage", "", { village: "Ashen Leaf Village" }),
+        "Home to Ashen Leaf, Testkage.",
     );
     assert.equal(shortVillageName("Frostfang Village"), "Frostfang");
 });
@@ -71,12 +73,13 @@ test("pre-gift script is non-empty and hands off to the companion choice", () =>
 test("intro limits Shiranui to the machine and rescue he directly witnessed", () => {
     const copy = [...PRE_GIFT_LINES, ...buildPostGiftLines(villages[0])].map((line) => line.text).join(" ");
     assert.match(copy, /a machine called the Hollow Gate\. The Sunken Court built it long ago/i);
-    // What it does, as he has seen it: it reads people and quietly takes something.
+    // What it does, as he has seen it: it reads people and quietly takes one
+    // of three things, the same three the player then chooses between.
     assert.match(copy, /It reads the people who pass over it/i);
-    assert.match(copy, /I have watched it take something from travelers/i);
+    assert.match(copy, /I have watched what it takes\. One man forgot his own name\. One woman gave up her dream\. One father walked past his children/i);
     // Why the player matters, and why he asks the question.
     assert.match(copy, /its record went blank.*could not name you\. I used that delay to pull you free/i);
-    assert.match(copy, /It will try again\. So tell me what matters most to you, and hold on to it/i);
+    assert.match(copy, /It will try again, and it takes quietly\. Your memories, your dream, or your people\. Tell me which one you will not let it have/i);
     assert.doesNotMatch(copy, /Four intakes beneath the villages|takes a human choice and turns it into something useful/i);
     assert.doesNotMatch(copy, /before your kind first drew breath|it hungers|held the seal/i);
     assert.doesNotMatch(copy, /\bchosen\b|\bdestiny\b/i);
@@ -89,7 +92,7 @@ test("post-gift script ends on a personal fading farewell", () => {
         const last = lines[lines.length - 1];
         assert.ok(last.fading, "final line must dim the fox");
         assert.match(last.text, /wish I could walk the rest of this road with you/i);
-        assert.match(last.text, /do not let the Gate choose for you/i);
+        assert.match(last.text, /do not let the Gate take from you/i);
     }
 });
 

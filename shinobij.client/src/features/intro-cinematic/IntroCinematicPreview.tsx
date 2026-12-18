@@ -8,8 +8,9 @@ import { STARTER_AVATARS } from "../character-creator/characterCreatorCopy";
 import { IntroCinematic } from "./IntroCinematic";
 import "./intro-cinematic-preview.css";
 
-const PREVIEW_AVATAR = STARTER_AVATARS[1].image;
 const PREVIEW_PARAMS = new URLSearchParams(window.location.search);
+// `&starter=one` previews the first starter look's film; the default is the second.
+const PREVIEW_AVATAR = STARTER_AVATARS[PREVIEW_PARAMS.get("starter") === "one" ? 0 : 1].image;
 const PREVIEW_SCENE = PREVIEW_PARAMS.get("scene");
 const PREVIEW_MOMENT = PREVIEW_PARAMS.get("moment");
 const PREVIEW_ELEMENT = PREVIEW_PARAMS.get("pet")?.toLowerCase() ?? "wind";
