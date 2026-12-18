@@ -3174,7 +3174,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1482
+            "line": 1142
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -3546,6 +3546,10 @@
         "axis": "height",
         "valuePx": 600,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
+            "line": 929
+          },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 244
@@ -4783,7 +4787,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 873
+            "line": 521
           }
         ]
       },
@@ -4839,11 +4843,7 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 124
-          },
-          {
-            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1422
+            "line": 1094
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
@@ -5017,7 +5017,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 873
+            "line": 521
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
@@ -5205,7 +5205,11 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1247
+            "line": 921
+          },
+          {
+            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
+            "line": 929
           },
           {
             "source": "shinobij.client/src/screens/WorldCrisis80.css",
