@@ -53,9 +53,11 @@ def worker_image():
             image = image.env({"SPRITE_PORTRAIT_MOTION": "1"})
             if os.environ.get("SPRITE_PORTRAIT_RIG") == "1":
                 image = image.env({"SPRITE_PORTRAIT_RIG": "1"})
+            if os.environ.get("SPRITE_PORTRAIT_GUIDE") == "starter":
+                image = image.env({"SPRITE_PORTRAIT_GUIDE": "starter"})
         for name in ("paint_admitted_costume.py", "limb_repair.py", "paint_portrait.py", "closeup_portrait.py", "armored_raccoon.py",
                      "upright_animal.py", "animal_build.py", "painted_likeness.py", "costume_palette.py", "stocky_body_feet.py",
-                     "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp",
+                     "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
                      "sector-costume-light.png", "paint_battle_sprite.py", "battle-stance-reference.png"):
             image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     image = image.run_commands(

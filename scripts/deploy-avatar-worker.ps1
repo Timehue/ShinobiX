@@ -36,7 +36,9 @@ param(
     # Run local checks only. Never contact the hosted app or submit a portrait.
     [switch]$CheckOnly,
     # Deploy after the game server can validate Home pages and terminal motion refusals.
-    [switch]$PortraitMotion
+    [switch]$PortraitMotion,
+    # With -PortraitMotion: paint walks and runs over the painted starter's frames, not the mannequin.
+    [switch]$StarterGuide
 )
 $ErrorActionPreference = 'Stop'
 $App = 'shinobix-avatar-sprites'
@@ -143,6 +145,7 @@ if (-not $SmokeOnly) {
     Step "Deploy $head ($dirty uncommitted worker files)"
     $env:SPRITE_PAINTED_COSTUMES = '1'
     $env:SPRITE_PORTRAIT_MOTION = if ($PortraitMotion) { '1' } else { '0' }
+    $env:SPRITE_PORTRAIT_GUIDE = if ($PortraitMotion -and $StarterGuide) { 'starter' } else { 'mannequin' }
     $env:SPRITE_OPENAI_SECRET = 'openai-secret'
     $env:SPRITE_INTAKE_ZIP = $Intake
     $env:SPRITE_MOVEMENT_ZIP = $Movement

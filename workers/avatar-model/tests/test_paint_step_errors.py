@@ -99,6 +99,7 @@ class InstallImportTest(unittest.TestCase):
                 self.assertEqual(packaged["/opt/sprite/" + name], WORKER / name)
                 self.assertTrue((WORKER / name).is_file())
             for module, pin, name in (("portrait_frames.py", "GUIDE_HASH", "portrait-poses-v1.webp"),
+                                      ("portrait_frames.py", "STARTER_HASH", "starter-poses-v1.webp"),
                                       ("paint_battle_sprite.py", "STANCE_GUIDE", "battle-stance-reference.png")):
                 tree = ast.parse((WORKER / module).read_text(encoding="utf-8"))
                 values = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
