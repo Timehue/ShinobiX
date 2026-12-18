@@ -2366,10 +2366,12 @@ test("the hill bell sounds once at the doorstep and its caption survives master 
     await page.goto('/',{waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:/Interact E/}).click();
     await page.getByRole('dialog',{name:'Talk'}).getByRole('button',{name:'Open the front door',exact:true}).click();
-    const caption=page.getByRole('dialog').getByText(/Bell from the hill\. Water below the notch\./).filter({visible:true});
-    await expect(caption.first()).toBeVisible();
+    // The stage no longer draws the scene's setting line, so the doorstep is
+    // proven by Fen's first line.
+    const opening=page.getByRole('dialog').getByText(/See that cut in the post/).filter({visible:true});
+    await expect(opening.first()).toBeVisible();
     const webAudio=await page.evaluate(()=>typeof AudioContext!=='undefined'||'webkitAudioContext' in window);
-    if(!webAudio)info.annotations.push({type:'Audio support',description:'This browser build exposes no Web Audio context. Checked the visible scene caption and silent fallback.'});
+    if(!webAudio)info.annotations.push({type:'Audio support',description:'This browser build exposes no Web Audio context. Checked the doorstep scene and silent fallback.'});
     const count=()=>page.evaluate(()=>(window as Window & {observedDoorstepStrikes:number[]}).observedDoorstepStrikes.length);
     await expect.poll(count).toBe(muted||!webAudio?0:1);
     if(muted||!webAudio)expect(audioFiles).toEqual([]);

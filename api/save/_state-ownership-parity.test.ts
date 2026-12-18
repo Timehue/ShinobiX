@@ -59,7 +59,7 @@ const FROZEN = {
         'sectorBuildings', // Private building work, material escrow and payout receipts.
         'petShowdownAdmission',
         'brokerCertificates', 'brokerCrateLedger',
-        'residence', 'resourceGathering', 'gatheringToolUses',
+        'residence', 'compactCase', 'resourceGathering', 'gatheringToolUses',
         'pendingGatherFinds', 'redeemedGatherFinds', 'gatherIntroSeen', 'gearTierUnlocks', 'equippedNamedGear',
         'sunscarExchangeReceipts', 'sunscarRally', 'sunscarCaravan',
         // Approved clan recovery evidence is private, co-written server state.
@@ -231,7 +231,7 @@ const FROZEN = {
         'playerModelSlots',
         'starterWorldModel',
         'sectorBuildings', // Only authoritative counter actions advance this state.
-        'residence', 'resourceGathering', 'gatheringToolUses',
+        'residence', 'compactCase', 'resourceGathering', 'gatheringToolUses',
         'professionChosenAt', // Scroll retry fencing must survive all generic saves.
         'gearTierUnlocks', // Only a shop purchase or a craft raises it.
         'pendingGatherFinds', 'redeemedGatherFinds', 'gatherIntroSeen',

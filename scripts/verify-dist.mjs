@@ -107,6 +107,10 @@ const maxPetShapeReviewGrowthBytes = 5695550;
 // client sat about 120 KB under this ceiling. Credit exactly those bytes, so the
 // headroom left for everything else is unchanged.
 const maxHarvestingArtBytes = 407_568;
+// 2026-12-16, owner request: the Compact's own art (shinobij.client/art-source/compact-v1/provenance.json):
+// eleven chapter and hideout scenes, VN portraits for Ritsu, the three commanders, Kat and the carter, Ritsu's avatar and battle figure, and each hideout's room and
+// corridor floor. Credit exactly those bytes so the headroom left for everything else is unchanged.
+const maxCompactArtBytes = 3_198_363;
 // 2026-11-07: multi-stage boss transformations (docs/boss-transformations.md)
 // add 14 files of form art: seven portraits (four final-Kage forms in
 // public/portraits/cinematic/storywide at 640x983, three tower forms in
@@ -361,7 +365,7 @@ const petMoveTakeGrowthBytes = 11_351_624 + 256 * 1024;
 // public/sector-starters, two sheets, a standing still and two manifests each. The tree read
 // 405,045 B over with them. Credit exactly the 2,948,350 B delivered.
 const paintedStarterArtBytes = 2_948_350;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

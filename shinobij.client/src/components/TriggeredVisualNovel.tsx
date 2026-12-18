@@ -27,7 +27,7 @@ type VnChoice = NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choice
 
 import { getReaderMode } from "../lib/reader-preference";
 
-export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex, lineIndex, setPageIndex, setLineIndex, onCancel, onComplete, onBattle, onChoice, onProgress, sharedImages, surface = "immersive", finishOnLastLine = false, readOnlyReplay = false, cancelLabel = "Skip" }: { event: CreatorEvent; character: Character; pageIndex: number; lineIndex: number; setPageIndex: (index: number | ((index: number) => number)) => void; setLineIndex: (index: number | ((index: number) => number)) => void; onCancel: () => void; onComplete: () => void; onBattle: (event: CreatorEvent, battle?: NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choices"]>[number]["battle"]) => void; onChoice?: (choice: VnChoice, receipt: StoryChoiceReceipt) => void; onProgress?: (cursor: StoryCursor, history: StoryCursor[]) => void; sharedImages?: Record<string, string>; surface?: "immersive" | "preview" | "classic"; /** Story Hall playback: presentation only, with every mutation/battle affordance removed by the caller. */ readOnlyReplay?: boolean; finishOnLastLine?: boolean; cancelLabel?: string }) {
+export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex, lineIndex, setPageIndex, setLineIndex, onCancel, onComplete, onBattle, onChoice, onProgress, sharedImages, surface = "immersive", finishOnLastLine = false, advanceOnClick, readOnlyReplay = false, cancelLabel = "Skip" }: { event: CreatorEvent; character: Character; pageIndex: number; lineIndex: number; setPageIndex: (index: number | ((index: number) => number)) => void; setLineIndex: (index: number | ((index: number) => number)) => void; onCancel: () => void; onComplete: () => void; onBattle: (event: CreatorEvent, battle?: NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choices"]>[number]["battle"]) => void; onChoice?: (choice: VnChoice, receipt: StoryChoiceReceipt) => void; onProgress?: (cursor: StoryCursor, history: StoryCursor[]) => void; sharedImages?: Record<string, string>; surface?: "immersive" | "preview" | "classic"; /** Story Hall playback: presentation only, with every mutation/battle affordance removed by the caller. */ readOnlyReplay?: boolean; finishOnLastLine?: boolean; advanceOnClick?: boolean; cancelLabel?: string }) {
     const event = useVnArtwork(sourceEvent);
     // The local character object can drift out of sync with the freshly-
     // uploaded avatar (server saves strip images and re-hydrate from the
@@ -582,6 +582,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
             presentation={presentation}
             surface={surface}
             allowStageAdvance={!pendingChoice && !isAtChoicePoint}
+            advanceOnClick={advanceOnClick}
             onAdvance={nextLine}
             onCancel={cancelScene}
             renderFooter={(typingDone) => {

@@ -49,6 +49,7 @@ same commit as the workflow.
 | `CI / e2e-combat` | `e2e_combat` | 5 min | Fail-closed stable aggregate requiring all three combat browser shards to succeed. |
 | `CI / e2e-warfront` | `e2e_warfront` | 5 min | Fail-closed aggregate requiring both Warfront browser shards (`e2e_warfront_matrix`) to succeed. |
 | `CI / e2e-village-stores` | `e2e_village_stores` | 5 min | Requires all three gameplay shards; fifteen live Express player-journey steps retain separate real servers and all existing cases. |
+| `CI / e2e-compact` | `e2e_compact` | 5 min | Fail-closed aggregate requiring both Compact projects (`e2e_compact_matrix`): the story campaign, hideout entry and extraction, fight resume and recovery, and the weekly review on the real Express handlers. |
 
 The pet shape-review gate compares each pet's asset, LOD, atlas and renderer
 hashes, clips and views with its review receipt, and runs in `CI / client-quality`
@@ -239,6 +240,14 @@ in 18.6 minutes but exhausted its job during cleanup after setup; the split
 retains that coverage and leaves room for evidence upload. Require the stable
 `CI / e2e-warfront` aggregate, which fails unless both children succeed.
 
+The Compact runs as two `e2e_compact_matrix` shards, named
+`CI / e2e-compact / 1-of-2` (the `compact-desktop` project) and
+`CI / e2e-compact / 2-of-2` (`compact-mobile`), each with a 30-minute ceiling.
+Each starts its own real server from the release artifact: every spec registers
+a fresh player, about 24 per project, and one server's registration budget of
+25 per IP per 15 minutes fits one project, not both. Require the stable
+`CI / e2e-compact` aggregate, which fails unless both children succeed.
+
 `CI / e2e-village-stores` keeps the name of its first journey, the Village Stores
 economy loop. Three `e2e_village_stores_matrix` shards, named
 `CI / e2e-village-stores / 1-of-3` through `CI / e2e-village-stores / 3-of-3`,
@@ -290,7 +299,8 @@ all split jobs it depends on succeeded.
 `CI / pg-integration` was added after the ten contexts above were made required.
 It gates merges through `CI / test-build`, which lists it in `needs`. Adding it
 to the protection rule directly is optional, and it follows the rollout below:
-only after GitHub has observed the context on a real run.
+only after GitHub has observed the context on a real run. `CI / e2e-compact`
+was added the same way and gates merges through `CI / test-build` too.
 
 The separate path-filtered `Clan Boss operation certification / certify` and
 manual-only `Visual regression (manual) / visual` workflows remain useful

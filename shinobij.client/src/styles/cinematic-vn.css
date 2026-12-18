@@ -418,6 +418,11 @@
     mask-image: linear-gradient(to bottom, #000 0 var(--cvn-portrait-fade-start), transparent var(--cvn-portrait-fade-end));
 }
 
+/* A starter standee on the left turns to face the other speaker. */
+.cvn-actor img.cvn-avatar-mirrored {
+    transform: scaleX(-1);
+}
+
 .cvn-actor > span {
     position: absolute;
     top: 28%;

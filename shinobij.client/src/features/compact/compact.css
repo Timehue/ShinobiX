@@ -1,0 +1,96 @@
+.compact-casebook { border-color: var(--gold-border, #785d3c); }
+.compact-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
+.compact-casebook :is(h3,h4,h5,p) { margin-block: .3rem; }
+.compact-casebook :is(.hint,.compact-heading p) { font-size: max(.84rem,13px); line-height: 1.45; }
+.compact-casebook button { min-height: 44px; }
+.compact-leads { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); gap: .7rem; margin-block: .6rem; }
+.compact-leads article { border: 1px solid #785d3c88; border-radius: .55rem; padding: .7rem; }
+.compact-leads article > div + div { margin-top: .65rem; padding-top: .5rem; border-top: 1px solid #785d3c55; }
+.compact-actions,.compact-operations-actions { display: flex; flex-wrap: wrap; gap: .48rem; margin-top: .65rem; }
+.compact-actions > .hint { flex-basis: 100%; margin: 0; }
+.compact-message { color: #f5dca3; }
+.compact-viewport { background: #110d11; position: relative; overflow: hidden; isolation: isolate; height: clamp(17rem,44svh,28rem); border-radius: .55rem; border: 1px solid #785d3c; }
+.compact-viewport:focus-visible { outline: 2px solid #f5dca3; outline-offset: 3px; }
+.compact-scene { position: absolute; top: 0; left: 0; }
+.compact-marker { position: absolute; z-index: 2; transform: translate(-50%,-65%); pointer-events: none;
+  font: 700 .72rem/1.1 system-ui; color: #fff6dc; background: #1e1721ec; padding: .24rem .36rem; border-radius: .28rem; white-space: nowrap; }
+.compact-player { position: absolute; z-index: 4; pointer-events: none; transform: translate(-50%,-85%); filter: drop-shadow(0 .25rem .15rem #090507c9); }
+.compact-player img { display:block; width:100%; height:100%; object-fit:contain; }
+.compact-marker--patrol { color: #ffd79a; background: #813e28; }
+.compact-operations-actions .stronghold-dpad { display:flex; gap:.35rem; }
+.compact-operations-actions .stronghold-dpad button { min-width: min(44px,20vw); display:grid; place-items:center; padding:.3rem; }
+.compact-history, .compact-world { margin-top: .75rem; padding-top: .65rem; border-top: 1px solid #785d3c88; }
+.compact-history ul, .compact-standings { display: flex; flex-wrap: wrap; gap: .4rem .75rem; padding: 0; list-style: none; }
+.compact-standings li { border: 1px solid #785d3c55; border-radius: .4rem; padding: .4rem .55rem; }
+
+.compact-road-marker { position:absolute; z-index:9; transform:translate(-50%,-50%); width:44px; height:44px; padding:3px;
+    pointer-events:auto; display:grid; place-items:center; border:2px solid #c8a464; color:#f7db93; background:#221b1af2;
+    box-shadow:0 3px 12px #000b; border-radius:50%; font-size:1.15rem; }
+.compact-road-marker img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.compact-duty-marker { background:none; border-color:transparent; box-shadow:none; text-shadow:0 2px 4px #000; align-items:end; }
+/* Ritsu stands on the road in their own world model (sector-models/ritsu) instead of a round badge. */
+.compact-rival-marker { background:none; border-color:transparent; box-shadow:none; padding:0; border-radius:0; }
+.compact-rival-marker .world-standing-figure { position:absolute; left:0; bottom:0; width:44px; height:42px; object-fit:contain; object-position:bottom;
+    border-radius:0; filter:drop-shadow(0 .25rem .15rem #090507c9); }
+.compact-duty-post { position:absolute; z-index:8; transform:translate(-50%,-50%); width:44px; height:44px; pointer-events:none; }
+.compact-duty-post .world-standing-figure { position:absolute; width:44px; height:58px; object-fit:contain;
+    border-radius:0; left:0; bottom:0; pointer-events:none; }
+.compact-duty-post .compact-duty-standard { position:absolute; left:1.6rem; bottom:.25rem; width:34px; height:34px;
+    object-fit:contain; border-radius:0; filter:drop-shadow(0 2px 4px #000a); pointer-events:none; }
+.compact-duty-report { display:grid; grid-template-columns:48px 1fr; gap:.65rem; align-items:center; }
+.compact-duty-report img { width:48px; height:48px; object-fit:contain; }
+.compact-field-contact { display:grid; gap:.6rem; }
+.compact-field-contact button { min-height:44px; }
+.compact-casebook,.compact-casebook > * { min-width:0; overflow-wrap:anywhere; }
+.compact-casebook button { max-width:100%; white-space:normal; line-height:1.3; }
+.compact-casebook :is(button,summary):focus-visible,.compact-road-marker:focus-visible { outline:2px solid #f6dc91; outline-offset:3px; }
+.compact-cast { display:flex; gap:.75rem; flex-wrap:wrap; padding:.4rem 0; }
+.compact-cast figure { display:grid; justify-items:center; margin:0; max-width:6.5rem; text-align:center; gap:.2rem; }
+.compact-cast img { width:3.5rem; height:3.5rem; object-fit:cover; border-radius:50%; border:1px solid #957446; }
+.compact-cast small { display:block; opacity:.84; }
+.compact-casebook .compact-history .compact-dossier { display:grid; padding-left:1.25rem; list-style:disc; }
+.compact-history summary { cursor:pointer; min-height:44px; padding-block:.55rem; }
+.compact-compound[data-state=lockdown] .compact-viewport { border-color:#dc7345; }
+.compact-compound[data-state=suspicious] .compact-viewport { border-color:#ddb962; }
+.compact-operation-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; row-gap:.2rem; }
+.compact-operation-heading .compact-operation-status { grid-column:1 / -1; min-width:0; }
+@media (max-width:520px) {
+    .compact-operation-heading p[role=status] { min-block-size:2.9em; }
+}
+.compact-casebook .compact-actions button,.compact-operations-actions > button { padding:.55rem .8rem; }
+.compact-casebook button:disabled { opacity:.72; }
+.compact-casebook .compact-operations-actions .stronghold-dpad { position:static; inset:auto; transform:none; width:auto; height:auto; display:flex; flex-wrap:nowrap; }
+.compact-casebook .compact-operations-actions .stronghold-dpad button { position:static; inset:auto; transform:none; width:44px; min-height:44px; min-width:44px; flex-shrink:0; }
+
+/* Reused dungeon props on the painter's tile coordinates. Marks are shape
+   cues, visible without color and never part of the movement clock. */
+.compact-scenery { position:absolute; z-index:1; pointer-events:none; }
+.compact-scenery img { display:block; width:100%; height:100%; object-fit:contain; }
+.compact-scenery--cart { width:calc(var(--compact-object-size) * 1.33); height:calc(var(--compact-object-size) * 1.09);
+    transform:translate(-50%,-77%); filter:drop-shadow(0 .25rem .15rem #090507c9); transition:left 155ms ease-out,top 155ms ease-out; }
+.compact-cart-bands { position:absolute; inset:21% 29% 50% 43%; background:linear-gradient(90deg,#f2dab0 0 22%,transparent 22% 58%,#f2dab0 58% 80%,transparent 80%);
+    transform:skewY(-23deg); filter:drop-shadow(0 1px 1px #100906); }
+.compact-scenery--cart[data-cart=moving] .compact-cart-bands { filter:drop-shadow(0 1px 1px #100906) drop-shadow(0 0 .2rem #e9bd80); }
+.compact-marker--backed { transform:translate(-50%, .88rem); }
+.compact-scenery--lantern { width:calc(var(--compact-object-size) * .66); height:calc(var(--compact-object-size) * 1.06);
+    transform:translate(-50%,-100%); }
+.compact-lantern-shadow { position:absolute; left:16%; bottom:-8%; width:127%; height:28%;
+    background:#0a0812e0; clip-path:polygon(9% 7%, 25% 2%,100% 46%,96% 77%,73% 94%,0 39%);
+    transform:rotate(15deg); filter:blur(.6px); }
+.compact-lantern-lamp { position:absolute; top:0; left:12%; width:76%; height:84%; overflow:hidden; }
+.compact-lantern-lamp img { position:absolute; left:0; top:0; height:auto; width:100%; }
+.compact-scenery--lantern[data-lantern=swaying] .compact-lantern-lamp {
+    transform-origin:50% 9%; transform:rotate(12deg); animation:compact-decoy-sway 1.6s ease-in-out infinite alternate; }
+@keyframes compact-decoy-sway { to { transform:rotate(-9deg); } }
+.compact-scenery--watch-cord,.compact-scenery--alarm-cord { width:.16rem; height:calc(var(--compact-object-size) * .49);
+    transform:translate(-50%,-91%); border-radius:40%; background:linear-gradient(90deg,#4a2d18,#e2a964,#654120); box-shadow:0 0 .13rem #231015; }
+.compact-scenery--watch-cord i { position:absolute; left:-.14rem; width:.44rem; height:.28rem; border:.1rem solid #d1a26b; border-radius:55%;
+    transform:rotate(-24deg); }
+.compact-scenery--watch-cord i:first-of-type { top:34%; }
+.compact-scenery--watch-cord i:last-of-type { top:59%; }
+.compact-scenery--alarm-cord i { position:absolute; width:.4rem; height:.17rem; bottom:0; left:-.12rem; border:1px solid #ad8256; border-radius:40%; }
+.compact-scenery--alarm-cord[data-cut=true] { background:linear-gradient(#704a34 0 33%,transparent 33% 69%,#98643e 69% 100%); transform:translate(-50%,-83%) rotate(14deg); }
+@media (prefers-reduced-motion:reduce) {
+    .compact-scenery--cart { transition:none; }
+    .compact-scenery--lantern[data-lantern=swaying] .compact-lantern-lamp { animation:none; }
+}

@@ -41,6 +41,7 @@ test('split CI exposes stable required check names with bounded jobs', () => {
         'CI / e2e-combat',
         'CI / e2e-warfront',
         'CI / e2e-village-stores',
+        'CI / e2e-compact',
         'CI / test-build',
     ];
     for (const name of requiredNames) {

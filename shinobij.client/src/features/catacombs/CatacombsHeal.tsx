@@ -13,6 +13,7 @@ export function CatacombsHeal({ player, run, mySlug, floor, x, y, width, tiles, 
     tiles: readonly Tile[]; maxHp: number; onOpen: () => void; onHeal: Treat;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
+    const opener = useRef<HTMLButtonElement>(null);
     const [selected, select] = useState('');
     const [pending, setPending] = useState(false);
     const room = tiles[y * width + x]?.roomId;
@@ -35,7 +36,7 @@ export function CatacombsHeal({ player, run, mySlug, floor, x, y, width, tiles, 
         } finally { setPending(false); }
     };
     return <>
-        <button type="button" className="catacombs-mend" aria-haspopup="dialog" data-testid="catacombs-heal"
+        <button ref={opener} type="button" className="catacombs-mend" aria-haspopup="dialog" data-testid="catacombs-heal"
             disabled={pending} onClick={() => {
                 onOpen();
                 select((patients.find(p => p.slug === mySlug) ?? patients[0]!).slug);
@@ -43,7 +44,16 @@ export function CatacombsHeal({ player, run, mySlug, floor, x, y, width, tiles, 
             }}>
             <img src="/ui/icon-96/healer.webp" alt="" width="26" height="26" />{pending ? 'Healing…' : 'Heal'}
         </button>
-        <dialog ref={dialog} aria-label="Healing arts" className="catacombs-treatment" onClose={e => { if (!e.currentTarget.open) select(''); }}>
+        <dialog ref={dialog} aria-label="Healing arts" className="catacombs-treatment" onClose={e => {
+            if (e.currentTarget.open) return;
+            select('');
+            // A modal dialog hands focus back to whatever held it before it
+            // opened. WebKit never focuses a clicked button, so there it would
+            // drop to the page; send it back to Heal unless it already went
+            // somewhere else.
+            const at = document.activeElement;
+            if (!at || at === document.body || e.currentTarget.contains(at)) opener.current?.focus();
+        }}>
             <header><img src="/ui/icon-96/healer.webp" alt="" width="48" height="48" />
                 <div><small className="expedition-caption">Between fights</small><h3>Healing arts</h3></div>
                 <button type="button" className="secondary" onClick={() => dialog.current?.close()}>Close</button>
