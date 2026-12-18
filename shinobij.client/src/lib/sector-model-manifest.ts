@@ -3,7 +3,7 @@ import { readSectorModelObject } from "./sector-model-object";
 import { prefersStandardSectorSprites } from "./sector-model-tier";
 import type { SprintStyle } from "./player-model";
 
-export type SectorModel = { mapWidth: number; standingMapWidth?: number; banks: SpriteView[]; packed?: PackedMotion };
+export type SectorModel = { mapWidth: number; standingMapWidth?: number; placement?: "continuous"; banks: SpriteView[]; packed?: PackedMotion };
 
 /** Resolve one role's complete transition graph before the stride controller indexes its exits. */
 export function selectSectorGaits(bank: SpriteView, style: SprintStyle, player: boolean): SpriteView {

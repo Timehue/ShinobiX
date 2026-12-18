@@ -9,6 +9,7 @@ import { usePlayerGaits, useWorldModelArtBase } from '../lib/sector-obstacles';
 import { isPlayerModel, starterModel, type PlayerModel } from '../lib/player-model';
 import { residentStrideFile } from '../lib/peer-standing-kind';
 import { WorldStandingFigure } from './WorldStandingFigure';
+import { terrainStarter } from '../lib/terrain-starter';
 import { PostGesture } from './PostGesture';
 import type { WorldPosition } from '../../../shared/world-position';
 import type { PlayerRecord } from '../types/character';
@@ -35,17 +36,20 @@ const PeerFigures = memo(function PeerFigures({ figures, elements, models, artBa
     figures: PeerFigure[]; elements: RefObject<Map<string, HTMLDivElement>>;
     models: RefObject<Map<string,SectorModelHandle>>; artBase: string;
 }) {
-    return <>{figures.map(({ name, level, sleeping, local, model, starter, style }) => <div key={name}
-        ref={node => { if (node) elements.current.set(name, node); else elements.current.delete(name); }}
-        className="sector-avatar-figure continuous-world-peer" title={`${name} (Lv ${level})${sleeping ? ' — Sleeping' : ''}`}>
-        {artBase && local && !sleeping && <SectorModelFigure idleAtPost={Boolean(residentStrideFile(name))} postId={name} kind={starter} accountName={name} equipped={model} style={style} playerGaits={Boolean(style)} artBase={artBase}
-            ref={figure=>{if(figure) models.current.set(name,figure);else models.current.delete(name);}} />}
-        {local && !sleeping && residentStrideFile(name) && <PostGesture id={name} job="resident" kind={'cinderhold-' + name.trim().toLowerCase()} />}
-        {artBase && local && !sleeping && residentStrideFile(name) && <span className="resident-stride" hidden>
-            <img src={artBase + '/strides/' + residentStrideFile(name)} alt="" /></span>}
-        <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
-            <WorldStandingFigure kind={starter} accountName={name} /></span></span><span className="sector-peer-label">{name}{sleeping && <> <GameIcon name="moon" size={12} title="Sleeping" /></>}</span>
-    </div>)}</>;
+    return <>{figures.map(({ name, level, sleeping, local, model, starter, style }) => {
+        const terrainArt = artBase && local && !sleeping ? terrainStarter(starter, name, model) : undefined;
+        return <div key={name}
+            ref={node => { if (node) elements.current.set(name, node); else elements.current.delete(name); }}
+            className="sector-avatar-figure continuous-world-peer" title={`${name} (Lv ${level})${sleeping ? ' — Sleeping' : ''}`}>
+            {artBase && local && !sleeping && <SectorModelFigure idleAtPost={Boolean(residentStrideFile(name))} postId={name} kind={starter} accountName={name} equipped={model} style={style} playerGaits={Boolean(style || terrainArt)} artBase={artBase} terrainArt={terrainArt}
+                ref={figure=>{if(figure) models.current.set(name,figure);else models.current.delete(name);}} />}
+            {local && !sleeping && residentStrideFile(name) && <PostGesture id={name} job="resident" kind={'cinderhold-' + name.trim().toLowerCase()} />}
+            {artBase && local && !sleeping && residentStrideFile(name) && <span className="resident-stride" hidden>
+                <img src={artBase + '/strides/' + residentStrideFile(name)} alt="" /></span>}
+            <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
+                <WorldStandingFigure kind={starter} accountName={name} standing={terrainArt?.standing} /></span></span><span className="sector-peer-label">{name}{sleeping && <> <GameIcon name="moon" size={12} title="Sleeping" /></>}</span>
+        </div>;
+    })}</>;
 }, (a, b) => a.artBase === b.artBase && a.models === b.models && a.elements === b.elements && sameFigures(a.figures, b.figures));
 /**
  * Bounded nearby presentation; actions remain in the current sector's HUD.

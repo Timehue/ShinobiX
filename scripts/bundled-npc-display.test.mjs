@@ -69,7 +69,8 @@ test('resident peers retain their equipped model, selected style and player gait
     const [peer] = props('components/ContinuousWorldPeers.tsx', 'SectorModelFigure');
     assert.equal(peer.equipped, '{model}');
     assert.equal(peer.style, '{style}');
-    assert.equal(peer.playerGaits, '{Boolean(style)}');
+    assert.equal(peer.terrainArt, '{terrainArt}');
+    assert.equal(peer.playerGaits, '{Boolean(style || terrainArt)}');
     const [self] = props('components/ContinuousWorldSector.tsx', 'SectorModelFigure');
     assert.equal(self.equipped, '{equipped}');
     assert.equal(self.style, '{sprintStyle}');

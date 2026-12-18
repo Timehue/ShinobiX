@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { WorldSectorCanvasProps } from './WorldSectorCanvas';
 import { mountContinuousWorld, STALE_WORLD_STATUS } from '../lib/continuous-world-controller';
 import { WorldStandingFigure } from './WorldStandingFigure';
+import { terrainStarter } from '../lib/terrain-starter';
 import type { CoastPropPiece } from '../../../shared/coast-world-rules';
 import { worldFootOrder } from '../lib/world-foot-order';
 import { ContinuousWorldPeers } from './ContinuousWorldPeers';
@@ -60,6 +61,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const starter = starterModel(props.playerAvatarImage, props.starterWorldModel);
     const [status, setStatus] = useState('Connecting to world…'), [retry, setRetry] = useState(0), [ready, setReady] = useState(false);
     const name = props.playerName, space = props.space;
+    const terrainArt = gaits && modelArtBase ? terrainStarter(starter, name, equipped) : undefined;
     const position = useRef<{ sector: number; col: number; row: number } | null>(null);
     // Off the painting, the server's tile is only the nearest painted anchor; don't mark it as underfoot.
     const [onPainting, setOnPainting] = useState(true);
@@ -130,9 +132,9 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const overlayLayer = showLandmarks && props.overlayLayer;
     const selfFigure = <div ref={marker} className="sector-avatar-figure continuous-world-self" aria-hidden="true" data-world-self="true">
         {gaits && modelArtBase && <SectorModelFigure ref={model} kind={starter} accountName={name} equipped={equipped}
-            style={sprintStyle} artBase={modelArtBase} self />}
+            style={sprintStyle} artBase={modelArtBase} terrainArt={terrainArt} self />}
         <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
-            <WorldStandingFigure kind={starter} accountName={name} />
+            <WorldStandingFigure kind={starter} accountName={name} standing={terrainArt?.standing} />
         </span></span>
         {gaits && modelArtBase && <span className="sector-peer-label sector-self-label">{name}</span>}
     </div>;
