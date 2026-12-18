@@ -96,6 +96,8 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
     try:
         result = handle.get(timeout=0)
     except terminal_errors as error:
+        if stage == "A" and isinstance(error, ValueError) and str(error) == "portrait-motion-refused":
+            return {"status": "invalid-art", "callId": call_id, "detail": failure_detail(error)}
         if stage == "paint" and isinstance(error, ValueError) and str(error) == COSTUME_REFUSED:
             # Every painting was refused: the portrait's verdict, which ends the job like other unusable art.
             return {"status": "invalid-art", "callId": call_id, "detail": failure_detail(error)}

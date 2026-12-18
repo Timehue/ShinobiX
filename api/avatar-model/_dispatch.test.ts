@@ -354,6 +354,47 @@ test('cancellation during submission preserves the late call ID for provider bil
 
 // One run style, the athletic A (owner, 2026-12-08): a new job renders A alone, painted from the portrait,
 // and never starts B or C. An older job without the marker keeps all three (the tests above).
+test('a failed one-style encode reuses the paid art once without starting another painting',async()=>{
+    Object.assign(process.env,{NODE_ENV:'test',SHINOBIX_QA_MEMORY_KV:'1'});
+    const {advanceSpriteJob}=await import('./_dispatch.js');
+    const {kv}=await import('../_storage.js');
+    const {ensureModelOwner}=await import('./_owner.js');
+    const prefix='avatar-model:', source='9'.repeat(64), movement='c'.repeat(64);
+    for (const outcome of ['success','failure']) {
+        const slug='encode-'+outcome, id='painted-'+slug, key=prefix+'job:'+id, assetId='5'.repeat(32);
+        await kv.set('save:'+slug,{character:{name:slug}});
+        const owner=await ensureModelOwner(slug); assert.ok(owner.ok);
+        await kv.set(prefix+'active:'+slug,id);
+        await kv.set(prefix+'slot:'+slug+':2026-12',{jobId:id,reservedAt:1});
+        await kv.set(prefix+'budget:modal:'+slug,{spentMicros:0,reservedMicros:300});
+        await kv.set(prefix+'dispatch',[id]);
+        await kv.set(key,{slug,accountId:owner.value.id,assetId,sourceSha256:source,masterSha256:'3'.repeat(64),
+            state:'render',attempt:1,monthKey:'2026-12',revision:0,runStyles:['A'],movement,completed:{A:'fc-original'},
+            providerCalls:{'A/1':'fc-original'},reserved:[{provider:'modal',cycle:slug,micros:300}]});
+        const policy={enabled:true,dailyLimit:5,providers:[{provider:'modal' as const,cycle:slug,limitMicros:300,perAttemptMicros:100}]};
+        const calls:string[]=[];
+        const tick=()=>advanceSpriteJob(id,policy,async req=>{
+            assert.equal(req.stage,'finish');
+            assert.equal(req.movement,movement);
+            assert.deepEqual(req.completed,{A:'fc-original'});
+            if (!req.callId) {
+                calls.push(req.stage+req.attempt);
+                return {status:'pending',callId:'fc-encode'+req.attempt};
+            }
+            if (req.attempt===1 || outcome==='failure') return {status:'failed',callId:req.callId};
+            return {status:'complete',callId:req.callId,model:{assetId,version:'a'.repeat(64),objects:44,bytes:1500000}};
+        },async kind=>{
+            assert.equal(kind,'masters');
+            return Buffer.from(JSON.stringify({fit:{sourceSha256:source}}));
+        });
+        for (let i=0;i<4;i++) await tick();
+        const saved=await kv.get<{state:string;providerCalls:Record<string,string>}>(key);
+        assert.deepEqual(calls,['finish1','finish2']);
+        assert.equal(saved?.state,outcome==='success'?'validate':'failed');
+        assert.deepEqual(saved.providerCalls,{'A/1':'fc-original','finish/1':'fc-encode1','finish/2':'fc-encode2'});
+    }
+});
+
 test('a one-style job renders the athletic style alone from the portrait and assembles it',async()=>{
     process.env.NODE_ENV='test';
     process.env.SHINOBIX_QA_MEMORY_KV='1';

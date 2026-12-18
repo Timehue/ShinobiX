@@ -17,6 +17,10 @@ Cost per run: one portrait read on a GPU and four CPU health checks, a few cents
 Needs the Modal venv at %LOCALAPPDATA%\shinobix-modal-1.6.3 (signed in) and this repo's node_modules.
 
 .EXAMPLE
+powershell -File scripts/deploy-avatar-worker.ps1 -CheckOnly -PortraitMotion
+Check the local release inputs and run the worker tests. No sign-in, hosted call or deployment.
+
+.EXAMPLE
 powershell -ExecutionPolicy Bypass -File scripts/deploy-avatar-worker.ps1
 #>
 param(
@@ -28,7 +32,11 @@ param(
     [string]$SmokePortrait = 'shinobij.client/public/npc-portraits/daigo.avif',
     # Run the checks against the live worker without deploying. Versions before the health checks existed
     # (v18 and older) always fail them; their portrait read result is still printed.
-    [switch]$SmokeOnly
+    [switch]$SmokeOnly,
+    # Run local checks only. Never contact the hosted app or submit a portrait.
+    [switch]$CheckOnly,
+    # Deploy after the game server can validate Home pages and terminal motion refusals.
+    [switch]$PortraitMotion
 )
 $ErrorActionPreference = 'Stop'
 $App = 'shinobix-avatar-sprites'
@@ -44,6 +52,7 @@ $RecognitionModel = 'gpt-5.4-mini-2026-03-17'
 function Step([string]$text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
 function Fail([string]$text) { Write-Host "FAILED: $text" -ForegroundColor Red; exit 1 }
 
+if ($CheckOnly -and $SmokeOnly) { Fail 'Choose local checks (-CheckOnly) or hosted checks (-SmokeOnly) separately.' }
 $root = (git rev-parse --show-toplevel).Trim()
 Set-Location $root
 $venv = Join-Path $env:LOCALAPPDATA 'shinobix-modal-1.6.3'
@@ -52,8 +61,10 @@ $python = Join-Path $venv 'Scripts\python.exe'
 if (-not (Test-Path $modal)) { Fail "No Modal venv at $venv." }
 # PowerShell 5.1 turns a native tool's stderr (Modal's DeprecationWarnings) into errors under 'Stop'.
 $ErrorActionPreference = 'Continue'
-& $modal profile current 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) { Fail 'Modal is not signed in on this PC.' }
+if (-not $CheckOnly) {
+    & $modal profile current 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail 'Modal is not signed in on this PC.' }
+}
 
 function Find-Bundle([string]$given, [string]$sha256, [string]$label, [string[]]$names) {
     if ($given) {
@@ -90,13 +101,36 @@ if (-not $SmokeOnly) {
     }
 
     Step 'Local worker tests'
-    $env:OPENAI_API_KEY = ''
-    $env:PYTHONPATH = "$root\workers\avatar-model"
-    foreach ($pattern in 'test_paint_step_errors.py', 'test_paint_execution.py', 'test_dispatch_read.py', 'test_dispatch_stage.py') {
-        & $python -W ignore -m unittest discover -s workers/avatar-model/tests -p $pattern 2>&1 | Select-Object -Last 3 | ForEach-Object { "  $_" }
-        if ($LASTEXITCODE -ne 0) { Fail "$pattern failed. Nothing was deployed." }
+    $patterns = @('test_paint_step_errors.py', 'test_paint_execution.py', 'test_dispatch_read.py', 'test_dispatch_stage.py')
+    if ($PortraitMotion) { $patterns += 'test_paint_portrait_trial.py' }
+    $priorPythonPath = $env:PYTHONPATH
+    $priorKey = $env:OPENAI_API_KEY
+    try {
+        $env:OPENAI_API_KEY = ''
+        $env:PYTHONPATH = "$root\workers\avatar-model"
+        foreach ($pattern in $patterns) {
+            if (-not (Test-Path -LiteralPath "workers/avatar-model/tests/$pattern" -PathType Leaf)) {
+                Fail "Missing worker test $pattern. Nothing was deployed."
+            }
+            $log = @(& $python -W ignore -m unittest discover -s workers/avatar-model/tests -p $pattern 2>&1 | ForEach-Object { "$_" })
+            $testExit = $LASTEXITCODE
+            $summary = @($log | Where-Object { $_ -match '^Ran [1-9][0-9]* tests? in ' })
+            if ($testExit -ne 0 -or $summary.Count -ne 1) {
+                $log | Select-Object -Last 20 | ForEach-Object { "  $_" }
+                Fail "$pattern failed or discovered no tests. Nothing was deployed."
+            }
+            "  $pattern  $($summary[0])  OK"
+        }
+    } finally {
+        $env:PYTHONPATH = $priorPythonPath
+        $env:OPENAI_API_KEY = $priorKey
+        $priorKey = $null
     }
-    Remove-Item Env:OPENAI_API_KEY
+}
+
+if ($CheckOnly) {
+    Write-Host 'Local release checks passed. No hosted checks or deployment ran.' -ForegroundColor Green
+    exit 0
 }
 
 Step 'Live version before this run'
@@ -108,6 +142,7 @@ if (-not $previous) { Fail "Could not read $App's deploy history." }
 if (-not $SmokeOnly) {
     Step "Deploy $head ($dirty uncommitted worker files)"
     $env:SPRITE_PAINTED_COSTUMES = '1'
+    $env:SPRITE_PORTRAIT_MOTION = if ($PortraitMotion) { '1' } else { '0' }
     $env:SPRITE_OPENAI_SECRET = 'openai-secret'
     $env:SPRITE_INTAKE_ZIP = $Intake
     $env:SPRITE_MOVEMENT_ZIP = $Movement
@@ -144,6 +179,13 @@ if ($report) {
     }
     $read = if ($null -eq $report.read.declined) { "accepted ($($report.read.style))" } else { "FAILED $($report.read.declined) $($report.read.detail)" }
     "  portrait read: $read"
+}
+if ($report -and $report.ok -and ($PortraitMotion -or -not $SmokeOnly)) {
+    $actual = $report.health.health_render.portraitMotion
+    if (($actual -isnot [bool]) -or ($actual -ne $PortraitMotion.IsPresent)) {
+        $smokeError = "The render image did not confirm the requested portrait motion setting."
+        $report.ok = $false
+    }
 }
 if ($report -and $report.ok) {
     Write-Host ''

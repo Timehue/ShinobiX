@@ -355,14 +355,18 @@ def _data_url(png):
     return {"image_url": "data:image/png;base64," + base64.b64encode(png).decode("ascii")}
 
 
-def edit_body(text, images):
-    request = dict(model=MODEL, size=f"{SIZE[0]}x{SIZE[1]}", quality="high", background="transparent",
+def edit_body(text, images, *, size=SIZE):
+    request = dict(model=MODEL, size=f"{size[0]}x{size[1]}", quality="high", background="transparent",
                    output_format="png", n=1, prompt=text, images=[_data_url(png) for png in images])
     return json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
 
 
 class PaintingRefused(RuntimeError):
     """The painter refused a sheet. Owner ruling: a refusal is never painted again; a crash is retried once."""
+
+
+class UnusablePainting(ValueError):
+    """A received PNG that needs a correction within the same render's edit allowance."""
 
 
 def submit_edit(body, api_key, operation):
@@ -389,8 +393,8 @@ def submit_edit(body, api_key, operation):
         connection.close()
 
 
-def painting_of(result):
-    """The one RGBA 1536x960 PNG of an edit response, or a ValueError naming what is wrong with it."""
+def painting_of(result, size=SIZE):
+    """Only accept the exact RGBA PNG dimensions requested for the pose guide."""
     data = result.get("data") if isinstance(result, dict) else None
     if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
         raise ValueError("image-edit-output-count")
@@ -401,12 +405,15 @@ def painting_of(result):
     if not 0 < len(pixels) <= 32 * 1024 * 1024:
         raise ValueError("image-edit-output-size")
     with Image.open(io.BytesIO(pixels)) as image:
-        if image.format != "PNG" or image.mode != "RGBA" or image.size != SIZE:
+        if image.format != "PNG":
             raise ValueError("image-edit-output-format")
+        wrong_canvas = image.mode != "RGBA" or image.size != size or getattr(image, "is_animated", False)
         image.verify()
+        if wrong_canvas:
+            raise UnusablePainting("image-edit-output-format")
     with Image.open(io.BytesIO(pixels)) as image:
         if _solid_box(image.convert("RGBA")) is None:
-            raise ValueError("image-edit-output-blank")
+            raise UnusablePainting("image-edit-output-blank")
     return pixels
 
 
@@ -415,7 +422,7 @@ def painter(directory, job, reserve, submit):
     replayed from its receipt, and an interrupted submission is never sent a second time."""
     directory = Path(directory)
 
-    def paint(sheet, attempt, body):
+    def paint(sheet, attempt, body, *, size=SIZE):
         operation = sha256(f"{job}\0{sheet}\0{attempt}\0".encode() + body).hexdigest()
         slot = directory / f"{sheet}-{attempt}"
         slot.mkdir(parents=True, exist_ok=True)
@@ -431,10 +438,10 @@ def painter(directory, job, reserve, submit):
         with (slot / "submitting").open("x") as marker:
             marker.write(operation)
         provider_id, result = submit(body, operation)
-        billing = dict(operation=operation, requestId=provider_id, model=MODEL, size=f"{SIZE[0]}x{SIZE[1]}",
+        billing = dict(operation=operation, requestId=provider_id, model=MODEL, size=f"{size[0]}x{size[1]}",
                        quality="high", usage=result.get("usage") if isinstance(result, dict) else None)
         (slot / "provider.json").write_text(json.dumps(billing))
-        pixels = painting_of(result)
+        pixels = painting_of(result, size)
         painting.write_bytes(pixels)
         staged = slot / "completed.tmp"
         staged.write_text(json.dumps(dict(billing, painting=sha256(pixels).hexdigest())))
@@ -522,13 +529,16 @@ def check_portrait(portrait_png):
     return out.getvalue()
 
 
-def check_body(painting_png, facing, kind, model=CHECK_MODEL, portrait_png=None):
-    layout, hands = LAYOUTS[kind]
+def check_body(painting_png, facing, kind, model=CHECK_MODEL, portrait_png=None, *, guide=None):
+    if guide is None:
+        layout, hands = LAYOUTS[kind]
+        _, cols, rows = SHEETS[kind]
+    else:
+        layout, hands, cols, rows = guide
     if kind == "run":
         hands = ("In the running frames a figure seen from the side or at an angle shows only its near arm, so at most "
                  "one hand there." if facing not in ("s", "n") else "A figure seen from the front or back may show two "
                  "hands.")
-    _, cols, rows = SHEETS[kind]
     sheet = check_image(painting_png)
     with Image.open(io.BytesIO(sheet)) as page:
         frames = []
@@ -559,7 +569,8 @@ def check_body(painting_png, facing, kind, model=CHECK_MODEL, portrait_png=None)
             "text": {"format": {"type": "json_schema", "name": "whole_figure_check", "strict": True, "schema": schema}}}
 
 
-def check_verdict(response, model=CHECK_MODEL):
+def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=(), head=False, view_choices=(),
+                  outfit_choices=(), posture_choices=(), running=False, walking=False):
     """The answer of a complete response from the pinned model (painted_likeness.verdict)."""
     if (not isinstance(response, dict) or response.get("status") != "completed" or response.get("model") != model
             or response.get("error") is not None or response.get("incomplete_details") is not None
@@ -570,7 +581,40 @@ def check_verdict(response, model=CHECK_MODEL):
     if len(texts) != 1 or not isinstance(texts[0], str) or len(texts[0]) > 2048:
         raise ValueError("figure-check-content")
     answer = json.loads(texts[0])
-    if (not isinstance(answer, dict) or set(answer) != {"frames", "hands", *CHECKS}
+    fields = {"frames", "hands", *CHECKS}
+    if outfit_choices:
+        fields.add("outfit")
+        if not isinstance(answer, dict) or answer.get("outfit") not in outfit_choices:
+            raise ValueError("figure-check-schema")
+    if head:
+        fields.add("head_aligned")
+        if not isinstance(answer, dict) or type(answer.get("head_aligned")) is not bool:
+            raise ValueError("figure-check-schema")
+    for field, choices in (("views", view_choices), ("walk_posture", posture_choices)):
+        if not choices:
+            continue
+        fields.add(field)
+        values = answer.get(field) if isinstance(answer, dict) else None
+        if (not isinstance(values, dict) or set(values) != set(choices)
+                or any(item not in choices[slot]["enum"] for slot, item in values.items())):
+            raise ValueError("figure-check-schema")
+    if stride_choices:
+        fields.update(("stride", "walk_order"))
+        order = answer.get("walk_order") if isinstance(answer, dict) else None
+        if (not isinstance(order, list) or len(order) not in (0, 8)
+                or any(type(index) is not int or not 0 <= index <= 8 for index in order)
+                or answer.get("stride") not in stride_choices):
+            raise ValueError("figure-check-schema")
+    tracks = ("swing", "right_swing", "left_thigh") if running else ("swing",) if profile else ()
+    if walking:
+        tracks = ("swing", "right_swing", "left_ankle")
+    for field in tracks:
+        fields.add(field)
+        swing = answer.get(field) if isinstance(answer, dict) else None
+        if (not isinstance(swing, list) or len(swing) != 8
+                or any(type(position) is not int or abs(position) > 2 for position in swing)):
+            raise ValueError("figure-check-schema")
+    if (not isinstance(answer, dict) or set(answer) != fields
             or any(type(answer[key]) is not bool for key in CHECKS) or not isinstance(answer["frames"], str)
             or not isinstance(answer["hands"], list) or len(answer["hands"]) > 16
             or any(type(count) is not int or not 0 <= count <= 9 for count in answer["hands"])):
@@ -580,10 +624,14 @@ def check_verdict(response, model=CHECK_MODEL):
 
 def ask_check(painting_png, facing, kind, api_key, model=CHECK_MODEL, portrait_png=None):
     """One HTTPS request with no retries."""
+    return submit_check(check_body(painting_png, facing, kind, model, portrait_png), api_key, model)
+
+
+def submit_check(body, api_key, model=CHECK_MODEL):
     if not api_key or not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", model):
         raise ValueError("figure-check-unavailable")
     request = Request("https://api.openai.com/v1/responses", method="POST",
-                      data=json.dumps(check_body(painting_png, facing, kind, model, portrait_png)).encode(),
+                      data=json.dumps(body).encode(),
                       headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"})
     try:
         response = urlopen(request, timeout=90)
@@ -593,7 +641,14 @@ def ask_check(painting_png, facing, kind, api_key, model=CHECK_MODEL, portrait_p
         raw = response.read(64 * 1024 + 1)
     if len(raw) > 64 * 1024:
         raise ValueError("figure-check-response-size")
-    return check_verdict(json.loads(raw), model)
+    properties = body["text"]["format"]["schema"]["properties"]
+    return check_verdict(json.loads(raw), model, profile="swing" in properties,
+                         running="left_thigh" in properties, walking="left_ankle" in properties,
+                         outfit_choices=properties.get("outfit", {}).get("enum", ()),
+                         head="head_aligned" in properties,
+                         view_choices=properties.get("views", {}).get("properties", {}),
+                         posture_choices=properties.get("walk_posture", {}).get("properties", {}),
+                         stride_choices=properties.get("stride", {}).get("enum", ()))
 
 
 # Faults the rig's own frames share: its front three-quarter runs put the near fist on the sternum, and a marking is

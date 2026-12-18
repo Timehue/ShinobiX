@@ -59,11 +59,6 @@ def combine_one_style(first, destination, add_preview):
 def combine_styles(entry, directory, master_digest, archive):
     """Assemble the rendered styles in directory: A, B and C, or A alone for a one-style model."""
     sys.path.append(str(entry.resolve(strict=True).parent))
-    from audit_upload_brake_pages import main as audit_braking
-    from audit_upload_pivots import audit as audit_turns
-    from portable_player import add_preview
-    from run_style_package import combine
-
     revision = None
     receipts = {}
     styles = "ABC" if any((directory / (style + ".json")).exists() for style in "BC") else "A"
@@ -80,6 +75,30 @@ def combine_styles(entry, directory, master_digest, archive):
             raise ValueError("mixed-movement-revisions")
         revision = receipt["movement"]
         receipts[style] = receipt
+    if receipts["A"].get("choreography") is not None:
+        from portrait_archive import FORMAT, verify_combat
+
+        from portrait_frames import GUIDE_HASH
+        with ZipFile(directory / "A.zip") as bundle:
+            metadata = bundle.getinfo("roster-study.json")
+            if metadata.file_size > 2 * 1024**2:
+                raise ValueError("oversized-movement-manifest")
+            header = json.loads(bundle.read(metadata))
+        if (styles != "A" or receipts["A"]["choreography"] != FORMAT or header.get("choreography") != FORMAT
+                or header.get("portrait") != receipts["A"]["portrait"]
+                or receipts["A"]["checks"]["releases"].get("guideSha256") != GUIDE_HASH):
+            raise ValueError("invalid-portrait-style")
+        # A complete two-tier source, including its Home pages. Its independent
+        # timeline and foot-contact audit runs against the fitted master below.
+        battle_sprite = read_rendered_battle_sprite(directory, receipts["A"])
+        verify_combat(battle_sprite)
+        (directory / "A.zip").replace(archive)
+        return receipts["A"]["archive"], battle_sprite
+    from audit_upload_brake_pages import main as audit_braking
+    from audit_upload_pivots import audit as audit_turns
+    from portable_player import add_preview
+    from run_style_package import combine
+
     # Verify the actual received frames before one revision can be equipped.
     # A partial transfer may still have an intact receipt from the rendering worker.
     for style, receipt in receipts.items():
@@ -131,6 +150,11 @@ def encode_bound_archive(entry, archive, archive_digest, asset_id, destination,
     if (movement["portrait"], movement["sheet"], movement["template"]) != (
             portrait_digest, sheet_digest, template_digest):
         raise ValueError("movement-master-mismatch")
+    home = None
+    if "choreography" in movement:
+        from portrait_archive import audit_archive, verify_combat
+        verify_combat(battle_sprite)
+        home = audit_archive(archive, {"sourceSha256": portrait_digest, "sheetSha256": sheet_digest}, template_digest)
     # Only the preinstalled release chooses executable code or an encoder.
     sys.path.insert(0, str(entry.resolve(strict=True).parent))
     import motion_worker_paths  # registers the release's avatar_worker package
@@ -147,9 +171,13 @@ def encode_bound_archive(entry, archive, archive_digest, asset_id, destination,
     if len(objects) != result["objects"] or sum(map(len, objects.values())) != result["bytes"]:
         raise ValueError("incomplete-browser-delivery")
     # An older job may need its original, motion-only revision reconstructed.
-    if result["version"] == expected_version:
+    if home is None and result["version"] == expected_version:
         return result
-    return add_battle_sprite(folder, result, objects, portrait_digest, ffmpeg, battle_sprite=battle_sprite)
+    result = add_battle_sprite(folder, result, objects, portrait_digest, ffmpeg, battle_sprite=battle_sprite)
+    if home is not None:
+        from portrait_archive import add_home
+        result = add_home(folder, result, home, portrait_digest)
+    return result
 
 
 def add_battle_sprite(folder, model, objects, portrait_digest, ffmpeg, *, battle_sprite=None):

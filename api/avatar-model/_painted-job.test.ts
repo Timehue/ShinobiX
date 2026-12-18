@@ -191,3 +191,37 @@ test('a rejected generated costume returns the slot and never enters animation',
         assert.equal(await kv.get('avatar-model:slot:'+owner+':'+saved.monthKey),null);
     }
 });
+
+test('a rejected portrait animation releases the slot once and does not submit a replacement render',async()=>{
+    Object.assign(process.env,{NODE_ENV:'test',SHINOBIX_QA_MEMORY_KV:'1'});
+    const {kv}=await import('../_storage.js');
+    const {perImageKey}=await import('../images.js');
+    const {issueModelRead,admitModelJob}=await import('./_admission.js');
+    const {advanceSpriteJob}=await import('./_dispatch.js');
+    const {portrait,screened,sheet}=await costumeFixture();
+    const owner='portrait-motion-review',sourceSha256=hash(portrait);
+    await kv.set('save:'+owner,{character:{patreon:{active:true,source:'promo',tier:'supporter'}}});
+    await kv.set(perImageKey('avatar:'+owner),'data:image/webp;base64,'+portrait.toString('base64'));
+    const token=await issueModelRead({slug:owner,sourceSha256,masterSha256:hash(screened),path:'A',
+        kitVersion:JSON.parse(screened.toString()).templateSha256,pipelineVersion:'review',summary:'Court jacket',
+        revision:0,expiresAt:Date.now()+60000});
+    const policy={enabled:true,dailyLimit:20,recognition:{model:'local-vision-fixture',poolSha256:'9'.repeat(64)},
+        providers:[{provider:'modal' as const,cycle:'review-motion',limitMicros:100,perAttemptMicros:10}]};
+    const job=await admitModelJob(owner,token,token,policy);
+    assert.ok('jobId' in job);
+    let calls=0;
+    const tick=()=>advanceSpriteJob(job.jobId,policy,async request=>{
+        assert.equal(request.stage,'A');
+        assert.equal(request.portrait,portrait.toString('base64'));
+        calls++;
+        return {status:'invalid-art',callId:'fc-refused'};
+    },async kind=>kind==='portraits' ? portrait : kind==='masters' ? screened : sheet);
+    await tick();
+    await tick();
+    assert.equal(calls,1);
+    const saved=await kv.get<{state:string;monthKey:string;errorCode:string}>('avatar-model:job:'+job.jobId);
+    assert.equal(saved?.state,'failed');
+    assert.equal(saved.errorCode,'output-validation');
+    assert.equal(await kv.get('avatar-model:slot:'+owner+':'+saved.monthKey),null);
+    assert.equal(await kv.get('avatar-model:active:'+owner),null);
+});

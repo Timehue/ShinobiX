@@ -41,6 +41,13 @@ class StageDispatchTest(unittest.TestCase):
         self.assertEqual(self.tick(), {"status":"complete", "callId":"fc-stageA", "movement":"2"*64})
         self.function.spawn.assert_called_once()
 
+    def test_an_explicit_animation_refusal_is_not_a_worker_retry(self):
+        self.request["callId"] = "fc-refused"
+        self.lookup.return_value.get.side_effect = ValueError("portrait-motion-refused")
+        reply = advance(self.request, self.ledger, self.function, self.lookup, (ValueError,))
+        self.assertEqual((reply["status"], reply["callId"]), ("invalid-art", "fc-refused"))
+        self.function.spawn.assert_not_called()
+
     def test_style_completion_requires_the_claimed_combat_bytes(self):
         self.request.update(callId="fc-stageA")
         archive, sprite = b"verified animation", b"combat pose"
@@ -170,6 +177,7 @@ class StageDispatchTest(unittest.TestCase):
         input_call = Mock()
         input_call.get.side_effect = [{"receipt":receipt,"archive":b"staged"}, OutputExpiredError("expired")]
         with (patch.object(service, "acknowledge_movement"), patch.object(service, "deliver") as deliver,
+              patch.object(modal.Dict, "from_name") as store,
               patch.object(modal.FunctionCall, "from_id", return_value=input_call) as lookup):
             result = service.finish_styles.local(*args)
             self.assertEqual([c.args for c in lookup.call_args_list], [("fc-inputA",),("fc-inputB",)])
@@ -182,6 +190,7 @@ class StageDispatchTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid-style-binding"):
                 service.finish_styles.local(*args)
             deliver.assert_not_called()
+            store.assert_not_called()
             sprite = b"guard from recovered style A"
             stages = {style: {"receipt": {**receipt, "style": style}, "archive": b"staged"} for style in "ABC"}
             stages["A"]["receipt"]["battleSpriteSha256"] = sha256(sprite).hexdigest()
@@ -189,6 +198,8 @@ class StageDispatchTest(unittest.TestCase):
             input_call.get.side_effect = list(stages.values())
             self.assertIs(service.finish_styles.local(*args), deliver.return_value)
             deliver.assert_called_once_with(*args[:3], styles=stages)
+            store.assert_called_once_with(service.BATTLE_SPRITES)
+            store.return_value.pop.assert_called_once_with(self.request["assetId"])
 
     def test_a_one_style_job_assembles_style_a_alone(self):
         import modal
@@ -200,6 +211,7 @@ class StageDispatchTest(unittest.TestCase):
         input_call = Mock()
         args = (self.request["assetId"], base64.b64decode(self.request["descriptor"]), master, {"A": "fc-inputA"}, 1, "9"*64)
         with (patch.object(service, "acknowledge_movement"), patch.object(service, "deliver") as deliver,
+              patch.object(modal.Dict, "from_name") as store,
               patch.object(modal.FunctionCall, "from_id", return_value=input_call)):
             input_call.get.side_effect = [stage]
             self.assertIs(service.finish_styles.local(*args), deliver.return_value)
@@ -209,6 +221,8 @@ class StageDispatchTest(unittest.TestCase):
                 service.finish_styles.local(*args[:3], {"A": "fc-inputA", "B": "fc-inputB"}, 1, "9"*64)
             with self.assertRaisesRegex(ValueError, "invalid-style-calls"):
                 service.finish_styles.local(*args[:3], {"B": "fc-inputB"}, 1, "9"*64)
+            store.assert_called_once_with(service.BATTLE_SPRITES)
+            store.return_value.pop.assert_called_once_with(self.request["assetId"])
 
     def test_paint_claim_recovers_the_same_costume_and_rejects_other_jobs(self):
         raw, sheet = b"account portrait", b"painted costume"

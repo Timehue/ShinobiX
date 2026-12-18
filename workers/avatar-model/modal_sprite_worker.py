@@ -44,13 +44,18 @@ def worker_image():
     image = image.add_local_file(manifest, "/opt/sprite/sprite-worker-release.json", copy=True)
     for name in (".python-version", "requirements-linux-paint.txt",
                  "install_sprite_worker.py", "finish_sprite.py", "player_tiers.py", "paint_sprite_style.py", "browser_motion.py", "battle_pose.py",
-                 "whole_figures.py",
+                 "whole_figures.py", "portrait_archive.py", "portrait_frames.py", "portrait_rig.py",
                  "verify_moderated_frame.py", "recognition_lineup.py", "recognition_worker.py", "requirements-recognition.txt"):
         image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     if painted:
         image = image.env({"SPRITE_PAINTED_COSTUMES":"1"})
+        if os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
+            image = image.env({"SPRITE_PORTRAIT_MOTION": "1"})
+            if os.environ.get("SPRITE_PORTRAIT_RIG") == "1":
+                image = image.env({"SPRITE_PORTRAIT_RIG": "1"})
         for name in ("paint_admitted_costume.py", "limb_repair.py", "paint_portrait.py", "closeup_portrait.py", "armored_raccoon.py",
                      "upright_animal.py", "animal_build.py", "painted_likeness.py", "costume_palette.py", "stocky_body_feet.py",
+                     "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp",
                      "sector-costume-light.png", "paint_battle_sprite.py", "battle-stance-reference.png"):
             image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     image = image.run_commands(
@@ -438,7 +443,9 @@ if os.environ.get("SPRITE_PAINTED_COSTUMES") == "1":
                 receipt = json.loads((out/"read.json").read_bytes())
                 if animal_portrait(descriptor):
                     record_painted_legs(asset, receipt["fittedMasterSha256"])
-                battle = paint_battle_sprite(entry, work, asset, source, receipt["fittedMasterSha256"], started)
+                # A full strip release paints the fighter alongside its approved world poses.
+                if os.environ.get("SPRITE_PORTRAIT_MOTION") != "1":
+                    battle = paint_battle_sprite(entry, work, asset, source, receipt["fittedMasterSha256"], started)
             finally:
                 edits = []
                 for folder in ("edits", "edits-2"):
@@ -565,6 +572,9 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
         if owner and painted_legs(owner, master_sha256):
             command.append("--painted-legs")
         figures_key = None
+        complete = portrait is not None and os.environ.get("SPRITE_PORTRAIT_MOTION") == "1"
+        if complete and not os.environ.get("OPENAI_API_KEY"):
+            raise ValueError("portrait-worker-unavailable")
         if portrait is not None and os.environ.get("OPENAI_API_KEY"):
             job_key, attempt_key = f"{owner or 'unowned'}/{master_sha256}", str(attempt or 0)
             budget = reserve_whole_figure_edits(whole_figure_ledger(), job_key, attempt_key)
@@ -573,6 +583,8 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
                 figures_key = f"{job_key}/{attempt_key}"
                 command.extend(["--portrait", work / "portrait", "--figures-job", figures_key,
                                 "--figures-budget", str(budget)])
+            elif complete:
+                raise ValueError("portrait-allowance-unavailable")
             else:
                 print("whole-figures-skipped job-allowance-spent", job_key, attempt_key, flush=True)
         try:
@@ -580,6 +592,18 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
         finally:
             if figures_key is not None:
                 record_whole_figure_edits(whole_figure_ledger(), figures_key, work)
+        if complete and render.returncode == 79:
+            reason = (render.stderr or "").strip().rpartition("\n")[2]
+            if (asset_id is None and attempt is None and painted_for and os.environ.get("SPRITE_TRIAL_REVIEW") == "1"
+                    and reason in ("portrait-incomplete", "portrait-quality")):
+                # A private trial may inspect individual accepted cycles when another sheet failed.
+                # There is no receipt, model or style archive, so this cannot enter assembly.
+                approved = {p.name: p.read_bytes() for p in (work / "trial-review").glob("*.png")}
+                if approved:
+                    return {"trialReview": approved, "assetId": painted_for, "master": master_sha256,
+                            "sourceSha256": fit["sourceSha256"],
+                            "hashes": {name: hashlib.sha256(data).hexdigest() for name, data in approved.items()}}
+            raise ValueError("portrait-motion-refused")
         if render.returncode == 78:
             raise ValueError("movement-worker-revision-mismatch")
         if render.returncode:
@@ -591,6 +615,8 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
                 hashlib.sha256(archive).hexdigest() != receipt["archive"]):
             raise ValueError("movement-style-binding")
         result = {"receipt": receipt, "archive": archive}
+        if complete and (receipt.get("choreography") != "portrait-poses-v1" or not receipt.get("battleSpriteSha256")):
+            raise ValueError("portrait-motion-incomplete")
         if "battleSpriteSha256" in receipt:
             result["battleSprite"] = (work / "battle.webp").read_bytes()
         if figures_key is not None:
@@ -610,9 +636,9 @@ def whole_figure_edits(work):
     return edits
 
 
-# Whole-figure paintings one render may send (whole_figures.MAX_EDITS: two tries of sixteen sheets), and all a job may
-# send across its renders: one full repaint after a render that crashed or was rebuilt. Past it, the job's later
-# renders keep the rig's frames; the model is never failed for it (owner, 2026-11-20).
+# Each render reserves at most whole_figures.MAX_EDITS. A complete portrait uses
+# 22 first passes and up to ten repairs. Leave room for one interrupted render.
+# The complete path requires all sheets. Only the earlier path can keep rig frames.
 RENDER_FIGURE_EDITS = 32
 JOB_FIGURE_EDITS = 2 * RENDER_FIGURE_EDITS
 
@@ -624,7 +650,7 @@ def whole_figure_ledger():
 def reserve_whole_figure_edits(ledger, job_key, attempt_key):
     """Reserve this render's paintings in the job's durable allowance before any is sent, and return how many it may
     send. A render that dies keeps its whole reservation counted, and an attempt that already reserved never paints
-    again. Any fault reserves nothing: the render keeps the rig's frames."""
+    again. A failure to reserve always prevents new painting requests."""
     try:
         held = ledger.get(job_key) or {}
         if not isinstance(held, dict) or attempt_key in held:
@@ -825,13 +851,18 @@ def health_reader():
 
 @app.function(image=paint_image, cpu=1, memory=4096, max_containers=1, min_containers=0, timeout=300, retries=0)
 def health_render():
-    """render_style's image."""
-    return health([
+    """Report the baked setting too, so a deploy cannot silently run the earlier painter."""
+    portrait_motion = os.environ.get("SPRITE_PORTRAIT_MOTION") == "1"
+    report = health([
         ("files", installed("paint_sprite_style.py", "paint/bin/python", "blender/blender")),
+        *([("portrait-animation", runs(INSTALL / "paint/bin/python", "-c",
+             f"import sys; sys.path.insert(0, {str(INSTALL)!r}); import portrait_painter as p; "
+             "p.guides(); p.combat.stance_reference()"))] if portrait_motion else []),
         ("entry", entry_files()),
         ("blender", runs(INSTALL / "blender/blender", "--background", "--factory-startup", "--version")),
         ("paint-packages", runs(INSTALL / "paint/bin/python", "-c", "import cv2, mediapipe, imageio_ffmpeg")),
     ])
+    return {**report, "portraitMotion": portrait_motion}
 
 
 @app.function(image=cpu_image, cpu=1, memory=2048, max_containers=1, min_containers=0, timeout=300, retries=0)
@@ -843,7 +874,7 @@ def health_finish():
         ("modules", imports_from_install("browser_motion")),
         # finish_sprite.py runs in the paint interpreter and imports player_tiers there.
         ("finish-modules", runs(INSTALL / "paint/bin/python", "-c",
-                                f"import sys; sys.path.insert(0, {str(INSTALL)!r}); import finish_sprite, player_tiers")),
+                                f"import sys; sys.path.insert(0, {str(INSTALL)!r}); import finish_sprite, player_tiers, portrait_archive")),
     ])
 
 
