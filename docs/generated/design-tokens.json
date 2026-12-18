@@ -2339,7 +2339,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1356
+            "line": 1361
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -3491,7 +3491,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1376
+            "line": 1381
           }
         ]
       },
@@ -4121,11 +4121,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1017
+            "line": 1022
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1364
+            "line": 1369
           }
         ]
       },
@@ -4144,7 +4144,7 @@
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1558
+            "line": 1563
           },
           {
             "source": "shinobij.client/src/styles/jutsu-frames.css",
@@ -4867,15 +4867,15 @@
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1017
+            "line": 1022
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1178
+            "line": 1183
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1198
+            "line": 1203
           },
           {
             "source": "shinobij.client/src/styles/index/02-world-map.css",
@@ -5025,7 +5025,7 @@
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1364
+            "line": 1369
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",

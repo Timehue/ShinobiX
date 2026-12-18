@@ -20,7 +20,7 @@ import {
     stopVnScore,
 } from "../lib/vn-cinematic-score";
 import type { ResolvedVnPresentation } from "../lib/vn-presentation";
-import { vnPortraitFrame } from "../lib/vn-portrait-framing";
+import { vnPlayerFigure, vnPortraitFrame } from "../lib/vn-portrait-framing";
 import { advanceVnTypewriter, type VnTypedState } from "../lib/vn-typewriter";
 
 type Actor = {
@@ -124,27 +124,34 @@ function revealUnreadLine(dialogue: HTMLElement | null): boolean {
     return false;
 }
 
-function ActorPortrait({ actor }: { actor: Actor }) {
-    const [failedSource, setFailedSource] = useState("");
+function ActorPortrait({ actor, side }: { actor: Actor; side: "left" | "right" }) {
+    const [failed, setFailed] = useState<readonly string[]>([]);
     const [dimensions, setDimensions] = useState<{ source: string; aspect: "tall" | "square" | "wide" }>({ source: "", aspect: "tall" });
-    const loaded = dimensions.source === actor.image;
+    // A starter's square portrait stands in the scene as its full-body figure;
+    // the portrait comes back only if that figure fails to load.
+    const figure = actor.player ? vnPlayerFigure(actor.image) : "";
+    const source = figure && !failed.includes(figure) ? figure : actor.image;
+    const loaded = dimensions.source === source;
     const aspect = loaded ? dimensions.aspect : "tall";
-    const showImage = Boolean(actor.image) && failedSource !== actor.image;
-    const frame = vnPortraitFrame(actor.image, actor.player);
+    const showImage = Boolean(source) && !failed.includes(source);
+    const frame = vnPortraitFrame(source, actor.player);
+    // The standees are painted turned to the viewer's left; on the left of the
+    // stage that faces away from the other speaker, so mirror them there.
+    const mirrored = Boolean(figure) && source === figure && side === "left";
 
     if (!showImage) return <span aria-hidden="true">{actor.initials}</span>;
     const portrait = (
             <img
-                src={actor.image}
+                src={source}
                 alt=""
-                className={`cvn-avatar-${aspect}`}
+                className={`cvn-avatar-${aspect}${mirrored ? " cvn-avatar-mirrored" : ""}`}
                 style={actor.player && !loaded ? { visibility: "hidden" } : undefined}
                 onLoad={(event) => {
                     const { naturalWidth, naturalHeight } = event.currentTarget;
                     const ratio = naturalHeight > 0 ? naturalWidth / naturalHeight : 0;
-                    setDimensions({ source: actor.image, aspect: ratio >= 1.18 ? "wide" : ratio >= .78 ? "square" : "tall" });
+                    setDimensions({ source, aspect: ratio >= 1.18 ? "wide" : ratio >= .78 ? "square" : "tall" });
                 }}
-                onError={() => setFailedSource(actor.image)}
+                onError={() => setFailed((previous) => [...previous, source])}
             />
     );
     if (!frame) return portrait;
@@ -171,7 +178,6 @@ export function CinematicVisualNovelStage({
     eventId,
     eventLabel,
     pageTitle,
-    scene,
     speaker,
     spoken,
     pageIndex,
@@ -193,6 +199,8 @@ export function CinematicVisualNovelStage({
     eventId: string;
     eventLabel: string;
     pageTitle: string;
+    /** The authored setting line. No longer drawn on the stage (owner 2026-12-17);
+     * still passed so the scene data keeps it for other readers. */
     scene: string;
     speaker: string;
     spoken: string;
@@ -555,21 +563,19 @@ export function CinematicVisualNovelStage({
             <main className="cvn-stage">
                 {!left.hidden && (
                     <figure className={actorClass("left", left)}>
-                        <ActorPortrait actor={left} />
+                        <ActorPortrait actor={left} side="left" />
                         <figcaption>{left.name.toLowerCase() === "player" ? "You" : left.name}</figcaption>
                     </figure>
                 )}
                 {!right.hidden && (
                     <figure className={actorClass("right", right)}>
-                        <ActorPortrait actor={right} />
+                        <ActorPortrait actor={right} side="right" />
                         <figcaption>{right.name.toLowerCase() === "player" ? "You" : right.name}</figcaption>
                     </figure>
                 )}
-                <p className="cvn-scene-caption">{scene}</p>
             </main>
 
             <section ref={dialogueRef} className="cvn-dialogue-shell">
-                <p className="cvn-dialogue-scene">{scene}</p>
                 <span className="ui-sr-only" aria-live="polite" aria-atomic="true">
                     {speaker}: {spoken}
                 </span>
