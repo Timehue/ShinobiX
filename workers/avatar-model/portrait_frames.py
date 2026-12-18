@@ -17,6 +17,7 @@ import whole_figures
 from browser_motion import DIRECTIONS, HOME_SKILLS
 
 GUIDE_HASH = "728a6cd52cc554d7132819a02a1a650dbe5c5dbf756c3a895edd7b826e6a1de0"
+STARTER_HASH = "70fb9d02768b4f434b9bd796ab4cf9c4c7d750060be913cc1b591cf8c1a26355"
 VIEWS = ("s", "sw", "w", "nw", "n")
 SHEETS = ("base", "rest", *(f"{view}-{gait}" for view in VIEWS for gait in ("walk", "run")), *HOME_SKILLS)
 # The same cells render on the 12-tile sector and projected floors.
@@ -177,6 +178,27 @@ def _movement_guide(view, paired, *, running):
                 limb(joints[side, start], joints[side, end], radius, shade)
         cells.append(Image.fromarray(pixels))
     return png(page(cells, 4))
+
+
+@lru_cache(maxsize=1)
+def _starter_pages():
+    raw = Path(__file__).with_name("starter-poses-v1.webp").read_bytes()
+    if sha256(raw).hexdigest() != STARTER_HASH:
+        raise ValueError("starter-pose-release")
+    names = [f"{view}-{gait}" for view in VIEWS for gait in ("walk", "run")]
+    with Image.open(BytesIO(raw)) as source:
+        if source.size != (1024, 512 * len(names)):
+            raise ValueError("starter-pose-layout")
+        return {name: png(source.crop((0, 512 * i, 1024, 512 * (i + 1))).convert("RGBA"))
+                for i, name in enumerate(names)}
+
+
+def starter_guide(view, gait):
+    """The painted starter's own eight frames for one view, as the painter's pose guide.
+
+    The owner approved these walks and runs in the open world. A painted figure is an
+    easier guide to follow than the mannequin. Never composite it into game art."""
+    return _starter_pages()[f"{view}-{gait}"]
 
 
 def guides():

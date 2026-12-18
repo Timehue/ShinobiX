@@ -5,6 +5,7 @@ import { isCoveredByCombat, subscribeCombatCover } from "../lib/combat-cover";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import "./sector-model-figure.css";
 import type { PlayerModel, SprintStyle } from "../lib/player-model";
+import type { TerrainStarter } from "../lib/terrain-starter";
 import { advanceSectorStride, fitSectorStride, roadArrivalRelease, sectorClipGait, sectorStartEntry, type GroundStride } from "../../../shared/sector-model-motion";
 import type { DecodePriority, SheetImage, SpriteClip, SpriteView } from "../lib/sector-pose-delivery";
 import { sectorFetchPriority } from "../lib/sector-model-object";
@@ -58,6 +59,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
     /** The player's own figure: its pages decode ahead of every other figure's. */
     self?: boolean;
     playerGaits?: boolean;
+    terrainArt?: TerrainStarter;
     frontIdleDetail?: FrontIdleDetail;
     canvasFrames?: boolean;
     idleAtPost?: boolean;
@@ -65,12 +67,13 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
     restLook?: LookDirection;
     postId?: string;
 }>(
-    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false, idleAtPost = false, restLook, postId = kind }, ref) {
+    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, terrainArt, frontIdleDetail, accountName = "", canvasFrames = false, idleAtPost = false, restLook, postId = kind }, ref) {
         const decodePriority: DecodePriority = self ? 0 : 1;
         const {revisions, residentAssets} = useSectorModelPins();
         const rosterKind = peerStandingKind(accountName, kind);
-        const revision = equipped?.version ?? revisions[rosterKind];
-        const folder = sectorModelFolder(artBase, kind, equipped?.assetId ?? residentAssets[rosterKind]);
+        const revision = equipped?.version ?? terrainArt?.revision ?? revisions[rosterKind];
+        const folder = terrainArt && !equipped ? terrainArt.folder :
+            sectorModelFolder(artBase, kind, equipped?.assetId ?? residentAssets[rosterKind]);
         const element = useRef<HTMLSpanElement>(null);
         const frame = useRef<HTMLCanvasElement>(null);
         const canvasFrame=useRef<{image:SheetImage["image"];sx:number;sy:number;width:number;height:number;dx:number;dy:number;scale:number}|null>(null);
@@ -576,7 +579,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                         const followsGround = !bank[stride.page]?.times || (pos.routed && pos.gait);
                         const speed = desired && bank[desired]?.speed;
                         let elapsed = followsGround && speed ? distance / speed : dt;
-                        if (playerLoops.current && desired && distance > 0)
+                        if (model.placement !== "continuous" && playerLoops.current && desired && distance > 0)
                             elapsed = Math.min(1.25*dt, Math.max(.8*dt, elapsed));
                         const pose = advanceSectorStride(bank, stride, desired, elapsed, !desired && !playerLoops.current);
                         if (desired && !playerLoops.current && pos.remainingRoadPx !== undefined &&
@@ -635,9 +638,18 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                         idleEpoch = now;
                         idleView = view;
                     }
-                    index = reducedMotion.matches || clip.count === 1 ? 0 : Math.floor((now-idleEpoch)/1000/clip.period*clip.count)%clip.count;
+                    const phase = (now - idleEpoch) / 1000 % clip.period;
+                    let delay = clip.period / clip.count;
+                    index = 0;
+                    if (!reducedMotion.matches && clip.count > 1) {
+                        if (clip.times?.length === clip.count) {
+                            // Painted rests can hold a breath for a second and a blink for a tenth.
+                            while (index + 1 < clip.count && clip.times[index + 1]! <= phase) index++;
+                            delay = (clip.times[index + 1] ?? clip.period) - phase;
+                        } else index = Math.min(clip.count - 1, Math.floor(phase / delay));
+                    }
                     if (!reducedMotion.matches && !document.hidden && !idleTimer)
-                        idleTimer = window.setTimeout(refreshIdle, clip.count === 1 ? glanceDelay || 120 : Math.min(glanceDelay || Infinity, clip.period*1000/clip.count));
+                        idleTimer = window.setTimeout(refreshIdle, clip.count === 1 ? glanceDelay || 120 : Math.min(glanceDelay || Infinity, Math.ceil(delay * 1000)));
                 } else {
                     window.clearTimeout(idleTimer);
                     idleTimer = 0;
@@ -646,17 +658,20 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 paintedClip = stride.page;
                 paintedTime = stride.time;
                 const atlasIndex = (clip.firstCell ?? 0) + index;
-                const key = [clip.url, stride.page, gait, view, atlasIndex, scale, stride.time, offsetX, offsetY].join("/");
+                // A painted in-place cycle rides the continuously moving foot anchor.
+                // Legacy motion pages already contain the travel of each source frame.
+                const anchored = model.placement === "continuous";
+                const key = [clip.url, stride.page, gait, view, atlasIndex, scale, anchored ? 0 : stride.time, offsetX, offsetY].join("/");
                 if (key === frameKey) return;
                 frameKey = key;
                 const [w,h] = clip.cell as [number,number];
                 const [x,y] = clip.origins[index] as [number,number];
                 const angle = view * Math.PI / 4;
-                const residual = clip.times ? 0 : (stride.time-index/clip.count*clip.period)*(clip.speed ?? 0);
+                const residual = anchored || clip.times ? 0 : (stride.time-index/clip.count*clip.period)*(clip.speed ?? 0);
                 const scaleChanged = scale !== lastScale;
                 const cellChanged = w !== lastCellWidth || h !== lastCellHeight;
                 if (scaleChanged) {
-                    figure.style.setProperty("--sector-model-height", pos.width * .068 + "px");
+                    figure.style.setProperty("--sector-model-height", pos.width * (anchored ? 1/12 : .068) + "px");
                     if (idleAtPost) figure.style.setProperty("--post-scale", String(pos.width / (model.standingMapWidth ?? model.mapWidth)));
                 }
                 if (scaleChanged || cellChanged) {

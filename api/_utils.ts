@@ -57,6 +57,9 @@ const REPLACE_SUBTREE_KEYS = new Set<string>([
     'equipment',
     'loadout',
     'masterySpec',
+    // A Compact transition supplies the entire server-owned case. Unioning
+    // it with the old case could restore spent clues, fights or earlier votes.
+    'compactCase',
     // Server-owned mission maps intentionally delete entries on claim or
     // abandon. Union-merging these resurrects the spent run/trail from the
     // previous save and can strand or repay a completed contract.

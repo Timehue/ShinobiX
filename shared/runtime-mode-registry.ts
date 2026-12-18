@@ -457,6 +457,12 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
         participantModel: 'solo', rewardPolicy: 'server-settled', replayKind: 'expiring-solo-session-log', status: 'match', migrationStatus: 'migrated',
     }),
     defineMode({
+        id: 'compact-encounters', label: 'Compact rival and hideout encounters', category: 'solo-pve', authorityEngine: E.SOLO_PVE,
+        clientEntries: ['features/compact/CompactCasebook.tsx', 'features/compact/CompactFieldContact.tsx', 'features/compact/compact-client.ts', 'screens/MissionArenaFight.tsx', ...SOLO_CLIENT],
+        routes: soloRoutes('/story/compact', 'story/compact', '/story/compact', 'story/compact'),
+        participantModel: 'solo', rewardPolicy: 'none', replayKind: 'expiring-solo-session-log', status: 'match', migrationStatus: 'migrated',
+    }),
+    defineMode({
         id: 'academy-spar', label: 'Academy spar', category: 'solo-pve', authorityEngine: E.SOLO_PVE,
         clientEntries: ['components/StoryBossFightHost.tsx', 'lib/story-combat-api.ts', 'lib/pve-outcome-api.ts', ...SOLO_CLIENT],
         routes: [

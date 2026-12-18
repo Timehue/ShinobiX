@@ -18,7 +18,7 @@ import whole_figures as figures
 from browser_motion import DIRECTIONS, HOME_SKILLS
 from portrait_archive import FORMAT, audit_archive, build_archive, digest, verify_combat
 from portrait_frames import (GUIDE_HASH, IDLES, SHEETS, check_frame, check_stride, diagonal_head_forward,
-                             guides, page, png, register, run_guide, walk_guide)
+                             guides, page, png, register, run_guide, starter_guide, walk_guide)
 
 TASKS = {
     "base": "A relaxed ready stance. Row one faces down-left, front three-quarter. Row two faces up-left, rear "
@@ -75,6 +75,20 @@ WALK_POSTURE = (" Walk upright with the skull balanced over the collar opening. 
                 "of the head, downward gaze, stretched throat or running lean. Keep the head, neck and "
                 "upper chest as one unit while the arms swing independently.")
 VIEWS = ["front", "front-left", "left", "back-left", "back", "unclear"]
+# With the starter guide the painter repaints a finished walk or run pose for pose. Trialled on
+# 2026-12-17: ten sheets, ten first paints accepted by registration, none kept the starter's look.
+STARTER_EDIT = ("Edit image 1 in place. Image 1 is a {cycle} cycle of a DIFFERENT character: eight poses in two "
+                "rows of four. Repaint all eight figures as the character from images 2 and 3. Keep each "
+                "figure's exact pose from image 1: the position and angle of every arm, hand, leg and foot, "
+                "the lean of the body, the figure's size and its place in its own cell. Keep the camera angle "
+                "and the order of the poses. Keep nothing of image 1's identity. Replace its hair, headwear, "
+                "mask, face, clothes and colors completely. Fully transparent background, no haze or glow. ")
+
+
+def starter_direction(name):
+    view, gait = name.split("-")
+    return (f"Face {ANGLES[view]} throughout. One continuous {'running' if gait == 'run' else 'walking'} "
+            "cycle, copied pose for pose from the guide.")
 
 
 def expected_views(name):
@@ -383,13 +397,16 @@ def walking_closeups(registered):
         return figures.check_image(png(panel.resize((side * 8, height * 4), Image.Resampling.LANCZOS)))
 
 
-def checks(name, registered, portrait, anchor, check, *, original=None, walk=None, arms=None, poses=None):
+def checks(name, registered, portrait, anchor, check, *, original=None, walk=None, arms=None, poses=None,
+           starter=False):
     cols, rows, _ = layout(name)
+    starter = starter and name.endswith(("-walk", "-run"))
     if name in ("sw-walk", "nw-walk"):
         with Image.open(BytesIO(registered)) as sheet:
             if diagonal_head_forward(figures._cells(sheet, cols, rows)):
                 return HEAD_NOTE + WALK_POSTURE + " Bring the head back over the collar without moving the feet."
-    message = f"{rows * cols} frames in {rows} rows of {cols}. " + direction(name)
+    message = f"{rows * cols} frames in {rows} rows of {cols}. " + (
+        starter_direction(name) if starter else direction(name))
     hands = "Count visible hands, including paws. A hand may be occluded. Two arms maximum."
     body = figures.check_body(registered, "", "portrait", portrait_png=portrait, guide=(message, hands, cols, rows))
     track_arm = name.endswith(("-walk", "-run"))
@@ -402,6 +419,12 @@ def checks(name, registered, portrait, anchor, check, *, original=None, walk=Non
     # front and back runs it contradicted runs the owner had approved, so those are not asked.
     led = arms is not None and ((walking and name.split("-")[0] in arm_lead.VIEWS) or name == "w-run")
     posed = poses is not None and walking and name.split("-")[0] in arm_lead.POSE_VIEWS
+    if starter:
+        # The arm questions describe the mannequin's wide swing. The starter's front and back
+        # walks keep the arms low, and the reviewer read both as "same" on a faithful paint.
+        # Only the side views, which it read correctly in the trial, are still asked.
+        led = arms is not None and name in ("w-walk", "w-run")
+        posed = False
 
     def arm_fault():
         view = name.split("-")[0]
@@ -572,6 +595,8 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
             objection = tuple(answer[k] for k in ("swing", "right_swing", "left_thigh"))
         elif walking and not led and not posed and not coordinated_walk(answer, swing_check):
             objection = tuple(answer[k] for k in ("swing", "right_swing", "left_ankle"))
+        if starter:
+            objection = None
         if walking and answer["stride"] != "natural":
             errors.append(answer["stride"])
         elif walking and answer["walk_order"]:
@@ -637,7 +662,7 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
 
 def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads=6, trial_review=None,
              movement_preview=False, preview_angles=None, diagnostic=None, rigged_walk=False,
-             arm_check=None, pose_check=None):
+             arm_check=None, pose_check=None, starter=False):
     """Render an anchor, then a complete first pass before distributing the remaining repairs."""
     if movement_preview and trial_review is None:
         raise ValueError("private-preview-required")
@@ -660,7 +685,8 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
 
     def draw(name):
         cols, rows, size = layout(name)
-        rigged = rigged_walk and name.endswith("-walk")
+        guided = starter and name.endswith(("-walk", "-run"))
+        rigged = rigged_walk and name.endswith("-walk") and not guided
         walk = None
         if name.endswith("-run"):
             key = name[:-3] + "walk"
@@ -682,14 +708,18 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             registered = png(page(ordered, cols))
             if moderate(registered) is not True:
                 raise Refused("portrait-moderation")
-            fault = checks(name, registered, portrait, anchor, check, walk=walk, arms=arm_check, poses=pose_check)
+            fault = checks(name, registered, portrait, anchor, check, walk=walk, arms=arm_check, poses=pose_check,
+                           starter=starter)
             return (None, fault) if fault else (ordered, None)
 
-        paired = (name in ("n-walk", "w-walk", "s-walk") and not targeted and attempts[name] > 1)
+        paired = (name in ("n-walk", "w-walk", "s-walk") and not targeted and attempts[name] > 1 and not guided)
         task = paired_walk_task(name) if paired else (
-            f"Exactly {cols * rows} isolated figures in {rows} rows of {cols}. " + direction(name))
+            f"Exactly {cols * rows} isolated figures in {rows} rows of {cols}. "
+            + (starter_direction(name) if guided else direction(name)))
         if name == "battle":
             reference = combat.stance_reference()
+        elif guided:
+            reference = starter_guide(*name.split("-"))
         elif name.endswith("-walk"):
             reference = walk_guide(name.split("-")[0], paired=paired)
         elif name.endswith("-run"):
@@ -727,13 +757,15 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             # produces the same standing pose repeated across both rows.
             images[0], images[2] = images[2], images[0]
             style = re.sub(r"(image )([13])", lambda m: m[1] + str(4 - int(m[2])), style, flags=re.I)
-            if name.endswith("-run"):
+            if guided:
+                style = STARTER_EDIT.format(cycle="run" if name.endswith("-run") else "walk") + style
+            elif name.endswith("-run"):
                 style = ("Edit image 1 in place. Replace the guide with fully painted anatomy and clothing. "
                          "Blue limbs mark anatomical LEFT and red RIGHT. Remove all guide colors. "
                          "Preserve each elbow, wrist, knee and foot position and "
                          "camera angle in its own cell. Images 2 and 3 give appearance only. " + style)
             task = task.replace("Follow image 1", "Follow image 3")
-            if name.endswith("-walk"):
+            if name.endswith("-walk") and not guided:
                 style = ("Edit image 1 in place. Fully replace all eight joint mannequins with the same "
                          "painted character. Blue identifies anatomical LEFT limbs and red RIGHT limbs only. "
                          "Keep the exact joint locations, angles and planted foot of each cell. Replace every "
@@ -762,7 +794,7 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             images.append(walk)
             task += (" Image 4 is the approved walk from this angle. Match every visible garment and accessory "
                      "to it, including the back. Use image 1 for running poses, never copy the walking gait.")
-            if name == "n-run":
+            if name == "n-run" and not guided:
                 task += (" Use only image 1 for the timing of the arm exchange. "
                          "Bend both elbows about ninety degrees and increase the drive. Compare 4 with 5 "
                          "and 8 with 1 before finishing: each pair leads with the same elbow, increasing "
@@ -832,7 +864,7 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             raise Refused("portrait-moderation")
         source = cells if (name.endswith("-walk") or name == "n-run") and attempts[name] == 1 else None
         fault = checks(name, registered, portrait, anchor, check, original=source, walk=walk, arms=arm_check,
-                       poses=pose_check)
+                       poses=pose_check, starter=starter)
         if diagnostic is not None and name.endswith(("-walk", "-run")) and fault:
             # Only moderated, registered cycles reach the isolated trial observer.
             # Never use a rejected sheet for an outfit reference or release.
@@ -961,7 +993,8 @@ def render(master, fit, digest_master, movement, portrait_path, work, job, budge
     frames, battle = draw_set(portrait, costume, painter, lambda body: figures.submit_check(body, key),
                               lambda raw: figures.ask_moderation(raw, key), lambda image: combat.facing(image, key),
                               budget, trial_review=review, rigged_walk=os.environ.get("SPRITE_PORTRAIT_RIG") == "1",
-                              arm_check=lead, pose_check=read)
+                              arm_check=lead, pose_check=read,
+                              starter=os.environ.get("SPRITE_PORTRAIT_GUIDE") == "starter")
     archive = work / "style.zip"
     checksum = build_archive(archive, frames, fit, template)
     audit_archive(archive, fit, template)

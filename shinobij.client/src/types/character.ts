@@ -370,6 +370,8 @@ export type Character = {
     /** One pending/seen aftermath receipt per village finale chapter. */
     storyEpilogues?: StoryEpilogueReceipt[];
     storyProgress: number;
+    /** Only the Compact handler can change this server-owned journal. */
+    compactCase?: import("../../../shared/compact-case").CompactCampaign;
     storyVillage: string;
     /** Optional recommendation preference; it never changes rewards or access. */
     masteryFocus?: MasteryFocus;

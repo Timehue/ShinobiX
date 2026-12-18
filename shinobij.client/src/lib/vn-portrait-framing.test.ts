@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vnPortraitFrame } from "./vn-portrait-framing";
+import { existsSync } from "node:fs";
+import { vnPlayerFigure, vnPortraitFrame } from "./vn-portrait-framing";
+
+test("a starter portrait stands in the scene as its full-body figure; any other portrait keeps its own art", () => {
+    assert.equal(vnPlayerFigure("/starter-avatar-one.webp"), "/intro-standees/starter-one.webp");
+    assert.equal(vnPlayerFigure("/starter-avatar-two.webp?v=2"), "/intro-standees/starter-two.webp");
+    for (const own of ["", "data:image/webp;base64,AA", "https://img.example.test/me.webp", "/portraits/cinematic/kite-harrow.webp"]) {
+        assert.equal(vnPlayerFigure(own), "");
+    }
+    for (const figure of ["starter-one", "starter-two"]) {
+        assert.ok(existsSync(new URL(`../../public/intro-standees/${figure}.webp`, import.meta.url)), figure);
+        // Cropped to the cast's scale: head kept, feet below the frame.
+        const frame = vnPortraitFrame(`/intro-standees/${figure}.webp`, true);
+        assert.ok(frame && frame.height < 1 && frame.y <= 0, figure);
+    }
+});
 
 test("known full-length NPCs share reviewed conversational framing across revisions", () => {
     const base = "/portraits/cinematic/kite-harrow.webp";

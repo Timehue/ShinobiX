@@ -1,10 +1,10 @@
 import { GameLettering } from "../components/GameLettering";
 import { gainXp } from "../lib/character-level-projection";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../styles/hub-screens-skin.css";
 import type React from "react";
 import type { Screen } from "../types/core";
-import type { Character, VersionedCharacterCommit } from "../types/character";
+import type { BeginCharacterSync, Character, VersionedCharacterCommit } from "../types/character";
 import type { CreatorAi } from "../types/creator-ai";
 import type { CreatorMission, CreatorRaid } from "../types/missions";
 import type { Jutsu, SavedBloodline } from "../types/combat";
@@ -45,6 +45,10 @@ import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 import { openAwakeningStone, openGoal } from "../lib/activity-spine-navigation";
 
+// Folded from shared/compact-entry.ts COMPACT_ENABLED by vite.config.ts.
+const CompactEntry = import.meta.env.VITE_COMPACT_ENABLED === '1'
+    ? lazy(() => import('../features/compact/CompactEntry')) : null;
+
 export function Logbook({
     character,
     updateCharacter,
@@ -62,6 +66,9 @@ export function Logbook({
     setScreen,
     onVersionedCharacter,
     onServerVersion,
+    beginCharacterSync,
+    onCompactBattleActive,
+    onCompactSceneActive,
 }: {
     character: Character;
     updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>;
@@ -79,6 +86,9 @@ export function Logbook({
     setScreen: (screen: Screen) => void;
     onVersionedCharacter: VersionedCharacterCommit;
     onServerVersion: (version: unknown) => boolean;
+    beginCharacterSync: BeginCharacterSync;
+    onCompactBattleActive?: (active: boolean) => void;
+    onCompactSceneActive?: (active: boolean) => void;
     // Adopt the save version returned by the server-settled war-mission claim,
     // so the next autosave isn't rejected as stale.
 }) {
@@ -453,6 +463,11 @@ export function Logbook({
     return (
         <div className="card logbook-screen">
             <h2><GameLettering text="Logbook" /></h2>
+            {CompactEntry && !ceremony && !academyGuided && <Suspense fallback={null}><CompactEntry key={character.name} character={character}
+                onSceneActive={onCompactSceneActive} beginCharacterSync={beginCharacterSync}
+                currentSector={currentSector} onVersionedCharacter={onVersionedCharacter} onBattleActive={onCompactBattleActive}
+                savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus}
+                goToSector={sector => { setSectorTravelIntent(character.name, sector); setScreen("worldMap"); }} /></Suspense>}
             {ceremony && (
                 <Modal open onClose={() => setCeremony(null)} bare size="sm" ariaLabelledBy="logbook-ceremony-title" className="logbook-ceremony" backdropClassName="logbook-ceremony-backdrop" returnFocusRef={ceremonyReturnRef}>
                         {ceremonyMilestone ? <img className="logbook-ceremony-art" src={achievementBadgeSrc(ceremonyMilestone.id)} alt="" width={128} height={128} /> : <GameArtIcon kind="crown" size={48} />}
