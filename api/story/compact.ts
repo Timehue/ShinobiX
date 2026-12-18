@@ -142,7 +142,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (!owner) return res.status(400).json({ error: 'Choose a character.' });
         if (!enforceRateLimit(req, res, 'compact-preauth', 480, 60_000)) return;
         if (await authedPlayer(req, owner) !== owner) return res.status(401).json({ error: 'Sign in again to open this case.' });
-        if (!enforceRateLimit(req, res, 'compact-case', 150, 60_000, owner)) return;
+        // Walking sends one request per tile, so a player holding a key would
+        // spend the whole action allowance on steps and be refused mid-corridor.
+        // Steps get their own, larger bucket; every other action keeps 150/min.
+        const stepping = req.method === 'POST' && (body.command as { type?: unknown } | undefined)?.type === 'step';
+        if (!enforceRateLimit(req, res, stepping ? 'compact-step' : 'compact-case', stepping ? 300 : 150, 60_000, owner)) return;
         // A world visitor only needs the current watch, not another player's
         // case or a read of their own full save. Viewing does not settle reviews.
         if (req.method === 'GET' && body.view === 'checkpoint') {
