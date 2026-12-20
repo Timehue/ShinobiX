@@ -96,6 +96,7 @@ import battleLockHandler  from './api/battle/lock.js';
 import villageTreasuryTransferHandler from './api/village/treasury/transfer.js';
 import villageTreasuryDonateHandler from './api/village/treasury/donate.js';
 import villageHomeHandler from './api/village/home.js';
+import compactCaseHandler from './api/story/compact.js';
 import villageClaimDailyAgendaHandler from './api/village/claim-daily-agenda.js';
 import villageClaimMapControlHandler from './api/village/claim-map-control.js';
 import hireMercenaryHandler from './api/village/hire-mercenary.js';
@@ -572,6 +573,7 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/village/treasury/donate', villageTreasuryDonateHandler);
     // Village daily-agenda — server-authoritative shared-treasury credit (NX once/day).
     route('/village/home', villageHomeHandler);
+    route('/story/compact', compactCaseHandler);
     route('/village/claim-daily-agenda', villageClaimDailyAgendaHandler);
     // Village map-control — server-authoritative PERSONAL daily reward (server counts
     // owned world:territory:* sectors, computes payout, credits once/day via NX marker).

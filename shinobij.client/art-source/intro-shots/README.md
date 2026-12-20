@@ -1,5 +1,12 @@
 # Intro film shots (2026-12)
 
+**Retired 2026-12-17, except `foxfire.webp`.** The owner made one opening
+video per starter look and asked for them "instead of the still clips we have
+now". The videos and the stills cut from them live in `public/intro-film/`
+(see `src/features/intro-cinematic/introShots.ts`, and the note at the end of
+`docs/intro-cutscene-plan.md` for how they were encoded). The painted shots
+below are kept here as a record; their files are no longer shipped.
+
 Painted shots for the opening cutscene. Plan, shot list and the exact prompts:
 `docs/intro-cutscene-plan.md`. Approved by the owner on 2026-12-07 (scene B
 was repainted so Shiranui appears in deity form, not as a plain fox).

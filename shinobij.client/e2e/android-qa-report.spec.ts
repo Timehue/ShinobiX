@@ -107,14 +107,12 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 320 }
             await expect(page.locator('.icx-advance')).toBeVisible();
             await dialogue.click();
         }
-        await expect(page.locator('.icx-fox-base')).toBeVisible();
+        // Shiranui is in the shrine footage now: he is seen whole for his
+        // first words, with nothing painted over him but the dialogue.
+        await expect(page.locator('.icx-scene-art.is-shrine.is-on')).toBeVisible();
+        await expect(page.locator('.icx-film-shot')).toHaveCount(0);
         await expect(page.locator('.icx-advance')).toBeVisible();
         const panel = (await dialogue.boundingBox())!;
-        for (const selector of ['.icx-fox-base', '.icx-avatar img']) {
-            const actor = (await page.locator(selector).boundingBox())!;
-            expect(actor.y).toBeGreaterThanOrEqual(-1);
-            expect(actor.y + actor.height).toBeLessThanOrEqual(panel.y + 1);
-        }
         expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height);
         await page.screenshot({ path: test.info().outputPath('cinematic-landscape.png') });
         await page.getByRole('button', { name: 'Skip' }).click();
@@ -138,7 +136,7 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 320 }
         await expect(page.locator('.game-alert-card')).toHaveCount(0);
         await expect(page.locator('.icx-world-title')).toBeInViewport();
         const worldPanel = (await dialogue.boundingBox())!;
-        for (const selector of ['.icx-fox-base', '.icx-avatar img', '.icx-gift-pet']) {
+        for (const selector of ['.icx-fox-spirit', '.icx-gift-pet']) {
             const actor = (await page.locator(selector).boundingBox())!;
             expect(actor.y).toBeGreaterThanOrEqual(-1);
             expect(actor.y + actor.height).toBeLessThanOrEqual(worldPanel.y + 1);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Character } from "../types/character";
 import { firstSessionQuiet, firstSessionQuietEndsAt } from "./first-session-quiet";
 
@@ -46,6 +46,22 @@ export function useStoryScenePacing(character: Character | null, screen: string,
     const next = nextScenePace(pace, activeEventId, screen);
     if (next !== pace) setPace(next);
     return quiet || next.holdScreen !== null;
+}
+
+/**
+ * The Compact reader's claim on the VN stage. Child layout effects claim the
+ * reader before this commit's passive triggers run, so App's auto-scene effects
+ * read the ref (synchronous) while render paths read the state. Queued
+ * deliveries still use the ordinary release rules.
+ */
+export function useCompactSceneClaim() {
+    const [compactSceneActive, setCompactSceneActive] = useState(false);
+    const compactClaim = useRef(false);
+    const onCompactSceneActive = useCallback((active: boolean) => {
+        compactClaim.current = active;
+        setCompactSceneActive(active);
+    }, []);
+    return { compactSceneActive, compactClaim, onCompactSceneActive };
 }
 
 export type ScenePace = { eventId: string | null; holdScreen: string | null; left: boolean };

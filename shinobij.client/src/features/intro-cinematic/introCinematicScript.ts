@@ -40,32 +40,37 @@ export type CinematicLine = {
     villageScene?: boolean;
     /** Show the player's bloodline art (their chakra flaring). */
     bloodlineFlare?: boolean;
-    /** A full-frame painted shot replaces the shrine stage for this line
-     *  (introShots.ts). The actors step off while it plays. */
+    /** A moment of the opening film replaces the shrine stage for this line
+     *  (introShots.ts). */
     shot?: IntroFilmShot;
-    /** Camera pushes in on Shiranui. */
+    /** The shrine stage cuts to Shiranui's face. */
     closeUp?: boolean;
 };
 
 // ── Beat 1-3: awakening → warning → gift offer (before pet selection) ────────
-// Since 2026-12 the summon plays as a short film: each line names the shot it
-// plays over (docs/intro-cutscene-plan.md).
+// The summon plays as a film (introShots.ts): the narrator's lines are its
+// subtitles, and each of Shiranui's lines names the moment of it that replays.
 // The story the scene has to land (docs/story-bible.md §2-3, told only as far
 // as Shiranui has seen it): the Gate reads travelers and quietly takes
 // something from them; it could not read you; it will come back. So he asks
 // what matters most, because a thing you name is a thing you can hold on to.
 // The Academy's later beats pay that off (the dummy repeats your answer, the
 // road rings shift when you say it).
+// Owner, 2026-12-18: the player is a stranger who JOINS the village to enter
+// the main story. It is not their home yet, so no line here calls it home.
+// Owner, 2026-12-18: the three answers have to "make sense", so Shiranui
+// names the three things he has seen it take (a memory, a dream, the people
+// someone loves) just before he asks. Each answer is one of them.
 export const PRE_GIFT_LINES: CinematicLine[] = [
-    { speaker: "narrator", villageScene: true, text: "You were on the road home to {village}, after a mission no one would put in writing." },
-    { speaker: "narrator", shot: "pull", rumble: true, text: "Within sight of the gate lanterns, the road split open and dragged you under." },
-    { speaker: "narrator", shot: "waking", text: "You wake to cold spray at a waterfall shrine. A white fox spirit is watching over you." },
+    { speaker: "narrator", villageScene: true, text: "You awoke on a strange road." },
+    { speaker: "narrator", shot: "pull", rumble: true, text: "You could see lanterns at a village gate when the road split open and pulled you under." },
+    { speaker: "narrator", shot: "waking", text: "You come to beside a waterfall shrine, soaked. A white fox spirit is sitting there, watching you." },
     { speaker: "fox", label: "???", bloodlineFlare: true, text: "Easy. Your {bloodline} chakra is still flickering. You fought it the whole way down." },
     { speaker: "fox", text: `I am ${FOX_NAME}. I keep this shrine, and I watch the old road beneath it.` },
     { speaker: "fox", shot: "gate", vision: true, text: "Under that road is a machine called the Hollow Gate. The Sunken Court built it long ago. It reads the people who pass over it." },
-    { speaker: "fox", shot: "taken", vision: true, text: "I have watched it take something from travelers. They walk on smiling, and none of them can say what they lost." },
+    { speaker: "fox", shot: "taken", vision: true, text: "I have watched what it takes. One man forgot his own name. One woman gave up her dream. One father walked past his children. They all walked on smiling." },
     { speaker: "fox", shot: "blank", vision: true, rumble: true, text: "When it read you, its record went blank. It tried again and again, and it still could not name you. I used that delay to pull you free." },
-    { speaker: "fox", shot: "hold", text: "It will try again. So tell me what matters most to you, and hold on to it. Whatever the Gate takes, it takes quietly." },
+    { speaker: "fox", shot: "hold", text: "It will try again, and it takes quietly. Your memories, your dream, or your people. Tell me which one you will not let it have." },
 ];
 
 /** Index of the first line the fox speaks: the deity appears on it. */
@@ -99,8 +104,8 @@ export function buildPostGiftLines(village: string, vow: AcademyVow = "unbound")
     return [
         { speaker: "fox", text: "{pet} picked you too. Good. Look after each other." },
         { speaker: "fox", worldReveal: true, text: lore },
-        { speaker: "fox", worldReveal: true, text: `Go home and train, {name}. If you ever feel something slipping away, say your answer out loud: “${vowDef.quote}”` },
-        { speaker: "fox", worldReveal: true, fading: true, text: "My light is fading. I wish I could walk the rest of this road with you. Do not let the Gate choose for you." },
+        { speaker: "fox", worldReveal: true, text: `Go to {village} and train, {name}. If you ever feel something slipping away, say your answer out loud: “${vowDef.quote}”` },
+        { speaker: "fox", worldReveal: true, fading: true, text: "My light is fading. I wish I could walk the rest of this road with you. Do not let the Gate take from you." },
     ];
 }
 

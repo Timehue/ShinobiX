@@ -844,7 +844,10 @@ test.describe("equipped player upload", () => {
                 addEventListener(type, (event) => { if (log.length < 200) log.push(`${Math.round(performance.now())} ${type}${event instanceof KeyboardEvent ? ' ' + event.key : ''}`); }, true);
         });
         await page.clock.install();
-        const missing = page.waitForResponse(response => response.url().startsWith(art + '/starter-') && response.status() === 404);
+        // A player with no model of their own wears the painted starter, which ships
+        // with the game. Lose its motion pages too; its standing pose still loads.
+        await page.route('**/sector-starters/**/*.json', route => route.fulfill({ status: 404, body: '' }));
+        const missing = page.waitForResponse(response => /\/sector-starters\/(one|two)\/[a-f0-9]{64}\.json$/.test(new URL(response.url()).pathname) && response.status() === 404);
         await page.goto('/#/worldMap');
         const back = page.getByRole('button', { name: /Return to Sector 46/ });
         const canvas = page.locator('.continuous-world-map > canvas');

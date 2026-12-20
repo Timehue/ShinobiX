@@ -43,6 +43,19 @@ test("system-event finale actions preserve their domain handoffs", () => {
     assert.match(reader, /isAncientChestEvent[\s\S]*?"Open chest"/);
 });
 
+test("system scenes end on Continue and their own finale, never Begin battle", () => {
+    // 2026-12-17: excluding these three ids from the conversation flag sent
+    // their last line to "Begin battle", so the chest, the pet encounter and
+    // the level-9 Aura Sphere never reached Open chest / Meet / Claim.
+    const reader = readFileSync(new URL("../components/TriggeredVisualNovel.tsx", import.meta.url), "utf8");
+    const flag = reader.slice(reader.indexOf("const isZeroRewardVn"), reader.indexOf(";", reader.indexOf("const isZeroRewardVn")));
+    assert.ok(flag.length > 0, "the conversation flag is still defined");
+    for (const id of ["isAuraSphereEvent", "isPetEncounterEvent", "isAncientChestEvent"]) {
+        assert.doesNotMatch(flag, new RegExp(id), `${id} must stay a conversation scene`);
+    }
+    assert.match(reader, /const isStoryInterlude = [^;]*isZeroRewardVn/);
+});
+
 test("accepting Senna's rift travels to the sealed destination instead of opening a remote board", () => {
     const accept = branch("if (c.trait === RIFT_ACCEPT_MARKER)", "if (c.trait === SCRIBE_ACCEPT_MARKER)");
     assert.match(accept, /if \(resp\.ok && resp\.activeRiftQuest\)/);

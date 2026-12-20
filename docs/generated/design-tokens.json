@@ -2339,7 +2339,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1356
+            "line": 1361
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -3081,6 +3081,10 @@
             "line": 53
           },
           {
+            "source": "shinobij.client/src/features/compact/compact.css",
+            "line": 57
+          },
+          {
             "source": "shinobij.client/src/styles/card-pack-opening.css",
             "line": 1053
           },
@@ -3174,7 +3178,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1482
+            "line": 1142
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -3487,7 +3491,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1376
+            "line": 1381
           }
         ]
       },
@@ -3546,6 +3550,10 @@
         "axis": "height",
         "valuePx": 600,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
+            "line": 929
+          },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 244
@@ -4117,11 +4125,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1017
+            "line": 1022
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1364
+            "line": 1369
           }
         ]
       },
@@ -4140,7 +4148,7 @@
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1558
+            "line": 1563
           },
           {
             "source": "shinobij.client/src/styles/jutsu-frames.css",
@@ -4783,7 +4791,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 873
+            "line": 521
           }
         ]
       },
@@ -4839,11 +4847,7 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 124
-          },
-          {
-            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1422
+            "line": 1094
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
@@ -4863,15 +4867,15 @@
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1017
+            "line": 1022
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1178
+            "line": 1183
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1198
+            "line": 1203
           },
           {
             "source": "shinobij.client/src/styles/index/02-world-map.css",
@@ -5017,11 +5021,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 873
+            "line": 521
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
-            "line": 1364
+            "line": 1369
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",
@@ -5205,7 +5209,11 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1247
+            "line": 921
+          },
+          {
+            "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
+            "line": 929
           },
           {
             "source": "shinobij.client/src/screens/WorldCrisis80.css",

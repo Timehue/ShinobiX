@@ -12,6 +12,13 @@ describe("story scene pacing", () => {
         assert.match(app, /const storyScenesHeld = useStoryScenePacing\(character, screen, activeTriggeredEvent\?\.id \?\? null\);/);
     });
 
+    it("does not interrupt an active Compact scene or duel for a late village epilogue or rift receipt", () => {
+        assert.match(app, /const hasPendingNarrativeDelivery = compactSceneActive \|\|/);
+        assert.match(app, /const storyDeliveryProps = \{[\s\S]*?blocked: storyFightOpen [^\n]*\|\| compactSceneActive,/);
+        assert.match(app, /storyActive=\{Boolean\(activeTriggeredEvent\) \|\| academyAwakeningRequested \|\| compactSceneActive\}/);
+        assert.match(app, /<FirstContractHost [^\n]*blocked=\{compactSceneActive \|\|/);
+    });
+
     it("every auto-triggered scene effect waits on it", () => {
         // The Aura Sphere, creator visual novels, and village chapters.
         assert.match(app, /if \(storyScenesHeld \|\| character\.level < 9 \|\|/);

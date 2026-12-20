@@ -10,6 +10,7 @@ import { wandererAvatar } from "./wanderer-art";
 import { arrivalView, paintedFloorSource, warmLifePainting, warmWorldFloors } from "./world-floor-warm";
 import { HEARTWOOD } from "./heartwood-trial-assets";
 import { sectorSpriteCost } from "./sector-model-tier";
+import { terrainStarter } from "./terrain-starter";
 
 const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarImage || wandererAvatar(person.avatarKey));
 
@@ -19,11 +20,27 @@ const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarIma
  * mounted figure reads, at warm-up priority, so a real figure's page always goes
  * first. Returns its share of the 1080-resolution warm-up budget.
  */
-async function warmFigure(artBase: string, figure: ArrivalFigure, budget: number): Promise<number> {
-    const revision = figure.equipped?.version ?? revisions[figure.kind];
+async function warmFigure(artBase: string, figure: ArrivalFigure, budget: number, player?: string): Promise<number> {
+    const terrain = player ? terrainStarter(figure.kind, player, figure.equipped) : undefined;
+    const revision = figure.equipped?.version ?? terrain?.revision ?? revisions[figure.kind];
     if (!revision) return 0;
-    const folder = sectorModelFolder(artBase, figure.kind, figure.equipped?.assetId ?? residentAssets[figure.kind]);
+    const folder = terrain?.folder ?? sectorModelFolder(artBase, figure.kind, figure.equipped?.assetId ?? residentAssets[figure.kind]);
     const model = await loadSectorModel(folder, revision, "low");
+    if (terrain) {
+        // All directions share a single image. Count each cell once, including
+        // when a player clip and the default clip refer to the same poses.
+        const idle = model.banks[0]?.idle;
+        if (!idle) return 0;
+        const count = Math.max(...model.banks.flatMap(bank =>
+            Object.values(bank).map(clip => (clip.firstCell ?? 0) + clip.count)));
+        const bytes = sectorSpriteCost(count * idle.cell[0]! * idle.cell[1]! * 4, model.mapWidth);
+        if (bytes > budget) return 0;
+        const image = new Image();
+        image.fetchPriority = "low";
+        image.src = idle.url;
+        await image.decode();
+        return bytes;
+    }
     if (!model.packed) return 0;
     const delivery = await import("./sector-pose-delivery");
     const bank = await delivery.loadFacing(folder, model.packed.styles[figure.style][0]!, 2);
@@ -67,7 +84,7 @@ export async function warmSectorArrival({ sector, player, self, cast, arrivalTil
     // The player's own figure (shown only with fitted gaits) does not wait on the road's reply.
     let budget = ARRIVAL_WARM_BYTES;
     const own = arrivalFigures(sectorPlayerGaitsOn() ? self : null, [], () => undefined);
-    for (const figure of own) budget -= await warmFigure(artBase, figure, budget).catch(() => 0);
+    for (const figure of own) budget -= await warmFigure(artBase, figure, budget, player).catch(() => 0);
     const people = await peopleReady;
     const others = arrivalFigures(own[0] ?? null, [...people, ...cast], modelForPerson).slice(own.length);
     for (const figure of others) {

@@ -1,5 +1,9 @@
 # Intro standees (2026-12)
 
+**Retired 2026-12-17.** The opening is now the owner's film for each starter
+look, and the shrine stage is footage from it, so a painted figure no longer
+stands in the scene. The files below are no longer shipped; this is a record.
+
 Full-body painted figures for the two starter looks, shown standing in the
 intro cinematic instead of the framed portrait card. Picked by
 `introStandeeFor()` in `src/features/intro-cinematic/introPlayerScene.ts`;

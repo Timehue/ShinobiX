@@ -21,12 +21,14 @@ type Props = ScenePlan & {
     roomArt?: Readonly<Record<number, string>>;
     terrace?: { id: number; south: boolean };
     passageArt?: string;
+    /** A stronghold's own room shell and corridor tile, in place of the shared fortress floors. */
+    fortressArt?: { room: string; passage: string };
 };
 
 /** Painted floors occupy only known ground. The masonry above them, actor feet,
  * visibility masks and hit targets all share the same board projection. */
 export const UndergroundSectorTerrain = memo(function UndergroundSectorTerrain({ tiles, width, rooms, floor, visible, known,
-    theme, court, camera, vault, breaches, features, roomArt, passageArt, terrace, tide = 'low' }: Props) {
+    theme, court, camera, vault, breaches, features, roomArt, passageArt, terrace, tide = 'low', fortressArt }: Props) {
     const id = useId().replaceAll(':', '');
     const fortress = vault !== undefined;
     const lit = useMemo(() => doorLight(tiles, width, known, visible), [tiles, width, known, visible]);
@@ -48,7 +50,7 @@ export const UndergroundSectorTerrain = memo(function UndergroundSectorTerrain({
     const floorCells = prison ? [] : layout.floors.filter(p => near(p.x, p.y));
     const path = (cells: typeof floorCells) => cells.map(p => `M${p.x} ${p.y}h1v1h-1Z`).join('');
     const knownFloor = path(floorCells);
-    const texture = fortress ? '/underground/fortress-corridor-floor-v3.webp' : passageArt;
+    const texture = fortress ? fortressArt?.passage ?? '/underground/fortress-corridor-floor-v3.webp' : passageArt;
     return <>
         {!prison && <svg className="underground-terrain scene-floor" aria-hidden="true" style={style} viewBox={viewBox} preserveAspectRatio="none">
             <defs>
@@ -63,7 +65,7 @@ export const UndergroundSectorTerrain = memo(function UndergroundSectorTerrain({
                 {[...layout.chambers].map(roomId => {
                     const room = rooms.get(roomId)!;
                     const { x, y, width: w, height: h } = room;
-                    const href = fortress ? '/underground/fortress-room-base-v3.webp' : roomArt?.[roomId];
+                    const href = fortress ? fortressArt?.room ?? '/underground/fortress-room-base-v3.webp' : roomArt?.[roomId];
                     if (!href || !near(x + w / 2, y + h / 2, w / 2 + h / 2)) return null;
                     // Sample the painted stone inside the old perimeter. The
                     // actual doors and raised corners come from the board.

@@ -27,14 +27,15 @@ Require these checks, with “branch must be up to date before merging” enable
 - `CodeQL / Analyze (actions)`
 
 During migration, also require `CI / test-build`. Remove that compatibility
-context only after GitHub has observed every split context, all ten permanent
-contexts have completed successfully on a pull request, and at least one merged
+context only after GitHub has observed every split context, every permanent
+context above has completed successfully on a pull request, and at least one merged
 revision has completed them on `main`.
 
 `CI / pg-integration` (the storage adapter against a real Postgres) is required
 today only through `CI / test-build`, which lists it in `needs`. **Before
 removing `CI / test-build`, add `CI / pg-integration` to the required list**, or
-it stops gating merges without anyone noticing.
+it stops gating merges without anyone noticing. `CI / e2e-compact` (the Compact
+browser journeys) is in the same position and needs the same step.
 
 Do not globally require `CI / release-artifact`; it is an internal dependency of
 required consumers. Do not globally require the path-filtered Clan Boss workflow

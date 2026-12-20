@@ -168,7 +168,9 @@ describe('executable multi-engine runtime registry', () => {
     // (a conscious addition, built and registered together).
     // 72 as of 2026-12-08: 'academy-ambush' entered — the Academy's unloseable
     // Crystal Bear pet fight on its own /story/academy-ambush route.
-    assert.equal(ids.length, 72, "The inventory must retain the independently pinned 72-row model including Dungeon command authority, Keeper's Path, the Hall Ladder and the Academy ambush.");
+    // 73 as of 2026-12-16: Compact sessions use the same solo turn routes
+    // but commit no rewards and settle only through the server-owned case.
+    assert.equal(ids.length, 73, "Retain the independently pinned 73-row inventory including Compact encounters.");
     assert.equal(new Set(ids).size, ids.length, 'Runtime mode ids must be unique.');
     assert.equal(new Set(labels).size, labels.length, 'Runtime mode labels must be unique.');
     assert.equal(new Set(expectedIds).size, expectedIds.length, 'Independent expected mode ids must be unique.');

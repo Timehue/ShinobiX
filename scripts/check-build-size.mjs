@@ -1900,11 +1900,21 @@ const UNDERGROUND_COAST_JS_CSS_FAIL_BYTES = 180 * 1024;
 // growth; main already sat within a few KB of the limit. This keeps 70 KiB of
 // room on the product total only. Revert to drop it.
 const DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES = 70 * 1024;
+// 2026-12-16 THE COMPACT (docs/compact-preview.md): the optional Cinderhold
+// investigation, its casebook, the three rival hideouts and the weekly review.
+// A local build read 10,794,263 B with it on and 10,719,512 B with
+// COMPACT_ENABLED false, 65,740 B over. Before that, its fixed scenes moved,
+// word for word, into an on-demand JSON asset (scripts/compact-script-json.ts),
+// which cut about 7 KB; no unused Compact CSS was left. The owner chose "trim,
+// then raise" for the rest. The production image reads about 2.5 KB above a
+// local build, so the step is 70 KiB. Set COMPACT_ENABLED false and revert this
+// line to drop it.
+const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
     + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES
-    + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES);
+    + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

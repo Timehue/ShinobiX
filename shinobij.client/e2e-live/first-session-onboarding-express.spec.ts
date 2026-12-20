@@ -281,8 +281,14 @@ test(`a new player completes the full persisted Academy first session against bu
 
     // The cinematic can be fast-forwarded, but the canonical companion grant
     // remains mandatory and is committed through its dedicated server endpoint.
-    await page.getByRole('button', { name: /^Skip/ }).click();
-    await expect(page.getByRole('heading', { name: 'What matters most to you?' })).toBeVisible();
+    // With full motion the intro opens on the starter film: the first Skip
+    // ends the film, the second skips Shiranui's lines to the question.
+    const vowHeading = page.getByRole('heading', { name: 'What matters most to you?' });
+    // If the film could not play, one Skip is enough, so stop at the question.
+    await expect(async () => {
+        if (!await vowHeading.isVisible()) await page.getByRole('button', { name: /^Skip/ }).click();
+        await expect(vowHeading).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await page.getByRole('button', { name: /My Dream/ }).click();
     await page.getByRole('button', { name: /^Skip/ }).click();
     await expect(page.getByRole('heading', { name: 'Choose Your Companion' })).toBeVisible();
