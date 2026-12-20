@@ -15,7 +15,7 @@ import { drawSectorRestorations,sectorRestorationRevision } from './sector-resto
 import {recordDisplayedSectorFloor,forgetDisplayedSectorFloor,forgetDisplayedFloors} from './sector-displayed-floor';
 import { setWorldArtSource, worldArtIdentity } from './world-art-image';
 import { worldActorForeground, type WorldFigureHosts } from './world-actor-foreground';
-import { takeWarmImage, takePendingWarmImage, worldFloorSource, worldTerrainName, worldTerrainSource, liveLandscapeSource } from './world-floor-warm';
+import { takeWarmImage, takePendingWarmImage, worldFloorSource, worldTerrainName, worldTerrainSource, liveLandscapeSource, roadSurfacesSource } from './world-floor-warm';
 import { approachPaintings } from './world-approach-paintings';
 import { paintLiveLandscape } from './sector-ground-repaint';
 import { pavedDepth, sharedApproaches } from './world-road-mouths';
@@ -64,7 +64,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const coast = space.chunks[0]?.floor?.startsWith('/coast-map/');
     const terrainKey = (chunk: WorldChunk) => worldTerrainName(chunk.sector, chunk.biome ?? sectorBiomeOf(chunk.sector));
     const trailFor = (sector: number) => trailRow(sector >= 46 && sector <= 50 ? 'masonry' : terrainKey(chunks.get(sector)!));
-    const trailSource = '/sector-map/world-terrain/road-surfaces.webp';
+    const trailSource = roadSurfacesSource;
     let trailPatterns: CanvasPattern[] | undefined;
     const materials = new Map<string, HTMLImageElement>();
     let groundGrain: CanvasPattern | null | undefined;

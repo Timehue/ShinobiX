@@ -3,6 +3,8 @@ export { sceneryInView, sceneryLayer, scenerySource, decodedWorkPainting } from 
 import type { WorldChunk } from '../../../shared/continuous-world-space';
 import { cinderEarthworks, cinderGraves } from './cinder-earthworks';
 import { cinderBankReturns } from './cinder-bank-returns';
+import worldRepaintArt from './world-repaint-art.json';
+import worldRepaintBorders from './world-repaint-borders.json';
 import { blossomGrove } from './blossom-grove';
 import { northReach } from './north-reach';
 import { greatBridgeGorge } from './great-bridge-gorge';
@@ -136,7 +138,7 @@ const cinder = '/sector-map/cinder-foothills/';
 const summit = '/sector-map/moonstone-rise/';
 const moonwood = '/sector-map/moonshadow/';
 
-export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...deepwoodDistricts, slagwaterCrossing, calderaRim, obsidianDrillYard, ashfallBarracks, magmaCistern, smokeventTerraces, basaltSteps, cinderholdGates, emberspineRidge, eastwindCirque, knifeEdgeSummit, highpassPeaks, needleSpires, farGlacierShelf, glacierTerraces, cinderfrostDivide, shrinefallShelf, frostfangGates, ashbrookHills, northroadSaddle, glacierBridge, icefallCliffs, moonshadowGates, moonlitCoveCliffs, crystalPlaza, amethystCanopy, westernEaves, jadeRiverBridge, moongrotto, fallswood, tallgrassBend, festivalGrounds, lanternVigil, lanternApproach, boardwalkScrub, windmillFields, reedmarshBoardwalk, easternStilts, westernPiers, harborGates, southernCrossroads, eastRingRoad, southTerraces, waymarkerRoad, hollowTemple, grandEsplanade, canalHeart, northGatePlaza, northDocks, upperTerraces, walledGarden, teahouseFields, westGardens, clocktowerHill, greycliffLanding, milestoneVale, goatstoneTerraces, fallsOverlook, crosswayHills, westfurrowFields, greatBridgeGorge, northReach, {
+export const authoredDistrictPaintings: readonly DistrictPainting[] = [blossomGrove, ...deepwoodDistricts, slagwaterCrossing, calderaRim, obsidianDrillYard, ashfallBarracks, magmaCistern, smokeventTerraces, basaltSteps, cinderholdGates, emberspineRidge, eastwindCirque, knifeEdgeSummit, highpassPeaks, needleSpires, farGlacierShelf, glacierTerraces, cinderfrostDivide, shrinefallShelf, frostfangGates, ashbrookHills, northroadSaddle, glacierBridge, icefallCliffs, moonshadowGates, moonlitCoveCliffs, crystalPlaza, amethystCanopy, westernEaves, jadeRiverBridge, moongrotto, fallswood, tallgrassBend, festivalGrounds, lanternVigil, lanternApproach, boardwalkScrub, windmillFields, reedmarshBoardwalk, easternStilts, westernPiers, harborGates, southernCrossroads, eastRingRoad, southTerraces, waymarkerRoad, hollowTemple, grandEsplanade, canalHeart, northGatePlaza, northDocks, upperTerraces, walledGarden, teahouseFields, westGardens, clocktowerHill, greycliffLanding, milestoneVale, goatstoneTerraces, fallsOverlook, crosswayHills, westfurrowFields, greatBridgeGorge, northReach, {
     sector: 44, ground: ridge + 'ridge-ground.avif?v=20acd39c', rect: [-4,-4,20,20],
     shadows: ridge + 'cast-shadow.webp?v=5c0a9705',
     scenery: [
@@ -191,6 +193,39 @@ export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...
         {source:moonwood+'wind-cedars.webp?v=6e255eab', x:7.60, y:12.63, width:1.36, height:1.55, anchorX:.36, anchorY:.966, posts:[.36,.588]},
     ],
 }];
+
+/** Packed per sector: [ground, shadows, folder, pieces]; a piece is
+ * [x, y, width, height, version, ...posts], its file `${folder}occ-NN.webp` in list order.
+ * A version written `hash@a` carries anchorY a: the piece sorts above its painted base. */
+type PackedRepaint = readonly [string, string | null, string, readonly (readonly (number | string)[])[]];
+/** The 2026-12 one-world repaint, per sector: a new ground, its shadows and the
+ * upright objects cut out of that painting, each foot-sorted at its painted base.
+ * Pieces tied to play (repairable sites, resident work) keep their authored art. */
+function repainted(painting: DistrictPainting): DistrictPainting {
+    const art = (worldRepaintArt as unknown as Readonly<Record<string, PackedRepaint>>)[painting.sector];
+    if (!art) return painting;
+    const [ground, shadows, folder, pieces] = art;
+    const kept = painting.scenery.filter(piece => piece.workState || piece.workPainting || piece.restoration);
+    const cut = pieces.map(([x, y, width, height, tag, ...posts], index): Scenery => {
+        const [version, anchor] = String(tag).split('@');
+        return {
+            source: `${folder}occ-${String(index).padStart(2, '0')}.webp?v=${version}`,
+            x: x as number, y: y as number, width: width as number, height: height as number,
+            anchorX: 0.5, anchorY: anchor ? Number(anchor) : 1, posts: posts as number[],
+        };
+    });
+    return {...painting, ground, shadows: shadows ?? painting.shadows, scenery: [...kept, ...cut],
+        ...(painting.borders ? {borders: painting.borders.map(border => repaintedBorder(painting.sector, border))} : {})};
+}
+/** Repainted road bands, by owner then neighbour: one version per slice, in slice order. The files were
+ * replaced in place; their painting carries its own trees, so the old ones planted on the band go. */
+function repaintedBorder(owner: number, border: NonNullable<DistrictPainting['borders']>[number]) {
+    const versions = (worldRepaintBorders as Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>)[owner]?.[border.neighbor];
+    if (!versions) return border;
+    return {...border, scenery: [], slices: border.slices.map((slice, index) =>
+        ({...slice, source: `${slice.source.split('?')[0]}?v=${versions[index]}`}))};
+}
+export const districtPaintings: readonly DistrictPainting[] = authoredDistrictPaintings.map(repainted);
 
 /** World bounds of a placed painting, including any canopy above its root collar. */
 export type PaintBounds = readonly [left: number, top: number, right: number, bottom: number];

@@ -62,7 +62,8 @@ test('the painted shore and southern rock lip clear the generic conifer rows', (
 
 test('the village warms both painted halves of each real forest road at its handoff', () => {
     assert(ashenLeafGates);
-    const borders = ashenLeafGates.borders!;
+    // the bands as the world draws them (a repainted band keeps its slices, with new art versions)
+    const borders = districtPaintings.find(p => p.sector === 9)!.borders!;
     assert.deepEqual(borders.map(b => b.neighbor).sort((a,b) => a - b), [10, 15]);
     for (const [other, x, y] of [[10, 27.5, 112], [15, 52.5, 94]] as const) {
         const joined = borders.find(b => b.neighbor === other)!;
