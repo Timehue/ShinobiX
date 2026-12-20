@@ -11350,7 +11350,7 @@
       "quality": 76,
       "source": "s30-composed.png",
       "prompt": "Owner-authorized native composition: preserve the complete 1024 frame, exact authored mask, roads and landmark membership; execute the frozen sector 42 recipe and retain the physically reviewed whole painting.",
-      "layoutSha256": "bd26544436e6d7d48a6a63c482ed32516da8087c3c2049965e06e49b1f637925",
+      "layoutSha256": "ee95b2b2e58cf2de6fc821bd3d0a7d943121b81c845ff8de53ede5b1465b0ed9",
       "references": {
         "sector": 42,
         "layoutSha256": "1307a7d4313e9a6cb6c474938d1a1b44dd1a7cac7399ab4eee920a0f17d4f194",
@@ -20617,7 +20617,7 @@
       "name": "Needle Spires",
       "sha256": "e20878db99a0da9cb6e07de1e31731de5924ed1e88c6e9b061ee20b751c631d5",
       "bytes": 164484,
-      "layoutSha256": "eb9065069556069c49edd3c9b80ff686e25184c42b67e1198bafded80f1d4658",
+      "layoutSha256": "d28928976a66ce5b5b20206d9d42a5226286b6e8f42d08ff5adea46a953d91bb",
       "productionTool": "built-in-image-gen",
       "source": "Registered whole-sector repaint of the accepted walk layout.",
       "prompt": "Snow accumulates against the Needle Spires and exposes slate grit on the patrol path. Preserve road mouths, building footprints and the overhead camera.",
@@ -21398,7 +21398,7 @@
       "quality": 80,
       "source": "s53-composed.png",
       "prompt": "Owner-authorized native composition: preserve the complete 1024 frame, exact authored mask, roads and landmark membership; execute the frozen sector 31 recipe and retain the physically reviewed whole painting.",
-      "layoutSha256": "5435b13af8fe9fc288467e8da45fd3c5d1b519d2104b28a8853e43c602e19ea8",
+      "layoutSha256": "d2642d956b7b75ce62d7e92cef6c80ac21031d62fcfbd4f8da2047c63d317472",
       "references": {
         "sector": 31,
         "layoutSha256": "702f19628a45a82bca37ba5e422b70fa4645320952ad95ab2cc905d04285f6d9",
