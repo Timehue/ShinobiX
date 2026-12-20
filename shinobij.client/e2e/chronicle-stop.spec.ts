@@ -116,6 +116,8 @@ for (const mode of ['complete', 'rain', 'offline', 'visibility resume', 'crowded
         if (mode !== 'offline') await page.clock.setFixedTime(resultAt);
         await expect(first).toHaveAttribute('data-activity', 'Putting the Chronicle cards away');
         if (mode === 'complete' || mode === 'crowded stop') {
+            // The walk to the work button can leave the table off a phone's narrow camera; walk back so the duelist can be tapped.
+            await walkUntilOnMap(page, first, ms => page.clock.runFor(ms));
             await first.click(); await expect(page.getByRole('dialog')).toContainText(game.winner ? `${game.winner} won our Chronicle match` : 'ended in a draw');
             await page.getByRole('dialog').screenshot({ path: `${evidence}/${info.project.name}-match-result.png` });
             await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
