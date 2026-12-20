@@ -35,7 +35,8 @@ test('the weekly boss keeps its full crown and shoulders covered at the same foo
 test('each figure passes behind the Windmill Fields sails and reappears on the near side', () => {
     const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
     const scene = districtPaintings.find(p => p.sector === 43)!;
-    const mill = scene.scenery.find(s => s.source.includes('grain-windmill'))!;
+    // The repainted windmill (named by art version): tower and lower sails, sorted on the tower's blocked row.
+    const mill = scene.scenery.find(s => s.source.startsWith('/sector-map/windmill-fields/occ-') && s.source.endsWith('?v=763943c8'))!;
     assert.ok(mill);
     const chunk = {sector:43, x:262, y:210, size:12};
     const view = {chunk, x:0, y:0, tilePx:40};
@@ -59,7 +60,7 @@ test('each figure passes behind the Windmill Fields sails and reappears on the n
         return {style:{},setAttribute(){},getContext:()=>context};
     }}});
     const foreground=worldActorForeground(canvas,sceneryLayer(chunk,[mill],()=>({} as HTMLImageElement)),{marker:local.element,chunk:grid},()=>sky);
-    const behind={col:8,row:5}, inFront={col:8,row:8};
+    const behind={col:7,row:6}, inFront={col:7,row:8};
     const tick=()=>foreground.draw(view,{x:chunk.x+8.5,y:chunk.y+8.5},1,0);
     try {
         publishFigureGroundPosition(resident.element,behind);

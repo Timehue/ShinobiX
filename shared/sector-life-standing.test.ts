@@ -45,7 +45,8 @@ test('sectors without residents reserve nothing',()=>{
 });
 
 test('walking behind foreground scenery is for players while residents use the visible lane', () => {
-    for (const [sector, porch, cover] of [[7, 65, 28], [43, 104, 80], [43, 109, 86], [45, 80, 44]] as const) {
+    // Sector 43's cottage door faces tile 99 in the 2026-12 repaint (the fenced garden now blocks 109).
+    for (const [sector, porch, cover] of [[7, 65, 28], [43, 104, 80], [43, 99, 86], [45, 80, 44]] as const) {
         assert(isWalkableTile(sector, cover));
         assert.equal(lifeWalkPath(sector, porch, cover), null);
         assert(!lifeStandingTiles(sector).includes(cover));

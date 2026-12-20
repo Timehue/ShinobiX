@@ -25,7 +25,8 @@ test('the roofless hut and the working terrace post occupy separate supported si
 
 test('both approaches to the Fern and Gorgeview crossing can warm its two matching cuts', () => {
     assert(fernTerraces);
-    const borders = fernTerraces.borders!;
+    // the band as the world draws it (a repainted band keeps its slices, with new art versions)
+    const borders = districtPaintings.find(p => p.sector === 16)!.borders!;
     assert.deepEqual(borders.map(b => b.neighbor), [14]);
     for (const id of [14, 16]) {
         const chunk = CONTINUOUS_WORLD_SPACE.chunks.find(c => c.sector === id)!;

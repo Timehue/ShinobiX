@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { districtPaintings } from '../src/lib/painted-districts';
+// The packed modules are the authored plans; the registry may lay repaint art over them.
+import { authoredDistrictPaintings as districtPaintings } from '../src/lib/painted-districts';
 import { staticCatalogValue } from './pack-static-catalog.mjs';
 import { paintedDistrictData } from './painted-district-data.mjs';
 

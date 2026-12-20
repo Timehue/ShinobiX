@@ -9,7 +9,8 @@ import { sectorFloorLayout } from './sector-floor-layout';
 
 test('arrivals from each side of Headland warm the two halves of the correct road', () => {
     assert(headlandWoods);
-    const roads = headlandWoods.borders!;
+    // the bands as the world draws them (a repainted band keeps its slices, with new art versions)
+    const roads = districtPaintings.find(p => p.sector === 13)!.borders!;
     assert.deepEqual(roads.map(b => b.neighbor).sort((a,b) => a-b), [12,14]);
     for (const [neighbor, x, y] of [[12,98,51.5],[14,119.5,74]] as const) {
         const road = roads.find(b => b.neighbor === neighbor)!;

@@ -38,12 +38,20 @@ const regionalGround: Partial<Record<SectorRegionKey, string>> = {
     lavafront: 'ash-slope', cinderhold: 'ash-slope',
 };
 const coastalOutskirts = ['coastal-slate', 'field-verge', 'briarwood-floor', 'whitecrown-shelf', 'hushcrown-heath'] as const;
+/** The 2026-12 one-world repaint replaced these files in place; the tag moves past a week-old cached copy. */
+const repaintedTerrain: Readonly<Record<string, string>> = {
+    'upland-grass': '12384770', 'garden-verge': 'beb4495c', 'field-verge': '8f21b634', 'coastal-slate': 'bb62ce6e',
+    'cedar-floor': '4773ea47', 'violet-wood': '6dff6662', 'ash-slope': 'ed8eabcc', 'snow-shelf': '3adc2f30',
+};
+/** The shared road and shoulder atlas, repainted with the grounds. */
+export const roadSurfacesSource = '/sector-map/world-terrain/road-surfaces.webp?v=c5da7b60';
 
 export function worldTerrainSource(sector: number) {
     const region = sectorRegionKey(sector);
     const painted = isCoastSector(sector) ? coastalOutskirts[coastRegionOf(sector) - 1] : region && regionalGround[region];
     const name = painted ?? worldTerrainName(sector);
-    return `/sector-map/world-terrain/${name}.webp`;
+    const version = repaintedTerrain[name];
+    return `/sector-map/world-terrain/${name}.webp${version ? `?v=${version}` : ''}`;
 }
 
 /** Keep one decoded copy available for the arriving renderer, including a decode still in flight. */
@@ -129,7 +137,7 @@ export function warmWorldFloors(sector: number, view?: ArrivalView, groveProps?:
         const showsApproach = bounds[0] < 0 || bounds[1] < 0 || bounds[2] > 12 || bounds[3] > 12;
         // At an exit the outer paint gives way to the common ground and road shoulder.
         const approaches = showsApproach && borders.length ? [
-            worldTerrainSource(sector), '/sector-map/world-terrain/road-surfaces.webp',
+            worldTerrainSource(sector), roadSurfacesSource,
             '/sector-map/world-terrain/verge-v1.webp',
         ] : [];
         void warmPieces([...visible,...borders,...approaches], generation);

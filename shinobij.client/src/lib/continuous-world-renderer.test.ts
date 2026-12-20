@@ -207,9 +207,14 @@ test('a Watchruin gate arrival repaints its intersecting terrain tiles and updat
     const chunk=CONTINUOUS_WORLD_SPACE.chunks.find(c=>c.sector===44)!;
     const road=CONTINUOUS_WORLD_SPACE.roads.find(r=>r.a.sector===44||r.b.sector===44)!;
     const chunks=CONTINUOUS_WORLD_SPACE.chunks.filter(c=>c.sector===road.a.sector||c.sector===road.b.sector);
+    // The repainted east gate: the stone arch cut out above the painted jambs, named by its art version.
+    const gateSource=districtPaintings.find(p=>p.sector===44)!.scenery.find(p=>p.source.startsWith('/sector-map/watchruin/occ-')&&p.source.endsWith('?v=d8311843'))!.source;
     return harness(({renderer,images,counts,drawn})=>{
-        const point={x:chunk.x+10.46,y:chunk.y+9.35},view=settle(renderer,point,44);
-        const walk=[61,63,65,66,78,76,74,62,60].map(tile=>({x:chunk.x+tile%12+.5,y:chunk.y+Math.floor(tile/12)+.5}));
+        const point={x:chunk.x+10.12,y:chunk.y+7.7},view=settle(renderer,point,44);
+        // Out along the west road and back, west of the junction. In the repaint the rock (74)
+        // and the well (76) south of it are blocked, and at the junction (66, 78) a figure's
+        // shoulder reaches behind the cut-out hill and shrine stair east of the south road.
+        const walk=[61,63,65,64,62,60].map(tile=>({x:chunk.x+tile%12+.5,y:chunk.y+Math.floor(tile/12)+.5}));
         const beforeWalk=counts.tilePaints;
         for(const at of walk)renderer.foreground(view,at);
         assert.equal(counts.foregrounds,0,'the native west-road walk never allocates a foreground canvas');
@@ -217,7 +222,7 @@ test('a Watchruin gate arrival repaints its intersecting terrain tiles and updat
         const coldPaints=counts.tilePaints;
         renderer.foreground(view,point);
         assert.equal(counts.foregrounds,0,'the gate still decoding also needs no blank foreground');
-        const gate=images.find(im=>im.src.endsWith('/watchruin/gate.webp'))!;
+        const gate=images.find(im=>im.src===gateSource)!;
         assert.ok(gate);
         assert(!drawn.includes(gate.src));
         gate.complete=true;gate.naturalWidth=394;gate.onload?.();
@@ -237,7 +242,7 @@ test('a Watchruin gate arrival repaints its intersecting terrain tiles and updat
         drawn.length=0;renderer.foreground(view,point);
         assert.equal(counts.foregrounds,2);
         assert(drawn.includes(gate.src),'the same gate occludes again when the player returns');
-    },{chunks,roads:[road],size:368,arrived:s=>!s.endsWith('/watchruin/gate.webp')});
+    },{chunks,roads:[road],size:368,arrived:s=>s!==gateSource});
 });
 test('one decoded road strip refreshes all its visible tiles together even on a slow frame', t => {
     const { chunks, roads } = CONTINUOUS_WORLD_SPACE;
@@ -301,7 +306,8 @@ test('walking toward the ridge predecodes at most two new visible sources before
         const leading=beforeRaster.filter(src=>(pieces.has(src)||src===ridge.shadows)&&!counted.has(src));
         assert.equal(leading.length,2,'the newly visible shadow and the next cutout share the two decode slots');
         assert(leading.includes(ridge.shadows));
-        assert(leading.some(src=>src.endsWith('/fallen-tower.webp')));
+        // The repainted beacon crag on the west shoulder (art 4a8dd899) is the first cut-out in view.
+        assert(leading.some(src=>src.startsWith('/sector-map/watchruin/occ-')&&src.endsWith('?v=4a8dd899')));
         const afterFirst=new Set(images.map(im=>im.src));
         walk(-4.9);
         assert(beforeRaster.every(src=>!pieces.has(src)||afterFirst.has(src)),'both decode slots are occupied');
@@ -560,12 +566,16 @@ test('North Reach admits only visible forest art on arrival and reveals cached s
     const chunk=CONTINUOUS_WORLD_SPACE.chunks.find(c=>c.sector===36)!;
     const neighbors=CONTINUOUS_WORLD_SPACE.roads.filter(r=>r.a.sector===36||r.b.sector===36);
     const ids=new Set(neighbors.flatMap(r=>[r.a.sector,r.b.sector]));
-    const trees='/sector-map/heartwood/';
+    // The repainted North Reach cut-outs, named by art version (stable across occ-NN renumbering):
+    // 3b9bf9ff the rock outcrop north of the west road, 7a598b6c the pine on the west edge,
+    // 51a5ff00 the old oak by the west fork, a687d785 the lone boulder east of the crossroads.
+    const trees='/sector-map/north-reach/occ-';
+    const piece=(art:string)=>districtPaintings.find(p=>p.sector===36)!.scenery.find(p=>p.source.startsWith(trees)&&p.source.endsWith('?v='+art))!.source;
     return harness(({renderer,images,drawn})=>{
         settle(renderer,{x:chunk.x+1.5,y:chunk.y+5.5},36);
-        assert.deepEqual(images.filter(im=>im.src.startsWith(trees)).map(im=>im.src),[trees+'dome-cedar.webp?v=5']);
+        assert.deepEqual(images.filter(im=>im.src.startsWith(trees)).map(im=>im.src),[piece('3b9bf9ff'),piece('7a598b6c'),piece('51a5ff00')]);
         assert(!images.some(im=>im.src===worldFloorSource(37)), 'an unseen neighboring floor does not compete with the destination');
-        const ore=trees+'rootbound-ledge.webp?v=5';
+        const ore=piece('a687d785');
         for(let x=2;x<=8.5;x+=.5)settle(renderer,{x:chunk.x+x,y:chunk.y+5.5},36);
         assert.equal(images.filter(im=>im.src===ore).length,1);
         assert(drawn.includes(ore),'the rock appears when its shoulder enters the camera');

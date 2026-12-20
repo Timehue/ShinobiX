@@ -1,6 +1,6 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paintedFloorSource, takePendingWarmImage, takeWarmImage, warmLifePainting, warmWorldFloors, worldFloorSource, worldTerrainSource } from './world-floor-warm';
+import { paintedFloorSource, roadSurfacesSource, takePendingWarmImage, takeWarmImage, warmLifePainting, warmWorldFloors, worldFloorSource, worldTerrainSource } from './world-floor-warm';
 import { districtPaintings } from './painted-districts';
 
 type Settle = { src: string; resolve: () => void; reject: () => void };
@@ -46,28 +46,35 @@ test('a harbour entry warms the exposed verge after its painted border, but an i
 
 test('a painted arrival warms its actual ground and shadow, then only scenery inside the entry view, two decodes at a time', () => withImages(async decodes => {
     const ridge = districtPaintings.find(p => p.sector === 44)!;
-    const [tower, ore, wall] = ridge.scenery.map(piece => piece.source);
+    // Cut-outs are named by their art version, which survives renumbering of the occ-NN files.
+    const piece = (art: string) => ridge.scenery.find(p => p.source.startsWith('/sector-map/watchruin/occ-') && p.source.endsWith(`?v=${art}`))!.source;
+    // Inside the west entry view: the beacon crag and its broken tower foot, the ruined fort,
+    // the west outcrop, the rock south of the west road, the fallen pine and the two wall stubs
+    // beside it. The north ruins, the shrine stair, the east gate, the camp and the shrine counter stay cold.
+    const inView = ['4a8dd899', 'f5189600', '769844f1', '05df4a62', '55d85802', '70da4e7a', 'dc874575', '09255307'].map(piece);
+    const outside = ['3ac08104', '4903331a', 'b186f1ba', 'd8311843', '79fb5d81'].map(piece).concat(ridge.scenery.find(p => p.workState)!.source);
     warmWorldFloors(44, [-2,2,5,9]);
-    assert.deepEqual(decodes.map(d => d.src), [paintedFloorSource(44), ridge.shadows, tower, ore]);
+    assert.deepEqual(decodes.map(d => d.src), [paintedFloorSource(44), ridge.shadows, inView[0], inView[1]]);
     const ground = takePendingWarmImage(ridge.ground)!;
     assert.equal(ground.image.src, ridge.ground);
     decodes[2]!.resolve(); await tick();
-    assert.deepEqual(decodes.slice(4).map(d => d.src), [wall]);
+    assert.deepEqual(decodes.slice(4).map(d => d.src), [inView[2]]);
     // The west entry looks onto the paved approach shared with East Ring Road.
     const approach = districtPaintings.find(p => p.sector === 51)!.borders!.find(b => b.neighbor === 44)!;
-    const expected = [ridge.ground, ridge.shadows, tower, ore, wall, approach.slices[0]!.source,
-        worldTerrainSource(44), '/sector-map/world-terrain/road-surfaces.webp', '/sector-map/world-terrain/verge-v1.webp'];
+    const expected = [ridge.ground, ridge.shadows, ...inView, approach.slices[0]!.source,
+        worldTerrainSource(44), roadSurfacesSource, '/sector-map/world-terrain/verge-v1.webp'];
     for (let i = 0; i < decodes.length; i++) {
         decodes[i]!.resolve();
         await tick();
     }
     assert.deepEqual(decodes.map(d => d.src), expected);
+    assert(outside.every(src => !decodes.some(d => d.src === src)), 'scenery outside the entry view stays cold');
     await ground.decoded;
     assert.equal(takeWarmImage(ridge.ground), undefined, 'the mounted renderer already owns the floor');
     for (const {src} of decodes.slice(1)) assert.equal(takeWarmImage(src)?.src, src);
 }));
 
-test('the Cove rail warms for the first shore tiles on a phone, and stays cold at the far edge', () => withImages(async decodes => {
+test('the Cove shore cliff warms for the first shore tiles on a phone, and stays cold at the far edge', () => withImages(async decodes => {
     async function requests(view: readonly [number, number, number, number]) {
         const first = decodes.length;
         warmWorldFloors(22, view);
@@ -79,7 +86,9 @@ test('the Cove rail warms for the first shore tiles on a phone, and stays cold a
         urls.forEach(takeWarmImage);
         return urls;
     }
-    const rail = districtPaintings.find(plan => plan.sector === 22)!.scenery.find(piece => piece.source.includes('/cove-rail.'))!.source;
+    // The 2026-12 repaint paints the rope rail into the ground; the rock wall over the
+    // cove pool (art 25a3c083) is the cut-out on those first shore tiles.
+    const rail = districtPaintings.find(plan => plan.sector === 22)!.scenery.find(piece => piece.source.startsWith('/sector-map/moonlit-cove-cliffs/occ-') && piece.source.endsWith('?v=25a3c083'))!.source;
     assert.ok((await requests([2, -2, 9, 5])).includes(rail));
     assert.ok(!(await requests([8, 8, 12, 12])).includes(rail));
 }));

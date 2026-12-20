@@ -173,8 +173,9 @@ test('semantic tile reveal and focus cannot scroll the camera viewport on either
 });
 test('an old saved position inside a building initializes on accessible ground', async ({ page }) => {
     await boot(page, 31, 86);
-    // The Frostfang post occupies 86. Its nearest clear ground is 85, west of the foundation.
-    await expect(page.getByRole('button', { name: 'Current tile row 8 column 2', exact: true })).toBeVisible();
+    // The Frostfang post occupies 86, and the repainted shelf puts a boulder on 85 to its west.
+    // The nearest clear ground is the road at 62, north of the post.
+    await expect(page.getByRole('button', { name: 'Current tile row 6 column 3', exact: true })).toBeVisible();
 });
 test('members can enter the centered village', async ({ page }) => {
     await boot(page, 9, 102, 'Ashen Leaf Village');
