@@ -200,7 +200,9 @@ const maxCoastSettlementArtBytes = 620_406;
 // In the server session the owner was shown 660,368 B of this (courtyard and halls) and said "i approve the size increase".
 // The rooms and residents (281,344 B) were added after that figure was quoted; they stand on the sentence above.
 // 2026-12-09: the old starters' room close-ups (41,910 B) were deleted with the remade starters, so the last term drops by that much.
-const maxCoastStreetAndHallsArtBytes = 364_914 + 295_454 + 131_860 + 32_260 + 75_314;
+// The street now reuses the world figures. The final terms cover the four
+// street masks with their 1,384 B reserve, then the three room close-ups.
+const maxCoastStreetAndHallsArtBytes = 364_914 + 295_454 + 131_860 + 7_340 + 100_062;
 // The owner saw the exact production partition increase of 641,986 B and delegated the decision:
 // "do what is best for the game" (2026-11-21). Only these three backdrop files count as town art.
 const maxCoastTownArtBytes = 576_374;
@@ -387,6 +389,12 @@ const maxPetPortraitBytes = 16 * 1024 * 1024;
 const sectorBuildingArtCount = 45;
 // Festival Grounds' two repaired houses now leave the public lane clear.
 const maxSectorBuildingArtBytes = 3_211_096;
+// The 102 painted NPCs each have a small rest page and two motion resolutions.
+// Account only for the delivered pages. Authoring sources stay outside public.
+const paintedNpcBytes = 51_018_026;
+// Per-fighter sheets are fetched on first appearance. The combat renderer
+// chooses one of the two sizes of the painted effects atlas.
+const combatMotionBytes = 32_027_582;
 // 2026-11-04 (owner approved): the painted Hollow Gate cave set (five chamber
 // floors, the passage floor and three decals; shinobij.client/art-source/hollow-gate-cavern-chambers.json)
 // gets the same exact-byte partition, so it neither consumes nor relaxes the
@@ -454,7 +462,7 @@ const maxCaptureArtBytes = 5_388_726;
 // Only the delivered rooms and figures count toward the production limit.
 const { files: RELIC_ART_FILES, delivered: maxRelicDeliveryBytes } = projectedRooms(
     'elemental-relic-dungeons.json', maxRelicArtBytes, 3_369_070, [['relic-wardens.json', 5, 297_606]]);
-const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
+const maxClientArtifactBytes = combatMotionBytes + paintedNpcBytes + maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;
 
 function fail(msg) {
@@ -618,6 +626,63 @@ try {
     fail(String(error));
 }
 console.log(`[verify:dist] Sprite bootstrap: ${sectorSpriteDelivery.files.length} objects / ${sectorSpriteDelivery.bytes} B (${SECTOR_SPRITE_DELIVERY_LIMIT} B ceiling).`);
+const npcVersions = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/painted-npcs.json'), 'utf8'));
+const npcPages = clientRelativeFiles.filter(file => file.startsWith('world-figures/painted/'));
+if (Object.keys(npcVersions).length !== 102 || npcPages.length !== 306) fail('Incomplete painted NPC roster');
+let deliveredNpcBytes = 0;
+for (const [id, revision] of Object.entries(npcVersions)) {
+    const hash = createHash('sha256');
+    for (const tier of ['idle', 'motion', 'motion-1x']) {
+        const path = 'world-figures/painted/' + tier + '/' + id + '.webp';
+        if (!clientRelativeFileSet.has(path)) fail('Missing NPC page ' + path);
+        const bytes = readFileSync(join(clientDist, path));
+        deliveredNpcBytes += bytes.length;
+        hash.update(bytes);
+    }
+    if (hash.digest('hex').slice(0, 16) !== revision) fail('Painted NPC revision mismatch for ' + id);
+}
+if (deliveredNpcBytes !== paintedNpcBytes) fail('Painted NPC pages differ from their receipt: ' + deliveredNpcBytes + ' B');
+console.log('[verify:dist] Painted NPCs: ' + npcPages.length + ' pages / ' + deliveredNpcBytes + ' B.');
+const roomGestures = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/post-joints.json'), 'utf8')).rooms;
+const roomPages = clientRelativeFiles.filter(file => file.startsWith('world-figures/room-gestures/'));
+if (roomPages.length !== 3 || Object.keys(roomGestures).length !== 3) fail('Incomplete room gesture set');
+for (const [id, { revision }] of Object.entries(roomGestures)) {
+    const path = 'world-figures/room-gestures/' + id + '.webp';
+    if (!clientRelativeFileSet.has(path)) fail('Missing room gestures for ' + id);
+    const bytes = readFileSync(join(clientDist, path));
+    if (bytes.length > 128_000 || createHash('sha256').update(bytes).digest('hex').slice(0, 12) !== revision)
+        fail('Room gesture size or revision mismatch for ' + id);
+}
+const motionVersions = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/combat-motion.json'), 'utf8'));
+const motionPages = clientRelativeFiles.filter(file => file.startsWith('combat-motion/'));
+if (Object.keys(motionVersions).length !== 273 || motionPages.length !== 273) fail('Incomplete combat sprite roster');
+let deliveredMotionBytes = 0;
+for (const [id, revision] of Object.entries(motionVersions)) {
+    const file = 'combat-motion/' + id + '.webp';
+    if (!clientRelativeFileSet.has(file)) fail('Missing combat sprite ' + file);
+    const bytes = readFileSync(join(clientDist, file));
+    if (createHash('sha256').update(bytes).digest('hex').slice(0, 16) !== revision) fail('Combat sprite revision mismatch for ' + id);
+    deliveredMotionBytes += bytes.length;
+}
+// Vite assigns opaque filenames. Check the actual bytes of both brush sets.
+const brushes = new Map();
+for (const file of ['combat-strokes.webp', 'combat-strokes-lite.webp']) {
+    const bytes = readFileSync(join(root, 'shinobij.client/src/assets', file));
+    brushes.set(bytes.length, bytes);
+}
+if (brushes.size !== 2) fail('Expected two resolutions of the combat effects atlas');
+for (const file of clientRelativeFiles) {
+    if (!brushes.size) break;
+    if (!file.startsWith('assets/') || !file.endsWith('.webp')) continue;
+    const target = join(clientDist, file);
+    const size = statSync(target).size;
+    if (!brushes.get(size)?.equals(readFileSync(target))) continue;
+    deliveredMotionBytes += size;
+    brushes.delete(size);
+}
+if (brushes.size) fail('Missing combat effects atlas');
+if (deliveredMotionBytes !== combatMotionBytes) fail('Combat sheets differ from their receipt: ' + deliveredMotionBytes + ' B');
+console.log('[verify:dist] Combat sprites: ' + motionPages.length + ' pages and two effects atlases / ' + deliveredMotionBytes + ' B.');
 const sectorBuildingFiles = clientRelativeFiles.filter((file) => file.startsWith('sector-buildings/'));
 if (sectorBuildingFiles.length !== sectorBuildingArtCount || sectorBuildingFiles.some((file) => !/^sector-buildings\/[a-z0-9-]+\.webp$/.test(file))) {
     fail(`sector buildings must ship exactly the ${sectorBuildingArtCount} reviewed WebP assets`);
@@ -854,7 +919,7 @@ const chronicleArtBytes = clientFiles
 if (chronicleArtBytes > maxChronicleArtBytes) {
     fail(`Chronicle art is ${(chronicleArtBytes / 1024 / 1024).toFixed(1)} MiB; ceiling is ${(maxChronicleArtBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
-const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - relicArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes;
+const otherClientBytes = clientArtifactBytes - deliveredMotionBytes - deliveredNpcBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - relicArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes;
 if (otherClientBytes > maxOtherClientBytes) {
     fail(`general client assets total ${otherClientBytes} B (${(otherClientBytes / 1024 / 1024).toFixed(3)} MiB); ceiling is ${maxOtherClientBytes} B; over by ${otherClientBytes - maxOtherClientBytes} B`);
 }

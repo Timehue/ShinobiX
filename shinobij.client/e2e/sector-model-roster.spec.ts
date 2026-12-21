@@ -10,7 +10,8 @@ import {gunzipSync} from 'node:zlib';
 import {lifeSceneView,lifeWanderer,parseLifeState,type LifeActor} from '../../shared/sector-life';
 import {worldPositionModel} from '../../shared/continuous-world-layout';
 import catalog from '../../shared/cinderhold-world-models.json';
-import residentStrides from '../src/data/cinderhold-standing-ids.json';
+import painted from '../src/data/painted-npcs.json';
+import {expectPaintedNpc} from './helpers/painted-npc';
 import {cinderholdWorldModel} from '../../shared/cinderhold-world-models';
 import {MemoryOnlineStateStore} from '../../api/_realtime/online-store';
 import {toPlayerRecord} from '../../api/_realtime/presence-input';
@@ -30,25 +31,40 @@ const registries=readdirSync(assets).filter(file=>/^sector-model-pins-.+\.json$/
 assert.equal(registries.length,1,'Build one unambiguous model registry before this test');
 const built=new Map<string,string>(JSON.parse(readFileSync(resolve(assets,registries[0]!),'utf8')));
 const manifest:Record<string,{file:string}>=JSON.parse(readFileSync(resolve(buildRoot,'.vite/manifest.json'),'utf8'));
-const inventory:{rows:{group:string;id:string;sourceSha256:string}[]}=JSON.parse(readFileSync(resolve('../.ci-evidence/bundled-model-sources.json'),'utf8'));
+const sources:Record<string,string>=JSON.parse(readFileSync(resolve('art/painted-npcs/sources.json'),'utf8')).portraitSha256;
+const inventoryPath=resolve('../.ci-evidence/bundled-model-sources.json');
+const inventory:{rows:{group:string;id:string;sourceSha256:string}[]}=
+    existsSync(inventoryPath) || process.env.SECTOR_MODEL_REQUIRE_COMPLETE_ROSTER==='1'
+        ? JSON.parse(readFileSync(inventoryPath,'utf8'))
+        : {rows:Object.entries(sources).filter(([id])=>!id.startsWith('cinderhold-'))
+            .map(([id,sourceSha256])=>({group:'npc',id,sourceSha256}))};
 const expectedNpcPortraits=new Set(inventory.rows.filter(row=>row.group!=='starter').map(row=>row.sourceSha256));
+for(const [slug,version] of Object.entries(painted)){
+    const digest=createHash('sha256');
+    for(const tier of ['idle','motion','motion-1x'])
+        digest.update(readFileSync(resolve(buildRoot,'world-figures/painted',tier,slug+'.webp')));
+    assert.equal(digest.digest('hex').slice(0,16),version,slug+' build is stale');
+}
 const candidates:{slug:string;revision:string;portrait:string;portraitSha256:string}[]=[];
 const unbuilt:string[]=[];
 for(const filename of readdirSync(resolve('src/data/sector-models')).sort()){
     if(!filename.endsWith('.json')||filename.startsWith('starter-'))continue;
     const slug=filename.slice(0,-5);
     const pin:{portrait:string;portraitSha256:string;manifestSha256:string}=JSON.parse(readFileSync(resolve('src/data/sector-models',filename),'utf8'));
-    const bytes=readFileSync(resolve(content,slug,pin.manifestSha256+'.json'));
-    assert.equal(createHash('sha256').update(bytes).digest('hex'),pin.manifestSha256);
-    const model=JSON.parse(bytes.toString());
-    if(model.format!=='sector-motion-v2')continue;
+    assert.equal(sources[slug],pin.portraitSha256,slug);
+    assert.ok(Object.hasOwn(painted,slug),slug);
+    if(process.env.SECTOR_MODEL_TEST_CONTENT){
+        const bytes=readFileSync(resolve(content,slug,pin.manifestSha256+'.json'));
+        assert.equal(createHash('sha256').update(bytes).digest('hex'),pin.manifestSha256);
+    }
     if(built.get(slug)!==pin.manifestSha256){unbuilt.push(slug);continue;}
     assert.ok(expectedNpcPortraits.has(pin.portraitSha256),'A model must belong to the canonical NPC inventory');
     const portrait=pin.portrait.startsWith('public/')?'/'+pin.portrait.slice(7):'/'+manifest[pin.portrait]?.file;
     assert.ok(!portrait.includes('undefined')&&existsSync(resolve(buildRoot,portrait.slice(1))),slug+' portrait is absent from the build');
-    candidates.push({slug,revision:pin.manifestSha256,portrait,portraitSha256:pin.portraitSha256});
+    candidates.push({slug,revision:painted[slug as keyof typeof painted],portrait,portraitSha256:pin.portraitSha256});
 }
-assert.ok(candidates.length,'Mount completed NPC movement packages before this test');
+assert.deepEqual([...candidates.map(row=>row.slug),...catalog.map(npc=>'cinderhold-'+npc.id)].sort(),
+    Object.keys(painted).sort(),'Qualify every appearance in the build');
 assert.equal(new Set(candidates.map(row=>row.portraitSha256)).size,candidates.length,'Test each canonical appearance once');
 const coveredPortraits=new Set(candidates.map(row=>row.portraitSha256));
 const notInBuild=inventory.rows.filter(row=>row.group!=='starter'&&!coveredPortraits.has(row.sourceSha256));
@@ -58,11 +74,27 @@ if(process.env.SECTOR_MODEL_REQUIRE_COMPLETE_ROSTER==='1'){
 }
 let server:Server|undefined,artBase='';
 const network=new WeakMap<Page,{at:number;path:string;status?:number;failure?:string}[]>();
+
+// Exercise the two independent reasons a phone can request the smaller sheets.
+async function rosterMotionTier(page: Page, project: string) {
+    const memory=project==='webkit-mobile'?4:8, saveData=project==='chromium-mobile';
+    await page.addInitScript(({memory,saveData})=>{
+        Object.defineProperty(navigator,'deviceMemory',{configurable:true,value:memory});
+        Object.defineProperty(navigator,'connection',{configurable:true,value:{saveData}});
+    },{memory,saveData});
+    return memory===4 || saveData ? 'motion-1x' : 'motion';
+}
+function expectMotionPage(responses: Set<string>, kind: string, tier?: string) {
+    const files=[...responses].map(url=>new URL(url).pathname).filter(path=>
+        path.startsWith('/world-figures/painted/motion') && path.endsWith('/'+kind+'.webp'));
+    expect(files,kind).toEqual(tier ? ['/world-figures/painted/'+tier+'/'+kind+'.webp'] : []);
+}
+
 test.use({contextOptions:{reducedMotion:'no-preference'}});
 test.beforeEach(({page})=>{
     const events:{at:number;path:string;status?:number;failure?:string}[]=[];
     network.set(page,events);
-    const relevant=(url:string)=>/\/sector-models\/|\/api\/(?:world\/sector-layout|player\/world-move)|sector-pose\.worker/.test(url);
+    const relevant=(url:string)=>/\/world-figures\/painted\/|\/sector-models\/|\/api\/(?:world\/sector-layout|player\/world-move)|sector-pose\.worker/.test(url);
     page.on('response',response=>{
         if(relevant(response.url()))events.push({at:Date.now(),path:new URL(response.url()).pathname,status:response.status()});
     });
@@ -73,12 +105,6 @@ test.beforeEach(({page})=>{
 test.beforeAll(async()=>{
     const allowed=new Set([...candidates.map(row=>row.slug), 'starter-one', 'starter-two']);
     server=createServer(async(req,res)=>{
-        const stride = req.url?.match(/^\/sector-models\/strides\/([a-z0-9-]+)-([a-f0-9]{20})\.webp$/);
-        if (stride && Object.hasOwn(residentStrides, stride[1]!) && residentStrides[stride[1] as keyof typeof residentStrides] === stride[2]) {
-            const bytes = await readFile(resolve('art/sector-model-strides', stride[1] + '.webp'));
-            res.writeHead(200, {'Content-Type':'image/webp','Content-Length':bytes.length,'Access-Control-Allow-Origin':'*'}).end(bytes);
-            return;
-        }
         const match=req.url?.match(/^\/sector-models\/([a-z0-9-]+|players\/[a-f0-9]{32})\/([a-f0-9]{64}\.(json|gz|264))$/);
         if(!match||!(allowed.has(match[1]!)||catalog.some(npc=>match[1]==='players/'+npc.assetId))){res.writeHead(404).end();return;}
         try{
@@ -94,8 +120,9 @@ test.beforeAll(async()=>{
 for(let start=0; start<catalog.length; start+=6){
     const npcs=catalog.slice(start,start+6);
     test('Cinderhold presence models '+npcs.map(npc=>npc.id).join(', '),async({page},info)=>{
-        test.skip(process.env.SECTOR_MODEL_CINDERHOLD_QA!=='1','Requires the staged Cinderhold public object pack');
+        test.skip(process.env.SECTOR_MODEL_CINDERHOLD_QA!=='1','Enable the Cinderhold presence and movement cases');
         test.setTimeout(75_000);
+        const tier=await rosterMotionTier(page,info.project.name);
         const sector=46, world=worldPositionModel(), tile=66;
         const store=new MemoryOnlineStateStore();
         const npcTiles=[49,50,51,52,73,74];
@@ -114,11 +141,11 @@ for(let start=0; start<catalog.length; start+=6){
         // catches a swapped binding even when both revisions are requested.
         let releaseObserverArt!: () => void;
         const observerArtReady = new Promise<void>(done => { releaseObserverArt = done; });
-        await page.route(`${artBase}/${other}/${built.get(other)}.json`, async route => {
+        await page.route('**/sector-starters/'+other.slice(8)+'/*.json', async route => {
             await observerArtReady;
             await route.continue();
         });
-        await page.route(`${artBase}/players/*/*.json`, async route => {
+        await page.route('**/world-figures/painted/idle/cinderhold-*.webp*', async route => {
             await observerArtReady;
             await route.continue();
         });
@@ -136,7 +163,7 @@ for(let start=0; start<catalog.length; start+=6){
             route.fulfill({json:{ok:true,adopted:true,sector,tile,sequence:0,worldPosition:world.fallback(sector,tile),
                 players:names.map(name=>toPlayerRecord(store.get(name)!))}}));
         const requested=new Set<string>();
-        page.on('response',response=>{if(response.ok())requested.add(new URL(response.url()).pathname);});
+        page.on('response',response=>{if(response.ok())requested.add(response.url());});
         const back=page.getByRole('button',{name:/Return to Sector 46/});
         const map=page.locator('.continuous-world-map');
         const observer = page.locator('.continuous-world-peer').filter({
@@ -167,7 +194,8 @@ for(let start=0; start<catalog.length; start+=6){
         await expect(observer).toHaveClass(/has-sector-model/, {timeout: 30_000});
         // Idle presence updates can stop once the server position settles. The painted
         // residents should still breathe between packets, while player avatars stay still.
-        await Promise.all(markers.map(async marker => {
+        await Promise.all(markers.map(async (marker, index) => {
+            await expectPaintedNpc(marker.locator('.sector-model-figure'), 'cinderhold-'+npcs[index]!.id, requested);
             const canvas = marker.locator('[data-resting-at-post] canvas');
             await expect(canvas).toHaveCSS('animation-name', 'npc-at-rest');
             const transform = () => canvas.evaluate(surface => getComputedStyle(surface).transform);
@@ -177,17 +205,17 @@ for(let start=0; start<catalog.length; start+=6){
         await expect(observer.locator('[data-resting-at-post]')).toHaveCount(0);
         const unpinned = page.locator('.continuous-world-peer').filter({has:page.getByText(standingOnly,{exact:true})});
         await expect(unpinned.locator('.world-standing-figure')).toHaveAttribute('src', worldStandingFigureUrl('cinderhold-' + standingOnly));
-        await expect(unpinned).not.toHaveClass(/has-sector-model/);
-        await expect(unpinned.locator('.world-standing-figure')).toHaveCSS('animation-name', 'npc-at-rest');
-        const stride = unpinned.locator('.resident-stride');
+        await expect(unpinned).toHaveClass(/has-sector-model/);
+        await expect(unpinned.locator('[data-resting-at-post] canvas')).toHaveCSS('animation-name', 'npc-at-rest');
+        const stride = unpinned.locator('.sector-model-figure');
+        await expectPaintedNpc(stride, 'cinderhold-'+standingOnly, requested);
         const nativeFrames = await stride.evaluateHandle(strip => {
-            const image = strip.querySelector('img')!;
             const frames = new Set<string>();
             const sampler = new MutationObserver(() => {
-                if (image.complete && image.naturalWidth === 768 && strip.getBoundingClientRect().width > 0 &&
-                    getComputedStyle(strip).visibility === 'visible') frames.add(image.style.transform);
+                if (strip.getAttribute('data-clip') === 'walk' && strip.getBoundingClientRect().width > 0 &&
+                    getComputedStyle(strip).visibility === 'visible') frames.add(strip.getAttribute('data-frame')!);
             });
-            sampler.observe(image, {attributes:true, attributeFilter:['style']});
+            sampler.observe(strip, {attributes:true, attributeFilter:['data-clip', 'data-frame']});
             return {frames, sampler};
         });
         try {
@@ -196,13 +224,13 @@ for(let start=0; start<catalog.length; start+=6){
                 world.fallback(sector,target)?.from !== world.fallback(sector,current)?.from &&
                 store.moveToTile(standingOnly,target) !== null));
             await expect.poll(() => nativeFrames.evaluate(s => s.frames.size), {timeout:12_000}).toBeGreaterThan(1);
-            await expect(stride).toBeHidden();
+            await expect(stride).toHaveAttribute('data-clip','idle',{timeout:15_000});
         } finally {
             await nativeFrames.evaluate(s => s.sampler.disconnect());
             await nativeFrames.dispose();
         }
-        for(const npc of npcs)assert.ok(requested.has('/sector-models/players/'+npc.assetId+'/'+npc.version+'.json'),npc.id);
-        for(const starter of [own,other])assert.ok(requested.has('/sector-models/'+starter+'/'+built.get(starter)+'.json'),starter);
+        for(const starter of [own,other])assert.ok([...requested].some(url =>
+            new URL(url).pathname.startsWith('/sector-starters/'+starter.slice(8)+'/') && url.endsWith('.json')),starter);
         const before=await Promise.all(markers.map(marker=>marker.getAttribute('style')));
         // Observe each clip from before the move. One NPC may finish a step
         // while another is still waiting for its first painted facing.
@@ -248,6 +276,7 @@ for(let start=0; start<catalog.length; start+=6){
         await page.screenshot({path:info.outputPath('cinderhold-moving.png')});
         await Promise.all(markers.map(marker=>expect(marker.locator('.sector-model-figure'))
             .toHaveAttribute('data-clip','idle',{timeout:15_000})));
+        for(const id of [...npcs.map(npc=>npc.id),standingOnly]) expectMotionPage(requested,'cinderhold-'+id,tier);
     });
 }
 test.afterAll(async()=>{
@@ -278,6 +307,7 @@ for(let start=0;start<candidates.length;start+=3){
     const batch=candidates.slice(start,start+3);
     test('completed NPC roster '+batch.map(row=>row.slug).join(', '),async({page},info)=>{
         test.setTimeout(90_000);
+        const tier=await rosterMotionTier(page,info.project.name);
         const coveragePath=info.outputPath('roster-coverage.json');
         await writeFile(coveragePath,JSON.stringify({
             scope:'Scripted residents: exact portrait binding, decoded appearance and idle/walk game clocks; not encounter or combat qualification.',
@@ -291,13 +321,17 @@ for(let start=0;start<candidates.length;start+=3){
         const runtime=await installUiAuditRuntime(page,save);
         await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja','[10,20,30,40,45]'));
         await page.route('**/api/world/sector-layout',route=>route.fulfill({json:{obstaclesEnabled:true,modelArtBase:artBase}}));
+        // A slow first visit can span a second poll. Keep the patrol in phase
+        // while the server clock advances so a refresh never restarts the route.
+        let patrolStart: number | undefined;
         await page.route('**/api/sector/life**',route=>{
             const now=Date.now(),scene=lifeSceneView(46,parseLifeState(null,now),now,'clear');
+            const epoch = patrolStart ??= now;
             const actors=batch.map((row,index)=>{
                 const tile=65+index;
                 const actor:LifeActor={id:'roster-'+row.slug,name:row.slug.replaceAll('-',' '),art:'guard',
                     tile,restTile:tile,workTile:tile-1,activity:row.slug==='bell-wraith'?'Resting':'Walking',line:'The road is clear.',
-                    motion:{start:now,repeat:13000,frames:row.slug==='bell-wraith'?[[0,tile],[13000,tile]]:
+                    motion:{start:epoch,repeat:13000,frames:row.slug==='bell-wraith'?[[0,tile],[13000,tile]]:
                         [[0,tile],[6000,tile-1],[12000,tile],[13000,tile]]}};
                 return {...actor,wanderer:{...lifeWanderer(46,actor),avatarKey:'merchant',avatarImage:row.portrait}};
             });
@@ -351,7 +385,8 @@ for(let start=0;start<candidates.length;start+=3){
             expect(poses.size,row.slug+' must show multiple authored poses inside the recorded interval').toBeGreaterThanOrEqual(3);
             if(row.slug!=='bell-wraith')expect(new Set(observed.map(actor=>actor.transform)).size,
                 row.slug+' must travel while its poses animate').toBeGreaterThanOrEqual(3);
-            expect(received.has(artBase+'/'+row.slug+'/'+row.revision+'.json')).toBe(true);
+            await expectPaintedNpc(figure, row.slug, received);
+            expectMotionPage(received,row.slug,gait==='walk'?tier:undefined);
         }));
         await page.screenshot({path:info.outputPath('roster-in-sector.png')});
         expect(errors).toEqual([]);

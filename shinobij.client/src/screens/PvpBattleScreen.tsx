@@ -81,7 +81,9 @@ import { safeCombatVfxSpec, combatVfxAnchorKey, dedupeCombatVfx, type CombatVfxS
 import { combatVfxAssetFor } from "../lib/combat-vfx-assets";
 import { CombatWeatherLayer } from "../components/CombatWeatherLayer";
 import { findBattlefieldActor, playBattlefieldReaction } from "../lib/battlefield-reactions";
-import { ARENA_IMPACT_LAG_MS, ARENA_KO_HOLD_MS, combatHitFloatLane, reactionDirection, reactionForHit } from "../lib/combat-presentation";
+import { useImpactHealth } from "../lib/use-impact-health";
+import { aimCast, physicalStrike, pvpCastSource } from "../lib/battlefield-cues";
+import { ARENA_IMPACT_LAG_MS, ARENA_KO_HOLD_MS, combatHitFloatLane, hitLabelX, reactionDirection, reactionForHit } from "../lib/combat-presentation";
 import {
     type PvpGroundEffectState,
     type PvpSessionState
@@ -508,11 +510,12 @@ export function PvpBattleScreen({
     // replays the latest batch.
     const lastFxSeqRef = useRef<number | undefined>(undefined);
     const lastVfxSeqRef = useRef<number | undefined>(undefined);
-    const hasObservedVfxSessionRef = useRef(false);
+    const previousVfxTurnRef = useRef<"p1" | "p2" | undefined>(undefined);
     // Presentation-only timers (the impact lag before a flinch, the KO hold) —
     // cleared on unmount so nothing outlives the fight. The grid ref lets the
     // reaction layer find an actor anchor without any React state.
     const presentationTimersRef = useRef<number[]>([]);
+    const { holdHealth, visibleHp } = useImpactHealth(battleId);
     const gridLayerRef = useRef<HTMLDivElement | null>(null);
     const armPresentationTimer = (fn: () => void, ms: number): number => {
         const id = window.setTimeout(fn, ms);
@@ -529,14 +532,13 @@ export function PvpBattleScreen({
     // Settlement and the reward claim key off `session.status` and are not held.
     const [resultRevealed, setResultRevealed] = useState(false);
     const watchedActiveRef = useRef(false);
-    useEffect(() => {
-        if (!session) return;
-        if (session.status !== "done") { watchedActiveRef.current = true; return; }
-        if (resultRevealed) return;
-        const hold = watchedActiveRef.current && !prefersReducedMotion() ? ARENA_KO_HOLD_MS : 0;
-        const id = armPresentationTimer(() => setResultRevealed(true), hold);
-        return () => window.clearTimeout(id);
-    }, [session?.status]);
+    const pvpCastRef = useRef<{ vfx: number; fx?: number; impact: number } | undefined>(undefined);
+    // One snapshot can carry both streams. A later tick cannot inherit
+    // travel time from an earlier cast, even when its target is the same.
+    const pvpImpactDelay = () => {
+        const pending = pvpCastRef.current;
+        return pending && pending.vfx === session?.vfxSeq && pending.fx === session?.fxSeq ? pending.impact : 0;
+    };
 
     const runtimeScopeKey = pvpRuntimeScopeKey(character.name, accountSessionEpoch, battleId, role);
     const continuationFenceRef = useRef(createPvpContinuationFence());
@@ -989,12 +991,19 @@ export function PvpBattleScreen({
             perFighter.set(fx.fighter, lane + 1);
             return { ...fx, lane: combatHitFloatLane(lane) };
         });
-        setPvpHitFx((existing) => [...existing, ...laned].slice(-8));
-        // A presentation timer, so a following move or hit (which re-runs the
-        // calling effect) can no longer cancel the removal and strand the number.
-        armPresentationTimer(() => {
-            setPvpHitFx((existing) => existing.filter((fx) => !laned.some((added) => added.id === fx.id)));
-        }, 1000);
+        const flight = pvpImpactDelay();
+        const release = flight ? holdHealth(laned.map(fx => ({
+            target: fx.fighter, kind: fx.kind, amount: fx.amount,
+        }))) : undefined;
+        const numbers = () => {
+            setPvpHitFx((existing) => [...existing, ...laned].slice(-8));
+            // A presentation timer, so a following move or hit (which re-runs the
+            // calling effect) can no longer cancel the removal and strand the number.
+            armPresentationTimer(() => {
+                setPvpHitFx((existing) => existing.filter((fx) => !laned.some((added) => added.id === fx.id)));
+            }, 1000);
+        };
+        if (!flight) numbers();
         // Body reaction: the struck fighter flinches (reels on a heavy hit, sags
         // on the KO, lifts on a heal) a beat after the blow, pushed along the
         // line from its opponent. Transform-only on the actor anchor; no state.
@@ -1002,6 +1011,8 @@ export function PvpBattleScreen({
             const snapshot = session;
             const reacted = new Set<string>();
             armPresentationTimer(() => {
+                release?.();
+                if (flight) numbers();
                 for (const fx of laned) {
                     const fighter = fx.fighter === "p1" ? snapshot.p1 : snapshot.p2;
                     const other = fx.fighter === "p1" ? snapshot.p2 : snapshot.p1;
@@ -1012,13 +1023,94 @@ export function PvpBattleScreen({
                         findBattlefieldActor(gridLayerRef.current, fx.fighter),
                         kind,
                         reactionDirection(pvpTileCenter(other.pos), pvpTileCenter(fighter.pos)),
+                        { key: snapshot.vfx?.find(plate => plate.target === fx.fighter)?.key },
                     );
                 }
-            }, ARENA_IMPACT_LAG_MS);
+            }, flight || ARENA_IMPACT_LAG_MS);
         }
         return undefined;
     };
-    useEffect(() => {
+    const spawnCombatVfx = (nextFx: PvpCombatVfx[]) => {
+        if (!nextFx.length) return undefined;
+        setPvpCombatVfx((existing) => [...existing, ...nextFx].slice(liteFx ? -6 : -14));
+        const lifetime = Math.max(...nextFx.map((fx) => fx.spec.durationMs), 900);
+        // A presentation timer (cleared on unmount), not the effect cleanup: a
+        // step or the next batch re-runs the effect, and a cleared removal left
+        // the plates stranded in the DOM holding their GPU layers.
+        armPresentationTimer(() => {
+            setPvpCombatVfx((existing) => existing.filter((fx) => !nextFx.some((added) => added.id === fx.id)));
+        }, lifetime + 80);
+        return undefined;
+    };
+    useLayoutEffect(() => {
+        if (!session) return;
+        const previousTurn = previousVfxTurnRef.current;
+        previousVfxTurnRef.current = session.activePlayer;
+        const seq = session.vfxSeq;
+        if (seq == null) return;
+        const last = lastVfxSeqRef.current;
+        lastVfxSeqRef.current = seq;
+        if (seq === last) return;
+        if (last === undefined && !previousTurn) return;
+        const events = session.vfx ?? [];
+        const mapped = events.map((ev, i) => {
+            const spec = safeCombatVfxSpec({
+                key: ev.key,
+                target: ev.anchor,
+                intensity: ev.intensity,
+                durationMs: ev.durationMs,
+                persistent: ev.persistent,
+                maxParticles: liteFx ? Math.min(4, ev.maxParticles ?? 0) : ev.maxParticles,
+                tiles: ev.tiles,
+            });
+            return { id: `${ev.target}-vfx-${seq}-${i}`, target: ev.target, spec };
+        });
+        // The caster's own motion, from the batch's lead plate (the first one that
+        // is not a status tick or a ward reaction): a plate on the opponent means
+        // the other fighter swung or cast at them — a short lunge for a physical
+        // key, a cast pulse otherwise; a plate on the caster is a self action.
+        pvpCastRef.current = undefined;
+        const lead = mapped.find((fx) => fx.spec.intensity !== "minor");
+        if (lead) {
+            const struck = lead.target === "p1" ? session.p1 : session.p2;
+            const casterId = pvpCastSource(lead.spec.target, lead.target, previousTurn);
+            const caster = casterId === "p1" ? session.p1 : session.p2;
+            const ground = lead.spec.target === "tile" || lead.spec.target === "area";
+            const aim = aimCast({
+                key: lead.spec.key, from: caster.pos, to: !ground && lead.spec.target !== "caster" ? struck.pos : undefined,
+                ground: ground ? lead.spec.tiles : undefined, limit: lead.spec.persistent ? undefined : liteFx ? 7 : 14,
+                capacity: gridWidth * gridHeight, center: pvpTileCenter, distance: pvpDist,
+            });
+            const { point } = aim;
+            const flight = prefersReducedMotion() ? undefined : aim.flight;
+            if (flight) pvpCastRef.current = { vfx: seq, fx: session.fxSeq, impact: flight.impact };
+            const physical = !point && physicalStrike(lead.spec.key);
+            playBattlefieldReaction(
+                findBattlefieldActor(gridLayerRef.current, casterId),
+                lead.spec.target === "caster" ? "cast" : physical ? "lunge" : "cast",
+                lead.spec.target === "caster" ? undefined : reactionDirection(pvpTileCenter(caster.pos), point ?? pvpTileCenter(struck.pos)),
+                { key: lead.spec.key, burst: lead.spec.intensity === "finisher", flight,
+                    point: point ?? (flight ? pvpTileCenter(struck.pos) : undefined),
+                    target: point || lead.spec.target === "caster" ? undefined : findBattlefieldActor(gridLayerRef.current, lead.target) },
+            );
+        }
+        // Collapse plates that would land on the same spot. One action can stack
+        // two VFX on a single fighter — a hit plus its shield/reflect reaction, a
+        // weapon plus its tag effect, several DoTs ticking at once, or a movement
+        // flourish plus a spend-cloud on the tile the caster just moved onto —
+        // which reads as one oversized, blurry double. Key each plate by the tile
+        // it actually renders on (mirroring combatVfxCenters: a fighter-anchored
+        // plate resolves to that fighter's current tile), then keep only the first
+        // (primary) per tile. Effects on genuinely different tiles still both show.
+        const plates = dedupeCombatVfx(mapped, (fx) =>
+            combatVfxAnchorKey(fx.spec, fx.target === "p1" ? session.p1.pos : session.p2.pos));
+        const delay = pvpImpactDelay();
+        if (delay) armPresentationTimer(() => spawnCombatVfx(plates), delay);
+        else spawnCombatVfx(plates);
+    }, [session?.vfxSeq, session?.activePlayer, session?.p1.pos, session?.p2.pos]);
+
+    // Read the cast timing after the lead plate for this snapshot has been resolved.
+    useLayoutEffect(() => {
         if (!session) return;
         const seq = session.fxSeq;
         if (seq != null) {
@@ -1054,68 +1146,15 @@ export function PvpBattleScreen({
         return spawnHitFx(nextFx);
     }, [session?.fxSeq, session?.p1.hp, session?.p2.hp]);
 
-    const spawnCombatVfx = (nextFx: PvpCombatVfx[]) => {
-        if (!nextFx.length) return undefined;
-        setPvpCombatVfx((existing) => [...existing, ...nextFx].slice(liteFx ? -6 : -14));
-        const lifetime = Math.max(...nextFx.map((fx) => fx.spec.durationMs), 900);
-        // A presentation timer (cleared on unmount), not the effect cleanup: a
-        // step or the next batch re-runs the effect, and a cleared removal left
-        // the plates stranded in the DOM holding their GPU layers.
-        armPresentationTimer(() => {
-            setPvpCombatVfx((existing) => existing.filter((fx) => !nextFx.some((added) => added.id === fx.id)));
-        }, lifetime + 80);
-        return undefined;
-    };
     useEffect(() => {
         if (!session) return;
-        const watchedFromStart = hasObservedVfxSessionRef.current;
-        hasObservedVfxSessionRef.current = true;
-        const seq = session.vfxSeq;
-        if (seq == null) return;
-        const last = lastVfxSeqRef.current;
-        lastVfxSeqRef.current = seq;
-        if (seq === last) return;
-        if (last === undefined && !watchedFromStart) return;
-        const events = session.vfx ?? [];
-        const mapped = events.map((ev, i) => {
-            const spec = safeCombatVfxSpec({
-                key: ev.key,
-                target: ev.anchor,
-                intensity: ev.intensity,
-                durationMs: ev.durationMs,
-                persistent: ev.persistent,
-                maxParticles: liteFx ? Math.min(4, ev.maxParticles ?? 0) : ev.maxParticles,
-                tiles: ev.tiles,
-            });
-            return { id: `${ev.target}-vfx-${seq}-${i}`, target: ev.target, spec };
-        });
-        // The caster's own motion, from the batch's lead plate (the first one that
-        // is not a status tick or a ward reaction): a plate on the opponent means
-        // the other fighter swung or cast at them — a short lunge for a physical
-        // key, a cast pulse otherwise; a plate on the caster is a self action.
-        const lead = mapped.find((fx) => fx.spec.intensity !== "minor");
-        if (lead) {
-            const struck = lead.target === "p1" ? session.p1 : session.p2;
-            const casterId = lead.spec.target === "caster" ? lead.target : lead.target === "p1" ? "p2" : "p1";
-            const caster = casterId === "p1" ? session.p1 : session.p2;
-            const physical = ["impact", "slash", "weapon", "namedWeapon", "heavy", "pierce", "throwable"].includes(lead.spec.key);
-            playBattlefieldReaction(
-                findBattlefieldActor(gridLayerRef.current, casterId),
-                lead.spec.target === "caster" ? "cast" : physical ? "lunge" : "cast",
-                lead.spec.target === "caster" ? undefined : reactionDirection(pvpTileCenter(caster.pos), pvpTileCenter(struck.pos)),
-            );
-        }
-        // Collapse plates that would land on the same spot. One action can stack
-        // two VFX on a single fighter — a hit plus its shield/reflect reaction, a
-        // weapon plus its tag effect, several DoTs ticking at once, or a movement
-        // flourish plus a spend-cloud on the tile the caster just moved onto —
-        // which reads as one oversized, blurry double. Key each plate by the tile
-        // it actually renders on (mirroring combatVfxCenters: a fighter-anchored
-        // plate resolves to that fighter's current tile), then keep only the first
-        // (primary) per tile. Effects on genuinely different tiles still both show.
-        return spawnCombatVfx(dedupeCombatVfx(mapped, (fx) =>
-            combatVfxAnchorKey(fx.spec, fx.target === "p1" ? session.p1.pos : session.p2.pos)));
-    }, [session?.vfxSeq, session?.p1.pos, session?.p2.pos]);
+        if (session.status !== "done") { watchedActiveRef.current = true; return; }
+        if (resultRevealed) return;
+        const travel = Math.max(0, pvpImpactDelay() - ARENA_IMPACT_LAG_MS);
+        const hold = watchedActiveRef.current && !prefersReducedMotion() ? ARENA_KO_HOLD_MS + travel : 0;
+        const id = armPresentationTimer(() => setResultRevealed(true), hold);
+        return () => window.clearTimeout(id);
+    }, [session?.status]);
 
     // Prefight countdown — fires once when the session first loads
     // (skipped for spectators, who join mid-fight). Shows the "VS"
@@ -2258,6 +2297,8 @@ export function PvpBattleScreen({
     const myBoardActor = { id: role, side: "squad" as const, pos: myPos, hp: me.hp };
     const oppBoardActor = { id: role === "p1" ? "p2" : "p1", side: "enemy" as const, pos: oppPos, hp: opp.hp };
     const boardActors = [myBoardActor, oppBoardActor];
+    const myDisplayHp = visibleHp(role, me.hp, me.maxHp);
+    const oppDisplayHp = visibleHp(oppBoardActor.id, opp.hp, opp.maxHp);
 
 
     return (
@@ -2291,7 +2332,7 @@ export function PvpBattleScreen({
                 <CombatSideHud
                     name={amSpectator ? me.name : `${me.name} (You)`}
                     avatar={myAvatar || roleAssassinPortrait}
-                    hp={me.hp} maxHp={me.maxHp}
+                    hp={myDisplayHp} maxHp={me.maxHp}
                     chakra={me.chakra} maxChakra={me.maxChakra}
                     stamina={me.stamina} maxStamina={me.maxStamina}
                     shield={me.shield}
@@ -2452,8 +2493,8 @@ export function PvpBattleScreen({
                                         <>
                                             {orbForPos(myPathPos, false, me.name, me)}
                                             {orbForPos(oppPathPos, true, opp.name, opp)}
-                                            {hpBadgeFor(myPathPos, false, me.hp, me.maxHp)}
-                                            {hpBadgeFor(oppPathPos, true, opp.hp, opp.maxHp)}
+                                            {hpBadgeFor(myPathPos, false, myDisplayHp, me.maxHp)}
+                                            {hpBadgeFor(oppPathPos, true, oppDisplayHp, opp.maxHp)}
                                         </>
                                     );
                                 })()}
@@ -2498,11 +2539,13 @@ export function PvpBattleScreen({
 
                                 {pvpHitFx.map((fx) => {
                                     const center = pvpTileCenter(fx.fighter === "p1" ? session.p1.pos : session.p2.pos);
+                                    const other = pvpTileCenter(fx.fighter === "p1" ? session.p2.pos : session.p1.pos);
+                                    const x = hitLabelX(center.x, other.x, GRID_LAYER_W, ORB);
                                     return (
                                         <span
                                             key={fx.id}
                                             className={`pvp-hit-fx pvp-hit-${fx.kind}`}
-                                            style={{ left: `${center.x}px`, top: `${Math.max(center.y - ORB / 2, 16)}px`, "--hit-dx": `${fx.lane?.dx ?? 0}px`, "--hit-dy": `${fx.lane?.dy ?? 0}px` } as React.CSSProperties}
+                                            style={{ left: `${x}px`, top: `${Math.max(center.y - ORB / 2, 16)}px`, "--hit-dx": `${fx.lane?.dx ?? 0}px`, "--hit-dy": `${fx.lane?.dy ?? 0}px` } as React.CSSProperties}
                                             aria-hidden="true"
                                         >
                                             {fx.kind === "damage" ? "−" : "+"}{fx.amount}
@@ -3029,7 +3072,7 @@ export function PvpBattleScreen({
                 <CombatSideHud
                     name={opp.name}
                     avatar={oppAvatar || "EN"}
-                    hp={opp.hp} maxHp={opp.maxHp}
+                    hp={oppDisplayHp} maxHp={opp.maxHp}
                     chakra={opp.chakra} maxChakra={opp.maxChakra}
                     stamina={opp.stamina} maxStamina={opp.maxStamina}
                     shield={opp.shield}

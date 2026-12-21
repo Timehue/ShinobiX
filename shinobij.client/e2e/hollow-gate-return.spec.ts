@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { visiblePageSize } from './helpers/visible-page-size';
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { expectPaintedStarter } from './helpers/painted-npc';
 import { resolve } from 'node:path';
 import { isPlayerModel } from '../../shared/player-model-ref';
 import { HOLLOW_GATE_STEP_MS } from '../src/features/hollowGate/use-hollow-gate-walk';
@@ -50,14 +50,7 @@ test('holding the controller stick on the shrine floor moves one tile per run st
     await expect(intro).toBeVisible();
 });
 
-test('a default shrine starter loads the selected sprint style without an equipped model', async ({ page }, info) => {
-    const pin = JSON.parse(await readFile(resolve('src/data/sector-models/starter-one.json'), 'utf8'));
-    const content = resolve(process.env.SECTOR_MODEL_TEST_CONTENT ?? '../.ci-evidence/sector-models', 'starter-one');
-    const manifestFile = resolve(content, pin.manifestSha256 + '.json');
-    test.skip(!existsSync(manifestFile), 'Mount the local starter art package');
-    const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
-    // Since 2026-12-09 the starters carry one run style (A) for every slot, so there is no other style to select.
-    test.skip(manifest.styles.C[0] === manifest.styles.A[0], 'This starter carries a single run style');
+for (const choice of ['one', 'two']) test(`shrine starter ${choice} keeps the painted model through a run and turn with a saved sprint style`, async ({ page }, info) => {
     const received = new Set<string>();
     page.on('response', response => { if (response.ok()) received.add(new URL(response.url()).pathname); });
     await page.addInitScript(() => localStorage.setItem('worldSprintStyle.v1', 'C'));
@@ -65,22 +58,29 @@ test('a default shrine starter loads the selected sprint style without an equipp
     await page.route('**/api/world/sector-layout', route => route.fulfill({ json: {
         obstaclesEnabled: true, playerGaitsEnabled: true, modelArtBase: '/fixture-art',
     } }));
-    await page.route('**/fixture-art/**', async route => {
-        const path = new URL(route.request().url()).pathname;
-        const file = path.slice('/fixture-art/starter-one/'.length);
-        if (!path.startsWith('/fixture-art/starter-one/') || !/^[a-f0-9]{64}\.(json|gz|264|webp)$/.test(file))
-            return route.abort();
-        return route.fulfill({ body: await readFile(resolve(content, file)) });
-    });
-    await page.goto('/e2e/fixtures/hollow-gate-consumable.html');
+    await page.route('**/fixture-art/**', route => route.abort());
+    await page.goto('/e2e/fixtures/hollow-gate-consumable.html?starter=' + choice);
     await expect(page.locator('.hg-board')).toHaveCSS('transition-duration', `${HOLLOW_GATE_STEP_MS / 1000}s`);
     await expect(page.locator('.hg-board')).toHaveCSS('transition-timing-function', 'linear');
     const avatar = page.locator('.hg-avatar:not(.hg-wanderer)');
     await expect(avatar).toHaveClass(/has-sector-model/);
-    await expect(avatar.locator('.sector-model-figure')).toHaveAttribute('data-clip', 'idle');
-    await expect.poll(() => received.has('/fixture-art/starter-one/' + manifest.styles.C[0])).toBe(true);
-    expect([...received].some(path => path.startsWith('/fixture-art/players/'))).toBe(false);
+    const sprite = avatar.locator('.sector-model-figure');
+    await expect(sprite).toHaveAttribute('data-clip', 'idle');
+    const { sheet } = await expectPaintedStarter(sprite, 'starter-' + choice, received);
     await page.screenshot({ path: info.outputPath('shrine-default-style-c.png') });
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+    for (const [direction, facing] of [['right', '2'], ['left', '6']]) {
+        await page.getByRole('button', { name: 'Move ' + direction, exact: true }).evaluate(button => button.click());
+        await page.clock.runFor(HOLLOW_GATE_STEP_MS / 2);
+        await expect(sprite).toHaveAttribute('data-facing', facing);
+        await expect(sprite).toHaveAttribute('data-clip', 'run');
+        await expect(sprite).toHaveAttribute('data-sheet', sheet);
+        await page.clock.runFor(1200);
+        await expect(sprite).toHaveAttribute('data-clip', 'idle');
+        await expect(sprite).toHaveAttribute('data-sheet', sheet);
+    }
+    expect([...received].some(path => path.startsWith('/fixture-art/players/'))).toBe(false);
 });
 
 test('an equipped shrine sprite holds its stride through successive tiles and plants when input ends', async ({page}) => {

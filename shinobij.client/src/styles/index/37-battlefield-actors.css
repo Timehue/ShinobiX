@@ -79,6 +79,78 @@
     width: 72%;
 }
 
+/* Each cell has 120 painted pixels in a 160 square with four pixels below
+   the ground. Keep the still in place for loading, custom art and recovery. */
+.arena-fullscreen .battlefield-motion {
+    --pose-height: 136%;
+    position: absolute;
+    display: none;
+    left: 50%;
+    bottom: -3px;
+    width: auto;
+    max-width: none;
+    height: calc(var(--pose-height) * 4 / 3);
+    aspect-ratio: 1;
+    transform: translate(-50%, 2.5%);
+    transform-origin: center bottom;
+    pointer-events: none;
+    user-select: none;
+    z-index: 2;
+    /* Keep shadows on the ground. A filtered canvas blurs the character
+       when the parent board scales to fit a smaller viewport. */
+    filter: none;
+}
+
+.arena-fullscreen [data-battlefield-sprite-kind="quadruped"] .battlefield-motion {
+    --pose-height: 126%;
+    bottom: -2px;
+}
+
+.arena-fullscreen [data-battlefield-sprite-kind="flying"] .battlefield-motion {
+    --pose-height: 146%;
+    bottom: 0;
+}
+
+.arena-fullscreen [data-battlefield-sprite-kind="serpentine"] .battlefield-motion,
+.arena-fullscreen [data-battlefield-sprite-kind="construct"] .battlefield-motion {
+    --pose-height: 154%;
+}
+
+.arena-fullscreen [data-battlefield-sprite-kind="boss"] .battlefield-motion {
+    --pose-height: 158%;
+}
+
+.arena-fullscreen [data-battlefield-sheet] .battlefield-motion { display: block; }
+.arena-fullscreen [data-battlefield-sheet] .battlefield-actor-sprite { opacity: 0; }
+.arena-fullscreen [data-battlefield-facing="left"] .battlefield-motion:not([data-aim]),
+.arena-fullscreen .battlefield-motion[data-aim="left"] { transform: translate(-50%, 2.5%) scaleX(-1); }
+
+.arena-fullscreen .battlefield-strokes {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    pointer-events: none;
+    z-index: 54;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.lite-fx) .arena-fullscreen .battlefield-motion[data-action="idle"] {
+        animation: battlefield-rest 3.6s ease-in-out var(--rest-offset, 0s) infinite;
+    }
+
+    html:not(.lite-fx) .arena-fullscreen [data-battlefield-sprite-kind="flying"] .battlefield-motion {
+        --rest-rise: -3px;
+    }
+}
+
+@keyframes battlefield-rest {
+    0%, 18%, 85%, 100% { translate: 0 0; }
+    46%, 53% { translate: 0 var(--rest-rise, -0.9px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .arena-fullscreen .battlefield-actor,
     .arena-fullscreen .battlefield-actor * {

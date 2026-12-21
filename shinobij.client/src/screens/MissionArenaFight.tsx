@@ -8,7 +8,7 @@ import { useCombatGridAppearance } from "../lib/use-combat-grid-appearance";
 import { cardArtBackdrop } from "../lib/card-art-backdrop";
 import { combatItemTooltip } from "../lib/combat-item-tooltip";
 import { getAllJutsus } from "../lib/jutsu-loadout";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { sameJsonValue } from "../lib/pvp-session-runtime";
 import "../styles/battle-skin.css";
 import { visiblePoll } from "../lib/poll";
@@ -47,15 +47,18 @@ import {
 } from "../lib/tower-grid";
 import { safeCombatVfxSpec, combatVfxAnchorKey, dedupeCombatVfx, type CombatVfxSpec } from "../lib/combat-vfx";
 import { combatVfxAssetFor } from "../lib/combat-vfx-assets";
-import { prefersLiteCombatFx } from "../lib/device-tier";
+import { prefersLiteCombatFx, prefersReducedMotion } from "../lib/device-tier";
 import { CombatWeatherLayer } from "../components/CombatWeatherLayer";
 import { findBattlefieldActor, playBattlefieldReaction } from "../lib/battlefield-reactions";
+import { useImpactHealth } from "../lib/use-impact-health";
+import { aimCast, castBeatMs, fitCast, physicalStrike } from "../lib/battlefield-cues";
 import {
     ARENA_IMPACT_LAG_MS,
     ARENA_KO_HOLD_MS,
     ARENA_MOVE_STEP_MS,
     arenaBeatSchedule,
     combatHitFloatLane,
+    hitLabelX,
     combatHitLabel,
     combatWeatherSource,
     reactionDirection,
@@ -411,11 +414,13 @@ export function MissionArenaFight({
     // Every presentation timer this screen arms (beat playback, plate / number
     // expiry, the KO hold). Cleared on unmount so nothing outlives the fight.
     const presentationTimersRef = useRef<number[]>([]);
+    const { holdHealth, visibleHp } = useImpactHealth(session.sessionId);
     // Wall-clock end of the batch currently playing, and the delay the newest
     // batch was queued behind it — so a follow-up batch, the enemy walk and the
     // result card line up behind the beats already on screen.
     const batchTailRef = useRef(0);
     const batchBaseRef = useRef(0);
+    const stepTimelineRef = useRef(new Map<number, number>());
     const gridLayerRef = useRef<HTMLDivElement | null>(null);
 
     const tileCenter = (pos: number) => {
@@ -432,7 +437,7 @@ export function MissionArenaFight({
         presentationTimersRef.current = [];
     }, []);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         // Skip the very first observation: mounting mid-fight (a refresh, or a
         // resumed session) must not replay the whole retained window at once.
         const watchedFromStart = hasObservedBeatsRef.current;
@@ -448,21 +453,10 @@ export function MissionArenaFight({
         const freshBeats = (session.beats ?? []).filter((beat) => beat.seq > floor);
         const freshPlates = (session.vfx ?? []).filter((plate) => plate.seq > floor);
         if (!freshBeats.length && !freshPlates.length) return;
-        const reduceMotion = typeof window.matchMedia === "function"
-            && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-        // One timeline for the whole server batch: the player's action, then the
-        // enemy's reply beat by beat. Reduced-motion and lite-FX devices land
-        // the batch at once instead of delaying the result behind effects they
-        // cannot render smoothly. A batch that arrives while the previous one is
-        // still playing queues behind it (bounded, so a laggy poll cannot pile up).
-        const instant = reduceMotion || liteFx;
-        const schedule = arenaBeatSchedule(freshBeats, { instant });
-        const startAt = new Map(schedule.beats.map(({ beat, at }) => [beat.seq, at]));
-        const now = performance.now();
-        const base = instant ? 0 : Math.max(0, Math.min(1200, batchTailRef.current - now));
-        batchBaseRef.current = base;
-        batchTailRef.current = now + base + schedule.total;
+        // The attack, the reply and any steps between them share one clock.
+        // Lite mode uses smaller effects. Only reduced motion skips the replay.
+        const reduceMotion = prefersReducedMotion();
+        // Plan the outgoing effects before assigning the action slots.
 
         const platesBySeq = new Map<number, ServerArenaVfxEvent[]>();
         for (const plate of freshPlates) {
@@ -474,6 +468,48 @@ export function MissionArenaFight({
             beat?.positions[id] ?? session.actors.find(a => a.id === id)?.pos ?? -1;
         const aim = (fromId: string, toId: string, beat: ServerArenaBeat) =>
             reactionDirection(tileCenter(Math.max(0, actorPos(fromId, beat))), tileCenter(Math.max(0, actorPos(toId, beat))));
+
+        // Resolve the travel time against the positions when each action
+        // happened. The enemy may already be elsewhere in the final snapshot.
+        const casts = new Map<number, ReturnType<typeof aimCast>>();
+        for (const beat of freshBeats) {
+            if (beat.movement || beat.action === "roundEnd" || beat.action === "wait" || beat.action === "flee") continue;
+            const lead = platesBySeq.get(beat.seq)?.[0];
+            const ground = lead?.anchor === "tile" || lead?.anchor === "area";
+            const target = beat.targetId ?? lead?.target;
+            const plan = aimCast({
+                key: lead?.key, from: actorPos(beat.actorId, beat),
+                to: !ground && target && lead?.anchor !== "caster" ? actorPos(target, beat) : undefined,
+                ground: ground ? lead.tiles : undefined, limit: lead?.persistent ? undefined : liteFx ? 7 : 14,
+                capacity: w * h, center: tileCenter, distance: (a, b) => towerHexDistance(a, b, w),
+            });
+            if (reduceMotion || (beat.actorId !== "player" && beat.actorId !== "enemy")) plan.flight = undefined;
+            casts.set(beat.seq, plan);
+        }
+        const health = new Map<number, () => void>();
+        if (!reduceMotion) for (const beat of freshBeats) {
+            const release = holdHealth(beat.hits.filter(hit => hit.target === "player" || hit.target === "enemy"));
+            if (release) health.set(beat.seq, release);
+        }
+        const schedule = arenaBeatSchedule(freshBeats, {
+            instant: reduceMotion,
+            actionMs: beat => {
+                const shot = casts.get(beat.seq)?.flight;
+                return shot && castBeatMs(shot);
+            },
+        });
+        const startAt = new Map(schedule.beats.map(({ beat, at }) => [beat.seq, at]));
+        for (const [i, { beat, at }] of schedule.beats.entries()) {
+            const plan = casts.get(beat.seq);
+            if (!plan?.flight) continue;
+            const slot = (schedule.beats[i + 1]?.at ?? schedule.total) - at;
+            plan.flight = fitCast(plan.flight, slot);
+        }
+        stepTimelineRef.current = startAt;
+        const now = performance.now();
+        const base = reduceMotion ? 0 : Math.max(0, Math.min(1200, batchTailRef.current - now));
+        batchBaseRef.current = base;
+        batchTailRef.current = now + base + schedule.total;
 
         const spawnPlates = (plates: ServerArenaVfxEvent[], beat?: ServerArenaBeat) => {
             const mapped = plates.map((plate, i) => ({
@@ -523,7 +559,7 @@ export function MissionArenaFight({
         // The acting fighter's own motion: a short lunge for a physical blow, a
         // cast pulse for a jutsu / item / self action, nothing for a walk or wait.
         const actorMotion = (beat: ServerArenaBeat): CombatActorReactionKind | null => {
-            if (beat.movement) return null;
+            if (beat.movement || beat.action === "roundEnd") return null;
             if (beat.action === "wait" || beat.action === "flee" || beat.action === "companionWait") return null;
             if (beat.targetId && beat.targetId !== beat.actorId) {
                 return beat.action === "basicAttack" || beat.action === "weapon" ? "lunge" : "cast";
@@ -533,11 +569,22 @@ export function MissionArenaFight({
         const playBeat = (beat: ServerArenaBeat) => {
             const root = gridLayerRef.current;
             const motion = actorMotion(beat);
+            const plates = platesBySeq.get(beat.seq);
+            const lead = plates?.[0];
+            const key = lead?.key;
+            const { point, flight } = casts.get(beat.seq) ?? {};
             if (motion) {
-                const dir = beat.targetId && beat.targetId !== beat.actorId ? aim(beat.actorId, beat.targetId, beat) : undefined;
-                playBattlefieldReaction(findBattlefieldActor(root, beat.actorId), motion, dir);
+                const to = beat.targetId ?? lead?.target;
+                const dir = point ? reactionDirection(tileCenter(actorPos(beat.actorId, beat)), point)
+                    : to && to !== beat.actorId && actorPos(to, beat) >= 0 ? aim(beat.actorId, to, beat) : undefined;
+                playBattlefieldReaction(findBattlefieldActor(root, beat.actorId),
+                    !point && dir && physicalStrike(key) ? "lunge" : motion, dir,
+                    { key, flight, point: point ?? (flight && to ? tileCenter(actorPos(to, beat)) : undefined),
+                        target: !point && dir && to ? findBattlefieldActor(root, to) : undefined });
             }
             const impact = () => {
+                health.get(beat.seq)?.();
+                if (flight && plates) spawnPlates(plates, beat);
                 spawnHits(beat);
                 const reacted = new Set<string>();
                 for (const hit of beat.hits) {
@@ -546,7 +593,8 @@ export function MissionArenaFight({
                     if (!kind || (reacted.has(hit.target) && kind !== "ko")) continue;
                     reacted.add(hit.target);
                     const dir = hit.target === beat.actorId ? { x: 0, y: 1 } : aim(beat.actorId, hit.target, beat);
-                    playBattlefieldReaction(findBattlefieldActor(root, hit.target), kind, dir);
+                    playBattlefieldReaction(findBattlefieldActor(root, hit.target), kind, dir,
+                        { key: plates?.find(plate => plate.target === hit.target)?.key ?? key });
                 }
                 for (const id of beat.downed) {
                     if (reacted.has(id)) continue;
@@ -555,7 +603,7 @@ export function MissionArenaFight({
             };
             // The blow lands a beat after the swing, so the flinch and the number
             // follow the lunge instead of sharing its first frame.
-            if (motion && !reduceMotion) armPresentationTimer(impact, ARENA_IMPACT_LAG_MS);
+            if (motion && !reduceMotion) armPresentationTimer(impact, flight?.impact ?? ARENA_IMPACT_LAG_MS);
             else impact();
         };
 
@@ -564,7 +612,7 @@ export function MissionArenaFight({
             const beat = freshBeats.find((candidate) => candidate.seq === eventSeq);
             const at = base + (startAt.get(eventSeq) ?? 0);
             const run = () => {
-                spawnPlates(platesBySeq.get(eventSeq) ?? [], beat);
+                if (!casts.get(eventSeq)?.flight) spawnPlates(platesBySeq.get(eventSeq) ?? [], beat);
                 if (beat) playBeat(beat);
             };
             if (at <= 0) run();
@@ -586,9 +634,7 @@ export function MissionArenaFight({
     const [resultRevealed, setResultRevealed] = useState(initialSession.status === "done");
     useEffect(() => {
         if (session.status !== "done" || resultRevealed) return;
-        const reduceMotion = typeof window.matchMedia === "function"
-            && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const hold = reduceMotion ? 0 : Math.max(0, batchTailRef.current - performance.now()) + ARENA_KO_HOLD_MS;
+        const hold = prefersReducedMotion() ? 0 : Math.max(0, batchTailRef.current - performance.now()) + ARENA_KO_HOLD_MS;
         const id = armPresentationTimer(() => setResultRevealed(true), hold);
         return () => window.clearTimeout(id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -699,14 +745,10 @@ export function MissionArenaFight({
         }
         lastMovementSeqRef.current = seq;
 
-        const reduceMotion = typeof window.matchMedia === "function"
-            && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const reduceMotion = prefersReducedMotion();
         // The same schedule the beat effect above laid the plates and numbers on,
         // so each replayed step lands in its slot between the turn's actions.
-        const startAt = new Map(
-            arenaBeatSchedule((session.beats ?? []).filter((beat) => beat.seq > last), { instant: reduceMotion }).beats
-                .map(({ beat, at }) => [beat.seq, at]),
-        );
+        const startAt = stepTimelineRef.current;
         const freshSteps = (session.movements ?? [])
             .filter((step) => step.actorId === "enemy" && step.seq > last)
             .sort((a, b) => a.seq - b.seq)
@@ -726,9 +768,25 @@ export function MissionArenaFight({
         }
     }, [enemyPos, playNextEnemyMovement, session.movementSeq, session.movements, session.beats]);
 
-    useEffect(() => () => {
-        if (enemyMovementTimerRef.current !== null) window.clearTimeout(enemyMovementTimerRef.current);
-        enemyMovementQueueRef.current = [];
+    useEffect(() => {
+        const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+        const clearMovement = () => {
+            if (enemyMovementTimerRef.current !== null) window.clearTimeout(enemyMovementTimerRef.current);
+            enemyMovementTimerRef.current = null;
+            enemyMovementActiveRef.current = false;
+            enemyMovementQueueRef.current = [];
+        };
+        // A preference change can arrive between two tiles of the same turn.
+        const onChange = (event: MediaQueryListEvent) => {
+            if (!event.matches) return;
+            clearMovement();
+            setDisplayEnemyPos(authoritativeEnemyPosRef.current);
+        };
+        motion?.addEventListener?.("change", onChange);
+        return () => {
+            motion?.removeEventListener?.("change", onChange);
+            clearMovement();
+        };
     }, []);
     const biome = String(session.map.biome ?? "central");
     const locationLabel = session.locationLabel ?? initialSession.locationLabel ?? biomeLabel(biome as Parameters<typeof biomeLabel>[0]);
@@ -1292,6 +1350,11 @@ export function MissionArenaFight({
     const enemyVisual = String(enemy?.character?.visual ?? "");
     const mirrorTrial = enemyVisual === "story-ai-moonshadow-village-50";
     const sealedEnemyAvatar = typeof enemy?.character?.avatarImage === "string" ? enemy!.character.avatarImage as string : "";
+    // The quest id names the stage, while its sealed portrait identifies
+    // the member of the Coast cast who actually stepped onto the board.
+    const coastId = enemyVisual.startsWith("world-questline-")
+        ? /^\/portraits\/cinematic\/coast\/([a-z-]+)-v\d+\.webp$/.exec(sealedEnemyAvatar)?.[1] : undefined;
+    const enemyMotionId = coastId ? "world-coast-cast-" + coastId : enemyVisual;
     // A transformed boss: its cut-scene plays first, then its form's portrait,
     // sprite, aura and phase replace the old ones (ahead of any authored override).
     const bossFormReveal = useBossFormReveal(session.sessionId, bossFormViewFor(session.bossForms, session.round, enemy?.hp));
@@ -1448,6 +1511,8 @@ export function MissionArenaFight({
         setAcademyGuideJutsuId("");
     }
 
+    const playerHp = myActor ? visibleHp("player", myActor.hp, myActor.maxHp) : character.maxHp;
+    const enemyHp = enemy ? visibleHp("enemy", enemy.hp, enemy.maxHp) : 0;
     const playerAp = myTurn ? session.activeAp : (done ? 0 : 100);
     const enemyAp = enemyActive ? session.activeAp : (done ? 0 : 100);
 
@@ -1489,7 +1554,7 @@ export function MissionArenaFight({
                 <CombatSideHud
                     name={me}
                     avatar={isImageAvatar(playerAvatar) ? playerAvatar : playerFallback}
-                    hp={myActor?.hp ?? character.maxHp}
+                    hp={playerHp}
                     maxHp={myActor?.maxHp ?? character.maxHp}
                     chakra={myActor?.chakra ?? character.chakra}
                     maxChakra={myActor?.maxChakra ?? character.maxChakra}
@@ -1611,7 +1676,7 @@ export function MissionArenaFight({
                                 {myActor && (() => {
                                     const { left, top } = towerHexPixel(myPos, w);
                                     const headroom = battlefieldSpriteHeadroom(ORB, playerBattleSprite);
-                                    return <FighterHpBadge key="player-hp" left={left + HEX_W / 2 - ORB / 2} top={top + HEX_H * 0.85 - ORB - 16 - headroom} width={ORB} hp={myActor.hp} maxHp={myActor.maxHp} side="player" />;
+                                    return <FighterHpBadge key="player-hp" left={left + HEX_W / 2 - ORB / 2} top={top + HEX_H * 0.85 - ORB - 16 - headroom} width={ORB} hp={playerHp} maxHp={myActor.maxHp} side="player" />;
                                 })()}
                                 {companion && companionSprites && (() => {
                                     const { left, top } = towerHexPixel(companion.pos, w);
@@ -1640,7 +1705,10 @@ export function MissionArenaFight({
                                     const spriteFacing = enemyBattleSprite
                                         ? battlefieldFacingTowardNearest(enemy, session.actors, w)
                                         : undefined;
-                                    return <BattlefieldActor key="enemy-orb" side="enemy" actorId="enemy" label={enemyName} fallbackSprite={enemyFallback} sprite={enemyBattleSprite} facing={spriteFacing} className={`${gateDirective ? `hg-hound-orb hg-tone-${gateDirective.tone} hg-phase-${gateDirective.phase}` : ""}${bossFormAuraClass(bossForm)}`.trim()} style={{ position: "absolute", left: left + HEX_W / 2 - ORB / 2, top: top + HEX_H * 0.85 - ORB, width: ORB, height: ORB, zIndex: 10, pointerEvents: "none", transition: "left 280ms ease, top 280ms ease" }}>
+                                    return <BattlefieldActor key="enemy-orb" side="enemy" actorId="enemy" label={enemyName} fallbackSprite={enemyFallback} sprite={enemyBattleSprite}
+                                        bossPhase={bossForm?.seq ?? (hollowGate?.kind === "boss" ? gateDirective?.phase : undefined)}
+                                        bossAura={bossForm?.aura}
+                                        visual={enemyBattleSprite === enemyFallback && !mirrorTrial ? enemyMotionId : undefined} facing={spriteFacing} className={`${gateDirective ? `hg-hound-orb hg-tone-${gateDirective.tone} hg-phase-${gateDirective.phase}` : ""}${bossFormAuraClass(bossForm)}`.trim()} style={{ position: "absolute", left: left + HEX_W / 2 - ORB / 2, top: top + HEX_H * 0.85 - ORB, width: ORB, height: ORB, zIndex: 10, pointerEvents: "none", transition: "left 280ms ease, top 280ms ease" }}>
                                         {gateDirective ? <span className="hg-hound-spectral-aura" aria-hidden="true" /> : null}
                                     </BattlefieldActor>;
                                 })()}
@@ -1651,7 +1719,7 @@ export function MissionArenaFight({
                                     // actors put the badge squarely on the enemy's face. Clear the
                                     // sprite box as well, and the bar floats over the head instead.
                                     const headroom = battlefieldSpriteHeadroom(ORB, enemyBattleSprite);
-                                    return <FighterHpBadge key="enemy-hp" left={left + HEX_W / 2 - ORB / 2} top={top + HEX_H * 0.85 - ORB - 16 - headroom} width={ORB} hp={enemy.hp} maxHp={enemy.maxHp} unlimitedHealth={enemy.unlimitedHealth} side="enemy" />;
+                                    return <FighterHpBadge key="enemy-hp" left={left + HEX_W / 2 - ORB / 2} top={top + HEX_H * 0.85 - ORB - 16 - headroom} width={ORB} hp={enemyHp} maxHp={enemy.maxHp} unlimitedHealth={enemy.unlimitedHealth} side="enemy" />;
                                 })()}
 
                                 {/* Server-authored combat VFX (cosmetic; see the stream above). */}
@@ -1659,11 +1727,13 @@ export function MissionArenaFight({
                                 {/* Floating hit numbers / status labels, one per resolved event (cosmetic). */}
                                 {hitFx.map((fx) => {
                                     const center = tileCenter(Math.max(0, fx.tile));
+                                    const opponentPos = fx.target === "player" ? displayEnemyPos : fx.target === "enemy" ? myPos : -1;
+                                    const x = opponentPos < 0 ? center.x : hitLabelX(center.x, tileCenter(opponentPos).x, layer.width, ORB);
                                     return (
                                         <span
                                             key={fx.id}
                                             className={`pvp-hit-fx pvp-hit-${fx.kind}`}
-                                            style={{ left: `${center.x}px`, top: `${Math.max(center.y - ORB / 2, 16)}px`, "--hit-dx": `${fx.lane.dx}px`, "--hit-dy": `${fx.lane.dy}px` } as CSSProperties}
+                                            style={{ left: `${x}px`, top: `${Math.max(center.y - ORB / 2, 16)}px`, "--hit-dx": `${fx.lane.dx}px`, "--hit-dy": `${fx.lane.dy}px` } as CSSProperties}
                                             aria-hidden="true"
                                         >
                                             {fx.label}
@@ -2057,7 +2127,7 @@ export function MissionArenaFight({
                     avatar={isImageAvatar(enemyAvatar) ? enemyAvatar : enemyFallback}
                     className={bossFormAuraClass(bossForm)}
                     unlimitedHealth={enemy?.unlimitedHealth}
-                    hp={enemy?.hp ?? 0}
+                    hp={enemyHp}
                     maxHp={enemy?.maxHp ?? 1}
                     chakra={enemy?.chakra ?? 0}
                     maxChakra={enemy?.maxChakra ?? 1}

@@ -134,7 +134,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         {gaits && modelArtBase && <SectorModelFigure ref={model} kind={starter} accountName={name} equipped={equipped}
             style={sprintStyle} artBase={modelArtBase} terrainArt={terrainArt} self />}
         <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
-            <WorldStandingFigure kind={starter} accountName={name} standing={terrainArt?.standing} />
+            <WorldStandingFigure kind={starter} accountName={name} />
         </span></span>
         {gaits && modelArtBase && <span className="sector-peer-label sector-self-label">{name}</span>}
     </div>;

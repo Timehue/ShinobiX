@@ -4,22 +4,26 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { advanceStronghold, STRONGHOLD_VAULT, type StrongholdVisit } from '../../shared/sector-stronghold';
 import { isPlayerModel, type PlayerModel } from '../../shared/player-model-ref';
+import { expectPaintedNpc, expectPaintedStarter } from './helpers/painted-npc';
 
 const content = resolve(process.env.SECTOR_MODEL_TEST_CONTENT ?? '../.ci-evidence/sector-models');
 const rosterFile = process.env.SECTOR_MODEL_TEST_ROSTER;
 
 async function prepare(page: Page, custom: boolean, reduced: boolean, defender?: string) {
-    test.skip(!rosterFile, 'Mount the fitted player pair and local art objects');
-    const roster = JSON.parse(await readFile(rosterFile!, 'utf8'));
-    const model: PlayerModel = roster.Zayah;
-    expect(isPlayerModel(model)).toBe(true);
+    test.skip(!rosterFile && custom, 'Mount the fitted player pair and local art objects');
+    const model: PlayerModel | undefined = rosterFile ? JSON.parse(await readFile(rosterFile, 'utf8')).Zayah : undefined;
+    if (rosterFile) expect(isPlayerModel(model)).toBe(true);
     const requests = new Set<string>();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.on('response', response => { if (response.ok()) requests.add(new URL(response.url()).pathname); });
+    page.on('response', response => {
+        const { pathname, search } = new URL(response.url());
+        if (response.ok()) requests.add(pathname + search);
+    });
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.addInitScript(() => localStorage.setItem('worldSprintStyle.v1', 'C'));
     await page.route('**/fixture-art/**', async route => {
+        if (!model) return route.abort();
         const path = new URL(route.request().url()).pathname.slice('/fixture-art/'.length);
         if (!/^(?:players\/[a-f0-9]{32}|[a-z0-9]+(?:-[a-z0-9]+)*)\/[a-f0-9]{64}\.(?:json|gz|264|webp)$/.test(path))
             return route.abort();
@@ -42,19 +46,22 @@ async function prepare(page: Page, custom: boolean, reduced: boolean, defender?:
         }
         return route.fulfill({ json: { ok: true, visit, peers: state.peers } });
     });
-    const query = new URLSearchParams({ starter: 'one', ...(custom ? model : {}), ...(defender ? { defender } : {}) });
+    const query = new URLSearchParams({ starter: 'one', ...(custom && model ? model : {}), ...(defender ? { defender } : {}) });
     await page.goto('/e2e/fixtures/stronghold-model.html?' + query);
     await expect(page.locator('.stronghold-loading')).toBeHidden();
     const self = page.locator('.stronghold-player');
     const peer = page.locator('.stronghold-peer');
     await expect(self).toHaveClass(/has-sector-model/);
     await expect(peer).toHaveClass(/has-sector-model/);
-    const starterPin = JSON.parse(await readFile(resolve('src/data/sector-models/starter-one.json'), 'utf8'));
-    const ownFolder = custom ? 'players/' + model.assetId : 'starter-one';
-    const ownVersion = custom ? model.version : starterPin.manifestSha256;
-    await expect.poll(() => requests.has('/fixture-art/' + ownFolder + '/' + ownVersion + '.json')).toBe(true);
-    const manifest = JSON.parse(await readFile(resolve(content, ownFolder, ownVersion + '.json'), 'utf8'));
-    await expect.poll(() => requests.has('/fixture-art/' + ownFolder + '/' + manifest.styles.C[0])).toBe(true);
+    if (!custom) await expectPaintedStarter(self.locator('.sector-model-figure'), 'starter-one', requests);
+    if (custom || !model) await expectPaintedStarter(peer.locator('.sector-model-figure'), 'starter-one', requests);
+    if (model) {
+        const folder = 'players/' + model.assetId;
+        await expect.poll(() => requests.has('/fixture-art/' + folder + '/' + model.version + '.json')).toBe(true);
+        const manifest = JSON.parse(await readFile(resolve(content, folder, model.version + '.json'), 'utf8'));
+        const facing = manifest.styles[custom ? 'C' : 'B'][0];
+        await expect.poll(() => requests.has('/fixture-art/' + folder + '/' + facing)).toBe(true);
+    }
     return { self, peer, state, errors, requests };
 }
 
@@ -83,14 +90,12 @@ for (const [village, kind] of [
     ['Ashen Leaf Village', 'ashenleaf-defender'], ['Frostfang Village', 'frostfang-defender'],
 ]) test(`${village} defender uses its fitted body at the vault and retains the challenge action`, async ({ page }, info) => {
     const { state, errors, requests } = await prepare(page, false, false, village);
-    const pin = JSON.parse(await readFile(resolve('src/data/sector-models', kind + '.json'), 'utf8'));
     const defender = page.locator('.stronghold-hush-station');
     await expect(defender).toHaveClass(/has-sector-model/);
     const sprite = defender.locator('.sector-model-figure');
     await expect(sprite).toHaveAttribute('data-clip', 'idle');
-    await expect(sprite).toHaveAttribute('data-sheet', /[a-f0-9]{64}\.264$/);
+    const revision = await expectPaintedNpc(sprite, kind, requests);
     await expect(defender.locator('.stronghold-hush')).toHaveCSS('opacity', '0');
-    expect(requests.has('/fixture-art/' + kind + '/' + pin.manifestSha256 + '.json')).toBe(true);
     const painted = await sprite.evaluate(element => {
         const frame = element.querySelector<HTMLCanvasElement>('.sector-model-frame')!;
         const rect = frame.getBoundingClientRect();
@@ -113,7 +118,7 @@ for (const [village, kind] of [
     expect(painted.paintedHeight).toBeLessThan(painted.tileSize * 1.2);
     expect(painted.visiblePixels).toBeGreaterThan(painted.paintedHeight * 2);
     expect(Math.abs(painted.footY - painted.groundY)).toBeLessThan(painted.tileSize * .15 + 2);
-    await writeFile(info.outputPath('defender-paint.json'), JSON.stringify({ village, kind, revision: pin.manifestSha256, ...painted }));
+    await writeFile(info.outputPath('defender-paint.json'), JSON.stringify({ village, kind, revision, ...painted }));
     await page.screenshot({ path: info.outputPath('defender-vault.png') });
     await page.getByRole('button', { name: /^Anbu vault, row/ }).click();
     await expect.poll(() => page.evaluate(() => document.body.dataset.challenge)).toBe('true');

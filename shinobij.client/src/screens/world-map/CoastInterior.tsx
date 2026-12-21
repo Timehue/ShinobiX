@@ -4,6 +4,7 @@ import type { Character, VersionedCharacterCommit } from "../../types/character"
 import type { CoastRoomClue } from "../../lib/coast-run-floor";
 import type { CoastSite } from "../../lib/quest-lines-api";
 import { CoastFigure } from "./CoastPatrols";
+import { coastResidentArt } from "./room-model-detail";
 import { useEffect, useRef, useState } from "react";
 import type { CoastFloor, CoastStation } from "../../../../shared/coast-world-rules";
 import { WorldRunButton, useWorldRun } from '../../components/WorldRunButton';
@@ -37,6 +38,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
     const [level, setLevel] = useState(0);
     const [tile, setTile] = useState(initialTile !== undefined && open(floors[0].mask, initialTile) ? initialTile : floors[0].spawn);
     const [message, setMessage] = useState("");
+    const [speakerFeet, setSpeakerFeet] = useState<[number, number]>();
     const position = useRef(tile);
     const { timers, runningUntilRef, onRunWindow } = useWorldRun();
     const gaits = usePlayerGaits();
@@ -99,6 +101,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
         const token = ++journey.current;
         const route = pathTo(room.mask, position.current, to);
         if (!route) { setMessage("There is no open path to that spot."); return; }
+        setSpeakerFeet(undefined);
         setBench("");
         setMessage("");
         // Finish the step already on screen before following a replacement route.
@@ -151,16 +154,19 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
             {actions.map(({ label, target: [x, y, width, height], activate }) => <button key={label} aria-label={label} title={label} className="coast-site" type="button"
                 style={footprintStyle(x, y, width, height)}
                 onClick={event => { event.stopPropagation(); activate(); }}>{onStation && <span>{label}</span>}</button>)}
-            {residents?.map(resident => <CoastFigure mask={room.mask} key={resident.label} scale={figureScale} speakingTile={resident.approach}
+            {residents?.map(resident => <CoastFigure mask={room.mask} key={resident.label} scale={figureScale} playerTile={tile} speakingTile={resident.approach}
                 tile={Math.floor(resident.feet[1] * GRID / 100) * GRID + Math.floor(resident.feet[0] * GRID / 100)} feet={resident.feet} seatedArt={resident.seatedArt}
-                model={resident.model} label={resident.label} image={"/coast-map/residents/" + resident.model + ".webp"} disabled={false}
-                pick={() => { void walk(resident.approach, undefined, () => onSpeak?.(resident.label)); }} />)}
-            {work && attendantTile !== undefined && <CoastFigure tile={attendantTile} scale={figureScale}
+                model={resident.model} label={resident.label} image={coastResidentArt(resident.model)} disabled={false}
+                pick={() => { void walk(resident.approach, undefined, () => {
+                    setSpeakerFeet(resident.feet);
+                    onSpeak?.(resident.label);
+                }); }} />)}
+            {work && attendantTile !== undefined && <CoastFigure tile={attendantTile} playerTile={tile} scale={figureScale}
                 label={"Speak with the " + work.duty.worker.toLowerCase()} model={work.duty.model} disabled={false}
                 pick={() => dutyHeading.current?.focus()} />}
-            {!level && keeper?.room && <CoastFigure mask={room.mask} tile={Math.floor(keeper.room[1]) * GRID + Math.floor(keeper.room[0])}
+            {!level && keeper?.room && <CoastFigure mask={room.mask} playerTile={tile} tile={Math.floor(keeper.room[1]) * GRID + Math.floor(keeper.room[0])}
                 scale={figureScale} label={keeper.label} model={keeper.model} image={keeper.image} disabled={false} pick={() => { setMessage(keeper.label); dutyHeading.current?.focus(); }} />}
-            <SettlementPlayer character={player} avatar={avatar} tile={tile} scale={figureScale} gait={gait} />
+            <SettlementPlayer character={player} avatar={avatar} tile={tile} scale={figureScale} gait={gait} speakerFeet={speakerFeet} />
             {gaits && <WorldRunButton timers={timers} onWindow={onRunWindow} />}
         </div>
         <div className="coast-site-body">

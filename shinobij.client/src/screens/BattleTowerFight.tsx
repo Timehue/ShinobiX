@@ -12,7 +12,7 @@ import { CATACOMBS_HEAL_HP_PER_CHAKRA } from "../../../shared/catacombs-professi
 import { TowerPersonalBestReceipt } from "../components/TowerPersonalBestReceipt";
 import { TOWER_DISRUPT_AP, TOWER_SIGNATURES, TOWER_HONORS, towerSignaturePattern } from "../../../shared/tower-progression";
 import { towerImpactCues, type TowerImpactCue } from "../lib/tower-impact-cues";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ComponentProps } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject, type ComponentProps } from "react";
 import type { MissionArenaFight } from './MissionArenaFight';
 import "../styles/battle-skin.css";
 import "../styles/tower-tactical.css";
@@ -35,9 +35,11 @@ import {
 import { safeCombatVfxSpec, combatVfxAnchorKey, dedupeCombatVfx, type CombatVfxSpec } from "../lib/combat-vfx";
 import { combatVfxAssetFor } from "../lib/combat-vfx-assets";
 import { TOWER_RULE_VFX } from "../lib/tower-rule-vfx";
-import { prefersLiteCombatFx } from "../lib/device-tier";
+import { prefersLiteCombatFx, prefersReducedMotion } from "../lib/device-tier";
 import { findBattlefieldActor, playBattlefieldReaction } from "../lib/battlefield-reactions";
-import { ARENA_IMPACT_LAG_MS, combatHitLabel, diffCombatVitals, reactionDirection, reactionForHit } from "../lib/combat-presentation";
+import { useImpactHealth } from "../lib/use-impact-health";
+import { aimCast, physicalStrike, type CastFlight } from "../lib/battlefield-cues";
+import { ARENA_IMPACT_LAG_MS, combatHitLabel, diffCombatVitals, reactionDirection, reactionForHit, type CombatHitEvent } from "../lib/combat-presentation";
 import { useBoardScale } from "../lib/use-board-scale";
 import { useBattleTabs } from "../lib/use-battle-tabs";
 import {
@@ -697,29 +699,26 @@ export function BattleTowerFight({
     // and bumps vfxSeq (api/towers/_engine.ts). Draw a batch once per bump;
     // re-polling the same session must not replay it. Cosmetic only — nothing
     // here is read back as combat authority.
-    const liteFx = useMemo(() => prefersLiteCombatFx() || window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+    const liteFx = useMemo(() => prefersLiteCombatFx() || prefersReducedMotion(), []);
     const initialHonorsRef = useRef(character.battleTowerRecords?.honors ?? {});
     const [combatVfx, setCombatVfx] = useState<TowerCombatVfx[]>([]);
     const [impactCues, setImpactCues] = useState<TowerImpactCue[]>([]);
     const [resultReady, setResultReady] = useState(initialSession.status === "done");
-    useEffect(() => {
-        if (session.status !== "done") return;
-        const timer = window.setTimeout(() => setResultReady(true), liteFx ? 0 : 850);
-        return () => window.clearTimeout(timer);
-    }, [session.status, liteFx]);
+    const towerCastRef = useRef<{ seq?: number; flight?: CastFlight } | null>(null);
     const [impactFloaters, setImpactFloaters] = useState<TowerImpactFloater[]>([]);
     const [actionFocusTile, setActionFocusTile] = useState<number | null>(null);
     const lastVfxSeqRef = useRef<number | undefined>(undefined);
     const hasObservedVfxRef = useRef(false);
     const presentationTimersRef = useRef<number[]>([]);
-    // Hit reactions + floaters for versions this client did not submit (the
-    // AI's turn, a teammate's action). The local action path shows its own
-    // floaters and stamps the version it showed so they are not doubled here.
+    const { holdHealth, visibleHp } = useImpactHealth(session.runId);
+    // The submitted action also carries status labels. Hold those for
+    // the same contact frame as a teammate's or an opponent's damage.
     const gridLayerRef = useRef<HTMLDivElement | null>(null);
     const previousActorsRef = useRef(initialSession.actors);
     const previousActiveIdRef = useRef<string | undefined>(initialSession.turnQueue[initialSession.activeIndex]);
     const reactedVersionRef = useRef<number | undefined>(initialSession.actionVersion);
-    const shownFloaterVersionRef = useRef<number | undefined>(undefined);
+    const reactedVfxRef = useRef(initialSession.vfxSeq);
+    const submittedFloatersRef = useRef<{ version: number; floaters: TowerImpactFloater[] } | undefined>(undefined);
     // Fighters kept on the board for a beat after their HP hit zero, so the KO
     // sag can play before the actor unmounts. Never targetable.
     const [downedHold, setDownedHold] = useState<string[]>([]);
@@ -733,55 +732,6 @@ export function BattleTowerFight({
         for (const timer of presentationTimersRef.current) window.clearTimeout(timer);
         presentationTimersRef.current = [];
     }, []);
-
-    useEffect(() => {
-        // Mounting mid-run (refresh, or joining a co-op fight already in
-        // progress) must not replay whatever plate the session happens to hold.
-        const watchedFromStart = hasObservedVfxRef.current;
-        hasObservedVfxRef.current = true;
-        const seq = session.vfxSeq;
-        if (seq == null) return;
-        const last = lastVfxSeqRef.current;
-        lastVfxSeqRef.current = seq;
-        if (seq === last) return;
-        if (last === undefined && !watchedFromStart) return;
-
-        const plates = session.vfx ?? [];
-        if (!plates.length) return;
-        const mapped = plates.map((plate, i) => ({
-            id: `${plate.target ?? "tile"}-vfx-${seq}-${i}`,
-            target: plate.target,
-            art: plate.key,
-            bossBurst: plate.bossBurst,
-            spec: safeCombatVfxSpec({
-                key: plate.key,
-                target: plate.anchor,
-                persistent: plate.persistent,
-                tiles: plate.tiles,
-                // A rule plate is read, not just felt: hold it like a 60 AP plate.
-                ...(TOWER_RULE_VFX[plate.key] ? { durationMs: 1100 } : {}),
-                ...(liteFx ? { maxParticles: 4 } : {}),
-            }),
-        }));
-        // Collapse plates that would land on the same tile (a hit plus its
-        // ward reaction, several DoTs ticking together). Mirrors PvP/solo PvE.
-        const deduped = dedupeCombatVfx(mapped, (fx) => fx.bossBurst ? fx.id :
-            combatVfxAnchorKey(fx.spec, session.actors.find(a => a.id === fx.target)?.pos ?? -1));
-        // Keep the boss cast visible when round-end ticks fill the lite effect budget.
-        deduped.sort((a, b) => Number(!!a.bossBurst) - Number(!!b.bossBurst));
-        setCombatVfx((existing) => [...existing, ...deduped].slice(liteFx ? -6 : -14));
-        const lifetime = Math.max(...deduped.map((fx) => fx.spec.durationMs), 900);
-        // Not the effect's cleanup: the next batch re-runs this effect, and a
-        // cleared removal stranded the previous plates in the DOM (invisible,
-        // but each kept its GPU layer) until the slice cap pushed them out.
-        // Unmount still clears every presentation timer.
-        presentationTimersRef.current.push(window.setTimeout(() => {
-            setCombatVfx((existing) => existing.filter((fx) => !deduped.some((added) => added.id === fx.id)));
-        }, lifetime + 80));
-        // Keyed on vfxSeq ALONE: session.vfx/actors get fresh identities on every
-        // poll, so listing them would replay the same plates on an idle board.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [session.vfxSeq]);
 
     // Same markup and class contract as PvP and solo PvE, so all three modes
     // share one stylesheet (.pvp-combat-vfx / .pvp-vfx-* in battle-skin.css).
@@ -867,7 +817,7 @@ export function BattleTowerFight({
         const timer = window.setTimeout(() => setActionFocusTile(current => current === tile ? null : current), 1500);
         presentationTimersRef.current.push(timer);
     }, [w, h]);
-    useEffect(() => {
+    useLayoutEffect(() => {
         const previous = previousActorsRef.current;
         const previousActive = previousActiveIdRef.current;
         previousActorsRef.current = session.actors;
@@ -875,20 +825,20 @@ export function BattleTowerFight({
         const version = session.actionVersion;
         if (version === undefined || version === reactedVersionRef.current) return;
         reactedVersionRef.current = version;
+        const freshPlates = session.vfxSeq !== reactedVfxRef.current ? session.vfx : undefined;
+        reactedVfxRef.current = session.vfxSeq;
         const cues = towerImpactCues(previous, session.actors, session.phaseState.bossId);
-        if (cues.length) {
-            setImpactCues(cues);
-            presentationTimersRef.current.push(window.setTimeout(() => setImpactCues([]), 1250));
-        }
         const before = new Map(previous.map(actor => [actor.id, actor]));
         const floaters: TowerImpactFloater[] = [];
         const reactions: Array<{ id: string; kind: NonNullable<ReturnType<typeof reactionForHit>>; from: number; to: number }> = [];
         const downed: string[] = [];
+        const healthHits: CombatHitEvent[] = [];
         let firstStruck: TowerActor | null = null;
         for (const actor of session.actors) {
             const was = before.get(actor.id);
             if (!was) continue;
             const hits = diffCombatVitals(actor.id, was, actor);
+            if (!actor.character?.companion) healthHits.push(...hits);
             const isDown = was.hp > 0 && actor.hp <= 0;
             if (isDown) downed.push(actor.id);
             let reacted = false;
@@ -908,26 +858,71 @@ export function BattleTowerFight({
             }
             if (isDown && !reacted) reactions.push({ id: actor.id, kind: "ko", from: actor.pos, to: actor.pos });
         }
-        if (floaters.length && shownFloaterVersionRef.current !== version) showImpactFloaters(floaters);
-        if (downed.length) {
-            setDownedHold(current => [...current, ...downed]);
-            const timer = window.setTimeout(() => setDownedHold(current => current.filter(id => !downed.includes(id))), 700);
-            presentationTimersRef.current.push(timer);
-        }
-        if (!reactions.length) return;
-        // The striker's own motion first, then the blows land a beat later.
-        const striker = previousActive ? before.get(previousActive) : undefined;
-        let lagged = false;
-        if (striker && firstStruck && firstStruck.id !== striker.id) {
+        // Rule plates and ward ticks alone do not imply a fresh swing.
+        const burstPlate = freshPlates?.find(plate => plate.bossBurst);
+        const burst = burstPlate?.bossBurst;
+        const lead = burstPlate ?? freshPlates?.find(plate => !Object.hasOwn(TOWER_RULE_VFX, plate.key)
+            && !/^(move|burn|poisonCloud|wound|absorb|reflect|ko)$/.test(plate.key));
+        // A boss may have advanced during its AI turn. Prefer the new source
+        // tile and the actual impact list over the previous player's turn.
+        const striker = burst ? session.actors.find(actor => actor.pos === burst.sourceTile && actor.side === "enemy")
+                ?? previous.find(actor => actor.pos === burst.sourceTile && actor.side === "enemy")
+                ?? before.get(session.phaseState.bossId ?? "")
+            : lead?.anchor === "caster" && lead.target ? before.get(lead.target)
+            : previousActive ? before.get(previousActive) : undefined;
+        const struck = (burst ? session.actors.find(a => a.side !== "enemy" && burst.impactTiles.includes(a.pos))
+            : lead?.target && lead.anchor !== "caster" ? before.get(lead.target) : undefined) ?? firstStruck;
+        const key = burst?.element.toLowerCase() ?? lead?.key;
+        let delay = 0;
+        let flight: CastFlight | undefined;
+        if (striker && (lead || (!freshPlates?.length && firstStruck && firstStruck.id !== striker.id)
+            || freshPlates?.some(plate => plate.key === "ko" && plate.target !== striker.id))) {
+            const ground = !burst && (lead?.anchor === "tile" || lead?.anchor === "area");
+            const aim = aimCast({
+                key, from: burst?.sourceTile ?? striker.pos,
+                to: !ground && lead?.anchor !== "caster" ? struck?.pos : undefined,
+                ground: ground ? lead.tiles : burst && !struck ? burst.impactTiles : undefined,
+                limit: lead?.persistent ? undefined : liteFx ? 7 : 14,
+                capacity: w * h, center: tileCenter, distance: (a, b) => towerHexDistance(a, b, w),
+            });
+            const { point } = aim;
+            const reduced = prefersReducedMotion();
+            flight = reduced ? undefined : aim.flight;
+            delay = reduced ? 0 : flight?.impact ?? ARENA_IMPACT_LAG_MS;
+            const directed = !point && struck && struck.id !== striker.id && lead?.anchor !== "caster";
             playBattlefieldReaction(
                 findBattlefieldActor(gridLayerRef.current, striker.id),
-                "lunge",
-                reactionDirection(tileCenter(striker.pos), tileCenter(firstStruck.pos)),
+                directed && (!key || physicalStrike(key)) ? "lunge" : "cast",
+                point ? reactionDirection(tileCenter(striker.pos), point)
+                    : directed ? reactionDirection(tileCenter(striker.pos), tileCenter(struck.pos)) : undefined,
+                { key, flight, burst: !!burst, point: directed ? tileCenter(struck.pos) : point,
+                    target: directed ? findBattlefieldActor(gridLayerRef.current, struck.id) : undefined },
             );
-            lagged = true;
         }
+        towerCastRef.current = { seq: session.vfxSeq, flight };
+        if (downed.length) {
+            setDownedHold(current => [...current, ...downed]);
+            const hold = 700 + (flight ? flight.impact - ARENA_IMPACT_LAG_MS : 0);
+            const timer = window.setTimeout(() => setDownedHold(current => current.filter(id => !downed.includes(id))), hold);
+            presentationTimersRef.current.push(timer);
+        }
+        const local = submittedFloatersRef.current;
+        submittedFloatersRef.current = undefined;
+        const release = delay ? holdHealth(healthHits) : undefined;
         const impact = () => {
-            if (!liteFx) for (const reaction of reactions) {
+            release?.();
+            showImpactFloaters(local?.version === version ? local.floaters : floaters);
+            if (cues.length) {
+                // A finishing blow can also remove the entire escort. Let the
+                // falls and damage figures show through one victory cue.
+                const finalBlow = session.status === "done" && cues.find(cue => cue.kind === "boss");
+                const visible = finalBlow ? [finalBlow] : cues;
+                setImpactCues(visible);
+                presentationTimersRef.current.push(window.setTimeout(() => {
+                    setImpactCues(current => current === visible ? [] : current);
+                }, 1250));
+            }
+            if (!liteFx && !prefersReducedMotion()) for (const reaction of reactions) {
                 const anchor = findBattlefieldActor(gridLayerRef.current, reaction.id);
                 anchor?.animate?.([{ filter: "brightness(1.8)" }, { filter: "brightness(1)" }], { duration: 240, easing: "ease-out" });
             }
@@ -935,16 +930,86 @@ export function BattleTowerFight({
                 playBattlefieldReaction(
                     findBattlefieldActor(gridLayerRef.current, reaction.id),
                     reaction.kind,
-                    reaction.from === reaction.to ? { x: 0, y: 1 } : reactionDirection(tileCenter(reaction.from), tileCenter(reaction.to)),
+                    burst ? reactionDirection(tileCenter(burst.sourceTile), tileCenter(reaction.to))
+                        : reaction.from === reaction.to ? { x: 0, y: 1 } : reactionDirection(tileCenter(reaction.from), tileCenter(reaction.to)),
+                    { key: freshPlates?.find(plate => plate.target === reaction.id)?.key ?? key, burst: !!burst },
                 );
             }
         };
-        if (lagged) presentationTimersRef.current.push(window.setTimeout(impact, ARENA_IMPACT_LAG_MS));
+        if (delay || downed.length) presentationTimersRef.current.push(window.setTimeout(impact, delay));
         else impact();
         // Keyed on the server's version ALONE: actors get fresh identities on
         // every poll, and re-diffing an unchanged version must not replay a hit.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session.actionVersion]);
+
+    useEffect(() => {
+        // Mounting mid-run (refresh, or joining a co-op fight already in
+        // progress) must not replay whatever plate the session happens to hold.
+        const watchedFromStart = hasObservedVfxRef.current;
+        hasObservedVfxRef.current = true;
+        const seq = session.vfxSeq;
+        if (seq == null) return;
+        const last = lastVfxSeqRef.current;
+        lastVfxSeqRef.current = seq;
+        if (seq === last) return;
+        if (last === undefined && !watchedFromStart) return;
+
+        const plates = session.vfx ?? [];
+        if (!plates.length) return;
+        const mapped = plates.map((plate, i) => ({
+            id: `${plate.target ?? "tile"}-vfx-${seq}-${i}`,
+            target: plate.target,
+            art: plate.key,
+            bossBurst: plate.bossBurst,
+            spec: safeCombatVfxSpec({
+                key: plate.key,
+                target: plate.anchor,
+                persistent: plate.persistent,
+                tiles: plate.tiles,
+                // A rule plate is read, not just felt: hold it like a 60 AP plate.
+                ...(TOWER_RULE_VFX[plate.key] ? { durationMs: 1100 } : {}),
+                ...(liteFx ? { maxParticles: 4 } : {}),
+            }),
+        }));
+        // Collapse plates that would land on the same tile (a hit plus its
+        // ward reaction, several DoTs ticking together). Mirrors PvP/solo PvE.
+        const deduped = dedupeCombatVfx(mapped, (fx) => fx.bossBurst ? fx.id :
+            combatVfxAnchorKey(fx.spec, session.actors.find(a => a.id === fx.target)?.pos ?? -1));
+        // Keep the boss cast visible when round-end ticks fill the lite effect budget.
+        deduped.sort((a, b) => Number(!!a.bossBurst) - Number(!!b.bossBurst));
+        // The large boss path has its own travel animation. A flat plate
+        // (including the Lite path) appears when the shot actually arrives.
+        const pending = towerCastRef.current;
+        const shot = pending?.seq === seq ? pending.flight : undefined;
+        const travels = !liteFx && deduped.some(fx => fx.bossBurst);
+        const delay = shot ? (travels ? shot.release : shot.impact) : 0;
+        const show = () => {
+            setCombatVfx((existing) => [...existing, ...deduped].slice(liteFx ? -6 : -14));
+            const lifetime = Math.max(...deduped.map((fx) => fx.spec.durationMs), 900);
+            // Not the effect's cleanup: the next batch re-runs this effect, and a
+            // cleared removal stranded the previous plates in the DOM (invisible,
+            // but each kept its GPU layer) until the slice cap pushed them out.
+            // Unmount still clears every presentation timer.
+            presentationTimersRef.current.push(window.setTimeout(() => {
+                setCombatVfx((existing) => existing.filter((fx) => !deduped.some((added) => added.id === fx.id)));
+            }, lifetime + 80));
+        };
+        if (delay) presentationTimersRef.current.push(window.setTimeout(show, delay));
+        else show();
+        // Keyed on vfxSeq ALONE: session.vfx/actors get fresh identities on every
+        // poll, so listing them would replay the same plates on an idle board.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [session.vfxSeq]);
+
+    useEffect(() => {
+        if (session.status !== "done") return;
+        // On Lite devices, give the last hit and the fall time to finish too.
+        const impact = towerCastRef.current?.flight?.impact ?? ARENA_IMPACT_LAG_MS;
+        const hold = prefersReducedMotion() ? 0 : 850 + impact - ARENA_IMPACT_LAG_MS;
+        const timer = window.setTimeout(() => setResultReady(true), hold);
+        return () => window.clearTimeout(timer);
+    }, [session.status]);
 
     const showImpactFloaters = useCallback((floaters: TowerImpactFloater[]) => {
         if (!floaters.length) return;
@@ -1517,8 +1582,8 @@ export function BattleTowerFight({
                         floaters.push({ id: `${impactId}-${nextActor.id}-status`, tile: nextActor.pos, label: addedStatus.name, kind: "status" });
                     }
                 }
-                shownFloaterVersionRef.current = nextSession.actionVersion;
-                showImpactFloaters(floaters);
+                if (nextSession.actionVersion == null) showImpactFloaters(floaters);
+                else submittedFloatersRef.current = { version: nextSession.actionVersion, floaters };
                 focusBoardTile(focusTile);
                 clearTargeting();
                 setActionFeedback({ phase: "idle" });
@@ -1778,6 +1843,10 @@ export function BattleTowerFight({
     const focusedEnemy = enemies.find(actor => actor.id === inspectedEnemyId)
         ?? (bossActor && bossActor.hp > 0 ? bossActor : enemies.find(actor => actor.hp > 0))
         ?? enemies[0];
+    const hudActor = (actor: TowerActor) => {
+        const hp = visibleHp(actor.id, actor.hp, actor.maxHp);
+        return hp === actor.hp ? actor : { ...actor, hp };
+    };
     const fighterDetails = inspectedActor && actorInspection && session.status === "active" ? (
         <TowerActorDetails actor={inspectedActor} key={inspectedActor.id} round={session.round} avatar={avatarFor(inspectedActor)}
             triggerId={actorInspection.triggerId} onClose={closeActorInspection} inline={inlineInspection}
@@ -1962,7 +2031,7 @@ export function BattleTowerFight({
                     playerImage={resolveOwnAvatar(character, sharedImages) ?? ""} />
             )}
             {/* Endless Spire — phase-change banner (boss crosses an HP gate) */}
-            {phaseBanner && !towerBossFormReveal.pending && (
+            {phaseBanner && session.status === "active" && phaseBoss && phaseBoss.hp > 0 && !towerBossFormReveal.pending && (
                 <div key={phaseBanner.key} className="spire-phase-banner tower-phase-banner" role="status" aria-live="polite" aria-atomic="true"
                     style={{ ["--boss-accent" as string]: spireMeta?.boss.accent ?? "#f0a15a" }}>
                     <span>
@@ -1975,7 +2044,7 @@ export function BattleTowerFight({
 
                 {/* Squad rail (+ protect-target allies) */}
                 <aside className="tower-roster-rail tower-squad-rail" style={{ minWidth: 0 }} aria-label={isTeamPvp || isWorldBoss ? "Your Team" : "Squad"}>
-                    {myActor && <TowerCombatantHud actor={myActor} avatar={avatarFor(myActor) ?? fallbackArtFor(myActor)}
+                    {myActor && <TowerCombatantHud actor={hudActor(myActor)} avatar={avatarFor(myActor) ?? fallbackArtFor(myActor)}
                         label="Your fighter" active={myActor.id === activeId}
                         onInspect={() => inspectActor(myActor, `tower-dossier-${myActor.id}`)} />}
                     <RailHeader icon="shield" label={isTeamPvp || isWorldBoss ? "Your Team" : "Squad"} accent="var(--tower-rail-ally)" />
@@ -2064,6 +2133,8 @@ export function BattleTowerFight({
                             ))}
                         </ol>
                     )}
+                    {/* Keep the camera fixed while the last fighters fall. */}
+                    {session.status === "done" && !resultReady && <div className="tower-turn-queue" aria-hidden="true" />}
 
                     <div className="tower-board-stage">
                         {nearbyPylon && session.status === "active" && <button type="button" className={`tower-disrupt-control${mode === "disrupt" ? " selected-action" : ""}`} aria-pressed={mode === "disrupt"} disabled={!myTurn || busy || session.actionsThisTurn >= 5 || session.activeAp < disruptAp} onClick={() => toggleMode("disrupt")} title="Interrupt the boss and expose it for two rounds.">Disrupt pylon <small>{disruptAp} AP</small></button>}
@@ -2276,7 +2347,18 @@ export function BattleTowerFight({
                                     const spriteFacing = battlefieldFacingTowardNearest(a, session.actors, w);
                                     const unknownCombatant = isUnknownCombatant(a);
                                     const ringColor = a.side === "squad" ? "var(--tower-rail-ally)" : a.side === "npc" ? "var(--gold)" : "var(--tower-rail-foe)";
-                                    const pct = Math.max(0, Math.min(100, (a.hp / Math.max(1, a.maxHp)) * 100));
+                                    const shownHp = visibleHp(a.id, a.hp, a.maxHp);
+                                    const pct = Math.max(0, Math.min(100, (shownHp / Math.max(1, a.maxHp)) * 100));
+                                    const badge = (
+                                        <span style={{ display: "block", marginTop: 3, textAlign: "center", pointerEvents: "none" }}>
+                                            <span style={{ display: "block", height: 4, width: size, borderRadius: 0, background: "var(--sj-surface-low)", border: "1px solid rgba(0,0,0,0.5)" }}>
+                                                <span style={{ display: "block", width: `${pct}%`, height: "100%", borderRadius: 0, background: ringColor }} />
+                                            </span>
+                                            <span style={{ display: "block", fontSize: 9, fontWeight: 700, color: "var(--slate-200)", textShadow: "0 1px 3px #000", whiteSpace: "nowrap", marginTop: 1 }}>
+                                                {a.name}
+                                            </span>
+                                        </span>
+                                    );
                                     if (a.hp <= 0) {
                                         // A just-downed fighter (see downedHold) stays on the board one
                                         // beat for its KO sag as pure presentation: no button, no target
@@ -2288,12 +2370,15 @@ export function BattleTowerFight({
                                                     side={a.side === "enemy" ? "enemy" : "player"}
                                                     actorId={a.id}
                                                     label={a.name}
+                                                    visual={aiVisual && battleSprite === fallbackSprite ? visual : undefined}
+                                                    bossPhase={isBoss ? towerBossForm?.seq ?? 0 : undefined}
                                                     fallbackSprite={fallbackSprite}
                                                     sprite={battleSprite}
                                                     model={model}
                                                     facing={spriteFacing}
                                                     style={{ width: size, height: size }}
                                                 />
+                                                {shownHp > 0 && badge}
                                             </span>
                                         );
                                     }
@@ -2315,13 +2400,17 @@ export function BattleTowerFight({
                                                 side={a.side === "enemy" ? "enemy" : "player"}
                                                 actorId={a.id}
                                                 label={a.name}
-                                                summon={isCompanion}
-                                                fallbackSprite={fallbackSprite}
                                                 sprite={battleSprite}
-                                                summonPlate={spiritArt?.summon}
+                                                fallbackSprite={fallbackSprite}
                                                 model={model}
                                                 facing={spriteFacing}
                                                 className={[isActive ? "tower-actor-highlight--active" : targetable ? "tower-actor-highlight--target" : selfTargetable || allyTargetable ? "tower-actor-highlight--self" : inspected ? "tower-actor-highlight--inspected" : "", companionPet && petVisualVariantClass(companionPet)].filter(Boolean).join(" ")}
+                                                visual={aiVisual && battleSprite === fallbackSprite ? visual : undefined}
+                                                bossPhase={isBoss ? towerBossForm?.seq ?? 0 : undefined}
+                                                bossAura={isBoss ? towerBossForm?.aura : undefined}
+                                                boardPoint={{ left: ox, top: oy }}
+                                                summon={isCompanion}
+                                                summonPlate={spiritArt?.summon}
                                                 style={{
                                                     width: size, height: size,
                                                 }}>
@@ -2329,15 +2418,7 @@ export function BattleTowerFight({
                                                 {bossRing && <i className={bossRing} aria-hidden />}
                                                 {guarded && <span className="tower-guarded-badge" aria-hidden="true"><GiShield /></span>}
                                             </BattlefieldActor>
-                                            {/* name + hp bar */}
-                                            <span style={{ display: "block", marginTop: 3, textAlign: "center", pointerEvents: "none" }}>
-                                                <span style={{ display: "block", height: 4, width: size, borderRadius: 0, background: "var(--sj-surface-low)", border: "1px solid rgba(0,0,0,0.5)" }}>
-                                                    <span style={{ display: "block", width: `${pct}%`, height: "100%", borderRadius: 0, background: ringColor }} />
-                                                </span>
-                                                <span style={{ display: "block", fontSize: 9, fontWeight: 700, color: "var(--slate-200)", textShadow: "0 1px 3px #000", whiteSpace: "nowrap", marginTop: 1 }}>
-                                                    {a.name}
-                                                </span>
-                                            </span>
+                                            {badge}
                                         </button>
                                     );
                                 })}
@@ -2345,7 +2426,9 @@ export function BattleTowerFight({
                                 {/* Server-authored combat VFX (cosmetic; see the stream above). */}
                                 {combatVfx.map(renderCombatVfx)}
                                 {impactCues.map((cue, index) => {
-                                    const point = tileCenter(cue.tile);
+                                    const point = cue.kind === "boss" && session.status === "done"
+                                        ? { x: layer.width / 2, y: 36 }
+                                        : tileCenter(cue.tile);
                                     const stack = impactCues.slice(0, index).filter(other => other.actorId === cue.actorId).length;
                                     return <span key={`${cue.actorId}-${cue.kind}`} className={`tower-impact-cue tower-impact-cue--${cue.kind}`} style={{ left: point.x, top: point.y - stack * 28 }} aria-hidden="true">{cue.label}</span>;
                                 })}
@@ -2617,7 +2700,7 @@ export function BattleTowerFight({
 
                 {/* Enemy + log rail */}
                 <aside className="tower-roster-rail tower-enemy-rail" style={{ minWidth: 0 }} aria-label={isTeamPvp ? "Rival Team and battle log" : "Enemies and battle log"}>
-                    {focusedEnemy && <TowerCombatantHud actor={focusedEnemy} avatar={avatarFor(focusedEnemy) ?? fallbackArtFor(focusedEnemy)}
+                    {focusedEnemy && <TowerCombatantHud actor={hudActor(focusedEnemy)} avatar={avatarFor(focusedEnemy) ?? fallbackArtFor(focusedEnemy)}
                         healthLabel={isWorldBoss && focusedEnemy.id === bossId ? worldBossHealthLabel : undefined}
                         label={focusedEnemy.id === bossId ? "Enemy commander" : isTeamPvp ? "Rival fighter" : "Enemy fighter"}
                         active={focusedEnemy.id === activeId}

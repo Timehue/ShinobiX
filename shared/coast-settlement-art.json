@@ -39,41 +39,17 @@
     "bytes": 5802,
     "sha256": "0822b3113b9243bfb95db1fe2d0c87b573689bd0d58d42ce6aebb05af55ab02f"
   },
-  "residents/courier.webp": {
-    "bytes": 4222,
-    "sha256": "c715877a8e2090d5c75a2b69d5c07d1662ff20d5c379d39acd932c8fa057136d"
-  },
-  "residents/gambler.webp": {
-    "bytes": 4402,
-    "sha256": "e4773ed856e17a222622e86169cb5a842a46dcb9ce5d6725f9ddd91e8cbfa38d"
-  },
   "residents/gambler-seated-v1.webp": {
-    "bytes": 26144,
-    "sha256": "b7301ee925df0c62328efe643840fc78328c23e38c89985e30c7f8d7d90c5789"
-  },
-  "residents/medic.webp": {
-    "bytes": 3250,
-    "sha256": "2e736a6fe03454c170a60a209893bebd600e19673b69395f6528b7e2263bfd12"
-  },
-  "residents/merchant.webp": {
-    "bytes": 4514,
-    "sha256": "d7534044347c784eee11aba854ff5d2f12846f39ddc46c56b253246b19e5b9cf"
+    "bytes": 34316,
+    "sha256": "2de97ec67194617e2c7489447eb164c652ab3f767a98f38136216fd937dea0f2"
   },
   "residents/merchant-room-v1.webp": {
-    "bytes": 25974,
-    "sha256": "9abb9155aab6ceda635f1aafb0abafe1e0e6a14cffaf2f66309fc8b2bba74d95"
-  },
-  "residents/pilgrim.webp": {
-    "bytes": 4730,
-    "sha256": "5435d6bcbda84113c97eb922a42bcfb24351891810699ffc726497e9c7b90fe3"
-  },
-  "residents/tracker.webp": {
-    "bytes": 3802,
-    "sha256": "d5161f1399468e38e298d60bfa35109bd86124be29ebf70a795c1f170e2ada9a"
+    "bytes": 33400,
+    "sha256": "eb17aa3a14119467364e22e0077ccaee76ea806926f68d95ac93db0935294979"
   },
   "residents/tracker-room-v1.webp": {
-    "bytes": 23196,
-    "sha256": "29508aee04fe1b3270490232d030aa485f65c89cd11ae70d5fcbcf6e823e4d74"
+    "bytes": 32346,
+    "sha256": "48b212443fe545d8ac7bfe1fae9c8668082af7dac2645349ae122dafe20a86e7"
   },
   "saltstair-landing/interiors/stair-houses-den-v1.webp": {
     "bytes": 64652,

@@ -15,6 +15,7 @@
  * and the plate still show the outcome). Cosmetic only.
  */
 import { prefersReducedMotion } from "./device-tier";
+import { cueBattlefieldActor, type StrikeContext } from "./battlefield-cues";
 import type { CombatActorReactionKind } from "./combat-presentation";
 
 export type ReactionVector = { x: number; y: number };
@@ -113,12 +114,16 @@ export function playBattlefieldReaction(
     el: Element | null | undefined,
     kind: CombatActorReactionKind,
     dir?: ReactionVector,
+    strike?: StrikeContext,
 ): Animation | null {
     if (!el) return null;
     const target = el as Animatable;
     if (typeof target.animate !== "function") return null;
     if (prefersReducedMotion()) return null;
     if (target.getAttribute("data-battlefield-down") === "true") return null;
+    // A long attack plants the feet. Only a thrown weapon keeps the throwing pose.
+    if (strike?.flight && kind === "lunge" && strike.key !== "throwable") kind = "cast";
+    cueBattlefieldActor(target, { ...strike, kind, dir, at: performance.now() });
     const previous = active.get(target);
     if (previous) {
         try { previous.cancel(); } catch { /* already released */ }
@@ -127,7 +132,10 @@ export function playBattlefieldReaction(
     const spec = battlefieldReactionSpec(kind, dir);
     let animation: Animation;
     try {
-        animation = target.animate(spec.keyframes, spec.options);
+        const options = strike?.flight
+            ? { ...spec.options, duration: strike.flight.release + 180 }
+            : spec.options;
+        animation = target.animate(spec.keyframes, options);
     } catch {
         return null;
     }

@@ -28,11 +28,21 @@ function paintItem(ctx: CanvasRenderingContext2D, image: HTMLImageElement, pose:
     ctx.scale(.58 + reveal * .42, .46 + .54 * reveal);
     const offset = item === 'lantern' ? 13 : item === 'net' ? 7 : item === 'fan' ? -8 : -2;
     if (item === 'lantern') {
-        const glow = ctx.createRadialGradient(0, offset, 4, 0, offset, 24);
+        // Keep the light source on the swinging lantern. Spread the halo toward
+        // the coat so it fades to transparent before the edge of the cell.
+        const transform = ctx.getTransform();
+        const bulb = transform.transformPoint({ x: 0, y: offset });
+        const unit = Math.hypot(transform.a, transform.b);
+        const radius = 24 * unit;
+        const centre = Math.min(bulb.x, ctx.canvas.width - radius - 1);
+        ctx.save();
+        ctx.resetTransform();
+        const glow = ctx.createRadialGradient(bulb.x, bulb.y, 4 * unit, centre, bulb.y, radius);
         glow.addColorStop(0, '#ffbb507a');
         glow.addColorStop(1, '#ef7a1400');
         ctx.fillStyle = glow;
-        ctx.fillRect(-24, offset - 24, 48, 48);
+        ctx.fillRect(centre - radius, bulb.y - radius, radius * 2, radius * 2);
+        ctx.restore();
     }
     const span = item === 'net' ? Math.max(24, (right.x - left.x) * 1.28) : width;
     blit(cell, 0, offset, span, height);
@@ -43,10 +53,10 @@ function paintItem(ctx: CanvasRenderingContext2D, image: HTMLImageElement, pose:
 
 /** The canvas is a square in front-pose pixels. Origins and pivots are in
  * source pixels too, so the planted boot never moves when the camera zooms. */
-export function paintPost(ctx: CanvasRenderingContext2D, kind: string, rig: HTMLImageElement, items: HTMLImageElement, pose: Pose, workSide?: number) {
+export function paintPost(ctx: CanvasRenderingContext2D, kind: string, rig: HTMLImageElement, items: HTMLImageElement, pose: Pose, workSide?: number, room?: keyof typeof fits.rooms) {
     const size = rig.naturalWidth / 3;
     const h = size - 2;
-    const [left, right, shoulder, elbow, hand, lockX, lockY] = joints[kind];
+    const [left, right, shoulder, elbow, hand, lockX, lockY] = room ? fits.rooms[room].joints : joints[kind];
     const cell = (i: number) => ctx.drawImage(rig, i % 3 * size + 1, Math.floor(i / 3) * size + 1, h, h, 0, 0, h, h);
     const pivot = (x: number, y: number, angle: number) => {
         ctx.translate(x, y);
@@ -59,6 +69,18 @@ export function paintPost(ctx: CanvasRenderingContext2D, kind: string, rig: HTML
     const scale = ctx.canvas.width / h;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, h, h);
+    if (room === 'gambler') {
+        cell(0);
+        pivot(mid, h * .69, lean * .55);
+        ctx.translate(0, h * .69);
+        ctx.scale(1, 1 + (breath - 1) * .009 - nod * .015);
+        ctx.translate(0, -h * .69);
+        cell(1);
+        ctx.translate(gaze * h * .012, nod * h * .014);
+        pivot(mid, h * .30, pose.tilt + gaze * 3);
+        cell(2);
+        return;
+    }
 
     // Fold each leg at the knee, keeping the shin grounded as the hips sink.
     if (sink) {
@@ -120,7 +142,13 @@ export function paintPost(ctx: CanvasRenderingContext2D, kind: string, rig: HTML
         return wrist;
     }
     const l = arm(-1), r = arm(1);
-    paintItem(ctx, items, pose, l, r);
+    if (room) {
+        const unit = h / 102;
+        ctx.save();
+        ctx.scale(unit, unit);
+        paintItem(ctx, items, pose, { x: l.x / unit, y: l.y / unit }, { x: r.x / unit, y: r.y / unit });
+        ctx.restore();
+    } else paintItem(ctx, items, pose, l, r);
     if (workSide) {
         const grip = ctx.getTransform().transformPoint(workSide < 0 ? l : r);
         return { x: grip.x / scale - mid, y: grip.y / scale - h, height: h };

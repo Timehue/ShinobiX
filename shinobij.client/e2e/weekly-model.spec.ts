@@ -1,21 +1,18 @@
 import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
 import { test, expect, type Page } from '@playwright/test';
-import { readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-
-const content = resolve(process.env.SECTOR_MODEL_TEST_CONTENT ?? '../.ci-evidence/sector-models');
+import { writeFile } from 'node:fs/promises';
+import { expectPaintedNpc } from './helpers/painted-npc';
 
 async function prepare(page: Page, portrait: string, reduced = false) {
     const requests = new Set<string>();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.on('response', response => { if (response.ok()) requests.add(new URL(response.url()).pathname); });
-    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    await page.route('**/fixture-art/**', async route => {
-        const path = new URL(route.request().url()).pathname.slice('/fixture-art/'.length);
-        if (!/^hollow-warden\/[a-f0-9]{64}\.(?:json|gz|264|webp)$/.test(path)) return route.abort();
-        return route.fulfill({ body: await readFile(resolve(content, path)) });
+    page.on('response', response => {
+        const { pathname, search } = new URL(response.url());
+        if (response.ok()) requests.add(pathname + search);
     });
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    await page.route('**/fixture-art/**', route => route.abort());
     await page.route('**/api/world/sector-layout', route => route.fulfill({ json: {
         obstaclesEnabled: false, playerGaitsEnabled: true, modelArtBase: '/fixture-art',
     } }));
@@ -26,11 +23,10 @@ async function prepare(page: Page, portrait: string, reduced = false) {
 }
 
 for (const portrait of ['canonical', 'public', 'fallback']) test(`${portrait} weekly portrait uses its own fitted package and still engages`, async ({ page }, info) => {
-    const pin = JSON.parse(await readFile(resolve('src/data/sector-models/hollow-warden.json'), 'utf8'));
     const { actor, requests, errors } = await prepare(page, portrait);
     await expect(actor).toHaveClass(/has-sector-model/);
-    await expect.poll(() => requests.has('/fixture-art/hollow-warden/' + pin.manifestSha256 + '.json')).toBe(true);
     const sprite = actor.locator('.sector-model-figure');
+    await expectPaintedNpc(sprite, 'hollow-warden', requests);
     await sprite.evaluate(element => {
         const observations: Array<{ gait?: string; frame?: string; facing?: string }> = [];
         new MutationObserver(() => {
@@ -63,7 +59,7 @@ test('a custom weekly portrait without a fitted model uses a standing figure', a
     await expect(actor.locator('.sector-avatar-body img')).toHaveAttribute('src', worldStandingFigureUrl('patrol'));
     await expect(actor.locator('.sector-model-figure')).toHaveCount(0);
     await expect.poll(async () => Number(await page.getByTestId('engagements').textContent())).toBeGreaterThan(0);
-    expect([...requests].filter(path => path.startsWith('/fixture-art/'))).toEqual([]);
+    expect([...requests].filter(path => path.startsWith('/fixture-art/') || path.startsWith('/world-figures/painted/'))).toEqual([]);
     expect(errors).toEqual([]);
 });
 

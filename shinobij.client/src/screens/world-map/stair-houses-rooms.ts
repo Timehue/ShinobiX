@@ -1,4 +1,5 @@
 import type { CoastFloor } from "../../../../shared/coast-world-rules";
+import { coastResidentArt } from "./room-model-detail";
 
 export const SHOP = "Provisions shop", KITCHEN = "Cook house", DEN = "Noodle Den";
 export type Door = typeof SHOP | typeof KITCHEN | typeof DEN;
@@ -10,7 +11,7 @@ export const residentSpots: Record<string, Spot> = {
     "A water carrier": { place: "Street", feet: [24.7, 70.5], approach: 85 },
     "A cook carrying salt": { place: KITCHEN, feet: [34.8, 48], approach: 93 },
     "A man mending a roof": { place: SHOP, feet: [78, 48.5], approach: 98 },
-    "A woman sitting apart": { place: DEN, feet: [13.1, 35.2], approach: 68, seatedArt: "/coast-map/residents/gambler-seated-v1.webp" },
+    "A woman sitting apart": { place: DEN, feet: [13.1, 35.2], approach: 68, seatedArt: coastResidentArt("gambler", "-seated-v1") },
 };
 export const street: CoastFloor = {
     title: "The Stair Houses", art: "saltstair-landing/scenes/stair-houses-street-v1.webp", spawn: 126, doors: [137, 138], stairs: [],

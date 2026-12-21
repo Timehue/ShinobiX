@@ -42,7 +42,7 @@
         animation: post-weight-shift var(--post-cycle, 6.2s) ease-in-out var(--post-offset, -2s) infinite;
     }
     [data-resting-at-post] > .sector-model-frame,
-    :not(.has-sector-model, .is-walking) > .resident-stride ~ .sector-avatar-sprite img {
+    [data-resident-peer]:not(.has-sector-model, .is-walking) > .sector-avatar-sprite img {
         animation: npc-at-rest 4.2s ease-in-out infinite;
         transform-origin: bottom center;
     }
@@ -56,15 +56,6 @@
     50% { transform: skewX(.65deg) scaleY(.98); }
 }
 .sector-model-frame { display: block; width: 100%; height: 100%; pointer-events: none; }
-.resident-stride {
-    overflow: hidden;
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    pointer-events: none;
-}
-.resident-stride > img { display: block; width: 800%; height: 1600%; max-width: none; }
-.has-resident-stride > :is(.sector-model-figure, .sector-avatar-sprite) { visibility: hidden; }
 .has-sector-model > .sector-avatar-sprite,
 .has-sector-model > .sector-avatar-aura { visibility: hidden; }
 .sector-wanderer-figure.has-sector-model > .sector-wanderer-label {
@@ -117,7 +108,7 @@
 .coast-patrol > .post-gesture { height: var(--stairs-figure-height, 100%); }
 .has-sector-model.has-post-gesture > .post-gesture { height: calc(var(--post-height) * var(--post-scale)); }
 @media (prefers-reduced-motion: no-preference) {
-    .has-post-gesture:not(.is-walking, .has-resident-stride, .has-room-detail):is(:not(.has-sector-model), .is-post-front) {
+    .has-post-gesture:not(.is-walking):is(:not(.has-sector-model), .is-post-front) {
         & > :is(.sector-avatar-sprite, .sector-model-figure) { opacity: 0; }
         & > .post-gesture { opacity: 1; }
         & > .tomoe-companion {

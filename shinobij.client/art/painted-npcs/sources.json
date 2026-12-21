@@ -1,0 +1,599 @@
+{
+  "tool": "OpenAI built-in image generation",
+  "referenceSha256": "4f805f88e428863bf0986193da9fd2a2a553a30ffbeadabd1db15f4a4def6643",
+  "styleGuideSha256": "1230c409795ced084de72dfa039d14f32b889e85aba0f5b46d735513ce8a35e1",
+  "gaitTemplate": "public/sector-starters/one/3e5cc8e892c04b0eec29ea2a2089a3e6ed3c1dd148fae50809312c26e7f289f7.webp",
+  "portraitSha256": {
+    "ambush-bandit-2": "f41c60e396bd78e0a8234f14095e2b37717f14d1996c71dfe1d5c3214f526dde",
+    "ambush-bandit-3": "980b7b4be52130d0ce81ec687f753e0bec3a3dd79f9853ec6da4af72cf15e8aa",
+    "angler": "73c6acb20cb15ed06510b2c7a455736e4122a10657fc72ff9539dca79f150421",
+    "ashbound-cinder": "ec95d5a5727c749c62a0583554598d186252ec40fff33f1799d43473ce43fda2",
+    "ashbound-raider": "21805bef68db61e47d1995f660d364768b06ed543c1925dee9171a9c7c6fe9a2",
+    "ashbound-slag": "d80cbcc4b795adbfe6b1a9a03d1f1d984978c6e16ce65495d77dc80e544f13c6",
+    "ashenleaf-defender": "c6062a23d579ed688b7c6687a325c54e163c4aafd2a98cf441504ee732c1e58d",
+    "bandit-captain-goro": "d7f3fa7cd509d645bfdb2a81eeabce8a9a637d00aa89dce949eda438ebb55dda",
+    "bandit-warlord": "9530ea40faf6906cb2a40aa27a95ed40954dbe95163e0513011ae9568278655f",
+    "bell-wraith": "e4338693c33c9a32920f886ecaaa83493195665a50f29805027e79e0c5018181",
+    "blade-keeper-hana": "3f975f685cc38e4b9a930db21ebd82a89c6d1f69ff217c23ac707ae934ccfb76",
+    "bounty-hunter": "dc2d1bc4cc1b3d10e70b96ccd7f38a2dfc499195a1f76c0598406e9707abf9e1",
+    "captain-yura": "40d0df5c491397b99fd6ab5a1da57431fcba086c7ab96ec490a2b3c484108d31",
+    "chronicle-scribe": "cba781cec014c6809857ab48fcaed68b67668cbaf2d12598f3e2b3f2f17109db",
+    "cinderhold-akari": "10adaf0ac9b423913c0a1246124611eca7c1cc3427d0ac299424b78de3161a19",
+    "cinderhold-alisia": "ccf45cabc19d43d6cb2160d0d3a026aca64b2185197a24001ae5328f982cd189",
+    "cinderhold-ayame": "cef8fe20659c1944bc570dc51cc2d4d2dc4c87af18deb61b0eabf793102cd075",
+    "cinderhold-daigo": "3a58ed77a0dcb18aff7c6d633fc9bc88def070a565079ae8a29e2fb388a79613",
+    "cinderhold-hayate": "ca0a6785130b56a42cddb6c1ba991f6b7dd945b082ae9d3b27fbfc70061d23cd",
+    "cinderhold-isamu": "5a288ba87c27a86d72c76530f68668658b3645aeeb8950d3e5dc294fc7f70080",
+    "cinderhold-jiro": "8daa53fe13396ca599bfe2eb4886b295bed26ddcfe35351032a7b2569f6a02c0",
+    "cinderhold-kaien": "321f5959fa86c2013859c77c532b82721d33a2a3880fd6aafe67da30b2cac6fb",
+    "cinderhold-kairo": "ad4d8154e62188cb67f0dee50d6a6f6c4d67785212557ccb86f18f90724ec77e",
+    "cinderhold-kat": "c2065d00adb2a8a643075ebb94b24f7fe7d990f66c5402bc7e5c88e463b14304",
+    "cinderhold-kohaku": "38434cb4d5ca91b16beeb181474ee685a98341cc9b8e8795d8be959944b87e2e",
+    "cinderhold-kuroto": "23494b11b73be0489dc2d033fa0d85ec626f3f1e018013fb899a40dc934efdea",
+    "cinderhold-lumen": "9999664e59d054ac87a189cfbea73ad059fe1da0e2cd51c9fda297ca68ca9611",
+    "cinderhold-mizuki": "ade22c80beb8e188a43f670d0ed55050e85fc6cbb629e7ae7b4d5ec8e241c499",
+    "cinderhold-nozomi": "c6b8859bec4a6f86d5b94254df692cf54c5f0c5c8e9f18824187913fc4142c6d",
+    "cinderhold-nyra": "d9a22dcf3ea4c5a39e85f2a42885023058f19c6a6cf5901b3ee10578972715d7",
+    "cinderhold-raku": "0f5736135e2c4eb71ce0394afc9ae59eee603aa810e060e2ce95cff394928dd6",
+    "cinderhold-reika": "7d9cf1c24a965f5f2a10a313682d663621db0ed41b1d7b969199b7cba960999b",
+    "cinderhold-renji": "e4c987e9d5c3e4b2b9c277bd8890c9ed889d4ad9592834c6f35d47cf32acf73d",
+    "cinderhold-riven": "cefc8fa7fa8540a92462659ccd6ae1ae9396d2a2f481328006cac3d989cbab4f",
+    "cinderhold-roy": "26e7348b0033bb154305b379e71bab885d0f9cb80649301798b8b504ad2bfeea",
+    "cinderhold-sayo": "57f6c3cd40d0fa983813ae0e83c662e410d3e0d1670003f1d760ff2daaf50082",
+    "cinderhold-seiran": "046c2815b48538b8cf132a89cb44d94d60580e222f133dc7191e024f440e1f6b",
+    "cinderhold-shion": "0aaa3c02746c49d32b036895506fcd11b12d3ce2cd014dc812f281cdf859e25c",
+    "cinderhold-sly": "51fd6e5661bc22de688cc183abb7e566147cf541839b2cc0f6aad46a82026ad1",
+    "cinderhold-suiren": "8524f2e42bb95e2224539160d4b7b7f544b34e4c18c3fa7a5c0b1dd4fe24e898",
+    "cinderhold-tavi": "a3e7487b9089e16dfe1a91a4d25046083d131bb8086f62b7adbf0af364dd5e34",
+    "cinderhold-vesper": "997b1322d999f9283cd2cc9bd87bd19c25c9eaa3f4747cd3f8ccd7ffd434ee26",
+    "cinderhold-veyl": "bec76415c69aef3a40724deb4c8bda1c1f8449382b56c5b00635d19c997fa50d",
+    "cinderhold-virath": "40fa3af366e4ec0574c4fa48b9ccfdc63eaa36a5d88fc4e257a778489e19f199",
+    "coast-banner-scout": "30106042da0c3e537b1fc3e5502a6ad4be9b3a3bdb6a676c2cbe8c0d7a7e929e",
+    "coast-banner-sentry": "e3d517864ce743d49c67edb0cc054029c407151d538a5edeff237cfbc5545323",
+    "coast-nameless-exile": "f9f695d4c38c634ca0e659e733942aff9ded87f1f21fe81c3ef705cbf409e17d",
+    "coast-nameless-scribe": "5b0c83a133460a52fe5e8390c32dd6e7a41ab79c99ececccc97d85dbac2ebe65",
+    "coast-sovereign-artificer": "366aff9f5c1d14725139218762ae8714dfc0c4df6819c732fee20b8a8bec25fd",
+    "coast-sovereign-smith": "92cd00e7ee80c4123f87bf1fc7efb6be34242759944c56f55d0dfbd0ec367902",
+    "coast-veil-gambler": "0d720706b334424d14e0f1c58dadc97b0e87cfbf79d2b4425f82701dd71cb0d1",
+    "coast-veil-smuggler": "6e98442de692fe9f8dba64fcc6007b0061aa843129e6664c554a30bbddee916b",
+    "coast-wild-beastkeeper": "fc6bf729b4a655b844149fc8e11e8ee0481d5fef6495bc98e08cbd56a137ea7b",
+    "coast-wild-tracker": "c5114c87fd18fb0edd72a35a560df0d4f6ca12da64c84aa3ed410272b9522a24",
+    "courier": "d918f1080bae613b58be054a46397ec422e79837a3733402e809604ad7c46748",
+    "duel-broker-kesshi": "390013198bacd2ebc45a22ff67dafd62046280b5575f793626871a7f2d431ca8",
+    "elder-mori": "752996bcde6715fc9ce54084bc3e6e8bfcb490d23037cc76e9b21d9d3e465e52",
+    "elder-sova": "133d1efbdd43616cd71e109a8dc93b7f7f09c15aa1b20657a97e6cc366f6901e",
+    "elder-vanta": "80bf1f7f702c1f880fc043a8001f863ec8cd69a96d8420eb4fa87cc66ba5d3d0",
+    "ember-fox": "02129a828047c54ab1d46242aaa523773a9d2d4ed70931722cdee73d3029a3d6",
+    "frostfang-defender": "79cfe89613a692f260b55a7b1d0f09db4bcf5bbb646bb87bb573221cf9daf894",
+    "gambler": "0c96cff7f84bd60656c244a47b630652ec369ec563948d826199c9b4087cb6b0",
+    "hollow-hound": "1125fe78d57cc9563249b72797b39ce62dfd83fc48fad3f6c76614528694fb7e",
+    "hollow-warden": "84e1a042de1110e7d50bf8fd17d0b51515a417bae38e5cc96a6dce0633423f58",
+    "house-kuroban": "cd2a0641c45c1ff4ffcea859cdc89cad5c544fbda053461391d1542850689cc3",
+    "hunter-shirakawa": "3f59725ef6227548444b101f1290c77311ef74adb8218ec1428e4b4087b67449",
+    "iron-pilgrim-daigo": "5f967df920ca7ea8c5431342ee38bd156d0bb04709d9981cdc5f41c152635c05",
+    "kazan-ashbound": "9dc2a1efac12b429f2f0a618fb1b956be01b1d6c5c8090a1f9cfe2388bf77493",
+    "kite-harrow": "1f5ade39bec9a37f92b3a8dd6e936cf4d77442172f7f9cb3b87623bcce6a8caf",
+    "lantern-warden-mei": "beacd7da9bc4ce31b93f4622e78d440d6163168f663066a8b63b9b037245f364",
+    "mapless-ojii": "dd3a6467cfbfb4afe84e47ff65faea6817b22a1cd06338ffe4a1dfaccfaac54f",
+    "medic": "4709a6665ff9fd31266a169392f0d88972bc807404d0d2e0e466634820a17b59",
+    "merchant": "f02ddc9fd47c4916e40fda934b4a2f6ad6e1cf35aa07a5fdc37670c8eec7fe82",
+    "mira-volt": "6eb23b90012b0ca0a33041e82376c767fc450fb93b9152516d72c4fbdbec82ea",
+    "moonshadow-defender": "9372d7931bb021529ecf91938b04a0c7179e6d98419eda67d08ea20e291c54fd",
+    "nemesis": "78fa36046d0d53e5b03a9d11ea80c1863bb777ff3783d29f244e1dcc04948019",
+    "nightblade": "5693e3d8677877d0059aa6958b1392007e7250c378dfae86fdecbdd3eafd6106",
+    "nyx": "fa9efad53c83a9b4d37b2b95a9dd6eaaa7f54df7933472103b23af66ac848776",
+    "patrol": "0f01e6d231a53b758c3f76c4f6d12bb3f5fa11499d3a8ef50378d6253ca71648",
+    "pet-mentor-tomoe": "07abcbc2e5ffc97769372521223fc74eee3f2bf54bfbaafb0aaa880d898abbb9",
+    "pilgrim": "5d8efd500f8179e7a642c894119df4a6182588797760a93a9072f5d2ef31d0f9",
+    "puppeteer-itoguchi": "1624ec019064d63d5b5ece36a3f479b677b8cf65b0c6b12ca019bf1beb6fc0d2",
+    "raiju-storm-hound": "d915805e670271122ffa770aeb3e3e06159e38dcb81bcde06963d6fb2e1cab1f",
+    "riftspawn": "201476d6d19be5ab13e48c06bde8815a873f885e181fe0b99848c914c37ac8dc",
+    "ritsu": "34ed2589a48274c02fada5b4c077151d1d01ce679778be230e69339dbc64509f",
+    "rival-miner": "c117070234b32159920419c5186db3280702895358da0ddc940d006af2b5a928",
+    "sage": "eb614665414aa29a872426d75f18c8eeaf1e160acd71080d48f0472c78c5d488",
+    "scarred-nemesis": "998bb019a0a0b6f7a618fcc2d579046a93c95aa87992ad52f24b059061c5f3ee",
+    "shade-master-iro": "1b34095e3a60479cfcab21e1f1d690f8caf71ef4a65e4a9fed3e63a72b9e2f14",
+    "storm-caller-ryn": "0a4b4369205ecbc708ff23c1dd23d8e310f4c5eb9389613dcaa5465d8730d924",
+    "stormveil-defender": "e9aa6284debc639321464f7ac95c348f8b0aea28e3e2db525fbed5ff3e9b293f",
+    "toma-reed": "4f8d8bcb3ef9022dd0a3f8a078ccf0bfafe1109f21f667b60f43d913a8914fe8",
+    "tracker": "1a6d9ec828ea2d1a5ba7042c37a9ac03199590295b42be715ec6acc195f23877",
+    "tsukika": "7a93c64f93cf84711bd57a83fa160e6584607858fd6d3f31d094ba22f0977576",
+    "underground-bandit": "95a8db49d9e0e24d4c573c3bb79e76746fc5fbb3b41e0793925dde3dd43f8434",
+    "underground-medic": "672bc78e8d2209ec9e380623aeac7632d013adf93a50ee6cc8b25d574cba0066",
+    "underground-night-ninja": "2153d0c2873959a14045e1dae16de2162e209befa2f1b8d63befd3ba3441a165",
+    "underground-patrol": "2b976da5693446e896ddfa84e14520c6434715eaf9383c9601d3f70616682d67",
+    "underground-wayfarer": "91cec8eb375269838c37d62548d27662cb8b4f7c69b0aef04332854f6128c45f",
+    "veil-mother-suzu": "0304f5b09358571d3649715e373a6e3e5f0e90ceae1d93155c9fd59e0b4cfcc1",
+    "wandering-sage": "d9c6cb3889836126c8367136154ca2e3d149767f9b0ad619d86ce9f946b6197e",
+    "world-bandit": "8443875138a165c8f782aab541260e44026e12323290241feab6d552296d872a"
+  },
+  "displaySha256": {
+    "ashbound-cinder": "0013cc3eabf74b42d4624e86374a543ecc0b6c9454e904f897db9e2d198fea72",
+    "ashbound-raider": "029d952fbd1dcf8a2a866e66a9096627f9488ac2831e4208601c0b0d09b37ab2",
+    "ashbound-slag": "c025ebef44a5f7c23d4b7e0f4302914dbc201cef0d82aa5ee3b20253a74a2c36",
+    "bandit-captain-goro": "4225cd038485777ae96413084e31e1d48bf3042d95f450b1e2e2a6e1e669cb91",
+    "bell-wraith": "07e800d21f41214df4e2cd0b4e1df1860171b5239a8d663a2f4f4732bf488c49",
+    "captain-yura": "6026608e0a08cc65d1878e2e786d392be0c2012efc0c4b6674d277b773d821b9",
+    "chronicle-scribe": "e4dbb34b70b87d8017d2339fe5f839fc8336ec2f678200ccf9dd05c13b6104da",
+    "cinderhold-akari": "78065fae7ff13b849758923673b6105b740a017107a80ed001b1f43b989045d8",
+    "cinderhold-alisia": "c3e6742166fce3efc5747d75350faea1c082766941440f50d17e6a94800854a7",
+    "cinderhold-ayame": "7878cff607d71a212636456bc71c2ef395dbe58b506cf30e4bdf65d6389bcafd",
+    "cinderhold-daigo": "09cf53a6133d18ff52e6835e49dbf8043514c78db7dac74cdcebfb20970d7d55",
+    "cinderhold-hayate": "04e9c388db0533c8f9f738845c3e5f84c08d6cfe6e2948aa0dbf9f70edea4ed6",
+    "cinderhold-isamu": "001060a865c13e7193ddde940c3e488e18ba49ffc59de90463da2850e2c79b3a",
+    "cinderhold-jiro": "f2a1ce6aa4a261077f69c680372ac4517e950eaec78b356abc09082a28d94744",
+    "cinderhold-kaien": "577453242991a52c8fc0b6050ae73784afdf368d689482189d0642cf59557bed",
+    "cinderhold-kairo": "f2c5d9e5a77a617ae6f23aa75d0fb6d47eef46d82120d9fcf0a42381fa6ae1f0",
+    "cinderhold-kat": "cc80c55b7eef90665359730ede1fed6dfe73178ad7b00e49840f359e9bfdfa1a",
+    "cinderhold-kohaku": "3c471b49fb3dee3c54ce89db9f92fc7a79d2ea7a446a94ead4ae4274ed28562e",
+    "cinderhold-kuroto": "81364f27ab52ac63e14a7edef11f7ff672c770f8a0b8c6af0382e0b11a9ba7ba",
+    "cinderhold-lumen": "d3ace1c7311237228947336176a6d28062c2fde5d85e6eb6666884cfb2bd54bb",
+    "cinderhold-mizuki": "7884dcfe2febd9be8f2da857e1a286fc0aa15197bb047192176a0a88250ba5aa",
+    "cinderhold-nozomi": "fcc3fa800f56d0102fa3023b403059344c89af75d041db327a3bc9490ee19bab",
+    "cinderhold-nyra": "18acb5e5a88396b12b52daaeff78bea4f60a155cf834df4b2c1a300d88351a0f",
+    "cinderhold-raku": "606766e44e3abdc6a4ee9f77d217406bf5f0aa7e8af2e2e11eb9cfaec253c702",
+    "cinderhold-reika": "6c9230849f2ad54a7d58c0bdcfca8d91e6bfc295633f6e0694445df24f414841",
+    "cinderhold-renji": "645f268c99cfff85ad462f8f7193c685140f84495efd4a3ee54642ec0546ea57",
+    "cinderhold-riven": "78d1e435500fa0f83138f50d57789ee3b8367767ad31dcaa468436d6b921481e",
+    "cinderhold-roy": "89f4783f1ce0f8b01c5eadd4fe20bef0140e0b6a30a349c96bb362f22b97ee37",
+    "cinderhold-sayo": "7e69fe0fd269cea1effee6a9bfb0f864a4f33ff39cd9dbdb5d2bd2df02acd986",
+    "cinderhold-seiran": "14af33f88aea3a5fcc191c0510d10312a81b8d1c2cb0cb77c55bf5d24da4d9cd",
+    "cinderhold-shion": "f1c329802f4c73c88b1d7a3593fd805b908aa630d4e9dd4ba6bd4e4d631be82a",
+    "cinderhold-sly": "7a56ac0c85ec04c7105a604577ab943035d6d594ee1d76f933d805b716593331",
+    "cinderhold-suiren": "20f4bf3448e80a5f479580a38d7f31ad9e52d082ca745bd2eca340cfffb12b21",
+    "cinderhold-tavi": "dadf360a948286c607a7ac036c833dbeae9e90cf687842ee9c2c3cbe330a53a3",
+    "cinderhold-vesper": "7c8e56c5c2f2f053ab34706922f71aa71c02a604892b4463feddc6a808f6c854",
+    "cinderhold-veyl": "3356cd936e483865a715a2adbeb549eea2da887cb27c8a597d92a4c86741e92d",
+    "cinderhold-virath": "b9b8ee66d090418f37495796347034a733e98c337732471028d1af7fab20679c",
+    "elder-mori": "1a80680f1de8e38e3d5f5884eec2ca62d6132f4a44ae08ef8f135599c770f888",
+    "elder-sova": "e272037333430d7835154a94b6a936de7e08f4b67a678e283f4c0e11ce70cb18",
+    "elder-vanta": "d02b1e5aebadd2e10538a35ef0901a2bc7141893881db43450c5e0c9c2adedca",
+    "house-kuroban": "b5f925f17d4374229e55d84132b98e523885b9b34c66d641445663f1dcc4361a",
+    "hunter-shirakawa": "05243c1320b3e8069ba7ed83ea669b988bc6fedf566d7c199a5f17412ad9ead5",
+    "kazan-ashbound": "91fa4a9435d4b7722a6ffeeff65b8a6611f8d58c13880ca4256af19fae3db8e0",
+    "kite-harrow": "c9e007c37df683dddae96e24cb49cdf7caa5e7eee036d7440128e8eb1a1105cb",
+    "mira-volt": "8463b25acd2b1387619138fea768f330d14704f96636274009f7c01efeca173b",
+    "nyx": "5b05882c30136b60b3ada0bb4f0b96cf392662838dc0771896392a9a16bd6cf7",
+    "pilgrim": "bd9e382bad0e9c3c9a9e61ac7b955051a1c13d76bdee127648d7ab1426bb25b0",
+    "puppeteer-itoguchi": "d084db60ed793915f2cbe64ad114849186d8456d14a1191cdb6b141860a387a2",
+    "rival-miner": "7e212a60c6430d72eaeead3fd49f9856b6c81d974e56e98609c82df9f16a191d",
+    "shade-master-iro": "8a582fd1a411de3e8b4cd83da121901671987345531526278b17a1d68c7f4135",
+    "toma-reed": "ab7a1924281e63abe1dc74475df6c485cfccd115fb6b940ff389209f8a7c1baa",
+    "tsukika": "0d98e915b99194f51c3e2c033700cf934fade949370c525c547ccf5d2a809a62"
+  },
+  "turnPrompts": {
+    "first": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 6-row turnaround sheet with exactly 30 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. All faces exposed unless marked masked. \nPose layout is a strict rectangular regular 5 by 6 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands.",
+    "6-rows": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 6-row turnaround sheet with exactly 30 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four to four and a half heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. Preserve any masks and hoods precisely. All rows have dark fitted gloves and shorter split coat panels over baggy trousers and wrapped boots. Keep all loose accessories close to the body. \nPose layout is a strict rectangular regular 5 by 6 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% vertically and horizontally between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands.",
+    "5-rows": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 5-row turnaround sheet with exactly 25 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four to four and a half heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. Preserve any masks and hoods precisely. All rows have dark fitted gloves and shorter split coat panels over baggy trousers and wrapped boots. Keep all loose accessories close to the body. \nPose layout is a strict rectangular regular 5 by 5 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% vertically and horizontally between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands.",
+    "4-rows": "Use case: style-transfer. Professional game sprite sheet. Repaint the characters in Image 2 as precisely the miniature painted full-body sprite style of Image 1. Output a single TRANSPARENT 5-column by 4-row turnaround sheet with exactly 20 isolated sprites, no words. Preserve every character's own face, colors and costume from the corresponding row of Image 2. Image 1 is the exact rendering style, angle sequence and body proportion guide only. Use a slightly elevated RPG camera, charming compact adult proportions of four to four and a half heads high, broad shoulders, large readable face, finely painted little tufts of hair, layered textured folds, weathered armor, soft neutral highlights from upper left, rich pigment, soft dark contour, clearly separated wrapped boots. No yellow glow, shadows on floor, scenery, labels, gridlines, effects, white outlines, bases or cast shadows. Preserve any masks and hoods precisely. All rows have dark fitted gloves and shorter split coat panels over baggy trousers and wrapped boots. Keep all loose accessories close to the body. \nPose layout is a strict rectangular regular 5 by 4 contact sheet with equal margins inside every cell. In EVERY row show the SAME character standing at rest in FIVE different angles, arms relaxed by sides: column 1 looks straight toward camera, column 2 faces diagonally toward viewer and RIGHT, column 3 faces directly RIGHT in pure profile, column 4 faces diagonally away from viewer to the RIGHT, column 5 faces directly away showing back only. Keep proportions and clothes consistent in each row including hidden details. Leave clear transparent gaps of at least 10% vertically and horizontally between each figure, all at identical scale head to toe, feet planted, gloved hands visible, never cropped or overlapping. No weapons held in hands."
+  },
+  "turns": [
+    {
+      "guideSha256": "647a38d714458fae2a758941df027fea9df5ce0bb64eadeef48d61925cac9c20",
+      "resultSha256": "65f914d7507d135c25510f04408bd09dee2fedb875d05f9a70596179e39898cc",
+      "ids": [
+        "merchant",
+        "patrol",
+        "medic",
+        "courier",
+        "sage",
+        "pilgrim"
+      ],
+      "template": "first",
+      "rows": [
+        "1 young bearded merchant, deep teal headwrap with brass trim, round coin bandolier over brown layered tunic, leather backpack and dark teal scarf.",
+        "2 stern patrolman with black high topknot, goatee, steel brow plate, deep blue split coat and scarf, brown sash and shoulder armor.",
+        "3 female medic messy black topknot, off-white jacket, blue black scarf, vials of turquoise medicine on her harness and dark leather medicine pack.",
+        "4 young courier with tousled dark hair tied with red ribbons, broad ivory scarf, brick-red half cape and delivery scroll strapped across his chest.",
+        "5 white bearded old sage with large charcoal brown hood and layered woolen coat, muted maroon sash.",
+        "6 smiling old pilgrim with wide conical straw hat, grey beard, warm ochre traveling robes and prayer beads."
+      ]
+    },
+    {
+      "guideSha256": "e0951402524643df55a3becfde91c516de31f056252e8c4ece92f74ff4bc6ce4",
+      "resultSha256": "b65632bc2d650abffc919ab6f90c153b360c1a608507c2f866dde00434d0d768",
+      "ids": [
+        "angler",
+        "tracker",
+        "gambler",
+        "rival-miner",
+        "bounty-hunter",
+        "wandering-sage"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 weathered mature angler woman in broad woven conical straw hat, teal fishing tunic and wicker creel on back.",
+        "2 young tracker with olive green hood, ragged forest green cloaklet, teeth necklace, coiled rope and leather straps.",
+        "3 cunning grinning gambler, dark spiky hair with pointed animal ears, short black eye mask and ornate aubergine and bronze suit.",
+        "4 muscular stocky middle-aged miner, thick greying beard, russet head cloth, leather and rust red work tunic with apron and heavy boots.",
+        "5 slender bounty hunter with black tied-up hair, red scarf hiding mouth, dark steel grey shoulder plates and leather.",
+        "6 wandering elder with broad conical dark straw hat, cool white beard, violet eyes and midnight blue charcoal layered robes."
+      ]
+    },
+    {
+      "guideSha256": "4da8cae61931f5744c418eb05bb8d46a88c777848e6d22877cb4f33ee9f14f02",
+      "resultSha256": "5b229eb897e762078cfde1b5e5d90c33d7c4a3761282697dce7dde2aeaef8aff",
+      "ids": [
+        "world-bandit",
+        "ambush-bandit-2",
+        "ambush-bandit-3",
+        "nightblade",
+        "bandit-captain-goro",
+        "bandit-warlord"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 young bandit with messy dark brown hair, brown cloth headband, dark face wrap and red brown scarf, brown scaled leathers.",
+        "2 tougher lean adult second bandit with short spiky black hair, scar over brow, black face wrap, black leathers and copper shoulder guards.",
+        "3 stocky third bandit in an oversized soot brown hood and steel brow protector, heavy cheeks and jaw, heavy leather coat.",
+        "4 stealth fighter fully masked and hooded in midnight black and blue graphite cloth with a raised neck scarf and only eyes visible.",
+        "5 large heavyset captain with ashen pale face, pale eyes, cropped sandy hair, battered iron shoulder pauldrons and plate armour with engraved rhombus.",
+        "6 burly sinister warlord under a coal black hood with bronze demon mask, layered dark armor, crossed sword hilts on back."
+      ]
+    },
+    {
+      "guideSha256": "83936782abbb430dd3df5bcab014eda3aae82b798cfcfab7b9a9341ce1503861",
+      "resultSha256": "62c28634cd1cdf0949f427d5bb0f99dd4e3f780e320697d5201587b891c354a6",
+      "ids": [
+        "nemesis",
+        "scarred-nemesis",
+        "hunter-shirakawa",
+        "house-kuroban",
+        "shade-master-iro",
+        "puppeteer-itoguchi"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 slim masked enemy in cracked ivory half mask with amber eyes and uncovered jaw, short swept back black hair, charcoal combat coat, wide crimson scarf.",
+        "2 the same enemy unmasked with sharp cheekbones, short black hair, scar across one eye, wide crimson scarf, charcoal combat coat.",
+        "3 masked midnight indigo shinobi with spiky blue black hair, dark blue wrappings hiding lower face, a white fox mask worn to one side of the head.",
+        "4 stern clean shaven tall nobleman, tied black hair, tailored black suit-like shinobi coat, black sword hilt on back.",
+        "5 masked and hooded master in deep purple, dark plum layers and black face wrap with only eyes exposed.",
+        "6 ominous puppeteer in black violet hood with a cracked bone-pale porcelain full face mask and purple eyes, dark wine layers and a small wooden doll attached to his belt."
+      ]
+    },
+    {
+      "guideSha256": "bd5ef598b9786f46b945660e2c9dd09c7db6ce76320fbb6599b47ce790e8d1aa",
+      "resultSha256": "4dadfe730e68dda5c4e7bb12dc26302fdb48bbd92cce8ca0967111d94fe49bab",
+      "ids": [
+        "ashenleaf-defender",
+        "frostfang-defender",
+        "moonshadow-defender",
+        "stormveil-defender",
+        "hollow-warden"
+      ],
+      "template": "5-rows",
+      "rows": [
+        "1 Ashenleaf guardian, hooded charcoal duelist with smooth dark fox-ear mask with amber curved markings, soot black short cape trimmed in copper, dark leather armor.",
+        "2 Frostfang hooded guard with elegant white pointed wolf mask with icy blue markings and ears, steel blue short mantle over slate armor.",
+        "3 Moonshadow guard in dark violet hood with an ivory pointed owl mask edged in purple, midnight indigo short cape and overlap armor.",
+        "4 Stormveil guard with olive moss-green hood, pale green angular falcon mask with slits, fern green shoulder cape and dark armor.",
+        "5 Hollow warden in dark ash hood and distressed black grey tunic with four green diamond insignia, long blank cracked bone-white pointed mask with one green eye visible."
+      ]
+    },
+    {
+      "guideSha256": "3a79a44419e7340e6ea2083d581ece09c1602d09bcf9b2fcd5131b76b52146e6",
+      "resultSha256": "acb5d96d1cfc062a02f591380bb4bea135a6d1ba06dfac1e9481e2b235a911fd",
+      "ids": [
+        "underground-bandit",
+        "underground-medic",
+        "underground-night-ninja",
+        "underground-patrol",
+        "underground-wayfarer"
+      ],
+      "template": "5-rows",
+      "rows": [
+        "1 lean underground bandit in tattered cocoa hood, masked in brown cloth, wrapped arms and russet sash.",
+        "2 kindly elderly medic woman with a white hair bun, herb green shawl, ecru undercoat and leather herb bag.",
+        "3 female night shinobi with indigo hood, white porcelain lower face guard, violet underlayers and black shoulder armor.",
+        "4 masked mountain patrolman in lamellar steel, topknot above headband, deep blue-green scarf and teal tabard.",
+        "5 cheerful young wayfarer man with unruly chestnut hair, red neckerchief, golden ochre coat and backpack with bed roll."
+      ]
+    },
+    {
+      "guideSha256": "8d0ed33ad14d8f532b64f64894fd52ea3589f0ba34fa5660a47941bc98f19c13",
+      "resultSha256": "97b75226c229fd844c91baed42af1408b979e5ade3d1358756833ee3bb36e7a1",
+      "ids": [
+        "coast-banner-scout",
+        "coast-banner-sentry",
+        "coast-wild-beastkeeper",
+        "coast-wild-tracker",
+        "coast-nameless-exile",
+        "coast-nameless-scribe"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 lean male Banner scout in crimson hood and tattered russet mantle, swathe of scarlet over silver armor, backpack.",
+        "2 Banner sentry broad male with swept wavy brown hair and short beard, red cloak and belted crimson tabard over silvery chain mail.",
+        "3 adult female beastkeeper with high dark hair bun, fur trimmed forest tunic, tooth necklace, leather belt.",
+        "4 slender cool forest green hooded tracker with silver grey fur shoulders and quiver of arrows.",
+        "5 wizened bearded exile in a hooded white ash and indigo layered robe with navy trim, violet eyes.",
+        "6 silver streaked hair in messy bun, tan adult woman scribe in white lower face scarf, ivory jacket with blue piping and leather satchel of scrolls."
+      ]
+    },
+    {
+      "guideSha256": "3e1711b23d71c82e547b03095af7bf476b026f27aea1f01d5f29e22110317e03",
+      "resultSha256": "4f3af6baa6e8df48de65193d66dce4368aadd2f1a889ccc2c5d5485b1ef11387",
+      "ids": [
+        "coast-veil-gambler",
+        "coast-veil-smuggler",
+        "coast-sovereign-artificer",
+        "coast-sovereign-smith",
+        "chronicle-scribe",
+        "pet-mentor-tomoe"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 adult female gambler with black curls, broad brimmed hat with purple sash and translucent veil across eyes, violet waistcoat, dark jacket and little dice at belt.",
+        "2 smuggler woman with deep violet hood, magenta mask over lower face and black layers, magenta waist sash.",
+        "3 brawny older male inventor with brass goggles atop brown hair, square beard, copper and leather armor, orange high collar.",
+        "4 powerful blacksmith with greying hair, dark beard and russet workshirt with heavy leather apron.",
+        "5 grinning old woman with a white bun held by a hairstick, sand brown travel robes and shoulder satchel of scrolls.",
+        "6 dark haired female pet mentor with high hair bun and a single white streak, black and pine green robes, bronze clasp at collar."
+      ]
+    },
+    {
+      "guideSha256": "a7246ebc6d8738d7b58610a9e769f3605f453aa7510c6c169c75845b7030b182",
+      "resultSha256": "705aac0aedbb091a0672a94bb9e66030c2d7687e4a5b71b2c84c9480733f1aac",
+      "ids": [
+        "blade-keeper-hana",
+        "duel-broker-kesshi",
+        "iron-pilgrim-daigo",
+        "lantern-warden-mei",
+        "mapless-ojii",
+        "veil-mother-suzu"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 blade keeper, serious woman with a dark blue head wrap and ponytail, ink blue clothing bound with straw rope necklace and paper tags, sword hilts on back.",
+        "2 grinning fighter with dark short hair, blue head band, black eye patch, dark teal tunic and brown book case.",
+        "3 stocky grumpy man with large conical straw hat and straw mantle, hefty black round prayer beads necklace, khaki and brown clothes.",
+        "4 young adult woman with black head scarf and high bun, brown robe, charcoal neck scarf, brass lantern on belt.",
+        "5 grinning elderly adventurer with spiky white hair, brass goggles on brow, red scarf, sea green travelling coat and pack of scrolls.",
+        "6 mysterious woman in layered purple hood, pale porcelain face with half mask, deep lilac flowing tunic."
+      ]
+    },
+    {
+      "guideSha256": "8c301441c5861d98dd3e5646f75e8e272996182756e47f112ad24120a3f4d35f",
+      "resultSha256": "b7becdb85c56ac82b32eb1d7b3c55506bf01c28eb4b384961015fce672c0a1f2",
+      "ids": [
+        "elder-mori",
+        "elder-sova",
+        "elder-vanta",
+        "captain-yura",
+        "storm-caller-ryn"
+      ],
+      "template": "5-rows",
+      "rows": [
+        "1 kind old man with long grey beard and silver hair, vermilion headband, deep cinnabar robes, dark brown leather belt.",
+        "2 stern elderly woman with snow-white hair in a bun, bright ice-blue coat with indigo collar and frost white trim.",
+        "3 frowning old man with dramatic spiky white hair, white goatee, soft charcoal layered tunic.",
+        "4 woman captain with high black ponytail, blue headband, silver and blue armor, thick white fur collar.",
+        "5 bald man with blue cloud tattoos on head, deep midnight robes with teal and ochre details."
+      ]
+    },
+    {
+      "guideSha256": "6db45710321abb5bad8bbed61f3c1429d92380c6eb709d595b9cf76fd25cb8d7",
+      "resultSha256": "4012f3a2c78138889ce7c5c713ed99931e458ead0907ed3b96fee5cd2161f30d",
+      "ids": [
+        "kite-harrow",
+        "mira-volt",
+        "nyx",
+        "toma-reed",
+        "tsukika",
+        "ritsu"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 woman fighter with high dusty rose pink ponytail, calm eyes, dark grey kimono jacket with muted rose sash.",
+        "2 impish young fighter with tousled deep electric blue hair and black scarf, charcoal blue tunic and dark gloves.",
+        "3 pale-faced hooded warrior with pale violet eyes, black hood, dark shoulder wrap and blade on back.",
+        "4 young male shinobi with wild black hair, distinctive bright flame red scarf over brown black travelling coat.",
+        "5 black hooded woman in lower face black mask with silver crescent scarf brooch and dark mulberry belts.",
+        "6 young male with tousled medium length chestnut brown hair covering one eye, grey scarf, red waist tie and shoulder satchel over grey black."
+      ]
+    },
+    {
+      "guideSha256": "c0a0f3512662e09d14650e38646435894e9b2162b777c1112945b64e2675fe0f",
+      "resultSha256": "9d111f295a59762a0fc7b51e17778606132a4ce0b7c7488d3fbeb5cb2de69dfe",
+      "ids": [
+        "ashbound-cinder",
+        "ashbound-raider",
+        "ashbound-slag",
+        "kazan-ashbound"
+      ],
+      "template": "4-rows",
+      "rows": [
+        "1 man with wild black hair, tan skin, amber eyes and wicked grin, bright burnt orange high collar, dark brown and russet belted tunic.",
+        "2 man with charred dark skin and fiery cracks in his face, wild black hair with red streaks and black armor with orange fissures.",
+        "3 great burly bearded man with short brown hair, layered angular cracked stone armor with broad pauldrons.",
+        "4 dangerous demonic warrior with jagged black horns rising from black spiky hair, ash black skin and orange eyes, dark volcanic black plate armor marked with branching ember orange seams."
+      ]
+    },
+    {
+      "guideSha256": "c14de86a474f0cb31b441195d3023227f19cba7306e0ddec73d4b429fa041c0e",
+      "resultSha256": "43455c7f8c75a7fe1f8aa0848555c12ed8abb1256d2fa361c62a8de74777e90b",
+      "ids": [
+        "cinderhold-akari",
+        "cinderhold-alisia",
+        "cinderhold-ayame",
+        "cinderhold-daigo",
+        "cinderhold-hayate",
+        "cinderhold-isamu"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 pale white-haired oni woman, red horns, ivory and blue hair flowers, dark royal blue kimono with delicate white blossom pattern and gold piping.",
+        "2 fierce pale silver haired woman, white fur collar, red war paint across face and blood crimson armored traveling coat.",
+        "3 two-toned plum and light golden blonde hair in a bob, red horns, delicate gold headdress and red brocade coat.",
+        "4 very broad dark skinned bald monk man with black goatee, thick red prayer beads, bronze wrist cuffs and ivory sleeveless combat coat.",
+        "5 dark blue masked traveler with wide conical straw hat, brass rim round goggles, navy blue and grey scarf ribbons, blue layered tunic.",
+        "6 white haired elderly man with ponytail, short white beard, white fur at collar, dark ochre scarf and blue traveling coat."
+      ]
+    },
+    {
+      "guideSha256": "21cf46d2d04551391b17b16776ee76b8a8a726edac112492f6fee65e809cbb58",
+      "resultSha256": "c1233108cab7d776f0770972f097517b4a2c3428763a62c6ab65649dd4ea6d5a",
+      "ids": [
+        "cinderhold-jiro",
+        "cinderhold-kaien",
+        "cinderhold-kairo",
+        "cinderhold-kat",
+        "cinderhold-kohaku",
+        "cinderhold-kuroto"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 young tough man, black hair with white streak, scarlet scarf trailing, dark ochre coat and blade on back.",
+        "2 male with spiky dark turquoise hair, deep navy and ivory coat, red tassel and gold embroidery.",
+        "3 dark skinned man with dark long braided hair tied back, light grey layered scarf, rough dark burgundy tunic with sword hilt.",
+        "4 woman with high messy pink ponytail and dark scarf over fitted white and hunter green belted tunic.",
+        "5 man with fiery orange hair and big pale fox ears, red robes with gold trim, porcelain fox mask on belt.",
+        "6 pale man in woven conical straw hat with dark hair over eyes, black and red scarf, maroon brown traveling clothes."
+      ]
+    },
+    {
+      "guideSha256": "c686379ba1eeac61eabdaa5d49ba0bdc0fd637213e0b91779a89da0e4becda13",
+      "resultSha256": "28667505cf9d0947bd190daf964beb43a32e08fcc536caea847d726da5d9b203",
+      "ids": [
+        "cinderhold-lumen",
+        "cinderhold-mizuki",
+        "cinderhold-nozomi",
+        "cinderhold-nyra",
+        "cinderhold-raku",
+        "cinderhold-reika"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 dark brown skinned man with very short white curls, regal blue violet coat, bright ice collar.",
+        "2 turquoise haired man with round spectacles, emerald green outfit with intricate gold embroidery and wind instrument strapped on back.",
+        "3 slate blue skinned woman with pointed ears, long grey braid, large black curved horns and a dark blue feathery mantle.",
+        "4 woman with braided black hair, red ribbons, red and black face mask, red scarf over grey and dark leather armour.",
+        "5 grinning young man with round animal ears in blue grey hair, blue purple scarf, shining silver shoulder plates, chest bandolier with medicine vials.",
+        "6 black haired oni woman with two red horns, golden hair ornament, red black and gold floral combat robes."
+      ]
+    },
+    {
+      "guideSha256": "7091f58c6da639ccd6ec2171d0ab622e0c31fc2a2da4329fe4439e1ba1d2dc5d",
+      "resultSha256": "19b36dabb3d295c912d51e742169def68386562a1f58838c62604c383e64f15f",
+      "ids": [
+        "cinderhold-renji",
+        "cinderhold-riven",
+        "cinderhold-roy",
+        "cinderhold-sayo",
+        "cinderhold-seiran",
+        "cinderhold-shion"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 dark spiky brown haired man with dark prayer bead necklace, teal sash, dark brown tunic with diagonal chest folds.",
+        "2 man with black undercut, scar on chin, red scarf over layered iron scale armor, sheathed sword on back.",
+        "3 man with tousled scarlet hair, eyepatch and maroon tattered cloaklet.",
+        "4 pale elven woman with silver white hair, small pink flowers and vine horns, dark crimson and pink kimono, garnet brooch.",
+        "5 young man with swept back silver white hair and blue eyes in royal blue long coat with finely engraved silver shoulder armor.",
+        "6 pale woman with long white hair, two black horns, black ornamental crown, dark wine red and black attire."
+      ]
+    },
+    {
+      "guideSha256": "3584ed15231a1a6dca8618a11765ddd71e890ef968b5bcf2605b061b49f400d5",
+      "resultSha256": "f8e9b866f4492d8f4c7c1f16801973ff8155f54f7de3f7952b9b1c98cbe78f59",
+      "ids": [
+        "cinderhold-sly",
+        "cinderhold-suiren",
+        "cinderhold-tavi",
+        "cinderhold-vesper",
+        "cinderhold-veyl",
+        "cinderhold-virath"
+      ],
+      "template": "6-rows",
+      "rows": [
+        "1 man with wavy long dark brown hair, tattered grey fur mantle over dark russet brown leather.",
+        "2 young male with curly dark hair, angular blue black coat with cream piping and blue gloves.",
+        "3 brown skinned traveler with rich orange turban and brightly colored feathers, red hair, teal sleeves and orange and ochre robe.",
+        "4 pale man with wild wavy white hair and red ornament, dark shoulder plates and red scarf, dark red and black travel coat.",
+        "5 young female soldier with auburn red bob cut, black peaked cap, black military coat and brown leather bandolier.",
+        "6 mysterious lean man with tousled black hair, white bandages wrapping his face except for one eye, flowing blue scarf and dark charcoal tunic."
+      ]
+    }
+  ],
+  "creaturePoses": [
+    {
+      "id": "bell-wraith",
+      "guideSha256": "252863e0f1746f04d63629cc9c46aa59dc231d013262586ce496f0d602e04d56",
+      "resultSha256": "cbd4928e1b73c465a0d11211bab7b9a826b500bdfde4f5fd809d5b093066f0b5",
+      "prompt": "Use case: identity-preserve. Production sprite atlas for a painted fantasy RPG. Image 1 shows the exact brushwork, miniature detailing, soft muted highlights and top-down three-quarter game camera to match; no humans in output. Draw ONLY the creature in reference IMAGE 2: a floating ghost with a tiny pale skull, ice-blue eyes, frayed hood, hands and layered, dark blue-grey robes tapering into wisps. His loose sleeves billow out from the wind, his ragged hem drifts side to side, arms float and come forward, ghost glides at speed in the fast rows. No legs, no bell. Full-body, finely painted directional animation, muted colours and softly textured dark contours. Standalone figures cut out on TRANSPARENT background. Strictly NO outer aura, floor, cast shadows, environmental effects, labels, grid lines or decoration. Every piece of magic stays INSIDE the body contours.\nPrecisely 8 columns x 10 rows, 80 separate small sprites in even cells on a square canvas. At least 12 pixels of empty transparent space between all silhouettes. Keep size and proportions consistent WITHIN each row. Each row is one COMPLETE 8-frame continuous cycle. Use distinct poses in every column. Odd rows slow walk, even rows full-speed flying lunge. The columns progress evenly through one cycle. Keep the orientation fixed across each row!\nRows 1,2 straight toward camera, FRONT.\nRows 3,4 diagonally toward camera and RIGHT.\nRows 5,6 true SIDE PROFILE facing RIGHT.\nRows 7,8 BACK three-quarter view facing diagonally AWAY to the upper RIGHT, see the back.\nRows 9,10 pure REAR towards upper edge, see back only.\nAll 80 sprites perfectly separated and visible with generous margins, organized in a neat regular 8 across x 10 down grid. Keep sprites small and separate at all times. MANDATORY 40 pixels of completely empty space on every outer edge of the image. No cropping."
+    },
+    {
+      "id": "ember-fox",
+      "guideSha256": "021475942f8c57f73f369018c916f26ef11f45ae9e371984c0437e5cf31241ba",
+      "resultSha256": "79dd3086824a4703d3d4755c40cb5e2691a943c415d1882bb1bf54bfd252eb1d",
+      "prompt": "Use case: identity-preserve. Production sprite atlas for a painted fantasy RPG. Image 1 shows the exact brushwork, miniature detailing, soft muted highlights and top-down three-quarter game camera to match; no humans in output. Draw ONLY the creature in reference IMAGE 2: an adorable young four-legged fire fox with pointed ears, orange fur, dark paws, warm ivory bib and a fan of short orange tails with golden tips held up. Expressive, genuine fox anatomy. Real four-legged walk and gallop. Full-body, finely painted directional animation, muted colours and softly textured dark contours. Standalone figures cut out on TRANSPARENT background. Strictly NO outer aura, floor, cast shadows, environmental effects, labels, grid lines or decoration. Every piece of magic stays INSIDE the body contours.\nPrecisely 8 columns x 10 rows, 80 separate small sprites in even cells on a square canvas. At least 12 pixels of empty transparent space between all silhouettes. Keep size and proportions consistent WITHIN each row. Each row is one COMPLETE 8-frame continuous cycle. Use distinct poses in every column. Odd rows slow walk, even rows full-speed run with distinct alternating gathered, extending, airborne and landing phases. The columns progress evenly through one cycle. Keep the orientation fixed across each row!\nRows 1,2 straight toward camera, FRONT.\nRows 3,4 diagonally toward camera and RIGHT.\nRows 5,6 true SIDE PROFILE facing RIGHT.\nRows 7,8 BACK three-quarter view facing diagonally AWAY to the upper RIGHT, see the back.\nRows 9,10 pure REAR towards upper edge, see back only.\nAll 80 sprites perfectly separated and visible with generous margins, organized in a neat regular 8 across x 10 down grid."
+    },
+    {
+      "id": "hollow-hound",
+      "guideSha256": "a00c051effc84adca2a68fb366b46447e39139d93c8b6b66a8322531d7df8669",
+      "resultSha256": "509ab247f9d0714928174d80a7e566636e3bb0c14556ff3a58cd9c901151a8ae",
+      "prompt": "Use case: identity-preserve. Production sprite atlas for a painted fantasy RPG. Image 1 shows the exact brushwork, miniature detailing, soft muted highlights and top-down three-quarter game camera to match; no humans in output. Draw ONLY the creature in reference IMAGE 2: a menacing four-legged dark violet wolfhound with a swept mane, short flame horns, pale lilac glowing eyes, faint violet diamond runes on pelt and a curled lavender-tipped tail. Real four-legged walk and gallop. Full-body, finely painted directional animation, muted colours and softly textured dark contours. Standalone figures cut out on TRANSPARENT background. Strictly NO outer aura, floor, cast shadows, environmental effects, labels, grid lines or decoration. Every piece of magic stays INSIDE the body contours.\nPrecisely 8 columns x 10 rows, 80 separate small sprites in even cells on a square canvas. At least 12 pixels of empty transparent space between all silhouettes. Keep size and proportions consistent WITHIN each row. Each row is one COMPLETE 8-frame continuous cycle. Use distinct poses in every column. Odd rows slow walk, even rows full-speed run with distinct alternating gathered, extending, airborne and landing phases. The columns progress evenly through one cycle. Keep the orientation fixed across each row!\nRows 1,2 straight toward camera, FRONT.\nRows 3,4 diagonally toward camera and RIGHT.\nRows 5,6 true SIDE PROFILE facing RIGHT.\nRows 7,8 BACK three-quarter view facing diagonally AWAY to the upper RIGHT, see the back.\nRows 9,10 pure REAR towards upper edge, see back only.\nAll 80 sprites perfectly separated and visible with generous margins, organized in a neat regular 8 across x 10 down grid. Keep sprites small and separate at all times. MANDATORY 40 pixels of completely empty space on every outer edge of the image. No cropping."
+    },
+    {
+      "id": "raiju-storm-hound",
+      "guideSha256": "53213dfe76eba1d3d615d6a3f6e2b473deab09ed512fb5359ee2147748702e91",
+      "resultSha256": "814f819bed8476f74ff91ebc0d9d5f2f95f1ad8006c075e16e236fcc0c21a3bd",
+      "prompt": "Use case: identity-preserve. Production sprite atlas for a painted fantasy RPG. Image 1 shows the exact brushwork, miniature detailing, soft muted highlights and top-down three-quarter game camera to match; no humans in output. Draw ONLY the creature in reference IMAGE 2: a fierce four-legged dark midnight-blue wolf with pointed ears, blue-black bristling hair, ice-blue eyes and an electric blue lightning marking down his forehead and back, his thick tail balances him as he runs. Real four-legged walk and gallop. Full-body, finely painted directional animation, muted colours and softly textured dark contours. Standalone figures cut out on TRANSPARENT background. Strictly NO outer aura, floor, cast shadows, environmental effects, labels, grid lines or decoration. Every piece of magic stays INSIDE the body contours.\nPrecisely 8 columns x 10 rows, 80 separate small sprites in even cells on a square canvas. At least 12 pixels of empty transparent space between all silhouettes. Keep size and proportions consistent WITHIN each row. Each row is one COMPLETE 8-frame continuous cycle. Use distinct poses in every column. Odd rows slow walk, even rows full-speed run with distinct alternating gathered, extending, airborne and landing phases. The columns progress evenly through one cycle. Keep the orientation fixed across each row!\nRows 1,2 straight toward camera, FRONT.\nRows 3,4 diagonally toward camera and RIGHT.\nRows 5,6 true SIDE PROFILE facing RIGHT.\nRows 7,8 BACK three-quarter view facing diagonally AWAY to the upper RIGHT, see the back.\nRows 9,10 pure REAR towards upper edge, see back only.\nAll 80 sprites perfectly separated and visible with generous margins, organized in a neat regular 8 across x 10 down grid. Keep sprites small and separate at all times. MANDATORY 40 pixels of completely empty space on every outer edge of the image. No cropping."
+    },
+    {
+      "id": "riftspawn",
+      "guideSha256": "34f325e682143bcf32552df41186a4038878560ee58a4a8e9b763f434212bbf1",
+      "resultSha256": "351de15d33da430cfa477c05955e4c2d787ae02808940753f6157e9c21a74623",
+      "prompt": "Use case: identity-preserve. Production sprite atlas for a painted fantasy RPG. Image 1 shows the exact brushwork, miniature detailing, soft muted highlights and top-down three-quarter game camera to match; no humans in output. Draw ONLY the creature in reference IMAGE 2: a hunched muscular two-legged obsidian monster, glowing violet eyes, elongated arms with deadly claws, twisted talons and a ridge of purple crystal spines on its back. Two-legged loping stride with claws reaching forward. Full-body, finely painted directional animation, muted colours and softly textured dark contours. Standalone figures cut out on TRANSPARENT background. Strictly NO outer aura, floor, cast shadows, environmental effects, labels, grid lines or decoration. Every piece of magic stays INSIDE the body contours.\nPrecisely 8 columns x 10 rows, 80 separate small sprites in even cells on a square canvas. At least 12 pixels of empty transparent space between all silhouettes. Keep size and proportions consistent WITHIN each row. Each row is one COMPLETE 8-frame continuous cycle. Use distinct poses in every column. Odd rows slow walk, even rows full-speed run with distinct alternating gathered, extending, airborne and landing phases. The columns progress evenly through one cycle. Keep the orientation fixed across each row!\nRows 1,2 straight toward camera, FRONT.\nRows 3,4 diagonally toward camera and RIGHT.\nRows 5,6 true SIDE PROFILE facing RIGHT.\nRows 7,8 BACK three-quarter view facing diagonally AWAY to the upper RIGHT, see the back.\nRows 9,10 pure REAR towards upper edge, see back only.\nAll 80 sprites perfectly separated and visible with generous margins, organized in a neat regular 8 across x 10 down grid. Keep sprites small and separate at all times. MANDATORY 40 pixels of completely empty space on every outer edge of the image. No cropping."
+    }
+  ],
+  "rooms": {
+    "ids": [
+      "merchant",
+      "tracker",
+      "gambler"
+    ],
+    "guideSha256": "750e9b535998aa9e55d32bc7cf15075af85771d6c8cdc9ec29dfd840a05e90cc",
+    "resultSha256": "b23c1d11f2d1e780fc13055e532adc2702029d02af586af0d9cbc4a59125c282",
+    "prompt": "Use case: detail-refinement. Make a high resolution 2D game asset strip with 3 richly detailed, cleanly isolated painted miniatures for a shinobi RPG, as in the input. All three front views. Preserve the exact character faces, proportions, earthy colors, silhouette, gestures and overhead light of this guide when rendering at higher detail, making one change to POSE THREE ONLY: the small masked trickster on the right must KNEEL, sitting on their heels with knees together and gloved hands resting on knees, looking forward and slightly down, composed posture, no cushion or object. Keep their cat ears, mask, short dark hair, gold piping, and plum travelling coat. The other two must STAND exactly as they are. Character 1 bearded traveling merchant, dark teal head cloth, brass circlet, dark scarf, backpack straps, coin bandoleer, short charcoal coat with tan trim and wrapped leather boots. Character 2 quiet tracker in olive hood, tooth necklace on a string and layered hunting cape, crossed leather straps and dark loose trousers. The left and middle poses are fiercely registered to their original: same head height, feet position, arm angles, identical build and placement. Soft neutral key light, precisely painted hair, cloth texture and small metallic details, darker contours. Match the compact anatomy of the guide. THREE separate silhouettes spaced horizontally with generous transparent padding, precisely centered in each of three invisible square cells. Kneeling figure is 3/4 of the height of the standing ones. No border, ground, background, aura, shadows on floor, text, grid, props or decoration beyond each silhouette. Transparent PNG."
+  },
+  "creatureRest": {
+    "guideSha256": "f48d667c7a59c5ad536f9b0a91bb9f741b4f6e54047c66dfb8e7ae69f35f9142",
+    "resultSha256": "ab59af7e39dde3f28eb35a695b63f7c2ec6e1de4b0a5a958024b29886ea9fb1f",
+    "ids": [
+      "bell-wraith",
+      "ember-fox",
+      "hollow-hound",
+      "raiju-storm-hound",
+      "riftspawn"
+    ],
+    "prompt": "Use case: identity-preserve. Repaint the five different creatures of image 2 in the miniature fantasy RPG style of image 1, following its consistent five-by-five grid. Exactly 25 individual painted full-body game sprites in five rows, five columns. Transparent background, clean alpha, no shadows, aura, ground, border, extra particles, letters or grid lines. Soft natural pale highlights, richly detailed brushwork, restrained dark contours and painterly texture. Keep body shapes and markings consistent across a row. All sprites in a row have the same size and neutral planted idle pose. Fit in exact square cells with at least 12% blank space on EVERY side, no clipping, no touching. Slightly elevated camera to see some of the top of head and back. No human characters.\\nCOLUMNS FOR EACH ROW: (1) looking straight towards viewer, (2) three quarters toward viewer turned RIGHT, (3) exact RIGHT profile, (4) angled away facing upper RIGHT, (5) straight away, rear view with back completely visible.\\nOne species per row in exactly this order. ROW 1 a floating ghost with a tiny pale skull, ice-blue eyes, frayed hood, hands and layered, dark blue-grey robes tapering into wisps. \\nROW 2 an adorable young four-legged fire fox with pointed ears, orange fur, dark paws, warm ivory bib and a fan of short orange tails with golden tips held up. Expressive, genuine fox anatomy. \\nROW 3 a menacing four-legged dark violet wolfhound with a swept mane, short flame horns, pale lilac glowing eyes, faint violet diamond runes on pelt and a curled lavender-tipped tail. \\nROW 4 a fierce four-legged dark midnight-blue wolf with pointed ears, blue-black bristling hair, ice-blue eyes and an electric blue lightning marking down his forehead and back, his thick tail balances him as he runs. \\nROW 5 a hunched muscular two-legged obsidian monster, glowing violet eyes, elongated arms with deadly claws, twisted talons and a ridge of purple crystal spines on its back. . Everyone is standing still, at rest on all paws or feet, facing a different direction in each column. The ghost has no legs, no bell and a flowing hem."
+  },
+  "creatureIdles": [
+    {
+      "id": "ember-fox",
+      "guideSha256": "8fc922e8ca0c13929f05f7b5f3ad27dc681ddf582f301ff7ebeef618b7346995",
+      "resultSha256": "fbff579c46255c26ccd2e436b85d9c650411fdf0fae7816c8bb8febf6659d72a",
+      "prompt": "Edit this exact transparent pixel-painted game animation atlas for Shinobi Journey. Keep the input FOUR columns by FIVE rows in a 4:5 canvas, 20 complete full-body figures total. Each row is a single locked camera angle, top row straight toward us, next front-right 45 degrees, third exact right-facing profile, fourth 45 degrees away toward the right, last row straight away seen from behind. SAME species, proportions, scale, precise detail, ears, color and position. Each row is a four-frame STATIONARY, subtle idle cycle, left to right, tiny changes in the upper body only. Precisely pin feet. Preserve the transparent margins between every figure, each silhouette surrounded by transparent space. Never include floor shadows or extra effects. Smooth hand-painted tiny fur, crisp cool natural contour, restrained fantasy realism. Nothing beyond the 20 figures. Transparent background, no text, marks, lines or borders. Our little orange Ember Fox has a short muzzle, bright black eyes, cream ruff, enormous dark-tipped ears and its pictured golden-tipped fan of tails. In frame 1 hold the supplied alert pose. In frame 2 inhale slightly lift the chin, tilt ears outward, and curl the ends of the tails left. Frame 3 makes a very cute quick eyes-closed blink and small ear flick, keeping the head at the same height. Frame 4 reopen eyes, breathe out gently and let the tail tips settle to the right. Rear views show just the back of the head, ears, tail and breathing. The paws stay planted in the exact same places in all frames."
+    },
+    {
+      "id": "hollow-hound",
+      "guideSha256": "b20094fb262e99f2783201fa971c81642daad3578ff5d48362816c9ff7ac9e32",
+      "resultSha256": "05873980a54848361ce4d3164756575dfafaa365fff3d0db3a89e8d64209d971",
+      "prompt": "Edit this exact transparent pixel-painted game animation atlas for Shinobi Journey. Keep the input FOUR columns by FIVE rows in a 4:5 canvas, 20 complete full-body figures total. Each row is a single locked camera angle, top row straight toward us, next front-right 45 degrees, third exact right-facing profile, fourth 45 degrees away toward the right, last row straight away seen from behind. SAME species, proportions, scale, precise detail, ears, color and position. Each row is a four-frame STATIONARY, subtle idle cycle, left to right, tiny changes in the upper body only. Precisely pin feet. Preserve the transparent margins between every figure, each silhouette surrounded by transparent space. Never include floor shadows or extra effects. Smooth hand-painted tiny fur, crisp cool natural contour, restrained fantasy realism. Nothing beyond the 20 figures. Transparent background, no text, marks, lines or borders. Keep our purple Hollow Hound's spiky dark plum mane, canine quadruped form, hooked violet plume tail and luminous lilac diamond markings, nothing else. Each row is the exact same wolf breathing on the spot. One: starting reference pose. Two: tuck in chin slightly and softly close snarling jaw, tail dips inward. Three: chest rises, muzzle lifts in a small sniff, luminous markings brighten a little and plume tail curls. Four: exhale, lower head toward the resting position, tail tip trails. NO stride whatsoever. The paws stay planted in the same positions throughout. Its mane and tail catch only a slight stirring breeze."
+    },
+    {
+      "id": "raiju-storm-hound",
+      "guideSha256": "54745f5c5c1c8bd36d1d0122c6e18cd732af86352c2238520501b533bf5a7ef9",
+      "resultSha256": "66f855c22f9730d15590f7e275dbb5361114ff884c4a07da44100d76c74a6133",
+      "prompt": "Edit this exact transparent pixel-painted game animation atlas for Shinobi Journey. Keep the input FOUR columns by FIVE rows in a 4:5 canvas, 20 complete full-body figures total. Each row is a single locked camera angle, top row straight toward us, next front-right 45 degrees, third exact right-facing profile, fourth 45 degrees away toward the right, last row straight away seen from behind. SAME species, proportions, scale, precise detail, ears, color and position. Each row is a four-frame STATIONARY, subtle idle cycle, left to right, tiny changes in the upper body only. Precisely pin feet. Preserve the transparent margins between every figure, each silhouette surrounded by transparent space. Never include floor shadows or extra effects. Smooth hand-painted tiny fur, crisp cool natural contour, restrained fantasy realism. Nothing beyond the 20 figures. Transparent background, no text, marks, lines or borders. Keep our Raiju Storm Hound, a four-legged blue-black wolf with tousled cobalt fur, dark paws, long bushy tail and fine electric blue streaks along its spine. In each row preserve its exact design and scale. One: starting pose. Two: chin dips as the ears tilt back, the markings dim very slightly. Three: head and ruff lift to sniff the air and the blue markings pulse brightly within its fur, tail tip flicks. Four: muzzle lowers, chest and ears relax. Its paws are rooted on the same spot in all frames and the whole body stays at the exact same angle. Keep all glimmers within the body, absolutely no external glow."
+    },
+    {
+      "id": "riftspawn",
+      "guideSha256": "913ab2aaa17b4de177ad864e36cf57dd34eb25d47122000d77e6eac89765039e",
+      "resultSha256": "796819011bbc338fa7d41ec7a8fe447796687159b55502a803e723e223280021",
+      "prompt": "Edit this exact transparent pixel-painted game animation atlas for Shinobi Journey. Keep the input FOUR columns by FIVE rows in a 4:5 canvas, 20 complete full-body figures total. Each row is a single locked camera angle, top row straight toward us, next front-right 45 degrees, third exact right-facing profile, fourth 45 degrees away toward the right, last row straight away seen from behind. SAME species, proportions, scale, precise detail, ears, color and position. Each row is a four-frame STATIONARY, subtle idle cycle, left to right, tiny changes in the upper body only. Precisely pin feet. Preserve the transparent margins between every figure, each silhouette surrounded by transparent space. Never include floor shadows or extra effects. Smooth hand-painted tiny fur, crisp cool natural contour, restrained fantasy realism. Nothing beyond the 20 figures. Transparent background, no text, marks, lines or borders. Retain our Riftspawn, the grey stone-skinned bipedal beast with heavy hind feet, long dangling arms and violet dorsal crystal spikes, small lilac eyes. Preserve its menacing hunched anatomy, stance and scale. In each row the frames show a subtle breathing motion: frame one hold its starting pose. Frame two, slowly begin to lift the heavy shoulders, curling the fingers. Three: subtle chest expansion, head looks up a little and the violet crystals brighten gently. Four: relax the shoulders and let the long clawed arms hang again. Feet at the EXACT same marks every frame, never a step. Visible movement confined to the shoulders, arms, head and fingers. No added effects."
+    }
+  ]
+}

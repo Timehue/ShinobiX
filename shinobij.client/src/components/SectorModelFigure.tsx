@@ -5,12 +5,13 @@ import { isCoveredByCombat, subscribeCombatCover } from "../lib/combat-cover";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import "./sector-model-figure.css";
 import type { PlayerModel, SprintStyle } from "../lib/player-model";
-import type { TerrainStarter } from "../lib/terrain-starter";
+import { terrainStarter, type TerrainStarter } from "../lib/terrain-starter";
 import { advanceSectorStride, fitSectorStride, roadArrivalRelease, sectorClipGait, sectorStartEntry, type GroundStride } from "../../../shared/sector-model-motion";
 import type { DecodePriority, SheetImage, SpriteClip, SpriteView } from "../lib/sector-pose-delivery";
 import { sectorFetchPriority } from "../lib/sector-model-object";
 import { loadSectorModel as loadModel, sectorModelFolder, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
 import { peerStandingKind } from "../lib/peer-standing-kind";
+import { npcCell, npcRevision, paintedNpcKind, paintedNpcModel } from "../lib/painted-npc";
 import { nearestSectorGait, playerGaitPace } from "../../../shared/sector-gait-rates";
 import { createPosePrerequisite } from "../lib/sector-pose-prerequisite";
 import { missingSectorModelFeature, reportSectorModelUnavailable, reportSectorModelUnsupported, type SectorModelStage } from "../lib/sector-model-health";
@@ -71,8 +72,12 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
         const decodePriority: DecodePriority = self ? 0 : 1;
         const {revisions, residentAssets} = useSectorModelPins();
         const rosterKind = peerStandingKind(accountName, kind);
-        const revision = equipped?.version ?? terrainArt?.revision ?? revisions[rosterKind];
-        const folder = terrainArt && !equipped ? terrainArt.folder :
+        // Rooms, journeys and previews use the same starter sheets as the outdoor map.
+        // Resolve reserved names first so a resident keeps their own appearance.
+        const starter = equipped ? undefined : terrainArt ?? terrainStarter(rosterKind, accountName);
+        const npc = self || starter ? undefined : paintedNpcKind(rosterKind, equipped);
+        const revision = npc ? npcRevision(npc) : equipped?.version ?? starter?.revision ?? revisions[rosterKind];
+        const folder = npc ? "/world-figures/painted/" : starter?.folder ??
             sectorModelFolder(artBase, kind, equipped?.assetId ?? residentAssets[rosterKind]);
         const element = useRef<HTMLSpanElement>(null);
         const frame = useRef<HTMLCanvasElement>(null);
@@ -166,6 +171,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             let paintedUrl = "";
             let page: SheetImage["image"] | null = null;
             let pendingUrl = "";
+            let departure: { image: HTMLImageElement; deadline: number } | undefined;
             let painted: SheetImage | undefined;
             const pendingFacings = new Set<number>();
             let retryAfter = 0;
@@ -201,6 +207,12 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             }
 
             function requestModel() {
+                if (npc) {
+                    model = paintedNpcModel(npc, playerGaits);
+                    playerLoops.current = playerGaits;
+                    draw();
+                    return;
+                }
                 void loadModel(folder, revision, sectorFetchPriority(decodePriority)).then(asset => {
                     if (live) {
                         model = { ...asset, banks: asset.banks.map(selectGaits) };
@@ -332,6 +344,17 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                         const decoded = poseDelivery?.retainDecodedPage(folder,clip.page);
                         if (decoded) ready(decoded,false);
                         else void loadPage(clip.page).then(ready,fail);
+                    } else if (departure && departure.image.getAttribute("src") === clip.url) {
+                        const { image } = departure;
+                        departure = undefined;
+                        const loaded = () => ready({image, release: () => {}});
+                        if (image.complete) {
+                            if (image.naturalWidth) ready({image, release: () => {}}, false);
+                            else fail();
+                        } else {
+                            image.onload = loaded;
+                            image.onerror = fail;
+                        }
                     } else {
                         const image=new Image();
                         image.onload=()=>ready({image,release:()=>{}});
@@ -346,6 +369,19 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
 
             const facingFor = (dx: number, dy: number) => (Math.round(Math.atan2(dx,dy)/(Math.PI/4))+8)%8;
             roadDeparture.current = (dx, dy, speed) => {
+                if (npc && model && !reducedMotion.matches && performance.now() >= retryAfter) {
+                    // A road actor can wait briefly on its planted pose at takeoff.
+                    // The same page covers every turn and both gaits from here on.
+                    const url = model.banks[0]!.walk!.url;
+                    if (paintedUrl === url || pendingUrl === url) return true;
+                    if (!departure) {
+                        const image = new Image();
+                        image.fetchPriority = sectorFetchPriority(decodePriority);
+                        image.src = url;
+                        departure = { image, deadline: performance.now() + PAINTED_GRACE_MS };
+                    }
+                    return departure.image.complete || performance.now() >= departure.deadline;
+                }
                 if (driven || playerGaits || !model?.packed || !lastSheet || performance.now()<retryAfter) return true;
                 const bank = facingBank(facingFor(dx,dy));
                 const next = nearestSectorGait(speed,false);
@@ -563,7 +599,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     // stride take over, and the painted frame holds until they land.
                     // Underground actors already show a painted pose in the
                     // requested direction while their fitted page decodes.
-                    if (!lastSheet && !watch.current) view = 0;
+                    if (!lastSheet && !watch.current && !npc) view = 0;
                     const bank = facingBank(view);
                     if (!bank) { waitForArt(painted ? PAINTED_GRACE_MS : 400); return; }
                     if (!lastSheet || pos.snapped || !prior || prior.width !== pos.width || (!pos.routed && (dt > .35 || referenceDistance > 45))) {
@@ -657,7 +693,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 }
                 paintedClip = stride.page;
                 paintedTime = stride.time;
-                const atlasIndex = (clip.firstCell ?? 0) + index;
+                const reflected = Boolean(npc && view > 4);
+                const atlasIndex = npc ? npcCell(clip.firstCell!, index, clip.count, reflected) : (clip.firstCell ?? 0) + index;
                 // A painted in-place cycle rides the continuously moving foot anchor.
                 // Legacy motion pages already contain the travel of each source frame.
                 const anchored = model.placement === "continuous";
@@ -678,11 +715,15 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     layer.style.width = w*scale+"px";
                     layer.style.height = h*scale+"px";
                 }
-                if (page !== lastSheet || cellChanged || atlasIndex !== lastAtlasIndex || clip.cols !== lastColumns) {
+                if (page !== lastSheet || cellChanged || atlasIndex !== lastAtlasIndex || clip.cols !== lastColumns || (npc && view !== lastFacing)) {
                     if (page !== lastSheet) layer.dataset.sheet = clip.url;
                     if (cellChanged) { surface.width = w; surface.height = h; }
                     context!.clearRect(0, 0, w, h);
-                    context!.drawImage(page, (atlasIndex%clip.cols)*w, Math.floor(atlasIndex/clip.cols)*h, w, h, 0, 0, w, h);
+                    const sw = npc ? page.width / clip.cols : w;
+                    const sh = npc ? sw : h;
+                    if (reflected) context!.setTransform(-1, 0, 0, 1, w, 0);
+                    context!.drawImage(page, (atlasIndex%clip.cols)*sw, Math.floor(atlasIndex/clip.cols)*sh, sw, sh, 0, 0, w, h);
+                    if (reflected) context!.resetTransform();
                 }
                 lastSheet = page;
                 lastScale = scale;
@@ -703,7 +744,10 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 const dx=(x+offsetX-Math.sin(angle)*residual)*scale;
                 const dy=(y+offsetY-Math.cos(angle)*residual)*scale;
                 layer.style.transform = "translate("+dx+"px,"+dy+"px)";
-                if (canvasFrames) canvasFrame.current={image:page,sx:atlasIndex%clip.cols*w,sy:Math.floor(atlasIndex/clip.cols)*h,width:w,height:h,dx,dy,scale};
+                // Use the already oriented cell when compositing onto the journey map.
+                if (canvasFrames) canvasFrame.current = npc
+                    ? {image:surface,sx:0,sy:0,width:w,height:h,dx,dy,scale}
+                    : {image:page,sx:atlasIndex%clip.cols*w,sy:Math.floor(atlasIndex/clip.cols)*h,width:w,height:h,dx,dy,scale};
                 if (gait !== lastGait) layer.dataset.gait = lastGait = gait;
                 if (view !== lastFacing) layer.dataset.facing = String(lastFacing = view);
                 if (index !== lastFrame) layer.dataset.frame = String(lastFrame = index);
@@ -721,7 +765,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 window.clearTimeout(retryTimer);
                 retryTimer=window.setTimeout(retry,delay);
             }
-            const missing = missingSectorModelFeature();
+            const missing = !npc && missingSectorModelFeature();
             if (missing) reportSectorModelUnsupported(missing);
             notify.current = draw;
             window.addEventListener("online", retry);
@@ -764,7 +808,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 layer.removeAttribute("data-resting-at-post");
                 canvasFrame.current=null;
             };
-        }, [folder, revision, style, decodePriority, playerGaits, canvasFrames, idleAtPost, postId]);
+        }, [folder, revision, npc, style, decodePriority, playerGaits, canvasFrames, idleAtPost, postId]);
         const detail = !equipped && frontIdleDetail?.revision === revision ? frontIdleDetail : undefined;
         return <span aria-hidden="true" className="sector-model-figure" ref={element}>
             <canvas ref={frame} className="sector-model-frame" />
