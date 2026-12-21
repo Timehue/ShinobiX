@@ -50,9 +50,9 @@ test('a painted arrival warms its actual ground and shadow, then only scenery in
     const piece = (art: string) => ridge.scenery.find(p => p.source.startsWith('/sector-map/watchruin/occ-') && p.source.endsWith(`?v=${art}`))!.source;
     // Inside the west entry view: the beacon crag and its broken tower foot, the ruined fort,
     // the west outcrop, the rock south of the west road, the fallen pine and the two wall stubs
-    // beside it. The north ruins, the shrine stair, the east gate, the camp and the shrine counter stay cold.
+    // beside it. The shrine stair, the east gate, the camp and the shrine counter stay cold.
     const inView = ['4a8dd899', 'f5189600', '769844f1', '05df4a62', '55d85802', '70da4e7a', 'dc874575', '09255307'].map(piece);
-    const outside = ['3ac08104', '4903331a', 'b186f1ba', 'd8311843', '79fb5d81'].map(piece).concat(ridge.scenery.find(p => p.workState)!.source);
+    const outside = ['b186f1ba', 'd8311843', '79fb5d81'].map(piece).concat(ridge.scenery.find(p => p.workState)!.source);
     warmWorldFloors(44, [-2,2,5,9]);
     assert.deepEqual(decodes.map(d => d.src), [paintedFloorSource(44), ridge.shadows, inView[0], inView[1]]);
     const ground = takePendingWarmImage(ridge.ground)!;

@@ -152,7 +152,8 @@ describe('server writers keep the idle recovery a player earned', { concurrency:
         // The board rotates weekly, so its first mission can read any counter.
         await seedTired(name, {
             totalMissionsCompleted: 500, rankedWins: 500, hollowGateWardenKills: 500,
-            resourceGathering: { fishingXp: 5_000, miningXp: 5_000 },
+            // Every counter in WEEKLY_COUNTERS, so whichever one leads this week's board is past its target.
+            resourceGathering: { fishingXp: 5_000, miningXp: 5_000, harvestingXp: 5_000 },
         });
         const handler = await load('../missions/weekly-board.js');
         // The baseline row below is keyed by weekKey(Date.now()), and the
