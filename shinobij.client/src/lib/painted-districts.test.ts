@@ -188,11 +188,11 @@ test('Cinder’s outer cliffs follow the broken northwest spur and the southwest
     // Unlike the old low earthwork, these are tall painted rocks a player walks behind, and
     // the coarse walk mask runs under some of them. Pin exactly which lane centres they
     // reach, so a new cut-out that spreads over another playable lane still fails here.
-    // 3-5,1-2 and 6-8,7-8 are under the two grassy knoll cut-outs; 6-10,9 under the east fence and
+    // 3-5,1-2 and 7,8 are under the two grassy knoll cut-outs; 6-10,9 under the east fence and
     // the burning rubble; 10-11,0 under the northeast crag. The road itself (4-5,5 and 5,6) is NOT
     // on this list: nothing may be cut out over the junction.
     const known = new Set(['0,1','0,2','0,3','1,0','1,1','1,2','1,4','1,5','10,0','10,9','11,0','3,1','3,5','4,1','4,2','4,6',
-        '5,1','5,2','6,7','6,9','7,7','7,8','8,7','8,9','9,0']);
+        '5,1','5,2','6,9','7,8','8,9','9,0']);
     const covered = new Set<string>();
     for (const p of turns) {
         const file = fileURLToPath(new URL('../../public'+p.source.split('?')[0],import.meta.url));
