@@ -35,6 +35,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import numpy as np
+import gallery_style
 from PIL import Image
 
 # The painter of the costume (paint_portrait.MODEL); the figures must come from the same hand.
@@ -717,7 +718,8 @@ def ask_moderation(painting_png, api_key):
 
 # --- One model -------------------------------------------------------------------------------------------------------
 
-def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=print, threads=8, *, neutral_light=True):
+def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=print, threads=8, *, neutral_light=True,
+               gallery=False):
     """Paint every facing it can and write the pool. Never raises for a refused or failed sheet: the facing keeps the
     rig's frames. check(painting, facing, kind) answers like check_verdict; moderate(painting) is True when the
     painting may be used. Only a moderated sheet is pooled or sets the look of another. Returns a summary."""
@@ -747,6 +749,9 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=pri
             name = f"{facing}-{kind}"
             try:
                 text = prompt(facing, kind, style is not None, note, neutral_light=neutral_light)
+                if gallery and style is None:
+                    images.append(gallery_style.reference())
+                    text += gallery_style.direction(3)
                 painting = paint(name, attempt, edit_body(text, images))
             except PaintingRefused as error:
                 log(f"whole-figure {name} attempt {attempt} painting refused: {error}")
@@ -869,5 +874,6 @@ def run(guides, portrait, work, pool, job, api_key, log=print, max_edits=MAX_EDI
     paint = painter(edits, job, reserve, lambda body, operation: submit_edit(body, api_key, operation))
     report = paint_pool(guides, portrait, work, pool, paint,
                         lambda painting, facing, kind: ask_check(painting, facing, kind, api_key, portrait_png=portrait),
-                        lambda painting: ask_moderation(painting, api_key), log, neutral_light=neutral_light_for(edits))
+                        lambda painting: ask_moderation(painting, api_key), log, neutral_light=neutral_light_for(edits),
+                        gallery=gallery_style.for_render(edits))
     return dict(facings=report, edits=billing(edits))

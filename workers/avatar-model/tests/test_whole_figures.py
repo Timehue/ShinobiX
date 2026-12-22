@@ -468,7 +468,10 @@ class BudgetTest(unittest.TestCase):
 
             def submit(body, api_key, operation):
                 sent.append(operation)
-                images, _ = images_of(body)
+                images, text = images_of(body)
+                if len(sent) == 1:
+                    self.assertEqual(images[2], whole_figures.gallery_style.reference())
+                    self.assertIn("Image 3 shows four unrelated characters", text)
                 return "req", edit_response(images[0])
             answer = dict(whole_figures.PASS, frames="x")
             checked = []

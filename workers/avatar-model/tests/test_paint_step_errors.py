@@ -94,12 +94,13 @@ class InstallImportTest(unittest.TestCase):
             settings = {k: v for call in image.env.call_args_list for k, v in call.args[0].items()}
             self.assertEqual(settings.get("SPRITE_PORTRAIT_MOTION", "0"), enabled)
             packaged = {call.args[1]: Path(call.args[0]) for call in image.add_local_file.call_args_list}
-            for name in ("portrait_archive.py", "portrait_frames.py", "portrait_painter.py",
+            for name in ("portrait_archive.py", "portrait_frames.py", "portrait_painter.py", "gallery_style.py",
                          "whole_figures.py", "paint_battle_sprite.py", "finish_sprite.py", "browser_motion.py"):
                 self.assertEqual(packaged["/opt/sprite/" + name], WORKER / name)
                 self.assertTrue((WORKER / name).is_file())
             for module, pin, name in (("portrait_frames.py", "GUIDE_HASH", "portrait-poses-v1.webp"),
                                       ("portrait_frames.py", "STARTER_HASH", "starter-poses-v1.webp"),
+                                      ("gallery_style.py", "GALLERY", "gallery-v1.png"),
                                       ("paint_battle_sprite.py", "STANCE_GUIDE", "battle-stance-reference.png")):
                 tree = ast.parse((WORKER / module).read_text(encoding="utf-8"))
                 values = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
