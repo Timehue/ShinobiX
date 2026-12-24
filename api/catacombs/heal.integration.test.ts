@@ -44,11 +44,19 @@ async function call(handler: Handler, player: string, body: Record<string, unkno
         socket: { remoteAddress: '127.0.0.41' } } as never, res as never);
     return output;
 }
+/** A party is invite-only: the leader invites the player by name, and the player then joins. */
+async function bringIn(leader: string, name: string, room: { id: string; version: number; inviteCode: string }) {
+    const invited = await call(party, leader, { action: 'invite', partyId: room.id, expectedVersion: room.version, target: name });
+    assert.equal(invited.status, 200, JSON.stringify(invited.body));
+    const joined = await call(party, name, { action: 'join', inviteCode: room.inviteCode });
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    return joined.body!.party;
+}
 async function startedRun(members: Array<[string, string, number?]>) {
     for (const [name, profession, chakra] of members) await seed(name, profession, chakra);
     const names = members.map(([name]) => name);
     let room = (await call(party, names[0]!, { action: 'create' })).body!.party;
-    for (const name of names.slice(1)) room = (await call(party, name, { action: 'join', inviteCode: room.inviteCode })).body!.party;
+    for (const name of names.slice(1)) room = await bringIn(names[0]!, name, room);
     for (const name of names) room = (await call(party, name, { action: 'ready', partyId: room.id, expectedVersion: room.version })).body!.party;
     const started = await call(start, names[0]!, { partyId: room.id, expectedVersion: room.version });
     assert.equal(started.status, 200, JSON.stringify(started.body));

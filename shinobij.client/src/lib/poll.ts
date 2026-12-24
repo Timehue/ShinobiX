@@ -73,3 +73,17 @@ export function visiblePoll(
         document.removeEventListener('visibilitychange', onVisible);
     };
 }
+
+/** A lease that must outlive a hidden tab (a queue place, say) cannot ride on
+ * visiblePoll, which stops while hidden. This runs `fn` on a plain interval,
+ * only while the tab is hidden; the visible poll owns the rest. Browsers slow
+ * hidden timers, so keep the interval well inside the lease it renews. */
+export function hiddenInterval(fn: () => void | Promise<unknown>, intervalMs: number): () => void {
+    let inFlight = false;
+    const timer = setInterval(async () => {
+        if (!document.hidden || inFlight) return;
+        inFlight = true;
+        try { await fn(); } catch (error) { console.error('[hiddenInterval]', error); } finally { inFlight = false; }
+    }, intervalMs);
+    return () => clearInterval(timer);
+}

@@ -7,7 +7,7 @@ import '../styles/clan-war-campaign.css';
 import {gameConfirm} from './GameAlert';
 import {setSectorReopen} from '../lib/sector-return';
 import {isNpcClanName} from '../../../shared/npc-clan-names';
-import {visiblePoll} from '../lib/poll';
+import {hiddenInterval,visiblePoll} from '../lib/poll';
 
 const MODES:Record<ClanWarQueueMode,{label:string;icon:GameArtIconKind;detail:string}>={
     pvp1v1:{label:'Shinobi Duel',icon:'attack',detail:'1v1 combat · 100 points per win'},
@@ -69,6 +69,16 @@ export function ClanWarCampaignPanel({war:initial,name,clanName,onRefresh,onLaun
         },3500);
         return()=>{live=false;stop();};
     },[waiting,initial.id,scope,windowIndex,queueId,queueMode,queueScope,queueWindow,adopt]);
+    useEffect(()=>{
+        // A tabbed-away player keeps their place: the poll above stops while
+        // the tab is hidden, so the lease is renewed here in that case only.
+        if(!queueId)return;
+        return hiddenInterval(async()=>{
+            if(pending.current)return;
+            const response=await cwQueueAction({warId:initial.id,action:'heartbeat',mode:queueMode,scope:queueScope,windowIndex:queueWindow});
+            if(response.ok)adopt(response);
+        },CLAN_WAR_RULES.queueLeaseMs/3);
+    },[initial.id,queueId,queueMode,queueScope,queueWindow,adopt]);
     const ready=view?.matches.find(match=>match.status==='ready'&&match.readyUntil>now);
     const confirmation=useRef<HTMLElement>(null);
     useEffect(()=>{

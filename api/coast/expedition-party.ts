@@ -46,7 +46,7 @@ import {
  * POST /api/coast/expedition-party  { playerName, action, requestId, ... }
  *
  *   create                                  open a ready room (you host)
- *   join     { inviteCode }                 join by code
+ *   join     { inviteCode }                 enter a room you were invited to by name, found by its code
  *   accept / decline { partyId }            answer an invitation
  *   leave / ready / unready { partyId, expectedVersion }
  *   invite / kick / revoke-invite { partyId, expectedVersion, target }
@@ -180,7 +180,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
         let result: TowerPartyMutationResult;
         if (action === 'join' || action === 'accept') {
-            result = await joinTowerParty({ ...base, displayName: character.displayName, requireTargetedInvite: action === 'accept' }, deps);
+            // Invite-only: the room's code alone lets nobody in. Only an open rally ('answer') needs no invitation.
+            result = await joinTowerParty({ ...base, displayName: character.displayName, requireTargetedInvite: true }, deps);
         } else if (action === 'answer') {
             // A rally lets the planter's faction in without an invitation, while the room has a free slot.
             const rally = await loadCoastRally(partyId);

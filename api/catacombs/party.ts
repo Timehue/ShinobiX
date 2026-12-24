@@ -147,7 +147,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
         let result: TowerPartyMutationResult;
         if (action === 'join' || action === 'accept') {
-            result = await joinTowerParty({ ...base, displayName: character.displayName, requireTargetedInvite: action === 'accept' }, deps);
+            // Invite-only: the room's code alone lets nobody in. The host must have invited the player by name.
+            result = await joinTowerParty({ ...base, displayName: character.displayName, requireTargetedInvite: true }, deps);
         } else if (action === 'decline') {
             result = await declineTowerPartyInvitation(base, deps);
         } else if (action === 'leave') {

@@ -195,8 +195,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 party: towerPartyView(preview),
             });
         }
-        // Open-code joiners may not know the current version yet. All mutations
-        // by an existing/invited member carry an explicit optimistic version.
+        // A room is invite-only: the code finds the room, but only a player the
+        // host invited by name gets in. A joiner by code may not know the current
+        // version yet. Every other mutation carries an explicit optimistic version.
         const expectedVersion = validSuppliedVersion ? suppliedVersion : preview.version;
         const fingerprint = mutationFingerprint({ ...body, partyId });
 
@@ -209,7 +210,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 requestId,
                 expectedVersion,
                 fingerprint,
-                requireTargetedInvite: action === 'accept',
+                requireTargetedInvite: true,
             });
         } else if (action === 'decline') {
             result = await declineTowerPartyInvitation({ partyId, actor: playerName, requestId, expectedVersion, fingerprint });
