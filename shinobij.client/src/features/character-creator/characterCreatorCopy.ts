@@ -1,7 +1,6 @@
 import type { BloodlinePresentation, CreatorStep, StarterAvatar, VillageTheme } from "./characterCreatorTypes";
 
 export const CREATOR_STEPS: { id: CreatorStep; label: string }[] = [
-    { id: "welcome", label: "Gate" },
     { id: "village", label: "Village" },
     { id: "bloodline", label: "Bloodline" },
     { id: "avatar", label: "Avatar" },

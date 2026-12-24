@@ -258,8 +258,9 @@ test('creator step changes settle before the next interaction with reduced motio
     await page.route('**/api/**', route => route.fulfill({ contentType: 'application/json', body: '{}' }));
     await page.goto('/');
     await page.getByTestId('start-create').click();
+    // The creator opens on the village step; every later step is checked below.
+    await expect(page.getByRole('heading', { name: 'Where your record begins', exact: true })).toBeVisible();
     for (const [label, heading] of [
-        ['Choose village', 'Where your record begins'],
         ['Choose bloodline', 'Your first jutsu kit'],
         ['Choose avatar', 'Two starter shinobi portraits'],
         ['Preview shinobi', 'Check the first record'],
@@ -283,7 +284,7 @@ for (const viewport of [{ width: 286, height: 821 }, { width: 360, height: 640 }
         await page.route('**/api/**', (route) => route.fulfill({ contentType: 'application/json', body: '{}' }));
         await page.goto('/');
         await page.getByTestId('start-create').click();
-        for (const label of ['Choose village', 'Choose bloodline', 'Choose avatar', 'Preview shinobi', 'Name and password']) {
+        for (const label of ['Choose bloodline', 'Choose avatar', 'Preview shinobi', 'Name and password']) {
             await page.getByRole('button', { name: label, exact: true }).click();
         }
         for (const id of ['cc-password', 'cc-confirm-password']) {

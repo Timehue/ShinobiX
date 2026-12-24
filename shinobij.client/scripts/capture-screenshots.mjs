@@ -38,11 +38,11 @@ const shots = [
     },
     {
         file: 'character-creator.jpg',
-        about: 'the Academy Gate, first step of character creation',
+        about: 'the first step of character creation (the village choice)',
         async go(page) {
             await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
             await page.getByRole('button', { name: /^Enter the World$/i }).click();
-            await page.getByRole('button', { name: /Choose Village/i }).waitFor({ timeout: 30_000 });
+            await page.getByRole('button', { name: /Choose Bloodline/i }).waitFor({ timeout: 30_000 });
         },
     },
     {
@@ -51,7 +51,6 @@ const shots = [
         async go(page) {
             await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
             await page.getByRole('button', { name: /^Enter the World$/i }).click();
-            await page.getByRole('button', { name: /Choose Village/i }).click();
             await page.getByRole('button', { name: /Choose Bloodline/i }).waitFor({ timeout: 30_000 });
         },
     },

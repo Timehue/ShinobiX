@@ -112,7 +112,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
     const wantsPassword = signupMode === "password";
 
     const flowRef = useRef<HTMLElement>(null);
-    const [step, setStep] = useState<CreatorStep>("welcome");
+    const [step, setStep] = useState<CreatorStep>("village");
     const [name, setName] = useState(googleSignup?.suggestedName ?? "");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -202,25 +202,6 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
 
     function renderStep() {
         switch (step) {
-            case "welcome":
-                return (
-                    <div className="cc-copy-stack cc-gate">
-                        <div className="cc-gate-art" aria-hidden="true" />
-                        <p className="cc-kicker">Academy Gate</p>
-                        <h2>Begin as a shinobi</h2>
-                        <p>
-                            This is the first record in your journey: the village you answer to,
-                            the name other players see, and the starter look that follows you into the world.
-                        </p>
-                        <div className="cc-promise-grid" aria-label="Creator steps">
-                            <span><strong>Village</strong> Choose the home that fits your style.</span>
-                            <span><strong>Bloodline</strong> Start with one, build your own later.</span>
-                            <span><strong>Avatar</strong> Pick one of two masked starter portraits.</span>
-                            <span><strong>Account</strong> Pick a name and a login to keep your save.</span>
-                        </div>
-                    </div>
-                );
-
             case "village":
                 return (
                     <div className="cc-copy-stack">
@@ -476,7 +457,6 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
     }
 
     const primaryLabelByStep: Partial<Record<CreatorStep, string>> = {
-        welcome: "Choose village",
         village: "Choose bloodline",
         bloodline: "Choose avatar",
         avatar: "Preview shinobi",
