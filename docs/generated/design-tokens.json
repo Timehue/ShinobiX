@@ -3178,7 +3178,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1142
+            "line": 1157
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -3552,7 +3552,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 929
+            "line": 943
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -4847,7 +4847,7 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1094
+            "line": 1108
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
@@ -5209,11 +5209,11 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 921
+            "line": 935
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 929
+            "line": 943
           },
           {
             "source": "shinobij.client/src/screens/WorldCrisis80.css",
