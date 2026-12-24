@@ -18,6 +18,7 @@ import {
 import { redactClanWarForViewer, type ClanWar, type ClanChallenge } from './_storage.js';
 import { clanShrinePresenceError, enterClanShrine, leaveClanShrine, clanShrineRoster,clanShrineRoom,refreshClanShrine } from './_shrine-presence.js';
 import {clanWarChallengeAdmissionError} from './_challenge-admission.js';
+import { clanRecordBuildingLevel } from '../../../shared/beast-seal.js';
 
 export class ClanWarQueueRefusal extends Error {
     constructor(public status: number, message: string) { super(message); }
@@ -91,11 +92,25 @@ export async function actClanWarQueue(input: { warId: string; playerName: string
         let next: ClanWar = { ...current, campaign };
         const scope = input.scope === undefined || input.scope === 'normal' ? 'normal' : input.scope === 'shrine' ? 'shrine' : undefined;
         const windowIndex = input.windowIndex === undefined ? undefined : Number(input.windowIndex);
-        if (!scope || (scope === 'shrine' && (!Number.isSafeInteger(windowIndex) || windowIndex! < 0))) throw new ClanWarQueueRefusal(400, 'Choose a valid battle location.');
+        if (!scope || (input.action.startsWith('shrine-') && scope !== 'shrine')
+            || (scope === 'normal' && windowIndex !== undefined)
+            || (scope === 'shrine' && (!Number.isSafeInteger(windowIndex) || windowIndex! < 0 || windowIndex! >= campaign.shrines.length))) {
+            throw new ClanWarQueueRefusal(400, 'Choose a valid battle location.');
+        }
         if (input.action === 'leave' || input.action === 'shrine-leave') {
-            if(input.action==='leave'||campaign.queue.some(entry=>entry.scope==='shrine'&&entry.windowIndex===windowIndex&&entry.players.includes(name)))
+            const sameQueue = (item: Pick<ClanWarCampaignMatch, 'scope' | 'windowIndex' | 'mode'>) =>
+                item.scope === scope && item.windowIndex === windowIndex
+                && (input.action === 'shrine-leave' || input.mode === undefined || item.mode === input.mode);
+            if (campaign.queue.some(entry => sameQueue(entry) && entry.players.includes(name))) {
                 campaign = leaveClanWarQueue(campaign, name);
-            if (input.action === 'shrine-leave') leaveClanShrine(name,current,windowIndex);
+            }
+            // A rival may have joined since the last queue poll. Release the
+            // other players immediately. An admitted fight keeps its visit.
+            const check = Object.values(campaign.matches).find(match => match.status === 'ready'
+                && sameQueue(match) && [...match.fromPlayers, ...match.toPlayers].includes(name));
+            if (check) campaign = { ...campaign, matches: { ...campaign.matches,
+                [check.id]: { ...check, status: 'cancelled', completedAt: now, cancellation: 'ready-declined' } } };
+            if (input.action === 'shrine-leave') leaveClanShrine(name, current, windowIndex);
         } else if (input.action === 'decline') {
             const match = campaign.matches[String(input.matchId ?? '')];
             if (!match || match.status !== 'ready' || ![...match.fromPlayers, ...match.toPlayers].includes(name)) {
@@ -148,14 +163,15 @@ export async function actClanWarQueue(input: { warId: string; playerName: string
             campaign = paired.campaign;
             if (!paired.matchId) break;
         }
-        next = { ...next, campaign, updatedAt: now };
+        next = { ...next, campaign };
         if (!isDeepStrictEqual(current, next)) {
+            next.updatedAt = Math.max(current.updatedAt + 1, now);
             try { if (!(await kv.compareSet(key, current, next))) throw new Error('The clan war changed during queue admission. Retry.'); }
             catch (error) { if (!storedValueEquals(await kv.get(key).catch(() => null), next)) throw error; }
         }
-        // Every shrine step and 5 s room poll lands here: read the one upgrade, not the clan record.
-        const [record] = await readKvProjection(kv, [clanRecordKey(roster.clan)], { scoutNetwork: ['upgrades', 'scoutNetwork'] });
-        const scout = Number(record?.scoutNetwork ?? 0);
+        // Keep the same location reveal as the list, including the sealed beast bonus.
+        const [record] = await readKvProjection(kv, [clanRecordKey(roster.clan)], { scoutNetwork: ['upgrades', 'scoutNetwork'], beastSeal: ['beastSeal'] });
+        const scout = clanRecordBuildingLevel({ upgrades: { scoutNetwork: record?.scoutNetwork }, beastSeal: record?.beastSeal }, 'scoutNetwork', now);
         return { war: redactClanWarForViewer(next, roster.clan, name, now, scout), serverNow: now,
             ...(scope === 'shrine' && windowIndex !== undefined&&!clanShrinePresenceError(name,next,windowIndex,now)
                 ? { shrinePlayers: clanShrineRoster(next, windowIndex, now),room:clanShrineRoom(next,windowIndex,now) } : {}) };

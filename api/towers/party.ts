@@ -175,7 +175,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let preview: StoredTowerParty | null = null;
         if (action === 'join') {
             preview = await resolveTowerPartyCode(String(body.inviteCode ?? ''));
-            if (!preview) return res.status(404).json({ error: 'That Tower invite code is no longer valid.', errorCode: 'party-not-found' });
+            if (!preview) return res.status(404).json({ error: 'That party is no longer available. Ask the host for a new invitation.', errorCode: 'party-not-found' });
             partyId = preview.id;
         } else {
             if (!TOWER_PARTY_ID.test(partyId)) return res.status(400).json({ error: 'Invalid party.', errorCode: 'invalid-party' });

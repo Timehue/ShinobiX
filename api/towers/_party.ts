@@ -536,7 +536,7 @@ export async function joinTowerParty(input: {
     const resolved = input.partyId
         ? await loadTowerParty(input.partyId, { ...deps, kv })
         : await resolveTowerPartyCode(String(input.inviteCode ?? ''), { ...deps, kv });
-    if (!resolved) return { ok: false, status: 404, code: 'party-not-found', error: 'That Tower party or invite code is no longer valid.' };
+    if (!resolved) return { ok: false, status: 404, code: 'party-not-found', error: 'That party is no longer available. Ask the host for a new invitation.' };
     await activeTowerPartyForPlayer(actor, { ...deps, kv });
     return lock(towerPartyPlayerKey(actor), async () => {
         const ownId = await kv.get<string>(towerPartyPlayerKey(actor));

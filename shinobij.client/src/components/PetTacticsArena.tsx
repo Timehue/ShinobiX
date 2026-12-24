@@ -4,7 +4,9 @@ import type { TacticsMoveOption, TacticsOrder, TacticsPetSheet, TacticsRound, Ta
 import { showdownPartnerLines, type ShowdownCommand, type ShowdownPetView, type ShowdownStateView } from '../../../shared/pet-showdown-contract';
 import type { Pet } from '../types/pet';
 import type { ShowdownTurnResult } from '../lib/pet-showdown-api';
-import { petTacticsRequest } from '../lib/pet-tactics-api';
+import { petTacticsRequest, petSparInvitations } from '../lib/pet-tactics-api';
+import { visiblePoll } from '../lib/poll';
+import { IncomingInvitations, InvitePlayers } from './PlayerInvitations';
 import { petScenicPortraitImage as petCardImage } from '../lib/pet-scenic-portrait';
 import { PetShowdownBattle } from './LobbyShowdownBattle';
 import { prepareShowdown, warmShowdownModels } from '../lib/showdown-entry';
@@ -29,8 +31,8 @@ function viewPortrait(pet: ShowdownPetView, images: Record<string, string>): str
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'The arena could not answer.';
 const SQUAD_SLOTS = ['Lead 1', 'Lead 2', 'Bench 1', 'Bench 2'];
 
-export function PetTacticsArena({ playerName, character, sharedImages = {}, onExit, onActiveChange, onFullscreenChange, ranked = false, rankedEligible = true, onVersionedCharacter, journeyRoom, journeyAreaName }: {
-    playerName: string; sharedImages?: Record<string, string>; onExit: () => void; journeyRoom?:string; journeyAreaName?:string;
+export function PetTacticsArena({ playerName, inviteTarget = '', character, sharedImages = {}, onExit, onActiveChange, onFullscreenChange, ranked = false, rankedEligible = true, onVersionedCharacter, journeyRoom, journeyAreaName }: {
+    playerName: string; inviteTarget?: string; sharedImages?: Record<string, string>; onExit: () => void; journeyRoom?:string; journeyAreaName?:string;
     onActiveChange?: (active: boolean) => void; onFullscreenChange?: (active: boolean) => void;
     character?: Character; ranked?: boolean; rankedEligible?: boolean; onVersionedCharacter?: (character: Character, version: number) => boolean;
 }) {
@@ -50,7 +52,9 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
     const [initial, setInitial] = useState<ShowdownStateView | null>(null);
     const [presented, setPresented] = useState(0);
     const [terminalPresented, setTerminalPresented] = useState(false);
-    const [code, setCode] = useState('');
+    const [target, setTarget] = useState(inviteTarget);
+    const [invitations, setInvitations] = useState<Awaited<ReturnType<typeof petSparInvitations>>>([]);
+    const [inviteError, setInviteError] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [recovering, setRecovering] = useState(true);
@@ -151,6 +155,27 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view?.roomId, view?.opponent]);
     const roomId = view?.roomId, finished = view?.phase === 'finished', opponent = view?.opponent;
+    const canReceive = !recovering && !journeyRoom && !ranked && (!view || (finished && !view.opponent));
+    useEffect(() => {
+        if (!canReceive || busy) return;
+        let active = true;
+        const stop = visiblePoll(async () => {
+            try {
+                const incoming = await petSparInvitations();
+                if (active) { setInvitations(incoming); setInviteError(''); }
+            } catch (e) { if (active) setInviteError(errorMessage(e)); }
+        }, 4000, .1, { immediate: true });
+        return () => { active = false; stop(); };
+    }, [canReceive, busy, playerName]);
+
+    async function decline(id: string) {
+        setBusy(true);
+        try {
+            const incoming = await petSparInvitations(id);
+            if (alive.current) { setInvitations(incoming); setInviteError(''); }
+        } catch (e) { if (alive.current) setInviteError(errorMessage(e)); }
+        finally { if (alive.current) setBusy(false); }
+    }
     useEffect(() => {
         if (!roomId || finished) return;
         let cancelled = false;
@@ -171,7 +196,10 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
     const run = async (action: string, payload: Record<string, unknown> = {}) => {
         if (action === 'queue' || action === 'create' || action === 'join') prepareShowdown();
         setBusy(true); setError('');
-        try { await request(action, payload); }
+        try {
+            const result = await request(action, payload);
+            if (alive.current && result?.invited?.length) setTarget('');
+        }
         catch (e) { if (alive.current) setError(errorMessage(e)); }
         finally { if (alive.current) setBusy(false); }
     };
@@ -305,10 +333,12 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
         <header className="pta-heading"><div><span className="pta-kicker">{ranked ? 'Ranked Pet Colosseum · player controlled' : 'Live PvP · sparring'}</span><h1>{journeyRoom?'Road challenge':'Pet Arena'}</h1><p>{journeyRoom?'Choose two leads from your traveling party.':'Two players give orders to four companions each.'}</p></div>{!ranked && !journeyRoom && <button type="button" onClick={onExit}>Back to Pet Arena</button>}</header>
         {network}
         {recovering ? <p role="status">Recovering your arena session…</p> : queued && !view ? <div className="pta-invite"><h2>Finding a ranked opponent</h2><p role="status">Your four companions are set for this match. Both players choose their own orders each round.</p><button type="button" disabled={busy} onClick={() => void run('queue-leave')}>Cancel ranked search</button></div> : view?.phase === 'waiting' ? <div className="pta-invite">
-            <span className="pta-kicker">Your squad is locked in</span><h2>Bring a challenger</h2><p>Give this code to another player. They join with their own account and companions.</p>
-            <strong className="pta-room-code" aria-label="Arena room code">{view.roomId.toUpperCase()}</strong>
+            <span className="pta-kicker">Your squad is locked in</span><h2>Challenge a shinobi</h2>
+            <p>Your opponent can accept from Live PvP in the Pet Arena.</p>
+            <InvitePlayers target={target} change={setTarget} busy={busy} pending={view.invited ?? []} full={!!view.invited?.length}
+                send={name => void run('invite', { target: name })} revoke={name => void run('revoke-invite', { target: name })} />
             <p>Room closes in {seconds}s. Your companions and rating are unaffected.</p>
-            <button type="button" disabled={busy} onClick={() => void run('concede')}>Close room</button>
+            <button type="button" disabled={busy} onClick={() => void run('concede', { waitingOnly: true })}>Close room</button>
         </div> : view?.phase === 'preview' ? <Preview view={view} seconds={seconds} images={sharedImages} busy={busy} onLock={leads => void run('leads', { leads })} onConcede={() => void run('concede')} />
             : journeyRoom ? <button type="button" onClick={onExit}>Return to the road</button> : <>
                 <div className="pta-rules"><span>Your own companions</span><span>Real level, gear and trait</span><span>2 active + 2 on the bench</span><span>45s simultaneous orders</span></div>
@@ -326,10 +356,15 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
                     <p role="status">{squad.length ? squad.map((id, index) => `${SQUAD_SLOTS[index]}: ${roster.find(entry => entry.pet.id === id)?.pet.nickname || roster.find(entry => entry.pet.id === id)?.pet.name}`).join(' · ') : 'Pick in order: your first two lead, the next two wait on the bench. You choose the opening pair again once you see the other squad.'}</p>
                 </div><aside className="pta-admission"><span className="pta-kicker">{ranked ? 'Pet Colosseum ranked queue' : 'Challenge room'}</span><h2>Bring your best</h2>
                     <p>Your companions fight as they are: their level, rarity, gear, battle item and trait, with the moves you chose for them in the Coliseum.</p>
-                    {ranked ? <><p>Matched by Pet Elo. Player-controlled 2v2 with two on the bench. Pet Elo changes only after the committed battle ends.</p>{!rankedEligible && <p role="alert">Reach the ranked level requirement before joining.</p>}<button className="pta-primary" type="button" disabled={busy || !squadReady || !rankedEligible} onClick={() => void run('queue', { petIds: squad })}>Find ranked match</button></> : <><button className="pta-primary" type="button" disabled={busy || !squadReady} onClick={() => void run('create', { petIds: squad })}>Create arena room</button>
-                    <div className="pta-divider">or join a challenger</div><label htmlFor="pta-room">Arena code</label>
-                    <input id="pta-room" value={code} maxLength={8} autoComplete="off" spellCheck={false} placeholder="8-character code" onChange={e => setCode(e.target.value)} />
-                    <button type="button" disabled={busy || !squadReady || !/^[0-9a-f]{8}$/i.test(code.trim())} onClick={() => void run('join', { roomId: code, petIds: squad })}>Join arena</button></>}
+                    {ranked ? <><p>Matched by Pet Elo. Player-controlled 2v2 with two on the bench. Pet Elo changes only after the committed battle ends.</p>{!rankedEligible && <p role="alert">Reach the ranked level requirement before joining.</p>}<button className="pta-primary" type="button" disabled={busy || !squadReady || !rankedEligible} onClick={() => void run('queue', { petIds: squad })}>Find ranked match</button></> : <>
+                        <InvitePlayers target={target} change={setTarget} busy={busy} pending={[]} full={false} canSend={squadReady}
+                            send={name => void run('create', { petIds: squad, target: name })} />
+                        <div className="pta-divider">Incoming challenges</div>
+                        {inviteError && <p role="alert">{inviteError}</p>}
+                        <IncomingInvitations invitations={invitations} busy={busy} canAccept={squadReady}
+                            accept={id => void run('join', { inviteId: id, roomId: invitations.find(item => item.id === id)?.room, petIds: squad })}
+                            decline={id => void decline(id)} />
+                    </>}
                     <details><summary>How to create an advantage</summary><p>Read the other squad before you choose your opening pair. Switch a benched companion in to change an elemental matchup, Guard to blunt a big hit, and Rest to recover stamina. Save a signature for the right opening.</p><p>{ranked ? 'Ranked changes Pet Elo for both players. Battle items fire their charges but are not used up, and no ryo changes hands.' : 'Sparring is unrated. Battle items fire their charges but are not used up, and no ryo changes hands.'}</p></details>
                 </aside></div>
             </>}

@@ -5,7 +5,7 @@ import type { Character, PlayerRecord } from "../types/character";
 import type { DuelChallenge } from "../types/duel-challenge";
 import { pvpStableBattleIdFromRequestBody } from "./pvp-session-create";
 import { attackSectorPlayer, routeOpenSectorBattleNotice, type SectorAttackOptions } from "./sector-attack";
-import { attackSectorPlayer as openSectorChallenge } from "./sector-attack-entry";
+import { attackSectorPlayer as openSectorChallenge, challengeTargetsPlayer } from "./sector-attack-entry";
 import { openNoticedSectorBattle } from "./sector-war-engagement";
 
 /*
@@ -198,6 +198,25 @@ describe("the account-change fence", () => {
         assert.deepEqual(rec.calls, [], "a stale scope must not paint PvP state");
     });
 
+    it("does not publish a PvP id if the player leaves while combat is loading", async () => {
+        let current = true;
+        const { opts, rec, stubFetch } = harness({
+            capturePvpCreateScope: () => ({
+                signal: new AbortController().signal,
+                isCurrent: () => {
+                    // The first check runs after the claim, before the lazy battle import.
+                    queueMicrotask(() => { current = false; });
+                    return current;
+                },
+            }),
+        });
+        stubFetch(() => ok());
+        await attackSectorPlayer(opts);
+        assert.deepEqual(rec.fetches, [CLAIM]);
+        assert.deepEqual(rec.calls, []);
+        assert.deepEqual(alerts, []);
+    });
+
     it("scopes the attack to the acting account", async () => {
         const seen: string[] = [];
         const { opts, stubFetch } = harness({
@@ -375,6 +394,7 @@ describe("routeOpenSectorBattleNotice — the target's half of an open Pet/Card 
         const screens: string[] = [];
         const handled = routeOpenSectorBattleNotice(incoming, {
             isTraveling,
+            isCurrent: () => true,
             dismiss: (id) => { dismissed.push(id); },
             setScreen: (screen) => { screens.push(screen); },
         });
@@ -394,6 +414,31 @@ describe("routeOpenSectorBattleNotice — the target's half of an open Pet/Card 
         };
         return run(store).finally(() => { delete (globalThis as { sessionStorage?: unknown }).sessionStorage; });
     }
+
+    it("matches war recipients by account key, including names with spaces", () => {
+        assert.equal(challengeTargetsPlayer(notice({ toName: "windrunner" }), "Wind Runner"), true);
+        assert.equal(challengeTargetsPlayer(notice({ toName: "Wind Runner" }), "windrunner"), true);
+        assert.equal(challengeTargetsPlayer(notice({ toName: "windrunner" }), "Wind Runner2"), false);
+        assert.equal(challengeTargetsPlayer(notice({ toName: " " }), " "), false);
+        assert.equal(challengeTargetsPlayer(notice({ toName: "windrunner", sectorAttack: false }), "Wind Runner"), false);
+    });
+
+    it("cannot open or stash a battle after the defender leaves the sector", () => withSessionStorage(async (store) => {
+        const screens: string[] = [];
+        let here = true;
+        let checked!: () => void;
+        const loaded = new Promise<void>(resolve => { checked = resolve; });
+        routeOpenSectorBattleNotice(notice(), {
+            isTraveling: false,
+            isCurrent: () => { checked(); return here; },
+            dismiss: () => {},
+            setScreen: screen => { screens.push(screen); },
+        });
+        here = false;
+        await loaded;
+        assert.deepEqual(screens, []);
+        assert.equal(store.size, 0);
+    }));
 
     it("opens the battle the notice names, and dismisses it so the next beat cannot route again", () => withSessionStorage(async (store) => {
         const routed = route(notice());

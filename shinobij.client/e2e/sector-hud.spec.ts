@@ -335,7 +335,7 @@ for (const [width,height] of [[360,560],[412,800],[390,664],[844,390],[568,320]]
     for (const control of await page.locator('.sector-hud button').all()) await expectUncoveredControl(page,control);
     expect(await page.locator('.sector-hud').evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
     await page.getByRole('button',{name:'Claim 288 ryo'}).click();
-    await page.getByRole('button',{name:'Fight garrison'}).click();
+    await page.getByRole('button',{name:'Attack garrison'}).click();
     await page.getByRole('button',{name:'Raid controlled sector'}).click();
     expect(await page.evaluate(()=>window.sectorFixture.events)).toEqual(['claim','garrison','raid-sector']);
     await page.screenshot({path:info.outputPath(`lavafront-${width}x${height}.png`)});
@@ -631,7 +631,9 @@ test('real sector contest attack is a card duel with that player, retaining the 
     });
     await expect(page.getByRole('button',{name:'Contested · Card Battle'})).toBeVisible();
     await page.screenshot({path:`${evidence}/contest.png`});
-    await page.getByRole('button',{name:'Card Battle Shinobi001'}).click();
+    const attack = page.getByRole('button',{name:'Attack Shinobi001'});
+    await expect(attack).toHaveAttribute('title', 'Card battle');
+    await attack.click();
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen','sectorCard');
     expect(normalAttacks).toBe(0);
     expect(engages).toEqual([{action:'engage',playerName:'AuditNinja',sectorWarId:'fixture-card-war',target:'Shinobi001'}]);
@@ -643,7 +645,9 @@ test('a refused card duel says why on that player\'s row and leaves the sector u
         await cardWar(page);
         await page.route('**/api/village/sector-card',route=>route.fulfill({status:409,json:{error:'That shinobi just lost a battle and is recovering. You can challenge them in 2 min.'}}));
     });
-    await page.getByRole('button',{name:'Card Battle Shinobi001'}).click();
+    const attack = page.getByRole('button',{name:'Attack Shinobi001'});
+    await expect(attack).toHaveAttribute('title', 'Card battle');
+    await attack.click();
     await expect(page.getByText('That shinobi just lost a battle and is recovering. You can challenge them in 2 min.',{exact:true})).toBeVisible();
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen','worldMap');
     await expect(page.locator('.sector-image-map')).toBeVisible();
@@ -675,7 +679,7 @@ test('sector info, hunt and depleted exploration preserve their callbacks',async
     await page.getByRole('button',{name:'Sector info · Claim ready'}).click();
     await expect(page.getByText('River Guard',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Claim 288 ryo'}).click();
-    await page.getByRole('button',{name:'Fight garrison'}).click();
+    await page.getByRole('button',{name:'Attack garrison'}).click();
     await page.getByRole('button',{name:'Raid controlled sector'}).click();
     await page.screenshot({path:`${evidence}/details-fixture.png`});
     await page.getByRole('button',{name:'Close Sector Info'}).click();

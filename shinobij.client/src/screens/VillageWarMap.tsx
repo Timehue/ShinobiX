@@ -29,6 +29,7 @@ import {
     type WinCondition,
 } from "../lib/village-war-map";
 import { contestBackKey } from "../lib/sector-war-engagement";
+import { useSectorGarrisonAttack } from "../lib/use-sector-garrison-attack";
 import { isVillageHush } from "../lib/world-state";
 import { revealedIntelForSector } from "../lib/village-intel";
 import { DEPOT_CONVERSION_POINTS_PER_WR, GARRISON_RATIONS_PER_DAY, expectedDeclareCost, intelTierLabel, structureMaterialsCost } from "../lib/village-stores";
@@ -113,6 +114,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
     const isElder = isSeatedVillageElder(character);
 
     const myVillage = (character.village ?? "").trim();
+    const garrisonAttack = useSectorGarrisonAttack(character.name, myVillage, "villageWarMap", setScreen);
     // Shared ticking clock — reading it in render is pure (react-hooks/purity),
     // and the war countdowns tick in sync with every other timer in the app.
     const nowTick = useSharedNow();
@@ -483,6 +485,13 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                             )}
                                             {contest && contest.winCondition === "pet" && (myVillage === contest.attackerVillage || myVillage === contest.defenderVillage) && (
                                                 <button className="vwm-declare" disabled={!!busy} onClick={() => launchPetBattle(contest.id)}><GameArtIcon kind="petTamer" size={17} /> Pet battle</button>
+                                            )}
+                                            {contest && contest.winCondition !== "combat" && contest.garrisonReady && contest.attackerVillage === myVillage && (
+                                                <button className="vwm-declare" disabled={!!busy || garrisonAttack.busy}
+                                                    title={contest.winCondition === "pet" ? "Attack with your active pet team" : "Attack with your Chronicle deck"}
+                                                    onClick={() => void garrisonAttack.attack(contest)}>
+                                                    <GameArtIcon kind="guard" size={17} /> Attack garrison
+                                                </button>
                                             )}
                                             {contest?.siege && <small>Infiltration {contest.siege.count}/{contest.siege.target} · {contest.siege.until > Date.now()
                                                 ? `Anbu exposed until ${new Date(contest.siege.until).toLocaleTimeString()}` : 'Complete orders inside the stronghold'}</small>}

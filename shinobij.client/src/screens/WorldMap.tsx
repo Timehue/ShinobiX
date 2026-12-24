@@ -63,6 +63,7 @@ import { sectorPlayerRoster, projectSectorPlayers } from "../lib/sector-player-r
 import { useSectorSleepers } from "../lib/use-sector-sleepers";
 import { findSectorSpectatorBattle } from "../lib/sector-spectate";
 import { useSectorPlayerAction } from "../lib/use-sector-player-action";
+import { useSectorGarrisonAttack } from "../lib/use-sector-garrison-attack";
 import { WorldSectorCanvas } from "../components/WorldSectorCanvas";
 import { SectorVillageEntrance } from "../components/SectorVillageEntrance";
 import { recoverBoardImage, sectorFloorImage, sectorFloorLayout } from "../lib/sector-floor-layout";
@@ -847,7 +848,8 @@ function WorldMapContent({
         return () => { alive = false; stop(); };
     }, [selectedSector, character.name, character.village, villageWarViewOpen, presentHere]);
     // Trust only this sector's contest and wars the viewer participates in; bystanders keep ordinary PvP.
-    const sectorWarContest = viewerSectorContest(mercRoster.sector === selectedSector ? mercRoster.contest : null, selectedSector ?? -1, character.village, Date.now());
+    const sectorWarContest = viewerSectorContest(mercRoster.sector === selectedSector ? mercRoster.contest : null, selectedSector ?? -1, character.village, serverNow());
+    const garrisonAttack = useSectorGarrisonAttack(character.name, character.village, "worldMap", setScreen);
     const rosterState = useSectorRosterState();
     const sectorSleepers = useSectorSleepers(presentHere && globalViewOpen ? selectedSector : null, playerRoster);
     function selectedSectorRoster(live = liveSectorPlayers) {
@@ -2499,7 +2501,7 @@ function WorldMapContent({
     const [vaultRaid, setVaultRaid] = useState<{ sector: number; village: string } | null>(null);
     const [clanShrineOpen, setClanShrineOpen] = useState(false);
     const warShrine = useWarShrine({ character, state: villageCampaign.state, sharedImages, onVersionedCharacter,
-        sector: selectedSector, currentSector, blocked: isTraveling || !villageWarAdmissionOpen, onEnterStronghold: target => { setSelectedSector(target.sector); setVaultRaid(target); } });
+        sector: selectedSector, currentSector, blocked: clanShrineOpen || isTraveling || !villageWarAdmissionOpen, onEnterStronghold: target => { setSelectedSector(target.sector); setVaultRaid(target); } });
     useEffect(() => {
         if (!hushViewOpen) setVaultPrompt(null);
     }, [hushViewOpen]);
@@ -3762,14 +3764,17 @@ function WorldMapContent({
     function handleSelectedSectorPlayerAttack(player: PlayerRecord) {
         const environment = selectedSectorCombatEnvironment();
         if (!environment) return;
-        // §17.2: the sector's win-condition decides WHICH game an attack opens. In a
-        // Card/Pet war it is that game against this player (owner ruling 2026-10-08);
-        // everything else falls through to the shinobi fight it has always launched.
+        const stillHere = captureSectorAction(environment.sector);
+        if (!stillHere()) throw new Error("Return to the sector before attacking.");
         const engagement = sectorEngagementFor({
             contest: sectorWarContest, sector: environment.sector,
-            myVillage: character.village, targetVillage: player.village, now: Date.now(),
+            myVillage: character.village, targetVillage: player.village, now: serverNow(),
         });
-        if (engagement.kind === "contest") return engageOpenSectorBattle(engagement.winCondition, character.name, engagement.contestId, player.name).then((battle) => setScreen(beginOpenSectorBattle(battle, "worldMap"))); // a refusal shows on the player's row
+        if (engagement.kind === "contest") {
+            if (!capabilityAdmissionAllowed(mutationAvailability("villageWar"))) throw new Error("War battles are temporarily paused.");
+            return engageOpenSectorBattle(engagement.winCondition, character.name, engagement.contestId, player.name)
+                .then(battle => { if (stillHere()) setScreen(beginOpenSectorBattle(battle, "worldMap")); });
+        }
         focusSectorCombat(environment.sector, environment.biome, environment.weather);
         // sectorAttackPlayer owns routing and only navigates after its sealed PvP
         // session request succeeds.
@@ -3777,14 +3782,12 @@ function WorldMapContent({
         return sectorAttackPlayer(player);
     }
 
-    // A Card/Pet contest never needed a co-located opponent — the attacker opens
-    // the table and the defender answers it. This is the sector's own way in, so
-    // the war is reachable from the ground it is fought over and not only from
-    // the War Map menu.
+    // Opening the public table and attacking a ready garrison are separate actions.
     function handleOpenSectorContest(garrison = false) {
         if (!selectedSectorCombatEnvironment() || !capabilityAdmissionAllowed(mutationAvailability("villageWar"))) return;
-        if (selectedSector == null) return;
-        const screen = beginSectorContest(sectorContestEntryFor(sectorWarContest, selectedSector, character.village, Date.now()), "worldMap", { garrison });
+        if (selectedSector == null || !sectorWarContest || garrisonAttack.busy) return;
+        if (garrison) return void garrisonAttack.attack(sectorWarContest, captureSectorAction(selectedSector));
+        const screen = beginSectorContest(sectorContestEntryFor(sectorWarContest, selectedSector, character.village, serverNow()), "worldMap");
         if (screen) setScreen(screen);
     }
 
@@ -4549,7 +4552,7 @@ function WorldMapContent({
                         onWalkArrive={roadWalk.arriveAtTile}
                         onWorldAuthority={worldAuthority}
                         onOpenAtlas={()=>setSelectedSector(null)}
-                        worldMovementBlocked={() => isTraveling || travelRequestInFlight.current || warShrine.open || !!villageRaidDialog || !!bossDialog || worldBossQueueOpen}
+                        worldMovementBlocked={() => isTraveling || travelRequestInFlight.current || warShrine.open || clanShrineOpen || !!villageRaidDialog || !!bossDialog || worldBossQueueOpen}
                         hudLayer={
                     <>{!vaultRaid && warShrine.tracker}<SectorHud
                         sector={selectedSector}
@@ -4562,7 +4565,7 @@ function WorldMapContent({
                         villageWarAdmissionOpen={villageWarAdmissionOpen}
                         traces={sectorTraces}
                         sectorContest={sectorWarContest} onOpenSectorContest={() => handleOpenSectorContest(false)}
-                        sectorGarrisonReady={sectorContestGarrisonReady(sectorWarContest, Date.now())} onFightSectorGarrison={() => handleOpenSectorContest(true)}
+                        sectorGarrisonReady={!garrisonAttack.busy && sectorContestGarrisonReady(sectorWarContest, serverNow())} onFightSectorGarrison={() => handleOpenSectorContest(true)}
                         rosterState={rosterState} playerAction={playerAction} onPlayerAction={playerAction.run} chatName={character.name} quest={questLines("sector")}
                         contacts={close => <>
                             {directions(close)}
@@ -4598,7 +4601,7 @@ function WorldMapContent({
                                     openLogbook={() => setScreen("logbook")} /></Suspense>}
                             {!vaultRaid && <SectorVillageEntrance sector={selectedSector} village={character.village} present={sectorIsCurrent}
                                 onEnter={name => { const village = locations.find(l => l.type === "village" && l.name === name); if (village) enterLandmark(village, true); }} />}
-                            {!vaultRaid&&<ClanShrineGateway character={character} sector={selectedSector} present={sectorIsCurrent} blocked={combatActive||isTraveling} sharedImages={sharedImages} onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen}/>}
+                            {!vaultRaid&&<ClanShrineGateway character={character} sector={selectedSector} present={sectorIsCurrent} blocked={combatActive||isTraveling||warShrine.open} sharedImages={sharedImages} onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen}/>}
                             {!vaultRaid && <WorldSectorOverlayLayer
                                 sector={selectedSector}
                                 biome={ambienceBiomeForSector(selectedSector)}
@@ -4668,7 +4671,7 @@ function WorldMapContent({
                                                 onAttackPlayer={handleSelectedSectorPlayerAttack}
                                                 sectorContest={sectorWarContest}
                                                 onOpenSectorContest={() => handleOpenSectorContest(false)}
-                                                onFightSectorGarrison={() => handleOpenSectorContest(true)}
+                                                onFightSectorGarrison={garrisonAttack.busy ? undefined : () => handleOpenSectorContest(true)}
                                                 targetVillage={vaultRaid.village}
                                                 onVersionedCharacter={onVersionedCharacter}
                                                 onExit={() => setVaultRaid(null)}

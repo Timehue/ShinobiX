@@ -91,7 +91,7 @@ test('the clan war 2v2 queue says an NPC clan fields no teams', async ({ page })
     const panel = page.getByRole('region', { name: 'Clan war campaign' });
     const team = panel.locator('article').filter({ has: page.getByRole('heading', { name: 'Shinobi Team Battle', exact: true }) });
     await expect(team.getByText(`${enemy} fields no 2v2 teams, so this queue has no opponents.`, { exact: true })).toBeVisible();
-    await expect(team.getByRole('button', { name: 'Open partner slot', exact: true })).toBeDisabled();
+    await expect(team.getByRole('button', { name: 'Find 2v2 match', exact: true })).toBeDisabled();
     await expect(panel.getByRole('button', { name: 'Join queue', exact: true }).first()).toBeEnabled();
 });
 

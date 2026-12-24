@@ -507,8 +507,11 @@ import { readFileSync } from "node:fs";
 // → 6,061 after the starter-pet art preload moved to lib/academy-sound-default.ts
 // (useAcademyOnboardingEffects, which also owns the Academy sound default).
 // SessionRestoreView owns the sign-in artwork and status. App keeps the
-// restore condition and mount. The new ceiling leaves five lines for wiring.
-const MAX_LINES = 6054;
+// restore condition and mount.
+// The shared clan-war cache now signals accepted fights and reward changes.
+// Stronghold dispatch and notice validation live in lib/stronghold-defense.
+// Both drains together leave App at 6,028; the ceiling keeps five lines for wiring.
+const MAX_LINES = 6033;
 
 test("App.tsx stays within its line budget (drain, don't regrow)", () => {
   const src = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");

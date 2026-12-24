@@ -1,10 +1,12 @@
 import { before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createClanWarCampaign, CLAN_WAR_RULES } from '../../../shared/clan-war-campaign.js';
+import { randomUUID } from 'node:crypto';
+import { createClanWarCampaign, CLAN_WAR_RULES, projectClanWarCampaign } from '../../../shared/clan-war-campaign.js';
 import type { ClanWar } from './_storage.js';
 
 process.env.NODE_ENV = 'test';
 process.env.SHINOBIX_QA_MEMORY_KV = '1';
+process.env.SESSION_SECRET = 'local-clan-duel-test';
 let kv: typeof import('../../_storage.js').kv;
 let act: typeof import('./_campaign-queue.js').actClanWarQueue;
 let admission: typeof import('./_campaign-queue.js').campaignBattleAdmissionError;
@@ -16,7 +18,11 @@ before(async () => {
 });
 beforeEach(async () => {
     const keys = await kv.keys('*'); if (keys.length) await kv.del(...keys);
-    for (const player of online.list()) online.remove(player.name);
+    const { leaveClanShrine } = await import('./_shrine-presence.js');
+    for (const player of online.list()) {
+        leaveClanShrine(player.name);
+        online.remove(player.name);
+    }
 });
 const id = 'azure-vs-ember', key = `clan-war:${id}`;
 async function seed(now = Date.now()) {
@@ -80,8 +86,57 @@ test('the 2v2 service switch refuses queues and confirmations before spending bu
 });
 async function pair(mode = 'pvp1v1', extra: Record<string, unknown> = {}, now?: number) {
     await queue('a-0','join',{ mode, ...extra },now); await queue('b-0','join',{ mode, ...extra },now);
-    const war = await kv.get<ClanWar>(key); return Object.values(war!.campaign!.matches)[0];
+    const war = await kv.get<ClanWar>(key); return Object.values(war!.campaign!.matches).find(match => match.status === 'ready')!;
 }
+for (const firstRole of ['from', 'to'] as const) test(`the ${firstRole} player can open a duel first without locking the other fighter out`, async () => {
+    const session = (await import('../../pvp/session.js')).default as unknown as typeof import('../../pvp/session.js').default;
+    const { issuePlayerToken } = await import('../../_auth.js');
+    await seed();
+    const match = await pair();
+    const [from, to] = [match.fromPlayers[0], match.toPlayers[0]];
+    for (const name of [from, to]) {
+        online.upsert({ name, sector: 12, character: null });
+        await queue(name, 'ready', { matchId: match.id });
+    }
+    const open = async (player: string, patch: Record<string, unknown> = {}) => {
+        const out: { status: number; data?: Record<string, any> } = { status: 200 };
+        const res = {
+            setHeader() {}, end() {}, status(status: number) { out.status = status; return this; },
+            json(data: Record<string, unknown>) { out.data = data; return this; },
+        };
+        await session({
+            method: 'POST', query: {}, socket: { remoteAddress: '127.0.0.1' },
+            headers: { 'x-player-token': issuePlayerToken(player), 'x-forwarded-for': '127.0.0.1' },
+            body: { battleId: `pvp-${randomUUID()}`, clanWarId: id, clanWarChallengeId: match.id,
+                p1Character: { name: from }, p2Character: { name: to }, baseRewards: true, ...patch },
+        } as never, res as never);
+        return out;
+    };
+    const [first, second] = firstRole === 'from' ? [from, to] : [to, from];
+    const opened = await open(first);
+    assert.equal(opened.status, 200, opened.data?.error);
+    const battle = opened.data!.battleId;
+    assert.ok(battle);
+    online.setInBattle(first, true);
+    const joined = await open(second);
+    assert.equal(joined.status, 200, joined.data?.error);
+    assert.equal(joined.data?.canonicalResume, true);
+    assert.equal(joined.data?.battleId, battle);
+    assert.equal(joined.data?.session.clanWarChallengeId, match.id);
+    assert.equal((await open(second, { clanWarChallengeId: 'another-match' })).status, 409);
+    assert.equal((await open(second, { clanWarId: undefined, clanWarChallengeId: undefined })).status, 409);
+    assert.equal((await open('a-2')).status, 403);
+    const live = (await kv.get<Record<string, unknown>>(`pvp:${battle}`))!;
+    await kv.set(`pvp:${battle}`, { ...live, clanWarChallengeId: 'unrelated' });
+    assert.equal((await open(second)).status, 409, 'a different battle cannot be resumed');
+    await kv.del(`pvp:${battle}`);
+    assert.equal((await open(second)).status, 409, 'an unpublished reservation cannot bypass the busy check');
+    assert.equal(await kv.get(`pvp:${battle}`), null);
+    const war = (await kv.get<ClanWar>(key))!;
+    assert.equal(war.pendingChallenges[0].battleId, battle);
+    assert.equal(war.campaign!.days[0].clanUses.Azure, 1);
+    assert.equal(war.campaign!.days[0].clanUses.Ember, 1);
+});
 test('a confirmed four-player campaign starts its reused combat engine without an unreachable public-arena ready check',async()=>{
     const now=Date.now();await seed(now);
     for(const [first,second] of [['a-0','a-1'],['b-0','b-1']]){
@@ -136,6 +191,56 @@ test('ready declines and expiry retain attempts and offer no player-reported res
     const war = (await kv.get<ClanWar>(key))!;
     assert.equal(war.campaign!.days[0].clanUses.Azure,0); assert.equal(war.pendingChallenges.length,0);
 });
+test('leaving as a rival joins declines only the pending check for that queue', async () => {
+    const now = Date.now();
+    await seed(now);
+    const duel = { mode: 'pvp1v1' };
+    const read = async () => (await kv.get<ClanWar>(key))!;
+    await queue('a-0', 'join', duel, now);
+    await queue('a-0', 'leave', { mode: 'pvp2v2' }, now + 1);
+    await queue('a-0', 'leave', { ...duel, scope: 'shrine', windowIndex: 0 }, now + 2);
+    assert.equal((await read()).campaign!.queue.length, 1);
+    await queue('b-0', 'join', duel, now + 3);
+    const [check] = Object.values((await read()).campaign!.matches);
+    await queue('b-0', 'ready', { matchId: check.id }, now + 4);
+    await queue('a-0', 'leave', { mode: 'pvp2v2' }, now + 5);
+    assert.equal((await read()).campaign!.matches[check.id].status, 'ready');
+    await queue('a-0', 'leave', duel, now + 6);
+    const after = await read();
+    assert.equal(after.campaign!.matches[check.id].cancellation, 'ready-declined');
+    assert.equal(after.campaign!.days[0].clanUses.Ember, 0);
+    assert.equal(after.pendingChallenges.length, 0);
+    await queue('b-0', 'join', duel, now + 7);
+    await queue('a-0', 'join', duel, now + 8);
+    const second = Object.values((await read()).campaign!.matches).find(match => match.status === 'ready')!;
+    for (const player of ['b-0', 'a-0']) await queue(player, 'ready', { matchId: second.id }, now + 9);
+    await queue('a-0', 'leave', duel, now + 10);
+    assert.equal((await read()).campaign!.matches[second.id].status, 'active');
+});
+test('a team search cannot hang when the remaining slots on one side all belong to one player', async () => {
+    const now = Date.now();
+    await seed(now);
+    await queue('a-0', 'join', { mode: 'pvp2v2' }, now);
+    const war = (await kv.get<ClanWar>(key))!;
+    war.campaign!.days[0] = {
+        clanUses: { Azure: 15, Ember: 15 },
+        memberUses: { 'a-0': 3, 'a-1': 4, 'a-2': 4, 'a-3': 4, 'b-0': 5, 'b-1': 5, 'b-2': 5 },
+    };
+    await kv.set(key, war);
+    const readView = async (at: number) => projectClanWarCampaign((await kv.get<ClanWar>(key))!.campaign!, 'Azure', 'a-0', at);
+    await queue('a-0', 'state', {}, now + 1);
+    const today = await readView(now + 1);
+    assert.deepEqual(today.queue, []);
+    assert.equal(today.normal.teamUnavailable, true);
+    await assert.rejects(queue('a-0', 'join', { mode: 'pvp2v2' }, now + 2), /two players/);
+    await queue('a-0', 'join', { mode: 'pvp1v1' }, now + 3);
+    await queue('a-0', 'leave', {}, now + 4);
+    const tomorrow = now + CLAN_WAR_RULES.dayMs;
+    await queue('a-0', 'join', { mode: 'pvp2v2' }, tomorrow);
+    const next = await readView(tomorrow);
+    assert.equal(next.queue.length, 1);
+    assert.ok(!next.normal.teamUnavailable);
+});
 test('four-player queues require two consenting clanmates on each side', async () => {
     await seed(); await queue('a-0','join',{mode:'pvp2v2'}); await queue('b-0','join',{mode:'pvp2v2'});
     let war = (await kv.get<ClanWar>(key))!; const a = war.campaign!.queue.find(entry=>entry.clan==='Azure')!;
@@ -151,6 +256,68 @@ test('four-player queues require two consenting clanmates on each side', async (
     assert.equal(war.campaign!.days[0].clanUses.Azure,2); assert.equal(war.campaign!.days[0].memberUses['a-1'],1);
     const finalMatch=war.campaign!.matches[match.id];
     assert.deepEqual(finalMatch.fromClan==='Ember'?finalMatch.fromPlayers:finalMatch.toPlayers,['b-0','b-1']);
+});
+test('four independent team searches form opposing pairs and never confirm or spend for a teammate', async () => {
+    const now = Date.now();
+    await seed(now);
+    for (const name of ['a-0', 'b-0', 'a-1', 'b-1']) await queue(name, 'join', { mode: 'pvp2v2' }, now);
+    const read = async () => (await kv.get<ClanWar>(key))!;
+    const paired = await read();
+    assert.equal(paired.campaign!.queue.length, 0);
+    const [match] = Object.values(paired.campaign!.matches);
+    assert.deepEqual(match.fromClan === 'Azure' ? match.fromPlayers : match.toPlayers, ['a-0', 'a-1']);
+    assert.deepEqual(match.readyPlayers, []);
+    for (const name of ['a-0', 'a-1', 'b-0']) await queue(name, 'ready', { matchId: match.id }, now + 1);
+    assert.equal((await read()).campaign!.days[0].clanUses.Azure, 0);
+    await queue('b-1', 'ready', { matchId: match.id }, now + 2);
+    const active = await read();
+    assert.equal(active.pendingChallenges.length, 1);
+    assert.deepEqual(active.campaign!.days[0].clanUses, { Azure: 2, Ember: 2 });
+    assert.equal(await admission(active, active.pendingChallenges[0], now + 3), null);
+});
+test('team search keeps individual leases, re-pairs a survivor and rejects stale explicit partners', async () => {
+    const now = Date.now();
+    await seed(now);
+    const team = { mode: 'pvp2v2' };
+    await queue('a-0', 'join', team, now);
+    await queue('a-1', 'join', team, now + 10_000);
+    await queue('a-1', 'heartbeat', team, now + 30_000);
+    await queue('a-2', 'join', team, now + CLAN_WAR_RULES.queueLeaseMs);
+    const before = (await kv.get<ClanWar>(key))!;
+    assert.deepEqual(before.campaign!.queue[0].players, ['a-1', 'a-2']);
+    await queue('a-2', 'leave', {}, now + 46_000);
+    await assert.rejects(queue('a-3', 'join', { ...team, partnerEntryId: 'expired' }, now + 47_000), /partner/);
+    await queue('a-3', 'join', team, now + 48_000);
+    const after = (await kv.get<ClanWar>(key))!;
+    assert.deepEqual(after.campaign!.queue[0].players, ['a-1', 'a-3']);
+});
+test('leaving a shrine cancels a ready check but preserves an admitted duel and its visit', async () => {
+    const now = Date.now(), location = { scope: 'shrine', windowIndex: 0 };
+    await seed(now);
+    for (const name of ['a-0','b-0']) {
+        online.upsert({ name, sector: 12, character: null });
+        await queue(name, 'shrine-enter', location, now);
+    }
+    const match = await pair('pvp1v1', location, now);
+    await queue('a-0', 'ready', { matchId: match.id }, now + 1);
+    await queue('b-0', 'shrine-leave', location, now + 2);
+    let war = (await kv.get<ClanWar>(key))!;
+    assert.equal(war.campaign!.matches[match.id].status, 'cancelled');
+    assert.equal(war.campaign!.shrines[0].usedMatches, 0);
+    await queue('b-0', 'shrine-enter', location, now + 3);
+    const second = await pair('pvp1v1', location, now + 4);
+    for (const name of ['a-0','b-0']) await queue(name, 'ready', { matchId: second.id }, now + 5);
+    await queue('a-0', 'shrine-leave', location, now + 6);
+    war = (await kv.get<ClanWar>(key))!;
+    assert.equal(await admission(war, war.pendingChallenges[0], now + 7), null);
+});
+test('state polls preserve the campaign revision and invalid location combinations cannot strand someone', async () => {
+    const now = Date.now(), initial = await seed(now);
+    await queue('a-0', 'state', {}, now);
+    assert.equal((await kv.get<ClanWar>(key))!.updatedAt, initial.updatedAt);
+    await assert.rejects(queue('a-0', 'join', { mode: 'pvp1v1', windowIndex: 0 }, now), /battle location/);
+    await assert.rejects(queue('a-0', 'shrine-leave', {}, now), /battle location/);
+    assert.equal((await kv.get<ClanWar>(key))!.campaign!.queue.length, 0);
 });
 test('shrine queues need a server-issued visit by both players at the sealed location and mode', async () => {
     const now = Date.now(); await seed(now);

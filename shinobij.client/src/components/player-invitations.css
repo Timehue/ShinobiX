@@ -1,0 +1,44 @@
+.player-invitations {
+    display: grid;
+    gap: .6rem;
+    min-width: 0;
+    width: 100%;
+    margin-block: .65rem;
+    text-align: start;
+    font-size: .875rem;
+    line-height: 1.45;
+}
+.player-invitations p { margin: 0; color: var(--sj-text-secondary, #d6c8ae); }
+.player-invitations .player-invitations-row,
+.player-invitations .player-invitations-row > div,
+.player-invitations form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+.player-invitations .player-invitations-row {
+    padding: .6rem;
+    border-radius: .45rem;
+    border: 1px solid rgb(225 185 120 / .36);
+    background: rgb(10 15 20 / .48);
+    overflow-wrap: anywhere;
+}
+.player-invitations .player-invitations-row > span { flex: 1 1 9rem; }
+.player-invitations form label { flex-basis: 100%; font-weight: 700; text-align: start; }
+.player-invitations form input {
+    flex: 1 1 8rem;
+    margin: 0;
+    min-width: 0;
+    min-height: 44px;
+    max-width: 100%;
+    padding: .5rem .7rem;
+    font: inherit;
+    letter-spacing: normal;
+    background: #10151c;
+    color: #fff7dd;
+    border: 1px solid #99805d;
+    border-radius: .38rem;
+}
+.player-invitations button { min-height: 44px; margin: 0; }
+.player-invitations :is(input, button):focus-visible { outline: 2px solid #ffe2a8; outline-offset: 2px; }

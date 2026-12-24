@@ -9,7 +9,7 @@ import { loadHeldSectors } from '../_war-held-sectors.js';
 import { villageKageSeats } from '../_war-tax-apply.js';
 import { publicVillageWarMapView, villageWarMapView, type VillageWarMapPublicView, type VillageWarMapView } from '../_war-map-view.js';
 import { listActiveSectorWars } from '../_sector-war-store.js';
-import { projectSectorWarForClient } from '../_sector-war.js';
+import { contestGarrisonReady, projectSectorWarForClient } from '../_sector-war.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
 import { viewerVillageOf } from '../_viewer-village.js';
 import { listWarPreparationContexts, preparationView } from '../_war-preparations.js';
@@ -113,7 +113,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return res.status(200).json({
             ok: true, enabled: true, villages,
-            contests: contests.map((c) => projectSectorWarForClient(c, viewerVillage, { admin: identity.admin })),
+            contests: contests.map(c => ({
+                ...projectSectorWarForClient(c, viewerVillage, { admin: identity.admin }),
+                ...(c.winCondition !== 'combat' && viewerVillage === c.attackerVillage && contestGarrisonReady(c, Date.now())
+                    ? { garrisonReady: true } : {}),
+            })),
         });
     } catch (err) {
         console.error('[village/war-map]', err);

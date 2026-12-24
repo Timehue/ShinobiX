@@ -51,6 +51,8 @@ export type PetDuelReplayConfig<S> = {
     banner: (session: S) => string;
     /** Non-null once THIS player has fielded their pets: the waiting-room copy. */
     waiting: (session: S) => { headline: string; detail: string } | null;
+    /** A public sector table can open, expire or be withdrawn while a viewer is here. */
+    table?: { canWithdraw: (session: S) => boolean; withdraw: (session: S) => Promise<unknown> };
     submitLabel: string;
     submitErrorText: string;
     /**
@@ -88,6 +90,7 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     const [replayError, setReplayError] = useState("");
     const [watchAttempt, setWatchAttempt] = useState(0);
     const submitting = useRef(false);
+    const revision = useRef(0);
     const [busy, setBusy] = useState(false);
     /** undefined = not fetched yet · null = decided but unwatchable · script = play it */
     const [script, setScript] = useState<ShowdownReplayScript | null | undefined>(undefined);
@@ -134,26 +137,46 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     // in — the sim is deterministic, so there are no turns to wait through. Keyed
     // on `resolved` (not the whole session) so the interval isn't rebuilt per tick.
     useEffect(() => {
-        if (!ready || !session || resolved) return;
+        if (!ready || resolved || (!session && (!config.table || loadedAttempt !== loadAttempt || loadError))) return;
         let alive = true;
         const stop = visiblePoll(() => {
+            if (submitting.current) return;
+            const captured = revision.current;
             return fetchState().then((s) => {
-                if (alive && s) setSession(current => current && isResolved(current) ? current : s);
+                if (!alive || captured !== revision.current) return;
+                if (config.table && !s) {
+                    setSession(null);
+                    return;
+                }
+                // Going back to the picker intentionally leaves the previous replay behind.
+                if (s && (session || !isResolved(s))) setSession(current => current && isResolved(current) ? current : s);
             }).catch(() => { /* best-effort */ });
         }, 4000);
         return () => { alive = false; stop(); };
-    }, [ready, !!session, !!resolved]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [ready, !!session, !!resolved, loadedAttempt, loadAttempt, loadError]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const send = useCallback(async () => {
         if (!ready || !availablePetId || submitting.current) return;
-        submitting.current = true;
+        submitting.current = true; revision.current++;
         setBusy(true); setError("");
         try {
             const d = await submit(availablePetId);
             if (d.session) setSession(d.session); else setError(d.error ?? config.submitErrorText);
         } catch (e) { setError(String((e as Error).message || e)); }
         finally { submitting.current = false; setBusy(false); }
-    }, [ready, availablePetId]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [ready, availablePetId, submit, config.submitErrorText]);
+
+    async function withdraw() {
+        if (!session || !config.table?.canWithdraw(session) || submitting.current) return;
+        submitting.current = true; revision.current++;
+        setBusy(true); setError("");
+        try {
+            await config.table.withdraw(session);
+            setSession(null);
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : "Could not withdraw this duel. Try again.");
+        } finally { submitting.current = false; setBusy(false); }
+    }
 
     // Leave a decided duel for the next one: back to the picker. The decided
     // session is dropped locally; the server replaces it when the next duel
@@ -249,6 +272,11 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
             <>
                 <p className="hint" role="status">{wait.headline}</p>
                 <p style={{ fontSize: ".85rem" }}>{wait.detail}</p>
+                {session && config.table?.canWithdraw(session) && <>
+                    <p className="hint">You can leave this screen and keep your pet in the queue.</p>
+                    <button disabled={busy} onClick={() => void withdraw()}>Withdraw pet</button>
+                </>}
+                {error && <p role="alert">{error}</p>}
                 <button onClick={onBack}>{config.backLabel}</button>
             </>,
         );

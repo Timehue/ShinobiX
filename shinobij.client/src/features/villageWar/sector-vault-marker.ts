@@ -10,7 +10,7 @@ export function warStrongholdEntryText(campaign: CampaignView | undefined, secto
     const objective = campaign?.strongholds.find(o => o.sector === sector && o.village !== village);
     if (!objective || !campaign || Date.now() < campaign.startsAt || Date.now() >= campaign.endsAt) return;
     const specialty = { combat: 'Shinobi PvP only', pet: 'Pet battles only', card: 'Card battles only' }[objective.mode];
-    return `${specialty}. Enter and attack the Anbu defense to face a queued player or an available Anbu in this battle type. Human victories earn 50 War Points. Anbu victories earn supporting points and intel, using your personal Sabotage allowance.`;
+    return `${specialty}. Press Attack inside to face a queued defender or the village’s Anbu or Kage. Human victories earn 50 War Points. Anbu victories earn supporting points and intel, using your personal Sabotage allowance.`;
 }
 
 /** Preserve ordinary vault admission while a discovered war objective supplies its mode-specific interior. */

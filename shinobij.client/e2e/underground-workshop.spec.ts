@@ -268,6 +268,8 @@ test('shared relic floor restores the party after reload and signals at server p
     const host = await sealRelay('guide', token, { activity, op: 'host' });
     if (!('relay' in host && host.relay)) throw new Error('Missing host');
     const code = host.relay.code;
+    await kv.set('save:scout', { character: { name: 'scout' } });
+    await sealRelay('guide', token, { activity, op: 'invite', code, target: 'scout' });
     const seat = await prepareTrailSeat('scout', runToken, code, { activity, element: 'Fire' });
     if (seat?.activity !== 'dungeon') throw new Error('No shared room');
     await kv.set('save:scout', { character: { redeemedDungeonRuns: ['first'], activeDungeonRun: { ...paid, partyPattern: seat.pattern, token: runToken } } });
@@ -809,9 +811,10 @@ test('two independently paid seats pass clues and restore their own passages', a
         await actor.locator('.seal-relay summary').click();
     }
     await page.getByRole('button', { name:'Create relay' }).click();
-    const invite = await page.locator('.seal-relay strong').first().innerText();
-    await pages[1]!.getByLabel('Invite code').fill(invite);
-    await pages[1]!.getByRole('button', { name:'Join' }).click();
+    await page.getByLabel('Invite a player').fill('reader2');
+    await page.getByRole('button', { name: 'Send invite' }).click();
+    await expect(pages[1]!.locator('.seal-relay')).toContainText('reader1', { timeout: 15_000 });
+    await pages[1]!.getByRole('button', { name: 'Accept', exact: true }).click();
     await page.getByRole('button', { name:'Begin relay' }).click();
     for (const round of [1, 2, 3]) {
         const marks: number[] = [];

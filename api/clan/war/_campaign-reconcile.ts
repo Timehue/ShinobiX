@@ -126,6 +126,7 @@ export async function reconcileClanWarCampaign(warId: string, now = Date.now()):
             const current = await kv.get<ClanWar>(key);
             if (!current?.campaign || current.endedAt) return current;
             let next: ClanWar = {...current,campaign:pruneClanWarQueue(current.campaign,now)};
+            if (!isDeepStrictEqual(next.campaign, current.campaign)) next.updatedAt = Math.max(current.updatedAt + 1, now);
             if (now >= current.campaign.endsAt && !frozen) next = finalizeClanWarEnd(next,{endedAt:current.campaign.endsAt,reason:'timeout'});
             await writeWar(key,current,next);
             return next;
