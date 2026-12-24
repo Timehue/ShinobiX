@@ -38,22 +38,22 @@ const VILLAGE_THEMES: Record<string, VillageTheme> = {
     "Stormveil Village": {
         tone: "Stormveil Record",
         record: "Starting home and story village",
-        summary: "A highland village of storm towers, wet rooftops, and border roads. Pick it if you want your story record tied to Stormveil.",
+        summary: "A highland village of storm towers, wet rooftops, and border roads. The rain hardly stops, and the people there are as stubborn as the weather.",
     },
     "Ashen Leaf Village": {
         tone: "Ashen Leaf Record",
         record: "Starting home and story village",
-        summary: "A firelit village of old groves, ash roads, and clan traditions. Pick it if you want your story record tied to Ashen Leaf.",
+        summary: "A firelit village of old groves, ash roads, and clan traditions. The old families still run things, and they remember every name.",
     },
     "Frostfang Village": {
         tone: "Frostfang Record",
         record: "Starting home and story village",
-        summary: "A northern village of snow gates, stone holds, and cold ridgelines. Pick it if you want your story record tied to Frostfang.",
+        summary: "A northern village of snow gates, stone holds, and cold ridgelines. Winters are long out there, so everyone learns to look after each other.",
     },
     "Moonshadow Village": {
         tone: "Moonshadow Record",
         record: "Starting home and story village",
-        summary: "A night village of lantern paths, hidden courts, and quiet roads. Pick it if you want your story record tied to Moonshadow.",
+        summary: "A night village of lantern paths, hidden courts, and quiet roads. Most of its business happens after dark, and people there keep their secrets close.",
     },
 };
 

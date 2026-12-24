@@ -214,9 +214,9 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                         </p>
                         <div className="cc-promise-grid" aria-label="Creator steps">
                             <span><strong>Village</strong> Choose the home that fits your style.</span>
-                            <span><strong>Bloodline</strong> Pick the starter jutsu kit you want.</span>
+                            <span><strong>Bloodline</strong> Pick the starter jutsu kit you want. Later on you get to make your own.</span>
                             <span><strong>Avatar</strong> Pick one of two masked starter portraits.</span>
-                            <span><strong>Account</strong> Name your shinobi and secure the save last.</span>
+                            <span><strong>Account</strong> Pick your name and set a login so your progress is kept.</span>
                         </div>
                     </div>
                 );
@@ -362,6 +362,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                         <p className="cc-kicker">Choose your bloodline</p>
                         <h2>Your first jutsu kit</h2>
                         <p>Each starter bloodline has its own element and begins with four learned jutsu. Open one to see what its jutsu do.</p>
+                        <p>This is only where you start. As you get further along, you can build a bloodline of your own and give it the jutsu you want.</p>
                         <CreatorPanelSelect
                             tall
                             label="Starter bloodline choices"
