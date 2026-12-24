@@ -15,6 +15,7 @@ import { AvatarBannerFrame } from "./AvatarBannerFrame";
 import { SmallPortrait } from "./SmallPortrait";
 import { PlayerTitle } from "./PlayerTitle";
 import { sharedAvatarFor } from "../lib/shared-avatar";
+import { safeImageSrc } from "../lib/nindo-bbcode";
 import { GuestSocialLock } from "./GuestSocialLock";
 import { ReportControl } from "./ReportControl";
 
@@ -131,7 +132,8 @@ function Transcript({ character, images, roster, channel, room, messages, draft,
             {rows.map(({ message: m, slug, author, stamp }) => {
                 const own = !m.system && self === slug;
                 const live = m.system ? undefined : own ? character : liveByName.get(slug);
-                const avatar = sharedAvatarFor(images, m.author) || live?.avatarImage;
+                // Another player's saved avatar is their own text: only show one this site serves.
+                const avatar = sharedAvatarFor(images, m.author) || (own ? live?.avatarImage : safeImageSrc(live?.avatarImage));
                 const level = live?.level ?? m.level;
                 return <article key={m.id ?? m.ts + "/" + m.author} className={"rh-message" + (own ? " is-mine" : "")}>
                     <AvatarBannerFrame id={live?.avatarBanner ?? m.avatarBanner}>

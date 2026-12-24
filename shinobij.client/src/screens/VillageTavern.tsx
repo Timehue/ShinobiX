@@ -19,6 +19,7 @@ import { GLOBAL_CHAT_ROOM } from "../../../shared/chat-push";
 import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
 import { resolveOwnAvatar } from "../lib/own-avatar";
 import { sharedAvatarFor } from "../lib/shared-avatar";
+import { safeImageSrc } from "../lib/nindo-bbcode";
 import { playerSlug } from "../lib/utils";
 
 type Props = {
@@ -139,7 +140,7 @@ export function VillageTavern({ character, onBack, onNavigate, sharedImages, onV
                         const live = mine ? character : liveByName.get(key);
                         return (
                             <TavernLine key={`${m.ts}-${m.author}`} message={m} timeFormat={timeFormat}
-                                avatar={mine ? ownAvatar : sharedAvatarFor(sharedImages, m.author) || live?.avatarImage}
+                                avatar={mine ? ownAvatar : sharedAvatarFor(sharedImages, m.author) || safeImageSrc(live?.avatarImage)}
                                 banner={live?.avatarBanner ?? m.avatarBanner}
                                 level={live?.level ?? m.level} rank={live?.rankTitle ?? m.rank}
                                 title={live?.customTitle ?? m.customTitle}
