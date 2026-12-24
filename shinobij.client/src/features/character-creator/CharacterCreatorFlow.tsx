@@ -214,9 +214,9 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                         </p>
                         <div className="cc-promise-grid" aria-label="Creator steps">
                             <span><strong>Village</strong> Choose the home that fits your style.</span>
-                            <span><strong>Bloodline</strong> Pick the starter jutsu kit you want. Later on you get to make your own.</span>
+                            <span><strong>Bloodline</strong> Start with one, build your own later.</span>
                             <span><strong>Avatar</strong> Pick one of two masked starter portraits.</span>
-                            <span><strong>Account</strong> Pick your name and set a login so your progress is kept.</span>
+                            <span><strong>Account</strong> Pick a name and a login to keep your save.</span>
                         </div>
                     </div>
                 );
