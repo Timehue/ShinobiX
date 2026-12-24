@@ -152,7 +152,6 @@ async function playToTerminal(page: Page, playerName: string, initial: Session):
 async function createCharacter(page: Page, playerName: string, password: string) {
     await page.goto('/', { waitUntil: 'networkidle' });
     await page.getByTestId('start-create').click();
-    await page.getByRole('button', { name: 'Choose village' }).click();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline' }).click();
     const ashenEyes = page.locator('.cc-bloodline-card').filter({ hasText: 'Blood Gaze Rupture' });

@@ -1037,16 +1037,17 @@ html.lite-fx .cc-panel.is-open .cc-panel-art { transform: none; }.cc-layout.is-w
 .cc-panel-leaves { position: absolute; inset: 0; pointer-events: none; display: none; }
 .cc-panel.is-open .cc-panel-leaves { display: block; }
 .cc-panel-leaves > i { position: absolute; left: -14cqh; aspect-ratio: 1; background: var(--cc-leaf-art) var(--cc-leaf-x) 0 / 600% 100% no-repeat; animation: cc-leaf-blow 7.5s linear infinite, cc-leaf-turn 2.4s ease-in-out infinite, cc-leaf-bob 4.5s ease-in-out infinite alternate; }
-/* One steady wind from the left that quickens twice and never stops; the leaf
-   sinks a little as it crosses and keeps spinning the same way. */
+/* One steady wind from the left; the leaf sinks a little as it crosses and
+   keeps spinning the same way. The crossing is linear on purpose: eased
+   segments slowed each leaf almost to a standstill between gusts. The gusty
+   feel comes from the sway below, which pushes the leaf ahead and lets it
+   fall back. The sway is always slower than the wind, so a leaf never stops. */
 @keyframes cc-leaf-blow {
-    0% { translate: 0 0; rotate: -20deg; animation-timing-function: cubic-bezier(0.35, 0.1, 0.65, 0.9); }
-    30% { translate: 42cqw 4cqh; rotate: 170deg; animation-timing-function: linear; }
-    48% { translate: 62cqw 6cqh; rotate: 260deg; animation-timing-function: cubic-bezier(0.35, 0.1, 0.65, 0.9); }
-    100% { translate: 145cqw 15cqh; rotate: 640deg; }
+    from { translate: 0 0; rotate: -20deg; }
+    to { translate: 145cqw 15cqh; rotate: 640deg; }
 }
 @keyframes cc-leaf-turn { 0%, 100% { scale: 1 1; } 50% { scale: 1 0.45; } }
-@keyframes cc-leaf-bob { from { transform: translateY(-3.5cqh); } to { transform: translateY(3.5cqh); } }@media (prefers-reduced-motion: reduce) { .cc-panel.is-open .cc-panel-leaves { display: none; } }
+@keyframes cc-leaf-bob { from { transform: translate(-3cqw, -3.5cqh); } to { transform: translate(3cqw, 3.5cqh); } }@media (prefers-reduced-motion: reduce) { .cc-panel.is-open .cc-panel-leaves { display: none; } }
 html.lite-fx .cc-panel.is-open .cc-panel-leaves { display: none; }
 
 /* Element motion (bloodlines). The layer is the box the painting is drawn in,
@@ -1184,34 +1185,6 @@ html.lite-fx .cc-panel.is-open .cc-panel-cloth, html.lite-fx .cc-panel.is-open .
     .cc-actions { background: #131212; backdrop-filter: none; }
 }
 
-/* ── Academy Gate step ────────────────────────────────────────────────────────
-   A painting of the academy courtyard across the top of the panel, then the
-   four creator steps as a numbered path along one gold line. */
-.cc-gate { max-width: none; }
-.cc-gate > p:not(.cc-kicker) { max-width: 68ch; }
-.cc-gate-art {
-    --cc-stage-pad: clamp(22px, 3vw, 34px);
-    height: clamp(190px, 30vh, 300px);
-    margin: calc(-1 * var(--cc-stage-pad)) calc(-1 * var(--cc-stage-pad)) 26px;
-    background:
-        linear-gradient(180deg, rgba(22, 21, 20, 0) 55%, #161514 100%),
-        url("/creator/gate.webp?v=20261211") 50% 42% / cover no-repeat #0e0d0d;
-    animation: cc-gate-drift 36s ease-in-out infinite alternate;
-}
-@keyframes cc-gate-drift { from { background-position: 0 0, 38% 42%; } to { background-position: 0 0, 62% 42%; } }
-.cc-gate .cc-promise-grid { counter-reset: cc-step; gap: 0; border-top: 1px solid rgba(209, 167, 88, 0.3); }
-.cc-gate .cc-promise-grid span { position: relative; counter-increment: cc-step; border: 0; border-radius: 0; background: none; padding: 20px 22px 4px 0; }
-.cc-gate .cc-promise-grid span::before { content: "0" counter(cc-step); display: block; margin-bottom: 8px; color: rgba(209, 167, 88, 0.6); font-family: var(--font-display); font-size: 34px; line-height: 1; }
-.cc-gate .cc-promise-grid span::after { content: ""; position: absolute; left: 0; top: -4px; width: 7px; height: 7px; rotate: 45deg; background: var(--sj-gold); }
-@media (max-width: 720px) {
-    .cc-gate-art { --cc-stage-pad: 22px; height: 170px; }
-    .cc-gate .cc-promise-grid { border-top: 0; border-left: 1px solid rgba(209, 167, 88, 0.3); }
-    .cc-gate .cc-promise-grid span { padding: 4px 0 18px 20px; }
-    .cc-gate .cc-promise-grid span::before { font-size: 26px; margin-bottom: 4px; }
-    .cc-gate .cc-promise-grid span::after { left: -4px; top: 10px; }
-}
-@media (prefers-reduced-motion: reduce) { .cc-gate-art { animation: none; } }
-html.lite-fx .cc-gate-art { animation: none; }
 
 /* The starter portraits are square ink paintings. */
 .cc-avatar-card { grid-template-columns: 1fr; align-items: start; padding: 0 0 16px; gap: 14px; overflow: hidden; }

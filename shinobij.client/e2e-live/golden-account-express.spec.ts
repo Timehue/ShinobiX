@@ -29,7 +29,6 @@ async function createCharacter(page: Page) {
     await expectHealthyViewport(page);
 
     await page.getByTestId('start-create').click();
-    await page.getByRole('button', { name: 'Choose village' }).click();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline' }).click();
     await page.locator('.cc-bloodline-card').first().click();

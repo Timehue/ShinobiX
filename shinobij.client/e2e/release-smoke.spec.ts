@@ -91,20 +91,18 @@ test('landing and creator journey render without runtime, image, or responsive f
     await expectLoadedVisibleImages(page);
 
     await startCreateButton(page).click();
-    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
+    // The creator opens straight on the village choice.
+    await expect(page.getByRole('heading', { name: 'Where your record begins' })).toBeVisible();
     const creatorProgress = page.getByRole('list', { name: 'Character creation progress' });
-    await expect(creatorProgress.locator('[aria-current="step"]')).toHaveText('Gate');
-    const chooseVillage = page.getByRole('button', { name: 'Choose village' });
-    const chooseVillageBox = await chooseVillage.boundingBox();
-    const viewport = await visiblePageSize(page);
-    expect(chooseVillageBox, 'the creator primary action must render').not.toBeNull();
-    expect(viewport, 'the release-smoke project must define a viewport').not.toBeNull();
-    expect(chooseVillageBox!.y + chooseVillageBox!.height, 'the first creator action must be visible without scrolling')
-        .toBeLessThanOrEqual(viewport!.height + 1);
-    await chooseVillage.click();
     await expect(creatorProgress.locator('[aria-current="step"]')).toHaveText('Village');
-    await expect(creatorProgress.getByRole('listitem').filter({ hasText: 'Gate' })).toHaveClass(/is-complete/);
-    await page.locator('.cc-village-card').first().click();
+    const firstVillage = page.locator('.cc-village-card').first();
+    const firstVillageBox = await firstVillage.boundingBox();
+    const viewport = await visiblePageSize(page);
+    expect(firstVillageBox, 'the first village choice must render').not.toBeNull();
+    expect(viewport, 'the release-smoke project must define a viewport').not.toBeNull();
+    expect(firstVillageBox!.y, 'the first village choice must start without scrolling')
+        .toBeLessThan(viewport!.height);
+    await firstVillage.click();
     await page.getByRole('button', { name: 'Choose bloodline' }).click();
     await page.locator('.cc-bloodline-card').first().click();
     await page.getByRole('button', { name: 'Choose avatar' }).click();
@@ -194,7 +192,7 @@ for (const viewport of [{ width: 842, height: 641 }, { width: 844, height: 390 }
         expect(placement.actionBottom).toBeLessThanOrEqual(placement.noticeTop + 1);
         expect(placement.hitTarget).toBe(true);
         await enterWorld.click();
-        await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Where your record begins' })).toBeVisible();
     });
 
     test(`creator next step stays reachable in a short window at ${viewport.width}x${viewport.height}`, async ({ page }) => {
@@ -202,7 +200,6 @@ for (const viewport of [{ width: 842, height: 641 }, { width: 844, height: 390 }
         await page.route('**/api/**', (route) => route.fulfill({ contentType: 'application/json', body: '{}' }));
         await page.goto('/');
         await startCreateButton(page).click();
-        await page.getByRole('button', { name: 'Choose village', exact: true }).click();
 
         const nextStep = page.getByRole('button', { name: 'Choose bloodline', exact: true });
         const notice = page.locator('.storage-notice');
@@ -226,7 +223,6 @@ for (const viewport of [{ width: 842, height: 641 }, { width: 844, height: 390 }
         await page.route('**/api/**', (route) => route.fulfill({ contentType: 'application/json', body: '{}' }));
         await page.goto('/');
         await startCreateButton(page).click();
-        await page.getByRole('button', { name: 'Choose village', exact: true }).click();
         await page.locator('.cc-village-card').first().click();
         await page.getByRole('button', { name: 'Choose bloodline', exact: true }).click();
         await page.locator('.cc-bloodline-card').first().click();
@@ -274,7 +270,7 @@ test('landing and creator have no serious WCAG A/AA axe violations', async ({ pa
     expect(landing.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
 
     await startCreateButton(page).click();
-    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where your record begins' })).toBeVisible();
     const creator = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
@@ -328,8 +324,7 @@ test('landing offers guest play that opens the guest creator', async ({ page }) 
     await expect(page.locator('#landing-home .landing-hero-actions .landing-cta')).toHaveCount(2);
 
     await guest.click();
-    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
-    await page.getByRole('button', { name: 'Choose village', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Where your record begins' })).toBeVisible();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline', exact: true }).click();
     await page.locator('.cc-bloodline-card').first().click();
@@ -395,9 +390,8 @@ test('a first-time Google user lands in the creator and registers without a pass
 
     // The ticket is credential-shaped and must not survive in the address bar.
     await expect.poll(() => new URL(page.url()).search).toBe('');
-    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where your record begins' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Choose village', exact: true }).click();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline', exact: true }).click();
     await page.locator('.cc-bloodline-card').first().click();
