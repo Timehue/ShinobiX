@@ -12,8 +12,8 @@ import type { OnlinePlayer } from '../_realtime/types.js';
 import { kickPlayer } from '../_realtime/notify.js';
 import { kv } from '../_storage.js';
 import { isIncapacitated } from '../_elapsed-state.js';
-import { activeContestOnSector } from '../_sector-war-store.js';
-import type { SectorWarSession } from '../_sector-war.js';
+import { loadSectorWar } from '../_sector-war-store.js';
+import { isSectorWarActive, sectorWarId, type SectorWarSession } from '../_sector-war.js';
 import { alertSectorPreparation } from '../_war-preparations.js';
 import { endOwnFieldRecoveryShield } from '../_field-recovery-shield.js';
 import { worldBossPvpProtectionBlock, withWorldBossPvpLock } from '../world-boss-event/_pvp-protection.js';
@@ -101,7 +101,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin) {
             const targetSave = await kv.get<{ character?: Record<string, unknown> }>(`save:${safeName(targetName)}`);
             const targetChar = targetSave?.character;
-            if (targetPresence && !road) war = await warBetween(identity.name, targetChar, targetPresence.sector);
+            if (targetPresence && !road) {
+                try { war = await warBetween(identity.name, targetChar, targetPresence.sector); }
+                catch {
+                    return res.status(503).json({ error: 'Could not verify the sector battle type. Try Attack again.' });
+                }
+            }
             // In a Card or Pet war the two sides fight in the war's own game. A
             // shinobi fight here would score nothing for the war, so it never
             // starts. The client normally routes there itself
@@ -184,25 +189,24 @@ function withoutClaimedLevel(target: OnlinePlayer | null): OnlinePlayer | null {
     return { ...target, character } as OnlinePlayer;
 }
 
-/**
- * The active sector war on `sector`, when the attacker and the target are its
- * two sides. Fails open to null: an unreadable war leaves the attack the plain
- * fight it always was, which scores nothing but blocks nobody.
- */
+/** Check the two possible declarations for this pair. A failed read must never
+ * turn a card or pet attack into an unrelated shinobi fight. */
 async function warBetween(
     attackerName: string,
     targetChar: Record<string, unknown> | undefined,
     sector: number,
 ): Promise<{ contest: SectorWarSession; targetVillage: string } | null> {
-    try {
-        const contest = await activeContestOnSector(sector);
-        if (!contest) return null;
-        const from = await kv.get<{ character?: { village?: string } }>(`save:${attackerName}`);
-        const a = String(from?.character?.village ?? '').trim();
-        const b = String(targetChar?.village ?? '').trim();
+    const b = String(targetChar?.village ?? '').trim();
+    if (!b || sector <= 0) return null;
+    const from = await kv.get<{ character?: { village?: string } }>(`save:${attackerName}`);
+    const a = String(from?.character?.village ?? '').trim();
+    if (!a || a === b) return null;
+    const wars = await Promise.all([loadSectorWar(sectorWarId(sector, a, b)), loadSectorWar(sectorWarId(sector, b, a))]);
+    const now = Date.now();
+    for (const contest of wars) {
+        if (!contest || contest.sector !== sector || !isSectorWarActive(contest, now)) continue;
         const sides = [contest.attackerVillage, contest.defenderVillage];
-        return a && b && a !== b && sides.includes(a) && sides.includes(b) ? { contest, targetVillage: b } : null;
-    } catch {
-        return null;
+        if (sides.includes(a) && sides.includes(b)) return { contest, targetVillage: b };
     }
+    return null;
 }

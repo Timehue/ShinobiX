@@ -3,6 +3,7 @@ import type { Character, VersionedCharacterCommit } from '../types/character';
 import { gameToast } from '../components/GameToast';
 import { applyOfflineNotices } from './offline-notices';
 import { takeUnseenNotices, withholdNoticeAck } from './notice-ack';
+import { dispatchStrongholdDefense, type StrongholdDispatch } from './stronghold-defense';
 import { displayPlayerName } from '../../../shared/player-name';
 
 type Notice = { kind: 'exchange-sale'; sale: ExchangeSaleReceipt };
@@ -81,12 +82,16 @@ function applyTavernMentions(mentions: readonly MentionNotice[], options: Option
 
 /** Deliver sale feedback only after adopting the current server save. The
  * receipt describes a completed payment; its amounts never mutate a wallet. */
-export async function applyHeartbeatNotices(notices: unknown, options: Options): Promise<number> {
+export async function applyHeartbeatNotices(notices: unknown, options: Options, defense?: StrongholdDispatch): Promise<number> {
     const list: unknown[] = Array.isArray(notices) ? notices : [];
+    if (!options.isCurrent()) { withholdNoticeAck(list); return 0; }
+    const { remaining, opened } = defense
+        ? await dispatchStrongholdDefense(list, defense, options.isCurrent, options.visible ?? (() => typeof document === 'undefined' || document.visibilityState === 'visible'))
+        : { remaining: list, opened: 0 };
     if (!options.isCurrent()) { withholdNoticeAck(list); return 0; }
     const isSale = (value: unknown) => !!value && typeof value === 'object' && (value as { kind?: unknown }).kind === 'exchange-sale';
     const saleNotices = list.filter(isSale);
-    const otherCount = applyOfflineNotices(list.filter(n => !isSale(n) && !isMention(n)), options.showOther)
+    const otherCount = opened + applyOfflineNotices(remaining.filter(n => !isSale(n) && !isMention(n)), options.showOther)
         + applyTavernMentions(list.filter(isMention), options);
     if (!saleNotices.length) return otherCount;
     const account = slug(options.accountKey);

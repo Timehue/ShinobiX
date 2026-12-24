@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { WAR_MAP_MEMO_MS, clearWarMapCache, contestGarrisonFeed, contestUnfedToday, contestVillageUnfed, declareSectorWar, engageOpenSectorBattle, fetchWarMap, storesUtcDay, type SectorWarContest } from './village-war-map';
+import { WAR_MAP_MEMO_MS, clearWarMapCache, contestGarrisonFeed, contestUnfedToday, contestVillageUnfed, declareSectorWar, engageOpenSectorBattle, engageRefusedSectorAttack, fetchWarMap, storesUtcDay, type SectorWarContest } from './village-war-map';
 
 // MUST mirror api/_sector-war.ts sectorWarVillageUnfed: the stores verdict is
 // scoped to the UTC day it was stamped for. Without that, the "marches hungry"
@@ -179,6 +179,27 @@ describe('fetchWarMap — the aggregator is not re-scanned per tab flick', () =>
 describe('engageOpenSectorBattle — an attack in a Pet or Card war is that war\'s game', () => {
     const realFetch = globalThis.fetch;
     const ENGAGE_ID = '0123456789abcdef01234567';
+
+    it('keeps a late sector reroute out of the next player’s session', async () => {
+        let current = false;
+        let requests = 0;
+        const screens: string[] = [];
+        const attack = () => engageRefusedSectorAttack({ kind: 'pet', sectorWarId: '10:storm-vs-leaf' },
+            'Raider', 'Warden', screen => screens.push(screen), () => current);
+        globalThis.fetch = (async () => {
+            requests++;
+            current = false;
+            return { ok: true, json: async () => ({ engageId: ENGAGE_ID }) } as unknown as Response;
+        }) as typeof globalThis.fetch;
+        try {
+            await attack();
+            assert.equal(requests, 0, 'a switched account must not initiate a new attack');
+            current = true;
+            await attack();
+            assert.equal(requests, 1);
+            assert.deepEqual(screens, [], 'the response belonged to the previous player');
+        } finally { globalThis.fetch = realFetch; clearWarMapCache(); }
+    });
 
     it('asks the war\'s own endpoint to fight the named player, and returns the battle to open', async () => {
         const seen: Array<{ url: string; body: Record<string, unknown> }> = [];

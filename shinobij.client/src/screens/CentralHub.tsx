@@ -1067,7 +1067,7 @@ export function CentralHub({
                                 <span>Dungeon keys<strong>{dungeonKeyCount}</strong></span>
                             </div>
                         </header>
-                        {!character.activeDungeonRun?.token && <TrailInvite value={relayCode} change={setRelayCode} dungeon />}
+                        {!character.activeDungeonRun?.token && <TrailInvite player={character.name} value={relayCode} change={setRelayCode} dungeon />}
                         <div className="relic-command-grid">
                             {craftDungeonEvents.map((event) => {
                                 const element = dungeonElementForEvent(event.id);

@@ -62,9 +62,6 @@
 .cr-depart .coast-record-form { min-width:0; align-items:end; }
 .cr-depart .coast-record-form :is(label,input) { min-width:0; width:100%; margin-bottom:0; }
 .cr-depart .coast-record-form input { background:#101819; border:1px solid #527070; border-radius:3px; min-height:44px; padding:6px 10px; font-size:16px; }
-.cr-depart #coast-exp-join, .cr-depart .cr-code strong { text-transform:uppercase; letter-spacing:.14em; font-variant-numeric:tabular-nums; }
-.cr-depart .cr-code { display:flex; align-items:center; justify-content:space-between; gap:6px; }
-.cr-depart .cr-code strong { font-size:18px; color:var(--exp-script); user-select:all; }
 .cr-depart .coast-record-list li { border-left:2px solid #967660; padding-left:9px; }
 .cr-depart .coast-record-list li[data-ready] { border-color:#71baaa; }
 .cr-itinerary {

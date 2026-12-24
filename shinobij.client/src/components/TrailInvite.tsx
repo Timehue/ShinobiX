@@ -1,17 +1,67 @@
+import { useEffect, useState } from 'react';
+import type { RelayActivity } from '../../../shared/seal-relay';
+import { visiblePoll } from '../lib/poll';
+import { IncomingInvitations, type PlayerInvitation } from './PlayerInvitations';
 import { GameArtIcon } from './GameArtIcon';
 import './underground/expedition-ui.css';
 import './seal-relay.css';
 
-export function TrailInvite({ value, change, dungeon }: {
-    value: string; change: (code: string) => void; dungeon?: boolean;
+type RelayInvitation = PlayerInvitation & { room: string };
+
+export function RelayInvitations({ player, activity, token, busy = false, select }: {
+    player: string; activity: RelayActivity; token?: string; busy?: boolean; select: (entry: RelayInvitation) => void;
 }) {
-    return <details className="expedition-ui expedition-drawer seal-relay trail-invite" onToggle={event => {
-        if (!event.currentTarget.open) change('');
-    }}>
-        <summary><GameArtIcon kind="clanRoster" size={25} />Explore together · 2–3 players</summary>
-        <p>One player enters first and creates a seal relay. Teammates enter the code here, then {dungeon ? 'choose the same element' : 'enter the standard shrine'}. Each spends one key.</p>
-        <label>Party code <input value={value} autoComplete="off" spellCheck={false} maxLength={12}
-            placeholder="12 characters" onChange={e => change(e.target.value.trim().toLowerCase())} /></label>
-        {value && <button type="button" onClick={() => change('')}>Clear</button>}
+    const [entries, setEntries] = useState<RelayInvitation[]>([]);
+    const [declining, setDeclining] = useState('');
+    const [error, setError] = useState('');
+    useEffect(() => {
+        if (busy) return;
+        const controller = new AbortController();
+        const stop = visiblePoll(async () => {
+            try {
+                const response = await fetch('/api/dungeon/step', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+                    body: JSON.stringify({ action: 'relay', op: declining ? 'decline' : 'invitations',
+                        activity, playerName: player, runToken: token, inviteId: declining || undefined }),
+                });
+                const data = await response.json();
+                if (controller.signal.aborted) return;
+                if (!response.ok || !Array.isArray(data.invitations)) throw new Error();
+                setEntries(data.invitations);
+                setError('');
+            } catch {
+                if (!controller.signal.aborted) setError('Could not check party invitations. Reconnecting…');
+            } finally {
+                if (!controller.signal.aborted && declining) setDeclining('');
+            }
+        }, 4000, .1, { immediate: true });
+        return () => { controller.abort(); stop(); };
+    }, [activity, player, token, busy, declining]);
+    return <>
+        {error && <p role="alert">{error}</p>}
+        <IncomingInvitations invitations={entries} busy={busy || !!declining} acceptLabel={token ? 'Accept' : 'Select party'}
+            accept={id => { const entry = entries.find(item => item.id === id); if (entry) select(entry); }}
+            decline={setDeclining} />
+    </>;
+}
+
+export function TrailInvite({ value, change, dungeon, player }: {
+    value: string; change: (room: string) => void; dungeon?: boolean; player: string;
+}) {
+    const [open, setOpen] = useState(false);
+    const [chosen, setChosen] = useState<RelayInvitation>();
+    const selected = value && chosen?.room === value ? chosen : null;
+    return <details className="expedition-ui expedition-drawer seal-relay trail-invite" onToggle={event => setOpen(event.currentTarget.open)}>
+        <summary><GameArtIcon kind="clanRoster" size={25} />{selected
+            ? `${selected.host}'s party · ${selected.detail}` : 'Explore together · 2–3 players'}</summary>
+        {selected ? <>
+            <p>Enter through {dungeon ? 'the selected element’s door' : 'the standard shrine'} to join. Entry costs one key.</p>
+            <button type="button" onClick={() => { change(''); setChosen(undefined); }}>Clear selection</button>
+        </> : <>
+            <p>One player enters first, creates a seal relay and invites the others by name. Each player spends one key on entry.</p>
+            {open && <RelayInvitations player={player} activity={dungeon ? 'dungeon' : 'hollow'}
+                select={entry => { setChosen(entry); change(entry.room); }} />}
+        </>}
     </details>;
 }

@@ -41,11 +41,16 @@ function dungeonSave(entry: 'key' | 'free', phase: 'boss' | 'complete') {
     return { save, run };
 }
 
-test('relic party entry sends the selected code and element only after choosing a door', async ({ page }, info) => {
+test('relic party entry sends the selected invitation and element only after choosing a door', async ({ page }, info) => {
     const save = uiAuditSave();
     Object.assign(save.character!, { pets: [dungeonPet], itemStacks: [{ itemId: 'dungeon-key', count: 1 }] });
     const runtime = await installUiAuditRuntime(page, save);
     const starts: unknown[] = [];
+    await page.route('**/api/dungeon/step', async route => {
+        const input = route.request().postDataJSON();
+        if (input.op !== 'invitations') return route.fallback();
+        await route.fulfill({ json: { relay: null, invitations: [{ id: 'invite', room: 'abcdef123456', host: 'Yuki', detail: 'Fire door' }] } });
+    });
     await page.route('**/api/dungeon/run', async route => {
         starts.push(route.request().postDataJSON());
         await route.fulfill({ status: 409, json: { error: 'Party has closed. No key was spent.' } });
@@ -53,7 +58,9 @@ test('relic party entry sends the selected code and element only after choosing 
     await expectUiAuditBoot(page, runtime, 'centralHub');
     await page.locator('.central-card').filter({ hasText: 'Relic Dungeons' }).click();
     await page.locator('.trail-invite summary').click();
-    await page.getByLabel('Party code').fill('ABCDEF123456');
+    await page.getByRole('button', { name: 'Select party' }).click();
+    await expect(page.locator('.trail-invite summary')).toContainText("Yuki's party · Fire door");
+    await expect(page.locator('.trail-invite')).not.toContainText('abcdef123456');
     const fire = page.locator('.relic-command-card[data-element="fire"]');
     await expect(fire).toBeEnabled();
     expect(starts).toHaveLength(0);

@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/purity */
-import { useState, useEffect, useCallback, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from "react";
+import type { StrongholdDefense } from "../lib/stronghold-defense";
 import { VillageCampaignPanel } from '../features/villageWar/VillageCampaignPanel';
 import { serverNow } from "../lib/server-clock";
 // Compact local chrome glyphs shared with the rest of the game.
@@ -32,6 +33,7 @@ import { gameConfirm } from "../components/GameAlert";
 import { GameArtIcon } from "../components/GameArtIcon";
 import { NPC_VILLAGE } from "../../../shared/npc-village";
 import { NPC_PEACE_MIN_LEAD } from "../../../shared/village-war-campaign";
+const DefenseBattle = lazy(() => import("../features/villageWar/VillageCampaignBattle"));
 
 // "4,620 / 5,075": a village's war HP against its own max (Ramparts raise it).
 function warHpText(war: VillageWarRecord, village: string): string {
@@ -49,12 +51,15 @@ export function VillageWarScreen({
     onBack,
     onVersionedCharacter,
     sharedImages = {},
+    defense, onDefenseBack,
 }: {
     character: Character;
     playerRoster: PlayerRecord[];
     onBack: () => void;
     onVersionedCharacter: VersionedCharacterCommit;
     sharedImages?: Record<string, string>;
+    defense?: StrongholdDefense;
+    onDefenseBack?: () => void;
 }) {
     const [wars, setWars] = useState<VillageWarRecord[]>([]);
     const [loading, setLoading] = useState(true);
@@ -212,6 +217,10 @@ export function VillageWarScreen({
         void refresh();
     }
 
+    if (defense?.owner === character.name) return <Suspense fallback={<p>Opening your stronghold battle…</p>}>
+        <DefenseBattle key={defense.run.runId} character={character} warId={defense.warId} run={defense.run}
+            sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} onBack={onDefenseBack ?? onBack} />
+    </Suspense>;
     if (loading) return <div className="card" style={{ padding: "1.4rem", maxWidth: 720, margin: "1rem auto" }}>Loading village war…</div>;
 
     // Won wars whose winner's crate this player earned (they fought) and has not

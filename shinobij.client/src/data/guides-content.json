@@ -945,7 +945,7 @@
     "blurb": "Clan Hall goals, campaign queues, Golden Shrines, five-day Village Wars, field orders, shared stores, and territory.",
     "audience": "Growing and veteran",
     "readMinutes": 7,
-    "reviewedAt": "October 2026",
+    "reviewedAt": "December 2026",
     "hero": "townHall",
     "heroAlt": "A village command hall with maps, supply ledgers, and a council table.",
     "heroPosition": "center 50%",
@@ -1006,7 +1006,7 @@
           },
           {
             "type": "p",
-            "text": "After 24 hours of preparation, fighting runs for 72 hours. Enter a Shinobi Duel, Shinobi Team Battle, Pet Showdown, or Chronicle Showdown queue. A team battle needs two clanmates. When matched, every player has 30 seconds to confirm readiness; attempts are spent when everyone confirms."
+            "text": "After 24 hours of preparation, fighting runs for 72 hours. Open Wars in the Clan Hall and choose Shinobi Duel, Shinobi Team Battle, Pet Showdown, or Chronicle Showdown. For a team battle, select Find 2v2 match to pair with a clanmate, or choose Team with beside a waiting clanmate. Both clans need two players with attempts left. Everyone has 30 seconds to select Ready to battle. If anyone declines or time runs out, players can queue again without spending an attempt."
           },
           {
             "type": "table",
@@ -1050,7 +1050,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Six Golden Shrines appear during a clan campaign, each with a two-hour window. The war panel reveals its sector and battle mode before opening. Travel to that sector to enter the bonus queue. Shrines use shinobi duels, Pet Showdown, or Chronicle Showdown, with each specialty appearing twice."
+            "text": "Six Golden Shrines appear during a clan campaign, each for two hours. Check Wars for the sector and battle mode before opening. Travel there, enter the Clan Golden Shrine, and select Join queue. Stay inside to confirm the match. Shinobi duels, Pet Showdown, and Chronicle Showdown each appear twice."
           },
           {
             "type": "p",
@@ -1072,7 +1072,7 @@
           },
           {
             "type": "p",
-            "text": "The War Shrine opens for five two-hour windows during the campaign. Use the displayed schedule, which shows your local opening and closing times. Travel to its sector and enter the shrine room to take part. For current declarations, the first ten shared shinobi victories in each window earn 20 extra points each. Normal role victory points and enemy score deductions continue after that cap."
+            "text": "The War Shrine opens for five two-hour windows. Town Hall shows the schedule in your local time. Travel to the marked sector and enter the Golden War Shrine. Tap a tile to walk, or use WASD or the arrow keys. Choose Fight beside an available rival to start a duel. For current declarations, the first ten shared shinobi victories in each window earn 20 extra points each. Normal role victory points and enemy score deductions continue after that cap."
           },
           {
             "type": "p",
@@ -1155,6 +1155,10 @@
           {
             "type": "p",
             "text": "Sector Wars decide village control of land on the home map. Clans hold land on the Unmapped Coast only. There a clan needs five members who have earned the right to contest land, no other held sector, and 75 Territory Control Scrolls in its treasury. Leadership spends the 75 to declare a contest for a sector, and gets them back if it withdraws before the fighting opens. A Sector War also pays a purse to the fighters who won its battles: 20 points a win, at least two wins, counted up to ten. The side that captures or holds the sector earns the higher rate, and an account must be 72 hours old or level 20 to be paid. A war its attackers abandon pays only if it ran for 48 hours, with the defenders at the higher rate."
+          },
+          {
+            "type": "p",
+            "text": "In a contested sector, check whether the battle uses shinobi combat, pets, or cards. Challenge a rival in the sector to open that battle on both screens. If you send a pet to the table, you can choose Withdraw pet until a defender answers."
           },
           {
             "type": "p",
@@ -1254,7 +1258,7 @@
           },
           {
             "type": "p",
-            "text": "Form a party in the ready room and enter once everyone is ready. Each of the five floors holds two bosses, so a party can split up. Stand on a boss's tile to call the fight: teammates on that floor have 20 seconds to join, or you can fight alone. Mobs walk the floors and chase anyone who enters their room. Lose any fight and you wake at that floor's stairs a minute later."
+            "text": "Invite clanmates by name in the ready room and enter once everyone is ready. Each of the five floors holds two bosses, so a party can split up. Stand on a boss’s tile to call the fight. Teammates on that floor have 20 seconds to join, or you can fight alone. Mobs walk the floors and chase anyone who enters their room. Lose any fight and you wake at that floor’s stairs a minute later."
           }
         ]
       }
@@ -1268,7 +1272,7 @@
     "blurb": "Carried companions, Sanctuary, wild binding, care, evolution, breeding, expeditions, and the different pet battle modes.",
     "audience": "All companion keepers",
     "readMinutes": 6,
-    "reviewedAt": "October 2026",
+    "reviewedAt": "December 2026",
     "hero": "companion",
     "heroAlt": "A shinobi handler preparing four distinct companion beasts in a lantern-lit sanctuary.",
     "heroPosition": "center 44%",
@@ -1391,6 +1395,10 @@
             "tone": "tip",
             "label": "Build around what the squad does",
             "text": "Defenders hold up under pressure, Trackers pressure from range, Assassins threaten vulnerable targets, and Sages support the group. Any role or element mix is allowed. Start with a formation you understand, then change the position that failed. Collect completed expeditions before entering Warfront."
+          },
+          {
+            "type": "p",
+            "text": "For co-op Warfront, open the co-op lobby and invite players by name. They can accept there. Each player locks in two available pets. The host starts the match when all seated players are ready. AI fills the vacant seats."
           }
         ]
       },
@@ -1408,7 +1416,7 @@
           },
           {
             "type": "p",
-            "text": "Lock orders for both active companions before the planning clock runs out. Guard blunts direct hits, Rest restores stamina, and switching brings a benched companion in before attacks. Ranked results change Pet Elo. Unranked sparring rooms use your own companions and a room code. Neither mode spends ryo, and battle items fire their charges without being used up."
+            "text": "Lock orders for both active companions before the planning clock runs out. Guard blunts direct hits, Rest restores stamina, and switching brings a benched companion in before attacks. Ranked results change Pet Elo. For unranked sparring, choose four companions in the Pet Arena and invite your opponent by name. They can accept or decline in Sparring. Neither mode spends ryo, and battle items fire their charges without being used up."
           }
         ]
       },
@@ -1777,7 +1785,7 @@
     "blurb": "Prepare for Tower climbs, the Weekly Boss, Hollow Gate, Strongholds, and the longer campaigns.",
     "audience": "Veteran shinobi",
     "readMinutes": 6,
-    "reviewedAt": "October 2026",
+    "reviewedAt": "December 2026",
     "hero": "towers",
     "heroAlt": "A shinobi approaching monumental battle towers under a storm-lit sky.",
     "heroPosition": "center 40%",
@@ -1832,7 +1840,7 @@
           },
           {
             "type": "p",
-            "text": "Story Tower rooms hold two to four fighters. You can fill one slot with a reduced-strength AI helper, so a host and helper can launch a two-slot room. The helper earns no rewards."
+            "text": "Story Tower rooms hold two to four fighters. Invite players by name in the Ready Room. Each player accepts and marks themselves ready. You can fill one slot with a reduced-strength AI helper, so a host and helper can launch a two-slot room. The helper earns no rewards."
           },
           {
             "type": "p",
@@ -1870,6 +1878,10 @@
           },
           {
             "type": "p",
+            "text": "To rehearse with two or three players, open co-op practice and invite a teammate by name. Practice uses no solo attempts, stamina, or items. It pays no rewards and adds no ranked damage."
+          },
+          {
+            "type": "p",
             "text": "Rewards arrive when the event ends. Every contributor earns a ryo share by damage, capped at 60,000 ryo (90,000 for the MVP), and a once-per-week grant of 10 stat points. The top 25 receive a Dungeon Key, and the top 10 also receive a Weekly Boss Core. Contributors can also receive an upgrade gear drop. Check the reward panel after the timer ends."
           }
         ]
@@ -1885,6 +1897,10 @@
           {
             "type": "p",
             "text": "Progress saves between seals. After the third win, choose Claim dungeon reward on the dungeon screen."
+          },
+          {
+            "type": "p",
+            "text": "To explore together, one player enters first, creates a seal relay, and invites the others by name. Before entering, select the invitation under Explore together and choose the matching door. Each player needs a key."
           }
         ]
       },

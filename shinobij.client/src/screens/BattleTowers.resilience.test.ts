@@ -189,7 +189,7 @@ test("Tower AI teammates use one authenticated novice-recruit Ready Room path", 
     assert.match(readyRoom, /expectedVersion: party\.version/);
     assert.match(readyRoom, /Launch squad/);
     assert.match(readyRoom, /Incoming invitations/);
-    assert.match(readyRoom, /Copy code/);
+    assert.match(readyRoom, /invitePlayerByName\(party\)/);
     assert.match(readyRoom, /Mark ready/);
     assert.match(readyRoom, /action: "kick"/);
     assert.match(readyRoom, /action: "revoke-invite"/);
@@ -203,7 +203,8 @@ test("Tower AI teammates use one authenticated novice-recruit Ready Room path", 
     assert.match(lobby, /storyFloor=\{selected\}/);
     assert.match(lobby, /soloStartBlocked/);
     assert.match(lobby, /starting a solo Tower run/);
-    assert.match(readyRoom, /\[\^ABCDEFGHJKLMNPQRSTUVWXYZ23456789\]/, "join codes must reject ambiguous I, O, 1, and 0 before submission");
+    assert.doesNotMatch(readyRoom, /joinCode|inviteCode|Copy code/);
+    assert.match(readyRoom, /action === "accept" && !towersUnlocked/);
 });
 
 test("Tower requests, lease recovery, and Spire entry fail bounded and truthful", () => {

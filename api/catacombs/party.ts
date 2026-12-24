@@ -120,7 +120,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         let before: StoredTowerParty | null;
         if (action === 'join') {
             before = await resolveTowerPartyCode(String(input.inviteCode ?? ''), deps);
-            if (!before) return res.status(404).json({ error: 'That join code is no longer valid.', errorCode: 'party-not-found' });
+            if (!before) return res.status(404).json({ error: 'That party is no longer available. Ask the host for a new invitation.', errorCode: 'party-not-found' });
         } else {
             const partyId = String(input.partyId ?? '');
             if (!TOWER_PARTY_ID.test(partyId)) return res.status(400).json({ error: 'Invalid party.', errorCode: 'invalid-party' });

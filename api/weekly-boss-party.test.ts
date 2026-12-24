@@ -30,24 +30,45 @@ test('weekly practice seats only ready players, resumes their one run and never 
     const save = (name: string) => ({ character: { name, level: 80, hp: 9000, maxHp: 9000,
         stats: {}, equipment: {}, inventory: [], equippedJutsuIds: [] } });
     for (const name of ['rose', 'leaf', 'root', 'tree']) await kv.set(`save:${name}`, save(name));
-    type Room = { id: string; code: string; version: number; runId: string };
+    type Room = { id: string; invited: string[]; version: number; runId: string };
+    const inbox = new Map<string, { id: string; host: string; memberCount: number }[]>();
     async function send(name: string, action?: string, room?: Room, extra = {}, expected = 200, handler = party) {
         const body = { playerName: name, action, spawnId, requestId: randomUUID(), partyId: room?.id,
-            code: room?.code, version: room?.version, runId: room?.runId, ...extra };
+            version: room?.version, runId: room?.runId, ...extra };
         let status = 0;
-        let data: { party: Room; error?: string } = {} as never;
+        let data: { party: Room; error?: string; invitations?: { id: string; host: string; memberCount: number }[] } = {} as never;
         const res = { status: (n: number) => { status = n; return res; }, setHeader() {}, end() {}, json(value: typeof data) { data = value; } };
         await handler({ method: action ? 'POST' : 'GET', body, query: body, headers: {
             'x-player-name': name, 'x-player-token': issuePlayerToken(name) }, socket: { remoteAddress: '127.0.0.1' } }, res);
         assert.equal(status, expected, `${action ?? 'read'} for ${name}: ${data.error}`);
+        if (data.invitations) inbox.set(name, data.invitations);
         return data.party;
     }
     await send('rose', 'create', undefined, { spawnId: 'old' }, 409);
     let room = await send('rose', 'create');
-    room = await send('leaf', 'join', room);
+    assert.ok(!('code' in room));
+    await send('leaf', 'accept', room, {}, 403);
+    await send('rose', 'invite', room, { target: 'rose' }, 400);
+    await send('rose', 'invite', room, { target: 'unknown' }, 400);
+    room = await send('rose', 'invite', room, { target: 'Leaf' });
+    assert.deepEqual(room.invited, ['leaf']);
+    await send('leaf');
+    assert.deepEqual(inbox.get('leaf'), [{ id: room.id, host: 'rose', memberCount: 1 }]);
+    await send('tree');
+    assert.deepEqual(inbox.get('tree'), []);
+    await send('tree', 'accept', room, {}, 403);
+    await send('leaf', 'decline', room);
+    assert.deepEqual(inbox.get('leaf'), []);
+    room = await send('rose', 'invite', await send('rose'), { target: 'leaf' });
+    room = await send('rose', 'revoke-invite', room, { target: 'leaf' });
+    await send('leaf', 'accept', room, {}, 403);
+    room = await send('rose', 'invite', room, { target: 'leaf' });
+    room = await send('leaf', 'accept', room);
+    await send('leaf', 'invite', room, { target: 'tree' }, 403);
     await send('rose', 'start', room, {}, 409);
-    await send('root', 'join', room);
-    await send('tree', 'join', room, {}, 409);
+    room = await send('rose', 'invite', room, { target: 'root' });
+    room = await send('root', 'accept', room);
+    await send('rose', 'invite', room, { target: 'tree' }, 409);
     await send('root', 'leave', await send('root'));
     room = await send('rose', 'ready', await send('rose'));
     room = await send('leaf', 'ready', room);

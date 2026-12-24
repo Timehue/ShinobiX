@@ -51,6 +51,13 @@ export function shrineTileToward(key: string | null, from: number) {
     return onShrineFloor(tile) ? tile : -1;
 }
 
+/** One orthogonal step toward a tapped tile on the open courtyard. */
+export function shrineApproachStep(from: number, target: number) {
+    if (!onShrineFloor(from) || !onShrineFloor(target) || from === target) return -1;
+    const dx = target % 12 - from % 12;
+    return from + (dx ? Math.sign(dx) : Math.sign(target - from) * 12);
+}
+
 /**
  * A golden shrine room's keydown: the floor tile a WASD or arrow press asks
  * for, else -1. Cmd/Ctrl/Alt chords are browser shortcuts (a Cmd chord also

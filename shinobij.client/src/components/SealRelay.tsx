@@ -4,6 +4,9 @@ import { SEAL_RING, type RelayActivity, type RelayView } from '../../../shared/s
 import { playGameSfx } from '../lib/game-audio';
 import { PartyGuardian } from './PartyGuardian';
 import { GameArtIcon } from './GameArtIcon';
+import { InvitePlayers } from './PlayerInvitations';
+import { RelayInvitations } from './TrailInvite';
+import { visiblePoll } from '../lib/poll';
 import './seal-relay.css';
 
 export function SealRelay({ player, token, activity, onClaim, onTrail, position, width }: {
@@ -16,8 +19,11 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
     });
     const [room, setRoom] = useState<RelayView | null>(null);
     const [restore] = useState(Boolean(code));
+    const [open, setOpen] = useState(false);
+    const [target, setTarget] = useState('');
     const [pending, setPending] = useState(false);
     const [note, setNote] = useState('');
+    const [offline, setOffline] = useState(false);
     const ticket = useRef(0);
     const active = useRef(false);
     const claim = useRef(onClaim);
@@ -28,28 +34,31 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
     const battleId = room?.battle?.id;
     const turn = room?.battle?.turn;
     const dungeon = activity === 'dungeon';
-    const send = useCallback(async (op: string, sign?: number) => {
+    const send = useCallback(async (op: string, sign?: number, options?: { target?: string; room?: string }) => {
         if (active.current) return;
         if (op !== 'poll') { setPending(true); active.current = true; }
         const id = ++ticket.current;
         try {
             const response = await fetch('/api/dungeon/step', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000),
-                body: JSON.stringify({ action: 'relay', op, code: invite || code, sign, round, battleId, turn, activity, playerName: player, runToken: token, emblem: equippedEmblem(player) }),
+                body: JSON.stringify({ action: 'relay', op, code: options?.room || invite || code, target: options?.target, sign, round, battleId, turn, activity, playerName: player, runToken: token, emblem: equippedEmblem(player) }),
             });
             const data = await response.json() as { error?: string; relay?: RelayView | null };
             if (ticket.current !== id) return;
+            setOffline(false);
             if (!response.ok || data.error || data.relay === undefined) {
                 setNote(data.error || 'The relay did not respond.');
                 if (response.status === 409 && (op === 'poll' || op === 'leave') && !data.error?.startsWith('The party changed')) {
                     setRoom(null);
+                    setCode('');
                     markSharedTrail(activity, token);
                     rememberTrail(activity, player, '');
                 }
                 return;
             }
             setRoom(data.relay);
-            setNote('');
+            if (op !== 'poll') setNote('');
+            if (op === 'invite' || op === 'leave') setTarget('');
             const next = data.relay?.code ?? '';
             markSharedTrail(activity, token, data.relay?.members.some(m => m.self && m.trail) ? next : undefined);
             setCode(next);
@@ -58,7 +67,7 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
             else if (turn && data.relay?.battle && data.relay.battle.turn > turn) playGameSfx('impact-heavy');
             if (op === 'claim' && data.relay?.claimed) claim.current?.();
         } catch {
-            if (ticket.current === id) setNote('Connection lost. Rejoin with the same code to resume.');
+            if (ticket.current === id) setOffline(true);
         } finally {
             if (op !== 'poll' && ticket.current === id) { setPending(false); active.current = false; }
         }
@@ -72,12 +81,9 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
         return () => window.clearTimeout(id);
     }, [restore]);
     useEffect(() => {
-        if (!invite) return;
-        const poll = () => { if (!document.hidden) void send('poll'); };
-        const id = window.setInterval(poll, battleId ? 1800 : 3000);
-        document.addEventListener('visibilitychange', poll);
-        return () => { clearInterval(id); document.removeEventListener('visibilitychange', poll); };
-    }, [invite, send, battleId]);
+        if (!invite && !code) return;
+        return visiblePoll(() => send('poll'), battleId ? 1800 : 3000);
+    }, [invite, code, send, battleId]);
 
     const self = room?.members.find(m => m.self);
     const picking = (type: 'answer' | 'signal') => <div className="seal-relay-signs">
@@ -106,17 +112,25 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
         <button disabled={pending} onClick={() => void send('regroup')}>Regroup</button>
         {self?.trail?.call && <small role="status">Signal sent</small>}
     </aside>}
-    <details className="seal-relay expedition-drawer">
+    <details className="seal-relay expedition-drawer" onToggle={event => setOpen(event.currentTarget.open)}>
         <summary><GameArtIcon kind="clanRoster" size={25} />Co-op seal relay · {room ? room.members.length + '/3' : '2–3 players'}{room?.battle && ' · Battle in progress'}</summary>
         {!room ? <>
-            <p>Share your code before teammates spend their own keys at {dungeon ? 'the same elemental door' : 'the standard shrine on floor one'}. Players already inside can still join the puzzle.</p>
+            <p>Invite teammates before they enter through {dungeon ? 'the same elemental door' : 'the standard shrine on floor one'}. Players already inside can also accept here to join the puzzle.</p>
             <p>{dungeon ? 'Open the passage between the guardians for each player.' : 'Earn eight steps of protection from roaming hunters once per dive.'}</p>
-            <button disabled={pending} onClick={() => void send('host')}>Create relay</button>
-            <label>Invite code <input value={code} maxLength={12} autoComplete="off" spellCheck={false} onChange={e => setCode(e.target.value.trim())}/></label>
-            <button disabled={pending || code.length !== 12} onClick={() => void send('join')}>Join</button>
+            {code ? <p role="status">Restoring your party…</p> : <>
+                <button disabled={pending} onClick={() => void send('host')}>Create relay</button>
+                {open && <RelayInvitations activity={activity} player={player} token={token} busy={pending}
+                    select={entry => void send('join', undefined, { room: entry.room })} />}
+            </>}
         </> : <>
-            <p>Invite code <strong>{room.code}</strong> · Ends {new Date(room.expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</p>
-            {!room.round && room.members[0] === self && <p>Share this code before teammates enter. Choose a puzzle or a party guardian. Both earn {dungeon ? 'the shortcut' : 'eight steps of hunter protection'}.</p>}
+            <p>Ends {new Date(room.expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</p>
+            {!room.round && room.members[0] === self && <>
+                <p>Choose a puzzle or a party guardian. Both earn {dungeon ? 'the shortcut' : 'eight steps of hunter protection'}.</p>
+                <InvitePlayers target={target} change={setTarget} busy={pending} pending={room.invited ?? []}
+                    full={room.members.length + (room.invited?.length ?? 0) >= 3}
+                    send={name => void send('invite', undefined, { target: name })}
+                    revoke={name => void send('revoke-invite', undefined, { target: name })} />
+            </>}
             {!!explorers.length && <p>Fight the same {dungeon ? 'Warden' : 'hunter or boss'} together to share damage. {dungeon ? 'Land a hit and break your own Holds.' : 'Finish hunters yourself. For bosses, land a hit and clear your required phases.'} One finishing blow wins the boss fight for everyone alive and ready. Retries are solo.</p>}
             <p>{room.members.map(m => m.name + (m.title ? ' — ' + m.title : '') + (m.away ? ' (away)' : m.ready ? ' (ready)' : '')).join(' · ')}</p>
             {room.feedback && <p role="status">{room.feedback}</p>}
@@ -141,6 +155,6 @@ export function SealRelay({ player, token, activity, onClaim, onTrail, position,
             {room.round < 4 && <p>After a minute away your seat can be released. Leaving resets the challenge for the party.</p>}
             <button onClick={() => void send('leave')}>Leave relay</button>
         </>}
-        {note && <p role="alert">{note}</p>}
+        {offline ? <p role="alert">Connection lost. Try again to resume the relay.</p> : note && <p role="alert">{note}</p>}
     </details></>;
 }

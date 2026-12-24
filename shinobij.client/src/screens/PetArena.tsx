@@ -421,7 +421,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         ?? "",
     );
     const [opponentSearch, setOpponentSearch] = useState("");
-    const [petChallengeMsg, setPetChallengeMsg] = useState("");
+    const [inviteTarget, setInviteTarget] = useState("");
     const [chronicleCeremony, setChronicleCeremony] = useState<PetChronicleCeremonyReceipt | null>(null);
     const [chronicleProgress, setChronicleProgress] = useState<PetChronicleProgressReceipt | null>(null);
     const settlementAttemptRef = useRef<PetSettlementAttempt | null>(null);
@@ -708,7 +708,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
 
     function sendDirectPetChallenge(toName: string) {
         setBattleReady(false);
-        setPetChallengeMsg(`Create an arena code for ${toName}. Both players choose their squad and issue orders each round.`);
+        setInviteTarget(toName);
         setShowTactics(true);
     }
 
@@ -1744,8 +1744,8 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 : "Choose the contender, read the matchup, then call every stance and technique from ringside.";
 
     if (showTactics) return <Suspense fallback={<div role="status">Preparing Pet Arena…</div>}>
-        <PetTacticsArena key={character.name} playerName={character.name} character={character} sharedImages={sharedImages}
-            onExit={() => setShowTactics(false)} onActiveChange={setTacticsActive} onFullscreenChange={setTacticsFullscreen} />
+        <PetTacticsArena key={character.name} playerName={character.name} inviteTarget={inviteTarget} character={character} sharedImages={sharedImages}
+            onExit={() => { setShowTactics(false); setInviteTarget(""); }} onActiveChange={setTacticsActive} onFullscreenChange={setTacticsFullscreen} />
     </Suspense>;
 
     return (
@@ -1912,7 +1912,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                     {!isHollowGate ? (
                         <button type="button" className="pet-arena-destination is-live" style={{ "--live-art": `url(${arenaModeColosseum})` } as CSSProperties} onClick={() => setShowTactics(true)}>
                             <span className="pet-arena-destination-icon"><GameIcon name="sword" size={30} /></span>
-                            <span className="pet-arena-destination-copy"><small><i aria-hidden="true" /> Player vs player · unrated</small><strong>Live PvP</strong><span>Bring four of your own companions. Two fight, two wait in reserve, and both players lock their orders in secret each round.</span></span>
+                            <span className="pet-arena-destination-copy"><small><i aria-hidden="true" /> Player vs player · unrated</small><strong>Live PvP</strong><span>Send or accept a sparring invitation. Bring four companions and choose your orders in secret each round.</span></span>
                             <span className="pet-arena-destination-action">Enter Live PvP <b aria-hidden="true">→</b></span>
                         </button>
                     ) : null}
@@ -1962,12 +1962,12 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                         <span><small>Set opposition</small><h2>Challenge a shinobi</h2></span>
                         <strong>Player commands</strong>
                     </div>
-                    <p className="hint">Create an arena code and share it with your opponent. Both players choose four pets from the same twelve-pet roster and command two active pets each round. Sparring does not award ryo or rating.</p>
+                    <p className="hint">Choose an opponent, then confirm your squad to send an invitation. Each player brings four companions. Sparring does not award ryo or rating.</p>
                     <div className="pet-player-search">
                         <label htmlFor="pet-arena-player-search">Search player name</label>
                         <div className="pet-player-search-field">
                             <GameIcon name="target" size={19} />
-                            <input type="search" autoComplete="off" id="pet-arena-player-search" value={opponentSearch} onChange={(e) => { setOpponentSearch(e.target.value); setPetChallengeMsg(""); }} placeholder="Enter a shinobi name…" />
+                            <input type="search" autoComplete="off" id="pet-arena-player-search" value={opponentSearch} onChange={(e) => setOpponentSearch(e.target.value)} placeholder="Enter a shinobi name…" />
                         </div>
                     </div>
                     {(
@@ -1983,18 +1983,16 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                                     <div className="pet-challenge-row" key={p.name}>
                                                         <span className={`pet-online-dot ${p.online ? "on" : "off"}`} aria-label={p.online ? "Online" : "Offline"} />
                                                         <span><strong>{displayPlayerName(p.name)}</strong><small>Level {p.level} · {p.village || "Unknown"}</small></span>
-                                                        <button type="button" onClick={() => sendDirectPetChallenge(p.name)}><GameIcon name="sword" size={15} /> Create arena code</button>
+                                                        <button type="button" onClick={() => sendDirectPetChallenge(p.name)}><GameIcon name="sword" size={15} /> Invite to spar</button>
                                                     </div>
                                                 ))}
-                                                {petChallengeMsg && <p className="hint" style={{ color: petChallengeMsg.startsWith("Success:") ? "var(--green-400)" : "var(--red-400)", marginTop: 6 }}>{petChallengeMsg}</p>}
                                             </>
                                         );
                                     }
                                     return (
                                         <>
-                                            <p className="hint">No account found for "{opponentSearch.trim()}".</p>
-                                            <button type="button" onClick={() => sendDirectPetChallenge(opponentSearch.trim())}><GameIcon name="sword" size={15} /> Create arena code</button>
-                                            {petChallengeMsg && <p className="hint" style={{ color: petChallengeMsg.startsWith("Success:") ? "var(--green-400)" : "var(--red-400)", marginTop: 6 }}>{petChallengeMsg}</p>}
+                                            <p className="hint">No matches in this list. You can invite a player by their full name.</p>
+                                            <button type="button" onClick={() => sendDirectPetChallenge(opponentSearch.trim())}><GameIcon name="sword" size={15} /> Invite to spar</button>
                                         </>
                                     );
                                 })()}
@@ -2008,7 +2006,6 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                     <div><GameArtIcon kind="roleDefender" size={17} /> Roles and element edge decide close fights. Check the matchup hint.</div>
                                     <div><GameArtIcon kind="arena" size={17} /> Want a fight right now? The Colosseum matches you against the arena.</div>
                                 </div>
-                                {petChallengeMsg && <p className="hint" style={{ color: petChallengeMsg.startsWith("Success:") ? "var(--green-400)" : "var(--red-400)", marginTop: 6 }}>{petChallengeMsg}</p>}
                             </div>
                         )
                     )}
