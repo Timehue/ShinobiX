@@ -75,7 +75,7 @@ function sample(actor: Actor, now: number) {
     const point = actor.point = figureGroundPosition(host);
     actor.handover = undefined;
     actor.moving = !!point?.moving || host.classList.contains('is-walking') || host.classList.contains('has-resident-stride')
-        || host.style.visibility === 'hidden' || !surface.isConnected || actor.board.parentElement?.dataset.suspended === 'true';
+        || host.style.visibility === 'hidden' || !surface.isConnected || (actor.board.closest<HTMLElement>('.continuous-world-map') ?? actor.board.parentElement)?.dataset.suspended === 'true';
     if (actor.moving) {
         actor.idleSince = now;
         actor.greeting = undefined;

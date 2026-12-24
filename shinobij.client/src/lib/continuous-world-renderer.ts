@@ -28,12 +28,15 @@ import { blossomHeartwoodRoad } from './blossom-heartwood-road';
 import { paintedBorder } from './painted-borders';
 import { HEARTWOOD, heartwoodGrovePainting } from './heartwood-trial-assets';
 import { districtPaintings, opaqueGroundInset, paintedDistrict, sceneryInView, scenerySource, type DistrictPainting, type PaintBounds } from './painted-districts';
+import { worldCanvasBands, worldCanvasScenery, worldCanvasSectors } from './world-canvas';
 
 const vergeRow = (terrain: string) => terrain === 'snow' ? 2 : ['cinder', 'schist'].includes(terrain) ? 3 : forestGround(terrain) ? 0 : 1;
 const colors: Record<string, string> = { forest: '#495338', central: '#747052', snow: '#b5bdba', shadow: '#55505c', volcano: '#4a3d36' };
 const hash = (x: number, y: number) => Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
 /** Side of a cached terrain tile, in device pixels. */
 const TILE = 256;
+/** World-canvas cut-outs within this many tiles of the view stay decoded; farther ones are let go. */
+const CANVAS_CUTOUT_KEEP = 12;
 /** How far past the screen edge, in tiles, a sector's floor is requested and decoded:
  *  about 2.8 s ahead at a run (5 tiles/s), time for a phone to fetch a ~240 KB floor. */
 export const WORLD_FLOOR_LOOKAHEAD_TILES = 14;
@@ -74,13 +77,18 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const villageIds = new Set(villages.map(v => v.sector));
     const roadRow = (sector: number) => villageIds.has(sector) ? 4 + sector : trailFor(sector);
     const approaches = sharedApproaches(space, terrain, coast);
-    const bands = space.borderBands, bandSize = bands?.tileSize ?? 16;
+    // The mainland's one-picture canvas rides the Coast's border-sheet path, but is drawn over the floors.
+    const mainlandCanvas = coast ? undefined : worldCanvasBands();
+    const bands = space.borderBands ?? mainlandCanvas, bandSize = bands?.tileSize ?? 16;
+    const canvasSectors = worldCanvasSectors(space.chunks, mainlandCanvas);
+    // Coast sheet names are relative to /coast-map/; the mainland canvas names carry their own folder.
+    const bandRoot = coast ? '/coast-map/' : '/';
     const borderIndex = indexBorderSheets(bands);
     const loadedBands = new Set<NonNullable<ReturnType<typeof borderIndex.at>>>();
     const groundSheetAt = borderIndex.at;
     function paintedGroundAt(x: number, y: number) {
         const sheet = groundSheetAt(x, y);
-        return !!sheet && usable(materials.get('/coast-map/' + sheet.image));
+        return !!sheet && usable(materials.get(bandRoot + sheet.image));
     }
     // The actor layer uses this same list to fade a walker beneath a visible bridge.
     const crossings = worldRoadCrossings(space.roads).filter(c => !groundSheetAt(c.x, c.y));
@@ -250,7 +258,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     if(grove) sites.set(HEARTWOOD,grove);
     if (!coast) for (const painting of districtPaintings) {
         const chunk = chunks.get(painting.sector);
-        if (chunk && matchesApproaches(chunk)) {
+        if (chunk && matchesApproaches(chunk) && !canvasSectors.touched.has(chunk.sector)) {
             sites.set(chunk.sector, paintedDistrict(chunk, painting, siteArt(chunk.sector, painting.ground)));
             plannedDistricts.push({chunk,painting});
         }
@@ -325,7 +333,14 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const landscapes=[...districts,...borders];
     // Render the same silhouettes in the same order in the terrain and over a walking actor.
     // A roof or crown can hang across the edge of the painting that owns it.
-    const sceneryLayers = blossomRoad ? [...landscapes, blossomRoad] : landscapes;
+    // The canvas has thousands of cut-outs; remember the ones asked for, so those far behind the
+    // camera can be let go like the ground sheets (a long walk would otherwise keep them all decoded).
+    const canvasCutouts = new Map<string, PaintBounds>();
+    const canvasCutoutArt = (url: string, bounds?: PaintBounds) => {
+        if (bounds) canvasCutouts.set(url, bounds);
+        return borderArt(url, bounds);
+    };
+    const sceneryLayers = [...landscapes, ...(blossomRoad ? [blossomRoad] : []), ...(mainlandCanvas ? worldCanvasScenery(canvasCutoutArt) : [])];
     const paintedBounds = [...landscapes.flatMap(site => site.groundBounds), ...(blossomRoad?.groundBounds ?? [])];
     const requestedFurniture = plannedDistricts.flatMap(({chunk, painting}) => (painting.roadFurniture ?? [])
         .map(piece => ({kind:piece.kind, x:chunk.x+piece.x, y:chunk.y+piece.y})));
@@ -652,25 +667,29 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         // The ordinary trail remains visible while the painting decodes. Neighbouring
         // routes retain their own surface wherever they cross the edge of a band.
         drawRoads(bandRoads);
-        if (coast) {
-            for (const tile of borderIndex.inBounds(left, top, right, bottom)) {
-                loadedBands.add(tile);
-                const image = material('/coast-map/' + tile.image);
-                if (usable(image)) {
-                    // The two neighbouring paintings share the same device pixel at fractional zoom.
-                    const x0 = Math.round(tile.x * tileScale), y0 = Math.round(tile.y * tileScale);
-                    ctx.drawImage(image, x0 / tileScale, y0 / tileScale,
-                        (Math.round((tile.x + tile.size) * tileScale) - x0) / tileScale,
-                        (Math.round((tile.y + tile.size) * tileScale) - y0) / tileScale);
-                }
-            }
+        if (bands && coast) {
+            drawBandSheets(ctx, left, top, right, bottom);
             shore?.paint(ctx, left, top, right, bottom);
         }
         drawRoads(ordinaryRoads);
         for (const scene of approachArt) {
             if (scene.x + 6 <= left || scene.x - 6 >= right || scene.y + 6 <= top || scene.y - 6 >= bottom) continue;
+            if (!coast && groundSheetAt(scene.x, scene.y)) continue;
             const approach = material(`/sector-map/world-terrain/${scene.name}.webp`);
             if (usable(approach)) ctx.drawImage(approach, scene.x - 6, scene.y - 6, 12, 12);
+        }
+    }
+    function drawBandSheets(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number) {
+        for (const tile of borderIndex.inBounds(left, top, right, bottom)) {
+            loadedBands.add(tile);
+            const image = material(bandRoot + tile.image);
+            if (usable(image)) {
+                // The two neighbouring paintings share the same device pixel at fractional zoom.
+                const x0 = Math.round(tile.x * tileScale), y0 = Math.round(tile.y * tileScale);
+                ctx.drawImage(image, x0 / tileScale, y0 / tileScale,
+                    (Math.round((tile.x + tile.size) * tileScale) - x0) / tileScale,
+                    (Math.round((tile.y + tile.size) * tileScale) - y0) / tileScale);
+            }
         }
     }
     const shore = coast ? coastalShorePainter(material) : undefined;
@@ -678,6 +697,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     function paint(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number) {
         const visible = space.chunks.filter(c => c.x < right + 3 && c.x + 12 > left - 3 && c.y < bottom + 3 && c.y + 12 > top - 3);
         const floors = visible.flatMap(chunk => {
+            if (canvasSectors.full.has(chunk.sector)) return [];
             const image = images.get(chunk.sector);
             const art = usable(image) && painting(chunk.sector, image);
             return art ? [{ chunk, art }] : [];
@@ -695,6 +715,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         for(const border of otherBorders) border.ground(ctx,left,top,right,bottom);
         // Only maps already requested: the camera's own neighbourhood decides what loads (see draw).
         for (const { chunk, art } of floors) ctx.drawImage(art.scene, chunk.x, chunk.y, 12, 12);
+        if (bands && !coast) drawBandSheets(ctx, left, top, right, bottom);
         // Raster the crossing dots into the ground cache, beneath scenery and walkers.
         ctx.save();
         ctx.beginPath();
@@ -902,19 +923,25 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         // crosses into a new tile rather than every frame. This runs before any tile is
         // painted, so the tiles it lets go are the canvases the new ground reuses.
         if (tileKey(i0, j0) !== tileRange) {
-            if (coast) {
+            if (bands) {
                 const lookahead = 6;
                 for (const sheet of borderIndex.inBounds(left - lookahead, top - lookahead, right + lookahead, bottom + lookahead)) {
                     loadedBands.add(sheet);
-                    material('/coast-map/' + sheet.image);
+                    material(bandRoot + sheet.image);
                 }
             }
             // Keep nearby sheets for the next steps and release the decoded bitmaps behind us.
             for (const tile of loadedBands) {
                 if (tile.x < right + bandSize && tile.x + tile.size > left - bandSize &&
                     tile.y < bottom + bandSize && tile.y + tile.size > top - bandSize) continue;
-                materials.delete('/coast-map/' + tile.image);
+                materials.delete(bandRoot + tile.image);
                 loadedBands.delete(tile);
+            }
+            for (const [url, [l, t, r, b]] of canvasCutouts) {
+                if (r > left - CANVAS_CUTOUT_KEEP && l < right + CANVAS_CUTOUT_KEEP && b > top - CANVAS_CUTOUT_KEEP && t < bottom + CANVAS_CUTOUT_KEEP) continue;
+                materials.delete(url);
+                deferredArt.delete(url);
+                canvasCutouts.delete(url);
             }
             tileRange = tileKey(i0, j0); canvasBudget = (Math.ceil(canvas.width / TILE) + 3) * (Math.ceil(canvas.height / TILE) + 3);
             for (const [key, tile] of tiles) if (tile.i < i0 - 1 || tile.i > i1 + 1 || tile.j < j0 - 1 || tile.j > j1 + 1) { tiles.delete(key); release(tile.surface); }
@@ -951,7 +978,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         if (bands) {
             const ready = !behind && usable(images.get(sector)) && [...loadedBands].every(sheet =>
                 sheet.x >= right || sheet.x + sheet.size <= left || sheet.y >= bottom || sheet.y + sheet.size <= top ||
-                usable(materials.get('/coast-map/' + sheet.image)));
+                usable(materials.get(bandRoot + sheet.image)));
             const state = ready ? 'ready' : 'loading';
             if (canvas.dataset.groundPaint !== state) canvas.dataset.groundPaint = state;
         }
@@ -1003,7 +1030,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         try { figures.draw(view,foot,canvas.width/width,revision+artRevision); }
         finally { paintingForeground = false; }
     }
-    return { draw, foreground, chunks, get imageCount() { return images.size; }, dispose() {
+    return { draw, foreground, chunks, get imageCount() { return images.size; }, get canvasCutoutCount() { return canvasCutouts.size; }, dispose() {
         disposed = true; missingForeground.clear(); deferredArt.clear();
         if (lastGrade) canvas.parentElement?.style?.removeProperty('--heartwood-grade');
         figures.dispose();

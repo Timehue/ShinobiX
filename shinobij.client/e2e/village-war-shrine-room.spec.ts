@@ -4,13 +4,15 @@ import { installUiAuditRuntime, expectUiAuditBoot, uiAuditSave } from './helpers
 import { expectViewportSafe } from './helpers/adaptive-assertions';
 import { visiblePageSize } from './helpers/visible-page-size';
 import { paintedFloorSource, worldFloorSource } from '../src/lib/world-floor-warm';
+import { WORLD_CANVAS_MASK_SECTORS } from '../../shared/world-canvas-masks';
 
 // Fixed, not Date.now(): a roaming Legacy Emissary ignores wanderer cooldowns, and no sector has one at any hour of 2026-10-10 (01:00 UTC is world noon).
 const WAR_SCENARIO_EPOCH = Date.UTC(2026, 9, 10, 1);
 
 for (const version of [2, 3] as const) for (const capped of [false, true]) test(`v${version}: travelers enter, move and leave the golden shrine with ${capped ? "capped" : "zero"} scored bouts; control stays open until closing`, async ({ page }, testInfo) => {
     test.setTimeout(90_000);
-    const ground = paintedFloorSource(40) ?? worldFloorSource(40);
+    // Sector 40 is drawn from the one world painting, so its old district floor no longer loads.
+    const ground = (!WORLD_CANVAS_MASK_SECTORS.has(40) && paintedFloorSource(40)) || worldFloorSource(40);
     const fallback = ground.replace(/\.avif(?=\?|$)/, '.avif.webp');
     const floorFiles = new Set<string>();
     page.on('request', request => {

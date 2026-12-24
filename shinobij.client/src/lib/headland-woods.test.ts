@@ -6,6 +6,7 @@ import { headlandWoods } from './headland-woods';
 import { visibleBorderArt } from './painted-borders';
 import { districtPaintings } from './painted-districts';
 import { sectorFloorLayout } from './sector-floor-layout';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
 test('arrivals from each side of Headland warm the two halves of the correct road', () => {
     assert(headlandWoods);
@@ -25,7 +26,7 @@ test('arrivals from each side of Headland warm the two halves of the correct roa
     }
 });
 
-test('the headland patrol post serves the site and the shrine occupies its own roadside shoulder', () => {
+test('the headland patrol post serves the site and the shrine occupies its own roadside shoulder', { skip: oldArtCheckSkipped(13) }, () => {
     assert(headlandWoods);
     const site = sectorFloorLayout(13)!.sites.stronghold!;
     const [left, top, size] = site.footprint;

@@ -43,7 +43,7 @@ function upright(crop: CoastPropPiece) {
 }
 
 export function ContinuousWorldSector(props: SectorViewProps) {
-    const canvas = useRef<HTMLCanvasElement>(null), chunk = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null);
+    const canvas = useRef<HTMLCanvasElement>(null), chunk = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null), mover = useRef<HTMLDivElement>(null);
     const latest = useRef(props), engine = useRef<Awaited<ReturnType<typeof mountContinuousWorld>> | null>(null);
     const model = useRef<SectorModelHandle>(null);
     const foreground = useRef<HTMLDivElement>(null);
@@ -75,7 +75,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         lastRunResponseRef.current = 0;
         runningUntilRef.current = 0;
         const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        void mountContinuousWorld({ space, canvas: canvas.current!, chunk: chunk.current!, marker: marker.current!, signal: abort.signal,
+        void mountContinuousWorld({ space, canvas: canvas.current!, chunk: chunk.current!, mover: mover.current, marker: marker.current!, signal: abort.signal,
             gait: () => gaitEnabled.current ? performance.now() < runningUntilRef.current ? 'run' : 'walk' : undefined,
             onRunWindow, sprintStyle: () => peerStyle.current,
             // The tile the player is arriving on: its ground paints during the position round trip.
@@ -147,6 +147,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             {!props.suspended && !props.paused && props.ambienceBiome && props.weather && <SceneAmbience biome={props.ambienceBiome} weather={props.weather} weatherSector={props.sector} weatherBiome={props.biome}
                 weatherOnly={!space && (props.sector===HEARTWOOD || districtPaintings.some(p => p.sector===props.sector))} />}
             {props.regionSplash && props.onRegionSplashDone && <RegionSplash {...props.regionSplash} onDone={props.onRegionSplashDone} />}
+            <div className="continuous-world-mover" ref={mover}>
             <div className="pixel-map continuous-world-chunk" ref={chunk} data-world-chunk={props.sector} data-foot-sort={sorted?.length || undefined}>
                 {ready && !props.suspended && !props.paused && <GroundContact key={props.sector} sector={props.sector} biome={props.biome}
                     player={position} weather={props.weather} mask={props.contactMask} />}
@@ -167,6 +168,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 </WorldCrossing.Provider>
                 </SectorNpcLayerHost>
                 {!props.suspended && props.gatheringCharacter && props.onGatheringCommit && <ResourceWorld character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} walk={(sector, tile) => { engine.current?.go(sector, tile); }} worldBossCrystals={props.worldBossCrystals} onContest={props.onContestResource} />}
+            </div>
             </div>
             {!space && selfFigure}
             {!props.suspended && ready && !!legacy?.length && <div ref={foreground} aria-hidden="true"
