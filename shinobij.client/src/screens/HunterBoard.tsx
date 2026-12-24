@@ -398,6 +398,7 @@ export function HunterBoard({
         }}>
             <SharedClockLeaf>{() => (
                 <CentralDestinationHeader
+                    art={HUNTER_GUILD_BACKDROP}
                     backLabel="Central"
                     eyebrow="The Thousand Gates · Tracker Command"
                     icon={<GiDragonHead />}

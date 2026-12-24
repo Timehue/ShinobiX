@@ -29,7 +29,6 @@ import { getCharacterElements } from "../lib/elements";
 import { useSharedNow } from "../lib/use-shared-now";
 import { claimDailyLoginOutcome, type DailyLoginResult, type DailyLoginCommitFactory } from "../lib/daily-login-api";
 import { fetchAnnouncements, fetchEras, fetchLegacyStatus, useLegacyAvailability, type AnnouncementView, type EraView } from "../lib/legacy";
-import { nextUnseenRumorMilestone, markLevelRumorSeen, recordRumorHeard, rememberedRumorCategory, rumorForCategory } from "../lib/legacy-rumors";
 import { briefingWarPriorities, worldReport } from "../lib/daily-briefing";
 import { subscribeLiveCrisisFeed } from "../lib/live-crisis-feed";
 import { activeWorldCrises, type ActiveWorldCrisis } from "../lib/world-crisis-herald";
@@ -138,19 +137,22 @@ export function DailyBriefingModal({
     useEffect(() => {
         if (!shouldShow || !legacyAvailable) return;
         if (character.legacy) return;
-        const milestone = nextUnseenRumorMilestone(character.level, character.name);
-        if (milestone == null) return;
         let alive = true;
-        void fetchLegacyStatus(character.name).then((s) => {
+        // Other menus mount the briefing host too. Load the story lines only
+        // while an eligible briefing is visible.
+        void import("../lib/legacy-rumors").then(async stories => {
             if (!alive) return;
-            if (!s || s.legacy) return;
-            const top = s.strongest?.[0];
-            const category = rememberedRumorCategory(character.name, top?.category);
-            const text = rumorForCategory(category, milestone, { playerName: character.name, tier: top?.tier });
+            const milestone = stories.nextUnseenRumorMilestone(character.level, character.name);
+            if (milestone == null) return;
+            const status = await fetchLegacyStatus(character.name);
+            if (!alive || !status || status.legacy) return;
+            const top = status.strongest?.[0];
+            const category = stories.rememberedRumorCategory(character.name, top?.category);
+            const text = stories.rumorForCategory(category, milestone, { playerName: character.name, tier: top?.tier });
             setRumor({ milestone, text });
-            markLevelRumorSeen(character.name, milestone);
-            recordRumorHeard(character.name, milestone, text);
-        });
+            stories.markLevelRumorSeen(character.name, milestone);
+            stories.recordRumorHeard(character.name, milestone, text);
+        }).catch(() => { /* The rest of the briefing remains usable offline. */ });
         return () => { alive = false; };
     }, [shouldShow, legacyAvailable, character.level, character.name, character.legacy]);
 

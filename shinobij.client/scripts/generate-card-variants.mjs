@@ -23,6 +23,7 @@
  * Usage:  node scripts/generate-card-variants.mjs [--check]
  *   --check  verify every source has an up-to-date variant; exit 1 if not.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,25 +49,20 @@ if (sources.length === 0) {
 
 const variantFor = (file) => file.replace(/\.webp$/, SUFFIX);
 
-function isStale(file) {
-    const out = path.join(cardsDir, variantFor(file));
-    if (!fs.existsSync(out)) return true;
-    return fs.statSync(out).mtimeMs < fs.statSync(path.join(cardsDir, file)).mtimeMs;
-}
+// Packaged cards have a reviewed pair of exact hashes. WebP encoders can
+// produce different bytes on different platforms. Preserve the signed-off
+// pair when BOTH the large card and its matching variant are unchanged.
+const manifestPath = path.join(root, "art-source", "chronicle-refresh", "manifest.json");
+const published = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")).cards : [];
+const pairs = new Map(published.filter((row) => row.status === "packaged")
+    .map((row) => [row.runtimePath, row]));
+const sha256 = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
+const stale = [];
 if (check) {
-    const stale = sources.filter(isStale).map(variantFor);
-    if (stale.length) {
-        console.error(`[card-variants] ${stale.length} variant(s) missing or stale:`);
-        for (const s of stale.slice(0, 10)) console.error(`  ${s}`);
-        if (stale.length > 10) console.error(`  ... and ${stale.length - 10} more`);
-        console.error("[card-variants] run: node scripts/generate-card-variants.mjs");
-        process.exit(1);
-    }
-    console.log(`[card-variants] OK — ${sources.length} cards each have a current ${VARIANT_WIDTH}px variant.`);
-    process.exit(0);
+    const present = new Set(sources.map((file) => "/chronicle/cards/" + file));
+    for (const url of pairs.keys()) if (!present.has(url)) stale.push(url);
 }
-
 let sourceBytes = 0;
 let variantBytes = 0;
 let skipped = 0;
@@ -74,6 +70,14 @@ let skipped = 0;
 for (const file of sources) {
     const src = path.join(cardsDir, file);
     const out = path.join(cardsDir, variantFor(file));
+    const pair = pairs.get("/chronicle/cards/" + file);
+    if (pair && pair.smallPath === "/chronicle/cards/" + variantFor(file)
+        && fs.existsSync(out) && sha256(src) === pair.runtimeSha256 && sha256(out) === pair.smallSha256) {
+        sourceBytes += fs.statSync(src).size;
+        variantBytes += fs.statSync(out).size;
+        continue;
+    }
+
     const meta = await sharp(src).metadata();
 
     // Never upscale: art already at or below the variant width is its own
@@ -84,13 +88,34 @@ for (const file of sources) {
         continue;
     }
 
-    await sharp(src)
+    const variant = sharp(src)
         .resize({ width: VARIANT_WIDTH, withoutEnlargement: true })
-        .webp({ quality: 80, effort: 6 })
-        .toFile(out);
+        .webp({ quality: 80, effort: 6 });
+
+    if (check) {
+        // Checkout order changes file dates. Compare exactly what would ship so
+        // a newer but mismatched image also fails this check.
+        if (!fs.existsSync(out) || !(await variant.toBuffer()).equals(fs.readFileSync(out))) {
+            stale.push(variantFor(file));
+        }
+        continue;
+    }
+    await variant.toFile(out);
 
     sourceBytes += fs.statSync(src).size;
     variantBytes += fs.statSync(out).size;
+}
+
+if (check) {
+    if (stale.length) {
+        console.error(`[card-variants] ${stale.length} card asset(s) missing or stale:`);
+        for (const s of stale.slice(0, 10)) console.error(`  ${s}`);
+        if (stale.length > 10) console.error(`  ... and ${stale.length - 10} more`);
+        console.error("[card-variants] restore missing sources, then run node scripts/generate-card-variants.mjs");
+        process.exit(1);
+    }
+    console.log(`[card-variants] OK — ${sources.length - skipped} cards each have a current ${VARIANT_WIDTH}px variant.`);
+    process.exit(0);
 }
 
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;

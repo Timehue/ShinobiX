@@ -22,6 +22,28 @@
 .continuous-world-map[aria-busy=true] .continuous-world-self{visibility:hidden}
 .continuous-world-status{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:90%;z-index:30;color:#eee9d7;font-size:12px;text-align:center;pointer-events:none;background:#111d25e8;border-radius:5px;padding:5px 9px}
 .continuous-world-status:empty{display:none}.continuous-world-status button{display:block;margin:7px auto 2px;pointer-events:auto}
+/* Reuse the atlas painting behind the transparent canvas until the first
+   floor is ready. Drawn terrain always covers it, even during a slow sync. */
+.tile-scene:not(.coast-sector) > .continuous-world-map[aria-busy=true]:not([data-suspended]) > canvas:not([data-world-sector]):not([data-world-floor]) {
+  background: linear-gradient(#100f0d24,#120d09a8), #241c15 url('/ui/menu-v1/room-world-map.webp') center / cover;
+}
+.tile-scene:not(.coast-sector) > .continuous-world-map[aria-busy=true] > canvas:not([data-world-sector]):not([data-world-floor]) ~ .continuous-world-status:not(:empty) {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 88%;
+  padding: 10px 16px;
+  border: 1px solid #b18b55;
+  color: #ffdda0;
+  background: #18120eeb;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.continuous-world-status button {
+  min-height: 44px;
+  min-width: 64px;
+}
 /* The arriving ground is already painted; a routine connect (two round trips) shows no banner, a slow one still does. */
 .continuous-world-status[data-connecting]{animation:cw-status-late 0s 1.2s both}@keyframes cw-status-late{from{visibility:hidden}to{visibility:visible}}
 .continuous-world-map>canvas:focus-visible{outline:2px solid #e5d39a;outline-offset:-3px}

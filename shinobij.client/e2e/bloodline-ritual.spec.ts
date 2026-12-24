@@ -13,7 +13,8 @@ test.beforeAll(async () => {
     const bundle = await build({
         absWorkingDir: process.cwd(), entryPoints: ["e2e/fixtures/bloodline-ritual.tsx"],
         bundle: true, write: false, outdir: "out", platform: "browser", format: "esm", jsx: "automatic",
-        external: ["/fonts/*"],
+        // The request handler below serves these public CSS URLs from disk.
+        external: ["/fonts/*", "/ui/menu-v1/*", "/landing/*"],
         plugins: [{ name: "local-image-urls", setup(builder) {
             builder.onLoad({ filter: /\.webp$/ }, args => ({
                 contents: `export default ${JSON.stringify("/" + relative(process.cwd(), args.path).replaceAll("\\", "/"))};`, loader: "js",

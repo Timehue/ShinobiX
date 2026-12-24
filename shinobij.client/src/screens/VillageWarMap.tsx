@@ -1,3 +1,4 @@
+import { GameLettering } from '../components/GameLettering';
 import { WarPreparationPanel } from '../features/villageWar/WarPreparationPanel';
 import { isSeatedVillageElder } from '../lib/village-elder-focus';
 /* eslint-disable react-hooks/set-state-in-effect */
@@ -281,8 +282,8 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
 
     return (
         <div className="vwm-screen">
-            <div className="vwm-header">
-                <h1><img src={WAR_CREST} alt="" style={{ height: 28, width: 28, verticalAlign: "middle", marginRight: 8, borderRadius: 6 }} />Sector War Map</h1>
+            <div className="vwm-header menu-painting">
+                <h1><img src={WAR_CREST} alt="" style={{ height: 28, width: 28, verticalAlign: "middle", marginRight: 8, borderRadius: 6 }} /><GameLettering text="Sector War Map" /></h1>
                 <button className="vwm-back" onClick={onBack}>← Back</button>
             </div>
 
@@ -320,7 +321,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                 <p className="hint">The Kage sets each sector's terrain. When it matches the fight, the <b>defender</b> gets <b>+10%</b>. Combat boosts a jutsu type and Pet boosts an element. <b>Central</b> is neutral; <b>Card</b> is always fought on random neutral locations.</p>
             </div>
 
-            {loading && <p className="hint">Loading the war map…</p>}
+            {loading && <p className="hint" role="status">Loading the war map…</p>}
             {disabled && <p className="hint">Sector War is not active yet.</p>}
             {error.text && (
                 <p className="vwm-error" role="alert">
@@ -498,6 +499,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                             {(mine || (v.village === myVillage && isElder)) && (
                                                 <div className="vwm-config">
                                                     {mine && <select
+                                                        aria-label={`Win condition for sector ${sec.sector}`}
                                                         value={sec.winCondition}
                                                         disabled={!!busy}
                                                         onChange={(e) => act(`wc-${sec.sector}`, () => setSectorWinCondition(character.name, myVillage, sec.sector, e.target.value as WinCondition))}
@@ -507,6 +509,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                                         <option value="pet">Pet</option>
                                                     </select>}
                                                     <select
+                                                        aria-label={`Terrain for sector ${sec.sector}`}
                                                         value={sec.terrain}
                                                         disabled={!!busy}
                                                         onChange={(e) => act(`tr-${sec.sector}`, () => setSectorTerrain(character.name, myVillage, sec.sector, e.target.value))}

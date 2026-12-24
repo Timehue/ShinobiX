@@ -50,7 +50,7 @@ export function ClanWarPetBattle({ character, setScreen, sharedImages }: { chara
             sharedImages={sharedImages}
             config={{
                 title: "Clan War Pet Battle",
-                intro: "Send a pet to fight for your clan. The server decides the battle and it replays here. Your client reports no result.",
+                intro: "Choose a companion to fight for your clan. Once both sides are ready, watch the battle here.",
                 missingText: "No clan-war pet battle selected.",
                 backLabel: "Return to Clan War",
                 onBack: back,

@@ -38,7 +38,8 @@
 .pta-move-pool small { display: block; font-size: 9px; margin-top: 3px; }
 .pta-admission { align-self: start; position: sticky; top: 20px; border: 1px solid #766344; padding: 22px; }
 .pta-admission > button, .pta-admission > input { width: 100%; margin: 10px 0; }.pta-admission label { display: block; font-size: 12px; }
-.pta-admission p, .pta-admission details { font-size: 13px; }.pta-admission details { margin-top: 18px; border-top: 1px solid #514e42; padding-top: 16px; }
+.pta-admission p, .pta-admission details { font-size: 13px; }.pta-admission details { margin-top: 18px; border-top: 1px solid #514e42; }
+.pta-admission summary { min-height: 44px; padding-block: 13px; color: var(--tactics-gold); cursor: pointer; }
 .pta-divider { text-align: center; color: var(--tactics-muted); font-size: 11px; margin: 14px 0; }
 .pet-tactics .pta-primary, .pta-console .pta-primary { font-weight: 800; }
 @media (hover: hover) { }

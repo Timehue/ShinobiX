@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import { isAcademyOnboardingActive } from "../lib/onboarding-step";
 import { setSectorTravelIntent } from "../lib/sector-return";
 import { fieldLessonFor, PET_MENTOR_SECTOR } from "../lib/pet-tutorial-mentor";
@@ -1061,7 +1062,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
             <div className="pet-yard-overlay">
                 <header className="pet-yard-header">
                 <button type="button" className="back-btn pet-yard-return" onClick={() => leaveYard(onBack)} aria-label={`Back to ${backLabel}`}><span aria-hidden="true">←</span><span><small>Return to</small><strong>{backLabel}</strong></span></button>
-                    <div className="pet-yard-title"><span className="pet-yard-kicker">Companion home · Care & training</span><h2>Pet Yard</h2><p>Every great journey begins with a bond.</p></div>
+                    <div className="pet-yard-title"><span className="pet-yard-kicker">Companion home · Care & training</span><h2><GameLettering text="Pet Yard" /></h2><p>Every great journey begins with a bond.</p></div>
                     <div className="pet-yard-roster-count"><strong>{combatEligiblePets.length}<small> / {maxPets(character)}</small></strong><span>Carried companions</span></div>
                 </header>
             <PetHomeTabs active="yard" setScreen={navigateFromYard} />

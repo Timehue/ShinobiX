@@ -39,7 +39,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
     const changeBrightness = (level: number) => { setBrightness(level); setDisplayBrightness(level); };
     useEffect(() => subscribeAudioMute(() => { setMuted(isAudioMuted()); setVolume(getAudioVolume()); }), []);
     return <div className="settings-page card">
-        <header><p className="settings-eyebrow">YOUR PREFERENCES</p><h1><GameLettering text="Settings" /></h1><p>Make yourself at home. Manage sound, brightness, motion, story presentation, combat hotkeys, and your account.</p></header>
+        <header className="menu-painting"><p className="settings-eyebrow">YOUR PREFERENCES</p><h1><GameLettering text="Settings" /></h1><p>Adjust sound, display, story playback, combat controls and your account.</p></header>
         <section className="settings-section" aria-labelledby="presentation-heading">
             <h2 id="presentation-heading">Story presentation</h2>
             <label htmlFor="settings-reader">Visual novel reader</label>

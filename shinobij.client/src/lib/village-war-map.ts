@@ -262,7 +262,21 @@ export function fetchWarMap(): Promise<WarMapResponse> {
         // Typed, so a caller can tell 404 (the war system is switched off) from
         // an outage. The message is unchanged: this GET never sends `message`.
         if (!r.ok) throw new WarMapRequestError(r.status, data);
-        return data as unknown as WarMapResponse;
+        // A partial refresh must not poison the memo or replace the last map.
+        if (!Array.isArray(data?.villages) || !Array.isArray(data?.contests)
+            || data.villages.some(village => {
+                if (typeof village?.village !== "string" || !village.village.trim()) return true;
+                if (village.sectors !== undefined) return !Array.isArray(village.sectors);
+                // Town Hall can receive a ledger or preparation summary on its own.
+                return !(Number.isInteger(village.sectorsHeld) && village.sectorsHeld >= 0
+                    || Array.isArray(village.storesLedger) || Array.isArray(village.preparations));
+            })
+            || data.contests.some(contest => !contest || typeof contest !== "object")) {
+            throw new WarMapRequestError(r.status, { message: "The war map is incomplete. Try again in a moment." });
+        }
+        // Summaries have no sector details. Preserve all the supplied figures.
+        const villages = data.villages.map(village => village.sectors === undefined ? { ...village, sectors: [] } : village);
+        return { ...data, villages } as unknown as WarMapResponse;
     })();
     warMapInFlight = pending;
     return pending.then(

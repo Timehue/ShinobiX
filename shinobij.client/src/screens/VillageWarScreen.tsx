@@ -1,4 +1,5 @@
 /* eslint-disable react-hooks/purity */
+import { GameLettering } from "../components/GameLettering";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { VillageCampaignPanel } from '../features/villageWar/VillageCampaignPanel';
 import { serverNow } from "../lib/server-clock";
@@ -212,7 +213,7 @@ export function VillageWarScreen({
         void refresh();
     }
 
-    if (loading) return <div className="card" style={{ padding: "1.4rem", maxWidth: 720, margin: "1rem auto" }}>Loading village war…</div>;
+    if (loading) return <div className="card" role="status" style={{ padding: "1.4rem", maxWidth: 720, margin: "1rem auto" }}>Loading village war…</div>;
 
     // Won wars whose winner's crate this player earned (they fought) and has not
     // claimed yet, under the server-stamped crate id.
@@ -253,17 +254,18 @@ export function VillageWarScreen({
 
     return (
         <div className="card" style={{ maxWidth: 820, margin: "1rem auto", padding: "1.4rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: "0.5rem" }}>
-                <h1 style={{ margin: 0 }}><GiCrossedSwords style={VW_ICON} />Village War</h1>
+            <header className="village-war-heading menu-painting">
+                <h1 style={{ margin: 0 }}><GiCrossedSwords style={VW_ICON} /><GameLettering text="Village War" /></h1>
                 <button
                     type="button"
                     onClick={() => setShowWarManual(v => !v)}
+                    aria-expanded={showWarManual}
                     title="How does Village War work?"
                     style={{ padding: "0.2rem 0.55rem", fontSize: "0.85rem", borderRadius: 4, border: "1px solid var(--sj-gold)", background: "var(--sj-surface-low)", color: "var(--sj-gold-bright)", cursor: "pointer" }}
                 >
                     How it works
                 </button>
-            </div>
+            </header>
             {showWarManual && <div className="summary-box">
                 <h3>Village War Manual</h3>
                 <p>Only a seated Kage can declare war. The village funds the declaration from its War Resources, with the existing comeback discount. Preparation lasts one hour, followed by five full days of scoring.</p>
@@ -406,7 +408,7 @@ export function VillageWarScreen({
                                 <p style={{ fontSize: "0.8rem", color: "#e6c477", marginTop: 0, marginBottom: "0.5rem" }}>
                                     Cost: <strong>{warDeclareCostText(declareQuote)}</strong> · Rematch cooldown: 7 days · One war per village at a time
                                 </p>
-                                <select value={declareTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.4rem", marginRight: "0.5rem" }}>
+                                <select aria-label="Village to challenge" value={declareTarget} onChange={e => setDeclareTarget(e.target.value)} style={{ padding: "0.4rem", marginRight: "0.5rem" }}>
                                     <option value="">Select target village…</option>
                                     {villages.map(v => <option key={v} value={v}>{v}</option>)}
                                 </select>

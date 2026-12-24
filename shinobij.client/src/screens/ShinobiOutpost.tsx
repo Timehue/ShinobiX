@@ -1,3 +1,4 @@
+import { GameLettering } from '../components/GameLettering';
 import { useState, type ComponentProps } from 'react';
 import { HunterBoard } from './HunterBoard';
 import { resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, type ResourceActivity } from '../../../shared/resource-gathering';
@@ -7,9 +8,23 @@ import { serverNow } from '../lib/server-clock';
 import { handleHorizontalTabKeyDown } from '../lib/tab-keyboard';
 import '../components/resource-gathering.css';
 
-export function ShinobiOutpost(props: ComponentProps<typeof HunterBoard>) {
+function OutpostAttempts({ character }: Pick<ComponentProps<typeof HunterBoard>, 'character'>) {
     useSharedNow();
     const now = serverNow();
+    return <div className="outpost-daily-attempts">
+        <span>Attempts left today</span>
+        {(['mining', 'fishing', 'harvesting'] as const).map(activity =>
+            <div key={activity}>
+                {activity}
+                <strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - resourceAttemptsToday(character, activity, now))}
+                    <small> / {DAILY_RESOURCE_ATTEMPT_LIMIT}</small>
+                </strong>
+            </div>
+        )}
+    </div>;
+}
+
+export function ShinobiOutpost(props: ComponentProps<typeof HunterBoard>) {
     const [tab, setTab] = useState<'hunting' | ResourceActivity>(() => {
         try { const saved = sessionStorage.getItem('shinobiOutpost.tab'); return saved === 'fishing' || saved === 'mining' || saved === 'harvesting' ? saved : 'hunting'; } catch { return 'hunting'; }
     });
@@ -25,7 +40,14 @@ export function ShinobiOutpost(props: ComponentProps<typeof HunterBoard>) {
     }
     const panel = { commit: props.onVersionedCharacter, onBack: () => props.setScreen('centralHub'), onMap: () => props.setScreen('worldMap'), onWorkshop: visitWorkshop };
     return <div className="shinobi-outpost">
-        <header className="outpost-header"><div><p className="resource-kicker">Central · Field command</p><h1>Shinobi Outpost</h1><p>Track the wilds. Read the water. Follow the fault. Reap the meadow.</p></div><div className="outpost-daily-attempts">{(['mining', 'fishing', 'harvesting'] as const).map(activity => <strong key={activity}>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - resourceAttemptsToday(props.character, activity, now))}<small> / {DAILY_RESOURCE_ATTEMPT_LIMIT} {activity} attempts left</small></strong>)}</div></header>
+        <header className="outpost-header">
+            <div>
+                <p className="resource-kicker">Central · Field command</p>
+                <h1><GameLettering text="Shinobi Outpost" /></h1>
+                <p>Track beasts, fish the rivers and gather materials for your village.</p>
+            </div>
+            <OutpostAttempts character={props.character} />
+        </header>
         <div role="tablist" aria-label="Outpost activities" className="outpost-tabs">
             {(['hunting', 'fishing', 'mining', 'harvesting'] as const).map(value => <button type="button" key={value} role="tab" id={`outpost-tab-${value}`} onKeyDown={handleHorizontalTabKeyDown}
                 aria-selected={tab === value} aria-controls={`outpost-panel-${value}`} tabIndex={tab === value ? 0 : -1} onClick={() => selectTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}

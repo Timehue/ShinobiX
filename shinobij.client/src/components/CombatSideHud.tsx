@@ -148,6 +148,7 @@ export function CombatSideHud({
     turn,
     statuses,
     isActive,
+    finished,
     level,
     power,
     currentRound,
@@ -167,6 +168,7 @@ export function CombatSideHud({
     turn: number;
     statuses: readonly CombatHudStatus[];
     isActive?: boolean;
+    finished?: boolean;
     /** Optional dossier footer stats (level star + power). Omitted callers render no footer. */
     level?: number;
     power?: number;
@@ -192,7 +194,7 @@ export function CombatSideHud({
                 <h3>{name}</h3>
                 {village && <span className="combat-hud-village">{village}</span>}
                 <span className={`combat-hud-turn-badge${isActive ? " turn-badge-active" : " turn-badge-waiting"}`}>
-                    {isActive ? "Acting" : "Waiting"}
+                    {finished ? "Finished" : isActive ? "Acting" : "Waiting"}
                 </span>
             </div>
 

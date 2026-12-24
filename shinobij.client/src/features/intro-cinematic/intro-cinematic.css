@@ -555,7 +555,7 @@
     font-size: 12px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    border-image: var(--gold-stroke, url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 14px);
+    border-image: var(--gold-stroke, var(--sj-gold-brush) / 0 14px);
 }
 .icx-line {
     margin: 9px 0 0;
@@ -1069,7 +1069,7 @@ video.icx-film-clip.is-taken { object-position: 70% 50%; }
     cursor: pointer;
     font: inherit;
     font-weight: 800;
-    border-image: var(--gold-stroke, url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 14px);
+    border-image: var(--gold-stroke, var(--sj-gold-brush) / 0 14px);
 }
 
 /* ── White-out ──────────────────────────────────────────────────────────── */

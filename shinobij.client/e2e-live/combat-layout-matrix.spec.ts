@@ -2304,10 +2304,13 @@ test('PvP combat layout viewport matrix', async ({ page, request }, testInfo) =>
         acknowledgeEstablishedNotices: true,
         savePreview,
     });
-    await page.addInitScript(({ id, owner, role }) => {
-        localStorage.setItem('pvpSession.v1', JSON.stringify({ owner, pvpBattleId: id, pvpRole: role, pvpBattleContext: { mode: 'standard' }, savedAt: Date.now() }));
+    // The page will run at the authoritative turn instant below. Its init
+    // scripts can run before the clock shim. A wall-clock breadcrumb would
+    // then appear to come from the future and be correctly discarded.
+    await page.addInitScript(({ id, owner, role, savedAt }) => {
+        localStorage.setItem('pvpSession.v1', JSON.stringify({ owner, pvpBattleId: id, pvpRole: role, pvpBattleContext: { mode: 'standard' }, savedAt }));
         localStorage.setItem('lastScreen.v1', 'pvpBattle');
-    }, { id: battleId, owner: accountKey(activeAccount.name), role: activeRole! });
+    }, { id: battleId, owner: accountKey(activeAccount.name), role: activeRole!, savedAt: geometryTime });
     await page.route('**/api/player/heartbeat', async (route) => {
         // Shares the same pooled sockets as `request`.
         const response = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });

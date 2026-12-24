@@ -23,7 +23,8 @@ import nightbladeImg from "../assets/village-war/merc-shadow.webp";
 // quality, matching the painterly bust style of the portraits above).
 import riftspawnImg from "../assets/wanderers/riftspawn.webp";
 import anglerImg from "../assets/wanderers/angler.webp";
-import rivalMinerImg from "../assets/wanderers/rival-miner.webp";
+// The battle preview and the road use the same approved portrait and cache key.
+const rivalMinerImg = "/portraits/pve/rivalMiner.webp";
 import kageroImg from "../assets/wanderers/kagero.webp";
 import wanderingSageImg from "../assets/wanderers/legacy/wandering-sage.webp";
 // The eight Legacy Emissaries (gpt-image-1, docs/legacy-assets.md §1).

@@ -123,6 +123,7 @@ import { FIELD_STORY_PREFIX, storyFieldAftermathEvent, storyFieldObjective } fro
 import { StoryFieldScene } from "../components/StoryFieldScene";
 import { StoryFieldJournal } from "../components/StoryFieldJournal";
 import { StoryFieldRouteBoundary } from "../components/StoryFieldRouteBoundary";
+import { ScreenLoadingFallback } from "../components/ScreenLoadingFallback";
 import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
 import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
 import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
@@ -255,7 +256,8 @@ import { postWandererService, type WandererFavor } from "../lib/wanderer-service
 import { exploreAmbushDialogState, exploreAmbushFightRequest, fleeRoadAmbush, roadFleePriceLine, type RoadFleeResult } from "../lib/road-flee-api";
 import { offersBanditToll } from '../../../shared/road-toll';
 import { homeVillageForSector } from "../data/war-map-sectors";
-import { isLegacyServerLive, useLegacyAvailability, useLegacyMutationAvailability, fetchSageState, fetchLegacyStatus, LEGACY_SAGE_WANDERER_ID, type SageOfferView } from "../lib/legacy";
+import { isLegacyServerLive, useLegacyAvailability, useLegacyMutationAvailability, fetchSageState, fetchLegacyStatus, type SageOfferView } from "../lib/legacy";
+import { LEGACY_SAGE_WANDERER_ID } from "../lib/wanderer-placement";
 import { EMISSARY_BY_SLUG, type EmissarySlug, type EmissaryQuestDef } from "../lib/legacy-emissaries";
 import { EmissaryTrialPanel } from "../components/EmissaryTrialPanel";
 import { nextUnseenRumorMilestone, markLevelRumorSeen, recordRumorHeard, rememberedRumorCategory, rumorForCategory } from "../lib/legacy-rumors";
@@ -273,6 +275,7 @@ import { FESTIVAL_SECTOR, isWildSector, MAX_WILD_SECTOR, playableFieldObjectiveS
 import { COMPACT_CHECKPOINT_SECTOR } from "../../../shared/compact-entry";
 import { shrineForSector } from "../../../shared/shrines";
 import { trackerTrailBeastLine, trackerTrailNextSector, trackerTrailTracksLine } from "../../../shared/tracker-trail";
+import { DesktopAtlasControls } from "../components/DesktopAtlasControls";
 import { WorldRoadsOverlay, WorldPoiPlates } from "../components/WorldRoadsOverlay";
 import "../components/world-map-charting.css";
 import { RouteGlowOverlay, regionSplashLabelFor, regionTintForSector } from "../components/WorldWalkFeel";
@@ -4951,6 +4954,15 @@ function WorldMapContent({
                     onClick={() => currentSector === FESTIVAL_SECTOR ? setScreen("sunscarFestival") : isWildSector(currentSector) ? setSelectedSector(currentSector) : setScreen("village")}
                     label={currentSector === FESTIVAL_SECTOR ? "← Sunscar Festival" : isWildSector(currentSector) ? "← Return to Sector " + currentSector : "← Village"}
                 />
+                {whisper && (
+                    <SageWhisper
+                        key={whisper.text}
+                        atlas={wmZoom.active}
+                        text={whisper.text}
+                        {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
+                        onClose={() => setWhisper(null)}
+                    />
+                )}
                 {directions()}
             </div>
             {hollowGateMenu && (
@@ -4970,6 +4982,7 @@ function WorldMapContent({
                 onOpen={(questId, pointId) => setFieldScene({ questId, pointId })}
                 onReview={(questId, pointId) => setFieldScene({ questId, pointId, review: true })}
                 abandonBusy={storyReckoningAbandonBusy} onAbandon={() => void handleStoryReckoningAbandon()} />}
+            {!wmZoom.active && <DesktopAtlasControls currentSector={currentSector} academyTarget={academySectorTargetId} />}
             <div
                 className="world-map-scroll"
                 role="group"
@@ -5183,17 +5196,14 @@ function WorldMapContent({
                                 {region.id === "frost" ? <>Frost<wbr />fang</>
                                     : region.id === "storm" ? <>Storm<wbr />veil</>
                                         : region.id === "moon" ? <>Moon<wbr />shadow</>
-                                            : region.label}
+                                            : region.id === "gate" ? <>Cinder<wbr />hold</>
+                                                : region.label}
                             </button>
                     ))}
                 </div>
             )}
             </div>{/* end world-atlas-frame */}
 
-            {/* Atmospheric whispers must also land on the OVERVIEW — the sage
-                roll + rumor effects fire on mount, before a sector is opened
-                (final-gate finding). SageWhisper portals to <body>, so this
-                mount and the sector-view mount can never double-render. */}
             {huntToast && (
                 <WorldToast
                     key={huntToast.id}
@@ -5213,13 +5223,6 @@ function WorldMapContent({
                 />
             )}
             {huntEncounterCard}
-            {whisper && (
-                <SageWhisper
-                    text={whisper.text}
-                    {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
-                    onClose={() => setWhisper(null)}
-                />
-            )}
             {codexRevealOverlay}
         </div>
     );
@@ -5230,8 +5233,9 @@ export function WorldMap(props: WorldMapProps) {
     // The map has its own zoom and its geometry is tuned to the real phone
     // width, so it keeps full scale while the menus around it shrink.
     useFullScaleViewport();
-    if (isCoastSector(props.currentSector)) return <Suspense fallback={null}><CoastWorld {...props} sector={props.currentSector} /></Suspense>; // across the sea the coast has its own screen
-    return <StoryFieldRouteBoundary onReturn={() => props.setScreen("village")}>
+    const loading = <ScreenLoadingFallback screen="worldMap" travelingUntil={props.isTraveling ? props.travelingUntil : 0} />;
+    if (isCoastSector(props.currentSector)) return <Suspense fallback={loading}><CoastWorld {...props} sector={props.currentSector} /></Suspense>; // across the sea the coast has its own screen
+    return <StoryFieldRouteBoundary onReturn={() => props.setScreen("village")} fallback={loading}>
         <WorldMapContent {...props} />
     </StoryFieldRouteBoundary>;
 }

@@ -42,13 +42,15 @@
 .pl-hero {
   position: relative; overflow: hidden; margin-bottom: 14px; border-color: rgb(184 151 90 / 46%);
 }
-.pl-hero img { width: 100%; height: 172px; object-fit: cover; display: block; transform: scale(1.03); }
+.pl-hero > img { width: 100%; height: 172px; object-fit: cover; display: block; transform: scale(1.03); }
 .pl-hero::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(0deg,#0e0d0df5,transparent);
 }
 .pl-hero-body { position: absolute; left: 20px; right: 20px; bottom: 15px; z-index: 1; }
-.pl-hero-title { margin: 0; letter-spacing: .015em; color: #f4efe4; font: 400 clamp(2rem, 4.25vw, 3.8rem)/1.08 var(--font-display); max-width: 100%; }
+.pl-hero-title { display: flex; align-items: center; gap: 8px; margin: 0; letter-spacing: .015em; color: #f4efe4; font: 400 clamp(2rem, 4.25vw, 3.8rem)/1.08 var(--font-display); max-width: 100%; }
+.pl-hero-title .ink-lettering { min-width: 0; }
+.pl-hero-title .pl-mode-art { flex: none; }
 .pl-hero-sub { margin-top: 3px; font-size: 13px; color: #cfc9c0; text-shadow: 0 1px 6px rgba(0,0,0,.9); }
 .pl-hero-badge {
   position: absolute; top: 13px; right: 15px; z-index: 1; background: #171514;
@@ -65,7 +67,7 @@
 @media (hover: hover) {
     .pl-tab:hover { color: #e8edf6; }
 }
-.pl-tab.is-active { background: transparent; color: #17120e; box-shadow: none; border: 0; border-image: var(--gold-stroke); border-radius: 0; text-shadow: none; }
+.pl-tab.is-active { background: #dabc7b content-box; color: #17120e; box-shadow: none; border: 0; border-image: var(--gold-stroke); border-radius: 0; text-shadow: none; }
 
 /* ── Panels ───────────────────────────────────────────────────────────────── */
 .pl-panel { background: #171514; border: 1px solid rgba(255,255,255,.07); padding: 14px 16px; margin-bottom: 14px; border-color: rgb(184 151 90 / 46%); color: #f4efe4; }
@@ -75,6 +77,19 @@
 .pl-empty { color: #cfc9c0; font-size: 13px; padding: 6px 2px; }
 
 /* ── Standing strip ───────────────────────────────────────────────────────── */
+/* The rating board follows the queue. Keep it below the fold until the
+   server identifies the correct arena and the player controls are ready. */
+.pl-queue-pending {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 12px;
+    min-height: clamp(260px, 43vh, 440px);
+    padding: clamp(18px, 4vw, 40px);
+    color: var(--sj-text-secondary);
+}
+.pl-queue-pending > strong { font: 400 clamp(2rem, 4vw, 3.5rem)/1.1 var(--font-display); color: var(--sj-text-primary); }
+.pl-queue-pending > button { min-height: 44px; }
 .pl-standing { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .pl-rank-big {
   display: flex; flex-direction: column; align-items: center; min-width: 96px; padding: 11px 16px;
@@ -98,7 +113,7 @@
 @media (hover: hover) {
 }
 .pl-btn:disabled { opacity: .45; cursor: not-allowed; }
-.pl-btn-gold { background: transparent; color: #17120e; border: 0; font-weight: 800; box-shadow: none; border-image: var(--gold-stroke); border-radius: 0; text-shadow: none; }
+.pl-btn-gold { background: #dabc7b content-box; color: #17120e; border: 0; font-weight: 800; box-shadow: none; border-image: var(--gold-stroke); border-radius: 0; text-shadow: none; }
 @media (hover: hover) {
     .pl-btn-gold:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
 }

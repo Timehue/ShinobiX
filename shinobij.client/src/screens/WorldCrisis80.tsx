@@ -1,15 +1,16 @@
+import { GameLettering } from "../components/GameLettering";
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { BattleHistoryEntry, Character, VersionedCharacterCommit } from "../types/character";
 import { visiblePoll } from "../lib/poll";
 import type { Pet } from "../types/pet";
 import type { Screen } from "../types/core";
 import { BattleTowerFight } from "./BattleTowerFight";
-import { PetShowdownBattle } from "../components/PetShowdownBattle";
+import { PetShowdownBattle } from "../components/LobbyShowdownBattle";
 import { activeCarriedPetIds } from "../lib/entitlements";
 import { activeClientBreedingParentIds } from "../lib/pet-breeding";
 import { isPetAvailableForColosseum } from "../lib/pet";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
-import { warmShowdownModels } from "../lib/pet-model-preload";
+import { prepareShowdown, warmShowdownModels } from "../lib/showdown-entry";
 import { fetchShowdownState, forfeitShowdown, submitShowdownTurn, type ShowdownCommand, type ShowdownStateView } from "../lib/pet-showdown-api";
 import { fetchTowerState, type TowerHostLoadout, type TowerSession } from "../lib/towers-api";
 import { setTowerFightRunId } from "../lib/screen-guards";
@@ -129,6 +130,7 @@ export function WorldCrisis80({
                 } catch { writeCrumb(towerCrumbKey(character.name), null); setTowerRecovery(""); setTowerFightRunId(null); }
             }
             if (pet?.id) {
+                prepareShowdown();
                 const session = await fetchShowdownState(character.name, pet.id);
                 if (alive && session) {
                     const teamIds = pet.petIds ?? [];
@@ -174,6 +176,7 @@ export function WorldCrisis80({
     }
     async function launchCompanions() {
         if (!active || selectedPets.length !== 3 || launching) return;
+        prepareShowdown();
         setLaunching("companion"); setError("");
         try {
             const started = await startWorldCrisis80PetBattle({ playerName: character.name, sourceId: encounter.petSourceId, petIds: selectedPets });
@@ -231,7 +234,7 @@ export function WorldCrisis80({
             </nav>
             <header className="reckoning__header">
                 <button type="button" className="reckoning__back" onClick={() => setScreen("village")}>← Village</button>
-                <div><span>Server-wide reckoning · Four witness ledgers</span><h1 id="reckoning-title">{WORLD_CRISIS_80_TITLE}</h1><p>Harrow traced four village bargains to one Sunken Court lattice. The first new level-80 record made those reports agree, and Hollow Gate’s human agents moved to collect the evidence.</p></div>
+                <div><span>Server-wide reckoning · Four witness ledgers</span><h1 id="reckoning-title"><GameLettering text={WORLD_CRISIS_80_TITLE} /></h1><p>Harrow traced four village bargains to one Sunken Court lattice. The first new level-80 record made those reports agree, and Hollow Gate’s human agents moved to collect the evidence.</p></div>
                 <button type="button" className="reckoning__news" onClick={() => openWorldNews(setScreen)}>Watch world news</button>
             </header>
             <div className="reckoning__status" role="status" aria-live="polite">

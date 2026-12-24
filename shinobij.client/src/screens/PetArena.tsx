@@ -26,6 +26,7 @@
  * The follow-up stands: as this screen keeps draining, each cluster can come off
  * one at a time, and the rule should be deleted from this list as it does.
  */
+import { GameLettering } from "../components/GameLettering";
 import { displayPlayerName } from "../../../shared/player-name";
 import { SHOWDOWN_DAILY_WIN_CAP } from "../../../shared/pet-showdown-contract";
 import { useState, useEffect, useMemo, useRef, Suspense, type CSSProperties } from "react";
@@ -110,13 +111,13 @@ import type { ArenaSlot, ArenaRole } from "../lib/pet-arena-sim";
 import type { WfTheme } from "../lib/pet-warfront-map";
 import { riteBandElements, riteBandProblem, type RitePlan, type RiteResult } from "../lib/pet-warfront-rite";
 import { type WfBuyPolicy, type WfDoctrine, type WfStance } from "../lib/pet-warfront-contract";
-import arenaModeColosseum from "../assets/coliseum/arena-mode-colosseum.webp";
+import arenaModeColosseum from "../assets/menu/arena-mode-colosseum.webp";
 // The Rite's own art. The three-lane key art and card depicted lanes and Ward
 // Towers — a mode that no longer exists — so the lobby was advertising the
 // retired game right up to the launch button.
 import warfrontKeyArt from "../assets/warfront-rite/warfront-rite-keyart.webp";
-import warfrontCardArt from "../assets/warfront-rite/warfront-rite-card.webp";
-import arenaModeGauntlet from "../assets/coliseum/arena-mode-gauntlet.webp";
+import warfrontCardArt from "../assets/menu/warfront-rite-card.webp";
+import arenaModeGauntlet from "../assets/menu/arena-mode-gauntlet.webp";
 import type { PetTutorialProgress } from "../../../shared/pet-tutorial";
 import petArenaCommandHero from "../assets/coliseum/pet-arena-command-v2.webp";
 import petArenaCommandMobileHero from "../assets/coliseum/pet-arena-command-mobile-v2.webp";
@@ -1836,7 +1837,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 </div>
                 <div className="pet-arena-command-copy">
                     <span className="pet-arena-eyebrow">{arenaHeroEyebrow}</span>
-                    <h1>{arenaHeroTitle}</h1>
+                    <h1><GameLettering text={arenaHeroTitle} /></h1>
                     <p>{pendingClanPetBattle
                         ? `Clan battle orders: defeat ${pendingClanPetBattle.opponentName} to secure ${pendingClanPetBattle.points} clan points.`
                         : arenaHeroCopy}</p>

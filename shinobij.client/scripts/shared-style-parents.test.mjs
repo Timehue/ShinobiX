@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import postcss from 'postcss';
+import { Features, transform } from 'lightningcss';
+import { shareParents } from './shared-style-parents.mjs';
+
+function check(css) {
+    const root = postcss.parse(css);
+    const original = new Map();
+    root.walkRules(rule => original.set(rule, {
+        selectors: rule.selectors.map(s => s.trim()),
+        parent: rule.parent,
+    }));
+    shareParents(root);
+
+    const order = [...original.keys()];
+    let found = 0;
+    root.walkRules(rule => {
+        if (!original.has(rule)) {
+            assert.equal(rule.selectors.length, 1, 'selector lists can change specificity');
+            assert.doesNotMatch(rule.selector, /::|:(?:before|after|first-line|first-letter)\b/);
+            return;
+        }
+        assert.equal(rule, order[found++], 'retain cascade order');
+        const { selectors, parent } = original.get(rule);
+        let flat = rule.selectors.map(s => s.trim());
+        let depth = 0;
+        for (let ancestor = rule.parent; ancestor !== parent; ancestor = ancestor.parent) {
+            assert.equal(ancestor.type, 'rule', 'stay in the same conditional or layer');
+            assert.ok(!original.has(ancestor), 'avoid nesting inside another authored rule');
+            assert.ok(++depth <= 3, 'bound the nesting depth');
+            flat = flat.map(s => {
+                assert.ok(s.startsWith('&'));
+                return ancestor.selector + s.slice(1);
+            });
+        }
+        assert.deepEqual(flat, selectors);
+    });
+    assert.equal(found, original.size);
+    return root.toString();
+}
+
+test('combat paths share one compound ancestor without losing selector or declaration order', () => {
+    const base = 'html[data-vp] body>.arena-fullscreen.shinobi-combat-shell';
+    const css = [
+        base + ' .left, ' + base + ' .right {color: tan}',
+        '/* Layout */',
+        base + ' {padding: 4px}',
+        base + '::before {content: " "}',
+        base + ':focus-visible {color: white}',
+        base + '[aria-busy=true] .left {opacity: .8}',
+    ].join('\n');
+    const result = check(css);
+    assert.equal(result.split(base).length, 2);
+    assert.match(result, /&\s*\{padding:/);
+    const compact = source => transform({
+        filename: 'encounter.css', code: Buffer.from(source), minify: true,
+        targets: { chrome: 120 << 16, firefox: 120 << 16, safari: 17 << 16 },
+        exclude: Features.Nesting,
+    }).code;
+    assert.ok(compact(result).length < compact(css).length);
+});
+
+test('layer, supports, media and container contexts stay separate even across similar runs', () => {
+    const block = '.village .entry>a {opacity: .8} .village .entry>b {opacity: .7}';
+    const css = '@layer screens { @media (min-width: 30em) { ' + block +
+        ' } @supports (color: red) { ' + block + ' } } @container pane (width > 100px) { ' + block + ' }';
+    assert.equal((check(css).match(/\.village \.entry/g) ?? []).length, 3);
+});
+
+test('existing nesting, keyframes, escapes and mixed selectors never become a shared parent', () => {
+    const css = [
+        '.post .left, #alternative .right {display: block}',
+        '.post .elf:hover, .post .elfish:hover {display: block}',
+        '.post .left { & > .child {color: tan} }',
+        '.post .tab\\:one, .post .tab\\:two {color: red}',
+        '.post .entry:not(.a, .b), .post .entry:is(.a, .b) {margin: 1px}',
+        '.post .entry + .entry {margin: 3px}',
+        '@keyframes fade {from {opacity: 0} to {opacity: 1}}',
+    ].join('\n');
+    const result = check(css);
+    assert.ok(result.includes('.post .left, #alternative .right'));
+    assert.ok(result.includes('.post .tab\\:one, .post .tab\\:two'));
+    assert.ok(result.includes('@keyframes fade {from {opacity: 0} to {opacity: 1}}'));
+    assert.ok(!result.includes('&ish'));
+});
+
+test('nested runs preserve selector lists, mixed specificity and exact parent matches', () => {
+    const shell = '.screen-profile:where(.expanded, .restored)';
+    const header = shell + ' .hero-panel:is(.portrait, #active)';
+    const footer = shell + ' .footer-panel:has(> .button)';
+    const css = [
+        header + ' .title, ' + header + ' .level {color: gold}',
+        header + ' > .avatar {border: none}',
+        header + ' {color: white}',
+        shell + ' .body {color: teal}',
+        footer + ' .links {opacity: .9}',
+        footer + ' .hint {opacity: .8}',
+        footer + ' .actions {display: flex}',
+    ].join('\n');
+    const result = check(css);
+    assert.equal(result.split(shell).length, 2);
+    assert.equal(result.split('.hero-panel').length, 2);
+    assert.equal(result.split('.footer-panel').length, 2);
+    assert.match(result, /&\s*\{color: white/);
+});
+
+test('pseudo-elements are terminal, including in legacy single-colon syntax', () => {
+    const css = [
+        '.chat-title:before {content: "✦"}',
+        '.chat-title:before {opacity: .5}',
+        '.chat-title::after {content: ""}',
+        '.chat-title::after {pointer-events: none}',
+        '.chat-title:first-letter {color: red}',
+        '.chat-title:first-letter {font-weight: bold}',
+        '.chat-title:first-line {font-style: italic}',
+        '.chat-title:first-line {font-weight: normal}',
+        '.chat-title:hover .shape {opacity: .75}',
+        '.chat-title:hover .name {text-decoration: underline}',
+    ].join('\n');
+    const result = check(css);
+    assert.equal(result.split('.chat-title').length, 2);
+    assert.match(result, /&::after/);
+    assert.match(result, /&:before/);
+});
+
+test('comments with licensing metadata and original nested rules delimit runs', () => {
+    const css = [
+        '.field-menu .hint {color: green}',
+        '/*! published art */',
+        '.field-menu .hint {color: gold}',
+        '.field-menu .hint {&:focus {color: teal}}',
+        '.field-menu .hint {color: black}',
+    ].join('\n');
+    assert.equal(check(css), css);
+});

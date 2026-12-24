@@ -122,9 +122,9 @@ export function SectorWarGarrisonAssault({
 
     if (error) {
         return (
-            <div style={{ maxWidth: 480, margin: "0 auto", padding: "1.2rem", textAlign: "center" }}>
+            <div className="garrison-report">
                 <h2>Assault Failed</h2>
-                <p style={{ opacity: 0.85 }}>{error}</p>
+                <p role="alert">{error}</p>
                 <button className="spire-result-btn" onClick={backToWarMap}>Back to War Map</button>
             </div>
         );
@@ -171,12 +171,12 @@ export function SectorWarGarrisonAssault({
     if (phase === "result") {
         const copy = garrisonReportCopy(report, fight?.hushName ?? "", earlier);
         return (
-            <div style={{ maxWidth: 560, margin: "0 auto", padding: "1.2rem", textAlign: "center" }}>
-                <h2 style={{ margin: "0.4rem 0" }}>{copy.title}</h2>
-                <p style={{ opacity: 0.85 }}>{copy.detail}</p>
-                {copy.note && <p style={{ fontSize: 13, opacity: 0.75 }}>{copy.note}</p>}
+            <div className="garrison-report">
+                <h2>{copy.title}</h2>
+                <p role="status">{copy.detail}</p>
+                {copy.note && <p className="garrison-report-note">{copy.note}</p>}
                 {report?.ok && (
-                    <p style={{ fontSize: 14 }}>
+                    <p className="garrison-score">
                         War score now <b>{report.attackerPoints}</b> : <b>{report.defenderPoints}</b>
                     </p>
                 )}

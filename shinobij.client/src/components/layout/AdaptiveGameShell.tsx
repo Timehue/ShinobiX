@@ -10,7 +10,7 @@ type AdaptiveGameShellProps = {
     screen: Screen;
     village?: string;
     facilityAccent?: string;
-    artwork: string;
+    artwork: string | undefined;
     uiMode: "noncombat" | "combat";
     sealedFightEngaged?: boolean;
     style?: AdaptiveShellStyle;
@@ -58,7 +58,7 @@ export function AdaptiveGameShell({
             data-sealed-fight-engaged={sealedFightEngaged}
             style={style}
         >
-            <div className="app-background" style={{ backgroundImage: `url(${artwork})` }} />
+            <div className="app-background" style={artwork ? { backgroundImage: `url(${artwork})` } : undefined} />
             {children}
         </div>
     );

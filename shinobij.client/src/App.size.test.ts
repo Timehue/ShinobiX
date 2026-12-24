@@ -506,7 +506,9 @@ import { readFileSync } from "node:fs";
 // left 45 lines above the file by earlier drains, and this takes that slack back too.
 // → 6,061 after the starter-pet art preload moved to lib/academy-sound-default.ts
 // (useAcademyOnboardingEffects, which also owns the Academy sound default).
-const MAX_LINES = 6059;
+// SessionRestoreView owns the sign-in artwork and status. App keeps the
+// restore condition and mount. The new ceiling leaves five lines for wiring.
+const MAX_LINES = 6054;
 
 test("App.tsx stays within its line budget (drain, don't regrow)", () => {
   const src = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");

@@ -930,11 +930,11 @@
 }
 .landing-login-screen .landing-auth-secondary,
 .landing-login-screen .gate-guest-btn {
-    border-image: url('/landing/button-ink.webp?v=20261211') 0 140 fill / 0 42px / 0 stretch !important;
+    border-image: var(--sj-ink-brush) / 0 42px / 0 stretch !important;
     color: #f0deb0;
 }
 .landing-login-screen .start-primary-btn {
-    border-image: url('/landing/button-gold.webp?v=20261211') 0 150 fill / 0 46px / 0 stretch !important;
+    border-image: var(--sj-gold-brush) / 0 46px / 0 stretch !important;
     color: #15110a !important;
 }
 .landing-login-screen .gate-recovery-toggle {
@@ -1065,7 +1065,7 @@
     background: none !important;
     border: solid transparent;
     border-width: 0 26px;
-    border-image: url('/landing/button-ink.webp?v=20261211') 0 140 fill / 0 26px / 0 stretch;
+    border-image: var(--sj-ink-brush) / 0 26px / 0 stretch;
     color: #f4efe4;
     box-shadow: none;
 }
@@ -1103,7 +1103,7 @@
     background: none !important;
     border: solid transparent;
     border-width: 0 30px;
-    border-image: url('/landing/button-ink.webp?v=20261211') 0 140 fill / 0 30px / 0 stretch;
+    border-image: var(--sj-ink-brush) / 0 30px / 0 stretch;
     border-radius: 0;
     color: #f4efe4 !important;
     font-family: var(--font-display);

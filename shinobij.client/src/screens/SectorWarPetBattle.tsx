@@ -84,7 +84,7 @@ function SectorWarPetBattleView({ character, setScreen, sharedImages }: SectorWa
             sharedImages={sharedImages}
             config={{
                 title: engageId ? "Pet Battle — Sector War" : "Pet Duel — Sector War",
-                intro: "Send a pet to fight for this sector. The duel resolves server-side and replays here.",
+                intro: "Choose a companion to fight for this sector. Watch the replay here when the duel ends.",
                 missingText: "No pet duel selected.",
                 backLabel: backScreen === 'worldMap' ? 'Back to World Map' : 'Back to War Map',
                 onBack: back,

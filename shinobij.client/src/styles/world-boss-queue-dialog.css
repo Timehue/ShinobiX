@@ -106,11 +106,11 @@ body:has(.world-boss-queue-overlay) > .screen-hint-banner {
 .world-boss-queue-spinner { flex: 0 0 18px; width: 18px; height: 18px; border: 2px solid rgba(184, 151, 90, .24); border-top-color: #efca8e; border-radius: 50%; animation: world-boss-queue-spin .8s linear infinite; }
 .world-boss-queue-join,
 .world-boss-queue-leave { min-height: 42px; border-radius: 0; color: #f4efe4; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
-.world-boss-queue-join { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 13px; padding: 0 15px; border: 0; background: transparent; border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 22px; color: #17120e; font: 600 16px var(--font-display); box-shadow: none; text-shadow: none; }
+.world-boss-queue-join { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 13px; padding: 0 15px; border: 0; background: transparent; border-image: var(--sj-gold-brush) / 0 22px; color: #17120e; font: 600 16px var(--font-display); box-shadow: none; text-shadow: none; }
 @media (hover: hover) { .world-boss-queue-join:hover:not(:disabled) { filter: brightness(1.12); } }
 .world-boss-queue-join:disabled,.world-boss-queue-leave:disabled { opacity: .52; cursor: not-allowed; }
 .world-boss-queue-join > span { font-size: 17px; }
-.world-boss-queue-leave { margin-top: 11px; padding: 0 15px; border: 0; background: transparent; border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 22px; }
+.world-boss-queue-leave { margin-top: 11px; padding: 0 15px; border: 0; background: transparent; border-image: var(--sj-ink-brush) / 0 22px; }
 @media (hover: hover) { .world-boss-queue-leave:hover:not(:disabled) { background: rgba(255, 255, 255, .1); } }
 .world-boss-queue-message,.world-boss-queue-closed { margin-top: 11px; padding: 9px 11px; border-radius: 0; color: #f2d9ae; background: rgba(201, 132, 47, .12); font-size: 10px; line-height: 1.45; }
 .world-boss-queue-footnote { margin: 11px 0 0; color: #cfc9c0; font-size: 11px; line-height: 1.5; }

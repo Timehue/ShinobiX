@@ -135,6 +135,49 @@ describe('fetchWarMap — the aggregator is not re-scanned per tab flick', () =>
         } finally { restore(); }
     });
 
+    it('retains a village summary with an empty sector list for the shared map view', async () => {
+        clearWarMapCache();
+        try {
+            const summary = { village: 'East Ridge', sectorsHeld: 1, warResources: 500 };
+            const calls = stubFetch({ villages: [summary], contests: [] });
+            assert.deepEqual((await fetchWarMap()).villages, [{ ...summary, sectors: [] }]);
+            assert.deepEqual((await fetchWarMap()).villages[0].sectors, []);
+            assert.equal(calls(), 1);
+        } finally { clearWarMapCache(); restore(); }
+    });
+
+    it('shares the village stores and preparation summaries with Town Hall without inventing balances', async () => {
+        const summaries = [
+            { village: 'East Ridge', provisions: 0, materialPoints: 20, storesLedger: [] },
+            { village: 'Harbor', warResources: 1000, preparations: [{ levels: { watchtower: 1 } }] },
+        ];
+        clearWarMapCache();
+        try {
+            const calls = stubFetch({ villages: summaries, contests: [] });
+            assert.deepEqual((await fetchWarMap()).villages, summaries.map(row => ({ ...row, sectors: [] })));
+            assert.equal((await fetchWarMap()).villages[1].materialPoints, undefined);
+            assert.equal(calls(), 1);
+        } finally { clearWarMapCache(); restore(); }
+    });
+
+    it('rejects incomplete maps and retries instead of memoizing a broken screen', async () => {
+        clearWarMapCache();
+        try {
+            for (const partial of [{}, { villages: [] }, { villages: [{}], contests: [] },
+                { villages: [{ village: 'East Ridge', sectorsHeld: 1, sectors: null }], contests: [] },
+                { villages: [{ village: 'East Ridge', storesLedger: {} }], contests: [] },
+                { villages: [{ village: 'East Ridge', preparations: null }], contests: [] },
+                { villages: [{ sectors: [] }], contests: [] },
+                { villages: [], contests: [null] }]) {
+                stubFetch(partial);
+                await assert.rejects(fetchWarMap(), /map is incomplete/);
+            }
+            const retry = stubFetch();
+            assert.deepEqual((await fetchWarMap()).villages, []);
+            assert.equal(retry(), 1);
+        } finally { restore(); }
+    });
+
     it('never memoizes a failure — the next caller really retries', async () => {
         clearWarMapCache();
         const calls = stubFailing();

@@ -6,8 +6,8 @@ import type { Pet } from '../types/pet';
 import type { ShowdownTurnResult } from '../lib/pet-showdown-api';
 import { petTacticsRequest } from '../lib/pet-tactics-api';
 import { petScenicPortraitImage as petCardImage } from '../lib/pet-scenic-portrait';
-import { PetShowdownBattle } from './PetShowdownBattle';
-import { warmShowdownModels } from '../lib/pet-model-preload';
+import { PetShowdownBattle } from './LobbyShowdownBattle';
+import { prepareShowdown, warmShowdownModels } from '../lib/showdown-entry';
 import { petRankedQueue, settleRankedPetMatch } from '../lib/pet-ranked-queue-api';
 import type { Character } from '../types/character';
 import { arenaCarriedRoster, arenaPresentationPets, rankedBattlePresentationPets } from '../lib/pet-ranked-roster';
@@ -100,6 +100,7 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
             if ((queue.state === 'active' || queue.state === 'completed') && queue.control === 'pet-arena-player-v1' && queue.roomId) {
                 const next = await petTacticsRequest('poll', { roomId: queue.roomId }); ingest(next); setQueued(false); return next;
             }
+            if (queue.state === 'queued' && action === 'recover') prepareShowdown();
             setQueued(queue.state === 'queued');
             if (queue.state !== 'idle' && queue.state !== 'queued') throw new Error('Finish your retained ranked result in the Pet Ladder before starting another match.');
             // This poll only runs while queued, so `idle` means the server dropped
@@ -168,6 +169,7 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
         return () => { onActiveChange?.(false); onFullscreenChange?.(false); };
     }, [queued, opponent, finished, initial, onActiveChange, onFullscreenChange]);
     const run = async (action: string, payload: Record<string, unknown> = {}) => {
+        if (action === 'queue' || action === 'create' || action === 'join') prepareShowdown();
         setBusy(true); setError('');
         try { await request(action, payload); }
         catch (e) { if (alive.current) setError(errorMessage(e)); }

@@ -1,3 +1,4 @@
+import { avatarBannerById, bannerProgress } from '../../shared/avatar-banners.js';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, safeName } from '../_utils.js';
@@ -5,7 +6,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { isAllowedCustomTitle, sanitizeUserText, TEXT_LIMITS } from '../_text-moderation.js';
-import { TITLE_ICON_SET, TITLE_STYLE_IDS, isKnownEarnedTitle, normalizeTitleKey } from '../_titles-registry.js';
+import { TITLE_ICON_SET, TITLE_STYLE_IDS, isKnownEarnedTitle } from '../_titles-registry.js';
 import { getActiveSilence, silenceRefusal } from '../admin/moderation.js';
 import { ownsKnownProfileTitle } from './_profile-title-ownership.js';
 import { recordEconomyTxn } from '../_economy.js';
@@ -40,12 +41,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const result = await mutatePlayerSave(playerName, ({ character }) => {
             let field = ''; let value = ''; let cost = 0;
+            if (action === 'banner') {
+                // Free and independent of all paid title cosmetics. Check eligibility
+                // inside the versioned mutation on every retry, including old saves.
+                if (body.value !== '') {
+                    const banner = avatarBannerById(body.value);
+                    if (!banner) return { ok: false as const, status: 400, error: 'Unknown avatar banner.' };
+                    if (bannerProgress(banner, character) < banner.goal) {
+                        return { ok: false as const, status: 403, error: 'That avatar banner has not been earned.' };
+                    }
+                }
+                const unchanged = (character.avatarBanner ?? '') === body.value;
+                return {
+                    ok: true as const,
+                    write: !unchanged,
+                    character: unchanged ? character : { ...character, avatarBanner: body.value },
+                    value: { action, cost: 0 },
+                };
+            }
             if (action === 'title') {
                 field = 'customTitle'; value = sanitizeUserText(body.value, TEXT_LIMITS.customTitle);
                 if (!value) cost = 0;
                 else if (isKnownEarnedTitle(value)) {
                     if (!ownsKnownProfileTitle(character, value)) return { ok: false as const, status: 403, error: 'That title has not been earned.' };
-                } else { if (!isAllowedCustomTitle(value)) return { ok: false as const, status: 400, error: 'That title is not allowed.' }; cost = 10; }
+                } else {
+                    // Old or renamed honors must never fall through to a paid free-text purchase.
+                    if (body.earnedOnly === true) return { ok: false as const, status: 400, error: "Unknown earned title." };
+                    if (!isAllowedCustomTitle(value)) return { ok: false as const, status: 400, error: "That title is not allowed." };
+                    cost = 10;
+                }
             } else if (action === 'style') {
                 field = 'customTitleStyle'; value = String(body.value ?? ''); if (!TITLE_STYLE_IDS.has(value)) return { ok: false as const, status: 400, error: 'Invalid title style.' }; cost = value ? 40 : 0;
             } else if (action === 'icon') {

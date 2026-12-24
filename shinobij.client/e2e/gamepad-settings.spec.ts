@@ -1,5 +1,29 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
+
+async function installController(page: Page) {
+    await page.addInitScript(() => {
+        const pad = {
+            id: "Standard test controller", index: 0, mapping: "standard", connected: true, timestamp: 0,
+            axes: [0, 0],
+            buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
+        };
+        Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
+        (window as Window & { testGamepad?: typeof pad }).testGamepad = pad;
+    });
+
+    // Hold for one input poll and release for the next. Two separate browser
+    // round trips can turn a tap into a sustained press on a busy worker.
+    return (index: number) => page.evaluate(async button => {
+        const pad = (window as Window & { testGamepad: { buttons: Array<{ pressed: boolean; value: number }> } }).testGamepad;
+        const frame = () => new Promise<number>(resolve => requestAnimationFrame(resolve));
+        await frame();
+        pad.buttons[button] = { pressed: true, value: 1 };
+        await frame();
+        pad.buttons[button] = { pressed: false, value: 0 };
+        await frame();
+    }, index);
+}
 
 test("controller can move through and change the real story and audio settings", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "the focused Settings controller integration runs once on Chromium desktop");
@@ -9,26 +33,8 @@ test("controller can move through and change the real story and audio settings",
     await page.addInitScript(() => {
         localStorage.setItem("audioVolume.v1", "0.5");
         localStorage.setItem("audioMuted", "0");
-        const pad = {
-            id: "Standard test controller", index: 0, mapping: "standard", connected: true, timestamp: 0,
-            axes: [0, 0],
-            buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
-        };
-        Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
-        (window as Window & { testGamepad?: typeof pad }).testGamepad = pad;
     });
-    const press = async (index: number) => {
-        await page.evaluate((button) => {
-            const pad = (window as Window & { testGamepad: { buttons: Array<{ pressed: boolean; value: number }> } }).testGamepad;
-            pad.buttons[button] = { pressed: true, value: 1 };
-        }, index);
-        await page.waitForTimeout(50);
-        await page.evaluate((button) => {
-            const pad = (window as Window & { testGamepad: { buttons: Array<{ pressed: boolean; value: number }> } }).testGamepad;
-            pad.buttons[button] = { pressed: false, value: 0 };
-        }, index);
-        await page.waitForTimeout(50);
-    };
+    const press = await installController(page);
 
     await expectUiAuditBoot(page, runtime, "settings");
     await expect(page.locator("html")).toHaveAttribute("data-gamepad-connected", "true");
@@ -63,27 +69,7 @@ test("controller can open Settings from the real in-game menu", async ({ page },
     test.skip(testInfo.project.name !== "chromium-desktop", "the focused Settings controller integration runs once on Chromium desktop");
     await page.setViewportSize({ width: 1024, height: 768 });
     const runtime = await installUiAuditRuntime(page, uiAuditSave());
-    await page.addInitScript(() => {
-        const pad = {
-            id: "Standard test controller", index: 0, mapping: "standard", connected: true, timestamp: 0,
-            axes: [0, 0],
-            buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
-        };
-        Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
-        (window as Window & { testGamepad?: typeof pad }).testGamepad = pad;
-    });
-    const press = async (index: number) => {
-        await page.evaluate((button) => {
-            const pad = (window as Window & { testGamepad: { buttons: Array<{ pressed: boolean; value: number }> } }).testGamepad;
-            pad.buttons[button] = { pressed: true, value: 1 };
-        }, index);
-        await page.waitForTimeout(50);
-        await page.evaluate((button) => {
-            const pad = (window as Window & { testGamepad: { buttons: Array<{ pressed: boolean; value: number }> } }).testGamepad;
-            pad.buttons[button] = { pressed: false, value: 0 };
-        }, index);
-        await page.waitForTimeout(50);
-    };
+    const press = await installController(page);
 
     await expectUiAuditBoot(page, runtime, "profile");
     await expect(page.locator("html")).toHaveAttribute("data-gamepad-connected", "true");

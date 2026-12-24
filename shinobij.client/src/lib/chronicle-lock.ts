@@ -32,7 +32,7 @@ export function cardGameLockStatus(character: Pick<Character, "level" | "starter
     }
     return {
         locked: true,
-        title: "Your deck is ready",
-        body: `On the world map, select Find people and visit Scribe Ihara at the Esplanade Record House (sector ${SCRIBE_SECTOR}). She has your first deck.`,
+        title: "Collect your first deck",
+        body: `Choose Find people on the world map. Scribe Ihara has your first deck at the Esplanade Record House in sector ${SCRIBE_SECTOR}.`,
     };
 }

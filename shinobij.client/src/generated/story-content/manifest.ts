@@ -33,3 +33,10 @@ export const ECHOES_CONTENT_URL: string = echoes_of_warUrl;
 
 /** Road-event scripts fetched before World Map eligibility is evaluated. */
 export const STORY_ROAD_CONTENT_URL: string = storyRoadContentUrl;
+
+export const STORY_TRIGGER_GATES = {
+    "Stormveil Village": {"chapters":[4,15,25,35,50,65,75,85,100],"interludes":[["story-interlude-stormveil-village-20",20,2],["story-interlude-stormveil-village-30",30,3],["story-interlude-stormveil-village-42",42,4],["story-interlude-stormveil-village-58",58,5],["story-interlude-stormveil-village-70",70,6],["story-interlude-stormveil-village-80",80,7],["story-interlude-stormveil-village-88",88,8],["story-interlude-stormveil-village-92",92,8]]},
+    "Ashen Leaf Village": {"chapters":[4,15,25,35,50,65,75,85,100],"interludes":[["story-interlude-ashen-leaf-village-20",20,2],["story-interlude-ashen-leaf-village-30",30,3],["story-interlude-ashen-leaf-village-42",42,4],["story-interlude-ashen-leaf-village-58",58,5],["story-interlude-ashen-leaf-village-70",70,6],["story-interlude-ashen-leaf-village-80",80,7],["story-interlude-ashen-leaf-village-88",88,8],["story-interlude-ashen-leaf-village-92",92,8]]},
+    "Frostfang Village": {"chapters":[4,15,25,35,50,65,75,85,100],"interludes":[["story-interlude-frostfang-village-20",20,2],["story-interlude-frostfang-village-30",30,3],["story-interlude-frostfang-village-42",42,4],["story-interlude-frostfang-village-58",58,5],["story-interlude-frostfang-village-70",70,6],["story-interlude-frostfang-village-80",80,7],["story-interlude-frostfang-village-88",88,8],["story-interlude-frostfang-village-92",92,8]]},
+    "Moonshadow Village": {"chapters":[4,15,25,35,50,65,75,85,100],"interludes":[["story-interlude-moonshadow-village-20",20,2],["story-interlude-moonshadow-village-30",30,3],["story-interlude-moonshadow-village-42",42,4],["story-interlude-moonshadow-village-58",58,5],["story-interlude-moonshadow-village-70",70,6],["story-interlude-moonshadow-village-80",80,7],["story-interlude-moonshadow-village-88",88,8],["story-interlude-moonshadow-village-92",92,8]]},
+} as const;

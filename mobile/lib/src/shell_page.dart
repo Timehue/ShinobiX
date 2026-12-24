@@ -15,6 +15,7 @@ import 'book_welcome_deck.dart';
 import 'google_auth_return.dart';
 import 'game_recovery.dart';
 import 'navigation_policy.dart';
+import 'offline_screen.dart';
 import 'play_experience.dart';
 import 'shell_config.dart';
 import 'tabletop_command_deck.dart';
@@ -922,7 +923,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
                                         ),
                                       ),
                                     if (_offline)
-                                      _OfflineScreen(onRetry: _retry),
+                                      OfflineScreen(onRetry: _retry),
                                     if (_splash) const _SplashScreen(),
                                   ],
                                 ),
@@ -1032,58 +1033,6 @@ class _SplashScreen extends StatelessWidget {
                 height: 288,
                 semanticLabel: 'Shinobi Journey',
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Same words as the website's own offline page (public/offline.html), for a
-/// first launch with no connection, before the page has ever loaded.
-class _OfflineScreen extends StatelessWidget {
-  const _OfflineScreen({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ColoredBox(
-      color: ShellConfig.background,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'You are offline',
-                  style: theme.textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Shinobi Journey needs a connection to reach your village. Any progress already '
-                  'saved is safe on the server — nothing is lost by closing this.',
-                  style: theme.textTheme.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: onRetry,
-                  child: const Text('Try again'),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Reconnect to Wi-Fi or mobile data, then tap Try again.',
-                  style: theme.textTheme.bodySmall,
-                  textAlign: TextAlign.center,
-                ),
-              ],
             ),
           ),
         ),

@@ -376,9 +376,11 @@ for (const [width, height] of [[320,568],[360,800],[390,844],[430,932],[667,375]
         await page.locator('.sector-image-map img').evaluateAll(images=>Promise.all(images.map(image=>(image as HTMLImageElement).decode().catch(()=>{}))));
         const closedMap = await page.locator('.sector-image-map').boundingBox();
         const closedHud = await page.locator('.sector-hud').boundingBox();
-        if (width >= 980) {
-            const nav = await page.locator('.mobile-bottom-nav').boundingBox();
-            expect((nav?.height ? nav.y : height) - (closedHud!.y + closedHud!.height)).toBeLessThanOrEqual(14);
+        await expect(page.locator('.mobile-bottom-nav')).toHaveCount(compact ? 1 : 0);
+        if (!compact) {
+            const gap = height - (closedHud!.y + closedHud!.height);
+            expect(gap).toBeGreaterThanOrEqual(-1);
+            expect(gap).toBeLessThanOrEqual(14);
             await expect(page.getByRole('list', {name: 'Sector players'})).toBeVisible();
         }
         await expect(page.locator('.sector-hud-art')).toHaveCount(0);
@@ -400,8 +402,7 @@ for (const [width, height] of [[320,568],[360,800],[390,844],[430,932],[667,375]
         const stage = await page.locator('.sector-image-map').boundingBox();
         expect(stage!.width).toBeCloseTo(closedMap!.width, 0);
         const hud = await page.locator('.sector-hud').boundingBox();
-        const nav = await page.locator('.mobile-bottom-nav').boundingBox();
-        if (!compact) expect(stage!.y + stage!.height).toBeLessThanOrEqual(nav?.height ? nav.y : height);
+        if (!compact) expect(stage!.y + stage!.height).toBeLessThanOrEqual(height);
         if (width >= 980 || (width >= 560 && height <= 450)) {
             expect(hud!.x).toBeGreaterThanOrEqual(stage!.x + stage!.width);
             if (width >= 980 && await page.locator('.continuous-world-map').count()) {
@@ -1035,8 +1036,8 @@ for (const [width,height] of [[1366,768],[390,844]]) test(`sector chat listens a
     expect(server.posts).toEqual([{sector:22,text:'Holding the east torii.'}]);
     await expect(page.locator('.sector-chat-line.is-own')).toHaveCount(1);
     const hud = await page.locator('.sector-hud').boundingBox();
-    const nav = await page.locator('.mobile-bottom-nav').boundingBox();
-    if (width >= 980) expect(hud!.y + hud!.height).toBeLessThanOrEqual((nav?.height ? nav.y : height) + 1);
+    await expect(page.locator('.mobile-bottom-nav')).toHaveCount(width < 980 ? 1 : 0);
+    if (width >= 980) expect(hud!.y + hud!.height).toBeLessThanOrEqual(height + 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const log = page.locator('.sector-chat-log');
     expect(await log.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);

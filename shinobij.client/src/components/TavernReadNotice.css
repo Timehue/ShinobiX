@@ -1,0 +1,21 @@
+.tavern-read-notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem;
+    padding: .65rem .75rem;
+    background: #2c2119;
+    border-inline-start: 3px solid #e8a35d;
+    color: #ffe3bb;
+    font-size: .91rem;
+    line-height: 1.35;
+}
+
+.tavern-read-notice span[role="status"] {
+    flex: 1 0 min(11rem, 80%);
+}
+
+.tavern-read-notice button {
+    min-height: 42px;
+    margin-inline-start: auto;
+}

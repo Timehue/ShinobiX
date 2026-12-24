@@ -10,7 +10,7 @@ import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 // that — the tavern's reconcile poll is two minutes (lib/use-chat-push.ts).
 test.skip(process.env.LIVE_E2E_REALTIME !== '1', 'needs the realtime layer: npm run test:e2e:live:realtime');
 
-async function account(request: APIRequestContext, side: string, village = 'Stormveil Village') {
+async function account(request: APIRequestContext, side: string, village = 'Stormveil Village', wearPact = false) {
     const name = uniquePlayerName(stamp => `tav${side}${stamp}`);
     const registered = await request.post('/api/player-auth', {
         data: { action: 'register', name, password: 'TavernPush!1234' },
@@ -20,6 +20,7 @@ async function account(request: APIRequestContext, side: string, village = 'Stor
     const headers = { 'x-player-name': name, 'x-player-token': token };
     const save = uiAuditSave();
     save.character = { ...save.character, name, village, storyVillage: village, equippedJutsuIds: [], jutsuMastery: [] };
+    if (wearPact) save.character = { ...save.character, serverTitles: ['Pactbound'] };
     // The seed's finished story scenes are Stormveil's; rename them for another
     // village, or that village's chapter scene opens over the tavern.
     const slug = village.toLowerCase().replace(/\s+/g, '-');
@@ -29,10 +30,24 @@ async function account(request: APIRequestContext, side: string, village = 'Stor
     });
     expect(seeded.status(), await seeded.text()).toBe(200);
     expect((await request.post(`/api/save/${name}?ack=1`, { headers })).status()).toBe(200);
+    if (wearPact) {
+        // Use the player endpoint for each pick. The listener must see the
+        // resulting public identity without any cosmetic data in the post.
+        for (const [action, value] of [['title', 'Pactbound'], ['banner', 'pact']]) {
+            const result = await request.post('/api/player/profile-title', {
+                headers, data: { playerName: name, action, value, earnedOnly: action === 'title' },
+            });
+            expect(result.status(), await result.text()).toBe(200);
+            expect(await result.json()).toMatchObject({ ok: true, cost: 0 });
+        }
+    }
     const canonical = await request.get(`/api/save/${name}`, { headers });
     expect(canonical.status(), await canonical.text()).toBe(200);
     const current = await canonical.json() as { character?: { village?: string } };
     expect(current.character?.village).toBe(village);
+    if (wearPact) expect(current.character).toMatchObject({
+        avatarBanner: 'pact', customTitle: 'Pactbound', fateShards: save.character.fateShards,
+    });
     return { name, token, canonical: current };
 }
 
@@ -67,7 +82,7 @@ async function openTavern(page: Page) {
 
 test('a tavern line reaches another open tavern by socket push, not by poll', async ({ browser, context, page, request, baseURL }, info) => {
     test.setTimeout(150_000);
-    const listener = await account(request, 'a'), speaker = await account(request, 'b');
+    const listener = await account(request, 'a'), speaker = await account(request, 'b', 'Stormveil Village', true);
     const speakerContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 },
         isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     try {
@@ -98,6 +113,12 @@ test('a tavern line reaches another open tavern by socket push, not by poll', as
         await expect(page.locator('.tavern-text', { hasText: line })).toBeVisible({ timeout: 10_000 });
         const latencyMs = Date.now() - posted;
         expect(reads.count, 'the line arrived on a push-triggered refetch').toBeGreaterThan(settled);
+        const received = page.locator('.tavern-message').filter({ hasText: line });
+        await expect(received.locator('.player-title')).toHaveText('Pactbound');
+        await expect(received.getByRole('img', { name: 'Shrine Keeper avatar banner' })).toBeVisible();
+        await expect.poll(() => received.locator('[data-banner=pact] use').evaluate(
+            node => (node as SVGUseElement).getBBox().width,
+        )).toBeGreaterThan(90);
         expect(errors).toEqual([]);
         await page.screenshot({ path: info.outputPath('tavern-push-listener.png'), fullPage: true });
         await info.attach('tavern-push', { body: JSON.stringify({ latencyMs, readsBeforePost: settled, readsAfter: reads.count }), contentType: 'application/json' });

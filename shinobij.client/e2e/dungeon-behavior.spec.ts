@@ -5,6 +5,7 @@ import { STANDARD_PVE_AI_POLICY } from '../../api/solo-pve/_ai-turn-policy';
 import { dungeonBossHoldLinks, resolveDungeonAiFightAuthority } from '../../api/dungeon/_ai-fight';
 import { sealBossHold } from '../../api/solo-pve/_boss-hold';
 import { mutateDungeonRun } from '../../api/dungeon/_run';
+import { countOwned } from '../../api/craft/_forge';
 import { aiStatsForLevel } from '../../api/_ai-level-curves';
 import { hexNeighbors } from '../../api/combat-core/grid';
 import { applyDungeonStep, freshDungeonMapRow } from '../../api/dungeon/step';
@@ -230,6 +231,8 @@ for (const entry of ['key', 'free'] as const) {
             if (++attempts === 1) return route.fulfill({ status: 503, json: { error: 'Temporary claim outage.' } });
             const settled = mutateDungeonRun(runtime.serverSave().character!, 'settle', run.token, '', Date.now(), 1);
             expect(settled.ok).toBe(true); if (!settled.ok) throw new Error(settled.reason);
+            expect(settled.character.inventory).toContain('dungeon-legendary-relic');
+            expect(countOwned(settled.character, 'dungeon-legendary-relic')).toBe(1);
             paid++;
             const version = runtime.currentVersion() + 1; runtime.commitServerCharacter(settled.character, version);
             return route.fulfill({ json: { ...settled, token: run.token, _saveVersion: version } });
@@ -247,8 +250,11 @@ for (const entry of ['key', 'free'] as const) {
         await notice.getByRole('button', { name: 'OK', exact: true }).click();
         await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', entry === 'key' ? 'centralHub' : 'worldMap');
         expect(paid).toBe(1); expect(attempts).toBe(2);
-        expect(runtime.serverSave().character?.activeDungeonRun).toBeNull();
-        expect(runtime.serverSave().character?.inventory).toContain('dungeon-legendary-relic');
+        // Autosave can move a newly credited material into itemStacks before the return screen paints.
+        const after = runtime.serverSave().character!;
+        expect(after.activeDungeonRun).toBeNull();
+        expect(after.redeemedDungeonRuns).toContain(run.token);
+        expect(countOwned(after, 'dungeon-legendary-relic')).toBe(1);
         await page.screenshot({ path: info.outputPath(`dungeon-${entry}-claimed-return.png`), fullPage: true });
     });
 }

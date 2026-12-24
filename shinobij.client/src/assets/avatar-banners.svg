@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128">
+  <!-- Shinobi Journey portrait fittings. Keep the 96-unit centre open for the player's own artwork. -->
+  <defs>
+    <linearGradient id="leaf" x2="0" y2="1">
+      <stop stop-color="#fff0ba"/><stop offset=".18" stop-color="#c18b3c"/>
+      <stop offset=".44" stop-color="#754018"/><stop offset=".76" stop-color="#e7bc6c"/>
+      <stop offset="1" stop-color="#9d6428"/>
+    </linearGradient>
+    <linearGradient id="fold" x2="1" y2=".12">
+      <stop stop-color="#0b0808" stop-opacity=".72"/><stop offset=".35" stop-color="#0b0808" stop-opacity=".1"/>
+      <stop offset=".55" stop-color="#ffedbc" stop-opacity=".22"/><stop offset="1" stop-color="#0b0808" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="silver" x2=".18" y2="1">
+      <stop stop-color="#fff9e3"/><stop offset=".4" stop-color="#a1cbcf"/>
+      <stop offset=".6" stop-color="#4b687c"/><stop offset="1" stop-color="#def7ee"/>
+    </linearGradient>
+    <path id="tail" d="M10 22 3 16l4 26-2 31 3 17-6 26 8-6 8 10-2-26 1-57Z"/>
+    <g id="sash">
+      <use xlink:href="#tail" fill="currentColor" stroke="#160f0c" stroke-width="2.5"/>
+      <use xlink:href="#tail" fill="url(#fold)"/>
+      <path d="M6 25 9 43 7 71 10 90 5 111l5-4 6 8" fill="none" stroke="#f4d28b" stroke-width="1.3"/>
+      <path d="m6 48 6 8-1 7-5-7m2 24 5 5-1 6-3-4" fill="#fff6d7" opacity=".55"/>
+      <path d="m13 36-7-6 3 17 6 7m1 37-7 7 1 6 6-7" fill="url(#leaf)" stroke="#382312"/>
+    </g>
+    <g id="trim">
+      <path d="M34 13H20l-7 7v14l5-7V19h9Z" fill="url(#leaf)" stroke="#21120b" stroke-width="1.2"/>
+      <path d="M14 17 9 8l9 5 10 1-9 5-5 9Z" fill="url(#leaf)" stroke="#291808" stroke-width="1.4"/>
+      <path d="m15 13 4 3-3 4-3-4Z" fill="currentColor" stroke="#ffeeb2"/>
+    </g>
+    <g id="binding">
+      <use xlink:href="#sash"/><use xlink:href="#sash" transform="translate(128) scale(-1 1)"/>
+      <rect x="11" y="11" width="106" height="106" rx="12" fill="none" stroke="#1c1009" stroke-width="9"/>
+      <rect x="12" y="12" width="104" height="104" rx="11" fill="none" stroke="currentColor" stroke-width="6"/>
+      <rect x="9" y="9" width="110" height="110" rx="14" fill="none" stroke="url(#leaf)" stroke-width="2.6"/>
+      <rect x="15" y="15" width="98" height="98" rx="9" fill="none" stroke="#f1ce89" stroke-width="1.4"/>
+      <use xlink:href="#trim"/><use xlink:href="#trim" transform="rotate(90 64 64)"/>
+      <use xlink:href="#trim" transform="rotate(180 64 64)"/><use xlink:href="#trim" transform="rotate(270 64 64)"/>
+    </g>
+    <path id="hem" d="m14 103 24 6 26-2 26 2 24-6-6 9 7 6-21-1-30 7-30-7-21 1 7-6Z"/>
+    <g id="ribbon">
+      <use xlink:href="#hem" fill="currentColor" stroke="#140c08" stroke-width="3"/>
+      <use xlink:href="#hem" fill="url(#fold)" stroke="url(#leaf)" stroke-width="1.5"/>
+      <path d="m21 107 13 8 15 2-13-5Zm86 0-13 8-15 2 13-5Z" fill="#ffdea0"/>
+      <path d="M64 101 79 114 64 127 49 114Z" fill="#1c1412" stroke="url(#leaf)" stroke-width="2"/>
+    </g>
+    <g id="prong">
+      <path d="m28 13-8 7L5 5l5 17 9 6 3-8Z" fill="currentColor" stroke="#26140c" stroke-width="2"/>
+      <path d="M6 6q-1 18 12 22L15 19Z" fill="url(#leaf)"/>
+    </g>
+    <g id="spikes">
+      <use xlink:href="#prong"/><use xlink:href="#prong" transform="translate(128) scale(-1 1)"/>
+    </g>
+    <g id="fan">
+      <path d="M64 17C50 7 44 12 31 3l7 10-13-2 16 8 11-2-5 4Z" fill="currentColor" stroke="#21120c" stroke-width="2"/>
+      <path d="M32 4q9 10 23 10l-14-5-3-3Z" fill="#ffe8a4"/>
+    </g>
+    <g id="plumes">
+      <use xlink:href="#fan"/><use xlink:href="#fan" transform="translate(128) scale(-1 1)"/>
+    </g>
+    <g id="ice">
+      <path d="M10 36 1 22l8 4L3 9l12 9 4-15 6 13 9-3-9 9-6-2Z" fill="url(#silver)" stroke="#172028" stroke-width="2"/>
+      <path d="m6 13 15 9-12-5 4 11Z" fill="currentColor"/>
+    </g>
+    <path id="diamond" d="M64 2 74 12 64 22 54 12Z" fill="#24191a" stroke="url(#leaf)" stroke-width="2.5"/>
+    <path id="gem" d="m64 6 5 6-5 6-5-6Z" fill="currentColor" stroke="#ffefbe"/>
+    <g id="wave">
+      <path d="M13 100Q3 85 6 71q15 11 10 19c-2 4-7 1-6-3 5 2 2-4 0-6-2 18 17 28 23 29l-15 1Z" fill="currentColor" stroke="#b9e2ea" stroke-width="1.8"/>
+    </g>
+    <g id="blade">
+      <path d="M17 21 2 4l9 3 15 14-1 4Z" fill="url(#silver)" stroke="#161621" stroke-width="2"/>
+      <path d="m13 26 13-13" stroke="#2a100b" stroke-width="6"/><path d="m13 26 13-13" stroke="url(#leaf)" stroke-width="3"/>
+    </g>
+    <g id="side-first-light">
+      <path d="M14 55C7 46 2 37 1 24L12 35 3 18l13 12Z" fill="#84c9e0" stroke="#112c40" stroke-width="2"/>
+      <path d="m4 25 10 15M4 34l8 13" fill="none" stroke="#fff0c3" stroke-width="2"/>
+    </g>
+    <g id="side-daybreak">
+      <path d="M13 99C2 90 1 78 7 64Q7 78 11 78C4 53 7 53 3 37Q17 51 13 65L17 60C14 80 20 84 13 99Z" fill="#dd361c" stroke="#4d1e0c" stroke-width="2"/>
+      <path d="M13 97C6 85 6 85 7 77L11 82Q12 77 14 74Z" fill="#ffd367"/>
+      <path d="M4 40Q14 55 11 67" stroke="#ffbd45" stroke-width="2" fill="none"/>
+    </g>
+    <g id="side-pact">
+      <path d="M7 29 4 46l3 7-5 9 6 4-5 13 11-12-5-6 6-9Z" fill="#f7dfad" stroke="#2a3423" stroke-width="1.6"/>
+      <path d="m4 41 5-10 5 10-5 6Z" fill="#4b9864" stroke="#e7bb71" stroke-width="2"/>
+    </g>
+    <g id="side-sunken-court">
+      <path d="m11 33-5 9 5 11 5-11Z" fill="#9274de" stroke="#edd5ff" stroke-width="2"/>
+      <path d="M11 51 5 63l6 6 4-8Z" fill="#553581" stroke="#b098f6" stroke-width="1.4"/>
+    </g>
+    <g id="side-fang">
+      <path d="M4 38Q3 69 16 90L13 45Z" fill="#edce9a" stroke="#3c1610" stroke-width="2"/>
+      <path d="M6 45 12 46 13 75Z" fill="#fff6df"/>
+      <path d="m3 31 10-5 3 12-10 9Z" fill="#b02927" stroke="url(#leaf)" stroke-width="2.4"/>
+    </g>
+    <g id="side-hunt">
+      <path d="M7 45 1 56l5 18 4-7 4 13 3-26-4-13-3 17Z" fill="#28889f" stroke="#b6efff" stroke-width="1.6"/>
+      <path d="M4 55 6 66 9 61Zm8 6 2 11 1-16Z" fill="#fff"/>
+    </g>
+    <g id="side-steel">
+      <path d="M10 35 16 49 11 88 5 88 5 48Z" fill="url(#silver)" stroke="#31253f" stroke-width="2"/>
+      <path d="M9 44 8 82" fill="none" stroke="#d5f1ff" stroke-width="1.6"/>
+      <path d="M2 78 15 84 13 91 2 86Z" fill="#485c9f" stroke="#f7c978" stroke-width="1.8"/>
+    </g>
+    <g id="side-wild">
+      <path d="M15 94Q1 85 2 72l7 4Q1 65 3 54l6 5Q1 48 4 37Q18 48 15 67Z" fill="#187260" stroke="#112122" stroke-width="2.3"/>
+      <path d="M4 39 14 58 8 53ZM4 58l11 18-8-6ZM4 76l11 17-9-6Z" fill="#74e7a0"/>
+    </g>
+    <g id="side-crown">
+      <path d="M15 96Q3 84 2 69l6 3-5-9 5-10-5 2 10-22-1 17 5 15Z" fill="url(#leaf)" stroke="#3a200d" stroke-width="2"/>
+      <path d="m11 49 5 14-5 14-6-14Z" fill="#a72432" stroke="#fff0b6" stroke-width="2"/>
+      <path d="m11 53 2 6-4 7Z" fill="#ffaaa4"/>
+      <path d="M3 73 13 86M6 52l5-8" fill="none" stroke="#f5d784" stroke-width="2"/>
+    </g>
+  </defs>
+  <g id="lantern" color="#be4130">
+    <use xlink:href="#binding"/><use xlink:href="#ribbon"/>
+    <path d="m40 13 10-5h28l10 5-18 3H58Z" fill="url(#leaf)" stroke="#29170d" stroke-width="2"/>
+    <circle cx="64" cy="12" r="8" fill="#ed6943" stroke="#ffe297" stroke-width="2"/>
+    <path d="M58 4h12M58 20h12" stroke="#43201a" stroke-width="3"/>
+    <path d="M64 7v10" stroke="#ffe1a5" stroke-width="3"/>
+    <path d="M60 108h8l2 6-2 6h-8l-2-6Z" fill="#f98646" stroke="#ffdfa3"/><path d="M60 108h8m-8 12h8m-4-10v8" fill="none" stroke="#fff1bf" stroke-width="2"/>
+  </g>
+  <g id="first-light" color="#3288a5">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-first-light"/><use xlink:href="#side-first-light" transform="translate(128) scale(-1 1)"/><use xlink:href="#plumes"/>
+    <path d="M48 13 64 4l16 9-16 5Z" fill="#134362" stroke="#fff4c4" stroke-width="2"/>
+    <circle cx="64" cy="11" r="6" fill="#f5d991"/>
+    <use xlink:href="#ribbon"/>
+    <use xlink:href="#title-star" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <g id="daybreak" color="#df5730">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-daybreak"/><use xlink:href="#side-daybreak" transform="translate(128) scale(-1 1)"/><use xlink:href="#plumes"/>
+    <path d="M37 16 50 13 45 4l12 5L64 1l7 8 12-5-5 9 13 3-27 4Z" fill="url(#leaf)" stroke="#2e150e" stroke-width="2"/>
+    <circle cx="64" cy="13" r="8" fill="#c63015" stroke="#ffeab1" stroke-width="2"/>
+    <circle cx="64" cy="13" r="4" fill="#ffb546"/>
+    <path d="M30 104 6 84l3 14 9 11h92l9-11 3-14-24 20" fill="currentColor" stroke="#ffcd78" stroke-width="2"/>
+    <use xlink:href="#ribbon"/>
+    <use xlink:href="#title-fire" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <g id="pact" color="#388967">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-pact"/><use xlink:href="#side-pact" transform="translate(128) scale(-1 1)"/><use xlink:href="#ribbon"/>
+    <path d="M53 18 55 6m20 12L73 6M47 12h34M41 3q23 7 46 0" stroke="#23100d" stroke-width="6" fill="none"/>
+    <path d="M53 18 55 6m20 12L73 6M47 12h34M41 3q23 7 46 0" stroke="#f2c77d" stroke-width="3" fill="none"/>
+    <path d="m2 62 12 5 5 12L8 72Zm124 0-12 5-5 12 11-7Z" fill="#8ce4a4" stroke="#144433"/>
+    <use xlink:href="#title-leaf" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <g id="sunken-court" color="#7557ae">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-sunken-court"/><use xlink:href="#side-sunken-court" transform="translate(128) scale(-1 1)"/><use xlink:href="#plumes"/>
+    <path d="M60 2a11 11 0 1 0 15 11A10 10 0 0 1 60 2Z" fill="#fff0cb" stroke="#443045" stroke-width="1.8"/>
+    <path d="m70 1 2 4 4 2-4 2-2 4-2-4-4-2 4-2Z" fill="#fbdda1"/>
+    <use xlink:href="#wave"/><use xlink:href="#wave" transform="translate(128) scale(-1 1)"/>
+    <use xlink:href="#ribbon"/>
+    <use xlink:href="#title-moon" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <g id="fang" color="#ae2926">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-fang"/><use xlink:href="#side-fang" transform="translate(128) scale(-1 1)"/><use xlink:href="#spikes"/>
+    <path d="M29 7 56 12 64 5l8 7 27-5-12 10-14-1-9 8-9-8-14 1Z" fill="#8b251e" stroke="url(#leaf)" stroke-width="2"/>
+    <path d="M41 15 47 28l2-14m38 1-6 13-2-14" fill="#ffebbd" stroke="#41251e"/>
+    <use xlink:href="#ribbon"/>
+    <use xlink:href="#title-wolf" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <g id="hunt" color="#247b9c">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-hunt"/><use xlink:href="#side-hunt" transform="translate(128) scale(-1 1)"/>
+    <use xlink:href="#ice"/><use xlink:href="#ice" transform="translate(128) scale(-1 1)"/>
+    <use xlink:href="#ice" transform="rotate(180 64 64)"/><use xlink:href="#ice" transform="rotate(270 64 64)"/>
+    <use xlink:href="#diamond"/><use xlink:href="#gem" color="#6deffc"/><use xlink:href="#ribbon"/>
+    <use xlink:href="#title-snow" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <g id="steel" color="#495bb2">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-steel"/><use xlink:href="#side-steel" transform="translate(128) scale(-1 1)"/>
+    <use xlink:href="#blade"/><use xlink:href="#blade" transform="translate(128) scale(-1 1)"/>
+    <path d="M32 5 64 12 96 5 82 15 64 21 46 15Z" fill="url(#silver)" stroke="#182239" stroke-width="2"/>
+    <use xlink:href="#diamond"/><use xlink:href="#gem" color="#95aaff"/><use xlink:href="#ribbon"/>
+    <use xlink:href="#title-swords" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <g id="wild" color="#247c75">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-wild"/><use xlink:href="#side-wild" transform="translate(128) scale(-1 1)"/><use xlink:href="#spikes"/>
+    <path d="M36 6 52 9 64 3l12 6 16-3-9 11 6 2-13 1-12-5-12 5-13-1 6-2Z" fill="currentColor" stroke="url(#leaf)" stroke-width="2"/>
+    <path d="m45 9 11 5-7-1Zm38 0-11 5 7-1Z" fill="#ebffbd"/>
+    <use xlink:href="#ribbon"/>
+    <path d="M58 118q6-13 12 0-1 3-6 1-6 2-6-1Z" fill="#ffe99b"/><g fill="#a7efbc"><circle cx="58" cy="113" r="2"/><circle cx="62" cy="110" r="2"/><circle cx="66" cy="110" r="2"/><circle cx="70" cy="113" r="2"/></g>
+  </g>
+  <g id="crown" color="#bd8830">
+    <use xlink:href="#binding"/>
+    <use xlink:href="#side-crown"/><use xlink:href="#side-crown" transform="translate(128) scale(-1 1)"/><use xlink:href="#spikes"/><use xlink:href="#plumes"/>
+    <path d="M40 2 55 10 64 1l9 9 15-8-7 16-17 5-17-5Z" fill="url(#leaf)" stroke="#281708" stroke-width="2"/>
+    <path d="m48 13 16 4 16-4" stroke="#fff2b0" stroke-width="2" fill="none"/>
+    <use xlink:href="#gem" color="#cc211d"/>
+    <use xlink:href="#ribbon"/>
+    <use xlink:href="#title-crown" transform="translate(56 106) scale(.5)"/>
+  </g>
+  <!-- Title charms. Bold silhouettes stay distinct on a narrow ribbon. -->
+  <g id="title-swords">
+    <g id="shortblade" stroke="#1f130b" stroke-width="1.4" stroke-linejoin="round">
+      <path d="M3 2 10 5 24 20 20 24 5 10Z" fill="url(#silver)"/>
+      <path d="M6 6 21 21" stroke="#fffdf4"/>
+      <path d="M15 24l9-9 2 2-3 4 6 5-3 3-5-6-4 3Z" fill="#ffd372"/>
+    </g>
+    <use xlink:href="#shortblade" transform="translate(32) scale(-1 1)"/>
+  </g>
+  <g id="title-moon">
+    <path d="M20 2C6 10 16 28 30 20A14 14 0 1 1 20 2Z" fill="#efb14d" stroke="#fff3c0" stroke-width="1.4"/>
+    <path d="M15 4C7 12 12 24 24 24 12 31 0 13 15 4Z" fill="#fff3ca"/>
+    <path d="m25 3 1.4 4.6L31 9l-4.6 1.4L25 15l-1.4-4.6L19 9l4.6-1.4Z" fill="#fff9d8"/>
+  </g>
+  <g id="title-fire">
+    <path d="M16 1C17 11 5 9 9 19Q5 18 5 12C-3 23 11 35 23 28 33 22 27 13 24 10L23 16Q24 6 16 1Z" fill="#e95023" stroke="#ffb250" stroke-width="1.5"/>
+    <path d="M17 12C18 17 9 20 11 25Q16 34 23 25L21 19 18 22Z" fill="#fff2a4"/>
+  </g>
+  <g id="title-snow" stroke="#c8f4ff" fill="none" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+    <path id="frostbar" d="M16 2v28M12 5l4 4 4-4m-8 22 4-4 4 4"/>
+    <use xlink:href="#frostbar" transform="rotate(60 16 16)"/>
+    <use xlink:href="#frostbar" transform="rotate(120 16 16)"/>
+    <path d="m16 11 4 3v4l-4 3-4-3v-4Z" fill="#53b8ff" stroke="#fff" stroke-width="1.5"/>
+  </g>
+  <g id="title-leaf">
+    <path d="M8 24C1 8 18 9 28 3 27 17 20 29 8 24Z" fill="#58ad79" stroke="#e2f9b1" stroke-width="1.6"/>
+    <path d="M3 29 23 10M12 20l1-6m0 6 6-1" fill="none" stroke="#fff3ae" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M3 3Q11 3 9 10 3 9 3 3Z" fill="#a1d578"/>
+  </g>
+  <g id="title-crown">
+    <path d="M3 7 10 13 16 4 22 13 29 7 25 23H7Z" fill="url(#leaf)" stroke="#ffda7a" stroke-width="1.8"/>
+    <path d="M6 26h20" stroke="#ffdc78" stroke-width="3"/>
+    <path d="m16 12 3 5-3 4-3-4Z" fill="#cf2838" stroke="#ffeba2"/>
+    <path d="M3 5v2m13-5v2m13 1v2" stroke="#fff6cb" stroke-linecap="round" stroke-width="3.5"/>
+  </g>
+  <g id="title-wolf">
+    <path d="M3 3 12 9 16 7 20 9 29 3 27 15 30 21 23 22 16 30 9 22 2 21 5 15Z" fill="#7590a8" stroke="#d7eff6" stroke-width="1.5"/>
+    <path d="M4 18 13 20 16 12 19 20 28 18 21 24 16 29 11 24Z" fill="#fff5d9"/>
+    <path d="M6 12 14 15 13 18 10 17ZM26 12 18 15 19 18 22 17ZM12 22h8l-4 4Z" fill="#1b1722"/>
+  </g>
+  <g id="title-star">
+    <path d="M16 2 20 11 30 12 22 19 25 29 16 24 7 29 10 19 2 12 12 11Z" fill="#fcbd40" stroke="#fff3ad" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M16 4v13L4 13l9-1Zm0 13 7 10-7-4Zm0 0-5 2-2 8Z" fill="#fff8c8"/>
+  </g>
+</svg>

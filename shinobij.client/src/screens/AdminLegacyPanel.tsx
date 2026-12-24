@@ -306,7 +306,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                             ))}
                         </details>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <select value={changeLegacyId} onChange={(e) => setChangeLegacyId(e.target.value)}>
+                            <select aria-label="Choose legacy" value={changeLegacyId} onChange={(e) => setChangeLegacyId(e.target.value)}>
                                 <option value="">— emergency legacy —</option>
                                 {defs.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.rarity})</option>)}
                             </select>
@@ -367,7 +367,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                 <h4 style={legacyTitleMargin}>Post Announcement</h4>
                 <div style={{ display: 'grid', gap: 6 }}>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <select value={annImportance} onChange={(e) => setAnnImportance(e.target.value)}>
+                        <select aria-label="Announcement importance" value={annImportance} onChange={(e) => setAnnImportance(e.target.value)}>
                             {['low', 'medium', 'high', 'mythic'].map((i) => <option key={i} value={i}>{i}</option>)}
                         </select>
                         <input placeholder="headline" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
@@ -388,7 +388,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                     <div key={e.id} style={{ borderTop: '1px solid rgba(148,163,184,.15)', padding: '8px 0', fontSize: '.78rem' }}>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                             <b>{e.name}</b>
-                            <select value={e.status} onChange={(ev) => void setEraStatus(e.id, ev.target.value)}>
+                            <select aria-label={`Status for ${e.name}`} value={e.status} onChange={(ev) => void setEraStatus(e.id, ev.target.value)}>
                                 {['locked', 'admin_available', 'milestone_active', 'unlocked'].map((s) => <option key={s} value={s}>{s}</option>)}
                             </select>
                             {e.status !== 'unlocked' && <button className="danger-button" onClick={() => void forceUnlockEra(e.id)}>Force Unlock</button>}
@@ -425,7 +425,7 @@ export function AdminLegacyPanel({ adminPw }: { adminPw: string }) {
                 <p style={{ margin: '0 0 6px', fontSize: '.72rem', color: '#9aa3b2' }}>
                     thresholds[legacyId][stat] retunes a requirement floor (0 waives it); disabled[] hides legacies; sage{'{}'} tunes spawn odds/pity/caps.
                 </p>
-                <textarea rows={8} value={overlayText} onChange={(e) => setOverlayText(e.target.value)} style={{ width: '100%', fontFamily: 'monospace', fontSize: '.72rem' }} />
+                <textarea aria-label="Legacy settings in JSON" rows={8} value={overlayText} onChange={(e) => setOverlayText(e.target.value)} style={{ width: '100%', fontFamily: 'monospace', fontSize: '.72rem' }} />
             </section>
 
             {/* Hall corrections */}

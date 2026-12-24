@@ -1,13 +1,11 @@
 /*
  * Legacy system client API (docs/legacy-system-plan.md) — typed wrappers over
- * the /api/legacy/* endpoints plus the Wandering Sage sector NPC synth.
+ * the /api/legacy/* endpoints.
  *
  * The public live-capability projection is the authoritative availability gate.
  * A local `legacy.v1=off` preference may additionally hide the feature, but can
  * never expose a server-disabled surface.
  */
-import type { Wanderer } from "./wanderers";
-import { sectorWandererHomeTile } from "./wanderer-placement";
 import type { Character } from "../types/character";
 import {
     capabilityMutationAvailability,
@@ -338,31 +336,6 @@ export const TITLE_ICON_LABELS = new Map([
 export const TITLE_ICONS: readonly string[] = [...TITLE_ICON_LABELS.keys()];
 export function titleStyleColor(styleId: string | undefined | null): string {
     return TITLE_STYLES.find((s) => s.id === (styleId ?? ""))?.color ?? "#fde68a";
-}
-
-/** Stable id the WorldMap engage handler keys off. */
-export const LEGACY_SAGE_WANDERER_ID = "legacy-sage";
-
-/** The Wandering Sage as a sector NPC — rendered by the existing
- *  <SectorWanderer> billboard (violet tell, never hostile, never cooled).
- *  Placement is stable per sector so he doesn't jump between polls. */
-export function synthSageWanderer(sector: number): Wanderer {
-    const home = sectorWandererHomeTile(LEGACY_SAGE_WANDERER_ID, sector);
-    return {
-        id: LEGACY_SAGE_WANDERER_ID,
-        name: "Wandering Sage",
-        archetype: "wanderingSage",
-        verb: "quest",
-        level: 99,
-        homeTile: home,
-        waypoints: [home],
-        movement: "stationary",
-        // Deliberately NOT the VN's opening line — the player reads the
-        // billboard first and the VN seconds later (polish-audit finding).
-        greeting: "An old man checks your name against a bundle of field notes, circles it, and rubs at a blister from the road.",
-        tellTint: "#c084fc",
-        avatarKey: "wanderingSage",
-    };
 }
 
 /** Human labels for trial objective stats (server stat keys → player words). */

@@ -1,8 +1,7 @@
 // Verbatim-moved from App.tsx (which disables this rule file-wide); effect behavior unchanged.
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { PROFESSION_CHANGE_APPROVAL_COST } from "../../../shared/profession-change";
-import { createPortal } from "react-dom";
 import type { Character, Profession } from "../App";
 import type { VersionedCharacterCommit } from "../types/character";
 import { GameIcon, type GameIconName } from "../components/icons/GameIcon";
@@ -128,13 +127,39 @@ export function ProfessionPicker({
     const backdropImage = sharedImages["profession:backdrop"] ?? overviewArt;
     // Falls back to the crossroad vista, which is a scene plate rather than a
     // portrait — so it stays decorative unless an admin sets a real elder image.
-    const sharedElder = sharedImages["profession:elder-portrait"];
+    const [failedArt, setFailedArt] = useState<string[]>([]);
+    const sharedArt = (key: string) => {
+        const src = sharedImages[key];
+        return src && !failedArt.includes(src) ? src : undefined;
+    };
+    const artError = (custom?: string) => (event: SyntheticEvent<HTMLImageElement>) => {
+        if (custom) setFailedArt(previous => previous.includes(custom) ? previous : [...previous, custom]);
+        else event.currentTarget.style.display = "none";
+    };
+    const sharedElder = sharedArt("profession:elder-portrait");
     const elderImage = sharedElder ?? overviewArt;
-    const portraitFor = (id: Profession) => sharedImages[`profession:portrait-${id}`] ?? PROFESSION_ART[id];
     const [stage, setStage] = useState<Stage>("intro");
     const [pending, setPending] = useState<Profession | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const lastChoice = useRef<Profession | null>(null);
+
+    useEffect(() => {
+        const title = heading.current;
+        const dialog = title?.closest("dialog");
+        if (!title || !dialog?.open) return;
+        if (stage === "choose" && lastChoice.current) {
+            const choice = dialog.querySelector<HTMLButtonElement>(`[data-path="${lastChoice.current}"]`);
+            if (choice) {
+                choice.focus();
+                choice.closest("article")?.scrollIntoView({ block: "nearest" });
+                return;
+            }
+        }
+        dialog.scrollTop = 0;
+        title.focus({ preventScroll: true });
+    }, [stage]);
 
     // Recovery effect for "stage=confirm but pending was cleared somehow":
     // bounce back to the choose screen. Previously this lived inside the
@@ -178,28 +203,6 @@ export function ProfessionPicker({
         }
     }
 
-    const backdrop: React.CSSProperties = {
-        position: "fixed",
-        inset: 0,
-        background: "#04060a",
-        // Allow scrolling when the inner card is taller than the viewport
-        // (was the mobile cut-off cause — fixed + alignItems:center clips
-        // anything past the viewport edges with no way to scroll).
-        overflowY: "auto",
-        display: "flex",
-        alignItems: "flex-start",
-        justifyContent: "center",
-        // Sit above ALL chrome: the fixed side rails (999999) and the mobile
-        // bottom nav (1000). Kept 1 below GameAlert (1000001) so a queued
-        // notice can still cover this. Mounted inline in <main.center-game>,
-        // this fixed overlay was trapped in that subtree's stacking context
-        // and the bottom nav painted over it — clipping the last card in
-        // portrait. The createPortal(..., document.body) below escapes that
-        // context; this z-index makes it win at the root (mirrors GameAlert).
-        zIndex: 1000000,
-        padding: "16px 16px max(16px, env(safe-area-inset-bottom, 16px))",
-    };
-
     // The establishing shot + veil + embers, shared by all three stages so the
     // scene never cuts to a different backdrop mid-ceremony.
     const scene = (
@@ -211,18 +214,19 @@ export function ProfessionPicker({
     );
 
     if (stage === "intro") {
-        return createPortal(
-            <div className="pp-root" style={backdrop}>
+        return (
+            <div className="pp-root">
                 {scene}
                 <div className="pp-scroll">
                     <p className="pp-kicker">A Crossroad</p>
-                    <h2 className="pp-scroll-title">The Elder Summons You</h2>
+                    <h2 ref={heading} tabIndex={-1} className="pp-scroll-title">The Elder Summons You</h2>
                     {elderImage && (
                         <div className={`pp-elder-art${sharedElder ? " pp-portrait-art art-backdrop" : ""}`} style={artBackdropStyle(sharedElder)}>
                             <img
+                                key={elderImage}
                                 src={elderImage}
                                 alt={sharedElder ? "Village elder" : ""}
-                                onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                onError={artError(sharedElder)}
                             />
                         </div>
                     )}
@@ -248,19 +252,18 @@ export function ProfessionPicker({
                         </button>
                     </div>
                 </div>
-            </div>,
-            document.body,
+            </div>
         );
     }
 
     if (stage === "choose") {
-        return createPortal(
-            <div className="pp-root" style={backdrop}>
+        return (
+            <div className="pp-root">
                 {scene}
                 <div className="pp-shell">
                     <header className="pp-head">
                         <p className="pp-kicker">Choose your path</p>
-                        <h2 className="pp-title">What kind of shinobi will you become?</h2>
+                        <h2 ref={heading} tabIndex={-1} className="pp-title">What kind of shinobi will you become?</h2>
                         <div className="pp-warn-band">
                             <p className="pp-warn">
                                 <span className="pp-warn-mark" aria-hidden="true" />
@@ -270,8 +273,8 @@ export function ProfessionPicker({
                     </header>
                     <div className="pp-choices">
                         {PROFESSIONS.map((p, i) => {
-                            const portrait = portraitFor(p.id);
-                            const sharedPortrait = sharedImages[`profession:portrait-${p.id}`];
+                            const sharedPortrait = sharedArt(`profession:portrait-${p.id}`);
+                            const portrait = sharedPortrait ?? PROFESSION_ART[p.id];
                             return (
                                 <article
                                     key={p.id}
@@ -281,9 +284,10 @@ export function ProfessionPicker({
                                     <div className={`pp-card-art${sharedPortrait ? " pp-portrait-art art-backdrop" : ""}`} style={artBackdropStyle(sharedPortrait)}>
                                         {portrait && (
                                             <img
+                                                key={portrait}
                                                 src={portrait}
                                                 alt=""
-                                                onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                                onError={artError(sharedPortrait)}
                                             />
                                         )}
                                         <div className="pp-card-head">
@@ -306,7 +310,8 @@ export function ProfessionPicker({
                                     <button
                                         type="button"
                                         className="pp-card-cta"
-                                        onClick={() => { setPending(p.id); setStage("confirm"); }}
+                                        data-path={p.id}
+                                        onClick={() => { lastChoice.current = p.id; setPending(p.id); setStage("confirm"); }}
                                     >
                                         <span>Walk the {p.name}'s path</span>
                                         <span className="pp-cta-arrow" aria-hidden="true">▸</span>
@@ -321,8 +326,7 @@ export function ProfessionPicker({
                         })}
                     </div>
                 </div>
-            </div>,
-            document.body,
+            </div>
         );
     }
 
@@ -333,18 +337,19 @@ export function ProfessionPicker({
     // it doesn't violate the Rules of Hooks across the earlier
     // returns for "intro" and "choose".
     if (!info) return null;
-    const confirmArt = portraitFor(info.id);
-    const sharedConfirmArt = sharedImages[`profession:portrait-${info.id}`];
-    return createPortal(
-        <div className="pp-root" style={backdrop}>
+    const sharedConfirmArt = sharedArt(`profession:portrait-${info.id}`);
+    const confirmArt = sharedConfirmArt ?? PROFESSION_ART[info.id];
+    return (
+        <div className="pp-root">
             {scene}
             <div className="pp-confirm" style={{ ["--pp-accent" as string]: info.accent }}>
                 {confirmArt && (
                     <div className={`pp-confirm-art${sharedConfirmArt ? " pp-portrait-art art-backdrop" : ""}`} style={artBackdropStyle(sharedConfirmArt)}>
                         <img
+                            key={confirmArt}
                             src={confirmArt}
                             alt=""
-                            onError={(e) => { e.currentTarget.style.display = "none"; }}
+                            onError={artError(sharedConfirmArt)}
                         />
                     </div>
                 )}
@@ -353,7 +358,7 @@ export function ProfessionPicker({
                         <GameIcon name={PROFESSION_ICON[info.id]} size={32} />
                     </span>
                     <p className="pp-kicker">Confirm your path</p>
-                    <h2 className="pp-confirm-title">Become a {info.name}?</h2>
+                    <h2 ref={heading} tabIndex={-1} className="pp-confirm-title">Become a {info.name}?</h2>
                     <p className="pp-confirm-copy">
                         This becomes your profession now. Changes from level 20 require a Profession Change Scroll from the Grand Marketplace;
                         its base price is {PROFESSION_CHANGE_APPROVAL_COST} Fate Shards, with any discount shown in the Marketplace. Each change consumes the scroll and resets profession rank, XP, and mastery.
@@ -383,7 +388,6 @@ export function ProfessionPicker({
                     </div>
                 </div>
             </div>
-        </div>,
-        document.body,
+        </div>
     );
 }

@@ -68,6 +68,21 @@ body {
   z-index: var(--z-background);
 }
 
+/* Select one painting for both layers before the lazy header mounts. On a
+   wide or dense desktop the full-size hero remains the shared source. */
+@media (max-width: 820px), (max-width: 1380px) and (max-resolution: 1.1dppx) {
+  .app-shell.screen-tavern { --facility-compact: url("/ui/menu-v1/tavern.webp"); }
+  .app-shell.screen-cafeteria { --facility-compact: url("/ui/menu-v1/cafeteria.webp"); }
+  .app-shell.screen-bank { --facility-compact: url("/ui/menu-v1/bank.webp"); }
+  .app-shell.screen-hospital { --facility-compact: url("/ui/menu-v1/hospital.webp"); }
+  .app-shell.screen-townHall { --facility-compact: url("/ui/menu-v1/town-hall.webp"); }
+
+  /* Override the inline full-size fallback only in rooms with a matching header. */
+  .app-shell:is(.screen-tavern,.screen-cafeteria,.screen-bank,.screen-hospital,.screen-townHall) > .app-background {
+    background-image: var(--facility-compact) !important;
+  }
+}
+
 .app-shell[data-shell="adaptive"] > .left-profile-card,
 .app-shell[data-shell="adaptive"] > .sector-banner-panel {
   grid-column: 2;
@@ -103,6 +118,7 @@ body {
 
 /* Combat takeovers own the full stage; application rails have no interactive
    role and must not paint over in-grid dossiers. */
+.app-shell[data-shell="adaptive"]:has(.tower-team-pvp-fight) > :is(.left-profile-card, .right-menu-panel, .sector-banner-panel, .mobile-top-hud, .mobile-bottom-nav, .mobile-notif-bar),
 .app-shell[data-shell="adaptive"]:has(.arena-fullscreen) > .left-profile-card,
 .app-shell[data-shell="adaptive"]:has(.arena-fullscreen) > .sector-banner-panel {
   display: none !important;
@@ -200,6 +216,17 @@ html body.coach-banner-open .onboarding-coach-banner.coach-trail-chip {
   html body.coach-banner-open .onboarding-coach-banner.coach-guide,
   html body.coach-banner-open .onboarding-coach-banner.coach-trail-chip {
     bottom: calc(var(--shell-mobile-nav-height, 70px) + var(--storage-notice-height, 0px) + env(safe-area-inset-bottom, 0px) + 8px) !important;
+  }
+}
+
+/* The chart can temporarily use the rails' columns. Leaving the map
+   restores both menus, including the player's collapsed-menu setting. */
+@media (min-width: 980px) {
+  .app-shell[data-shell="adaptive"].screen-worldMap:has(.desktop-atlas-expanded) > .center-game {
+    grid-column: 2 / -2;
+  }
+  .app-shell[data-shell="adaptive"].screen-worldMap:has(.desktop-atlas-expanded) > :is(.left-profile-card, .right-menu-panel, .sector-banner-panel) {
+    display: none;
   }
 }
 
@@ -304,15 +331,28 @@ html body.coach-banner-open .onboarding-coach-banner.coach-trail-chip {
     padding-inline-end: max(var(--mobile-aaa-gutter, 12px), env(safe-area-inset-right, 0px));
   }
   @media (orientation: landscape) and (max-height: 480px) {
+    body:has(.screen-worldMap .atlas-pending) > .screen-hint-worldMap {
+      visibility: hidden;
+    }
+
+    /* The atlas hides the phone navigation here. Use its space for the
+       guide so the village shortcuts beside the map remain tappable. */
+    html.wm-zoom body.coach-banner-open:has(.screen-worldMap .world-atlas-card) .onboarding-coach-banner.coach-trail-chip {
+      bottom: calc(8px + var(--storage-notice-height, 0px) + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
     /* In short landscape the atlas becomes the focus surface. Its back button
        remains available; global chrome returns as soon as the atlas closes. */
+    .app-shell[data-shell="adaptive"].screen-worldMap:has(> .center-game > .atlas-pending) :is(.mobile-top-hud, .mobile-bottom-nav, .mobile-notif-bar),
     html.wm-zoom .app-shell[data-shell="adaptive"].screen-worldMap:has(.world-atlas-card) :is(.mobile-top-hud, .mobile-bottom-nav, .mobile-notif-bar) {
       display: none !important;
     }
 
+    .app-shell[data-shell="adaptive"][data-ui-mode="noncombat"].screen-worldMap > .center-game:has(> .atlas-pending),
     html.wm-zoom .app-shell[data-shell="adaptive"].screen-worldMap > .center-game:has(> .world-atlas-card) {
       inline-size: 100%;
       max-inline-size: none;
+      --mobile-aaa-gutter: 4px;
       padding-block-start: max(0px, env(safe-area-inset-top, 0px));
       padding-block-end: max(0px, env(safe-area-inset-bottom, 0px));
     }
@@ -353,6 +393,12 @@ html body.coach-banner-open .onboarding-coach-banner.coach-trail-chip {
   .app-shell[data-shell="adaptive"][data-ui-mode="noncombat"] .tavern-screen {
     padding-inline-start: env(safe-area-inset-left, 0px);
     padding-inline-end: env(safe-area-inset-right, 0px);
+  }
+
+  /* The mobile courtyard fills Home. Reuse the ink already under its controls
+     for the narrow gutters around it. */
+  .app-shell[data-shell="adaptive"].screen-villageHome > .app-background {
+    background-image: url("/ui/sector-ink-panel-v1.webp") !important;
   }
 
   /* Home already provides a village back action and a practice status bar. */
@@ -542,6 +588,9 @@ html body.coach-banner-open .app-shell[data-shell="adaptive"][data-ui-mode="nonc
    takeover geometry here so the adaptive shell remains the single authority
    for rail visibility, root columns, and center-stage scrolling at every
    breakpoint. */
+/* Both war routes own the table from the first response through the
+   recap. Reserve its width while the server validates the decks. */
+.app-shell[data-shell="adaptive"]:is(.screen-tilecardsDuel, .screen-sectorCard),
 .app-shell[data-shell="adaptive"]:has(.chronicle-shell--duel-active) {
   grid-template-columns: minmax(0, 1fr);
   column-gap: 0;
@@ -555,6 +604,7 @@ html body.coach-banner-open .app-shell[data-shell="adaptive"][data-ui-mode="nonc
   display: none !important;
 }
 
+.app-shell[data-shell="adaptive"]:is(.screen-tilecardsDuel, .screen-sectorCard) > .center-game,
 .app-shell[data-shell="adaptive"]:has(.chronicle-shell--duel-active) > .center-game {
   grid-column: 1;
   grid-row: 1;
@@ -565,8 +615,17 @@ html body.coach-banner-open .app-shell[data-shell="adaptive"][data-ui-mode="nonc
   min-height: 0;
   margin: 0;
   padding: 0 !important;
-  overflow: hidden !important;
   scrollbar-gutter: auto;
+}
+
+.app-shell[data-shell="adaptive"]:is(.screen-tilecardsDuel, .screen-sectorCard) > .center-game {
+  /* Keep the retry button reachable on a short screen. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app-shell[data-shell="adaptive"]:has(.chronicle-shell--duel-active) > .center-game {
+  overflow: hidden !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -606,9 +665,15 @@ html body.coach-banner-open .app-shell[data-shell="adaptive"][data-ui-mode="nonc
     }
     .app-shell[data-shell="adaptive"][data-ui-mode="noncombat"].screen-townHall > .center-game {
         position: fixed;
-        inset-block-start: calc(var(--mobile-aaa-hud-height, 56px) + env(safe-area-inset-top, 0px) + 8px);
-        inset-block-end: calc(var(--mobile-aaa-nav-height, 72px) + env(safe-area-inset-bottom, 0px) + var(--town-mobile-notice-clearance) + 12px);
-        inset-inline: 0;
+        /* The same main surface holds the full-viewport restore screen.
+           Reserve the bars outside its scrollport so the surface stays put
+           and focused actions cannot slide under either bar. */
+        inset: 0;
+        box-sizing: border-box;
+        border-block: solid transparent;
+        border-block-start-width: calc(var(--mobile-aaa-hud-height, 56px) + env(safe-area-inset-top, 0px) + 8px);
+        border-block-end-width: calc(var(--mobile-aaa-nav-height, 72px) + env(safe-area-inset-bottom, 0px) + var(--town-mobile-notice-clearance) + 12px);
+        background-clip: padding-box;
         block-size: auto;
         min-block-size: 0;
         max-block-size: none;
@@ -619,4 +684,40 @@ html body.coach-banner-open .app-shell[data-shell="adaptive"][data-ui-mode="nonc
         overscroll-behavior-y: contain;
         -webkit-overflow-scrolling: touch;
     }
+}
+
+/* Short atlas screens keep all three gauges, both balances and the avatar
+   in a single row. Sector scenes continue to use the full character header. */
+@media (max-width: 559px) and (min-height: 481px) and (max-height: 719px) {
+  .app-shell[data-shell="adaptive"][data-ui-mode="noncombat"].screen-worldMap:has(> .center-game > .atlas-pending),
+  html.wm-zoom .app-shell[data-shell="adaptive"][data-ui-mode="noncombat"].screen-worldMap:has(.world-atlas-card) {
+    --mobile-aaa-hud-height: 56px;
+    --mobile-aaa-gutter: 4px;
+
+    & > .mobile-top-hud {
+      grid-template-columns: 44px 40px minmax(0, 1fr) auto;
+      grid-template-rows: 48px;
+      padding: calc(4px + env(safe-area-inset-top, 0px)) 8px 4px;
+      align-items: center;
+      gap: 6px;
+      min-block-size: calc(var(--mobile-aaa-hud-height) + env(safe-area-inset-top, 0px));
+    }
+
+    .mthd-bars {
+      grid-column: 3;
+      grid-row: 1;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+
+    .mthd-bar { height: 14px; }
+    .mthd-bar-label { font-size: 11px; }
+    .mthd-resources { grid-column: 4; }
+    .mthd-name-row { display: none; }
+
+    & > .center-game {
+      padding-block-start: calc(var(--mobile-aaa-hud-height) + env(safe-area-inset-top, 0px) + 4px);
+      padding-block-end: calc(var(--mobile-aaa-nav-height) + env(safe-area-inset-bottom, 0px) + 6px);
+    }
+  }
 }

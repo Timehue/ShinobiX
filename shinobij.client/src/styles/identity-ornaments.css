@@ -1,0 +1,104 @@
+/* The portrait fills the 96-unit opening in a 128-unit painted fitting. */
+.avatar-banner {
+    display: inline-grid;
+    position: relative;
+    flex: none;
+    vertical-align: middle;
+    isolation: isolate;
+    line-height: 1;
+}
+
+.avatar-banner > .avatar-banner-trim {
+    position: absolute;
+    inset: -16.667%;
+    z-index: 1;
+    display: block;
+    pointer-events: none;
+}
+
+.avatar-banner-trim > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.left-profile-avatar-wrap > .avatar-banner {
+    width: min(78%, 136px);
+    aspect-ratio: 1;
+    margin-block: min(12%, 22px);
+}
+
+.left-profile-avatar-wrap > .avatar-banner .left-profile-avatar {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0;
+    padding: 0 !important;
+    overflow: hidden;
+}
+
+.sic-avatar-stack > .avatar-banner { margin-block: 18px; }
+.user-hub-open > .avatar-banner, .mobile-char-card > .avatar-banner { margin: 6px; }
+.mthd-identity > .avatar-banner { margin-inline: 4px; }
+
+@media (max-width: 900px) {
+    .app-shell:not(.screen-start) .profile-page-card .avatar-banner .sic-avatar {
+        width: 70px !important;
+        height: 70px !important;
+    }
+    .sic-avatar-stack > .avatar-banner { margin-block: 12px; }
+}
+
+.app-shell .player-title {
+    --title-edge: color-mix(in srgb, var(--title-ink) 68%, #785d31);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 5px 14px;
+    vertical-align: middle;
+    color: color-mix(in srgb, var(--title-ink) 80%, #fff8de);
+    background:
+        linear-gradient(100deg, transparent 5%, #100f0d 42%, transparent 95%),
+        linear-gradient(90deg, var(--title-edge), transparent 2px calc(100% - 2px), var(--title-edge)),
+        color-mix(in srgb, var(--title-ink) 14%, #100f0d);
+    box-shadow: inset 0 1px var(--title-edge), inset 0 -1px var(--title-edge);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%, 6px 50%);
+    font: 700 0.94rem/1.25 var(--font-display);
+    letter-spacing: .025em;
+    text-align: center;
+    text-shadow: 0 1px 2px #090603;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.app-shell .player-title > svg { flex: none; }
+.app-shell .player-title bdi { min-width: 0; }
+
+.rh-home .rh-message .player-title,
+.user-hub-row .player-title {
+    font-size: .83rem;
+    padding: 3px 12px;
+}
+
+.rh-home .rh-message > .avatar-banner {
+    align-self: start;
+    margin-block: 6px;
+    grid-template-columns: 1fr;
+}
+.rh-home .rh-message .avatar-banner > .rh-avatar { margin-top: 0; border-radius: 8%; }
+.rh-home .rh-message .player-title { grid-column: 1 / -1; margin-block: 2px; }
+@container home-room (max-height: 235px) {
+    .rh-home .rh-message > .avatar-banner, .rh-home .rh-message .player-title { display: none; }
+}
+
+/* Each compact portrait host is a single-cell grid. The image can be
+   fetched lazily without flashing a broken image or covering the initials. */
+.mthd-identity .mthd-avatar, .mobile-char-card .mobile-char-avatar { display: grid; place-items: center; }
+.mthd-avatar, .mobile-char-avatar, .left-profile-avatar, .sic-avatar {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.small-portrait, .portrait-initials { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+.small-portrait:not([data-ready]) { opacity: 0; }
+.small-portrait[data-ready] + .portrait-initials { display: none; }

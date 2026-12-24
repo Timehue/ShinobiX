@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { ChatPushChannel } from '../../../shared/chat-push';
 import { createChatPushHub } from './chat-push';
 import { emitRealtime, isRealtimeConnected, onChatPush, onStatus, requestRealtime } from './presence-socket';
@@ -42,7 +42,8 @@ export function useChatPushRefresh(
     name: string,
     enabled: boolean,
     refresh: (isActive: () => boolean) => Promise<void>,
-): void {
+): () => void {
+    const retry = useRef<(() => Promise<void>) | null>(null);
     useEffect(() => {
         if (!enabled) return undefined;
         let active = true;
@@ -60,6 +61,8 @@ export function useChatPushRefresh(
             return running;
         };
 
+        // A manual retry joins the same queue. It never joins a second socket room.
+        retry.current = run;
         let pushTimer: ReturnType<typeof setTimeout> | null = null;
         const stopPush = watchChatPush(channel, name, () => {
             if (!active || pushTimer || document.hidden) return;
@@ -72,9 +75,11 @@ export function useChatPushRefresh(
 
         return () => {
             active = false;
+            retry.current = null;
             stopPoll();
             stopPush();
             if (pushTimer) clearTimeout(pushTimer);
         };
     }, [channel, name, enabled, refresh]);
+    return useCallback(() => { void retry.current?.(); }, []);
 }

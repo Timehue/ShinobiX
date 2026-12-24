@@ -10,6 +10,7 @@
  * The floor is drawn with the Hollow Gate's terrain painter, cells and avatar,
  * themed by CATACOMBS_ART_THEME (lib/catacombs-floor.ts).
  */
+import { GameLettering } from "../../components/GameLettering";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./catacombs.css";
 import { UndergroundSectorTerrain } from "../../components/UndergroundSectorTerrain";
@@ -194,7 +195,7 @@ function CatacombsLobby({ character, creatorCards, onVersionedCharacter, envelop
     return (
         <section className="card expedition-ui catacombs-hall" aria-labelledby="catacombs-title">
             <header className="catacombs-head">
-                <ExpeditionHeading id="catacombs-title" icon="boneCharm" label={shop ? "Hollow Shard shop" : "Clan expedition · 30 minutes"}>The Catacombs</ExpeditionHeading>
+                <ExpeditionHeading id="catacombs-title" icon="boneCharm" label={shop ? "Hollow Shard shop" : "Clan expedition · 30 minutes"}><GameLettering text="The Catacombs" /></ExpeditionHeading>
                 <div className="expedition-actions">
                     <button className="secondary" data-testid="catacombs-shop-toggle" aria-pressed={shop}
                         onClick={() => setShop(!shop)}><GameArtIcon kind={shop ? "clanRoster" : "hollowShard"} size={21} /> {shop ? "Party" : "Shard shop"}</button>
