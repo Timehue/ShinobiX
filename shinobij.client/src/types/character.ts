@@ -344,6 +344,8 @@ export type Character = {
     maxStamina: number;
     rankTitle: string;
     customTitle?: string;
+    /** Server-verified ornament. Old saves have no selection. */
+    avatarBanner?: string;
     storyTitle?: string;
     /** Another player's equipped bloodline as the roster shows it: name and lore only. */
     publicBloodline?: { name: string; lore?: string };

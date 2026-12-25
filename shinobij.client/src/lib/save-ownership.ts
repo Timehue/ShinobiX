@@ -34,7 +34,7 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     // Identity & public profile
     'accountName',
     'level', 'village', 'rank', 'specialty', 'storyProgress', 'maxHp', 'maxChakra', 'maxStamina',
-    'customTitle', 'profession', 'professionRank', 'professionXp', 'professionRespecUsed',
+    'customTitle', 'avatarBanner', 'profession', 'professionRank', 'professionXp', 'professionRespecUsed',
     // Wallet & currencies
     'ryo', 'bankRyo', 'lastBankInterestAt', 'honorSeals', 'fateShards', 'chroniclePoints', 'boneCharms',
     'boneCharmClaimDays', 'petTrainingDustBoosts', 'storyTitle', 'academyIncidentSeen', 'academySectorVisited', 'academyFieldSeal', 'academyAmbushCleared',

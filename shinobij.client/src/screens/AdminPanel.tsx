@@ -1,4 +1,4 @@
-import { DataIcon } from "../components/GameArtIcon";
+import { DataIcon, GameArtIcon } from "../components/GameArtIcon";
 import AdminRelicDungeonImagesPanel from "./AdminRelicDungeonImagesPanel";
 import {adminNoMargin,adminCompactRow,adminBlueAction,adminSmallBottomGap,adminSectionPadding,adminErrorText,adminTopGap,adminSuccessNote,adminCoverImage,adminFlexible,adminAlignedRow,adminFlexibleField,adminToolbar,adminMutedText,adminCaption,adminDangerBadge,adminSectionGap,adminStack} from '../lib/admin-panel-styles';
 import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST, HOLLOW_GATE_UNLOCK_COST, setHollowGateKeyDungeonKeyCost, setHollowGateKeyFateShardCost, setHollowGateUnlockCost } from "../lib/hollow-gate-prices";
@@ -2653,81 +2653,81 @@ export function AdminPanel({
     return (
         <div className="card admin-panel global-menu-panel">
             <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <h2 style={adminNoMargin}>⚙️ Admin Panel</h2>
+                <h2 style={adminNoMargin}><GameArtIcon kind="clanNotices" size={28} /> Admin Panel</h2>
                 <button className="village-save-btn" onClick={handleAdminSave} disabled={adminSaving} style={{ marginLeft: "auto" }}>
-                    {adminSaving ? "Saving…" : "💾 Save"}
+                    <GameArtIcon kind="logbook" /> {adminSaving ? "Saving…" : "Save"}
                 </button>
                 {onReloadImages && (
-                    <button className="village-save-btn" onClick={onReloadImages} style={{ background: "#2a6" }}>
-                        🔄 Reload Images
+                    <button className="village-save-btn" onClick={onReloadImages}>
+                        <GameArtIcon kind="upgrades" /> Reload Images
                     </button>
                 )}
-                {adminSaveMsg && <span className="village-save-msg">{adminSaveMsg}</span>}
+                {adminSaveMsg && <span className="village-save-msg" role="status">{adminSaveMsg}</span>}
             </div>
             <p>Supported content publishes into gameplay. Unsupported reward events, creator missions, and creator raids are retained as player-hidden drafts.</p>
 
-            <div className="admin-panel-switcher">
+            <div className="admin-panel-switcher" role="group" aria-label="Admin sections">
                 {/* Players, Hollow Gate, and Moderation are full-admin only
                     (Admin 1). Admin 2 (content role) gets the curation tabs:
                     Jutsus+Bloodlines, Events, VNs, AI Creator, Pet/Card
                     Editors, Village Leaders, Professions. */}
                 {adminRole === 'full' && (
-                    <button className={activeAdminPanel === "playerManagement" ? "active" : ""} onClick={() => setActiveAdminPanel("playerManagement")}>
-                        👥 Players
+                    <button aria-pressed={activeAdminPanel === "playerManagement"} className={activeAdminPanel === "playerManagement" ? "active" : ""} onClick={() => setActiveAdminPanel("playerManagement")}>
+                        <GameArtIcon kind="clanRoster" size={24} /> Players
                     </button>
                 )}
-                <button className={activeAdminPanel === "jutsuBloodlines" ? "active" : ""} onClick={() => setActiveAdminPanel("jutsuBloodlines")}>
-                    Jutsus + Bloodlines
+                <button aria-pressed={activeAdminPanel === "jutsuBloodlines"} className={activeAdminPanel === "jutsuBloodlines" ? "active" : ""} onClick={() => setActiveAdminPanel("jutsuBloodlines")}>
+                    <GameArtIcon kind="scroll" size={24} /> Jutsus + Bloodlines
                 </button>
-                <button className={activeAdminPanel === "eventsRaids" ? "active" : ""} onClick={() => { setActiveAdminPanel("eventsRaids"); setEventKind("reward"); }}>
-                    Events / Missions / Raids
+                <button aria-pressed={activeAdminPanel === "eventsRaids"} className={activeAdminPanel === "eventsRaids" ? "active" : ""} onClick={() => { setActiveAdminPanel("eventsRaids"); setEventKind("reward"); }}>
+                    <GameArtIcon kind="missionHall" size={24} /> Events / Missions / Raids
                 </button>
-                <button className={activeAdminPanel === "visualNovels" ? "active" : ""} onPointerDown={() => { void requestAdminStoryContent(); }} onFocus={() => { void requestAdminStoryContent(); }} onClick={() => { setActiveAdminPanel("visualNovels"); setEventKind("visualNovel"); }}>
-                    Visual Novels
+                <button aria-pressed={activeAdminPanel === "visualNovels"} className={activeAdminPanel === "visualNovels" ? "active" : ""} onPointerDown={() => { void requestAdminStoryContent(); }} onFocus={() => { void requestAdminStoryContent(); }} onClick={() => { setActiveAdminPanel("visualNovels"); setEventKind("visualNovel"); }}>
+                    <GameArtIcon kind="storyHall" size={24} /> Visual Novels
                 </button>
-                <button className={activeAdminPanel === "aiCreator" ? "active" : ""} onClick={() => setActiveAdminPanel("aiCreator")}>
-                    AI Creator
+                <button aria-pressed={activeAdminPanel === "aiCreator"} className={activeAdminPanel === "aiCreator" ? "active" : ""} onClick={() => setActiveAdminPanel("aiCreator")}>
+                    <GameArtIcon kind="attack" size={24} /> AI Creator
                 </button>
-                <button className={activeAdminPanel === "petEditor" ? "active" : ""} onClick={() => setActiveAdminPanel("petEditor")}>
-                    Pet Editor
+                <button aria-pressed={activeAdminPanel === "petEditor"} className={activeAdminPanel === "petEditor" ? "active" : ""} onClick={() => setActiveAdminPanel("petEditor")}>
+                    <GameArtIcon kind="petHome" size={24} /> Pet Editor
                 </button>
-                <button className={activeAdminPanel === "cardEditor" ? "active" : ""} onClick={() => setActiveAdminPanel("cardEditor")}>
-                    Card Editor
+                <button aria-pressed={activeAdminPanel === "cardEditor"} className={activeAdminPanel === "cardEditor" ? "active" : ""} onClick={() => setActiveAdminPanel("cardEditor")}>
+                    <GameArtIcon kind="cardHall" size={24} /> Card Editor
                 </button>
-                <button className={activeAdminPanel === "villageLeaders" ? "active" : ""} onClick={() => setActiveAdminPanel("villageLeaders")}>
-                    Village Leaders
+                <button aria-pressed={activeAdminPanel === "villageLeaders"} className={activeAdminPanel === "villageLeaders" ? "active" : ""} onClick={() => setActiveAdminPanel("villageLeaders")}>
+                    <GameArtIcon kind="townHall" size={24} /> Village Leaders
                 </button>
                 {adminRole === 'full' && (
-                    <button className={activeAdminPanel === "hollowGate" ? "active" : ""} onClick={() => setActiveAdminPanel("hollowGate")}>
-                        ⛩ Hollow Gate
-                    </button>
-                )}
-                {adminRole === 'full' && (
-                    <button className={activeAdminPanel === "relicDungeons" ? "active" : ""} onClick={() => setActiveAdminPanel("relicDungeons")}>
-                        🗝 Relic Dungeons
+                    <button aria-pressed={activeAdminPanel === "hollowGate"} className={activeAdminPanel === "hollowGate" ? "active" : ""} onClick={() => setActiveAdminPanel("hollowGate")}>
+                        <GameArtIcon kind="gate" size={24} /> Hollow Gate
                     </button>
                 )}
                 {adminRole === 'full' && (
-                    <button className={activeAdminPanel === "worldEvents" ? "active" : ""} onClick={() => setActiveAdminPanel("worldEvents")}>
-                        🏆 World Events
+                    <button aria-pressed={activeAdminPanel === "relicDungeons"} className={activeAdminPanel === "relicDungeons" ? "active" : ""} onClick={() => setActiveAdminPanel("relicDungeons")}>
+                        <GameArtIcon kind="key" size={24} /> Relic Dungeons
                     </button>
                 )}
-                <button className={activeAdminPanel === "professions" ? "active" : ""} onClick={() => setActiveAdminPanel("professions")}>
-                    🧑‍⚕️ Professions
+                {adminRole === 'full' && (
+                    <button aria-pressed={activeAdminPanel === "worldEvents"} className={activeAdminPanel === "worldEvents" ? "active" : ""} onClick={() => setActiveAdminPanel("worldEvents")}>
+                        <GameArtIcon kind="event" size={24} /> World Events
+                    </button>
+                )}
+                <button aria-pressed={activeAdminPanel === "professions"} className={activeAdminPanel === "professions" ? "active" : ""} onClick={() => setActiveAdminPanel("professions")}>
+                    <GameArtIcon kind="healer" size={24} /> Professions
                 </button>
                 {adminRole === 'full' && (
-                    <button className={activeAdminPanel === "moderation" ? "active" : ""} onClick={() => setActiveAdminPanel("moderation")}>
-                        🛡 Moderation
+                    <button aria-pressed={activeAdminPanel === "moderation"} className={activeAdminPanel === "moderation" ? "active" : ""} onClick={() => setActiveAdminPanel("moderation")}>
+                        <GameArtIcon kind="guard" size={24} /> Moderation
                     </button>
                 )}
                 {adminRole === 'full' && (
-                    <button className={activeAdminPanel === "legacy" ? "active" : ""} onClick={() => setActiveAdminPanel("legacy")}>
-                        🌠 Legacy
+                    <button aria-pressed={activeAdminPanel === "legacy"} className={activeAdminPanel === "legacy" ? "active" : ""} onClick={() => setActiveAdminPanel("legacy")}>
+                        <GameArtIcon kind="crown" size={24} /> Legacy
                     </button>
                 )}
-                {adminRole === "full" && <button className={activeAdminPanel === "coast" ? "active" : ""} onClick={() => setActiveAdminPanel("coast")}>Unmapped Coast</button>}
-                <button className={activeAdminPanel === "diagnostics" ? "active" : ""} onClick={() => setActiveAdminPanel("diagnostics")}>
-                    🛠️ Diagnostics
+                {adminRole === "full" && <button aria-pressed={activeAdminPanel === "coast"} className={activeAdminPanel === "coast" ? "active" : ""} onClick={() => setActiveAdminPanel("coast")}><GameArtIcon kind="worldMap" size={24} /> Unmapped Coast</button>}
+                <button aria-pressed={activeAdminPanel === "diagnostics"} className={activeAdminPanel === "diagnostics" ? "active" : ""} onClick={() => setActiveAdminPanel("diagnostics")}>
+                    <GameArtIcon kind="blacksmith" size={24} /> Diagnostics
                 </button>
             </div>
 
@@ -2775,16 +2775,16 @@ export function AdminPanel({
                     <div className="admin-grid">
                         <section className="summary-box">
                             <h3>Full Jutsu Builder</h3>
-                            <label>Name</label><input value={jutsuName} onChange={(e) => setJutsuName(e.target.value)} />
-                            <label>Card Description / Flavor Text</label>
-                            <textarea
+                            <label htmlFor="admin-jutsu-name">Name</label><input id="admin-jutsu-name" value={jutsuName} onChange={(e) => setJutsuName(e.target.value)} />
+                            <label htmlFor="admin-jutsu-description">Card Description / Flavor Text</label>
+                            <textarea id="admin-jutsu-description"
                                 value={jutsuDescription}
                                 onChange={(e) => setJutsuDescription(e.target.value)}
                                 rows={3}
                                 placeholder="Shown on the jutsu card. Describe what the technique is and how it looks."
                             />
-                            <label>Battle-Log Line</label>
-                            <textarea
+                            <label htmlFor="admin-jutsu-battle-line">Battle-Log Line</label>
+                            <textarea id="admin-jutsu-battle-line"
                                 value={jutsuBattleLine}
                                 onChange={(e) => setJutsuBattleLine(e.target.value)}
                                 rows={2}
@@ -2798,7 +2798,7 @@ export function AdminPanel({
                             </small>
 
                             <label>Jutsu Image</label>
-                            <input
+                            <input aria-label="Jutsu Image"
                                 type="file"
                                 accept="image/*"
                                 onChange={(e) => {
@@ -2817,26 +2817,26 @@ export function AdminPanel({
 
                             <label>Type / Element</label>
                             <div className="inline-grid">
-                                <select value={jutsuAp === 40 ? "Any" : jutsuType} disabled={jutsuAp === 40} onChange={(e) => setJutsuType(e.target.value as JutsuType)}>{specialties.map((type) => <option key={type}>{type}</option>)}</select>
-                                <select value={jutsuElement} onChange={(e) => setJutsuElement(e.target.value as JutsuElement)}>{jutsuElements.map((element) => <option key={element}>{element}</option>)}</select>
+                                <select aria-label="Jutsu type" value={jutsuAp === 40 ? "Any" : jutsuType} disabled={jutsuAp === 40} onChange={(e) => setJutsuType(e.target.value as JutsuType)}>{specialties.map((type) => <option key={type}>{type}</option>)}</select>
+                                <select aria-label="Jutsu element" value={jutsuElement} onChange={(e) => setJutsuElement(e.target.value as JutsuElement)}>{jutsuElements.map((element) => <option key={element}>{element}</option>)}</select>
                             </div>
                             {jutsuAp === 40 && <p className="hint">40 AP jutsu are element-only utility — the offense discipline is locked to Any (their buffs/debuffs apply to all offenses).</p>}
                             <label>Target / Method</label>
                             <div className="inline-grid">
-                                <select value={jutsuTarget} onChange={(e) => setJutsuTarget(e.target.value as JutsuTarget)}>{jutsuTargets.map((target) => <option key={target}>{target}</option>)}</select>
-                                <select value={jutsuMethod} onChange={(e) => setJutsuMethod(e.target.value as JutsuMethod)}>{jutsuMethods.map((method) => <option key={method}>{method}</option>)}</select>
+                                <select aria-label="Target" value={jutsuTarget} onChange={(e) => setJutsuTarget(e.target.value as JutsuTarget)}>{jutsuTargets.map((target) => <option key={target}>{target}</option>)}</select>
+                                <select aria-label="Method" value={jutsuMethod} onChange={(e) => setJutsuMethod(e.target.value as JutsuMethod)}>{jutsuMethods.map((method) => <option key={method}>{method}</option>)}</select>
                             </div>
                             <label>AP / Range / Effect Power / Cooldown</label>
-                            <div className="inline-grid"><input type="number" min={1} value={jutsuAp} onChange={(e) => { const ap = Math.max(1, Number(e.target.value)); setJutsuAp(ap); if (ap === 40) setJutsuType("Any"); }} /><input type="number" min={1} value={jutsuRange} onChange={(e) => setJutsuRange(Math.max(1, Number(e.target.value)))} /><input type="number" min={1} value={jutsuEp} onChange={(e) => setJutsuEp(Math.max(1, Number(e.target.value)))} /><input type="number" min={0} value={jutsuCooldown} onChange={(e) => setJutsuCooldown(Math.max(0, Number(e.target.value)))} /></div>
+                            <div className="inline-grid"><input aria-label="Action point cost" type="number" min={1} value={jutsuAp} onChange={(e) => { const ap = Math.max(1, Number(e.target.value)); setJutsuAp(ap); if (ap === 40) setJutsuType("Any"); }} /><input aria-label="Range" type="number" min={1} value={jutsuRange} onChange={(e) => setJutsuRange(Math.max(1, Number(e.target.value)))} /><input aria-label="Effect power" type="number" min={1} value={jutsuEp} onChange={(e) => setJutsuEp(Math.max(1, Number(e.target.value)))} /><input aria-label="Cooldown" type="number" min={0} value={jutsuCooldown} onChange={(e) => setJutsuCooldown(Math.max(0, Number(e.target.value)))} /></div>
                             <label>Health / Chakra / Stamina Cost</label>
-                            <div className="inline-grid"><input type="number" value={healthCost} onChange={(e) => setHealthCost(Number(e.target.value))} /><input type="number" value={chakraCost} onChange={(e) => setChakraCost(Number(e.target.value))} /><input type="number" value={staminaCost} onChange={(e) => setStaminaCost(Number(e.target.value))} /></div>
+                            <div className="inline-grid"><input aria-label="Health cost" type="number" value={healthCost} onChange={(e) => setHealthCost(Number(e.target.value))} /><input aria-label="Chakra cost" type="number" value={chakraCost} onChange={(e) => setChakraCost(Number(e.target.value))} /><input aria-label="Stamina cost" type="number" value={staminaCost} onChange={(e) => setStaminaCost(Number(e.target.value))} /></div>
                             {COMBAT_RESOURCES_V2 && (chakraCost > 0 || staminaCost > 0) && (
                                 <p className="hint" style={{ margin: "2px 0 0", fontSize: "0.75rem" }}>
                                     v2 combat cost: ~{v2JutsuResourceCost(jutsuAp, 1)} (L1) → ~{v2JutsuResourceCost(jutsuAp, 100)} (L100), drawn from {jutsuType === "Ninjutsu" || jutsuType === "Genjutsu" ? "chakra" : jutsuType === "Any" ? "the caster's specialty bar" : "stamina"}. Under v2 the chakra/stamina numbers above act only as an on/off flag — the real cost is derived from AP + level.
                                 </p>
                             )}
                             <label>Health / Chakra / Stamina Cost Reduction Per Level</label>
-                            <div className="inline-grid"><input type="number" value={healthCostReducePerLvl} onChange={(e) => setHealthCostReducePerLvl(Number(e.target.value))} /><input type="number" value={chakraCostReducePerLvl} onChange={(e) => setChakraCostReducePerLvl(Number(e.target.value))} /><input type="number" value={staminaCostReducePerLvl} onChange={(e) => setStaminaCostReducePerLvl(Number(e.target.value))} /></div>
+                            <div className="inline-grid"><input aria-label="Health cost reduction per level" type="number" value={healthCostReducePerLvl} onChange={(e) => setHealthCostReducePerLvl(Number(e.target.value))} /><input aria-label="Chakra cost reduction per level" type="number" value={chakraCostReducePerLvl} onChange={(e) => setChakraCostReducePerLvl(Number(e.target.value))} /><input aria-label="Stamina cost reduction per level" type="number" value={staminaCostReducePerLvl} onChange={(e) => setStaminaCostReducePerLvl(Number(e.target.value))} /></div>
                             <label>Tags</label>
                             <TagPicker jutsuType={jutsuAp === 40 ? "Any" : jutsuType} jutsuAp={jutsuAp} jutsuTarget={jutsuTarget} jutsuMethod={jutsuMethod} tag={tag1} setTag={setTag1} percent={tag1Percent} setPercent={setTag1Percent} />
                             <TagPicker jutsuType={jutsuAp === 40 ? "Any" : jutsuType} jutsuAp={jutsuAp} jutsuTarget={jutsuTarget} jutsuMethod={jutsuMethod} tag={tag2} setTag={setTag2} percent={tag2Percent} setPercent={setTag2Percent} />
@@ -2866,32 +2866,32 @@ export function AdminPanel({
                         <section className="summary-box">
                             <h3>World Event Builder</h3>
                             <p className="hint">Only zero-reward visual novels without trait grants, battles, or Kage finales are player-live.</p>
-                            <label>Event Name</label><input value={eventName} onChange={(e) => setEventName(e.target.value)} />
-                            <label>AI To Fight</label><select value={eventAiProfileId} onChange={(e) => setEventAiProfileId(e.target.value)}><option value="">Default Arena AI</option>{allAdminAis.map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level}</option>)}</select>
-                            <label>Trigger</label><select value={eventTrigger} onChange={(e) => setEventTrigger(e.target.value as "" | "manual" | "firstBattleArena" | "firstLeaveVillage")}><option value="manual">Manual: World Map Admin Event</option><option value="firstBattleArena">First time clicking Battle Arena</option><option value="firstLeaveVillage">First time leaving the Village</option></select>
-                            <label>Sector</label><select value={eventTargetSector} onChange={(e) => { const sector = Number(e.target.value); setEventTargetSector(sector); setEventBiome(biomeForWorldSector(sector)); }}>{worldSectorOptions.map((sector) => <option key={sector} value={sector}>Sector {sector} | {biomeForWorldSector(sector)}</option>)}</select>
+                            <label>Event Name</label><input aria-label="Event Name" value={eventName} onChange={(e) => setEventName(e.target.value)} />
+                            <label>AI To Fight</label><select aria-label="AI To Fight" value={eventAiProfileId} onChange={(e) => setEventAiProfileId(e.target.value)}><option value="">Default Arena AI</option>{allAdminAis.map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level}</option>)}</select>
+                            <label>Trigger</label><select aria-label="Trigger" value={eventTrigger} onChange={(e) => setEventTrigger(e.target.value as "" | "manual" | "firstBattleArena" | "firstLeaveVillage")}><option value="manual">Manual: World Map Admin Event</option><option value="firstBattleArena">First time clicking Battle Arena</option><option value="firstLeaveVillage">First time leaving the Village</option></select>
+                            <label>Sector</label><select aria-label="Sector" value={eventTargetSector} onChange={(e) => { const sector = Number(e.target.value); setEventTargetSector(sector); setEventBiome(biomeForWorldSector(sector)); }}>{worldSectorOptions.map((sector) => <option key={sector} value={sector}>Sector {sector} | {biomeForWorldSector(sector)}</option>)}</select>
                             <label>Icon</label>
-                            <select value={eventIcon} onChange={(e) => setEventIcon(e.target.value)}>
+                            <select aria-label="Icon" value={eventIcon} onChange={(e) => setEventIcon(e.target.value)}>
                                 {adminIconOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                             </select>
                             <label>Event Image</label>
-                            <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventImage, 100); }} />
+                            <input aria-label="Event Image" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventImage, 100); }} />
                             <AiImagePrompt label="Event Image" suggestedPrompt={`${eventBiome} world event scene, ${eventName}`} onImage={applyEventImage} />
                             {eventImage && (<div className="admin-jutsu-preview admin-event-preview"><img src={eventImage} alt="Event preview" /><button className="danger-button" onClick={() => applyEventImage("")}>Remove Image</button></div>)}
                             <label>Avatar Image</label>
-                            <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventAvatarImage, 100); }} />
+                            <input aria-label="Avatar Image" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventAvatarImage, 100); }} />
                             <AiImagePrompt label="Event Avatar" suggestedPrompt={`${eventName} shinobi character portrait`} onImage={applyEventAvatarImage} />
                             {eventAvatarImage && (<div className="admin-jutsu-preview admin-event-preview"><img src={eventAvatarImage} alt="Event avatar preview" /><button className="danger-button" onClick={() => applyEventAvatarImage("")}>Remove Avatar</button></div>)}
                             <label>Level / XP / Ryo / Stamina</label>
-                            <div className="inline-grid"><input type="number" value={eventLevelReq} onChange={(e) => setEventLevelReq(Number(e.target.value))} /><input type="number" value={eventXp} onChange={(e) => setEventXp(Number(e.target.value))} /><input type="number" value={eventRyo} onChange={(e) => setEventRyo(Number(e.target.value))} /><input type="number" value={eventStamina} onChange={(e) => setEventStamina(Number(e.target.value))} /></div>
+                            <div className="inline-grid"><input aria-label="Event level requirement" type="number" value={eventLevelReq} onChange={(e) => setEventLevelReq(Number(e.target.value))} /><input aria-label="Event XP reward" type="number" value={eventXp} onChange={(e) => setEventXp(Number(e.target.value))} /><input aria-label="Event ryo reward" type="number" value={eventRyo} onChange={(e) => setEventRyo(Number(e.target.value))} /><input aria-label="Event stamina reward" type="number" value={eventStamina} onChange={(e) => setEventStamina(Number(e.target.value))} /></div>
                             <label>Bonus Currency Reward</label>
                             <div className="inline-grid">
-                                <select value={eventRewardCurrency} onChange={(e) => setEventRewardCurrency(e.target.value as RewardCurrencyKey)}>
+                                <select aria-label="Event reward currency" value={eventRewardCurrency} onChange={(e) => setEventRewardCurrency(e.target.value as RewardCurrencyKey)}>
                                     {rewardCurrencyOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
                                 </select>
-                                <input type="number" min={0} value={eventRewardCurrencyAmount} onChange={(e) => setEventRewardCurrencyAmount(Number(e.target.value))} />
+                                <input aria-label="Event reward amount" type="number" min={0} value={eventRewardCurrencyAmount} onChange={(e) => setEventRewardCurrencyAmount(Number(e.target.value))} />
                             </div>
-                            <label>Dialogue</label><textarea value={eventDialogue} onChange={(e) => setEventDialogue(e.target.value)} rows={5} />
+                            <label htmlFor="admin-event-dialogue">Dialogue</label><textarea id="admin-event-dialogue" value={eventDialogue} onChange={(e) => setEventDialogue(e.target.value)} rows={5} />
                             <div className="menu">
                                 <button onClick={createAdminEvent}>Create + Import Event</button>
                                 <button onClick={saveAdminEventEdit}>Save Loaded Event</button>
@@ -2901,36 +2901,36 @@ export function AdminPanel({
                         <section className="summary-box">
                             <h3>Mission Draft Editor</h3>
                             <p className="hint">Drafts are saved for future authoring but are not exposed to players until the server owns progress and claims.</p>
-                            <label>Mission Name</label><input value={missionName} onChange={(e) => setMissionName(e.target.value)} />
-                            <label>Mission Board</label>
-                            <select value={missionRank} onChange={(e) => setMissionRank(e.target.value as MissionRank)}>
+                            <label htmlFor="admin-mission-name">Mission Name</label><input id="admin-mission-name" value={missionName} onChange={(e) => setMissionName(e.target.value)} />
+                            <label htmlFor="admin-mission-rank">Mission Board</label>
+                            <select id="admin-mission-rank" value={missionRank} onChange={(e) => setMissionRank(e.target.value as MissionRank)}>
                                 {missionRanks.map((rank) => <option key={rank}>{rank}</option>)}
                             </select>
-                            <label>Description</label><textarea value={missionDescription} onChange={(e) => setMissionDescription(e.target.value)} rows={3} />
-                            <label>AI To Fight</label>
-                            <select value={missionAiProfileId} onChange={(e) => setMissionAiProfileId(e.target.value)}>
+                            <label htmlFor="admin-mission-description">Description</label><textarea id="admin-mission-description" value={missionDescription} onChange={(e) => setMissionDescription(e.target.value)} rows={3} />
+                            <label htmlFor="admin-mission-ai-profile-id">AI To Fight</label>
+                            <select id="admin-mission-ai-profile-id" value={missionAiProfileId} onChange={(e) => setMissionAiProfileId(e.target.value)}>
                                 <option value="">No mission battle AI</option>
                                 {allAdminAis.map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level}</option>)}
                             </select>
                             <label>Target Sector / Explore Count / Raid Count</label>
                             <div className="inline-grid">
-                                <input type="number" min={1} max={99} value={missionTargetSector} onChange={(e) => setMissionTargetSector(Number(e.target.value))} />
-                                <input type="number" min={1} value={missionExploreCount} onChange={(e) => setMissionExploreCount(Number(e.target.value))} />
-                                <input type="number" min={0} value={missionRaidCount} onChange={(e) => setMissionRaidCount(Number(e.target.value))} />
+                                <input aria-label="Mission sector" type="number" min={1} max={99} value={missionTargetSector} onChange={(e) => setMissionTargetSector(Number(e.target.value))} />
+                                <input aria-label="Mission exploration count" type="number" min={1} value={missionExploreCount} onChange={(e) => setMissionExploreCount(Number(e.target.value))} />
+                                <input aria-label="Mission raid count" type="number" min={0} value={missionRaidCount} onChange={(e) => setMissionRaidCount(Number(e.target.value))} />
                             </div>
                             <label>Level / XP / Ryo / Stamina Reward</label>
                             <div className="inline-grid">
-                                <input type="number" min={1} max={MAX_LEVEL} value={missionLevelReq} onChange={(e) => setMissionLevelReq(Number(e.target.value))} />
-                                <input type="number" min={0} value={missionXp} onChange={(e) => setMissionXp(Number(e.target.value))} />
-                                <input type="number" min={0} value={missionRyo} onChange={(e) => setMissionRyo(Number(e.target.value))} />
-                                <input type="number" min={0} value={missionStamina} onChange={(e) => setMissionStamina(Number(e.target.value))} />
+                                <input aria-label="Mission level requirement" type="number" min={1} max={MAX_LEVEL} value={missionLevelReq} onChange={(e) => setMissionLevelReq(Number(e.target.value))} />
+                                <input aria-label="Mission XP reward" type="number" min={0} value={missionXp} onChange={(e) => setMissionXp(Number(e.target.value))} />
+                                <input aria-label="Mission ryo reward" type="number" min={0} value={missionRyo} onChange={(e) => setMissionRyo(Number(e.target.value))} />
+                                <input aria-label="Mission stamina reward" type="number" min={0} value={missionStamina} onChange={(e) => setMissionStamina(Number(e.target.value))} />
                             </div>
                             <label>Bonus Currency Reward</label>
                             <div className="inline-grid">
-                                <select value={missionRewardCurrency} onChange={(e) => setMissionRewardCurrency(e.target.value as RewardCurrencyKey)}>
+                                <select aria-label="Mission reward currency" value={missionRewardCurrency} onChange={(e) => setMissionRewardCurrency(e.target.value as RewardCurrencyKey)}>
                                     {rewardCurrencyOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
                                 </select>
-                                <input type="number" min={0} value={missionRewardCurrencyAmount} onChange={(e) => setMissionRewardCurrencyAmount(Number(e.target.value))} />
+                                <input aria-label="Mission reward amount" type="number" min={0} value={missionRewardCurrencyAmount} onChange={(e) => setMissionRewardCurrencyAmount(Number(e.target.value))} />
                             </div>
                             <div className="menu">
                                 <button onClick={createAdminMission}>Create Mission</button>
@@ -2939,7 +2939,7 @@ export function AdminPanel({
                             {editingMissionId && <p className="hint">Editing mission: {editingMissionId}</p>}
                             <h4>Created Missions</h4>
                             <div className="inline-grid">
-                                <select value={missionRankFilter} onChange={(e) => setMissionRankFilter(e.target.value as "All" | MissionRank)}>
+                                <select aria-label="Filter by mission rank" value={missionRankFilter} onChange={(e) => setMissionRankFilter(e.target.value as "All" | MissionRank)}>
                                     <option value="All">All Mission Boards</option>
                                     {missionRanks.map((rank) => <option key={rank}>{rank}</option>)}
                                 </select>
@@ -2961,35 +2961,35 @@ export function AdminPanel({
                         <section className="summary-box">
                             <h3>Raid Draft Creator</h3>
                             <p className="hint">Drafts are player-hidden until the server implements their authored waves and reward settlement.</p>
-                            <label>Raid Name</label><input value={raidName} onChange={(e) => setRaidName(e.target.value)} />
-                            <label>Description</label><textarea value={raidDescription} onChange={(e) => setRaidDescription(e.target.value)} rows={3} />
-                            <label>Sector</label>
-                            <select value={raidTargetSector} onChange={(e) => { const sector = Number(e.target.value); setRaidTargetSector(sector); setRaidBiome(biomeForWorldSector(sector)); }}>
+                            <label htmlFor="admin-raid-name">Raid Name</label><input id="admin-raid-name" value={raidName} onChange={(e) => setRaidName(e.target.value)} />
+                            <label htmlFor="admin-raid-description">Description</label><textarea id="admin-raid-description" value={raidDescription} onChange={(e) => setRaidDescription(e.target.value)} rows={3} />
+                            <label htmlFor="admin-raid-target-sector">Sector</label>
+                            <select id="admin-raid-target-sector" value={raidTargetSector} onChange={(e) => { const sector = Number(e.target.value); setRaidTargetSector(sector); setRaidBiome(biomeForWorldSector(sector)); }}>
                                 {worldSectorOptions.map((sector) => <option key={sector} value={sector}>Sector {sector} | {biomeForWorldSector(sector)}</option>)}
                             </select>
-                            <label>Icon</label>
-                            <select value={raidIcon} onChange={(e) => setRaidIcon(e.target.value)}>
+                            <label htmlFor="admin-raid-icon">Icon</label>
+                            <select id="admin-raid-icon" value={raidIcon} onChange={(e) => setRaidIcon(e.target.value)}>
                                 {adminIconOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                             </select>
-                            <label>Boss AI</label>
-                            <select value={raidAiProfileId} onChange={(e) => setRaidAiProfileId(e.target.value)}>
+                            <label htmlFor="admin-raid-ai-profile-id">Boss AI</label>
+                            <select id="admin-raid-ai-profile-id" value={raidAiProfileId} onChange={(e) => setRaidAiProfileId(e.target.value)}>
                                 <option value="">Default Arena AI</option>
                                 {allAdminAis.map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level}</option>)}
                             </select>
                             <label>Waves / Level Req / XP / Ryo / Stamina</label>
                             <div className="inline-grid">
-                                <input type="number" min={1} max={10} value={raidWaves} onChange={(e) => setRaidWaves(Number(e.target.value))} placeholder="Waves" />
-                                <input type="number" min={1} value={raidLevelReq} onChange={(e) => setRaidLevelReq(Number(e.target.value))} placeholder="Level" />
-                                <input type="number" min={0} value={raidXp} onChange={(e) => setRaidXp(Number(e.target.value))} placeholder="XP" />
-                                <input type="number" min={0} value={raidRyo} onChange={(e) => setRaidRyo(Number(e.target.value))} placeholder="Ryo" />
-                                <input type="number" min={0} value={raidStamina} onChange={(e) => setRaidStamina(Number(e.target.value))} placeholder="Stamina" />
+                                <input aria-label="Raid waves" type="number" min={1} max={10} value={raidWaves} onChange={(e) => setRaidWaves(Number(e.target.value))} placeholder="Waves" />
+                                <input aria-label="Raid level requirement" type="number" min={1} value={raidLevelReq} onChange={(e) => setRaidLevelReq(Number(e.target.value))} placeholder="Level" />
+                                <input aria-label="Raid XP reward" type="number" min={0} value={raidXp} onChange={(e) => setRaidXp(Number(e.target.value))} placeholder="XP" />
+                                <input aria-label="Raid ryo reward" type="number" min={0} value={raidRyo} onChange={(e) => setRaidRyo(Number(e.target.value))} placeholder="Ryo" />
+                                <input aria-label="Raid stamina reward" type="number" min={0} value={raidStamina} onChange={(e) => setRaidStamina(Number(e.target.value))} placeholder="Stamina" />
                             </div>
                             <label>Bonus Currency Reward</label>
                             <div className="inline-grid">
-                                <select value={raidRewardCurrency} onChange={(e) => setRaidRewardCurrency(e.target.value as RewardCurrencyKey)}>
+                                <select aria-label="Raid reward currency" value={raidRewardCurrency} onChange={(e) => setRaidRewardCurrency(e.target.value as RewardCurrencyKey)}>
                                     {rewardCurrencyOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
                                 </select>
-                                <input type="number" min={0} value={raidRewardCurrencyAmount} onChange={(e) => setRaidRewardCurrencyAmount(Number(e.target.value))} />
+                                <input aria-label="Raid reward amount" type="number" min={0} value={raidRewardCurrencyAmount} onChange={(e) => setRaidRewardCurrencyAmount(Number(e.target.value))} />
                             </div>
                             <div className="menu">
                                 <button onClick={createAdminRaid}>Create Raid</button>
@@ -3033,10 +3033,10 @@ export function AdminPanel({
                     <div className="admin-grid">
                         <section className="summary-box">
                             <h3>Visual Novel Builder</h3>
-                            <label>VN Name</label><input value={eventName} onChange={(e) => setEventName(e.target.value)} />
-                            <label>VN Title</label><input value={eventVnTitle} onChange={(e) => setEventVnTitle(e.target.value)} />
+                            <label>VN Name</label><input aria-label="VN Name" value={eventName} onChange={(e) => setEventName(e.target.value)} />
+                            <label htmlFor="admin-event-vn-title">VN Title</label><input id="admin-event-vn-title" value={eventVnTitle} onChange={(e) => setEventVnTitle(e.target.value)} />
                             <label>Presentation</label>
-                            <select
+                            <select aria-label="Presentation"
                                 value={eventCinematic.mode ?? "auto"}
                                 onChange={(e) => {
                                     const mode = e.target.value as "auto" | "cinematic" | "classic";
@@ -3050,25 +3050,25 @@ export function AdminPanel({
                                 <option value="classic">Classic — rollback reader</option>
                             </select>
                             <p className="hint">Auto uses deterministic direction and is the safest default. Classic remains available for emergency rollback.</p>
-                            <label>Scene Description</label><textarea value={eventVnScene} onChange={(e) => setEventVnScene(e.target.value)} rows={3} />
-                            <label>Default Speaker</label><input value={eventVnSpeaker} onChange={(e) => setEventVnSpeaker(e.target.value)} />
-                            <label>AI To Fight (after VN)</label><select value={eventAiProfileId} onChange={(e) => setEventAiProfileId(e.target.value)}><option value="">Default Arena AI</option>{allAdminAis.map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level}</option>)}</select>
-                            <label>Trigger</label><select value={eventTrigger} onChange={(e) => setEventTrigger(e.target.value as "" | "manual" | "firstBattleArena" | "firstLeaveVillage")}><option value="">Automatic (when level is reached)</option><option value="firstBattleArena">First Battle Arena click</option><option value="firstLeaveVillage">First Village exit</option></select>
-                            <label>Sector</label><select value={eventTargetSector} onChange={(e) => { const sector = Number(e.target.value); setEventTargetSector(sector); setEventBiome(biomeForWorldSector(sector)); }}>{worldSectorOptions.map((sector) => <option key={sector} value={sector}>Sector {sector} | {biomeForWorldSector(sector)}</option>)}</select>
+                            <label htmlFor="admin-event-vn-scene">Scene Description</label><textarea id="admin-event-vn-scene" value={eventVnScene} onChange={(e) => setEventVnScene(e.target.value)} rows={3} />
+                            <label htmlFor="admin-event-vn-speaker">Default Speaker</label><input id="admin-event-vn-speaker" value={eventVnSpeaker} onChange={(e) => setEventVnSpeaker(e.target.value)} />
+                            <label>AI To Fight (after VN)</label><select aria-label="AI To Fight (after VN)" value={eventAiProfileId} onChange={(e) => setEventAiProfileId(e.target.value)}><option value="">Default Arena AI</option>{allAdminAis.map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level}</option>)}</select>
+                            <label>Trigger</label><select aria-label="Trigger" value={eventTrigger} onChange={(e) => setEventTrigger(e.target.value as "" | "manual" | "firstBattleArena" | "firstLeaveVillage")}><option value="">Automatic (when level is reached)</option><option value="firstBattleArena">First Battle Arena click</option><option value="firstLeaveVillage">First Village exit</option></select>
+                            <label>Sector</label><select aria-label="Sector" value={eventTargetSector} onChange={(e) => { const sector = Number(e.target.value); setEventTargetSector(sector); setEventBiome(biomeForWorldSector(sector)); }}>{worldSectorOptions.map((sector) => <option key={sector} value={sector}>Sector {sector} | {biomeForWorldSector(sector)}</option>)}</select>
                             <label>Icon</label>
-                            <select value={eventIcon} onChange={(e) => setEventIcon(e.target.value)}>
+                            <select aria-label="Icon" value={eventIcon} onChange={(e) => setEventIcon(e.target.value)}>
                                 {adminIconOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                             </select>
                             <label>Backdrop Image</label>
-                            <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventImage, 100); }} />
+                            <input aria-label="Backdrop Image" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventImage, 100); }} />
                             <AiImagePrompt label="VN Backdrop" suggestedPrompt={`${eventBiome} visual novel backdrop, ${eventName}`} onImage={applyEventImage} />
                             {eventImage && (<div className="admin-jutsu-preview admin-event-preview"><img src={eventImage} alt="Backdrop preview" /><button className="danger-button" onClick={() => applyEventImage("")}>Remove Image</button></div>)}
                             <label>Default Right-Side Avatar</label>
                             <p className="hint">Used for the speaker, enemy, or narrator portrait on the right side when a page does not have its own right avatar.</p>
-                            <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventAvatarImage, 100); }} />
+                            <input aria-label="Speaker portrait file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyEventAvatarImage, 100); }} />
                             <AiImagePrompt label="Right-Side VN Avatar" suggestedPrompt={`${eventVnSpeaker || eventName} shinobi visual novel portrait`} onImage={applyEventAvatarImage} />
                             {eventAvatarImage && (<div className="admin-jutsu-preview admin-event-preview"><img src={eventAvatarImage} alt="VN avatar preview" /><button className="danger-button" onClick={() => applyEventAvatarImage("")}>Remove Avatar</button></div>)}
-                            <label>Story Pages (1–10)</label><input type="number" min={1} max={10} value={eventPageCount} onChange={(e) => setEventPageCount(Math.max(1, Math.min(10, Number(e.target.value))))} />
+                            <label htmlFor="admin-event-page-count">Story Pages (1–10)</label><input id="admin-event-page-count" type="number" min={1} max={10} value={eventPageCount} onChange={(e) => setEventPageCount(Math.max(1, Math.min(10, Number(e.target.value))))} />
                             <div className="summary-box" style={{ margin: "6px 0" }}>
                                 <div style={{ fontSize: "0.8rem", color: "#94a3b8", marginBottom: 6 }}>Cast — reusable characters (saved on this device, across all VNs)</div>
                                 {vnCast.length === 0
@@ -3077,7 +3077,7 @@ export function AdminPanel({
                                         {vnCast.map((m) => (
                                             <span key={m.name} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 4px 3px 8px", border: "1px solid #334155", borderRadius: 999 }}>
                                                 {m.image
-                                                    ? <img src={m.image} alt={m.name} style={{ width: 22, height: 22, borderRadius: "50%", objectFit: "contain" }} />
+                                                    ? <img loading="lazy" decoding="async" src={m.image} alt={m.name} style={{ width: 22, height: 22, borderRadius: "50%", objectFit: "contain" }} />
                                                     : <span style={{ width: 22, height: 22, borderRadius: "50%", background: "#1e293b", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 10 }}>{m.name.slice(0, 2).toUpperCase()}</span>}
                                                 <span style={{ fontSize: "0.85rem" }}>{m.name}</span>
                                                 <button type="button" title={`Remove ${m.name} from cast`} className="danger-button" style={{ padding: "0 7px", lineHeight: "20px" }} onClick={() => saveVnCast(vnCast.filter((c) => c.name !== m.name))}>×</button>
@@ -3092,25 +3092,25 @@ export function AdminPanel({
                                             <h4 style={adminNoMargin}>Page {index + 1}</h4>
                                             <button type="button" onClick={() => { setPreviewVn(eventFromForm()); setPreviewVnPage(index); setPreviewVnLine(0); }}>▶️ Preview from here</button>
                                         </div>
-                                        <label>Page Title</label><input value={page.title} onChange={(e) => updateVnPage(index, { title: e.target.value })} />
-                                        <label>Scene</label><textarea rows={2} value={page.scene} onChange={(e) => updateVnPage(index, { scene: e.target.value })} />
-                                        <label>Speaker</label><input value={page.speaker} onChange={(e) => updateVnPage(index, { speaker: e.target.value })} />
+                                        <label>Page Title</label><input aria-label="Page Title" value={page.title} onChange={(e) => updateVnPage(index, { title: e.target.value })} />
+                                        <label>Scene</label><textarea aria-label="Scene" rows={2} value={page.scene} onChange={(e) => updateVnPage(index, { scene: e.target.value })} />
+                                        <label>Speaker</label><input aria-label="Speaker" value={page.speaker} onChange={(e) => updateVnPage(index, { speaker: e.target.value })} />
                                         <VnCinematicDirectionEditor
                                             value={page.cinematic}
                                             onChange={(cinematic) => updateVnPage(index, { cinematic })}
                                         />
                                         <label>Left / Right Character Names</label>
                                         <div className="inline-grid">
-                                            <input placeholder="Left player name" value={page.leftName ?? ""} onChange={(e) => updateVnPage(index, { leftName: e.target.value })} />
-                                            <input placeholder="Right speaker / enemy / narrator" value={page.rightName ?? ""} onChange={(e) => updateVnPage(index, { rightName: e.target.value })} />
+                                            <input aria-label="Left character name" placeholder="Left player name" value={page.leftName ?? ""} onChange={(e) => updateVnPage(index, { leftName: e.target.value })} />
+                                            <input aria-label="Right character name" placeholder="Right speaker / enemy / narrator" value={page.rightName ?? ""} onChange={(e) => updateVnPage(index, { rightName: e.target.value })} />
                                         </div>
                                         {vnCast.length > 0 && (
                                             <div className="inline-grid">
-                                                <select value="" onChange={(e) => { const m = vnCast.find((c) => c.name === e.target.value); if (m) updateVnPage(index, { leftName: m.name, leftImage: m.image }); }}>
+                                                <select aria-label="Cast member on the left" value="" onChange={(e) => { const m = vnCast.find((c) => c.name === e.target.value); if (m) updateVnPage(index, { leftName: m.name, leftImage: m.image }); }}>
                                                     <option value="">Use saved character (left)…</option>
                                                     {vnCast.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
                                                 </select>
-                                                <select value="" onChange={(e) => { const m = vnCast.find((c) => c.name === e.target.value); if (m) updateVnPage(index, { rightName: m.name, rightImage: m.image }); }}>
+                                                <select aria-label="Cast member on the right" value="" onChange={(e) => { const m = vnCast.find((c) => c.name === e.target.value); if (m) updateVnPage(index, { rightName: m.name, rightImage: m.image }); }}>
                                                     <option value="">Use saved character (right)…</option>
                                                     {vnCast.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
                                                 </select>
@@ -3128,7 +3128,7 @@ export function AdminPanel({
                                                     {(page.leftImage || character.avatarImage) ? <img src={page.leftImage || character.avatarImage} alt="Left player avatar preview" /> : (character.name || "PL").slice(0, 2).toUpperCase()}
                                                 </div>
                                                 <small>Defaults to the player avatar.</small>
-                                                <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (leftImage) => updateVnPage(index, { leftImage }), 100); }} />
+                                                <input aria-label="Left portrait file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (leftImage) => updateVnPage(index, { leftImage }), 100); }} />
                                             </div>
                                             <div className="vn-avatar-editor-card">
                                                 <span>Right Speaker / Enemy / Narrator</span>
@@ -3136,7 +3136,7 @@ export function AdminPanel({
                                                     {(page.rightImage || eventAvatarImage) ? <img src={page.rightImage || eventAvatarImage} alt="Right speaker avatar preview" /> : ((page.rightName || page.speaker || "VN").slice(0, 2).toUpperCase())}
                                                 </div>
                                                 <small>Upload a page-specific avatar, or use the default right-side avatar above.</small>
-                                                <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (rightImage) => updateVnPage(index, { rightImage }), 100); }} />
+                                                <input aria-label="Right portrait file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (rightImage) => updateVnPage(index, { rightImage }), 100); }} />
                                                 <AiImagePrompt label={`Page ${index + 1} Right Avatar`} suggestedPrompt={`${page.rightName || page.speaker || eventVnSpeaker} visual novel portrait`} onImage={(rightImage) => updateVnPage(index, { rightImage })} />
                                             </div>
                                         </div>
@@ -3157,7 +3157,7 @@ export function AdminPanel({
                                         <p className="hint" style={{ margin: "2px 0 4px" }}>Leave the speaker blank for narration (uses the page speaker). The first colon in a line splits speaker from text.</p>
                                         <details>
                                             <summary className="hint">Edit as raw text</summary>
-                                            <textarea rows={4} value={page.dialogue} onChange={(e) => updateVnPage(index, { dialogue: e.target.value })} />
+                                            <textarea aria-label="Page dialogue" rows={4} value={page.dialogue} onChange={(e) => updateVnPage(index, { dialogue: e.target.value })} />
                                         </details>
                                         <details className="vn-line-cue-editor">
                                             <summary>Advanced line cues</summary>
@@ -3185,7 +3185,7 @@ export function AdminPanel({
                                             ))}
                                         </details>
                                         <label>Page Image</label>
-                                        <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (image) => updateVnPage(index, { image }), 100); }} />
+                                        <input aria-label="Page Image" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (image) => updateVnPage(index, { image }), 100); }} />
                                         <AiImagePrompt label={`Page ${index + 1} Image`} suggestedPrompt={`${page.title}, ${page.scene}`} onImage={(image) => updateVnPage(index, { image })} />
                                         {character.avatarImage && (
                                             <button style={{ marginTop: "0.3rem" }} onClick={() => updateVnPage(index, { image: character.avatarImage })}>
@@ -3204,12 +3204,12 @@ export function AdminPanel({
                                             {page.choices.map((choice, ci) => (
                                                 <div className="vn-choice-editor" key={ci}>
                                                     <div className="inline-grid">
-                                                        <input
+                                                        <input aria-label="Choice text"
                                                             placeholder={`Choice ${ci + 1} button text`}
                                                             value={choice.text}
                                                             onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, text: e.target.value } : c) })}
                                                         />
-                                                        <input
+                                                        <input aria-label="Next page"
                                                             type="number"
                                                             min={1}
                                                             max={eventPageCount}
@@ -3219,24 +3219,24 @@ export function AdminPanel({
                                                         />
                                                         <button className="danger-button" onClick={() => updateVnPage(index, { choices: page.choices.filter((_, i) => i !== ci) })}>🗑️</button>
                                                     </div>
-                                                    <textarea
+                                                    <textarea aria-label="Choice conclusion"
                                                         rows={2}
                                                         placeholder={`Conclusion / answer shown after "${choice.text || `Choice ${ci + 1}`}" is picked (optional)`}
                                                         value={choice.conclusion ?? ""}
                                                         onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, conclusion: e.target.value } : c) })}
                                                     />
-                                                    <input
+                                                    <input aria-label="Trait granted by choice"
                                                         placeholder="Grants trait when picked (merciful, reckless, suspicious...)"
                                                         value={choice.trait ?? ""}
                                                         onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, trait: e.target.value } : c) })}
                                                     />
                                                     <div className="inline-grid">
-                                                        <input
+                                                        <input aria-label="Required trait"
                                                             placeholder="Show only if player has trait (optional)"
                                                             value={choice.requireTrait ?? ""}
                                                             onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, requireTrait: e.target.value } : c) })}
                                                         />
-                                                        <input
+                                                        <input aria-label="Forbidden trait"
                                                             placeholder="Hide if player has trait (optional)"
                                                             value={choice.forbidTrait ?? ""}
                                                             onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, forbidTrait: e.target.value } : c) })}
@@ -3245,46 +3245,46 @@ export function AdminPanel({
                                                     <details className="vn-battle-trigger-editor">
                                                         <summary>Optional Encounter Trigger</summary>
                                                         <label>Fight Type</label>
-                                                        <select value={choice.battle?.encounterType ?? "ai"} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), encounterType: e.target.value as "ai" | "pet" | "tiles" } } : c) })}>
+                                                        <select aria-label="Fight Type" value={choice.battle?.encounterType ?? "ai"} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), encounterType: e.target.value as "ai" | "pet" | "tiles" } } : c) })}>
                                                             <option value="ai">AI Fight</option>
                                                             <option value="pet">Pet Battle</option>
                                                             <option value="tiles">Legacy Card Archive</option>
                                                         </select>
                                                         <label>Difficulty</label>
-                                                        <select value={choice.battle?.difficulty ?? "normal"} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), difficulty: e.target.value as "easy" | "normal" | "hard" | "impossible" } } : c) })}>
+                                                        <select aria-label="Difficulty" value={choice.battle?.difficulty ?? "normal"} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), difficulty: e.target.value as "easy" | "normal" | "hard" | "impossible" } } : c) })}>
                                                             <option value="easy">Easy</option>
                                                             <option value="normal">Normal</option>
                                                             <option value="hard">Hard</option>
                                                             <option value="impossible">Impossible</option>
                                                         </select>
                                                         <div className="inline-grid">
-                                                            <input placeholder="Boss name" value={choice.battle?.bossName ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossName: e.target.value } } : c) })} />
-                                                            <input placeholder="Boss icon" value={choice.battle?.bossIcon ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossIcon: e.target.value } } : c) })} />
-                                                            <input type="number" placeholder="Boss HP" value={choice.battle?.bossHp ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossHp: Number(e.target.value) } } : c) })} />
-                                                            <input type="number" placeholder="Boss damage" value={choice.battle?.bossDamage ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossDamage: Number(e.target.value) } } : c) })} />
+                                                            <input aria-label="Encounter boss name" placeholder="Boss name" value={choice.battle?.bossName ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossName: e.target.value } } : c) })} />
+                                                            <input aria-label="Encounter boss icon" placeholder="Boss icon" value={choice.battle?.bossIcon ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossIcon: e.target.value } } : c) })} />
+                                                            <input aria-label="Encounter boss health" type="number" placeholder="Boss HP" value={choice.battle?.bossHp ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossHp: Number(e.target.value) } } : c) })} />
+                                                            <input aria-label="Encounter boss damage" type="number" placeholder="Boss damage" value={choice.battle?.bossDamage ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), bossDamage: Number(e.target.value) } } : c) })} />
                                                         </div>
                                                         <label>AI Profile</label>
-                                                        <select value={choice.battle?.aiProfileId ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), aiProfileId: e.target.value || undefined } } : c) })}>
+                                                        <select aria-label="AI Profile" value={choice.battle?.aiProfileId ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), aiProfileId: e.target.value || undefined } } : c) })}>
                                                             <option value="">Use VN AI</option>
                                                             {allAdminAis.map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level}</option>)}
                                                         </select>
                                                         <label>Pet Opponent</label>
-                                                        <select value={choice.battle?.petId ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), petId: e.target.value || undefined } } : c) })}>
+                                                        <select aria-label="Pet Opponent" value={choice.battle?.petId ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), petId: e.target.value || undefined } } : c) })}>
                                                             <option value="">First available pet</option>
                                                             {editablePets.map((pet) => <option key={pet.id} value={pet.id}>{pet.name} | {pet.rarity} Lv.{pet.level}</option>)}
                                                         </select>
                                                         <label>Shinobi Tile Difficulty</label>
-                                                        <select value={choice.battle?.tileDifficulty ?? "normal"} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), tileDifficulty: e.target.value as "easy" | "normal" | "hard" } } : c) })}>
+                                                        <select aria-label="Shinobi Tile Difficulty" value={choice.battle?.tileDifficulty ?? "normal"} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), tileDifficulty: e.target.value as "easy" | "normal" | "hard" } } : c) })}>
                                                             <option value="easy">Easy</option>
                                                             <option value="normal">Normal</option>
                                                             <option value="hard">Hard</option>
                                                         </select>
                                                         <label>Encounter Background / Story Image</label>
-                                                        <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (backgroundImage) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), backgroundImage } } : c) }), 100); }} />
+                                                        <input aria-label="Encounter Background / Story Image" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, (backgroundImage) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), backgroundImage } } : c) }), 100); }} />
                                                         {choice.battle?.backgroundImage && <div className="vn-page-img-preview"><img src={choice.battle.backgroundImage} alt="Encounter background preview" /><button className="danger-button" onClick={() => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), backgroundImage: "" } } : c) })}>Remove Encounter Image</button></div>}
                                                         <div className="inline-grid">
-                                                            <input type="number" placeholder="Reward XP" value={choice.battle?.xpReward ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), xpReward: Number(e.target.value) } } : c) })} />
-                                                            <input type="number" placeholder="Reward Ryo" value={choice.battle?.ryoReward ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), ryoReward: Number(e.target.value) } } : c) })} />
+                                                            <input aria-label="Encounter XP reward" type="number" placeholder="Reward XP" value={choice.battle?.xpReward ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), xpReward: Number(e.target.value) } } : c) })} />
+                                                            <input aria-label="Encounter ryo reward" type="number" placeholder="Reward Ryo" value={choice.battle?.ryoReward ?? ""} onChange={(e) => updateVnPage(index, { choices: page.choices.map((c, i) => i === ci ? { ...c, battle: { ...(c.battle ?? {}), ryoReward: Number(e.target.value) } } : c) })} />
                                                         </div>
                                                     </details>
                                                 </div>
@@ -3356,13 +3356,13 @@ export function AdminPanel({
                             })()}
                             <p className="hint">Dialogue format: Speaker: Line text. Each line is a separate Next press.</p>
                             <label>Level / XP / Ryo / Stamina Reward</label>
-                            <div className="inline-grid"><input type="number" value={eventLevelReq} onChange={(e) => setEventLevelReq(Number(e.target.value))} /><input type="number" value={eventXp} onChange={(e) => setEventXp(Number(e.target.value))} /><input type="number" value={eventRyo} onChange={(e) => setEventRyo(Number(e.target.value))} /><input type="number" value={eventStamina} onChange={(e) => setEventStamina(Number(e.target.value))} /></div>
+                            <div className="inline-grid"><input aria-label="Event level requirement" type="number" value={eventLevelReq} onChange={(e) => setEventLevelReq(Number(e.target.value))} /><input aria-label="Event XP reward" type="number" value={eventXp} onChange={(e) => setEventXp(Number(e.target.value))} /><input aria-label="Event ryo reward" type="number" value={eventRyo} onChange={(e) => setEventRyo(Number(e.target.value))} /><input aria-label="Event stamina reward" type="number" value={eventStamina} onChange={(e) => setEventStamina(Number(e.target.value))} /></div>
                             <label>Bonus Currency Reward</label>
                             <div className="inline-grid">
-                                <select value={eventRewardCurrency} onChange={(e) => setEventRewardCurrency(e.target.value as RewardCurrencyKey)}>
+                                <select aria-label="Event reward currency" value={eventRewardCurrency} onChange={(e) => setEventRewardCurrency(e.target.value as RewardCurrencyKey)}>
                                     {rewardCurrencyOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
                                 </select>
-                                <input type="number" min={0} value={eventRewardCurrencyAmount} onChange={(e) => setEventRewardCurrencyAmount(Number(e.target.value))} />
+                                <input aria-label="Event reward amount" type="number" min={0} value={eventRewardCurrencyAmount} onChange={(e) => setEventRewardCurrencyAmount(Number(e.target.value))} />
                             </div>
                             <div className="menu">
                                 <button onClick={createAdminEvent}>Create Visual Novel</button>
@@ -3499,8 +3499,8 @@ export function AdminPanel({
                         <label>Find Saved AI</label>
                         {allAdminAis.length === 0 ? <p className="hint">No AI profiles yet. Build one below and save it.</p> : (
                             <>
-                                <input placeholder="🔍 Filter AIs by name / village / level…" value={aiFindQuery} onChange={(e) => setAiFindQuery(e.target.value)} style={adminSmallBottomGap} />
-                                <select value={selectedAdminAiProfile?.id ?? ""} onChange={(e) => setSelectedAiId(e.target.value)}>
+                                <input aria-label="Find AI" placeholder="🔍 Filter AIs by name / village / level…" value={aiFindQuery} onChange={(e) => setAiFindQuery(e.target.value)} style={adminSmallBottomGap} />
+                                <select aria-label="AI profile" value={selectedAdminAiProfile?.id ?? ""} onChange={(e) => setSelectedAiId(e.target.value)}>
                                     {allAdminAis
                                         .filter((ai) => { const q = aiFindQuery.trim().toLowerCase(); return !q || ai.id === selectedAiId || `${ai.name} ${ai.village} lv${ai.level}`.toLowerCase().includes(q); })
                                         .map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level} | {ai.rules.length} rules{builtinAis.some((builtin) => builtin.id === ai.id) ? " | Built-in" : ""}</option>)}
@@ -3510,13 +3510,13 @@ export function AdminPanel({
                         )}
 
                         <div className="inline-grid">
-                            <div><label>AI Name</label><input value={aiName} onChange={(e) => setAiName(e.target.value)} /></div>
-                            <div><label>Icon / Initials</label><input value={aiIcon} onChange={(e) => setAiIcon(e.target.value)} /></div>
-                            <div><label>Level</label><input type="number" min={1} max={MAX_LEVEL} value={aiLevel} onChange={(e) => setAiLevel(Math.max(1, Math.min(MAX_LEVEL, Number(e.target.value))))} /></div>
-                            <div><label>Village / Faction</label><input value={aiVillage} onChange={(e) => setAiVillage(e.target.value)} /></div>
+                            <div><label htmlFor="admin-ai-name">AI Name</label><input id="admin-ai-name" value={aiName} onChange={(e) => setAiName(e.target.value)} /></div>
+                            <div><label htmlFor="admin-ai-icon">Icon / Initials</label><input id="admin-ai-icon" value={aiIcon} onChange={(e) => setAiIcon(e.target.value)} /></div>
+                            <div><label htmlFor="admin-ai-level">Level</label><input id="admin-ai-level" type="number" min={1} max={MAX_LEVEL} value={aiLevel} onChange={(e) => setAiLevel(Math.max(1, Math.min(MAX_LEVEL, Number(e.target.value))))} /></div>
+                            <div><label htmlFor="admin-ai-village">Village / Faction</label><input id="admin-ai-village" value={aiVillage} onChange={(e) => setAiVillage(e.target.value)} /></div>
                         </div>
                         <label>AI Type</label>
-                        <select value={aiIsBoss ? "boss" : "normal"} onChange={(e) => setAiIsBoss(e.target.value === "boss")}>
+                        <select aria-label="AI Type" value={aiIsBoss ? "boss" : "normal"} onChange={(e) => setAiIsBoss(e.target.value === "boss")}>
                             <option value="normal">Normal AI — available in ambush, arena, and raid fights</option>
                             <option value="boss">Boss AI — only usable in dungeons, VN events, and boss fights</option>
                         </select>
@@ -3531,7 +3531,7 @@ export function AdminPanel({
                         </label>
                         <label>AI Image</label>
                         <p className="hint">Upload a portrait for this AI. It appears in the AI creator, mission battles, and combat HUD.</p>
-                        <input
+                        <input aria-label="AI portrait file"
                             type="file"
                             accept="image/*"
                             onChange={(e) => {
@@ -3548,7 +3548,7 @@ export function AdminPanel({
                             </div>
                         )}
                         <label>Health / Chakra / Stamina</label>
-                        <div className="inline-grid"><input type="number" value={aiHp} onChange={(e) => setAiHp(Number(e.target.value))} /><input type="number" value={aiChakra} onChange={(e) => setAiChakra(Number(e.target.value))} /><input type="number" value={aiStamina} onChange={(e) => setAiStamina(Number(e.target.value))} /></div>
+                        <div className="inline-grid"><input aria-label="AI health" type="number" value={aiHp} onChange={(e) => setAiHp(Number(e.target.value))} /><input aria-label="AI chakra" type="number" value={aiChakra} onChange={(e) => setAiChakra(Number(e.target.value))} /><input aria-label="AI stamina" type="number" value={aiStamina} onChange={(e) => setAiStamina(Number(e.target.value))} /></div>
 
                         <h4>AI Stats</h4>
                         <div className="summary-box ai-preset-card">
@@ -3560,7 +3560,7 @@ export function AdminPanel({
                             {Object.entries(aiStats).map(([stat, value]) => (
                                 <div className="summary-box stat-card" key={stat}>
                                     <label>{stat}</label>
-                                    <input type="number" value={value} onChange={(e) => updateAiStat(stat as keyof Stats, Number(e.target.value))} />
+                                    <input aria-label={stat} type="number" value={value} onChange={(e) => updateAiStat(stat as keyof Stats, Number(e.target.value))} />
                                 </div>
                             ))}
                         </div>
@@ -3570,7 +3570,7 @@ export function AdminPanel({
                             <strong>AI Jutsu Loadout</strong>
                             <p>Choose a ready-made loadout. This replaces the AI jutsus and rebuilds its rules for that fighting style.</p>
                             <div className="inline-grid">
-                                <select value={aiLoadoutId} onChange={(e) => setAiLoadoutId(e.target.value as AiLoadoutId)}>
+                                <select aria-label="AI loadout" value={aiLoadoutId} onChange={(e) => setAiLoadoutId(e.target.value as AiLoadoutId)}>
                                     {(Object.keys(aiLoadoutLabels) as AiLoadoutId[]).map((loadoutId) => (
                                         <option key={loadoutId} value={loadoutId}>{aiLoadoutLabels[loadoutId]}</option>
                                     ))}
@@ -3601,7 +3601,7 @@ export function AdminPanel({
                             <div className="summary-box" key={rule.id}>
                                 <strong>Rule {index + 1}: {rule.condition} -&gt; {rule.action}</strong>
                                 <div className="inline-grid">
-                                    <select value={rule.condition} onChange={(e) => updateAiRule(index, { condition: e.target.value as AiCondition })}>
+                                    <select aria-label="Rule condition" value={rule.condition} onChange={(e) => updateAiRule(index, { condition: e.target.value as AiCondition })}>
                                         <option value="always">always</option>
                                         <option value="specific_round">specific_round</option>
                                         <option value="distance_lower_than">distance_lower_than</option>
@@ -3625,8 +3625,8 @@ export function AdminPanel({
                                         <option value="objective_state">objective_state (Tower)</option>
                                         <option value="threat_higher_than">threat_higher_than (party)</option>
                                     </select>
-                                    <input type="number" value={rule.value} onChange={(e) => updateAiRule(index, { value: Number(e.target.value) })} />
-                                    <select value={rule.action} onChange={(e) => updateAiRule(index, { action: e.target.value as AiAction })}>
+                                    <input aria-label="Condition value" type="number" value={rule.value} onChange={(e) => updateAiRule(index, { value: Number(e.target.value) })} />
+                                    <select aria-label="Rule action" value={rule.action} onChange={(e) => updateAiRule(index, { action: e.target.value as AiAction })}>
                                         <option value="use_specific_jutsu">use_specific_jutsu</option>
                                         <option value="use_highest_power_jutsu">use_highest_power_jutsu</option>
                                         <option value="use_best_legal_jutsu">use_best_legal_jutsu</option>
@@ -3642,14 +3642,14 @@ export function AdminPanel({
                                         <option value="hold_objective">hold_objective (Tower)</option>
                                         <option value="end_turn">end_turn</option>
                                     </select>
-                                    <select value={rule.jutsuId ?? ""} onChange={(e) => updateAiRule(index, { jutsuId: e.target.value || undefined })}>
+                                    <select aria-label="Rule jutsu" value={rule.jutsuId ?? ""} onChange={(e) => updateAiRule(index, { jutsuId: e.target.value || undefined })}>
                                         <option value="">No Specific Jutsu</option>
                                         {aiJutsuIds.map((id) => {
                                             const jutsu = allGameJutsus.find((candidate) => candidate.id === id);
                                             return <option key={id} value={id}>{jutsu?.name ?? id}</option>;
                                         })}
                                     </select>
-                                    <select value={rule.target ?? ""} onChange={(e) => updateAiRule(index, { target: (e.target.value || undefined) as AiTarget | undefined })}>
+                                    <select aria-label="Rule target" value={rule.target ?? ""} onChange={(e) => updateAiRule(index, { target: (e.target.value || undefined) as AiTarget | undefined })}>
                                         <option value="">Automatic Target</option>
                                         <option value="self">self</option>
                                         <option value="opponent">opponent</option>
@@ -3667,20 +3667,20 @@ export function AdminPanel({
                                     </select>
                                 </div>
                                 {(rule.condition === "self_resource_lower_than" || rule.condition === "player_resource_lower_than") && (
-                                    <select value={rule.resource ?? ""} onChange={(e) => updateAiRule(index, { resource: e.target.value as AiResource })}>
+                                    <select aria-label="Rule resource" value={rule.resource ?? ""} onChange={(e) => updateAiRule(index, { resource: e.target.value as AiResource })}>
                                         <option value="">Select Resource</option><option value="chakra">chakra</option><option value="stamina">stamina</option><option value="ap">ap</option>
                                     </select>
                                 )}
                                 {(rule.condition === "self_status_present" || rule.condition === "self_status_absent" || rule.condition === "player_status_present" || rule.condition === "player_status_absent") && (
-                                    <input value={rule.status ?? ""} maxLength={80} placeholder="Exact status name" onChange={(e) => updateAiRule(index, { status: e.target.value })} />
+                                    <input aria-label="Rule status" value={rule.status ?? ""} maxLength={80} placeholder="Exact status name" onChange={(e) => updateAiRule(index, { status: e.target.value })} />
                                 )}
                                 {rule.condition === "player_recent_action" && (
-                                    <select value={rule.pattern ?? ""} onChange={(e) => updateAiRule(index, { pattern: e.target.value as AiRecentAction })}>
+                                    <select aria-label="Rule pattern" value={rule.pattern ?? ""} onChange={(e) => updateAiRule(index, { pattern: e.target.value as AiRecentAction })}>
                                         <option value="">Select Pattern</option><option value="any_jutsu">any_jutsu</option><option value="basic_attack">basic_attack</option><option value="move">move</option><option value="heal">heal</option><option value="item">item</option><option value="defend">defend</option><option value="summon">summon</option><option value="flee">flee</option><option value="wait">wait</option>
                                     </select>
                                 )}
                                 {rule.condition === "objective_state" && (
-                                    <input value={rule.state ?? ""} maxLength={80} placeholder="Objective state" onChange={(e) => updateAiRule(index, { state: e.target.value })} />
+                                    <input aria-label="Rule state" value={rule.state ?? ""} maxLength={80} placeholder="Objective state" onChange={(e) => updateAiRule(index, { state: e.target.value })} />
                                 )}
                                 <div className="menu"><button onClick={() => setAiRules(aiRules.map((candidate, candidateIndex) => candidateIndex === index - 1 ? rule : candidateIndex === index ? aiRules[index - 1] : candidate).filter(Boolean))} disabled={index === 0}>Move Up</button><button onClick={() => setAiRules(aiRules.map((candidate, candidateIndex) => candidateIndex === index + 1 ? rule : candidateIndex === index ? aiRules[index + 1] : candidate).filter(Boolean))} disabled={index === aiRules.length - 1}>Move Down</button><button className="danger-button" onClick={() => setAiRules(aiRules.filter((candidate) => candidate.id !== rule.id))}>Delete Rule</button></div>
                             </div>
@@ -3756,7 +3756,7 @@ export function AdminPanel({
                                                         />
                                                     </label>
                                                     {ai.image
-                                                        ? <img src={ai.image} alt={ai.name} className="bulk-card-thumb" />
+                                                        ? <img loading="lazy" decoding="async" src={ai.image} alt={ai.name} className="bulk-card-thumb" />
                                                         : <div className="bulk-card-thumb bulk-card-thumb--empty"><DataIcon value={ai.icon} /></div>
                                                     }
                                                     <div className="bulk-card-info">
@@ -3767,7 +3767,7 @@ export function AdminPanel({
                                                         {ai.image && <span className="bulk-card-has-img">🖼️ has image</span>}
                                                     </div>
                                                     {checked && (
-                                                        <input
+                                                        <input aria-label="AI artwork prompt"
                                                             className="bulk-card-prompt-input"
                                                             placeholder={`Auto: "${ai.name}, ${ai.village || "shinobi"} arena opponent portrait..."`}
                                                             value={customPrompt}
@@ -3852,8 +3852,8 @@ export function AdminPanel({
                                     ) : (
                                         <div className="inline-grid">
                                             <div>
-                                                <label>Select Boss AI</label>
-                                                <select value={adminWeeklyBossAiId} onChange={(e) => setAdminWeeklyBossAiId(e.target.value)}>
+                                                <label htmlFor="admin-admin-weekly-boss-ai-id">Select Boss AI</label>
+                                                <select id="admin-admin-weekly-boss-ai-id" value={adminWeeklyBossAiId} onChange={(e) => setAdminWeeklyBossAiId(e.target.value)}>
                                                     <option value="">— choose —</option>
                                                     {bossAis.map(ai => (
                                                         <option key={ai.id} value={ai.id}>{ai.name} | Lv {ai.level}</option>
@@ -3924,18 +3924,18 @@ export function AdminPanel({
                     <section className="summary-box">
                         <h3>Equipment Item Builder</h3>
 
-                        <label>Item Name</label>
-                        <input value={itemName} onChange={(e) => setItemName(e.target.value)} />
+                        <label htmlFor="admin-item-name">Item Name</label>
+                        <input id="admin-item-name" value={itemName} onChange={(e) => setItemName(e.target.value)} />
 
-                        <label>Section</label>
-                        <select value={itemSlot} onChange={(e) => setItemSlot(e.target.value as EquipmentSlot)}>
+                        <label htmlFor="admin-item-slot">Section</label>
+                        <select id="admin-item-slot" value={itemSlot} onChange={(e) => setItemSlot(e.target.value as EquipmentSlot)}>
                             {itemSectionOptions.map((option) => (
                                 <option key={option.value} value={option.value}>{option.label}</option>
                             ))}
                         </select>
 
-                        <label>Rarity</label>
-                        <select value={itemRarity} onChange={(e) => setItemRarity(e.target.value as GameItem["rarity"])}>
+                        <label htmlFor="admin-item-rarity">Rarity</label>
+                        <select id="admin-item-rarity" value={itemRarity} onChange={(e) => setItemRarity(e.target.value as GameItem["rarity"])}>
                             <option value="common">Common</option>
                             <option value="rare">Rare</option>
                             <option value="epic">Epic</option>
@@ -3945,8 +3945,8 @@ export function AdminPanel({
 
                         {isArmorSlot && (
                             <>
-                                <label>Armor Quality</label>
-                                <select value={itemArmorQuality} onChange={(e) => setItemArmorQuality(e.target.value as ArmorQuality | "")}>
+                                <label htmlFor="admin-item-armor-quality">Armor Quality</label>
+                                <select id="admin-item-armor-quality" value={itemArmorQuality} onChange={(e) => setItemArmorQuality(e.target.value as ArmorQuality | "")}>
                                     <option value="">— None —</option>
                                     {armorQualityTiers.map((t) => (
                                         <option key={t.quality} value={t.quality}>{t.label}</option>
@@ -3957,26 +3957,26 @@ export function AdminPanel({
 
                         {isWeaponSlot && (
                             <>
-                                <label>Weapon Element Lock (optional)</label>
-                                <select value={itemWeaponElement} onChange={(e) => setItemWeaponElement(e.target.value as JutsuElement | "")}>
+                                <label htmlFor="admin-item-weapon-element">Weapon Element Lock (optional)</label>
+                                <select id="admin-item-weapon-element" value={itemWeaponElement} onChange={(e) => setItemWeaponElement(e.target.value as JutsuElement | "")}>
                                     <option value="">— None (no lock) —</option>
                                     {jutsuElements.map((el) => <option key={el} value={el}>{el}</option>)}
                                 </select>
 
-                                <label>Weapon Range Override (blank = default)</label>
-                                <input type="number" min={1} max={10} value={itemWeaponRange} placeholder="e.g. 4"
+                                <label htmlFor="admin-item-weapon-range">Weapon Range Override (blank = default)</label>
+                                <input id="admin-item-weapon-range" type="number" min={1} max={10} value={itemWeaponRange} placeholder="e.g. 4"
                                     onChange={(e) => setItemWeaponRange(e.target.value === "" ? "" : Number(e.target.value))} />
 
-                                <label>Weapon Cooldown (rounds, 0 = none)</label>
-                                <input type="number" min={0} max={20} value={itemWeaponCooldown} placeholder="e.g. 5"
+                                <label htmlFor="admin-item-weapon-cooldown">Weapon Cooldown (rounds, 0 = none)</label>
+                                <input id="admin-item-weapon-cooldown" type="number" min={0} max={20} value={itemWeaponCooldown} placeholder="e.g. 5"
                                     onChange={(e) => setItemWeaponCooldown(e.target.value === "" ? "" : Number(e.target.value))} />
 
-                                <label>Weapon EP (blank = 15; mythic is 25, and 36 hits like a maxed 60 AP jutsu)</label>
-                                <input type="number" min={1} max={200} value={itemWeaponEp} placeholder="e.g. 25"
+                                <label htmlFor="admin-item-weapon-ep">Weapon EP (blank = 15; mythic is 25, and 36 hits like a maxed 60 AP jutsu)</label>
+                                <input id="admin-item-weapon-ep" type="number" min={1} max={200} value={itemWeaponEp} placeholder="e.g. 25"
                                     onChange={(e) => setItemWeaponEp(e.target.value === "" ? "" : Number(e.target.value))} />
 
                                 <label>Weapon Special Effect (optional)</label>
-                                <select value={itemWeaponEffect ?? ""} onChange={(e) => setItemWeaponEffect(e.target.value as GameItem["weaponEffect"] | "")}>
+                                <select aria-label="Weapon Special Effect (optional)" value={itemWeaponEffect ?? ""} onChange={(e) => setItemWeaponEffect(e.target.value as GameItem["weaponEffect"] | "")}>
                                     <option value="">— None —</option>
                                     <option value="Absorb">Absorb</option>
                                     <option value="Lifesteal">Lifesteal</option>
@@ -3986,23 +3986,23 @@ export function AdminPanel({
                                     <option value="Shield">Shield (flat HP)</option>
                                 </select>
 
-                                <label>Effect Value (% for most; flat HP for Shield)</label>
-                                <input type="number" min={0} max={1000} value={itemWeaponEffectValue} placeholder="e.g. 30"
+                                <label htmlFor="admin-item-weapon-effect-value">Effect Value (% for most; flat HP for Shield)</label>
+                                <input id="admin-item-weapon-effect-value" type="number" min={0} max={1000} value={itemWeaponEffectValue} placeholder="e.g. 30"
                                     onChange={(e) => setItemWeaponEffectValue(e.target.value === "" ? "" : Number(e.target.value))} />
                             </>
                         )}
 
-                        <label>Cost</label>
-                        <input type="number" value={itemCost} onChange={(e) => setItemCost(Number(e.target.value))} />
+                        <label htmlFor="admin-item-cost">Cost</label>
+                        <input id="admin-item-cost" type="number" value={itemCost} onChange={(e) => setItemCost(Number(e.target.value))} />
 
-                        <label>Description</label>
-                        <textarea value={itemDescription} onChange={(e) => setItemDescription(e.target.value)} />
+                        <label htmlFor="admin-item-description">Description</label>
+                        <textarea id="admin-item-description" value={itemDescription} onChange={(e) => setItemDescription(e.target.value)} />
 
-                        <label>Flavor Text / Lore</label>
-                        <textarea value={itemFlavorText} onChange={(e) => setItemFlavorText(e.target.value)} placeholder="Optional italic flavor quote shown on the item card (e.g. a named weapon's legend)." />
+                        <label htmlFor="admin-item-flavor-text">Flavor Text / Lore</label>
+                        <textarea id="admin-item-flavor-text" value={itemFlavorText} onChange={(e) => setItemFlavorText(e.target.value)} placeholder="Optional italic flavor quote shown on the item card (e.g. a named weapon's legend)." />
 
                         <label>Item Image</label>
-                        <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyItemImage, 25); }} />
+                        <input aria-label="Item Image" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; readImageFile(file, applyItemImage, 25); }} />
                         <AiImagePrompt label="Item Image" suggestedPrompt={`${itemName} ${itemRarity} equipment weapon ninja shinobi`} onImage={applyItemImage} />
                         {itemImage && (
                             <div className="admin-jutsu-preview">
@@ -4011,15 +4011,15 @@ export function AdminPanel({
                             </div>
                         )}
 
-                        <label>Bonus Stat</label>
-                        <select value={itemBonusStat} onChange={(e) => setItemBonusStat(e.target.value as keyof Stats)}>
+                        <label htmlFor="admin-item-bonus-stat">Bonus Stat</label>
+                        <select id="admin-item-bonus-stat" value={itemBonusStat} onChange={(e) => setItemBonusStat(e.target.value as keyof Stats)}>
                             {Object.keys(baseStats()).map((stat) => (
                                 <option key={stat}>{stat}</option>
                             ))}
                         </select>
 
-                        <label>Bonus Amount</label>
-                        <input type="number" value={itemBonusAmount} onChange={(e) => setItemBonusAmount(Number(e.target.value))} />
+                        <label htmlFor="admin-item-bonus-amount">Bonus Amount</label>
+                        <input id="admin-item-bonus-amount" type="number" value={itemBonusAmount} onChange={(e) => setItemBonusAmount(Number(e.target.value))} />
 
                         {editingItemId && (
                             <p className="hint">Editing: <strong>{itemName}</strong>{starterItems.some((s) => s.id === editingItemId) ? " (starter item — save creates an override)" : ""}</p>
@@ -4063,7 +4063,7 @@ export function AdminPanel({
                                                         onChange={e => { setItemBulkSkipExisting(e.target.checked); setItemBulkSelections([]); }} />
                                                     Show only items without images
                                                 </label>
-                                                <select
+                                                <select aria-label="Filter by equipment slot"
                                                     value={itemBulkSlotFilter}
                                                     onChange={e => { setItemBulkSlotFilter(e.target.value); setItemBulkSelections([]); }}
                                                     style={{ fontSize: "0.78rem", padding: "3px 6px", background: "#0f172a", color: "#cbd5e1", border: "1px solid #334155", borderRadius: 6 }}
@@ -4109,7 +4109,7 @@ export function AdminPanel({
                                                                         : itemBulkSelections.filter(id => id !== item.id))} />
                                                             </label>
                                                             {item.image
-                                                                ? <img src={item.image} alt={item.name} className="bulk-card-thumb" />
+                                                                ? <img loading="lazy" decoding="async" src={item.image} alt={item.name} className="bulk-card-thumb" />
                                                                 : <div className="bulk-card-thumb bulk-card-thumb--empty">🖼️</div>
                                                             }
                                                             <div className="bulk-card-info">
@@ -4121,7 +4121,7 @@ export function AdminPanel({
                                                                 {item.image && <span className="bulk-card-has-img">🖼️ has image</span>}
                                                             </div>
                                                             {checked && (
-                                                                <input
+                                                                <input aria-label="Item artwork prompt"
                                                                     className="bulk-card-prompt-input"
                                                                     placeholder={`Auto: "${item.name} ${item.rarity} ${slotLabel} shinobi RPG art…"`}
                                                                     value={customPrompt}
@@ -4201,23 +4201,23 @@ export function AdminPanel({
                         })()}
 
                         <h4>All Items</h4>
-                        <input placeholder="🔍 Filter items by name / slot / rarity…" value={itemLibQuery} onChange={(e) => setItemLibQuery(e.target.value)} style={adminSmallBottomGap} />
+                        <input aria-label="Search items" placeholder="🔍 Filter items by name / slot / rarity…" value={itemLibQuery} onChange={(e) => setItemLibQuery(e.target.value)} style={adminSmallBottomGap} />
                         {getAllItems(creatorItems).filter((item) => { const q = itemLibQuery.trim().toLowerCase(); return !q || `${item.name} ${equipmentSlotLabel(item.slot)} ${item.rarity}`.toLowerCase().includes(q); }).map((item) => {
                             const isCreator = creatorItems.some((c) => c.id === item.id);
                             return (
                                 <div className={`equipment-item rarity-${item.rarity}`} key={item.id}
                                     style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
                                     {item.image
-                                        ? <img src={item.image} alt={item.name}
+                                        ? <img loading="lazy" decoding="async" src={item.image} alt={item.name}
                                             style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6, flexShrink: 0, border: "1px solid #334155" }} />
                                         : <div style={{ width: 48, height: 48, borderRadius: 6, background: "#0f172a", border: "1px dashed #334155", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>🖼️</div>
                                     }
                                     <div style={{ flex: 1, minWidth: 0 }}>
                                         <strong>{item.name}</strong>
-                                        <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "#94a3b8" }}>
+                                        <p style={{ margin: "2px 0 0", fontSize: "0.85rem", color: "#eadabd" }}>
                                             {equipmentSlotLabel(item.slot)} | {item.rarity} | {item.cost} {item.rarity === "legendary" || item.rarity === "mythic" ? "Fate Shards" : "ryo"}{isCreator ? " (admin)" : ""}
                                         </p>
-                                        <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "#64748b" }}>{item.description}</p>
+                                        <p style={{ margin: "2px 0 0", fontSize: "0.85rem", color: "#d7d1c8" }}>{item.description}</p>
                                     </div>
                                     <div className="menu" style={{ flexShrink: 0 }}>
                                         <button onClick={() => loadAdminItem(item)}>Load / Edit</button>
@@ -4239,12 +4239,12 @@ export function AdminPanel({
                     </section>
                     <h3>Bloodline Editor</h3>
                     <section className="summary-box">
-                        <label>Loaded Bloodline Name</label><input value={bloodlineEditName} onChange={(e) => setBloodlineEditName(e.target.value)} />
-                        <label>Rank</label><select value={bloodlineEditRank} onChange={(e) => setBloodlineEditRank(e.target.value as Rank)}><option>B Rank</option><option>A Rank</option><option>S Rank</option></select>
-                        <label>Special Element</label><input value={bloodlineEditElement} onChange={(e) => setBloodlineEditElement(e.target.value)} />
-                        <label>Lore</label><textarea rows={3} value={bloodlineEditLore} onChange={(e) => setBloodlineEditLore(e.target.value)} placeholder="Describe what this bloodline is, where it comes from, or what makes it special." />
-                        <label>Bloodline Image URL</label><input value={bloodlineEditImage} onChange={(e) => applyBloodlineImage(e.target.value)} />
-                        <input type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) readImageFile(file, applyBloodlineImage, 25); }} />
+                        <label htmlFor="admin-bloodline-edit-name">Loaded Bloodline Name</label><input id="admin-bloodline-edit-name" value={bloodlineEditName} onChange={(e) => setBloodlineEditName(e.target.value)} />
+                        <label htmlFor="admin-bloodline-edit-rank">Rank</label><select id="admin-bloodline-edit-rank" value={bloodlineEditRank} onChange={(e) => setBloodlineEditRank(e.target.value as Rank)}><option>B Rank</option><option>A Rank</option><option>S Rank</option></select>
+                        <label htmlFor="admin-bloodline-edit-element">Special Element</label><input id="admin-bloodline-edit-element" value={bloodlineEditElement} onChange={(e) => setBloodlineEditElement(e.target.value)} />
+                        <label htmlFor="admin-bloodline-edit-lore">Lore</label><textarea id="admin-bloodline-edit-lore" rows={3} value={bloodlineEditLore} onChange={(e) => setBloodlineEditLore(e.target.value)} placeholder="Describe what this bloodline is, where it comes from, or what makes it special." />
+                        <label htmlFor="admin-bloodline-edit-image">Bloodline Image URL</label><input id="admin-bloodline-edit-image" value={bloodlineEditImage} onChange={(e) => applyBloodlineImage(e.target.value)} />
+                        <input aria-label="Bloodline image file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) readImageFile(file, applyBloodlineImage, 25); }} />
                         {safeImageSource(bloodlineEditImage) && <div className="admin-event-list-preview"><img src={safeImageSource(bloodlineEditImage)} alt="Bloodline preview" /></div>}
                         <AiImagePrompt label="Bloodline Image" suggestedPrompt={`${bloodlineEditName || "Bloodline"} ${bloodlineEditElement || "chakra"} clan art`} onImage={applyBloodlineImage} />
                         <button onClick={saveAdminBloodlineEdit}>Save Loaded Bloodline</button>
@@ -4253,13 +4253,13 @@ export function AdminPanel({
                     <section className="summary-box">
                         <label>Find Bloodline</label>
                         <div className="inline-grid">
-                            <select value={bloodlineRankFilter} onChange={(e) => setBloodlineRankFilter(e.target.value as "All" | Rank)}>
+                            <select aria-label="Filter by bloodline rank" value={bloodlineRankFilter} onChange={(e) => setBloodlineRankFilter(e.target.value as "All" | Rank)}>
                                 <option value="All">All Ranks</option>
                                 <option>B Rank</option>
                                 <option>A Rank</option>
                                 <option>S Rank</option>
                             </select>
-                            <select value={bloodlineSort} onChange={(e) => setBloodlineSort(e.target.value as "name" | "rank" | "points" | "jutsus")}>
+                            <select aria-label="Sort bloodlines" value={bloodlineSort} onChange={(e) => setBloodlineSort(e.target.value as "name" | "rank" | "points" | "jutsus")}>
                                 <option value="name">Sort: Name</option>
                                 <option value="rank">Sort: Rank</option>
                                 <option value="points">Sort: Points</option>
@@ -4268,7 +4268,7 @@ export function AdminPanel({
                         </div>
                         {sortedBloodlines.length === 0 ? <div className="summary-box">No saved bloodlines yet.</div> : (
                             <>
-                                <select
+                                <select aria-label="Select bloodline"
                                     value={selectedBloodline ? adminBloodlineOwnerId(selectedBloodline) : ""}
                                     onChange={(e) => setSelectedBloodlineOwnerId(e.target.value)}
                                 >
@@ -4430,7 +4430,7 @@ export function AdminPanel({
                     <section className="summary-box">
                         <label>{activeAdminPanel === "visualNovels" ? "Find Visual Novel" : "Find Event"}</label>
                         <div className="inline-grid">
-                            <select value={eventBiomeFilter} onChange={(e) => setEventBiomeFilter(e.target.value as "All" | Biome)}>
+                            <select aria-label="Filter by biome" value={eventBiomeFilter} onChange={(e) => setEventBiomeFilter(e.target.value as "All" | Biome)}>
                                 <option value="All">All Biomes</option>
                                 <option value="central">central</option>
                                 <option value="forest">forest</option>
@@ -4438,7 +4438,7 @@ export function AdminPanel({
                                 <option value="snow">snow</option>
                                 <option value="shadow">shadow</option>
                             </select>
-                            <select value={eventSort} onChange={(e) => setEventSort(e.target.value as "name" | "type" | "biome" | "level")}>
+                            <select aria-label="Sort events" value={eventSort} onChange={(e) => setEventSort(e.target.value as "name" | "type" | "biome" | "level")}>
                                 <option value="name">Sort: Name</option>
                                 <option value="type">Sort: Type</option>
                                 <option value="biome">Sort: Biome</option>
@@ -4454,7 +4454,7 @@ export function AdminPanel({
                             const selected = filtered.find((ev) => ev.id === selectedEventId) ?? filtered[0];
                             return filtered.length === 0 ? <div className="summary-box">None yet.</div> : (
                                 <>
-                                    <select value={selected?.id ?? ""} onChange={(e) => setSelectedEventId(e.target.value)}>
+                                    <select aria-label="Select event" value={selected?.id ?? ""} onChange={(e) => setSelectedEventId(e.target.value)}>
                                         {filtered.map((event) => <option key={event.id} value={event.id}>{event.name} | {event.eventKind === "visualNovel" ? "Visual Novel" : "Reward"} | Level {event.levelReq}</option>)}
                                     </select>
                                     {selected && (
@@ -4508,7 +4508,7 @@ export function AdminPanel({
                                         <div key={pi} className="vn-gallery-card">
                                             <div className="vn-gallery-card-img">
                                                 {page.image
-                                                    ? <img src={page.image} alt={page.title} />
+                                                    ? <img loading="lazy" decoding="async" src={page.image} alt={page.title} />
                                                     : <div className="vn-gallery-no-img">No Image</div>
                                                 }
                                             </div>
@@ -4557,8 +4557,8 @@ export function AdminPanel({
                             ))}
                         </div>
 
-                        <label>Select Pet</label>
-                        <select value={selectedPetId} onChange={(e) => setSelectedPetId(e.target.value)}>
+                        <label htmlFor="admin-selected-pet-id">Select Pet</label>
+                        <select id="admin-selected-pet-id" value={selectedPetId} onChange={(e) => setSelectedPetId(e.target.value)}>
                             {petRarityOrder.map((rarity) => {
                                 // Wild pets only — starters & their evolutions are
                                 // listed in their own locked group below.
@@ -4610,7 +4610,7 @@ export function AdminPanel({
                                     return (
                                         <div key={p.id} style={{ width: 92, textAlign: "center", border: selected ? "2px solid #8b5cf6" : img ? "1px solid #334155" : "1px solid #b45309", borderRadius: 8, padding: 6, background: "#0f172a" }}>
                                             <div style={{ width: 72, height: 72, margin: "0 auto", borderRadius: 8, overflow: "hidden", display: "grid", placeItems: "center", background: "#1e293b" }}>
-                                                {img ? <img src={img} alt={p.name} style={adminCoverImage} /> : <span style={{ fontSize: 11, color: "#f59e0b" }}>no image</span>}
+                                                {img ? <img loading="lazy" decoding="async" src={img} alt={p.name} style={adminCoverImage} /> : <span style={{ fontSize: 11, color: "#f59e0b" }}>no image</span>}
                                             </div>
                                             <div style={{ fontSize: "0.66rem", color: "#cbd5e1", margin: "4px 0", lineHeight: 1.1, height: 24, overflow: "hidden" }}>{p.name}</div>
                                             <button
@@ -4667,12 +4667,12 @@ export function AdminPanel({
 
                                     {adminPetPortraitImage(pet, pinnedAvatars, sharedImages) && (
                                         <div className="admin-jutsu-preview" style={{ width: 160, height: 160 }}>
-                                            <img src={adminPetPortraitImage(pet, pinnedAvatars, sharedImages)} alt={pet.name} style={{ objectFit: "contain" }} />
+                                            <img loading="lazy" decoding="async" src={adminPetPortraitImage(pet, pinnedAvatars, sharedImages)} alt={pet.name} style={{ objectFit: "contain" }} />
                                         </div>
                                     )}
 
                                     <label>Pet Photo</label>
-                                    <input
+                                    <input aria-label="Pet Photo"
                                         type="file"
                                         accept="image/*"
                                         onChange={(e) => {
@@ -4719,17 +4719,17 @@ export function AdminPanel({
                                     {petGenStatus && <p className="hint" style={{ marginTop: 4 }}>{petGenStatus}</p>}
 
                                     <label>Name</label>
-                                    <input value={pet.name} onChange={(e) => updatePet({ name: e.target.value })} />
+                                    <input aria-label="Name" value={pet.name} onChange={(e) => updatePet({ name: e.target.value })} />
 
                                     <label>Description</label>
-                                    <textarea
+                                    <textarea aria-label="Description"
                                         value={pet.description ?? ""}
                                         onChange={(e) => updatePet({ description: e.target.value })}
                                         rows={3}
                                         placeholder="Pet lore, personality, or where it appears."
                                     />
 
-                                    <select value={pet.rarity} onChange={(e) => updatePet({ rarity: e.target.value as PetRarity })}>
+                                    <select aria-label="Pet rarity" value={pet.rarity} onChange={(e) => updatePet({ rarity: e.target.value as PetRarity })}>
                                         <option value="standard">standard</option>
                                         <option value="rare">rare</option>
                                         <option value="legendary">legendary</option>
@@ -4737,7 +4737,7 @@ export function AdminPanel({
                                     </select>
 
                                     <label>Combat Role</label>
-                                    <select
+                                    <select aria-label="Combat Role"
                                         value={pet.role ?? ""}
                                         onChange={(e) => {
                                             const r = e.target.value as PetRole | "";
@@ -4753,20 +4753,20 @@ export function AdminPanel({
 
                                     <label>Level / XP / Max Level</label>
                                     <div className="inline-grid">
-                                        <input type="number" value={pet.level} onChange={(e) => updatePet({ level: Number(e.target.value), unlockedForPve: Number(e.target.value) >= 50 })} />
-                                        <input type="number" value={pet.xp} onChange={(e) => updatePet({ xp: Number(e.target.value) })} />
-                                        <input type="number" value={pet.maxLevel} onChange={(e) => updatePet({ maxLevel: Number(e.target.value) })} />
+                                        <input aria-label="Pet level" type="number" value={pet.level} onChange={(e) => updatePet({ level: Number(e.target.value), unlockedForPve: Number(e.target.value) >= 50 })} />
+                                        <input aria-label="Pet XP" type="number" value={pet.xp} onChange={(e) => updatePet({ xp: Number(e.target.value) })} />
+                                        <input aria-label="Maximum pet level" type="number" value={pet.maxLevel} onChange={(e) => updatePet({ maxLevel: Number(e.target.value) })} />
                                     </div>
 
                                     <label>HP / Attack / Defense / Speed</label>
                                     <div className="inline-grid">
-                                        <input type="number" value={pet.hp} onChange={(e) => updatePet({ hp: Number(e.target.value) })} />
-                                        <input type="number" value={pet.attack} onChange={(e) => updatePet({ attack: Number(e.target.value) })} />
-                                        <input type="number" value={pet.defense} onChange={(e) => updatePet({ defense: Number(e.target.value) })} />
-                                        <input type="number" value={pet.speed} onChange={(e) => updatePet({ speed: Number(e.target.value) })} />
+                                        <input aria-label="Pet health" type="number" value={pet.hp} onChange={(e) => updatePet({ hp: Number(e.target.value) })} />
+                                        <input aria-label="Pet attack" type="number" value={pet.attack} onChange={(e) => updatePet({ attack: Number(e.target.value) })} />
+                                        <input aria-label="Pet defense" type="number" value={pet.defense} onChange={(e) => updatePet({ defense: Number(e.target.value) })} />
+                                        <input aria-label="Pet speed" type="number" value={pet.speed} onChange={(e) => updatePet({ speed: Number(e.target.value) })} />
                                     </div>
 
-                                    <h4>Pet Jutsus <span style={{ fontSize: "0.75rem", color: "#64748b" }}>({pet.jutsus.length} / 6)</span></h4>
+                                    <h4>Pet Jutsus <span style={{ fontSize: "0.75rem", color: "#d7d1c8" }}>({pet.jutsus.length} / 6)</span></h4>
                                     {pet.jutsus.map((jutsu, index) => (
                                         <div className="summary-box" key={index} style={{ position: "relative" }}>
                                             <button
@@ -4776,10 +4776,10 @@ export function AdminPanel({
                                             >🗑️ Remove</button>
 
                                             <label>Jutsu Name</label>
-                                            <input value={jutsu.name} onChange={(e) => updatePetJutsu(index, { name: e.target.value })} />
+                                            <input aria-label="Jutsu Name" value={jutsu.name} onChange={(e) => updatePetJutsu(index, { name: e.target.value })} />
 
                                             <label>Kind</label>
-                                            <select value={jutsu.kind} onChange={(e) => updatePetJutsu(index, { kind: e.target.value as PetJutsu["kind"] })}>
+                                            <select aria-label="Kind" value={jutsu.kind} onChange={(e) => updatePetJutsu(index, { kind: e.target.value as PetJutsu["kind"] })}>
                                                 <option value="damage">⚔️ damage — direct attack</option>
                                                 <option value="buff">💪 buff — raise own ATK + DEF</option>
                                                 <option value="heal">💚 heal — restore own HP</option>
@@ -4817,8 +4817,8 @@ export function AdminPanel({
                                                  "Power"}
                                             </label>
                                             <div className="inline-grid">
-                                                <input type="number" value={jutsu.power} onChange={(e) => updatePetJutsu(index, { power: Number(e.target.value) })} placeholder="Power" />
-                                                <input type="number" value={jutsu.cooldown} onChange={(e) => updatePetJutsu(index, { cooldown: Number(e.target.value) })} placeholder="Cooldown" />
+                                                <input aria-label="Pet jutsu power" type="number" value={jutsu.power} onChange={(e) => updatePetJutsu(index, { power: Number(e.target.value) })} placeholder="Power" />
+                                                <input aria-label="Pet jutsu cooldown" type="number" value={jutsu.cooldown} onChange={(e) => updatePetJutsu(index, { cooldown: Number(e.target.value) })} placeholder="Cooldown" />
                                             </div>
                                             <p className="hint" style={{ margin: "2px 0 0" }}>Cooldown: rounds before this jutsu can be used again.</p>
                                         </div>
@@ -4962,30 +4962,30 @@ export function AdminPanel({
                             <p className="hint">Editing: <strong>{cardName}</strong>{shinobiTileCards.some((c) => c.id === editingCardId) ? " (built-in — save creates an override)" : ""}</p>
                         )}
 
-                        <label>Card Name</label>
-                        <input value={cardName} onChange={(e) => setCardName(e.target.value)} />
+                        <label htmlFor="admin-card-name">Card Name</label>
+                        <input id="admin-card-name" value={cardName} onChange={(e) => setCardName(e.target.value)} />
 
-                        <label>Element</label>
-                        <select value={cardElement} onChange={(e) => setCardElement(e.target.value)}>
+                        <label htmlFor="admin-card-element">Element</label>
+                        <select id="admin-card-element" value={cardElement} onChange={(e) => setCardElement(e.target.value)}>
                             {["None", "Fire", "Water", "Wind", "Earth", "Lightning", "Shadow", "Ice", "Neutral"].map((el) => (
                                 <option key={el} value={el}>{el}</option>
                             ))}
                         </select>
 
-                        <label>Rarity</label>
-                        <select value={cardRarity} onChange={(e) => setCardRarity(e.target.value as TileCard["rarity"])}>
+                        <label htmlFor="admin-card-rarity">Rarity</label>
+                        <select id="admin-card-rarity" value={cardRarity} onChange={(e) => setCardRarity(e.target.value as TileCard["rarity"])}>
                             <option value="common">common</option>
                             <option value="rare">rare</option>
                             <option value="epic">epic</option>
                             <option value="legendary">legendary</option>
                         </select>
 
-                        <label>Description</label>
-                        <textarea value={cardDescription} onChange={(e) => setCardDescription(e.target.value)} rows={2} />
+                        <label htmlFor="admin-card-description">Description</label>
+                        <textarea id="admin-card-description" value={cardDescription} onChange={(e) => setCardDescription(e.target.value)} rows={2} />
 
                         <label>Card Image</label>
                         {cardImage && <div className="admin-jutsu-preview"><img src={cardImage} alt={cardName} /></div>}
-                        <input
+                        <input aria-label="Card image file"
                             type="file"
                             accept="image/*"
                             onChange={(e) => {
@@ -5067,7 +5067,7 @@ export function AdminPanel({
                                                         />
                                                     </label>
                                                     {card.image
-                                                        ? <img src={card.image} alt={card.name} className="bulk-card-thumb" />
+                                                        ? <img loading="lazy" decoding="async" src={card.image} alt={card.name} className="bulk-card-thumb" />
                                                         : <div className="bulk-card-thumb bulk-card-thumb--empty">🖼️</div>
                                                     }
                                                     <div className="bulk-card-info">
@@ -5077,7 +5077,7 @@ export function AdminPanel({
                                                         {card.image && <span className="bulk-card-has-img">🖼️ has image</span>}
                                                     </div>
                                                     {checked && (
-                                                        <input
+                                                        <input aria-label="Card artwork prompt"
                                                             className="bulk-card-prompt-input"
                                                             placeholder={`Auto: "${card.name}${card.element !== "None" ? " " + card.element : ""} shinobi card art..."`}
                                                             value={customPrompt}
@@ -5131,12 +5131,12 @@ export function AdminPanel({
 
                     <section className="summary-box">
                         <h4>All Cards ({[...creatorCards, ...shinobiTileCards.filter((s) => !creatorCards.some((c) => c.id === s.id))].length})</h4>
-                        <input placeholder="🔍 Filter cards by name / element / rarity…" value={cardLibQuery} onChange={(e) => setCardLibQuery(e.target.value)} style={adminSmallBottomGap} />
+                        <input aria-label="Search cards" placeholder="🔍 Filter cards by name / element / rarity…" value={cardLibQuery} onChange={(e) => setCardLibQuery(e.target.value)} style={adminSmallBottomGap} />
                         {([...creatorCards, ...shinobiTileCards.filter((s) => !creatorCards.some((c) => c.id === s.id))]).filter((card) => { const q = cardLibQuery.trim().toLowerCase(); return !q || `${card.name} ${card.element} ${card.rarity}`.toLowerCase().includes(q); }).map((card) => {
                             const isCreator = creatorCards.some((c) => c.id === card.id);
                             return (
                                 <div key={card.id} className="summary-box" style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                                    {card.image && <img src={card.image} alt={card.name} style={{ width: 40, height: 40, objectFit: "contain", borderRadius: 4 }} />}
+                                    {card.image && <img loading="lazy" decoding="async" src={card.image} alt={card.name} style={{ width: 40, height: 40, objectFit: "contain", borderRadius: 4 }} />}
                                     <span style={adminFlexible}><strong>{card.name}</strong> | {card.element} | {card.rarity}</span>
                                     <button onClick={() => loadAdminCard(card)}>Edit</button>
                                     {isCreator && (
@@ -5191,7 +5191,7 @@ export function AdminPanel({
                                         <label style={{ fontSize: "0.85rem", display: "block", marginBottom: 4 }}>
                                             All server accounts ({dropdownPlayers.length}) — 🟢 online · sorted by recent activity:
                                         </label>
-                                        <select
+                                        <select aria-label="Target player"
                                             value={pmTargetName}
                                             onChange={e => changePmTargetName(e.target.value)}
                                             style={{ width: "100%", marginBottom: 4 }}
@@ -5212,7 +5212,7 @@ export function AdminPanel({
                                 ) : null;
                             })()}
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                                <input
+                                <input aria-label="Recipient name"
                                     style={adminFlexibleField}
                                     value={pmTargetName}
                                     onChange={e => changePmTargetName(e.target.value)}
@@ -5226,8 +5226,8 @@ export function AdminPanel({
                                 <>
                                     <p className="hint">Current — Ryo: {String(pmChar.ryo ?? 0)} | Honor: {String(pmChar.honorSeals ?? 0)} | Shards: {String(pmChar.fateShards ?? 0)} | Charms: {String(pmChar.boneCharms ?? 0)} | Aura: {String(pmChar.auraDust ?? 0)} | Stones: {String(pmChar.auraStones ?? 0)} | Mythic: {String(pmChar.mythicSeals ?? 0)}</p>
 
-                                    <label>Give Pet</label>
-                                    <select value={pmGivePetId} onChange={e => setPmGivePetId(e.target.value)}>
+                                    <label htmlFor="admin-pm-give-pet-id">Give Pet</label>
+                                    <select id="admin-pm-give-pet-id" value={pmGivePetId} onChange={e => setPmGivePetId(e.target.value)}>
                                         <option value="">— No pet —</option>
                                         {editablePets.map(p => <option key={p.id} value={p.id}>{p.name} ({p.rarity})</option>)}
                                     </select>
@@ -5259,7 +5259,7 @@ export function AdminPanel({
                                 Comp the Shinobi Supporter perks (15 jutsu, 6 carried pets, custom avatar, 2 bloodlines, Profile bloodline switching) for the player named below — activates whether or not they paid, and auto-expires after the set days. No lookup needed.
                             </p>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                                <input
+                                <input aria-label="Subscription recipient"
                                     style={adminFlexibleField}
                                     value={pmTargetName}
                                     onChange={e => changePmTargetName(e.target.value)}
@@ -5291,7 +5291,7 @@ export function AdminPanel({
                         <section className="summary-box">
                             <h4>📊 Edit Player Stats</h4>
                             <div style={adminToolbar}>
-                                <input style={adminFlexibleField} value={pmEditName} onChange={e => changePmEditName(e.target.value)} placeholder="Player name" />
+                                <input aria-label="Player name" style={adminFlexibleField} value={pmEditName} onChange={e => changePmEditName(e.target.value)} placeholder="Player name" />
                                 <button onClick={pmEditLookup} disabled={!pmEditName.trim()}>Look Up</button>
                             </div>
                             {pmEditMsg && <p className="hint" style={{ color: pmEditMsg.startsWith("✅") ? "#4ade80" : pmEditMsg.startsWith("❌") ? "#f87171" : "#fcd34d", marginBottom: 8 }}>{pmEditMsg}</p>}
@@ -5428,7 +5428,7 @@ export function AdminPanel({
                         <section className="summary-box" style={{ borderColor: "#7f1d1d" }}>
                             <h4>🔄 Reset Player Account</h4>
                             <div style={adminToolbar}>
-                                <input
+                                <input aria-label="Target player name"
                                     style={adminFlexibleField}
                                     value={pmTargetName}
                                     onChange={e => changePmTargetName(e.target.value)}
@@ -5447,7 +5447,7 @@ export function AdminPanel({
                             <h4>👑 Reset Village Kage</h4>
                             <p className="hint">Resets the Kage system for a village back to NPC control. Clears seated Kage, first liberator, and re-seals the system so a player must complete the level-100 story fight again to unlock it.</p>
                             <div style={adminToolbar}>
-                                <select value={kageResetVillage} onChange={e => setKageResetVillage(e.target.value)} style={{ flex: 1, minWidth: 180 }}>
+                                <select aria-label="Village for seat reset" value={kageResetVillage} onChange={e => setKageResetVillage(e.target.value)} style={{ flex: 1, minWidth: 180 }}>
                                     {villages.map(v => <option key={v} value={v}>{v}</option>)}
                                 </select>
                                 <button
@@ -5475,10 +5475,10 @@ export function AdminPanel({
                             <h4>👑 Seat Village Kage</h4>
                             <p className="hint">Installs a player as a village's <strong>seated Kage</strong> — unlocking the Kage system for that village if needed (skips the level-100 story requirement) and replacing any current Kage. The seated Kage is who the Sector War Map, treasury, and merc/structure endpoints authorize, so use this to hand a player the war controls (e.g. seat a test account to verify Sector War).</p>
                             <div style={adminToolbar}>
-                                <select value={kageSeatVillage} onChange={e => setKageSeatVillage(e.target.value)} style={{ minWidth: 170 }}>
+                                <select aria-label="Village for appointment" value={kageSeatVillage} onChange={e => setKageSeatVillage(e.target.value)} style={{ minWidth: 170 }}>
                                     {villages.map(v => <option key={v} value={v}>{v}</option>)}
                                 </select>
-                                <input
+                                <input aria-label="Player for appointment"
                                     style={{ flex: 1, minWidth: 150 }}
                                     value={kageSeatPlayer}
                                     onChange={e => setKageSeatPlayer(e.target.value)}
@@ -5589,7 +5589,7 @@ export function AdminPanel({
                                 ? <p className="hint">No items pending review.</p>
                                 : reviewItems.map(item => (
                                     <div key={item.id} className="summary-box" style={adminAlignedRow}>
-                                        {item.image && <img src={item.image} alt={item.name} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6, border: "1px solid #334155" }} />}
+                                        {item.image && <img loading="lazy" decoding="async" src={item.image} alt={item.name} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6, border: "1px solid #334155" }} />}
                                         <div style={adminFlexible}>
                                             <strong>{item.name}</strong>
                                             <p className="hint" style={adminNoMargin}>{item.slot} · {item.rarity}</p>
@@ -5609,7 +5609,7 @@ export function AdminPanel({
                                 ? <p className="hint">No bloodlines created yet.</p>
                                 : reviewBloodlines.map(bl => (
                                     <div key={bloodlineReviewKey(bl)} className="summary-box" style={adminAlignedRow}>
-                                        {bl.image && <img src={bl.image} alt={bl.name} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6, border: "1px solid #334155" }} />}
+                                        {bl.image && <img loading="lazy" decoding="async" src={bl.image} alt={bl.name} style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6, border: "1px solid #334155" }} />}
                                         <div style={adminFlexible}>
                                             <strong>{bl.name}</strong>
                                             <p className="hint" style={adminNoMargin}>{bl.ownerName ? `By ${bl.ownerName} · ` : ""}{bl.rank}{bl.specialElement ? ` · ${bl.specialElement}` : ""} · {bl.totalPoints} pts · {bl.jutsus.length} jutsus</p>
@@ -6043,12 +6043,12 @@ export function AdminPanel({
                                                     <div key={asset.key} style={{ display: "grid", gridTemplateColumns: "120px 1fr auto", gap: 10, alignItems: "center", padding: 8, background: "rgba(15,9,28,0.4)", border: "1px solid rgba(168,85,247,0.25)", borderRadius: 6 }}>
                                                         <div style={{ width: 120, height: 120, background: "rgba(0,0,0,0.45)", border: "1px dashed rgba(168,85,247,0.4)", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
                                                             {currentImage
-                                                                ? <img src={currentImage} alt={asset.name} style={adminCoverImage} />
+                                                                ? <img loading="lazy" decoding="async" src={currentImage} alt={asset.name} style={adminCoverImage} />
                                                                 : <span style={{ color: "#a78bfa", fontSize: 11, textAlign: "center", padding: 6 }}>No image yet</span>}
                                                         </div>
                                                         <div style={{ display: "grid", gap: 6 }}>
                                                             <div><strong>{asset.name}</strong> <small style={{ color: "#a78bfa" }}>· key: {asset.key}</small></div>
-                                                            <textarea
+                                                            <textarea aria-label="Artwork prompt"
                                                                 rows={3}
                                                                 value={prompt}
                                                                 onChange={(e) => setHollowGateAssetPrompts(prev => ({ ...prev, [asset.key]: e.target.value }))}

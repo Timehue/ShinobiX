@@ -98,9 +98,18 @@ async function call<T>(path: string, playerName: string, body?: Record<string, u
     return data as T;
 }
 
-export const fetchCatacombsParty = (playerName: string) => call<CatacombsEnvelope>("party", playerName);
+async function partyEnvelope(playerName: string, body?: Record<string, unknown>): Promise<CatacombsEnvelope> {
+    const data = await call<CatacombsEnvelope>("party", playerName, body);
+    if (!data?.entry || !Array.isArray(data.invitations) ||
+        (data.party !== null && (!Array.isArray(data.party?.members) || !Array.isArray(data.party?.invitedSlugs)))) {
+        throw new CatacombsError("The party list is incomplete. Please try again.", "incomplete-party", {});
+    }
+    return data;
+}
+
+export const fetchCatacombsParty = (playerName: string) => partyEnvelope(playerName);
 export const postCatacombsParty = (playerName: string, action: string, party?: CatacombsParty | null, extra: Record<string, unknown> = {}) =>
-    call<CatacombsEnvelope>("party", playerName, { action, partyId: party?.id, expectedVersion: party?.version, ...extra });
+    partyEnvelope(playerName, { action, partyId: party?.id, expectedVersion: party?.version, ...extra });
 export const startCatacombsRun = (playerName: string, party: CatacombsParty) =>
     call<{ run: CatacombsRunView }>("start", playerName, { partyId: party.id, expectedVersion: party.version });
 /** `lastRunId` names the run this browser was in, so a run that has ended can still be read once for its summary. */

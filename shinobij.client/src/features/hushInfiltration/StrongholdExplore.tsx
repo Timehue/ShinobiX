@@ -1,6 +1,7 @@
 import { sharedAvatarFor } from "../../lib/shared-avatar";
 import { displayPlayerName } from "../../../../shared/player-name";
 import { useEmbeddedCombat } from '../../lib/use-embedded-combat';
+import { serverNow } from '../../lib/server-clock';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { advanceStronghold, HUSH_RAID_MIN_LEVEL, strongholdRooms, strongholdTitle, isDeathsGateStronghold, STRONGHOLD_INTEL_ROOM_ID, STRONGHOLD_INTEL_TILE, STRONGHOLD_SPAWN, STRONGHOLD_VAULT, STRONGHOLD_THREAT_PER_STEP, type StrongholdVisit } from '../../../../shared/sector-stronghold';
 import type { Character, PlayerRecord } from '../../types/character';
@@ -211,7 +212,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     const cutoff = siege && (siege.until || siege.endsAt);
     useEffect(() => {
         if (!cutoff) return;
-        const timer = window.setTimeout(() => setElapsedUntil(cutoff), Math.max(0, cutoff - Date.now()));
+        const timer = window.setTimeout(() => setElapsedUntil(cutoff), Math.max(0, cutoff - serverNow()));
         return () => window.clearTimeout(timer);
     }, [cutoff]);
     const presenceTime = Math.max(state?.receivedAt ?? 0, cutoff === elapsedUntil ? elapsedUntil : 0);
@@ -224,7 +225,10 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
     const courier = !refreshing && siege?.attacker === character.village ? state?.courier : undefined;
     const sealed = !!siege && (!siegeOpen || siege.attacker !== character.village);
     const contest = viewerSectorContest(sectorContest, sector, character.village, presenceTime);
-    const selectedEngagement = selectedPeer ? sectorEngagementFor({ contest, sector, myVillage: character.village, targetVillage: selectedPeer.village, now: presenceTime }) : null;
+    function engagementFor(peer: PlayerRecord) {
+        return sectorEngagementFor({ contest, sector, myVillage: character.village, targetVillage: peer.village, now: presenceTime });
+    }
+    const selectedEngagement = selectedPeer ? engagementFor(selectedPeer) : null;
 
     function stopWalk() {
         path.current = [];
@@ -244,7 +248,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         const previous = [predictedRef.current?.visited, current.current?.visited].find(tiles => tiles && sameTiles(tiles, next.visit.visited));
         if (previous) next = { ...next, visit: { ...next.visit, visited: previous } };
         current.current = next.visit;
-        const receivedAt = Date.now();
+        const receivedAt = serverNow();
         setState(old => ({ ...next, receivedAt, courier: courierPosition(next.visit, old?.visit, old?.courier) }));
         setError('');
         if (next.patrol) { stopWalk(); stopped.current = true; callbacks.current.onPatrol(next.patrol); }
@@ -474,11 +478,12 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         finally { if (ownsAction()) { actionPending.current = false; setPending(null); } }
     }
     async function attack(peer: PlayerRecord) {
-        if (actionPending.current || blocked || threat >= 100 || !availablePeers.some(p => p.name === peer.name)) return;
+        const target = availablePeers.find(p => p.name === peer.name);
+        if (actionPending.current || blocked || threat >= 100 || !target) return;
         actionPending.current = true; setPending('attack'); setActionError(''); setError(''); stopWalk(); stopped.current = true;
         const context = lifetime.current;
         const ownsAction = () => alive.current && context === lifetime.current && !context?.controller.signal.aborted;
-        try { await onAttackPlayer(peer); if (ownsAction()) setSelectedPeer(null); }
+        try { await onAttackPlayer(target); if (ownsAction()) setSelectedPeer(null); }
         catch (e) { if (ownsAction()) setActionError((e as Error).message || 'Could not start the fight. Try again.'); }
         finally { if (ownsAction()) { actionPending.current = false; stopped.current = false; setPending(null); } }
     }
@@ -494,7 +499,17 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         {/* The roster button IS the attack: it skips the confirm dialog that the
             map avatar opens. The panels close so the footer's "Connecting to
             battle…" status and any start error stay visible. */}
-        {peers.map(peer => <div className="stronghold-roster-row" key={peer.name}><div><b>{displayPlayerName(peer.name)}</b><span>Lv {peer.level} · {peer.inBattle ? 'In battle' : peer.village}</span></div><button className="stronghold-attack" aria-label={`Attack ${displayPlayerName(peer.name)}`} disabled={blocked || !!pending || threat >= 100 || !availablePeers.includes(peer)} onClick={() => { setPlayersOpen(false); setIntelOpen(false); void attack(peer); }}>Attack</button></div>)}
+        {peers.map(peer => {
+            const engagement = engagementFor(peer);
+            const mode = !peer.inBattle && engagement.kind === 'contest' ? sectorContestLabel(engagement.winCondition) : undefined;
+            return <div className="stronghold-roster-row" key={peer.name}>
+                <div><b>{displayPlayerName(peer.name)}</b><span>Lv {peer.level} · {peer.inBattle ? 'In battle' : peer.village}</span>
+                    {mode && <span>{mode}</span>}</div>
+                <button className="stronghold-attack" aria-label={`Attack ${displayPlayerName(peer.name)}`} title={mode}
+                    disabled={blocked || !!pending || threat >= 100 || !availablePeers.includes(peer)}
+                    onClick={() => { setPlayersOpen(false); setIntelOpen(false); void attack(peer); }}>Attack</button>
+            </div>;
+        })}
     </div>;
 
     return <section className={`stronghold-shell expedition-ui underground-world${obsidian ? ' stronghold-obsidian underground-world--obsidian' : ''}`} aria-label={title} data-gamepad-mode="sector">
@@ -522,7 +537,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
         {obsidian && <div className="stronghold-reward-banner"><strong>1.5× PvP rewards</strong><span>Ryo · Jutsu XP</span></div>}
         {contest && <div className="stronghold-war-banner expedition-menu" role="status"><span><b>Sector {sector} war · {sectorContestLabel(contest.winCondition)}</b><small>{contest.attackerVillage} vs {contest.defenderVillage} · Eligible battles inside count toward this sector.</small></span>
             {onOpenSectorContest && <button disabled={movementBlocked || !state || threat >= 100} onClick={() => { stopWalk(); onOpenSectorContest(); }}>Open {sectorContestLabel(contest.winCondition).toLowerCase()}</button>}
-            {onFightSectorGarrison && sectorContestGarrisonReady(contest, presenceTime) && <button disabled={movementBlocked || !state || threat >= 100} onClick={() => { stopWalk(); onFightSectorGarrison(); }}>Fight garrison</button>}
+            {onFightSectorGarrison && sectorContestGarrisonReady(contest, presenceTime) && <button disabled={movementBlocked || !state || threat >= 100} onClick={() => { stopWalk(); onFightSectorGarrison(); }}>Attack garrison</button>}
         </div>}
         {siege && <div className="stronghold-war-banner siege-banner expedition-menu" data-open={siegeOpen || undefined}>
             <GameArtIcon kind={siegeOpen ? 'roleAssassin' : 'scroll'} size={32} />
@@ -644,7 +659,7 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
             <p>Level {selectedPeer.level} · {selectedPeer.village}</p>
             <p>{selectedEngagement?.kind === 'contest' ? `Challenge this shinobi to a ${sectorContestLabel(selectedEngagement.winCondition).toLowerCase()}. The result counts toward the active sector war.` : 'Challenge this shinobi to a sector battle. Your current health and supplies carry into the fight.'}</p>
             {obsidian && <p className="stronghold-reward-detail"><b>1.5× normal Ryo and Jutsu XP on a PvP win.</b> Both fighters must be inside when the battle starts. Ryo and XP for jutsu you cast receive the bonus; repeat-opponent and short-fight reductions apply.</p>}
-            <div className="stronghold-dialog-actions"><button className="stronghold-attack" disabled={blocked || !!pending || threat >= 100 || !availablePeers.some(p => p.name === selectedPeer.name)} onClick={() => void attack(selectedPeer)}>{pending === 'attack' ? 'Connecting…' : 'Attack player'}</button><button onClick={() => setSelectedPeer(null)}>Cancel</button></div>
+            <div className="stronghold-dialog-actions"><button className="stronghold-attack" disabled={blocked || !!pending || threat >= 100 || !availablePeers.some(p => p.name === selectedPeer.name)} onClick={() => void attack(selectedPeer)}>{pending === 'attack' ? 'Connecting…' : 'Attack'}</button><button onClick={() => setSelectedPeer(null)}>Cancel</button></div>
         </StrongholdDialog>}
     </section>;
 

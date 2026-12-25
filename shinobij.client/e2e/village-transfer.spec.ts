@@ -32,7 +32,9 @@ test('buy, cancel without consumption, reopen, and confirm a new home', async ({
     const { purchases, transfers } = await setup(page);
     const artwork = page.getByRole('img', { name: 'Village Transfer Scroll', exact: true });
     await expect(artwork).toHaveAttribute('src', '/items/village-transfer-scroll-v1.webp');
-    await expect.poll(() => artwork.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(256);
+    await expect(artwork).toHaveAttribute('srcset', '/ui/stock-v1/village-transfer-scroll-v1.webp');
+    await artwork.scrollIntoViewIfNeeded();
+    await expect.poll(() => artwork.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(160);
     await page.getByRole('region', { name: 'Village Transfer Scroll' }).screenshot({ path: info.outputPath('marketplace.png') });
     await page.getByRole('button', { name: 'Buy scroll · 250 Fate Shards' }).click();
     const dialog = page.getByRole('dialog', { name: 'Choose your new village' });

@@ -10,6 +10,7 @@
  * The floor is drawn with the Hollow Gate's terrain painter, cells and avatar,
  * themed by CATACOMBS_ART_THEME (lib/catacombs-floor.ts).
  */
+import { GameLettering } from "../../components/GameLettering";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./catacombs.css";
 import { UndergroundSectorTerrain } from "../../components/UndergroundSectorTerrain";
@@ -168,7 +169,6 @@ function CatacombsLobby({ character, creatorCards, onVersionedCharacter, envelop
     party: (action: string, extra?: Record<string, unknown>) => void; onStart: () => void; onExit: () => void;
 }) {
     const [shop, setShop] = useState(false);
-    const [code, setCode] = useState("");
     const [target, setTarget] = useState("");
     const [clanmates, setClanmates] = useState<string[]>([]);
     useEffect(() => {
@@ -194,7 +194,7 @@ function CatacombsLobby({ character, creatorCards, onVersionedCharacter, envelop
     return (
         <section className="card expedition-ui catacombs-hall" aria-labelledby="catacombs-title">
             <header className="catacombs-head">
-                <ExpeditionHeading id="catacombs-title" icon="boneCharm" label={shop ? "Hollow Shard shop" : "Clan expedition · 30 minutes"}>The Catacombs</ExpeditionHeading>
+                <ExpeditionHeading id="catacombs-title" icon="boneCharm" label={shop ? "Hollow Shard shop" : "Clan expedition · 30 minutes"}><GameLettering text="The Catacombs" /></ExpeditionHeading>
                 <div className="expedition-actions">
                     <button className="secondary" data-testid="catacombs-shop-toggle" aria-pressed={shop}
                         onClick={() => setShop(!shop)}><GameArtIcon kind={shop ? "clanRoster" : "hollowShard"} size={21} /> {shop ? "Party" : "Shard shop"}</button>
@@ -226,18 +226,14 @@ function CatacombsLobby({ character, creatorCards, onVersionedCharacter, envelop
                             ))}
                             <div className="catacombs-entry">
                                 <button disabled={busy || !mayEnter} onClick={() => party("create")}>Form a party</button>
-                                <form className="catacombs-inline" onSubmit={(event) => { event.preventDefault(); if (code.trim()) party("join", { inviteCode: code.trim() }); }}>
-                                    <label htmlFor="catacombs-code">Join code</label>
-                                    <input id="catacombs-code" value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" maxLength={16} />
-                                    <button type="submit" disabled={busy || !code.trim() || !mayEnter}>Join</button>
-                                </form>
+                                <span className="catacombs-muted">A clanmate can also invite you by name. Accept their invitation here.</span>
                             </div>
                         </>
                     ) : (
                         <>
-                            <div className="catacombs-code">
+                            <div className="catacombs-party">
                                 <strong className="expedition-caption">Party · {room.members.length}/{room.max}</strong>
-                                <span>Join code <b data-testid="catacombs-join-code">{room.inviteCode}</b></span>
+                                <span>{host ? "You lead this party" : "Waiting for the leader"}</span>
                             </div>
                             <ul className="catacombs-members" aria-label="Party members">
                                 {room.members.map((member) => (

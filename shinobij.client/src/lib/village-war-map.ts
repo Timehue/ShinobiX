@@ -71,6 +71,8 @@ export interface SectorWarContest {
     attackerVillage: string;
     defenderVillage: string;
     winCondition: WinCondition;
+    /** Server verdict for the viewing attacker's card or pet garrison. */
+    garrisonReady?: boolean;
     /** Kill-point tallies — they count UP; most points when the 72h close wins. */
     attackerPoints: number;
     defenderPoints: number;
@@ -262,7 +264,21 @@ export function fetchWarMap(): Promise<WarMapResponse> {
         // Typed, so a caller can tell 404 (the war system is switched off) from
         // an outage. The message is unchanged: this GET never sends `message`.
         if (!r.ok) throw new WarMapRequestError(r.status, data);
-        return data as unknown as WarMapResponse;
+        // A partial refresh must not poison the memo or replace the last map.
+        if (!Array.isArray(data?.villages) || !Array.isArray(data?.contests)
+            || data.villages.some(village => {
+                if (typeof village?.village !== "string" || !village.village.trim()) return true;
+                if (village.sectors !== undefined) return !Array.isArray(village.sectors);
+                // Town Hall can receive a ledger or preparation summary on its own.
+                return !(Number.isInteger(village.sectorsHeld) && village.sectorsHeld >= 0
+                    || Array.isArray(village.storesLedger) || Array.isArray(village.preparations));
+            })
+            || data.contests.some(contest => !contest || typeof contest !== "object")) {
+            throw new WarMapRequestError(r.status, { message: "The war map is incomplete. Try again in a moment." });
+        }
+        // Summaries have no sector details. Preserve all the supplied figures.
+        const villages = data.villages.map(village => village.sectors === undefined ? { ...village, sectors: [] } : village);
+        return { ...data, villages } as unknown as WarMapResponse;
     })();
     warMapInFlight = pending;
     return pending.then(
@@ -345,6 +361,9 @@ export function resolveSectorBattle(playerName: string, battleId: string) {
 export function joinSectorPet(playerName: string, sectorWarId: string, petId: string) {
     return postJson("/api/village/sector-pet", { action: "join", playerName, sectorWarId, petId });
 }
+export function withdrawSectorPet(playerName: string, sectorWarId: string, openedAt: number) {
+    return postJson("/api/village/sector-pet", { action: "cancel", playerName, sectorWarId, openedAt }, AbortSignal.timeout(12_000));
+}
 /** Fight this sector's PET garrison: the defending village's sealed team stands
  *  in for the defender who never answered. Server re-checks the idle unlock and
  *  the attacking village; it resolves and scores in one call, like a live duel.
@@ -356,7 +375,7 @@ export function joinSectorPet(playerName: string, sectorWarId: string, petId: st
  *  server-resolved pet duel — so it takes a name of its own rather than
  *  loosening a guard that is still protecting something real. */
 export function garrisonSectorPet(playerName: string, sectorWarId: string, petId: string) {
-    return postJson("/api/village/sector-pet", { action: "garrison-duel", playerName, sectorWarId, petId });
+    return postJson("/api/village/sector-pet", { action: "garrison-duel", playerName, sectorWarId, petId }, AbortSignal.timeout(30_000));
 }
 export function sectorPetState(playerName: string, sectorWarId: string, garrison = false, engageId = "") {
     return postJson("/api/village/sector-pet", { action: "state", playerName, sectorWarId, ...(garrison ? { garrison: true } : {}), ...(engageId ? { engageId } : {}) }, AbortSignal.timeout(12_000)).catch((error: unknown) => {
@@ -382,7 +401,7 @@ export function sectorPetWatch(playerName: string, sectorWarId: string, garrison
  * shows on that player's row.
  */
 export async function engageOpenSectorBattle(kind: "card" | "pet", playerName: string, sectorWarId: string, target: string): Promise<OpenSectorBattle> {
-    const data = await postJson(kind === "pet" ? "/api/village/sector-pet" : "/api/village/sector-card", { action: "engage", playerName, sectorWarId, target });
+    const data = await postJson(kind === "pet" ? "/api/village/sector-pet" : "/api/village/sector-card", { action: "engage", playerName, sectorWarId, target }, AbortSignal.timeout(30_000));
     const engageId = typeof data.engageId === "string" ? data.engageId : "";
     if (!engageId) throw new WarMapRequestError(502, { error: "The battle could not be started." });
     return { kind, sectorWarId, engageId };
@@ -393,13 +412,14 @@ export async function engageOpenSectorBattle(kind: "card" | "pet", playerName: s
  * there before attacking; this covers its copy of the contest being missing or
  * stale. A refusal shows the server's own sentence.
  */
-export async function engageRefusedSectorAttack(contest: { kind: "card" | "pet"; sectorWarId: string }, playerName: string, target: string, setScreen: (screen: Screen) => void): Promise<void> {
+export async function engageRefusedSectorAttack(contest: { kind: "card" | "pet"; sectorWarId: string }, playerName: string, target: string, setScreen: (screen: Screen) => void, isCurrent: () => boolean): Promise<void> {
+    if (!isCurrent()) return;
     try {
         const battle = await engageOpenSectorBattle(contest.kind, playerName, contest.sectorWarId, target);
         const { beginOpenSectorBattle } = await import("./sector-war-engagement");
-        setScreen(beginOpenSectorBattle(battle, "worldMap"));
+        if (isCurrent()) setScreen(beginOpenSectorBattle(battle, "worldMap"));
     } catch (error) {
-        alert(error instanceof Error ? error.message : "The battle could not be started.");
+        if (isCurrent()) alert(error instanceof Error ? error.message : "The battle could not be started.");
     }
 }
 export function setSectorWinCondition(playerName: string, village: string, sector: number, winCondition: WinCondition) {

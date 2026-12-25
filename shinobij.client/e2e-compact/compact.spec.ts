@@ -27,6 +27,14 @@ const endgame = JSON.parse(readFileSync('../scripts/fixtures/maxed-fighter-2026-
 const mobile = (info: TestInfo) => info.project.name.includes('mobile');
 const press = (target: Locator, info: TestInfo) => mobile(info) ? target.tap() : target.click();
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+// A disabled 'Open case' placeholder holds the space while the panel loads, and
+// a remembered case then arrives already open. Read the label once it is live.
+const ensureCaseOpen = async (page: Page, info: TestInfo) => {
+    const toggle = button(page, /^(Open|Close) case$/);
+    await expect(toggle).toBeEnabled({ timeout: 25_000 });
+    if (await toggle.getAttribute('aria-expanded') === 'false') await press(toggle, info);
+    await expect(button(page, 'Close case')).toBeEnabled();
+};
 type Json = Record<string, unknown>;
 type Fight = {
     bossForms?: { seq: number }; round: number; ap: { player: number };
@@ -681,8 +689,7 @@ for (const truce of [false, true]) test(truce ? 'Turn and truce: spend one favor
         await dismissStartupNotices(page);
         if (await gate.isVisible()) await press(gate, info);
         await expect(journal).toBeVisible();
-        if (await button(page, 'Open case').isVisible()) await press(button(page, 'Open case'), info);
-        await expect(button(page, 'Close case')).toBeEnabled();
+        await ensureCaseOpen(page, info);
     };
     const choose = async (label: string | RegExp, type: string): Promise<CaseReply> => {
         const response = responseFor(page, type);
@@ -1194,8 +1201,7 @@ for (const route of approaches) test('new hideout: ' + route.name, async ({ page
         const tomorrow = page.getByRole('dialog', { name: 'Daily Briefing' });
         await expect(open.or(close).or(tomorrow).filter({ visible: true }).first()).toBeVisible();
         await dismissStartupNotices(page);
-        if (await open.isVisible()) await press(open, info);
-        await expect(close).toBeEnabled();
+        await ensureCaseOpen(page, info);
     };
     const dossier = await choose('Open current operation brief', 'world-brief');
     expect(dossier.world?.ruler).toBe(route.clan);

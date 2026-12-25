@@ -1,5 +1,5 @@
 /** Private projections must follow the viewer, including direct cache readers. */
-export function createClanWarViewerCache<T extends { id: string; updatedAt: number }>(viewer: () => string | null) {
+export function createClanWarViewerCache<T extends { id: string; updatedAt: number }>(viewer: () => string | null, onChange?: (row: T, previous?: T) => void) {
     const rows: Record<string, T> = {};
     let owner: string | null | undefined;
     let generation = 0;
@@ -24,6 +24,7 @@ export function createClanWarViewerCache<T extends { id: string; updatedAt: numb
         const previous = rows[row.id];
         if (previous && previous.updatedAt > row.updatedAt) return previous;
         rows[row.id] = row;
+        onChange?.(row, previous);
         return row;
     }
     return { cache, scope, current, accept };

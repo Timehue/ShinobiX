@@ -149,7 +149,7 @@
 .pet-arena-activity-nav button:disabled .pet-arena-activity-icon img { filter: grayscale(.7) brightness(.7); }
 .pet-arena-activity-nav button > span:last-child { display: grid; min-width: 0; gap: .2rem; }
 .pet-arena-activity-nav strong { overflow: hidden; color: inherit; font-size: .74rem; letter-spacing: .04em; text-overflow: ellipsis; white-space: nowrap; }
-.pet-arena-activity-nav small { overflow: hidden; color: #cfc9c0; font-size: .58rem; text-overflow: ellipsis; white-space: nowrap; }
+.pet-arena-activity-nav button small { overflow: hidden; color: #cfc9c0; font-size: .71rem; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Two-step contender setup ─────────────────────────────────────────── */
 .pet-arena-lobby .pet-arena-grid {
@@ -297,7 +297,7 @@
     .pet-arena-readiness strong { font-size: .74rem; }
     .pet-arena-activity-nav { gap: .35rem; margin: 0 .7rem .7rem; }
     .pet-arena-activity-nav button { grid-template-columns: 1fr; justify-items: center; gap: .25rem; min-height: 78px; padding: .45rem .2rem; text-align: center; }
-    .pet-arena-activity-nav small { display: none; }
+    .pet-arena-activity-nav button small { display: none; }
     .pet-arena-activity-nav strong { font-size: .68rem; line-height: 1.15; white-space: normal; }
     .pet-arena-activity-icon { width: 32px; height: 32px; border-radius: 9px; }
     .pet-arena-panel-heading { grid-template-columns: auto minmax(0,1fr); }

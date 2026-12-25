@@ -1,10 +1,7 @@
 /**
  * Sector attack — the open-world "attack this player where they stand" flow.
- *
- * Lifted verbatim out of the 120-line inline JSX handler that lived on WorldMap's
- * `sectorAttackPlayer` prop in App.tsx. Only the indentation and the closure
- * changed: every identifier the body reads is now a destructured parameter with
- * the SAME name, so the statements below are token-for-token what App ran.
+ * The sector and its stronghold use this entry when the map shows ordinary
+ * combat. The server can redirect a stale map to a card or pet battle.
  *
  * Why it is worth having its own file: this is a reward-bearing, server-
  * authoritative PvP path (it gates on settlement, claims the target, creates a
@@ -90,7 +87,7 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
     // A Card or Pet war between the two of you: the server refused the shinobi
     // fight (it would score nothing), so start the war's own battle instead.
     if (claim.ok !== true) {
-        if (claim.sectorContest) return (await import("./village-war-map")).engageRefusedSectorAttack(claim.sectorContest, character.name, opponent.name, setScreen);
+        if (claim.sectorContest) return (await import("./village-war-map")).engageRefusedSectorAttack(claim.sectorContest, character.name, opponent.name, setScreen, createIsCurrent);
         return void alert(claim.error);
     }
     // Use local character data for the request body. The server hydrates both
@@ -100,15 +97,6 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
     const selfAllItems = getAllItems(creatorItems);
     const p1Jutsus = getPvpJutsuLoadout(savedBloodlines, creatorJutsus, selfChar);
 
-    // Optimistic navigation — flip to the pvpBattle screen
-    // immediately so the player sees the proper battle
-    // backdrop + a "Connecting to battle session..." card
-    // instead of staring at the sector view for 1–3
-    // seconds while the session POST resolves. The
-    // PvpBattleScreen session-fetch effect is keyed on
-    // battleId, so the empty id just renders the
-    // loading card; once we set the real id below the
-    // effect re-runs and loads the grid.
     // Heartbeat roster characters can be avatar-only. The session server loads
     // the opponent's full save and named gear by name before publication.
     const oppChar = normalizeCharacter({ ...(opponent.character as Character | undefined), name: opponent.name } as Character);
@@ -124,10 +112,21 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
         p1Character: { ...selfChar, jutsu: p1Jutsus, ...pvpFighterLoadout(selfChar, selfAllItems, getBloodlineMultiplier(selfChar, savedBloodlines)) },
         p2Character: { ...oppChar, jutsu: p2Jutsus, ...pvpFighterLoadout(oppChar, selfAllItems, getBloodlineMultiplier(oppChar, savedBloodlines)) },
     });
-    setPvpBattleId((await loadPvpSessionCreate()).pvpStableBattleIdFromRequestBody(createBody));
+    let creator: Awaited<ReturnType<typeof loadPvpSessionCreate>>;
+    try {
+        creator = await loadPvpSessionCreate();
+    } catch {
+        if (createIsCurrent()) {
+            releaseWorldAttack(opponent.name);
+            alert("The battle could not load. Try again.");
+        }
+        return;
+    }
+    if (!createIsCurrent()) return;
+    setPvpBattleId(creator.pvpStableBattleIdFromRequestBody(createBody));
     setPvpRole("p1");
     setPvpBattleContext({ mode: "standard", sectorAttack: true, ...(opts.firstPactRoad ? {firstPactRoad:true} : {raidKind:"raidPlayer",sector:currentSector}) });
-    const createResult = await (await loadPvpSessionCreate()).createPvpSessionWithRecovery(fetch, createOwnerName, createBody, {
+    const createResult = await creator.createPvpSessionWithRecovery(fetch, createOwnerName, createBody, {
         signal: createScope.signal, isCurrent: createIsCurrent,
     });
     if (!createIsCurrent()) return;
@@ -153,11 +152,11 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
         return;
     }
     try {
-        // Path rebased from "./lib/village-war-map" — this code now lives IN
-        // lib/. This is the ONLY edit to the moved statements.
         const { confirmSectorBattleRegistration } = await import("./village-war-map"); // lazy: sector-war client stays off the startup graph
+        if (!createIsCurrent()) return;
         const registration = createResult.session?.firstPactRoad || opts.firstPactRoad ? null
             : await confirmSectorBattleRegistration(createOwnerName, currentSector, battleId, createScope);
+        if (!createIsCurrent()) return;
         // Registration answers 200 whether or not the fight counts, so this is
         // the only place the "wrong game for this sector" no-op can be seen. The
         // World Map normally routes a Card/Pet sector to its own table before we
@@ -169,8 +168,8 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
             alert(`This sector's war is fought with ${game}, so this fight won't score for it. Open the contest from the sector panel to contest the sector.`);
         }
     } catch (error) {
-        releaseWorldAttack(opponent.name); // registration never confirmed — release the claim
         if (!createIsCurrent()) return;
+        releaseWorldAttack(opponent.name); // registration never confirmed — release the claim
         alert(error instanceof Error ? error.message : "The sector battle is still registering. Retry the same attack.");
         return;
     }

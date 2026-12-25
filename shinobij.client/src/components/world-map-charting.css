@@ -106,7 +106,7 @@ html:not(.wm-zoom) .world-roads-svg {
 }
 
 /* Leave room for the Harbor Gates banner between the port name and sector 1. */
-@media (min-width: 981px) {
+@media (min-width: 980px) {
     .world-poi-plate.wpk-stormveil { margin-top: -7px; }
 }
 
@@ -141,7 +141,7 @@ html:not(.wm-zoom) .world-roads-svg {
 }
 
 /* ── Small-board plate layout ────────────────────────────────────────────────
-   Below 981px the map stops being the wide desktop board. Either the
+   Below 980px the map stops being the wide desktop board. Either the
    fit-to-screen pinch surface takes over (html.wm-zoom, the default at <=800px
    — e.g. 369x249 on a 375px phone, stretched to MAP_AR 1.48 against desktop's
    ~1.93) or 24-combat-mobile-restore.css force-sizes a fixed scroll canvas that
@@ -161,10 +161,10 @@ html:not(.wm-zoom) .world-roads-svg {
    but at these sizes legibility wins — and a phone player pinches in to read
    anyway, at which point the scale wrappers separate plates from pins.
 
-   Keyed to 980px to match the force-size breakpoint exactly. These override the
+   Match the mobile camera’s breakpoint exactly. These override the
    inline left/top the component sets, so they need !important. If you re-tune a
    desktop anchor in WorldRoadsOverlay, this block does NOT follow it. */
-@media (max-width: 980px) {
+@media (max-width: 979px) {
     /* 2026-11-08: Cinderhold took the cone. 2026-11-11: Death's Gate moved off
        it to the open hills between Frostfang and Moonshadow (83, 42). */
     .wpk-cinderhold { left: 47% !important; top: 15% !important; }
@@ -282,4 +282,98 @@ html:not(.wm-zoom) .world-roads-svg {
     .sector-image-map.sector-enter-south,
     .sector-image-map.sector-enter-east,
     .sector-image-map.sector-enter-west { animation: none; }
+}
+
+/* Keep the same board geometry on compact laptops. Four nearby pairs of
+   crests and sectors need a chart at least 844px wide to stay distinct. */
+.desktop-atlas-controls { display: none; }
+@media (min-width: 980px) {
+    .world-atlas-frame { container: atlas-frame / inline-size; }
+
+    .desktop-atlas-controls {
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding-block: 4px 10px;
+    }
+    .desktop-atlas-controls.desktop-atlas-expanded { display: flex; }
+
+    @container atlas-frame (width < 844px) {
+        .desktop-atlas-controls { display: flex; }
+    }
+
+    .world-atlas-frame:has(.world-map-mission-trigger) .desktop-atlas-controls {
+        padding-inline-end: 60px;
+        padding-top: 10px;
+    }
+    .desktop-atlas-controls button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        flex: 1 1 auto;
+        max-inline-size: 192px;
+        min-block-size: 44px;
+        padding: 5px 9px;
+        border: 1px solid #836439;
+        border-radius: 4px;
+        color: #f7e4bf;
+        background: linear-gradient(#332b21, #211c17);
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .desktop-atlas-controls button.desktop-atlas-toggle {
+        background: linear-gradient(#634828, #352718);
+        color: #ffe6a9;
+        border-color: #cba96b;
+    }
+    .desktop-atlas-controls button:focus-visible {
+        outline: 2px solid #fff1bd;
+        outline-offset: 1px;
+    }
+    @media (hover: hover) {
+        .desktop-atlas-controls button:hover { border-color: #f7ce80; color: #fff8e8; }
+    }
+
+    /* Fly these four pennants beside their sectors so the names of the
+       adjacent locations and the current owners can both be read. */
+    @container world-atlas (max-width: 1450px) {
+        .vw-sector-claim:is([data-sector="1"], [data-sector="26"]) .vw-banner { left: 16px; top: 10px; }
+        .vw-sector-claim:is([data-sector="9"], [data-sector="19"]) .vw-banner { left: -16px; top: 10px; }
+    }
+
+    .app-shell.screen-worldMap .world-atlas-card .world-map-scroll {
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+        scrollbar-color: #a98349 #171514;
+        scrollbar-width: thin;
+    }
+    .app-shell.screen-worldMap .world-map-scroll .wm-camera { min-inline-size: 844px; }
+    .generated-world-map button.atlas-landmark.atlas-village[data-landmark-art="true"] {
+        --landmark-size: clamp(38px, calc(7.8cqw - 26px), 58px);
+    }
+    .generated-world-map button.atlas-landmark.atlas-central[data-landmark-art="true"] {
+        --landmark-size: clamp(40px, 5cqw, 66px);
+    }
+    .generated-world-map .atlas-current-location {
+        outline-offset: 1px !important;
+        box-shadow: 0 0 0 4px var(--sj-surface-low) !important;
+    }
+    @container world-atlas (max-width: 1150px) {
+        .world-poi-plate { padding: 2px 5px; }
+        .world-poi-plate-name { font-size: 10px; letter-spacing: 0; }
+        .world-poi-plate-suffix { display: none; }
+        .world-poi-plate.wpk-stormveil { left: 24% !important; top: 79% !important; margin-top: 0; }
+        .world-poi-plate.wpk-ashenleaf { left: 16.75% !important; top: 27.4% !important; }
+        .world-poi-plate.wpk-frostfang { left: 75% !important; top: 25.5% !important; }
+        .world-poi-plate.wpk-deathsgate { top: 47.4% !important; }
+        .world-poi-plate.wpk-sunscar { top: 90.1% !important; }
+        .world-poi-plate.wpk-hollowgate { left: 63% !important; top: 80.3% !important; }
+        .world-poi-plate.wpk-gates { left: 48.9% !important; top: 45.2% !important; }
+        .atlas-current-location .atlas-you-label { bottom: calc(100% + 2px); }
+        .atlas-current-location[title*="Stormveil"] .atlas-you-label { left: 70%; bottom: 99%; }
+        .atlas-current-location[title*="Ashen Leaf"] .atlas-you-label { left: 95%; }
+        .atlas-current-location[title*="Frostfang"] .atlas-you-label { left: 20%; }
+    }
 }

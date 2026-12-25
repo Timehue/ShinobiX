@@ -1,4 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import type { TavernMessage } from '../types/pvp-ui';
+import { isTavernTranscript, receiptAlreadySeen } from './village-chat-api';
 import { useChatPushRefresh } from './use-chat-push';
 
 /**
@@ -16,42 +18,64 @@ import { useChatPushRefresh } from './use-chat-push';
  * still unanswered — the server answers 403 to both, so there is nothing to
  * fetch and no room to join.
  */
-export function useVillageChat<T extends { ts: number }>(village: string, enabled: boolean) {
-    const [state, setState] = useState<{ room: string; messages: T[]; loading: boolean }>({ room: village, messages: [], loading: true });
-    // A new room starts empty and loading (derived state, reset during render:
-    // React re-runs this render at once and discards the stale pass's output).
-    if (state.room !== village) setState({ room: village, messages: [], loading: true });
-    // Last known count + newest ts, per room, so we skip re-parsing when nothing
-    // changed. At the cap every append keeps the count constant, so count alone
-    // would hide new lines (e.g. World Herald broadcasts).
-    const lastRef = useRef<{ room: string; count: number; ts: number }>({ room: '', count: -1, ts: -1 });
+export function useVillageChat<T extends TavernMessage>(village: string, enabled: boolean) {
+    const room = enabled ? village : null;
+    const [state, setState] = useState({ room, messages: [] as T[], loading: true, failed: false });
+    if (state.room !== room) setState({ room, messages: [], loading: true, failed: false });
 
-    const setMessages = useCallback((messages: T[]) => {
-        setState(prev => prev.room === village ? { ...prev, messages } : prev);
+    // The header shortcut is only valid for a transcript we still display.
+    // A failed visit to another room must also invalidate the old headers.
+    const lastRef = useRef<{ room: string | null; messages?: T[] }>({ room });
+    useLayoutEffect(() => {
+        lastRef.current = { room };
+    }, [room]);
+
+    const setMessages = useCallback((incoming: T[], source: "read" | "post" = "post") => {
+        const previous = lastRef.current;
+        if (previous.room !== village) return;
+        const messages = source === "post" && previous.messages && receiptAlreadySeen(previous.messages, incoming)
+            ? previous.messages : incoming;
+        lastRef.current = { room: village, messages };
+        setState(prev => prev.room === village ? { room: village, messages, loading: false, failed: false } : prev);
     }, [village]);
 
     const fetchMessages = useCallback(async (isActive: () => boolean) => {
+        const before = lastRef.current;
+        // A POST may settle while a previous GET is in flight. Keep the
+        // confirmed transcript until a read started after that write returns.
+        const current = () => isActive() && lastRef.current === before && before.room === village;
+        let denied = false;
         try {
-            const res = await fetch(`/api/village/chat?village=${encodeURIComponent(village)}`);
-            if (!res.ok) return;
-            // Server sends X-Message-Count + X-Last-Ts so we can skip the JSON
-            // parse when nothing changed. Both must match: at the cap the count
-            // never moves, only the newest ts does. Older servers without
-            // X-Last-Ts fall back to the count-only check (lastTs stays -1).
+            const res = await fetch(`/api/village/chat?village=${encodeURIComponent(village)}`, { signal: AbortSignal.timeout?.(20_000) });
+            if (!current()) return;
+            if (!res.ok) {
+                denied = res.status === 401 || res.status === 403;
+                throw new Error("Chat unavailable");
+            }
             const count = Number(res.headers.get("X-Message-Count") ?? -1);
             const lastTs = Number(res.headers.get("X-Last-Ts") ?? -1);
-            const last = lastRef.current;
-            if (last.room === village && count !== -1 && count === last.count && (lastTs === -1 || lastTs === last.ts)) return;
-            const parsed = await res.json();
-            if (!isActive()) return;
-            const data: T[] = Array.isArray(parsed) ? parsed : [];
-            lastRef.current = { room: village, count: data.length, ts: data.length ? data[data.length - 1].ts : 0 };
-            setMessages(data);
-        } catch { /* silently ignore network errors */ }
-        finally { if (isActive()) setState(prev => prev.room === village && prev.loading ? { ...prev, loading: false } : prev); }
+            // A full log accepts new lines without changing the count.
+            if (before.messages && count === before.messages.length && lastTs === (before.messages.at(-1)?.ts ?? 0)) {
+                setState(prev => prev.room === village && (prev.loading || prev.failed)
+                    ? { ...prev, loading: false, failed: false } : prev);
+                return;
+            }
+            const data: unknown = await res.json();
+            if (!isTavernTranscript(data)) throw new Error("Unreadable transcript");
+            if (current()) setMessages(data as T[], "read");
+        } catch {
+            if (!current()) return;
+            if (denied) lastRef.current = { room: village };
+            setState(prev => prev.room === village
+                ? { ...prev, messages: denied ? [] : prev.messages, loading: false, failed: true }
+                : prev);
+        }
     }, [village, setMessages]);
 
-    useChatPushRefresh('village', village, enabled, fetchMessages);
-
-    return { messages: state.messages, setMessages, loading: state.loading };
+    const refresh = useChatPushRefresh('village', village, enabled, fetchMessages);
+    const retry = () => {
+        setState(prev => ({ ...prev, loading: true, failed: false }));
+        refresh();
+    };
+    return { messages: state.messages, setMessages, loading: state.loading, failed: state.failed, retry };
 }

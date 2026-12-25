@@ -45,6 +45,9 @@ test('keyboard focus stays tappable while an atlas resize is waiting for its cam
         try {
             viewport.style.setProperty('height', '124px', 'important');
             observers[0].callback([], observers[0].observer);
+            // Simulate the previous intersection result on all aspect ratios.
+            // The camera must reveal the destination before the next observer tick.
+            target.setAttribute('data-camera-edge', '');
             (target as HTMLElement).focus({ preventScroll: true });
             // Deliver the pending resize AFTER keyboard focus, exactly the
             // ordering that previously moved a revealed marker off-camera.
@@ -55,13 +58,14 @@ test('keyboard focus stays tappable while an atlas resize is waiting for its cam
             if (frames.size) throw new Error('Camera frames did not settle');
             const box = target.getBoundingClientRect();
             const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-            return { receivesPointer: hit === target || !!hit && target.contains(hit), target: box.toJSON(), viewport: viewport.getBoundingClientRect().toJSON() };
+            return { hiddenAtEdge: target.hasAttribute('data-camera-edge'), receivesPointer: hit === target || !!hit && target.contains(hit), target: box.toJSON(), viewport: viewport.getBoundingClientRect().toJSON() };
         } finally {
             window.requestAnimationFrame = nativeRequest;
             window.cancelAnimationFrame = nativeCancel;
         }
     });
     await page.screenshot({ path: info.outputPath('focused-after-resize.png') });
+    expect(result.hiddenAtEdge, JSON.stringify(result)).toBe(false);
     expect(result.receivesPointer, JSON.stringify(result)).toBe(true);
     // Exercise the phone's real touch action as well as hit testing.
     await destination.tap();

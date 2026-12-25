@@ -1,3 +1,4 @@
+import type { AvatarBannerId } from '../../../shared/avatar-banners';
 import { ACTIVITY_SCREENS, type ActivityScreen, type ActivitySpineItem } from '../../../shared/activity-spine';
 import type { Screen } from '../types/core';
 
@@ -44,6 +45,12 @@ export function openActivityDestination(activity: ActivitySpineItem, navigate: (
  */
 export function openAwakeningStone(navigate: GoalNavigate): void {
     requestSection(navigate, 'centralHub', 'centralHub.initialPanel', 'awakening');
+}
+
+export const bannerSection = (id: AvatarBannerId) => `banners/${id}` as const;
+
+export function openAvatarBanners(navigate: GoalNavigate, preview?: AvatarBannerId): void {
+    requestSection(navigate, 'profile', 'profile.initialTab', preview ? bannerSection(preview) : 'banners');
 }
 
 /** App's navigate returns false when it refuses the move (a fight, the hospital). */

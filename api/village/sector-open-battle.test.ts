@@ -158,6 +158,26 @@ async function shieldSpent(name: string): Promise<boolean> {
 }
 
 describe('an open-world attack in a Pet war is a pet battle with that player', { concurrency: false }, () => {
+    for (const kind of ['pet', 'card'] as const) it(`${kind} attacks use the saved level even if the roster disagrees`, async () => {
+        const contest = await seedContest(kind);
+        const handler = kind === 'pet' ? petHandler : cardHandler;
+        const engage = () => call(handler, { action: 'engage', playerName: RAIDER, sectorWarId: contest.id, target: HOLDOUT });
+        const save = await kv.get<Record<string, any>>(`save:${HOLDOUT}`);
+        const setLevel = (level: number) => kv.set(`save:${HOLDOUT}`, { ...save, character: { ...save!.character, level } });
+        await setLevel(9);
+        const protectedPlayer = await engage();
+        assert.equal(protectedPlayer.statusCode, 403);
+        assert.match(protectedPlayer.body?.error, /newcomer protection/);
+        assert.equal((await ledgerOf(contest.id)).receipts.length, 0);
+        assert.equal((await inboxOf(HOLDOUT)).length, 0);
+        await setLevel(10);
+        onlineStore.upsert({ name: HOLDOUT, sector: SECTOR, character: { name: HOLDOUT, village: DEFENDER, level: 3 } } as never);
+        assert.equal(onlineStore.get(HOLDOUT)?.character?.level, 3);
+        const admitted = await engage();
+        assert.equal(admitted.statusCode, 200, JSON.stringify(admitted.body));
+        assert.ok(admitted.body?.engageId);
+    });
+
     for (const kind of ['pet', 'card'] as const) it(`${kind} war fights respect the stronghold boundary and retain the parent sector`, async () => {
         const { touchStrongholdPresence, leaveStrongholdPresence } = await import('../_stronghold-presence.js');
         const contest = await seedContest(kind);
@@ -535,8 +555,23 @@ describe('an open-world attack in a Card war is a card duel with that player', {
             assert.equal(out.statusCode, 409, JSON.stringify(out.body));
             assert.deepEqual(out.body?.sectorContest, { kind, sectorWarId: contest.id });
             assert.match(String(out.body?.error), new RegExp(`${kind} battles`));
+            const reverse = await call(attackHandler, { playerName: HOLDOUT, targetName: RAIDER, attacker: { name: HOLDOUT } });
+            assert.equal(reverse.statusCode, 409);
+            assert.deepEqual(reverse.body?.sectorContest, { kind, sectorWarId: contest.id });
             assert.equal(onlineStore.get(HOLDOUT)?.pendingAttacker ?? null, null, 'a refused attack leaves the target unengaged');
         }
+    });
+
+    it('does not start shinobi combat or pin a player when the war cannot be read', async () => {
+        const contest = await seedContest('pet');
+        await kv.set(war.sectorWarKey(contest.id), { ...contest, appliedBattles: 'unreadable' });
+        const out = await call(attackHandler, { playerName: RAIDER, targetName: HOLDOUT, attacker: { name: RAIDER } });
+        assert.equal(out.statusCode, 503);
+        assert.match(out.body?.error, /verify the sector battle type/);
+        assert.equal(onlineStore.get(HOLDOUT)?.pendingAttacker ?? null, null);
+        await kv.set(war.sectorWarKey(contest.id), contest);
+        const retry = await call(attackHandler, { playerName: RAIDER, targetName: HOLDOUT, attacker: { name: RAIDER } });
+        assert.deepEqual(retry.body?.sectorContest, { kind: 'pet', sectorWarId: contest.id });
     });
 
     it('a world attack from outside the war, or in a Combat war, is still the shinobi fight', async () => {

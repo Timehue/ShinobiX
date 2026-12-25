@@ -22,6 +22,7 @@ import { getShopDiscountPercent, discountCost } from "../lib/village-upgrades";
 import { isSchematicOnlyGear, isSchematicSupplyId, parseSchematicItemId, SCHEMATIC_HOLD_CAP } from "../../../shared/schematic-roll";
 import { SchematicOdds } from "./SchematicParts";
 import { GameIcon, type GameIconName } from "./icons/GameIcon";
+import { restoreShopImage, shopThumbnail } from "../lib/shop-thumbnail";
 import { GameArtIcon } from "./GameArtIcon";
 import { CentralDestinationHeader } from "./CentralDestinationHeader";
 import type { Character, VersionedCharacterCommit } from "../types/character";
@@ -100,24 +101,20 @@ const SHOP_SLOT_GROUPS: { label: string; slots: EquipmentSlot[]; consumables?: b
 const VILLAGE_SHOP_RARITIES: GameItem["rarity"][] = ["common", "uncommon", "rare", "epic"];
 const GRAND_MARKETPLACE_RARITIES: GameItem["rarity"][] = ["legendary", "mythic"];
 
-function ShopItemArtwork({ item }: { item: GameItem }) {
+function ShopItemArtwork({ item, detail = false }: { item: GameItem; detail?: boolean }) {
     return (
         <span className={`shop-item-visual rarity-${item.rarity}`} aria-hidden="true">
             <GameIcon name={shopArtworkIcon(item)} size={36} className="shop-item-glyph" />
             {item.image && (
                 <img
+                    key={item.image}
+                    srcSet={detail ? undefined : shopThumbnail(item.image)}
                     src={item.image}
                     alt=""
                     className="shop-item-thumb"
-                    // The shop renders every item of every slot group in one
-                    // pass (no pagination, no virtualization), and the catalog
-                    // carries ~9.7 MB of 512px art for a 64px thumbnail. Eager
-                    // loading made opening the shop a multi-megabyte fetch on a
-                    // phone; deferring the off-screen ones costs nothing, since
-                    // the GameIcon glyph underneath already fills the frame.
                     loading="lazy"
                     decoding="async"
-                    onError={(event) => { event.currentTarget.style.display = "none"; }}
+                    onError={event => restoreShopImage(event.currentTarget)}
                 />
             )}
         </span>
@@ -292,6 +289,7 @@ function ShopBase({
     return (
         <div className={`card shop-screen${currency === "fateShards" ? " grand-marketplace-screen" : ""}`}>
             <CentralDestinationHeader
+                art={currency === "fateShards" ? "/ui/menu-v1/market.webp" : "/ui/menu-v1/shop.webp"}
                 backLabel={backLabel?.replace(/^←\s*/, "") ?? (currency === "fateShards" ? "Central" : "Village")}
                 eyebrow={currency === "fateShards" ? "The Thousand Gates · Merchant Quarter" : backLabel ?? "Village Quartermaster · Approved Stock"}
                 icon={<GameIcon name={currency === "fateShards" ? "crystal" : "bag"} size={30} />}
@@ -328,7 +326,7 @@ function ShopBase({
                                         type="button"
                                         className="location-button shop-item-button"
                                         onClick={() => openItem(item)}
-                                        style={{ opacity: owned || !canAfford || levelLocked ? 0.75 : 1 }}
+                                        data-available={!owned && canAfford && !levelLocked}
                                     >
                                         <ShopItemArtwork item={item} />
 
@@ -380,7 +378,7 @@ function ShopBase({
 
                         <div className="item-popup-top">
                             <div className="item-popup-art-box">
-                                <ShopItemArtwork item={selectedItem} />
+                                <ShopItemArtwork item={selectedItem} detail />
                             </div>
 
                             <div className="item-popup-main">

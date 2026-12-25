@@ -5,6 +5,7 @@
 // engine, server-authoritative). Progression and Chronicle Points live on
 // SERVER-OWNED character fields, so this screen renders purely from `character`
 // and never needs its own fetch on mount.
+import { GameLettering } from "../components/GameLettering";
 import { resolveOwnAvatar } from "../lib/own-avatar";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
@@ -573,7 +574,7 @@ function EchoesOfWarContent({ character, creatorCards, updateCharacter, onVersio
             <div className="echoes-hero-inner">
                 <div className="echoes-header-titles">
                     <span className="echoes-kicker">{ECHOES_HERO_COPY.eyebrow}</span>
-                    <h1>Echoes of War</h1>
+                    <h1><GameLettering text="Echoes of War" /></h1>
                     {subline ? <p className="echoes-sub">{ECHOES_HERO_COPY.subtitle}</p> : null}
                 </div>
                 <div className="echoes-header-stats">

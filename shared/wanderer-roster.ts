@@ -275,7 +275,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
             "Your face matches the bounty slip.",
         ],
     },
-    // The Legacy system's Wandering Sage (lib/legacy.ts synthSageWanderer).
+    // The Wandering Sage has a stable home tile in each sector.
     // weight 0 = never rolled into the natural cast; spawned server-side only,
     // per-player, when a Legacy offer is waiting (api/legacy/sage.ts).
     wanderingSage: {

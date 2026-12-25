@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import { useEffect, useRef, useState } from "react";
 import type { Character } from "../types/character";
 import { ENDLESS_BC_FIRST_RUN_OF_DAY, ENDLESS_FACTOR_CAP_WAVE, ENDLESS_FS_LIFETIME_FIRST, endlessWaveReward } from "../lib/endless-tower";
@@ -68,7 +69,7 @@ export function EndlessTowerLobby({
                 <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,11,15,0) 30%, rgba(8,11,15,.94))" }} />
                 <div style={{ position: "absolute", left: 22, right: 22, bottom: 12 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--sj-spirit-bright)" }}>Battle Towers · Solo climb</div>
-                    <h1 style={{ margin: "2px 0 0" }}>Endless Tower</h1>
+                    <h1 id="endless-lobby-title" style={{ margin: "2px 0 0" }}><GameLettering text="Endless Tower" /></h1>
                 </div>
             </div>
             <div style={{ padding: "1rem 1.4rem 1.4rem" }}>
@@ -79,7 +80,7 @@ export function EndlessTowerLobby({
             </p>
             {/* Moved here from the Celestial Tower panel when this lobby joined the Battle Towers. */}
             <details style={{ fontSize: "0.85rem", lineHeight: 1.5, color: "var(--text-dim)" }}>
-                <summary style={{ cursor: "pointer", color: "var(--text)" }}>Milestone rewards and rest stops</summary>
+                <summary className="guide-summary" style={{ color: "var(--text)" }}>Milestone rewards and rest stops</summary>
                 <div>Auto-credited, repeating every 20 waves:</div>
                 <div>· Waves 5 and 10: <span style={{ color: "var(--sj-gold-bright)" }}>+5 Bone Charms</span></div>
                 <div>· Wave 15: <span style={{ color: "var(--gold)" }}>+5 Fate Shards</span></div>

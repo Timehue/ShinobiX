@@ -101,7 +101,10 @@ const ART: Record<GameArtIconKind, string> = {
 // at 48 px. Regenerate the copies with scripts/gen-game-art-icon-variants.mjs.
 const SMALL_ICON_MAX_PX = 48;
 
-function gameArtIconSrc(kind: GameArtIconKind, size: number | string = 20): string {
+function gameArtIconSrc(kind: GameArtIconKind, requested: number | string = 20): string {
+    // The shared glyph adapter defaults to inline text size. Keep its CSS
+    // dimensions intact and use the same source as a small numeric icon.
+    const size = requested === "1em" ? 20 : requested;
     return typeof size === "number" && size <= SMALL_ICON_MAX_PX ? `/ui/icon-96/${kind}.webp` : ART[kind];
 }
 

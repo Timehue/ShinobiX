@@ -5,6 +5,7 @@ import type { Screen } from "../types/core";
 import type { Character } from "../types/character";
 import { isStoryContentVillage } from "../lib/story-content-contract";
 import { BackToVillageButton } from "../components/BackToVillageButton";
+import { BannerRewards } from "../components/BannerRewards";
 import { StoryJourney } from "../components/StoryJourney";
 import { LivingChronicle } from "../components/LivingChronicle";
 import { StoryContentBoundary } from "../components/StoryContentBoundary";
@@ -41,6 +42,7 @@ export function StoryArchiveHall({
             </nav>
             {section === "stories" ? (
                 <StoryContentBoundary village={village} onReturn={() => setScreen("village")}>
+                    <BannerRewards ids={["first-light", "daybreak"]} character={character} navigate={setScreen} />
                     <StoryJourney character={character} onReturnToVillage={() => setScreen("village")} onResumeStory={onResumeStory} sharedImages={sharedImages} />
                 </StoryContentBoundary>
             ) : (

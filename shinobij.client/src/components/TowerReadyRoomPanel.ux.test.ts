@@ -45,7 +45,8 @@ test("Ready Room keyboard flows submit invites, preserve transition focus, and c
     assert.match(panel, /gameConfirm\(leaveRoomPrompt\(party, isHost\)\)/);
     assert.match(panel, /Host control will pass to another live member/);
     assert.match(panel, /Leave and close this Ready Room/);
-    assert.match(panel, /aria-describedby="tower-ready-room-code-help"/);
+    assert.match(panel, /Ask the host to invite <strong>\{playerName\}<\/strong>/);
+    assert.match(panel, /htmlFor="tower-ready-room-invite"/);
 });
 
 test("Ready Room exposes a semantic ready gate and resilient sync recovery", () => {

@@ -50,7 +50,7 @@
         justify-content: center;
         gap: 7px;
         flex: 1 1 0;
-        min-height: 42px;
+        min-height: 44px;
         padding: 8px 12px;
         border: 1px solid rgba(148,163,184,.30);
         font-size: 0.9rem;
@@ -82,11 +82,15 @@
    point total) that expands into a multi-column grid, so the materials list no
    longer pushes the recipes far down the page. */
 .cf-mats {
+    /* This is the first item of a scrolling column. Keep both the closed
+       summary and the open inventory above the recipes at their full height. */
+    flex: none;
     border: 1px solid rgba(148,163,184,.2);
     overflow: hidden;
 }
 
 .cf-mats-head {
+    min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -102,7 +106,14 @@
 
     .cf-mats-head strong { color: var(--gold); }
 
-.cf-mat-sum { display: flex; align-items: center; gap: 7px; }
+.cf-mat-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
+.cf-mat-total { padding-left: 8px; border-left: 1px solid #695337; }
+.cf-mat-toggle { flex: none; }
+@media (max-width: 560px) {
+    .cf-mat-sum { display: grid; grid-template-columns: auto 1fr; }
+    .cf-mat-sum svg { grid-row: span 2; }
+    .cf-mat-total { padding: 0; border: none; }
+}
 .cf-mat-sum svg { width: 18px; height: 18px; color: #d8a13a; flex: none; }
 
 .cf-mat-total { color: var(--blue-300); font-weight: 600; }
@@ -118,7 +129,7 @@
 
 .cf-mat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr));
     gap: 8px;
     padding: 12px 14px 14px;
 }
@@ -134,7 +145,8 @@
     border-left: 3px solid var(--tier, var(--text-muted));
 }
 
-    .cf-mat[data-empty] { opacity: .45; }
+    .cf-mat[data-empty] .cf-mat-icon { opacity: .6; }
+    .cf-mat[data-empty] .cf-mat-name { color: #beb5a7; }
 
 .cf-mat-icon {
     display: grid;
@@ -149,11 +161,9 @@
 .cf-mat-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 
 .cf-mat-name {
-    font-size: 0.8rem;
+    font-size: 0.85rem;
     color: #e7eaf0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
 
 .cf-mat-meta { font-size: 0.72rem; color: #6b7689; }
@@ -215,6 +225,14 @@
 }
 
     .cf-card-head .cf-card-title { margin: 0; }
+
+    .cf-card-title .weapon-info-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        flex: none;
+    }
+    .cf-card-title .weapon-info-btn svg { width: 21px; height: 21px; }
 
 .cf-cost { color: #d8a13a !important; font-weight: 600; }
 

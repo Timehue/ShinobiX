@@ -1,8 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import type { Pet } from "../types/pet";
 import { visiblePoll } from "../lib/poll";
-import { PetShowdownReplay } from "./PetShowdownReplay";
+import { lazyWithRetry } from "../lib/lazyWithRetry";
+import { LoadingState } from "./ui/LoadingState";
+import { PetArtwork } from "./PetArtwork";
 import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract";
+
+const PetShowdownReplay = lazyWithRetry(() => import("./PetShowdownReplay").then(m => ({ default: m.PetShowdownReplay })));
 
 /*
  * Shared shell for a SERVER-RESOLVED pet duel.
@@ -47,6 +51,8 @@ export type PetDuelReplayConfig<S> = {
     banner: (session: S) => string;
     /** Non-null once THIS player has fielded their pets: the waiting-room copy. */
     waiting: (session: S) => { headline: string; detail: string } | null;
+    /** A public sector table can open, expire or be withdrawn while a viewer is here. */
+    table?: { canWithdraw: (session: S) => boolean; withdraw: (session: S) => Promise<unknown> };
     submitLabel: string;
     submitErrorText: string;
     /**
@@ -72,7 +78,8 @@ export type PetDuelReplayConfig<S> = {
 export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: Pet[]; config: PetDuelReplayConfig<S>; sharedImages?: Record<string, string> }) {
     const { ready, fetchState, submit, resolved: isResolved, watch, banner, waiting, onBack, nextDuel, pickerless } = config;
     const [selectedPetId, setSelectedPetId] = useState(pets[0]?.id ?? "");
-    const availablePetId = pets.some(p => p.id === selectedPetId) ? selectedPetId : pets[0]?.id ?? "";
+    const selected = pets.find(p => p.id === selectedPetId) ?? pets[0];
+    const availablePetId = selected?.id ?? "";
     const [session, setSession] = useState<S | null>(null);
     /** The mount read found no session (only shown for a `pickerless` screen). */
     const [sessionMissing, setSessionMissing] = useState(false);
@@ -83,6 +90,7 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     const [replayError, setReplayError] = useState("");
     const [watchAttempt, setWatchAttempt] = useState(0);
     const submitting = useRef(false);
+    const revision = useRef(0);
     const [busy, setBusy] = useState(false);
     /** undefined = not fetched yet · null = decided but unwatchable · script = play it */
     const [script, setScript] = useState<ShowdownReplayScript | null | undefined>(undefined);
@@ -129,26 +137,46 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     // in — the sim is deterministic, so there are no turns to wait through. Keyed
     // on `resolved` (not the whole session) so the interval isn't rebuilt per tick.
     useEffect(() => {
-        if (!ready || !session || resolved) return;
+        if (!ready || resolved || (!session && (!config.table || loadedAttempt !== loadAttempt || loadError))) return;
         let alive = true;
         const stop = visiblePoll(() => {
+            if (submitting.current) return;
+            const captured = revision.current;
             return fetchState().then((s) => {
-                if (alive && s) setSession(current => current && isResolved(current) ? current : s);
+                if (!alive || captured !== revision.current) return;
+                if (config.table && !s) {
+                    setSession(null);
+                    return;
+                }
+                // Going back to the picker intentionally leaves the previous replay behind.
+                if (s && (session || !isResolved(s))) setSession(current => current && isResolved(current) ? current : s);
             }).catch(() => { /* best-effort */ });
         }, 4000);
         return () => { alive = false; stop(); };
-    }, [ready, !!session, !!resolved]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [ready, !!session, !!resolved, loadedAttempt, loadAttempt, loadError]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const send = useCallback(async () => {
         if (!ready || !availablePetId || submitting.current) return;
-        submitting.current = true;
+        submitting.current = true; revision.current++;
         setBusy(true); setError("");
         try {
             const d = await submit(availablePetId);
             if (d.session) setSession(d.session); else setError(d.error ?? config.submitErrorText);
         } catch (e) { setError(String((e as Error).message || e)); }
         finally { submitting.current = false; setBusy(false); }
-    }, [ready, availablePetId]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [ready, availablePetId, submit, config.submitErrorText]);
+
+    async function withdraw() {
+        if (!session || !config.table?.canWithdraw(session) || submitting.current) return;
+        submitting.current = true; revision.current++;
+        setBusy(true); setError("");
+        try {
+            await config.table.withdraw(session);
+            setSession(null);
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : "Could not withdraw this duel. Try again.");
+        } finally { submitting.current = false; setBusy(false); }
+    }
 
     // Leave a decided duel for the next one: back to the picker. The decided
     // session is dropped locally; the server replaces it when the next duel
@@ -163,25 +191,28 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     }, []);
 
     const card = (body: React.ReactNode) => (
-        <div className="card" style={{ maxWidth: 480, margin: "2rem auto", textAlign: "center" }}>{body}</div>
+        <section className="card duel-briefing pet-duel-briefing">
+            <h2>{config.title}</h2>
+            {body}
+        </section>
     );
 
     if (!ready) {
-        return card(<><p>{config.missingText}</p><button onClick={onBack}>{config.backLabel}</button></>);
+        return card(<><p role="status">{config.missingText}</p><button onClick={onBack}>{config.backLabel}</button></>);
     }
 
     if (!session && loadedAttempt !== loadAttempt) {
-        return card(<><h3>{config.title}</h3><p role="status">Loading the battle…</p><button onClick={onBack}>{config.backLabel}</button></>);
+        return card(<><p role="status">Loading the battle…</p><button onClick={onBack}>{config.backLabel}</button></>);
     }
     if (!session && loadError) {
-        return card(<><h3>{config.title}</h3><p role="alert">{loadError}</p><button onClick={() => { setLoadError(""); setSessionMissing(false); setLoadAttempt(n => n + 1); }}>Retry loading battle</button><button onClick={onBack}>{config.backLabel}</button></>);
+        return card(<><p role="alert">{loadError}</p><button onClick={() => { setLoadError(""); setSessionMissing(false); setLoadAttempt(n => n + 1); }}>Retry loading battle</button><button onClick={onBack}>{config.backLabel}</button></>);
     }
 
     // Resolved → play the server's own script through the Showdown arena.
     if (session && resolved) {
         const nextLabel = nextDuel ? nextDuel(session) : null;
         if (replayError) {
-            return card(<><h3>{config.title}</h3><p>{banner(session)}</p><p role="alert">{replayError}</p><button onClick={() => { setReplayError(""); setWatchAttempt(n => n + 1); }}>Retry loading replay</button>{nextLabel && <button onClick={startNextDuel}>{nextLabel}</button>}<button onClick={onBack}>{config.backLabel}</button></>);
+            return card(<><p>{banner(session)}</p><p role="alert">{replayError}</p><button onClick={() => { setReplayError(""); setWatchAttempt(n => n + 1); }}>Retry loading replay</button>{nextLabel && <button onClick={startNextDuel}>{nextLabel}</button>}<button onClick={onBack}>{config.backLabel}</button></>);
         }
         // A configured screen shows a duel that was decided before the viewer
         // arrived (or one that cannot be replayed) as a result card with a way
@@ -189,7 +220,6 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
         if (nextLabel && (arrivedDecided || script === null)) {
             return card(
                 <>
-                    <h3>{config.title}</h3>
                     <p style={{ fontWeight: 700 }}>{banner(session)}</p>
                     {script === null && <p className="hint">This battle cannot be replayed, but its result is recorded above.</p>}
                     <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
@@ -205,14 +235,13 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
             );
         }
         if (script === undefined) {
-            return card(<><h3>{config.title}</h3><p className="hint">Recovering the battle…</p></>);
+            return card(<><p className="hint" role="status">Recovering the battle…</p></>);
         }
         if (script === null) {
             // Decided, but not watchable (a session from before the engine
             // cutover). A failed fetch stays retryable above. The verdict still stands.
             return card(
                 <>
-                    <h3>{config.title}</h3>
                     <p style={{ fontWeight: 700 }}>{banner(session)}</p>
                     <p className="hint">This battle cannot be replayed, but its result is recorded above.</p>
                     <button onClick={onBack}>{config.backLabel}</button>
@@ -222,8 +251,10 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
         return (
             <div>
                 <div style={{ textAlign: "center", padding: 8, fontWeight: 700 }}>{banner(session)}</div>
-                <PetShowdownReplay script={script} playerPets={pets} sharedImages={sharedImages} onExit={replayFromCard ? () => setArrivedDecided(true) : onBack}
-                    exitLabel={replayFromCard ? 'Back to battle result' : config.backLabel} />
+                <Suspense fallback={<LoadingState>Preparing the replay…</LoadingState>}>
+                    <PetShowdownReplay script={script} playerPets={pets} sharedImages={sharedImages} onExit={replayFromCard ? () => setArrivedDecided(true) : onBack}
+                        exitLabel={replayFromCard ? 'Back to battle result' : config.backLabel} />
+                </Suspense>
             </div>
         );
     }
@@ -231,7 +262,7 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     // A battle fought before the screen opened has no picker to fall back to:
     // until its decided session arrives, there is nothing else to show.
     if (pickerless) {
-        return card(<><h3>{config.title}</h3><p className="hint">{sessionMissing ? pickerless.missing : pickerless.loading}</p><button onClick={() => { setSessionMissing(false); setLoadAttempt(n => n + 1); }}>Retry loading battle</button><button onClick={onBack}>{config.backLabel}</button></>);
+        return card(<><p className="hint">{sessionMissing ? pickerless.missing : pickerless.loading}</p><button onClick={() => { setSessionMissing(false); setLoadAttempt(n => n + 1); }}>Retry loading battle</button><button onClick={onBack}>{config.backLabel}</button></>);
     }
 
     // My pets are in; waiting on the other side.
@@ -239,9 +270,13 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     if (wait) {
         return card(
             <>
-                <h3>{config.title}</h3>
-                <p className="hint">{wait.headline}</p>
+                <p className="hint" role="status">{wait.headline}</p>
                 <p style={{ fontSize: ".85rem" }}>{wait.detail}</p>
+                {session && config.table?.canWithdraw(session) && <>
+                    <p className="hint">You can leave this screen and keep your pet in the queue.</p>
+                    <button disabled={busy} onClick={() => void withdraw()}>Withdraw pet</button>
+                </>}
+                {error && <p role="alert">{error}</p>}
                 <button onClick={onBack}>{config.backLabel}</button>
             </>,
         );
@@ -250,17 +285,21 @@ export function PetDuelReplayScreen<S>({ pets, config, sharedImages }: { pets: P
     // Pet selection.
     return card(
         <>
-            <h3>{config.title}</h3>
             <p className="hint">{config.intro}</p>
             {pets.length === 0 ? <p>You have no pets to send into battle.</p> : (
                 <>
-                    <select value={availablePetId} onChange={(e) => setSelectedPetId(e.target.value)} disabled={busy} style={{ margin: "8px 0" }}>
-                        {pets.map((p) => <option key={p.id} value={p.id}>{p.name} · Lv {p.level} · {p.element}</option>)}
-                    </select>
-                    <div><button onClick={send} disabled={busy || !availablePetId}>{busy ? "…" : config.submitLabel}</button></div>
+                    <label className="duel-companion">
+                        {selected && <PetArtwork pet={selected} sharedImages={sharedImages} />}
+                        <span>Choose your companion
+                            <select value={availablePetId} onChange={(e) => setSelectedPetId(e.target.value)} disabled={busy}>
+                                {pets.map((p) => <option key={p.id} value={p.id}>{p.name} · Lv {p.level}{p.element && ` · ${p.element}`}</option>)}
+                            </select>
+                        </span>
+                    </label>
+                    <div><button onClick={send} disabled={busy || !availablePetId}>{busy ? "Sending…" : config.submitLabel}</button></div>
                 </>
             )}
-            {error && <p style={{ color: "var(--red-400)" }}>{error}</p>}
+            {error && <p role="alert" style={{ color: "var(--red-400)" }}>{error}</p>}
             <div style={{ marginTop: 10 }}><button onClick={onBack}>{config.backLabel}</button></div>
         </>,
     );

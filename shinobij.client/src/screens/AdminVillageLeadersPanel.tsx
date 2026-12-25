@@ -50,8 +50,8 @@ export function AdminVillageLeadersPanel({
                             <div className="leader-admin-card">
                                 <h4>Kage</h4>
                                 <strong>{leadership.kage}</strong>
-                                {images.kage ? <img src={images.kage} alt={leadership.kage} /> : <div className="leader-image-placeholder">No Image</div>}
-                                <input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) onImageFile(file, village, "kage"); }} />
+                                {images.kage ? <img loading="lazy" decoding="async" src={images.kage} alt={leadership.kage} /> : <div className="leader-image-placeholder">No Image</div>}
+                                <input type="file" accept="image/*" aria-label={`${village} Kage portrait for ${leadership.kage}`} onChange={(event) => { const file = event.target.files?.[0]; if (file) onImageFile(file, village, "kage"); }} />
                                 <div className="menu">
                                     <AiImagePrompt label="Kage Image" suggestedPrompt={`${leadership.kage}, shinobi village Kage leader portrait`} onImage={(image) => onUpdateImage(village, "kage", image)} />
                                     {images.kage && <button className="danger-button" onClick={() => onUpdateImage(village, "kage", "")}>Remove Image</button>}
@@ -61,8 +61,8 @@ export function AdminVillageLeadersPanel({
                                 <div className="leader-admin-card" key={elder}>
                                     <h4>{elderRoleLabels[index] ?? `Elder ${index + 1}`}</h4>
                                     <strong>{elder}</strong>
-                                    {images.elders?.[index] ? <img src={images.elders[index]} alt={elder} /> : <div className="leader-image-placeholder">No Image</div>}
-                                    <input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) onImageFile(file, village, index); }} />
+                                    {images.elders?.[index] ? <img loading="lazy" decoding="async" src={images.elders[index]} alt={elder} /> : <div className="leader-image-placeholder">No Image</div>}
+                                    <input type="file" accept="image/*" aria-label={`${village} elder portrait for ${elder}`} onChange={(event) => { const file = event.target.files?.[0]; if (file) onImageFile(file, village, index); }} />
                                     <div className="menu">
                                         <AiImagePrompt label="Elder Image" suggestedPrompt={`${elder}, ${elderRoleLabels[index] ?? "elder"}, shinobi NPC portrait`} onImage={(image) => onUpdateImage(village, index, image)} />
                                         {images.elders?.[index] && <button className="danger-button" onClick={() => onUpdateImage(village, index, "")}>Remove Image</button>}

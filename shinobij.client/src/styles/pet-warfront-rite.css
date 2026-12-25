@@ -471,7 +471,7 @@
     background: transparent;
     color: #17120e;
     box-shadow: none;
-    border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 24px;
+    border-image: var(--sj-gold-brush) / 0 24px;
 }
 .wfr-btn-primary:disabled { opacity: 0.45; cursor: default; }
 @media (hover: hover) {

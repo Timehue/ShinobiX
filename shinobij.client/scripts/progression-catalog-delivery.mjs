@@ -33,7 +33,12 @@ export function progressionCatalogDelivery(supportCards, petPool) {
             // Compact these on-demand catalogs instead to fund its raw bytes.
             if (file.endsWith('/src/lib/pet-tutorial.ts')) return { code: packStaticCatalogLiteral(source, 'PET_TUTORIAL_LESSONS'), map: null };
             if (file.endsWith('/src/lib/legacy-rumors.ts')) return { code: packStaticCatalogLiteral(source, 'RUMORS'), map: null };
-            if (file.endsWith('/src/lib/pet-portrait-assets.generated.ts')) return { code: packStaticCatalogLiteral(source, 'PET_SCENIC_PORTRAITS'), map: null };
+            if (file.endsWith('/src/lib/pet-portrait-assets.generated.ts')) {
+            // Compact generators share the URL prefix. Pack their revision
+            // literal and leave the path builder to run in the client.
+            const table = /^\s*const revisions\s*=/m.test(source) ? 'revisions' : 'PET_SCENIC_PORTRAITS';
+            return { code: packStaticCatalogLiteral(source, table), map: null };
+        }
             if (file.endsWith('/src/generated/pet-warfront-lod-manifest.ts')) return { code: packStaticCatalogLiteral(source, 'modelRows'), map: null };
             if (file.endsWith('/src/data/legacy-jutsu.ts')) return { code: packStaticCatalogLiteral(source, 'ROWS'), map: null };
         },

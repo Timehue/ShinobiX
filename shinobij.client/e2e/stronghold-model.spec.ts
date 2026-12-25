@@ -74,6 +74,12 @@ test('the lightweight stronghold shows standing players and a village defender',
         await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
     }
     await expect(page.locator('.sector-model-figure')).toHaveCount(0);
+    await page.locator('.stronghold-players-toggle').click();
+    const roster = page.getByRole('dialog', { name: 'Shinobi in the stronghold' });
+    await roster.getByRole('button', { name: 'Attack Rival', exact: true }).click();
+    await expect(roster).toBeHidden();
+    await expect(page.locator('body')).toHaveAttribute('data-attack', 'Rival');
+    await expect(page.locator('body')).toHaveAttribute('data-attack-count', '1');
     await page.getByRole('button', { name: /^Anbu vault, row/ }).click();
     await expect.poll(() => page.evaluate(() => document.body.dataset.challenge)).toBe('true');
 });
@@ -152,7 +158,7 @@ for (const custom of [false, true]) test(`${custom ? 'equipped' : 'starter'} str
     await info.attach('visible-walk-samples', { path: info.outputPath('visible-walk-samples.json'), contentType: 'application/json' });
     await peer.click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByRole('dialog').getByRole('button', { name: 'Attack player', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Attack', exact: true })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
     const anchors = await page.locator('.stronghold-motion-avatar').evaluateAll(nodes => nodes.map(node => {
         const root = node as HTMLElement;

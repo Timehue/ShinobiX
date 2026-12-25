@@ -21,7 +21,7 @@ describe('Battle Towers party endpoint and launch contract', () => {
         assert.match(source('api/towers/_party.ts'), /hostDisplayName:/);
     });
 
-    it('requires an explicit optimistic version for every member mutation except open-code join', () => {
+    it('requires an explicit optimistic version for every member mutation except an invited join by code', () => {
         const endpoint = source('api/towers/party.ts');
         assert.match(endpoint, /VERSION_REQUIRED_ACTIONS = new Set\(\['accept', 'decline', 'leave', 'ready', 'unready', 'invite', 'kick', 'revoke-invite', 'add-ai', 'remove-ai'\]\)/);
         assert.match(endpoint, /VERSION_REQUIRED_ACTIONS\.has\(action\) && !validSuppliedVersion/);

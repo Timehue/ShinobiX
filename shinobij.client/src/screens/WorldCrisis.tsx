@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import { displayPlayerName } from "../../../shared/player-name";
 import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties } from "react";
 import { cacheDynamicImport, lazyWithRetry } from "../lib/lazyWithRetry";
@@ -111,19 +112,19 @@ export function WorldCrisis({ character, creatorItems, savedBloodlines, setScree
                 <button type="button" className="world-crisis__back" onClick={() => setScreen("village")}>← Village</button>
                 <div>
                     <span className="world-crisis__eyebrow">Server-wide emergency · Village outskirts</span>
-                    <h1 id="world-crisis-title">{WORLD_CRISIS_TITLE}</h1>
+                    <h1 id="world-crisis-title"><GameLettering text={WORLD_CRISIS_TITLE} /></h1>
                     <p>The quartered seal issued one recall order through four old civic works. The wardens are not invading from another world. They are village machinery obeying a command that should have stayed buried.</p>
                 </div>
                 <button type="button" className="world-crisis__news" onClick={() => openWorldNews(setScreen)}>Watch world news</button>
             </header>
 
             <div className="world-crisis__status" role="status" aria-live="polite">
-                <span>{crisis ? worldCrisisPhaseLabel(crisis.phase) : "Reading the seal"}</span>
-                <strong>{crisis ? `${crisis.globalProgressPercent}% WORLD DEFENSE` : "CONNECTING"}</strong>
+                <span>{crisis ? worldCrisisPhaseLabel(crisis.phase) : loading ? "Reading the seal" : "Village signal"}</span>
+                <strong>{crisis ? `${crisis.globalProgressPercent}% WORLD DEFENSE` : loading ? "CONNECTING" : "UNAVAILABLE"}</strong>
                 {crisis?.awakenedBy && <small>Awakened when {crisis.awakenedBy} crossed level {crisis.triggerLevel}</small>}
             </div>
 
-            {error && <div className="world-crisis__error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Retry</button></div>}
+            {error && <div className="world-crisis__error" role="alert">{error} <button type="button" disabled={loading} onClick={() => { setLoading(true); void refresh(true); }}>{loading ? "Retrying…" : "Retry"}</button></div>}
 
             <div className="world-crisis__layout">
                 <div className="world-crisis__outskirts" style={{ "--village-art": `url(${VILLAGE_ART[village]})` } as CSSProperties}>

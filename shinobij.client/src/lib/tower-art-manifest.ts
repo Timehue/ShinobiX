@@ -7,7 +7,7 @@ import bruteSprite from "../assets/towers/enemies/brute.webp";
 import acolyteSprite from "../assets/towers/enemies/acolyte.webp";
 import wardenSprite from "../assets/towers/enemies/warden.webp";
 import ravagerSprite from "../assets/towers/enemies/ravager.webp";
-import geninSprite from "../assets/towers/enemies/genin.webp";
+import geninSprite from "../assets/towers/enemies/genin-hollow-gate-v2.webp";
 import revenantSprite from "../assets/towers/enemies/revenant.webp";
 import sovereignSprite from "../assets/towers/enemies/sovereign.webp";
 import stormcallerSprite from "../assets/towers/enemies/stormcaller.webp";

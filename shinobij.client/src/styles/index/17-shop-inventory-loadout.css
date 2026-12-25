@@ -9,6 +9,7 @@
    inline-flex requirement label otherwise expands the phone viewport. */
 .shop-item-button > small {
     display: block !important;
+    opacity: 1;
     min-width: 0;
     max-width: 100%;
     overflow-wrap: anywhere;

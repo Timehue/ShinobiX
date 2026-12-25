@@ -19,7 +19,7 @@ import { relativeAgo } from './village-stores';
 import { takeUnseenNotices, withholdNoticeAck } from './notice-ack';
 import { displayPlayerName } from '../../../shared/player-name';
 
-export type OfflineNoticeKind = 'sleeper-kill' | 'merc-raid' | 'duel-no-show' | 'bounty-placed' | 'bounty-claimed' | 'bounty-refunded' | 'kage-seat-lost' | 'kage-challenge-refunded' | 'village-unfed' | 'village-war-card-defense' | 'world-model-removed';
+export type OfflineNoticeKind = 'sleeper-kill' | 'merc-raid' | 'duel-no-show' | 'bounty-placed' | 'bounty-claimed' | 'bounty-refunded' | 'kage-seat-lost' | 'kage-challenge-refunded' | 'village-unfed' | 'village-war-card-defense' | 'village-war-pet-defense' | 'world-model-removed';
 
 export type OfflineNotice = {
     kind: OfflineNoticeKind;
@@ -27,6 +27,7 @@ export type OfflineNotice = {
     village?: string;
     sector: number;
     at: number;
+    campaignRunId?: string;
     /** bounty-placed / bounty-claimed: ryo staked / collected. */
     amount?: number;
     /** bounty-placed: the head's pool after this stake. */
@@ -36,7 +37,7 @@ export type OfflineNotice = {
     tenureMs?: number;
 };
 
-const NOTICE_KINDS: ReadonlySet<string> = new Set<OfflineNoticeKind>(['sleeper-kill', 'merc-raid', 'duel-no-show', 'bounty-placed', 'bounty-claimed', 'bounty-refunded', 'kage-seat-lost', 'kage-challenge-refunded', 'village-unfed', 'village-war-card-defense', 'world-model-removed']);
+const NOTICE_KINDS: ReadonlySet<string> = new Set<OfflineNoticeKind>(['sleeper-kill', 'merc-raid', 'duel-no-show', 'bounty-placed', 'bounty-claimed', 'bounty-refunded', 'kage-seat-lost', 'kage-challenge-refunded', 'village-unfed', 'village-war-card-defense', 'village-war-pet-defense', 'world-model-removed']);
 
 function isNotice(v: unknown): v is OfflineNotice {
     if (!v || typeof v !== 'object') return false;
@@ -55,6 +56,7 @@ export function parseOfflineNotices(notices: unknown): OfflineNotice[] {
 const NOTICE_ICON: Record<OfflineNoticeKind, string> = {
     'world-model-removed': 'guard',
     'village-war-card-defense': 'attack',
+    'village-war-pet-defense': 'attack',
     'village-unfed': 'rations',
     'kage-seat-lost': 'crown',
     'kage-challenge-refunded': 'crown',
@@ -66,14 +68,15 @@ const NOTICE_ICON: Record<OfflineNoticeKind, string> = {
     'sleeper-kill': 'attack',
 };
 
-/** The one kind that asks the player to DO something — it sorts to the top. */
-const ACTIONABLE_KINDS: ReadonlySet<OfflineNoticeKind> = new Set<OfflineNoticeKind>(['village-unfed', 'village-war-card-defense']);
+/** Reports with an action appear above informational notices. */
+const ACTIONABLE_KINDS: ReadonlySet<OfflineNoticeKind> = new Set<OfflineNoticeKind>(['village-unfed', 'village-war-card-defense', 'village-war-pet-defense']);
 
 export type OfflineNoticeTone = 'action' | 'grave' | 'info';
 
 const NOTICE_TONE: Record<OfflineNoticeKind, OfflineNoticeTone> = {
     'world-model-removed': 'info',
     'village-war-card-defense': 'action',
+    'village-war-pet-defense': 'action',
     'village-unfed': 'action',
     'kage-seat-lost': 'grave',
     'kage-challenge-refunded': 'info',
@@ -105,6 +108,7 @@ export function offlineNoticeBody(n: OfflineNotice): string {
     // the unfed-siege notice (a village); only a player's name is capitalized.
     const who = (n.kind === 'merc-raid' || n.kind === 'village-unfed' ? n.by.trim() : displayPlayerName(n.by)) || 'someone';
     if (n.kind === 'village-war-card-defense') return `${who} attacked your queued card stronghold in Sector ${n.sector}. Open the War Hall or Town Hall Guard and enter your assigned card battle now.`;
+    if (n.kind === 'village-war-pet-defense') return `${who} attacked your pet stronghold in Sector ${n.sector}. Open the War Hall or Town Hall Guard to watch your latest battle.`;
     if (n.kind === 'village-unfed') {
         const village = n.village ?? (who !== 'someone' ? who : 'Your village');
         return `${village} marched hungry: the siege of Sector ${n.sector} went unfed. Cook rations at the Noodle Den and donate them at the Town Hall.`;

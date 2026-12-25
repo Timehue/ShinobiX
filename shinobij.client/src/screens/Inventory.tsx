@@ -2,6 +2,7 @@ import { questItem } from "../../../shared/quest-items";
 import { ClanScrollSlot } from "../components/ClanScrollSlot";
 import { LEGENDARY_WAR_CRATE_ID } from "../constants/game";
 import { armorReductionForItem, consolidateItemBonuses } from "../lib/equipment";
+import { restoreShopImage, shopThumbnail } from "../lib/shop-thumbnail";
 import { getAllItems, getItemById } from "../lib/items";
 import { weaponTagCombatPercent } from "../lib/tags";
 import { weaponEffectDisplayValue } from "../lib/weapon-effect-display";
@@ -896,9 +897,12 @@ export function Inventory({
                                 >
                                     {equipped?.image ? (
                                         <img
+                                            key={equipped.image}
+                                            srcSet={shopThumbnail(equipped.image)}
                                             src={equipped.image}
                                             alt={equipped.name}
-                                            onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                            decoding="async"
+                                            onError={event => restoreShopImage(event.currentTarget)}
                                         />
                                     ) : equipped ? (
                                         <span className="equip-slot-initials">{itemInitials(equipped.name)}</span>
@@ -1079,16 +1083,15 @@ export function Inventory({
                                             <div className="backpack-item-art">
                                                 <span className="backpack-item-rarity">{rarity}</span>
                                                 {item?.image ? (
-                                                    // Deferred like the shop grid: the backpack is an
-                                                    // unbounded list and the catalog art is 512px for a
-                                                    // thumbnail-sized cell. The equipped-slot images above
-                                                    // stay eager — there are eight and they are on screen.
+                                                    // Reuse the shop tiles for the unbounded backpack grid.
                                                     <img
+                                                        key={item.image}
+                                                        srcSet={shopThumbnail(item.image)}
                                                         src={item.image}
                                                         alt={item.name}
                                                         loading="lazy"
                                                         decoding="async"
-                                                        onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                                        onError={event => restoreShopImage(event.currentTarget)}
                                                     />
                                                 ) : (
                                                     <span className="backpack-item-initials">{itemInitials(itemName)}</span>

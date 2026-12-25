@@ -11,9 +11,9 @@ import { withKvLock, LockContendedError } from '../_lock.js';
 import { normalizeVillageWarRecord, sectorConfigFor, villageWarKey } from '../_war-state.js';
 import { sectorWarDamageMultiplier, defenderPointsMultiplier } from '../_war-structures.js';
 import { sectorWarRoleOf, sectorControlSwing, ROLE_VILLAGER } from '../_war-role.js';
-import { applyContestBattleByWinner, contestGarrisonReady, isSectorWarActive, lastGarrisonBattleAt, sectorWarGarrisonIdle, GARRISON_UNLOCK_IDLE_MS } from '../_sector-war.js';
+import { applyContestBattleByWinner, contestGarrisonReady, findSectorWarBattleReceipt, isSectorWarActive, lastGarrisonBattleAt, sectorWarGarrisonIdle, GARRISON_UNLOCK_IDLE_MS } from '../_sector-war.js';
 import { fieldGarrisonDefender, maskedGarrisonDefenderName, NO_GARRISON_DEFENDER_ERROR } from '../_sector-war-garrison-defender.js';
-import { commitSectorWarBattle, loadSectorWar, type SectorWarBattleCommit, type SectorWarBattleDecision } from '../_sector-war-store.js';
+import { commitSectorWarBattle, loadSectorWar, loadSectorWarExternalReceipt, type SectorWarBattleCommit, type SectorWarBattleDecision } from '../_sector-war-store.js';
 import { sectorWarPurseEligible, SectorWarPurseEvidenceUnavailableError } from '../_sector-war-purse-eligibility.js';
 import { resolveWarDuel, type WarDuelInput } from '../_pet-showdown/war-duel.js';
 import { replayFromOpposingSide } from '../_pet-showdown/_viewer-replay.js';
@@ -55,6 +55,7 @@ import { endOwnFieldRecoveryShield } from '../_field-recovery-shield.js';
  *
  * Body: { action, sectorWarId, petId?, target?, engageId? }
  *   join    { petId }   attacker opens with a pet / defender joins with a pet → resolve
+ *   cancel  { openedAt } withdraw your own unanswered table
  *   engage  { target }  an OPEN-WORLD battle against an enemy standing in this
  *                       sector (api/_sector-contest-engage.ts): both sides' sealed
  *                       teams fight at once, the war scores it, the target is told
@@ -549,12 +550,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(result.status).json(result.body);
         }
 
-        if (action !== 'join') return res.status(400).json({ error: `Unknown action: ${action}` });
+        if (action !== 'join' && action !== 'cancel') return res.status(400).json({ error: `Unknown action: ${action}` });
+        if (action === 'cancel' && (wantsGarrison || engageId || !Number.isSafeInteger(body.openedAt))) {
+            return res.status(400).json({ error: 'Choose the waiting pet duel to withdraw.' });
+        }
 
+        // The opener withdrawing and a defender answering must see the same seat.
         const result = await withKvLock(sessionKey(sectorWarId), async () => {
             const now = Date.now();
             const existing = await kv.get<SectorPetSession>(sessionKey(sectorWarId));
             const contest = await loadSectorWar(sectorWarId);
+            if (action === 'cancel') {
+                if (!existing) return { status: 200 as const, body: { cancelled: true } };
+                if (!sameName(existing.p1.name, me)) return { status: 403 as const, body: { error: 'Only the player who opened the duel can withdraw it.' } };
+                if (existing.status !== 'awaiting-defender' || existing.createdAt !== body.openedAt) {
+                    return { status: 409 as const, body: { error: 'That duel is no longer waiting.' } };
+                }
+                // A defender may have scored before the replay write was interrupted.
+                // Keep that opening intact so their retry can finish the same duel.
+                const battleId = `pet:${sectorWarId}:${existing.createdAt}`;
+                if (contest && (findSectorWarBattleReceipt(contest, battleId) || await loadSectorWarExternalReceipt(contest, battleId))) {
+                    return { status: 409 as const, body: { error: 'A defender has already answered this duel.' } };
+                }
+                if (!await kv.delIfEqual(sessionKey(sectorWarId), existing)) {
+                    return { status: 409 as const, body: { error: 'The table changed. Check the duel again.' } };
+                }
+                return { status: 200 as const, body: { cancelled: true } };
+            }
             // An ENDED war (captured, defended, abandoned, or past its 72 hours)
             // opens and answers no duels: a defended row lingers for a day, and a
             // duel on it used to resolve as if the war could still count it.

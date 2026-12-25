@@ -1,3 +1,5 @@
+import { isNpcClanName } from './npc-clan-names.js';
+
 /** Server-owned campaign rules. Clients consume projections, never mutate this state. */
 export const CLAN_WAR_RULES = Object.freeze({
     version: 2 as const,
@@ -17,6 +19,8 @@ export const CLAN_WAR_RULES = Object.freeze({
     admissionBufferMs: 15 * 60_000,
     readyMs: 30_000,
     queueLeaseMs: 45_000,
+    // Browsers slow a hidden tab's timers to about one a minute.
+    hiddenQueueLeaseMs: 150_000,
     recoveryMs: 3 * 24 * 60 * 60_000,
     pairCooldownMs: 7 * 24 * 60 * 60_000,
     minimumMembers: 4,
@@ -92,7 +96,7 @@ export interface ClanWarCampaignView {
     scores: Record<string, number>; winnerClan?: string; closeReason?: ClanWarCampaign['closeReason'];
     eligibleMembers: ClanWarEligibleMember[]; eligible: boolean;
     eligibleRosters:ClanWarCampaignRoster[];
-    normal: { day: number | null; clanUsed: number; clanLimit: number; memberUsed: number; memberLimit: number };
+    normal: { day: number | null; clanUsed: number; clanLimit: number; memberUsed: number; memberLimit: number; teamUnavailable?: boolean };
     queue: ClanWarQueueEntry[];
     enemyQueueCounts: Partial<Record<ClanWarQueueMode, number>>;
     enemyShrineQueueCounts:Record<string,Partial<Record<ClanWarQueueMode,number>>>;
@@ -183,6 +187,20 @@ export function createClanWarCampaign(input: {
     };
 }
 
+// Two unused clan slots can both belong to the same member. A team
+// search can only fill if each side still has two distinct players.
+function teamBudgetAvailable(campaign: ClanWarCampaign, budget: ClanWarDayBudget): boolean {
+    return campaign.rosters.every(({ clan, members }) => {
+        if ((clanWarOwnValue(budget.clanUses, clan) ?? 0) + 2 > CLAN_WAR_RULES.clanSlotsPerDay) return false;
+        let remaining = 0;
+        for (const member of members) {
+            const used = clanWarOwnValue(budget.memberUses, clanWarPlayerKey(member.name)) ?? 0;
+            if (used < CLAN_WAR_RULES.memberSlotsPerDay && ++remaining === 2) return true;
+        }
+        return false;
+    });
+}
+
 export function clanWarAdmissionError(campaign: ClanWarCampaign, input: {
     clan: string; players: string[]; mode: ClanWarQueueMode; scope: ClanWarMatchScope; windowIndex?: number; now: number;
 }): string | null {
@@ -202,6 +220,10 @@ export function clanWarAdmissionError(campaign: ClanWarCampaign, input: {
             return 'A player has used their shrine matches for this appearance.';
         }
     } else if (input.scope === 'normal') {
+        if (input.windowIndex !== undefined) return 'A normal battle cannot specify a shrine window.';
+        if (input.mode === 'pvp2v2' && campaign.rosters.some(side => isNpcClanName(side.clan))) {
+            return 'This campaign has no opposing 2v2 teams. Choose a solo battle.';
+        }
         if (input.now >= campaign.endsAt - CLAN_WAR_RULES.admissionBufferMs) return 'The war is closing; new battles have stopped.';
         const day = clanWarCampaignDay(campaign, input.now)!;
         const budget = campaign.days[day];
@@ -211,31 +233,56 @@ export function clanWarAdmissionError(campaign: ClanWarCampaign, input: {
         if (input.players.some(name => (clanWarOwnValue(budget.memberUses, clanWarPlayerKey(name)) ?? 0) >= CLAN_WAR_RULES.memberSlotsPerDay)) {
             return 'A player has used their normal scored slots for this war day.';
         }
+        if (input.mode === 'pvp2v2' && !teamBudgetAvailable(campaign, budget)) {
+            return 'Each clan needs two players with attempts left today. Choose a solo battle.';
+        }
     } else return 'Unknown battle queue.';
     return null;
 }
 
+function readyCancellation(campaign: ClanWarCampaign, match: ClanWarCampaignMatch, now: number) {
+    if (match.status !== 'ready') return;
+    if (now >= match.readyUntil) return 'ready-expired';
+    // Another match can take the last slot while these players are confirming.
+    for (const [clan, players] of [[match.fromClan, match.fromPlayers], [match.toClan, match.toPlayers]] as const) {
+        if (clanWarAdmissionError(campaign, { ...match, clan, players, now })) return 'admission-closed';
+    }
+}
+
 export function pruneClanWarQueue(campaign: ClanWarCampaign, now: number): ClanWarCampaign {
-    const queue = campaign.queue.flatMap(entry => {
+    const queue: ClanWarQueueEntry[] = [];
+    for (const entry of campaign.queue) {
         const players = entry.players.filter(name => now - (entry.heartbeat[clanWarPlayerKey(name)] ?? 0) < CLAN_WAR_RULES.queueLeaseMs);
-        if (!players.length || clanWarAdmissionError(campaign, { ...entry, players, now })) return [];
-        return [{ ...entry, players, heartbeat: Object.fromEntries(players.map(name => [clanWarPlayerKey(name), entry.heartbeat[clanWarPlayerKey(name)]])) }];
-    });
+        if (!players.length || clanWarAdmissionError(campaign, { ...entry, players, now })) continue;
+        // Entries are appended in admission order. Pair the oldest open slot
+        // first, including lone teammates left behind by a departure or timeout.
+        // Neither player confirms for the other or refreshes the other's lease.
+        const partner = entry.mode === 'pvp2v2' && players.length === 1 && queue.find(other =>
+            other.mode === entry.mode && other.clan === entry.clan && other.scope === entry.scope
+            && other.windowIndex === entry.windowIndex && other.players.length === 1);
+        const heartbeat = Object.fromEntries(players.map(name => [clanWarPlayerKey(name), entry.heartbeat[clanWarPlayerKey(name)]]));
+        if (partner) {
+            partner.players.push(players[0]);
+            partner.heartbeat = { ...partner.heartbeat, ...heartbeat };
+        } else queue.push({ ...entry, players, heartbeat });
+    }
     const matches = Object.fromEntries(Object.entries(campaign.matches)
         // An unstarted ready check has no budget, outcome or payout receipt.
         // Retain brief feedback, then discard it so repeated declines cannot
         // permanently exhaust the bounded campaign match journal.
         .filter(([, match]) => !(match.status === 'cancelled' && match.startedAt === undefined
             && now - (match.completedAt ?? now) >= 2 * CLAN_WAR_RULES.readyMs))
-        .map(([id, match]) => [id, match.status === 'ready' && now >= match.readyUntil
-            ? { ...match, status: 'cancelled' as const, completedAt: now, cancellation: 'ready-expired' } : match]));
+        .map(([id, match]) => {
+            const cancellation = readyCancellation(campaign, match, now);
+            return [id, cancellation ? { ...match, status: 'cancelled' as const, completedAt: now, cancellation } : match];
+        }));
     return { ...campaign, queue, matches };
 }
 
 /** Identity/current membership, legal loadouts and physical shrine presence are checked by the server service first. */
 export function joinClanWarQueue(campaign0: ClanWarCampaign, input: {
     entryId: string; clan: string; name: string; mode: ClanWarQueueMode; scope: ClanWarMatchScope;
-    windowIndex?: number; partnerEntryId?: string; now: number;
+    windowIndex?: number; partnerEntryId?: string; hidden?: boolean; now: number;
 }): ClanWarCampaignMutation {
     positiveTime(input.now);
     const campaign = pruneClanWarQueue(campaign0, input.now);
@@ -252,10 +299,14 @@ export function joinClanWarQueue(campaign0: ClanWarCampaign, input: {
             return refusal('already-queued', 'Leave your current queue before changing battle mode.');
         }
         return { ok: true, campaign: { ...campaign, queue: campaign.queue.map(entry => entry.id === existing.id
-            ? { ...entry, heartbeat: value(entry.heartbeat, playerKey, input.now) } : entry) } };
+            ? { ...entry, heartbeat: value(entry.heartbeat, playerKey, input.now
+                + (input.hidden ? CLAN_WAR_RULES.hiddenQueueLeaseMs - CLAN_WAR_RULES.queueLeaseMs : 0)) } : entry) } };
     }
-    if (input.partnerEntryId) {
-        const partner = campaign.queue.find(entry => entry.id === input.partnerEntryId);
+    const partner = input.partnerEntryId
+        ? campaign.queue.find(entry => entry.id === input.partnerEntryId)
+        : input.mode === 'pvp2v2' && campaign.queue.find(entry => entry.clan === input.clan
+            && entry.mode === input.mode && entry.scope === input.scope && entry.windowIndex === input.windowIndex && entry.players.length === 1);
+    if (partner || input.partnerEntryId) {
         if (!partner || partner.clan !== input.clan || partner.mode !== 'pvp2v2' || input.mode !== 'pvp2v2'
             || partner.scope !== input.scope || partner.windowIndex !== input.windowIndex || partner.players.length !== 1) {
             return refusal('partner', 'That partner slot is no longer available.');
@@ -429,6 +480,16 @@ export function closeClanWarCampaign(campaign: ClanWarCampaign, now: number,
                 ? { ...match, status: 'cancelled' as const, completedAt: now, cancellation: 'war-closed' } : match])) };
 }
 
+/** Rivals stay unnamed until everyone confirms, so a ready check cannot be used to dodge one person.
+ * A declined or expired check never names them either. The labels hold a space, which no player key can. */
+function hideUnconfirmedRivals(match: ClanWarCampaignMatch, player: string): ClanWarCampaignMatch {
+    const copy = { ...match, fromPlayers: [...match.fromPlayers], toPlayers: [...match.toPlayers], readyPlayers: [...match.readyPlayers] };
+    if (match.startedAt !== undefined || (match.status !== 'ready' && match.status !== 'cancelled')) return copy;
+    const side = match.fromPlayers.some(name => clanWarPlayerKey(name) === player) ? 'toPlayers' : 'fromPlayers';
+    const labels = new Map(match[side].map((name, i) => [clanWarPlayerKey(name), `Opponent ${i + 1}`]));
+    return { ...copy, [side]: [...labels.values()], readyPlayers: match.readyPlayers.map(name => labels.get(clanWarPlayerKey(name)) ?? name) };
+}
+
 /** The wire view deliberately omits raw future locations, private counters and rival queue identities. */
 export function projectClanWarCampaign(campaign: ClanWarCampaign, viewerClan: string, viewerName: string, now: number,
     scoutLevel = 0): ClanWarCampaignView {
@@ -455,13 +516,13 @@ export function projectClanWarCampaign(campaign: ClanWarCampaign, viewerClan: st
         eligibleRosters:ownRoster?campaign.rosters.map(roster=>({...roster,members:roster.members.map(member=>({...member}))})):[],
         eligible: !!ownRoster?.members.some(member => clanWarPlayerKey(member.name) === player),
         normal: { day, clanUsed: ownRoster ? clanWarOwnValue(budget?.clanUses, viewerClan) ?? 0 : 0,
-            clanLimit: CLAN_WAR_RULES.clanSlotsPerDay, memberUsed: clanWarOwnValue(budget?.memberUses, player) ?? 0, memberLimit: CLAN_WAR_RULES.memberSlotsPerDay },
+            clanLimit: CLAN_WAR_RULES.clanSlotsPerDay, memberUsed: clanWarOwnValue(budget?.memberUses, player) ?? 0, memberLimit: CLAN_WAR_RULES.memberSlotsPerDay,
+            ...(ownRoster && budget && !teamBudgetAvailable(campaign, budget) ? { teamUnavailable: true } : {}) },
         queue: ownRoster ? campaign.queue.filter(entry => entry.clan === viewerClan).map(entry => ({ ...entry, players: [...entry.players], heartbeat: {} })) : [],
         enemyQueueCounts: ownRoster ? enemyQueueCounts : {},
         enemyShrineQueueCounts:ownRoster?enemyShrineQueueCounts:{},
         matches: Object.values(campaign.matches).filter(match => [...match.fromPlayers, ...match.toPlayers]
-            .some(name => clanWarPlayerKey(name) === player)).map(match => ({ ...match,
-                fromPlayers: [...match.fromPlayers], toPlayers: [...match.toPlayers], readyPlayers: [...match.readyPlayers] })),
+            .some(name => clanWarPlayerKey(name) === player)).map(match => hideUnconfirmedRivals(match, player)),
         contributions: ownRoster ? Object.values(campaign.contributions).filter(entry => entry.clan === viewerClan).map(entry => ({ ...entry })) : [],
         ...(ownContribution?{playerContribution:{...ownContribution}}:{}),
         provisioned:day!==null&&!!clanWarOwnValue(campaign.provisions,viewerClan)?.some(entry=>entry.day===day),

@@ -1,30 +1,72 @@
-// Keep source order and specificity by sharing only a single, identical
-// leading selector between adjacent rules. Never nest under a selector list.
-export function shareParents(container) {
-    const nodes = [...container.nodes];
-    for (let i = 0; i < nodes.length;) {
-        const rule = nodes[i];
-        if (rule.type === 'atrule' && rule.nodes && /^(media|supports|layer|container)$/.test(rule.name)) shareParents(rule);
-        if (rule.type !== 'rule') { i++; continue; }
-        const match = rule.selector.trim().match(/^(?:[.#][\w-]+|(?:html|body|main|section|button|input|div|article|header|nav)(?=[.#: ]))(?:[.#][\w-]+|:not\([.#][\w-]+\))*/);
-        if (!match || match[0].length < 4) { i++; continue; }
-        const parent = match[0], group = [];
-        let j = i;
-        for (; j < nodes.length; j++) {
-            const next = nodes[j];
-            if (next.type !== 'rule' || next.selector.includes('\\') || next.nodes.some(n => n.type !== 'decl' && n.type !== 'comment')) break;
-            const selectors = next.selectors.map(s => s.trim());
-            if (selectors.some(s => s.includes('&'))) break;
-            if (!selectors.every(s => s.startsWith(parent) && /^[ >~+.\[:#]/.test(s.slice(parent.length)))) break;
-            group.push(selectors.map(s => '&' + s.slice(parent.length)));
+// Only consecutive flat rules can share a parent. A single parent selector
+// keeps the specificity of the original prefix. Stop at pseudo-elements,
+// escaped identifiers and existing nesting.
+// Only consume whole tokens, including simple arguments to functional pseudo-classes.
+const simple = /[.#][\w-]+|\[[\w-]+(?:=(?:"[\w-]+"|'[\w-]+'|[\w-]+))?\]|:(?!before\b|after\b|first-line\b|first-letter\b)[a-z][\w-]*(?![\w(-])|:(?:is|where|not|has)\([.#\w~>+,\s-]+\)/y;
+const tag = /[a-z][\w-]*(?=[.#:\[ >~+]|$)/y;
+const join = /(?:\s*[>~+]\s*|\s+)/y;
+const maxParents = 3;
+
+function prefixes(selector) {
+    const result = [];
+    let index = 0;
+    while (index < selector.length) {
+        tag.lastIndex = index;
+        if (tag.test(selector)) index = tag.lastIndex;
+        while (index < selector.length) {
+            simple.lastIndex = index;
+            if (!simple.test(selector)) break;
+            index = simple.lastIndex;
+            if (index >= 4) result.push(selector.slice(0, index));
         }
-        if (group.reduce((n, s) => n + s.length, 0) * (parent.length - 1) <= parent.length + 2) { i++; continue; }
-        const wrapper = rule.clone({ selector: parent, nodes: [] });
-        container.insertBefore(rule, wrapper);
-        for (let k = i; k < j; k++) {
-            nodes[k].selector = group[k - i].join(',');
-            wrapper.append(nodes[k]);
-        }
-        i = j;
+        join.lastIndex = index;
+        if (!join.test(selector)) break;
+        index = join.lastIndex;
     }
+    return result;
+}
+
+export function shareParents(container) {
+    const nodes = container.nodes.filter(n => n.type !== 'comment' || n.text.startsWith('!'));
+    const lists = nodes.map(node =>
+        node.type === 'rule' && !/[\\&]/.test(node.selector) && node.nodes.every(n => n.type === 'decl' || n.type === 'comment')
+            ? node.selectors.map(s => s.trim()) : []);
+    for (const rule of nodes) {
+        if (rule.type === 'atrule' && rule.nodes && /^(media|supports|layer|container)$/.test(rule.name)) shareParents(rule);
+    }
+    const choices = lists.map(list => prefixes(list[0] ?? ''));
+
+    // Subgroups can reuse a longer path within an outer run. Always measure
+    // from the original selector so no partial token or list becomes a parent.
+    function group(parent, start, limit, offset, depth) {
+        for (let i = start; i < limit;) {
+            const rule = nodes[i];
+            let best = '', end = i, saving = 0;
+            for (const prefix of depth < maxParents ? choices[i] : []) {
+                if (prefix.length < offset + 4) continue;
+                let count = 0, j = i;
+                for (; j < limit && lists[j].length; j++) {
+                    if (!lists[j].every(s => s.startsWith(prefix) && (s.length === prefix.length ||
+                        /^[\s>~+.\[:#]/.test(s.slice(prefix.length))))) break;
+                    count += lists[j].length;
+                }
+                const cost = prefix.length - offset;
+                const bytes = count * (cost - 1) - cost - 2;
+                if (bytes > saving) { best = prefix; end = j; saving = bytes; }
+            }
+            if (!best) {
+                // Keep an exact match in its own & rule at its original position.
+                if (offset) rule.selector = lists[i].map(s => '&' + s.slice(offset)).join(',');
+                i++;
+                continue;
+            }
+            const selector = offset ? '&' + best.slice(offset) : best;
+            const wrapper = rule.clone({ selector, nodes: [] });
+            parent.insertBefore(rule, wrapper);
+            for (let k = i; k < end; k++) wrapper.append(nodes[k]);
+            group(wrapper, i, end, best.length, depth + 1);
+            i = end;
+        }
+    }
+    group(container, 0, nodes.length, 0, 0);
 }

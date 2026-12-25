@@ -47,16 +47,16 @@ function shouldRefreshCachedImage(url, cacheKey) {
     return true;
 }
 
+let retryOfflinePage = false;
+
+async function storeOfflinePage() {
+    const cache = await caches.open(SHELL_CACHE);
+    // A failed refresh leaves the previous fallback available.
+    await cache.add(new Request(OFFLINE_URL, { cache: 'reload' }));
+}
+
 self.addEventListener('install', (event) => {
-    // Precache the offline page. `cache: 'reload'` so a stale HTTP-cache copy is
-    // never what gets stored. Failure is non-fatal: installing while offline
-    // simply means the fallback is unavailable until the next install, which is
-    // strictly better than refusing to install the SW at all.
-    event.waitUntil(
-        caches.open(SHELL_CACHE)
-            .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' })))
-            .catch(() => undefined),
-    );
+    event.waitUntil(storeOfflinePage().catch(() => { retryOfflinePage = true; }));
     self.skipWaiting();
 });
 
@@ -163,7 +163,14 @@ self.addEventListener('fetch', (event) => {
     if (request.mode === 'navigate') {
         event.respondWith((async () => {
             try {
-                return await fetch(request);
+                const page = await fetch(request);
+                if (page.ok && retryOfflinePage) {
+                    // One background retry per failed install, even if several
+                    // tabs reconnect together. Never delay a working page.
+                    retryOfflinePage = false;
+                    event.waitUntil(storeOfflinePage().catch(() => undefined));
+                }
+                return page;
             } catch (networkError) {
                 const cache = await openCache(SHELL_CACHE);
                 const offline = await matchCache(cache, OFFLINE_URL);

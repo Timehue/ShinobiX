@@ -33,9 +33,16 @@ function harness() {
         const req = { method: 'POST', headers: name ? { 'x-test-player': name } : {}, body } as unknown as VercelRequest;
         const res = { setHeader() {}, status(n: number) { status = n; return this; }, json(value: unknown) { result = value; return this; }, end() {} } as unknown as VercelResponse;
         await (fresh ? createTacticsHandler(deps) : handler)(req, res);
-        return { status, result: result as TacticsView & { error?: string } };
+        return { status, result: result as TacticsView & { error?: string; invitations: { id: string; room: string; host: string }[] } };
     };
-    return { call, data, setNow: (value: number) => { now = value; } };
+    const inviteBob = async (roomId: string) => {
+        const sent = await call('alice', { action: 'invite', target: 'Bob', roomId });
+        assert.deepEqual(sent.result.invited, ['bob']);
+        const { result } = await call('bob', { action: 'invitations' });
+        assert.equal(result.invitations[0]?.host, 'alice');
+        return result.invitations[0]!.id;
+    };
+    return { call, inviteBob, data, setNow: (value: number) => { now = value; } };
 }
 const rest = (seat: 'a' | 'b') => [{ petId: `${seat}:p1`, kind: 'rest' }, { petId: `${seat}:p2`, kind: 'rest' }];
 
@@ -44,7 +51,7 @@ test('two authenticated seats resolve simultaneous HTTP locks once, including co
     const created = await h.call('alice', { action: 'create', petIds: PET_IDS }); assert.equal(created.status, 200);
     assert.equal(created.result.engine, 'showdown-v1');
     const roomId = created.result.roomId;
-    assert.equal((await h.call('bob', { action: 'join', roomId, petIds: PET_IDS })).status, 200);
+    assert.equal((await h.call('bob', { action: 'join', roomId, inviteId: await h.inviteBob(roomId), petIds: PET_IDS })).status, 200);
     await Promise.all([h.call('alice', { action: 'leads', roomId, leads: [0, 1] }), h.call('bob', { action: 'leads', roomId, leads: [0, 1] })]);
     const responses = await Promise.all(Array.from({ length: 12 }, (_, i) => h.call(i % 2 ? 'alice' : 'bob', { action: 'orders', roomId, round: 1, orders: i % 2 ? rest('a') : rest('b') }, true)));
     assert.ok(responses.every(r => r.status === 200), JSON.stringify(responses.map(r => r.result?.error)));
@@ -63,7 +70,7 @@ test('HTTP projection rejects outsiders, claimed identities, self-joins and inva
     const roomId = (await h.call('alice', { action: 'create', petIds: PET_IDS, name: 'mallory', winner: 'alice', damage: 9999, stats: { attack: 1e9 } })).result.roomId;
     assert.equal((await h.call('alice', { action: 'join', roomId, petIds: PET_IDS })).result.seat, 'a'); // Recovers own active room, never claims a second seat.
     assert.equal((await h.call('mallory', { action: 'poll', roomId })).status, 403);
-    await h.call('bob', { action: 'join', roomId, petIds: PET_IDS });
+    await h.call('bob', { action: 'join', roomId, inviteId: await h.inviteBob(roomId), petIds: PET_IDS });
     await h.call('alice', { action: 'leads', roomId, leads: [2, 3] });
     const bob = (await h.call('bob', { action: 'poll', roomId })).result;
     assert.ok(bob.battle.enemy.every(p => !p.benched), 'a locked lead stays private until both seats lock');
@@ -74,9 +81,31 @@ test('HTTP projection rejects outsiders, claimed identities, self-joins and inva
     assert.deepEqual([...h.data.entries()].filter(([key]) => key.startsWith('save:')), before, 'Pet Arena never writes a save');
 });
 
+test('a direct spar is private, expires and never turns a late cancel into a loss', async () => {
+    const h = harness();
+    const start = await h.call('alice', { action: 'create', petIds: PET_IDS, target: 'Bob' });
+    const roomId = start.result.roomId;
+    assert.deepEqual(start.result.invited, ['bob']);
+    const inviteId = (await h.call('bob', { action: 'invitations' })).result.invitations[0]!.id;
+    const join = { action: 'join', roomId, inviteId, petIds: PET_IDS };
+    assert.equal((await h.call('charlie', join)).status, 403);
+    assert.deepEqual((await h.call('charlie', { action: 'invitations' })).result.invitations, []);
+    await h.call('alice', { action: 'revoke-invite', roomId, target: 'bob' });
+    const next = await h.inviteBob(roomId);
+    assert.equal((await h.call('bob', join)).status, 403);
+    await h.call('bob', { action: 'decline', inviteId: next });
+    assert.deepEqual((await h.call('alice', { action: 'poll', roomId })).result.invited, []);
+    assert.equal((await h.call('bob', { ...join, inviteId: await h.inviteBob(roomId) })).status, 200);
+    assert.equal((await h.call('alice', { action: 'concede', roomId, waitingOnly: true })).status, 409);
+    assert.equal((await h.call('alice', { action: 'poll', roomId })).result.phase, 'preview');
+    const expiring = await h.call('charlie', { action: 'create', petIds: PET_IDS, target: 'mallory' });
+    h.setNow(expiring.result.deadline);
+    assert.deepEqual((await h.call('mallory', { action: 'invitations' })).result.invitations, []);
+});
+
 test('a poll persists deadline resolution even when the accompanying stale action is rejected', async () => {
     const h = harness(); const roomId = (await h.call('alice', { action: 'create', petIds: PET_IDS })).result.roomId;
-    await h.call('bob', { action: 'join', roomId, petIds: PET_IDS });
+    await h.call('bob', { action: 'join', roomId, inviteId: await h.inviteBob(roomId), petIds: PET_IDS });
     await h.call('alice', { action: 'leads', roomId, leads: [0, 1] }); await h.call('bob', { action: 'leads', roomId, leads: [0, 1] });
     h.setNow(46_000);
     const rejected = await h.call('alice', { action: 'orders', roomId, round: 1, orders: rest('a') });

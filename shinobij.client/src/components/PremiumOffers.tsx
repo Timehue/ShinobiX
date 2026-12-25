@@ -47,6 +47,18 @@ const TIER_ART: Record<string, string> = {
     "shards-900": shards900Art,
 };
 
+// The pack size is painted into the art. Keep it readable while a lazy
+// download is pending or unavailable, without moving the price beneath it.
+function OfferPainting({ src, label, active }: { src: string; label: string; active?: boolean }) {
+    return (
+        <span className="premium-offer-painting" aria-hidden="true" data-active={active}>
+            <span>{label}</span>
+            <img src={src} alt="" width={512} height={768} loading="lazy"
+                onError={event => { event.currentTarget.hidden = true; }} />
+        </span>
+    );
+}
+
 export function PremiumOffers({ character, onVersionedCharacter }: {
     character: Character;
     onVersionedCharacter: VersionedCharacterCommit;
@@ -192,12 +204,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                         style={nativePresentationStyle0}
                     >
                         <span style={{ position: "relative", display: "block" }}>
-                            <img
-                                src={TIER_ART[tier.pack.id]}
-                                alt=""
-                                loading="lazy"
-                                style={{ width: "100%", height: "auto", display: "block", borderRadius: 6 }}
-                            />
+                            <OfferPainting src={TIER_ART[tier.pack.id]} label={`${tier.pack.shards} Fate Shards`} />
                             {tier.bonusPercent > 0 && (
                                 <span style={{
                                     position: "absolute", top: 6, right: 6,
@@ -232,7 +239,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                     style={nativePresentationStyle0}
                 >
                     <span style={{ position: "relative", display: "block" }}>
-                        <img src={supporterArt} alt="" loading="lazy" style={{ width: "100%", height: "auto", display: "block", borderRadius: 6, opacity: isSupporter ? 0.55 : 1 }} />
+                        <OfferPainting src={supporterArt} label="Shinobi Supporter" active={isSupporter} />
                         {isSupporter && (
                             <span style={{
                                 position: "absolute", top: 6, right: 6, background: "rgba(9,12,24,0.86)",

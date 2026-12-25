@@ -150,6 +150,14 @@ test("guide copy does not use em dashes", () => {
     assert.doesNotMatch(copy, /\u2014/, "guide copy must not use em dashes");
 });
 
+test("group guides point players to matchmaking and named invitations", () => {
+    const copy = GUIDES.map((guide) => textForGuide(guide.id)).join(" ");
+    assert.doesNotMatch(copy, /\b(?:lobby|party|room|invite|join|relay) (?:join )?codes?\b/i);
+    assert.match(textForGuide("clans-and-war"), /Find 2v2 match.*clanmate/i);
+    assert.match(textForGuide("companions"), /sparring[^.]*invite your opponent by name/i);
+    assert.match(textForGuide("endgame"), /seal relay[^.]*invites the others by name/i);
+});
+
 test("high-drift guide numbers stay aligned with current game constants", () => {
     const firstHour = textForGuide("first-hour");
     const progression = textForGuide("progression");

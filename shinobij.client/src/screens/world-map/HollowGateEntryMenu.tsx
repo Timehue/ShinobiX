@@ -47,7 +47,7 @@ export function HollowGateEntryMenu({ playerName, hollowGateEventConfig, onEnter
                         </span>
                     </button>
                 )}
-                <TrailInvite value={relayCode} change={setRelayCode} />
+                <TrailInvite player={playerName} value={relayCode} change={setRelayCode} />
                 <div className="shrine-admission expedition-actions">
                     <span><GameArtIcon kind="key" size={24} /> 1 Hollow Gate Key per player</span>
                     <button type="button" onClick={() => { onClose(); onEnterHollowGate?.(relayCode || undefined); }}>

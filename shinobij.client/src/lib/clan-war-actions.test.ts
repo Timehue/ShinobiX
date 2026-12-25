@@ -1,6 +1,8 @@
 import {test,type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
-import {cwQueueAction,cwDeclareWar,cwChallengeAction,cwListWars,sharedClanWarCache} from './clan-war-api.js';
+import {cwQueueAction,cwDeclareWar,cwChallengeAction,cwListWars,cwPollWars,sharedClanWarCache} from './clan-war-api.js';
+import {onClanWarChange} from './clan-war-read-api.js';
+import {clanWarPetSideOf} from './clan-war-pet-api.js';
 import {readPendingEconomyIntent} from './economy-request-intent.js';
 
 function installStorage(t:TestContext) {
@@ -13,6 +15,33 @@ function installStorage(t:TestContext) {
     }
     return storage;
 }
+
+test('accepted match wakes the host once, even if a queue reply leads the list and the next poll fails', async t => {
+    const storage = installStorage(t);
+    storage.setItem('shinobix:activePlayer','dawn');
+    const war = { id: 'duel', updatedAt: 12, pendingChallenges: [{ id: 'first', status: 'accepted' }] };
+    let calls = 0, changes = 0;
+    t.after(onClanWarChange(() => { changes++; }));
+    t.mock.method(globalThis, 'fetch', async () => {
+        if (++calls === 1) return Response.json({ war });
+        if (calls === 2) return new Response('', { status: 503 });
+        return Response.json({ wars: [war] });
+    });
+    assert.ok((await cwQueueAction({ warId: 'duel', action: 'ready', matchId: 'first' })).ok);
+    assert.equal(changes, 1);
+    assert.equal(await cwPollWars(), null);
+    assert.equal(sharedClanWarCache.duel.pendingChallenges[0].id, 'first');
+    assert.deepEqual(await cwListWars(), [war]);
+    assert.equal(changes, 1);
+});
+
+test('pet side follows the campaign player key and keeps punctuation that distinguishes accounts', () => {
+    const seats = { fromPlayer: 'dawnbird', acceptedPlayer: 'dawn-bird' };
+    assert.equal(clanWarPetSideOf('Dawn Bird', seats), 'from');
+    assert.equal(clanWarPetSideOf('Dawn-Bird', seats), 'to');
+    assert.equal(clanWarPetSideOf('Dawn_Bird', seats), null);
+    assert.equal(clanWarPetSideOf(' ', seats), null);
+});
 
 test('an account switch during action-code loading sends no queue, declaration or challenge request',async t=>{
     const storage=installStorage(t);

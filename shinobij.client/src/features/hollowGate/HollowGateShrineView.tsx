@@ -415,11 +415,20 @@ export function HollowGateShrineView({
         : visibleSet, [region, rift, runDiviner, runTiles, runWidth, runHeight, runPlayerX, runPlayerY, visibleSet]);
     // Known = currently visible ∪ previously explored (stepped OR ever seen) —
     // the click-to-walk surface and the "map memory" fog tier.
-    const knownSet = useMemo(() => {
+    const { knownSet, knownRows } = useMemo(() => {
         const known = new Set(visibleSet);
-        runTiles.forEach((t, i) => { if (t.revealed || t.seen) known.add(i); });
-        return known;
-    }, [visibleSet, runTiles]);
+        const rows = new Map<number, number[]>();
+        runTiles.forEach((tile, i) => {
+            if (tile.revealed || tile.seen) known.add(i);
+            if (!known.has(i)) return;
+            const row = Math.floor(i / runWidth);
+            const cells = rows.get(row);
+            if (cells) cells.push(i);
+            else rows.set(row, [i]);
+        });
+        // Keep the explored cells in reading order, including gaps in the fog.
+        return { knownSet: known, knownRows: Array.from(rows) };
+    }, [visibleSet, runTiles, runWidth]);
     // The terrain painter draws a sealed secret passage as plain rock.
     const terrainTiles = useMemo(() => runTiles.some(hollowGateSecretSealed)
         ? runTiles.map((t) => (hollowGateSecretSealed(t) ? { ...t, terrain: "wall" as const } : t))
@@ -732,7 +741,7 @@ export function HollowGateShrineView({
                                         return t.terrain === "wall" || (t.terrain == null && t.kind === "wall") || hollowGateSecretSealed(t);
                                     };
                                     return (
-                                 <div className="hg-viewport" data-scene={scene} data-prison={prison || undefined} ref={viewportRef} style={{ ["--hg-bh" as string]: `${boardH}px` }} aria-label={`Hollow Gate floor ${run.floor} map`}>
+                                 <div className="hg-viewport" role="group" data-scene={scene} data-prison={prison || undefined} ref={viewportRef} style={{ ["--hg-bh" as string]: `${boardH}px` }} aria-label={`Hollow Gate floor ${run.floor} map`}>
                                      {zoom}
                                      <div className="hg-cave-location" data-cue={cue || undefined}><b>{floorProfile.name}</b>{(device || rift) && <b role="status">{cue}</b>}<span>{run.variant ? run.variant.label || 'Event Rift' : 'Hollow Gate'} · Depth {run.floor} / {maxFloor}</span></div>
                                      <div
@@ -751,38 +760,40 @@ export function HollowGateShrineView({
                                         tide={prison ? tide : 'low'} breaches={breachSites} roomArt={roomArt} passageArt={passageArt} />
                                     <UndergroundAtmosphere tiles={terrainTiles} visible={visibleSet} width={w} tilePx={tilePx}
                                         player={run.playerY * w + run.playerX} theme={isQuestRift ? 'Rift' : 'Crypt'} torch={run.torch} />
-                                    {run.tiles.map((tile, i) => {
-                                        const x = i % w;
-                                        const y = Math.floor(i / w);
-                                        const visible = visibleSet.has(i);
-                                        const known = knownSet.has(i);
-                                        if (!visible && !known) return null;
-                                        const isPlayer = x === run.playerX && y === run.playerY;
-                                        const isDetourChest = run.detourTileIndex === i;
-                                        const isRiftSignal = run.riftSignalTileIndex === i;
-                                        const wall = isWallAt(x, y);
-                                        const secret = hollowGateSecretSealed(tile);
-                                        return <HollowGateCell key={i} i={i} x={x} y={y} tile={tile}
-                                            prisonFloor={prison ? run.floor : undefined} region={region} inTorchlight={torchlight.has(i)} rift={rift}
-                                            guardian={tile.kind === 'boss' ? guardian : undefined}
-                                            guardianKind={tile.kind === 'boss' ? guardianKind : undefined}
-                                            lookRight={tile.kind === 'boss' || ((region || rift) && sentry(tile.kind) && torchlight.has(i)) || tile.revealed && tile.kind !== 'empty' && !wall
-                                                ? facesRight(i, runPlayerY * w + runPlayerX, w) : undefined}
-                                            captionBelow={i === guardianTile ? captionBelow : nameplates.get(i)?.below}
-                                            siteShift={nameplates.get(i)?.shift}
-                                            guardianName={(region || isQuestRift || isHoundBoss) && tile.kind === 'boss' ? bossName : undefined}
-                                            wheel={device?.sites.includes(i) ? device.used.includes(i) ? 'spent' : 'ready'
-                                                : water?.wheels.includes(i) ? water.opened.includes(i) ? 'spent' : 'ready' : undefined}
-                                            houndArtBase={tile.kind === 'boss' && !isHoundBoss ? undefined : houndArtBase}
-                                            wall={wall} visible={visible} known={known} isPlayer={isPlayer} isDest={walkTarget === i}
-                                            secret={secret}
-                                            edges={fissures.has(i) ? faultEdges(fissures, i, w) : undefined}
-                                            fissure={fissures.has(i) ? hollowGateFissureState(fissures.get(i)!, arenaNow) : undefined}
-                                            clickable={known && (!wall || secret) && !isPlayer && !blockedCells.has(i)}
-                                            isDetourChest={isDetourChest} isRiftSignal={isRiftSignal} roamerOrigin={Boolean(hollowGateWandererOrigin(run.wanderers, i))}
-                                            playerName={isPlayer ? character.name : undefined} detourExtraSteps={isDetourChest ? run.detourExtraSteps : undefined}
-                                            riftLabel={isRiftSignal ? riftLabel : undefined} art={cellArt} onPick={pickTile} />;
-                                    })}
+                                    {knownRows.map(([y, indices]) => (
+                                        <div key={y} role="row" aria-rowindex={y + 1} style={{ display: "contents" }}>
+                                            {indices.map(i => {
+                                                const tile = run.tiles[i];
+                                                const x = i % w;
+                                                const visible = visibleSet.has(i);
+                                                const isPlayer = x === run.playerX && y === run.playerY;
+                                                const isDetourChest = run.detourTileIndex === i;
+                                                const isRiftSignal = run.riftSignalTileIndex === i;
+                                                const wall = isWallAt(x, y);
+                                                const secret = hollowGateSecretSealed(tile);
+                                                return <HollowGateCell key={i} i={i} x={x} y={y} tile={tile}
+                                                    prisonFloor={prison ? run.floor : undefined} region={region} inTorchlight={torchlight.has(i)} rift={rift}
+                                                    guardian={tile.kind === 'boss' ? guardian : undefined}
+                                                    guardianKind={tile.kind === 'boss' ? guardianKind : undefined}
+                                                    lookRight={tile.kind === 'boss' || ((region || rift) && sentry(tile.kind) && torchlight.has(i)) || tile.revealed && tile.kind !== 'empty' && !wall
+                                                        ? facesRight(i, runPlayerY * w + runPlayerX, w) : undefined}
+                                                    captionBelow={i === guardianTile ? captionBelow : nameplates.get(i)?.below}
+                                                    siteShift={nameplates.get(i)?.shift}
+                                                    guardianName={(region || isQuestRift || isHoundBoss) && tile.kind === 'boss' ? bossName : undefined}
+                                                    wheel={device?.sites.includes(i) ? device.used.includes(i) ? 'spent' : 'ready'
+                                                        : water?.wheels.includes(i) ? water.opened.includes(i) ? 'spent' : 'ready' : undefined}
+                                                    houndArtBase={tile.kind === 'boss' && !isHoundBoss ? undefined : houndArtBase}
+                                                    wall={wall} visible={visible} known isPlayer={isPlayer} isDest={walkTarget === i}
+                                                    secret={secret}
+                                                    edges={fissures.has(i) ? faultEdges(fissures, i, w) : undefined}
+                                                    fissure={fissures.has(i) ? hollowGateFissureState(fissures.get(i)!, arenaNow) : undefined}
+                                                    clickable={(!wall || secret) && !isPlayer && !blockedCells.has(i)}
+                                                    isDetourChest={isDetourChest} isRiftSignal={isRiftSignal} roamerOrigin={Boolean(hollowGateWandererOrigin(run.wanderers, i))}
+                                                    playerName={isPlayer ? character.name : undefined} detourExtraSteps={isDetourChest ? run.detourExtraSteps : undefined}
+                                                    riftLabel={isRiftSignal ? riftLabel : undefined} art={cellArt} onPick={pickTile} />;
+                                            })}
+                                        </div>
+                                    ))}
                                     {footprint != null && run.tiles[footprint]?.revealed && !fissures.has(footprint) &&
                                         <div className="rift-track" aria-hidden="true" style={sceneCell(footprint % w, Math.floor(footprint / w))}>
                                             <svg viewBox="0 0 48 48" style={{ transform: 'var(--ground-plane) rotate(' +

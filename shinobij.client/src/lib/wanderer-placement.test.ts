@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sectorStrideTile, sectorWandererHomeTile } from "./wanderer-placement";
+import { sectorStrideTile, sectorWandererHomeTile, synthSageWanderer } from "./wanderer-placement";
 import { loiterPositionAt, loiterRouteClearsTiles } from "./wanderer-loiter";
 import { synthChronicleScribe } from "./chronicle-scribe";
-import { synthSageWanderer } from "./legacy";
 import { synthRiftGiver } from "./hollow-rifts";
 import { synthStoryReckoningWanderer } from "./story-reckonings";
 import { synthRoadWanderer } from "./story-road-events";

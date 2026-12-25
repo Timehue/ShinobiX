@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
+import { villageMapPreview } from "../lib/facility-thumbs";
 import type { Biome, Screen, WeatherType } from "../types/core";
 import { villagePageImage } from "../lib/village-page-image";
 import type { Character } from "../types/character";
@@ -42,6 +43,7 @@ const VILLAGE_AMBIENCE: Record<string, { biome: Biome; weather?: WeatherType }> 
 export function Village({ character, setScreen }: { character: Character; setScreen: (screen: Screen) => void }) {
     const compact = useSyncExternalStore(subscribeToMap, () => !!phoneMap?.matches, () => false);
     const characterVillage = character.village;
+    const preview = villageMapPreview(characterVillage);
     const tile = (location: FacilityEntry) => (
         <VillageFacilityTile key={location.screen} id={location.id} village={characterVillage}
             preload={() => preloadScreen(location.screen, character.storyVillage || character.village)}
@@ -55,7 +57,10 @@ export function Village({ character, setScreen }: { character: Character; setScr
 
             <div
                 className="stormveil-map"
-                style={{ backgroundImage: `url(${villagePageImage(characterVillage)})` }}
+                style={{
+                    "--map-original": `url(${villagePageImage(characterVillage)})`,
+                    "--map-preview": preview ? `url(${preview})` : undefined,
+                } as CSSProperties}
             >
                 <DayNightSky className="amb-under" />
                 <SceneAmbience className="amb-under" biome={ambience.biome} weather={ambience.weather} />

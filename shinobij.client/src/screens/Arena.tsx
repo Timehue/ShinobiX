@@ -596,6 +596,7 @@ export function Arena({
 
     return (
         <ArenaDistrictLobby
+            navigate={setScreen}
             sharedImages={sharedImages}
             character={character}
             onVersionedCharacter={onVersionedCharacter}
