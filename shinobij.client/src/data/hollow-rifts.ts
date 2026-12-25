@@ -99,8 +99,8 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Senna Graveward",
                 dialogue: [
                     "It belongs to one of the Withheld. They were ordinary people who lived under the Sunken Court and refused to let its machine take away their choices.",
-                    "Witnesses preserved accounts of what they did. Over time, they recognized a hundred recurring patterns of resistance. Those are the Legacies: deeds another person can choose to repeat. You don't inherit them from an ancestor.",
-                    "When you've built a record of your own, a Sage may recognize one of those patterns in it. He can tell you what he sees, but accepting his reading is up to you.",
+                    "People who saw it wrote down what they did. The same hundred kinds of choices kept turning up in other people's deeds, and those are the Legacies. You don't inherit one from an ancestor. You'd have to choose to do the same yourself.",
+                    "Once you've done enough out here, a Sage may come and tell you which Legacy your deeds match. You can accept it or turn him down.",
                 ],
             },
             {
@@ -109,7 +109,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Senna Graveward",
                 dialogue: [
                     "The marker I mean stands in %sector. A rift split the shrine floor yesterday and rubbed half its oldest glyph smooth.",
-                    "The inscription records that person refusing to surrender a choice to the Court. Their name has worn away, but I can still read the account of their refusal.",
+                    "The carving says the Court came to take a choice from that person, and they said no. I can still read that much. The name has worn away.",
                     "No soul waits in that stone. The rift leads down to the Hollow Gate, the Court's old machine, and the Gate is building a fighter out of what's carved there. Stop the copy, then take a charcoal rubbing of the original mark for me.",
                 ],
                 choices: [
@@ -174,8 +174,8 @@ export const hollowRifts: HollowRift[] = [
                 scene: "Vessa points to the seam she marked on her field map.",
                 speaker: "Scout Vessa",
                 dialogue: [
-                    "Here is the short version I can prove: the seam widens when the creature pulls, and the grass beside it lies toward the break instead of the wind.",
-                    "The quartered mark under its forelegs resembles old Court survey marks. I cannot tell you what it does.",
+                    "Here's what I'd swear to. When the creature pulls, the seam gets wider. And the grass beside it leans toward the break, whichever way the wind blows.",
+                    "There's a mark under its forelegs, a circle cut in quarters. It looks like the old Court's survey marks. I couldn't tell you what it does.",
                     "I saw it take shape at the opening, then crawl back inside. That's where you'll have to look for it.",
                 ],
             },
@@ -244,7 +244,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "Nara has pushed my door open for breakfast every morning for nine years. This is the first time she hasn't come home.",
                     "She trusts me. When we go into a fight, she chooses to stay beside me.",
-                    "The rift is replacing that choice with hunger. If it can do that to Nara, it can do it to any companion that gets close.",
+                    "That rift has her so hungry she's forgotten all that. If it can do that to Nara, it can do it to any companion that gets close.",
                 ],
             },
             {
@@ -322,8 +322,8 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Recorder Sann",
                 dialogue: [
                     "The break is in %sector, directly above the drain-line. A fresh quartered circle is burned into the stone beside it.",
-                    "I call the thing inside the Engine-Echo. It is built from closure bouts, estate fights, and every cause the arena declared settled after extracting it.",
-                    "I've copied the names of the fighters whose reasons it took. Stop it before it reaches the arena and takes any more. Bring the manifest back so we can preserve the evidence.",
+                    "I've been calling the thing in there the Engine-Echo. It's made of closure bouts and estate fights, every cause we took out of somebody and then stamped SETTLED.",
+                    "I've copied out a manifest for you, with each fighter's name and the reason the arena took. Check them against the voices down there, then stop the Echo before it reaches the arena. Bring the page back. We'll need it as proof.",
                 ],
                 choices: [
                     { text: "Go silence the Engine-Echo.", accept: true },
@@ -339,7 +339,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "The drain vibrates at the same pitch as Stormveil's arena bell. The quartered circle beside it is hot through your boot.",
                     "Voices rise through the split pipe, each stating a different cause. They knot into shoulders, hands, and a head that turns toward the newest name in the chamber.",
-                    "The Engine-Echo stands on the village's stolen reasons. Each voice in it is still shouting the reason it came to fight.",
+                    "The Engine-Echo gets to its feet. Every voice in it is still shouting the reason it came to fight.",
                 ],
                 choices: [
                     { text: "Descend to the Engine-Echo.", descend: true },
@@ -379,7 +379,7 @@ export const hollowRifts: HollowRift[] = [
                 scene: "Inside the small shrine, Oru stands before a wall of carved names lit by low lanternflame, one hand resting on the cold stone.",
                 speaker: "Keeper Oru",
                 dialogue: [
-                    "The Hall records witnessed deeds, the era in which they happened, and the names people accepted for the patterns they repeated.",
+                    "Every name on this wall is here for a deed somebody saw done. We put down the era it happened in and the Legacy the shinobi accepted for it.",
                     "Accepting a Legacy is permanent. The Hall may later condemn what you do with it, but it cannot pretend the earlier deeds never happened.",
                     "That's why we mark a fallen name instead of chiseling it out. If we cut it out, somebody would come along in ten years and tell you they were a hero.",
                 ],
@@ -395,7 +395,7 @@ export const hollowRifts: HollowRift[] = [
                 ],
                 choices: [
                     { text: "Go lay the Hollowed Name to rest.", accept: true },
-                    { text: "Not yet. Tell me whose name it was.", conclusion: "Oru keeps the slate face-down. 'Not to a stranger I have not verified,' he says. 'The name stays protected. The condemnation does not.' He turns the lower edge just far enough for you to read the deed and the Hall's revocation." },
+                    { text: "Not yet. Tell me whose name it was.", conclusion: "Oru keeps the slate face-down. 'I don't know you well enough to give you that,' he says. 'You can read what they did.' He turns up the lower edge just far enough for you to see the deed and the Hall's revocation." },
                 ],
             },
         ],
@@ -448,7 +448,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Broker Nemo",
                 dialogue: [
                     "People think it was the secrets it wanted. I thought so for years. I priced them that way.",
-                    "The secret itself mattered less to the Mirror than the moment someone believed the keeper would protect them.",
+                    "The Mirror hardly cared what people told me. It wanted the moment they decided I'd keep it safe.",
                     "It copied whoever was doing the trusting, face and all. That's what the loose shard is wearing.",
                 ],
             },
@@ -526,9 +526,9 @@ export const hollowRifts: HollowRift[] = [
                 scene: "The tailboard, four village seals laid out in a row on the wood",
                 speaker: "Kite Harrow",
                 dialogue: [
-                    "The body is in %sector. The readings show material from all four drains inside it. I've called it the Gate Heir in the report.",
+                    "The body's in %sector, and there's something of all four drains inside it. My report needed a name for it, so I wrote Gate Heir.",
                     "No village is paying for this. Every seat has taken its cut out of those pipes at one time or another, so nobody's keen to sign. The contract's mine, and you're free to refuse it.",
-                    "If you go, bring back the quartered plate at the center of the body. I will nail it to a waystation board where all four villages must read the same evidence.",
+                    "If you go, bring back the quartered plate at the center of the body. I'm going to nail it to a waystation board where all four villages have to walk past it.",
                 ],
                 choices: [
                     { text: "Take the contract. Face the Hollow Gate Heir.", accept: true },

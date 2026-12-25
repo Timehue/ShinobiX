@@ -21,7 +21,7 @@ export const FRONTIER_LINES={
     returning:"I'm heading back to the road stop.",
     rest:"I'm waiting at this stop before my next road check.",
     helperThanks:"Thank you for helping with the road task. I'll rest here before the next round.",
-    weather:"I'll wait at this stop until I can see the road clearly.",
+    weather:"I'll wait at this stop. Nobody pays me enough to walk that road in this.",
     night:"I'm keeping to this stop. I need a clearer view before I check the ground.",
     fallback:"I'll have a look at the ground here, then it's back to the road.",
     courier:["A courier has not reached this stop. Follow the boot prints beside the road.","Follow the boot prints to the courier. I'll stay at this stop.","I'll stay here while you check on the courier."],

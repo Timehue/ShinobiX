@@ -107,14 +107,14 @@ const CEREMONIES: Record<string, AcademyCeremony> = {
         rite: "Stormveil First-Return Rite",
         witness: "Keeper of the Challenge Board",
         fieldReport: "You describe three moving rings around an old road marker. Your companion confirms that they shifted when you repeated your vow.",
-        opening: "I recorded the ring pattern and sent someone to mark the road stone for investigation. Take this field seal in recognition of your first assignment.",
+        opening: "I drew the ring pattern in the log, and a runner's gone out to mark that road stone. This field seal is yours. You earned it on your first assignment.",
         villagePromise: "Stormveil trusts you to answer a challenge without letting the crowd choose your reason.",
     },
     "Ashen Leaf Village": {
         rite: "Ashen Leaf First-Return Rite",
         witness: "Keeper of the Branch Register",
         fieldReport: "You describe three moving rings around an old road marker. Your companion confirms that they shifted when you repeated your vow.",
-        opening: "I made a clay copy of the ring pattern for the road surveyor. Take this field seal in recognition of your first assignment.",
+        opening: "I pressed the ring pattern into clay for the road surveyor. Here's your field seal. That's your first assignment done.",
         villagePromise: "Ashen Leaf will record what you do out there. The rest is up to you.",
     },
     "Frostfang Village": {

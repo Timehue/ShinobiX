@@ -141,7 +141,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
         if (progress.stableQuest.status === "not-started") return {
             lines: [
                 "My lead cannot put weight on her foreleg, and the assessor is due at final bell.",
-                "If Vale does not make a public entry, every beast here goes to the Court Menagerie.",
+                "If Vale hasn't put a team on the sand by then, the Court Menagerie takes every beast here.",
                 "Lend me your four. Two on the sand, two in reserve. Win under our banner and the assessor has to tear up the transfer in front of the crowd.",
             ],
             action: { kind: "stable-accept" },
@@ -235,13 +235,13 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
             );
         } else if (progress.mainStep === "challenge-court-echo" && owed > 0) {
             lines.push(
-                `Orin told you the deficit: ${owed.toLocaleString()} standing. Until you close it, I can refuse your hearing.`,
+                `You are ${owed.toLocaleString()} standing short of a hearing. Until you close that gap, I can refuse you.`,
                 "You have witnesses, but the Court only hears people with enough public standing. Beat the squads we sent into the districts, and I will run out of reasons to refuse you.",
             );
         } else if (progress.chapter >= 2) {
             lines.push(
-                "Defeating a district detail suspends its order. It does not, by itself, rewrite the finding that authorized it. That distinction keeps one public bout from becoming standing law.",
-                "Earn enough public standing and the distinction stops protecting this office. At that point I must put your claim before the Court.",
+                "Beat one of our squads in the districts and its order is suspended. The finding behind that order stays in my files. One public bout does not make a law.",
+                "Earn enough public standing and I can no longer refuse you on those grounds. I will have to put your claim before the Court.",
             );
         } else {
             lines.push(
@@ -419,7 +419,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
     } : { lines: ["The east bell rang without the rope moving. My rookbeasts knew a breath before I did.", "I need the next watch to believe the birds, not the repair notice."] };
     if (npc.id === "engineer-tam") {
         if (progress.mainStep === "investigate-city-omens" && !progress.mainQuest.omens.includes("aqueduct")) return {
-            lines: ["The lower intake is pulling above recorded demand. There is no open valve that can account for it.", "The animals refuse to cross the blue grates. Watch the weeds in the water: the current flows toward an intake whose valves are all shut."],
+            lines: ["The lower intake is drawing more water than we have on the books, and there isn't an open valve to explain it.", "The animals won't cross the blue grates. And look at the weeds in the water. They're all being pulled toward an intake with every valve shut."],
             action: { kind: "main-beat", beat: "omen-aqueduct", label: "Record the impossible current" },
         };
         if (progress.mainStep === "meet-engineer-tam") return {

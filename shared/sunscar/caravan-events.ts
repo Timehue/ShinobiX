@@ -21,7 +21,7 @@ export const CARAVAN_EVENTS: readonly CaravanEvent[] = [
     ] },
     { id: 'red-binding', kind: 'event', title: 'The red binding', scene: 'A raider beneath the ridge wears the same red strip you found at the wagon. Beyond him, two drivers sit with their hands tied.', requiresFlag: 'wagon-tracks', choices: [
         choice('rescue', 'Cut the drivers loose', 'Fight the raider. The freed drivers can help later.', 'You give the crew a signal and step into the gully.', { combat: 'raider', addFlags: ['rescued-drivers', 'helped-traveler'], removeFlags: ['wagon-tracks'], reputation: 4 }),
-        choice('signal', 'Signal the outpost guard', 'Spend 1 supply. Avoid the fight.', 'A flare climbs above the ridge. The raiders scatter before the patrol arrives.', { reputation: 2, removeFlags: ['wagon-tracks'], morale: 4 }, { cost: { supplies: 1 } }),
+        choice('signal', 'Signal the outpost guard', 'Spend 1 supply. Avoid the fight.', 'A flare climbs above the ridge. The raiders scatter before the patrol arrives. The patrol cuts the two drivers loose and walks them back to the outpost.', { reputation: 2, removeFlags: ['wagon-tracks'], morale: 4 }, { cost: { supplies: 1 } }),
     ] },
     { id: 'relief-claim', kind: 'traveler', title: 'The stamped crate', scene: 'A medic points at the relief stamp on your borrowed provisions. “We have children waiting for that. Where did you get it?”', requiresFlag: 'taken-relief', choices: [
         choice('return', 'Return the provisions', 'Spend 3 supplies. Repair your standing.', 'The medic checks the seals and helps your crew resecure its load before leaving.', { cargo: 6, morale: 8, reputation: 2, removeFlags: ['taken-relief'] }, { cost: { supplies: 3 } }),
@@ -117,7 +117,7 @@ export const CARAVAN_EVENTS: readonly CaravanEvent[] = [
         choice('clone', 'Test the false route with a scout clone', 'Spend 8% maximum chakra. Reveal two extra rows and identify the trap. Once per mission.', 'The clone springs the hidden wire while you watch from cover. Its memories expose the ambush lane and two stretches of the true road.', { chakraPercent: -8, scout: 2, addFlags: ['tripwire-warning'] }, { utility: 'clone' }),
         choice('map', 'Check the scout scroll', 'Spend a scout scroll. Reveal another row.', 'The marker has been turned. You correct it and mark the true pass.', { scout: 1, reputation: 2 }, { cost: { tool: 'map' }, yieldsTo: 'clone' }),
         choice('scout', 'Send the forward scouts', 'Spend 1 supply. Avoid the trap.', 'They return with a strip of tripwire and a very firm recommendation.', { addFlags: ['tripwire-warning'] }, { cost: { supplies: 1 } }),
-        choice('tracks', 'Follow the older wheel tracks', 'Lose up to 6 cargo on a rough alternate road.', 'The older road is real, though most of its paving is gone.', { cargo: -6 }),
+        choice('tracks', 'Follow the older wheel tracks', 'Lose up to 6 cargo on a rough alternate road.', 'The older road is real, though most of its paving is gone. The crates take the worst of the bumps.', { cargo: -6 }),
     ] },
     { id: 'cargo-rattle', kind: 'event', title: 'Something inside the crate', scene: 'One crate rattles after the wagons stop. The manifest describes ceramic bowls. Bowls should not keep rattling.', choices: [
         choice('open', 'Check the crate', 'Spend 1 supply. Save the packing.', 'A desert lizard has nested between the bowls. You lift it out in a folded cloth.', { cargo: 5, discovery: 'A stowaway in the bowls' }, { cost: { supplies: 1 } }),

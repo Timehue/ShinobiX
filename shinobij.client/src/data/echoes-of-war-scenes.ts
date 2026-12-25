@@ -456,7 +456,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
                 "By the end, the pumps still ran and the lamps still burned, but workers came up shaking and whole districts had been abandoned. Every proposal to stop forced me to answer for the years I had already delayed. I kept those proposals out of the room."),
             pg("The Verdict", "The chamber, the windows full of a city that stopped", "Halden",
                 "Do not write that the Gate destroyed us in a night. It was nothing so honest. It dimmed us for a generation while we called the dimming necessary.",
-                "The Gate drained workers and water supplies. We diverted grain, sealed districts, and rigged hearings to keep it running. Those were our decisions. I approved them because each delayed the shutdown for another day.",
+                "The Gate took the workers and the water. The rest was ours. We diverted grain, sealed districts, and rigged hearings to keep it running, and I approved every one because it put off the shutdown for another day.",
                 "I had eleven years to order a shutdown. Each year the cost was higher, and each year I used that as my reason to wait. You have seen what I did."),
             pg("The Record Closes", "The chamber, Halden looking down the long table at the empty chairs", "Narrator",
                 "He looks down the table for a while, at the chairs, at whatever he still sees in them.",
@@ -510,18 +510,18 @@ export const ECHOES_ERA_INTROS: Readonly<Record<string, EchoesEraIntro>> = {
             "Ansel and Korin never sat down at the tables they owed. Sela sat down at hers and won. Ask her how that turned out."),
         pg("The Ledgers That Learned to Lie", "A hall of pigeonhole shelves, one entry scraped clean", "Shiranui",
             "They worked in different parts of the city. None of them could see all of it from their post.",
-            "Compare what each one saw with what you learned on the floors below.",
+            "You already know about the cut rope and the dry aqueduct. Keep that in mind while they talk.",
             "The Chronicle has their official accounts. You can ask them about the gaps."),
         pg("Why They Linger", "The sealed official gate, wax seals gone grey", "Shiranui",
             "Give each of them time to answer. They have waited a long time for a challenger.",
             "None of them was ever made to say it all out loud, in order, at a fair table, while someone wrote it down.",
-            "Their memories still repeat those explanations. Ask them what they did and who was hurt. Stay long enough to hear the full answer."),
+            "They'll give you the official version first. Let them get through it, then ask who was hurt. Stay in your seat until they've answered."),
     ],
     "echoes-age-3": [
         pg("The Upper Floors", "Shiranui at a high parapet, the tribunal dome and a distant machine leaking faint teal light beyond", "Shiranui",
             "The upper floors hold the archive, the tribunal, and the engineering works.",
             "Nima kept the archives. Eren judged the public Showdowns. Lyra worked on the Hollow Gate.",
-            "Their records concern the Gate itself. Follow what happened to the evidence as it passed between their offices."),
+            "All three of them had their hands on proof about the Gate. Ask each one where it went."),
         pg("Whose Machine It Was", "A workbench of dead conduits, one still faintly lit", "Shiranui",
             "Hold onto whose machine it was. The Court sank the Gate under its own ridge, with its own engineers, to end its own winters. Nobody found it. They made it.",
             "Lyra challenged the Court over its operation. Her case went before Eren.",
@@ -543,7 +543,7 @@ export const ECHOES_ERA_INTROS: Readonly<Record<string, EchoesEraIntro>> = {
         pg("The Witness He Could Not Choose", "The head chair, a single lamp, your deck on the table", "Shiranui",
             "He never planned for you. He did not appoint you, and he cannot dismiss you.",
             "Sit down across from the man who governed a city that was already gone. Close the last page of the Sunken Court honestly, for the first time.",
-            "Then bring what you learn back to your villages. Their four intake systems were built on the same machinery. Halden's choices help explain how it came to this."),
+            "Then bring what you learn back to your villages. Their four intake systems were built on the same machinery. You should know what it cost the last city that ran on it."),
     ],
 };
 
@@ -554,7 +554,7 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
     "echoes-age-1": {
         prompt: pg("The First Record", "The lowest landing, Shiranui beside three open Chronicle pages", "Shiranui",
             "That is all these floors can give you: a severed bell rope, grain carried to a shelter, and a dry aqueduct. The people disagree about the rest.",
-            "Before we climb, decide how you will carry their account. You can amend it later in your own mind. The tower will keep the first answer you put on the page."),
+            "Before we climb, decide how you will carry their account. You can change your mind later. The tower won't. It keeps the first answer you put on the page."),
         choices: [
             { id: "warnings-first", label: "Record the warnings", record: "The record begins with the cut rope, the shelter grain, and the dry aqueduct. The accusations remain attached as claims, not conclusions." },
             { id: "names-first", label: "Keep their names first", record: "Tovin, Doran, and Aya remain at the head of the record. Their contradictions stay beside their names instead of being smoothed away." },
@@ -583,7 +583,7 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
             "We know what each person did. How do you want to record their reasons and the harm they caused?"),
         choices: [
             { id: "acts-and-excuses", label: "Separate acts from reasons", record: "The altered figure, spent medicine, and sealed gate are recorded before the explanations offered for them. Both remain visible." },
-            { id: "who-paid", label: "Name the people harmed", record: "The record follows the ration crews, untreated patients, and people outside the gate, while preserving the officials' stated reasons beside the cost." },
+            { id: "who-paid", label: "Name the people harmed", record: "The record follows Marrek, the untreated patients, and the people outside the gate, with the officials' stated reasons kept beside the cost." },
             { id: "duty-open", label: "Leave duty unresolved", record: "The orders and choices are preserved without settling where duty ended and personal responsibility began." },
         ],
         battleCallbacks: {
@@ -594,12 +594,12 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
         },
         nextEraAcknowledgements: {
             "acts-and-excuses": pg("What You Carried Up", "Shiranui turns the page so the acts remain above the explanations", "Shiranui", "You recorded what the officials did before their excuses. On the next floors, you'll meet people who destroyed evidence and silenced those who reported it."),
-            "who-paid": pg("What You Carried Up", "Shiranui traces the margin where the people who bore each decision are named", "Shiranui", "You followed the people who paid. Now follow the evidence their suffering produced, and who made sure it would not travel."),
+            "who-paid": pg("What You Carried Up", "Shiranui traces the margin where the people who bore each decision are named", "Shiranui", "You followed the people who paid. There were people up here who could prove what was done to them. Find out why nobody ever heard it."),
             "duty-open": pg("What You Carried Up", "Shiranui leaves the question of duty uncrossed at the bottom of the page", "Shiranui", "You left duty unsettled. The people above had more authority and better evidence. That changes the question, but it does not answer it for you."),
         },
         haldenAcknowledgements: {
             "acts-and-excuses": "You separated what my officials did from what they said afterward. I approved both the acts and the language used to defend them.",
-            "who-paid": "You indexed the lower wards, the patients, and the people outside Korin's gate. Every one of them crossed my desk as a number. Counting them that way let me keep going.",
+            "who-paid": "You indexed Marrek, the patients, and the people outside Korin's gate. Every one of them crossed my desk as a number. Counting them that way let me keep going.",
             "duty-open": "You left room to ask where duty ended. I spent years moving that boundary whenever it reached my desk.",
         },
     },
@@ -625,7 +625,7 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
         },
         haldenAcknowledgements: {
             "proof-and-silence": "You followed the figures through the fire, the fixed table, and Lyra's testimony. They stopped at doors I controlled.",
-            "divided-culpability": "You assigned responsibility to each person below. I signed the orders that connected their work. That responsibility remains mine.",
+            "divided-culpability": "You gave each person below their own share of the blame. Now write down mine. I signed the orders that connected their work.",
             "outcome-open": "You left Lyra's stolen verdict unwritten. Fair. My decision to suppress her does not depend on guessing how her match would have ended.",
         },
     },

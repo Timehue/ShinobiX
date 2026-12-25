@@ -251,7 +251,7 @@ function harrowRiftRecord(firstClears: Readonly<Record<string, unknown>>): strin
 export function riftRewardLine(rift: HollowRift, level: number): string {
     const ryo = rift.reward.weight * (20 + Math.max(1, Math.min(100, Math.floor(level))) * 3);
     const shards = rift.reward.fateShards ?? 0;
-    return `The bounty is ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. The boss itself drops two Dungeon Legendary Fragments.`;
+    return `The bounty is ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. The thing at the bottom leaves two Dungeon Legendary Fragments when it falls, and you keep those too.`;
 }
 
 /** The giver's report VN (names the target sector via %sector). */
@@ -312,7 +312,7 @@ const FIRST_CLEAR_REACTIONS: Record<string, RiftPage[]> = {
     }],
     "rift-beast-warren": [{
         title: "Water Before Thanks", scene: "Bel kneels outside the warren with Nara resting against her coat.", speaker: "Houndmaster Bel",
-        dialogue: ["It let go when you broke that shape around her. She's hurt, but she's breathing. Help me ease her onto the blanket.", "Let me give her a little water first. Then we'll carry her home. Take the front corners and lift when I do."],
+        dialogue: ["It let go when you broke that shape around her. She's hurt, but she's breathing. Help me ease her onto the blanket.", "The others came out behind you. I've counted them twice, and they're all here. Let me give Nara a little water first. Then we'll carry her home. Take the front corners and lift when I do."],
     }],
     "rift-engine-echo": [{
         title: "A Name on the Manifest", scene: "Sann lays the recovered manifest flat on the waystation table.", speaker: "Recorder Sann",
@@ -328,7 +328,7 @@ const FIRST_CLEAR_REACTIONS: Record<string, RiftPage[]> = {
     }],
     "rift-gate-heir": [{
         title: "One Plate, Four Witnesses", scene: "Harrow gathers witnesses from all four roads at a waystation noticeboard.", speaker: "Kite Harrow",
-        dialogue: ["The plate matches the markings from all six breaks. Each witness has signed beside the part they can verify. Anyone passing through can read it.", "Here's your copy of the report, with your part in it recorded. Stand clear a moment. The second rivet's a stubborn one."],
+        dialogue: ["The plate matches the quartered circle stamped on all four village drains. Each witness has signed beside the part they can verify. Anyone passing through can read it.", "Here's your copy of the report, with your part in it recorded. Stand clear a moment. The second rivet's a stubborn one."],
     }],
 };
 

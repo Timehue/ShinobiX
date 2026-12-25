@@ -78,7 +78,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
                 body: "Kuro was born with one tail. An ember-ocelot can grow a second when it has worked with a shinobi long enough for their chakra rhythms to settle together. Handlers call this rare change the Bondwake. Watch his tails when Tomoe signals: the first moves on instinct, and the second follows as he recognizes her command.",
                 points: [
                     "Bondwake comes from long trust, clear commands, and shared field experience; age or raw power cannot force it.",
-                    "The second tail is a visible sign of responsiveness between handler and companion, not ownership or obedience without choice.",
+                    "The second tail shows that a handler and companion read each other well. The companion can still refuse an order.",
                     "Bondwake grants no hidden stat bonus and is not a separate evolution tier; other species show mature bonds in different ways.",
                 ],
                 callout: "Tomoe: ‘Kuro had one tail when we met. The morning I noticed the second, he turned before I finished my signal. We had practiced that turn for years.’",
@@ -126,7 +126,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
                     "Click a fighter or its status plate when a move needs a target.",
                     "Read the feed to see who acted first, which conditions landed, and how much damage got through.",
                 ],
-                callout: "Tomoe: ‘Practice is where you spend mistakes instead of ryo.’",
+                callout: "Tomoe: ‘Make your mistakes in here. Kuro and I made ours in paid bouts, and it was a hungry month.’",
             },
             {
                 kicker: "Lesson 2 · Technique economy",
@@ -223,7 +223,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
                 body: "A 2v2 Showdown fields two companions together. Bring at least two available carried pets and add up to two reserves when you have them. Pair moves and elements that give each active pet something useful to do.",
                 points: [
                     "Check which two companions start on the field and which wait on the bench.",
-                    "Do not pair two pets that lose to the same common answer unless their roles compensate.",
+                    "Avoid pairing two pets that are weak to the same element, unless their roles make up for it.",
                     "A healthy reserve gives you another chance to win and improves your position if the match reaches the judges.",
                 ],
             },
@@ -378,7 +378,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
                 points: [
                     "Defenders tank the front; assassins dive the back.",
                     "Trackers fire at vulnerable targets from range.",
-                    "Sages heal and shield the most wounded ally, so survival time multiplies their value.",
+                    "Sages heal and shield the most wounded ally. The longer a Sage stays in the fight, the more it helps.",
                 ],
             },
             {
@@ -394,13 +394,13 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
             {
                 kicker: "Lesson 7 · Endurance",
                 title: "Carry decisions forward",
-                body: "Enemy scaling rises each round while your roster, relics, merges, and mistakes persist. Review the latest combat result, patch the exposed weakness, and preserve enough flexibility for the rounds you have not seen.",
+                body: "Enemies get stronger every round, and your pets, relics, and merges carry over. After each fight, look at what went wrong and fix it. Keep some room to change your team for later rounds.",
                 points: [
-                    "A narrow win is a warning before the scaling rises again.",
+                    "If you barely won, strengthen your team. The next enemies will be tougher.",
                     "Upgrade the pet or role that struggled in the last fight.",
                     "Weekly score rewards consistency across the whole run, not one spectacular round.",
                 ],
-                callout: "Tomoe: ‘A champion wins a fight. A handler gets the whole pack home.’",
+                callout: "Tomoe: ‘Kuro sits this one out with me. You're picking from the bazaar, so get to know those pets before you spend everything.’",
             },
         ],
     },

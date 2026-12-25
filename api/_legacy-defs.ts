@@ -143,7 +143,7 @@ const MYTHIC: LegacyDef[] = [
         // tab. Still a mythic-RARITY path; its reqs/trials are unchanged in bite.
         id: 'first-flame', name: 'Legacy of the First Flame', rarity: 'mythic', category: 'explorer',
         title: 'First Flame Bearer',
-        flavor: 'Road wardens in five countries copied routes from this shinobi’s field notes. Witnesses remember who carried the first torch into places patrols had abandoned.',
+        flavor: 'This shinobi carried the first torch into lands the patrols had abandoned, and five countries now travel by the trail.',
         reqs: [{"anyOf":[{"stat":"firstClears","atLeast":1},{"stat":"riftQuests","atLeast":30}],"weight":3},{"stat":"missionCompletions","atLeast":600},{"stat":"pveKills","atLeast":3000},{"stat":"warContribution","atLeast":200000},{"anyOf":[{"stat":"eventCompletions","atLeast":10},{"stat":"professionActions","atLeast":80}]},{"anyOf":[{"stat":"tilesExplored","atLeast":2000},{"stat":"gatheringClaims","atLeast":250}]}],
     },
     {
@@ -151,37 +151,37 @@ const MYTHIC: LegacyDef[] = [
         // Gatebreaker in both name and (formerly) badge art (depth audit).
         id: 'gate-opener', name: 'Legacy of the Sundered Seal', rarity: 'mythic', category: 'pve',
         title: 'Sundered Seal',
-        flavor: 'The Central keepers logged seventy-five descents under the same name. Most shinobi stop returning after the first bad extraction.',
+        flavor: 'Seventy-five times this shinobi has gone down into the Hollow Gate, where one bad extraction turns most away for good.',
         reqs: [{"stat":"hollowGateClears","atLeast":75,"weight":3},{"stat":"eliteKills","atLeast":500},{"stat":"bossContribution","atLeast":1000000},{"anyOf":[{"stat":"firstClears","atLeast":1},{"stat":"raidsCompleted","atLeast":40}]},{"stat":"hiddenFinds","atLeast":30},{"stat":"damageBlocked","atLeast":500000}],
     },
     {
         id: 'hundred-storms', name: 'Legacy of the Hundred Storms', rarity: 'mythic', category: 'ninjutsu',
         title: 'Hundred Storms',
-        flavor: 'Mission reports follow the same ninjutsu specialist through thousands of victories, great-beast hunts, border wars, and storms that changed the ground beneath whole squads.',
+        flavor: 'Thousands have fallen to this shinobi’s ninjutsu, great beasts among them, and its storms have reshaped the ground of border wars.',
         reqs: [{"stat":"ninjutsuKills","atLeast":800,"weight":3},{"stat":"ninjutsuDamage","atLeast":600000},{"stat":"pveKills","atLeast":3000},{"stat":"eliteKills","atLeast":400},{"stat":"pvpWins","atLeast":150},{"anyOf":[{"stat":"eventCompletions","atLeast":8},{"stat":"professionActions","atLeast":64}]},{"stat":"warContribution","atLeast":100000}],
     },
     {
         id: 'duel-sovereign', name: 'Legacy of the Duel Sovereign', rarity: 'mythic', category: 'pvp',
         title: 'Duel Sovereign',
-        flavor: 'Arena clerks checked the record twice: four hundred wins, including ranked rivals and shinobi with every advantage on paper.',
+        flavor: 'Four hundred victories stand behind this crown, won from ranked rivals and from shinobi who held every advantage at the bell.',
         reqs: [{"stat":"pvpWins","atLeast":400,"weight":3},{"stat":"sameRankWins","atLeast":150},{"stat":"bestKillStreak","atLeast":15},{"stat":"rankedWins","atLeast":120},{"stat":"higherLevelWins","atLeast":60},{"stat":"warPvpKills","atLeast":50},{"stat":"eliteKills","atLeast":200},{"anyOf":[{"stat":"eventCompletions","atLeast":8},{"stat":"professionActions","atLeast":64}]}],
     },
     {
         id: 'silent-empire', name: 'Legacy of the Silent Empire', rarity: 'mythic', category: 'genjutsu',
         title: 'Silent Emperor',
-        flavor: 'Opponents describe missing seconds, false orders, and fights decided before they understood the genjutsu. The reports come from every border.',
+        flavor: 'This empire of genjutsu crosses every border, and inside it soldiers obey orders nobody gave and wake to find the battle lost.',
         reqs: [{"stat":"genjutsuKills","atLeast":800,"weight":3},{"stat":"genjutsuDamage","atLeast":600000},{"stat":"pvpWins","atLeast":200},{"stat":"defensiveWins","atLeast":75},{"stat":"missionCompletions","atLeast":400},{"stat":"sectorDiscoveries","atLeast":100}],
     },
     {
         id: 'last-bastion', name: 'Legacy of the Last Bastion', rarity: 'mythic', category: 'support',
         title: 'The Last Bastion',
-        flavor: 'Medics and defenders keep placing the same shinobi at the last unbroken position. Hundreds of people reached shelter behind that line.',
+        flavor: 'When every other position broke, this one held, and hundreds of people reached shelter behind it.',
         reqs: [{"stat":"healingDone","atLeast":500000,"weight":3},{"stat":"damageBlocked","atLeast":1000000},{"stat":"shieldsApplied","atLeast":800},{"stat":"sectorDefenses","atLeast":25},{"stat":"defensiveWins","atLeast":100},{"stat":"villageTenureDays","atLeast":45}],
     },
     {
         id: 'founders-shadow', name: "Legacy of the Founder's Shadow", rarity: 'mythic', category: 'village',
         title: "Founder's Shadow",
-        flavor: 'Donation ledgers, war rolls, and mission books all carry this name. The village has leaned on the same person for years.',
+        flavor: 'For years the village has rested its whole weight on one pair of shoulders, and they have never given way.',
         reqs: [{"stat":"villageTenureDays","atLeast":75,"weight":3},{"stat":"villageDonations","atLeast":1000000},{"anyOf":[{"stat":"warsWon","atLeast":12},{"stat":"raidsCompleted","atLeast":96},{"stat":"clanBossOperations","atLeast":48}]},{"stat":"warPvpKills","atLeast":150},{"anyOf":[{"stat":"sectorCaptures","atLeast":25},{"stat":"raidsCompleted","atLeast":150}]},{"stat":"missionCompletions","atLeast":500},{"stat":"defensiveWins","atLeast":50}],
     },
     {
@@ -189,13 +189,13 @@ const MYTHIC: LegacyDef[] = [
         // 'mythic' — the rarity stays hidden. Still a mythic-RARITY path.
         id: 'world-awakener', name: 'Legacy of the World Awakener', rarity: 'mythic', category: 'pve',
         title: 'World Awakener',
-        flavor: 'Great-beast hunt reports from eight seasons place this shinobi near the decisive strike. Even rival villages agree on the name.',
+        flavor: 'Through eight seasons of great beasts, this shinobi has been there at the strike that brought them down.',
         reqs: [{"anyOf":[{"stat":"weeklyBossTop10","atLeast":8},{"stat":"clanBossOperations","atLeast":48},{"stat":"worldBossOperations","atLeast":48}],"weight":3},{"stat":"bossContribution","atLeast":1200000},{"anyOf":[{"stat":"eventCompletions","atLeast":15},{"stat":"professionActions","atLeast":120}]},{"stat":"pvpWins","atLeast":150},{"anyOf":[{"stat":"firstClears","atLeast":1},{"stat":"riftQuests","atLeast":30}]},{"stat":"warContribution","atLeast":100000}],
     },
     {
         id: 'horizons-end', name: "Legacy of the Horizon's End", rarity: 'mythic', category: 'explorer',
         title: "Horizon's End",
-        flavor: 'Surveyors have redrawn their outer lines around this shinobi’s discoveries. Their oldest boots have crossed more blank country than most maps contain.',
+        flavor: 'The maps run out, and these boots have walked for years in the white space beyond them.',
         // 2,500 is the trusted Legacy mirror ceiling. Unlike Mapless One's
         // 2,400-tile legendary proof, this mythic reaches the full safe cap.
         reqs: [{"anyOf":[{"stat":"tilesExplored","atLeast":2500},{"stat":"gatheringClaims","atLeast":313}],"weight":3},{"stat":"sectorDiscoveries","atLeast":250},{"stat":"hiddenFinds","atLeast":60},{"stat":"wandererQuests","atLeast":75},{"stat":"huntCompletions","atLeast":150},{"stat":"petExpeditions","atLeast":50},{"anyOf":[{"stat":"eventCompletions","atLeast":8},{"stat":"professionActions","atLeast":64}]}],
@@ -203,7 +203,7 @@ const MYTHIC: LegacyDef[] = [
     {
         id: 'deathless-ember', name: 'Legacy of the Deathless Ember', rarity: 'mythic', category: 'taijutsu',
         title: 'Deathless Ember',
-        flavor: 'Healers recorded injuries that should have ended the fight. Witnesses recorded the same shinobi standing up and finishing it.',
+        flavor: 'This shinobi has taken wounds that should have ended the fight, and has stood up every time to finish it.',
         reqs: [{"stat":"comebackWins","atLeast":40,"weight":3},{"stat":"defensiveWins","atLeast":100},{"stat":"pvpWins","atLeast":250},{"stat":"hollowGateClears","atLeast":40},{"stat":"eliteKills","atLeast":400},{"stat":"taijutsuDamage","atLeast":400000},{"stat":"damageBlocked","atLeast":800000}],
     },
 ];

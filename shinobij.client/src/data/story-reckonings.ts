@@ -190,7 +190,7 @@ export const storyReckonings: StoryReckoning[] = [
                 requireTrait: "sf-sv-picker-road",
                 forbidTrait: "story:took-the-seat",
                 dialogue: [
-                    "We lost the light fixing that rail, but it will hold now. And the pickers handed over the packet because somebody finally asked them for it instead of naming a price.",
+                    "We lost the light fixing that rail, but it will hold now. And the pickers told us where the packet was because somebody finally asked them instead of naming a price.",
                     "I said Kesa Volt out loud to a shelter full of strangers. You stood next to me and didn't try to fill the quiet. Thank you.",
                     "Set the packet down. I can do the rest with people watching.",
                 ],
@@ -456,7 +456,7 @@ export const storyReckonings: StoryReckoning[] = [
                 speaker: "Elder Sova",
                 requireTrait: "sf-ff-split-lanterns",
                 dialogue: [
-                    "Three lamps at half wick, one stove at half flame, and complaints from everyone involved. Write that before the names so nobody mistakes the recovery for easy agreement.",
+                    "Three lamps at half wick, one stove at half flame, and complaints from everyone involved. Write that down before the names. I had to listen to all of it, so it can go in the book.",
                     "The watch found pages the cooks would have missed. The cooks found pages the watch walked past. Both signed, after arguing over who held the lamp badly.",
                     "Give me the first sheet. We bind what they recovered together.",
                 ],
@@ -468,7 +468,7 @@ export const storyReckonings: StoryReckoning[] = [
                 requireTrait: "sf-ff-kept-stove",
                 dialogue: [
                     "The stove stayed lit. We waited for daylight. I expected the storm to make a fool of that choice.",
-                    "Instead the cooks mapped the wind, the families brought boots, and the wall watch followed marks it would never have made alone. Keep the flour map with the recovery account.",
+                    "Instead the cooks drew the wind in flour and the families brought boots. The wall watch walked straight to pages they'd have missed on their own. Keep the flour map with the recovery account.",
                     "Give me the first sheet. We have enough hands to turn it carefully.",
                 ],
             },
@@ -528,7 +528,7 @@ export const storyReckonings: StoryReckoning[] = [
                 forbidTrait: "story:took-the-seat",
                 dialogue: [
                     "My glove's off on purpose. I've made people stand out here bare-handed for being late, and I thought I should know what I was handing out.",
-                    "I answered a roll call for twelve years and never once asked what happened to the people who came up short. I knew enough not to ask.",
+                    "I called the roll for twelve years and never once asked what happened to the people who came up short. I knew enough not to ask.",
                     "A Meter-Warden named Kree is selling places in the warming rooms, off the books. Whoever can pay gets heat. Whoever can't, he strikes off his list, and he takes their token at the door.",
                 ],
             },
@@ -661,7 +661,7 @@ export const storyReckonings: StoryReckoning[] = [
                 forbidTrait: "story:took-the-seat",
                 dialogue: [
                     "Every buyer's name is back in the binding. The raid account stays separate, under the private mark the clerk chose and I witnessed.",
-                    "An unnamed statement is harder to defend in public. But the clerk can still help us check the facts without exposing themselves to the people who raided the booth.",
+                    "Some buyer will say I made this witness up. Let them. The clerk can still tell us when we've got a fact wrong, and the people who raided that booth don't know who talked.",
                     "Hold the ledger open for me. I'll read out the buyers. The clerk's part stays sealed.",
                 ],
             },
@@ -672,8 +672,8 @@ export const storyReckonings: StoryReckoning[] = [
                 requireTrait: "sf-ms-open-witnesses",
                 forbidTrait: "story:took-the-seat",
                 dialogue: [
-                    "The clerk withdrew before we posted the notice. We gave up their account when we chose the public appeal.",
-                    "Several people brought pages back and recorded where they found them. Their accounts differ. Keep each one with its receipt so we can check the route.",
+                    "The clerk was gone before our paste dried, and their account went with them. We knew that when we put the notice up.",
+                    "Everyone who brought pages back told us where they found them, and they can't agree on the route. Keep each account with its receipt so we can check.",
                     "Hold the ledger open for me. I'll read out the buyers, and anyone who thinks I've got the route wrong can shout.",
                 ],
             },
@@ -777,8 +777,8 @@ export const storyReckonings: StoryReckoning[] = [
                     "This file was never mine to give you. The person named inside decides whether it is kept, burned, or read aloud. You brought it back, so stay and witness me ask them.",
                 ],
                 choices: [
-                    { text: "\"I refused the shelf you offered me. Open it for everyone you kept on it.\"", requireTrait: "ms58-refused-the-shelf", trait: "msr-iro-shelf-refused", conclusion: "Iro records your refusal on the shelf inventory. 'Then stand here while I break the next seal.' He takes the next recovered file off the pile himself." },
-                    { text: "\"I accepted access to those files. I will help return them to the people they belong to.\"", requireTrait: "ms58-took-the-shelf", trait: "msr-iro-shelf-emptied", conclusion: "Iro records what you took and accepts your help returning it. Together you open the next recovered file and read its name into the mist, then reach for the one under it." },
+                    { text: "\"I refused the shelf you offered me. Open it for everyone you kept on it.\"", requireTrait: "ms58-refused-the-shelf", trait: "msr-iro-shelf-refused", conclusion: "Iro records your refusal on the shelf inventory. 'Then come down to the shelf and watch me break the next seal.' He takes the next file down himself." },
+                    { text: "\"I accepted access to those files. I will help return them to the people they belong to.\"", requireTrait: "ms58-took-the-shelf", trait: "msr-iro-shelf-emptied", conclusion: "Iro records what you took and accepts your help returning it. Together you go down to the shelf, open the next sealed file and read its name aloud, then reach for the one beside it." },
                     { text: "\"Let the child name themselves now. However they want.\"", trait: "msr-iro-child-named", conclusion: "The child in the file is grown now. Iro hands it over, asks what they would like to be called, and writes down exactly what they say." },
                 ],
             },
@@ -836,8 +836,8 @@ export const storyReckonings: StoryReckoning[] = [
                 scene: "The tailboard, out of the guards' hearing",
                 speaker: "Kite Harrow",
                 dialogue: [
-                    "Vael pays a cut to officials in every village that would have to sign the warrant. I checked the payments. None of those officials will act, so I am hiring you myself.",
-                    "So this contract is on no roll. It is not on Central's or any Kage's, and officially it is not even on mine. Vael, the forger, works the counting-house on the outskirts. Take the forging die off them.",
+                    "The forger's name is Vael. A warrant needs an official's signature, and Vael pays a cut to the officials who'd have to sign it, in every village. I checked the payments. That leaves me hiring you.",
+                    "So this contract is on no roll. It is not on Central's or any Kage's, and officially it is not even on mine. Vael works the counting-house on the outskirts. Take the forging die off them.",
                     "Bring me the die. I'll post it with the manifests at the waystation, where travelers from all four villages can inspect the evidence.",
                 ],
                 choices: [

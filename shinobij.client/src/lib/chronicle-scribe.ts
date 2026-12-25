@@ -78,8 +78,8 @@ const SCRIBE_PAGES: ScribePage[] = [
         scene: "She unbuckles the satchel. Hundreds of cards sit inside, sorted with string.",
         dialogue: [
             "You've seen the cards around. Kids trade them, and gamblers fleece each other with them on the roads. Hardly anyone stops to think that every one is about something that really happened.",
-            "Player: If every card points to something real, who decides what belongs on one?",
-            "Witnesses argue. I record what witnesses saw and leave the disagreement attached. Nobody fits on one card. That's why the satchel weighs this much.",
+            "Player: So who decides what goes on a card?",
+            "The people who were there, mostly, and they argue. I write down what each of them saw and leave the arguments in. Nobody fits on one card. That's why the satchel weighs this much.",
         ],
     },
     {

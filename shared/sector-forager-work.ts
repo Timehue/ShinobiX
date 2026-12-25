@@ -11,7 +11,7 @@ export const FORAGER_LINES={
     next:"I'll check the other edge of this patch before I head back.",
     packing:"I'm putting my notes away before I go back to the village.",
     returning:"I'm heading back to the village gate. Keep the path clear.",
-    wet:"I'll wait in the village until I can see the leaves clearly.",
+    wet:"I'll be in the village. It has a roof, and the fern patch doesn't.",
     night:"I'm going into the village. I'll check the plants when it's light.",
     inside:"I'm finished with this round. I'll wait in the village before I go out again.",
 } as const;

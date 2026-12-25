@@ -464,8 +464,8 @@ test("Legacy canon is witnessed action, never heredity, reincarnation, or a pres
         .flatMap((page) => [page.title, page.scene, ...page.dialogue, ...(page.choices ?? []).flatMap((choice) => [choice.text, choice.conclusion ?? ""])])
         .join(" ");
     assert.match(riftCopy, /ordinary people who lived under the Sunken Court/i);
-    assert.match(riftCopy, /Witnesses preserved accounts.*hundred recurring patterns/i);
-    assert.match(riftCopy, /deeds another person can choose to repeat.*don't inherit/i);
+    assert.match(riftCopy, /People who saw it wrote down what they did.*same hundred kinds of choices/i);
+    assert.match(riftCopy, /don't inherit one from an ancestor.*choose to do the same yourself/i);
     assert.match(riftCopy, /No soul waits in that stone/i);
     assert.match(riftCopy, /take a charcoal rubbing of the original mark/i);
     assert.doesNotMatch(riftCopy, /a soul of the Sunken Court|ancestor living|reincarnat/i);

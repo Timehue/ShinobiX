@@ -18,7 +18,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "explorer",
         "title": "First Flame Bearer",
-        "flavor": "Road wardens in five countries copied routes from this shinobi’s field notes. Witnesses remember who carried the first torch into places patrols had abandoned.",
+        "flavor": "This shinobi carried the first torch into lands the patrols had abandoned, and five countries now travel by the trail.",
         "badge": "first-flame"
     },
     {
@@ -27,7 +27,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "pve",
         "title": "Sundered Seal",
-        "flavor": "The Central keepers logged seventy-five descents under the same name. Most shinobi stop returning after the first bad extraction.",
+        "flavor": "Seventy-five times this shinobi has gone down into the Hollow Gate, where one bad extraction turns most away for good.",
         "badge": "gate-opener"
     },
     {
@@ -36,7 +36,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "ninjutsu",
         "title": "Hundred Storms",
-        "flavor": "Mission reports follow the same ninjutsu specialist through thousands of victories, great-beast hunts, border wars, and storms that changed the ground beneath whole squads.",
+        "flavor": "Thousands have fallen to this shinobi’s ninjutsu, great beasts among them, and its storms have reshaped the ground of border wars.",
         "badge": "hundred-storms"
     },
     {
@@ -45,7 +45,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "pvp",
         "title": "Duel Sovereign",
-        "flavor": "Arena clerks checked the record twice: four hundred wins, including ranked rivals and shinobi with every advantage on paper.",
+        "flavor": "Four hundred victories stand behind this crown, won from ranked rivals and from shinobi who held every advantage at the bell.",
         "badge": "duel-sovereign"
     },
     {
@@ -54,7 +54,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "genjutsu",
         "title": "Silent Emperor",
-        "flavor": "Opponents describe missing seconds, false orders, and fights decided before they understood the genjutsu. The reports come from every border.",
+        "flavor": "This empire of genjutsu crosses every border, and inside it soldiers obey orders nobody gave and wake to find the battle lost.",
         "badge": "silent-empire"
     },
     {
@@ -63,7 +63,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "support",
         "title": "The Last Bastion",
-        "flavor": "Medics and defenders keep placing the same shinobi at the last unbroken position. Hundreds of people reached shelter behind that line.",
+        "flavor": "When every other position broke, this one held, and hundreds of people reached shelter behind it.",
         "badge": "last-bastion"
     },
     {
@@ -72,7 +72,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "village",
         "title": "Founder's Shadow",
-        "flavor": "Donation ledgers, war rolls, and mission books all carry this name. The village has leaned on the same person for years.",
+        "flavor": "For years the village has rested its whole weight on one pair of shoulders, and they have never given way.",
         "badge": "founders-shadow"
     },
     {
@@ -81,7 +81,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "pve",
         "title": "World Awakener",
-        "flavor": "Great-beast hunt reports from eight seasons place this shinobi near the decisive strike. Even rival villages agree on the name.",
+        "flavor": "Through eight seasons of great beasts, this shinobi has been there at the strike that brought them down.",
         "badge": "world-awakener"
     },
     {
@@ -90,7 +90,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "explorer",
         "title": "Horizon's End",
-        "flavor": "Surveyors have redrawn their outer lines around this shinobi’s discoveries. Their oldest boots have crossed more blank country than most maps contain.",
+        "flavor": "The maps run out, and these boots have walked for years in the white space beyond them.",
         "badge": "horizons-end"
     },
     {
@@ -99,7 +99,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "taijutsu",
         "title": "Deathless Ember",
-        "flavor": "Healers recorded injuries that should have ended the fight. Witnesses recorded the same shinobi standing up and finishing it.",
+        "flavor": "This shinobi has taken wounds that should have ended the fight, and has stood up every time to finish it.",
         "badge": "deathless-ember"
     },
     {

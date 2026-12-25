@@ -15,7 +15,7 @@ export const FESTIVAL_LINES={
     packing:"I'm putting the bowls away and covering the serving ledge.",
     securing:"The bowls are away. I'm checking the cover before I stop for the night.",
     resting:"I've finished for tonight. I'll wait beside the building for late arrivals.",
-    weather:"I'll wait beside the building until the weather eases.",
+    weather:"I'm not serving in this. Nobody enjoys a bowl with the weather in it.",
     fallback:"I'm waiting for the next festival group. I can point them toward the road.",
     steps:"These are the festival steps. I go round the square, then return to the entrance.",
     otherSteps:"I follow the same square from the other corner, then go back to the road.",
@@ -103,7 +103,7 @@ export function festivalCrewActors(now:number,weather:string,posts:readonly[numb
     const closing=now>=start+closingAt,rain=wet(weather)&&!closing;
     return plan.homes.map((workTile,i)=>{
         const rest=FESTIVAL_SITE.meeting[i],ending={at:start+closingAt,frames:[[0,workTile],[3000,posts[i]]] as const};
-        const phases:LifePhase[]=[...(rain?[{at:start,activity:'Waiting out the weather',line:"I'll wait beside the road until I can see the approaches clearly.",workTile:rest,approach:{activity:'Returning to the festival approach',line:"I'm going back to wait beside the road."}}]:[]),
+        const phases:LifePhase[]=[...(rain?[{at:start,activity:'Waiting out the weather',line:"There's no dancing in this. I'd only fall over in front of everyone.",workTile:rest,approach:{activity:'Returning to the festival approach',line:"I'm going back to wait beside the road."}}]:[]),
             {at:start+closingAt,activity:'Finishing the road round',line:"We're finishing the round. I'll wait at the road entrance before I leave."},
             {at:start+duration,activity:'Continuing along the road',line:"I've finished the round. I'm continuing along the road."}];
         const actor:LifeActor={id:`crew:52:${i}`,name:crew.names[i],art:crew.roles[i],tile:closing?posts[i]:rest,restTile:closing?posts[i]:rest,workTile,

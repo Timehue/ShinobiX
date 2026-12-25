@@ -46,8 +46,9 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "By morning the whole village knows the board is gone. When it broke, every reason stored in its accounts returned to the person it came from. People remember why old fights began.",
+                        "You still can't remember yours. That bout was marked PAID seasons before you saw this coast, and the board had nothing left of it to give back.",
                         "It is loud. Old feuds wake up mid-sentence. The Harlan brothers are shouting about a field again, and crying about it.",
-                        "With the storm shield gone, the coast is exposed to the weather. The new ridge anchors protect the Low Terraces, but other districts still need shelter.",
+                        "The second arm of the cyclone came in before dawn with no shield to meet it. The ridge anchors kept the Low Terraces whole, and people from the other districts crowded in under them. Nobody died, but whole streets lost their roofs, and those districts still need shelter of their own.",
                         "The cistern under the cliffs has not had a drop from Stormveil since the board came down. In Hollow Gate's collection ledger, the village's quarter is marked unpaid.",
                     ],
                 },
@@ -74,9 +75,10 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "By morning the whole village knows the board is gone. When it broke, every reason stored in its accounts returned to the person it came from. People remember why old fights began.",
+                        "You still can't remember yours. That bout was marked PAID seasons before you saw this coast, and the board had nothing left of it to give back.",
                         "Arguments break out as people remember grievances they thought were settled. Some families stay up through the night talking.",
-                        "The storm shield no longer protects the coast. Crews begin reinforcing roofs before the next squall.",
-                        "Under the sand the floor's seams have gone dark, and the sweepers swear the old hum has finally stopped. Hollow Gate's Stormveil account now shows an unpaid quarter and an empty intake pipe.",
+                        "The second arm of the cyclone came in before dawn with no shield to meet it. Kesa's line held over the Low Terraces, and people from the other districts crowded in under it. Nobody died, but whole streets lost their roofs, and crews are already out mending what they can before the next squall.",
+                        "Under the sand the floor's seams have gone dark, and the sweepers swear the old hum has finally stopped. Under the cliffs the Stormveil spout has run dry, and Hollow Gate has gone unpaid for the quarter.",
                     ],
                 },
                 {
@@ -84,7 +86,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "Mira's rooftop, cable drums being counted",
                     speaker: "Mira Volt",
                     dialogue: [
-                        "Everyone's arguing, and we have a coast full of roofs to secure. Nobody has asked to leave on my boat yet. That may change after the first cyclone.",
+                        "Everyone's arguing, and we have a coast full of roofs to secure. Nobody has asked to leave on my boat yet. That may change if we get another night like the last one.",
                         "I'm not packing the boat, either. Look at me, not packing it. There's too much rigging to do, and for once nobody's picking the jobs for me.",
                         "Raiko came by at noon and asked what needed carrying. I gave him the heaviest drum we've got. He didn't argue.",
                         "Come to the rim tonight. People are shouting at each other about real things and then sharing a pot of soup. I haven't enjoyed that arena so much since I was small.",
@@ -106,7 +108,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "The Engine still draws reasons from the arena. A large public meter now shows every collection, and residents check it throughout the day.",
                         "Posting a reason requires consent now, witnessed and written, and it can be withdrawn. The queues are short. It turns out very few people feed the floor when the floor has to ask.",
                         "The Guard checks the meter at every bell. So do the grandmothers, and nobody gets a wrong figure past them.",
-                        "The first collection after the fight found no valid consent and drew nothing. Hollow Gate still lists Stormveil's old debt as open. Later lawful draws are possible, but the public meter shows how little people choose to feed it.",
+                        "At the first collection after the fight, the clerk asked who was willing to give up a reason. Nobody came forward, and the meter didn't move. Hollow Gate still lists Stormveil's old debt as open. Anyone who wants to can sign a reason over, in front of witnesses.",
                     ],
                 },
                 {
@@ -164,7 +166,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "The quiet hour arrives on schedule. For one full hour, no grievance reaches the chair. The board reposts itself by morning bell.",
                         "In the routing office, the clerks are already pressing your mark into the slate corners where his used to go.",
                         "The ridge line protects the Low Terraces without taking anyone's reason. Kesa's name is on its plans. It no longer appears on the board's public notices.",
-                        "You are now responsible for Stormveil's payments to Hollow Gate. The cistern continues draining reasons on the old schedule and has already accepted your authority.",
+                        "Stormveil's payments to Hollow Gate are yours to make now. The schedule is waiting beside the chair, on the same terms Raiko had, with your name already on it. The cistern goes on filling with people's reasons.",
                     ],
                 },
                 {
@@ -194,7 +196,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "For one full hour, every grudge in Stormveil goes silent. It is exactly as good as he said it was. The board reposts itself by morning bell, and the odds-runners are calling numbers on next week's weather.",
                         "In the routing office, the clerks are already pressing your mark into the slate corners where his used to go.",
                         "The ridge line still protects the Low Terraces without taking anyone's reason. Bookmakers have begun posting odds on how long it will last.",
-                        "The cistern remains active after you take the Kage's seat. Hollow Gate keeps collecting Stormveil's payment, and you now decide which posted reasons will feed it.",
+                        "The cistern hasn't stopped filling. A clerk brings you the week's posted reasons and a brush, and waits. Hollow Gate still has to be paid, and you're the one who decides which of those reasons will feed it.",
                         "Raiko goes down to the healers on a stretcher. He asks for his hour, and nobody can give it to him.",
                     ],
                 },
@@ -254,7 +256,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "By morning the whole village knows the vault is dark. Every refusal and doubt it was still holding has gone back to the person it came from. All over Frostfang, people suddenly remember that they once wanted to leave, or object, or choose differently.",
                         "The frost let go of the White Silence at the same hour. The last of the forty-three were carried indoors and wrapped in blankets, and by breakfast most of them were talking.",
-                        "It is quiet. People keep touching their own wrists. Two soldiers resigned at first bell. One asked to re-enlist an hour later, and Sova wrote BY CHOICE beside his name and underlined it.",
+                        "It is quiet. People keep touching their own wrists. Ruven, from the ridge patrol, stopped halfway through a rotation and asked where his dog was. Two soldiers resigned at first bell. One asked to re-enlist an hour later, and Sova wrote BY CHOICE beside his name and underlined it.",
                         "The hearths burn wood now. Supplies are short, and losing the Vault's heat has put families at risk. Crews begin gathering fuel for the next storm.",
                         "Far below the dark Vault, the deep pipe that fed Hollow Gate goes quiet. No bound choices remain for the Gate to take.",
                     ],
@@ -372,10 +374,10 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The vault floor, the script beginning at your wrist, warm as a bath",
                     speaker: "Narrator",
                     dialogue: [
-                        "The valve unlocks under your palm when the keeper registry verifies you. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth. The wardens change nothing but the name they report to.",
+                        "The valve turns easily under your palm now. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth. The wardens change nothing but the name they report to.",
                         "The last of the forty-three are thawed on your order. The wardens walk each of them to the plate and count them back in.",
                         "On the ridge, one lantern relay burns where you drilled it. It finds lost people without costing anyone a choice, and the vault has already begun, quietly, to move its wardens to other posts.",
-                        "The script at your wrist has begun the same slow spread recorded for every keeper before you.",
+                        "The script at your wrist has started to climb, the way Kael's did.",
                     ],
                 },
                 {
@@ -402,11 +404,11 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The vault floor, the script beginning at your wrist, warm as a bath",
                     speaker: "Narrator",
                     dialogue: [
-                        "The valve is warm before you touch it. The keeper registry has already verified you. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth.",
+                        "The valve is warm now, and it turns easily for you. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth.",
                         "The last of the forty-three are thawed on your order. The wardens walk each of them to the plate and count them back in.",
                         "On the ridge, one lantern relay still burns on Dren Coldewe's pattern. The vault has already begun, quietly, to move its wardens around it.",
                         "Two wardens carry Kael up to the infirmary. The script on his arm has stopped spreading.",
-                        "The script at your wrist has begun the same slow spread recorded for every keeper before you.",
+                        "The script at your wrist has started to climb, the way Kael's did.",
                         "Beneath the Vault, the lower draw is still open, waiting for your first order.",
                     ],
                 },
@@ -557,7 +559,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Most records go home without anyone preparing the owners for what they contain. Arguments break out across the market, and several end in fires.",
                         "The last tenth stays sealed under your covenant, held by consent and open to audit. At the first noon audit, two owners demand release and one asks for another week. The glass obeys all three.",
-                        "The audits pass, season after season, and the line grows shorter. 'Trust the keeper,' people say. By the fourth season, the last lock closes in an almost empty chamber, with no one near enough to hear whether an owner changed their mind.",
+                        "The audits pass, season after season, and the line grows shorter. 'Trust the keeper,' people say. By the fourth season Iro is often the only one in line, and he can check one drawer a day. Nobody is asking the other owners whether they've changed their mind.",
                         "Below the foundations, the deeper pipe pulls once under the new law, finds nothing lawful left to draw, and shuts.",
                     ],
                 },
@@ -676,9 +678,9 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "By dawn the whole village knows what broke in the night. Forty strides of cedar stand dark, and the lines on the wall are only names now.",
                         "The detention rows are open. The last of the fourteen walked home before it was light, and Sena ran.",
-                        "People stand in the road telling each other about plans they had forgotten making. Jorun unrolls bridge drawings he abandoned twenty years ago. Imera's aunt is singing at her gate, and nobody asked her to.",
+                        "People stand in the road telling each other about plans they had forgotten making. Jorun unrolls bridge drawings he abandoned twenty years ago. Imera's aunt is singing at her gate in three languages, and this time she gets to the end of the song.",
                         "Without the Rootfire's extra heat, the old mortar begins to crack in the frost. Crews brace the walls and start urgent repairs.",
-                        "Far below the old kiln, the lower pipe has gone cold. Ashen Leaf has had a line in Hollow Gate's collection ledger for four hundred years. This morning the entry is zero.",
+                        "Far below the old kiln, the lower pipe has gone cold. Ashen Leaf has had a line in Hollow Gate's collection ledger for centuries. This morning the entry is zero.",
                     ],
                 },
                 {
@@ -703,7 +705,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "Dawn over ash-house row, doors open to the cold",
                     speaker: "Narrator",
                     dialogue: [
-                        "By dawn the Register wall is dark and shows only names. The Rootfire has returned the plans, ambitions, and possible futures it stored to the people they were taken from.",
+                        "By dawn the Register wall is dark and shows only names. Whatever plans the fire was holding went back in the night to the people they were cut from.",
                         "The detention rows are open. The last of the fourteen came home before it was light, still in the gray blankets.",
                         "There is crying in ash-house row, the good kind and the other kind. The walls groan when the wind leans on them. The granary is being counted twice.",
                         "On one doorstep a woman is laughing about a plan she made at nineteen. On the next, a man is asking what they are supposed to burn.",
@@ -748,7 +750,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The willing flame may carry a kiln on the worst nights. Aren's channel feeds ninety mouths and warms none of them. I am counting firewood separately now, and every crew wants the same hands before snow.",
                         "Hoshina is in the end house, with a stove that smokes. She asked me for a broom, and I brought her one.",
-                        "The alcove is filling again. Slowly, the way it should. Osu of the mill line would recognize this room at last.",
+                        "The alcove is filling again. Slowly, the way it should. The founders would recognize this room at last.",
                         "I have a shelf of willing tokens to catalogue and three kiln crews arguing over one cart. And there is a sapling outside. I asked you to help me plant something when this was over. Bring the spade, child.",
                     ],
                 },

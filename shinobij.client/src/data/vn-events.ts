@@ -79,7 +79,7 @@ export const auraSphereLv9VnEvent: CreatorEvent = {
             dialogue: [
                 "Village Elder: Open your Profile and equip the Aura Sphere in your aura slot if you do not already have one equipped.",
                 "Village Elder: You can equip one Aura Sphere at a time.",
-                "Village Elder: Bring it Aura Dust from real service: battles, raids, village war, dangerous hunts, and old field caches.",
+                "Village Elder: The sphere needs Aura Dust. You'll find it in battles, raids, village war, dangerous hunts, and old field caches.",
                 "Village Elder: In your Profile, use Feed Aura Dust to level up the sphere. Check the displayed cost and bonuses first.",
             ],
         },

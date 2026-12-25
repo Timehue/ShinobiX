@@ -639,7 +639,7 @@ for(const sector of Object.keys(LIFE_ROAD_CREWS).map(Number))test(`regional work
     await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     weather='rain';await page.clock.fastForward(21_000);
     await expect(first).toHaveAttribute('data-activity','Waiting out the weather');
-    await first.click();await expect(page.getByRole('dialog')).toContainText(sector===42?MIDLANDS_FIELD_LINES.weather:sector===52?"I'll wait beside the road until I can see the approaches clearly.":"stopped here while the view of the road is poor");
+    await first.click();await expect(page.getByRole('dialog')).toContainText(sector===42?MIDLANDS_FIELD_LINES.weather:sector===52?"There's no dancing in this. I'd only fall over in front of everyone.":"Neither of us wants to be the one who says we should go back out.");
     expect(errors).toEqual([]);
 });
 
