@@ -2404,6 +2404,10 @@
             "line": 169
           },
           {
+            "source": "shinobij.client/src/features/warShrine/shrine-courtyard.css",
+            "line": 302
+          },
+          {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
             "line": 425
           },
@@ -2527,6 +2531,10 @@
             "line": 31
           },
           {
+            "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
+            "line": 281
+          },
+          {
             "source": "shinobij.client/src/styles/training-skin.css",
             "line": 324
           }
@@ -2539,7 +2547,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/villageWar/village-campaign.css",
-            "line": 39
+            "line": 97
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
@@ -2564,6 +2572,17 @@
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
             "line": 191
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "height",
+        "valuePx": 421,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
+            "line": 287
           }
         ]
       },
@@ -2594,7 +2613,7 @@
           },
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
-            "line": 1381
+            "line": 1348
           }
         ]
       },
@@ -2722,7 +2741,7 @@
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1701
+            "line": 1727
           },
           {
             "source": "shinobij.client/src/screens/world-map/coast-run.css",
@@ -2988,6 +3007,10 @@
             "line": 89
           },
           {
+            "source": "shinobij.client/src/features/villageWar/village-campaign.css",
+            "line": 75
+          },
+          {
             "source": "shinobij.client/src/styles/battle-skin.css",
             "line": 4082
           },
@@ -3069,6 +3092,17 @@
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
             "line": 2017
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 510,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/warShrine/shrine-courtyard.css",
+            "line": 307
           }
         ]
       },
@@ -3209,6 +3243,17 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 535,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/villageWar/village-campaign.css",
+            "line": 69
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 540,
         "occurrences": [
@@ -3235,6 +3280,10 @@
         "axis": "width",
         "valuePx": 540,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
+            "line": 287
+          },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
             "line": 70
@@ -3292,15 +3341,15 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1108
+            "line": 1134
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1497
+            "line": 1523
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1835
+            "line": 1861
           },
           {
             "source": "shinobij.client/src/styles/index/03-rails-daily-briefing.css",
@@ -3711,7 +3760,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
-            "line": 179
+            "line": 180
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
@@ -3947,6 +3996,10 @@
         "valuePx": 620,
         "occurrences": [
           {
+            "source": "shinobij.client/src/features/warShrine/shrine-courtyard.css",
+            "line": 307
+          },
+          {
             "source": "shinobij.client/src/styles/residence.css",
             "line": 361
           }
@@ -4023,6 +4076,10 @@
             "line": 259
           },
           {
+            "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
+            "line": 281
+          },
+          {
             "source": "shinobij.client/src/styles/index/40-village-social-panels.css",
             "line": 678
           },
@@ -4032,7 +4089,7 @@
           },
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
-            "line": 1407
+            "line": 1374
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4139,16 +4196,20 @@
             "line": 8
           },
           {
+            "source": "shinobij.client/src/styles/clan-war-campaign.css",
+            "line": 17
+          },
+          {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
             "line": 263
           },
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 86
+            "line": 88
           },
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 92
+            "line": 94
           },
           {
             "source": "shinobij.client/src/styles/sunscar-caravan.css",
@@ -4222,6 +4283,10 @@
         "valuePx": 680,
         "occurrences": [
           {
+            "source": "shinobij.client/src/features/villageWar/village-campaign.css",
+            "line": 69
+          },
+          {
             "source": "shinobij.client/src/styles/battle-skin.css",
             "line": 1171
           },
@@ -4263,7 +4328,7 @@
           },
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
-            "line": 1277
+            "line": 1246
           }
         ]
       },
@@ -4336,7 +4401,7 @@
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1578
+            "line": 1604
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -4382,7 +4447,7 @@
           },
           {
             "source": "shinobij.client/src/features/catacombs/catacombs.css",
-            "line": 165
+            "line": 163
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
@@ -4442,6 +4507,25 @@
           {
             "source": "shinobij.client/src/styles/residence.css",
             "line": 357
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 710,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/clanWar/clan-shrine.css",
+            "line": 92
+          },
+          {
+            "source": "shinobij.client/src/features/villageWar/war-shrine-room.css",
+            "line": 52
+          },
+          {
+            "source": "shinobij.client/src/features/warShrine/shrine-courtyard.css",
+            "line": 288
           }
         ]
       },
@@ -4667,7 +4751,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1835
+            "line": 1861
           }
         ]
       },
@@ -4689,7 +4773,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/world-map/coast-launch.css",
-            "line": 115
+            "line": 112
           }
         ]
       },
@@ -4749,16 +4833,8 @@
             "line": 1113
           },
           {
-            "source": "shinobij.client/src/features/clanWar/clan-shrine.css",
-            "line": 3
-          },
-          {
             "source": "shinobij.client/src/features/villageWar/town-hall-war-display.css",
             "line": 34
-          },
-          {
-            "source": "shinobij.client/src/features/villageWar/war-shrine-room.css",
-            "line": 37
           },
           {
             "source": "shinobij.client/src/styles/card-clash-tutorial.css",
@@ -4945,6 +5021,18 @@
             "line": 1108
           },
           {
+            "source": "shinobij.client/src/features/warShrine/shrine-courtyard.css",
+            "line": 282
+          },
+          {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 380
+          },
+          {
+            "source": "shinobij.client/src/screens/PetShowdown.css",
+            "line": 398
+          },
+          {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
             "line": 719
           },
@@ -5054,7 +5142,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 82
+            "line": 84
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
@@ -5507,7 +5595,7 @@
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1465
+            "line": 1491
           },
           {
             "source": "shinobij.client/src/screens/world-map/ClanTown.css",
@@ -5907,7 +5995,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
-            "line": 85
+            "line": 87
           }
         ]
       },
