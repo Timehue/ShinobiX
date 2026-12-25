@@ -33,7 +33,7 @@
 
 .facility-hero::before {
     z-index: -2;
-    background-image: var(--facility-art);
+    background-image: var(--facility-compact, var(--facility-art));
     background-size: cover;
     background-position: center;
     transform: scale(1.015);
@@ -627,46 +627,109 @@
 
 .cafeteria-meal-card button strong { display: inline-flex; align-items: center; gap: 4px; }
 
-/* Tavern — fixed-height transcript keeps the composer always reachable. */
-
+/* Tavern. Keep the painted entrance and the room facts above a scrollable log. */
 .app-shell.screen-tavern .civic-tavern-screen {
-    --facility-accent: #c87e68;
+    display: flex;
+    flex-direction: column;
     max-width: 1080px;
+    height: calc(100dvh - 52px);
+    min-height: 450px;
+    margin: 0 auto;
     padding: 0;
-    border: 1px solid #59362e;
-    border-top: 1px solid #85513f;
-    border-radius: 14px;
-    background: var(--sj-surface);
-    box-shadow: 0 24px 65px rgba(0, 0, 0, 0.58);
+    border: 1px solid var(--sj-border-soft);
+    background: var(--sj-surface-low);
 }
 
-.civic-tavern-screen > .facility-hero { flex: 0 0 auto; border: 0; border-bottom: 1px solid rgba(200, 126, 104, 0.34); border-radius: 13px 13px 0 0; box-shadow: none; }
-.civic-tavern-screen > .tavern-gossip {
-    flex: 0 0 auto;
-    margin: 10px 14px 0;
-    padding: 8px 12px;
-    border: 1px solid rgba(192, 132, 252, 0.28);
-    border-radius: 8px;
-    background: rgba(192, 132, 252, 0.07);
-    color: #c9b8e8;
-    font-size: 0.8rem;
-    font-style: italic;
-    line-height: 1.4;
+.app-shell.screen-tavern .civic-tavern-screen > .facility-hero {
+    flex: none;
+    min-height: 128px;
+    padding: 12px 22px;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    border: 0;
+    border-bottom: 1px solid var(--sj-border-strong);
 }
 
-.civic-tavern-screen > .tavern-log {
-    min-height: 0;
-    margin: 10px 14px;
-    border-color: rgba(200, 126, 104, 0.14);
-    background: rgba(2, 5, 9, 0.7);
+:root .app-shell.screen-tavern .civic-tavern-screen .facility-hero::before {
+    background-position: 50% 44%;
+    filter: none !important;
+}
+:root .app-shell.screen-tavern .civic-tavern-screen .facility-hero::after {
+    background: linear-gradient(95deg, #100c0ae8, #110b0663 47%, #110b060f 66%, #100c0a88) !important;
+}
+.civic-tavern-screen .facility-hero-main { flex: 1 1 0; justify-content: center; gap: 6px; }
+.civic-tavern-screen .facility-hero-copy > p:last-child { display: none; }
+.civic-tavern-screen .facility-hero-copy h2 { margin: 0; line-height: 1; }
+.civic-tavern-screen .facility-hero-kicker { color: #ffdc9b; margin: 0 0 3px; line-height: 1.4; }
+:root .app-shell.screen-tavern .center-game .facility-hero .ink-lettering {
+    display: block;
+    height: clamp(48px, 3.9vw, 60px);
+}
+:root .app-shell.screen-tavern .civic-tavern-screen .facility-hero-metrics {
+    flex: 0 1 36%;
+    width: auto;
+    min-width: 205px;
+    max-width: 256px;
+    align-self: center;
+    background: #130e0bc9;
+    border: 1px solid var(--sj-border-soft);
+    border-image: none !important;
+    padding: 5px 12px !important;
+}
+:root .app-shell.screen-tavern .civic-tavern-screen .facility-hero-metrics > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 0;
+    border-color: var(--sj-border-soft) !important;
+}
+:root .app-shell.screen-tavern .civic-tavern-screen .facility-hero-metrics dt {
+    color: #d8bc8a !important;
+    font-size: .74rem;
+    letter-spacing: .04em;
+    white-space: nowrap;
+    text-transform: none;
+}
+:root .app-shell.screen-tavern .civic-tavern-screen .facility-hero-metrics dd {
+    margin: 0;
+    color: #fff0d6 !important;
+    font-size: .85rem;
+    text-align: right;
+    overflow-wrap: anywhere;
 }
 
-.civic-tavern-screen > .tavern-compose { flex: 0 0 auto; padding: 0 14px 14px; }
-.civic-tavern-screen > .tavern-empty,
-.civic-tavern-screen > [class*="guest-social"] { margin-inline: 14px; }
-.civic-tavern-screen .tavern-message { border-radius: 9px; background: rgba(255, 255, 255, 0.025); }
-.civic-tavern-screen .tavern-mine { background: rgba(121, 64, 39, 0.2); border-left-color: #d28a66; }
-.civic-tavern-screen .tavern-input-row { border-color: rgba(200, 126, 104, 0.25); background: var(--sj-void); }
+@media (max-width: 979px) {
+    .app-shell.screen-tavern .civic-tavern-screen {
+        position: fixed;
+        inset: 0 0 calc(68px + env(safe-area-inset-bottom, 0px));
+        height: auto;
+        min-height: 0;
+        max-width: none;
+        margin: 0;
+        border: 0;
+    }
+    .app-shell.screen-tavern .civic-tavern-screen > .facility-hero {
+        min-height: 95px;
+        padding: calc(9px + env(safe-area-inset-top, 0px)) 12px 9px;
+    }
+    .civic-tavern-screen .facility-hero-main {
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 14px;
+    }
+    .app-shell.screen-tavern .facility-hero .back-button { align-self: center; flex: none; }
+    .app-shell.screen-tavern .facility-hero-kicker { font-size: .68rem; letter-spacing: .08em; }
+    .app-shell.screen-tavern .facility-hero-metrics { display: none; }
+    :root .app-shell.screen-tavern .center-game .facility-hero .ink-lettering { height: 42px; }
+}
+@media (max-height: 560px) {
+    .app-shell.screen-tavern .civic-tavern-screen > .facility-hero { min-height: 0; padding-block: 4px; }
+    .app-shell.screen-tavern .facility-hero-kicker, .app-shell.screen-tavern .facility-hero-metrics { display: none; }
+    :root .app-shell.screen-tavern .center-game .facility-hero .ink-lettering { height: 33px; }
+}
 
 /* Town Hall inherits the same cinematic shell while retaining its command UI. */
 
@@ -747,46 +810,12 @@
     .app-shell:not(.screen-start) .civic-facility-screen .facility-amount-chips button { padding-inline: 5px; white-space: normal; }
 }
 
-@media (max-width: 979px) {
-    .app-shell.screen-tavern .civic-tavern-screen {
-        position: fixed;
-        inset: 0 0 calc(68px + env(safe-area-inset-bottom, 0px));
-        height: auto;
-        min-height: 0;
-        max-width: none;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-    }
-
-    .app-shell.screen-tavern .civic-tavern-screen > .facility-hero {
-        min-height: 170px;
-        padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 10px;
-        border-radius: 0;
-    }
-
-    .app-shell.screen-tavern .civic-tavern-screen .facility-hero-copy > p:last-child { display: none; }
-    .app-shell.screen-tavern .civic-tavern-screen .facility-hero-copy h2 { margin-bottom: 0; font-size: clamp(1.55rem, 7vw, 2.15rem); }
-    .app-shell.screen-tavern .civic-tavern-screen .facility-hero-kicker { font-size: 0.58rem; }
-    .app-shell.screen-tavern .civic-tavern-screen .facility-hero-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .app-shell.screen-tavern .civic-tavern-screen > .tavern-log { margin: 8px 8px; padding: 8px; }
-    .app-shell.screen-tavern .civic-tavern-screen > .tavern-compose { padding: 0 8px 8px; }
-    .app-shell.screen-tavern .civic-tavern-screen > .tavern-gossip { margin: 7px 8px 0; padding: 6px 9px; font-size: 0.72rem; }
-    .app-shell.screen-tavern .civic-tavern-screen > .tavern-tabs { margin: 7px 8px 0; }
-}
 
 @media (max-width: 430px) {
     .facility-hero { min-height: 365px; }
     .facility-hero-metrics dt { font-size: 0.55rem; }
     .facility-hero-metrics dd { font-size: 0.68rem; }
     .facility-hero-copy > p:last-child { font-size: 0.85rem; }
-
-    .app-shell.screen-tavern .civic-tavern-screen > .facility-hero { min-height: 155px; }
-    .app-shell.screen-tavern .civic-tavern-screen .facility-hero-metrics { display: none; }
-    .app-shell.screen-tavern .civic-tavern-screen .facility-hero-copy h2 { font-size: 1.48rem; }
-    .app-shell.screen-tavern .civic-tavern-screen .tavern-message { gap: 0.55rem; padding: 0.62rem; }
-    .app-shell.screen-tavern .civic-tavern-screen .tavern-avatar { width: 43px; height: 43px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -461,6 +461,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('firstPactJourneyTraining', 'character', 'server-payout-stamp', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'Winning owned companions, deferred Sanctuary training, and settled per-pet level receipts.'),
     f('firstPactHospitalReturn', 'character', 'server-owned', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'Admitting road battle and its matching hospital discharge.'),
     f('legacy', 'character', 'server-owned', 'legacy', [], 'legacy endpoints only; stored copy always wins'),
+    f('avatarBanner', 'character', 'server-owned', 'titles', ['server-mirror-char'], 'free banner selection via player/profile-title against verified achievements'),
     f('customTitleStyle', 'character', 'cosmetic-ref', 'titles', [], 'allowlisted when legacy live; non-first saves frozen to stored'),
     f('customTitleIcon', 'character', 'cosmetic-ref', 'titles', [], 'same as customTitleStyle'),
     f('masterySpec', 'character', 'server-owned', 'profession', [], 'non-first saves frozen to stored'),

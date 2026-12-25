@@ -1,3 +1,5 @@
+import { AvatarBannerFrame } from "./AvatarBannerFrame";
+import { SmallPortrait } from "./SmallPortrait";
 import { useSharedNow } from "../lib/use-shared-now";
 import { exploreActionsToday, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT } from '../../../shared/resource-gathering';
 import { petTrainingOptions } from "../data/pet-config";
@@ -85,7 +87,8 @@ export const LeftProfileCard = memo(function LeftProfileCard({
     activeTraining,
     activeJutsuTraining,
     storyActive,
-}: ProfileCardProps & { beginDailyLogin: DailyLoginCommitFactory; storyActive: boolean }) {
+    mobileShell = false,
+}: ProfileCardProps & { beginDailyLogin: DailyLoginCommitFactory; storyActive: boolean; mobileShell?: boolean }) {
     return (
         <aside className="left-profile-card">
             {/* Daily Briefing — once-per-day login notice board. Self-gating
@@ -107,7 +110,8 @@ export const LeftProfileCard = memo(function LeftProfileCard({
                 App.tsx line budget, same pattern as DailyBriefingModal above. */}
             <RankUpCelebration character={character} />
             <PatchNotesModal character={character} storyActive={storyActive} />
-            <ProfileCardBody
+            {/* The phone's You sheet mounts its own live body when opened. */}
+            {!mobileShell && <ProfileCardBody
                 character={character}
                 updateCharacter={updateCharacter}
                 currentSector={currentSector}
@@ -116,7 +120,7 @@ export const LeftProfileCard = memo(function LeftProfileCard({
                 currentScreen={currentScreen}
                 activeTraining={activeTraining}
                 activeJutsuTraining={activeJutsuTraining}
-            />
+            />}
         </aside>
     );
 });
@@ -156,17 +160,16 @@ export const ProfileCardBody = memo(function ProfileCardBody({
     return (
         <>
             <div className="left-profile-avatar-wrap">
-                <button
-                    className={`left-profile-avatar ${getActiveAuraSphereBonuses(character).avatarAura ? "aura-sphere-avatar" : ""}`}
-                    onClick={() => setScreen("profile")}
-                    title="View character profile"
-                >
-                    {avatarSrc ? (
-                        <img src={avatarSrc} alt={`Character avatar for ${(character.accountName || character.name)}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-                    ) : (
-                        (character.accountName || character.name).slice(0, 2).toUpperCase()
-                    )}
-                </button>
+                <AvatarBannerFrame id={character.avatarBanner}>
+                    <button
+                        className={`left-profile-avatar ${getActiveAuraSphereBonuses(character).avatarAura ? "aura-sphere-avatar" : ""}`}
+                        onClick={() => setScreen("profile")}
+                        title="View character profile"
+                    >
+                        <SmallPortrait src={avatarSrc} name={character.accountName || character.name} loading="eager"
+                            alt={`Character avatar for ${character.accountName || character.name}`} />
+                    </button>
+                </AvatarBannerFrame>
             </div>
 
             <div className="left-profile-name">{(character.accountName || character.name)}</div>

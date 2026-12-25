@@ -16,10 +16,10 @@
 .catacombs-lobby { display:grid; padding:20px 4% 24px; gap:16px; line-height:1.45; overflow-wrap:anywhere; }
 .catacombs-lead { margin:0; color:var(--exp-paper); }
 .catacombs-facts, .catacombs-members, .catacombs-party { list-style:none; margin:0; padding:0; }
-.catacombs-facts, .catacombs-command, .catacombs-entry, .catacombs-code, .catacombs-row {
+.catacombs-facts, .catacombs-command, .catacombs-entry, .catacombs-party, .catacombs-row {
     display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px;
 }
-.catacombs-facts, .catacombs-code, .catacombs-row {
+.catacombs-facts, .catacombs-party, .catacombs-row {
     background:linear-gradient(90deg,#09090c55,#090a0d22); border-block:1px solid #a9946d30; padding:12px;
 }
 .catacombs-facts { color:var(--exp-dim); font-size:14px; }
@@ -41,13 +41,11 @@
 .catacombs-depart { border-top:1px solid var(--exp-edge); padding-top:14px; }
 .catacombs-depart button:last-child { margin-left:auto; }
 .catacombs-invites { max-height:152px; overflow-y:auto; padding:4px; }
-.catacombs-entry .catacombs-inline { max-width:420px; }
 .catacombs-inline input, .catacombs-inline select {
     flex:1 1 132px; height:44px; min-width:0; max-width:100%; padding:0 12px;
     background:#111113; border:1px solid #786855; color:var(--exp-paper); border-radius:3px; font-size:16px;
 }
-.catacombs-code { background:#202e2d80; border-color:#8dbfaf47; }
-.catacombs-code b { letter-spacing:.14em; margin-left:8px; font-size:18px; user-select:all; color:#afebd8; }
+.catacombs-party { background:#202e2d80; border-color:#8dbfaf47; }
 .catacombs-muted { color:var(--exp-dim); font-size:14px; margin:0; }
 .catacombs-ready { color:#abd6bd; font-size:14px; }
 .catacombs-ready::before { content:''; display:inline-block; width:6px; height:6px; rotate:45deg; margin:0 7px 2px 0; background:currentColor; }

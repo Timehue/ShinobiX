@@ -326,6 +326,7 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
     return (
         <div className="card hol-screen">
             <CentralDestinationHeader
+                art="/legacy/hall-of-legends-banner.webp"
                 backLabel="Central"
                 eyebrow="The Thousand Gates · Living Record"
                 icon={<GameArtIcon kind="crown" size={28} />}
@@ -636,15 +637,6 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                             Profession XP keeps counting past Rank 10. There are no more rank rewards, but it still counts on the leaderboard.
                         </p>
                     </>
-                )}
-                {tab === "legends" && (
-                    /* Hall banner — generated header art (docs/legacy-assets.md),
-                       same cover treatment as the era cards. */
-                    <img
-                        src="/legacy/hall-of-legends-banner.webp" alt=""
-                        style={{ width: "100%", maxHeight: 120, objectFit: "cover", display: "block", borderRadius: 10, marginBottom: 10 }}
-                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                    />
                 )}
                 {tab === "legends" && (
                     hallEntries === null

@@ -27,7 +27,7 @@ html:has(.hg-preview), body:has(.hg-preview) {
     min-height: 44px;
 }
 .hg-preview nav button[aria-pressed="true"] {
-    border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 16px;
+    border-image: var(--sj-ink-brush) / 0 16px;
     color: #edca83;
     box-shadow: inset 0 -2px #a8402f;
 }

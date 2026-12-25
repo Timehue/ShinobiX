@@ -8,6 +8,8 @@ import type { ArenaDistrictTab } from "../types";
 import { Ranked2v2Panel } from "../../../components/Ranked2v2Panel";
 import { RankedFormatWeaponPicker } from "../../../components/RankedFormatWeaponPicker";
 import { CentralDestinationHeader } from "../../../components/CentralDestinationHeader";
+import { BannerRewards } from "../../../components/BannerRewards";
+import type { Screen } from "../../../types/core";
 import { GrowthRewardGuide } from "../../../components/GrowthRewardGuide";
 import { TournamentPanel } from "../../tournaments/TournamentPanel";
 import { PetRankedModeCards } from "./PetRankedModeCards";
@@ -45,6 +47,7 @@ type ArenaDistrictLobbyProps = {
     spectatorFights: ArenaSpectatorFight[];
     pendingSpectatorChallenges: DuelChallenge[];
     onBack: () => void;
+    navigate: (screen: Screen) => void;
     onTabChange: (tab: ArenaDistrictTab) => void;
     onChallengePlayer: (player: PlayerRecord, mode?: DuelChallenge["mode"], clanWarPoints?: number) => void;
     /** A challenge is being sent; the challenge buttons wait for it. */
@@ -81,6 +84,7 @@ export function ArenaDistrictLobby({
     spectatorFights,
     pendingSpectatorChallenges,
     onBack,
+    navigate,
     onTabChange,
     onChallengePlayer,
     challengeBusy = false,
@@ -97,6 +101,7 @@ export function ArenaDistrictLobby({
     return (
         <div className="card arena-lobby" data-central-district="true">
             <CentralDestinationHeader
+                art="/arena-backdrop.webp"
                 backLabel="Central"
                 eyebrow="The Thousand Gates · Competitive Command"
                 icon={<GiCrossedSwords />}
@@ -165,6 +170,7 @@ export function ArenaDistrictLobby({
 
             {activeTab === "tournaments" && <TournamentPanel character={character} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} onFightStateChange={onTournamentFightStateChange} />}
             {activeTab === "ranked" && <GrowthRewardGuide />}
+            {activeTab === "ranked" && <BannerRewards ids={["steel", "crown"]} character={character} navigate={navigate} />}
             {activeTab === "ranked" && <Ranked2v2Panel key={character.name} character={character} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} />}
 
             {activeTab === "ranked" && (

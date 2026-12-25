@@ -175,7 +175,8 @@ test('a party of two sets out from the ready room and meets a sturdier first foe
     await loseFight(request, solo, alone.fightId);
 
     let room = await party(request, host, { action: 'create' });
-    room = await party(request, mate, { action: 'join', inviteCode: room.inviteCode });
+    room = await party(request, host, { action: 'invite', partyId: room.id, expectedVersion: room.version, target: mate.name });
+    room = await party(request, mate, { action: 'accept', partyId: room.id });
     room = await party(request, mate, { action: 'ready', partyId: room.id, expectedVersion: room.version });
     room = await party(request, host, { action: 'ready', partyId: room.id, expectedVersion: room.version });
     expect(room.canStart).toBe(true);

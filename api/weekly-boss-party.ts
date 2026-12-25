@@ -1,13 +1,14 @@
 import type { ApiRequest, ApiResponse } from './_vercel.js';
 import { authedPlayerOrAdmin } from './_auth.js';
 import { isNpcTarget } from './_npc-guard.js';
-import { cors } from './_utils.js';
+import { cors, safeName } from './_utils.js';
 import { enforceRateLimit } from './_ratelimit.js';
 import { kv } from './_storage.js';
 import { weeklyBossSpawnIdentity } from './weekly-boss.js';
 import { launchPractice, liveWeeklySpawn, practiceBinding, practiceRoom } from './_weekly-boss-practice.js';
 import { TOWER_PARTY_REQUEST_ID, activateTowerPartyLaunch, activeTowerPartyForPlayer, createTowerParty, joinTowerParty,
-    leaveTowerParty, resolveTowerPartyCode, setTowerPartyReady, towerPartyHumanMembers } from './towers/_party.js';
+    declineTowerPartyInvitation, inviteTowerPartyMember, leaveTowerParty, loadTowerParty, revokeTowerPartyInvitation,
+    setTowerPartyReady, towerPartyHumanMembers, towerPartyInvitations } from './towers/_party.js';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
     cors(res, req);
@@ -30,8 +31,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             if (p?.status === 'launching' && p.launch && await deps.runState?.(p.launch.runId) === 'live') {
                 p = await activateTowerPartyLaunch(p.id, p.launch.requestId, p.launch.runId, deps);
             }
-            return res.status(200).json({ spawnId, me: slug, party: p ? {
-                id: p.id, version: p.version, host: p.hostSlug, code: p.inviteCode, status: p.status,
+            const invitations = p ? [] : (await towerPartyInvitations(slug, deps))
+                .map(({ partyId, hostDisplayName, hostSlug, memberCount }) => ({
+                    id: partyId, host: hostDisplayName || hostSlug, memberCount,
+                }));
+            return res.status(200).json({ spawnId, me: slug, invitations, party: p ? {
+                id: p.id, version: p.version, host: p.hostSlug, status: p.status,
+                invited: p.hostSlug === slug ? p.invitedSlugs : [],
                 members: towerPartyHumanMembers(p).map(({ slug, displayName, ready }) => ({ slug, displayName, ready })),
                 runId: p.status === 'active' ? p.launch?.runId : undefined,
             } : null });
@@ -52,13 +58,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const result = await createTowerParty({ hostSlug: slug, displayName, binding: practiceBinding }, deps);
             return result.ok ? await view() : fail(result);
         }
-        const party = action === 'join' ? await resolveTowerPartyCode(String(input.code ?? ''), deps)
-            : await activeTowerPartyForPlayer(slug, deps);
-        if (!party || (action !== 'join' && party.id !== input.partyId)) return res.status(404).json({ error: 'Room unavailable. Check the join code.' });
-        const expectedVersion = action === 'join' ? party.version : input.version;
+        const replying = action === 'accept' || action === 'decline';
+        const party = replying ? await loadTowerParty(String(input.partyId ?? ''), deps) : await activeTowerPartyForPlayer(slug, deps);
+        if (!party || party.id !== input.partyId) return res.status(404).json({ error: 'This practice room is no longer available.' });
+        if (replying && !party.invitedSlugs.includes(slug) && !party.receipts.some(r => r.actor === slug && r.requestId === requestId)) {
+            return res.status(403).json({ error: 'That invitation is no longer available.' });
+        }
+        const expectedVersion = replying ? party.version : input.version;
         if (!Number.isSafeInteger(expectedVersion)) return res.status(400).json({ error: 'Missing room version.' });
-        const base = { partyId: party.id, actor: slug, requestId, expectedVersion, fingerprint: action };
-        const result = action === 'join' ? await joinTowerParty({ ...base, displayName }, deps)
+        const target = safeName(String(input.target ?? ''));
+        if (action === 'invite') {
+            if (party.hostSlug !== slug) return res.status(403).json({ error: 'Only the host can invite players.' });
+            const other = !target || isNpcTarget(target) || party.members.some(m => m.slug === target)
+                ? null : await kv.get<{ character?: unknown }>(`save:${target}`);
+            if (!other?.character) return res.status(400).json({ error: 'Choose a player outside this room.' });
+        }
+        const base = { partyId: party.id, actor: slug, requestId, expectedVersion, fingerprint: target ? `${action}:${target}` : action };
+        const result = action === 'accept' ? await joinTowerParty({ ...base, displayName, requireTargetedInvite: true }, deps)
+            : action === 'invite' ? await inviteTowerPartyMember({ ...base, target }, deps)
+            : action === 'decline' ? await declineTowerPartyInvitation(base, deps)
+            : action === 'revoke-invite' ? await revokeTowerPartyInvitation({ ...base, target }, deps)
             : action === 'leave' ? await leaveTowerParty(base, deps)
             : action === 'ready' || action === 'unready' ? await setTowerPartyReady({ ...base, ready: action === 'ready' }, deps)
             : action === 'start' ? await launchPractice(boss, party.id, slug, requestId, expectedVersion, deps)

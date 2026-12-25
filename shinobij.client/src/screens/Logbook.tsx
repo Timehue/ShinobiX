@@ -41,6 +41,8 @@ import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
 import { CAREER_MILESTONES } from "../../../shared/career-milestones";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
 import { logbookPriority } from "../lib/logbook-priority";
+import { compactAcademyLevel, COMPACT_MIN_LEVEL } from "../../../shared/compact-entry";
+import { CompactJournal } from "../features/compact/CompactJournal";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 import { openAwakeningStone, openGoal } from "../lib/activity-spine-navigation";
@@ -421,7 +423,9 @@ export function Logbook({
             <div key={requirement.label} className={`logbook-requirement-card${complete ? " complete" : ""}`}>
                 <h4><span>{complete ? "Done" : "Open"}</span>{requirement.label}</h4>
                 <p>{progressText}{requirement.detail ? ` | ${requirement.detail}` : ""}</p>
-                <div className="mission-progress" aria-label={`${requirement.label} progress ${progressText}`}><span style={{ width: `${Math.min(100, (requirement.progress / requirement.target) * 100)}%` }}></span></div>
+                <div className="mission-progress" role="progressbar" aria-label={requirement.label}
+                    aria-valuenow={Math.min(requirement.progress, requirement.target)} aria-valuemax={requirement.target}
+                    aria-valuetext={progressText}><span style={{ width: `${Math.min(100, (requirement.progress / requirement.target) * 100)}%` }}></span></div>
                 {!readOnly && requirement.aiId && !complete && <button onClick={() => startExamFight(requirement.aiId as string)}>Fight {requirement.label.replace("Defeat ", "")}</button>}
                 {!readOnly && !academyGuided && requirement.goScreen && !complete && <button onClick={() => openGoal(setScreen, requirement.goScreen as Screen, requirement.intent)}>{requirement.goLabel ?? "Go"}</button>}
             </div>
@@ -460,14 +464,20 @@ export function Logbook({
         );
     }
 
+    // Check before the lazy boundary so unavailable cases never flash a placeholder.
+    const compactAvailable = character.level >= COMPACT_MIN_LEVEL || (compactAcademyLevel(character.level)
+        && (!character.firstContract || !!character.firstContract.acknowledgedAt));
+
     return (
         <div className="card logbook-screen">
             <h2><GameLettering text="Logbook" /></h2>
-            {CompactEntry && !ceremony && !academyGuided && <Suspense fallback={null}><CompactEntry key={character.name} character={character}
-                onSceneActive={onCompactSceneActive} beginCharacterSync={beginCharacterSync}
-                currentSector={currentSector} onVersionedCharacter={onVersionedCharacter} onBattleActive={onCompactBattleActive}
-                savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus}
-                goToSector={sector => { setSectorTravelIntent(character.name, sector); setScreen("worldMap"); }} /></Suspense>}
+            {CompactEntry && compactAvailable && !ceremony && !academyGuided && <Suspense fallback={<CompactJournal />}>
+                <CompactEntry key={character.name} character={character}
+                    onSceneActive={onCompactSceneActive} beginCharacterSync={beginCharacterSync}
+                    currentSector={currentSector} onVersionedCharacter={onVersionedCharacter} onBattleActive={onCompactBattleActive}
+                    savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus}
+                    goToSector={sector => { setSectorTravelIntent(character.name, sector); setScreen("worldMap"); }} />
+            </Suspense>}
             {ceremony && (
                 <Modal open onClose={() => setCeremony(null)} bare size="sm" ariaLabelledBy="logbook-ceremony-title" className="logbook-ceremony" backdropClassName="logbook-ceremony-backdrop" returnFocusRef={ceremonyReturnRef}>
                         {ceremonyMilestone ? <img className="logbook-ceremony-art" src={achievementBadgeSrc(ceremonyMilestone.id)} alt="" width={128} height={128} /> : <GameArtIcon kind="crown" size={48} />}
@@ -531,7 +541,7 @@ export function Logbook({
                 </>
             )}
             <details className="summary-box mission-board-section" style={{ marginBottom: 12 }}>
-                <summary style={{ cursor: "pointer", fontWeight: 600 }}>Academy Help - quick basics</summary>
+                <summary className="guide-summary" style={{ fontWeight: 600 }}>Academy Help - quick basics</summary>
                 <div style={{ marginTop: 8, lineHeight: 1.5, fontSize: 14 }}>
                     <p><strong>Next step.</strong> Follow the Academy goals above from top to bottom.</p>
                     <p><strong>Combat.</strong> Spend AP on Basic Attack and Jutsu. When AP runs low, press Wait to end the turn and recover.</p>

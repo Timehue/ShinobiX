@@ -23,6 +23,7 @@ export function PremiumShop({ character, onBack, onVersionedCharacter }: {
     return (
         <div className="card shop-screen grand-marketplace-screen">
             <CentralDestinationHeader
+                art="/ui/menu-v1/bank.webp"
                 backLabel="Back"
                 eyebrow="Shinobi Journey · Supporter Hall"
                 icon={<GameIcon name="crystal" size={30} />}

@@ -79,6 +79,9 @@
 
     html.wm-zoom .app-shell.screen-worldMap .center-game > .card.world-atlas-card {
         position: relative;
+        /* The desktop aspect ratio is for the static map. The mobile camera
+           fits its selected region to the actual available space. */
+        width: 100% !important;
         box-sizing: border-box;
         min-width: 0;
         min-height: 0 !important;
@@ -113,7 +116,8 @@
 
     html.wm-zoom body:has(> .screen-hint-worldMap) .world-atlas-card .wm-topbar {
         box-sizing: border-box;
-        padding-inline-end: 64px;
+        --wm-tip-space: 64px;
+        padding-inline-end: var(--wm-tip-space);
     }
 
     html.wm-zoom body:has(.world-atlas-card) > .screen-hint-banner.screen-hint-collapsed.screen-hint-worldMap {
@@ -262,7 +266,7 @@
     }
 
     html.wm-zoom .app-shell.screen-worldMap .world-atlas-card .world-atlas-frame[data-wm-layout="wide"] {
-        grid-template-columns: minmax(0, 1fr) clamp(200px, 34%, 220px);
+        grid-template-columns: minmax(0, 1fr) clamp(168px, 100vw - 368px, 304px);
         grid-template-rows: minmax(0, 1fr);
     }
 
@@ -270,6 +274,11 @@
         align-self: end;
         grid-template-rows: repeat(2, minmax(48px, 1fr));
         min-height: 102px;
+
+        > .wm-village-chip {
+            font-size: clamp(11px, 1.7vw, 13px) !important;
+            padding-inline: 2px !important;
+        }
     }
 
     /* Short landscape screens use the same right-hand column for back/help and
@@ -280,8 +289,59 @@
         position: absolute;
         top: 8px;
         right: 8px;
-        width: clamp(200px, calc((100% - 16px) * .34), 220px);
+        width: clamp(168px, 100vw - 368px, 304px);
         margin: 0 !important;
+        /* The floating tip occupies the end of row one. A road note and
+           Find people must remain independently tappable when both appear. */
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto var(--wm-tip-space, 0px);
+        padding-inline-end: 0;
+        gap: 6px;
+
+        > .field-contacts-open {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            width: 100%;
+            min-block-size: 44px;
+        }
+    }
+
+    @media (max-width: 615px) {
+        /* Keep the same three-by-two geography as the map. Names wrap at
+           their word breaks. The note shares row two with Find people. */
+        html.wm-zoom .app-shell.screen-worldMap .world-atlas-card[data-wm-layout="wide"] {
+            padding: 4px !important;
+
+            > .wm-topbar {
+                top: 4px;
+                right: 4px;
+                grid-template-columns: auto minmax(0, 1fr) var(--wm-tip-space, 0px);
+                gap: 4px;
+                > .village-back-button {
+                    grid-column: 1 / 3;
+                    padding-inline: 4px !important;
+                }
+                > .wm-road-note {
+                    grid-column: 1;
+                    grid-row: 2;
+                }
+                > .field-contacts-open {
+                    grid-column: 2 / -1;
+                    padding-inline: 4px;
+                }
+            }
+
+            .world-atlas-frame {
+                gap: 4px;
+                .wm-village-bar {
+                    gap: 4px;
+                    > .wm-village-chip {
+                        display: block;
+                        padding-inline: 1px !important;
+                    }
+                }
+            }
+        }
     }
 
     /* The camera counter-scales markers across regions. A transparent ring
@@ -342,6 +402,12 @@
     .wm-scale-pin > :is(.atlas-sector, .atlas-landmark) {
         pointer-events: auto;
     }
+    /* Keep off-camera destinations available to keyboard and assistive focus.
+       A sliver at the edge should not activate travel during a drag. */
+    html.wm-zoom .world-map-scroll :is(.atlas-sector, .atlas-landmark)[data-camera-edge] {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
     /* Keep focused and pressed destinations above nearby markers. WebKit
        blurs keyboard focus on touch-down, before the activation is delivered. */
     .wm-scale-pin:has(> .atlas-sector:focus-visible), .wm-scale-pin:has(> .atlas-sector:active) { z-index: 20 !important; }
@@ -378,5 +444,81 @@
         html.wm-zoom .app-shell.screen-worldMap .world-atlas-card .wm-village-chip {
             transition: none;
         }
+    }
+}
+
+/* A waiting road note opens over the atlas only when the player asks. */
+.wm-topbar > button.wm-road-note {
+    position: relative;
+    flex: 0 0 44px;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border: 1px solid var(--sj-gold);
+    border-radius: 50%;
+    background: var(--sj-ink-paper);
+    box-shadow: inset 0 0 0 2px var(--sj-ink-rule);
+    cursor: pointer;
+
+    img { border-radius: 50%; }
+
+    span {
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        width: 16px;
+        border-radius: 50%;
+        background: #f7d58d;
+        color: #281909;
+        font: 800 12px/16px system-ui, sans-serif;
+    }
+}
+
+.wm-road-story {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    line-height: 1.5;
+
+    img {
+        flex: none;
+        border-radius: 50%;
+        border: 1px solid var(--sj-gold);
+    }
+    p { margin: 0; }
+}
+
+/* Save vertical room while preserving the six 44px region controls. */
+@media (max-width: 559px) and (min-height: 481px) and (max-height: 719px) {
+    html.wm-zoom .app-shell[data-shell="adaptive"].screen-worldMap .center-game > .card.world-atlas-card {
+        padding: 4px !important;
+
+        .wm-topbar {
+            min-height: 44px !important;
+            gap: 4px;
+            margin-bottom: 4px !important;
+        }
+        .wm-topbar > .village-back-button {
+            padding-inline: 5px !important;
+            min-height: 44px !important;
+        }
+        .world-atlas-frame { gap: 4px; }
+        .world-atlas-frame > .wm-village-bar {
+            grid-template-rows: repeat(2, minmax(44px, auto));
+            min-height: 92px;
+            gap: 4px;
+        }
+        .wm-village-bar > .wm-village-chip {
+            min-height: 44px !important;
+            min-block-size: 44px !important;
+        }
+    }
+
+    html.wm-zoom body:has(> .screen-hint-worldMap) .world-atlas-card .wm-topbar {
+        padding-inline-end: 60px;
     }
 }

@@ -66,7 +66,11 @@ export function LiveServiceNotice({ screen, onNavigate }: { screen: Screen; onNa
             {open && <Modal open onClose={close} bare size="md" ariaLabel="Global world crisis announcement" className="world-crisis-popup-shell">
                 <div className="world-crisis-popup">
                     <button type="button" className="world-crisis-popup__close" onClick={close} aria-label="Dismiss announcement">×</button>
-                    <span className="world-crisis-popup__seal" aria-hidden="true">◇</span>
+                    <svg className="world-crisis-popup__seal" aria-hidden="true" viewBox="0 0 56 56" fill="none" stroke="currentColor">
+                    <circle cx="28" cy="28" r="21" strokeDasharray="2 2" />
+                    <path d="m28 1 6 6-6 6-6-6zM1 28l6-6 6 6-6 6zm42 0 6-6 6 6-6 6zM28 43l6 6-6 6-6-6z" fill="#44221b" />
+                    <path d="m28 14 4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#b44631" />
+                </svg>
                     {unseen.map((entry: ActiveWorldCrisis) => (
                         <div key={entry.runId} className="world-crisis-popup__item">
                             <small>GLOBAL ANNOUNCEMENT · {entry.omen}</small>

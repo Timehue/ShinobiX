@@ -56,10 +56,18 @@ async function call(handler: Handler, player: string, body: Record<string, unkno
         socket: { remoteAddress: '127.0.0.38' } } as never, res as never);
     return output;
 }
+/** A party is invite-only: the leader invites the player by name, and the player then joins. */
+async function bringIn(leader: string, name: string, room: { id: string; version: number; inviteCode: string }) {
+    const invited = await call(party, leader, { action: 'invite', partyId: room.id, expectedVersion: room.version, target: name });
+    assert.equal(invited.status, 200, JSON.stringify(invited.body));
+    const joined = await call(party, name, { action: 'join', inviteCode: room.inviteCode });
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    return joined.body!.party;
+}
 /** A started run for these players (already seeded), led by the first. */
 async function startedRun(names: string[]) {
     let room = (await call(party, names[0]!, { action: 'create' })).body!.party;
-    for (const name of names.slice(1)) room = (await call(party, name, { action: 'join', inviteCode: room.inviteCode })).body!.party;
+    for (const name of names.slice(1)) room = await bringIn(names[0]!, name, room);
     for (const name of names) room = (await call(party, name, { action: 'ready', partyId: room.id, expectedVersion: room.version })).body!.party;
     const started = await call(start, names[0]!, { partyId: room.id, expectedVersion: room.version });
     assert.equal(started.status, 200, JSON.stringify(started.body));
@@ -501,7 +509,7 @@ test('a party with a member in hospital cannot enter', async () => {
     const save = (await kv.get<{ character: Record<string, unknown> }>(`save:${names[1]}`))!;
     await kv.set(`save:${names[1]}`, { ...save, character: { ...save.character, hospitalized: true } });
     let room = (await call(party, names[0]!, { action: 'create' })).body!.party;
-    room = (await call(party, names[1]!, { action: 'join', inviteCode: room.inviteCode })).body!.party;
+    room = await bringIn(names[0]!, names[1]!, room);
     for (const name of names) room = (await call(party, name, { action: 'ready', partyId: room.id, expectedVersion: room.version })).body!.party;
     const refused = await call(start, names[0]!, { partyId: room.id, expectedVersion: room.version });
     assert.deepEqual([refused.status, refused.body?.errorCode, refused.body?.members], [409, 'hospitalized', [names[1]]]);

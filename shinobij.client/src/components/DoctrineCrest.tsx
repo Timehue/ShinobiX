@@ -5,12 +5,14 @@
  */
 import type { ClanDoctrine } from "../lib/clan-doctrines";
 import { GameArtIcon } from "./GameArtIcon";
-import warmonger from "../assets/clan-doctrines/clan-doctrine-warmonger.webp";
-import merchant from "../assets/clan-doctrines/clan-doctrine-merchant.webp";
-import scholars from "../assets/clan-doctrines/clan-doctrine-scholars.webp";
-import medics from "../assets/clan-doctrines/clan-doctrine-medics.webp";
 
-const CRESTS: Partial<Record<ClanDoctrine, string>> = { warmonger, merchant, scholars, medics };
+// The largest slot in the hall is 26 CSS pixels, including in the picker.
+const CRESTS: Partial<Record<ClanDoctrine, string>> = {
+    warmonger: "/ui/menu-v1/clan-doctrine-warmonger.webp",
+    merchant: "/ui/menu-v1/clan-doctrine-merchant.webp",
+    scholars: "/ui/menu-v1/clan-doctrine-scholars.webp",
+    medics: "/ui/menu-v1/clan-doctrine-medics.webp",
+};
 
 export function DoctrineCrest({ doctrine, size = 22 }: { doctrine?: ClanDoctrine; size?: number }) {
     const src = doctrine ? CRESTS[doctrine] : undefined;

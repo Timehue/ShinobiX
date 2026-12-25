@@ -110,6 +110,7 @@ export function PetShowdownReplay({ script, playerPets, sharedImages = {}, onExi
         <PetShowdownBattle
             key={runKey}
             spectator
+            recordedReplay
             initialState={initialState}
             playerPets={playerPets}
             sharedImages={sharedImages}

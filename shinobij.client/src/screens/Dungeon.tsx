@@ -299,9 +299,10 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
 
     if (!battle) {
         const locked = !selectedPet || isPetOnExpedition(selectedPet);
+        const storyEvent = encounter.kind === "story-event";
         return (
-            <div className="card expedition-ui expedition-sheet pet-battle-theme pet-battle-lobby">
-                <ExpeditionHeading icon="petTamer" label={enemyOwner}>Rare Beast Seal</ExpeditionHeading>
+            <div className="card expedition-ui expedition-sheet pet-battle-theme pet-battle-lobby" data-encounter={storyEvent ? "story" : "seal"}>
+                <ExpeditionHeading icon="petTamer" label={enemyOwner}>{storyEvent ? "Companion Challenge" : "Rare Beast Seal"}</ExpeditionHeading>
                 {eligiblePets.length > 1 && (
                     <label className="expedition-pick">Choose your pet
                         <select value={chosenPetId} onChange={e => setChosenPetId(e.target.value)}>
@@ -311,7 +312,7 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
                         </select>
                     </label>
                 )}
-                {!selectedPet ? <p>You need at least one pet to complete this seal.</p>
+                {!selectedPet ? <p>{storyEvent ? "Bring a companion to face this challenge." : "You need at least one pet to complete this seal."}</p>
                     : locked ? <p>{petDisplayName(selectedPet)} is away exploring. Choose another pet or wait for it to return.</p>
                     : <div className="pet-arena-grid">
                         <PetArenaCard owner="You" pet={selectedPet} sharedImages={sharedImages} />
@@ -324,15 +325,15 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
                             </div>
                             <div>
                                 <strong>{enemyOwner}</strong>
-                                <p>The seal keeps its beast hidden until it breaks.</p>
+                                <p>{storyEvent ? "Your opponent reveals their companion when the battle begins." : "The seal keeps its beast hidden until it breaks."}</p>
                             </div>
                         </div>
                     </div>}
                 {error && <p role="alert">{error}</p>}
                 <div className="expedition-actions">
-                    <button className="danger-button" onClick={onLeave}>Leave dungeon</button>
+                    <button className="danger-button" onClick={onLeave}>{storyEvent ? "Leave encounter" : "Leave dungeon"}</button>
                     {!locked && <button disabled={starting} onClick={() => void startBattle()}>
-                        {starting ? "Breaking the seal…" : "Start pet battle"}
+                        {starting ? (storyEvent ? "Preparing battle…" : "Breaking the seal…") : "Start pet battle"}
                     </button>}
                 </div>
             </div>

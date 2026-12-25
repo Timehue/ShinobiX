@@ -611,6 +611,63 @@ setInterval(() => {
     }
 }, 30_000).unref();
 
+// These modules load together on the same screens. Keep each group lazy and
+// leave its imports in their existing chunks. Following dependencies here
+// would pull React, the world tables and signed-in controls into new entry files.
+const menuChunks = Object.entries({
+    'crisis-updates': [
+        '/src/lib/live-crisis-feed.ts',
+        '/src/lib/world-crisis-herald.ts',
+        '/src/lib/world-crisis.ts',
+        '/src/lib/world-crisis-80.ts',
+    ],
+    'activity-milestones': [
+        '/shared/gathering-supplies.ts',
+        '/shared/coast-quest-badges.json',
+        '/shared/career-milestones.ts',
+    ],
+    'kitchen': [
+        '/shared/resource-material-cost.ts',
+        '/shared/fish-recipes.ts',
+        '/shared/cooking-recipes.ts',
+        '/src/lib/cafeteria.ts',
+    ],
+    'player-messages': ['/shared/chat-push.ts', '/shared/player-name.ts', '/src/lib/match-alert-sfx.ts'],
+    'activity-handoffs': [
+        '/src/lib/academy-handoff.ts',
+        '/src/lib/pet-expedition-navigation.ts',
+        '/src/lib/catacombs-run-health.ts',
+    ],
+    'portrait': ['/src/components/AvatarBannerFrame.tsx', '/src/components/SmallPortrait.tsx'],
+    'pvp-session': ['/src/lib/pvp-pending-fetch.ts', '/src/lib/pvp-session-runtime.ts'],
+    'dialog': ['/src/components/ui/Modal.tsx', '/src/components/ui/CloseButton.tsx'],
+    'game-icons': [
+        '/src/components/icons/LightweightGameIcons.tsx',
+        '/src/components/icons/GameIcon.tsx',
+    ],
+    'inbox': [
+        '/src/lib/mail-unread.ts',
+        '/src/lib/notifications.ts',
+        '/src/lib/use-notifications.ts',
+    ],
+});
+
+function withMenuChunks(runtimeChunk: (id: string) => string | undefined) {
+    return {
+        groups: [
+            { name: runtimeChunk, debugName: 'Shared runtime' },
+            {
+                debugName: 'Menu screens',
+                includeDependenciesRecursively: false,
+                name(id: string) {
+                    const normalizedId = id.replace(/\\/g, '/');
+                    return menuChunks.find(([, paths]) => paths.some(file => normalizedId.endsWith(file)))?.[0] ?? null;
+                },
+            },
+        ],
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     // The Compact's one switch is COMPACT_ENABLED in shared/compact-entry.ts.
@@ -1649,7 +1706,7 @@ export default defineConfig({
                 // can be cached independently of app code. The app bundle
                 // changes constantly; React itself rarely does, so users
                 // re-download a much smaller diff between deploys.
-                manualChunks(id: string) {
+                codeSplitting: withMenuChunks((id: string) => {
                     const normalizedId = id.replace(/\\/g, '/');
                     // Initial world tables use this decoder too. Keep their import
                     // from pulling the landscape catalog into the startup graph.
@@ -1761,7 +1818,7 @@ export default defineConfig({
                         return 'three-vendor';
                     }
                     return undefined;
-                },
+                }),
             },
         },
     },

@@ -6,16 +6,22 @@ import type { TavernMessage } from "../types/pvp-ui";
 import { useSocialLock } from "../lib/account-status";
 import { useVillageChat } from "../lib/use-village-chat";
 import { postTavernMessage } from "../lib/village-chat-api";
+import { TavernReadNotice } from "./TavernReadNotice";
 import { useClanChatFeed } from "../lib/use-clan-chat-feed";
 import { CLAN_CHAT_SEND_FAILED, sendClanChat } from "../lib/clan-chat-api";
 import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
+import { playerSlug } from "../lib/utils";
+import { AvatarBannerFrame } from "./AvatarBannerFrame";
+import { SmallPortrait } from "./SmallPortrait";
+import { PlayerTitle } from "./PlayerTitle";
 import { sharedAvatarFor } from "../lib/shared-avatar";
+import { safeImageSrc } from "../lib/nindo-bbcode";
 import { GuestSocialLock } from "./GuestSocialLock";
 import { ReportControl } from "./ReportControl";
 
 const channels = ["Global", "Village", "Clan"] as const;
 type Channel = typeof channels[number];
-type Line = TavernMessage & { id?: string; system?: boolean };
+type Line = TavernMessage & { id?: string };
 type Draft = { text: string; reply?: TavernMessage["replyTo"]; error?: string; sending?: boolean };
 type ChatProps = { character: Character; images: Record<string, string>; roster: PlayerRecord[] };
 type RoomProps = ChatProps & { channel: Channel; room: string; draft: Draft; save: (draft: Draft) => void };
@@ -49,14 +55,11 @@ export const ResidenceChat = memo(function ResidenceChat({ open, ...props }: Cha
 function TavernFeed(props: RoomProps) {
     const { character, room } = props;
     const { locked, loading: lockLoading } = useSocialLock(character.name);
-    const { messages, setMessages, loading } = useVillageChat<Line>(room, !locked && !lockLoading);
+    const { messages, setMessages, loading, failed, retry } = useVillageChat<Line>(room, !locked && !lockLoading);
     if (lockLoading) return <p>Checking chat access…</p>;
     if (locked) return <GuestSocialLock compact what="Guest characters cannot read or post in the Tavern." />;
-    return <Transcript {...props} messages={messages} loading={loading} send={async (text, reply) => {
-        const response = await postTavernMessage(room, character, text, reply);
-        const data = await response.json().catch(() => null);
-        if (!response.ok || !Array.isArray(data)) throw new Error(typeof data?.error === "string" ? data.error : sendFailed);
-        setMessages(data);
+    return <Transcript {...props} messages={messages} loading={loading} retry={failed ? retry : undefined} send={async (text, reply) => {
+        setMessages(await postTavernMessage(room, character, text, reply));
     }} />;
 }
 
@@ -75,8 +78,8 @@ function ClanFeed(props: RoomProps) {
 const sendFailed = "Your message could not be sent. Try again.";
 const time = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit" });
 
-function Transcript({ character, images, roster, channel, room, messages, draft, save, send, loading, readOnly, checking }: RoomProps & {
-    messages: Line[]; loading?: boolean; readOnly?: boolean; checking?: boolean;
+function Transcript({ character, images, roster, channel, room, messages, draft, save, send, loading, retry, readOnly, checking }: RoomProps & {
+    messages: Line[]; loading?: boolean; retry?: () => void; readOnly?: boolean; checking?: boolean;
     send: (text: string, reply?: Draft["reply"]) => Promise<void>;
 }) {
     const list = useRef<HTMLDivElement>(null);
@@ -84,7 +87,12 @@ function Transcript({ character, images, roster, channel, room, messages, draft,
     const follow = useRef(true);
     const clan = channel === "Clan";
     const label = clan ? room : channel === "Global" ? "Global Tavern" : room.replace(/ Village$/, "") + " Tavern";
-    const levels = useMemo(() => new Map(roster.map(p => [p.name.toLowerCase(), p.character?.level])), [roster]);
+    const liveByName = useMemo(() => new Map(roster.map(p => [playerSlug(p.name), p.character])), [roster]);
+    const self = playerSlug(character.name);
+    const rows = useMemo(() => messages.map(message => ({
+        message, slug: playerSlug(message.author), author: displayPlayerName(message.author),
+        stamp: Number.isFinite(new Date(message.ts).getTime()) ? time.format(message.ts) : "—",
+    })), [messages]);
     useLayoutEffect(() => {
         const node = list.current;
         if (node && follow.current) node.scrollTop = node.scrollHeight;
@@ -114,26 +122,32 @@ function Transcript({ character, images, roster, channel, room, messages, draft,
     }
     return <>
         <h3 className="rh-channel">{label}</h3>
+        {retry && <TavernReadNotice cached={!!messages.length} onRetry={retry} />}
         <div ref={list} className="rh-transcript" role="log" aria-label={label} aria-relevant="additions" tabIndex={0}
             onScroll={e => {
                 const node = e.currentTarget;
                 follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 36;
             }}>
-            {!messages.length && <p className="rh-quiet">{loading ? "Loading messages…" : "No messages yet."}</p>}
-            {messages.map(m => {
-                const own = character.name.toLowerCase() === m.author.toLowerCase();
-                const author = displayPlayerName(m.author);
-                const avatar = sharedAvatarFor(images, m.author) || (own ? character.avatarImage : "");
-                const level = own ? character.level : levels.get(m.author.toLowerCase()) ?? m.level;
+            {!retry && !messages.length && <p className="rh-quiet">{loading ? "Loading messages…" : "No messages yet."}</p>}
+            {rows.map(({ message: m, slug, author, stamp }) => {
+                const own = !m.system && self === slug;
+                const live = m.system ? undefined : own ? character : liveByName.get(slug);
+                // Another player's saved avatar is their own text: only show one this site serves.
+                const avatar = sharedAvatarFor(images, m.author) || (own ? live?.avatarImage : safeImageSrc(live?.avatarImage));
+                const level = live?.level ?? m.level;
                 return <article key={m.id ?? m.ts + "/" + m.author} className={"rh-message" + (own ? " is-mine" : "")}>
-                    <span className="rh-avatar" aria-hidden="true">{avatar ? <img src={avatar} alt="" /> : author[0]}</span>
+                    <AvatarBannerFrame id={live?.avatarBanner ?? m.avatarBanner}>
+                        <span className="rh-avatar" aria-hidden="true"><SmallPortrait src={avatar} name={author} /></span>
+                    </AvatarBannerFrame>
                     <div>
                         <div className="rh-author">
                             <strong title={level ? author + " · Lv. " + level : author}>{author}</strong>
-                            <time>{time.format(m.ts)}</time>
+                            <time>{stamp}</time>
                             {!own && !m.system && <ReportControl targetType={clan ? "clan-chat" : "message"} targetName={m.author}
                                 targetId={clan ? m.id : String(m.ts)} context={clan ? "clan-chat" : "village-chat"} />}
                         </div>
+                        {!m.system && <PlayerTitle title={live?.customTitle ?? m.customTitle}
+                            styleId={live?.customTitleStyle ?? m.customTitleStyle} icon={live?.customTitleIcon ?? m.customTitleIcon} />}
                         {m.replyTo && <blockquote>{displayPlayerName(m.replyTo.author)} · {m.replyTo.text}</blockquote>}
                         <p>{m.text}</p>
                         {!clan && !m.system && <button className="rh-reply" disabled={draft.sending}

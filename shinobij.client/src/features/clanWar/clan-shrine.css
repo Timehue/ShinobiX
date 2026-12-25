@@ -1,3 +1,102 @@
-.clan-shrine-entrance{pointer-events:auto;position:absolute;left:50%;top:42%;transform:translate(-50%,-100%);width:clamp(80px,17%,150px);z-index:7;background:transparent;border:0;padding:0;}.clan-shrine-entrance img{display:block;width:100%}.clan-shrine-entrance span{display:block;background:#19170fef;color:#f8dc92;border:1px solid #c1a15e;padding:4px;border-radius:4px;font-size:11px;line-height:1.4}.clan-shrine-entrance:focus-visible{outline:3px solid #efd398;outline-offset:3px}
-.clan-shrine-dialog{padding:0;border:0;background:transparent;width:min(1120px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);overflow:auto;color:#f4efe4}.clan-shrine-dialog::backdrop{background:#050b12e8}.clan-shrine-room{background:#111821;border:1px solid #a48a51;border-radius:12px;padding:clamp(12px,2vw,20px);min-width:0;box-sizing:border-box}.clan-shrine-room>header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #a48a5144;padding-bottom:12px}.clan-shrine-room h2{margin:3px 0;color:#e9c77f;font-size:clamp(20px,2.4vw,28px)}.clan-shrine-room button{min-height:44px;white-space:normal}.clan-shrine-room [role=alert]{color:#ffb4aa}.clan-shrine-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,1fr);gap:18px;align-items:start}.clan-shrine-layout>div{min-width:0}.clan-shrine-floor{position:relative;aspect-ratio:1;width:100%;border:1px solid #b69b5c;border-radius:8px;overflow:hidden}.clan-shrine-floor>img{width:100%;height:100%;display:block;object-fit:cover}.clan-shrine-floor:focus-visible{outline:3px solid #efd398;outline-offset:3px}.clan-shrine-tiles{position:absolute;inset:0;display:grid;grid-template:repeat(12,1fr)/repeat(12,1fr)}.clan-shrine-tiles button{min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}@media (hover:hover){.clan-shrine-tiles button:not(:disabled):hover{background:#ecd28833;outline:1px solid #efd398}}.clan-shrine-player{position:absolute;width:clamp(24px,5vw,40px);transform:translate(-50%,-100%);display:grid;justify-items:center;pointer-events:none}.clan-shrine-player>img{display:block;width:100%;aspect-ratio:1;object-fit:contain;object-position:bottom}.clan-shrine-player>small{position:absolute;top:100%;border-bottom:2px solid #d9c37c}.clan-shrine-player.is-rival>small{border-color:#f1897a}.clan-shrine-player small{background:#080c16e8;padding:2px 4px;border-radius:3px;font-size:10px;white-space:nowrap;max-width:90px;overflow:hidden;text-overflow:ellipsis}.clan-shrine-layout .clan-campaign-modes{grid-template-columns:1fr}.clan-shrine-layout .clan-campaign-banner{padding:12px}.clan-shrine-layout .clan-campaign-score{padding:12px;gap:12px}
-@media(max-width:760px){.clan-shrine-layout{grid-template-columns:minmax(0,1fr)}.clan-shrine-room>header button{margin-left:auto}.clan-shrine-floor{width:min(100%,65dvh);margin:auto}.clan-shrine-entrance{top:48%}}
+.clan-shrine-layout .clan-campaign {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    color: inherit;
+    overflow: visible;
+}
+.clan-shrine-layout .clan-campaign-score {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr);
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 10px 0 14px;
+    border-bottom: 1px solid var(--shrine-line);
+}
+.clan-shrine-layout .clan-campaign-score > span {
+    color: var(--shrine-soft);
+    font: 700 11px/1.4 var(--font-body);
+    letter-spacing: .12em;
+}
+.clan-shrine-layout .clan-campaign-score > div { align-self: end; color: #99dfd4; font-weight: 700; }
+.clan-shrine-layout .clan-campaign-score > div > span {
+    display: block;
+    font-size: 14px;
+    line-height: 1.25;
+    text-wrap: balance;
+}
+.clan-shrine-layout .clan-campaign-score > div:last-child { color: #ffab93; }
+.clan-shrine-layout .clan-campaign-score strong {
+    color: #fff4d9;
+    font: 400 34px/1.15 var(--font-display);
+    font-variant-numeric: tabular-nums;
+}
+.shrine-attempts {
+    display: grid;
+    gap: 7px;
+    margin: 15px 0;
+    color: var(--shrine-soft);
+}
+.shrine-attempts span { display: flex; justify-content: space-between; }
+.shrine-attempts strong { font-variant-numeric: tabular-nums; color: var(--shrine-gold); }
+.clan-shrine-layout .clan-campaign-modes { grid-template-columns: 1fr; padding: 0; }
+.clan-shrine-layout :is(.clan-campaign-mode, .clan-campaign-ready) {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--shrine-line);
+    border-radius: 0;
+    background: linear-gradient(110deg, #4d361d50, #281d1333);
+}
+.clan-shrine-layout :is(.clan-campaign-mode.is-queued, .clan-campaign-ready) {
+    border-color: #dbb76c;
+    box-shadow: inset 0 0 0 3px #16130e, inset 0 0 0 4px #ad864043;
+}
+.clan-shrine-layout .clan-campaign h4 {
+    font: 400 23px/1.2 var(--font-display);
+    color: #fff5dd;
+    margin: 0 0 5px;
+}
+.clan-shrine-layout :is(.clan-campaign-mode, .clan-campaign-ready) p { font-size: 15px; margin: 3px 0; }
+.clan-shrine-layout :is(.clan-campaign-mode, .clan-campaign-ready) small { color: var(--shrine-soft); font-size: 14px; }
+.clan-shrine-layout .clan-campaign :is(.clan-campaign-budget, .clan-campaign-error, .hint) {
+    margin: 0 0 10px;
+    font-size: 14px;
+}
+.clan-shrine-layout .clan-campaign-mode-actions button { width: 100%; }
+.clan-shrine-layout .clan-campaign-mode-actions span { font-size: 14px; text-align: center; width: 100%; }
+.clan-shrine-layout .clan-ready-actions button { flex: 1 1 auto; }
+.clan-shrine-layout .shrine-command { container-type: inline-size; }
+@container (max-width: 355px) {
+    .clan-shrine-layout .clan-campaign-score {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px 8px;
+    }
+    .clan-shrine-layout .clan-campaign-score > span {
+        grid-column: 1/-1;
+        grid-row: 1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .clan-shrine-layout .clan-campaign-score > span::before,
+    .clan-shrine-layout .clan-campaign-score > span::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--shrine-line);
+    }
+    .clan-shrine-layout .clan-campaign-score > div > span { font-size: 13px; }
+}
+@media (max-width: 710px) {
+    .clan-shrine-layout .clan-campaign { display: flex; flex-direction: column; }
+    .clan-shrine-layout :is(.clan-campaign-modes, .clan-campaign-ready, .clan-campaign-error) { order: -1; }
+    .clan-shrine-layout .clan-campaign-score { padding: 10px 0 8px; }
+    .clan-shrine-layout .clan-campaign-score strong { font-size: 27px; }
+    .shrine-attempts { margin: 8px 0; gap: 4px; }
+    .clan-shrine-layout :is(.clan-campaign-mode, .clan-campaign-ready) { padding: 10px; }
+    .clan-shrine-layout .clan-campaign-mode { gap: 6px 10px; }
+    .clan-shrine-layout .clan-campaign-mode h4 { font-size: 21px; margin-bottom: 0; }
+    .clan-shrine-layout .clan-campaign-mode p { margin: 0; }
+}

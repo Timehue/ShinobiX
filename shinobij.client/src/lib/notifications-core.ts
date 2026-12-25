@@ -32,7 +32,8 @@ export interface GameNotification {
 // was, and the Pet duel and the Combat garrison assault now are too, so none of
 // them shows side rails over its board (owner ruling 2026-10-08).
 const BATTLE_ONLY_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
-    "pvpBattle", "storyBoss", "tilecardsDuel", "sectorCard", "sectorPet", "sectorGarrison",
+    "pvpBattle", "storyBoss", "sectorCard", "sectorPet", "sectorGarrison",
+    "tilecardsDuel", "clanWarPet", "clanWar2v2",
     "cardClashFreePlay", "dungeon",
     "hollowGateShrine", "hollowGateTiles", "eventTiles", "eventPetBattle",
     "endlessTower",

@@ -52,9 +52,10 @@ export function releaseDefeatedShrinePlayer(session: PvpSession): void {
     if (room?.warId === binding.warId && room.generation === binding.generation
         && room.objectiveId === binding.objectiveId && room.battleId === session.battleId) leaveShrineRoom(loser);
 }
-export function leaveShrineRoom(name: string) {
-    checkpointOnlinePresence();
+export function leaveShrineRoom(name: string, visit?: { warId: string; generation: number | undefined; objectiveId: string }) {
     const room = rooms.get(safeName(name));
+    if (visit && (!room || room.warId !== visit.warId || room.generation !== visit.generation || room.objectiveId !== visit.objectiveId)) return;
+    checkpointOnlinePresence();
     if (room && strongholdLocation(name, room.sector)?.room === `shrine:${room.warId}:g${room.generation}`) leaveStrongholdPresence(name);
     rooms.delete(safeName(name));
     refreshOnlinePresence();

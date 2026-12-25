@@ -562,7 +562,7 @@
 .spire-rung-lock { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 0.8rem; }
 .spire-rung-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .spire-rung-boss { font-size: 0.74rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spire-rung-mech { font-size: 0.66rem; color: #8a7c68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spire-rung-mech { font-size: 0.75rem; color: #bfaf98; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spire-rung-star { position: absolute; right: 6px; top: 4px; font-size: 0.72rem; color: var(--gold-300); text-shadow: none; }
 .spire-rung-check { position: absolute; right: 6px; bottom: 4px; font-size: 0.72rem; font-weight: 800; color: var(--green-400); }
 .spire-rung-next { position: absolute; right: 6px; bottom: 4px; font-size: 0.7rem; color: var(--boss-accent, #f0a15a); }
@@ -943,7 +943,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--slate-600);
+    color: var(--sj-text-secondary);
     font-size: 0.8rem;
 }
 

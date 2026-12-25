@@ -328,77 +328,13 @@
     line-height: 1.4;
 }
 
-.celestial-panel {
-    border: 2px solid rgba(230, 196, 119, 0.6);
-    padding: 2rem 2rem 1.5rem;
-    max-width: 480px;
-    width: 92%;
-    text-align: center;
-}
-
-    .celestial-panel h2 {
-        color: var(--sj-gold-bright);
-        font-size: 1.5rem;
-        margin: 0 0 0.3rem;
-    }
-
-.celestial-panel-sub {
-    color: var(--text-dim);
-    font-size: 0.88rem;
-    margin: 0 0 1.4rem;
-}
-
-.celestial-panel-options {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-bottom: 0.5rem;
-}
-
-.celestial-option-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 1.2rem 0.8rem;
-    border-radius: 14px;
-    background: var(--sj-surface-high);
-    border: 1px solid rgba(230, 196, 119, 0.35);
-    cursor: pointer;
-    transition: border-color 0.15s, transform 0.12s;
-    text-align: center;
-}
-
-    @media (hover: hover) {
-        .celestial-option-btn:hover {
-            border-color: var(--gold);
-            transform: translateY(-2px);
-        }
-    }
-
-    .celestial-option-btn strong {
-        color: var(--gold);
-        font-size: 1rem;
-    }
-
-    .celestial-option-btn small {
-        color: var(--text-dim);
-        font-size: 0.75rem;
-        line-height: 1.4;
-    }
-
-.celestial-option-icon {
-    font-size: 2.2rem;
-    line-height: 1;
-}
-
 .archives-panel {
     background: var(--sj-surface);
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 16px;
+    color: var(--sj-text-primary);
+    border: 1px solid var(--sj-border-soft);
+    box-sizing: border-box;
     width: 100%;
-    max-width: 900px;
-    padding: 24px;
+    padding: clamp(12px, 2.5vw, 24px);
 }
 
 .archives-header {
@@ -435,9 +371,9 @@
 .archives-card {
     display: flex;
     gap: 18px;
-    background: rgba(2, 6, 23, 0.55);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 12px;
+    background: var(--sj-surface-low);
+    border: 1px solid var(--sj-border-soft);
+    border-radius: 3px;
     overflow: hidden;
 }
 
@@ -445,7 +381,7 @@
     flex-shrink: 0;
     width: 140px;
     min-height: 160px;
-    background: rgba(15, 23, 42, 0.6);
+    background: var(--sj-void);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -466,6 +402,8 @@
 
 .archives-card-body {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 14px 16px 14px 0;
     display: flex;
     flex-direction: column;
@@ -509,7 +447,7 @@
 }
 
 .archives-lore-missing {
-    color: var(--slate-600);
+    color: var(--sj-text-secondary);
     font-style: italic;
 }
 
@@ -532,8 +470,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(15, 23, 42, 0.4);
-    border-radius: 6px;
+    background: var(--sj-surface);
+    border-radius: 2px;
     padding: 4px 8px;
 }
 
@@ -547,7 +485,7 @@
 
 .archives-jutsu-name {
     font-size: 0.82rem;
-    color: var(--slate-200);
+    color: var(--sj-text-primary);
     font-weight: 600;
 }
 

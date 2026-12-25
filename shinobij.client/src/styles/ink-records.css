@@ -25,8 +25,10 @@
       height: 68px !important;
       padding: 4px !important;
       background: transparent;
-      border-image: url("/creator/jutsu-tag.webp?v=20261212") 74 70 fill / 9px 9px;
+      border-image: url("/ui/menu-v1/paper.webp") 37 35 fill / 9px 9px;
     }
+    /* Dim just the picture. Prices and ownership remain readable. */
+    &[data-available="false"] .shop-item-visual { opacity: .7; }
     & .shop-item-thumb { width: 100% !important; height: 100% !important; border: 0 !important; object-fit: contain; }
     & > span:not(.shop-item-visual) { font: 400 16px/1.18 var(--font-display); color: #f4efe4; }
     & small { font-size: 13px !important; color: #cfc9c0 !important; }

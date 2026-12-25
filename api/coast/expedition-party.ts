@@ -46,7 +46,7 @@ import {
  * POST /api/coast/expedition-party  { playerName, action, requestId, ... }
  *
  *   create                                  open a ready room (you host)
- *   join     { inviteCode }                 join by code
+ *   join     { inviteCode }                 enter a room you were invited to by name, found by its code
  *   accept / decline { partyId }            answer an invitation
  *   leave / ready / unready { partyId, expectedVersion }
  *   invite / kick / revoke-invite { partyId, expectedVersion, target }
@@ -147,7 +147,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         let before: StoredTowerParty | null;
         if (action === 'join') {
             before = await resolveTowerPartyCode(String(input.inviteCode ?? ''), deps);
-            if (!before) return res.status(404).json({ error: 'That join code is no longer valid.', errorCode: 'party-not-found' });
+            if (!before) return res.status(404).json({ error: 'That party is no longer available. Ask the host for a new invitation.', errorCode: 'party-not-found' });
         } else {
             const partyId = String(input.partyId ?? '');
             if (!TOWER_PARTY_ID.test(partyId)) return res.status(400).json({ error: 'Invalid party.', errorCode: 'invalid-party' });
@@ -180,7 +180,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
         let result: TowerPartyMutationResult;
         if (action === 'join' || action === 'accept') {
-            result = await joinTowerParty({ ...base, displayName: character.displayName, requireTargetedInvite: action === 'accept' }, deps);
+            // Invite-only: the room's code alone lets nobody in. Only an open rally ('answer') needs no invitation.
+            result = await joinTowerParty({ ...base, displayName: character.displayName, requireTargetedInvite: true }, deps);
         } else if (action === 'answer') {
             // A rally lets the planter's faction in without an invitation, while the room has a free slot.
             const rally = await loadCoastRally(partyId);

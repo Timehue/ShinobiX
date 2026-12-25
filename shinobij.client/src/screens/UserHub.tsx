@@ -11,6 +11,10 @@
  * monolith and re-enable React Fast Refresh on this screen.
  */
 
+import { GameLettering } from "../components/GameLettering";
+import { PlayerTitle } from "../components/PlayerTitle";
+import { AvatarBannerFrame } from "../components/AvatarBannerFrame";
+import { SmallPortrait } from "../components/SmallPortrait";
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import { requestFullRoster } from "../lib/roster-delta";
@@ -28,6 +32,9 @@ type HubPlayer = {
     online: boolean;
     lastSeenAt: number;
     avatar?: string;
+    avatarBanner?: string;
+    titleStyle?: string;
+    titleIcon?: string;
     rank?: string;
     title?: string;
     detailsKnown?: boolean;
@@ -179,6 +186,9 @@ export function UserHub({
                 avatar: p.character.avatarImage,
                 rank: p.character.rankTitle,
                 title: p.character.customTitle,
+                avatarBanner: p.character.avatarBanner,
+                titleStyle: p.character.customTitleStyle,
+                titleIcon: p.character.customTitleIcon,
                 detailsKnown: true,
             });
         }
@@ -195,6 +205,9 @@ export function UserHub({
                 avatar: s.character?.avatarImage ?? prior?.avatar,
                 rank: s.character?.rankTitle ?? prior?.rank,
                 title: s.character?.customTitle ?? prior?.title,
+                avatarBanner: s.character?.avatarBanner ?? prior?.avatarBanner,
+                titleStyle: s.character?.customTitleStyle ?? prior?.titleStyle,
+                titleIcon: s.character?.customTitleIcon ?? prior?.titleIcon,
                 detailsKnown: true,
             });
         }
@@ -247,31 +260,32 @@ export function UserHub({
 
     return (
         <div className="card user-hub-screen">
-            <div className="user-hub-header">
+            <header className="user-hub-header menu-painting">
                 <button className="back-btn" onClick={onBack}>Back</button>
                 <div>
-                    <h2>Users</h2>
-                    <p className="hint">All shinobi in the world. Online players appear first; click any name to view their profile.</p>
+                    <h2><GameLettering text="Users" /></h2>
+                    <p className="hint">Find a shinobi and open their profile. Online players appear first.</p>
                 </div>
-            </div>
+            </header>
 
             <input
                 type="text"
                 className="user-hub-search"
+                aria-label="Search players by name"
                 placeholder="Search by name…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
             />
 
             <div className="user-hub-tabs">
-                <button className={`user-hub-tab${tab === 'all' ? ' active' : ''}`} onClick={() => selectTab('all')}>All</button>
-                <button className={`user-hub-tab${tab === 'following' ? ' active' : ''}`} onClick={() => selectTab('following')}>
+                <button className={`user-hub-tab${tab === 'all' ? ' active' : ''}`} aria-pressed={tab === 'all'} onClick={() => selectTab('all')}>All</button>
+                <button className={`user-hub-tab${tab === 'following' ? ' active' : ''}`} aria-pressed={tab === 'following'} onClick={() => selectTab('following')}>
                     ★ Following{following.length ? ` (${following.length})` : ''}
                 </button>
-                <button className={`user-hub-tab${tab === 'friends' ? ' active' : ''}`} onClick={() => selectTab('friends')}>
+                <button className={`user-hub-tab${tab === 'friends' ? ' active' : ''}`} aria-pressed={tab === 'friends'} onClick={() => selectTab('friends')}>
                     ♥ Friends{friends.length ? ` (${friends.length})` : ''}
                 </button>
-                <button className={`user-hub-tab${tab === 'blocked' ? ' active blocked' : ''}`} onClick={() => selectTab('blocked')}>
+                <button className={`user-hub-tab${tab === 'blocked' ? ' active blocked' : ''}`} aria-pressed={tab === 'blocked'} onClick={() => selectTab('blocked')}>
                     ⊘ Blocked{blocked.length ? ` (${blocked.length})` : ''}
                 </button>
             </div>
@@ -355,49 +369,48 @@ function UserHubRow({ p, sharedImages, timeAgo, onSelect, tab, isFollowed, onTog
     const sharedAvatar = sharedAvatarFor(sharedImages, p.name);
     const avatar = sharedAvatar || p.avatar || "";
     return (
-        <div
-            key={p.name}
-            role="button"
-            tabIndex={0}
-            className={`user-hub-row${p.online ? " online" : ""}`}
-            onClick={() => onSelect(p.name)}
-            onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onSelect(p.name); } }}
-        >
-            <div className="user-hub-avatar">
-                {avatar
-                    // The directory lists every player, and an avatar can be a
-                    // multi-megabyte GIF. Only fetch the rows the player scrolls to.
-                    ? <img src={avatar} alt={p.name} width={48} height={48} loading="lazy" decoding="async" />
-                    : <span>{p.name.slice(0, 2).toUpperCase()}</span>}
-            </div>
-            <div className="user-hub-meta">
-                <div className="user-hub-name">
-                    <strong>{p.accountName || p.name}</strong>
-                    {p.title && <span className="user-hub-title">{p.title}</span>}
+        <div className={`user-hub-row${p.online ? " online" : ""}`}>
+            <div className="user-hub-open" role="button" tabIndex={0}
+                onClick={() => onSelect(p.name)}
+                onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    onSelect(p.name);
+                }}>
+                <AvatarBannerFrame id={p.avatarBanner}>
+                    <div className="user-hub-avatar">
+                        <SmallPortrait src={avatar} name={p.name} />
+                    </div>
+                </AvatarBannerFrame>
+                <div className="user-hub-meta">
+                    <div className="user-hub-name">
+                        <strong>{p.accountName || p.name}</strong>
+                        <PlayerTitle title={p.title} styleId={p.titleStyle} icon={p.titleIcon} />
+                    </div>
+                    <div className="user-hub-sub">
+                        {p.detailsKnown === false
+                            ? 'Saved player · profile details unavailable'
+                            : `Lv ${p.level} · ${p.rank || "Shinobi"} · ${p.village || "Unknown Village"}`}
+                    </div>
                 </div>
-                <div className="user-hub-sub">
-                    {p.detailsKnown === false
-                        ? 'Saved player · profile details unavailable'
-                        : `Lv ${p.level} · ${p.rank || "Shinobi"} · ${p.village || "Unknown Village"}`}
+                <div className="user-hub-status">
+                    <span className={`user-hub-dot ${p.online ? "online" : "offline"}`} />
+                    <small>{p.online ? "Online" : timeAgo(p.lastSeenAt)}</small>
                 </div>
-            </div>
-            <div className="user-hub-status">
-                <span className={`user-hub-dot ${p.online ? "online" : "offline"}`} />
-                <small>{p.online ? "Online" : timeAgo(p.lastSeenAt)}</small>
             </div>
             {tab === 'friends' ? (
                 <button
                     type="button"
                     className="user-hub-list-action remove"
                     disabled={listBusy}
-                    onClick={(event) => { event.stopPropagation(); void onRemoveFriend(p.name); }}
+                    onClick={() => void onRemoveFriend(p.name)}
                 >Remove</button>
             ) : tab === 'blocked' ? (
                 <button
                     type="button"
                     className="user-hub-list-action unblock"
                     disabled={listBusy}
-                    onClick={(event) => { event.stopPropagation(); void onUnblock(p.name, false); }}
+                    onClick={() => void onUnblock(p.name, false)}
                 >Unblock</button>
             ) : isNpcVillage(p.village) && !isFollowed ? null : (
                 // Cinderhold shinobi cannot be followed (UserView says so); no star to press.
@@ -407,7 +420,7 @@ function UserHubRow({ p, sharedImages, timeAgo, onSelect, tab, isFollowed, onTog
                     aria-label={isFollowed ? "Unfollow" : "Follow"}
                     title={isFollowed ? "Unfollow" : "Follow"}
                     disabled={listBusy}
-                    onClick={(e) => { e.stopPropagation(); onToggleFollow(p.name); }}
+                    onClick={() => onToggleFollow(p.name)}
                 >{isFollowed ? "★" : "☆"}</button>
             )}
         </div>

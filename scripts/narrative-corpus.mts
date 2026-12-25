@@ -1,4 +1,8 @@
 /** Developer-only inventory. Import authoring data and real builders, never generated copies. */
+import { compactScene, type Scene as CompactScene } from '../shinobij.client/src/features/compact/compact-scenes.ts';
+import { COMPACT_DISPOSITIONS, createCompactRun, emptyCompactCampaign, type CompactCampaign } from '../shared/compact-case.ts';
+import { COMPACT_CLANS } from '../shared/compact-hideouts.ts';
+import { COMPACT_CHAPTERS, COMPACT_STORY, compactEnding, type CompactStoryLedger } from '../shared/compact-story.ts';
 import { storylines } from '../shinobij.client/src/data/storylines.ts';
 import { storyInterludesByVillage } from '../shinobij.client/src/data/story-interludes.ts';
 import { storyRoadEvents } from '../shinobij.client/src/data/story-road-events.ts';
@@ -65,6 +69,8 @@ export type Choice = {
     battle?: unknown;
 };
 export type Page = {
+    image?: string;
+    rightImage?: string;
     title: string;
     scene: string;
     speaker: string;
@@ -99,6 +105,14 @@ export type Scene = {
 const data = (file: string) => `shinobij.client/src/data/${file}.ts`;
 const lib = (file: string) => `shinobij.client/src/lib/${file}.ts`;
 export const supplementalSources = [
+    // Conditional speech, travel notices, hideout encounters and field observations.
+    'shared/compact-campaign.ts', 'shared/compact-lines.ts', 'shared/compact-hideouts.ts',
+    'shared/compact-script.ts', 'shared/compact-story.ts', 'shared/coast-cast.ts',
+    'shared/road-nemesis.ts', 'shared/sector-life.ts', 'shared/wanderer-extra-slots.ts',
+    'shared/first-pact-wildlife.ts', 'shinobij.client/src/screens/FirstPactJourney.tsx',
+    'shinobij.client/src/screens/first-pact/JourneyHabitatVisit.tsx',
+    lib('academy-ambush'), lib('coast-quest-scene'), lib('road-beast'), lib('road-cast'),
+    lib('road-flee-api'), lib('wanderer-placement'), lib('world-contacts'), lib('world-posts'),
     'shared/sector-life-routines.ts',
     'shared/sector-forager-work.ts',
     'shared/sector-shrine-work.ts',
@@ -135,6 +149,8 @@ export const supplementalSources = [
 ];
 /** Inspected transport/reader/editor/preview files. These do not author live scenes. */
 export const narrativeConsumers = [
+    'shinobij.client/src/components/CinematicVisualNovelStage.tsx',
+    'shared/sector-building-types.ts',
     'shinobij.client/src/components/TriggeredVisualNovel.tsx',
     'shinobij.client/src/features/cinematic-vn/art-audit-catalog.ts',
     'shinobij.client/src/features/cinematic-vn/CinematicVnPreview.tsx',
@@ -157,8 +173,63 @@ function strings(value: unknown, key = ''): string[] {
         return Object.entries(value).flatMap(([k, v]) => strings(v, k));
     return [];
 }
-export function buildCorpus(): Scene[] {
+/** The journal and live campaign share chapter lines. Keep each distinct
+ * reading once, including the alternate trust, report and ending callbacks. */
+function compactScenes(): Scene[] {
     const out: Scene[] = [];
+    const seen = new Set<string>();
+    function include(scene: CompactScene, state: Partial<CompactCampaign> = {}, variant = '') {
+        const event = compactScene(scene, { ...emptyCompactCampaign(), ...state }, 'Ren');
+        const pages = event.vnPages ?? [];
+        const level = 'chapter' in scene ? scene.chapter : undefined;
+        const group = ['compact', level, scene.kind].filter(Boolean).join('/');
+        const key = JSON.stringify([group, pages]);
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({
+            family: 'compact', source: 'shinobij.client/src/features/compact/compact-scenes.ts',
+            id: variant ? `${group}/${variant}` : group, context: event.name, pages, graph: false,
+            variantGroup: group, readerCaptions: true, level,
+        });
+    }
+    for (const kind of ['cameo', 'intent', 'aftermath'] as const) include({ kind });
+    for (const clan of COMPACT_CLANS) {
+        const operation = createCompactRun('audit', clan, 'front');
+        include({ kind: 'boss' }, { operation }, clan);
+    }
+    for (const [chapter, purpose] of [[50, 'outpost'], [100, 'finale']] as const) {
+        const run = createCompactRun('audit', COMPACT_STORY[chapter].clan ?? 'caldera', 'front');
+        include({ kind: 'boss' }, { operation: { ...run, purpose } }, purpose);
+    }
+    // Each chapter reads only the decisions committed by then.
+    for (const chapter of COMPACT_CHAPTERS) {
+        const decisions = {
+            ...(chapter >= 35 && { exchange: ['rematch', 'hear-out'] }),
+            ...(chapter >= 50 && { cover: ['cover', 'expose'] }),
+            ...(chapter >= 75 && { promise: ['protect-families', 'keep-evidence'] }),
+            ...(chapter >= 85 && { intent: [undefined, 'trust', 'prepare-alone'] }),
+        } as const;
+        let paths: CompactStoryLedger[] = [{ chapter, completed: [], dossier: [] }];
+        for (const [field, choices] of Object.entries(decisions))
+            paths = paths.flatMap(path => choices.map(value => ({ ...path, [field]: value })));
+        const impressions = chapter === 15 ? [undefined, 'seal', 'name'] as const : [undefined] as const;
+        for (const impression of impressions) {
+            for (const disposition of COMPACT_DISPOSITIONS) {
+                for (const path of paths) {
+                    const story = { ...path };
+                    if (chapter === 100) story.ending = compactEnding(story, disposition);
+                    const state = { impression, disposition, story };
+                    const key = [story.ending, impression, disposition, story.exchange, story.cover, story.promise, story.intent].filter(Boolean).join('/');
+                    include({ kind: 'chapter', chapter }, state, key);
+                    include({ kind: 'conclusion', chapter }, state, key);
+                }
+            }
+        }
+    }
+    return out;
+}
+export function buildCorpus(): Scene[] {
+    const out = compactScenes();
     const add = (family: string, source: string, id: string, pages: readonly unknown[], context = '', graph = false, extra = {}) => out.push({ id: `${family}/${id}`, family, source, context, pages: pages as Page[], graph, ...extra });
     const prose = (family: string, source: string, id: string, value: unknown, context = '') => {
         const dialogue = strings(value);
@@ -196,8 +267,20 @@ export function buildCorpus(): Scene[] {
             add('echoes', data('echoes-of-war-scenes'), `${id}/${phase}`, pages, phase);
     for (const [id, pages] of Object.entries(ECHOES_ERA_INTROS))
         add('echoes', data('echoes-of-war-scenes'), `era/${id}`, pages, 'Era introduction');
-    for (const [id, w] of Object.entries(ECHOES_WITNESS_CONTENT))
-        add('echoes', data('echoes-of-war-scenes'), `witness/${id}`, [w.prompt, ...Object.values(w.battleCallbacks), ...Object.values(w.nextEraAcknowledgements), { title: 'Record and later acknowledgements', scene: 'All alternatives; only the chosen record is played', speaker: 'Narrator', dialogue: [...w.choices.flatMap(c => [c.label, c.record]), ...Object.values(w.haldenAcknowledgements)] }], 'Includes all mutually exclusive witness choices and their later replies.');
+    for (const [id, w] of Object.entries(ECHOES_WITNESS_CONTENT)) {
+        // The council scene plays these replies in Halden's voice. Keep the
+        // choices and their written records separate from his spoken lines.
+        const replies = Object.values(w.haldenAcknowledgements);
+        add('echoes', data('echoes-of-war-scenes'), `witness/${id}`, [
+            w.prompt,
+            ...Object.values(w.battleCallbacks),
+            ...Object.values(w.nextEraAcknowledgements),
+            { title: 'Witness record', scene: 'All alternatives for the chosen record', speaker: 'Narrator',
+                dialogue: w.choices.flatMap(c => [c.label, c.record]) },
+            ...(replies.length ? [{ title: 'The Record You Brought', scene: 'Council chamber', speaker: 'Halden',
+                dialogue: replies }] : []),
+        ], 'Includes all mutually exclusive witness choices and their later replies.');
+    }
     for (const e of [...Object.values(systemEvents).flat(), ...Object.values(defaults)])
         add('system', data(e.id.startsWith('sys-') ? 'default-vn-events' : 'vn-events'), e.id, e.vnPages ?? [], e.name, true);
     // GatheringFind owns the choice destination: choosing the material closes

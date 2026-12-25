@@ -79,6 +79,11 @@ interface CampaignRun {
     merc?: NpcGarrisonAssault;
 }
 interface Defense { player: string; village: string; objectiveId: string; seenAt: number; }
+function availableDefense(war: CampaignWarRow, row: Defense | null, village: string, now: number) {
+    if (!row || row.village !== village || !campaignWarPlayable(war, now) || now - row.seenAt >= DEFENSE_TTL * 1000) return null;
+    const objective = war.campaign!.strongholds.find(entry => entry.id === row.objectiveId && entry.village === village);
+    return objective && campaignObjectiveAvailable(war.campaign!, objective, village, now) ? row : null;
+}
 const runKey = (id: string) => `village-campaign-run:${id}`;
 const defensePrefix = (war: CampaignWarRow) => `village-campaign-defense:${war.id}:g${war.declarationGeneration}:`;
 const activeKey = (war: CampaignWarRow, player: string) => `village-campaign-active:${war.id}:g${war.declarationGeneration}:${player}`;
@@ -186,6 +191,7 @@ async function shrineOpponent(war: CampaignWarRow, objectiveId: string, enemy: s
 async function syncCompletedCombat(run: CampaignRun): Promise<CampaignRun> {
     if (run.mode !== 'combat' || run.npc || !run.battleId || (run.status === 'done' && run.result)) return run;
     const combat = await kv.get<{ status: string; winner?: string; endedAt?: number }>(`pvp:${run.battleId}`);
+    if (!combat && run.status === 'prepared') return releaseUndispatchedCombat(run);
     if (combat?.status !== 'done') return run;
     if (combat.winner !== 'p1' && combat.winner !== 'p2') {
         await scoreRun(run, 'draw', combat.endedAt ?? Date.now());
@@ -197,6 +203,20 @@ async function syncCompletedCombat(run: CampaignRun): Promise<CampaignRun> {
     if (receipt) run.result = { scored: receipt.points > 0, points: receipt.points };
     await kv.set(runKey(run.id), run, { ex: RETAIN });
     await kv.delIfEqual(`village-campaign-assigned:${run.defender}`, run.id);
+    return run;
+}
+/**
+ * An assignment whose PvP battle was refused stays prepared, so the attacker can
+ * retry it. Once its objective closes no battle can be admitted for it any more:
+ * end it without points, or both fighters would be held to it all war long.
+ * Call with the run lock held; dispatch creates the battle under the same lock.
+ */
+async function releaseUndispatchedCombat(run: CampaignRun): Promise<CampaignRun> {
+    const war = await kv.get<CampaignWarRow>(`world:war:${run.warId}`), now = Date.now();
+    if (!war?.campaign?.admissions[run.id] || war.endedAt || war.declarationGeneration !== run.generation) return run;
+    const objective = [...war.campaign.shrine, ...war.campaign.strongholds].find(o => o.id === run.objectiveId);
+    if (!objective || now < objective.closesAt) return run;
+    await scoreRun(run, 'draw', now);
     return run;
 }
 async function refreshCombatRun(run: CampaignRun | null): Promise<CampaignRun | null> {
@@ -296,6 +316,7 @@ async function settleCampaignCardPoints(run: CampaignRun): Promise<CardCpCommitt
 }
 /** `deliver` hands the viewer's save back once after their points commit; only under the run lock. */
 async function projectRun(run: CampaignRun, me: string, points?: { committed?: CardCpCommitted; deliver: boolean }) {
+    if (run.status === 'prepared') return { runId: run.id, mode: run.mode, npc: run.npc, defending: !run.npc && me === run.defender, status: run.status };
     const side = me === run.attacker ? 'p1' : 'p2';
     let session: unknown;
     if (run.card) session = projectMatchForViewer(run.card, side);
@@ -305,7 +326,7 @@ async function projectRun(run: CampaignRun, me: string, points?: { committed?: C
         p1: { name: run.attacker, pet: run.pet.fromPets[0] }, p2: { name: run.pet.toName, pet: run.pet.toPets[0] }, seed: run.pet.seed };
     const reply = run.cpCredit ? await cardCpReply(run.cpCredit, me, { committed: points?.committed, deliver: !!points?.deliver }) : { body: {}, changed: false };
     if (reply.changed) await kv.set(runKey(run.id), run, { ex: RETAIN });
-    return { runId: run.id, mode: run.mode, npc: run.npc, status: run.status, battleId: run.battleId,
+    return { runId: run.id, mode: run.mode, npc: run.npc, defending: !run.npc && me === run.defender, status: run.status, battleId: run.battleId,
         session, warResult: run.result, ...(run.saveVersion === undefined ? {} : { _saveVersion: run.saveVersion }), ...reply.body };
 }
 async function scoreRun(run: CampaignRun, winner: 'p1' | 'p2' | 'draw', at: number): Promise<void> {
@@ -369,7 +390,11 @@ async function finishPreparedRun(war: CampaignWarRow, run: CampaignRun, solo: So
         if (!run.npc && run.status !== 'done') {
             await kv.set(`village-campaign-assigned:${run.defender}`, run.id, { ex: RETAIN });
             await kv.set(activeKey(war, run.defender), run.id, { ex: RETAIN });
-            await kv.del(`${defensePrefix(war)}${run.defender}`);
+            // A shrine opponent was found in person. Their unrelated Town Hall
+            // assignment remains queued until they are dispatched to that post.
+            const key = `${defensePrefix(war)}${run.defender}`;
+            const queued = await kv.get<Defense>(key);
+            if (queued && queued.objectiveId === run.objectiveId) await kv.delIfEqual(key, queued);
         }
         if (solo && !(await readSoloPveSession(run.id))) await writeSoloPveSession(solo);
         if (run.pet && run.status !== 'done') {
@@ -379,9 +404,9 @@ async function finishPreparedRun(war: CampaignWarRow, run: CampaignRun, solo: So
             await scoreRun(run, run.merc.winner, run.createdAt);
         } else if (run.status !== 'done' && (run.card || run.aiCard || solo)) run.status = 'active';
         await kv.set(runKey(run.id), run, { ex: RETAIN });
-        if (run.mode === 'combat' && !run.npc && run.status !== 'done') await resumeCombat(run, req, war);
-        if (run.card && run.status !== 'done') {
-            await pushOfflineNotice(run.defender, { kind: 'village-war-card-defense', by: run.attacker,
+        if (run.mode === 'combat' && !run.npc && run.status !== 'done') await resumeCombat(run, req, war, run.attacker);
+        if (!run.npc && !isNpcAccount(run.defender) && ((run.card && run.status !== 'done') || (run.pet && run.status === 'done'))) {
+            await pushOfflineNotice(run.defender, { kind: run.pet ? 'village-war-pet-defense' : 'village-war-card-defense', by: run.attacker,
                 sector: war.campaign!.strongholds.find(o => o.id === run.objectiveId)!.sector, at: run.createdAt, campaignRunId: run.id });
             kickPlayer(run.defender, 'challenge');
         }
@@ -397,25 +422,16 @@ async function finishPreparedRun(war: CampaignWarRow, run: CampaignRun, solo: So
         return run;
     }, { failClosed: true });
 }
-async function resumeCombat(run: CampaignRun, req: VercelRequest, war: CampaignWarRow) {
+async function resumeCombat(run: CampaignRun, req: VercelRequest, war: CampaignWarRow, me: string) {
     if (run.npc || run.mode !== 'combat') return;
-    const challengeId = `campaign-${run.id}`;
-    const binding = { warId: run.warId, generation: run.generation, objectiveId: run.objectiveId!, runId: run.id };
-    await saveChallengeRecord({ id: challengeId, from: run.attacker, to: run.defender, mode: 'standard', status: 'pending',
-        createdAt: run.createdAt, challenge: { villageWarObjective: binding } });
-    let status = 200; let answer: Record<string, unknown> = {};
-    const response = { status(code: number) { status = code; return this; }, json(value: Record<string, unknown>) { answer = value; return this; },
-        setHeader() {}, end() { return this; } };
-    await pvpHandler({ ...req, method: 'POST', body: { challengeId, battleId: run.battleId,
-        p1Character: { name: run.attacker }, p2Character: { name: run.defender }, useCurrentVitals: true, baseRewards: false } } as VercelRequest,
-        response as unknown as VercelResponse);
-    if (status !== 200) refuse(String(answer.error ?? 'Could not dispatch the combat defense.'));
-    run.battleId = String(answer.battleId ?? run.battleId ?? run.id);
-    if ((answer.session as { status?: string } | undefined)?.status === 'done') { await syncCompletedCombat(run); return; }
-    // Campaign dispatch seats both real players immediately. Publish their
-    // battle presence now, before room cleanup or another assignment can run.
-    const session = answer.session as PvpSession | undefined;
-    if (!session || session.battleId !== run.battleId || session.villageWarObjective?.runId !== run.id) refuse('The dispatched battle authority is incomplete. Retry the same battle.');
+    const challengeId = `campaign-${run.id}`, resuming = run.status === 'active';
+    // The battle belongs to the attacker who created it, so the create endpoint
+    // refuses the defender. They rejoin the live board through its own record.
+    const live = me === run.defender && run.battleId ? await kv.get<PvpSession>(`pvp:${run.battleId}`) : null;
+    const session = live?.status === 'active' && live.villageWarObjective?.runId === run.id
+        && safeName(live.p1.name) === run.attacker && safeName(live.p2.name) === run.defender
+        ? live : await dispatchCombat(run, req, challengeId);
+    if (!session) return;
     await publishPvpPendingSessionPointers(kv, session);
     if (war.campaign!.shrine.some(o => o.id === run.objectiveId)) {
         renewShrineCombatPresence(run.attacker, war, run.objectiveId!, run.battleId!);
@@ -424,10 +440,36 @@ async function resumeCombat(run: CampaignRun, req: VercelRequest, war: CampaignW
     run.status = 'active';
     await kv.set(runKey(run.id), run, { ex: RETAIN });
     const attackerSave = await kv.get<{ character?: Record<string, unknown> }>(`save:${run.attacker}`);
-    const common = { id: challengeId, fromName: run.attacker, toName: run.defender, mode: 'standard',
+    // A client never reopens a notice it has already handled, so a player asking
+    // to rejoin needs a notice of their own.
+    const noticeId = (to: string) => resuming && to === me ? `${challengeId}-r${Date.now().toString(36)}` : challengeId;
+    const common = { fromName: run.attacker, toName: run.defender, mode: 'standard',
         challenger: projectChallengerCharacter(attackerSave?.character), createdAt: run.createdAt, battleId: run.battleId };
-    await notify(run.defender, { ...common, sectorAttack: true });
-    await notify(run.attacker, { ...common, toName: run.attacker, fromName: run.defender, accepted: true });
+    await notify(run.defender, { ...common, id: noticeId(run.defender), sectorAttack: true });
+    if (session !== live) await notify(run.attacker, { ...common, id: noticeId(run.attacker), toName: run.attacker, fromName: run.defender, accepted: true });
+}
+/** Creates the sealed battle, or returns the attacker's existing one. Null when it is already over. */
+async function dispatchCombat(run: CampaignRun, req: VercelRequest, challengeId: string): Promise<PvpSession | null> {
+    const binding = { warId: run.warId, generation: run.generation, objectiveId: run.objectiveId!, runId: run.id };
+    await saveChallengeRecord({ id: challengeId, from: run.attacker, to: run.defender, mode: 'standard', status: 'pending',
+        createdAt: run.createdAt, challenge: { villageWarObjective: binding } });
+    let status = 200; let answer: Record<string, unknown> = {};
+    const response = { status(code: number) { status = code; return this; }, json(value: Record<string, unknown>) { answer = value; return this; },
+        setHeader() {}, end() { return this; } };
+    // Express reads headers through the IncomingMessage prototype. Inherit the
+    // authenticated POST request and replace only its body for combat dispatch.
+    const dispatch = Object.create(req) as typeof req;
+    dispatch.body = { challengeId, battleId: run.battleId, p1Character: { name: run.attacker },
+        p2Character: { name: run.defender }, useCurrentVitals: true, baseRewards: false };
+    await pvpHandler(dispatch, response as unknown as VercelResponse);
+    if (status !== 200) refuse(String(answer.error ?? 'Could not dispatch the combat defense.'));
+    run.battleId = String(answer.battleId ?? run.battleId ?? run.id);
+    if ((answer.session as { status?: string } | undefined)?.status === 'done') { await syncCompletedCombat(run); return null; }
+    // Campaign dispatch seats both real players immediately. Publish their
+    // battle presence now, before room cleanup or another assignment can run.
+    const session = answer.session as PvpSession | undefined;
+    if (!session || session.battleId !== run.battleId || session.villageWarObjective?.runId !== run.id) refuse('The dispatched battle authority is incomplete. Retry the same battle.');
+    return session;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -474,8 +516,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const before = await shrineRoster(current, objective.sector, facts);
                 updateShrineControl(current.campaign!, objective, before.map(p => p.village), now);
                 if (action === 'shrine-leave') {
-                    if (onlineStore.get(me)?.inBattle) refuse('Finish your battle before leaving the shrine.');
-                    leaveShrineRoom(me);
+                    // Navigating into combat also unmounts the room. Its
+                    // cleanup must leave both fighters' visits intact.
+                    if (onlineStore.get(me)?.inBattle) {
+                        if (body.ifIdle !== true) refuse('Finish your battle before leaving the shrine.');
+                    } else leaveShrineRoom(me, { warId: current.id, generation: current.declarationGeneration, objectiveId: objective.id });
                 } else if (action === 'shrine-state' && now >= objective.closesAt) {
                     // The room can show its final result without extending an
                     // expired entry lease or requiring a new admission.
@@ -488,6 +533,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const location = shrineRoomLocation(me, current, objective.sector, now);
                     if (action === 'shrine-enter') {
                         if (!campaignObjectiveAvailable(current.campaign!, objective, village, now)) refuse('The shrine is locked or its scoring window is complete.');
+                        if (strongholdLocation(me, objective.sector, now)?.room?.startsWith('clan-shrine:')) refuse('Leave the clan shrine before entering the village shrine.');
                         if (player?.inBattle || await loadPvpPendingSessionPointer(kv, me)) refuse('Finish your battle and settlement before entering.');
                         // Entry is a fresh visit. Drop the old lease before its
                         // replacement so a concurrent exterior move or reconnect
@@ -518,11 +564,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const assigned = await kv.get<string>(`village-campaign-assigned:${me}`);
             let run = assigned ? await kv.get<CampaignRun>(runKey(assigned)) : null;
             if (run?.warId !== warId || run.generation !== war.declarationGeneration || run.status === 'done') {
-                if (assigned) await kv.delIfEqual(`village-campaign-assigned:${me}`, assigned);
+                // The assignment spans campaigns. An old view can arrive while
+                // a later declaration has already dispatched this defender.
+                if (assigned && (!run || run.status === 'done')) await kv.delIfEqual(`village-campaign-assigned:${me}`, assigned);
                 run = active ? await kv.get<CampaignRun>(runKey(active)) : null;
             }
             run = await refreshCombatRun(run);
-            const mine = await kv.get<Defense>(`${defensePrefix(war)}${me}`);
+            // An interrupted admission can precede publication of the active pointer.
+            // Only the attacker can finish dispatch, using the sealed admission.
+            if (!run || run.status === 'done') {
+                const pending = Object.values(war.campaign.admissions).find(a => a.player === me && a.prepared);
+                if (pending?.prepared) {
+                    const sealed = pending.prepared.run as CampaignRun;
+                    run = await kv.get<CampaignRun>(runKey(sealed.id)) ?? sealed;
+                }
+            }
+            const mine = availableDefense(war, await kv.get<Defense>(`${defensePrefix(war)}${me}`), village, Date.now());
             // Keep an entered interior alive while its objective panel is open.
             const sector = onlineStore.get(me)?.sector;
             if (sector !== undefined && war.campaign.strongholds.some(o => o.sector === sector) && strongholdLocation(me, sector) && !strongholdLocation(me, sector)?.room) touchStrongholdPresence(me, sector, 0);
@@ -533,20 +590,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 defense: mine, run: run && run.warId === warId && run.generation === war.declarationGeneration && (run.attacker === me || (!run.npc && run.defender === me)) ? await projectRun(run, me) : null });
         }
         if (action === 'defend' || action === 'dequeue') {
-            const key = `${defensePrefix(war)}${me}`;
-            if (action === 'dequeue') { await kv.del(key); return res.status(200).json({ ok: true }); }
-            if (!campaignWarPlayable(war) || isIncapacitated(character) || Number(character.level ?? 0) < 15) refuse('Recover and reach level 15 before defending.');
-            const objective = [...war.campaign.shrine, ...war.campaign.strongholds].find(o => o.id === body.objectiveId);
-            if (objective && !objective.village) refuse('Travel to the golden shrine and enter it to defend. Shrine defenders cannot queue from town.');
-            if (!objective || (objective.village && objective.village !== village) || Date.now() >= objective.closesAt || objective.bouts >= objective.limit) refuse('Choose one of your available village objectives.');
-            if (objective.mode === 'pet' && !(await sealWarTeam(me))?.length) refuse('You need an available pet team.');
-            if (objective.mode === 'card' && !(await legalDeck(me))) refuse('Save a legal Chronicle deck before defending.');
-            await kv.set(key, { player: me, village, objectiveId: objective.id, seenAt: Date.now() }, { ex: DEFENSE_TTL });
+            // Serialize with the attacker choosing a defender. Repeating the
+            // same request must keep both the FIFO position and original lease.
+            await withKvLock(`village-campaign-dispatch:${warId}`, async () => {
+                const key = `${defensePrefix(war)}${me}`, queued = await kv.get<Defense>(key);
+                if (action === 'dequeue') {
+                    if (queued && (!body.objectiveId || queued.objectiveId === body.objectiveId)
+                        && (body.seenAt === undefined || queued.seenAt === body.seenAt)) await kv.delIfEqual(key, queued);
+                    return;
+                }
+                const current = await kv.get<CampaignWarRow>(`world:war:${warId}`);
+                const now = Date.now();
+                if (!current?.campaign || current.declarationGeneration !== war.declarationGeneration || !campaignWarPlayable(current, now)) refuse('This war is not active.');
+                if (isIncapacitated(character) || !(Number(character.level) >= 15)) refuse('Recover and reach level 15 before defending.');
+                const objective = [...current.campaign.shrine, ...current.campaign.strongholds].find(o => o.id === body.objectiveId);
+                if (objective && !objective.village) refuse('Travel to the golden shrine and enter it to defend. Shrine defenders cannot queue from town.');
+                if (!objective || objective.village !== village || !campaignObjectiveAvailable(current.campaign, objective, village, now)) refuse('Choose one of your available village objectives.');
+                if (availableDefense(current, queued, village, now)?.objectiveId === objective.id) return;
+                if (objective.mode === 'pet' && !(await sealWarTeam(me))?.length) refuse('You need an available pet team.');
+                if (objective.mode === 'card' && !(await legalDeck(me))) refuse('Save a legal Chronicle deck before defending.');
+                await kv.set(key, { player: me, village, objectiveId: objective.id, seenAt: now }, { ex: DEFENSE_TTL });
+            }, { failClosed: true });
             return res.status(200).json({ ok: true });
         }
         if (action === 'leave') {
             const objective = war.campaign.strongholds.find(o => o.id === body.objectiveId);
-            if (objective && strongholdLocation(me, objective.sector) && !onlineStore.get(me)?.inBattle) leaveStrongholdPresence(me);
+            const interior = objective && strongholdLocation(me, objective.sector);
+            if (interior && !interior.room && !onlineStore.get(me)?.inBattle) leaveStrongholdPresence(me);
             return res.status(200).json({ ok: true });
         }
         if (action === 'enter') {
@@ -555,6 +625,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!objective) refuse('Discover this stronghold through war operations first.');
             const block = sectorPresenceBlock(me, objective.sector);
             if (block) refuse(block.error);
+            if (strongholdLocation(me, objective.sector)?.room) refuse('Leave your current interior before entering the stronghold.');
             if (onlineStore.get(me)?.inBattle || (onlineStore.get(me)?.travelingUntil ?? 0) > Date.now()) refuse('Finish your battle or travel before entering.');
             touchStrongholdPresence(me, objective.sector, 0);
             return res.status(200).json({ ok: true });
@@ -562,26 +633,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'start') {
             const started = await withKvLock(`village-campaign-dispatch:${warId}`, async () => {
                 const freshWar = await kv.get<CampaignWarRow>(`world:war:${warId}`);
-                if (!freshWar?.campaign) refuse('Campaign missing.');
+                if (!freshWar?.campaign || freshWar.declarationGeneration !== war.declarationGeneration) refuse('This campaign has changed. Refresh and try again.');
+                // A retry can resume the selected post, never a fight at a different post.
+                const requireSameObjective = (run: CampaignRun) => {
+                    if (body.runId !== undefined && body.runId !== run.id) refuse('This battle assignment has changed. Refresh and try again.');
+                    if (body.objectiveId && body.objectiveId !== run.objectiveId) refuse('Finish your current war battle before attacking another objective.');
+                };
                 const pending = Object.values(freshWar.campaign.admissions).find(a => a.player === me && a.prepared);
-                if (pending?.prepared) return finishPreparedRun(freshWar, pending.prepared.run as CampaignRun, pending.prepared.solo as SoloPveSession | undefined, req);
+                if (pending?.prepared) {
+                    const sealed = pending.prepared.run as CampaignRun;
+                    // Reject a different post before dispatching or notifying either fighter.
+                    // A finished battle can still need cleanup after a lost acknowledgement.
+                    const otherPost = body.objectiveId && body.objectiveId !== sealed.objectiveId;
+                    if (!otherPost || (await refreshCombatRun(await kv.get<CampaignRun>(runKey(sealed.id))))?.status !== 'done') requireSameObjective(sealed);
+                    const recovered = await finishPreparedRun(freshWar, sealed, pending.prepared.solo as SoloPveSession | undefined, req);
+                    if (!otherPost) return recovered;
+                }
                 const active = await kv.get<string>(activeKey(war, me));
                 const previous = await refreshCombatRun(active ? await kv.get<CampaignRun>(runKey(active)) : null);
                 if (previous && previous.status !== 'done') {
+                    requireSameObjective(previous);
                     return withKvLock(runKey(previous.id), async () => {
                         const current = await kv.get<CampaignRun>(runKey(previous.id));
                         if (!current) refuse('The previous battle is unavailable.');
                         await syncCompletedCombat(current);
-                        if (current.status !== 'done' && current.mode === 'combat' && !current.npc) await resumeCombat(current, req, freshWar);
+                        if (current.status !== 'done' && current.mode === 'combat' && !current.npc) await resumeCombat(current, req, freshWar, me);
                         return current;
                     }, { failClosed: true });
                 }
+                if (body.runId !== undefined) refuse('This battle has already ended. Refresh to see its result.');
                 if (isIncapacitated(character) || Number(character.level ?? 0) < 15) refuse('Recover and reach level 15 before joining the war.');
                 if (await loadPvpPendingSessionPointer(kv, me)) refuse('Finish the pending PvP battle settlement before starting another war battle.');
                 const currentPresence = onlineStore.get(me);
                 if (currentPresence?.inBattle || (currentPresence?.travelingUntil ?? 0) > Date.now()) refuse('Finish your battle or travel before joining another war battle.');
                 const now = Date.now();
-                const objective = [...war.campaign!.shrine, ...war.campaign!.strongholds].find(o => o.id === body.objectiveId);
+                const objective = [...freshWar.campaign.shrine, ...freshWar.campaign.strongholds].find(o => o.id === body.objectiveId);
                 const operation = WAR_OPERATIONS.includes(body.operation) ? body.operation as WarOperation : undefined;
                 const field = fieldMissionFor(freshWar, me);
                 const spy = body.fieldMissionId && field && field.id === body.fieldMissionId && field.village === village && field.status === 'active' && field.kind === 'espionage' ? field : undefined;
@@ -595,7 +681,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 } else if (field?.status === 'active' && !objective) refuse('Finish or abandon your field order first.');
                 if (body.objectiveId && body.operation) refuse('Choose an objective or a supporting operation, not both.');
                 if (!operation && !objective && !spy) refuse('Choose a war objective or operation.');
-                if (objective && !campaignObjectiveAvailable(war.campaign!, objective, village, now)) refuse('This objective is locked, undiscovered, or complete.');
+                if (objective && !campaignObjectiveAvailable(freshWar.campaign, objective, village, now)) refuse('This objective is locked, undiscovered, or complete.');
                 if (objective?.village === village) refuse('Queue to defend your own stronghold from Town Hall.');
                 if (objective) {
                     const block = sectorPresenceBlock(me, objective.sector);
@@ -605,8 +691,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (objective && !objective.village && !shrineRoomLocation(me, war, objective.sector)) refuse(`Travel to shrine sector ${objective.sector} and enter the golden shrine before fighting.`);
                 const enemy = war.villages.find(v => v !== village)!;
                 const mode = objective?.mode ?? 'combat';
-                const defense = objective ? objective.village ? await chooseDefense(war, objective.id, enemy, mode)
-                    : await shrineOpponent(war, objective.id, enemy, typeof body.target === 'string' ? body.target : undefined) : null;
+                const defense = objective ? objective.village ? await chooseDefense(freshWar, objective.id, enemy, mode)
+                    : await shrineOpponent(freshWar, objective.id, enemy, typeof body.target === 'string' ? body.target : undefined) : null;
                 if (objective && !objective.village && !defense) refuse('No available enemy player is inside the shrine. Keep control until the window closes to earn its bonus.');
                 const id = `vwc${randomUUID().replace(/-/g, '')}`;
                 const run: CampaignRun = { id, warId, generation: war.declarationGeneration ?? 1,
@@ -732,6 +818,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!run || run.warId !== warId || run.generation !== war.declarationGeneration
                 || (me !== run.attacker && (run.npc || me !== run.defender))) refuse('This battle does not belong to you.');
             if (!war.campaign!.admissions[id]) refuse('Battle admission is missing.');
+            if (run.status === 'prepared') refuse('This battle is still being assigned. Retry the original attack.');
             await syncCompletedCombat(run);
             if (action === 'watch') {
                 if (!run.pet || !run.petWinner) refuse('No pet replay is ready.');

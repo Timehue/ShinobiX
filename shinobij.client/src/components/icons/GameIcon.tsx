@@ -361,7 +361,9 @@ export function ShinobiCurrencyIcon({
                 <circle cx="16" cy="16" r="10.7" />
                 <circle cx="16" cy="16" r="8.8" />
             </svg>
-            <GameIcon name={name} size="52%" className="shinobi-currency-glyph" />
+            <GameIcon name={name} className="shinobi-currency-glyph"
+                size={typeof size === "number" ? Math.ceil(size * 0.52) : "52%"}
+                style={{ width: "52%", height: "52%" }} />
         </span>
     );
 }

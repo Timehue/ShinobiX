@@ -187,6 +187,11 @@ test("battle-only vs lobby-fight screen classification", () => {
     assert.equal(isBattleOnlyScreen("sectorGarrison"), true);
     assert.equal(shouldHideBattleChrome({ screen: "sectorPet", arenaBattleActive: false, petBattleActive: false }), true);
     assert.equal(shouldHideBattleChrome({ screen: "sectorGarrison", arenaBattleActive: false, petBattleActive: false }), true);
+    for (const screen of ["tilecardsDuel", "clanWarPet", "clanWar2v2"] as const) {
+        assert.equal(isBattleOnlyScreen(screen), true);
+        assert.equal(shouldHideBattleChrome({ screen, arenaBattleActive: false, petBattleActive: false }), true);
+        assert.equal(isBattleViewScreen(screen), true);
+    }
     assert.equal(isBattleOnlyScreen("cardClashFreePlay"), true);
     assert.equal(isBattleOnlyScreen("arena"), false); // arena has a lobby
     assert.equal(isLobbyFightScreen("arena"), true);

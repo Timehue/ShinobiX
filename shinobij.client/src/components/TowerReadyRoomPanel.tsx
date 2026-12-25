@@ -50,7 +50,7 @@ function setRoomIfChanged(setRoom: Dispatch<SetStateAction<TowerPartyEnvelope>>,
 function readyRoomBusyLabel(busy: string | null): string | null {
     if (busy === "launch") return "Launching…";
     if (busy === "create") return "Opening…";
-    if (busy === "join" || busy === "accept") return "Joining…";
+    if (busy === "accept") return "Joining…";
     if (busy === "decline") return "Declining…";
     if (busy === "leave") return "Leaving…";
     if (busy === "invite") return "Inviting…";
@@ -198,7 +198,7 @@ function leaveRoomPrompt(party: TowerPartyView, isHost: boolean): string {
         return "Leave this Ready Room? Host control will pass to another live member and every live member will need to mark ready again.";
     }
     if (isHost) {
-        return "Leave and close this Ready Room? A novice AI cannot keep the room open, and its invite code will stop working.";
+        return "Leave and close this Ready Room? A novice AI cannot keep the room open, and pending invitations will expire.";
     }
     return "Leave this Ready Room? The squad will remain open, but every live member will need to mark ready again.";
 }
@@ -265,9 +265,7 @@ export function TowerReadyRoomPanel({
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-    const [joinCode, setJoinCode] = useState("");
     const [inviteName, setInviteName] = useState("");
-    const [copied, setCopied] = useState(false);
     const mountedRef = useRef(true);
     const requestInFlightRef = useRef<string | null>(null);
     const roomRequestEpochRef = useRef(0);
@@ -289,10 +287,6 @@ export function TowerReadyRoomPanel({
             entryAbortRef.current?.abort();
         };
     }, []);
-
-    useEffect(() => {
-        setCopied(false);
-    }, [room.party?.id, room.party?.inviteCode]);
 
     useEffect(() => {
         setRealtimeConnected(isRealtimeConnected());
@@ -427,7 +421,7 @@ export function TowerReadyRoomPanel({
             if (!mountedRef.current || !isTowerRoomResponseCurrent(requestEpoch, roomRequestEpochRef.current)) return next;
             setRoom(current => reconcileTowerRoomEnvelope(current, next, resultMode));
             setSyncState("live");
-            if ((label === "create" || label === "join" || label === "accept") && next.party) {
+            if ((label === "create" || label === "accept") && next.party) {
                 window.requestAnimationFrame(() => activeRoomHeadingRef.current?.focus({ preventScroll: true }));
             } else if (label === "leave") {
                 window.requestAnimationFrame(() => openRoomHeadingRef.current?.focus({ preventScroll: true }));
@@ -459,19 +453,6 @@ export function TowerReadyRoomPanel({
         void runRequest("create", () => mutateTowerPartyWithLostResponseRetry(playerName, mutation));
     }
 
-    function joinOpenRoom() {
-        const inviteCode = joinCode.trim().toUpperCase();
-        if (!inviteCode) return;
-        // The code input's Enter handler calls this directly, so the disabled
-        // submit button alone would not hold the gate.
-        if (!towersUnlocked) {
-            setError(`Battle Towers unlock at level ${BATTLE_TOWERS_MIN_LEVEL}. Keep climbing before joining a squad.`);
-            return;
-        }
-        void runRequest("join", () => mutateTowerPartyWithLostResponseRetry(playerName, { action: "join", inviteCode }))
-            .then(next => { if (next?.party) setJoinCode(""); });
-    }
-
     function respondToInvitation(invitation: TowerPartyInvitationView, action: "accept" | "decline") {
         if (action === "accept" && !towersUnlocked) {
             setError(`Battle Towers unlock at level ${BATTLE_TOWERS_MIN_LEVEL}. You can decline this invitation in the meantime.`);
@@ -497,16 +478,6 @@ export function TowerReadyRoomPanel({
         if (!target || editsLocked) return;
         void mutateCurrent({ action: "invite", partyId: party.id, target, expectedVersion: party.version }, "invite")
             .then(next => { if (next) setInviteName(""); });
-    }
-
-    async function copyInviteCode() {
-        if (!room.party) return;
-        try {
-            await navigator.clipboard.writeText(room.party.inviteCode);
-            setCopied(true);
-        } catch {
-            setError("Copy failed. Select the invite code and share it manually.");
-        }
     }
 
     async function launchRoom() {
@@ -659,26 +630,11 @@ export function TowerReadyRoomPanel({
                                     </button>
                                 </div>
                             </section>
-                            <form className="tower-ready-room-path tower-ready-room-code" aria-labelledby="tower-ready-room-join-title"
-                                onSubmit={event => { event.preventDefault(); joinOpenRoom(); }}>
+                            <section className="tower-ready-room-path" aria-labelledby="tower-ready-room-join-title">
                                 <span>Join a squad</span>
-                                <h3 id="tower-ready-room-join-title">Enter a room code</h3>
-                                <p id="tower-ready-room-code-help">Use the 8-character code sent by the host. Codes omit I, O, 0, and 1.</p>
-                                <label htmlFor="tower-ready-room-code">Room code</label>
-                                <div>
-                                    <input id="tower-ready-room-code" value={joinCode} maxLength={8} autoCapitalize="characters" autoComplete="off"
-                                        spellCheck={false} aria-describedby="tower-ready-room-code-help"
-                                        onKeyDown={event => {
-                                            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-                                            event.preventDefault();
-                                            joinOpenRoom();
-                                        }}
-                                        onChange={event => setJoinCode(event.target.value.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, ""))} placeholder="ROOMCODE" />
-                                    <button type="submit" disabled={Boolean(busy || connectionUnavailable || externalBattleActive || !towersUnlocked || joinCode.length !== 8)}>
-                                        {busy === "join" ? "Joining…" : "Join room"}
-                                    </button>
-                                </div>
-                            </form>
+                                <h3 id="tower-ready-room-join-title">Accept an invitation</h3>
+                                <p>Ask the host to invite <strong>{playerName}</strong>. Incoming invitations appear here with the floor and squad size.</p>
+                            </section>
                         </div>
                         <p className="tower-ready-room-size">{towersUnlocked ? sizeText : `Battle Towers unlock at level ${BATTLE_TOWERS_MIN_LEVEL}.`}</p>
                     </div>
@@ -705,14 +661,6 @@ export function TowerReadyRoomPanel({
                             <TowerRoomExpiry key={party.id} expiresAt={party.expiresAt} />
                         </div>
                     </article>
-                    <div className="tower-ready-room-code-card">
-                        <span>Invite code</span>
-                        <strong aria-label={`Invite code ${party.inviteCode.split("").join(" ")}`}>{party.inviteCode}</strong>
-                        <button type="button" onClick={() => void copyInviteCode()} disabled={Boolean(busy)} aria-live="polite">
-                            {copied ? "Code copied" : "Copy code"}
-                        </button>
-                    </div>
-
                     <header className="tower-ready-room-roster-head">
                         <div>
                             <span>Squad assembly</span>

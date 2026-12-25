@@ -1,10 +1,10 @@
+import { GameLettering } from '../components/GameLettering';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { GameItem } from '../types/combat';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { CaravanCombatCatalogs } from '../features/sunscar/CaravanBattle';
 import { SunscarExchange, SunscarExchangeEntrance } from '../components/SunscarExchange';
 import { BlackMarketCrate } from '../components/BlackMarketCrate';
-import brokerCertificateArt from '../assets/festival/broker-certificate-v1.webp';
 import { brokerCertificateCount, type BrokerPayment } from '../../../shared/sunscar/broker-certificates';
 import { pendingBrokerPullIntent } from '../lib/black-market-intent';
 import { pullBlackMarket, describeReward, useBlackMarketUsage, BLACK_MARKET_COST, BLACK_MARKET_CERTIFICATE_COST, BLACK_MARKET_DAILY_CAP, type BlackMarketReward } from '../lib/black-market';
@@ -12,7 +12,6 @@ import { rallyActive as activeRally, rallyRank } from '../../../shared/sunscar/r
 import { caravanRank } from '../../../shared/sunscar/caravan-types';
 import { serverNow } from '../lib/server-clock';
 import festBg from '../assets/festival/sunscar-festival-v2.webp';
-import brokerMarketArt from '../assets/festival/sunscar-broker-market-v3.webp';
 import '../styles/sunscar-modes.css';
 import '../styles/sunscar-caravan.css';
 import '../styles/sunscar-responsive.css';
@@ -104,7 +103,7 @@ export function SunscarFestival({ character, onVersionedCharacter, setCreatorIte
         <BlackMarketCrate reward={bmReveal} onClose={() => setBmReveal(null)} returnFocusRef={brokerButtonRef}/>
         <header className="sunscar-new-hero" style={{ backgroundImage: 'linear-gradient(90deg, #090f16e8, #090f1620 85%), linear-gradient(0deg, var(--sj-background), transparent 65%), url(' + festBg + ')' }}>
             <span className="sunscar-location">The Land of Wind / Sector 54</span>
-            <div className="sunscar-hero-copy"><p className="sunscar-eyebrow">Cactus Flats</p><h1>Sunscar Festival</h1><p>Where the desert gathers.</p><span>Race beneath the pennants. Find your fortune beyond the dunes.</span></div>
+            <div className="sunscar-hero-copy"><p className="sunscar-eyebrow">Cactus Flats</p><h1><GameLettering text="Sunscar Festival" /></h1><p>Where the desert gathers.</p><span>Race beneath the pennants. Find your fortune beyond the dunes.</span></div>
         </header>
         <div className="sunscar-daily-ledger" aria-label="Today at Sunscar"><span><small>Grand Prix</small><strong>{rallyActive ? 'In progress' : rallyUsed ? 'Complete for today' : 'Entry available'}</strong></span><span><small>Caravan</small><strong>{caravanActive ? 'On the road' : caravanUsed ? 'Complete for today' : 'Departure available'}</strong></span><span><small>Race practice</small><strong>Always open</strong></span></div>
         <div className="sunscar-hub-heading"><p className="sunscar-eyebrow">Beyond the gates</p><h2>Choose your adventure</h2></div>
@@ -121,13 +120,13 @@ export function SunscarFestival({ character, onVersionedCharacter, setCreatorIte
             </div></section>
         </div>
         <div className="sunscar-hub-heading"><p className="sunscar-eyebrow">Under the lanterns</p><h2>The trading quarter</h2></div>
-        <div className="sunscar-market-row"><SunscarExchangeEntrance onOpen={() => openDestination('exchange')}/><section className="sunscar-broker sunscar-poster"><div className="sunscar-broker-art sunscar-poster-art"><img className="sunscar-broker-market-art" src={brokerMarketArt} alt="The Broker guarding a sealed treasure chest in Sunscar’s lantern-lit black market"/></div><div className="sunscar-broker-copy sunscar-poster-copy"><p className="sunscar-eyebrow">The Black Market</p><h2>The Broker</h2><p role="status">{brokerLog}</p>
+        <div className="sunscar-market-row"><SunscarExchangeEntrance onOpen={() => openDestination('exchange')}/><section className="sunscar-broker sunscar-poster"><div className="sunscar-broker-art sunscar-poster-art"><img className="sunscar-broker-market-art" src="/ui/menu-v1/market.webp" loading="lazy" decoding="async" alt="The Broker guarding a sealed treasure chest in Sunscar’s lantern-lit black market"/></div><div className="sunscar-broker-copy sunscar-poster-copy"><p className="sunscar-eyebrow">The Black Market</p><h2>The Broker</h2><p role="status">{brokerLog}</p>
             <div className="sunscar-crate-price sunscar-poster-meta">
                 <strong>{bmPrice.toLocaleString()} <small>{selectedPayment === 'certificate' ? 'Ryo + certificate' : 'Ryo / crate'}</small></strong>
                 <span>{bmUsed !== null ? `${bmUsed}/${BLACK_MARKET_DAILY_CAP} claimed today` : `${BLACK_MARKET_DAILY_CAP} crates per day`}</span>
             </div>
             <div className="broker-purchase-actions">
-                <div className="broker-payment-option"><img src={brokerCertificateArt} alt="" width={46} height={46}/><label>Pay with
+                <div className="broker-payment-option"><img src="/ui/menu-v1/certificate.webp" loading="lazy" alt="" width={46} height={46}/><label>Pay with
                     <select aria-label="Sealed crate payment" value={selectedPayment} disabled={bmBusy || !!pendingPull} onChange={event => setBrokerPayment(event.target.value as BrokerPayment)}>
                         <option value="ryo">{BLACK_MARKET_COST.toLocaleString()} Ryo</option>
                         <option value="certificate" disabled={certificates < 1}>Certificate ({certificates})</option>

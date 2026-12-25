@@ -8,7 +8,7 @@ import type { Character, PlayerRecord } from "../types/character";
 import type { Screen } from "../types/core";
 import { ClanWarManual } from "../components/ClanWarManual";
 import { CW_ADMITTED_CHALLENGE_MODES, CW_DAMAGE, CW_HP_MAX, CW_MODE_LABEL } from "../constants/clan";
-import { cwChallengeAction, cwDeclareWar, cwListWars, type CwChallenge, type CwChallengeMode, type CwChallengeResult, type CwWar } from "../lib/clan-war-api";
+import { cwChallengeAction, cwDeclareWar, cwPollWars, type CwChallenge, type CwChallengeMode, type CwChallengeResult, type CwWar } from "../lib/clan-war-api";
 import { gameConfirm } from "../components/GameAlert";
 import { fetchClanData } from "../lib/clan-api";
 import {ClanWarCampaignPanel} from '../components/ClanWarCampaignPanel';
@@ -50,8 +50,11 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
     const [myAppointedRole, setMyAppointedRole] = useState("");
 
     const refresh = useCallback(async () => {
-        const list = await cwListWars();
-        setWars(list);
+        const list = await cwPollWars();
+        if (list) {
+            setWars(list);
+            setError(previous => previous === CLAN_WAR_NO_ANSWER ? "" : previous);
+        } else setError(CLAN_WAR_NO_ANSWER);
         setLoading(false);
     }, []);
     // Lists every account, not just those active this week (lib/roster-delta.ts).
@@ -243,7 +246,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
     // validateAgainstPvpSession check in report.ts catch any drift.
 
 
-    if (myWar?.campaignView) return <ClanWarCampaignPanel war={myWar} name={character.name} clanName={myClan} onRefresh={refresh} onLaunchBattle={launchClanWarBattle} onOpenMap={()=>setScreen('worldMap')} canProvision={canLead}/>;
+    if (myWar?.campaignView) return <ClanWarCampaignPanel key={myWar.campaignView.instanceId} war={myWar} name={character.name} clanName={myClan} onRefresh={refresh} onLaunchBattle={launchClanWarBattle} onOpenMap={()=>setScreen('worldMap')} canProvision={canLead}/>;
 
     if (!myClan) {
         return (

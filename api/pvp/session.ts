@@ -56,6 +56,8 @@ import { isPvpSessionLapsed } from './_lapse-rules.js';
 import { terminalizeLapsedPvpSession } from './_lapse.js';
 import { PVP_ACTIVE_ROW_TTL } from '../combat-core/constants.js';
 import {
+    matchesClanWarPvpSession,
+    readActiveClanWarDuel,
     releaseClanWarPvpReservation,
     requireClanWarPvpReservation,
     reserveClanWarPvpSession,
@@ -2394,6 +2396,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         }
                     }
                     const block = sessionOpponentBlock(opponentPresence, me);
+                    if (block && opponentPresence?.inBattle && (opponentPresence.travelingUntil ?? 0) <= Date.now()
+                        && typeof clanWarId === 'string' && typeof clanWarChallengeId === 'string'
+                        && !ranked && !requireWorldCoLocation && !body.firstPactRoad) {
+                        // The first player to open the accepted duel is already
+                        // fighting. The other participant can resume that exact
+                        // board, but may not start a new fight against them.
+                        const live = await readActiveClanWarDuel({
+                            warId: clanWarId, challengeId: clanWarChallengeId, creator: me, p1: p1Norm, p2: p2Norm,
+                        });
+                        if (live) return res.status(200).json({
+                            battleId: live.battleId, session: live, rewardAuthorized: true, canonicalResume: true,
+                        });
+                    }
                     if (block) return res.status(block.status).json({ error: block.error, errorCode: PVP_OPPONENT_UNAVAILABLE });
                 }
             }
@@ -2642,13 +2657,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ? null
                     : existingRow as PvpSession | null;
                 if (existing) {
-                    const canonical = existing.battleId === clanWarReservation.battleId
-                        && existing.rewardAuthority === 'clan-war'
-                        && existing.clanWarId === clanWarReservation.warId
-                        && existing.clanWarChallengeId === clanWarReservation.challengeId
-                        && safeName(existing.p1?.name ?? '') === clanWarReservation.p1
-                        && safeName(existing.p2?.name ?? '') === clanWarReservation.p2;
-                    if (!canonical) {
+                    if (!matchesClanWarPvpSession(existing, clanWarReservation)) {
                         return res.status(409).json({ error: 'The canonical Clan War battle authority is inconsistent.' });
                     }
                     return res.status(200).json({

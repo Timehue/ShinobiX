@@ -3,6 +3,7 @@ export type RelayActivity = 'dungeon' | 'hollow';
 export type RelayView = {
     battle?: import('./party-guardian.js').GuardianBattle;
     code: string; activity: RelayActivity; round: number; expires: number;
+    invited?: string[];
     members: { name: string; ready: boolean; away: boolean; self: boolean; title?: string;
         trail?: { floor: number; tile?: number; model?: string; call?: 'help' | 'regroup';
             path?: import('./expedition-path.js').ExpeditionPath; foe?: { node: string; name: string } } }[];

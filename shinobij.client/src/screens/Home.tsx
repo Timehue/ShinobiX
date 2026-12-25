@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import { useEffect, useState } from "react";
 import homeArt from "../assets/pet-home/home-hero.webp";
 import sanctuaryArt from "../assets/pet-home/companion-sanctuary.webp";
@@ -54,7 +55,7 @@ export function Home({ character, updateCharacter, onVersionedCharacter, beginCh
             </button>
             <div className="pet-home-hero-copy">
                 <span className="pet-home-kicker">{hero.kicker}</span>
-                <h1>{hero.title}</h1>
+                <h1><GameLettering text={hero.title} /></h1>
                 <p>{hero.description}</p>
             </div>
             <aside className="pet-home-hero-ledger" aria-label="Companion Home status">

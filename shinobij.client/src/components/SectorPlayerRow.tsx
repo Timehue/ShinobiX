@@ -23,19 +23,21 @@ export const SectorPlayerRow = memo(function SectorPlayerRow({ player, pending, 
     const key = sectorPlayerKey(player.name);
     const spectating = player.status === 'Fighting';
     const intent = spectating ? 'spectate' : player.sleeping ? 'strike' : 'attack';
-    const label = spectating ? 'Spectate' : player.sleeping ? 'Strike down' : player.attackLabel.kind === 'contest'
-        ? sectorContestLabel(player.attackLabel.winCondition) : 'Attack';
-    const gestureKey = `${key}:${label}`;
+    const label = spectating ? 'Spectate' : player.sleeping ? 'Strike down' : 'Attack';
+    const contest = intent === 'attack' && player.attackLabel.kind === 'contest' ? player.attackLabel : null;
+    const mode = contest ? sectorContestLabel(contest.winCondition) : undefined;
+    const gestureKey = `${key}:${label}:${contest?.contestId ?? ''}:${mode ?? ''}`;
     const model = player.target.character?.playerModel;
     return <li className="sector-player-row" data-player-key={key}>
         <Portrait key={player.avatarSrc} src={player.avatarSrc} name={player.name} />
         <div className="sector-roster-person">
             <strong title={player.name}>{player.name}</strong>
             <span>Lv {player.level} <span className={`sector-roster-status is-${player.status.toLowerCase()}`}>{player.status}</span></span>
+            {mode && <span>{mode}</span>}
         </div>
         <div className="sector-roster-actions">
             <button type="button" className={`sector-roster-action${spectating ? ' is-spectate' : ''}`} disabled={busy || (spectating ? player.spectateDisabled : player.actionDisabled)}
-                aria-label={`${label} ${player.name}`} aria-busy={pending}
+                aria-label={`${label} ${player.name}`} aria-busy={pending} title={mode}
                 onPointerDown={() => { pointerAccount.current = gestureKey; }}
                 onPointerCancel={() => { pointerAccount.current = null; }}
                 onClick={event => {

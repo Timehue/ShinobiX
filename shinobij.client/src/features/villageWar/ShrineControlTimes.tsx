@@ -6,7 +6,12 @@ function duration(ms: number) {
     return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m ${seconds % 60}s`;
 }
 export function ShrineControlTimes({ objective, villages }: { objective: CampaignObjective; villages: string[] }) {
-    return <div className='shrine-control-times' aria-label='Uncontested control time'>
-        {villages.map(village => <span key={village}><strong>{village}</strong> {duration(objective.controlTimeMs?.[village] ?? 0)}</span>)}
+    const times = villages.map(village => Math.max(0, objective.controlTimeMs?.[village] ?? 0));
+    const total = times.reduce((sum, ms) => sum + ms, 0);
+    return <div className="shrine-control-times" aria-label="Uncontested control time">
+        {villages.map((village, index) => <span key={village}>
+            <strong>{village}</strong> {duration(times[index])}
+            <i aria-hidden="true"><b style={{ width: `${total ? 100 * times[index] / total : 0}%` }} /></i>
+        </span>)}
     </div>;
 }

@@ -23,6 +23,24 @@ function json(route: Route, body: unknown, status = 200) {
   });
 }
 
+test("Card Hall sends a ready player to the World Map without claiming the deck", async ({ page }) => {
+  const save = uiAuditSave();
+  save.character = { ...save.character, starterCardsClaimed: false };
+  const runtime = await installUiAuditRuntime(page, save);
+  await expectUiAuditBoot(page, runtime, "shinobiTiles");
+  const invitation = page.getByRole("region", { name: "Card Hall", exact: true });
+  await expect(invitation.getByRole("heading", { name: "Collect your first deck" })).toBeVisible();
+  await expect(invitation).toContainText("Scribe Ihara");
+  await expect(invitation).toContainText("sector 50");
+  await expect(invitation.getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(page.locator(".chronicle-shell")).toHaveCount(0);
+  await expectViewportSafe(page);
+  await invitation.getByRole("button", { name: "Open the World Map" }).click();
+  await expect(page.locator('.app-shell[data-screen="worldMap"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find people", exact: true })).toBeVisible({ timeout: 45_000 });
+  expect(runtime.serverSave().character?.starterCardsClaimed).toBe(false);
+});
+
 test("duel figures load on both sides and a missing back view uses the matching front", async ({ page }) => {
   const save = uiAuditSave();
   save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999 };
@@ -217,6 +235,7 @@ type DuelLayout = {
   console: Rect;
   hand: Rect;
   dock: Rect;
+  logToggle: Rect;
   firstAction: Rect;
   firstHandCard: Rect;
   firstZone: Rect;
@@ -261,6 +280,7 @@ async function measureDuel(page: Page): Promise<DuelLayout> {
       console: rect(required(".chronicle-player-console")),
       hand: rect(required(".chronicle-hand")),
       dock: rect(required(".chronicle-command-dock")),
+      logToggle: rect(required(".chronicle-log summary")),
       firstAction: rect(required(".chronicle-command-dock button")),
       firstHandCard: rect(required(".chronicle-hand .chronicle-card")),
       firstZone: rect(required(".chronicle-playmat .chronicle-zone")),
@@ -443,6 +463,7 @@ test("Card Hall AI showdown stays wired and comfortably sized across the device 
         `${viewport.width}x${viewport.height} field-zone width`,
       ).toBeGreaterThanOrEqual(compact ? 44 : 60);
       expect(layout.firstAction.height).toBeGreaterThanOrEqual(compact ? 44 : 30);
+      expect(layout.logToggle.height, "the whole log label is interactive").toBeGreaterThanOrEqual(compact ? 44 : 24);
       expect(layout.roomAction.height).toBeGreaterThanOrEqual(compact ? 44 : 22);
       expect(layout.hand.height).toBeGreaterThan(layout.firstHandCard.height * 0.8);
       expect(layout.dock.left).toBeLessThanOrEqual(layout.firstAction.left + 1);
@@ -450,6 +471,18 @@ test("Card Hall AI showdown stays wired and comfortably sized across the device 
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const log = page.locator(".chronicle-log summary");
+  await log.focus();
+  await expect.poll(() => log.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const dock = document.querySelector(".chronicle-command-dock")!.getBoundingClientRect();
+    return box.bottom <= dock.top && node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 12));
+  })).toBe(true);
+  await log.press("Enter");
+  await expect(page.locator(".chronicle-log")).toHaveJSProperty("open", true);
+  await log.press("Enter");
+  await expect(page.locator(".chronicle-log")).toHaveJSProperty("open", false);
+
   const firstCard = page.locator(".chronicle-hand .chronicle-card").first();
   await firstCard.click();
   await expect(firstCard).toHaveAttribute("aria-pressed", "true");

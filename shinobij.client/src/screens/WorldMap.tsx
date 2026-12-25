@@ -63,6 +63,7 @@ import { sectorPlayerRoster, projectSectorPlayers } from "../lib/sector-player-r
 import { useSectorSleepers } from "../lib/use-sector-sleepers";
 import { findSectorSpectatorBattle } from "../lib/sector-spectate";
 import { useSectorPlayerAction } from "../lib/use-sector-player-action";
+import { useSectorGarrisonAttack } from "../lib/use-sector-garrison-attack";
 import { WorldSectorCanvas } from "../components/WorldSectorCanvas";
 import { SectorVillageEntrance } from "../components/SectorVillageEntrance";
 import { recoverBoardImage, sectorFloorImage, sectorFloorLayout } from "../lib/sector-floor-layout";
@@ -123,6 +124,7 @@ import { FIELD_STORY_PREFIX, storyFieldAftermathEvent, storyFieldObjective } fro
 import { StoryFieldScene } from "../components/StoryFieldScene";
 import { StoryFieldJournal } from "../components/StoryFieldJournal";
 import { StoryFieldRouteBoundary } from "../components/StoryFieldRouteBoundary";
+import { ScreenLoadingFallback } from "../components/ScreenLoadingFallback";
 import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
 import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
 import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
@@ -255,7 +257,8 @@ import { postWandererService, type WandererFavor } from "../lib/wanderer-service
 import { exploreAmbushDialogState, exploreAmbushFightRequest, fleeRoadAmbush, roadFleePriceLine, type RoadFleeResult } from "../lib/road-flee-api";
 import { offersBanditToll } from '../../../shared/road-toll';
 import { homeVillageForSector } from "../data/war-map-sectors";
-import { isLegacyServerLive, useLegacyAvailability, useLegacyMutationAvailability, fetchSageState, fetchLegacyStatus, LEGACY_SAGE_WANDERER_ID, type SageOfferView } from "../lib/legacy";
+import { isLegacyServerLive, useLegacyAvailability, useLegacyMutationAvailability, fetchSageState, fetchLegacyStatus, type SageOfferView } from "../lib/legacy";
+import { LEGACY_SAGE_WANDERER_ID } from "../lib/wanderer-placement";
 import { EMISSARY_BY_SLUG, type EmissarySlug, type EmissaryQuestDef } from "../lib/legacy-emissaries";
 import { EmissaryTrialPanel } from "../components/EmissaryTrialPanel";
 import { nextUnseenRumorMilestone, markLevelRumorSeen, recordRumorHeard, rememberedRumorCategory, rumorForCategory } from "../lib/legacy-rumors";
@@ -273,6 +276,7 @@ import { FESTIVAL_SECTOR, isWildSector, MAX_WILD_SECTOR, playableFieldObjectiveS
 import { COMPACT_CHECKPOINT_SECTOR } from "../../../shared/compact-entry";
 import { shrineForSector } from "../../../shared/shrines";
 import { trackerTrailBeastLine, trackerTrailNextSector, trackerTrailTracksLine } from "../../../shared/tracker-trail";
+import { DesktopAtlasControls } from "../components/DesktopAtlasControls";
 import { WorldRoadsOverlay, WorldPoiPlates } from "../components/WorldRoadsOverlay";
 import "../components/world-map-charting.css";
 import { RouteGlowOverlay, regionSplashLabelFor, regionTintForSector } from "../components/WorldWalkFeel";
@@ -844,7 +848,8 @@ function WorldMapContent({
         return () => { alive = false; stop(); };
     }, [selectedSector, character.name, character.village, villageWarViewOpen, presentHere]);
     // Trust only this sector's contest and wars the viewer participates in; bystanders keep ordinary PvP.
-    const sectorWarContest = viewerSectorContest(mercRoster.sector === selectedSector ? mercRoster.contest : null, selectedSector ?? -1, character.village, Date.now());
+    const sectorWarContest = viewerSectorContest(mercRoster.sector === selectedSector ? mercRoster.contest : null, selectedSector ?? -1, character.village, serverNow());
+    const garrisonAttack = useSectorGarrisonAttack(character.name, character.village, "worldMap", setScreen);
     const rosterState = useSectorRosterState();
     const sectorSleepers = useSectorSleepers(presentHere && globalViewOpen ? selectedSector : null, playerRoster);
     function selectedSectorRoster(live = liveSectorPlayers) {
@@ -2496,7 +2501,7 @@ function WorldMapContent({
     const [vaultRaid, setVaultRaid] = useState<{ sector: number; village: string } | null>(null);
     const [clanShrineOpen, setClanShrineOpen] = useState(false);
     const warShrine = useWarShrine({ character, state: villageCampaign.state, sharedImages, onVersionedCharacter,
-        sector: selectedSector, currentSector, blocked: isTraveling || !villageWarAdmissionOpen, onEnterStronghold: target => { setSelectedSector(target.sector); setVaultRaid(target); } });
+        sector: selectedSector, currentSector, blocked: clanShrineOpen || isTraveling || !villageWarAdmissionOpen, onEnterStronghold: target => { setSelectedSector(target.sector); setVaultRaid(target); } });
     useEffect(() => {
         if (!hushViewOpen) setVaultPrompt(null);
     }, [hushViewOpen]);
@@ -3759,14 +3764,17 @@ function WorldMapContent({
     function handleSelectedSectorPlayerAttack(player: PlayerRecord) {
         const environment = selectedSectorCombatEnvironment();
         if (!environment) return;
-        // §17.2: the sector's win-condition decides WHICH game an attack opens. In a
-        // Card/Pet war it is that game against this player (owner ruling 2026-10-08);
-        // everything else falls through to the shinobi fight it has always launched.
+        const stillHere = captureSectorAction(environment.sector);
+        if (!stillHere()) throw new Error("Return to the sector before attacking.");
         const engagement = sectorEngagementFor({
             contest: sectorWarContest, sector: environment.sector,
-            myVillage: character.village, targetVillage: player.village, now: Date.now(),
+            myVillage: character.village, targetVillage: player.village, now: serverNow(),
         });
-        if (engagement.kind === "contest") return engageOpenSectorBattle(engagement.winCondition, character.name, engagement.contestId, player.name).then((battle) => setScreen(beginOpenSectorBattle(battle, "worldMap"))); // a refusal shows on the player's row
+        if (engagement.kind === "contest") {
+            if (!capabilityAdmissionAllowed(mutationAvailability("villageWar"))) throw new Error("War battles are temporarily paused.");
+            return engageOpenSectorBattle(engagement.winCondition, character.name, engagement.contestId, player.name)
+                .then(battle => { if (stillHere()) setScreen(beginOpenSectorBattle(battle, "worldMap")); });
+        }
         focusSectorCombat(environment.sector, environment.biome, environment.weather);
         // sectorAttackPlayer owns routing and only navigates after its sealed PvP
         // session request succeeds.
@@ -3774,14 +3782,12 @@ function WorldMapContent({
         return sectorAttackPlayer(player);
     }
 
-    // A Card/Pet contest never needed a co-located opponent — the attacker opens
-    // the table and the defender answers it. This is the sector's own way in, so
-    // the war is reachable from the ground it is fought over and not only from
-    // the War Map menu.
+    // Opening the public table and attacking a ready garrison are separate actions.
     function handleOpenSectorContest(garrison = false) {
         if (!selectedSectorCombatEnvironment() || !capabilityAdmissionAllowed(mutationAvailability("villageWar"))) return;
-        if (selectedSector == null) return;
-        const screen = beginSectorContest(sectorContestEntryFor(sectorWarContest, selectedSector, character.village, Date.now()), "worldMap", { garrison });
+        if (selectedSector == null || !sectorWarContest || garrisonAttack.busy) return;
+        if (garrison) return void garrisonAttack.attack(sectorWarContest, captureSectorAction(selectedSector));
+        const screen = beginSectorContest(sectorContestEntryFor(sectorWarContest, selectedSector, character.village, serverNow()), "worldMap");
         if (screen) setScreen(screen);
     }
 
@@ -4546,7 +4552,7 @@ function WorldMapContent({
                         onWalkArrive={roadWalk.arriveAtTile}
                         onWorldAuthority={worldAuthority}
                         onOpenAtlas={()=>setSelectedSector(null)}
-                        worldMovementBlocked={() => isTraveling || travelRequestInFlight.current || warShrine.open || !!villageRaidDialog || !!bossDialog || worldBossQueueOpen}
+                        worldMovementBlocked={() => isTraveling || travelRequestInFlight.current || warShrine.open || clanShrineOpen || !!villageRaidDialog || !!bossDialog || worldBossQueueOpen}
                         hudLayer={
                     <>{!vaultRaid && warShrine.tracker}<SectorHud
                         sector={selectedSector}
@@ -4559,7 +4565,7 @@ function WorldMapContent({
                         villageWarAdmissionOpen={villageWarAdmissionOpen}
                         traces={sectorTraces}
                         sectorContest={sectorWarContest} onOpenSectorContest={() => handleOpenSectorContest(false)}
-                        sectorGarrisonReady={sectorContestGarrisonReady(sectorWarContest, Date.now())} onFightSectorGarrison={() => handleOpenSectorContest(true)}
+                        sectorGarrisonReady={!garrisonAttack.busy && sectorContestGarrisonReady(sectorWarContest, serverNow())} onFightSectorGarrison={() => handleOpenSectorContest(true)}
                         rosterState={rosterState} playerAction={playerAction} onPlayerAction={playerAction.run} chatName={character.name} quest={questLines("sector")}
                         contacts={close => <>
                             {directions(close)}
@@ -4595,7 +4601,7 @@ function WorldMapContent({
                                     openLogbook={() => setScreen("logbook")} /></Suspense>}
                             {!vaultRaid && <SectorVillageEntrance sector={selectedSector} village={character.village} present={sectorIsCurrent}
                                 onEnter={name => { const village = locations.find(l => l.type === "village" && l.name === name); if (village) enterLandmark(village, true); }} />}
-                            {!vaultRaid&&<ClanShrineGateway character={character} sector={selectedSector} present={sectorIsCurrent} blocked={combatActive||isTraveling} sharedImages={sharedImages} onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen}/>}
+                            {!vaultRaid&&<ClanShrineGateway character={character} sector={selectedSector} present={sectorIsCurrent} blocked={combatActive||isTraveling||warShrine.open} sharedImages={sharedImages} onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen}/>}
                             {!vaultRaid && <WorldSectorOverlayLayer
                                 sector={selectedSector}
                                 biome={ambienceBiomeForSector(selectedSector)}
@@ -4665,7 +4671,7 @@ function WorldMapContent({
                                                 onAttackPlayer={handleSelectedSectorPlayerAttack}
                                                 sectorContest={sectorWarContest}
                                                 onOpenSectorContest={() => handleOpenSectorContest(false)}
-                                                onFightSectorGarrison={() => handleOpenSectorContest(true)}
+                                                onFightSectorGarrison={garrisonAttack.busy ? undefined : () => handleOpenSectorContest(true)}
                                                 targetVillage={vaultRaid.village}
                                                 onVersionedCharacter={onVersionedCharacter}
                                                 onExit={() => setVaultRaid(null)}
@@ -4951,6 +4957,15 @@ function WorldMapContent({
                     onClick={() => currentSector === FESTIVAL_SECTOR ? setScreen("sunscarFestival") : isWildSector(currentSector) ? setSelectedSector(currentSector) : setScreen("village")}
                     label={currentSector === FESTIVAL_SECTOR ? "← Sunscar Festival" : isWildSector(currentSector) ? "← Return to Sector " + currentSector : "← Village"}
                 />
+                {whisper && (
+                    <SageWhisper
+                        key={whisper.text}
+                        atlas={wmZoom.active}
+                        text={whisper.text}
+                        {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
+                        onClose={() => setWhisper(null)}
+                    />
+                )}
                 {directions()}
             </div>
             {hollowGateMenu && (
@@ -4970,6 +4985,7 @@ function WorldMapContent({
                 onOpen={(questId, pointId) => setFieldScene({ questId, pointId })}
                 onReview={(questId, pointId) => setFieldScene({ questId, pointId, review: true })}
                 abandonBusy={storyReckoningAbandonBusy} onAbandon={() => void handleStoryReckoningAbandon()} />}
+            {!wmZoom.active && <DesktopAtlasControls currentSector={currentSector} academyTarget={academySectorTargetId} />}
             <div
                 className="world-map-scroll"
                 role="group"
@@ -5183,17 +5199,14 @@ function WorldMapContent({
                                 {region.id === "frost" ? <>Frost<wbr />fang</>
                                     : region.id === "storm" ? <>Storm<wbr />veil</>
                                         : region.id === "moon" ? <>Moon<wbr />shadow</>
-                                            : region.label}
+                                            : region.id === "gate" ? <>Cinder<wbr />hold</>
+                                                : region.label}
                             </button>
                     ))}
                 </div>
             )}
             </div>{/* end world-atlas-frame */}
 
-            {/* Atmospheric whispers must also land on the OVERVIEW — the sage
-                roll + rumor effects fire on mount, before a sector is opened
-                (final-gate finding). SageWhisper portals to <body>, so this
-                mount and the sector-view mount can never double-render. */}
             {huntToast && (
                 <WorldToast
                     key={huntToast.id}
@@ -5213,13 +5226,6 @@ function WorldMapContent({
                 />
             )}
             {huntEncounterCard}
-            {whisper && (
-                <SageWhisper
-                    text={whisper.text}
-                    {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
-                    onClose={() => setWhisper(null)}
-                />
-            )}
             {codexRevealOverlay}
         </div>
     );
@@ -5230,8 +5236,9 @@ export function WorldMap(props: WorldMapProps) {
     // The map has its own zoom and its geometry is tuned to the real phone
     // width, so it keeps full scale while the menus around it shrink.
     useFullScaleViewport();
-    if (isCoastSector(props.currentSector)) return <Suspense fallback={null}><CoastWorld {...props} sector={props.currentSector} /></Suspense>; // across the sea the coast has its own screen
-    return <StoryFieldRouteBoundary onReturn={() => props.setScreen("village")}>
+    const loading = <ScreenLoadingFallback screen="worldMap" travelingUntil={props.isTraveling ? props.travelingUntil : 0} />;
+    if (isCoastSector(props.currentSector)) return <Suspense fallback={loading}><CoastWorld {...props} sector={props.currentSector} /></Suspense>; // across the sea the coast has its own screen
+    return <StoryFieldRouteBoundary onReturn={() => props.setScreen("village")} fallback={loading}>
         <WorldMapContent {...props} />
     </StoryFieldRouteBoundary>;
 }

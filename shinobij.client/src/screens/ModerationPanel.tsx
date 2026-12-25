@@ -217,7 +217,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                     <button onClick={doLookup} disabled={loading || !searchName.trim()}>Search Name</button>
                 </div>
                 <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginTop: "0.5rem" }}>
-                    <select value={signalKind} onChange={(e) => setSignalKind(e.target.value as "ip" | "fp")} style={{ padding: "0.4rem" }}>
+                    <select aria-label="Signal type" value={signalKind} onChange={(e) => setSignalKind(e.target.value as "ip" | "fp")} style={{ padding: "0.4rem" }}>
                         <option value="ip">IP</option>
                         <option value="fp">Fingerprint</option>
                     </select>
@@ -404,7 +404,7 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                 <h3>💬 Village Chat Viewer</h3>
                 <p className="hint">Pick a village to see its current chat backlog. Click 🗑 to delete a message or 🔇 to silence the author for a day.</p>
                 <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-                    <select value={chatVillage} onChange={(e) => { setChatVillage(e.target.value); if (e.target.value) void loadVillageChat(e.target.value); }} style={{ padding: "0.4rem", flex: 1 }}>
+                    <select aria-label="Village chat" value={chatVillage} onChange={(e) => { setChatVillage(e.target.value); if (e.target.value) void loadVillageChat(e.target.value); }} style={{ padding: "0.4rem", flex: 1 }}>
                         <option value="">— Choose a village —</option>
                         {villages.map(v => <option key={v} value={v}>{v}</option>)}
                         {/* The server-wide tavern room shares the same chat endpoint and delete action. */}

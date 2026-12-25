@@ -2,15 +2,15 @@
 /* One-time world crisis popup (LiveServiceNotice.tsx); the Daily Briefing keeps it afterwards. */
 .ui-modal-card.world-crisis-popup-shell { max-width: 420px; background: transparent; border: 0; box-shadow: none; }
 .world-crisis-popup { position: relative; box-sizing: border-box; display: grid; gap: 10px; width: 100%; min-width: 0; max-height: 100%; overflow-y: auto; padding: 20px 18px 16px; color: #f4efe4; border-top: 3px solid #963b2e; background: #211e1b; text-align: center; }
-.world-crisis-popup__seal { justify-self: center; display: grid; place-items: center; width: 36px; height: 36px; color: #d0b17b; border: 1px solid currentColor; transform: rotate(45deg); font-size: 1.2rem; }
+.world-crisis-popup__seal { justify-self: center; width: 48px; height: 48px; color: #f3ce85; }
 .world-crisis-popup__item small, .world-crisis-popup__item strong, .world-crisis-popup__item span { display: block; }
-.world-crisis-popup__item small { color: #d0b17b; font-size: .6rem; font-weight: 900; letter-spacing: .14em; }
+.world-crisis-popup__item small { color: #e2bc78; font-size: .6875rem; font-weight: 900; letter-spacing: .14em; }
 .world-crisis-popup__item strong { margin: 3px 0; color: #f4efe4; font: 400 1.1rem/1.25 Marcellus, serif; }
-.world-crisis-popup__item span { color: #cfc9c0; font-size: .78rem; line-height: 1.45; }
-.world-crisis-popup__later { margin: 0; color: #cfc9c0; font-size: .7rem; }
+.world-crisis-popup__item span { color: #e3dac9; font-size: .875rem; line-height: 1.45; }
+.world-crisis-popup__later { margin: 0; color: #cfc9c0; font-size: .8rem; }
 .world-crisis-popup__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.world-crisis-popup__actions button { min-height: 44px; padding: 8px 12px; color: #17120e; border: 0; border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px; background: transparent; font-size: .9rem; font-weight: 900; cursor: pointer; }
-.world-crisis-popup__actions button.is-quiet { color: #f4efe4; border-image-source: url("/landing/button-ink.webp?v=20261211"); }
+.world-crisis-popup__actions button { min-height: 44px; padding: 8px 5px; color: #17120e; border: solid transparent; border-width: 0 6px; border-image: var(--sj-gold-brush) / 0 26px; background: #dcb875 padding-box; font-size: .9rem; font-weight: 900; cursor: pointer; }
+.world-crisis-popup__actions button.is-quiet { color: #f4efe4; background-color: #423b36; border-image: var(--sj-ink-brush) / 0 26px; }
 .world-crisis-popup__close { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; color: #cfc9c0; border: 0; background: transparent; font-size: 1.2rem; cursor: pointer; }
 /* Timed boost event strip (BoostEventBanner.tsx). */
 .boost-event-banner { position: relative; max-width: 1120px; width: min(100%, calc(100vw - 24px)); display: grid; grid-template-columns: auto minmax(0,1fr); gap: 10px; align-items: center; margin: 0 auto 12px; padding: 8px 48px 8px 10px; color: #f4efe4; border: 1px solid rgba(230, 196, 119, .55); border-left: 4px solid var(--sj-gold-bright); border-radius: 0; background: #211e1b; }

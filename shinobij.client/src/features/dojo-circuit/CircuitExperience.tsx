@@ -9,6 +9,14 @@ import hero from '../../assets/dojo-circuit/dojo-hero.webp';
 import heroMobile from '../../assets/dojo-circuit/dojo-hero-mobile.webp';
 import './dojo-circuit.css';
 
+// Match the painted trial cards to their crop. Wide paintings must cover
+// the full card height even when the desktop grid gives them a narrow column.
+const trialArt: Record<CircuitDiscipline, string> = {
+    combat: `/ui/menu-v1/room-battle-arena.webp 960w, ${DISCIPLINES.combat.art} 1600w`,
+    cards: `/ui/menu-v1/circuit-cards.webp 448w, ${DISCIPLINES.cards.art} 600w`,
+    pets: `/ui/menu-v1/duel.webp 600w, ${DISCIPLINES.pets.art} 1024w`,
+};
+
 type Props = {
     character: Pick<Character, 'name' | 'village' | 'level' | 'starterCardsClaimed' | 'pets'>;
     data: CircuitResponse | null; busy?: boolean; error?: string; archive?: boolean; preview?: boolean;
@@ -28,6 +36,7 @@ function CircuitExperienceContent({ character, data, busy = false, error = '', a
     // New responses are reflected immediately; only timer callbacks update state.
     const now = clock.serverNow === serverNow ? clock.now : serverNow ?? clock.now;
     useEffect(() => {
+        if (serverNow == null) return;
         const receivedAt = Date.now();
         const tick = setInterval(() => setClock({ serverNow, now: (serverNow ?? receivedAt) + Date.now() - receivedAt }), 10_000);
         return () => clearInterval(tick);
@@ -56,20 +65,45 @@ function CircuitExperienceContent({ character, data, busy = false, error = '', a
             <picture><source media="(max-width: 700px)" srcSet={heroMobile} /><img src={hero} alt="Dojo courtyard at dusk with four village pennants, a card table, and a carved companion guardian" fetchPriority="high" /></picture>
             <div className="dc-hero-shade" />
             <div className="dc-hero-content"><div className="dc-brand"><CircuitMark /><span>THE FOUR VILLAGES PRESENT</span></div><h1>Dojo <em>Circuit</em></h1><p>Win a spar, a card duel and a pet battle<br />to earn the three Circuit seals.</p>
-                <div className="dc-hero-actions">{active && !mine ? <button className="dc-primary" disabled={busy || preview} onClick={() => act('join')}>{busy ? 'Joining…' : 'Join the Circuit'} <span aria-hidden="true">↗</span></button> : <button className="dc-primary" onClick={() => { setTab(finished ? 'honours' : 'trials'); document.getElementById('dc-content')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }}>{finished ? 'View the honours' : mine ? 'Your Circuit passport' : 'Explore the disciplines'} <span aria-hidden="true">↓</span></button>}<span className="dc-hero-note">Open to players from every village.</span></div>
+                <div className="dc-hero-actions">{!data ? null : active && !mine ? <button className="dc-primary" disabled={busy || preview} onClick={() => act('join')}>{busy ? 'Joining…' : 'Join the Circuit'} <span aria-hidden="true">↗</span></button> : <button className="dc-primary" onClick={() => { setTab(finished ? 'honours' : 'trials'); document.getElementById('dc-content')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }}>{finished ? 'View the honours' : mine ? 'Your Circuit passport' : 'Explore the disciplines'} <span aria-hidden="true">↓</span></button>}<span className="dc-hero-note">Open to players from every village.</span></div>
             </div>
-            <div className="dc-event-strip"><span className={`dc-live-dot ${active ? 'live' : ''}`} /><strong>{data ? PHASE_LABELS[phase] : 'Opening the event board…'}</strong><span className="dc-event-name">{event?.name ?? 'No Circuit scheduled'}</span>{target && !finished && phase !== 'offline' ? <span className="dc-timer">{phase === 'upcoming' ? 'Begins in' : 'Closes in'} <b>{circuitTime(target, now)}</b></span> : <span className="dc-timer">{event ? `${event.entrants.length} participants` : 'Open to every village'}</span>}</div>
+            <div className="dc-event-strip"><span className={`dc-live-dot ${active ? 'live' : ''}`} /><strong>{data ? PHASE_LABELS[phase] : error ? 'Event board unavailable' : 'Opening the event board…'}</strong><span className="dc-event-name">{event?.name ?? (data ? 'No Circuit scheduled' : '')}</span>{target && !finished && phase !== 'offline' ? <span className="dc-timer">{phase === 'upcoming' ? 'Begins in' : 'Closes in'} <b>{circuitTime(target, now)}</b></span> : <span className="dc-timer">{event ? `${event.entrants.length} participants` : 'Open to every village'}</span>}</div>
         </header>
         {error && <div className="dc-alert" role="alert"><span>{error}</span><button onClick={onRefresh} disabled={busy}>Retry</button></div>}
         {data?.message && <div className="dc-announcement" role="status">{data.message}</div>}
-        {!data ? <div className="dc-loading" aria-busy="true"><CircuitMark /><p>Unrolling the Circuit record…</p><div /><div /><div /></div> : <>
+        {!data && !error && <div className="dc-loading" role="status" aria-busy="true"><CircuitMark /><p>Unrolling the Circuit record…</p><div /><div /><div /></div>}
+        {data && <>
             <nav className="dc-tabs" aria-label="Circuit pages">{([['trials', 'The disciplines'], ['board', 'World board'], ['honours', 'Honours & history']] as const).map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => { setTab(id); setBrief(null); }}>{label}{id === 'board' && event ? <span>{event.entrants.length}</span> : null}</button>)}</nav>
             <div id="dc-content" className="dc-content">
                 {tab === 'trials' && <>
                     {(phase === 'offline' || phase === 'unscheduled' || phase === 'upcoming') && <section className="dc-state-note"><CircuitMark /><div><h2>{phase === 'upcoming' ? 'The Circuit opens soon.' : phase === 'offline' ? 'The dojo is closed.' : 'No Circuit is scheduled yet.'}</h2><p>{phase === 'upcoming' && event ? `The Circuit opens ${eventDate(event.startsAt)}. You can read the disciplines before it starts.` : phase === 'offline' ? 'The host has closed entry for now. Earned seals and past honours remain in the record.' : 'The host has not scheduled the next Circuit yet. You can explore its disciplines and visit the archive.'}</p></div></section>}
                     {finished && <section className="dc-state-note"><CircuitMark /><div><h2>This Circuit has ended.</h2><p>The trials have closed. Visit Honours & history to see the finishers and the champion, once named.</p></div><button className="dc-secondary" onClick={() => setTab('honours')}>View honours</button></section>}
                     <div className="dc-section-heading"><div><span className="dc-eyebrow">The disciplines</span><h2>Earn one seal in each discipline.</h2></div><span className="dc-section-note">Complete them in any order</span></div>
-                    <div className="dc-trial-grid">{CIRCUIT_DISCIPLINES.map((d, index) => { const def = DISCIPLINES[d]; const earned = seals.some(s => s.discipline === d); const selected = data.attempt?.discipline === d; return <button key={d} className={`dc-trial-card ${earned ? 'is-earned' : ''} ${brief === d ? 'is-selected' : ''}`} onClick={() => setBrief(d)} aria-expanded={brief === d} aria-controls="dc-brief"><img src={def.art} alt="" loading="lazy" /><span className="dc-trial-shade" /><span className="dc-trial-top"><span>0{index + 1}</span><span className="dc-tag">{earned ? 'Seal earned' : selected ? 'Trial in progress' : event?.featured === d ? 'Featured discipline' : def.seal.replace('Seal of ', '')}</span></span><span className="dc-trial-text"><CircuitMark discipline={d} /><span className="dc-eyebrow">{def.eyebrow}</span><strong>{def.title}</strong><span>{def.description}</span><span className="dc-trial-link">{earned ? 'View your seal' : 'View the trial'} <span aria-hidden="true">↗</span></span></span></button>; })}</div>
+                    <div className="dc-trial-grid">
+                        {CIRCUIT_DISCIPLINES.map((d, index) => {
+                            const def = DISCIPLINES[d];
+                            const earned = seals.some(s => s.discipline === d);
+                            const selected = data.attempt?.discipline === d;
+                            return <button key={d} className={`dc-trial-card ${earned ? 'is-earned' : ''} ${brief === d ? 'is-selected' : ''}`}
+                                onClick={() => setBrief(d)} aria-expanded={brief === d} aria-controls="dc-brief">
+                                <img src={def.art} srcSet={trialArt[d]} alt="" loading="lazy"
+                                    sizes={d === 'cards' ? '(max-width: 650px) 90vw, 440px' : '(max-width: 650px) max(392px, 90vw), 590px'}
+                                    onError={e => e.currentTarget.removeAttribute('srcset')} />
+                                <span className="dc-trial-shade" />
+                                <span className="dc-trial-top">
+                                    <span>0{index + 1}</span>
+                                    <span className="dc-tag">{earned ? 'Seal earned' : selected ? 'Trial in progress' : event?.featured === d ? 'Featured discipline' : def.seal.replace('Seal of ', '')}</span>
+                                </span>
+                                <span className="dc-trial-text">
+                                    <CircuitMark discipline={d} />
+                                    <span className="dc-eyebrow">{def.eyebrow}</span>
+                                    <strong>{def.title}</strong>
+                                    <span>{def.description}</span>
+                                    <span className="dc-trial-link">{earned ? 'View your seal' : 'View the trial'} <span aria-hidden="true">↗</span></span>
+                                </span>
+                            </button>;
+                        })}
+                    </div>
                     {brief && <section className="dc-brief dc-panel" id="dc-brief" aria-label={`${DISCIPLINES[brief].title} briefing`}><CircuitMark discipline={brief} /><div><span className="dc-eyebrow">Your trial briefing</span><h2>{DISCIPLINES[brief].seal}</h2><p>{DISCIPLINES[brief].detail}</p><strong>{DISCIPLINES[brief].objective}</strong>{lockedReason(brief) && <p className="dc-requirement">{lockedReason(brief)}</p>}</div><div className="dc-brief-actions"><button className="dc-primary" disabled={!active || busy || preview || !!lockedReason(brief) || seals.some(s => s.discipline === brief) || (!!data.attempt && data.attempt.discipline !== brief)} onClick={() => mine ? onLaunch(brief) : act('join')}>{seals.some(s => s.discipline === brief) ? 'Seal earned' : !mine ? 'Join to participate' : data.attempt?.discipline === brief ? 'Resume trial' : 'Enter this trial'} <span aria-hidden="true">↗</span></button><button className="dc-text-button" onClick={() => setBrief(null)}>Close briefing</button></div></section>}
                     <div className="dc-lower-grid">
                         <section className="dc-passport dc-panel"><div className="dc-section-heading"><div><span className="dc-eyebrow">Your Circuit passport</span><h2>{mine ? character.name : 'Not joined yet'}</h2></div><span className="dc-passport-count">{seals.length}<small> / 3 seals</small></span></div><div className="dc-passport-seals">{CIRCUIT_DISCIPLINES.map(d => <div key={d} className={seals.some(s => s.discipline === d) ? 'earned' : ''}><CircuitMark discipline={d} /><strong>{DISCIPLINES[d].seal.replace('Seal of ', '')}</strong><small>{seals.some(s => s.discipline === d) ? 'Recorded' : 'Not earned yet'}</small></div>)}</div>

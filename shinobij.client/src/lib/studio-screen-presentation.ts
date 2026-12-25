@@ -1,9 +1,3 @@
-import archiveArmory from "../assets/studio/archive-armory.webp";
-import civicDistrict from "../assets/studio/civic-district.webp";
-import combatCitadel from "../assets/studio/combat-citadel.webp";
-import companionSanctuary from "../assets/studio/companion-sanctuary.webp";
-import firstPactArt from "../assets/first-pact/sunken-court-key-art.webp";
-import frontierOutpost from "../assets/studio/frontier-outpost.webp";
 import { FACILITY_PRESENTATION, type FacilityId, type FacilityPresentation } from "./facility-presentation";
 import type { Screen } from "../types/core";
 
@@ -22,14 +16,16 @@ export type StudioScreenPresentation = {
   facility?: FacilityPresentation;
 };
 
+// Backgrounds sit under the signed-in shell at 16% opacity. Full-size art
+// belongs to foreground panels. Rebuild these copies with gen-menu-art.mjs.
 const archive = {
   family: "archive",
-  artwork: archiveArmory,
+  artwork: "/ui/menu-v1/backdrop-archive.webp",
 } as const;
 
 const civic = {
   family: "civic",
-  artwork: civicDistrict,
+  artwork: "/ui/menu-v1/backdrop-civic.webp",
 } as const;
 
 const clan = {
@@ -39,17 +35,17 @@ const clan = {
 
 const combat = {
   family: "combat",
-  artwork: combatCitadel,
+  artwork: "/ui/menu-v1/backdrop-combat.webp",
 } as const;
 
 const companion = {
   family: "companion",
-  artwork: companionSanctuary,
+  artwork: "/ui/menu-v1/backdrop-companion.webp",
 } as const;
 
 const frontier = {
   family: "frontier",
-  artwork: frontierOutpost,
+  artwork: "/ui/menu-v1/backdrop-frontier.webp",
 } as const;
 
 const town = {
@@ -57,9 +53,9 @@ const town = {
   artwork: FACILITY_PRESENTATION["town-hall"].hero,
 } as const;
 
-function atFacility(base: StudioScreenPresentation, facilityId: FacilityId): StudioScreenPresentation {
+function atFacility(base: StudioScreenPresentation, facilityId: FacilityId, backdrop?: string): StudioScreenPresentation {
   const facility = FACILITY_PRESENTATION[facilityId];
-  return { ...base, artwork: facility.hero, facility };
+  return { ...base, artwork: backdrop ?? facility.hero, facility };
 }
 
 export const STUDIO_SCREEN_PRESENTATION: Record<Screen, StudioScreenPresentation> = {
@@ -89,10 +85,8 @@ export const STUDIO_SCREEN_PRESENTATION: Record<Screen, StudioScreenPresentation
   townHall: atFacility(town, "town-hall"),
   bank: atFacility(civic, "bank"),
   shop: atFacility(civic, "shop"),
-  // Storefront art is shared with the village shop; the screens are separate
-  // (ryo vs real money) but they present as the same kind of place.
-  premiumShop: atFacility(civic, "shop"),
-  grandMarketplace: atFacility(civic, "shop"),
+  premiumShop: atFacility(civic, "shop", "/ui/menu-v1/bank.webp"),
+  grandMarketplace: atFacility(civic, "shop", "/ui/menu-v1/market.webp"),
   hospital: atFacility(civic, "hospital"),
   cafeteria: atFacility(civic, "cafeteria"),
   storyHall: atFacility(archive, "story-hall"),
@@ -101,7 +95,7 @@ export const STUDIO_SCREEN_PRESENTATION: Record<Screen, StudioScreenPresentation
   centralHub: archive,
   petArena: atFacility(companion, "pet-yard"),
   petShowdown: atFacility(companion, "pet-yard"),
-  firstPact: { family: "companion", artwork: firstPactArt },
+  firstPact: { family: "companion", artwork: "/ui/menu-v1/backdrop-pact.webp" },
   // The paid Coliseum bout shares the Showdown presentation — same arena.
   petColiseum: atFacility(companion, "pet-yard"),
   petLadder: atFacility(companion, "pet-yard"),
@@ -115,7 +109,7 @@ export const STUDIO_SCREEN_PRESENTATION: Record<Screen, StudioScreenPresentation
   hunting: frontier,
   tavern: atFacility(civic, "tavern"),
   hallOfLegends: archive,
-  shinobiCouncil: town,
+  shinobiCouncil: { ...town, artwork: "/ui/menu-v1/council.webp" },
   userHub: archive,
   userView: archive,
   pvpBattle: combat,

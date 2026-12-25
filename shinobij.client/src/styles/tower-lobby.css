@@ -397,8 +397,7 @@
 .tower-ready-room-head,
 .tower-ready-room-footer,
 .tower-ready-room-invite,
-.tower-ready-room-binding,
-.tower-ready-room-code-card {
+.tower-ready-room-binding {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -931,40 +930,19 @@
 }
 .tower-ready-room .tower-ready-room-spire-path small { color: #f0c3ab; }
 
-.tower-ready-room-code {
-    display: grid;
-    gap: 7px;
-}
-
-.tower-ready-room-code label,
 .tower-ready-room-recruit label {
     color: #c3d2b8;
     font-size: 0.72rem;
     font-weight: 800;
 }
 
-.tower-ready-room-code > div,
 .tower-ready-room-recruit > div {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 7px;
 }
 
-.tower-ready-room-code input {
-    width: 100%;
-    min-width: 0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-weight: 900;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
-.tower-ready-room-active {
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 0.42fr);
-}
-
-.tower-ready-room-binding,
-.tower-ready-room-code-card {
+.tower-ready-room-binding {
     align-items: flex-start;
     flex-direction: column;
     justify-content: center;
@@ -1002,8 +980,7 @@
 .tower-ready-room-mission-copy h3 { color: var(--sj-text-primary); font-size: 0.88rem; line-height: 1.25; }
 .tower-ready-room-mission-copy small { color: var(--sj-text-secondary); font-size: 0.66rem; line-height: 1.35; }
 
-.tower-ready-room-mission-copy > span,
-.tower-ready-room-code-card > span {
+.tower-ready-room-mission-copy > span {
     color: var(--sj-text-secondary);
     font-size: 0.67rem;
     font-weight: 850;
@@ -1033,14 +1010,6 @@
     color: var(--sj-text-primary);
 }
 .tower-run-publication span { color: var(--sj-text-primary); font-size: 0.76rem; }
-
-.tower-ready-room-code-card strong {
-    color: var(--sj-text-primary);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 1.13rem;
-    letter-spacing: 0.12em;
-    user-select: all;
-}
 
 .tower-ready-room-size,
 .tower-ready-room-roster-head,
@@ -1319,7 +1288,6 @@
 
     .tower-ready-room-inline-actions { width: 100%; }
     .tower-ready-room-inline-actions > button { flex: 1 1 auto; }
-    .tower-ready-room-code input { width: 100%; }
     .tower-floor-load-error,
     .tower-floor-empty { align-items: stretch; flex-direction: column; }
     .tower-pvp-head,
@@ -1366,7 +1334,6 @@
     .tower-ready-room-path,
     .tower-ready-room-invite,
     .tower-ready-room-binding,
-    .tower-ready-room-code-card,
     .tower-ready-room-readiness,
     .tower-ready-room-recruitment,
     .tower-ready-room-roster > li { border: 1px solid CanvasText; background: Canvas; }

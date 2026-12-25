@@ -35,7 +35,9 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
         writeFileSync(resolve(evidence, `26-shell-${viewport.width}x${viewport.height}.json`), JSON.stringify({ guideBox, noticeBox, targetBox }, null, 2));
         expect(guideBox.y + guideBox.height, 'The guide must not cover the storage notice').toBeLessThanOrEqual(noticeBox.y);
         expect(guideBox.y, 'Guide starts inside the viewport').toBeGreaterThanOrEqual(0);
-        const hudBox = await page.locator('.mobile-top-hud').boundingBox();
+        // The phone HUD is only mounted in the mobile shell.
+        const hud = page.locator('.mobile-top-hud');
+        const hudBox = await hud.count() ? await hud.boundingBox() : null;
         expect(targetBox!.y, 'The highlighted action must be below the HUD').toBeGreaterThanOrEqual(hudBox?.height ? hudBox.y + hudBox.height : 0);
         expect(targetBox!.y + targetBox!.height, 'The highlighted action must be above the guide').toBeLessThanOrEqual(guideBox.y - 8);
         await target.click({ trial: true });
@@ -44,7 +46,8 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
         await skip.click({ trial: true });
         await notice.getByRole('button', { name: 'Got it', exact: true }).click();
         await expect(notice).toHaveCount(0);
-        const navBox = await page.locator('.mobile-bottom-nav').boundingBox();
+        const nav = page.locator('.mobile-bottom-nav');
+        const navBox = await nav.count() ? await nav.boundingBox() : null;
         if (navBox?.height) {
             await expect.poll(async () => {
                 const bounds = (await guide.boundingBox())!;

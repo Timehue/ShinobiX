@@ -20,6 +20,8 @@ test('roster projection preserves settled vitals, travel, public profile and pet
         hp: 5, maxHp: 100, chakra: 4, maxChakra: 100, stamina: 3, maxStamina: 100,
         ryo: 999, stats: {}, inventory: ['private-item'], pets: [],
         nindo: 'Stay true.', nindoBg: 'moon',
+        serverTitles: ['Stormbreaker'], customTitle: 'Stormbreaker', customTitleIcon: '🌙', customTitleStyle: 'frost',
+        avatarBanner: 'fang', weeklyBossKills: { '2026-W47': 'dawn-warden' },
         playerModel: model, playerModelOwnerId: '40b5ed43-540d-4c9b-9e38-36a34b29ee7c',
         playerModelSlots: [model, { assetId: 'c'.repeat(32), version: 'd'.repeat(64) }],
         examsPassed: ['genin', 'chunin'],
@@ -66,6 +68,8 @@ test('roster projection preserves settled vitals, travel, public profile and pet
     const player = body!.players[0];
     const publicChar = player.character as Record<string, unknown>;
     assert.equal(publicChar.nindo, 'Stay true.');
+    assert.equal(publicChar.avatarBanner, 'fang');
+    assert.ok(!('weeklyBossKills' in publicChar));
     assert.ok((publicChar.unlockedAchievements as string[]).includes('exam-genin'));
     assert.ok((publicChar.unlockedAchievements as string[]).includes('exam-chunin'));
     assert.ok(!(publicChar.unlockedAchievements as string[]).includes('unknown-private-sentinel'));
@@ -94,7 +98,7 @@ test('roster projection preserves settled vitals, travel, public profile and pet
     const { onlineStore } = await import('../_realtime/online-store.js');
     t.mock.method(onlineStore, 'list', () => [{
         name: 'projectionninja', sector: 39, lastSeenAt: now,
-        character: { name: 'Projection Ninja', level: 20, unlockedAchievements: ['exam-special-jonin'], examsPassed: ['specialJonin'] },
+        character: { name: 'Projection Ninja', level: 20, avatarBanner: 'crown', customTitle: 'Retired Honor', customTitleStyle: 'ember', unlockedAchievements: ['exam-special-jonin'], examsPassed: ['specialJonin'] },
     }] as unknown as ReturnType<typeof onlineStore.list>);
     __clearProcCache();
     await handler({ method: 'GET', query: {}, headers: {} } as never, res as never);
@@ -106,6 +110,12 @@ test('roster projection preserves settled vitals, travel, public profile and pet
     assert.deepEqual(onlineCharacter.unlockedAchievements, publicChar.unlockedAchievements);
     assert.deepEqual(onlineCharacter.achievementUnlockedAt, publicChar.achievementUnlockedAt);
     assert.equal(onlineCharacter.nindo, 'Stay true.');
+    assert.equal(onlineCharacter.avatarBanner, 'fang', 'the saved banner wins over presence');
+    assert.equal(onlineCharacter.customTitle, 'Stormbreaker');
+    assert.equal(onlineCharacter.customTitleStyle, 'frost');
+    assert.equal(onlineCharacter.customTitleIcon, '🌙');
+    assert.ok(!('weeklyBossKills' in onlineCharacter));
+    assert.ok(!('serverTitles' in onlineCharacter));
     assert.equal(onlineCharacter.storyTitle, 'Ash-Walker', 'an online player still shows the saved story title');
     assert.deepEqual(onlineCharacter.publicBloodline, publicChar.publicBloodline);
 });

@@ -42,11 +42,19 @@ const call = (handler: Handler, player: string, body: Record<string, unknown>, m
     send(handler, method, { playerName: player, requestId: `catacombs-switch-${requests += 1}`, ...body }, { 'x-player-name': player, 'x-player-token': issueToken(player)! });
 const owner = (method: string, body: Record<string, unknown> = {}) => send(admin, method, body, { 'x-admin-password': process.env.ADMIN_PASSWORD! });
 
+/** A party is invite-only: the leader invites the player by name, and the player then joins. */
+async function bringIn(leader: string, name: string, room: { id: string; version: number; inviteCode: string }) {
+    const invited = await call(party, leader, { action: 'invite', partyId: room.id, expectedVersion: room.version, target: name });
+    assert.equal(invited.status, 200, JSON.stringify(invited.body));
+    const joined = await call(party, name, { action: 'join', inviteCode: room.inviteCode });
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    return joined.body!.party;
+}
 /** A ready room of `names`, every member ready. */
 async function readyRoom(names: string[]) {
     for (const name of names) await seed(name);
     let room = (await call(party, names[0]!, { action: 'create' })).body!.party;
-    for (const name of names.slice(1)) room = (await call(party, name, { action: 'join', inviteCode: room.inviteCode })).body!.party;
+    for (const name of names.slice(1)) room = await bringIn(names[0]!, name, room);
     for (const name of names) room = (await call(party, name, { action: 'ready', partyId: room.id, expectedVersion: room.version })).body!.party;
     return room as Record<string, any>;
 }

@@ -948,12 +948,31 @@
     letter-spacing: 0.22em;
 }
 
-/* PvP result — generated key art over the existing battle-end grammar. */
-.arena-fullscreen .battle-ended-overlay.battle-ended-overlay--stage.pvp-result-overlay { background: linear-gradient(#01060d9e, #01060de8), url("/combat/results/pvp-victory-backdrop.webp") center/cover !important; }
-.arena-fullscreen .pvp-result-overlay.pvp-result-defeat { background-image: linear-gradient(#0f020499, #080205eb), url("/combat/results/pvp-defeat-backdrop.webp") !important; }
-.pvp-result-card { max-width: 680px; max-height: calc(100% - 20px); overflow: auto; }
-.pvp-result-rewards, .pvp-result-impact, .pvp-result-settlement { width: 100%; padding: 10px; border: 1px solid #cfae5645; background: #020914df; }
-.pvp-result-rewards > header, .pvp-result-settlement { display: flex; justify-content: space-between; gap: 8px; }
+/* Keep the scene on the receipt so the log and chat stay visible beside it. */
+.pvp-result-card {
+    max-width: min(600px, calc(100vw - 14px));
+    max-height: calc(100% - 20px);
+    box-sizing: border-box;
+    overflow: auto;
+    gap: 10px;
+    padding: 23px;
+}
+.pvp-result-card > header {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 14px 8px;
+    background: linear-gradient(#0e080985, #110e0ded), url("/combat/results/pvp-victory-backdrop.webp") center 40% / cover #171514;
+}
+.pvp-result-defeat .pvp-result-card > header {
+    background-image: linear-gradient(#16060791, #110805ee), url("/combat/results/pvp-defeat-backdrop.webp");
+}
+.pvp-result-card > header h2 { margin: 5px 0; font-size: clamp(24px, 7vw, 36px); line-height: 1.2; }
+.pvp-result-rewards, .pvp-result-impact, .pvp-result-settlement { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #786442; background: #211c19; }
+.pvp-result-rewards p { margin: 8px 0 0; }
+.pvp-result-rewards > header, .pvp-result-settlement { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pvp-result-settlement { background: #20322e; text-align: left; font-size: 14px; }
+.pvp-result-settlement.is-failed { background: #41221c; }
+.pvp-result-actions { margin: 0; }
 .pvp-result-impact { display: grid; gap: 4px; }
 .pvp-result-impact p { margin: 0; overflow-wrap: anywhere; }
 .pvp-result-settlement.is-failed { color: #ffd0c7; border-color: #ef7770; }
@@ -3366,8 +3385,20 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     align-items: start;
     gap: 14px;
     margin-bottom: 18px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid rgba(196, 162, 90, 0.22);
+    padding: clamp(12px, 2vw, 20px);
+    border-block: 1px solid rgba(196, 162, 90, 0.36);
+    background: linear-gradient(95deg, #100d09fa, #110e0bea 56%, #100d0926),
+        #171410 url("/ui/menu-v1/combat-896.webp") center / cover no-repeat;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+    .bls-header {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        background-image: linear-gradient(90deg, #100d09fa, #120d0aca 80%, #100d0994),
+            url("/ui/menu-v1/combat-512.webp");
+    }
+    .bls-back { justify-self: start; }
 }
 
 .bls-back {
@@ -3402,11 +3433,11 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 /* Battle ID is support metadata, not the headline. */
 .bls-battle-id {
     margin: 6px 0 0;
-    font: 500 10px/1.3 "Source Sans 3", sans-serif;
-    color: rgba(148, 163, 184, 0.62);
+    font: 500 12px/1.4 "Source Sans 3", sans-serif;
+    color: #cec6b8;
 }
 
-.bls-battle-id code { user-select: all; }
+.bls-battle-id code { user-select: all; white-space: normal; }
 
 .bls-state {
     padding: 20px;

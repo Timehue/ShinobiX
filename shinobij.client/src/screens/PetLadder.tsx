@@ -1,3 +1,5 @@
+import { GameLettering } from "../components/GameLettering";
+import { BannerRewards } from "../components/BannerRewards";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
@@ -30,8 +32,8 @@ import {
 } from "../lib/pet-ladder-client";
 import coliseumHero from "../assets/coliseum/coliseum-bg.webp";   // the real in-battle coliseum (matches the Coliseum duel backdrop)
 import tacticalHero from "../assets/warfront-rite/warfront-rite-keyart.webp";
-import arenaModeColosseum from "../assets/coliseum/arena-mode-colosseum.webp";
-import arenaModeWarfront from "../assets/warfront-rite/warfront-rite-card.webp";
+import arenaModeColosseum from "../assets/menu/arena-mode-colosseum.webp";
+import arenaModeWarfront from "../assets/menu/warfront-rite-card.webp";
 import { GameIcon } from "../components/icons/GameIcon";
 import { GiChatBubble } from "../components/icons/LightweightGameIcons";
 import "./PetLadder.css";
@@ -215,7 +217,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 <span className="pl-hero-badge">Ranked Battle</span>
                 <img src={HERO.coliseum} alt="" />
                 <div className="pl-hero-body">
-                    <h2 className="pl-hero-title"><img className="pl-mode-art" src={MODE_ART.coliseum} alt="" /> Pet Colosseum</h2>
+                    <h2 className="pl-hero-title"><img className="pl-mode-art" src={MODE_ART.coliseum} alt="" /> <GameLettering text="Pet Colosseum" /></h2>
                     <div className="pl-hero-sub">{MODE_SUB.coliseum}</div>
                 </div>
             </div>
@@ -231,6 +233,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                     <div className="pl-stat"><div className="pl-stat-n">{character.petRankedLosses ?? 0}</div><div className="pl-stat-l">Losses</div></div>
                 </div>
             </div>
+            <BannerRewards ids={["wild", "crown"]} character={character} navigate={setScreen} />
             <PetLadderQueuePanel character={character} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter}
                 onBattleActiveChange={onBattleActiveChange} onFullscreenActiveChange={onFullscreenActiveChange} />
             <ColosseumRatingBoard rating={character.petRankedRating ?? 1000} />
@@ -255,7 +258,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 <span className="pl-hero-badge">Ranked Ladder</span>
                 <img src={HERO[mode]} alt="" />
                 <div className="pl-hero-body">
-                    <h2 className="pl-hero-title"><img className="pl-mode-art" src={MODE_ART[mode]} alt="" /> {MODE_LABEL[mode]}</h2>
+                    <h2 className="pl-hero-title"><img className="pl-mode-art" src={MODE_ART[mode]} alt="" /> <GameLettering text={MODE_LABEL[mode]} /></h2>
                     <div className="pl-hero-sub">{MODE_SUB[mode]} · climb by beating the rival above you</div>
                 </div>
             </div>

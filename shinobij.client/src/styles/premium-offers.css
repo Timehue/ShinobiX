@@ -61,6 +61,30 @@
   overflow: hidden;
 }
 
+.premium-offer-painting {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 70%, #123e57, #0a111e);
+  color: var(--sj-gold-bright);
+  font: 700 1.14rem/1.3 var(--font-display);
+  white-space: normal;
+}
+
+.premium-offer-painting[data-active="true"] { opacity: .55; }
+.premium-offer-painting > span { padding: 10px; }
+.premium-offer-painting > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .premium-offers-grid > button:focus-visible {
   outline: 2px solid #d4b8ff;
   outline-offset: 3px;

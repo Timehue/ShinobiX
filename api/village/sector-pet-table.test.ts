@@ -223,6 +223,24 @@ describe('Sector War pet table — wars that are over', { concurrency: false }, 
 });
 
 describe('Sector War pet table — the whistle and the retry', { concurrency: false }, () => {
+    it('only the opener can withdraw an unanswered duel, and a stale click cannot cancel a later one', async () => {
+        const { id: sectorWarId } = await seedContest();
+        const open = () => call({ action: 'join', playerName: RAIDER, sectorWarId, petId: 'atk1' });
+        const openedAt = session(await open()).createdAt;
+        const cancel = { action: 'cancel', playerName: RAIDER, sectorWarId, openedAt };
+        assert.equal((await call({ ...cancel, playerName: HOLDOUT })).statusCode, 403);
+        assert.equal((await call({ ...cancel, garrison: true })).statusCode, 400);
+        assert.equal((await call(cancel)).statusCode, 200);
+        assert.equal((await call(cancel)).statusCode, 200);
+        assert.equal((await call({ action: 'state', playerName: RAIDER, sectorWarId })).statusCode, 404);
+        assert.equal((await receipts(sectorWarId)).count, 0);
+        await new Promise(resolve => setTimeout(resolve, 5));
+        const next = session(await open());
+        assert.equal((await call(cancel)).statusCode, 409);
+        assert.equal(session(await call({ action: 'join', playerName: HOLDOUT, sectorWarId, petId: 'def1' })).status, 'done');
+        assert.equal((await call({ ...cancel, openedAt: next.createdAt })).statusCode, 409);
+        assert.equal((await receipts(sectorWarId)).count, 1);
+    });
     it('a duel that ends after the war did scores nothing and writes no receipt', async () => {
         const contest = await seedContest();
         await call({ action: 'join', playerName: RAIDER, sectorWarId: contest.id, petId: 'atk1' });
@@ -263,6 +281,8 @@ describe('Sector War pet table — the whistle and the retry', { concurrency: fa
         // The contest commit landed, the session write did not: the table still
         // reads as open, and the defender's client tries again a moment later.
         await kv.set(`sector-pet:${contest.id}`, open);
+        const cancel = await call({ action: 'cancel', playerName: RAIDER, sectorWarId: contest.id, openedAt: open!.createdAt });
+        assert.equal(cancel.statusCode, 409, 'a committed score protects the pending replay');
         await new Promise((resolve) => setTimeout(resolve, 15));
         const retried = session(await call({ action: 'join', playerName: HOLDOUT, sectorWarId: contest.id, petId: 'def1' }));
         assert.equal(retried.seed, first.seed, 'the seed belongs to the table, not to the request');
