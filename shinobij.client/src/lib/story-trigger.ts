@@ -16,6 +16,7 @@ import { villageBiomeMap } from "../data/village-biomes";
 import type { StoryInterlude } from "../data/story-interludes";
 import { isStoryContentVillage, type StoryContentPayload } from "./story-content-contract";
 import { loadStoryContent } from "./story-content-loader";
+import { STORY_TRIGGER_GATES } from "../generated/story-content/manifest";
 export { overlayVnImages } from './vn-shared-artwork';
 
 // Post-finale ending epilogues live in their own module; re-exported here so
@@ -151,7 +152,20 @@ async function contentFor(character: Character): Promise<StoryContentPayload | n
     return loadStoryContent(village);
 }
 
+/** A negative answer rules out every beat without fetching a village
+ * script. Positive answers still go through the full choice and trait rules. */
+export function mayHaveStoryBeat(character: Character, triggeredEvents: readonly string[], dismissed: readonly string[] = []): boolean {
+    const village = character.storyVillage || character.village;
+    if (!isStoryContentVillage(village)) return false;
+    const { chapters, interludes } = STORY_TRIGGER_GATES[village];
+    const nextLevel = chapters[character.storyProgress];
+    if (nextLevel !== undefined && character.level >= nextLevel) return true;
+    return interludes.some(([id, level, progress]) => character.level >= level
+        && (character.storyProgress ?? 0) >= progress && !triggeredEvents.includes(id) && !dismissed.includes(id));
+}
+
 export async function nextStoryTrigger(character: Character, triggeredEvents: string[], dismissed: readonly string[] = []): Promise<StoryTriggerCandidate | null> {
+    if (!mayHaveStoryBeat(character, triggeredEvents, dismissed)) return null;
     const content = await contentFor(character);
     return content ? nextStoryTriggerFromContent(character, content, triggeredEvents, dismissed) : null;
 }

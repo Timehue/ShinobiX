@@ -4,7 +4,7 @@ const splitDate = new Date(`${STAT_BUDGET_SPLIT_DAY}T00:00:00Z`).toLocaleDateStr
 
 export function GrowthRewardGuide() {
     return <details className="summary-box">
-        <summary>How rewards grow your shinobi</summary>
+        <summary className="guide-summary">How rewards grow your shinobi</summary>
         <p><strong>Levels come from stat points.</strong> Train stats and claim field and hunt dailies. Spend unallocated points in Profile.</p>
         <p><strong>Combat missions pay 1 stat point plus ryo when claimed.</strong> The claim point is unboosted and uses the same shared daily budget, subject to the daily mission-claim limit. Use ryo for gear and jutsu lessons; using jutsu in battle also builds mastery.</p>
         <p><strong>Rewards earned before {splitDate} (00:00 UTC) share one {LEGACY_SHARED_STAT_CAP}-point daily cap across missions, PvE and PvP.</strong> Claiming an older reward later keeps its original day's budget.</p>

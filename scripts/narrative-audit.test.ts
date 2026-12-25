@@ -1,10 +1,13 @@
 import test from 'node:test';
+import { existsSync } from 'node:fs';
+import { COMPACT_CHAPTERS } from '../shared/compact-story.ts';
 import assert from 'node:assert/strict';
 import { auditScenes, sampleScenes, dashPunctuation, sourceProse, isDashException, DASH_EXCEPTIONS } from './narrative-audit.mts';
 import { buildCorpus, supplementalSources, type Page, type Scene } from './narrative-corpus.mts';
 import { auditCreatorExport, builtinNarrativeEvents } from './narrative-creator-content.mts';
 import { buildCreatorExport } from './export-creator-content.mts';
 import { defaultPetEncounterVn } from '../shinobij.client/src/data/default-vn-events.ts';
+import { ECHOES_WITNESS_CONTENT } from '../shinobij.client/src/data/echoes-of-war-scenes.ts';
 import { FIND_SCENES } from '../shinobij.client/src/lib/gathering-vn.ts';
 import { LEGACY_DEFS } from '../api/_legacy-defs.ts';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
@@ -59,6 +62,48 @@ test('an asset path shown as a caption or line fails; review annotations do not'
     }
     assert.deepEqual(auditScenes(corpus).filter(f => f.code === 'asset-path'), []);
 });
+test('Compact chapters, alternate endings and hideout encounters use installed artwork', () => {
+    const scenes = buildCorpus().filter(s => s.family === 'compact');
+    assert.equal(new Set(scenes.map(s => s.id)).size, scenes.length);
+    for (const chapter of COMPACT_CHAPTERS) {
+        for (const kind of ['chapter', 'conclusion'])
+            assert.ok(scenes.some(s => s.variantGroup === `compact/${chapter}/${kind}`), `${chapter} ${kind}`);
+    }
+    for (const ending of ['ally', 'enemy', 'truce'])
+        assert.ok(scenes.some(s => s.id.startsWith(`compact/100/conclusion/${ending}/`)), ending);
+    assert.equal(scenes.filter(s => s.variantGroup === 'compact/boss').length, 5);
+    const shots = new Set<string>();
+    const portraits = new Set<string>();
+    for (const { id, pages } of scenes) {
+        assert.ok(pages.length, id);
+        for (const p of pages) {
+            assert.ok(p.image, id);
+            shots.add(p.image);
+            if (p.rightImage) portraits.add(p.rightImage);
+        }
+    }
+    assert.ok(shots.size >= 11 && portraits.size > 0);
+    for (const art of [...shots, ...portraits]) {
+        assert.match(art, /^\/(scenes|portraits)\//);
+        assert.ok(existsSync(new URL(`../shinobij.client/public${art}`, import.meta.url)), art);
+    }
+});
+
+test('witness choices keep their written records and every council reply has its speaker', () => {
+    const corpus = buildCorpus();
+    for (const [era, witness] of Object.entries(ECHOES_WITNESS_CONTENT)) {
+        const scene = corpus.find(s => s.id === `echoes/witness/${era}`);
+        assert.ok(scene, era);
+        const record = scene.pages.find(p => p.title === 'Witness record');
+        assert.deepEqual(record?.dialogue, witness.choices.flatMap(c => [c.label, c.record]));
+        const replies = Object.values(witness.haldenAcknowledgements);
+        const spoken = [witness.prompt, ...Object.values(witness.battleCallbacks), ...Object.values(witness.nextEraAcknowledgements)]
+            .filter(page => page.speaker === 'Halden').flatMap(page => page.dialogue);
+        assert.deepEqual(scene.pages.filter(p => p.speaker === 'Halden').flatMap(p => p.dialogue), [...spoken, ...replies]);
+        assert.equal(scene.pages.some(p => p.speaker === 'Narrator' && p.dialogue.some(line => replies.includes(line))), false);
+    }
+});
+
 test('whole corpus passes structural checks; sampling is repeatable and spans families and villages', () => {
     const corpus = buildCorpus();
     assert.deepEqual(auditScenes(corpus).filter(f => f.severity === 'error'), []);

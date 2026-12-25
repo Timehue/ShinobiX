@@ -1,3 +1,4 @@
+import { BannerRewards } from "../components/BannerRewards";
 import { WeeklyPracticeRoom } from "../components/WeeklyPracticeRoom";
 import type { TowerSession } from "../lib/towers-api";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -293,6 +294,7 @@ export function WeeklyBossArena({
         return (
             <div className="card weekly-boss-screen weekly-boss-screen-empty">
                 <CentralDestinationHeader
+                    art="/legacy/eras/era-4-world-boss-awakening.webp"
                     eyebrow="The Thousand Gates · World Threat"
                     title="Weekly Boss"
                     subtitle="Track the shared boss, the damage window, your attempts and the reward tiers."
@@ -303,6 +305,7 @@ export function WeeklyBossArena({
                     onBack={() => setScreen(backScreen)}
                 />
                 {worldBossTabs}
+                <BannerRewards ids={["fang", "hunt"]} character={character} navigate={setScreen} />
                 {/* A failed first read is not "no boss": say so until the poll recovers. */}
                 {loadError ? (
                     <div role="status" style={{ color: "#e6c477", margin: "0.8rem 0" }}><GameArtIcon kind="warning" size={16} /> The Weekly Boss status could not be loaded. It will try again automatically.</div>
@@ -381,6 +384,7 @@ export function WeeklyBossArena({
     return (
         <div className="card weekly-boss-screen">
             <CentralDestinationHeader
+                art="/legacy/eras/era-4-world-boss-awakening.webp"
                 eyebrow="The Thousand Gates · World Threat"
                 title="Weekly Boss"
                 subtitle={`Incursion ${bossState.weekKey} · every verified strike advances the shared leaderboard.`}
@@ -461,6 +465,7 @@ export function WeeklyBossArena({
                     <strong>3 attempts per spawn.</strong>
                 </div>
             </div>
+            <BannerRewards ids={["fang", "hunt"]} character={character} navigate={setScreen} />
             {contributionDisabled && (
                 <div style={nativePresentationStyle0}>
                     <GiPadlock style={WB_ICON} />{contributionDisabledCopy}

@@ -190,11 +190,16 @@ export async function prepareExplorer(page: Page, request: APIRequestContext, in
     return { diver, pageErrors };
 }
 
-export async function hostRelay(page: Page) {
+export async function inviteExplorer(page: Page, name: string) {
+    const relay = page.locator('.seal-relay').filter({ hasText: 'Co-op seal relay' });
+    await relay.getByLabel('Invite a player').fill(name);
+    await relay.getByRole('button', { name: 'Send invite' }).click();
+    await expect(relay.getByRole('button', { name: /Cancel invitation for/i })).toBeVisible();
+}
+
+export async function hostRelay(page: Page, name: string) {
     const relay = page.locator('.seal-relay').filter({ hasText: 'Co-op seal relay' });
     await relay.locator('summary').click();
     await relay.getByRole('button', { name: 'Create relay' }).click();
-    const invite = relay.locator('p strong').first();
-    await expect(invite).toHaveText(/^[a-f0-9]{12}$/);
-    return invite.innerText();
+    await inviteExplorer(page, name);
 }

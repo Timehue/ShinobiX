@@ -1,3 +1,4 @@
+import { restoreShopImage, shopThumbnail } from "../lib/shop-thumbnail";
 import { useRef, useState } from 'react';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { Profession } from '../types/core';
@@ -96,7 +97,8 @@ export function ProfessionChange({ character, onVersionedCharacter }: {
 
     return <section className="village-transfer profession-change" aria-labelledby="profession-change-title">
         <div className="village-transfer-heading">
-            <img src={PROFESSION_CHANGE_SCROLL_IMAGE} alt="Profession Change Scroll" width={72} height={72} decoding="async" />
+            <img srcSet={shopThumbnail(PROFESSION_CHANGE_SCROLL_IMAGE)} src={PROFESSION_CHANGE_SCROLL_IMAGE}
+                    loading="lazy" onError={event => restoreShopImage(event.currentTarget)} alt="Profession Change Scroll" width={72} height={72} decoding="async" />
             <div>
                 <p className="village-transfer-eyebrow">A new calling</p>
                 <h3 id="profession-change-title">{PROFESSION_CHANGE_APPROVAL_NAME}</h3>

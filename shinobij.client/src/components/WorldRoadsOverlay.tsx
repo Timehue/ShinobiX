@@ -113,7 +113,10 @@ export const WorldPoiPlates = memo(function WorldPoiPlates({ counterScalePins = 
                     style={{ left: `${plate.x}%`, top: `${plate.y}%` }}
                     aria-hidden="true"
                 >
-                    <span className="world-poi-plate-name">{plate.name}</span>
+                    <span className="world-poi-plate-name">
+                        {plate.name.replace(/ Village$/, "")}
+                        {plate.name.endsWith(" Village") && <span className="world-poi-plate-suffix"> Village</span>}
+                    </span>
                     <span className="world-poi-plate-tag">{plate.tag}</span>
                 </span>
                 </WorldMapPin>

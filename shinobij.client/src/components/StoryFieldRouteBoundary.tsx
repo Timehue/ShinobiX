@@ -10,9 +10,9 @@ function StoryFieldContentGate({ children }: { children: ReactNode }) {
     return children;
 }
 
-export function StoryFieldRouteBoundary({ children, onReturn }: { children: ReactNode; onReturn: () => void }) {
+export function StoryFieldRouteBoundary({ children, onReturn, fallback }: { children: ReactNode; onReturn: () => void; fallback: ReactNode }) {
     return <StoryFieldContentBoundary onReturn={onReturn}>
-        <Suspense fallback={<div className="loading-screen" role="status">Opening personal journey…</div>}>
+        <Suspense fallback={fallback}>
             <StoryFieldContentGate>{children}</StoryFieldContentGate>
         </Suspense>
     </StoryFieldContentBoundary>;

@@ -5,8 +5,8 @@
               .battle-ended-card, .story-fight-complete, .underground-depths, .hollow-gate-shrine)) {
   .arena-fullscreen.combat-instance, .combat-layout,
   .combat-log-modal-backdrop, .story-fight-complete, .battle-ended-card {
-    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
-    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+    --ink-stroke: var(--sj-ink-brush) / 0 26px;
+    --gold-stroke: var(--sj-gold-brush) / 0 26px;
     color: #f4efe4 !important;
     font-family: var(--font-body) !important;
   }
@@ -19,7 +19,7 @@
   :is(.combat-side-hud, .arena-top-panel, .arena-title-panel, .twp-strip, .dual-ap-panel,
       .combat-effect-panel, .basic-action-bar, .jutsu-layout-card, .combat-text-log,
       .battle-tabbar, .combat-action-tray, .combat-targeting-hint,
-      .battle-log-screen, .bls-header, .bls-legacy, .combat-timeline) {
+      .battle-log-screen, .bls-legacy, .combat-timeline) {
     background: #171514 !important;
     color: #f4efe4 !important;
     border-color: rgb(184 151 90 / 38%) !important;
@@ -27,6 +27,7 @@
     box-shadow: none !important;
     text-shadow: none;
   }
+  .battle-log-screen :is(.bls-battle-id, .bl-act-num) { color: #cfc9c0 !important; }
   .combat-side-hud--active, .combat-layout .combat-hud-header,
   .combat-log-header, .combat-layout .combat-hud-meta, .combat-layout .summary-box {
     background: #27221d !important;
@@ -60,6 +61,7 @@
     text-shadow: none;
   }
   .combat-layout :is(.combat-hud-village, .cmd-detail, .combat-jutsu-info, .empty-effects),
+  .tower-tactical-combat .empty-effects, .tower-tactical-combat button[data-combat-action]:enabled > small,
   .plain-combat-log-empty, .bls-subtitle { color: #cfc9c0 !important; }
   .combat-layout :is(.twp-strip-biome, .twp-strip-label, .combat-effect-panel h4, .combat-hud-stats),
   .combat-log-title, .bls-state {
@@ -98,7 +100,7 @@
   }
   :is(.combat-layout, .tower-tactical-combat) .battle-tab.battle-tab-active, .combat-log-expand,
   .story-fight-complete-card button, .battle-ended-card button {
-    background: transparent !important;
+    background: #27221f content-box !important;
     border-color: transparent !important;
     border-image: var(--ink-stroke) !important;
     border-radius: 0 !important;
@@ -106,10 +108,18 @@
     text-shadow: none;
     color: #f4efe4 !important;
   }
-  :is(.combat-layout, .tower-tactical-combat) .battle-tab.battle-tab-active,
+  /* Put a solid color behind the lettering if a painted stroke is late.
+     Clipping to the content box preserves the hand-painted outer edges. */
+  :is(.combat-layout, .tower-tactical-combat) .battle-tab.battle-tab-active:enabled,
   .story-fight-complete-card button:last-child, .battle-ended-card button:last-child {
+    background: #e4c386 content-box !important;
     border-image: var(--gold-stroke) !important;
     color: #17120e !important;
+  }
+  .combat-layout .combat-grid-appearance-controls button[aria-pressed="true"] {
+    background: #e4c386 !important;
+    color: #17120e !important;
+    border-color: #f1d9a2 !important;
   }
   :is(.combat-layout, .tower-tactical-combat) .battle-tab-active .battle-tab-label { color: #17120e !important; }
   :is(.combat-layout, .tower-tactical-combat) .battle-tab::before { content: none !important; }
@@ -360,8 +370,8 @@
   }
   .combat-log-modal-backdrop { background: rgb(14 13 13 / 84%) !important; }
   .story-fight-complete-card, .battle-ended-card {
-    background: #171514 !important;
-    border-image: url("/creator/jutsu-tag.webp?v=20261212") 74 70 fill / 20px 19px !important;
+    background: #ddc9a6 !important;
+    border-image: url("/ui/menu-v1/paper.webp") 37 35 fill / 20px 19px !important;
     border-radius: 0 !important;
     box-shadow: none !important;
   }
@@ -370,8 +380,40 @@
     text-shadow: none;
     border-color: rgb(23 18 14 / 36%) !important;
   }
+  /* The result carries its own log button. Keep the covered tabs out of
+     the tab order while preserving grid space and the live chat. */
+  .combat-board-stage:has(> .pvp-result-overlay) + .battle-tabbar {
+    visibility: hidden;
+  }
+  .pvp-result-card > header :is(h2,strong,small),
+  .pvp-result-card :is(.pvp-result-rewards, .pvp-result-impact, .pvp-result-settlement),
+  .pvp-result-card :is(.pvp-result-rewards, .pvp-result-impact, .pvp-result-settlement) :is(p,span) {
+    color: #fff3d7 !important;
+    overflow-wrap: anywhere;
+  }
+  .pvp-result-card > header h2, .pvp-result-card section b { color: #f3ce85 !important; }
+  .pvp-result-card .pvp-result-settlement.is-failed span { color: #ffcbc3 !important; }
+  .story-banner-earned {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: left;
+    gap: 16px;
+    padding: 14px;
+    color: #2f2014;
+    background: #fff5c652;
+    border-block: 1px solid #774a3066;
+  }
+  .story-banner-earned strong {
+    display: block;
+    margin-block: 2px;
+    font: 700 1.12rem/1.2 var(--font-display);
+    text-wrap: balance;
+  }
+  .story-banner-earned small { display: block; font-size: 13px; }
+  .story-banner-emblem { display: grid; place-items: center; width: 42px; height: 42px; background: #2a1d13; }
   .story-fight-complete-card .story-fight-complete-kicker {
-    color: #782419 !important;
+    color: #672216 !important;
     font-weight: 800 !important;
   }
 
@@ -380,7 +422,7 @@
 :root {
   /* Encounter selection and the expedition journal. The board and map
      layers have their own paint, including the floor-specific effects. */
-  .celestial-panel, .tower-records, .tower-ready-room, .tower-route-picker, .spire-panel,
+  .tower-records, .tower-ready-room, .tower-route-picker, .spire-panel,
   .clan-raid, .world-crisis__orders, .world-crisis__fronts, .world-crisis__honor,
   .hg-cave-header, .hg-floor-notes, .hg-expedition-journal, .hg-sidepanel, .hg-run-tools {
     background: #171514;
@@ -390,7 +432,7 @@
     border-radius: 0;
     backdrop-filter: none;
   }
-  .celestial-panel .celestial-option-btn, .tower-honor, .tower-route-option,
+  .tower-honor, .tower-route-option,
   .tower-ready-room-path, .spire-hero, .spire-rung, .spire-tag, .clan-raid-boss,
   .ranked-format-weapon-picker, .hg-detour-card, .hg-rift-card, .hg-resource,
   .hg-cave-location, .hg-cave-threat {
@@ -402,22 +444,21 @@
     text-shadow: none;
   }
   @media (hover: hover) {
-    :is(.celestial-panel .celestial-option-btn, .tower-route-option, .tower-ready-room-path, .spire-rung):hover {
+    :is(.tower-route-option, .tower-ready-room-path, .spire-rung):hover {
       border-color: #d1a758 !important;
       background: #342b21 !important;
     }
   }
-  .screen-battleArena .arena-lobby > h2 {
+  :is(.screen-arena, .screen-battleArena) .arena-lobby > h2 {
     padding: 28px 14px !important;
-    background: #171514 url("/landing/guides/combat.webp") center 49% / cover !important;
+    background: #171514 url("/ui/menu-v1/combat-896.webp") center 49% / cover !important;
   }
-  .screen-battleArena .arena-lobby > h2 .ink-lettering {
+  :is(.screen-arena, .screen-battleArena) .arena-lobby > h2 .ink-lettering {
     margin-inline: auto;
     height: 48px;
   }
-  .celestial-panel h2 .ink-lettering { margin-inline: auto; }
   .tower-lobby-hero {
-    background: #171514 url("/landing/guides/towers.webp") center / cover;
+    background: #171514 url("/ui/menu-v1/towers-896.webp") center / cover;
     border-color: #846c41;
     box-shadow: none;
     border-radius: 0;
@@ -428,12 +469,12 @@
     border-radius: 0 !important;
   }
   :is(.tower-records, .tower-lobby-hero, .tower-ready-room, .tower-route-picker,
-      .spire-panel, .hg-cave-header, .hg-sidepanel, .celestial-panel) :is(h1,h2,h3,h4,strong) {
+      .spire-panel, .hg-cave-header, .hg-sidepanel) :is(h1,h2,h3,h4,strong) {
     color: #f4efe4 !important;
     text-shadow: none !important;
   }
   :is(.tower-records, .tower-lobby-hero, .tower-ready-room, .tower-route-picker,
-      .spire-panel, .hg-cave-header, .hg-sidepanel, .celestial-panel) :is(p,small,em) {
+      .spire-panel, .hg-cave-header, .hg-sidepanel) :is(p,small,em) {
     color: #cfc9c0 !important;
     text-shadow: none !important;
   }
@@ -481,8 +522,8 @@
   .reckoning__header > div > span, .reckoning__fronts header span,
   .world-crisis__orders-label, .reckoning__eyebrow { color: #d0b17b !important; }
   .clan-boss-operation, .hg-controls {
-    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
-    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+    --ink-stroke: var(--sj-ink-brush) / 0 26px;
+    --gold-stroke: var(--sj-gold-brush) / 0 26px;
   }
   .world-crisis, .reckoning { background: #171514 !important; }
   .world-crisis__header p, .reckoning__header p, .operation-lobby p,
@@ -502,4 +543,76 @@
     border-image: var(--gold-stroke) !important;
     color: #17120e !important;
   }
+}
+
+/* Settlement and selection stay within the ordinary shell. The arena itself
+   keeps its own sizing, action bar and pointer geometry. */
+:root .app-shell .garrison-report {
+  max-width: 560px;
+  margin: clamp(8px, 6vh, 64px) auto !important;
+  padding: 0 clamp(14px, 4vw, 28px) 24px;
+  text-align: center;
+  background: var(--sj-surface-low);
+  color: var(--sj-text-secondary);
+  border-block: 1px solid var(--sj-border-strong);
+  overflow-wrap: anywhere;
+}
+:root .app-shell .garrison-report h2 {
+  display: grid;
+  align-content: end;
+  min-height: clamp(104px, 24vh, 170px);
+  padding: 0 10px 14px;
+  margin: 0 clamp(-28px, -4vw, -14px) 18px !important;
+  background: linear-gradient(transparent 14%, #17151455 45%, #171514 100%),
+      url("/ui/village-war/stronghold-combat-v1.webp") center 47% / cover;
+  color: #f8dd9f;
+  font: 600 clamp(21px, 5vw, 30px) var(--font-display);
+}
+:root .app-shell .garrison-report .garrison-report-note { font-size: .9rem; }
+:root .app-shell .garrison-score b { margin-inline: 4px; color: var(--sj-gold-bright); font-size: 1.25rem; }
+:root .app-shell .garrison-report .spire-result-btn { max-width: 100%; min-height: 44px; }
+:root .app-shell .expedition-sheet.pet-battle-lobby[data-encounter] > .expedition-heading {
+  --encounter-scene: url("/ui/menu-v1/companion-896.webp");
+  background: linear-gradient(90deg, #15110ff2, #15110fbd 52%, #15110f22), var(--encounter-scene) center 50% / cover;
+  border-block: 1px solid var(--sj-border-soft);
+  min-height: clamp(76px, 12vh, 114px);
+  padding: 12px;
+}
+:root .app-shell .expedition-sheet.pet-battle-lobby[data-encounter="seal"] > .expedition-heading {
+  --encounter-scene: url("/ui/village-war/stronghold-pet-v1.webp");
+}
+
+/* Keep the smaller descriptions legible on the warm selected and hover fills. */
+:root .app-shell .pet-arena-activity-nav button:not(:disabled) small {
+  color: var(--sj-text-secondary, #d8d2c7) !important;
+}
+
+:root .app-shell .duel-briefing {
+  --duel-scene: url("/ui/village-war/stronghold-combat-v1.webp");
+  width: min(100%, 520px);
+  margin: clamp(12px, 5vh, 52px) auto;
+  padding: 0 16px 18px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  &.pet-duel-briefing { --duel-scene: url("/ui/village-war/stronghold-pet-v1.webp"); }
+  & h2 {
+    margin: 0 -16px 16px;
+    padding: 58px 16px 14px;
+    color: #f9e5bc;
+    font: 700 clamp(21px, 3vw, 29px)/1.2 var(--font-display);
+    background: linear-gradient(#17120e22, #120d0ae8 92%), var(--duel-scene) center / cover;
+    border-bottom: 1px solid var(--sj-border-soft);
+  }
+  & button { min-height: 44px; max-width: 100%; margin: 4px; }
+  & p { line-height: 1.5; }
+}
+.duel-companion {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  margin: 16px auto;
+  & img { width: 68px; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--sj-gold); }
+  & span:last-child { flex: 1; min-width: 0; color: var(--sj-gold-bright); }
+  & select { width: 100%; min-height: 44px; margin-top: 6px; }
 }

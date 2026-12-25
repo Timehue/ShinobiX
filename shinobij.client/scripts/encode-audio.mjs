@@ -24,13 +24,12 @@
  *    on iOS) decodes no Ogg container at all, verified against a real WebKit
  *    build:
  *      webkit    oggVorbis:(no)  oggOpus:(no)  aac:probably  mp3:probably
- *    So the eight authored .ogg tracks were simply inaudible on iPhone and iPad.
+ *    So the authored .ogg tracks were simply inaudible on iPhone and iPad.
  *    Each gets an .m4a sibling; lib/audio-delivery.ts routes WebKit to it.
  *
  *    These transcode from the .ogg (the only source in the repo), so they are
- *    lossy-over-lossy. 160k AAC sits above the 118-150 kb/s Vorbis sources to
- *    keep generational loss inaudible. Re-encode from the original masters
- *    instead if they ever land in the repo.
+ *    lossy-over-lossy. The rate follows the source bitrate. Re-encode from
+ *    the original masters instead if they ever land in the repo.
  *
  * Usage:  node scripts/encode-audio.mjs [--check]
  *   --check  verify every source has up-to-date siblings; exit 1 if not.
@@ -39,6 +38,7 @@
  * optional `ffmpeg-static` package if one happens to be installed.
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -84,13 +84,6 @@ if (sfxMasters.length === 0) {
 /** Sibling path for a source file, with the extension swapped. */
 const sibling = (src, ext) => src.replace(/\.(wav|ogg)$/, ext);
 
-/** A sibling is stale when it is missing or older than the file it derives from. */
-function isStale(src, ext) {
-    const out = sibling(src, ext);
-    if (!fs.existsSync(out)) return true;
-    return fs.statSync(out).mtimeMs < fs.statSync(src).mtimeMs;
-}
-
 // Music only needs the AAC sibling — the .ogg IS the delivery file everywhere
 // that can decode Ogg.
 const work = [
@@ -98,10 +91,24 @@ const work = [
     ...musicSources.map((src) => [src, ".m4a"]),
 ];
 
+// File dates reflect checkout order. A digest for each source and output also
+// catches a newer, broken transcode. Only a successful encode updates this file.
+const manifestPath = path.join(root, "scripts", "audio-delivery.json");
+function fingerprints() {
+    const files = [...new Set(work.flatMap(([src, ext]) => [src, sibling(src, ext)]))];
+    return Object.fromEntries(files.sort().map((file) => [
+        path.relative(root, file).split(path.sep).join("/"),
+        fs.existsSync(file) ? createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null,
+    ]));
+}
+
 if (check) {
-    const missing = work.filter(([src, ext]) => isStale(src, ext)).map(([src, ext]) => path.relative(root, sibling(src, ext)));
+    const expected = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : {};
+    const actual = fingerprints();
+    const missing = [...new Set([...Object.keys(expected), ...Object.keys(actual)])]
+        .filter((file) => !actual[file] || actual[file] !== expected[file]);
     if (missing.length) {
-        console.error(`[encode-audio] ${missing.length} delivery file(s) missing or stale:`);
+        console.error(`[encode-audio] ${missing.length} audio file(s) missing, changed or stale:`);
         for (const m of missing) console.error(`  ${m}`);
         console.error("[encode-audio] run: node scripts/encode-audio.mjs");
         process.exit(1);
@@ -170,13 +177,17 @@ for (const src of musicSources) {
     // parity in bitrate means at worst parity in perceived quality.
     const measured = sourceKbps(src);
     const target = measured ? Math.min(176, Math.max(96, Math.round(measured / 8) * 8)) : 144;
-    execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-c:a", "aac", "-b:a", `${target}k`, m4a]);
+    // Some Ogg packet timestamps jump backwards. A continuous sample clock
+    // keeps the AAC edit list from trimming the opening bars on playback.
+    execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", src,
+        "-af", "asetpts=N/SR/TB", "-c:a", "aac", "-b:a", `${target}k`, m4a]);
     const sBytes = fs.statSync(src).size;
     const aBytes = fs.statSync(m4a).size;
     musicSrcBytes += sBytes; musicAacBytes += aBytes;
     console.log(`  ${path.relative(musicDir, src).padEnd(38)} ${kb(sBytes).padStart(9)} ogg -> ${kb(aBytes).padStart(9)} m4a @${target}k`);
 }
 
+fs.writeFileSync(manifestPath, JSON.stringify(fingerprints(), null, 2) + "\n");
 console.log(
     `[encode-audio] sfx: ${mb(masterBytes)} wav -> ${mb(oggBytes)} ogg / ${mb(m4aBytes)} m4a `
     + `(${(100 - (oggBytes / masterBytes) * 100).toFixed(1)}% smaller over Vorbis); `

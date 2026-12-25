@@ -56,7 +56,7 @@ const GUIDE_ASSETS = {
 type GuideBlock = Exclude<CatalogGuideBlock, { type: "figure" }>
     | (Omit<Extract<CatalogGuideBlock, { type: "figure" }>, "src"> & { src: string });
 type GuideSection = Omit<CatalogGuide["sections"][number], "blocks"> & { blocks: GuideBlock[] };
-type Guide = Omit<CatalogGuide, "hero" | "sections"> & { hero: string; sections: GuideSection[] };
+type Guide = Omit<CatalogGuide, "sections"> & { sections: GuideSection[] };
 const EMPTY_GUIDES: Guide[] = [];
 type CategoryFilter = "All guides" | GuideCategory;
 
@@ -66,10 +66,24 @@ function resolveGuideAsset(assetId: GuideAssetId): string {
     return GUIDE_ASSETS[assetId];
 }
 
+/** Keep the paintings available for large readers. Tile crops only need
+ * enough pixels for their slot, even on a high-density screen. */
+function guidePainting(id: GuideAssetId, tile = false) {
+    if (id === "worldMap") return { src: worldMapFigure };
+    const small = `/ui/menu-v1/${id}-512.webp`;
+    const medium = `/ui/menu-v1/${id}-896.webp`;
+    const fullWidth = id === "fieldManual" || id === "game" ? 1536 : 1600;
+    return {
+        src: tile ? small : medium,
+        srcSet: `${small} 512w, ${medium} 896w` + (tile ? "" : `, ${resolveGuideAsset(id)} ${fullWidth}w`),
+        sizes: tile ? "(max-width: 600px) 96vw, 460px"
+            : "(max-width: 979px) 96vw, (max-width: 1440px) 66vw, 1120px",
+    };
+}
+
 function prepareGuide(guide: CatalogGuide): Guide {
     return {
         ...guide,
-        hero: resolveGuideAsset(guide.hero),
         sections: guide.sections.map((section) => ({
             ...section,
             blocks: section.blocks.map((block) => block.type === "figure"
@@ -204,7 +218,7 @@ function GuideCard({ guide, onOpen }: { guide: Guide; onOpen: (id: string) => vo
         <Panel as="article" surface="steel" interactive className="guide-card">
             <div className="guide-card-media" aria-hidden="true">
                 <img
-                    src={guide.hero}
+                    {...guidePainting(guide.hero, true)}
                     alt=""
                     loading="lazy"
                     decoding="async"
@@ -294,7 +308,7 @@ function GuideReader({ guide, guides, onBack, onExit, onOpen }: {
             <header className="guide-reader-header">
                 <figure className="guide-reader-hero">
                     <img
-                        src={guide.hero}
+                        {...guidePainting(guide.hero)}
                         alt={guide.heroAlt}
                         decoding="async"
                         fetchPriority="high"
@@ -477,7 +491,7 @@ export function GuidesLibrary({ onExit }: { onExit: () => void }) {
                     </div>
 
                     <Panel as="header" surface="steel" className="guides-masthead">
-                        <img src={fieldManualHero} alt="" decoding="async" fetchPriority="high" width={1600} height={900} />
+                        <img {...guidePainting("fieldManual")} alt="" decoding="async" fetchPriority="high" width={1600} height={900} />
                         <div className="guides-masthead-shade" />
                         <div className="guides-masthead-copy">
                             <p>SHINOBI JOURNEY GUIDES</p>
@@ -538,7 +552,7 @@ export function GuidesLibrary({ onExit }: { onExit: () => void }) {
                     {featured ? (
                         <Panel as="section" surface="spirit" className="guide-featured" aria-labelledby="guide-featured-title">
                             <div className="guide-featured-media" aria-hidden="true">
-                                <img src={featured.hero} alt="" decoding="async" width={1600} height={900} style={{ objectPosition: featured.heroPosition }} />
+                                <img {...guidePainting(featured.hero, true)} alt="" decoding="async" width={1600} height={900} style={{ objectPosition: featured.heroPosition }} />
                             </div>
                             <div className="guide-featured-copy">
                                 <p>START HERE</p>

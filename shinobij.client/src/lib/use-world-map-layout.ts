@@ -14,10 +14,8 @@ export function useWorldMapLayout(active: boolean) {
         const card = frame.closest<HTMLElement>(".world-atlas-card");
         const center = frame.closest<HTMLElement>(".center-game");
         const shell = frame.closest<HTMLElement>(".app-shell");
-        const nav = shell?.querySelector<HTMLElement>(".mobile-bottom-nav")
-            ?? document.querySelector<HTMLElement>(".mobile-bottom-nav");
-        const hud = shell?.querySelector<HTMLElement>(".mobile-top-hud")
-            ?? document.querySelector<HTMLElement>(".mobile-top-hud");
+        let nav: HTMLElement | null = null;
+        let hud: HTMLElement | null = null;
         const topbar = card?.querySelector<HTMLElement>(".wm-topbar");
         const regions = frame.querySelector<HTMLElement>(".wm-village-bar");
         const visualViewport = window.visualViewport;
@@ -28,39 +26,46 @@ export function useWorldMapLayout(active: boolean) {
         let whisper: HTMLElement | null = null;
         let observer: ResizeObserver | null = null;
 
+        // The phone menu can mount late or disappear when the viewport
+        // crosses the desktop breakpoint. Release any detached elements.
+        const track = (previous: HTMLElement | null, next: HTMLElement | null) => {
+            if (previous !== next) {
+                if (previous) observer?.unobserve(previous);
+                if (next) observer?.observe(next);
+            }
+            return next;
+        };
         const measure = () => {
             pendingFrame = 0;
-            const nextNotificationBar = shell?.querySelector<HTMLElement>(".mobile-notif-bar") ?? null;
-            if (nextNotificationBar !== notificationBar) {
-                if (notificationBar) observer?.unobserve(notificationBar);
-                notificationBar = nextNotificationBar;
-                if (notificationBar) observer?.observe(notificationBar);
-            }
-            const nextTrailChip = document.querySelector<HTMLElement>("body > .coach-trail-chip");
-            if (nextTrailChip !== trailChip) {
-                if (trailChip) observer?.unobserve(trailChip);
-                trailChip = nextTrailChip;
-                if (trailChip) observer?.observe(trailChip);
-            }
-            const nextWhisper = document.querySelector<HTMLElement>("body > .sage-whisper");
-            if (nextWhisper !== whisper) {
-                if (whisper) observer?.unobserve(whisper);
-                whisper = nextWhisper;
-                if (whisper) observer?.observe(whisper);
-            }
+            nav = track(nav, (shell ?? document).querySelector<HTMLElement>(".mobile-bottom-nav"));
+            hud = track(hud, (shell ?? document).querySelector<HTMLElement>(".mobile-top-hud"));
+            notificationBar = track(notificationBar, shell?.querySelector<HTMLElement>(".mobile-notif-bar") ?? null);
+            trailChip = track(trailChip, document.querySelector<HTMLElement>("body > .coach-trail-chip"));
+            whisper = track(whisper, document.querySelector<HTMLElement>("body > .sage-whisper"));
             // Browser page zoom must remain an accessibility operation. Only
             // use visual-viewport shrinking for browser chrome/keyboard changes.
             const viewportHeight = visualViewport && visualViewport.scale === 1
                 ? visualViewport.height
                 : window.innerHeight;
-            const rect = frame.getBoundingClientRect();
+            const initialRect = frame.getBoundingClientRect();
+            const wide = initialRect.width >= 400 && window.innerHeight <= 480
+                && window.innerWidth > window.innerHeight;
+            const layout = wide ? "wide" : "stacked";
+            // Moving the toolbar into the side column frees a row above the
+            // map. Measure the new top before painting the region buttons.
+            // The card mirrors the frame to avoid a page-wide :has() lookup.
+            const changed = frame.dataset.wmLayout !== layout || (card && card.dataset.wmLayout !== layout);
+            if (changed) {
+                frame.dataset.wmLayout = layout;
+                if (card) card.dataset.wmLayout = layout;
+            }
+            const rect = changed ? frame.getBoundingClientRect() : initialRect;
             const centerStyle = center ? getComputedStyle(center) : undefined;
             const cardStyle = card ? getComputedStyle(card) : undefined;
-            const visibleNav = shell?.querySelector<HTMLElement>(".mobile-bottom-nav") ?? nav;
             // Notifications, road messages, and the Academy trail float above the nav rather
             // than taking up document space. Reserve their actual upper edge,
             // including safe-area offsets, so they cannot cover a region row.
-            const fixedChromeClearance = [visibleNav, notificationBar, trailChip, whisper].reduce((clearance, element) => {
+            const fixedChromeClearance = [nav, notificationBar, trailChip, whisper].reduce((clearance, element) => {
                 const bounds = element?.getBoundingClientRect();
                 // The whisper slides upward on entry. Reserve its final box
                 // immediately so the animation cannot move over a region row.
@@ -81,8 +86,6 @@ export function useWorldMapLayout(active: boolean) {
                 + pixels(cardStyle?.borderBottomWidth)
                 + pixels(cardStyle?.marginBottom);
             const available = Math.floor(viewportHeight - top - bottomClearance - 1);
-            const wide = rect.width >= 400 && window.innerHeight <= 480
-                && window.innerWidth > window.innerHeight;
             const controlsHeight = Math.max(94, regions?.getBoundingClientRect().height ?? 0);
             // Give the map all remaining height, including on tall phones.
             // The controls and visible navigation/coach keep their own space.
@@ -91,15 +94,9 @@ export function useWorldMapLayout(active: boolean) {
             const wideMinimum = Math.ceil((topbar?.getBoundingClientRect().height ?? 44) + controlsHeight + 8);
             const height = Math.max(wide ? wideMinimum : 204, available);
             const heightValue = `${height}px`;
-            const layout = wide ? "wide" : "stacked";
             if (frame.style.getPropertyValue("--wm-frame-height") !== heightValue) {
                 frame.style.setProperty("--wm-frame-height", heightValue);
             }
-            if (frame.dataset.wmLayout !== layout) frame.dataset.wmLayout = layout;
-            // The card carries it too, so its back bar is styled without a
-            // `:has()`. That attribute rule made Chrome re-check every page-level
-            // `:has()` anchor on each DOM change anywhere, even inside Hollow Gate.
-            if (card && card.dataset.wmLayout !== layout) card.dataset.wmLayout = layout;
 
             // ScreenHint is a body portal. Align its optional trigger with the
             // back bar so it cannot cover the last region button above the nav.
@@ -122,11 +119,11 @@ export function useWorldMapLayout(active: boolean) {
             if (!pendingFrame) pendingFrame = window.requestAnimationFrame(measure);
         };
 
-        measure();
         observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
-        for (const element of [frame, card, center, nav, hud, topbar, regions, notificationBar, trailChip, whisper]) {
+        for (const element of [frame, card, center, topbar, regions]) {
             if (element) observer?.observe(element);
         }
+        measure();
         // The optional hint is lazy-loaded and can mount after the atlas ref.
         const portals = new MutationObserver(schedule);
         portals.observe(document.body, { childList: true });

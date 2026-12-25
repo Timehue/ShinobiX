@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { visiblePoll } from './poll.ts';
+import { hiddenInterval, visiblePoll } from './poll.ts';
 
 function setup(t: TestContext) {
     const listeners = new Set<() => void>();
@@ -85,4 +85,29 @@ test('a poll mounted in the background defers its initial fetch until foreground
     stop();
     await Promise.resolve();
     assert.equal(env.timers.size, 0);
+});
+
+test('a hidden tab keeps renewing on its own interval and a visible one does not', async t => {
+    const doc = { hidden: false };
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: doc });
+    t.after(() => { if (previous) Object.defineProperty(globalThis, 'document', previous); else Reflect.deleteProperty(globalThis, 'document'); });
+    let beat!: () => void, cleared = false, ms = 0;
+    t.mock.method(globalThis, 'setInterval', (fn: () => void, delay: number) => { beat = fn; ms = delay; return 7; });
+    t.mock.method(globalThis, 'clearInterval', (key: number) => { cleared = key === 7; });
+    let calls = 0;
+    let release!: () => void;
+    const stop = hiddenInterval(() => { calls++; return new Promise<void>(r => { release = r; }); }, 15_000);
+    assert.equal(ms, 15_000);
+    beat();
+    assert.equal(calls, 0, 'the visible poll owns a visible tab');
+    doc.hidden = true;
+    beat(); beat();
+    assert.equal(calls, 1, 'a slow renewal is never doubled');
+    release();
+    await new Promise(r => setImmediate(r));
+    beat();
+    assert.equal(calls, 2);
+    stop();
+    assert.ok(cleared);
 });

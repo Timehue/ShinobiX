@@ -1510,7 +1510,7 @@ export function MissionArenaFight({
                     />
 
                     <CombatEnvironmentStrip className="combat-grid-environment">
-                        <div className={`combat-grid-environment-details${gateDirective ? ' hg-arena-rules' : ''}`}>
+                        <div className={`combat-grid-environment-details${gateDirective ? ' hg-arena-rules' : ''}`} role="group" aria-label="Battle conditions" tabIndex={0}>
                         {/* First, so a phone's narrow strip always shows them: the Hold (the one rule the player must answer), then the boss's phase. */}
                         <BossHoldChip hold={session.bossHold} /><BossFormChip view={bossForm} />
                         {encounter && <EncounterDifficultyBadge encounter={encounter} />}

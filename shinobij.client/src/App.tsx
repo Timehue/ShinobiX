@@ -30,7 +30,10 @@ import { SaveErrorBanner } from "./components/SaveErrorBanner";
 import { SessionExpiredModal } from "./components/SessionExpiredModal";
 import { startBootGateWatchdog } from "./lib/boot-gate-watchdog";
 import { ScreenErrorBoundary } from "./components/ScreenErrorBoundary";
+import { ProfessionGate } from "./components/ProfessionGate";
 import { ScreenLoadingFallback } from "./components/ScreenLoadingFallback";
+import { SessionRestoreView } from "./components/SessionRestoreView";
+import { needsPetIncubator, showsCircuitReturn } from "./lib/signed-in-overlays";
 import { ScreenReadyProbe } from "./components/ScreenReadyProbe";
 import { ToastStacks, type MissionToast } from "./components/ToastStacks"; import { GearDropHost } from "./components/GearDropHost";
 import { claimBountyOnWin, type BountyReceipt } from "./lib/pvp-bounty";
@@ -157,8 +160,7 @@ import { useSelfRosterRow } from "./lib/use-self-roster-row";
 import { acceptVersionedSnapshot } from "./lib/versioned-snapshot";
 import { fetchBattleLockWithinDeadline, pullSaveNoDeadline, pullSaveWithinDeadline } from "./lib/save-pull";
 import { createRosterDelta } from "./lib/roster-delta";
-import { createRosterHintScheduler } from "./lib/roster-rev-hint";
-import { onRosterRev } from "./lib/presence-socket";
+import { createRosterHintScheduler, onRosterRev } from "./lib/roster-rev-hint";
 export { dailyMissionsCompleted, dailyHuntsCompleted };
 // Install the global fetch interceptor once at module load. From here on,
 // every fetch('/api/...') call automatically picks up x-player-name and
@@ -242,7 +244,7 @@ const EchoesOfWar = lazyWithRetry(() => import("./screens/EchoesOfWar").then(m =
 const GuidesLibrary = lazyWithRetry(() => import("./components/GuidesLibrary").then(m => ({ default: m.GuidesLibrary })), "guides");
 const DungeonEncounter = lazyWithRetry(() => import("./screens/Dungeon").then(m => ({ default: m.DungeonEncounter })));
 const DungeonPetBattle = lazyWithRetry(() => import("./screens/Dungeon").then(m => ({ default: m.DungeonPetBattle })));
-import { sharedClanWarCache, cwListWars, type CwChallenge, type CwChallengeResult } from "./lib/clan-war-read-api";
+import { sharedClanWarCache, cwListWars, onClanWarChange, type CwChallenge, type CwChallengeResult } from "./lib/clan-war-read-api";
 const loadPvpBattleScreen = () => import("./screens/PvpBattleScreen").then(m => ({ default: m.PvpBattleScreen }));
 const PvpBattleScreen = lazyWithRetry(loadPvpBattleScreen, "pvpBattle");
 const Arena = lazyWithRetry(() => import("./screens/Arena").then(m => ({ default: m.Arena })), ["battleArena", "arena", "arenaDistrict"]);
@@ -274,7 +276,7 @@ import { useWarRewardClaims } from "./lib/use-war-reward-claims";
 import { useVillageTax } from "./lib/use-village-tax";
 import { requireServerSettlement } from "./lib/server-settlement-gate";
 import { createHeartbeatGate, scheduleHeartbeat } from "./lib/heartbeat-cadence";
-import { attackSectorPlayer, routeOpenSectorBattleNotice } from "./lib/sector-attack-entry";
+import { attackSectorPlayer, challengeTargetsPlayer, routeOpenSectorBattleNotice, useSectorAttackScope } from "./lib/sector-attack-entry";
 import { strikeDownSleeper } from "./lib/sleeper-kill";
 const StartScreen = lazyWithRetry(() => import("./screens/StartScreen").then(m => ({ default: m.StartScreen })));
 const OnboardingCoach = lazyWithRetry(() => import("./components/OnboardingCoach").then(m => ({ default: m.OnboardingCoach })));
@@ -752,17 +754,13 @@ export { scaleJutsuTagsForDisplay };
 // (next to normalizeCharacter, its save-hydration counterpart). Imported back near
 // the top of this file; createCharacter is re-exported for the "../App" callers.
 
-// Jutsu loadout resolution (allStarterBloodlineJutsus / starterBloodlineJutsuRank
-// / getAllJutsus / getPvpJutsuLoadout) moved to ./lib/jutsu-loadout. It was the
-// last App-local value lib/ imported back — lib/duel-challenge.ts took
-// getPvpJutsuLoadout from "../App", which dragged this file's .webp and
-// component CSS into every consumer. Re-exported here for the screens
-// (Arena, TownHall, WorldMap, Profile, Training, AdminPanel) that still
-// import them from "../App".
+// Keep the loadout exports for screens that still import them from App.
 export { getAllJutsus, getPvpJutsuLoadout };
 
 export default function App() {
     const [screen, setScreen] = useState<Screen>("start");
+    const [strongholdDefense, setStrongholdDefense] = useState<import("./lib/stronghold-defense").StrongholdDefense>();
+    useEffect(() => { if (screen !== "villageWar") setStrongholdDefense(undefined); }, [screen]);
     const [academyAwakeningRequested, setAcademyAwakeningRequested] = useState(false);
     const bloodlineMaker = useBloodlineMakerFlow(setScreen, setAcademyAwakeningRequested);
     const { mutationAvailability, refresh: refreshCapabilities, viewAvailability } = useLiveCapabilities();
@@ -970,12 +968,8 @@ export default function App() {
         return () => clearTimeout(t);
     }, [missionToasts]);
 
-    // ── Profession picker: rendered as an unconditional fullscreen overlay
-    // whenever Level >= 13 with no profession set. No screen trigger here —
-    // the render block at the bottom handles it. The picker cannot be skipped.
-
     // ── Viewport size detector ──────────────────────────────────────────────
-    useViewportContract();
+    const mobileShell = useViewportContract();
 
     // Toggle body class during battle so CSS can hide the left sidebar
     useEffect(() => {
@@ -1083,19 +1077,10 @@ export default function App() {
         if (!gameplayViewOpen || !tabVisible) return;
         if (!character) return;
         if (!character.clan) return;
-        let alive = true;
-        async function refreshClanWars() {
-            try {
-                const before = JSON.stringify(sharedClanWarCache);
-                await cwListWars();
-                if (!alive) return;
-                if (JSON.stringify(sharedClanWarCache) !== before) setClanWarStateVersion(v => v + 1);
-            } catch { /* dev/offline fallback */ }
-        }
-        refreshClanWars();
-        const stop = visiblePoll(refreshClanWars, 30_000);
+        const unsubscribe = onClanWarChange(() => setClanWarStateVersion(v => v + 1));
+        const stop = visiblePoll(async () => { await cwListWars(); }, 30_000, 0.1, { immediate: true });
         return () => {
-            alive = false;
+            unsubscribe();
             stop();
         };
     }, [gameplayViewOpen, tabVisible, character?.name, character?.clan]);
@@ -1587,17 +1572,15 @@ export default function App() {
         // the player is actually committed to another fight.
         if (blocksClanWarAutoLaunch(screen, petBattleActive || !!pendingPetBattleOpponent, hasActiveTowerFight())) return;
 
-        const me = character.name.toLowerCase();
+        const me = playerSlug(character.name);
         for (const war of Object.values(sharedClanWarCache)) {
             if (war.endedAt) continue;
             for (const ch of war.pendingChallenges) {
                 if (ch.status !== "accepted") continue;
                 const launchKey = `${accountKey(character.name)}:${saveSessionEpochRef.current}:${ch.id}`;
                 if (autoLaunchedClanWarChallenges.current.has(launchKey)) continue;
-                const iAmParticipant = (ch.fromPlayer ?? "").toLowerCase() === me
-                    || (ch.fromPlayer2 ?? "").toLowerCase() === me
-                    || (ch.acceptedPlayer ?? "").toLowerCase() === me
-                    || (ch.acceptedPlayer2 ?? "").toLowerCase() === me;
+                const iAmParticipant = me && [ch.fromPlayer, ch.fromPlayer2, ch.acceptedPlayer, ch.acceptedPlayer2]
+                    .some(participant => playerSlug(participant ?? "") === me);
                 if (!iAmParticipant) continue;
                 autoLaunchedClanWarChallenges.current.add(launchKey);
                 launchClanWarBattle(ch, war.id, () => autoLaunchedClanWarChallenges.current.delete(launchKey));
@@ -1732,6 +1715,7 @@ export default function App() {
         try { localStorage.removeItem(PENDING_PET_PVP_KEY); } catch { /* ignore */ }
     }, [screen]);
     const isTraveling = travelingUntil > travelNow;
+    const captureSectorAttackScope = useSectorAttackScope(currentSector, isTraveling || !!pendingTravel, capturePvpCreateScope);
     function arriveHomeFromTravel() {
         const biome = villageBiomeMap[characterRef.current?.village ?? ""] ?? "forest";
         setCurrentSector(0);
@@ -1914,9 +1898,8 @@ export default function App() {
                 }
                 if (data.pendingChallenges?.length) {
                     setDuelChallenges((current) => {
-                        const myNameLower = char.name.toLowerCase();
                         const incoming = data.pendingChallenges!
-                            .filter((challenge) => challenge.toName.toLowerCase() === myNameLower)
+                            .filter((challenge) => challengeTargetsPlayer(challenge, char.name))
                             .filter((challenge) => !dismissedChallengeIdsRef.current.has(challenge.id))
                             .map((challenge) => ({ ...challenge, challenger: normalizeCharacter(challenge.challenger) }));
                         if (!incoming.length) return current;
@@ -1926,14 +1909,7 @@ export default function App() {
                 }
                 void import('./lib/tower-party-invite-toast').then(({ noteTowerPartyInvites }) => noteTowerPartyInvites(data.towerPartyInvites, char.name, { isCurrent: heartbeatIsCurrent, openCatacombs: () => setScreen("catacombs") })).catch(() => {});
                 if (data.pendingAttacker && !isTraveling) {
-                    // Heartbeat says someone is attacking us, but we haven't received the
-                    // DuelChallenge with the server battleId yet (it arrives a beat
-                    // later). Just show the banner — when the challenge lands, the
-                    // duelChallenges effect routes us to PvpBattleScreen with the real
-                    // battleId. Previously we routed through an Arena compatibility sink
-                    // here, which dropped the defender into the local-sim arena where a
-                    // "win" was client-decided (honor seals, ryo, kill counters, etc.).
-                    // The session-backed PvpBattleScreen is the only correct path.
+                    // The duel challenge supplies the server battle ID. Show only the banner until it arrives.
                     const attacker = normalizeCharacter(data.pendingAttacker);
                     setIncomingAttackBanner(`${attacker.name} is attacking you!`);
                     setTimeout(() => setIncomingAttackBanner(""), 4000);
@@ -1954,7 +1930,11 @@ export default function App() {
                 if (Array.isArray(data.pendingNotices) && data.pendingNotices.length) {
                     // Lazy import: the notice copy strings stay off the entry graph. If it fails to load, withhold the ack so the server re-delivers.
                     const notices = data.pendingNotices;
-                    await import("./lib/heartbeat-notices").then((m) => m.applyHeartbeatNotices(notices, { accountKey: heartbeatAccountKey, isCurrent: heartbeatIsCurrent, commit: commitVersionedCharacter }), () => withholdNoticeAck(notices));
+                    await import("./lib/heartbeat-notices").then((m) => m.applyHeartbeatNotices(notices, { accountKey: heartbeatAccountKey, isCurrent: heartbeatIsCurrent, commit: commitVersionedCharacter }, {
+                        name: char.name, village: char.village,
+                        canOpen: () => !isTraveling && !pendingTravel && !isPresenceBattleActive() && !activeTriggeredEvent,
+                        open: defense => { setStrongholdDefense(defense); setScreen("villageWar"); },
+                    }), () => withholdNoticeAck(notices));
                 }
                 if (heartbeatIsCurrent()) observeRoadPosition(char.name, data.sector, data.tile);
             } catch {
@@ -1987,7 +1967,7 @@ export default function App() {
         gameplayMutationsOpen, character?.name, character?.guardQueued, currentSector, isTraveling, travelingUntil, pendingTravel, screen, tabVisible, socketConnected,
         raidBattleKind, pvpBattleId, pvpBattleContext, pvpCompletionConfirmed, endlessBattleActive, pendingArenaStoryBattle,
         pendingEventEncounter, activeDungeonEvent, hollowGateTileGameActive, pendingPetBattleOpponent,
-        petBattleActive,
+        petBattleActive, activeTriggeredEvent,
     ]);
 
     usePresenceSocket({
@@ -2222,8 +2202,10 @@ export default function App() {
     // Sector-attack auto-routing: the defender goes to the shared PvP battle, or a Pet/Card war's open battle.
     useEffect(() => {
         if (!character) return;
-        const incoming = duelChallenges.find(c => c.toName.toLowerCase() === character.name.toLowerCase() && c.sectorAttack);
-        if (!incoming || routeOpenSectorBattleNotice(incoming, { isTraveling, dismiss: dismissChallengeLocally, setScreen })) return;
+        const incoming = duelChallenges.find(c => c.sectorAttack && challengeTargetsPlayer(c, character.name));
+        if (!incoming || routeOpenSectorBattleNotice(incoming, {
+            isTraveling, isCurrent: captureSectorAttackScope(character.name).isCurrent, dismiss: dismissChallengeLocally, setScreen,
+        })) return;
         if (isTraveling) {
             declineChallengeGlobal(incoming);
             return;
@@ -2235,12 +2217,7 @@ export default function App() {
             setPvpBattleContext({ mode: incoming.mode, clanWarPoints: incoming.clanWarPoints, sectorAttack: true, ...(incoming.firstPactRoad ? {firstPactRoad:true} : {raidKind:"defense",sector:currentSector}), kageChallengeId: incoming.kageChallengeId, kageVillage: incoming.kageVillage });
             setScreen("pvpBattle");
         } else {
-            // Legacy challenge missing a server battleId — refuse to fall through
-            // to local-sim arena. All current attacker paths create a server
-            // session BEFORE notifying the defender, so this branch only fires
-            // for stale/pre-session-creation clients. A "defense win" in the
-            // local sim used to grant honor seals + kill counters from a
-            // client-decided outcome; drop the challenge instead of routing.
+            // A legacy notice without a server session cannot authorize local results.
             alert(`${incoming.challenger?.name ?? "Someone"} tried to attack you but their client is out of date. Ask them to reload.`);
         }
     }, [duelChallenges, character?.name, isTraveling]);
@@ -4973,6 +4950,7 @@ export default function App() {
         setBackgroundMusicScene(backgroundMusicScene);
     }, [backgroundMusicScene]);
 
+    const showRestore = screen === "start" && restoringSession && gameplayViewAvailability !== "unavailable";
     const surfaceBlockerMode = playerSurfaceBlockerMode(Boolean(character), screen, gameplayViewAvailability);
     return (
         <MaintenanceOperatorBoundary mode={surfaceBlockerMode}>
@@ -4982,10 +4960,10 @@ export default function App() {
             village={character?.village}
             uiMode={hideBattleChrome || isBattleViewScreen(screen) ? "combat" : "noncombat"}
             facilityAccent={STUDIO_SCREEN_PRESENTATION[screen].facility?.accent}
-            artwork={screen === "start" ? backgroundImage : STUDIO_SCREEN_PRESENTATION[screen].artwork}
+            artwork={showRestore ? undefined : screen === "start" ? backgroundImage : STUDIO_SCREEN_PRESENTATION[screen].artwork}
         >
             <GameAlertHost /><GameConfirmHost /><GamePasswordPromptHost /><GameToastHost />
-            {character && gameplayMutationsOpen && <Suspense fallback={null}><PetEggIncubator key={character.name} character={character} screen={screen} onVersionedCharacter={commitVersionedCharacter} beginCharacterSync={saveCoordinator.beginCharacterSync} sharedImages={sharedImages} blocked={sealedFightOpen || isPresenceBattleActive() || petFullscreenActive || !!activeTriggeredEvent || introCinematicActive || hasPendingNarrativeDelivery || worldExplorePresentationActive} /></Suspense>}
+            {character && gameplayMutationsOpen && needsPetIncubator(character) && <Suspense fallback={null}><PetEggIncubator key={character.name} character={character} screen={screen} onVersionedCharacter={commitVersionedCharacter} beginCharacterSync={saveCoordinator.beginCharacterSync} sharedImages={sharedImages} blocked={sealedFightOpen || isPresenceBattleActive() || petFullscreenActive || !!activeTriggeredEvent || introCinematicActive || hasPendingNarrativeDelivery || worldExplorePresentationActive} /></Suspense>}
             <SaveErrorBanner visible={saveBlocked} />
             {sessionExpired && (
                 <SessionExpiredModal
@@ -5003,7 +4981,7 @@ export default function App() {
                 !introCinematicActive && (
                     <Suspense fallback={null}>
                     <LeftProfileCard
-                        character={character}
+                        character={character} mobileShell={mobileShell}
                         updateCharacter={setCharacter}
                         beginDailyLogin={saveCoordinator.beginDailyLogin}
                         currentSector={currentSector} currentBiome={currentSector > 0 ? biomeForWorldSector(currentSector) : currentBiome}
@@ -5027,7 +5005,7 @@ export default function App() {
             {screen !== "start" && character && !hideBattleChrome && !introCinematicActive && (
                 <Suspense fallback={null}>
                     <RightMenu
-                        navigate={stableNavigate}
+                        navigate={stableNavigate} mobileShell={mobileShell}
                         adminLoggedIn={adminLoggedIn}
                         logoutPlayer={stableLogout}
                         characterName={character?.name ?? ""}
@@ -5036,18 +5014,18 @@ export default function App() {
                         screen={screen}
                         currentSector={currentSector} openWorldMapOverview={openWorldMapOverview} savedRun={savedRunScreen(character)}
                     />
-                    <MobileNav
+                    {mobileShell && <MobileNav
                         navigate={stableNavigate} adminLoggedIn={adminLoggedIn} logoutPlayer={stableLogout}
                         character={character} updateCharacter={setCharacter} currentSector={currentSector} currentBiome={currentSector > 0 ? biomeForWorldSector(currentSector) : currentBiome} openWorldMapOverview={openWorldMapOverview}
                         activeTraining={activeTraining} activeJutsuTraining={activeJutsuTraining} screen={screen}
-                    />
+                    />}
                 </Suspense>
             )}
 
             {/* Viewport chrome must remain outside the document-scrolling center.
                 A size-query/paint container inside that center would otherwise
                 turn fixed positioning into content-relative positioning. */}
-            {character && screen !== "start" && !hideBattleChrome && !introCinematicActive && (
+            {mobileShell && character && screen !== "start" && !hideBattleChrome && !introCinematicActive && (
                 <Suspense fallback={null}>
                     <ScreenTopChrome
                         character={character}
@@ -5104,6 +5082,26 @@ export default function App() {
                     backgroundImage: `linear-gradient(rgba(2, 6, 23, 0.30), rgba(2, 6, 23, 0.72))`,
                 }}
             >
+                {character
+                    && character.level >= 13
+                    && !character.profession
+                    // Admin accounts (Admin 1 / Admin 2) skip the picker
+                    // entirely. They're seeded at Level 100 with no real
+                    // game role, so forcing them into a profession would
+                    // lock them out of admin tooling whenever the picker
+                    // overlay fires.
+                    && character.name !== "Admin 1"
+                    && character.name !== "Admin 2"
+                    && (
+                    <ProfessionGate key={character.name}>
+                        <ProfessionPicker
+                            character={character}
+                            sharedImages={sharedImages}
+                            onVersionedCharacter={commitVersionedCharacter}
+                        />
+                    </ProfessionGate>
+                )}
+
                 {/* Suspense for lazy screens; the per-screen ErrorBoundary (keyed by screen) isolates a render crash to one view so the nav stays usable and navigating away clears it. Small lazy extras get their own null boundary so they never blank the screen. */}
                 <Suspense fallback={<ScreenLoadingFallback screen={screen} travelingUntil={isTraveling ? travelingUntil : 0} />}>
                 {!activeTriggeredEvent && character && (screen === "villageHome" || (screen === "pvpBattle" && pvpBattleContext?.spectatingFromScreen === "villageHome")) && <ScreenErrorBoundary><VillageHome key={character.name} character={character} syncing={saveCoordinator.beginCharacterSync} commit={commitVersionedCharacter} spectating={screen !== "villageHome"} practiceSlot={practiceSlot} lesson={activeJutsuTraining} bloodlines={savedBloodlines} jutsus={creatorJutsus} roster={playerRoster} images={sharedImages} leave={() => navigate("village")} watch={id => { setPvpBattleContext({ spectatingFromScreen: "villageHome" }); setPvpBattleId(id); setPvpRole("p1"); setScreen("pvpBattle"); }} /></ScreenErrorBoundary>}
@@ -5114,19 +5112,7 @@ export default function App() {
                 {/* Hidden on the full-screen battle boards — the in-combat side HUDs
                     already show the player's HP/chakra/stamina, so the top status bar
                     is redundant there and just costs vertical space. */}
-                {screen === "start" && restoringSession && gameplayViewAvailability !== "unavailable" && (
-                    <div className="start-screen">
-                        <div className="start-title-block">
-                            <h1 className="start-title">
-                                Shinobi<span className="start-title-mark">✦</span>Journey
-                            </h1>
-                            <p className="start-subtitle">
-                                Restoring {bootAccountName || "your session"}…
-                            </p>
-                        </div>
-                        <p className="start-hint">Reconnecting to your save. This only takes a moment.</p>
-                    </div>
-                )}
+                {showRestore && <SessionRestoreView account={bootAccountName} />}
                 {/* Phase 1.3: while an optimistic hub paint reconciles with the
                     server, the cached screen is rendered underneath but a
                     transparent overlay blocks all interaction — preserving the
@@ -5391,24 +5377,6 @@ export default function App() {
                 )}
 
                 {character
-                    && character.level >= 13
-                    && !character.profession
-                    // Admin accounts (Admin 1 / Admin 2) skip the picker
-                    // entirely. They're seeded at Level 100 with no real
-                    // game role, so forcing them into a profession would
-                    // lock them out of admin tooling whenever the picker
-                    // overlay fires.
-                    && character.name !== "Admin 1"
-                    && character.name !== "Admin 2"
-                    && (
-                    <ProfessionPicker
-                        character={character}
-                        sharedImages={sharedImages}
-                        onVersionedCharacter={commitVersionedCharacter}
-                    />
-                )}
-
-                {character
                     && normalizeOnboardingStep(character.onboardingStep) !== "done"
                     // Coach is hidden during the spar (the in-battle first-fight coach handles it) —
                     // on the local Arena by screen, and on the SEALED spar by the portal flag.
@@ -5455,7 +5423,7 @@ export default function App() {
                     </Suspense>
                 )}
 
-                {!activeTriggeredEvent && character && <Suspense fallback={null}><CircuitReturnRibbon name={character.name} screen={screen} onReturn={() => navigate('dojoCircuit')} /></Suspense>}
+                {!activeTriggeredEvent && character && showsCircuitReturn(screen) && <Suspense fallback={null}><CircuitReturnRibbon name={character.name} screen={screen} onReturn={() => navigate('dojoCircuit')} /></Suspense>}
                 {!activeTriggeredEvent && screen === 'dojoCircuit' && character && <DojoCircuit key={character.name} character={character} setScreen={navigate} />}
                 {character?.firstContract && <Suspense fallback={null}><FirstContractHost key={character.name} character={character} screen={screen} blocked={compactSceneActive || Boolean(activeTriggeredEvent) || hideBattleChrome || introCinematicActive || worldExplorePresentationActive} navigate={navigate} onVersionedCharacter={commitVersionedCharacter} activeTraining={activeTraining} /></Suspense>}
                 {!activeTriggeredEvent && screen === "village" && character && (<>
@@ -5519,7 +5487,7 @@ export default function App() {
                         onVersionedCharacter={commitVersionedCharacter} onOwnSaveRead={adoptOwnSaveRead}
                         capturePvpCreateScope={capturePvpCreateScope}
                         onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} attackSleeper={(opponent) => { return strikeDownSleeper({ opponent, attackerName: character.name, isTraveling, setCharacter, setPlayerRoster, onServerVersion: (version) => acceptExternalSaveVersion(version, character.name) === "accepted" }); }}
-                        sectorAttackPlayer={(opponent) => attackSectorPlayer({ opponent, character, isTraveling, creatorItems, creatorJutsus, savedBloodlines, currentSector, currentBiome, currentWeather, capturePvpCreateScope, installPvpRecovery, setPvpBattleId, setPvpRole, setPvpBattleContext, setPvpSeedSession, setRaidBattleKind, setScreen })}
+                        sectorAttackPlayer={(opponent) => attackSectorPlayer({ opponent, character, isTraveling, creatorItems, creatorJutsus, savedBloodlines, currentSector, currentBiome, currentWeather, capturePvpCreateScope: captureSectorAttackScope, installPvpRecovery, setPvpBattleId, setPvpRole, setPvpBattleContext, setPvpSeedSession, setRaidBattleKind, setScreen })}
 
                     />
 
@@ -5601,9 +5569,9 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "shop" && character && <Shop character={character} creatorItems={creatorItems} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "premiumShop" && character && <PremiumShop character={character} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "grandMarketplace" && character && <GrandMarketplace character={character} creatorItems={creatorItems} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} />}
-                {!activeTriggeredEvent && screen === "shinobiTiles" && character && <CardHall character={character} updateCharacter={setCharacter} creatorCards={creatorCards} onBack={goBack} onReturnCircuit={() => navigate("dojoCircuit")} autoStart={cardAutoStart} onAutoStartConsumed={() => setCardAutoStart(false)} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} onOpenEchoesOfWar={() => setScreen("echoesOfWar")} onStartFreePlay={(matchId) => { try { sessionStorage.setItem("cardClashFreePlay.v1", JSON.stringify({ matchId })); } catch { /* ignore */ } setScreen("cardClashFreePlay"); }} />}
+                {!activeTriggeredEvent && screen === "shinobiTiles" && character && <CardHall character={character} updateCharacter={setCharacter} creatorCards={creatorCards} onBack={goBack} onOpenWorldMap={() => navigate("worldMap")} onReturnCircuit={() => navigate("dojoCircuit")} autoStart={cardAutoStart} onAutoStartConsumed={() => setCardAutoStart(false)} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} onOpenEchoesOfWar={() => setScreen("echoesOfWar")} onStartFreePlay={(matchId) => { try { sessionStorage.setItem("cardClashFreePlay.v1", JSON.stringify({ matchId })); } catch { /* ignore */ } setScreen("cardClashFreePlay"); }} />}
                 {!activeTriggeredEvent && screen === "guides" && <GuidesLibrary onExit={goBack} />}
-                {!activeTriggeredEvent && screen === "eventTiles" && character && pendingEventEncounter && <CardClashDuel character={character} creatorCards={creatorCards} tileDifficulty={pendingEventEncounter.battle?.tileDifficulty ?? "normal"} onDungeonWin={completeEventEncounter} onDungeonLeave={leaveEventEncounter} />}
+                {!activeTriggeredEvent && screen === "eventTiles" && character && pendingEventEncounter && <CardClashDuel character={character} creatorCards={creatorCards} storyEventName={pendingEventEncounter.event.name} tileDifficulty={pendingEventEncounter.battle?.tileDifficulty ?? "normal"} onDungeonWin={completeEventEncounter} onDungeonLeave={leaveEventEncounter} />}
                 {/* The rift Chronicle ambush resumes its exact server match. */}
                 {!activeTriggeredEvent && screen === "hollowGateTiles" && character && hollowGateRun && (
                     <CardClashDuel
@@ -5625,7 +5593,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "hospital" && character && <Hospital town={visitingTownHospital} character={character} updateCharacter={setCharacter} setScreen={navigateFacility} playerRoster={playerRoster} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "professions" && character && <Professions sharedImages={sharedImages} character={character} updateCharacter={setCharacter} setScreen={navigate} onBack={goBack} playerRoster={playerRoster} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} />}
                 {!activeTriggeredEvent && screen === "cafeteria" && character && <Cafeteria character={character} onVersionedCharacter={commitVersionedCharacter} onBack={goBack} />}
-                {!activeTriggeredEvent && screen === "tavern" && character && <VillageTavern character={character} onBack={() => navigate("village")} sharedImages={sharedImages} onViewProfile={(name) => { setViewingUserName(name); navigate("userView"); }} playerRoster={playerRoster} />}
+                {!activeTriggeredEvent && screen === "tavern" && character && <VillageTavern character={character} onNavigate={navigate} onBack={() => navigate("village")} sharedImages={sharedImages} onViewProfile={(name) => { setViewingUserName(name); navigate("userView"); }} playerRoster={playerRoster} />}
                 {!activeTriggeredEvent && screen === "messages" && character && <Messages character={character} onBack={goBack} initialWith={messageTarget} onConsumeInitialWith={setMessageTarget} />}
                 {!activeTriggeredEvent && screen === "hallOfLegends" && character && <HallOfLegends character={character} setScreen={navigate} playerRoster={playerRoster} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "worldCrisis" && character && <WorldCrisis character={character} creatorItems={creatorItems} savedBloodlines={savedBloodlines} setScreen={navigate} sharedImages={sharedImages} onVersionedCharacter={commitVersionedCharacter} onRecordBattle={recordBattle} />}
@@ -5699,7 +5667,8 @@ export default function App() {
                         sharedImages={sharedImages} onRecordBattle={recordBattle} onBack={goBack}
                     />
                 )}
-                {!activeTriggeredEvent && screen === "villageWar" && character && <VillageWarScreen character={character} playerRoster={playerRoster} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} sharedImages={sharedImages} />}
+                {!activeTriggeredEvent && screen === "villageWar" && character && <VillageWarScreen character={character}
+                    defense={strongholdDefense} onDefenseBack={() => setStrongholdDefense(undefined)} playerRoster={playerRoster} onBack={goBack} onVersionedCharacter={commitVersionedCharacter} sharedImages={sharedImages} />}
                 {!activeTriggeredEvent && screen === "villageWarMap" && villageWarScreenMountAllowed(screen, villageWarAvailability) && character && <VillageWarMap character={character} onBack={goBack} setScreen={setScreen} />}
                 {!activeTriggeredEvent && screen === "sectorCard" && villageWarScreenMountAllowed(screen, villageWarAvailability) && character && <SectorWarCardBattle character={character} setScreen={setScreen} sharedImages={sharedImages} onVersionedCharacter={commitVersionedCharacter} />}
                 {!activeTriggeredEvent && screen === "sectorPet" && villageWarScreenMountAllowed(screen, villageWarAvailability) && character && <SectorWarPetBattle character={character} setScreen={setScreen} sharedImages={sharedImages} />}
@@ -6042,7 +6011,7 @@ export default function App() {
                 </ScreenErrorBoundary>
                 </Suspense>
             </main>
-            <ToastStacks
+            <ToastStacks character={character} deferBanners={hideBattleChrome || isBattleViewScreen(screen) || !!activeTriggeredEvent || sealedFightOpen || petFullscreenActive || introCinematicActive || hasPendingNarrativeDelivery}
                 achievementToasts={achievementToasts}
                 missionToasts={missionToasts}
                 onDismissAchievement={(achievement) => setAchievementToasts(prev => prev.filter(x => x !== achievement))}

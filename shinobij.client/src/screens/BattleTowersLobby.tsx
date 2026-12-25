@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import { COMBAT_MAX_ROUNDS } from "../../../shared/combat-limits";
 import { TOWER_SIGNATURES, towerSignatureForMechanic } from '../../../shared/tower-progression';
 import { TowerRecordsPanel } from "../components/TowerRecordsPanel";
@@ -385,7 +386,7 @@ export function BattleTowersLobby({
             <section className="tower-lobby-hero" style={{ ["--tower-lobby-key-art" as string]: `url(${TOWER_KEY_ART})` }} aria-labelledby="tower-lobby-title">
                 <div className="tower-lobby-hero-copy">
                     <span className="tower-lobby-hero-kicker">Solo and squad ascents</span>
-                    <h1 id="tower-lobby-title">Battle Towers</h1>
+                    <h1 id="tower-lobby-title"><GameLettering text="Battle Towers" /></h1>
                     <p>
                         The Endless Tower is a solo climb. The Endless Spire and the story floors are built for four players, starting at level {TOWER_MIN_LEVEL}. Enemy strength grows with each floor and stays at full squad strength with fewer fighters.
                         Your first three entries into uncleared floors each UTC day are free; later entries cost 1,500 ryo. Replaying a cleared floor is free.

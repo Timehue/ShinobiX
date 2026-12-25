@@ -14,7 +14,6 @@
  */
 
 import { memo, useRef, useState } from "react";
-import rightMenuBg from "../assets/rightmenu.webp";
 import type { Profession, Screen } from "../types/core";
 import { PROFESSION_LABEL } from "../data/professions";
 import { DISCORD_INVITE_URL, isProtectedAdminName } from "../constants/game";
@@ -26,12 +25,7 @@ import { PLAYER_MENU_GROUPS } from "./player-menu-groups";
 // Compact local game glyphs mirror the mobile nav without a second icon library.
 import { GiAdmin, GiDiscord, GiExitDoor, GiOpenBook, GiPremiumShop, GiSettings } from "./icons/LightweightGameIcons";
 
-const VILLAGE_RETURN_ART: Record<string, string> = {
-    "Stormveil Village": "/ui/villages/stormveil.webp",
-    "Ashen Leaf Village": "/ui/villages/ashen-leaf.webp",
-    "Frostfang Village": "/ui/villages/frostfang.webp",
-    "Moonshadow Village": "/ui/villages/moonshadow.webp",
-};
+import { villageReturnArt } from "../lib/village-return-art";
 
 // Memo'd — `navigate`/`logoutPlayer` are stable callbacks from App's
 // useCallback hooks (or the navigate wrapper). All other props are
@@ -50,6 +44,7 @@ export const RightMenu = memo(function RightMenu({
     currentSector,
     openWorldMapOverview,
     savedRun = null,
+    mobileShell = false,
 }: {
     navigate: (screen: Screen) => void;
     adminLoggedIn: boolean;
@@ -64,6 +59,7 @@ export const RightMenu = memo(function RightMenu({
     openWorldMapOverview: () => void;
     /** savedRunScreen() of the save, so the "In battle" chip can lead back to it. */
     savedRun?: Screen | null;
+    mobileShell?: boolean;
 }) {
     const [menuOpen, setMenuOpen] = useState(true);
     // Menu screens only change the panel, not the player's town. Preserve which
@@ -72,6 +68,9 @@ export const RightMenu = memo(function RightMenu({
     if (screen === "village" || screen === "centralHub") townHubRef.current = screen;
     const navLockUntilRef = useRef(0);
     const lastNavigationRef = useRef<Screen | null>(null);
+    // Preserve the current hub and collapsed state across resizes. Only the
+    // active menu should subscribe to notifications or request its artwork.
+    if (mobileShell) return null;
     const isAdminAccount = isProtectedAdminName(characterName);
     const guardedNavigate = (next: Screen) => {
         const now = Date.now();
@@ -85,12 +84,6 @@ export const RightMenu = memo(function RightMenu({
     return (
         <aside
             className={`right-menu-panel ${menuOpen ? "open" : "closed"}`}
-            style={{
-                // Dark scrim over the night-village art so the header buttons and
-                // gold "Main Menu" heading stay readable over the bright moon up
-                // top; mid stays clear, bottom dims again under the torii art.
-                backgroundImage: `linear-gradient(180deg, rgba(3,7,18,0.55), rgba(3,7,18,0.28) 26%, rgba(3,7,18,0.20) 60%, rgba(3,7,18,0.50)), url(${rightMenuBg})`,
-            }}
         >
             <NotificationBar
                 navigate={guardedNavigate}
@@ -157,7 +150,7 @@ export const RightMenu = memo(function RightMenu({
                             title={screen === "centralHub" ? "Return to your village" : `Return to ${characterVillage || "your village"} home`}
                         >
                             <img
-                                src={townHubRef.current === "centralHub" ? "/ui/central.webp" : VILLAGE_RETURN_ART[characterVillage] ?? "/ui/village-return.webp"}
+                                src={townHubRef.current === "centralHub" ? "/ui/menu-v1/return-central.webp" : villageReturnArt(characterVillage)}
                                 alt=""
                                 aria-hidden="true"
                             />

@@ -84,8 +84,8 @@ export function BattleArenaLobby({
                     <section className="summary-box">
                         <h3><GiCrossedSwords style={ARENA_ICON} />Combat Spar — Fight AI</h3>
                         <p className="hint">Pick an AI level (1–{MAX_LEVEL}) and start a practice battle. This stays separate from ranked, clan war, and tournament play.</p>
-                        <label>AI Level</label>
-                        <input
+                        <label htmlFor="spar-ai-level">AI Level</label>
+                        <input id="spar-ai-level"
                             type="number"
                             min={1}
                             max={MAX_LEVEL}

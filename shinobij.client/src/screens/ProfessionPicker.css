@@ -26,6 +26,13 @@
    ========================================================================== */
 
 .pp-root {
+    box-sizing: border-box;
+    display: flex;
+    min-height: 100%;
+    align-items: flex-start;
+    justify-content: center;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     --pp-accent: var(--gold-500);
     --pp-panel-top: rgba(20, 26, 34, 0.94);
     --pp-panel-bot: rgba(7, 10, 15, 0.97);

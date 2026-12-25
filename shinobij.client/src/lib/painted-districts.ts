@@ -231,12 +231,19 @@ export const districtPaintings: readonly DistrictPainting[] = authoredDistrictPa
 export type PaintBounds = readonly [left: number, top: number, right: number, bottom: number];
 export type DistrictArt = (source: string, bounds: PaintBounds) => HTMLImageElement | undefined;
 
+/** Some districts bake shade into the ground and supply the same empty
+ * overlay. A new image revision automatically resumes loading and drawing. */
+export function districtShadowSource(painting: DistrictPainting) {
+    return painting.shadows.endsWith('/shadows.webp?v=757e0507') ? undefined : painting.shadows;
+}
+
 export function paintedDistrict(chunk: WorldChunk, painting: DistrictPainting,
     getArt: DistrictArt) {
     const [dx,dy,width,height] = painting.rect;
     const [sx,sy,sw,sh] = painting.shadowRect ?? painting.rect;
     const bx = chunk.x+dx, by = chunk.y+dy;
     const groundBounds: PaintBounds = [bx, by, bx + width, by + height];
+    const shadowSource = districtShadowSource(painting);
     const shadowBounds: PaintBounds = [chunk.x + sx, chunk.y + sy, chunk.x + sx + sw, chunk.y + sy + sh];
     const drawScenery = createSceneryLayer(chunk,painting.scenery,getArt);
     const ownershipThreshold = .45;
@@ -250,7 +257,8 @@ export function paintedDistrict(chunk: WorldChunk, painting: DistrictPainting,
         if (right<=bx || bottom<=by || left>=bx+width || top>=by+height) return;
         const base = getArt(painting.ground, groundBounds);
         if (base) ctx.drawImage(base,bx,by,width,height);
-        const shadow = getArt(painting.shadows, shadowBounds);
+        if (!shadowSource) return;
+        const shadow = getArt(shadowSource, shadowBounds);
         if (shadow) ctx.drawImage(shadow,chunk.x+sx,chunk.y+sy,sw,sh);
     }
     const trunks = painting.scenery.flatMap(p => {

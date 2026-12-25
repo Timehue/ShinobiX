@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rememberedCircuitTrial } from '../features/dojo-circuit/client';
 import { GameIcon, type GameIconName } from "../components/icons/GameIcon";
+import { GameLettering } from "../components/GameLettering";
 import "./PetShowdown.css";
 import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
@@ -27,7 +28,7 @@ import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portra
 import { petPvpGearById } from "../data/pet-config";
 import { clearPetColosseumPetHint, readPetColosseumPetHint } from "../lib/pet-arena-navigation";
 import { activeClientBreedingParentIds } from "../lib/pet-breeding";
-import { preloadPetColiseumModels, warmShowdownModels } from "../lib/pet-model-preload";
+import { prepareShowdown, preloadPetColiseumModels, warmShowdownModels } from "../lib/showdown-entry";
 import {
     startShowdown,
     startWandererShowdown,
@@ -45,7 +46,7 @@ import {
     type ShowdownStateView,
     type ShowdownTurnResponse,
 } from "../lib/pet-showdown-api";
-import { PetShowdownBattle } from "../components/PetShowdownBattle";
+import { PetShowdownBattle } from "../components/LobbyShowdownBattle";
 import "../styles/pet-battle-theme.css";
 
 /*
@@ -241,6 +242,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                 setScreen(crumb.bout === "arena" ? "petColiseum" : "petShowdown");
                 return;
             }
+            prepareShowdown();
             const recovered = await recoverShowdownSession(character.name, crumb.sessionId);
             if (cancelled) return;
             if ("error" in recovered) { setRecovery(recovered.error); return; }
@@ -287,6 +289,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
 
     const launch = useCallback(async () => {
         if (starting || selected.length < size) return;
+        prepareShowdown();
         setStarting("matching");
         setError(null);
         const result = bout === "arena"
@@ -327,6 +330,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
         const ref = pendingWanderer?.wanderer;
         if (!ref || roadLaunchId.current === ref.id) return;
         roadLaunchId.current = ref.id;
+        prepareShowdown();
         setStarting("matching");
         setError(null);
         const result = await startWandererShowdown(character.name, ref);
@@ -450,17 +454,17 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
 
     return (
         <div className="showdown-screen pet-battle-theme pet-battle-lobby">
-            <div className="showdown-header">
+            <header className="showdown-header menu-painting" data-bout={bout}>
                 <button type="button" className="showdown-chip" onClick={() => setScreen("petArena")}>← Pet Arena</button>
                 {/* Name the door the player walked through. Both bouts are the
                     same engine, but arriving at a screen headed "Pet Showdown"
                     after pressing "Training Grounds" reads as having landed
                     somewhere else. */}
-                <h1>{bout === "arena" ? "The Colosseum" : "Training Grounds"}</h1>
+                <h1><GameLettering text={bout === "arena" ? "The Colosseum" : "Training Grounds"} /></h1>
                 <p className="showdown-tagline">{bout === "arena"
                     ? "The arena picks your opponent. Equipped battle items are used up when the bout begins."
-                    : "Spar as long as you like. Nothing here pays out, and there is no daily cap."}</p>
-            </div>
+                    : "Practice with your companions as often as you like. Sparring has no entry cost or rewards."}</p>
+            </header>
 
             <div className="showdown-config">
                 <div className="showdown-config-block">
@@ -470,6 +474,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                             <button
                                 key={f.id}
                                 type="button"
+                                aria-pressed={format === f.id}
                                 className={`showdown-choice ${format === f.id ? "active" : ""}`}
                                 onClick={() => {
                                     setFormat(f.id);
@@ -495,6 +500,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                             <button
                                 key={t.id}
                                 type="button"
+                                aria-pressed={tier === t.id}
                                 className={`showdown-choice ${t.id === "sparring" ? "featured" : ""} ${tier === t.id ? "active" : ""}`}
                                 onClick={() => setTier(t.id)}
                             >

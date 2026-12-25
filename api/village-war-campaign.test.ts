@@ -40,7 +40,12 @@ async function call(handler: typeof endpoint, player: string | null, body: Recor
     let status = 200; let data: any;
     const res = { setHeader() {}, status(n: number) { status = n; return this; }, json(b: unknown) { data = b; return this; }, end() {} };
     const ip = `10.95.0.${++counter}`;
-    await handler({ method, body, headers: { ...(player ? { 'x-player-token': token(player) } : {}), 'x-forwarded-for': ip }, query: {}, socket: { remoteAddress: ip } } as never, res as never);
+    // As on Node's IncomingMessage, a nested handoff must preserve the headers
+    // getter even though a plain object spread would drop it.
+    const headers = { ...(player ? { 'x-player-token': token(player) } : {}), 'x-forwarded-for': ip };
+    const request = Object.assign(Object.create({ get headers() { return headers; } }),
+        { method, body, query: {}, socket: { remoteAddress: ip } });
+    await handler(request, res as never);
     return { status, data };
 }
 async function seed(startsAt = Date.now() - 3_600_000, version: 2 | 3 = 2) {
@@ -427,6 +432,17 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         assert.equal(final.data.campaign.scores[A].pvp, version === 2 ? 1000 : 100);
         assert.equal((await kv.get<any>(`world:war:${id}`)).contributions.alice.damage, version === 2 ? 1000 : 100);
     });
+    it('ignores a delayed exit from a different shrine window', async () => {
+        const row = await seed(Date.now() - 21 * 3_600_000);
+        presence.upsert({ name: 'alice', sector: 47, character: { level: 100, village: A } });
+        const [objective, other] = row.campaign.shrine;
+        const visit = { warId: id, objectiveId: objective.id };
+        assert.equal((await call(endpoint, 'alice', { ...visit, action: 'shrine-enter' })).status, 200);
+        await call(endpoint, 'alice', { warId: id, objectiveId: other.id, action: 'shrine-leave' });
+        const current = await call(endpoint, 'alice', { ...visit, action: 'shrine-state' });
+        assert.equal(current.status, 200);
+        assert.equal(current.data.room.players[0].name, 'alice');
+    });
     it('expires disconnected shrine members and never carries entry into a later scoring window', async () => {
         const row = await seed(Date.now() - 21 * 3_600_000), objective = row.campaign.shrine[0];
         presence.upsert({ name: 'alice', sector: 47, character: { level: 100, village: A } });
@@ -620,6 +636,11 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         assert.equal(start.data.npc, false);
         const session = await kv.get<any>(`pvp:${start.data.battleId}`);
         const { shrineRoomLocation } = await import('./_village-war-shrine-presence.js');
+        const leave = { warId: id, action: 'shrine-leave', objectiveId: row.campaign.shrine[0].id };
+        assert.equal((await call(endpoint, 'alice', leave)).status, 409);
+        for (const player of ['alice', 'bob']) {
+            assert.equal((await call(endpoint, player, { ...leave, ifIdle: true })).status, 200);
+        }
         assert.ok(shrineRoomLocation('alice', await kv.get<any>(`world:war:${id}`), 47), 'an admitted fight preserves its legitimate room membership');
         assert.ok(shrineRoomLocation('bob', await kv.get<any>(`world:war:${id}`), 47));
         assert.equal(session.p2.name, 'Bob'); assert.deepEqual(session.joined, { p1: true, p2: true });
@@ -637,6 +658,60 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         const retry = await call(endpoint, 'alice', { name: 'alice', warId: id, action: 'start', objectiveId: row.campaign.shrine[0].id });
         assert.equal(retry.status, 200, JSON.stringify(retry.data)); assert.equal(retry.data.battleId, start.data.battleId);
         assert.equal(Object.keys((await kv.get<any>(`world:war:${id}`)).campaign.admissions).length, 1);
+    });
+    it('lets the defender rejoin a live shrine battle whose first notice was already handled', async () => {
+        const row = await seed(Date.now() - 21 * 3_600_000), objectiveId = row.campaign.shrine[0].id;
+        for (const player of ['alice', 'bob']) {
+            presence.upsert({ name: player, sector: 47, character: { level: 100, village: player === 'alice' ? A : B } });
+            assert.equal((await call(endpoint, player, { warId: id, action: 'shrine-enter', objectiveId })).status, 200);
+        }
+        const start = await call(endpoint, 'alice', { warId: id, action: 'start', objectiveId });
+        assert.equal(start.status, 200, JSON.stringify(start.data));
+        const { battleId, runId } = start.data, sealed = await kv.get<any>(`pvp:${battleId}`);
+        const [first] = (await kv.get<any[]>('challenges:bob'))!;
+        await kv.del('challenges:bob', 'challenges:alice');
+        const rejoined = await call(endpoint, 'bob', { warId: id, action: 'start', runId });
+        assert.equal(rejoined.status, 200, JSON.stringify(rejoined.data));
+        assert.equal(rejoined.data.battleId, battleId);
+        const [again] = (await kv.get<any[]>('challenges:bob'))!;
+        assert.equal(again.battleId, battleId); assert.equal(again.sectorAttack, true);
+        assert.notEqual(again.id, first.id, 'the client ignores a notice id it has already handled');
+        assert.equal(await kv.get('challenges:alice'), null, 'the attacker is not pulled around by the defender rejoining');
+        assert.deepEqual((await kv.get<any>(`pvp:${battleId}`)).p2, sealed.p2, 'rejoining never reseals the fighters');
+        assert.equal((await call(endpoint, 'bob', { warId: id, action: 'start', objectiveId: row.campaign.strongholds[0].id })).status, 409);
+    });
+    for (const first of ['alice', 'bob'] as const) it(`frees both fighters from a refused battle once its shrine closes, when ${first} acts first`, async () => {
+        const row = await seed(Date.now() - 21 * 3_600_000), objectiveId = row.campaign.shrine[0].id;
+        for (const player of ['alice', 'bob']) {
+            presence.upsert({ name: player, sector: 47, character: { level: 100, village: player === 'alice' ? A : B } });
+            assert.equal((await call(endpoint, player, { warId: id, action: 'shrine-enter', objectiveId })).status, 200);
+        }
+        const start = await call(endpoint, 'alice', { warId: id, action: 'start', objectiveId });
+        assert.equal(start.status, 200, JSON.stringify(start.data));
+        // Rewind to the moment the PvP endpoint refused to create the battle.
+        const { runId, battleId } = start.data, runKey = `village-campaign-run:${runId}`;
+        const run = { ...(await kv.get<any>(runKey)), status: 'prepared' };
+        await kv.set(runKey, run);
+        await kv.del(`pvp:${battleId}`, 'pvp:pending-session:alice', 'pvp:pending-session:bob');
+        const fresh = await kv.get<any>(`world:war:${id}`);
+        fresh.campaign.admissions[runId].prepared = { run };
+        await kv.set(`world:war:${id}`, fresh);
+        const view = (player: string) => call(endpoint, player, { warId: id, action: 'view' });
+        assert.equal((await view(first)).data.run.status, 'prepared', 'an open objective keeps its retry');
+        const closed = await kv.get<any>(`world:war:${id}`);
+        closed.campaign.shrine[0].closesAt = Date.now() - 1;
+        await kv.set(`world:war:${id}`, closed);
+        const other = { warId: id, action: 'start', objectiveId: row.campaign.strongholds.find((o: any) => o.village !== (first === 'alice' ? A : B))!.id };
+        const moved = await call(endpoint, first, other);
+        assert.doesNotMatch(String(moved.data.error), /Finish your current war battle/);
+        const after = await kv.get<any>(`world:war:${id}`);
+        assert.equal(after.campaign.admissions[runId].finished, true);
+        assert.equal(after.campaign.receipts[`run:${runId}`].points, 0);
+        assert.deepEqual(after.campaign.pvp, {});
+        assert.equal((await kv.get<any>(runKey)).status, 'done');
+        assert.equal(await kv.get('village-campaign-assigned:bob'), null);
+        const late = await call(endpoint, 'alice', { warId: id, action: 'start', runId });
+        assert.equal(await kv.get(`pvp:${battleId}`), null, `no unbound duel is created: ${JSON.stringify(late.data)}`);
     });
     for (const version of [2, 3] as const) for (const capped of [false, true]) it(`v${version}: sealed Kage shrine rewards ${capped ? 'after' : 'before'} the cap settle once despite changed seats`, async () => {
         const row = await seed(Date.now() - (version === 2 ? 21 : 3) * 3_600_000, version), objective = row.campaign.shrine[0];
@@ -703,6 +778,44 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         touchShrineRoom('bob', row, 47, objectiveId, 126, Date.now(), B);
         releaseDefeatedShrinePlayer(terminal);
         assert.ok(shrineRoomLocation('bob', row, 47));
+    });
+    it('keeps a defender’s queue order on retry and ignores a leave for an old post', async () => {
+        const row = await seed();
+        const combat = row.campaign.strongholds.find(o => o.village === B && o.mode === 'combat')!;
+        const defend = { warId: id, action: 'defend', objectiveId: combat.id };
+        const key = `village-campaign-defense:${id}:g1:bob`;
+        assert.equal((await call(endpoint, 'bob', defend)).status, 200);
+        const existing = { ...await kv.get<any>(key), seenAt: Date.now() - 100_000 };
+        await kv.set(key, existing);
+        assert.equal((await call(endpoint, 'bob', defend)).status, 200);
+        assert.deepEqual(await kv.get(key), existing);
+        assert.equal((await call(endpoint, 'bob', { ...defend, action: 'dequeue', objectiveId: 'old' })).status, 200);
+        assert.deepEqual((await call(endpoint, 'bob', { warId: id, action: 'view' })).data.defense, existing);
+        const leave = { ...defend, action: 'dequeue', seenAt: existing.seenAt };
+        assert.equal((await call(endpoint, 'bob', leave)).status, 200);
+        assert.equal(await kv.get(key), null);
+        assert.equal((await call(endpoint, 'bob', defend)).status, 200);
+        const replacement = await kv.get<any>(key);
+        assert.ok(replacement.seenAt > existing.seenAt);
+        assert.equal((await call(endpoint, 'bob', leave)).status, 200);
+        assert.deepEqual(await kv.get(key), replacement, 'an old tab cannot withdraw a new visit to the same post');
+        combat.bouts = combat.limit;
+        await kv.set(`world:war:${id}`, row);
+        assert.equal((await call(endpoint, 'bob', { warId: id, action: 'view' })).data.defense, null);
+        assert.equal((await call(endpoint, 'bob', defend)).status, 409);
+        assert.equal((await call(endpoint, 'bob', { ...defend, action: 'dequeue' })).status, 200);
+        assert.equal(await kv.get(key), null);
+    });
+    it('opening a previous war cannot clear a different live defense assignment', async () => {
+        await seed();
+        const assigned = 'village-campaign-assigned:bob';
+        const next = 'vwc' + 'a'.repeat(32);
+        await kv.set(assigned, next);
+        await kv.set(`village-campaign-run:${next}`, { id: next, warId: 'later-war', generation: 2, defender: 'bob', status: 'active' });
+        const view = await call(endpoint, 'bob', { warId: id, action: 'view' });
+        assert.equal(view.status, 200);
+        assert.equal(view.data.run, null);
+        assert.equal(await kv.get(assigned), next);
     });
     it('still dispatches a Town Hall combat defender for an entered stronghold and awards stronghold points', async () => {
         const row = await seed(); row.campaign.intel[A] = 72;
@@ -854,6 +967,15 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         const inbox = await kv.get<any[]>('offline-notices:bob');
         assert.equal(inbox?.[0].kind, 'village-war-card-defense');
         assert.equal(inbox?.[0].campaignRunId, start.data.runId);
+        const pet = row.campaign.strongholds.find(o => o.village === B && o.mode === 'pet')!;
+        const wrongPost = await call(endpoint, 'alice', { warId: id, action: 'start', objectiveId: pet.id });
+        assert.equal(wrongPost.status, 409, 'a different stronghold must not launch the previous card duel');
+        assert.match(wrongPost.data.error, /current war battle/);
+        const assigned = (await call(endpoint, 'bob', { warId: id, action: 'view' })).data.run;
+        assert.equal(assigned.runId, start.data.runId);
+        assert.equal(assigned.mode, 'card');
+        assert.equal(assigned.defending, true);
+        assert.equal(start.data.defending, false);
         const result = await call(endpoint, 'alice', { name: 'alice', warId: id, action: 'forfeit', runId: start.data.runId });
         assert.equal(result.status, 200, JSON.stringify(result.data)); assert.equal(result.data.warResult.points, 50);
         await call(endpoint, 'bob', { name: 'bob', warId: id, action: 'state', runId: start.data.runId });
@@ -935,6 +1057,16 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         const start = await call(endpoint, 'alice', { name: 'alice', warId: id, action: 'start', objectiveId: objective.id });
         assert.equal(start.status, 200, JSON.stringify(start.data)); assert.equal(start.data.npc, false);
         assert.equal(start.data.mode, 'pet'); assert.equal(start.data.status, 'done'); assert.equal(start.data.warResult.points, 50);
+        const inbox = await kv.get<any[]>('offline-notices:bob');
+        assert.equal(inbox?.[0]?.kind, 'village-war-pet-defense');
+        assert.equal(inbox?.[0]?.campaignRunId, start.data.runId);
+        assert.equal(inbox?.[0]?.sector, objective.sector);
+        const defense = (await call(endpoint, 'bob', { warId: id, action: 'view' })).data.run;
+        assert.equal(defense.runId, start.data.runId);
+        assert.equal(defense.defending, true);
+        assert.equal(defense.mode, 'pet');
+        assert.equal(defense.status, 'done');
+        assert.equal(start.data.defending, false);
         const replay = await call(endpoint, 'alice', { name: 'alice', warId: id, action: 'watch', runId: start.data.runId });
         assert.equal(replay.status, 200); assert.ok(replay.data.script);
         const defenderReplay = await call(endpoint, 'bob', { name: 'bob', warId: id, action: 'watch', runId: start.data.runId });
@@ -1051,6 +1183,49 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         const fresh = await kv.get<any>(`world:war:${id}`);
         assert.equal(fresh.campaign.usage[`${A}:0`].categories.sabotage, 1);
         assert.equal(fresh.campaign.strongholds.find((o: any) => o.id === objective.id).bouts, 0);
+    });
+    it('only resumes the admitted stronghold after an interrupted dispatch, even without an active pointer', async () => {
+        const row = await seed(); row.campaign.intel[A] = 72;
+        await kv.set(`world:war:${id}`, row);
+        const objective = row.campaign.strongholds.find(o => o.village === B && o.mode === 'card')!;
+        const deck = await import('./card-clash/_deck.js'); await deck.resolveChronicleDeckWithSave('bob', []);
+        presence.upsert({ name: 'alice', sector: objective.sector, character: { level: 100, village: A } });
+        presence.upsert({ name: 'bob', sector: 0, character: { level: 100, village: B } });
+        await call(endpoint, 'alice', { name: 'alice', warId: id, action: 'enter', objectiveId: objective.id });
+        await call(endpoint, 'bob', { name: 'bob', warId: id, action: 'defend', objectiveId: objective.id });
+        const start = await call(endpoint, 'alice', { name: 'alice', warId: id, action: 'start', objectiveId: objective.id });
+        assert.equal(start.status, 200, JSON.stringify(start.data));
+        const runId = start.data.runId;
+        const key = `village-campaign-run:${runId}`;
+        const run = await kv.get<any>(key);
+        run.status = 'prepared';
+        await kv.set(key, run);
+        const fresh = await kv.get<any>(`world:war:${id}`);
+        fresh.campaign.admissions[runId].prepared = { run };
+        await kv.set(`world:war:${id}`, fresh);
+        await kv.del(`village-campaign-active:${id}:g1:alice`, `village-campaign-active:${id}:g1:bob`,
+            'village-campaign-assigned:bob', 'offline-notices:bob');
+
+        const pending = (await call(endpoint, 'alice', { warId: id, action: 'view' })).data.run;
+        assert.equal(pending?.status, 'prepared');
+        assert.equal(pending.runId, runId);
+        assert.equal(pending.session, undefined, 'no pre-dispatch hands are disclosed');
+        const pet = row.campaign.strongholds.find(o => o.village === B && o.mode === 'pet')!;
+        assert.equal((await call(endpoint, 'alice', { warId: id, action: 'start', objectiveId: pet.id })).status, 409);
+        assert.equal((await call(endpoint, 'alice', { warId: id, action: 'start', runId: 'old' })).status, 409);
+        assert.equal(await kv.get('village-campaign-assigned:bob'), null);
+        assert.equal(await kv.get('offline-notices:bob'), null);
+        assert.equal((await kv.get<any>(key)).status, 'prepared');
+        const retry = await call(endpoint, 'alice', { warId: id, action: 'start', runId });
+        assert.equal(retry.status, 200, JSON.stringify(retry.data));
+        assert.equal(retry.data.runId, runId);
+        assert.equal(retry.data.status, 'active');
+        assert.equal(retry.data.mode, 'card');
+        assert.equal(await kv.get('village-campaign-assigned:bob'), runId);
+        await call(endpoint, 'alice', { warId: id, action: 'forfeit', runId });
+        const late = await call(endpoint, 'alice', { warId: id, action: 'start', objectiveId: objective.id, runId });
+        assert.equal(late.status, 409);
+        assert.equal(Object.keys((await kv.get<any>(`world:war:${id}`)).campaign.admissions).length, 1);
     });
     it('does not rewind a completed card battle when retrying interrupted prepared cleanup', async () => {
         const row = await seed(); row.campaign.intel[A] = 72;

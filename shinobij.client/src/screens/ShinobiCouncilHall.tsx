@@ -15,7 +15,6 @@ import { type ServerKageState, type ServerKageHistoryEntry, KAGE_END_REASON_LABE
 import { visiblePoll } from "../lib/poll";
 import { CW_DAMAGE } from "../constants/clan";
 import { CentralDestinationHeader } from "../components/CentralDestinationHeader";
-import councilHallHero from "../assets/council-hall-command-v2.webp";
 import { GameArtIcon } from "../components/GameArtIcon";
 
 function CouncilHpBar({ current, max, color }: { current: number; max: number; color: string }) {
@@ -208,7 +207,7 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
     return (
         <div className="card council-screen">
             <CentralDestinationHeader
-                art={councilHallHero}
+                art="/ui/menu-v1/council.webp"
                 backLabel="Central"
                 eyebrow="The Thousand Gates · War Council"
                 icon={<GiGreekTemple />}

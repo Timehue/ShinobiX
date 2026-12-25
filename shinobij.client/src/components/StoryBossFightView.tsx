@@ -349,7 +349,7 @@ export default function StoryBossFightView({
                                     <p className="story-fight-complete-boss">You defeated {theme.bossName}.</p>
                                     {!result
                                         ? <p className="story-fight-complete-rewards">{settleState === "failed" ? "The reward could not be verified. The fight ended in a win, but chapter completion and rewards are not confirmed yet. Press Retry reward." : "Saving your reward…"}</p>
-                                        : <Suspense fallback={<p role="status">Reward received.</p>}><StoryRewardSummary result={result} /></Suspense>}
+                                        : <Suspense fallback={<p role="status">Reward received.</p>}><StoryRewardSummary result={result} story /></Suspense>}
                                     {/* escape-hatch-exempt — same in-memory run id as the branch above;
                                         see that comment for why leaving is destructive here and what
                                         the real fix is. */}

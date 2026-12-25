@@ -2,8 +2,8 @@
    and their own typography continue to use the original rendering styles. */
 :root {
   .pet-combat-takeover, .chronicle-shell, .pet-tactics {
-    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
-    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+    --ink-stroke: var(--sj-ink-brush) / 0 26px;
+    --gold-stroke: var(--sj-gold-brush) / 0 26px;
   }
   .pet-collection-filters,
   .pet-arena-readiness > div, .pet-arena-season,
@@ -104,6 +104,7 @@
   }
   .chronicle-tabs button[aria-pressed="true"], .chronicle-actions button:enabled:last-of-type,
   .pta-primary, .showdown-cta {
+    background: #dabc7b content-box !important;
     border-image: var(--gold-stroke) !important;
     color: #17120e !important;
   }

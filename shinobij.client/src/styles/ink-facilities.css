@@ -24,6 +24,10 @@
     object-position: left center;
   }
   .app-shell:not(.screen-start) .logbook-screen .ink-lettering { margin-inline: auto; }
+  .app-shell:not(.screen-start) .center-game :is(.central-destination-copy, .pl-hero-title, .pet-yard-title,
+      .pet-arena-command, .showdown-header, .echoes-hero, #tower-lobby-title, #endless-lobby-title) .ink-lettering {
+    height: clamp(36px, 4vw, 56px);
+  }
   .app-shell:not(.screen-start) :is(.facility-hero, .central-destination-header, .mh-header, .jutsu-hall-hero,
         .clan-create-hero, .profession-hero, .bloodline-awakening-hero, .story-hall-heading) {
     --facility-accent: #d0b17b !important;
@@ -40,24 +44,25 @@
     }
   }
   .app-shell:not(.screen-start) .facility-hero::before { filter: saturate(.5) brightness(.85) !important; }
-  .app-shell:not(.screen-start) .facility-hero--town-hall::before { background-image: url("/landing/guides/townHall.webp") !important; filter: none !important; }
+  .app-shell:not(.screen-start) .facility-hero--town-hall::before { background-image: url("/ui/menu-v1/townHall-896.webp") !important; filter: none !important; }
   .app-shell:not(.screen-start) .facility-hero::after { background: rgb(14 13 13 / 48%) !important; }
   .app-shell:not(.screen-start) :is(.central-destination-header, .mh-header, .jutsu-hall-hero, .clan-create-hero,
         .training-guide-panel, .story-hall-heading) {
-    background: #514941 var(--heading-art, none) 75% 45% / cover no-repeat !important;
-    background-blend-mode: multiply !important;
+    background: linear-gradient(98deg, #100e0def 2%, #110d09a8 55%, #13100c52),
+        #211a13 var(--heading-art, none) 75% 45% / cover no-repeat !important;
+    background-blend-mode: normal !important;
     &::before, &::after { background: none !important; box-shadow: none !important; }
   }
-  .app-shell:not(.screen-start) .central-destination-header { --heading-art: var(--destination-art, url("/landing/guides/forge.webp")); }
-  .app-shell:not(.screen-start) .mh-header { --heading-art: url("/landing/guides/missionHall.webp"); }
+  .app-shell:not(.screen-start) .central-destination-header { --heading-art: var(--destination-art, url("/ui/menu-v1/forge-896.webp")); }
+  .app-shell:not(.screen-start) .mh-header { --heading-art: url("/ui/menu-v1/missionHall-896.webp"); }
   .app-shell:not(.screen-start) .jutsu-hall-hero,
     .app-shell:not(.screen-start) .training-guide-panel { --heading-art: url("/creator/gate.webp"); }
   .app-shell:not(.screen-start) .clan-create-hero { --heading-art: url("/landing/card-clan.webp"); }
-  .app-shell:not(.screen-start) .story-hall-heading { --heading-art: url("/landing/guides-ink.webp"); }
+  .app-shell:not(.screen-start) .story-hall-heading { --heading-art: url("/ui/menu-v1/fieldManual-896.webp"); }
   .app-shell:not(.screen-start) :is(.ph-hero-art, .central-card-art, .echoes-hero-art) { filter: saturate(.4) !important; }
 
-  .app-shell:not(.screen-start) :is(.facility-hero-metrics, .jutsu-hall-stats, .bank-balance-rail, .bloodline-awakening-hero-stats) {
-    background: transparent;
+  .app-shell:not(.screen-start) :is(.facility-hero:not(.facility-hero--tavern) > .facility-hero-metrics, .jutsu-hall-stats, .bank-balance-rail, .bloodline-awakening-hero-stats) {
+    background: #dac8a4 content-box !important;
     border-image: var(--paper-tag) !important;
     border-radius: 0;
     box-shadow: none;
@@ -220,7 +225,7 @@
   }
   .app-shell:not(.screen-start) :is(.facility-primary-action, .start-primary-btn, .jutsu-primary-action, .tavern-send-btn, .sx-primary,
         .clan-join-grid .summary-box > button, .screen-messages .courier-send, .rank-up-btn) {
-    background: none;
+    background: #dabc7b content-box !important;
     border-color: transparent;
     border-image: var(--gold-stroke) !important;
     color: #17120e;
@@ -249,7 +254,7 @@
   .cf-panel :is(h2, h3, .cf-mat-total, .cf-cost, .cf-mat-icon) { color: #d0b17b !important; }
   .cf-panel .cf-mat-meta { color: #cfc9c0 !important; }
   .cf-tabs button:is(.active, [aria-pressed="true"], [aria-selected="true"]) {
-    border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px !important;
+    border-image: var(--sj-ink-brush) / 0 26px !important;
     color: #d0b17b !important;
   }
 }
@@ -258,11 +263,16 @@
   .ui-modal-card--bare { background: transparent !important; }
   .central-dialog-shell--crafter .cf-panel { width: 100%; }
   .cf-panel {
-    background: #171514 url("/landing/guides/forge.webp") center top / 100% auto no-repeat !important;
+    background: #171514 url("/ui/menu-v1/forge-896.webp") center top / 100% auto no-repeat !important;
     background-blend-mode: soft-light !important;
     &::before { background: none !important; }
     & button { background: none !important; border-radius: 0 !important; box-shadow: none; color: #f4efe4 !important; border-image: var(--ink-stroke) !important; }
-    & .cf-card button:enabled, & .cf-tabs button.active { color: #17120e !important; border-image: var(--gold-stroke) !important; }
+    & .cf-card button:enabled, & .cf-tabs button.active {
+      color: #17120e !important;
+      /* Keep the brush edges transparent and support a missing image. */
+      background: #e8ca84 content-box !important;
+      border-image: var(--gold-stroke) !important;
+    }
   }
   .app-shell .facility-hero::after { background: rgb(14 13 13 / 32%) !important; }
   .app-shell .facility-hero::before { filter: saturate(.62) brightness(1.04) !important; }
@@ -287,30 +297,29 @@
     color: var(--sj-text-primary);
   }
   .app-shell .user-hub-tab.active,
-    .app-shell .stat-add-btn { background: none !important; border-image: var(--gold-stroke) !important; color: #17120e !important; }
+    .app-shell .stat-add-btn { background: #dabc7b content-box !important; border-image: var(--gold-stroke) !important; color: #17120e !important; }
   .app-shell .central-hub { background: #171514 !important; border-radius: 0 !important; }
-  .app-shell .central-hero { background: #61594c url("/creator/ashenleaf/bg.webp") center / cover !important; background-blend-mode: multiply !important; }
   .app-shell .central-hero::before,
     .app-shell .central-hero::after { background: none !important; }
   .app-shell .central-hero-title { color: #f4efe4 !important; -webkit-text-fill-color: currentColor !important; background: none !important; }
-  .app-shell .logbook-priority { background: #61594c url("/landing/guides/world.webp") center / cover !important; background-blend-mode: multiply !important; }
-  .app-shell .story-archive-list { padding: 20px; border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px; }
+  .app-shell .logbook-priority { background: #61594c url("/ui/menu-v1/world-896.webp") center / cover !important; background-blend-mode: multiply !important; }
+  .app-shell .story-archive-list { padding: 20px; background: #dac8a4 content-box !important; border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px; }
   .app-shell .story-archive-list :is(.story-archive-entry, .story-archive-toggle, .story-archive-label, .story-archive-action, .story-archive-icon, strong, small) {
     background: transparent !important; color: #17120e !important; border-color: rgb(23 18 14 / 25%) !important;
   }
   .app-shell .story-archive-list .story-archive-action { color: #78281e !important; }
   .app-shell .stat-group .location-button { background: none !important; border-image: var(--ink-stroke) !important; box-shadow: none; }
-  .app-shell .stat-group .location-button.selected { border-image: var(--gold-stroke) !important; }
-  .app-shell .stat-group .location-button.selected :is(span, small) { color: #17120e !important; }
+  .app-shell .stat-group .location-button.selected { background: #dabc7b content-box !important; border-image: var(--gold-stroke) !important; }
+  .app-shell .stat-group .location-button.selected :is(span, small) { color: #17120e !important; opacity: 1; }
   .app-shell :is(#training-ground-title, .logbook-screen > h2, .screen-logbook > .card > h2) .ink-lettering { margin-inline: auto; }
   .app-shell .jutsu-workbench-heading .ink-lettering { height: 36px; }
   .app-shell .mh-tab-panel { padding: 12px 16px; }
   .app-shell .profile-mobile-tabs { gap: 4px !important; }
-  .app-shell .screen-profile .sic-hero { background: #625b52 url("/creator/stormveil/bg.webp") center 60% / cover !important; background-blend-mode: multiply !important; }
+  .app-shell .screen-profile .sic-hero { background: #625b52 var(--banner-scene) center 60% / cover !important; background-blend-mode: multiply !important; }
   .app-shell .profile-dossier-section-summary,
     .app-shell .profile-dossier-section-summary > div { background: #211e1b !important; border-radius: 0 !important; }
   .screen-hint-dialog .start-primary-btn {
-    background: transparent;
+    background: #dabc7b content-box;
     border: 0;
     border-image: var(--gold-stroke);
     color: #17120e;
@@ -337,4 +346,164 @@
   @media(max-width: 355px) {
     .app-shell .town-overview .town-bonus-record .village-buff-list { grid-template-columns: 1fr !important; }
   }
+}
+
+/* Keep the right-hand focal point clear in the short destination headers. */
+:root .app-shell:not(.screen-start) .menu-painting {
+  padding: clamp(12px, 2vw, 20px);
+  text-align: left;
+  border-block: 1px solid var(--sj-border-soft);
+  background: linear-gradient(98deg, #100d09f7, #110e0bc9 48%, #100d091c),
+      #171410 var(--menu-art) right 50% / cover no-repeat;
+  & :is(h1, h2) {
+    color: #f5ebd2;
+    text-shadow: 0 2px 5px #120e09;
+    font-size: clamp(24px, 3vw, 36px);
+    line-height: 1.15;
+    letter-spacing: .012em;
+    margin: 0;
+    border: 0;
+  }
+  & p {
+    max-width: min(42ch, 68%);
+    margin: 6px 0 0;
+    line-height: 1.38;
+    color: #efe5d0;
+    text-shadow: 0 1px 4px #090705;
+    font-size: 14px;
+  }
+}
+:root .app-shell:not(.screen-start) .menu-painting.user-hub-header {
+  --menu-art: url("/ui/menu-v1/missionHall-896.webp");
+  gap: 16px;
+}
+:root .app-shell:not(.screen-start) .settings-page .menu-painting {
+  --menu-art: url("/ui/menu-v1/fieldManual-896.webp");
+  margin-bottom: 0;
+  & .settings-eyebrow { color: var(--sj-gold-bright); font-size: 11px; margin: 0 0 6px; }
+}
+:root .app-shell:not(.screen-start) .center-game :is(.vwm-header, .village-war-heading) h1 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 136px;
+  & > :is(svg, img:first-child) { flex: none; }
+  & .ink-lettering { min-width: 0; height: clamp(36px, 4vw, 56px); }
+}
+:root .app-shell:not(.screen-start) .vwm-header.menu-painting {
+  --menu-art: url("/ui/menu-v1/world-896.webp");
+  flex-wrap: wrap;
+  gap: 8px;
+  & .vwm-back {
+    flex-shrink: 0;
+    background: #171410ec;
+    color: #eccd92;
+    border-color: var(--sj-gold);
+    min-height: 42px;
+  }
+  @media (hover: hover) {
+    & .vwm-back:hover { background: #372b1f; }
+  }
+}
+:root .app-shell:not(.screen-start) .village-war-heading {
+  --menu-art: url("/ui/menu-v1/towers-896.webp");
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 16px;
+  & button { min-height: 42px; }
+}
+:root .app-shell:not(.screen-start) .pet-battle-lobby .menu-painting {
+  --menu-art: url("/ui/menu-v1/companion-896.webp");
+  gap: 8px;
+  & .ink-lettering { max-width: min(70%, 410px); height: clamp(32px, 4vw, 52px); }
+  & .showdown-chip { align-self: start; min-height: 40px; }
+  & .showdown-tagline { margin: 0; }
+  &[data-bout="arena"] {
+    --menu-art: url("/ui/menu-v1/duel.webp");
+    background-size: cover, max(60%, 330px) auto;
+    background-image: linear-gradient(90deg, #15110e 41%, #120e0bc4 56%, #140e0838 83%), var(--menu-art);
+    & p { max-width: 52%; }
+  }
+}
+:root .app-shell:not(.screen-start) .pet-battle-lobby .showdown-choice-note { color: #d4c3a2; border-color: #997642; }
+:root .app-shell:not(.screen-start) .pet-battle-lobby .showdown-choice[aria-pressed="true"] {
+  box-shadow: inset 0 3px #d1a758 !important;
+  & .showdown-choice-label { color: #f3cf82; }
+}
+@media (max-width: 640px) {
+  :root .app-shell:not(.screen-start) .menu-painting {
+    background-image: linear-gradient(97deg, #100d09f0, #110d09b0 72%, #100d0960), var(--menu-art);
+    & p { font-size: 13px; max-width: 100%; }
+  }
+  :root .app-shell:not(.screen-start) .pet-battle-lobby .menu-painting[data-bout="arena"] {
+    background-size: cover, 84% auto;
+    background-image: linear-gradient(90deg, #15110e 18%, #120e0bcf 49%, #140e087d), var(--menu-art);
+    & p { max-width: 100%; }
+  }
+  :root .app-shell:not(.screen-start) .vwm-header.menu-painting { --menu-art: url("/ui/menu-v1/world-512.webp"); }
+  :root .app-shell:not(.screen-start) .village-war-heading { --menu-art: url("/ui/menu-v1/towers-512.webp"); }
+  :root .app-shell:not(.screen-start) .user-hub-header.menu-painting { gap: 10px; }
+  :root .app-shell:not(.screen-start) .user-hub-screen .user-hub-row { gap: 6px; padding: 8px; }
+  :root .app-shell:not(.screen-start) .user-hub-row .user-hub-open { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
+  :root .app-shell:not(.screen-start) .user-hub-open .user-hub-status { grid-column: 2; justify-content: start; }
+  :root .app-shell:not(.screen-start) .user-hub-open .user-hub-name { gap: 3px; }
+  :root .app-shell:not(.screen-start) .user-hub-open .user-hub-sub { line-height: 1.3; }
+}
+
+/* Keep the tools readable against the same ink and paper as the field manual. */
+:root .app-shell.screen-adminLogin .creator-card {
+  width: min(100%, 460px);
+  padding: 18px !important;
+  margin: 4dvh auto !important;
+}
+:root .app-shell.screen-adminLogin .creator-card > h2,
+:root .app-shell.screen-adminPanel .admin-panel > div:first-child {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #120f0cde 10%, #120f0c7a 74%, #120f0c45),
+      url("/ui/menu-v1/fieldManual-512.webp") center 57% / cover !important;
+  border-bottom: 1px solid var(--sj-border-strong);
+}
+:root .app-shell.screen-adminPanel .admin-panel-switcher button:not(:disabled, .active, :hover) {
+  background-color: var(--sj-surface) !important;
+  color: var(--sj-text-primary);
+  border-color: var(--sj-border-soft);
+}
+:root .app-shell.screen-adminPanel .admin-panel > p:first-of-type {
+  max-width: 1180px;
+  margin: 16px auto;
+  padding-inline: 12px;
+  color: var(--sj-text-secondary);
+}
+:root .app-shell.screen-adminPanel .admin-panel-switcher {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 25% - 6px)), 1fr));
+  padding-inline: 12px;
+  gap: 8px;
+}
+:root .app-shell.screen-adminPanel .admin-panel-switcher button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px;
+  text-align: left;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root .app-shell.screen-adminPanel .admin-panel-switcher button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 0 var(--sj-border-strong);
+  background: linear-gradient(90deg, #463522, #251e17) !important;
+  border-color: var(--sj-border-strong);
+}
+:root .app-shell.screen-adminPanel .admin-panel-heading {
+  background: linear-gradient(100deg, #352719, var(--sj-surface) 82%) !important;
+  border-color: var(--sj-border-soft) !important;
+}
+:root .app-shell.screen-adminPanel .admin-panel-heading p {
+  color: var(--sj-text-secondary);
 }

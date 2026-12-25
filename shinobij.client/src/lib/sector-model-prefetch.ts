@@ -1,5 +1,5 @@
 import { loadPins } from "virtual:sector-model-pins";
-import { prefetchSectorPresentation } from "./sector-obstacles";
+import { prefetchSectorPresentation } from "./sector-presentation";
 
 /**
  * Start the two small requests every fitted world figure waits on (the

@@ -25,7 +25,7 @@ const catalogArt = new Map(getAllItems([]).filter(item => item.image).map(item =
 
 export function SunscarExchangeEntrance({ onOpen }: { onOpen: () => void }) {
     return <section className="sunscar-exchange-entrance sunscar-poster">
-        <div className="sunscar-poster-art"><img src={exchangeArt} alt="" /></div>
+        <div className="sunscar-poster-art"><img src="/ui/menu-v1/exchange.webp" alt="" loading="lazy" decoding="async" /></div>
         <div className="sx-entrance-copy sunscar-poster-copy"><span className="sx-eyebrow">THE CARAVAN’S TRADING HALL</span>
             <h2>Sunscar Exchange</h2>
             <p>Find your next legend. Give another traveler theirs.</p>

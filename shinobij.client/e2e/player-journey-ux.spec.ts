@@ -158,7 +158,9 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
                 await expect.poll(async () => {
                     const buttonBounds = await reward.boundingBox();
                     const guideBounds = await guide.boundingBox();
-                    const hudBounds = await page.locator('.mobile-top-hud').boundingBox();
+                    // The phone HUD is only mounted in the mobile shell.
+                    const hud = page.locator('.mobile-top-hud');
+                    const hudBounds = await hud.count() ? await hud.boundingBox() : null;
                     return Boolean(buttonBounds && guideBounds && buttonBounds.y >= (hudBounds?.height ? hudBounds.y + hudBounds.height : 0)
                         && buttonBounds.y + buttonBounds.height <= guideBounds.y - 8);
                 }).toBe(true).catch(async error => {

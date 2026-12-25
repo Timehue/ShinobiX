@@ -1,0 +1,196 @@
+.profile-page-card .banner-collection {
+    container-type: inline-size;
+    margin-block: 12px;
+    padding: 0;
+}
+
+.profile-page-card .banner-collection > summary,
+.profile-page-card .profile-title-manager > summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 12px 46px 12px 14px;
+    cursor: pointer;
+    list-style: none;
+    background: linear-gradient(95deg, rgb(167 121 65 / 13%), transparent 60%);
+}
+.banner-collection summary::-webkit-details-marker { display: none; }
+
+.profile-page-card .banner-collection > summary::after,
+.profile-page-card .profile-title-manager > summary::after {
+    content: "+";
+    position: absolute;
+    right: 14px;
+    top: 16px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    background: var(--sj-void);
+    color: var(--sj-gold-bright);
+    border: 1px solid var(--sj-border-soft);
+    border-radius: 3px;
+}
+
+.profile-page-card :is(.banner-collection, .profile-title-manager)[open] > summary::after { content: "−"; }
+.profile-page-card .banner-collection > summary strong,
+.profile-page-card .profile-title-manager > summary strong {
+    display: block;
+    color: #efd49b;
+    font: 700 1.06rem/1.35 var(--font-display);
+    text-transform: none;
+    letter-spacing: .025em;
+}
+
+.profile-page-card .profile-title-manager > summary .player-title { display: inline-flex; }
+.banner-count { margin-left: auto; color: var(--sj-gold-bright); font-weight: 700; text-align: right; }
+.banner-collection > summary small, .banner-actions [role="status"] { color: var(--sj-text-secondary); font-size: .86rem; }
+.banner-drawer { padding: 0 14px 14px; }
+
+.banner-preview {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    padding: 30px;
+    border-block: 1px solid var(--sj-border-soft);
+    background:
+        linear-gradient(100deg, #120c08a6, #100d0bea 50%, #180d0780),
+        var(--banner-scene) center 65% / cover;
+}
+.banner-portrait, .banner-choice-center {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    width: 108px;
+    aspect-ratio: 1;
+    border-radius: 9%;
+    background: var(--sj-void);
+    color: #eed8a2;
+    font: 700 1.5rem var(--font-display);
+}
+
+.banner-portrait > img { width: 100%; height: 100%; object-fit: contain; }
+.banner-preview-copy { min-width: 0; }
+.banner-preview-copy > small {
+    text-transform: uppercase;
+    font-size: .76rem;
+    letter-spacing: .11em;
+    font-weight: 700;
+    color: var(--sj-gold-bright);
+}
+.app-shell .profile-page-card .banner-preview-copy > h3 {
+    color: #ffe8b4;
+    font: 700 1.5rem/1.2 var(--font-display);
+    margin: 3px 0;
+    letter-spacing: normal;
+    text-transform: none;
+}
+.banner-preview-copy > p { margin: 4px 0; line-height: 1.35; }
+.banner-preview-copy > p b { color: #ffe8b4; white-space: nowrap; }
+.banner-preview-copy > .player-title { margin-top: 6px; }
+
+.banner-choices {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin: 12px 0;
+}
+
+.app-shell .profile-page-card .banner-choice,
+.app-shell .profile-page-card .earned-titles button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 48px;
+    padding: 6px;
+    color: var(--sj-text-secondary);
+    background: var(--sj-surface-low);
+    border: 1px solid var(--sj-border-soft);
+    border-radius: 3px;
+    cursor: pointer;
+    box-shadow: none;
+    white-space: normal;
+}
+
+.app-shell .profile-page-card .banner-choice {
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 3px 8px;
+    font-size: .89rem;
+}
+.banner-choice-center {
+    width: clamp(28px, 8cqi, 52px);
+    font-size: 1rem;
+    background: radial-gradient(#412e1e, var(--sj-void));
+}
+.banner-choice[data-earned="false"] .banner-choice-center { color: #d4cbbc; background: var(--sj-void); }
+.banner-choice[data-earned="false"] .avatar-banner-trim { opacity: .68; }
+.banner-choice-name { overflow-wrap: anywhere; }
+.app-shell .profile-page-card :is(.banner-choice, .earned-titles button):is(:focus-visible, [aria-pressed="true"]) {
+    background: linear-gradient(#493423, #231a14);
+    border-color: #ebc487;
+    color: #ffdfa4;
+    opacity: 1;
+}
+@media (hover: hover) {
+    .app-shell .profile-page-card :is(.banner-choice, .earned-titles button):hover {
+        background: linear-gradient(#493423, #231a14);
+        border-color: #ebc487;
+        color: #ffdfa4;
+        opacity: 1;
+    }
+}
+.banner-actions, .earned-titles > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.banner-actions button {
+    min-height: 46px;
+    padding: 8px 14px;
+    border: 1px solid var(--sj-border-strong);
+    color: var(--sj-gold-bright);
+    background: var(--sj-surface);
+    cursor: pointer;
+    font-weight: 700;
+}
+.banner-actions .banner-equip:enabled { color: #20160c; background: #deba79; }
+.banner-actions button:disabled { cursor: default; }
+.banner-actions [role="status"] { flex: 1 1 180px; }
+.earned-titles { margin-bottom: 18px; }
+.app-shell .profile-page-card .earned-titles button { max-width: 100%; gap: 6px; }
+.app-shell .profile-page-card .earned-titles button:disabled { cursor: default; }
+
+@container (max-width: 560px) {
+    .banner-drawer { padding: 0 6px 10px; }
+    .banner-preview { padding: 18px; gap: 20px; }
+    .banner-portrait { width: clamp(60px, 20cqi, 90px); }
+    .app-shell .profile-page-card .banner-preview-copy > h3 { font-size: 1.22rem; }
+    .banner-choices { gap: 4px; }
+    .banner-choice-name { display: none; }
+    .banner-choice-center { width: clamp(26px, 11cqi, 48px); }
+    .app-shell .profile-page-card .banner-choice { padding: 10px 0; }
+    .banner-actions button { flex: 1; padding-inline: 4px; }
+    .banner-actions [role="status"] { flex-basis: 100%; }
+}
+@container (max-width: 350px) {
+    .banner-collection summary img { display: none; }
+    .banner-preview { padding: 14px; gap: 17px; }
+    .banner-preview .player-title { display: none; }
+    .banner-actions button { font-size: .88rem; }
+}
+@media (max-width: 979px) {
+    /* Root scroll padding already clears the HUD. Reserve the sticky profile
+       tab row as well when a reward link or keyboard focus reveals a control. */
+    .app-shell.screen-profile .profile-page-card :is(.banner-collection, .profile-title-manager),
+    .app-shell.screen-profile .profile-page-card :is(.banner-collection, .profile-title-manager) :is(summary, button) {
+        scroll-margin-block-start: 64px;
+    }
+}
+@media (max-width: 700px) {
+    .profile-page-card .profile-title-manager > summary { gap: 8px; align-items: flex-start; flex-direction: column; }
+}

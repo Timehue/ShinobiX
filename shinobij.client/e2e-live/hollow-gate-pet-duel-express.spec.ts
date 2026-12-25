@@ -226,18 +226,19 @@ type Dive = {
 };
 
 /** World Map → the Hollow Gate landmark → "Enter the shrine". */
-async function enterTheShrineFromTheMap(page: Page, info: TestInfo, code?: string) {
+async function enterTheShrineFromTheMap(page: Page, info: TestInfo, host?: string) {
     if (info.project.use.isMobile) {
         // The phone map opens on the diver's own region; the Gate stands in the
         // bottom-centre one.
         await page.getByRole('group', { name: 'Jump to region' }).getByRole('button', { name: 'Central', exact: true }).click();
     }
     await page.getByRole('button', { name: 'Enter Hollow Gate', exact: true }).click({ timeout: 45_000 });
-    if (code) {
+    if (host) {
         await page.locator('.trail-invite summary').click();
-        await page.getByLabel('Party code').fill(code);
+        await expect(page.locator('.trail-invite')).toContainText(host, { timeout: 20_000 });
+        await page.getByRole('button', { name: 'Select party' }).click();
     }
-    await page.getByRole('button', { name: code ? 'Enter with party' : 'Enter the shrine', exact: true }).click();
+    await page.getByRole('button', { name: host ? 'Enter with party' : 'Enter the shrine', exact: true }).click();
 }
 
 /** Seal every floor without wanderers, as for an older browser (see the header). */
@@ -257,7 +258,7 @@ async function startDiver(page: Page, request: APIRequestContext, info: TestInfo
 }
 
 /** Enter through the map, verify the server debit and attune the first offered augment. */
-async function enterDive(page: Page, info: TestInfo, diver: Diver, code?: string) {
+async function enterDive(page: Page, info: TestInfo, diver: Diver, host?: string) {
     // The browser refuses a fresh dive until its poll of the shared village
     // state says the Gate is open, so wait for that reply before asking.
     const villageOpen = page.waitForResponse(async (response) => {
@@ -269,7 +270,7 @@ async function enterDive(page: Page, info: TestInfo, diver: Diver, code?: string
     await expect(page.locator('.app-shell[data-screen="worldMap"]')).toBeVisible({ timeout: 45_000 });
     await clearNotices(page);
     await villageOpen;
-    await enterTheShrineFromTheMap(page, info, code);
+    await enterTheShrineFromTheMap(page, info, host);
     const confirmEntry = page.getByRole('alertdialog', { name: 'Hollow Gate Shrine', exact: true });
     await expect(confirmEntry).toContainText('This consumes 1 Hollow Gate Key (1 owned).');
     const startReply = apiReply(page, '/api/hollow-gate/start');
@@ -512,12 +513,12 @@ test('two first visits to the Drowned Prison spend separate keys and recover the
     await expectPrison(page);
     await page.locator('.hg-viewport').screenshot({ path: info.outputPath('fresh-prison.png') });
 
-    const code = await hostRelay(page);
     const { viewport, isMobile, hasTouch } = info.project.use;
     const guestPage = await browser.newPage({ baseURL, viewport, isMobile, hasTouch, reducedMotion: 'reduce', serviceWorkers: 'block' });
     try {
         const guest = await startDiver(guestPage, request, info, 'prison');
-        const second = await enterDive(guestPage, info, guest.diver, code);
+        await hostRelay(page, guest.diver.name);
+        const second = await enterDive(guestPage, info, guest.diver, host.diver.name);
         await expectPrison(guestPage);
         expect(second.started.token).not.toBe(first.started.token);
         expect(second.manifest).toEqual(first.manifest);

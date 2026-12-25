@@ -5,6 +5,7 @@ import { STANDARD_PVE_AI_POLICY } from '../../api/solo-pve/_ai-turn-policy';
 import { dungeonBossHoldLinks, resolveDungeonAiFightAuthority } from '../../api/dungeon/_ai-fight';
 import { sealBossHold } from '../../api/solo-pve/_boss-hold';
 import { mutateDungeonRun } from '../../api/dungeon/_run';
+import { countOwned } from '../../api/craft/_forge';
 import { aiStatsForLevel } from '../../api/_ai-level-curves';
 import { hexNeighbors } from '../../api/combat-core/grid';
 import { applyDungeonStep, freshDungeonMapRow } from '../../api/dungeon/step';
@@ -41,11 +42,16 @@ function dungeonSave(entry: 'key' | 'free', phase: 'boss' | 'complete') {
     return { save, run };
 }
 
-test('relic party entry sends the selected code and element only after choosing a door', async ({ page }, info) => {
+test('relic party entry sends the selected invitation and element only after choosing a door', async ({ page }, info) => {
     const save = uiAuditSave();
     Object.assign(save.character!, { pets: [dungeonPet], itemStacks: [{ itemId: 'dungeon-key', count: 1 }] });
     const runtime = await installUiAuditRuntime(page, save);
     const starts: unknown[] = [];
+    await page.route('**/api/dungeon/step', async route => {
+        const input = route.request().postDataJSON();
+        if (input.op !== 'invitations') return route.fallback();
+        await route.fulfill({ json: { relay: null, invitations: [{ id: 'invite', room: 'abcdef123456', host: 'Yuki', detail: 'Fire door' }] } });
+    });
     await page.route('**/api/dungeon/run', async route => {
         starts.push(route.request().postDataJSON());
         await route.fulfill({ status: 409, json: { error: 'Party has closed. No key was spent.' } });
@@ -53,7 +59,9 @@ test('relic party entry sends the selected code and element only after choosing 
     await expectUiAuditBoot(page, runtime, 'centralHub');
     await page.locator('.central-card').filter({ hasText: 'Relic Dungeons' }).click();
     await page.locator('.trail-invite summary').click();
-    await page.getByLabel('Party code').fill('ABCDEF123456');
+    await page.getByRole('button', { name: 'Select party' }).click();
+    await expect(page.locator('.trail-invite summary')).toContainText("Yuki's party · Fire door");
+    await expect(page.locator('.trail-invite')).not.toContainText('abcdef123456');
     const fire = page.locator('.relic-command-card[data-element="fire"]');
     await expect(fire).toBeEnabled();
     expect(starts).toHaveLength(0);
@@ -230,6 +238,8 @@ for (const entry of ['key', 'free'] as const) {
             if (++attempts === 1) return route.fulfill({ status: 503, json: { error: 'Temporary claim outage.' } });
             const settled = mutateDungeonRun(runtime.serverSave().character!, 'settle', run.token, '', Date.now(), 1);
             expect(settled.ok).toBe(true); if (!settled.ok) throw new Error(settled.reason);
+            expect(settled.character.inventory).toContain('dungeon-legendary-relic');
+            expect(countOwned(settled.character, 'dungeon-legendary-relic')).toBe(1);
             paid++;
             const version = runtime.currentVersion() + 1; runtime.commitServerCharacter(settled.character, version);
             return route.fulfill({ json: { ...settled, token: run.token, _saveVersion: version } });
@@ -247,8 +257,11 @@ for (const entry of ['key', 'free'] as const) {
         await notice.getByRole('button', { name: 'OK', exact: true }).click();
         await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', entry === 'key' ? 'centralHub' : 'worldMap');
         expect(paid).toBe(1); expect(attempts).toBe(2);
-        expect(runtime.serverSave().character?.activeDungeonRun).toBeNull();
-        expect(runtime.serverSave().character?.inventory).toContain('dungeon-legendary-relic');
+        // Autosave can move a newly credited material into itemStacks before the return screen paints.
+        const after = runtime.serverSave().character!;
+        expect(after.activeDungeonRun).toBeNull();
+        expect(after.redeemedDungeonRuns).toContain(run.token);
+        expect(countOwned(after, 'dungeon-legendary-relic')).toBe(1);
         await page.screenshot({ path: info.outputPath(`dungeon-${entry}-claimed-return.png`), fullPage: true });
     });
 }

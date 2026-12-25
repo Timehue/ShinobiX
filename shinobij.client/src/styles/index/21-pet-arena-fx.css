@@ -148,6 +148,7 @@
     inset: 0;
     z-index: 9999;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     background: rgba(2, 6, 23, 0.88);
     pointer-events: none;
@@ -200,6 +201,9 @@
     flex-direction: column;
     align-items: center;
     gap: 18px;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    text-align: center;
     padding: 48px 64px;
     background: var(--sj-surface);
     border: 1px solid rgba(230, 196, 119, 0.35);
@@ -208,6 +212,8 @@
 .pvp-countdown-vs {
     display: flex;
     align-items: center;
+    justify-content: center;
+    max-width: 100%;
     gap: 24px;
     font-size: 1.3rem;
     font-weight: 900;
@@ -249,6 +255,9 @@
     margin: 0;
 }
 .pvp-coinflip-result {
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
     font-size: 1.05rem;
     font-weight: 700;
     padding: 8px 24px;
@@ -265,6 +274,19 @@
     background: rgba(239, 68, 68, 0.15);
     border: 1px solid rgba(239, 68, 68, 0.35);
     color: var(--red-300);
+}
+
+/* Long player names share one row on wide displays. Stack them when the
+   portrait layout has room so both players can read the full matchup. */
+@media (max-width: 640px), (max-height: 420px) {
+    .pvp-countdown-box { gap: 12px; padding: 20px 16px; }
+    .pvp-countdown-vs { gap: 8px; }
+    .pvp-countdown-badge { padding: 2px 8px; }
+    .pvp-coinflip-result { padding: 6px 12px; }
+}
+@media (max-width: 540px) and (min-height: 421px) {
+    .pvp-countdown-vs { flex-direction: column; }
+    .pvp-countdown-name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* Cinematic intro — the arena rushes in once when a battle is accepted. Lives

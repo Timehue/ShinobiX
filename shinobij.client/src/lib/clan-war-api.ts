@@ -2,9 +2,9 @@ import type { ClanWarCampaignView } from "../../../shared/clan-war-campaign";
 import {clanWarViewerCache as viewerCache} from './clan-war-cache-state';
 import {retryDynamicImport} from './lazyWithRetry';
 
-export {sharedClanWarCache,cwListWars} from './clan-war-read-api';
+export {sharedClanWarCache,cwListWars,cwPollWars} from './clan-war-read-api';
 export type ClanShrineRoomView={serverNow:number;players:Array<{name:string;displayName:string;clan:string;tile:number;inBattle:boolean;starterWorldModel?:import('../../../shared/player-model-ref').StarterWorldModel}>};
-export type ClanWarQueueActionInput={warId:string;action:string;mode?:string;scope?:'normal'|'shrine';windowIndex?:number;partnerEntryId?:string;matchId?:string;tile?:number};
+export type ClanWarQueueActionInput={warId:string;action:string;mode?:string;scope?:'normal'|'shrine';windowIndex?:number;partnerEntryId?:string;matchId?:string;tile?:number;hidden?:boolean};
 const changedViewerError='The signed-in player changed. Reopen the clan page.';
 
 // Listing remains on the startup graph; paid and battle actions load on use.

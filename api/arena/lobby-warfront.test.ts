@@ -22,11 +22,12 @@ before(async () => {
 });
 after(() => { delete process.env.SHINOBIX_QA_MEMORY_KV; delete process.env.SESSION_SECRET; });
 
-async function post(body: Record<string, unknown>) {
+async function post(body: Record<string, unknown>, player = name) {
+    const auth = player === name ? token : (await import('../_auth.js')).issuePlayerToken(player);
     const out = { status: 200, body: {} as Record<string, unknown> };
     const res = { setHeader() { return res; }, status(status: number) { out.status = status; return res; },
         json(value: Record<string, unknown>) { out.body = value; return res; }, end() { return res; } };
-    await handler({ method: 'POST', body: { name, ...body }, headers: { 'x-player-token': token }, socket: { remoteAddress: '127.0.0.1' } } as never, res as never);
+    await handler({ method: 'POST', body: { name: player, ...body }, headers: { 'x-player-token': auth }, socket: { remoteAddress: '127.0.0.1' } } as never, res as never);
     return out;
 }
 
@@ -46,6 +47,44 @@ test('co-op start seals current earned stats and techniques, then polling preser
     const polled = await post({ action: 'poll', code });
     assert.deepEqual((polled.body.lobby as Lobby).match, match, 'a running match must not be rewritten by later training');
     await post({ action: 'leave', code });
+});
+
+test('only the intended co-op guest can accept and the host can withdraw an unanswered invite', async () => {
+    const host = 'winterfox', guest = 'moonbeam', stranger = 'rain';
+    for (const player of [host, guest, stranger]) await kv.set(`save:${player}`, { character: { name: player, pets: roster() } });
+    const { code } = (await post({ action: 'create' }, host)).body;
+    const invite = () => post({ action: 'invite', code, target: 'Moon Beam' }, host);
+    const inbox = async (player: string) => (await post({ action: 'invitations' }, player)).body.invitations as { id: string; room: string; host: string }[];
+    assert.equal((await post({ action: 'poll', code }, guest)).status, 403);
+    assert.equal((await post({ action: 'join', code }, guest)).status, 403);
+    assert.equal((await post({ action: 'invite', code, target: guest }, stranger)).status, 403);
+    assert.equal((await invite()).status, 200);
+    assert.deepEqual(await inbox(stranger), []);
+    const first = (await inbox(guest))[0]!;
+    assert.equal(first.host, host);
+    assert.equal(first.room, code);
+    assert.equal((await post({ action: 'join', code, inviteId: first.id }, stranger)).status, 403);
+    await post({ action: 'decline', inviteId: first.id }, guest);
+    assert.deepEqual(await inbox(guest), []);
+    await invite();
+    const second = (await inbox(guest))[0]!;
+    await post({ action: 'revoke-invite', code, target: guest }, host);
+    await invite();
+    assert.equal((await post({ action: 'join', code, inviteId: second.id }, guest)).status, 403);
+    const third = (await inbox(guest))[0]!;
+    const join = () => post({ action: 'join', code, inviteId: third.id }, guest);
+    assert.equal((await join()).status, 200);
+    assert.equal((await join()).status, 200, 'retry after a lost response keeps one seat');
+    assert.deepEqual(await inbox(guest), []);
+    const picks = { action: 'pets', code, petIds: ['coop-1', 'coop-2'] };
+    for (const player of [host, guest]) assert.equal((await post(picks, player)).status, 200);
+    await post({ action: 'invite', code, target: stranger }, host);
+    assert.equal((await inbox(stranger)).length, 1);
+    const started = await post({ action: 'start', code }, host);
+    assert.equal(started.status, 200);
+    assert.deepEqual(await inbox(stranger), []);
+    assert.deepEqual(((await post({ action: 'poll', code }, guest)).body.lobby as Lobby).match, (started.body.lobby as Lobby).match);
+    await post({ action: 'leave', code }, host);
 });
 
 test('create and join are budgeted per player, so lobby codes cannot be walked', async () => {
