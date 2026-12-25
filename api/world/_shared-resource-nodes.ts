@@ -3,7 +3,7 @@ import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { alreadyHoldsKvLock } from '../_kv-lock-context.js';
 import { onlineStore } from '../_realtime/online-store.js';
-import { HARVEST_NODES, RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES, harvestBloom, resourceNode, resourceNodeOffer, type ResourceNode } from '../../shared/resource-nodes.js';
+import { HARVEST_NODES, RESOURCE_NODES, TIMBER_NODES, WORLD_BOSS_CRYSTAL_NODES, harvestBloom, resourceNode, resourceNodeOffer, type ResourceNode } from '../../shared/resource-nodes.js';
 import { readResourceGathering, RESOURCE_NODE_ATTEMPTS, RESOURCE_REFILL_MS } from '../../shared/resource-gathering.js';
 import type { SharedResourceNodeView } from '../../shared/shared-resource-node.js';
 import type { ResourceSeal } from './_resource-gathering.js';
@@ -147,7 +147,7 @@ export async function releaseSharedResourceClaim(nodeId: string, player: string,
     await write(nodeId, row);
 }
 export async function sharedResourceViews(sector: number, now: number): Promise<Record<string, SharedResourceNodeView>> {
-    const nodes = [...RESOURCE_NODES, ...HARVEST_NODES, ...COAST_RESOURCE_NODES, ...WORLD_BOSS_CRYSTAL_NODES].filter(node => node.sector === sector);
+    const nodes = [...RESOURCE_NODES, ...HARVEST_NODES, ...TIMBER_NODES, ...COAST_RESOURCE_NODES, ...WORLD_BOSS_CRYSTAL_NODES].filter(node => node.sector === sector);
     if (!nodes.length) return {};
     const rows = await sectorRows(sector, nodes.map(node => sharedResourceNodeKey(node.id)));
     return Object.fromEntries(await Promise.all(nodes.map(async (node, i) => {

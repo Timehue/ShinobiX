@@ -9,6 +9,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { shinobiTileCards } from '../shared/tile-cards.ts';
 import { isStepItemId } from '../shared/gear-steps.ts';
+import { isSchematicOnlyGear, schematicItemId } from '../shared/schematic-roll.ts';
 import { starterItems } from '../shinobij.client/src/data/starter-items.ts';
 
 /*
@@ -56,7 +57,12 @@ describe('ancient chest pools mirror the client catalogs', () => {
         assert.deepEqual(poolFor(0.3, 'itemId'), eligible('common'));
         // Senbon is rare again and remains in the same fixed chest band;
         // enumerate it once through the catalog without changing drop odds.
-        assert.deepEqual(poolFor(0.6, 'itemId'), eligible('rare'));
+        // A finished rare weapon or armor piece is a rare schematic of its kind now
+        // (owner ruling 2026-12-23); the band's odds and its other stock are unchanged.
+        const asChestStock = [...new Set(starterItems
+            .filter((item) => eligible('rare').includes(item.id))
+            .map((item) => isSchematicOnlyGear(item) ? schematicItemId('rare', item.weaponEp != null ? 'weapon' : 'armor') : item.id))].sort();
+        assert.deepEqual(poolFor(0.6, 'itemId'), asChestStock);
     });
 
     it('never rolls an id outside the catalogs the client renders from', () => {

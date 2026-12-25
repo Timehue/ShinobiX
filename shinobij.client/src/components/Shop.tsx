@@ -19,6 +19,8 @@ import { gatheringTool } from '../../../shared/gathering-tools';
 import { normalizeEquipmentSlot, equipmentSlotLabel, armorReductionForQuality, consolidateItemBonuses, consumableHoldCap } from "../lib/equipment";
 import { petFeedXpForItem, petSupplyHoldCap, stackableItemIds } from "../data/pet-config";
 import { getShopDiscountPercent, discountCost } from "../lib/village-upgrades";
+import { isSchematicOnlyGear, isSchematicSupplyId, parseSchematicItemId, SCHEMATIC_HOLD_CAP } from "../../../shared/schematic-roll";
+import { SchematicOdds } from "./SchematicParts";
 import { GameIcon, type GameIconName } from "./icons/GameIcon";
 import { GameArtIcon } from "./GameArtIcon";
 import { CentralDestinationHeader } from "./CentralDestinationHeader";
@@ -26,6 +28,7 @@ import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { GameItem, EquipmentSlot } from "../types/combat";
 import { makeId } from "../lib/utils";
 import { purchaseShopItem } from "../lib/shop-purchase-api";
+import { expectGearDropReveal } from "../lib/gear-drop-store";
 import { requireServerSettlement } from "../lib/server-settlement-gate";
 import { AMBIGUOUS_ACTION_MESSAGE } from "../lib/ambiguous-action";
 import { Modal } from "./ui/Modal";
@@ -58,8 +61,7 @@ function shopArtworkIcon(item: GameItem): GameIconName {
     }
 }
 
-const SHOP_SLOTS: EquipmentSlot[] = ["head", "body", "waist", "legs", "feet", "hand", "aura", "relic", "weapon", "thrown", "item", "potion", "accessory", "fishingPole", "pickaxe", "kama"];
-const ARMOR_SHOP_SLOTS: EquipmentSlot[] = ["body", "head", "waist", "legs", "feet"];
+const SHOP_SLOTS: EquipmentSlot[] = ["head", "body", "waist", "legs", "feet", "hand", "aura", "relic", "weapon", "thrown", "item", "potion", "accessory", "fishingPole", "pickaxe", "kama", "axe"];
 
 // Combat consumables (the throwable pills + any potion) share one
 // "Consumables" shop section even though they sit on different equip slots
@@ -76,11 +78,12 @@ function isShopConsumable(item: GameItem) {
 // which buy in bulk to the same 50. Mirrors the cap in api/shop/_purchase.ts.
 // Null keeps an item a single, one-off purchase.
 function shopHoldCap(item: GameItem): number | null {
-    return consumableHoldCap(item) ?? petSupplyHoldCap(item.id);
+    return isSchematicSupplyId(item.id) ? SCHEMATIC_HOLD_CAP : consumableHoldCap(item) ?? petSupplyHoldCap(item.id);
 }
 
-const SHOP_SLOT_GROUPS: { label: string; slots: EquipmentSlot[]; consumables?: boolean; beastSeals?: boolean }[] = [
-    { label: "Gathering Tools", slots: ["fishingPole", "pickaxe", "kama"] },
+const SHOP_SLOT_GROUPS: { label: string; slots: EquipmentSlot[]; consumables?: boolean; beastSeals?: boolean; schematics?: boolean }[] = [
+    { label: "Schematics", slots: ["item"], schematics: true },
+    { label: "Gathering Tools", slots: ["fishingPole", "pickaxe", "kama", "axe"] },
     { label: "Head", slots: ["head"] },
     { label: "Chest", slots: ["body", "armor"] },
     { label: "Waist", slots: ["waist"] },
@@ -171,11 +174,8 @@ function ShopBase({
     // regen re-renders the screen every second while a vital is below max).
     const allItems = useMemo(() => getAllItems(creatorItems), [creatorItems]);
     const shopItems = useMemo(() => allItems.filter((item) => {
-        const craftOnlyWeapon = item.slot === "hand" && item.weaponEp != null && ["rare", "epic", "legendary"].includes(item.rarity);
-        // Rare armor is craft-only — players get it from the Crafter's Armor
-        // tab, not the shop. Mirrors the craftOnlyWeapon exclusion above so
-        // both gear paths funnel through the crafter for rare-tier pieces.
-        const craftOnlyArmor = ARMOR_SHOP_SLOTS.includes(normalizeEquipmentSlot(item.slot)) && item.armorQuality != null && item.rarity === "rare";
+        // Rare gear and above is built from a schematic, never sold finished
+        // (owner ruling 2026-12-23). The server refuses it by the same rule.
         // Drops, crafting materials, and keys ship with cost: 0 because they're
         // earned in-game, not bought. Exclude them from shop listings.
         return (!lowbank || lowbankSells(item.id)) && SHOP_SLOTS.includes(item.slot)
@@ -183,14 +183,14 @@ function ShopBase({
             && item.id !== VILLAGE_TRANSFER_SCROLL_ID
             && item.id !== PROFESSION_CHANGE_APPROVAL_ID
             && filterRarities.includes(item.rarity)
-            && !craftOnlyWeapon
-            && !craftOnlyArmor
+            && !isSchematicOnlyGear(item)
             && item.cost > 0;
     }), [allItems, filterRarities, lowbank]);
     const groupedShopItems = useMemo(() => SHOP_SLOT_GROUPS.map((group) => ({
         group,
         items: shopItems.filter((item) =>
-            group.beastSeals ? Boolean(wildBindingSeal(item.id))
+            group.schematics ? isSchematicSupplyId(item.id) : isSchematicSupplyId(item.id) ? false
+                : group.beastSeals ? Boolean(wildBindingSeal(item.id))
                 : group.consumables ? isShopConsumable(item)
                     : group.slots.includes(normalizeEquipmentSlot(item.slot)) && !isShopConsumable(item) && !wildBindingSeal(item.id)),
     })), [shopItems]);
@@ -256,6 +256,8 @@ function ShopBase({
         try {
             const { response, result } = await purchaseShopItem({ playerName: character.name, itemId: item.id, ...(lowbank ? {merchant:"lowbank" as const} : {qty:n}), requestId: makeId() });
             if (!response.ok || !result?.character) return alert(result?.error || AMBIGUOUS_ACTION_MESSAGE);
+            // A bought schematic is not a drop: keep the drop card quiet for each copy.
+            for (let copy = 0; copy < n; copy += 1) expectGearDropReveal(item.id);
             // The server has settled this purchase. A request it settled later (an
             // achievement sync, a settle pushed over the socket) can have its newer
             // save adopted before this reply lands, so the commit may be refused as
@@ -340,15 +342,15 @@ function ShopBase({
 
                                         <small>{wildBindingSeal(item.id)
                                             ? `Wild binding · ×${wildBindingSeal(item.id)!.power} odds`
-                                            : isShopConsumable(item) ? "Consumable" : equipmentSlotLabel(item.slot)}</small>
+                                            : isSchematicSupplyId(item.id) ? "Crafter build" : isShopConsumable(item) ? "Consumable" : equipmentSlotLabel(item.slot)}</small>
 
                                         {levelLocked
                                             ? <small style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--red-300)", fontWeight: "bold" }}><GameArtIcon kind="key" size={13} /> Lv.{effectiveItemLevelReq(item)} Required</small>
-                                            : <small style={{ fontWeight: "bold" }}>{currencyIcon} {finalCost} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${item.cost})` : ""}{owned ? " (Owned)" : ""}</small>
+                                            : <small style={{ fontWeight: "bold" }}>{currencyIcon} {finalCost.toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${item.cost.toLocaleString()})` : ""}{owned ? " (Owned)" : ""}</small>
                                         }
 
                                         {shopHoldCap(item) != null && (
-                                            <small style={{ color: "var(--green-300)", fontWeight: "bold" }}>
+                                            <small className="shop-held">
                                                 In bag: {bagCount(item.id)} / {shopHoldCap(item)}
                                             </small>
                                         )}
@@ -393,18 +395,26 @@ function ShopBase({
                                     {selectedItem.description}
                                 </p>
 
-                                {gatheringTool(selectedItem.id) ? <div className="item-popup-detail-grid">
+                                {parseSchematicItemId(selectedItem.id) ? <>
+                                    <div className="item-popup-detail-grid">
+                                        <p><strong>Required Level:</strong> {effectiveItemLevelReq(selectedItem)}</p>
+                                        <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost).toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost.toLocaleString()})` : ""}</p>
+                                    </div>
+                                    <div className="item-popup-effect-box" data-testid="schematic-odds">
+                                        <SchematicOdds {...parseSchematicItemId(selectedItem.id)!} />
+                                    </div>
+                                </> : gatheringTool(selectedItem.id) ? <div className="item-popup-detail-grid">
                                     <p><strong>Equipment slot:</strong> {equipmentSlotLabel(selectedItem.slot)}</p>
                                     <p><strong>Durability:</strong> {gatheringTool(selectedItem.id)!.durability === null ? 'Permanent · never breaks' : `${gatheringTool(selectedItem.id)!.durability} gathering attempts`}</p>
                                     <p><strong>Use:</strong> Equip in Inventory before visiting a world node</p>
-                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost, selectedItem.id)} {currencyLabel}</p>
+                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost, selectedItem.id).toLocaleString()} {currencyLabel}</p>
                                 </div> : wildBindingSeal(selectedItem.id) ? <div className="item-popup-detail-grid">
                                     <p><strong>Use:</strong> Bind a wild pet during an Explore or Caravan encounter</p>
                                     <p><strong>Seal strength:</strong> ×{wildBindingSeal(selectedItem.id)!.power} binding odds</p>
                                     <p><strong>Best used:</strong> After you weaken the pet. Its odds rise as its HP falls.</p>
                                     <p><strong>Owned:</strong> {bagCount(selectedItem.id)} / {consumableHoldCap(selectedItem)}</p>
                                     <p><strong>Consumed:</strong> One per attempt</p>
-                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost)} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost})` : ""}</p>
+                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost).toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost.toLocaleString()})` : ""}</p>
                                 </div> : <div className="item-popup-detail-grid">
                                     <p><strong>Battle Type:</strong> PvE / PvP</p>
                                     <p><strong>Rarity:</strong> {selectedItem.rarity}</p>
@@ -418,7 +428,7 @@ function ShopBase({
                                     <p><strong>Weapon:</strong> {normalizeEquipmentSlot(selectedItem.slot) === "hand" ? "yes" : "none"}</p>
                                     <p><strong>Equip:</strong> {!stackableItemIds.has(selectedItem.id) && ["head", "body", "waist", "legs", "feet", "hand", "aura", "relic", "thrown"].includes(normalizeEquipmentSlot(selectedItem.slot)) ? "yes" : "no"}</p>
                                     <p><strong>Required Level:</strong> {effectiveItemLevelReq(selectedItem)}</p>
-                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost)} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost})` : ""}</p>
+                                    <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost).toLocaleString()} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost.toLocaleString()})` : ""}</p>
                                 </div>}
 
                                 {petFeedXpForItem(selectedItem.id) && (
@@ -499,6 +509,7 @@ function ShopBase({
                                             return (
                                                 <button
                                                     type="button"
+                                                    className="shop-buy"
                                                     onClick={() => { void buy(selectedItem); }}
                                                     disabled={purchaseBusy || alreadyOwned(selectedItem) || wallet < unit || levelLocked}
                                                     aria-busy={purchaseBusy}
@@ -511,7 +522,7 @@ function ShopBase({
                                                                 ? "Buying…"
                                                                 : wallet < unit
                                                                     ? `Need more ${currencyLabel}`
-                                                                    : <>Buy for {currencyIcon} {unit} {currencyLabel}</>}
+                                                                    : <>Buy for {currencyIcon} {unit.toLocaleString()} {currencyLabel}</>}
                                                 </button>
                                             );
                                         }
@@ -527,7 +538,7 @@ function ShopBase({
 
                                         return (
                                             <div className="shop-bulk-buy" style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }}>
-                                                <small style={{ color: "var(--green-300)", fontWeight: "bold" }}>In bag: {owned} / {cap}</small>
+                                                <small className="shop-held">In bag: {owned} / {cap}</small>
 
                                                 {levelLocked ? (
                                                     <button type="button" disabled>{levelLabel}</button>
@@ -551,8 +562,8 @@ function ShopBase({
                                                             <button type="button" aria-label="More" onClick={() => setBuyQty(Math.min(maxBuyable, qty + 1))} disabled={qty >= maxBuyable}>+</button>
                                                             <button type="button" onClick={() => setBuyQty(maxBuyable)} disabled={qty >= maxBuyable}>Max</button>
                                                         </div>
-                                                        <button type="button" disabled={purchaseBusy} aria-busy={purchaseBusy} onClick={() => { void buy(selectedItem, qty); }}>
-                                                            {purchaseBusy ? "Buying…" : <>Buy {qty} for {currencyIcon} {unit * qty} {currencyLabel}</>}
+                                                        <button type="button" className="shop-buy" disabled={purchaseBusy} aria-busy={purchaseBusy} onClick={() => { void buy(selectedItem, qty); }}>
+                                                            {purchaseBusy ? "Buying…" : <>Buy {qty} for {currencyIcon} {(unit * qty).toLocaleString()} {currencyLabel}</>}
                                                         </button>
                                                     </>
                                                 )}

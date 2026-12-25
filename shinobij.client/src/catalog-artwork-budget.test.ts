@@ -133,7 +133,13 @@ test('catalog artwork stays within its rendered size budget', () => {
     // icon). The owner asked for the coast's art allowances to be decided for the
     // game and its players; twenty quests cannot show a material with no picture.
     // The 320px check above is the real guard and is unchanged.
-    const budget = 6.5 * 1024 * 1024;
+    // 2026-12-24: 6.5 MB became 6.75 MB for woodcutting. The owner asked for one
+    // painted icon per wood (Pine, Cedar, Ironwood, Elderwood) and two felling
+    // axes: six 320px icons, 117 KB in all, which left the total 50 KB over.
+    // 2026-12-24: 6.75 MB became 7.1 MB for gear schematics. The owner asked for
+    // painted art for the schematics, the Stat Seal and the three armor pieces
+    // that had none: twelve 320px icons, 311 KB in all.
+    const budget = 7.1 * 1024 * 1024;
     assert.ok(
         totalBytes <= budget,
         `item artwork totals ${(totalBytes / 1048576).toFixed(2)} MB, over the ${budget / 1048576} MB budget`,

@@ -181,6 +181,12 @@ export function applyDungeonWardenSettlement(params: {
     return { ok: true, character: { ...params.character, activeDungeonRun: nextRun } };
 }
 
+/** The level of the boss this run proved beaten, read from its sealed profile id (`...-50`, `-75` or `-100`). */
+export function defeatedWardenLevel(active: Record<string, unknown> | null): number | undefined {
+    const tier = /-(50|75|100)$/.exec(String(active?.wardenProfileId ?? ''));
+    return tier ? Number(tier[1]) : undefined;
+}
+
 export function dungeonWardenWasDefeated(active: Record<string, unknown> | null): boolean {
     return active?.combatAuthorityVersion === DUNGEON_WARDEN_AUTHORITY_VERSION
         && active.wardenDefeated === true

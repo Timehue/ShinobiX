@@ -111,8 +111,9 @@ export type CoastWorldProps = Readonly<{
 
 const ART = "/coast-map/";
 const TOOL = { harvesting: "harvest kama", mining: "pickaxe", fishing: "fishing kunai" } as const;
-const WORK = { harvesting: "Harvest", mining: "Mine", fishing: "Fish" } as const;
-const MARKER = { harvesting: "markers/harvest-v1.webp", mining: "markers/mine-v1.webp", fishing: "markers/fish-v1.webp" } as const;
+const WORK = { harvesting: "Harvest", mining: "Mine", fishing: "Fish", woodcutting: "Fell" } as const;
+// A tree to fell shows the same Pine Timber bundle that marks one on the mainland.
+const MARKER = { harvesting: ART + "markers/harvest-v1.webp", mining: ART + "markers/mine-v1.webp", fishing: ART + "markers/fish-v1.webp", woodcutting: "/items/gather-timber-v1.webp" } as const;
 
 const pause = (ms: number) => new Promise<void>(resolve => { window.setTimeout(resolve, ms); });
 const clock = () => Date.now();
@@ -444,7 +445,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     {!!entry.floors?.length &&
                         <span className="coast-door-label" style={{ left: `${(roofX - x) / size * 100}%`, top: `${(roofY - y) / size * 100}%` }}>{entry.name}</span>}
                     {isPlot(entry.id) && <CoastPlotArt paint={plot} area={area} />}
-                    {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={ART + MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}
+                    {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}
                     {/* The boat that sails home, moored where the player lands, so it reads as the thing to click. */}
                     {boatAt(entry) && <span className="coast-mooring" aria-hidden="true">
                         <img className="coast-site-boat" src={boatArt} alt="" draggable={false} />
@@ -469,7 +470,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         })}
         {resources.map(node => <button key={node.id} className="coast-site" type="button"
             aria-label={node.name} style={footprintStyle(node.target % 12, Math.floor(node.target / 12), 1)}
-            onClick={event => { event.stopPropagation(); workNode(node); }}><img src={ART + MARKER[node.activity]} alt="" /></button>)}
+            onClick={event => { event.stopPropagation(); workNode(node); }}><img src={MARKER[node.activity]} alt="" /></button>)}
         {sector === 101 && <Suspense fallback={null}><AtTile tiles={tiles}>{tile => <SectorBuildings character={character} sector={sector} tile={tile}
             commit={onVersionedCharacter} walk={requestContinuousWorldWalk} directRoadWalking={false} onAtlas={() => setAtlasOpen(true)} />}</AtTile></Suspense>}
         <CoastPatrols mask={patrolMask} key={"patrols-" + sector} sector={sector} disabled={!!busy} notify={setStatus} />

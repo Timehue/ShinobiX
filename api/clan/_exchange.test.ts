@@ -107,20 +107,37 @@ test('the Vault of the Fallen never rolls a Ranked Seal piece, and every piece i
     assert.ok(Object.keys(ITEM_CATALOG).some((id) => id.startsWith('ranked-format-')), 'the ranked kit itself is still in the catalog');
 });
 
-test('weapon and armor caches roll eligible catalog items', () => {
-    const weapon = buyClanExchangeItem({ character: character(7000), clanData: clan(25), itemId: 'weaponCache', itemCatalog: testCatalog, rng: () => 0 });
+// Owner ruling 2026-12-23: a cache holds a schematic that guarantees an effect,
+// not a finished piece. It is a counted stack, so it takes no inventory slot.
+test('weapon and armor caches hold a guaranteed-effect schematic of their kind', () => {
+    const weapon = buyClanExchangeItem({ character: { ...character(7000), level: 70 }, clanData: clan(25), itemId: 'weaponCache', itemCatalog: testCatalog, rng: () => 0 });
     assert.equal(weapon.ok, true);
     if (weapon.ok) {
-        assert.equal(weapon.reveal?.itemId, 'epicBlade');
-        assert.deepEqual(weapon.character.inventory, ['epicBlade']);
+        assert.equal(weapon.reveal?.itemId, 'schematic-epic-weapon-increase-damage-given');
+        assert.equal(weapon.reveal?.rarity, 'epic');
+        assert.deepEqual(weapon.character.inventory, []);
+        assert.deepEqual(weapon.character.itemStacks, [{ itemId: 'schematic-epic-weapon-increase-damage-given', count: 1 }]);
     }
 
-    const armor = buyClanExchangeItem({ character: character(9000), clanData: clan(40), itemId: 'armorCache', itemCatalog: testCatalog, rng: () => 0.99 });
+    const armor = buyClanExchangeItem({ character: { ...character(9000), level: 70 }, clanData: clan(40), itemId: 'armorCache', itemCatalog: testCatalog, rng: () => 0.99 });
     assert.equal(armor.ok, true);
     if (armor.ok) {
-        assert.equal(armor.reveal?.itemId, 'legendaryArmor');
-        assert.deepEqual(armor.character.inventory, ['legendaryArmor']);
+        assert.equal(armor.reveal?.itemId, 'schematic-legendary-armor-pve-damage');
+        assert.deepEqual(armor.character.itemStacks, [{ itemId: 'schematic-legendary-armor-pve-damage', count: 1 }]);
     }
+});
+
+test('a cache schematic is held to the tier the buyer can build, and never below rare', () => {
+    const reveal = (level: number | undefined, rng: () => number, itemId = 'weaponCache') => {
+        const bought = buyClanExchangeItem({ character: { ...character(9000), ...(level ? { level } : {}) }, clanData: clan(40), itemId, rng });
+        return bought.ok ? bought.reveal?.itemId : bought.code;
+    };
+    assert.equal(reveal(55, () => 0.99), 'schematic-epic-weapon-wound', 'a legendary roll at level 55 is epic');
+    assert.equal(reveal(35, () => 0.99), 'schematic-rare-weapon-wound');
+    assert.equal(reveal(undefined, draws(0, 0, 0.5)), 'schematic-rare-weapon-increase-damage-given');
+    assert.equal(reveal(100, () => 0.99), 'schematic-legendary-weapon-lifesteal', 'a cache never holds a mythic schematic');
+    // Epic armor rolls no special, so there is nothing to guarantee.
+    assert.equal(reveal(55, draws(0, 0, 0.5), 'armorCache'), 'schematic-epic-armor');
 });
 
 // The cache draws, in order: rarity, pool index, then the gear step roll, then its pick.
@@ -142,19 +159,20 @@ test('one cache in five pays a gear step drop of its own kind, using the real ca
     }
 });
 
-test('the other four caches in five still pay an Epic or Legendary piece', () => {
-    const weapon = buyClanExchangeItem({ character: character(7000), clanData: clan(25), itemId: 'weaponCache', rng: draws(0.9, 0, 0.5, 0) });
+test('the other four caches in five pay an Epic or Legendary schematic', () => {
+    const weapon = buyClanExchangeItem({ character: { ...character(7000), level: 70 }, clanData: clan(25), itemId: 'weaponCache', rng: draws(0.9, 0, 0.5, 0) });
     assert.equal(weapon.ok, true);
     if (weapon.ok) {
         assert.doesNotMatch(String(weapon.reveal?.itemId), /-s[1-5]$/);
         assert.equal(weapon.reveal?.rarity, 'legendary');
+        assert.equal(weapon.reveal?.itemId, 'schematic-legendary-weapon-absorb');
     }
 });
 
-test('empty exchange caches fail closed', () => {
+test('a cache is never empty: its schematic does not depend on the gear catalog passed in', () => {
     const empty = buyClanExchangeItem({ character: character(7000), clanData: clan(25), itemId: 'weaponCache', itemCatalog: {}, rng: () => 0 });
-    assert.equal(empty.ok, false);
-    if (!empty.ok) assert.equal(empty.code, 'empty-cache');
+    assert.equal(empty.ok, true);
+    if (empty.ok) assert.match(String(empty.reveal?.itemId), /^schematic-rare-weapon-/);
 });
 test('the clan crest cosmetic is a permanent, once-only unlock with no combat or treasury payout',()=>{
     const first=buyClanExchangeItem({character:character(1000),clanData:clan(1),itemId:'clanBannerFrame'});assert.equal(first.ok,true);

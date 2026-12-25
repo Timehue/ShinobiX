@@ -10,7 +10,6 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { usePublicBloodlines } from "../lib/use-public-bloodlines";
 import { serverNow } from "../lib/server-clock";
 import { NAMED_ITEM_LEVEL_REQ } from "../../../shared/item-level-gate";
-import { isStepItemId } from "../../../shared/gear-steps";
 import { BLOODLINE_FORGE_COSTS } from "../../../shared/bloodline-forge-costs";
 import {
     canPayNamedForge,
@@ -21,6 +20,7 @@ import type { CSSProperties, Dispatch, ReactElement, SetStateAction } from "reac
 import "../styles/central-skin.css";
 import "../styles/central-hub-forge.css";
 import { CraftIngredientChecklist } from "../components/CraftIngredientChecklist";
+import { SchematicForge } from "../components/SchematicForge";
 import { craftChecklistRows, type CraftChecklistRow } from "../lib/craft-ingredient-checklist";
 // Compact local location and material glyphs shared with the rest of the game.
 import {
@@ -63,7 +63,7 @@ import type { ArmorQuality, EquipmentSlot, GameItem, ReviewBloodline, SavedBlood
 import type { Rank, Screen } from "../types/core";
 import { AWAKENING_ELEMENTS, AWAKENING_FREE_LV20_ID, AWAKENING_FREE_LV2_ID, AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, DAILY_MISSION_LIMIT, DUNGEON_LEGENDARY_FRAGMENT_ID, DUNGEON_LEGENDARY_RELIC_ID, ELEMENTAL_CORE_ID, ELEMENTAL_SHARD_ID, ELEMENTAL_SHARDS_PER_CORE, HOLLOW_GATE_KEY_ID, VEIL_OF_THE_HOLLOW_ID, WARFORGED_RELIC_ID, WEEKLY_BOSS_CORE_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
 import { PET_PVE_DURABILITY, petConsumables, petPveGear } from "../data/pet-config";
-import { armorReductionForQuality, consumableHoldCap, equipmentSlotLabel, normalizeEquipmentSlot } from "../lib/equipment";
+import { armorReductionForQuality, consumableHoldCap } from "../lib/equipment";
 import { craftDungeonEvents } from "../data/vn-events";
 import { dungeonElementForEvent } from "../data/elemental-dungeon-events";
 import { getCharacterElements } from "../lib/elements";
@@ -72,7 +72,7 @@ import { countItem, unifiedItemStacks } from "../lib/inventory";
 import { publishSharedImage, readImageFile } from "../lib/shared-images";
 import { starterSavedBloodlines } from "../data/jutsu";
 import { WEAPON_POISON_TAG_CAP } from "../lib/tags";
-import { WEAPON_DRAIN_TICK_SOLO, WEAPON_DRAIN_TICK_SPLIT, WEAPON_FLAT_TAG_SOLO, WEAPON_FLAT_TAG_SPLIT, namedRollTagValue, weaponEffectDisplayValue } from "../lib/weapon-effect-display";
+import { WEAPON_DRAIN_TICK_SOLO, WEAPON_DRAIN_TICK_SPLIT, WEAPON_FLAT_TAG_SOLO, WEAPON_FLAT_TAG_SPLIT, namedRollTagValue } from "../lib/weapon-effect-display";
 import { weeklyBossSchedule } from "../lib/weekly-boss";
 import {
     type CreatorEvent
@@ -88,7 +88,6 @@ import { forgeServer, hasPendingForgeCraft, hasPendingNamedForgeRoll, rollNamedF
 import { forgeHollowGateKeyServer } from "../lib/hollow-gate-forge-api";
 import { gameToast } from "../components/GameToast";
 import { gameConfirm } from "../components/GameAlert";
-import { effectiveItemLevelReq } from "../../../shared/item-level-gate";
 import { VILLAGE_SUPPLY_GOODS } from "../../../shared/gathering-materials";
 import { namedForgeIngredients, namedForgeShortfall } from '../../../shared/named-forge-materials';
 import { CRAFT_MATERIAL_NAMES, SUPPLY_CRAFT_RECIPES, gearCraftIngredients, planCraftIngredients, craftIngredientProgress, type CraftMaterialSelection } from '../../../shared/crafting-recipes';
@@ -187,6 +186,11 @@ export function CentralHub({
         updateCharacter(nextCharacter);
         return true;
     };
+    /** The save response holds only the built item's id, so its definition is kept here, as a named roll's is. */
+    const keepSchematicBuild = (next: Character, version: unknown, item: GameItem | null) => {
+        commitServerCharacter(next, version);
+        if (item) setCreatorItems((current) => [...current.filter((entry) => entry.id !== item.id), item]);
+    };
     const [centralLog, setCentralLog] = useState(
         "Welcome to Central, the neutral heart of the shinobi world."
     );
@@ -255,7 +259,6 @@ export function CentralHub({
     function endCraft() {
         setCraftBusy(false);
     }
-    const [weaponInfoItem, setWeaponInfoItem] = useState<GameItem | null>(null);
     // Active-war banner — fetches the world-state once on mount and
     // refreshes every 15s so the banner doesn't lag the war screen.
     // The dismiss is persistent per-war-ID via localStorage: once you
@@ -694,26 +697,6 @@ export function CentralHub({
         }
     }
 
-    // Gear step drops copy their base's rarity and EP but are never a recipe; the
-    // server refuses them, so listing one would be a payable button that errors.
-    const craftableWeapons = useMemo(() => allHubItems
-        .filter((item) => item.slot === "hand" && item.weaponEp != null && ["rare", "epic", "legendary"].includes(item.rarity) && !item.id.startsWith("named-weapon-") && !isStepItemId(item.id))
-        .sort((a, b) => {
-            const rank = { common: 0, uncommon: 0.5, rare: 1, epic: 2, legendary: 3, mythic: 4 } as Record<string, number>;
-            return (rank[a.rarity] ?? 0) - (rank[b.rarity] ?? 0) || a.name.localeCompare(b.name);
-        }), [allHubItems]);
-
-    // Armor items: rare-rarity body/head/waist/legs/feet pieces with
-    // armorQuality set. Restricted to rare for now per design — epic/
-    // legendary armor crafting can be unlocked later by widening the
-    // rarity allowlist.
-    const craftableArmor = useMemo(() => {
-        const ARMOR_SLOTS = new Set(["body", "head", "waist", "legs", "feet"]);
-        return allHubItems
-            .filter((item) => ARMOR_SLOTS.has(normalizeEquipmentSlot(item.slot)) && item.armorQuality && item.rarity === "rare" && !isStepItemId(item.id))
-            .sort((a, b) => a.name.localeCompare(b.name));
-    }, [allHubItems]);
-
     const awakenedElements = getCharacterElements(character);
     const dungeonKeyCount = totalDungeonKeys(character);
     const dailyMissionCount = dailyMissionsCompleted(character);
@@ -754,7 +737,7 @@ export function CentralHub({
                     kicker: "Trade",
                     badge: "Elite stock",
                     art: grandMarketplaceArt,
-                    text: "Browse legendary gear and companion equipment.",
+                    text: "Browse gear schematics and companion equipment.",
                     action: () => setScreen("grandMarketplace"),
                 },
                 {
@@ -1716,118 +1699,14 @@ export function CentralHub({
 
                             {crafterTab === "weapons" && <>{materialsPanel}
 
-                            {weaponInfoItem && (
-                                <Modal open={true} onClose={() => setWeaponInfoItem(null)} bare ariaLabel={`${weaponInfoItem.name} details`} size="sm">
-                                    <div className="modal-box weapon-info-modal">
-                                        <button className="modal-close-btn" aria-label="Close" onClick={() => setWeaponInfoItem(null)}>✕</button>
-                                        {itemImage(weaponInfoItem.id) && (
-                                            <img
-                                                src={itemImage(weaponInfoItem.id)}
-                                                alt={weaponInfoItem.name}
-                                                className="weapon-info-img"
-                                            />
-                                        )}
-                                        <h3 className="weapon-info-name">{weaponInfoItem.name}</h3>
-                                        <div className="weapon-info-badge" data-rarity={weaponInfoItem.rarity}>{weaponInfoItem.rarity.toUpperCase()}</div>
-                                        <div className="weapon-info-stats">
-                                            <div><span>Level Req</span><span>{effectiveItemLevelReq(weaponInfoItem)}</span></div>
-                                            <div><span>EP</span><span>{weaponInfoItem.weaponEp ?? 0}</span></div>
-                                            <div><span>Effect</span><span>{weaponInfoItem.weaponEffect ?? "—"}</span></div>
-                                            {weaponInfoItem.weaponEffect && weaponInfoItem.weaponEffectValue != null && (
-                                                <div><span>Effect Value</span><span>{weaponEffectDisplayValue(weaponInfoItem.weaponEffect, weaponInfoItem.weaponEffectValue, weaponInfoItem)}</span></div>
-                                            )}
-                                            {weaponInfoItem.weaponRange != null && (
-                                                <div><span>Range</span><span>{weaponInfoItem.weaponRange}</span></div>
-                                            )}
-                                        </div>
-                                        {weaponInfoItem.description && (
-                                            <p className="weapon-info-desc">{weaponInfoItem.description}</p>
-                                        )}
-                                    </div>
-                                </Modal>
-                            )}
-                            <div className="cf-grid">
-                                {craftableWeapons.map((item) => {
-                                    const ryo = craftRyoForRarity(item.rarity);
-                                    const ready = character.level >= effectiveItemLevelReq(item) && character.ryo >= ryo && gatheredIngredientsReady(item.id);
-                                    const fillPct = recipeProgress(item.id);
-                                    const img = itemImage(item.id);
-                                    const ingredientRows = gatheredIngredientRows(item.id);
-                                    // Same reason labels as the supply cards, so a grey Forge says which gate is closed.
-                                    const forgeLabel = character.level < effectiveItemLevelReq(item) ? `Level ${effectiveItemLevelReq(item)} required`
-                                        : character.ryo < ryo ? "Not enough ryo"
-                                            : !gatheredIngredientsReady(item.id) ? "Missing materials" : "Forge";
-                                    return (
-                                        <div key={item.id} className="cf-card" data-rarity={item.rarity}>
-                                            <div className="cf-card-top">
-                                                <div className="cf-thumb" data-rarity={item.rarity}>
-                                                    {img
-                                                        ? <img src={img} alt={item.name} loading="lazy" />
-                                                        : <span className="cf-thumb-icon"><GiCrossedSwords /></span>}
-                                                </div>
-                                                <div className="cf-card-head">
-                                                    <div className="cf-card-title">
-                                                        <strong>{item.name}</strong>
-                                                        <button type="button" className="weapon-info-btn" onClick={() => setWeaponInfoItem(item)} title="View weapon info" aria-label={`View ${item.name} details`}>i</button>
-                                                    </div>
-                                                    <small>{item.rarity.toUpperCase()} | Lv {effectiveItemLevelReq(item)} | {item.weaponEp ?? 0} EP | {item.weaponEffect ?? "Weapon"}</small>
-                                                    <small className="cf-cost">{ryo.toLocaleString()} ryo</small>
-                                                </div>
-                                            </div>
-                                            <CraftIngredientChecklist rows={ingredientRows} />
-                                            <div className="cf-meter">
-                                                <div className="cf-meter-fill" style={{ width: `${fillPct}%` }} />
-                                            </div>
-                                            <small className="cf-points">Materials {fillPct}%{readyCountLine(ingredientRows)}</small>
-                                            <button onClick={event => selectCraftMaterials('weapon', item.id, item.name, 1, event.currentTarget)} disabled={!ready || craftBusy}>
-                                                {forgeLabel}
-                                            </button>
-                                        </div>
-                                    );
-                                })}
-                            </div></>}
+                            <SchematicForge kind="weapon" character={character} ownedCount={ownedCount} itemImage={itemImage}
+                                itemName={id => hubItemsById.get(id)?.name ?? id} busy={craftBusy} begin={beginCraft} end={endCraft}
+                                onBuilt={keepSchematicBuild} /></>}
 
                             {crafterTab === "armor" && <>{materialsPanel}
-                            <div className="cf-grid">
-                                {craftableArmor.length === 0 ? (
-                                    <p className="hint">No armor recipes yet. An admin can add craftable armor in the item creator.</p>
-                                ) : (
-                                    craftableArmor.map((item) => {
-                                        const ryo = craftRyoForRarity(item.rarity);
-                                        const ready = character.level >= effectiveItemLevelReq(item) && character.ryo >= ryo && gatheredIngredientsReady(item.id);
-                                        const fillPct = recipeProgress(item.id);
-                                        const img = itemImage(item.id);
-                                        const ingredientRows = gatheredIngredientRows(item.id);
-                                        const forgeLabel = character.level < effectiveItemLevelReq(item) ? `Level ${effectiveItemLevelReq(item)} required`
-                                            : character.ryo < ryo ? "Not enough ryo"
-                                                : !gatheredIngredientsReady(item.id) ? "Missing materials" : "Forge";
-                                        return (
-                                            <div key={item.id} className="cf-card" data-rarity={item.rarity}>
-                                                <div className="cf-card-top">
-                                                    <div className="cf-thumb" data-rarity={item.rarity}>
-                                                        {img
-                                                            ? <img src={img} alt={item.name} loading="lazy" />
-                                                            : <span className="cf-thumb-icon"><GiBreastplate /></span>}
-                                                    </div>
-                                                    <div className="cf-card-head">
-                                                        <strong>{item.name}</strong>
-                                                        <small>{item.rarity.toUpperCase()} | Lv {effectiveItemLevelReq(item)} | {equipmentSlotLabel(item.slot)} | {item.armorQuality ?? "—"}</small>
-                                                        <small className="cf-cost">{ryo.toLocaleString()} ryo</small>
-                                                    </div>
-                                                </div>
-                                                <CraftIngredientChecklist rows={ingredientRows} />
-                                                <div className="cf-meter">
-                                                    <div className="cf-meter-fill" style={{ width: `${fillPct}%` }} />
-                                                </div>
-                                                <small className="cf-points">Materials {fillPct}%{readyCountLine(ingredientRows)}</small>
-                                                <button onClick={event => selectCraftMaterials('armor', item.id, item.name, 1, event.currentTarget)} disabled={!ready || craftBusy}>
-                                                    {forgeLabel}
-                                                </button>
-                                            </div>
-                                        );
-                                    })
-                                )}
-                            </div></>}
+                            <SchematicForge kind="armor" character={character} ownedCount={ownedCount} itemImage={itemImage}
+                                itemName={id => hubItemsById.get(id)?.name ?? id} busy={craftBusy} begin={beginCraft} end={endCraft}
+                                onBuilt={keepSchematicBuild} /></>}
 
                             {/* -- Named Armor Forge -- */}
                             {crafterTab === "armor" && (() => {

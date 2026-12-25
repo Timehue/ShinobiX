@@ -19,7 +19,9 @@ export type CatacombsShopReward =
     /** One Grand Marketplace card pack. `epic` is the pack the game calls Elite. */
     | { kind: 'cardPack'; pack: 'epic' | 'legendary' }
     /** One named-forge roll, kept as rolled. */
-    | { kind: 'namedRoll'; gear: 'weapon' | 'armor' };
+    | { kind: 'namedRoll'; gear: 'weapon' | 'armor' }
+    /** One legendary schematic that guarantees the effect the buyer picks (`choice` is its item id). */
+    | { kind: 'inscribedSchematic' };
 
 export type CatacombsShopItem = {
     id: string;
@@ -29,10 +31,22 @@ export type CatacombsShopItem = {
     cost: number;
     limit: CatacombsShopLimit;
     reward: CatacombsShopReward;
+    /** Owner ruling 2026-12-23: the schematic shelves have no purchase limit. The price is the only brake. */
+    unlimited?: true;
+    /** The character level the shelf opens at. Schematics open at the level their gear is built at. */
+    levelReq?: number;
 };
 
 const weekly = (count: number): CatacombsShopLimit => ({ kind: 'weekly', count });
 const monthly = (count: number): CatacombsShopLimit => ({ kind: 'monthly', count });
+/** A count no player reaches, so every reader of `limit` keeps working; `unlimited` is what the shop shows. */
+const noLimit = { limit: weekly(1_000_000), unlimited: true } as const;
+const schematic = (tier: 'rare' | 'epic' | 'legendary' | 'mythic', kind: 'weapon' | 'armor', cost: number, levelReq: number): CatacombsShopItem => {
+    const title = `${tier[0].toUpperCase()}${tier.slice(1)} ${kind === 'weapon' ? 'Weapon' : 'Armor'} Schematic`;
+    return { id: `schematic-${tier}-${kind}`, name: title, cost, levelReq, ...noLimit,
+        description: `Builds ${tier === 'epic' ? 'an' : 'a'} ${tier} ${kind === 'weapon' ? 'weapon' : 'armor piece'} at the Crafter from level ${levelReq}.`,
+        reward: { kind: 'items', itemId: `schematic-${tier}-${kind}`, count: 1 } };
+};
 
 export const CATACOMBS_SHOP_ITEMS: readonly CatacombsShopItem[] = [
     // Small shelves (owner 2026-12-04: "smaller priced items like throwables").
@@ -67,6 +81,18 @@ export const CATACOMBS_SHOP_ITEMS: readonly CatacombsShopItem[] = [
         cost: 300, limit: weekly(3), reward: { kind: 'cardPack', pack: 'epic' } },
     { id: 'legendary-card-pack', name: 'Legendary Card Pack', description: 'One Legendary card pack, opened at once: a Legendary card.',
         cost: 900, limit: weekly(1), reward: { kind: 'cardPack', pack: 'legendary' } },
+    // Gear schematics (owner 2026-12-23: "add the schematics as rewards for hollow shards", "these do not need limits").
+    // The prices mirror SCHEMATIC_HOLLOW_SHARD_PRICE in shared/schematic-recipes.ts; a test holds the two together.
+    schematic('rare', 'weapon', 150, 30), schematic('rare', 'armor', 150, 30),
+    schematic('epic', 'weapon', 300, 50), schematic('epic', 'armor', 300, 50),
+    schematic('legendary', 'weapon', 600, 65), schematic('legendary', 'armor', 600, 65),
+    schematic('mythic', 'weapon', 900, 80),
+    { id: 'inscribed-legendary-schematic', name: 'Inscribed Legendary Schematic', cost: 1500, levelReq: 65, ...noLimit,
+        description: 'Always carries the effect you pick, and rolls its numbers. Builds at the Crafter from level 65.',
+        reward: { kind: 'inscribedSchematic' } },
+    { id: 'stat-seal', name: 'Stat Seal', cost: 200, levelReq: 30, ...noLimit,
+        description: 'Add it to a weapon schematic to choose the stat the weapon trains. Sold from level 30.',
+        reward: { kind: 'items', itemId: 'schematic-stat-seal', count: 1 } },
     // Named rolls. The piece is rolled when it is bought, and every roll is kept.
     { id: 'named-weapon-roll', name: 'Named Weapon Roll', description: 'One named weapon, rolled and kept. Needs level 90.',
         cost: 4200, limit: monthly(1), reward: { kind: 'namedRoll', gear: 'weapon' } },

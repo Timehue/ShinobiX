@@ -1,4 +1,6 @@
 import '../../src/index.css';
+// The signed-in sheet the real game loads with this screen (the Crafter's opaque panel).
+import '../../src/styles/signed-in';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CentralHub } from '../../src/screens/CentralHub';
@@ -6,17 +8,26 @@ import type { Character } from '../../src/types/character';
 import type { GameItem } from '../../src/types/combat';
 
 sessionStorage.setItem('centralHub.initialPanel', 'crafter');
+const query = new URLSearchParams(location.search);
+// ?schematics=1 adds what the schematic builds need (shared/schematic-recipes.ts):
+// a legendary weapon schematic, a rare armor one, two Stat Seals and the gathered materials.
+const schematicStacks = query.has('schematics') ? [
+    { itemId: 'schematic-legendary-weapon', count: 2 }, { itemId: 'schematic-legendary-weapon-absorb', count: 1 },
+    { itemId: 'schematic-rare-armor', count: 1 }, { itemId: 'schematic-stat-seal', count: 2 },
+    { itemId: 'gather-timber-pristine', count: 40 }, { itemId: 'gather-binding-fiber', count: 20 },
+    { itemId: 'gather-heartwood-bark', count: 10 },
+] : [];
 const initial = {
     name: 'ForgeQA', level: 100, village: 'Mist', element: 'Water', elements: ['Water'],
     hp: 1000, maxHp: 1000, chakra: 1000, maxChakra: 1000, stamina: 1000, maxStamina: 1000,
-    ryo: 10000, fateShards: Number(new URLSearchParams(location.search).get('shards') ?? 200),
+    ryo: Number(query.get('ryo') ?? 10000), fateShards: Number(query.get('shards') ?? 200),
     boneCharms: 5000, auraStones: 5000, mythicSeals: 5000,
     // Enough for two rolls of each kind (shared/named-forge-materials.ts).
     inventory: [], itemStacks: [
         { itemId: 'gather-iron-sand-pristine', count: 100 }, { itemId: 'hunt-legendary-material', count: 10 },
         { itemId: 'hunt-titan-bone', count: 5 }, { itemId: 'hunt-ancient-beast-core', count: 5 },
         { itemId: 'hunt-shadow-pelt', count: 20 }, { itemId: 'gather-rime-crystal-superior', count: 10 },
-        { itemId: 'dungeon-legendary-relic', count: 5 },
+        { itemId: 'dungeon-legendary-relic', count: 5 }, ...schematicStacks,
     ], equipment: {}, stats: {}, jutsuMastery: [], claimedAwakenings: [],
     equippedJutsuIds: [], learnedJutsuIds: [], completedMissions: [], onboardingStep: 'done',
 } as Character;

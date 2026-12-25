@@ -110,7 +110,7 @@ test('Lowbank refuses altered prices, quantities, off-shelf items and an empty p
 test('a refused shop purchase logs nothing', async () => {
     const player = 'shoptelemetry2';
     await seed(player, { level: 10, fateShards: 1000 });
-    const refused = await call(purchase, player, { requestId: 'shop-telemetry-0002', itemId: 'worldsplitter-katana', qty: 1 });
+    const refused = await call(purchase, player, { requestId: 'shop-telemetry-0002', itemId: 'schematic-mythic-weapon', qty: 1 });
     assert.equal(refused.status, 409);
     assert.equal(refused.body.error, 'level-required');
     assert.deepEqual(await txns(player), []);

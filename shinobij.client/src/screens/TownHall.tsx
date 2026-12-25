@@ -11,7 +11,7 @@ import { refreshVillageMemberState } from "../lib/village-member-state";
 import { getPvpJutsuLoadout } from "../lib/jutsu-loadout";
 import { VillageCampaignPanel } from '../features/villageWar/VillageCampaignPanel';
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useState, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useState, useEffect, useEffectEvent, useMemo, useRef, type Dispatch, type SetStateAction } from "react";
 import { requestFullRoster } from "../lib/roster-delta";
 import "../styles/index/29-clan-exchange-storefront.css";
 import "../styles/index/19-town-hall.css";
@@ -145,7 +145,7 @@ function warStructureUpkeepWr(level: number): number {
     return lvl <= 0 ? 0 : Math.round(2 * Math.pow(lvl, 1.25));
 }
 
-export function TownHall({ character, updateCharacter, onVersionedCharacter, onServerVersion, creatorItems, allServerPlayers, savedBloodlines, creatorJutsus, sharedImages, setScreen, onBack }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; onServerVersion: (version: unknown) => boolean; creatorItems: GameItem[]; allServerPlayers: ServerPlayerSummary[]; savedBloodlines: SavedBloodline[]; creatorJutsus: Jutsu[]; sharedImages: Record<string, string>; setScreen: (s: Screen) => void; onBack: () => void }) {
+export function TownHall({ character, updateCharacter, onVersionedCharacter, onServerVersion, creatorItems, setCreatorItems, allServerPlayers, savedBloodlines, creatorJutsus, sharedImages, setScreen, onBack }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; onServerVersion: (version: unknown) => boolean; creatorItems: GameItem[]; setCreatorItems: Dispatch<SetStateAction<GameItem[]>>; allServerPlayers: ServerPlayerSummary[]; savedBloodlines: SavedBloodline[]; creatorJutsus: Jutsu[]; sharedImages: Record<string, string>; setScreen: (s: Screen) => void; onBack: () => void }) {
     const villageWarAvailability = useCapabilityViewAvailability("villageWar");
     const sectorMapOpen = capabilityAdmissionAllowed(villageWarAvailability);
     const sectorMapStatus = sectorMapAdmissionMessage(villageWarAvailability);
@@ -830,7 +830,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                     itemId: villageSendItemId,
                 }),
             });
-            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number };
+            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number; item?: GameItem };
             if (!r.ok) {
                 return alert(data?.error ?? `Transfer failed (HTTP ${r.status}).`);
             }
@@ -838,6 +838,8 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                 // Completed even if refused as stale (see sendVillageCurrency).
                 if (!data.character) return;
                 onVersionedCharacter(data.character, data._saveVersion);
+                const { item } = data;
+                if (item) setCreatorItems((current) => [...current.filter((entry) => entry.id !== item.id), item]);
             }
             updateVillageState(addNotice(`${character.name} gifted ${itemDisplayName(villageSendItemId, allVillageItems)} to ${villageSendPlayer}.`, { ...state, treasury: { ...state.treasury, items: removeTreasuryItem(state.treasury.items, villageSendItemId) } }));
         } catch (err) {

@@ -37,12 +37,13 @@
 .catacombs-bounty strong { font:400 28px/1.25 Marcellus,serif; color:var(--exp-accent); }
 .catacombs-checkout { flex:1 1 210px; justify-content:flex-end; }
 .catacombs-checkout:has(input) { flex-basis:100%; }
+.catacombs-inscribe { flex:1 0 100%; display:grid; gap:10px; }
 .catacombs-actions, .catacombs-inline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .catacombs-depart { border-top:1px solid var(--exp-edge); padding-top:14px; }
 .catacombs-depart button:last-child { margin-left:auto; }
 .catacombs-invites { max-height:152px; overflow-y:auto; padding:4px; }
 .catacombs-entry .catacombs-inline { max-width:420px; }
-.catacombs-inline input, .catacombs-inline select {
+.catacombs-inline input:not([type=radio]), .catacombs-inline select {
     flex:1 1 132px; height:44px; min-width:0; max-width:100%; padding:0 12px;
     background:#111113; border:1px solid #786855; color:var(--exp-paper); border-radius:3px; font-size:16px;
 }
@@ -115,7 +116,7 @@
     .catacombs-checkout { justify-content:flex-start; }
     .catacombs-facts { display:grid; }
     .catacombs-entry { display:grid; grid-template-columns:minmax(0,1fr); }
-    .catacombs-inline label { flex:1 0 100%; }
+    .catacombs-inline label:not(.schematic-choice label) { flex:1 0 100%; }
     .catacombs-shelf-art { width:46px; height:46px; }
     .catacombs-hud .expedition-bar { gap:7px 6px; }
     .catacombs-hud .expedition-heading { flex-basis:170px; }

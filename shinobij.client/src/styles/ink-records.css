@@ -107,4 +107,20 @@
   }
   .item-popup-card .item-popup-description { color: #f4efe4 !important; }
   .item-popup-card .item-popup-updated { color: #cfc9c0 !important; }
+  .item-popup-card .item-popup-description { margin-top: 10px; }
+  .item-popup-card .item-popup-main h2 { border-color: rgb(184 151 90 / 42%); font: 400 26px/1.2 var(--font-display); }
+  .shop-screen .shop-held, .item-popup-card .shop-held { color: #d0b17b; font-weight: 700; }
+  .item-popup-card .item-popup-actions :is(.shop-bulk-buy button, .shop-buy, .danger-button) {
+    border: 0 solid transparent;
+    border-radius: 0;
+    background: none;
+    border-image: var(--ink-stroke);
+    color: #f4efe4;
+    box-shadow: none;
+    font: 400 17px/1.2 var(--font-display);
+  }
+  .item-popup-card .item-popup-actions .shop-buy:enabled { border-image: var(--gold-stroke); background: #c9a964 content-box; color: #17120e; }
+  .item-popup-card .item-popup-actions .shop-bulk-buy > div > button { min-width: 64px; color: #f4efe4 !important; }
+  /* A shelf of four sits two by two instead of leaving one alone on a second row. */
+  @media (min-width: 980px) { .app-shell:is(.screen-shop, .screen-grandMarketplace) .shop-screen .location-grid:has(> :nth-child(4):last-child), .app-shell :is(.screen-shop, .screen-grandMarketplace) .location-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 }

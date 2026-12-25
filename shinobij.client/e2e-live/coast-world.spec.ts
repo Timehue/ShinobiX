@@ -877,6 +877,34 @@ test.describe('coastal work on arrival', () => {
         await marker.press('Enter');
         await expect(job).toContainText('49 harvesting attempts left today');
     });
+    test('a coast pine opens Skysplit for a shinobi carrying a felling axe',async ({ page, request, context }, info) => {
+        const pine = resourceNode('coast-resource-salt-road-oak')!;
+        const position = model.fallback(pine.sector, pine.approach)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: unlockedCoast, triggeredEvents: veteranStoryEvents,
+            character: { level: 100, equipment: { axe: 'tool-basic-felling-axe' },
+                gatheringToolUses: { 'tool-basic-felling-axe': 0 } },
+        });
+        await openWorld(page);
+        const marker = page.getByRole('button', { name: pine.name, exact: true });
+        await expect(marker.locator('img')).toHaveAttribute('src', '/items/gather-timber-v1.webp');
+        await marker.press('Enter');
+        const job = page.getByRole('dialog', { name: pine.name });
+        const start = job.getByRole('button', { name: /Ready axe/ });
+        await expect(start).toBeEnabled();
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(start);
+        await page.screenshot({ path: info.outputPath('coast-pine-dialog.png') });
+        // The server admits the attempt and Skysplit opens; the game itself is
+        // certified in e2e/resource-gathering.spec.ts.
+        await start.click();
+        await expect(job.getByRole('application', { name: /^Skysplit/ })).toBeVisible();
+        // Left alone, the log lands uncut and the server settles the attempt,
+        // which frees the shared stand for the next shinobi.
+        const result = job.getByRole('region', { name: 'Woodcutting result' });
+        await expect(result).toContainText('49 woodcutting attempts left today', { timeout: 60_000 });
+        await result.getByRole('button', { name: 'Back to map' }).click();
+        await page.screenshot({ path: info.outputPath('coast-pine-marker.png') });
+    });
     test('prepare for Twin Ward in Whitecrown before Hushcrown opens', async ({ page, request, context }, info) => {
         const brambles = resourceNode('coast-resource-rime-gate-fibre')!;
         const position = model.fallback(brambles.sector, brambles.approach)!;

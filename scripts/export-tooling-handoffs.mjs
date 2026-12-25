@@ -46,6 +46,8 @@ import { PROFILE_RESPEC_COST, PROFILE_TITLE_COST, PROFILE_TITLE_ICON_COST, PROFI
 import { STAT_RESPEC_FATE_COST } from '../api/save/_stat-entitlement.ts';
 import { BLACK_MARKET_COST, BLACK_MARKET_CERTIFICATE_COST } from '../api/festival/_black-market.ts';
 import { NAMED_FORGE_FATE_SHARD_COST } from '../shared/named-forge-economy.ts';
+import { isPurchasableItem } from '../api/shop/_settlement.ts';
+import { SCHEMATIC_BUILD_FEE } from '../shared/schematic-recipes.ts';
 import { GEAR_CRAFT_RYO, keeperWorkshopCraftRyo, supplyCraftRyo } from '../shared/craft-fees.ts';
 import { SUPPLY_CRAFT_RECIPES } from '../shared/crafting-recipes.ts';
 import { SECTOR_BUILDINGS } from '../shared/sector-buildings.ts';
@@ -210,7 +212,7 @@ function economyExport() {
   addFlow(faucets, 'territory', 'controlled-sector-daily', 'warResources', WR_PER_SECTOR_PER_DAY, 'per controlled sector/day', source('api/_war-economy.ts'));
   addFlow(faucets, 'territory', 'controlled-sector-daily', 'honorSeals', SEALS_PER_SECTOR_PER_DAY, 'per controlled sector/day', source('api/_war-economy.ts'));
 
-  for (const item of Object.values(ITEM_CATALOG).filter((item) => Number(item.cost) > 0).sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const item of Object.values(ITEM_CATALOG).filter((item) => Number(item.cost) > 0 && isPurchasableItem(item)).sort((a, b) => a.id.localeCompare(b.id))) {
     const currency = item.rarity === 'legendary' || item.rarity === 'mythic' ? 'fateShards' : 'ryo';
     addFlow(sinks, 'shop', item.id, currency, item.cost, 'per unit', source('api/pvp/_item-catalog.ts'), `${item.rarity} ${item.slot}`);
   }
@@ -236,6 +238,7 @@ function economyExport() {
   }
   addFlow(sinks, 'craft', 'named-forge', 'fateShards', NAMED_FORGE_FATE_SHARD_COST, 'per forge', source('shared/named-forge-economy.ts'));
   for (const [rarity, fee] of Object.entries(GEAR_CRAFT_RYO)) addFlow(sinks, 'craft', `gear-${rarity}`, 'ryo', fee, 'per gear craft', source('shared/craft-fees.ts'), 'Charged on top of the recipe materials.');
+  for (const [tier, fee] of Object.entries(SCHEMATIC_BUILD_FEE)) addFlow(sinks, 'craft', `schematic-${tier}`, 'ryo', fee, 'per schematic build', source('shared/schematic-recipes.ts'), 'Charged on top of the schematic and its materials.');
   for (const [id, recipe] of Object.entries(SUPPLY_CRAFT_RECIPES)) addFlow(sinks, 'craft', id, 'ryo', supplyCraftRyo(id, ITEM_CATALOG[id]?.cost ?? 0, recipe.count ?? 1), 'per supply craft', source('shared/craft-fees.ts'), 'A quarter of the shop price of one batch, or a fixed fee where the shop does not sell it.');
   const keeperRecipes = [...new Set(SECTOR_BUILDINGS.filter(b => b.services.includes('workshop')).flatMap(b => buildingWorkshopRecipes(b)))].sort();
   for (const id of keeperRecipes) addFlow(sinks, 'keeper-workshop', id, 'ryo', keeperWorkshopCraftRyo(id, ITEM_CATALOG[id]?.cost ?? 0, SUPPLY_CRAFT_RECIPES[id]?.count ?? 1), 'per keeper craft', source('shared/craft-fees.ts'), 'A fifth of the shop price of one batch, or the same fixed fee the Crafter charges.');
@@ -253,7 +256,7 @@ function economyExport() {
   }
 
   const shopItems = Object.values(ITEM_CATALOG)
-    .filter((item) => Number(item.cost) > 0)
+    .filter((item) => Number(item.cost) > 0 && isPurchasableItem(item))
     .map((item) => ({ id: item.id, name: item.name, rarity: item.rarity, slot: item.slot, levelReq: item.levelReq ?? 1, baseCost: item.cost, currency: item.rarity === 'legendary' || item.rarity === 'mythic' ? 'fateShards' : 'ryo' }))
     .sort((a, b) => a.id.localeCompare(b.id));
 

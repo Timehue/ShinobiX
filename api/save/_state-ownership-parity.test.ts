@@ -305,7 +305,7 @@ const FROZEN = {
     SERVER_ARRAY_LEDGER_CHARACTER_FIELDS: [
         'sunscarExchangeReceipts',
         'redeemedTrainingTokens', 'redeemedJutsuTrainingActions', 'redeemedAiFightRewards',
-        'redeemedShopPurchases', 'redeemedShopSales', 'redeemedCrafts', 'redeemedNamedForges',
+        'redeemedShopPurchases', 'redeemedShopSales', 'redeemedCrafts', 'redeemedNamedForges', 'redeemedSchematicBuilds',
         'redeemedTebexPurchases',
         'tournamentWinReceipts',
         'redeemedStoryBattles', 'redeemedPetEncounters', 'claimedCreatorEvents',

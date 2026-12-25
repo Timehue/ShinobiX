@@ -56,3 +56,23 @@ export async function rollNamedForgeServer<T>(playerName: string, kind: 'weapon'
         return response.ok && data ? data : { error: data?.error || 'The named forge roll failed.' };
     } catch { return { error: 'The named forge is unreachable.' }; }
 }
+
+export type SchematicBuildResult = { character?: Character; _saveVersion?: number; item?: GameItem | null; replayed?: boolean; error?: string };
+
+/**
+ * Build one schematic. The server spends the schematic, the Stat Seal, the
+ * materials and the fee, rolls the piece and keeps it, all in one write. The
+ * request id survives a retry, so a lost response returns the same piece.
+ */
+export async function buildSchematicServer(playerName: string, schematicId: string, options: { slot?: string; stat?: string }): Promise<SchematicBuildResult> {
+    const intent = pendingEconomyIntent('schematic-build', [playerName, schematicId, options.slot ?? '', options.stat ?? '']);
+    try {
+        const response = await fetch('/api/craft/schematic', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playerName, schematicId, ...options, requestId: intent.requestId.replace(/-/g, '') }),
+        });
+        const data = await response.json().catch(() => null) as SchematicBuildResult | null;
+        if (economyIntentSettled(response.status, data) && (!response.ok || (data?.character && Number.isSafeInteger(data._saveVersion)))) intent.complete();
+        return response.ok && data ? data : { error: data?.error || 'The build failed.' };
+    } catch { return { error: 'The forge is unreachable.' }; }
+}

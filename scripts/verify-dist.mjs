@@ -107,6 +107,21 @@ const maxPetShapeReviewGrowthBytes = 5695550;
 // client sat about 120 KB under this ceiling. Credit exactly those bytes, so the
 // headroom left for everything else is unchanged.
 const maxHarvestingArtBytes = 407_568;
+// 2026-12-23, owner request: woodcutting and its Skysplit minigame (docs/plans/gear-schematics-plan.md,
+// Part A; shinobij.client/art-source/woodcutting). public/assets/woodcutting holds the backdrop, four log
+// pieces and the knot (170,242 B); public/items gains one Timber icon per wood (Pine, Cedar, Ironwood,
+// Elderwood: owner ruling the same day) and the two Felling Axe icons (116,638 B). Credit exactly those
+// 286,880 B so the headroom left for everything else is unchanged.
+// 2026-12-25, owner request ("Paint them"): the painted launch ring, blade trail and splinter burst replace
+// the shapes the canvas drew (104,176 B more, 391,056 B in all).
+const maxWoodcuttingArtBytes = 391_056;
+// 2026-12-24, owner request ("make any artwork you need", "Paint them first"): the gear schematics' art
+// (shinobij.client/art-source/schematics/art-v1-provenance.json). public/items gains twelve 320px icons:
+// four basic schematics, four Inscribed ones, the Stat Seal, and the three armor pieces that had no art
+// (rare gloves, epic feet, epic gloves). Credit exactly those 318,472 B so the headroom left for
+// everything else is unchanged.
+// 2026-12-24, theme pass: four armor schematics (97,170 bytes), which had borrowed the weapon scroll.
+const maxSchematicArtBytes = 318_472 + 97_170;
 // 2026-12-16, owner request: the Compact's own art (shinobij.client/art-source/compact-v1/provenance.json):
 // eleven chapter and hideout scenes, VN portraits for Ritsu, the three commanders, Kat and the carter, Ritsu's avatar and battle figure, and each hideout's room and
 // corridor floor. Credit exactly those bytes so the headroom left for everything else is unchanged.
@@ -365,7 +380,7 @@ const petMoveTakeGrowthBytes = 11_351_624 + 256 * 1024;
 // public/sector-starters, two sheets, a standing still and two manifests each. The tree read
 // 405,045 B over with them. Credit exactly the 2,948,350 B delivered.
 const paintedStarterArtBytes = 2_948_350;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

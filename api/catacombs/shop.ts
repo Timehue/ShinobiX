@@ -25,7 +25,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (!enforceRateLimit(req, res, 'catacombs-shop', 20, 60_000, slug)) return;
         const requestId = String(input.requestId ?? '');
         if (!CATACOMBS_REQUEST_ID.test(requestId)) return res.status(400).json({ error: 'That purchase could not be read.', errorCode: 'invalid-request' });
-        const bought = await buyCatacombsShopItem({ slug, admin, itemId: input.itemId, requestId, name: input.name, flavorText: input.flavorText, slot: input.slot });
+        const bought = await buyCatacombsShopItem({ slug, admin, itemId: input.itemId, requestId, name: input.name, flavorText: input.flavorText, slot: input.slot, choice: input.choice });
         if (!bought.ok) return res.status(bought.status).json({ error: bought.error, errorCode: bought.errorCode });
         return res.status(200).json({
             ok: true, item: bought.item, bought: bought.bought, remaining: bought.remaining, shards: bought.shards,

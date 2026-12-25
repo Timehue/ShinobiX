@@ -5,11 +5,15 @@ import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import { effectiveItemLevelReq } from '../../shared/item-level-gate.js';
 
 describe('catalog shop purchase', () => {
-    it('rejects direct purchases of every forge-only weapon and armor without charging', () => {
+    it('rejects direct purchases of every schematic-only weapon and armor piece without charging', () => {
+        // Rare, epic, legendary and mythic weapons, and rare, epic and legendary
+        // armor with its gloves, are built from schematics (owner ruling 2026-12-23).
         const forgeOnly = Object.values(ITEM_CATALOG).filter(item =>
-            (item.slot === 'hand' && item.weaponEp != null && ['rare', 'epic', 'legendary'].includes(item.rarity)) ||
-            (['body', 'head', 'waist', 'legs', 'feet'].includes(item.slot) && item.rarity === 'rare' && item.armorQuality));
-        assert.ok(forgeOnly.length >= 20);
+            (item.slot === 'hand' && item.weaponEp != null && ['rare', 'epic', 'legendary', 'mythic'].includes(item.rarity)) ||
+            (['body', 'head', 'waist', 'legs', 'feet'].includes(item.slot) && ['rare', 'epic', 'legendary'].includes(item.rarity) && item.armorQuality) ||
+            /^(legendary|bulwark|crimson|ironwall|mirror)-gloves$/.test(item.id));
+        assert.ok(forgeOnly.filter(item => Number(item.cost) > 0).length >= 58, 'the 38 armor pieces, 5 mythic weapons and the old recipe gear');
+        for (const id of ['worldsplitter-katana', 'bulwark-chest', 'bulwark-gloves', 'epic-war-helm', 'iron-kabuto', 'ashglass-katana']) assert.ok(forgeOnly.some(item => item.id === id), id);
         for (const item of forgeOnly) {
             const character = { level: 100, ryo: 1_000_000, fateShards: 1_000_000, inventory: [], itemStacks: [] };
             const before = structuredClone(character);
@@ -138,16 +142,38 @@ describe('catalog shop purchase: the rarity level ladder (I-9)', () => {
     };
     const bought = (level: number, id: string) => assert.equal(purchaseCatalogItem(buyer(level), id, 1).ok, true, `${id} at L${level}`);
 
-    it('gates a mythic weapon at Level 80, not its authored 55', () => {
-        refusedFree(55, 'worldsplitter-katana');
-        refusedFree(79, 'worldsplitter-katana');
-        bought(80, 'worldsplitter-katana');
+    it('gates a mythic weapon schematic at Level 80', () => {
+        refusedFree(55, 'schematic-mythic-weapon');
+        refusedFree(79, 'schematic-mythic-weapon');
+        bought(80, 'schematic-mythic-weapon');
     });
 
-    it('gates legendary armour at Level 65, not its authored 40', () => {
-        refusedFree(40, 'bulwark-chest');
-        refusedFree(64, 'bulwark-chest');
-        bought(65, 'bulwark-chest');
+    it('gates legendary schematics at Level 65, and rare and epic ones at 30 and 50', () => {
+        refusedFree(64, 'schematic-legendary-armor');
+        bought(65, 'schematic-legendary-armor');
+        refusedFree(29, 'schematic-rare-weapon');
+        bought(30, 'schematic-rare-weapon');
+        refusedFree(49, 'schematic-epic-armor');
+        bought(50, 'schematic-epic-armor');
+    });
+
+    it('sells basic schematics in their tier currency as counted stacks, and never an Inscribed one or a Stat Seal', () => {
+        const rare = purchaseCatalogItem(buyer(30), 'schematic-rare-weapon', 3);
+        assert.equal(rare.ok, true);
+        if (rare.ok) {
+            assert.deepEqual(rare.item, { id: 'schematic-rare-weapon', qty: 3, currency: 'ryo', unitCost: 12_000, totalCost: 36_000 });
+            assert.deepEqual(rare.character.itemStacks, [{ itemId: 'schematic-rare-weapon', count: 3 }]);
+            assert.deepEqual(rare.character.inventory, []);
+        }
+        const epic = purchaseCatalogItem(buyer(50), 'schematic-epic-armor', 1);
+        if (epic.ok) assert.deepEqual([epic.item.currency, epic.item.unitCost], ['ryo', 25_000]); else assert.fail('epic schematic not sold');
+        for (const [id, price] of [['schematic-legendary-weapon', 50], ['schematic-legendary-armor', 50], ['schematic-mythic-weapon', 60]] as const) {
+            const shard = purchaseCatalogItem(buyer(100), id, 1);
+            if (shard.ok) assert.deepEqual([shard.item.currency, shard.item.unitCost], ['fateShards', price], id); else assert.fail(`${id} not sold`);
+        }
+        for (const id of ['schematic-legendary-weapon-absorb', 'schematic-rare-weapon-wound', 'schematic-legendary-armor-pve-damage', 'schematic-stat-seal']) {
+            assert.deepEqual(purchaseCatalogItem(buyer(100), id, 1), { ok: false, reason: 'item-not-for-sale' }, id);
+        }
     });
 
     it('gates an ungated legendary pet item and an uncommon armour piece at their tier floors', () => {
@@ -181,7 +207,8 @@ describe('catalog shop purchase: the rarity level ladder (I-9)', () => {
                 }
             }
         }
-        assert.ok(checked >= 100, `only ${checked} purchasable items checked`);
+        // 43 finished armor pieces and mythic weapons left the shelves for 7 schematics.
+        assert.ok(checked >= 80, `only ${checked} purchasable items checked`);
     });
 });
 

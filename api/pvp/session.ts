@@ -67,6 +67,7 @@ import { legacyEnabled, LEGACY_PVP_RECEIPT_TTL_SECONDS } from '../_legacy-track.
 import { deriveCombatMultipliers, deriveEquipmentStatBonuses, derivePveBonuses, buildItemLookup } from './_multipliers.js';
 import { namedGearFitsEquipSlot } from '../../shared/named-gear-rules.js';
 import { isQuestOnlyItem } from '../../shared/quest-items.js';
+import { weaponEffectValueCap } from '../../shared/schematic-roll.js';
 import { combatEquipment } from '../../shared/gathering-tools.js';
 import { territoryRewardsSuspended } from '../_territory-lifecycle.js';
 import { terrainBuffStatToJutsuType } from '../clan/territory/_assign-core.js';
@@ -997,7 +998,7 @@ export function sanitizePvpItems(raw: unknown): unknown[] {
             // the vitals merge uses so a tampered pvpItem can't over-restore.
             if (out.restoreChakra != null)     out.restoreChakra  = clampNumber(out.restoreChakra,  0, 5000, 0);
             if (out.restoreStamina != null)    out.restoreStamina = clampNumber(out.restoreStamina, 0, 5000, 0);
-            if (out.weaponEffectValue != null) out.weaponEffectValue = clampNumber(out.weaponEffectValue, 0, 100, 0);
+            if (out.weaponEffectValue != null) out.weaponEffectValue = clampNumber(out.weaponEffectValue, 0, weaponEffectValueCap(out.id, out.weaponEffect), 0);
             // Barrier is JUTSU-ONLY (owner ruling 2026-08-16): it drops a wall tile
             // on the board, a cast-time control mechanic rather than an item
             // payload. Both weapon and non-weapon item actions synthesize these

@@ -41,23 +41,29 @@ export const itemSectionOptions: ReadonlyArray<{ value: EquipmentSlot; label: st
     { value: "fishingPole", label: "Fishing Kunai" },
     { value: "pickaxe", label: "Pickaxe" },
     { value: "kama", label: "Harvest Kama" },
+    { value: "axe", label: "Felling Axe" },
 ];
 
 // A hand-slot item whose name marks it as gloves/gauntlets (rather than a
-// weapon). Matches the same /glove|gauntlet/i test isArmorOrGloveItem uses, so
+// weapon). Matches the same name test isArmorOrGloveItem uses, so
 // existing named gloves (forged onto the "hand" slot) are recognised with no
 // data migration. An item authored directly on the "gloves" slot also counts.
-export function isGloveItem(item: Pick<GameItem, "slot" | "name">): boolean {
+// "Handwraps" counts only without weapon damage, so a named weapon a player
+// called that stays a weapon.
+export function hasGloveName(item: Pick<GameItem, "name" | "weaponEp">): boolean {
+    return /glove|gauntlet/i.test(item.name) || (item.weaponEp == null && /handwrap/i.test(item.name));
+}
+export function isGloveItem(item: Pick<GameItem, "slot" | "name" | "weaponEp">): boolean {
     const normalized = normalizeEquipmentSlot(item.slot);
     if (normalized === "gloves") return true;
-    return normalized === "hand" && /glove|gauntlet/i.test(item.name);
+    return normalized === "hand" && hasGloveName(item);
 }
 
 // The equipment-map KEY an item occupies. Gloves split off the weapon hand
 // onto the dedicated "gloves" slot; everything else uses its normalised slot.
 // Use this (not normalizeEquipmentSlot) anywhere an item is being equipped,
 // matched against a slot, or labelled by its destination slot.
-export function equipSlotForItem(item: Pick<GameItem, "slot" | "name">): EquipmentSlot {
+export function equipSlotForItem(item: Pick<GameItem, "slot" | "name" | "weaponEp">): EquipmentSlot {
     return isGloveItem(item) ? "gloves" : normalizeEquipmentSlot(item.slot);
 }
 

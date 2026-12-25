@@ -93,7 +93,7 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     'compactCase', 'aiFightRewardSettlements', 'combatMissionClaimSettlements', 'worldAiChainWins',
     'worldAiChainHeals', 'worldAiContextWins', 'worldAiPendingChain', 'worldAiPendingOutcome',
     'serverHuntTrails', 'serverFieldMissionRuns', 'raidProgressionSettlements',
-    'redeemedShopPurchases', 'redeemedShopSales', 'redeemedCrafts', 'redeemedNamedForges',
+    'redeemedShopPurchases', 'redeemedShopSales', 'redeemedCrafts', 'redeemedNamedForges', 'redeemedSchematicBuilds',
     'redeemedTebexPurchases', 'playRewardPurchaseReceipts',
     'redeemedStoryBattles', 'redeemedPetEncounters', 'claimedCreatorEvents',
     'redeemedCardClashAiSessions', 'redeemedPetRankedMatchTokens', 'chroniclePetWitnesses',

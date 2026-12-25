@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { isPlayableWildSector } from "../../../shared/sector-geo";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
-import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
+import { RESOURCE_NODES, TIMBER_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
 import { STORY_FIELD_JOURNEYS } from "../../../shared/story-field-work";
 import { sectorFloorLayout } from "./sector-floor-layout";
 import { worldBossGround, worldBossSectorTile } from "./world-boss-sector-placement";
@@ -70,8 +70,13 @@ test("the boss never covers a gathering spot or story marker, nor takes their ta
         }
         const footprint = worldBossGround(sector, candidate => isWalkableTile(sector, candidate)).footprint(tile);
         assert.deepEqual(footprint, [tile, tile - 12, tile - 24], `sector ${sector}: the resting boss lost part of its footprint`);
-        for (const node of [...RESOURCE_NODES, ...WORLD_BOSS_CRYSTAL_NODES].filter(n => n.sector === sector)) {
+        for (const node of [...RESOURCE_NODES, ...TIMBER_NODES, ...WORLD_BOSS_CRYSTAL_NODES].filter(n => n.sector === sector)) {
             assert.ok(!footprint.includes(node.approach), `sector ${sector}: the boss takes the taps for ${node.id}'s approach`);
+        }
+        // At rest its whole button (three wide, three tall) stays off the tile a player fells from.
+        for (const { id, approach } of TIMBER_NODES.filter(n => n.sector === sector)) {
+            const dc = Math.abs(approach % 12 - col), dr = Math.floor(approach / 12) - row;
+            assert.ok(dc > 1 || dr < -2 || dr > 0, `sector ${sector}: the resting boss at ${tile} stands over ${id}'s work tile ${approach}`);
         }
     }
 });

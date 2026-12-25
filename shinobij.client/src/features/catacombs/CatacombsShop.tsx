@@ -8,17 +8,25 @@ import {
     type CatacombsShopReveal, type CatacombsShopShelf, type CatacombsShopView,
 } from "../../lib/catacombs-api";
 import { getAllTileCards, type TileCard } from "../../data/tile-cards";
+import { SchematicChoice } from "../../components/SchematicParts";
 import { GameArtIcon } from "../../components/GameArtIcon";
 import { NAMED_ITEM_LEVEL_REQ } from "../../../../shared/item-level-gate";
 import type { Character } from "../../types/character";
 import { starterItemArtworkFor } from "../../data/starter-items";
+import { schematicEffects, schematicItemId } from "../../../../shared/schematic-roll";
+import { expectGearDropReveal } from "../../lib/gear-drop-store";
 import weaponCache from "../../assets/clan-exchange/weaponCache.webp";
 import armorCache from "../../assets/clan-exchange/armorCache.webp";
 
 const ARMOR_SLOTS = ["head", "body", "waist", "legs", "feet", "hand"];
+/** What the Inscribed shelf can carry: every legendary effect, as the schematic's item id. */
+const INSCRIBED_CHOICES = (["weapon", "armor"] as const).map((kind) => ({ kind,
+    options: schematicEffects("legendary", kind).map((effect) => ({ value: schematicItemId("legendary", kind, effect), label: effect === "Lifesteal" ? "Life Steal" : effect })) }));
+const FIRST_CHOICE = INSCRIBED_CHOICES[0].options[0].value;
 
 /** A shelf's picture, from art the game already has: the item's own, the pack's, or the Exchange's weapon and armor caches. */
 const shelfArt = (reward: CatacombsShopShelf["reward"]) => reward.kind === "items" ? starterItemArtworkFor(reward.itemId)
+    : reward.kind === "inscribedSchematic" ? starterItemArtworkFor(FIRST_CHOICE)
     // The pack's wrapper, by the path packArtUrl (lib/card-pack-reveal.ts) gives; importing that module here costs its whole chunk.
     : reward.kind === "cardPack" ? `/chronicle/packs/${reward.pack === "epic" ? "elite" : reward.pack}-cardgame.webp?v=2` : reward.gear === "armor" ? armorCache : weaponCache;
 
@@ -33,6 +41,7 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
     const [name, setName] = useState("");
     const [line, setLine] = useState("");
     const [slot, setSlot] = useState("body");
+    const [choice, setChoice] = useState(FIRST_CHOICE);
     // A purchase whose reply never arrived is asked for again by the same id, so it is paid once.
     const pending = useRef<{ itemId: string; requestId: string } | null>(null);
 
@@ -57,8 +66,12 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
         const requestId = pending.current?.itemId === item.id ? pending.current.requestId : newCatacombsRequestId();
         pending.current = { itemId: item.id, requestId };
         try {
-            const reply = await buyCatacombsShop(me, { itemId: item.id, requestId, ...(item.reward.kind === "namedRoll" ? { name, flavorText: line, slot } : {}) });
+            const reply = await buyCatacombsShop(me, { itemId: item.id, requestId, ...(item.reward.kind === "namedRoll" ? { name, flavorText: line, slot } : {}),
+                ...(item.reward.kind === "inscribedSchematic" ? { choice } : {}) });
             pending.current = null;
+            // A bought schematic is not a drop: keep the drop card quiet for it.
+            if (item.reward.kind === "inscribedSchematic") expectGearDropReveal(choice);
+            else if (item.reward.kind === "items") expectGearDropReveal(item.reward.itemId);
             onVersionedCharacter?.(reply.character, reply._saveVersion);
             setShop((current) => current && { shards: reply.shards,
                 items: current.items.map((entry) => entry.id === item.id ? { ...entry, bought: reply.bought, remaining: reply.remaining } : entry) });
@@ -80,13 +93,14 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
                 const period = item.limit.kind === "weekly" ? "week" : "month";
                 const why = item.remaining < 1 ? `None left this ${period}`
                     : named && character.level < NAMED_ITEM_LEVEL_REQ ? `Needs level ${NAMED_ITEM_LEVEL_REQ}`
+                    : item.levelReq && character.level < item.levelReq ? `Needs level ${item.levelReq}`
                     : shop.shards < item.cost ? `${(item.cost - shop.shards).toLocaleString()} shards short` : "";
                 return (
                     <div className="catacombs-row" key={item.id} data-testid={`catacombs-shelf-${item.id}`}>
                         <span className="catacombs-shelf">
                             <img className="catacombs-shelf-art" src={shelfArt(item.reward)} alt="" width={44} height={44} loading="lazy" />
                             <span><b>{item.name}</b> <span className="catacombs-price">{item.cost.toLocaleString()} shards</span>
-                                <span className="catacombs-muted"><br />{item.description} <span className="catacombs-stock">{item.remaining} of {item.limit.count} left this {period}.</span></span></span>
+                                <span className="catacombs-muted"><br />{item.description}{!item.unlimited && <> <span className="catacombs-stock">{item.remaining} of {item.limit.count} left this {period}.</span></>}</span></span>
                         </span>
                         {picked !== item.id ? <button disabled={!!why || busy} onClick={() => { setPicked(item.id); setNote(""); }}>{why || "Buy"}</button> : (
                             <span className="catacombs-inline catacombs-checkout">
@@ -99,6 +113,10 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
                                         </select>
                                     )}
                                 </>}
+                                {item.reward.kind === "inscribedSchematic" && (
+                                    <span className="catacombs-inscribe">{INSCRIBED_CHOICES.map(({ kind, options }) => <SchematicChoice key={kind}
+                                        legend={kind === "weapon" ? "Weapon effect" : "Armor effect"} options={options} value={choice} onChange={setChoice} disabled={busy} />)}</span>
+                                )}
                                 <button disabled={busy} onClick={() => void buy(item)}>{busy ? "Paying…" : `Pay ${item.cost.toLocaleString()} shards`}</button>
                                 <button className="secondary" disabled={busy} onClick={() => setPicked("")}>Cancel</button>
                             </span>

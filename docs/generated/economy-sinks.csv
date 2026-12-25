@@ -1,20 +1,8 @@
 system,id,currency,amount,cadence,authority,notes
 shop,ash-wrapped-tanto,ryo,8800,per unit,api/pvp/_item-catalog.ts,common hand
-shop,ashen-dragon-katana,fateShards,100,per unit,api/pvp/_item-catalog.ts,mythic hand
-shop,ashen-leaf-saber,ryo,19200,per unit,api/pvp/_item-catalog.ts,rare hand
-shop,ashglass-katana,ryo,42000,per unit,api/pvp/_item-catalog.ts,epic hand
 shop,beast-seal-ancient,fateShards,15,per unit,api/pvp/_item-catalog.ts,legendary item
 shop,beast-seal-reinforced,ryo,3600,per unit,api/pvp/_item-catalog.ts,uncommon item
 shop,beast-seal-worn,ryo,1200,per unit,api/pvp/_item-catalog.ts,common item
-shop,black-lotus-dagger,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,blue-thread-dagger,ryo,16800,per unit,api/pvp/_item-catalog.ts,rare hand
-shop,bulwark-chest,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary body
-shop,bulwark-crown,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary head
-shop,bulwark-feet,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary feet
-shop,bulwark-gloves,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,bulwark-legs,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary legs
-shop,bulwark-waist,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary waist
-shop,chain-obi,ryo,24000,per unit,api/pvp/_item-catalog.ts,rare waist
 shop,cloth-hood,ryo,9000,per unit,api/pvp/_item-catalog.ts,common head
 shop,cloth-pants,ryo,7875,per unit,api/pvp/_item-catalog.ts,common legs
 shop,cloth-robe,ryo,11250,per unit,api/pvp/_item-catalog.ts,common body
@@ -38,52 +26,14 @@ shop,consum-second-wind,ryo,6400,per unit,api/pvp/_item-catalog.ts,rare item
 shop,consum-smoke-pellet,ryo,2400,per unit,api/pvp/_item-catalog.ts,uncommon item
 shop,consum-thornmail-oil,ryo,5120,per unit,api/pvp/_item-catalog.ts,rare item
 shop,cracked-bone-dagger,ryo,9400,per unit,api/pvp/_item-catalog.ts,common hand
-shop,crimson-chest,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary body
-shop,crimson-crown,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary head
-shop,crimson-feet,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary feet
-shop,crimson-gloves,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,crimson-legs,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary legs
-shop,crimson-waist,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary waist
-shop,eclipse-fang-dagger,fateShards,100,per unit,api/pvp/_item-catalog.ts,mythic hand
-shop,elderbranch-katana,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,embercoil-scythe,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,epic-war-cuirass,ryo,54750,per unit,api/pvp/_item-catalog.ts,epic body
-shop,epic-war-greaves,ryo,49500,per unit,api/pvp/_item-catalog.ts,epic legs
-shop,epic-war-helm,ryo,45000,per unit,api/pvp/_item-catalog.ts,epic head
-shop,epic-war-obi,ryo,46500,per unit,api/pvp/_item-catalog.ts,epic waist
 shop,evo-stone-ascension,fateShards,400,per unit,api/pvp/_item-catalog.ts,mythic item
 shop,evo-stone-awakening,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary item
-shop,frostbite-cleaver,ryo,39200,per unit,api/pvp/_item-catalog.ts,epic hand
-shop,frostfang-oathblade,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,glacier-king-cleaver,fateShards,100,per unit,api/pvp/_item-catalog.ts,mythic hand
 shop,golden-apple,fateShards,40,per unit,api/pvp/_item-catalog.ts,legendary item
-shop,iron-fang-knuckles,ryo,20400,per unit,api/pvp/_item-catalog.ts,rare hand
-shop,iron-kabuto,ryo,30000,per unit,api/pvp/_item-catalog.ts,rare head
-shop,ironwall-chest,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary body
-shop,ironwall-crown,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary head
-shop,ironwall-feet,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary feet
-shop,ironwall-gloves,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,ironwall-legs,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary legs
-shop,ironwall-waist,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary waist
 shop,item-attack-pill,ryo,1280,per unit,api/pvp/_item-catalog.ts,rare item
 shop,item-defense-pill,ryo,1280,per unit,api/pvp/_item-catalog.ts,rare item
 shop,item-smoke-bomb,ryo,1440,per unit,api/pvp/_item-catalog.ts,rare item
 shop,leather-belt,ryo,15750,per unit,api/pvp/_item-catalog.ts,uncommon waist
 shop,leather-headband,ryo,20250,per unit,api/pvp/_item-catalog.ts,uncommon head
-shop,legendary-chest,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary body
-shop,legendary-crown,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary head
-shop,legendary-feet,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary feet
-shop,legendary-gloves,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,legendary-legs,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary legs
-shop,legendary-waist,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary waist
-shop,mirror-chest,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary body
-shop,mirror-crown,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary head
-shop,mirror-feet,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary feet
-shop,mirror-gloves,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary hand
-shop,mirror-legs,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary legs
-shop,mirror-waist,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary waist
-shop,mistfang-tanto,ryo,18000,per unit,api/pvp/_item-catalog.ts,rare hand
-shop,moonshadow-needleblade,ryo,36000,per unit,api/pvp/_item-catalog.ts,epic hand
 shop,padded-leggings,ryo,18000,per unit,api/pvp/_item-catalog.ts,uncommon legs
 shop,pet-treat,ryo,1600,per unit,api/pvp/_item-catalog.ts,common item
 shop,potion-rejuvenation,ryo,7200,per unit,api/pvp/_item-catalog.ts,rare potion
@@ -108,36 +58,31 @@ shop,pvp-ironhide-barding,fateShards,100,per unit,api/pvp/_item-catalog.ts,legen
 shop,pvp-spiked-war-harness,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary item
 shop,pvp-tortoise-shell-plating,fateShards,110,per unit,api/pvp/_item-catalog.ts,legendary item
 shop,pvp-venomfang-bit,fateShards,130,per unit,api/pvp/_item-catalog.ts,mythic item
-shop,rare-chest-plate,ryo,37500,per unit,api/pvp/_item-catalog.ts,rare body
-shop,rare-greaves,ryo,27000,per unit,api/pvp/_item-catalog.ts,rare legs
-shop,rare-tabi,ryo,22500,per unit,api/pvp/_item-catalog.ts,rare feet
 shop,reinforced-vest,ryo,24750,per unit,api/pvp/_item-catalog.ts,uncommon body
-shop,riverbone-spear,ryo,17200,per unit,api/pvp/_item-catalog.ts,rare hand
 shop,rookie-chain-sickle,ryo,8400,per unit,api/pvp/_item-catalog.ts,common hand
 shop,rustfang-kunai,ryo,9000,per unit,api/pvp/_item-catalog.ts,common hand
-shop,sennin-chest,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary body
-shop,sennin-crown,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary head
-shop,sennin-feet,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary feet
-shop,sennin-legs,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary legs
-shop,sennin-waist,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary waist
+shop,schematic-epic-armor,ryo,25000,per unit,api/pvp/_item-catalog.ts,epic item
+shop,schematic-epic-weapon,ryo,25000,per unit,api/pvp/_item-catalog.ts,epic item
+shop,schematic-legendary-armor,fateShards,50,per unit,api/pvp/_item-catalog.ts,legendary item
+shop,schematic-legendary-weapon,fateShards,50,per unit,api/pvp/_item-catalog.ts,legendary item
+shop,schematic-mythic-weapon,fateShards,60,per unit,api/pvp/_item-catalog.ts,mythic item
+shop,schematic-rare-armor,ryo,12000,per unit,api/pvp/_item-catalog.ts,rare item
+shop,schematic-rare-weapon,ryo,12000,per unit,api/pvp/_item-catalog.ts,rare item
 shop,shinobi-boots,ryo,14625,per unit,api/pvp/_item-catalog.ts,uncommon feet
 shop,shinobi-vest,ryo,4500,per unit,api/pvp/_item-catalog.ts,common body
-shop,spirit-leech-wakizashi,ryo,34000,per unit,api/pvp/_item-catalog.ts,epic hand
-shop,stormcoil-kusarigama,ryo,38000,per unit,api/pvp/_item-catalog.ts,epic hand
-shop,tempest-fang-blade,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary hand
 shop,thrown-senbon,ryo,1600,per unit,api/pvp/_item-catalog.ts,rare thrown
 shop,thrown-serpent-dust,ryo,1600,per unit,api/pvp/_item-catalog.ts,rare thrown
 shop,thrown-shuriken,ryo,1600,per unit,api/pvp/_item-catalog.ts,common thrown
+shop,tool-basic-felling-axe,ryo,11250,per unit,api/pvp/_item-catalog.ts,common axe
 shop,tool-basic-fishing-pole,ryo,11250,per unit,api/pvp/_item-catalog.ts,common fishingPole
 shop,tool-basic-harvest-kama,ryo,11250,per unit,api/pvp/_item-catalog.ts,common kama
 shop,tool-basic-pickaxe,ryo,11250,per unit,api/pvp/_item-catalog.ts,common pickaxe
+shop,tool-golden-felling-axe,fateShards,50,per unit,api/pvp/_item-catalog.ts,legendary axe
 shop,tool-golden-fishing-pole,fateShards,50,per unit,api/pvp/_item-catalog.ts,legendary fishingPole
 shop,tool-golden-harvest-kama,fateShards,50,per unit,api/pvp/_item-catalog.ts,legendary kama
 shop,tool-golden-pickaxe,fateShards,50,per unit,api/pvp/_item-catalog.ts,legendary pickaxe
 shop,training-katana,ryo,9600,per unit,api/pvp/_item-catalog.ts,common hand
 shop,village-transfer-scroll,fateShards,250,per unit,api/pvp/_item-catalog.ts,legendary item
-shop,void-leech-nodachi,fateShards,100,per unit,api/pvp/_item-catalog.ts,mythic hand
-shop,worldsplitter-katana,fateShards,100,per unit,api/pvp/_item-catalog.ts,mythic hand
 bloodline-forge,B Rank,boneCharms,100,per forge,api/bloodlines/_forge.ts,
 bloodline-forge,A Rank,auraStones,100,per forge,api/bloodlines/_forge.ts,
 bloodline-forge,S Rank,mythicSeals,100,per forge,api/bloodlines/_forge.ts,
@@ -155,6 +100,10 @@ craft,named-forge,fateShards,200,per forge,shared/named-forge-economy.ts,
 craft,gear-rare,ryo,24000,per gear craft,shared/craft-fees.ts,Charged on top of the recipe materials.
 craft,gear-epic,ryo,56000,per gear craft,shared/craft-fees.ts,Charged on top of the recipe materials.
 craft,gear-legendary,ryo,140000,per gear craft,shared/craft-fees.ts,Charged on top of the recipe materials.
+craft,schematic-rare,ryo,24000,per schematic build,shared/schematic-recipes.ts,Charged on top of the schematic and its materials.
+craft,schematic-epic,ryo,56000,per schematic build,shared/schematic-recipes.ts,Charged on top of the schematic and its materials.
+craft,schematic-legendary,ryo,140000,per schematic build,shared/schematic-recipes.ts,Charged on top of the schematic and its materials.
+craft,schematic-mythic,ryo,220000,per schematic build,shared/schematic-recipes.ts,Charged on top of the schematic and its materials.
 craft,village-supply-bundle,ryo,30,per supply craft,shared/craft-fees.ts,"A quarter of the shop price of one batch, or a fixed fee where the shop does not sell it."
 craft,village-supply-crate,ryo,100,per supply craft,shared/craft-fees.ts,"A quarter of the shop price of one batch, or a fixed fee where the shop does not sell it."
 craft,pet-treat,ryo,400,per supply craft,shared/craft-fees.ts,"A quarter of the shop price of one batch, or a fixed fee where the shop does not sell it."

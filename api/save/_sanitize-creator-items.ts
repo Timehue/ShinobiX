@@ -2,6 +2,7 @@ import { sanitizeUserText, TEXT_LIMITS } from '../_text-moderation.js';
 import { KNOWN_TAG_NAMES, canonicalTagName } from '../pvp/_tags.js';
 import { budgetItemBonuses } from '../_item-budget.js';
 import { WEAPON_EP_CEILING } from '../combat-core/formulas.js';
+import { weaponEffectValueCap } from '../../shared/schematic-roll.js';
 
 export function prepareCreatorItems(incoming: Record<string, unknown>, RAW_BLOODLINE_IMAGE_MAX_BYTES: number, adminContentSlot = false) {
 
@@ -53,7 +54,7 @@ export function prepareCreatorItems(incoming: Record<string, unknown>, RAW_BLOOD
                 if (out.weaponRange != null) out.weaponRange = Math.max(0, Math.min(30, Number(out.weaponRange) || 0));
                 if (out.weaponCooldown != null) out.weaponCooldown = Math.max(0, Math.min(30, Number(out.weaponCooldown) || 0));
                 if (out.apCost != null) out.apCost = Math.max(0, Math.min(200, Number(out.apCost) || 40));
-                if (out.weaponEffectValue != null) out.weaponEffectValue = Math.max(0, Math.min(100, Number(out.weaponEffectValue) || 0));
+                if (out.weaponEffectValue != null) out.weaponEffectValue = Math.max(0, Math.min(weaponEffectValueCap(out.id, out.weaponEffect), Number(out.weaponEffectValue) || 0));
                 if (out.restoreChakra != null) out.restoreChakra = Math.max(0, Math.min(5000, Number(out.restoreChakra) || 0));
                 if (out.restoreStamina != null) out.restoreStamina = Math.max(0, Math.min(5000, Number(out.restoreStamina) || 0));
                 // weaponTags — whitelist + clamp + cap (same as sanitizePvpItems).

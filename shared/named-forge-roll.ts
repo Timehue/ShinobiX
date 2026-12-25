@@ -51,7 +51,7 @@ export const NAMED_ARMOR_SPECIALS = [
 export const namedForgeUniformPercent = (min: number, max: number) => 100 / (max - min + 1);
 
 /** Personal forged gear retains its server-minted identity across old and new UUID shapes. */
-export const FORGED_ITEM_ID = /^named-(weapon|armor)-[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+export const FORGED_ITEM_ID = /^(?:named-(?:weapon|armor)-[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|forged-(?:rare|epic|legendary|mythic)-(?:weapon|armor)-[0-9a-f]{32})$/i;
 
 /** True for a server-forged Named Weapon id (not named armor, not a built-in). */
 export function isForgedNamedWeaponId(id: unknown): boolean {

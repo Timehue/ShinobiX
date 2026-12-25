@@ -1,5 +1,5 @@
 import { sectorFloorLayout } from "./sector-floor-layout";
-import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
+import { RESOURCE_NODES, TIMBER_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
 import { STORY_FIELD_JOURNEYS } from "../../../shared/story-field-work";
 import { sectorExits } from "../../../shared/sector-links";
 
@@ -103,6 +103,10 @@ export type WorldBossGround = Readonly<{
 export function worldBossGround(sector: number, isWalkable: (tile: number) => boolean): WorldBossGround {
     const claimed = claimedTiles(sector);
     const marked = markedTiles(sector);
+    // The tile a player fells a tree from. The boss may walk past it (in sector 14
+    // it is the only way through) but never rests over it or takes its taps. Tree
+    // markers draw above the boss and stay tappable, so they need no room here.
+    const felling = new Set(TIMBER_NODES.filter(node => node.sector === sector).map(node => node.approach));
     const open = (tile: number) => tile >= 0 && tile < GRID * GRID && isWalkable(tile) && !claimed.has(tile);
     const row = (tile: number) => Math.floor(tile / GRID);
     // Two columns each side: on a phone a gathering icon gets the 48px touch
@@ -124,6 +128,7 @@ export function worldBossGround(sector: number, isWalkable: (tile: number) => bo
         }
         return true;
     };
+    const offFelling = (tile: number) => felling.size === 0 || bodyOpen(tile, candidate => !felling.has(candidate));
     const exitTiles = [...new Set([...sectorExits(sector).map(exit => exit.tile), ...(sectorFloorLayout(sector)?.exits ?? []).map(exit => exit.tile)])];
     const clearOfExits = (tile: number) => {
         const left = tile % GRID + 0.5 - FIGURE_HALF_WIDTH, right = tile % GRID + 0.5 + FIGURE_HALF_WIDTH;
@@ -132,15 +137,15 @@ export function worldBossGround(sector: number, isWalkable: (tile: number) => bo
     };
     return {
         roomy: tile => row(tile) >= MIN_ROW && row(tile) < GRID - 1
-            && bodyOpen(tile, open) && open(tile + GRID) && bodyClear(tile),
+            && bodyOpen(tile, open) && open(tile + GRID) && bodyClear(tile) && offFelling(tile),
         fitsAtRest: tile => row(tile) >= MIN_ROW && row(tile) < GRID - 1
-            && bodyOpen(tile, isWalkable) && open(tile + GRID) && bodyClear(tile) && clearOfExits(tile)
+            && bodyOpen(tile, isWalkable) && open(tile + GRID) && bodyClear(tile) && clearOfExits(tile) && offFelling(tile)
             && open(tile) && open(tile - GRID) && open(tile - 2 * GRID),
         standable: tile => row(tile) >= MIN_ROW && open(tile),
         clear: bodyClear,
         clearOfExits,
         walkable: isWalkable,
-        footprint: tile => [tile, tile - GRID, tile - 2 * GRID].filter(t => t >= 0 && !claimed.has(t) && !marked.has(t)),
+        footprint: tile => [tile, tile - GRID, tile - 2 * GRID].filter(t => t >= 0 && !claimed.has(t) && !marked.has(t) && !felling.has(t)),
     };
 }
 

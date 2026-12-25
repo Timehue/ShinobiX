@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { GameArtIcon } from "./GameArtIcon";
 import { starterItems } from "../data/starter-items";
 import { gearStepSummary } from "../lib/items";
+import { isSchematicSupplyId } from "../../../shared/schematic-roll";
 import "./GearDropToasts.css";
 
 const SHOW_MS = 7000;
@@ -42,7 +43,8 @@ function GearDropToast({ drop, onDismiss }: { drop: Drop; onDismiss: (key: numbe
     const item = starterItems.find((candidate) => candidate.id === drop.itemId);
     if (!item) return null;
     // The new number, and what it improves on, so the card says why it is an upgrade.
-    const detail = gearStepSummary(item) ?? "";
+    const supply = isSchematicSupplyId(item.id);
+    const detail = supply ? "Build it at the Crafter." : gearStepSummary(item) ?? "";
     const rarity = item.rarity.charAt(0).toUpperCase() + item.rarity.slice(1);
     return (
         <div
@@ -62,7 +64,7 @@ function GearDropToast({ drop, onDismiss }: { drop: Drop; onDismiss: (key: numbe
                 )}
             </div>
             <div className="gear-drop-body">
-                <span className="gear-drop-label">{rarity} gear received</span>
+                <span className="gear-drop-label">{supply ? `${rarity} schematic found` : `${rarity} gear received`}</span>
                 <strong>{item.name}</strong>
                 <small>{detail}</small>
             </div>

@@ -304,7 +304,7 @@ function creditFloorClear(
 export type SettleResult = {
     paid: boolean; reason?: string; score?: number;
     relic?: { itemId?: string; fateShards?: number; reason?: string };
-    gearDrop?: { itemId?: string };
+    gearDrop?: { itemId?: string; schematics?: string[] };
     /** Endless Spire ryo purse for this clear (owner amendment A7); a replay reports the sealed amount. */
     purse?: { ryo: number; minutes: number };
     /** Endless Spire Fate Shards this clear paid: 0 when the tier was already cleared this week. */
@@ -474,7 +474,7 @@ export async function settleFloorForMember(
  * "Retry settlement" runs it again. That is safe: the floor reward is receipt gated
  * and the drop's receipt commits with the item, so nothing is paid twice.
  */
-export async function settleTowerBossGearDrop(session: TowerSession, slug: string): Promise<{ itemId?: string }> {
+export async function settleTowerBossGearDrop(session: TowerSession, slug: string): Promise<{ itemId?: string; schematics?: string[] }> {
     if (!isClearedSquadWin(session) || !isSquadMember(session, slug) || !isPublicTowerRun(session)) return {};
     if (!floorForSession(session)?.boss) return {};
     return settleGearDropForPlayer({
