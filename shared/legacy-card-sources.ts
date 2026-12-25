@@ -302,7 +302,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "explorer",
         "title": "Shrine Seeker",
-        "flavor": "At this pilgrim's step the vines fall back, and incense smolders again in shrines cold for a hundred years.",
+        "flavor": "At this seeker's step the vines fall back, and incense smolders again in shrines cold for a hundred years.",
         "badge": "shrine-seeker"
     },
     {

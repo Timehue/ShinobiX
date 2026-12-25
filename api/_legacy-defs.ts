@@ -335,7 +335,7 @@ const LEGENDARY: LegacyDef[] = [
     },
     {
         id: 'shrine-seeker', name: 'Legacy of the Shrine Seeker', rarity: 'legendary', category: 'explorer',
-        title: 'Shrine Seeker', flavor: 'At this pilgrim\'s step the vines fall back, and incense smolders again in shrines cold for a hundred years.',
+        title: 'Shrine Seeker', flavor: 'At this seeker\'s step the vines fall back, and incense smolders again in shrines cold for a hundred years.',
         reqs: [{"stat":"sectorDiscoveries","atLeast":100,"weight":2},{"stat":"wandererQuests","atLeast":40},{"anyOf":[{"stat":"tilesExplored","atLeast":2000},{"stat":"gatheringClaims","atLeast":250}]},{"anyOf":[{"stat":"missionCompletions","atLeast":250},{"stat":"craftsCompleted","atLeast":30}]}],
     },
     // — pets / cards / war (3) —
