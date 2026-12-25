@@ -6,7 +6,14 @@
 /* A stronghold covers the paused world. It stays mounted so leaving costs no reconnect, but out of sight, focus and hit-tests.
    The sky and the self marker leave layout too, so the marker's idle animation stops restyling under the stronghold. */
 .continuous-world-map[data-suspended]>canvas{visibility:hidden}
-.continuous-world-map[data-suspended]>.day-night-sky,.continuous-world-map[data-suspended] .continuous-world-self{display:none}
+.continuous-world-map[data-suspended]>.day-night-sky,.continuous-world-map[data-suspended]>.world-ambient,.continuous-world-map[data-suspended] .continuous-world-self{display:none}
+/* Ambient overlays (lib/world-ambient.ts): the motion canvas (water, leaves) over the terrain at z1 and
+   under the veil, the lights canvas over the veil at z2, both under the mover (z5). They reach 64 px past
+   each edge (AMBIENT_MARGIN) so a walking camera slides them with a translate between redraws; the
+   map clips them. Each canvas sits in a wrapper so `.continuous-world-map > canvas` is still the terrain. */
+.pixel-map.continuous-world-map>.world-ambient{position:absolute;inset:-64px;z-index:1;pointer-events:none;overflow:visible}
+.pixel-map.continuous-world-map>.day-night-sky~.world-ambient{z-index:2}
+.world-ambient>canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 /* Day/night washes the terrain canvas (z1) under the tiles and players (z5). Kept more specific than the shared
    `.day-night-sky.on-floor{z-index:-1}`, so it never depends on this lazy sheet loading after the main one. */
 .pixel-map.continuous-world-map>.day-night-sky{z-index:2;pointer-events:none}
@@ -39,6 +46,7 @@
    every step and weather frame run the colour pass over the whole viewport. */
 .continuous-world-map.world-light-effects { filter: none; }
 .continuous-world-map.world-light-effects > .world-terrain-visible,
+.continuous-world-map.world-light-effects > .world-ambient,
 .continuous-world-map.world-light-effects .world-actor-cover {
     filter: var(--heartwood-grade, none);
 }

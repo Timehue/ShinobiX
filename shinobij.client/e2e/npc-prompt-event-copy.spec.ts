@@ -17,7 +17,8 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
         await page.addInitScript(time => { Date.now = () => time; }, ENCOUNTER_TIME);
         const sector = 24, tile = 61;
         const bandit = rollWanderers(sector,wandererDayBucketFromMs(ENCOUNTER_TIME)).find(w=>w.archetype==='bandit')!;
-        expect(bandit.homeTile).toBe(64);
+        // Sector 24's remade walk mask (world painting, 2026-12-24) snaps this roll to tile 65.
+        expect(bandit.homeTile).toBe(65);
         const save = uiAuditSave();
         save.currentSector=sector; save.currentTile=tile; save.worldGeoV=2;
         const cooldowns=quietRoadCooldowns(Array.from({length:66},(_,i)=>i+1),ENCOUNTER_TIME);

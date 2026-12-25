@@ -47,6 +47,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const latest = useRef(props), engine = useRef<Awaited<ReturnType<typeof mountContinuousWorld>> | null>(null);
     const model = useRef<SectorModelHandle>(null);
     const foreground = useRef<HTMLDivElement>(null);
+    const ambientMotion = useRef<HTMLCanvasElement>(null), ambientLights = useRef<HTMLCanvasElement>(null);
     const sorted = props.foreground?.filter(p => p.sortActors);
     const legacy = props.foreground?.filter(p => !p.sortActors);
     const localCrops = useRef(legacy);
@@ -76,6 +77,8 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         runningUntilRef.current = 0;
         const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
         void mountContinuousWorld({ space, canvas: canvas.current!, chunk: chunk.current!, mover: mover.current, marker: marker.current!, signal: abort.signal,
+            ambientMotion: space ? null : ambientMotion.current, ambientLights: space ? null : ambientLights.current,
+            weather: () => latest.current.weather,
             gait: () => gaitEnabled.current ? performance.now() < runningUntilRef.current ? 'run' : 'walk' : undefined,
             onRunWindow, sprintStyle: () => peerStyle.current,
             // The tile the player is arriving on: its ground paints during the position round trip.
@@ -99,7 +102,8 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 if (layer && ground) {
                     layer.style.width = ground.style.width;
                     layer.style.height = ground.style.height;
-                    layer.style.transform = ground.style.transform;
+                    // The camera's translate rides the mover wrapper, not the chunk (see the controller).
+                    layer.style.transform = (mover.current ?? ground).style.transform;
                     const x = (col + .5) / 12, feet = (row + .5) / 12;
                     localCrops.current?.forEach((crop, i) => {
                         const image = layer.children[i] as HTMLImageElement | undefined;
@@ -143,7 +147,11 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         <div className="pixel-map walkable-sector-map sector-image-map continuous-world-map" data-tile={space && props.playerTile} data-ground-floor="true" aria-busy={!ready} data-suspended={props.suspended || undefined}>
             <canvas ref={canvas} onKeyDown={event => { if (showLandmarks && event.key === 'Enter') props.inspectTile?.(props.playerTile); }} className={props.suspended ? undefined : "world-terrain-visible"} tabIndex={0}
                 aria-label="World terrain. Hold WASD or arrows, tap, drag or hold to walk. Scroll or pinch to zoom." />
+            {/* Ambient overlays (lib/world-ambient). Each canvas sits in a wrapper so `.continuous-world-map > canvas`
+                still names only the terrain. Water and leaves go under the day/night veil, lamps above it. */}
+            {!space && <div className="world-ambient" aria-hidden="true"><canvas ref={ambientMotion} className="world-ambient-motion" aria-hidden="true" hidden /></div>}
             <DayNightSky className="on-floor" />
+            {!space && <div className="world-ambient" aria-hidden="true"><canvas ref={ambientLights} className="world-ambient-lights" aria-hidden="true" hidden /></div>}
             {!props.suspended && !props.paused && props.ambienceBiome && props.weather && <SceneAmbience biome={props.ambienceBiome} weather={props.weather} weatherSector={props.sector} weatherBiome={props.biome}
                 weatherOnly={!space && (props.sector===HEARTWOOD || districtPaintings.some(p => p.sector===props.sector))} />}
             {props.regionSplash && props.onRegionSplashDone && <RegionSplash {...props.regionSplash} onDone={props.onRegionSplashDone} />}

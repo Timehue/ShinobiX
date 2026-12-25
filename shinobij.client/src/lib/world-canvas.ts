@@ -40,14 +40,28 @@ export function worldCanvasSectors(chunks: readonly WorldChunk[], bands = worldC
     return { full, touched };
 }
 
+function canvasPiece(cut: (number | string)[], index: number, folder: string): Scenery {
+    const [l, t, w, h, fx, fy] = cut as number[];
+    return { source: `${folder}occ-${String(index).padStart(4, '0')}.webp?v=${cut[6]}`,
+        x: fx, y: fy, width: w, height: h, anchorX: (fx - l) / w, anchorY: (fy - t) / h };
+}
+
 export function worldCanvasPieces(): Scenery[] {
     if (!data) return [];
     const folder = data.cutoutFolder;
-    return data.cutouts.map(([left, top, width, height, footX, footY, version], index) => {
-        const [l, t, w, h, fx, fy] = [left, top, width, height, footX, footY] as number[];
-        return { source: `${folder}occ-${String(index).padStart(4, '0')}.webp?v=${version}`,
-            x: fx, y: fy, width: w, height: h, anchorX: (fx - l) / w, anchorY: (fy - t) / h };
-    });
+    return data.cutouts.map((cut, index) => canvasPiece(cut, index, folder));
+}
+
+/** The raw cut-out rows, [left, top, width, height, footX, footY, version] in world tiles, for an
+ *  index that needs only bounds. Nothing is built; the pieces come from `worldCanvasPiece` on demand. */
+export function worldCanvasCutouts(): readonly (readonly (number | string)[])[] {
+    return data?.cutouts ?? [];
+}
+
+/** One cut-out as scenery, by its index in canvas.json. */
+export function worldCanvasPiece(index: number): Scenery | undefined {
+    const cut = data?.cutouts[index];
+    return cut && data ? canvasPiece(cut, index, data.cutoutFolder) : undefined;
 }
 
 /** Rows of cut-outs by foot: each row is its own layer, so a draw looks only at the rows its view
@@ -55,17 +69,34 @@ export function worldCanvasPieces(): Scenery[] {
  *  run north to south and each is foot-sorted, so drawing them in order keeps the one foot order. */
 export const WORLD_CANVAS_ROW_TILES = 6;
 
-/** The cut-outs as scenery layers, drawn in the terrain and again over walkers south of their foot. */
+/** The cut-outs as scenery layers, drawn in the terrain and again over walkers south of their foot.
+ *  Mounting builds only each row's bounds from the raw rows; a row's pieces and sorted layer are made
+ *  the first time a draw reaches it. Building all twelve thousand up front cost a phone's WebKit a long
+ *  frame at every world mount, for rows the player may never walk near. */
 export function worldCanvasScenery(getArt: DistrictArt) {
-    const pieces = worldCanvasPieces();
-    if (!pieces.length) return [];
+    if (!data?.cutouts.length) return [];
+    const { cutouts, cutoutFolder: folder } = data;
     const origin = { sector: 0, x: 0, y: 0 } as WorldChunk;
-    const rows = new Map<number, Scenery[]>();
-    for (const piece of pieces) {
-        const row = Math.floor(piece.y / WORLD_CANVAS_ROW_TILES);
-        const list = rows.get(row);
-        if (list) list.push(piece); else rows.set(row, [piece]);
-    }
-    return [...rows.keys()].sort((a, b) => a - b)
-        .map(row => ({ objects: createSceneryLayer(origin, rows.get(row)!, getArt).draw }));
+    type Row = { members: number[]; bounds: [number, number, number, number]; draw?: ReturnType<typeof createSceneryLayer>['draw'] };
+    const rows = new Map<number, Row>();
+    cutouts.forEach((cut, index) => {
+        const [l, t, w, h, , fy] = cut as number[];
+        const key = Math.floor(fy / WORLD_CANVAS_ROW_TILES);
+        let row = rows.get(key);
+        if (!row) rows.set(key, row = { members: [], bounds: [Infinity, Infinity, -Infinity, -Infinity] });
+        row.members.push(index);
+        const b = row.bounds;
+        if (l < b[0]) b[0] = l; if (t < b[1]) b[1] = t;
+        if (l + w > b[2]) b[2] = l + w; if (t + h > b[3]) b[3] = t + h;
+    });
+    return [...rows.keys()].sort((a, b) => a - b).map(key => {
+        const row = rows.get(key)!;
+        const objects: ReturnType<typeof createSceneryLayer>['draw'] = (target, left, top, right, bottom, frontOf) => {
+            const [x0, y0, x1, y1] = row.bounds;
+            if (right <= x0 || bottom <= y0 || left >= x1 || top >= y1) return;
+            row.draw ??= createSceneryLayer(origin, row.members.map(index => canvasPiece(cutouts[index]!, index, folder)), getArt).draw;
+            row.draw(target, left, top, right, bottom, frontOf);
+        };
+        return { objects };
+    });
 }

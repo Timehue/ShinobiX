@@ -139,7 +139,8 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { width = canvas.clientWidth; height = canvas.clientHeight; });
     resize?.observe(canvas);
     let revision = 0, lastDraw = '', groundVersion=sectorGroundRevision(),bannerVersion=sectorBannerRevision(),restorationVersion=sectorRestorationRevision();
-    let lastView: { tilePx: number; chunk: WorldChunk; crossings: typeof crossings; x: number; y: number } | undefined;
+    let lastView: { tilePx: number; chunk: WorldChunk; crossings: typeof crossings; x: number; y: number;
+        originX: number; originY: number; scale: number; dpr: number } | undefined;
     // An image counts as arrived once it is DECODED, not merely loaded: drawing a
     // loaded-but-undecoded 1024px webp decodes it synchronously inside a frame,
     // and that first frame over new ground was a visible hitch while walking.
@@ -1018,7 +1019,10 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             }
             recordDisplayedSectorFloor(images,sector,src,workPainting);
         }
-        return lastView = { tilePx, chunk: current, crossings, x: width / 2 + (current.x - position.x) * tilePx, y: height / 2 + (current.y - position.y) * tilePx };
+        // originX/originY: device px of the canvas's top-left on the snapped ground, scale: device px
+        // per world tile. Overlays (lib/world-ambient) line up with the terrain from these.
+        return lastView = { tilePx, chunk: current, crossings, x: width / 2 + (current.x - position.x) * tilePx, y: height / 2 + (current.y - position.y) * tilePx,
+            originX, originY, scale, dpr };
     }
     const figures = worldActorForeground(canvas,(target,left,top,right,bottom,foot) => {
         for (const site of sceneryLayers) site.objects(target,left,top,right,bottom,foot);

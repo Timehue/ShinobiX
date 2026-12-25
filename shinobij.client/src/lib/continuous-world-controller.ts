@@ -39,6 +39,12 @@ type Host = { space?: import('../../../shared/continuous-world-space').Versioned
     /** Where the player is expected to stand (the arrival tile). The ground there is painted while the
      *  server's position is still on its way; the server's answer then places the player as before. */
     provisional?: { sector: number; tile: number };
+    /** Ambient overlays of the mainland canvas (lib/world-ambient): water and leaves under the
+     *  day/night veil, lamps above it. Absent on the Coast. */
+    ambientMotion?: HTMLCanvasElement | null;
+    ambientLights?: HTMLCanvasElement | null;
+    /** The sector's weather now, for the strength of the wind in the trees. */
+    weather?: () => string | undefined;
     onAuthority: (sector: number, tile: number) => void; onStatus: (status: string) => void; signal: AbortSignal };
 /** The server walks a newer world graph than this tab loaded; only a reload can follow it. */
 export const STALE_WORLD_STATUS = 'The world map was updated. Reload to keep exploring.';
@@ -595,6 +601,7 @@ export async function mountContinuousWorld(host: Host) {
         lean = ease(lean, leanGoal, 4);
         shift = lean;
         const view = renderer.draw({ x: walker.position.x + shift[0], y: walker.position.y + shift[1] }, sector, zoom);
+        ambient?.frame(now, view);
         if (hold?.active && now >= holdAimAt) { holdAimAt = now + 120; aimHold(); }
         place(view, walker.position, walker.travelled > before, figureGait);
         const at = walker.position, col = at.x - view.chunk.x - .5, row = at.y - view.chunk.y - .5;
@@ -611,9 +618,20 @@ export async function mountContinuousWorld(host: Host) {
         }
         frame = requestAnimationFrame(tick);
     }
+    // Lamps, water and leaves over the mainland painting, in their own chunk, driven by this tick.
+    // Without ambient.json (or on any failure) nothing is drawn and the world is as before.
+    let ambient: { frame(now: number, view: import('./world-ambient').AmbientView): void; dispose(): void } | null = null;
+    const { ambientMotion, ambientLights } = host;
+    if (!host.space && ambientMotion && ambientLights) {
+        import('./world-ambient').then(({ createWorldAmbient }) => {
+            if (disposed || host.signal.aborted) return;
+            ambient = createWorldAmbient({ motion: ambientMotion, lights: ambientLights, terrain: host.canvas, scene, weather: host.weather });
+        }).catch(() => {});
+    }
     frame = requestAnimationFrame(tick);
     return { go, externalSector(nextSector: number) { requestedSector = nextSector; pendingDestination = null; void resync(); }, dispose() {
         disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose(); viewResize?.disconnect();
+        ambient?.dispose(); ambient = null;
         document.removeEventListener('visibilitychange', resetFrameSample);
         scene?.classList.remove('world-light-effects');
         window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur);
