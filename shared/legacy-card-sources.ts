@@ -460,7 +460,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "bukijutsu",
         "title": "Crimson Duelist",
-        "flavor": "Challenge clerks record a wandering swordsman who accepts posted duels and leaves each result under a real name.",
+        "flavor": "Challenge clerks know this blade by sight. It takes any posted duel and signs its own name to the result, win or lose.",
         "badge": "crimson-duelist"
     },
     {

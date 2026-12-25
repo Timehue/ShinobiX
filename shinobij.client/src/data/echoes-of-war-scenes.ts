@@ -292,7 +292,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
                 "The first was shelter lists. Every hidden cellar, every family inside them. Certain officials wanted those lists, and not so they could bring anyone soup. I burned them, and I would burn them again tonight.",
                 "That is the version I tell. It has the advantage of being true."),
             pg("The Other Paper", "The landing, ash stirring in a draft from below", "Nima",
-                "The other paper belonged to an investigator named Corvale. He had spent two years measuring what the works below burned against what the city got back.",
+                "The other paper belonged to an investigator named Ostrey. He had spent two years measuring what the works below burned against what the city got back.",
                 "The numbers did not meet. Our lamps were getting more than the coal could give, so something else was being burned down there, and his figures showed exactly how much. He gave me the only copy for safekeeping.",
                 "It went into the same fire as the shelter lists. It all burned in one armful. That was very efficient of me."),
             pg("The Family", "The landing, Nima seated with a deck squared before her like a verdict", "Nima",
@@ -307,11 +307,11 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
         ],
         firstVictory: [
             pg("Reopened", "The landing, the burned shelves looking more like ribs than furniture", "Nima",
-                "A fair table. Corvale's family asked me for one, and I said no.",
+                "A fair table. Ostrey's family asked me for one, and I said no.",
                 "You sat down when I asked. I could have done the same for them."),
             pg("Restitution", "The landing, her cuffs pushed back, ink stains old and permanent", "Nima",
-                "I know how I would file this: the sheltered families first, Corvale in an appendix. No. I did that for four hundred years.",
-                "Start again. Corvale, registry investigator. His figures were correct. He trusted me with the only copy, and I burned it.",
+                "I know how I would file this: the sheltered families first, Ostrey in an appendix. No. I did that for four hundred years.",
+                "Start again. Ostrey, registry investigator. His figures were correct. He trusted me with the only copy, and I burned it.",
                 "Then his daughter, Ise. She waited three days for an answer I would not give."),
             pg("Shelved", "The landing, the drifts of ash undisturbed", "Nima",
                 "Put me after them. Do not let my office put me first again.",
@@ -587,9 +587,9 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
             { id: "duty-open", label: "Leave duty unresolved", record: "The orders and choices are preserved without settling where duty ended and personal responsibility began." },
         ],
         battleCallbacks: {
-            "denied-attack": pg("Entered in Order", "Korin squares the discard pile while a stopped attack remains in the Chronicle", "Korin", "You stopped an attack before it landed. Good timing. It's recorded with the rest of the match."),
-            "recovered-ground": pg("Entered in Order", "Korin squares the discard pile at the point the challenger recovered", "Korin", "You recovered after taking damage and stayed in the match. I had to adjust my next move."),
-            "rebuilt-line": pg("Entered in Order", "Korin squares the discard pile beside a rebuilt line", "Korin", "I destroyed a card, and you summoned another. You kept your position from collapsing."),
+            "denied-attack": pg("Entered in Order", "Korin squares the discard pile while a stopped attack remains in the Chronicle", "Korin", "You stopped that one before it landed. Good timing. I'd have wanted you on the wall."),
+            "recovered-ground": pg("Entered in Order", "Korin squares the discard pile at the point the challenger recovered", "Korin", "I had you on the last step, and you got back up. I've seen guards fold with less on them."),
+            "rebuilt-line": pg("Entered in Order", "Korin squares the discard pile beside a rebuilt line", "Korin", "I put one down, and you stood another in its place before I could close the gap. That's how you hold a gate."),
             unrecorded: pg("Entered in Order", "Korin squares the discard pile while the Chronicle seals the match", "Korin", "The match is recorded. My account of the gate belongs beside it, under my name."),
         },
         nextEraAcknowledgements: {
@@ -605,7 +605,7 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
     },
     "echoes-age-3": {
         prompt: pg("The Suppressed Record", "The upper landing, ash, an arbiter's seal, and Lyra's figures on one table", "Shiranui",
-            "Nima burned shelter lists to protect families, then burned Corvale's proof to hide why she held it. Eren certified a table he knew was fixed. Lyra hid early warnings, then tried to expose the Gate and was silenced.",
+            "Nima burned shelter lists to protect families, then burned Ostrey's proof to hide why she held it. Eren certified a table he knew was fixed. Lyra hid early warnings, then tried to expose the Gate and was silenced.",
             "They each helped hide the evidence, for different reasons. What do you want the record to emphasize?"),
         choices: [
             { id: "proof-and-silence", label: "Trace proof and silence", record: "The record traces what evidence existed, who could read it, and each point where it was burned, fixed, withheld, or finally spoken." },
@@ -614,8 +614,8 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
         ],
         battleCallbacks: {
             "denied-attack": pg("A Clean Observation", "Lyra watches the Chronicle hold one denied attack in pale teal lines", "Lyra", "Your defense stopped the attack before impact. I can see the timing in the replay."),
-            "recovered-ground": pg("A Clean Observation", "Lyra watches the Chronicle trace damage and recovery on the same line", "Lyra", "You recovered after taking damage. The record shows the loss and the recovery separately, as it should."),
-            "rebuilt-line": pg("A Clean Observation", "Lyra watches a destroyed card followed by a new summon in the Chronicle", "Lyra", "You summoned again after a card was destroyed. That replacement kept you in play."),
+            "recovered-ground": pg("A Clean Observation", "Lyra watches the Chronicle trace damage and recovery on the same line", "Lyra", "I'd worked out that you were finished. I've gone back over it, and the arithmetic was right. You just didn't stop."),
+            "rebuilt-line": pg("A Clean Observation", "Lyra watches a destroyed card followed by a new summon in the Chronicle", "Lyra", "I broke your line and you replaced it straight away. I had eleven years of machinery that couldn't manage that."),
             unrecorded: pg("A Clean Observation", "Lyra watches the completed match resolve into a quiet page", "Lyra", "Keep the match record with my measurements. Anyone reading them should be able to check both."),
         },
         nextEraAcknowledgements: {
@@ -639,9 +639,9 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
             { id: "verdict-open", label: "Close without a verdict", record: "Halden's knowledge, authority, delays, and stated reasons are sealed as testimony. The final judgment is left to whoever reads it." },
         ],
         battleCallbacks: {
-            "denied-attack": pg("Entered into Session", "Halden watches the Chronicle preserve a denied attack", "Halden", "You stopped my attack before it could do damage. I saw the opening close. It's there in the match record."),
-            "recovered-ground": pg("Entered into Session", "Halden watches damage and recovery settle into the Chronicle", "Halden", "You recovered after taking damage. The Chronicle records both."),
-            "rebuilt-line": pg("Entered into Session", "Halden watches a new summon take a lost card's place", "Halden", "You summoned another card after losing one. The record keeps both events."),
+            "denied-attack": pg("Entered into Session", "Halden watches the Chronicle preserve a denied attack", "Halden", "You stopped my attack before it could do damage. I saw the opening close."),
+            "recovered-ground": pg("Entered into Session", "Halden watches damage and recovery settle into the Chronicle", "Halden", "I thought the damage had settled the matter. I have been wrong about that sort of thing before."),
+            "rebuilt-line": pg("Entered into Session", "Halden watches a new summon take a lost card's place", "Halden", "You lost a card and put down another without looking at me. Most people look at me."),
             unrecorded: pg("Entered into Session", "Halden watches the Chronicle close around the finished match", "Halden", "The match shows only that it was held. My testimony stands whether I won or lost."),
         },
         nextEraAcknowledgements: {},

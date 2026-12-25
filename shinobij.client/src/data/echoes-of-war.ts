@@ -236,7 +236,7 @@ export const ECHOES_OPPONENTS: readonly EchoesOpponent[] = [
         lockedHint: "Finish the Watch Captain's Showdown to open this memory.",
         portrait: "/portraits/nima.webp",
         sceneImage: scene("nima"),
-        chronicleNote: "Corvale measured the gap between the lower works' intake and output. Nima burned his only copy to hide that she had held evidence against the Court.",
+        chronicleNote: "Ostrey measured the gap between the lower works' intake and output. Nima burned his only copy to hide that she had held evidence against the Court.",
     },
     {
         id: "echoes-8-eren", floor: 8, name: "Eren", title: "The Chronicle Arbiter",

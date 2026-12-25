@@ -168,7 +168,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
     const writReaction = writ ? ({
         "writ-silencing": {
             answered: ["They left the muzzles. I hung one by the rope where every relief warden will see it.", "Vey has the time of the bell and the rookbeasts' warning. The Arbiter still has to enter it as a finding."],
-            entered: ["The finding names the bell, the warm nests, and every muzzle. I ring once now. If the birds stay quiet, I do too."],
+            entered: ["The finding has the bell in it, and every muzzle they sent me. I watch the birds before I touch the rope now. If they're quiet, I leave it alone."],
         },
         "writ-audit": {
             answered: ["The auditor left her sheet. I crossed my haulers out of STOCK and wrote their names large enough to ruin the column.", "Vey has the working copy. The Arbiter can make the separation permanent."],

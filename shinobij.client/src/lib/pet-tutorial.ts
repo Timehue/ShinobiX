@@ -63,7 +63,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
         pages: [
             {
                 kicker: "Lesson 1 · The bond",
-                title: "A pet is a fighter, not equipment",
+                title: "What your pet can do",
                 body: "{pet} has its own level, element, role, techniques, and gear. Open its card in the Pet Yard to review them. A pet with lower power can still win by using an element or technique that counters its opponent.",
                 points: [
                     "Level and stats affect damage, defense, health, and speed.",
@@ -328,7 +328,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
             },
             {
                 kicker: "Lesson 6 · The band",
-                title: "Four pets, not four individuals",
+                title: "Every pet boosts the others",
                 body: "Every pet strengthens the whole band. Defenders and sages add health; trackers and assassins add attack. A pet contributes 50% more when it shares a bandmate's element. Choose roles for the bonuses you need, then check how the elements affect them.",
                 points: [
                     "Any mix of elements is allowed. A wider spread helps cover bad matchups.",
@@ -373,7 +373,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
             },
             {
                 kicker: "Lesson 7 · Position",
-                title: "Front and back are rules, not decoration",
+                title: "What each row does",
                 body: "Defenders and Sages target the front line. Assassins dive into the back row, while Trackers can target enemies in any row. Front-row pets deal more damage; the back row receives cover against melee. Put defenders where their taunt protects someone and keep sages away from the assassins looking for them.",
                 points: [
                     "Defenders tank the front; assassins dive the back.",

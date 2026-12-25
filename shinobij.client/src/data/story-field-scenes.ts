@@ -121,7 +121,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 requireTrait: "sf-sv-picker-road",
                 dialogue: [
                     "The rail moved half a thumb, which is about what I expected. Hold the post while I reset it.",
-                    "One picker waved when we passed on the way back. You made me say my mother's name to strangers. I hated that. Then they handed me the flower without asking what it was worth.",
+                    "One picker waved when we passed on the way back. You made me say my mother's name to strangers. I hated that. Then one of them told me where the packet was, and didn't ask what it was worth.",
                     "I hated that less. Brace your boot there.",
                 ],
             },

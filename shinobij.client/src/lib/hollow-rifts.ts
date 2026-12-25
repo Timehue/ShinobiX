@@ -251,7 +251,7 @@ function harrowRiftRecord(firstClears: Readonly<Record<string, unknown>>): strin
 export function riftRewardLine(rift: HollowRift, level: number): string {
     const ryo = rift.reward.weight * (20 + Math.max(1, Math.min(100, Math.floor(level))) * 3);
     const shards = rift.reward.fateShards ?? 0;
-    return `Close this report and you are paid ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. The boss itself drops two Dungeon Legendary Fragments.`;
+    return `The bounty is ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. The boss itself drops two Dungeon Legendary Fragments.`;
 }
 
 /** The giver's report VN (names the target sector via %sector). */
@@ -316,7 +316,7 @@ const FIRST_CLEAR_REACTIONS: Record<string, RiftPage[]> = {
     }],
     "rift-engine-echo": [{
         title: "A Name on the Manifest", scene: "Sann lays the recovered manifest flat on the waystation table.", speaker: "Recorder Sann",
-        dialogue: ["Hold that corner down, would you? It keeps curling. The names are still readable, and each fighter's reason is written beside them.", "I'll sign this copy myself. I helped conceal what happened to these people. I want anyone who reads this to know I'm admitting it."],
+        dialogue: ["The paper keeps curling, sorry. The names are still readable, and each fighter's reason is written beside them.", "I'll sign this copy myself. I helped conceal what happened to these people. I want anyone who reads this to know I'm admitting it."],
     }],
     "rift-hollow-name": [{
         title: "Filed Beside the Warning", scene: "Oru places the recovered Hall-mark shard beside the slate.", speaker: "Keeper Oru",
@@ -328,7 +328,7 @@ const FIRST_CLEAR_REACTIONS: Record<string, RiftPage[]> = {
     }],
     "rift-gate-heir": [{
         title: "One Plate, Four Witnesses", scene: "Harrow gathers witnesses from all four roads at a waystation noticeboard.", speaker: "Kite Harrow",
-        dialogue: ["The plate matches the markings in all four reports. Each witness has signed beside the part they can verify. Anyone passing through can read it.", "Here's your copy of the report, with your part in it recorded. Now hold the plate level while I drive the second rivet."],
+        dialogue: ["The plate matches the markings from all six breaks. Each witness has signed beside the part they can verify. Anyone passing through can read it.", "Here's your copy of the report, with your part in it recorded. Stand clear a moment. The second rivet's a stubborn one."],
     }],
 };
 

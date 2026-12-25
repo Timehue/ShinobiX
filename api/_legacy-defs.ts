@@ -395,7 +395,7 @@ const RARE: LegacyDef[] = [
     { id: 'warborn-blade', name: 'Legacy of the Warborn Blade', rarity: 'rare', category: 'bukijutsu', title: 'Warborn Blade',
       flavor: 'Weapon masters from two separate wars signed the same field assessment: reliable edge, disciplined recovery.', reqs: [{"stat":"bukijutsuKills","atLeast":250,"weight":2},{"stat":"bukijutsuDamage","atLeast":150000}] },
     { id: 'crimson-duelist', name: 'Legacy of the Crimson Duelist', rarity: 'rare', category: 'bukijutsu', title: 'Crimson Duelist',
-      flavor: 'Challenge clerks record a wandering swordsman who accepts posted duels and leaves each result under a real name.', reqs: [{"stat":"bukijutsuKills","atLeast":200,"weight":2},{"stat":"sameRankWins","atLeast":15}] },
+      flavor: 'Challenge clerks know this blade by sight. It takes any posted duel and signs its own name to the result, win or lose.', reqs: [{"stat":"bukijutsuKills","atLeast":200,"weight":2},{"stat":"sameRankWins","atLeast":15}] },
     { id: 'quiet-scabbard', name: 'Legacy of the Quiet Scabbard', rarity: 'rare', category: 'bukijutsu', title: 'Quiet Scabbard',
       flavor: 'Most witnesses remember a single decisive draw, followed by the sound of the weapon returning to its sheath.', reqs: [{"stat":"bukijutsuDamage","atLeast":200000,"weight":2},{"anyOf":[{"stat":"sameRankWins","atLeast":15},{"stat":"craftsCompleted","atLeast":12}]}] },
     { id: 'hunters-edge', name: "Legacy of the Hunter's Edge", rarity: 'rare', category: 'bukijutsu', title: "Hunter's Edge",

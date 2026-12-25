@@ -864,7 +864,7 @@ export const storyReckonings: StoryReckoning[] = [
                 dialogue: [
                     "Now give me the die. There's the shallow cut on the left. It matches the counterfeit stamps on the shipments.",
                     "I've got the manifests, the buyers' names, and the officials Vael paid, with the amounts. It all goes up on this board tonight.",
-                    "I am riveting the die beside the manifest. My receipt is the countersigned copy, which is less dramatic and considerably harder to pry off a wall. Hold the lamp.",
+                    "I'm riveting the die up beside the manifest. Paper gets torn down. Let them try it with this. Hold the lamp.",
                 ],
                 choices: [
                     { text: "\"I witnessed what was in that crate. You posted the manifest for everyone to read. We can do that again.\"", requireTrait: "rd48-split-the-penalty", trait: "hr-harrow-partner", conclusion: "She remembers the crate. Most people who witnessed it with her have since denied being there. She writes your name in the readers' column of a book she does not usually show anyone." },

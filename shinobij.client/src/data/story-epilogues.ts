@@ -58,6 +58,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The line held through the whole thing. Every anchor. My mother's splice didn't even creak.",
                         "Three districts asked for anchor lines this morning. I agreed before counting our cable. We have enough to start, at least. The mast crew is already cutting timber.",
+                        "Raiko's hauling cable with the west crew. He asked to. Half of them won't talk to him, and he turns up anyway.",
                         "It won't cover the coast by winter, and I've stopped telling people it will. We'll do one ridge, and then we'll do the next one. Come on. Vanta's buying soup, and he's never bought anything in his life. I want witnesses.",
                     ],
                 },
@@ -85,7 +86,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Everyone's arguing, and we have a coast full of roofs to secure. Nobody has asked to leave on my boat yet. That may change after the first cyclone.",
                         "I'm not packing the boat, either. Look at me, not packing it. There's too much rigging to do, and for once nobody's picking the jobs for me.",
-                        "Come to the rim tonight. People are fighting about real things at full volume and then eating soup together, and honestly? It's the best theater this village has ever staged.",
+                        "Raiko came by at noon and asked what needed carrying. I gave him the heaviest drum we've got. He didn't argue.",
+                        "Come to the rim tonight. People are shouting at each other about real things and then sharing a pot of soup. I haven't enjoyed that arena so much since I was small.",
                     ],
                 },
             ],
@@ -114,6 +116,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Two shields now. The metered floor for the worst weather, and my mother's lines for everything else. Every season the anchors take a bigger share and the meter reads a little lower.",
                         "Vanta won't chalk up a date for shutting the Engine down. The west crews missed two anchors before the last squall, and he says he's not betting their roofs on a guess.",
+                        "Raiko reads the weather for the crews now. He's good at it. He still flinches when the meter ticks.",
                         "Still, you got that thing asking permission. Give me enough cable and nobody will need to say yes to it.",
                     ],
                 },
@@ -141,6 +144,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "I moved my stool under the meter. It's a miserable view of the bouts and an excellent view of the numbers.",
                         "Your countersign sits beside every draw now. I chalk each one before I chalk the weather line, and if the figures disagree, the bout waits. The clerks hate me already. I find that reassuring.",
+                        "Raiko comes down most mornings and sits on the far end of the rail. He doesn't bet and he doesn't talk. I save him a bowl.",
                         "Leave the ledger for a while and come eat. You have people to help you with it. Soup's on me.",
                     ],
                 },
@@ -170,6 +174,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "You stood back and let me read my mother's slate. Raiko had to hear the words he buried. I won't pretend that meant nothing to me.",
                         "Then you took his chair and kept the board with it. I waited outside because I wanted you to come back down and tell me I had understood you wrong.",
+                        "They took Raiko down to the healers. He asked me if the ridge held. I told him it did.",
                         "The ridge anchors held. I checked every one myself. Stormveil has time to choose what comes next, and I won't spend that time helping you keep it.",
                         "The boat leaves on the tide, and nobody has my route. If anyone comes after me, I'll know what you've become.",
                     ],
@@ -190,6 +195,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "In the routing office, the clerks are already pressing your mark into the slate corners where his used to go.",
                         "The ridge line still protects the Low Terraces without taking anyone's reason. Bookmakers have begun posting odds on how long it will last.",
                         "The cistern remains active after you take the Kage's seat. Hollow Gate keeps collecting Stormveil's payment, and you now decide which posted reasons will feed it.",
+                        "Raiko goes down to the healers on a stretcher. He asks for his hour, and nobody can give it to him.",
                     ],
                 },
                 {
@@ -227,6 +233,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Thirty years ago I chalked Raiko's name up there, the day he took the seat. He promised kinder odds too, and I was fool enough to take bets on it.",
                         "So I put my stool where the tower can see it. Each time the board posts two friends, I read their reasons before I chalk the purse. If you want me quiet, come down and move me yourself.",
+                        "Raiko's at the healers', asleep. Thirty years, and he's finally got his quiet.",
                         "I won't bet on your good intentions, child. Show me what you do with that seat.",
                     ],
                 },
@@ -259,6 +266,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Morning report. Every district's started laying out a relay. Essen's gate crew is teaching the chant. The Pale Pack and the wall watch are teaching knots together, and arguing about every single one.",
                         "Essen came home in nineteen minutes. The south line still tangles at the ravine, and the east crew lost the chant twice this morning. We drill those routes next.",
+                        "Kael's in the end bed at the infirmary. He asked for the firewood count before he asked for water.",
                         "None of that heats a barracks, so we're cutting wood as well. Sova's got the next group now. Come and help me check their signals. And eat something first.",
                     ],
                 },
@@ -287,6 +295,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "We need more food and more firewood before deep winter, and I need more people on this wall. Everybody up here tonight volunteered, and they can go home whenever they like.",
                         "Some posts are still empty. That could cost lives in a storm. I've got the order in my pocket that would fill them, and I'm not giving it.",
+                        "Kael turned up at the woodpile this morning and asked where to stack. I told him. That's all either of us said.",
                         "Come to the roll stone at third bell. We're calling the ridge post's names in the open now, all of them. Nobody is stopping us.",
                     ],
                 },
@@ -316,6 +325,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Elder Sova",
                     dialogue: [
                         "So. Coldewe's lamps do the searching now, and the vault only does the heating, on the worst nights, from people who've signed for it. And the meter still reads low.",
+                        "Kael is in the infirmary. I read him the meter at noon, and he checks my sums.",
                         "I want the last mark gone. We can't do that until every room stays warm without it. So bring me the figures. Who has signed, how much firewood, how many rooms.",
                         "Take the pen. Start with the south barracks, they're short two cords. If you ever find more rooms warm than people have signed for, circle it and come and get me. That's the job.",
                     ],
@@ -345,6 +355,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The wall calls you the warden's warden. I don't. A post is a post, and nobody is coming to relieve you from yours.",
                         "You countersign every draw. I check the rooms short of heat. If someone withdraws consent or a barracks loses warmth, tell me immediately so I can get people somewhere safe.",
+                        "Kael's up and walking. He sits by the meter most of the day. Nobody's asked him to move.",
                         "Mess tent's covered tonight. Don't read anything into it. You still have to eat.",
                     ],
                 },
@@ -374,6 +385,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Dren's plans are entered under his name: nineteen minutes, no marks, Essen alive. Kael heard every figure. That report stands.",
                         "Now look at your wrist. That's the keeper's script, and it's already spreading. You kept the Count.",
+                        "They carried Kael past me on a litter. He asked who had the Count now, and I told him. He shut his eyes.",
                         "There's no order that covers that. I looked.",
                         "Dren's letter goes into the ridge archive under his name. Don't send for me when the Count needs a captain. My wrist is bare, and my answer is no.",
                     ],
@@ -393,6 +405,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "The valve is warm before you touch it. The keeper registry has already verified you. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth.",
                         "The last of the forty-three are thawed on your order. The wardens walk each of them to the plate and count them back in.",
                         "On the ridge, one lantern relay burns where a captain answered a dead man's roll. The vault has already begun, quietly, to move its wardens around it.",
+                        "Two wardens carry Kael up to the infirmary. The script on his arm has stopped spreading.",
                         "The script at your wrist has begun the same slow spread recorded for every keeper before you.",
                         "Beneath the Vault, the lower draw is still open, waiting for your first order.",
                     ],
@@ -405,7 +418,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "Dren's letter is in the ridge archive under his own name. I read it to Kael's face while you stood there, and nobody gets to strike that out again.",
                         "And then you took the valve.",
                         "I know how to obey someone I disagree with. I did it for twelve years. I'm not doing it again.",
-                        "I'm taking the north post. The far one. The Count doesn't reach it in winter. As of this morning, that's the point. If anyone comes for me out there, Jonin, they will have chosen it. You taught me to want that.",
+                        "I'm taking the north post. The far one. The Count doesn't reach it in winter. As of this morning, that's the point. If anyone comes for me out there, Jonin, it'll be because they felt like it. That was good enough for Dren.",
                     ],
                 },
             ],
@@ -432,8 +445,9 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Elder Sova",
                     dialogue: [
                         "I resigned this post, and I have come back down to do one last thing with it. Your name is entered. I ruled one line beneath it and left the next space open.",
+                        "Kael is asleep in the infirmary. I can't remember the last time he slept a whole night.",
                         "The first person who asks to leave will stand at this stone. I will hand you the book, and you will answer them where every marked wrist can hear.",
-                        "There is one blank leaf at the back, child. I kept it through forty winters. What goes on it is up to you now.",
+                        "I left you a clean page at the back. You'll want it for the ones who ask to leave. I never kept a list of those, and I should have.",
                     ],
                 },
             ],
@@ -451,7 +465,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "Dawn over the canal, the Mirror dark, four hundred years of trust flowing home",
                     speaker: "Narrator",
                     dialogue: [
-                        "By morning the Mirror's tank is empty. It has returned four hundred years of stored confessions, names, memories, and trust to the people they came from.",
+                        "By morning the Mirror's tank is empty. It has sent back four hundred years of confessions, names and memories, to the people they came from or to whatever family they have left.",
                         "The moment the tank opened, one clear line crossed the glass ahead of the flood, and the First Reflection spoke. OWNERSHIP RETURNED. CLAIMS RELEASED.",
                         "Some returned memories lead to separations and renewed feuds. Fires break out during arguments, and the watch struggles to keep people safe.",
                         "A return queue forms at the booth with the blocked drain. Witnesses sit with each person, offer tea, and let them take their time.",
@@ -466,6 +480,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Everybody wants me to check what came back, and hardly anybody wants to pay a broker to keep it. So I've had to get a new sign.",
                         "What I'm short of is witnesses. The shrine keeper reads a name out every noon, and the square fills up, and a few of them always stay to help the next family.",
+                        "Sable's got her own file back, like everybody else. She sat on the tower steps and read it, and nobody bothered her.",
                         "The sign says VERIFICATION AND WITNESS. NO HOLDINGS. My first customer was the dye-hand. He didn't need anything checked, he just wanted to sit in a booth that doesn't drain. Best sale I never made.",
                     ],
                 },
@@ -481,7 +496,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "By morning the whole village knows what opened in the night. The tank is empty, and four hundred years of held truth is loose in the streets all at once. The give-back house was built to hand files over one at a time, with tea, and it is not ready for this.",
-                        "Three brokers flee after the release. A wedding is cancelled. The watch works extra shifts to stop arguments over returned records from becoming fights.",
+                        "Half the brokers on the canal have packed up by noon. A wedding is cancelled. The watch works extra shifts to stop arguments over returned records from becoming fights.",
                         "Slowly, street by street, people learn to sit beside a neighbor who is reading a returned page without asking to see it.",
                         "Far below, the deeper pipe pulls once at the empty tank, finds nothing left to hold, and goes cold. After four hundred years, Hollow Gate gets nothing from Moonshadow.",
                     ],
@@ -493,6 +508,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Ugly season ahead. I've got odds posted on which neighbors stop speaking first. People keep asking me to check what came back, and some of them want me to hold on to it again. I tell them I've retired from that.",
                         "The shrine witness read out today's name at noon, and a family argued with her about the spelling for ten minutes. Then they went and fetched an old letter, and she fixed it, and one of the uncles cried on me.",
+                        "Sable walked out of the tower at breakfast with one bag. She paid her ferry fare in coins, and she got the change wrong.",
                         "Come to the booth when you have time. There are more files to return, and I'd like your company. I'll put the tea on.",
                     ],
                 },
@@ -523,7 +539,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "So now the keeper sits out in the square, where everybody can shout at them. Every noon, anyone can ask what the Mirror's holding and why, and you have to answer.",
                         "If they don't like the answer they can vote the seal open, and the page goes home to whoever it's about. You agreed to that. I kept a copy.",
-                        "I audited you myself last week. You know what I found? Receipts. Actual receipts, for every sealed page, each one signed by the person it protects. Held by consent, for once in this village's rotten beautiful history.",
+                        "Sable comes to the noon audits. She sits at the back and never says a word, and I always look to see if she's there.",
+                        "I audited you myself last week. You know what I found? Receipts. Actual receipts, for every sealed page, each one signed by the person it protects. I didn't know what to do with myself. I went through them again looking for the trick.",
                         "I'll keep checking, mind. If somebody wants theirs back, you give it back. See you at noon.",
                     ],
                 },
@@ -551,6 +568,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "I moved the audit table against the glass. Your chair is on the other side, where you can see what you are asking us to leave sealed.",
                         "I bring one drawer's inventory at noon: owner, consent, reason held. If those three lines disagree, the drawer opens before either of us finds a graceful excuse.",
+                        "Sable has asked for a seat at the audits. I gave her the one with the short leg.",
                         "Tea remains at cost. Oversight is exhausting, and I refuse to perform it thirsty.",
                     ],
                 },
@@ -580,7 +598,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Nerissa Vale sounded strange the first time I said it in that chamber. Then it sounded like mine. I wrote myself a receipt for it. It hangs over my stall, for when I forget.",
                         "You took the key before the echo stopped. I waited at the door for you to open the tank anyway.",
-                        "You didn't. You hurt me. Don't ask me to call it protection while my name sits behind your lock.",
+                        "Sable came out past me with no escort. She asked me if you'd eaten. I didn't know what to tell her.",
+                        "You didn't. So don't call it protection to me. My name's still in there, and you've got the key.",
                         "Nerissa Vale trades on the east canal now, daylight hours, true names only. Come by if you're ever just a person again.",
                     ],
                 },
@@ -608,6 +627,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "You carried my file in there for me so Sable would have to answer for it. That was the whole idea. So where's the copy the Mirror kept?",
                         "It's behind your door. You'll tell me somebody worse would have taken the tank, and maybe they would. I'm still standing out here waiting for it.",
+                        "Sable's gone, by the way. She walked out and left everything in there to you.",
                         "It doesn't hurt less because it's your name on the key. I haven't made up my mind about you yet.",
                     ],
                 },
@@ -635,7 +655,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "I closed your old account and opened this one under KEEPER. Two columns: records held, records returned. No credit for intentions.",
                         "I won't wait for a season to send the bill. When the numbers move, a runner comes to the tower. You can ignore her. The market will still know which column changed.",
-                        "The frame over my stall is empty, friend. Send me one receipt that proves somebody trusted you and got their truth back.",
+                        "Sable came by my stall this morning on her own. She bought a paper of dried plums. I've never seen her carry money before.",
+                        "I've got a nail over the stall and nothing to hang on it. Give one file back. Just one. Send me the receipt and I'll put it up where people can see it.",
                     ],
                 },
             ],
@@ -667,6 +688,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "It never stopped turning. All night, through everything, it just kept going. It feeds ninety, remember, so don't let anyone tell you it'll carry the whole village.",
                         "We'll need lumber, and more hands, and a route for the next channel that won't flood the low fields. Jorun's drawing his bridge again. Sena is nine and furious with ideas. And we still need fuel for the houses, because the water-screw won't warm them.",
+                        "Hoshina's in the end house on the row. Nobody asked her to stay and nobody's told her to go. My mother took her some bread. I couldn't.",
                         "Mori's turned up with a spade. He wants to help us plant the new ground. I told him to wait for you.",
                     ],
                 },
@@ -695,6 +717,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "It's going to be a hungry spring. I'm glad the cuts have stopped, and I'm scared of what happens when the grain runs low. I've been both since about midnight.",
                         "Everyone else on the row got their plans back. Aren isn't here to get his, so we've got his letter. My mother reads it as if it's only just arrived.",
+                        "Hoshina came out of that chamber by herself and sat down on the kiln steps. Nobody knew what to say to her. My mother brought her a blanket.",
                         "Come to the row tonight. We're setting up shared hearths and working out who's short of wood, and we could use your help.",
                     ],
                 },
@@ -724,8 +747,9 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Elder Mori",
                     dialogue: [
                         "The willing flame may carry a kiln on the worst nights. Aren's channel feeds ninety mouths and warms none of them. I am counting firewood separately now, and every crew wants the same hands before snow.",
+                        "Hoshina is in the end house, with a stove that smokes. She asked me for a broom, and I brought her one.",
                         "The alcove is filling again. Slowly, the way it should. Osu of the mill line would recognize this room at last.",
-                        "I have a shelf of willing tokens to catalogue, three kiln crews arguing over one cart, and a sapling waiting outside, because I promised I would be present for one beginning. Bring the spade, child.",
+                        "I have a shelf of willing tokens to catalogue and three kiln crews arguing over one cart. And there is a sapling outside. I asked you to help me plant something when this was over. Bring the spade, child.",
                     ],
                 },
             ],
@@ -743,6 +767,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "The last of the fourteen went home from the detention rows at first bell. The new rule left nobody with a reason to hold them.",
                         "The willing alcove holds eleven new tokens by nightfall. Eleven freely given futures, from a village of hundreds. It isn't much to burn, and nothing else is coming.",
                         "At dusk, the kiln clerk carries the count from cold room to cold room. People ask whether that is all of it. Nobody offers to make it twelve.",
+                        "Hoshina climbs the kiln stair on her own feet and goes home. Nobody stops her, and nobody walks with her.",
                         "Far below the kiln, the lower draw has run dry and gone cold, and Hollow Gate's collection ledger records the loss.",
                     ],
                 },
@@ -771,7 +796,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "The shears balance perfectly in your hand. Upstairs, forty strides of cedar are already learning your grip.",
-                        "Hoshina's chair is still warm. Her room of stolen futures is yours now, every shelf of it, and the little walking loom goes still when you enter.",
+                        "Hoshina's chair is still warm. She has been sent home, to a house she has not slept in for years. Her room of stolen futures is yours now, every shelf of it, and the little walking loom goes still when you enter.",
                         "The last of the fourteen go home at noon, because you signed for it. The clerk keeps their transfer papers in the top drawer, where you can reach them.",
                         "The wall has already put out a fresh black flower, and it is not for you.",
                     ],
@@ -800,7 +825,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "The shears balance perfectly in your hand. Upstairs, forty strides of cedar are already learning your grip.",
-                        "Hoshina's chair is still warm. Her room of stolen futures is yours now, every shelf of it, and the little walking loom goes still when you enter.",
+                        "Hoshina's chair is still warm. She has been sent home, to a house she has not slept in for years. Her room of stolen futures is yours now, every shelf of it, and the little walking loom goes still when you enter.",
                         "The last of the fourteen go home at noon, because you signed for it. The clerk keeps their transfer papers in the top drawer, where you can reach them.",
                         "The wall has already put out a fresh black flower, and it is not for you.",
                     ],
@@ -828,7 +853,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "The fire takes to you easily. It has done this before, for Hoshina and for every keeper ahead of her.",
-                        "In the morning the survey asks, very carefully, how you would like the schedules kept. The clerks have already changed the name on the approvals. Nobody in the village says a word about it.",
+                        "In the morning the survey asks, very carefully, how you would like the schedules kept. The clerks have already changed the name on the approvals. Nobody in the village says a word about it. Hoshina is sent home before breakfast.",
                         "The last of the fourteen go home at noon, because you signed for it. The clerk keeps their transfer papers in the top drawer, where you can reach them.",
                         "Somewhere above, the wall puts out a fresh black flower on a stranger's line and marks another future for the shears.",
                     ],

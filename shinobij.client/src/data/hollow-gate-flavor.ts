@@ -97,7 +97,7 @@ export const hollowGateIntroPages: Array<{ title: string; imageKey: string; line
         imageKey: "shrine:intro-1",
         lines: [
             "The Hollow Gate Key in your hand grows cold.",
-            "Ahead, a broken torii is chained shut with chakra rope. The Sunken Court built the Gate to take in people's choices, and it has gone on taking them long after the Court fell.",
+            "Ahead, a broken torii is chained shut with chakra rope. The Sunken Court built the Gate to keep its city warm and fed. It ran on people, and it has gone on taking from them long after the Court fell.",
             "The key releases the chain one link at a time, and the Gate opens.",
         ],
     },

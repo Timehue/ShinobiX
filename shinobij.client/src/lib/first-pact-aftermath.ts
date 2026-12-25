@@ -129,7 +129,7 @@ export function firstPactCompanionEverydayLines(
         : [];
     if (npcId === "keeper-sena") {
         if (progress.mainQuest.pactVow === "open-road") return [
-            `Sena leaves the yard gate unlatched. ${first} checks the opening; ${second} settles by the cedar. “I can keep a place without closing it,” she says.`,
+            `Sena leaves the yard gate unlatched. ${first} checks the opening; ${second} settles by the cedar. “The gate's open. They know where the feed is,” she says.`,
         ];
         if (progress.mainQuest.pactVow === "shared-reason") return [
             `Sena reads your reason once. ${first} stays near her; ${second} turns toward the street. “Same words,” she says. “Two answers. Good.”`,
@@ -199,9 +199,9 @@ export function firstPactAftermathScene(
             lines: [
                 "Rho turns the stock book around. The old STOCK heading has one red line through it. Beside the feed tally, each hauling beast now has a name board and a blank space for its own work.",
                 vowMoment(
-                    `${first} wanders to the open arcade and returns. ${second} has remained beside the name boards; Rho makes room for both at the counter.`,
+                    `${first} crowds the counter to see the book, and ${second} crowds in after. Rho gives up and moves the inkwell.`,
                     `${first} settles by the boards while ${second} keeps watch on the feed scales. Rho writes both of them into the day's page.`,
-                    `${first} waits by the open counter. ${second} chooses the crowded side by the haulers. Rho does not move either one for the clerk's convenience.`,
+                    `${first} settles against the feed scales and throws the reading off, and ${second} joins in. Rho waits, then weighs the load again.`,
                     `Rho clears a place for ${first} beside the name boards, then rechecks the feed weight without moving that place.`,
                     "Rho compares every name board with the feed tally, one line at a time.",
                 ),
@@ -217,7 +217,7 @@ export function firstPactAftermathScene(
                 vowMoment(
                     `${first} follows the shade beyond the path and comes back. ${second} waits under the branch. Kaio keeps the garden gate open.`,
                     `${first} watches the nests while ${second} watches Kaio unfold the plan.`,
-                    `${first} waits beneath the branch. ${second} chooses the far side of the path. Kaio marks both places outside the old line.`,
+                    `${first} and ${second} are already settled under the branch. Kaio works around them.`,
                     `${first} waits beneath the living branch. Kaio shifts the old diagram out of the drip from the nests.`,
                     "Kaio moves the old diagram out from under the nests and weighs its corners with four clean stones.",
                 ),
@@ -231,9 +231,9 @@ export function firstPactAftermathScene(
             lines: [
                 "Pell has wedged both kennel gates open. Returned name boards hang at animal height; the impound tags lie face down in a wash basin.",
                 vowMoment(
-                    `${first} takes the alley to the street, pauses, and comes back by the cedar. ${second} never leaves the yard. Pell closes neither gate.`,
+                    `${first} goes out by one gate and comes back by the other, then does it again. ${second} follows the second time. Pell lets them.`,
                     `${first} follows Pell toward the name boards while ${second} waits by the frightened animals.`,
-                    `${first} takes the near alley. ${second} chooses the longer way around; Pell waits until they meet at the cedar.`,
+                    `${first} inspects every name board Pell sets out. ${second} waits by the wash basin until the last one is up.`,
                     `${first} tests the near alley while Pell sets the next returned name board at animal height.`,
                     "Pell sets the returned name boards in a dry row and leaves both alleys clear.",
                 ),
@@ -249,7 +249,7 @@ export function firstPactAftermathScene(
                 vowMoment(
                     `${first} slips through the unlatched yard gate and returns when ready. ${second} stays at the rail. Sena counts neither choice against them.`,
                     `${first} stays by the winner board while ${second} goes to the water pan.`,
-                    `${first} stops at the rail. ${second} goes straight to the water pan. Sena leaves both names in the order they arrived.`,
+                    `${first} and ${second} reach the water pan at the same moment. Sena sighs and fetches a second pan.`,
                     `${first} chooses the cedar rail over the open stall. Sena leaves both spaces ready and checks a split hinge.`,
                     "Sena tests each stall latch, then leaves the yard gate open while she works.",
                 ),

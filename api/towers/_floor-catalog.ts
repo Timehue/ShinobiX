@@ -513,7 +513,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
             situation: 'Three Acolytes hold a barrier around the Hollow Revenant while it rebuilds itself from the flooded catacomb.',
             tactics: [
                 'Defeat the Acolytes to lower the boss barrier before attempting a burn.',
-                'Contest both recovery fonts; hostile actors can exploit them if the squad yields the ground.',
+                'Hold both recovery fonts. Enemies can heal from them too if you give up the ground.',
                 'Move out of Death Mark or disrupt a pylon to interrupt it. Clear Grave Mirror before resuming damage.',
             ],
             warnings: ['The Revenant regenerates up to 650 health every round and hunts support-oriented shinobi.', 'Death Mark locks a radius-one zone on round 2 and repeats every 3 rounds. A miss exposes the boss.'],

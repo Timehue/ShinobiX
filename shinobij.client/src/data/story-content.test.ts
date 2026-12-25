@@ -113,11 +113,12 @@ test("Frostfang's quarry count and Kessa's escape stay internally consistent", (
 });
 
 test("the four village themes stay distinct through the grid reveal, finale, and epilogue", () => {
+    // Each speaker may say it in their own words, but the four pairings never change.
     const sharedFeedstocks = [
-        /Stormveil supplies the reasons people fight/i,
-        /Ashen Leaf supplies the futures people could have lived/i,
-        /Frostfang supplies the choice to leave/i,
-        /Moonshadow supplies trust people placed in someone/i,
+        /(?:Stormveil supplies|Stormveil's is|Yours brings in) the reasons people fight/i,
+        /(?:Ashen Leaf supplies the|Ashen Leaf's is|Yours is) futures(?: people could have lived|, (?:the )?lives (?:people|somebody) never got to have)/i,
+        /(?:Frostfang supplies the|Frostfang's is the|Frostfang's is people's) choice to leave/i,
+        /(?:Moonshadow supplies|Moonshadow's is) trust/i,
     ];
     const villageThemes: Record<string, RegExp> = {
         "Stormveil Village": /\breason(?:s)?\b|\bwhy\b|\bgrudge(?:s)?\b/i,

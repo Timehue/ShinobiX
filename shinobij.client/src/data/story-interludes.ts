@@ -174,7 +174,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "One thing, before you decide. Leave the Volt account to me. I scheduled Kesa's bouts. Mira should hear that from me, and I haven't found the day for it yet.",
                 "So. What do you want to do about it?"),
         ], [
-            ch("\"Keep your share, Vanta. I'd rather break the column than inherit it.\"", "good", "sv58-refused-the-ninth", "The old man looks at you a long moment, then laughs, rusty as a gate. 'The last person who turned down free money in this village became the Kage,' he says. 'Try to do it differently.' He marks your refusal in the margin, dated and witnessed."),
+            ch("\"Keep your share, Vanta. I want this whole thing shut down.\"", "good", "sv58-refused-the-ninth", "The old man looks at you a long moment, then laughs, rusty as a gate. 'The last person who turned down free money in this village became the Kage,' he says. 'Try to do it differently.' He marks your refusal in the margin, dated and witnessed."),
             ch("Copy the column. Every share, every date. Names stay yours for now.", "neutral", "sv58-copied-the-column", "You copy thirty years of the elders' cut into your own cipher while Vanta drinks his bad tea and makes a point of not watching. There is now a copy outside the shack. 'Insurance,' he says at the door, 'is what we call fear with good handwriting.'"),
             ch("Sign where Vanta's name is, and take his share.", "bad", "sv58-took-the-cut", "You sign where Vanta's name was. From next quarter his share of the floor's takings comes to you, and so does the job of keeping the floor fed. Vanta blots the page and does not offer you more tea."),
         ]),
@@ -188,8 +188,8 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "You've seen the slate? Good. I wasn't looking forward to explaining it. They told me you're supposed to go down in the third exchange. I take it nobody cleared that with you.",
                 "I've taken these bouts for nine years. Sometimes I win, sometimes I take the fall. The pay is steady and I lose fewer teeth. I got used to not asking why the office wanted a particular result.",
                 "Look at the corner of your slate. That tower stamp is on every fixed bout I've fought. It matches the orders they send me.",
-                "The routing office fixes fights to make the Engine drain as much as possible. They call it routing: steering a person's reason through the right fights.",
-                "Your slate is the first one I've seen stamped twice. The first order failed, so they issued it again. That means the Engine tried to drain your reason and could not."),
+                "Clerks talk in front of you when they think you're concussed. They call it routing. The floor takes something off you, and some fights give it more than others. That's all I ever wanted to know about it.",
+                "Yours is the first I've seen stamped twice. So whatever they tried on you the first time, it didn't take."),
                 choices: [
                     { text: "You posted a shield reason once. Look at what the mark did to it.", nextPage: 2, requireTrait: "sv4-post-protector" },
                     { text: "You posted a ladder reason once. Look at where they routed it.", nextPage: 3, requireTrait: "sv4-post-strongest" },
@@ -242,7 +242,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "I've kept my mouth shut about plenty on this coast. If I say this one on my own, I'm a contractor arguing over her fee. So I need you to see it too."),
             { ...pg("The Counter That Makes Offers", "The cistern ledge: a vast dark reserve, and a stone counter worn smooth by centuries of bargains", "Kite Harrow",
                 "That hum is power, collected from all four villages. The smugglers called this place Hollow Gate. The stone works like a shop counter. Put down something of yours, and it works out what to offer you so you'll keep paying in.",
-                "The smugglers' diagram labels four spouts: Stormveil supplies the reasons people fight. Ashen Leaf supplies the futures people could have lived. Frostfang supplies the choice to leave. Moonshadow supplies trust people placed in someone.",
+                "There's a smugglers' diagram of the spouts. Yours brings in the reasons people fight. Ashen Leaf's is futures, lives somebody never got to have. Frostfang's is people's choice to leave, and Moonshadow's is trust. Don't ask me how you pipe trust.",
                 "I checked the Stormveil label against the payment schedule, and it's right. The other three I'm taking from the diagram.",
                 "I put my license on it last month. It offered me my name over a door, for good, in a village that couldn't throw me out. I've never told anyone I wanted that.",
                 "I walked away. I've thought about going back every day since.",
@@ -604,7 +604,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
             { ...pg("The Wounded Answer", "Your line, under the lamp", "Narrator",
                 "At your signing, you told the wall you wanted to build something that outlasts you. The ink of that answer sits directly on top of the old scar.",
                 "One earlier plan for your life was cut out. Whether it was a plan to build anything, the wall can't say.",
-                "Aren's water-screw can lift cold-season water if the surviving joint and channel marks are sound. Finishing it would restore work the survey erased and give the terraces another source besides the Rootfire."),
+                "You think of the joint Toma keeps from Aren's water-screw. Somebody cut that plan out too, and the joint still works."),
                 choices: [
                     { text: "Call for Mori.", nextPage: 5 }
                 ] },
@@ -654,7 +654,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                     { text: "\"Say that name again.\"", nextPage: 3 }
                 ] },
             { ...pg("Four Lines, One Drain", "The orchard gate, lanterns coming on, the schematic folded away", "Kite Harrow",
-                "The copied schematic labels the four lines: Stormveil supplies the reasons people fight. Ashen Leaf supplies the futures people could have lived. Frostfang supplies the choice to leave. Moonshadow supplies trust people placed in someone.",
+                "Every line has a label on it. Yours is futures, the lives people never got to have. Stormveil's is the reasons people fight. Frostfang's is the choice to leave, and Moonshadow's is trust. I read that last one three times.",
                 "I can vouch for yours, because I've seen the shipping logs. The other three I'd want to check before I put my name to them.",
                 "Hollow Gate is the old Sunken Court machine. Your Rootfire keeps enough to warm the village, and the rest goes down to feed that.",
                 "Hoshina has signed for that lower line every year for thirty years. She knows where it goes."),
@@ -667,7 +667,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "If I cross this buyer I lose my license in four villages, and I'm fairly sure I'm about to. So where do we start?"),
         ], [
             ch("Burn the manifest together, and give Mori the buyer's name.", "good", "al80-pulled-her-back", "She strikes the match herself and holds it a moment too long before dropping it. 'There goes my retirement.' She watches the buyer's name curl black before she turns away. By morning, Mori has the alias. Harrow stays at his table long enough to answer every question, without an invoice."),
-            ch("Split the work: she stalls the buyer while you copy everything.", "neutral", "al80-split-the-draw", "Before midnight, you copy the route, the alias, the manifest, and the stamps into your cipher. Harrow feeds the buyer polite delays billed as due diligence. 'We're now partners in a crime against a crime,' she says. 'I've signed worse contracts.'"),
+            ch("Split the work: she stalls the buyer while you copy everything.", "neutral", "al80-split-the-draw", "Before midnight, you copy the route, the alias, the manifest, and the stamps into your cipher. Harrow feeds the buyer polite delays billed as due diligence. 'If anyone asks, I've never met you,' she says. 'I've signed worse contracts.'"),
             ch("Tell her to take the deal and keep her seat at that table.", "bad", "al80-let-her-burn", "She considers it. 'I can stay in contact without giving them a person.' She offers the buyer a warehouse of expired stock and gives you a copy of the receipt, including the delivery address."),
         ]),
         interlude("Ashen Leaf Village", 88, "The Wet Field", [
@@ -903,10 +903,10 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "I think it was Dren. I can't prove it. When I've called the four of them, I call myself, so that somebody answers.",
                 "So when I shout at you lot about answering your names, that's why."),
             pg("The Left Glove", "The tower rail, snow collecting along the stone", "Captain Yura",
-                "Before you answer, let me fix your left glove.",
+                "Before you say anything, let me fix your left glove.",
                 "The cuff is tucked under your guard. Snow gets in there, your fingers go slow, and then someone else covers your side.",
                 "Solvei used to catch mine before every patrol. Hold still.",
-                "There. Now answer."),
+                "There. Go on, then."),
             pg("What You Do With Knowing", "The tower, the roll book closing, snow easing", "Captain Yura",
                 "My commanding officer thinks I believe in the Count more than anyone here. Sova thinks I'm proof that it works. Kael promoted me himself.",
                 "None of them know I keep an illegal roll for four people the Count erased.",
@@ -1186,7 +1186,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "The storm dies at dawn. Nobody puts out the lanterns yet; their light still marks the route down the ridge.",
                 "Essen fastens his rank pins and takes the post at the end of the line. Sova sits on a crate, warming her hands inside her sleeves and humming the rhythm the searchers used.",
                 "Yura walks the line, retensions a loose stake, then turns around at the final lantern and starts the inspection again.",
-                "The wardens' report is already moving down the mountain. Yura reaches the final stake, turns back toward the still-burning line, and leaves her own report blank."),
+                "The wardens' report is already moving down the mountain. Yura hasn't written a word of hers."),
         ], [
             ch("Wake the wall watch, and let the whole village see the lantern relay from the gates.", "good", "ff88-woke-the-rows", "By daylight the wall watch has gathered on the ridge. Essen calls the return route himself. Hundreds answer the chant and see the bare wrist he raises at the final stake. When a sentry asks who ordered the relay, Yura looks down the line and says, 'Everyone who came.'"),
             ch("File the drill log properly: witnessed, countersigned by Sova, entered.", "neutral", "ff88-logged-the-drill", "You and Yura write it up plainly: times, lamp spacing, no power drawn from the vault, and a man found by people who chose to search. Sova crosses out 'anomaly', writes 'voluntary relay', and countersigns. The entry reaches the records room before the wardens' account, in a format Kael's own clerks must preserve."),
@@ -1253,7 +1253,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "That's everybody. They're with you, one way or another. So how do you want to do this?"),
         ], [
             ch("Walk down slow and open, every lantern welcome behind you.", "good", "ff92-called-the-camp", "You take the stair at drill pace with the forecourt's light behind you. Sova refuses the keeper's order to seal the meter, Essen leaves the faulty latch open, and the first wall squad answers Yura's roll without presenting their wrists. Kael will have to face people who came by choice."),
-            ch("Go down with Sova and her book, and Yura with her account of the ridge.", "neutral", "ff92-took-her-terms", "Sova carries the Count book. Yura carries her signed account of the ridge and quarry. You carry what records the road gave you. The forecourt holds while you three take the stair, so Kael will face the keeper, the captain, and the procedure at once. Yura checks the door and gives the order to move."),
+            ch("Go down with Sova and her book, and Yura with her account of the ridge.", "neutral", "ff92-took-her-terms", "Sova goes ahead to lay out the ledgers. Yura takes the landing with her signed account of the ridge and quarry. Either of them will come down if you call. You carry what records the road gave you."),
             ch("Send a sealed sentry to warn Kael that you are coming with the records.", "bad", "ff92-sent-the-warning", "The sentry carries your message into the vault. You hear the lower door lock behind him. Kael now knows you are coming, and has time to prepare."),
         ]),
     ],
@@ -1475,10 +1475,10 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                     { text: "Who gets the first file?", nextPage: 1 }
                 ] },
             { ...pg("The First Return", "The booth at moonrise, one subject summoned, one file on the table, the market pretending not to watch", "Narrator",
-                "The first person called is a dye-hand from the east canal. Years ago the booths drained his gambling confessions out of him, and copies were sold twice. When the archive went home, he got the tower's original back, but not the sold copies. Nyx bought those back at a fair price for tonight.",
+                "The first person called is a dye-hand from the east canal. Years ago the booths drained his gambling confessions out of him, and sold copies twice. The tower sent his original home with the rest, and he threw it in the canal unopened. Nyx has bought back the copies for tonight, at a fair price.",
                 "He comes. He sees his own file on the table, his name on the spine, three witnesses standing calm around it, and Nyx's hand-lettered sign: THIS BELONGS TO YOU. TAKE IT. NO CHARGE.",
                 "And he bolts. He knocks the stool over and puts his back against the canal rail. He's breathing hard, and he won't take his eyes off his own name.",
-                "'Nobody gives a file back,' he manages. 'Not unless they're finished with you. What do you people want from me?' Around the market, nobody is pretending to be busy anymore. Everyone here was raised on the same rule."),
+                "'The tower only gave mine back because it kept a copy,' he manages. 'What have you kept? What do you people want from me?' Around the market, nobody is pretending to be busy anymore. Everyone here was raised on the same rule."),
                 choices: [
                     { text: "\"I should have asked you instead of buying the trainee's reports. I'm sorry.\"", nextPage: 2, requireTrait: "nyx-suspicion", trait: "ms88-repaired-trust" },
                     { text: "Post the holders' names above the booth: who held his file, and since when.", nextPage: 3, trait: "ms88-named-the-holders" },
@@ -1493,8 +1493,8 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 ] },
             { ...pg("The Law Breaks Quietly", "The booth table, the dye-hand's hands finally on his own file", "Narrator",
                 "It takes the better part of a bell. No one rushes him. The witnesses wait, the lead-plugged drain takes nothing, and Nyx murmurs, 'Free costs more than gold, apparently. Fetch the man some tea.'",
-                "And then, with the whole market watching sideways, the dye-hand opens his own file, reads three pages of his worst winter, and starts to laugh, and cannot stop. Then he cries. Then he does both at once.",
-                "'It's smaller than I remembered,' he keeps saying, gripping the folder like a rail. 'Years I paid to keep this held, and it's... it's just a bad winter. It's just a man having a bad winter.'",
+                "And then, with the whole market watching sideways, the dye-hand opens his own file, reads about his worst winter, and starts to laugh. By the bottom of the third page he has stopped, and he wipes his face on his sleeve.",
+                "'It's smaller than I remembered,' he keeps saying, gripping the folder like a rail. 'Years I paid to keep this held, and it's just a man having a bad winter.'",
                 "He signs the return receipt with a steady hand. Nobody in the market says anything. Several of them are looking at the empty stool.",
                 "Above the plugged drain, the old black-glass plate clears for the first time. Its light is clear instead of the Hollow Moon's red.",
                 "A voice says: OWNER VERIFIED. RETURN WITNESSED. NO TRANSFER. NO CLAIM RETAINED. Then the glass goes dark again.",
@@ -1616,6 +1616,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "Look at the windows. Somebody on the east canal put their file up on the sill with a lamp behind it, and then next door did it too. There's a mask over there, sitting beside the name it used to hide.",
                 "They're reading them out to anybody who stops. Some of the booth clerks have turned their meters face down. One of the watch has hung up his hood where the whole street can see it.",
                 "Nobody organized this. I'd have charged for it. And Sable can see every bit of it from up there.",
+                "Adaza's resigned, too. She sent the tower a very polite letter.",
                 "So. How are we doing this tomorrow?"),
         ], [
             ch("Climb in the open at first dark, the lit windows at your back.", "good", "ms92-vowed-open-ledgers", "You approach the tower openly, with returned files and names shown in windows across the canal. Iro serves his signed confession on the watch desk, and three officers refuse an anonymous order to clear the road. The rest stand aside. Nyx has gone on ahead. The shrine witness walks behind you with her lamp still unlit."),
