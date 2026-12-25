@@ -381,7 +381,7 @@ for(const result of ['bound','unbound'] as const)test(`world tracking ${result}:
     await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy','false');const hunter=page.locator(`[data-life-resident="hunter:${sector}"]`);await expect(hunter).toHaveAttribute('data-activity','Resting after the animal trail');
     const original=page.locator(`.sector-wanderer-figure:not([data-life-resident])[aria-label^="${tracker.name}"]`);await expect(original).toHaveCount(1);await expect(original).toBeHidden();
     await page.clock.runFor(700);await page.locator('.continuous-world-map').screenshot({path:`${evidence}/${info.project.name}-tracking-${result}-party-returned.png`});
-    await hunter.click();await expect(page.getByRole('dialog')).toContainText('back at the stop after following the animal trail');
+    await hunter.click();await expect(page.getByRole('dialog')).toContainText('My feet can tell you how far that trail went');
 });
 async function enterLifeSector(page:Page,sector:number) {
     await page.goto('/#/worldMap');const back=page.getByRole('button',{name:`Return to Sector ${sector}`,exact:false});
@@ -698,7 +698,7 @@ for(const visitor of ['Ashen Leaf Village','Frostfang Village'])test(`village re
     const worker=page.getByRole('button',{name:/Quartermaster Ise:.*Talk/});
     await expect(worker).toBeVisible({timeout:30_000});await worker.click();
     await expect(dialog).toContainText(rival?"Don't touch our supplies. Ask first.":'Good to see one of ours.');
-    await expect(dialog).toContainText('checking the blankets');
+    await expect(dialog).toContainText('Blankets on the left, parcel on the right');
     await dialog.screenshot({path:`${evidence}/${info.project.name}-frostfang-${rival?'rival':'home'}-quartermaster.png`});
 });
 /** A life point rides on its resident, who may still be walking, and a phone camera eases toward
