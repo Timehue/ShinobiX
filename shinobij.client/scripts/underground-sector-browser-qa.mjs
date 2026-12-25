@@ -329,7 +329,7 @@ try {
                         if (scene === 'stronghold') {
                             await page.getByRole('button', { name: 'Open card battle', exact: true }).click();
                             assert.equal(await page.locator('body').getAttribute('data-table'), 'card');
-                            await page.getByRole('button', { name: 'Fight garrison', exact: true }).click();
+                            await page.getByRole('button', { name: 'Attack garrison', exact: true }).click();
                             assert.equal(await page.locator('body').getAttribute('data-garrison'), 'card');
                         }
                         await page.screenshot({ path: `${output}/${engineName}-${scene}-${viewport.width}x${viewport.height}.png` });

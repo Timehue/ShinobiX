@@ -16,7 +16,9 @@ test('profession scroll stays beside the village scroll and enforces purchase re
     await expect(page.getByRole('region', { name: 'Profession Change Scroll' }).getByRole('button', { name: /Buy scroll/ })).toBeEnabled();
     const artwork = page.getByRole('img', { name: 'Profession Change Scroll', exact: true });
     await expect(artwork).toHaveAttribute('src', '/items/profession-change-scroll-v1.webp');
-    await expect.poll(() => artwork.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(320);
+    await expect(artwork).toHaveAttribute('srcset', '/ui/stock-v1/profession-change-scroll-v1.webp');
+    await artwork.scrollIntoViewIfNeeded();
+    await expect.poll(() => artwork.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(160);
     const bounds = await scrolls.locator(':scope > section').evaluateAll(nodes => nodes.map(node => {
         const box = node.getBoundingClientRect(); return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
     }));
