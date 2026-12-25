@@ -250,34 +250,44 @@ Rules copied from the named forge:
 - A lost response replays the same item and charges nothing.
 - The level gate applies to building, not only to wearing: 30, 50, 65 and 80.
 
-**Weapon recipes** (*proposed*, before the 1.5x gathered-material cost)
+**Weapon recipes** (gathered counts approved by the owner on 2026-12-25; shown
+before the 1.5x gathered-material cost)
 
 | | Rare | Epic | Legendary | Mythic |
 | --- | --- | --- | --- | --- |
-| Iron Sand (mining) | 10 Fine | 18 Superior | 24 Pristine | 30 Pristine |
-| Timber (woodcutting) | 8 Cedar | 12 Ironwood | 16 Elderwood | 20 Elderwood |
-| Binding Fiber (harvesting) | 4 | 6 | 8 | 10 |
+| Iron Sand (mining) | 24 Fine | 42 Superior | 24 Pristine | 30 Pristine |
+| Timber (woodcutting) | 24 Cedar | 30 Ironwood | 30 Elderwood | 42 Elderwood |
+| Binding Fiber (harvesting) | 16 | 24 | 32 | 40 |
 | Forge fuel | 2 | 2 | 3 | 4 |
 | Catalyst | none | 1 Superior elemental mineral or Weekly Boss Core | 1 relic or Weekly Boss Core | 1 relic and 1 Legendary Material |
 | Ryo fee | 24,000 | 56,000 | 140,000 | 220,000 |
 
-**Armor recipes** (*proposed*; counts are body / legs / smaller slots)
+**Armor recipes** (gathered counts approved the same day; body / legs / smaller
+slots, or one count for every slot)
 
 | | Rare | Epic | Legendary |
 | --- | --- | --- | --- |
-| Iron Sand (mining) | 14 / 10 / 8 Fine | 16 / 12 / 10 Superior | 18 / 14 / 12 Pristine |
+| Iron Sand (mining) | 24 / 20 / 16 Fine | 36 / 28 / 24 Superior | 18 / 14 / 12 Pristine |
 | Hide (hunting) | 8 / 6 / 4 any hide | 8 / 6 / 4 Frost or Shadow Pelt | 8 / 6 / 4 Shadow Pelt |
-| Binding Fiber (harvesting) | 6 / 4 / 3 | 6 / 4 / 3 | 8 / 6 / 4 |
-| Timber (woodcutting) | 4 Cedar | 6 Ironwood | 8 Elderwood |
+| Binding Fiber (harvesting) | 12 | 16 | 24 |
+| Timber (woodcutting) | 12 Cedar | 16 Ironwood | 16 Elderwood |
 | Shadow Thread (harvesting) | none | 1 | 2 |
 | Catalyst | none | none | 1 relic or Weekly Boss Core |
 | Ryo fee | 24,000 | 56,000 | 140,000 |
 
 - The rare, epic and legendary fees are today's Crafter fees.
-- Timber was doubled on 2026-12-25, after the owner found the counts too low.
+- Owner ruling 2026-12-25: rare and epic iron, and Timber and Binding Fiber at
+  every tier, were raised because the builds were too easy. Pristine Iron Sand
+  kept its counts.
+- For a maxed player using every daily limit, with no pet expeditions, one rare
+  build is now up to 1 day of gathering, epic armor 1.5 to 2.5 days, an epic
+  weapon about 4 (its elemental mineral is the slow part), a legendary piece 3
+  to 6 and a mythic weapon 7.
 - A higher grade always stands in for a lower one, spent lowest first.
 - Fishing is left out: nothing a fish yields belongs in a blade or a plate.
-- Every tier stays clearly cheaper than a named roll.
+- Every tier costs less than a named roll in Fate Shards. It is not always
+  quicker to gather for: a legendary weapon needs 36 Pristine Iron Sand and a
+  named weapon roll 30. Named costs were left alone.
 
 ## B3. What gets rolled
 

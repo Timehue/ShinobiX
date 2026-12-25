@@ -49,18 +49,20 @@ export const SCHEMATIC_SALE_BASIS: Readonly<Partial<Record<SchematicTier, number
 /** Catacombs prices, in Hollow Shards. No purchase limits (owner ruling). */
 export const SCHEMATIC_HOLLOW_SHARD_PRICE = { rare: 150, epic: 300, legendary: 600, mythic: 900, inscribedLegendary: 1_500, statSeal: 200 } as const;
 
-// Timber was doubled on 2026-12-25: the owner found the first counts too low.
+// Raised by the owner on 2026-12-25, against what a maxed player gathers in a
+// day. Pristine Iron Sand kept its counts: it already took days. Iron, Timber,
+// Binding Fiber and fuel here are before the 1.5x gathered-material cost.
 const WEAPON = {
-    rare: { iron: 10, timber: 8, fiber: 4, fuel: 2 },
-    epic: { iron: 18, timber: 12, fiber: 6, fuel: 2 },
-    legendary: { iron: 24, timber: 16, fiber: 8, fuel: 3 },
-    mythic: { iron: 30, timber: 20, fiber: 10, fuel: 4 },
+    rare: { iron: 24, timber: 24, fiber: 16, fuel: 2 },
+    epic: { iron: 42, timber: 30, fiber: 24, fuel: 2 },
+    legendary: { iron: 24, timber: 30, fiber: 32, fuel: 3 },
+    mythic: { iron: 30, timber: 42, fiber: 40, fuel: 4 },
 } as const;
 /** Counts are body / legs / smaller slots. */
 const ARMOR = {
-    rare: { iron: [14, 10, 8], hide: [8, 6, 4], fiber: [6, 4, 3], timber: 4, thread: 0 },
-    epic: { iron: [16, 12, 10], hide: [8, 6, 4], fiber: [6, 4, 3], timber: 6, thread: 1 },
-    legendary: { iron: [18, 14, 12], hide: [8, 6, 4], fiber: [8, 6, 4], timber: 8, thread: 2 },
+    rare: { iron: [24, 20, 16], hide: [8, 6, 4], fiber: 12, timber: 12, thread: 0 },
+    epic: { iron: [36, 28, 24], hide: [8, 6, 4], fiber: 16, timber: 16, thread: 1 },
+    legendary: { iron: [18, 14, 12], hide: [8, 6, 4], fiber: 24, timber: 16, thread: 2 },
 } as const;
 const HIDES = {
     rare: ['hunt-torn-hide', 'hunt-frost-pelt', 'hunt-shadow-pelt'],
@@ -94,7 +96,7 @@ export function schematicIngredients(tier: SchematicTier, kind: SchematicKind, s
     const rows = [
         gradedCraftMaterial('gather-iron-sand', grade, need.iron[size]),
         row(hides, need.hide[size], hides.map(craftMaterialName).join(' / ')),
-        one('gather-binding-fiber', need.fiber[size]),
+        one('gather-binding-fiber', need.fiber),
         gradedCraftMaterial('gather-timber', grade, need.timber),
     ];
     if (need.thread) rows.push(one('gather-shadow-thread', need.thread));

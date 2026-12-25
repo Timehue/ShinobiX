@@ -14,7 +14,7 @@ const query = new URLSearchParams(location.search);
 const schematicStacks = query.has('schematics') ? [
     { itemId: 'schematic-legendary-weapon', count: 2 }, { itemId: 'schematic-legendary-weapon-absorb', count: 1 },
     { itemId: 'schematic-rare-armor', count: 1 }, { itemId: 'schematic-stat-seal', count: 2 },
-    { itemId: 'gather-timber-pristine', count: 40 }, { itemId: 'gather-binding-fiber', count: 20 },
+    { itemId: 'gather-timber-pristine', count: 120 }, { itemId: 'gather-binding-fiber', count: 120 },
     { itemId: 'gather-heartwood-bark', count: 10 },
 ] : [];
 const initial = {

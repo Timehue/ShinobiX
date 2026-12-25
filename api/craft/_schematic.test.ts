@@ -50,6 +50,23 @@ test('a request is read from the schematic id, never from a claimed outcome', ()
     ]) assert.ok('error' in readSchematicRequest(bad), JSON.stringify(bad));
 });
 
+test('builds cost the gathered counts the owner approved on 2026-12-25', () => {
+    const cost = (tier: (typeof SCHEMATIC_TIERS)[number], kind: 'weapon' | 'armor', slot: 'body' | 'legs' | 'head' | null = null) => {
+        const rows = schematicIngredients(tier, kind, slot);
+        return ['gather-iron-sand', 'gather-timber', 'gather-binding-fiber'].map(id => rows.find(row => row.ids[0].startsWith(id))?.count);
+    };
+    // Iron Sand, Timber, Binding Fiber, as the player sees them.
+    assert.deepEqual(cost('rare', 'weapon'), [36, 36, 24]);
+    assert.deepEqual(cost('epic', 'weapon'), [63, 45, 36]);
+    assert.deepEqual(cost('legendary', 'weapon'), [36, 45, 48]);
+    assert.deepEqual(cost('mythic', 'weapon'), [45, 63, 60]);
+    const armor = { rare: [[36, 30, 24], 18, 18], epic: [[54, 42, 36], 24, 24], legendary: [[27, 21, 18], 24, 36] } as const;
+    for (const tier of ['rare', 'epic', 'legendary'] as const) for (const [i, slot] of (['body', 'legs', 'head'] as const).entries()) {
+        const [iron, timber, fiber] = armor[tier];
+        assert.deepEqual(cost(tier, 'armor', slot), [iron[i], timber, fiber], `${tier} ${slot}`);
+    }
+});
+
 test('one build spends the schematic, every material and the fee, and nothing else', () => {
     for (const tier of SCHEMATIC_TIERS) {
         const req = request({ schematicId: schematicItemId(tier, 'weapon') });

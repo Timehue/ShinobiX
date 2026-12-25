@@ -18,12 +18,12 @@ test('workshop ingredient batches, armor lining and edible campaign rations pers
         equippedJutsuIds: [], jutsuMastery: [], equipment: {}, inventory: [], tileCards: [],
         villageUpgrades: {}, clanUpgradeLevels: {}, clanDoctrine: undefined, elderFocus: undefined,
         itemStacks: [
-            { itemId: 'gather-iron-sand', count: 51 }, { itemId: 'gather-iron-sand-fine', count: 33 },
+            { itemId: 'gather-iron-sand', count: 51 }, { itemId: 'gather-iron-sand-fine', count: 48 },
             { itemId: 'gather-iron-sand-superior', count: 2 }, { itemId: 'gather-iron-sand-pristine', count: 2 },
-            { itemId: 'hunt-torn-hide', count: 8 }, { itemId: 'gather-binding-fiber', count: 27 }, { itemId: 'gather-heartwood-bark', count: 19 },
+            { itemId: 'hunt-torn-hide', count: 8 }, { itemId: 'gather-binding-fiber', count: 36 }, { itemId: 'gather-heartwood-bark', count: 19 },
             { itemId: 'hunt-beast-meat', count: 8 }, { itemId: 'gather-field-herb', count: 13 },
             { itemId: 'weekly-boss-core', count: 10 }, { itemId: 'hunt-frost-pelt', count: 3 }, { itemId: 'hunt-ash-scale', count: 3 },
-            { itemId: 'schematic-rare-armor', count: 1 }, { itemId: 'gather-timber-fine', count: 7 },
+            { itemId: 'schematic-rare-armor', count: 1 }, { itemId: 'gather-timber-fine', count: 19 },
         ], wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)) };
     const seeded = await request.post(`/api/save/${name}?signal=1`, { headers: { 'x-admin-password': 'live-express-e2e-admin' }, data: save });
     expect(seeded.status(), await seeded.text()).toBe(200);
@@ -73,10 +73,10 @@ test('workshop ingredient batches, armor lining and edible campaign rations pers
     await crafter.locator('.cf-batch').getByRole('button', { name: '×5', exact: true }).click();
     // Checklist rows cap the count at what the craft needs and show the rest as "+N".
     const ingredient = (card: ReturnType<typeof recipe>, label: string) => card.locator(`.cf-check-row[data-ingredient="${label}"] .cf-check-count`);
-    await expect(ingredient(recipe('Shuriken ×3'), 'Iron Sand or better')).toContainText('45/45 +43');
+    await expect(ingredient(recipe('Shuriken ×3'), 'Iron Sand or better')).toContainText('45/45 +58');
     // Fuel row: Heartwood Bark, Common Ember Ore or Ember Scale (2026-10 item-use pass).
     await expect(ingredient(recipe('Shuriken ×3'), 'Heartwood Bark or Ember fuel')).toContainText('10/10 +9');
-    await expect(ingredient(recipe('Shuriken ×3'), 'Binding Fiber')).toContainText('15/15 +12');
+    await expect(ingredient(recipe('Shuriken ×3'), 'Binding Fiber')).toContainText('15/15 +21');
     await recipe('Shuriken ×3').scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('shuriken-three-materials.png'), fullPage: true });
     await recipe('Shuriken ×3').getByRole('button', { name: 'Craft ×5', exact: true }).click();
@@ -144,10 +144,10 @@ test('workshop ingredient batches, armor lining and edible campaign rations pers
     await finishCraft('crafted-shuriken-reveal.png');
     await page.unroute('**/api/craft/forge');
     await expect.poll(() => owned('thrown-shuriken')).toBe(15);
-    expect(await owned('gather-iron-sand')).toBe(8); expect(await owned('gather-iron-sand-fine')).toBe(31);
+    expect(await owned('gather-iron-sand')).toBe(8); expect(await owned('gather-iron-sand-fine')).toBe(46);
     expect(await owned('gather-iron-sand-superior')).toBe(2); expect(await owned('gather-iron-sand-pristine')).toBe(2);
     expect(await owned('hunt-beast-meat')).toBe(8);
-    expect(await owned('gather-heartwood-bark')).toBe(9); expect(await owned('gather-binding-fiber')).toBe(12);
+    expect(await owned('gather-heartwood-bark')).toBe(9); expect(await owned('gather-binding-fiber')).toBe(21);
     await crafter.locator('.cf-batch').getByRole('button', { name: '×1', exact: true }).click();
     await recipe('Senbon ×1').getByRole('button', { name: 'Craft ×1', exact: true }).click();
     await picker.getByRole('spinbutton', { name: 'Fine Iron Sand quantity', exact: true }).fill('5');
@@ -191,8 +191,8 @@ test('workshop ingredient batches, armor lining and edible campaign rations pers
     // Rare armor is built from a schematic: the player picks the piece, the server rolls its numbers.
     const rare = crafter.getByTestId('schematic-card-rare');
     await rare.getByRole('group', { name: 'Piece' }).getByRole('radio', { name: 'Body', exact: true }).check();
-    await expect(ingredient(rare, 'Fine Iron Sand or better')).toContainText('21/21 +9');
-    await expect(ingredient(rare, 'Binding Fiber')).toHaveText(/^9\/9,/);
+    await expect(ingredient(rare, 'Fine Iron Sand or better')).toContainText('36/36 +9');
+    await expect(ingredient(rare, 'Binding Fiber')).toHaveText(/^18\/18,/);
     await rare.scrollIntoViewIfNeeded(); await page.screenshot({ path: info.outputPath('armor-ingredient-recipe.png'), fullPage: true });
     const beforeArmorRyo = (await readCharacter()).ryo;
     const armorReply = page.waitForResponse(response => response.url().endsWith('/api/craft/schematic'));

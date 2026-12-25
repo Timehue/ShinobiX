@@ -142,10 +142,10 @@ test('shop tools equip, survive reload, spend durability, and connect to refinin
     save.character = { ...save.character, name, level: 85, ryo: 100_000, fateShards: 200, elderFocus: undefined,
         villageUpgrades: {}, clanUpgradeLevels: {}, clanDoctrine: undefined,
         equippedJutsuIds: [], jutsuMastery: [], equipment: {}, inventory: [], tileCards: [], gatheringToolUses: {},
-        itemStacks: [{ itemId: 'gather-iron-sand-fine', count: 13 }, { itemId: 'gather-iron-sand-superior', count: 2 },
+        itemStacks: [{ itemId: 'gather-iron-sand-fine', count: 34 }, { itemId: 'gather-iron-sand-superior', count: 2 },
             { itemId: 'gather-iron-sand-pristine', count: 2 }, { itemId: 'hunt-torn-hide', count: 100 },
-            { itemId: 'gather-heartwood-bark', count: 3 }, { itemId: 'gather-binding-fiber', count: 6 },
-            { itemId: 'gather-timber-fine', count: 12 }, { itemId: 'schematic-rare-weapon', count: 1 }],
+            { itemId: 'gather-heartwood-bark', count: 3 }, { itemId: 'gather-binding-fiber', count: 24 },
+            { itemId: 'gather-timber-fine', count: 36 }, { itemId: 'schematic-rare-weapon', count: 1 }],
         resourceGathering: { ...readResourceGathering(null), fishingXp: 3200, miningXp: 3200 },
         wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)) };
     const seeded = await request.post(`/api/save/${name}?signal=1`, { headers: { 'x-admin-password': 'live-express-e2e-admin' }, data: save });
@@ -282,7 +282,7 @@ test('shop tools equip, survive reload, spend durability, and connect to refinin
     await crafter.getByRole('button', { name: 'Weapons', exact: true }).click();
     // Rare weapons are built from a schematic. The lowest grade that qualifies is spent first.
     const rare = crafter.getByTestId('schematic-card-rare');
-    await expect(rare.locator('.cf-check-row[data-ingredient="Fine Iron Sand or better"] .cf-check-count')).toContainText('15/15 +2');
+    await expect(rare.locator('.cf-check-row[data-ingredient="Fine Iron Sand or better"] .cf-check-count')).toContainText('36/36 +2');
     const beforeForgeRyo = (await readSave()).ryo;
     const buildResponse = page.waitForResponse(response => response.url().endsWith('/craft/schematic'));
     await rare.getByRole('button', { name: 'Build', exact: true }).click();
