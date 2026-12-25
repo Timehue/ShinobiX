@@ -358,7 +358,6 @@ async function expectLoadedSave(page: Page, api: AuthenticatedApiFixture, name =
 async function createAccount(page: Page) {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();
@@ -804,7 +803,6 @@ test("representative empty, loading, validation, long-content, and entitlement s
 
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();
@@ -987,7 +985,6 @@ test("capture adaptive shell and representative route evidence", async ({ page }
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();

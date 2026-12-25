@@ -104,7 +104,6 @@ test('Moonshadow mist follows the open village and the selected character previe
     await page.addInitScript(() => localStorage.setItem('shinobix:storage-notice-ack', '1'));
     await page.goto('/');
     await page.getByTestId('start-create').click();
-    await page.getByRole('button', { name: 'Choose village', exact: true }).click();
     const mist = page.locator('.cc-flow .flowing-mist');
     const moon = page.locator('.cc-village-card').filter({ hasText: 'Moonshadow' });
     await moon.click();
