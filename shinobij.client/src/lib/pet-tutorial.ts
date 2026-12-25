@@ -400,7 +400,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
                     "Upgrade the pet or role that struggled in the last fight.",
                     "Weekly score rewards consistency across the whole run, not one spectacular round.",
                 ],
-                callout: "Tomoe: ‘Kuro sits this one out with me. You're picking from the bazaar, so get to know those pets before you spend everything.’",
+                callout: "Tomoe: ‘Kuro sits this one out with me. Every pet in that bazaar is a stranger to you, so find out what they can do before you count on them.’",
             },
         ],
     },

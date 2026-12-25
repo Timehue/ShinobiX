@@ -76,7 +76,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "By morning the whole village knows the board is gone. When it broke, every reason stored in its accounts returned to the person it came from. People remember why old fights began.",
                         "You still can't remember yours. That bout was marked PAID seasons before you saw this coast, and the board had nothing left of it to give back.",
-                        "Arguments break out as people remember grievances they thought were settled. Some families stay up through the night talking.",
+                        "Arguments break out as people remember grievances they thought were settled. Some families have been at it since the board broke, and the storm didn't stop them.",
                         "The second arm of the cyclone came in before dawn with no shield to meet it. Kesa's line held over the Low Terraces, and people from the other districts crowded in under it. Nobody died, but whole streets lost their roofs, and crews are already out mending what they can before the next squall.",
                         "Under the sand the floor's seams have gone dark, and the sweepers swear the old hum has finally stopped. Under the cliffs the Stormveil spout has run dry, and Hollow Gate has gone unpaid for the quarter.",
                     ],
@@ -105,10 +105,10 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The arena, a public meter mounted over the drain, glass and brass",
                     speaker: "Narrator",
                     dialogue: [
-                        "The Engine still draws reasons from the arena. A large public meter now shows every collection, and residents check it throughout the day.",
+                        "The second arm of the cyclone came in before dawn, and the crystal reserve had enough left in it to keep the shield up. The Engine still draws reasons from the arena. A large public meter now shows every collection, and residents check it throughout the day.",
                         "Posting a reason requires consent now, witnessed and written, and it can be withdrawn. The queues are short. It turns out very few people feed the floor when the floor has to ask.",
                         "The Guard checks the meter at every bell. So do the grandmothers, and nobody gets a wrong figure past them.",
-                        "At the first collection after the fight, the clerk asked who was willing to give up a reason. Nobody came forward, and the meter didn't move. Hollow Gate still lists Stormveil's old debt as open. Anyone who wants to can sign a reason over, in front of witnesses.",
+                        "At the first collection after the fight, the clerk asked who was willing to give up a reason. Nobody came forward, and the meter didn't move. Hollow Gate still lists Stormveil's old debt as open, and hardly anyone in the village will sign a reason over to pay it.",
                     ],
                 },
                 {
@@ -133,7 +133,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The arena, the great meter ticking over the drain",
                     speaker: "Narrator",
                     dialogue: [
-                        "The Engine still collects reasons, under a consent law and a meter open to public inspection.",
+                        "The second arm of the cyclone came in before dawn, and the crystal reserve had enough left in it to keep the shield up. The Engine still collects reasons, under a consent law and a meter open to public inspection.",
                         "Three people revoke their consent in the first week. The arena clerk has to stop a bout while the whole rim waits, impatient and watchful, for the meter to settle.",
                         "The shield still needs feeding, and the weather still comes. Each lawful draw still takes a reason from someone, on schedule.",
                         "Hollow Gate still draws from Stormveil, but only what the village signs over in daylight in front of witnesses. Every season the meter is read, fewer people sign.",
@@ -374,7 +374,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The vault floor, the script beginning at your wrist, warm as a bath",
                     speaker: "Narrator",
                     dialogue: [
-                        "The valve turns easily under your palm now. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth. The wardens change nothing but the name they report to.",
+                        "The vault has your name in its frost, and the valve turns easily under your palm. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth. The wardens change nothing but the name they report to.",
                         "The last of the forty-three are thawed on your order. The wardens walk each of them to the plate and count them back in.",
                         "On the ridge, one lantern relay burns where you drilled it. It finds lost people without costing anyone a choice, and the vault has already begun, quietly, to move its wardens to other posts.",
                         "The script at your wrist has started to climb, the way Kael's did.",
@@ -678,7 +678,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "By dawn the whole village knows what broke in the night. Forty strides of cedar stand dark, and the lines on the wall are only names now.",
                         "The detention rows are open. The last of the fourteen walked home before it was light, and Sena ran.",
-                        "People stand in the road telling each other about plans they had forgotten making. Jorun unrolls bridge drawings he abandoned twenty years ago. Imera's aunt is singing at her gate in three languages, and this time she gets to the end of the song.",
+                        "People stand in the road telling each other about plans they had forgotten making. Jorun unrolls bridge drawings he abandoned twenty years ago. Imera's aunt is singing at her gate in three languages. She didn't wait to be asked, and this time she gets to the end of the song.",
                         "Without the Rootfire's extra heat, the old mortar begins to crack in the frost. Crews brace the walls and start urgent repairs.",
                         "Far below the old kiln, the lower pipe has gone cold. Ashen Leaf has had a line in Hollow Gate's collection ledger for centuries. This morning the entry is zero.",
                     ],

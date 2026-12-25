@@ -79,7 +79,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     speaker: "Mira Volt",
                     dialogue: [
                         "The trail can wait ten minutes. This rail cannot wait for the next gust. Hold the post square while I take the loose turn out.",
-                        "Yes, I can see the rain washing off the sellers' marks. People will be on this path tomorrow. I won't step over their bad anchor to save my own errand.",
+                        "Yes, the rain is erasing the sellers' marks. People will be on this path tomorrow. I won't step over their bad anchor to save my own errand.",
                         "There. Sound enough. Now I get to ask a shelter full of strangers who bought pieces of Kesa Volt's name. Stay beside me and let me finish the question.",
                     ],
                     choices: [choice("sv-flower-pickers-shelter-continue", "Hold the repaired post while Mira asks about the marker.", "Nobody answers at first. Then a picker points up the rain road and says the last packet went to the split cairn.")],

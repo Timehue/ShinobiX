@@ -213,8 +213,8 @@ export const storylines: Record<string, StoryStep[]> = {
             ]), image: "/scenes/story/story-stormveil-village-25-2.webp" },
         ], [
             { text: "Force it away from the maintenance stair. Get a look down the shaft.", conclusion: "You race toward the maintenance stair and pull the hatch open. A deep vibration rises from below. Before you can descend, the informant lands between you and the opening. Mira reaches the hatch as it turns to attack.", trait: "reckless" },
-            { text: "Put the scroll in Vanta's hands and stand between him and the sealed informant.", conclusion: "Vanta folds the scroll into his ledgers, where it vanishes among ten thousand other pages. You plant yourself on the wet slate between the old man and the thing with counting hands. 'Don't let it past you,' Mira says, coming up on your left. 'He can't run on those knees.'", trait: "honorable" },
-            { text: "Copy the tally. Burn the rest, and let it watch you do it.", conclusion: "You chalk the eleven marks onto your own slate and burn the original over Mira's lamp. The sealed informant ignores the ash and reaches for the only copy left.", trait: "suspicious" },
+            { text: "Put the scroll in Vanta's hands and stand between him and the informant.", conclusion: "Vanta folds the scroll into his ledgers, where it vanishes among ten thousand other pages. You climb out and plant yourself on the wet slate between the old man's skylight and the thing with counting hands. 'Don't let it past you,' Mira says, coming up on your left. 'He can't run on those knees.'", trait: "honorable" },
+            { text: "Copy the tally. Burn the rest, and let it watch you do it.", conclusion: "You chalk the eleven marks onto your own slate and burn the original over Mira's lamp. The informant ignores the ash and reaches for the only copy left.", trait: "suspicious" },
         ]),
         milestone("Stormveil Village", 35, "The Storm Engine", "Storm Engine Warden", "elementLightning", [
             { ...storyPage("Under the Arena", "The maintenance shaft under the arena, rungs slick, a hum below", "Mira Volt", [
@@ -446,7 +446,7 @@ export const storylines: Record<string, StoryStep[]> = {
                 "Raiko answers your challenge at the noon bell. The last bout is tonight, at the top of the tower, and everyone is invited.",
                 "So Stormveil climbs. Soup carts and grandmothers go up the road, along with odds-runners who have nothing chalked. The Captain wears his best coat. The camp has come down from the ravine, carrying their slates under their arms.",
                 "The betting window at the tower gate is still shuttered, and now somebody has hung a hand-lettered sign on it. It says NO ODDS POSTED ON THIS ONE.",
-                "The board at the base of the tower is blank, and it is humming. On the top step sits a bowl of soup going cold. The note under it, in big cheerful handwriting, says: 'You'll fight better fed. R.'"
+                "Your challenge is already gone from the board at the base of the tower. The board is blank again, and it is humming. On the top step sits a bowl of soup going cold. The note under it, in big cheerful handwriting, says: 'You'll fight better fed. R.'"
             ]), image: "/scenes/story/story-stormveil-village-100-8.webp" },
             { ...storyPage("At the Gate", "The tower gate, Mira with her mother's gloves tucked in her belt", "Mira Volt", [
                 "I know, I know. Past here it's meant to be only you and him. I'll be on the gate stair, so shout if you want me.",
@@ -599,7 +599,7 @@ export const storylines: Record<string, StoryStep[]> = {
         ], [
             { text: "Refuse the challenge out loud, in front of everyone. Then break the board.", conclusion: "You shout your refusal down to the tower road and strike the slate. Far below, the board cracks and stops humming. People on the road start shouting about quarrels they'd forgotten they had. 'There's nothing coming in,' Raiko says. 'That's their shield you're breaking!' He calls the storm and comes at you before you can finish the slate.", trait: "honorable" },
             { text: "Agree to fight, but demand public oversight and consent for every future withdrawal.", conclusion: "You agree to fight, but first you shout your terms down to the road. The Engine stays on, but nobody's reason is taken unless they've agreed in front of witnesses, and the amount goes up where everyone can read it. 'Nobody on tonight's list was asked,' Raiko says. 'By that rule the Gate gets nothing.' He calls the storm and attacks.", trait: "suspicious" },
-            { text: "Challenge Raiko for the seat and take control of the Engine.", conclusion: "You challenge Raiko for the seat, the valve and the ledger. Far below, your name goes up on the board before you've finished speaking. 'It's been saving that slate for you,' he says. You say nothing about shutting the Engine off, and the board goes on humming. 'Win it, then,' Raiko says, and he calls the storm down on you.", trait: "ambitious" },
+            { text: "Challenge Raiko for the seat and take control of the Engine.", conclusion: "You challenge Raiko for the seat, the valve and the ledger. Far below, your name goes up on the board before you've finished speaking. 'It's been saving that slate for you,' he says. The board goes on humming. The Engine under the arena will serve whoever wins. 'Win it, then,' Raiko says, and he calls the storm down on you.", trait: "ambitious" },
         ]),
     ],
     "Ashen Leaf Village": [
@@ -1220,8 +1220,8 @@ export const storylines: Record<string, StoryStep[]> = {
             ] },
             { ...storyPage("Water Without a Name", "The channel numbers chalked on a slate", "Kage Hoshina Enju", [
                 "The number is real. I can see the east field from my tower.",
-                "But you've left a name out. You know whose design that is, and so do I, and you came all the way down here without saying it.",
-                "If nobody will stand up and answer for that machine, I can't ask four hundred people to trust a winter to it.",
+                "But there's no name on this slate. You know whose design that is, and so do I, and you came all the way down here without saying it.",
+                "If nobody will stand here and answer for that machine, I can't ask four hundred people to trust a winter to it.",
                 "You've brought me the water and left out the man who thought of it."
             ]), image: "/scenes/story/story-ashen-leaf-village-100-8.webp", choices: [
                 { text: "Let Mori answer for his charts.", nextPage: 15, requireTrait: "al92-mori-present", trait: "al100-mori-testified" },
@@ -1368,7 +1368,7 @@ export const storylines: Record<string, StoryStep[]> = {
                 "You say they're lost. I say they walked. Either way, I'm not giving that storm any more people."
             ]), image: "/scenes/story/story-frostfang-village-15-1.webp" },
             { ...storyPage("What Yura Knows", "The north road, snow thickening", "Captain Yura", [
-                "Kael gave us an order, and we're breaking it. If he asks, I made you come. He meant what he said, though. I've seen him carry people home through weather that should have killed him. Then the Count strikes a name, and it's as if he never met them.",
+                "He means it, you know. I've seen him carry people home through weather that should have killed him. Then the Count strikes a name, and it's as if he never met them. He gave us an order, and we're breaking it. If he asks, I made you come.",
                 "Ruven banked his fire. You don't do that if you're not coming back.",
                 "Tracks ahead. One person, coming toward us. Something is wrong with the way he's walking."
             ]), image: "/scenes/story/story-frostfang-village-15-1.webp" },
@@ -1690,7 +1690,7 @@ export const storylines: Record<string, StoryStep[]> = {
             ] },
             { ...storyPage("The Gate Tax", "The vault's blue-white flame steady above, and beneath the grate a darker pull downward", "Kage Kael Whitefang", [
                 "Look under the flame, through the grate. That pipe is the lower draw. It carries power out of the vault. See the quartered circle on it?",
-                "It runs to Hollow Gate. Thirty years ago I signed the order that opened it. They promised me the heat would hold as long as we paid. I've signed again every year since.",
+                "It runs to Hollow Gate. Thirty years ago I signed the order that opened it, because the Gate promised me the heat would hold. I've signed again every year since.",
                 "All four villages pay. We pay with the choices people give up to obey the Count.",
                 "Dren swallowed orders for years, and that's where they went. The day he refused, it got nothing. I hid that. I called him a deserter.",
                 "Now show me what you brought. The meter won't wait."
@@ -1961,7 +1961,7 @@ export const storylines: Record<string, StoryStep[]> = {
             ]), image: "/scenes/story/story-moonshadow-village-25-2.webp" },
             { ...storyPage("The House Rules", "The cellar, the Masked Auction Enforcer rolling its shoulders", "Nyx", [
                 "That's the Enforcer. It works for the house, and it isn't going to let us stroll out.",
-                "If you get near the chair, copy the stamp off its payment slip. It's a circle cut in quarters, and I can trace it once we're out.",
+                "There's a stamp on that chair's payment slip. From here it looks like a circle cut in quarters. If you get near it, copy it down exactly, and I can trace it once we're out.",
                 "They're about to sell lot eleven. I'll go for the name. You keep that thing busy."
             ]), image: "/scenes/story/story-moonshadow-village-25-2.webp" },
         ], [
@@ -1988,9 +1988,9 @@ export const storylines: Record<string, StoryStep[]> = {
                 { text: "Look at the lamp's bending light.", nextPage: 2 }
             ] },
             { ...storyPage("The Counterparty", "The safe room, the lamp's light bending toward the wall like a bow", "Hollow Moon", [
-                "We have read that page too. The brokers here call this voice the Hollow Moon. We speak for the empty chair at the auction. Kage Sable's payment is owed to us.",
+                "We have read that page too. The brokers here call this voice the Hollow Moon. We speak for the empty chair at the auction.",
                 "We are not collecting anything from you tonight. This is a warning.",
-                "Kage Sable put her seal on that list, and she is late with the payment. The warning is for her as well.",
+                "Kage Sable put her seal on that list, and she is late paying us. The warning is for her as well.",
                 "You are a separate matter. Our records cannot explain you. Part of your history was sold before you came to Moonshadow, and the page that says who sold it is missing. Find it. Until then, even we do not know where to file you."
             ]), image: "/scenes/story/story-moonshadow-village-35-3.webp" },
             { ...storyPage("The Contract's Guard", "The safe room, a shadow detaching from the contract itself", "Nyx", [
@@ -2152,7 +2152,7 @@ export const storylines: Record<string, StoryStep[]> = {
             ] },
             { ...storyPage("The Empty Archive", "The tower archive, stripped to bare shelves, Sable alone in the wreck of her life's work", "Kage Sable Nocturne", [
                 "Do come in. There is nothing left to knock over. I have sent the files home, all of them.",
-                "While they were being packed I found the quartered circle on every record, underneath my own seal. I thought this was my collection. I have been looking after it for Hollow Gate.",
+                "While they were being packed I found the quartered circle on every record, underneath my own seal. I knew Hollow Gate had its share of the Mirror. I thought the paper, at least, was my own collection. I have been looking after it for them.",
                 "Sending the paper home hasn't stopped them. They are due tonight, for the Mirror. The tank has a copy of everything the booths ever heard, and whoever owns the copy has a claim on the person.",
                 "This is the founding lease. It lets us keep the Mirror as long as Hollow Gate gets its share. The founders were meant to sign the first line, and nobody did. I renewed it regardless.",
                 "I won't break that tank until you can show me how people live through what is in it."
@@ -2299,7 +2299,7 @@ export const storylines: Record<string, StoryStep[]> = {
             ] },
             { ...storyPage("From the Door", "The chamber threshold, Nyx one step inside, not crossing the black glass", "Nyx", [
                 "That was mean.",
-                "Accurate, which is worse. We'll talk about that page when we're down the stairs, and then you'll hand it back. I don't like it this high up."
+                "Accurate, which is worse. Hand that page back when we're down the stairs, would you? I don't like it this high up."
             ]), image: "/scenes/story/story-moonshadow-village-100-8.webp", choices: [
                 { text: "Let Iro read the buyer's manifest.", nextPage: 16, requireTrait: "ms92-witness-present", trait: "ms100-iro-testified" },
                 { text: "Turn back to Sable.", nextPage: 25 }
@@ -2312,7 +2312,7 @@ export const storylines: Record<string, StoryStep[]> = {
             ]), image: "/scenes/story/story-moonshadow-village-100-8.webp", choices: [
                 { text: "Let Iro set the manifest beside the glass.", nextPage: 25 }
             ] },
-            { ...storyPage("The Blank Line", "The Mirror chamber, the founding lease unrolled on the black glass, older than the tank", "Kage Sable Nocturne", [
+            { ...storyPage("The Blank Line", "The Mirror chamber, the founding lease unrolled on the black glass, nearly as old as the tank", "Kage Sable Nocturne", [
                 "The founding lease. The founders were meant to sign it, just there, and they never did.",
                 "I noticed that in my first year as Kage.",
                 "If I had said so then, perhaps we would have owed Hollow Gate nothing. I was frightened of what they would do. So I renewed it, every quarter, for forty years.",

@@ -248,8 +248,8 @@ export const storyReckonings: StoryReckoning[] = [
                 requireTrait: "story:took-the-seat",
                 dialogue: [
                     "I did try to think of somebody else to ask.",
-                    "Last month, the Register lost a whole column of names. The clerks blamed the weather, but the names were scraped off on purpose. Reed was one of them. Those clerks answer to you now, so either you knew about it or you didn't.",
-                    "The plates were broken up and dumped outside the village. I want to gather them before the names wear away. Will you help me or not?",
+                    "Last month, the Register lost a whole column of names. The clerks blamed the weather, but somebody scraped that column clean on purpose. Reed was one of the names. Those clerks answer to you now, so either you knew about it or you didn't.",
+                    "The cedar plates with the names on them were broken up and dumped outside the village. I want to gather them before the names wear away. Will you help me or not?",
                 ],
             },
             {
@@ -258,9 +258,9 @@ export const storyReckonings: StoryReckoning[] = [
                 speaker: "Toma Reed",
                 forbidTrait: "story:took-the-seat",
                 dialogue: [
-                    "I'm sorting these into two piles: names I can still read, and names the fire made me guess at. I am taking my time with both.",
-                    "Last month, the Register lost a whole column of names. The clerks blamed weather damage, but the names were deliberately scraped away. My family was in that column. Reed.",
-                    "The plates were broken up and dumped outside the village. I want to gather them before the names wear away. I'd rather not do it alone.",
+                    "I've found a few pieces of cedar so far. Some names I can still read. Others are scorched, so I'm guessing. I'm taking my time with both.",
+                    "Last month, the Register lost a whole column of names. The clerks blamed weather damage, but somebody scraped that column clean on purpose. My family was in it. Reed.",
+                    "The cedar plates with the names on them were broken up and dumped outside the village. I want to gather them before the names wear away. I'd rather not do it alone.",
                 ],
             },
             {

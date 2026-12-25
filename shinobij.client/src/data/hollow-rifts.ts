@@ -165,7 +165,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Scout Vessa",
                 dialogue: [
                     "Give me one breath before you ask. I ran the last ridge.",
-                    "A violet seam is hanging above the east slope. There's no torii and no shrine there, just a split in the open air with the Hollow Gate's pressure behind it.",
+                    "A violet seam has opened in the east slope. There's no torii and no shrine there, just a split in the hillside with the Hollow Gate's pressure behind it.",
                     "A long thing climbed out while I marked the map. It had too many joints. It went back in before I could count the legs.",
                 ],
             },
@@ -244,7 +244,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "Nara has pushed my door open for breakfast every morning for nine years. This is the first time she hasn't come home.",
                     "She trusts me. When we go into a fight, she chooses to stay beside me.",
-                    "That rift has her so hungry she's forgotten all that. If it can do that to Nara, it can do it to any companion that gets close.",
+                    "Whatever's in that rift isn't giving her a choice. If it can do that to Nara, it can do it to any companion that gets close.",
                 ],
             },
             {

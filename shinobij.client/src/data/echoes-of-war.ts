@@ -269,7 +269,7 @@ export const ECHOES_OPPONENTS: readonly EchoesOpponent[] = [
         lockedHint: "Finish the Gate Engineer's Showdown to open the last memory.",
         portrait: "/portraits/halden.webp",
         sceneImage: scene("halden"),
-        chronicleNote: "The Hollow Gate did not destroy the Sunken Court in a night. It weakened the Court for a generation. Each year it ran, shutting it down cost more, until nothing was left to save.",
+        chronicleNote: "The Hollow Gate did not destroy the Sunken Court in a night. It weakened the Court for eleven years. Each year it ran, shutting it down cost more, until nothing was left to save.",
     },
 ];
 

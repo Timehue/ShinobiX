@@ -240,18 +240,29 @@ function repeatIntroPages(rift: HollowRift): RiftPage[] {
 function harrowRiftRecord(firstClears: Readonly<Record<string, unknown>>): string {
     const verified = Object.keys(RIFT_REPORT_LABELS).filter((id) => firstClears[id]);
     if (!verified.length) {
-        return "I have reports from six breaks. The witnesses describe the same drain markings at each one. I need you to investigate where they lead.";
+        return "I have reports from six breaks. At three of them, the witnesses describe the same mark, a circle cut in quarters. I know whose mark that is.";
     }
     const labels = verified.map((id) => RIFT_REPORT_LABELS[id]);
     return `Your verified reports cover ${labels.join(", ")}. Any other entries came from their local witnesses, and I've marked which is which.`;
 }
+
+/** How each giver mentions the boss's two fragments. Spoken on first and repeat offers. */
+const RIFT_FRAGMENT_LINES: Record<string, string> = {
+    "rift-legacy-echo": "The copy leaves two Dungeon Legendary Fragments behind when it breaks. Those are yours as well.",
+    "rift-hollow-stalker": "The creature sheds two Dungeon Legendary Fragments when you put it down. Keep them. They're not in my orders.",
+    "rift-beast-warren": "You'll get two Dungeon Legendary Fragments off whatever's down there. Keep them. I don't want them near my hounds.",
+    "rift-engine-echo": "The Echo leaves two Dungeon Legendary Fragments when it falls. I've already entered them under your name.",
+    "rift-hollow-name": "The copy will leave two Dungeon Legendary Fragments when it breaks. The Hall has no claim on them, so take them with you.",
+    "rift-mirror-shard": "Two Dungeon Legendary Fragments come loose when the shard breaks. Keep them. I'm not buying tonight.",
+    "rift-gate-heir": "You'll also find two Dungeon Legendary Fragments on the body. They go to you. It's in the contract.",
+};
 
 /** What the quest pays, spoken before the player accepts. Mirrors the server's
  *  riftQuestRyo, its RIFT_QUESTS rewards, and the boss's two fragments. */
 export function riftRewardLine(rift: HollowRift, level: number): string {
     const ryo = rift.reward.weight * (20 + Math.max(1, Math.min(100, Math.floor(level))) * 3);
     const shards = rift.reward.fateShards ?? 0;
-    return `The bounty is ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. The thing at the bottom leaves two Dungeon Legendary Fragments when it falls, and you keep those too.`;
+    return `The bounty is ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. ${RIFT_FRAGMENT_LINES[rift.id] ?? "You also keep the boss's two Dungeon Legendary Fragments."}`;
 }
 
 /** The giver's report VN (names the target sector via %sector). */

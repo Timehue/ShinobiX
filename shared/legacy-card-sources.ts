@@ -108,7 +108,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "ninjutsu",
         "title": "Cataclysm",
-        "flavor": "Field teams still identify this shinobi’s battles by scorched ground, flash-frozen stone, and trees split by lightning.",
+        "flavor": "Rivers burn in this shinobi's wake, and lightning climbs out of the broken ground to meet the sky.",
         "badge": "elemental-cataclysm"
     },
     {
@@ -117,7 +117,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "ninjutsu",
         "title": "Thousand Seals",
-        "flavor": "Witnesses describe complete hand-seal chains formed under pressure, with no wasted motion and no need to begin again.",
+        "flavor": "Ten fingers blur like dragonfly wings, and the horizon catches fire before the last sign closes.",
         "badge": "thousand-seals"
     },
     {
@@ -127,7 +127,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "genjutsu",
         "villageAffinity": "Moonshadow",
         "title": "Moonlit Ghost",
-        "flavor": "Moonshadow witnesses describe opponents striking the wrong position again and again. Most never saw the real shinobi until the bout ended.",
+        "flavor": "Pale trickster of the Moonshadow canals. War bands have slashed at the reflection while the mask smiled from the bridge.",
         "badge": "moonlit-ghost"
     },
     {
@@ -136,7 +136,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "genjutsu",
         "title": "Void Whisper",
-        "flavor": "Opponents remember the field going quiet before their senses failed. The same detail appears in reports from unrelated fights.",
+        "flavor": "Soft voice of the starless dark. At one whispered word, a charging army loses the ground beneath its feet.",
         "badge": "void-whisper"
     },
     {
@@ -145,7 +145,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "taijutsu",
         "title": "Arena Demon",
-        "flavor": "Stormveil bookies still post a duration line, but few will take the opposing name anymore.",
+        "flavor": "Bare-handed terror of the fighting sands, grinning through the dust as the arena wall gives way behind another champion.",
         "badge": "arena-demon"
     },
     {
@@ -154,7 +154,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "taijutsu",
         "title": "Unbroken",
-        "flavor": "The hospital has treated this shinobi for fractures, torn joints, and worse. Several intake forms were signed after a victory.",
+        "flavor": "War hammers snap across this bare back, and the answering fist flattens a gatehouse.",
         "badge": "unbroken-body"
     },
     {
@@ -163,7 +163,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "bukijutsu",
         "title": "Blade Saint",
-        "flavor": "Armorers who watched the bouts noted the same clean draw under ten different pressures. Practice made it reliable.",
+        "flavor": "Serene master of the long blade, whose single stroke parts the rain and leaves a dry road through the storm.",
         "badge": "blade-saint"
     },
     {
@@ -172,7 +172,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "bukijutsu",
         "title": "Thousand Cuts",
-        "flavor": "Hunt reports show a patient fighter who opens small wounds, controls the escape, and lets the target exhaust itself.",
+        "flavor": "The first cut from this blade barely stings, and the thousandth brings down beasts as tall as temples.",
         "badge": "thousand-cuts"
     },
     {
@@ -181,7 +181,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "pvp",
         "title": "Duel King",
-        "flavor": "The challenge board has carried this name through two hundred victories. Every open challenge was answered in public.",
+        "flavor": "Undisputed ruler of the chalk ring. Two hundred challengers have stepped in with brave words and crept out without them.",
         "badge": "duel-king"
     },
     {
@@ -190,7 +190,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "war",
         "title": "Village Reaper",
-        "flavor": "War rolls credit this shinobi with a hundred enemy defeats and repeated captures at the front. Survivors recognize the field sign.",
+        "flavor": "Dread harvester of the front lines. A hundred enemy warriors have fallen like barley, and the harvest goes on.",
         "badge": "village-reaper"
     },
     {
@@ -199,7 +199,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "pvp",
         "title": "Bloodstained",
-        "flavor": "The record follows one fighter through duels, hunts, and ambushes. Too many entries end with the other name crossed out.",
+        "flavor": "Red footprints run from one fallen champion to the next, and the wounded feet that left them are still walking.",
         "badge": "bloodstained-path"
     },
     {
@@ -208,7 +208,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "pve",
         "title": "Gatebreaker",
-        "flavor": "Hollow Gate keepers have replaced hinges, seals, and warning boards after this shinobi’s descents. The repair ledger is unusually thick.",
+        "flavor": "Hammer of the Hollow Gate. Thirty descents have taught the monsters below to bar their own doors from the inside.",
         "badge": "gatebreaker"
     },
     {
@@ -217,7 +217,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "pve",
         "title": "Trial Conqueror",
-        "flavor": "Dungeon wardens and tower clerks agree that this shinobi finishes trials after most candidates turn back.",
+        "flavor": "Forty dungeons lie open to the daylight, their guardians in pieces and the victor whistling on the last stair.",
         "badge": "trial-conqueror"
     },
     {
@@ -226,7 +226,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "pve",
         "title": "Ancient Hunter",
-        "flavor": "Hunter Guild records show old beasts tracked through broken country and brought down without losing the trail.",
+        "flavor": "Stalker of horned giants older than the forest, already in midair when they lift their heads.",
         "badge": "ancient-hunter"
     },
     {
@@ -236,7 +236,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Ashen Leaf",
         "title": "Ashen Will",
-        "flavor": "Ashen Leaf’s Branch Register shows the same shinobi funding repairs, holding threatened ground, and changing old practice when it failed people.",
+        "flavor": "Unbending heart of Ashen Leaf. War after war has marched in roaring and gone home as cold ash.",
         "badge": "ashen-will"
     },
     {
@@ -246,7 +246,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Stormveil",
         "title": "Storm Fang",
-        "flavor": "Stormveil’s Challenge Board records this shinobi answering raids and posted grievances in the open, usually before the rain cleared.",
+        "flavor": "Stormveil's fiercest answer. Challenges go up on the board at dusk, and by dawn an enemy gate lies in the surf.",
         "badge": "storm-fang"
     },
     {
@@ -256,7 +256,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Frostfang",
         "title": "Frostbound Shield",
-        "flavor": "Frostfang rescue rolls place this shinobi at failed walls and frozen crossings. Everyone in their care reached shelter.",
+        "flavor": "Living wall of Frostfang. Armies have beaten themselves blue against it and never set a print in the snow behind.",
         "badge": "frostbound-shield"
     },
     {
@@ -266,7 +266,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Moonshadow",
         "title": "Oath of the Moon",
-        "flavor": "Moonshadow brokers trusted this shinobi with names that could ruin families. The sealed receipts show every trust returned intact.",
+        "flavor": "Keeper of Moonshadow's deadliest secrets. Thieves who come for them drown in moonlight on a dry stone floor.",
         "badge": "moonlit-oath"
     },
     {
@@ -275,7 +275,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "support",
         "title": "Village Guardian",
-        "flavor": "Village medics list hundreds of wounds prevented by this shinobi’s shields. Many civilians never knew how close the fighting came.",
+        "flavor": "Healer and rampart in one. The wounded rise at this touch, and burning arrows gutter out above the sleeping rooftops.",
         "badge": "village-guardian"
     },
     {
@@ -284,7 +284,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "support",
         "title": "Oathkeeper",
-        "flavor": "Witnesses keep finding this shinobi between danger and someone who cannot take the hit. The protected names keep changing.",
+        "flavor": "An oath with a heartbeat. Blows that could split a tower fall on this shield, and those behind it feel only wind.",
         "badge": "oathkeeper"
     },
     {
@@ -293,7 +293,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "explorer",
         "title": "The Mapless One",
-        "flavor": "Survey teams use this shinobi’s trail marks beyond the last reliable chart. They also note a habit of checking the way home.",
+        "flavor": "Bold strider of unwritten country, at home where the rivers have no names and the stars are strangers.",
         "badge": "mapless-one"
     },
     {
@@ -302,7 +302,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "explorer",
         "title": "Shrine Seeker",
-        "flavor": "Shrine keepers across the countries remember the same visitor clearing steps, copying inscriptions, and asking who still tends the place.",
+        "flavor": "At this pilgrim's step the vines fall back, and incense smolders again in shrines cold for a hundred years.",
         "badge": "shrine-seeker"
     },
     {
@@ -311,7 +311,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "pets",
         "title": "Beast Sovereign",
-        "flavor": "Stable hands report a tamer who wins hard bouts, brings injured companions home, and earns obedience without breaking temperament.",
+        "flavor": "Old tigers walk at this tamer's heel like house cats, and one low whistle brings the whole forest running.",
         "badge": "beast-sovereign"
     },
     {
@@ -320,7 +320,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "cards",
         "title": "The Silent Gambit",
-        "flavor": "Card Hall ledgers show repeated wins from weak opening hands. The dealers blame patience and very careful counting.",
+        "flavor": "One card turns without a word, and the painted army across the table falls down to its last general.",
         "badge": "silent-gambit"
     },
     {
@@ -329,7 +329,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "war",
         "title": "Bannerlord",
-        "flavor": "War clerks record this shinobi carrying orders through raids, winning ground, and returning with the village banner still upright.",
+        "flavor": "Torn by blades and black with smoke, the banner climbs the rampart in one fist, and an army roars behind it.",
         "badge": "warborn-banner"
     },
     {
@@ -338,7 +338,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "ninjutsu",
         "title": "Elemental Storm",
-        "flavor": "Mission ledgers show five elemental natures used with the same disciplined timing.",
+        "flavor": "Weather with a temper. Hail falls through flame around this shinobi, and every puddle boils.",
         "badge": "elemental-storm"
     },
     {
@@ -348,7 +348,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "ninjutsu",
         "villageAffinity": "Ashen Leaf",
         "title": "Burning Vanguard",
-        "flavor": "Raid captains keep assigning this shinobi to the first breach because the entry is usually clear by the time the squad arrives.",
+        "flavor": "Flame-cloaked spearhead of Ashen Leaf, first into the breach with a forest fire running close behind.",
         "badge": "burning-vanguard"
     },
     {
@@ -357,7 +357,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "ninjutsu",
         "title": "Chakra Tempest",
-        "flavor": "Damage reports describe unusually heavy ninjutsu placed close enough to allies that careful aim clearly mattered.",
+        "flavor": "Perfectly calm at the center of the gale, with boulders wheeling overhead like crows.",
         "badge": "chakra-tempest"
     },
     {
@@ -367,7 +367,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "ninjutsu",
         "villageAffinity": "Stormveil",
         "title": "Stormcaller",
-        "flavor": "Stormveil instructors remember this shinobi drilling ninjutsu outdoors through rain, crosswind, and live banner cables.",
+        "flavor": "Up on the Stormveil breakwater in driving rain, one pointing hand shows the lightning where to land.",
         "badge": "stormcallers-path"
     },
     {
@@ -376,7 +376,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "genjutsu",
         "title": "Shadow Strategist",
-        "flavor": "Opponents often misread the opening bow, the distance, or the first signal. By the correction, the genjutsu is already set.",
+        "flavor": "Quiet schemer of lamplight and long shadows. The enemy picks every turning, and every turning leads to the same dead end.",
         "badge": "shadow-strategist"
     },
     {
@@ -386,7 +386,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "genjutsu",
         "villageAffinity": "Moonshadow",
         "title": "Silent Fang",
-        "flavor": "Fight reports rarely record a warning before this shinobi’s genjutsu lands.",
+        "flavor": "One tilt of this Moonshadow mask puts five pursuers face down on the stones without a sound.",
         "badge": "silent-fang"
     },
     {
@@ -395,7 +395,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "genjutsu",
         "title": "Dream Weaver",
-        "flavor": "Several enemies woke restrained instead of dead, while allies remember the same shinobi treating their wounds.",
+        "flavor": "Assassins come to this door with drawn knives and lie down on the step, smiling, fast asleep.",
         "badge": "dream-weaver"
     },
     {
@@ -404,7 +404,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "genjutsu",
         "title": "Mirage Dancer",
-        "flavor": "Witnesses describe false footsteps, doubled silhouettes, and opponents striking safe ground while the real attack arrived elsewhere.",
+        "flavor": "Seven dancers whirl through the heat haze, six of them laughing as the blade goes through.",
         "badge": "mirage-dancer"
     },
     {
@@ -413,7 +413,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "taijutsu",
         "title": "Iron Fist",
-        "flavor": "Training staff replaced enough split posts to start recording this shinobi’s practice hours separately.",
+        "flavor": "An iron-bound shield folds like wet paper around this shinobi's straight right hand.",
         "badge": "iron-fist"
     },
     {
@@ -422,7 +422,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "taijutsu",
         "title": "Bloodied Knuckle",
-        "flavor": "Arena records show repeated armed opponents disarmed by a shinobi who entered with empty hands.",
+        "flavor": "Red to the wrists and ready for more, the last one upright in a brawl full of dropped swords.",
         "badge": "bloodied-knuckle"
     },
     {
@@ -432,7 +432,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "taijutsu",
         "villageAffinity": "Frostfang",
         "title": "Mountain Stance",
-        "flavor": "Witnesses remember this shinobi holding position through impacts that broke the ground around both feet.",
+        "flavor": "The avalanche came down on Frostfang, reached these two planted feet and thought better of it.",
         "badge": "mountain-stance"
     },
     {
@@ -442,7 +442,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "taijutsu",
         "villageAffinity": "Stormveil",
         "title": "Crashing Wave",
-        "flavor": "Stormveil bouts show the same rhythm: absorb the first rush, turn the footing, then drive the opponent back across the chalk.",
+        "flavor": "Driven back against the Stormveil sea wall, this fighter rolls forward again with the whole ocean in one shoulder.",
         "badge": "crashing-wave"
     },
     {
@@ -451,7 +451,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "bukijutsu",
         "title": "Warborn Blade",
-        "flavor": "Weapon masters from two separate wars signed the same field assessment: reliable edge, disciplined recovery.",
+        "flavor": "Notched steel in a steady grip, singing on long after the loudest battles have shouted themselves hoarse.",
         "badge": "warborn-blade"
     },
     {
@@ -460,7 +460,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "bukijutsu",
         "title": "Crimson Duelist",
-        "flavor": "Challenge clerks know this blade by sight. It takes any posted duel and signs its own name to the result, win or lose.",
+        "flavor": "Scarlet-sleeved and soft-spoken, all courtesy at the bow and all wildfire at the first clash of steel.",
         "badge": "crimson-duelist"
     },
     {
@@ -469,7 +469,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "bukijutsu",
         "title": "Quiet Scabbard",
-        "flavor": "Most witnesses remember a single decisive draw, followed by the sound of the weapon returning to its sheath.",
+        "flavor": "A single soft click of steel going home, and the bamboo behind the enemy begins to slide apart.",
         "badge": "quiet-scabbard"
     },
     {
@@ -478,7 +478,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "bukijutsu",
         "title": "Hunter's Edge",
-        "flavor": "Hunter Guild notes praise a polearm user who reads a charging beast, controls the distance, and ends the hunt cleanly.",
+        "flavor": "Low in the reeds with steel laid flat, this hunter lets the tusks come close enough to touch.",
         "badge": "hunters-edge"
     },
     {
@@ -487,7 +487,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pvp",
         "title": "Proven",
-        "flavor": "The proving-ground ledger shows seventy-five wins and very few disputed results.",
+        "flavor": "A rival limps off in search of a bandage, and this fighter is only now rolling up the other sleeve.",
         "badge": "proving-grounds"
     },
     {
@@ -496,7 +496,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pvp",
         "title": "Ascendant",
-        "flavor": "Ranked clerks watched this shinobi advance through active challengers instead of waiting for easier pairings.",
+        "flavor": "This climber uses rivals for rungs and bows politely to each one on the way up.",
         "badge": "ranked-ascendant"
     },
     {
@@ -505,7 +505,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pvp",
         "title": "Giant Slayer",
-        "flavor": "Ten verified bouts ended with this shinobi defeating an opponent whose record looked stronger before the bell.",
+        "flavor": "Ten giants laughed at the size of this challenger. The ground shook ten times.",
         "badge": "giant-slayer"
     },
     {
@@ -514,7 +514,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pvp",
         "title": "The Wall",
-        "flavor": "Opponents prepared ways around this guard and still spent the bout trying to move it.",
+        "flavor": "Exhausted rivals sit in a half circle around this guard, too tired to lift another fist at it.",
         "badge": "wall-of-defiance"
     },
     {
@@ -523,7 +523,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pve",
         "title": "Hollow Seeker",
-        "flavor": "Gate keepers logged ten completed descents and careful notes on the intake patterns encountered below.",
+        "flavor": "Down where the Hollow Gate swallows lamplight, this shinobi walks on with one hand along the breathing wall.",
         "badge": "hollow-seeker"
     },
     {
@@ -532,7 +532,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pve",
         "title": "Endless Ascent",
-        "flavor": "Tower clerks watched this shinobi clear twenty-five floors by conserving supplies and refusing unnecessary fights.",
+        "flavor": "Stairs coil up into the clouds, and far above the last landing one climber is taking them two at a time.",
         "badge": "tower-climber"
     },
     {
@@ -541,7 +541,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pve",
         "title": "Mission Hound",
-        "flavor": "Mission clerks know this shinobi by the stack of completed orders returned before midday.",
+        "flavor": "Nose to the wind and off on the next hard errand before the mud of the last one has dried.",
         "badge": "mission-hound"
     },
     {
@@ -550,7 +550,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pve",
         "title": "Beast Tracker",
-        "flavor": "Guild trackers trust this shinobi to identify a target from damaged brush, spoor, and one partial print.",
+        "flavor": "Crouched over one bent fern, this tracker knows the beast's weight and which leg it favors.",
         "badge": "beast-tracker"
     },
     {
@@ -559,7 +559,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pve",
         "title": "Boss Breaker",
-        "flavor": "Great-beast teams kept finding this shinobi still in the fight after most of the line had pulled back.",
+        "flavor": "Straight up the great beast's arm at a dead run, heading for the crack in its armor.",
         "badge": "boss-breaker"
     },
     {
@@ -568,7 +568,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pve",
         "title": "Dungeon Delver",
-        "flavor": "Dungeon wardens keep finding this shinobi beyond doors their own survey teams had marked unopened.",
+        "flavor": "Cheerful plunderer of the buried dark, with cobwebs for a crown and fifteen old keys jingling on the belt.",
         "badge": "dungeon-delver"
     },
     {
@@ -578,7 +578,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Ashen Leaf",
         "title": "Hearthkeeper",
-        "flavor": "Ashen Leaf’s Register shows three weeks of duties kept and repairs funded without a public claim for credit.",
+        "flavor": "Keeper of Ashen Leaf's founding fire, with soot to the elbows and another log tucked under one arm.",
         "badge": "ashen-hearth"
     },
     {
@@ -588,7 +588,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Ashen Leaf",
         "title": "Ember Disciple",
-        "flavor": "Ashen Leaf instructors remember a student who stayed after formal drills to repeat the parts that still failed.",
+        "flavor": "Sparks swirl through the forest of Ashen Leaf, and this disciple steps between them without one scorched thread.",
         "badge": "embers-discipline"
     },
     {
@@ -598,7 +598,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Stormveil",
         "title": "Tidebreaker",
-        "flavor": "Stormveil’s board records this shinobi carrying twenty-five war challenges back across the bell line.",
+        "flavor": "Twenty-five enemy warriors rolled in like surf and broke on this black rock of the Stormveil coast.",
         "badge": "tidebreaker"
     },
     {
@@ -608,7 +608,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Stormveil",
         "title": "Thunder Raider",
-        "flavor": "Raid parties learned to watch for this shinobi at the front whenever Stormveil’s thunder covered an approach.",
+        "flavor": "Stormveil's quickest pair of heels, over the enemy palisade with the lightning and halfway home before the thunder arrives.",
         "badge": "thunder-raider"
     },
     {
@@ -618,7 +618,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Frostfang",
         "title": "Northern Fang",
-        "flavor": "Frostfang rescue reports list eight threatened sectors where this shinobi held until the missing people came home.",
+        "flavor": "Lean wolf of the Frostfang passes, snarling in the gap until the last rescue row is safely home.",
         "badge": "northern-fang"
     },
     {
@@ -628,7 +628,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Frostfang",
         "title": "Winter Sentinel",
-        "flavor": "Watch captains recorded this shinobi completing the full northern rotation through cold, injury, and repeated attacks.",
+        "flavor": "Icicles hang from the hood on Frostfang's wall. A dozen attackers have mistaken this sentinel for a statue, once each.",
         "badge": "winter-sentinel"
     },
     {
@@ -638,7 +638,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Moonshadow",
         "title": "Veiled Lantern",
-        "flavor": "Moonshadow route books show thirty quiet discoveries turned over to the people responsible for keeping those streets safe.",
+        "flavor": "A shuttered lantern slips along Moonshadow's black canals, and doors missing from every chart swing open in its glow.",
         "badge": "veiled-lantern"
     },
     {
@@ -648,7 +648,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "village",
         "villageAffinity": "Moonshadow",
         "title": "Midnight Runner",
-        "flavor": "Moonshadow’s sealed office has one hundred fifty completed orders under this mark, most returned without public notice.",
+        "flavor": "The midnight bell is still humming when this runner drops from a Moonshadow roof with the errand done.",
         "badge": "midnight-errand"
     },
     {
@@ -657,7 +657,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "explorer",
         "title": "Pathfinder",
-        "flavor": "Survey notes show this shinobi checking side routes others dismissed, then marking which ones actually saved time.",
+        "flavor": "Fox-footed finder of forgotten ways, gone behind the waterfall and out on the far side of the mountain.",
         "badge": "hidden-path"
     },
     {
@@ -666,7 +666,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "explorer",
         "title": "Wayfarer",
-        "flavor": "Road journals place this shinobi a thousand tiles from familiar ground, still carrying clear return marks.",
+        "flavor": "A chalk arrow on a far-off stone, and farther off still, a small figure drawing the next one.",
         "badge": "wayfarers-mark"
     },
     {
@@ -675,7 +675,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "explorer",
         "title": "Rumor Chaser",
-        "flavor": "Tavern rumors sent this shinobi to forty sites. The returned notes separate what was true from what merely sold drinks.",
+        "flavor": "Half a whisper in a tavern corner, and this shinobi is out the gate with the stool rocking behind.",
         "badge": "rumor-chaser"
     },
     {
@@ -684,7 +684,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "explorer",
         "title": "Stranger's Friend",
-        "flavor": "Couriers, medics, and road merchants in every country recognize this shinobi and can name a favor completed for them.",
+        "flavor": "Waist-deep in a flooded ford with an old peddler riding piggyback and the peddler's goose on top.",
         "badge": "strangers-friend"
     },
     {
@@ -693,7 +693,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "support",
         "title": "Shielding Palm",
-        "flavor": "Combat medics credit this shinobi’s shields with stopping injuries their supplies could not have treated in time.",
+        "flavor": "An open hand that turns spears aside like straw, always raised over somebody else's head.",
         "badge": "shielding-palm"
     },
     {
@@ -702,7 +702,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "support",
         "title": "Field Medic",
-        "flavor": "Field reports repeatedly place this medic at the first cry for help, treating whoever was bleeding before asking for a name.",
+        "flavor": "This medic runs toward the screaming with a full satchel and scolds the wounded only after they are mended.",
         "badge": "field-medic"
     },
     {
@@ -711,7 +711,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "support",
         "title": "Purifier",
-        "flavor": "Patients remember poison drawn, genjutsu broken, and panic treated with the same steady hands.",
+        "flavor": "White light runs from these fingertips into the wound, and the poison slithers out like a beaten snake.",
         "badge": "purifying-light"
     },
     {
@@ -720,7 +720,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pets",
         "title": "Pack Leader",
-        "flavor": "Stable hands watch this tamer read flattened ears, stiff tails, and warning growls before a companion has to bite.",
+        "flavor": "Head of a loud and loyal pack, always last to the supper bowl and first into the charge.",
         "badge": "pack-leader"
     },
     {
@@ -729,7 +729,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pets",
         "title": "Wild Heart",
-        "flavor": "Expedition records show companions returning fed, treated, and willing to leave with the same tamer again.",
+        "flavor": "This shinobi runs the high ridges shoulder to flank with a half-tame companion, both of them muddy and neither one tired.",
         "badge": "wild-heart"
     },
     {
@@ -738,7 +738,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pets",
         "title": "Colosseum Tamer",
-        "flavor": "Colosseum crowds know the companion’s name first. The tamer keeps pointing back to it after every win.",
+        "flavor": "Tamer and beast circle the Colosseum sand like two halves of one bite.",
         "badge": "coliseum-tamer"
     },
     {
@@ -747,7 +747,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "cards",
         "title": "Card Sharp",
-        "flavor": "Card Hall dealers remember a neat shuffle, exact counts, and very few wagers made without a reason.",
+        "flavor": "The deck leaps between these hands like a river fish, and the winning card surfaces right on time.",
         "badge": "card-sharp"
     },
     {
@@ -756,7 +756,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "cards",
         "title": "The Table's Shadow",
-        "flavor": "Road games and formal halls both record this player taking a seat, stating the stake, and leaving with more wins than losses.",
+        "flavor": "Hood low in the corner where the candle fails, this player lets a rival talk and quietly takes the table.",
         "badge": "tables-shadow"
     },
     {
@@ -765,7 +765,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "war",
         "title": "Sector Warden",
-        "flavor": "War reports place this defender on eight sectors through the final signal, even after relief was late.",
+        "flavor": "Long after the signal fires burn down, this warden stands across the border road with folded arms.",
         "badge": "sector-warden"
     },
     {
@@ -774,7 +774,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "war",
         "title": "Banner Taker",
-        "flavor": "Quartermasters have logged enemy flags from twenty raids under this shinobi’s return receipts.",
+        "flavor": "Bold thief of battle standards, running home under fire with enemy colors streaming behind like kites.",
         "badge": "banner-taker"
     },
     {
@@ -783,7 +783,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "war",
         "title": "Siege Runner",
-        "flavor": "Commanders kept receiving orders through broken lines because this runner changed routes without losing the schedule.",
+        "flavor": "Thirty raids, every one at a sprint. Arrows tend to land where this runner was a moment ago.",
         "badge": "siege-runner"
     },
     {
@@ -792,7 +792,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "war",
         "title": "War Drummer",
-        "flavor": "Supply, signal, and casualty rolls from three wars all depend on work this shinobi kept moving behind the front.",
+        "flavor": "Booming heart of the marching host. When this drum begins, tired legs turn to thunder.",
         "badge": "war-drummer"
     },
     {
@@ -801,7 +801,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "explorer",
         "title": "Wanderer",
-        "flavor": "Four hundred explored tiles show a shinobi who kept reliable notes after the marked patrol roads ended.",
+        "flavor": "Happy traveler with burrs in both socks, always certain there is something good beyond the next hill.",
         "badge": "wandering-shinobi"
     },
     {
@@ -810,7 +810,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "village",
         "title": "Veteran",
-        "flavor": "For ten days of village work, this shinobi showed up when assigned and stayed until the task was signed closed.",
+        "flavor": "An early riser with an oil can, on good terms with every squeaky gate in the village.",
         "badge": "village-veteran"
     },
     {
@@ -819,7 +819,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "pvp",
         "title": "Fighter",
-        "flavor": "The arena ledger shows fifteen wins from a shinobi who kept answering the next bell.",
+        "flavor": "Scrappy victor of fifteen bouts, with a chipped tooth and a very good handshake.",
         "badge": "proven-fighter"
     },
     {
@@ -828,7 +828,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "explorer",
         "title": "Road-Worn",
-        "flavor": "Guild cobblers resoled the same boots through twenty-five completed hunts.",
+        "flavor": "Twenty-five hunts in one pair of patched boots. The left one leaks, and the right one is thinking about it.",
         "badge": "road-worn-shinobi"
     },
     {
@@ -837,7 +837,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "ninjutsu",
         "title": "Ember Student",
-        "flavor": "Instructors recorded the first unstable spark, then sixty field victories earned through deliberate control.",
+        "flavor": "One eyebrow is singed, but the little flame in this student's palm sits up straight and does as it's told.",
         "badge": "ember-student"
     },
     {
@@ -846,7 +846,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "genjutsu",
         "title": "Quiet Mind",
-        "flavor": "Sixty fights ended after this shinobi made the enemy trust the wrong sight or sound.",
+        "flavor": "Calm as a pond at dusk, and quite happy to let an enemy argue with a tree.",
         "badge": "quiet-mind"
     },
     {
@@ -855,7 +855,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "taijutsu",
         "title": "Calloused Fist",
-        "flavor": "Training staff replaced several pairs of gloves while the same hands kept improving.",
+        "flavor": "Rough-knuckled and cheerful, this fighter taps the training post good morning and sends it over the fence.",
         "badge": "calloused-fist"
     },
     {
@@ -864,7 +864,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "bukijutsu",
         "title": "Steel Apprentice",
-        "flavor": "The first blade was borrowed and returned sharper. Later weapon loans came without hesitation.",
+        "flavor": "The sword is still a little too long, but it has learned to go where this apprentice points.",
         "badge": "steel-apprentice"
     },
     {
@@ -873,7 +873,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "pve",
         "title": "Field Hand",
-        "flavor": "Mission clerks count sixty completed orders, including the small jobs experienced shinobi often ignore.",
+        "flavor": "This shinobi chases bandits before lunch and lost goats after, and the goats are usually harder to catch.",
         "badge": "field-hand"
     },
     {
@@ -882,7 +882,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "pets",
         "title": "Beast Friend",
-        "flavor": "Stable hands joke that the companion chose first. Ten duel wins suggest the arrangement works.",
+        "flavor": "Nose to nose with a scruffy companion, sharing the last dumpling after a hard-won match.",
         "badge": "beast-friend"
     },
     {
@@ -891,7 +891,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "cards",
         "title": "Table Regular",
-        "flavor": "The Card Hall keeps a usual seat open for this player and has recorded ten wins from it.",
+        "flavor": "Elbows on the table and tea gone cold, hiding one very good card behind one very bad bluff.",
         "badge": "table-regular"
     },
     {
@@ -900,7 +900,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "support",
         "title": "Lantern Bearer",
-        "flavor": "Patients remember this shinobi holding the lamp steady while treating wounds after dark.",
+        "flavor": "A small lantern comes bobbing through the dark, with clean bandages and a kind voice right behind it.",
         "badge": "lantern-bearer"
     },
     {
@@ -909,7 +909,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "explorer",
         "title": "Trailblazer",
-        "flavor": "Ten discoveries began as wrong turns that this shinobi marked clearly for the next traveler.",
+        "flavor": "Curious new trailblazer, lost twice since breakfast and thrilled with the view both times.",
         "badge": "first-steps"
     },
     {
@@ -918,7 +918,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "village",
         "title": "Honest Hand",
-        "flavor": "Village receipts show every due paid and several repairs funded without a name on the notice board.",
+        "flavor": "Every coin in this purse was honestly earned, and most of them are already promised to somebody's leaky roof.",
         "badge": "honest-ryo"
     },
     {
@@ -927,7 +927,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "basic",
         "category": "village",
         "title": "Steadfast",
-        "flavor": "Four defense rolls show this shinobi answering the alarm before asking whose street was threatened.",
+        "flavor": "Four times the alarm bell rang, and four times this neighbor ran toward it with one sandal on.",
         "badge": "steadfast-neighbor"
     }
 ] as const satisfies readonly ChronicleLegacySource[];
