@@ -28,6 +28,7 @@ import { blossomHeartwoodRoad } from './blossom-heartwood-road';
 import { paintedBorder } from './painted-borders';
 import { HEARTWOOD, heartwoodGrovePainting } from './heartwood-trial-assets';
 import { districtPaintings, opaqueGroundInset, paintedDistrict, sceneryInView, scenerySource, type DistrictPainting, type PaintBounds } from './painted-districts';
+import { canvasStatefulScenery, statefulPiece } from './painted-scenery';
 import { worldCanvasBands, worldCanvasScenery, worldCanvasSectors } from './world-canvas';
 
 const vergeRow = (terrain: string) => terrain === 'snow' ? 2 : ['cinder', 'schist'].includes(terrain) ? 3 : forestGround(terrain) ? 0 : 1;
@@ -257,11 +258,20 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             for(const border of heartwoodBorders) border.ground(ctx,l,t,r,b);
         }) : undefined;
     if(grove) sites.set(HEARTWOOD,grove);
+    // On a sector the one mainland painting covers, the district painting itself is not drawn, but
+    // the pieces whose look follows the game (a funded shrine, a restored house, an open tea
+    // counter) still stand over the painting, and its work stop still reaches the NPCs.
+    const canvasWork = new Map<number, ReturnType<typeof canvasStatefulScenery>>();
+    const canvasWorkPlans: {chunk:WorldChunk; painting:DistrictPainting}[] = [];
     if (!coast) for (const painting of districtPaintings) {
         const chunk = chunks.get(painting.sector);
-        if (chunk && matchesApproaches(chunk) && !canvasSectors.touched.has(chunk.sector)) {
+        if (!chunk || !matchesApproaches(chunk)) continue;
+        if (!canvasSectors.touched.has(chunk.sector)) {
             sites.set(chunk.sector, paintedDistrict(chunk, painting, siteArt(chunk.sector, painting.ground)));
             plannedDistricts.push({chunk,painting});
+        } else if (painting.workPainting || painting.scenery.some(statefulPiece)) {
+            canvasWork.set(chunk.sector, canvasStatefulScenery(chunk, painting, borderArt));
+            canvasWorkPlans.push({chunk,painting});
         }
     }
     // Hang the dyed cloth on the rebuilt watch post, using its painted eave and footing.
@@ -288,12 +298,13 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         return [{sector: chunk.sector, source: painting.ground, left: chunk.x + x + inset, top: chunk.y + y + inset,
             right: chunk.x + x + w - inset, bottom: chunk.y + y + h - inset}];
     });
-    const workplaces = new Map(plannedDistricts.flatMap(({chunk,painting}) => {
+    const workplaces = new Map([...plannedDistricts.map(plan => ({...plan, canvas:false})), ...canvasWorkPlans.map(plan => ({...plan, canvas:true}))]
+        .flatMap(({chunk,painting,canvas}) => {
         const counter = painting.scenery.find(piece => piece.workState || piece.workPainting);
-        const place = {chunk,ground:painting.ground,workPainting:painting.workPainting,counter,source:counter && scenerySource(counter,chunk.sector)};
+        const place = {chunk,ground:painting.ground,canvas,workPainting:painting.workPainting,counter,source:counter && scenerySource(counter,chunk.sector)};
         return painting.workPainting || counter ? [[chunk.sector,place] as const] : [];
     }));
-    if (grove && shrineChunk) workplaces.set(HEARTWOOD,{chunk:shrineChunk,ground:heartwoodGrovePainting,
+    if (grove && shrineChunk) workplaces.set(HEARTWOOD,{chunk:shrineChunk,ground:heartwoodGrovePainting,canvas:false,
         counter:grove.workplace,workPainting:undefined,source:scenerySource(grove.workplace,HEARTWOOD)});
     let workRevision = sectorLifePaintingRevision();
     function refreshWorkplaces(nextRevision: number) {
@@ -341,7 +352,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         if (bounds) canvasCutouts.set(url, bounds);
         return borderArt(url, bounds);
     };
-    const sceneryLayers = [...landscapes, ...(blossomRoad ? [blossomRoad] : []), ...(mainlandCanvas ? worldCanvasScenery(canvasCutoutArt) : [])];
+    const sceneryLayers = [...landscapes, ...canvasWork.values(), ...(blossomRoad ? [blossomRoad] : []), ...(mainlandCanvas ? worldCanvasScenery(canvasCutoutArt) : [])];
     const paintedBounds = [...landscapes.flatMap(site => site.groundBounds), ...(blossomRoad?.groundBounds ?? [])];
     const requestedFurniture = plannedDistricts.flatMap(({chunk, painting}) => (painting.roadFurniture ?? [])
         .map(piece => ({kind:piece.kind, x:chunk.x+piece.x, y:chunk.y+piece.y})));
@@ -1010,11 +1021,11 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             const src = worldArtIdentity(shown), place = workplaces.get(sector);
             if (canvas.dataset && canvas.dataset.worldFloor !== src) canvas.dataset.worldFloor = src;
             let workPainting: string | undefined;
-            if (place && src.endsWith(place.ground)) {
+            if (place && (place.canvas || src.endsWith(place.ground))) {
                 workPainting = place.workPainting;
                 const piece = place.counter;
                 if (piece && place.source && sceneryInView(piece,left-place.chunk.x,top-place.chunk.y,right-place.chunk.x,bottom-place.chunk.y)) {
-                    workPainting = sites.get(sector)?.displayedWork(piece);
+                    workPainting = (sites.get(sector) ?? canvasWork.get(sector))?.displayedWork(piece);
                 }
             }
             recordDisplayedSectorFloor(images,sector,src,workPainting);
