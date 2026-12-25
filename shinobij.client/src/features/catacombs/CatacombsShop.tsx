@@ -102,7 +102,7 @@ export function CatacombsShop({ character, creatorCards, onVersionedCharacter }:
                             <span><b>{item.name}</b> <span className="catacombs-price">{item.cost.toLocaleString()} shards</span>
                                 <span className="catacombs-muted"><br />{item.description}{!item.unlimited && <> <span className="catacombs-stock">{item.remaining} of {item.limit.count} left this {period}.</span></>}</span></span>
                         </span>
-                        {picked !== item.id ? <button disabled={!!why || busy} onClick={() => { setPicked(item.id); setNote(""); }}>{why || "Buy"}</button> : (
+                        {picked !== item.id ? <button className="secondary" disabled={!!why || busy} onClick={() => { setPicked(item.id); setNote(""); }}>{why || "Buy"}</button> : (
                             <span className="catacombs-inline catacombs-checkout">
                                 {named && <>
                                     <input aria-label="Name for the piece" placeholder="Name" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />

@@ -73,8 +73,8 @@
       "source": "hf_20261225_080307_2bcb90fd-bdaa-413f-953f-0228a5bb7289.png",
       "size": "2048x2048 on deep pink, inside a painted paper frame",
       "prompt": "Game effect sprite on a flat pure magenta (#FF00FF) chroma-key background. A small loose burst of about twenty separate wood splinters and bark chips in the middle of the picture, scattered in a wide flat oval, twice as wide as tall. Jagged pale cedar shards, torn fibres and dark bark flakes pointing outward. A wide empty magenta margin on every side, nothing touches the edges. No log, no trunk, no big pieces. Hand-painted fantasy RPG style, bold dark ink outlines. No smoke, no glow, no shadow, no text.",
-      "finish": "cutout-effects.py solid, 440 wide, --inset 0.08 --turn",
-      "outputs": ["public/assets/woodcutting/skysplit-splinters-v1.webp"]
+      "finish": "cutout-effects.py solid, 440 wide, --inset 0.08 --turn, then split-chips.py",
+      "outputs": ["public/assets/woodcutting/skysplit-chips-v1.webp"]
     }
   ]
 }

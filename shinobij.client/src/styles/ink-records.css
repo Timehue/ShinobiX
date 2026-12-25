@@ -121,6 +121,7 @@
   }
   .item-popup-card .item-popup-actions .shop-buy:enabled { border-image: var(--gold-stroke); background: #c9a964 content-box; color: #17120e; }
   .item-popup-card .item-popup-actions .shop-bulk-buy > div > button { min-width: 64px; color: #f4efe4 !important; }
+  .item-popup-card .item-popup-actions .shop-bulk-buy > div > button[aria-label] { font: 700 24px/1 var(--font-body); }
   /* A shelf of four sits two by two instead of leaving one alone on a second row. */
   @media (min-width: 980px) { .app-shell:is(.screen-shop, .screen-grandMarketplace) .shop-screen .location-grid:has(> :nth-child(4):last-child), .app-shell :is(.screen-shop, .screen-grandMarketplace) .location-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 }

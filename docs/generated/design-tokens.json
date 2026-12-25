@@ -2379,10 +2379,6 @@
         "valuePx": 360,
         "occurrences": [
           {
-            "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 178
-          },
-          {
             "source": "shinobij.client/src/components/underground-sector.css",
             "line": 199
           },
@@ -2472,6 +2468,10 @@
         "axis": "width",
         "valuePx": 400,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/components/resource-gathering.css",
+            "line": 179
+          },
           {
             "source": "shinobij.client/src/styles/broker-certificates.css",
             "line": 12
@@ -2575,10 +2575,6 @@
         "axis": "width",
         "valuePx": 440,
         "occurrences": [
-          {
-            "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 177
-          },
           {
             "source": "shinobij.client/src/styles/cache-reward-reveal.css",
             "line": 146
@@ -3091,6 +3087,10 @@
           {
             "source": "shinobij.client/src/components/QuestLinesPanel.css",
             "line": 53
+          },
+          {
+            "source": "shinobij.client/src/components/resource-gathering.css",
+            "line": 178
           },
           {
             "source": "shinobij.client/src/features/compact/compact.css",
@@ -4315,7 +4315,7 @@
           },
           {
             "source": "shinobij.client/src/features/catacombs/catacombs.css",
-            "line": 166
+            "line": 175
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
@@ -4922,11 +4922,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/17-shop-inventory-loadout.css",
-            "line": 168
+            "line": 166
           },
           {
             "source": "shinobij.client/src/styles/index/17-shop-inventory-loadout.css",
-            "line": 268
+            "line": 266
           },
           {
             "source": "shinobij.client/src/styles/index/18-mobile-safe-adaptive.css",
@@ -5709,7 +5709,7 @@
           },
           {
             "source": "shinobij.client/src/styles/ink-records.css",
-            "line": 125
+            "line": 126
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",

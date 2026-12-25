@@ -114,7 +114,7 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 }
 
 .item-popup-art-box {
-    min-height: 420px;
+    aspect-ratio: 1;
     display: grid;
     place-items: center;
     border-radius: 8px;
@@ -122,9 +122,8 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 }
 
 .item-popup-art-box .shop-item-visual {
-    width: 132px;
-    height: 132px;
-    flex-basis: 132px;
+    width: 100%;
+    height: 100%;
 }
 
 .item-popup-art-box .shop-item-glyph {
@@ -137,7 +136,6 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
 }
 
 .item-popup-card--tool .item-popup-art-box {
-    min-height: 210px;
     border: 1px solid #7d6745;
     background: var(--sj-surface);
 }
@@ -271,7 +269,8 @@ html[data-vp="xl"] .app-shell:is([data-screen="shop"], [data-screen="grandMarket
     }
 
     .item-popup-art-box {
-        min-height: 150px;
+        width: 150px;
+        margin-inline: auto;
     }
 
     .item-popup-detail-grid,

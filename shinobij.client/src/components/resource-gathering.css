@@ -173,9 +173,10 @@
   }
 }
 
-/* Four activities share the Outpost tab bar: on phones the labels shrink rather than spill. */
-@media(max-width:440px){.outpost-tabs{gap:2px;padding:6px}.outpost-tabs button{padding-inline:2px;font-size:13px!important;letter-spacing:0}}
-@media(max-width:360px){.outpost-tabs button{font-size:12px!important}}
+/* Five activities share the Outpost tab bar: on phones each tab is as wide as its word needs, so the gaps stay even. */
+/* Phones lay out at 0.85 scale (index.html), so a 390px phone is 458px wide here and a 320px one is 376px. */
+@media(max-width:520px){.outpost-tabs button{flex:1 1 auto}}
+@media(max-width:400px){.outpost-tabs{gap:2px;padding:6px}.outpost-tabs button{padding-inline:4px;font-size:14px!important;letter-spacing:0}}
 
 /* Ink theme: every action in the gathering dialog is a brush stroke, the main one in gold. */
 .resource-dialog button:not(.ui-modal-close),.resource-dialog .gather-report-actions button{border:0 solid transparent;border-image:var(--ink-stroke);border-radius:0;background:none;color:#f4efe4;box-shadow:none;font-family:var(--font-display);font-size:16px;font-weight:400}

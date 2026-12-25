@@ -74,7 +74,7 @@ export default function Skysplit({ attempt, busy, resolve }: {
         if (!element || !ctx) return;
         const load = (src: string) => { const image = new Image(); image.src = src; return image; };
         const art: SkysplitArt = { backdrop: load(`${ART}skysplit-grove.webp`), knot: load(`${ART}log-knot-v1.webp`),
-            ring: load(`${ART}skysplit-ring-v1.webp`), slash: load(`${ART}skysplit-slash-v1.webp`), splinters: load(`${ART}skysplit-splinters-v1.webp`),
+            ring: load(`${ART}skysplit-ring-v1.webp`), slash: load(`${ART}skysplit-slash-v1.webp`), chips: load(`${ART}skysplit-chips-v1.webp`),
             pieces: ['log-whole', 'log-half', 'log-quarter', 'log-billet'].map(name => load(`${ART}${name}-v1.webp`)) };
         const motion = matchMedia('(prefers-reduced-motion: reduce)');
         let frame = 0, width = 0, height = 0;

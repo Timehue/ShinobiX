@@ -8,8 +8,8 @@ import { SKYSPLIT_BILLET_GEN, SKYSPLIT_FIELD_ASPECT, SKYSPLIT_GROUND_Y, SKYSPLIT
  * The painted sprites lie along the grain: left to right is along the log.
  */
 export type SkysplitArt = { backdrop: HTMLImageElement; pieces: readonly HTMLImageElement[]; knot: HTMLImageElement;
-    /** The painted effects: the launch ring, the blade trail and a log bursting apart. */
-    ring: HTMLImageElement; slash: HTMLImageElement; splinters: HTMLImageElement };
+    /** The painted effects: the launch ring, the blade trail and a strip of wood chips. */
+    ring: HTMLImageElement; slash: HTMLImageElement; chips: HTMLImageElement };
 export type SkysplitTrail = { x1: number; y1: number; x2: number; y2: number };
 export type SkysplitView = {
     seed: number; at: number; launch?: SkysplitFlight; pieces: readonly SkysplitPiece[]; cuts: readonly SkysplitCut[]; swipes: readonly SkysplitSwipe[];
@@ -22,7 +22,11 @@ export type SkysplitView = {
 
 const TAG: Record<SkysplitCut['result'], string> = { split: 'Split', splinter: 'Splintered', glance: 'Knot' };
 const TAG_COLOUR: Record<SkysplitCut['result'], string> = { split: '#f6dc8a', splinter: '#f08f7c', glance: '#d8d2c0' };
-const GONE_MS = 260, TAG_MS = 1100, TRAIL_MS = 380, SPLINTER_MS = 760;
+const GONE_MS = 260, TAG_MS = 1100, TRAIL_MS = 380, SPLINTER_MS = 900;
+/** The chip strip: twelve painted chips, one to a cell. */
+const CHIP_COLUMNS = 6, CHIP_ROWS = 2;
+/** The torn edge where a log snaps: how far it wanders along the grain, as a share of the log's length. */
+const TORN_EDGE = [.035, -.03, .05, -.045, .02, -.05, .04];
 /** Where the painted ring's band runs, as a share of half the sprite's width. */
 const RING_BAND = .877;
 
@@ -47,7 +51,7 @@ export function drawSkysplit(ctx: CanvasRenderingContext2D, width: number, heigh
         const gone = piece.endedAt === undefined ? 0 : view.at - piece.endedAt;
         // A cut piece is replaced by its halves (or its splinters) almost at once.
         if (piece.endedAt !== undefined && (view.reduced || gone >= GONE_MS)) continue;
-        if (piece.state === 'splinter' && gone > 0 && ready(art.splinters)) continue;
+        if (piece.state === 'splinter' && gone > 0 && ready(art.chips)) continue;
         const pose = skysplitPose(piece, launch, view.at), x = px(pose.x), y = py(pose.y);
         const alpha = piece.endedAt === undefined ? 1 : 1 - gone / GONE_MS;
         // A soft shadow on the ground under whatever is in the air.
@@ -72,33 +76,16 @@ export function drawSkysplit(ctx: CanvasRenderingContext2D, width: number, heigh
     }
     const guide = view.guide?.line;
     if (guide) line(ctx, 'rgba(255, 236, 170, .9)', 1.5, px(guide.x1), py(guide.y1), px(guide.x2), py(guide.y2), 1, [6, 6]);
-    // A cut across the grain bursts the piece where it was struck.
-    if (ready(art.splinters)) for (const cut of view.cuts) {
+    // A cut across the grain snaps the piece where it was struck.
+    if (ready(art.chips)) for (const cut of view.cuts) {
         const since = view.at - cut.at, piece = view.pieces.find(candidate => candidate.id === cut.pieceId);
         if (cut.result !== 'splinter' || !piece || since < 0 || since >= SPLINTER_MS) continue;
-        const pose = skysplitPose(piece, launch, cut.at), spent = view.reduced ? 0 : since / SPLINTER_MS;
-        const long = skysplitHalfLength(piece.gen) * 2 * unit * (.95 + .55 * (1 - (1 - spent) ** 2));
-        const tall = long * art.splinters.naturalHeight / art.splinters.naturalWidth;
-        ctx.save();
-        ctx.globalAlpha = 1 - spent ** 3;
-        ctx.translate(px(pose.x), py(pose.y) + spent * spent * 9 * unit); ctx.rotate(pose.angle);
-        ctx.drawImage(art.splinters, -long / 2, -tall / 2, long, tall);
-        ctx.restore();
-    }
-    // What each cut did, named where it landed.
-    for (const cut of view.cuts) {
-        const since = view.at - cut.at, piece = view.pieces.find(candidate => candidate.id === cut.pieceId);
-        if (!piece || since < 0 || since >= TAG_MS) continue;
-        const pose = skysplitPose(piece, launch, cut.at);
-        ctx.save();
-        ctx.globalAlpha = view.reduced ? 1 : 1 - since / TAG_MS;
-        ctx.font = `600 ${Math.max(11, Math.round(height / 26))}px Georgia, serif`;
-        ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12, 14, 10, .85)';
-        // The word clears the piece, or the wider burst of a splintered one.
-        const clear = cut.result === 'splinter' ? Math.max(skysplitRadius(piece.gen), skysplitHalfLength(piece.gen) * .78) : skysplitRadius(piece.gen);
-        const y = py(pose.y) - clear * unit - 8 - (view.reduced ? 0 : since / TAG_MS * 22);
-        ctx.strokeText(TAG[cut.result], px(pose.x), y); ctx.fillStyle = TAG_COLOUR[cut.result]; ctx.fillText(TAG[cut.result], px(pose.x), y);
-        ctx.restore();
+        const pose = skysplitPose(piece, launch, cut.at), long = skysplitHalfLength(piece.gen) * 2 * unit;
+        const swipe = view.swipes.find(candidate => candidate.at === cut.at);
+        const struck = swipe ? alongLog(px(swipe.x1), py(swipe.y1), px(swipe.x2), py(swipe.y2), px(pose.x), py(pose.y), pose.angle) : 0;
+        // Reduced motion holds one still moment of the break.
+        drawBreak(ctx, art, piece.gen, px(pose.x), py(pose.y), pose.angle, Math.max(-.3, Math.min(.3, struck / long)), unit, view.reduced ? .2 : since / 1000,
+            view.reduced ? 1 : 1 - (since / SPLINTER_MS) ** 3);
     }
     // Finished swipes flash as a blade arc; the live drag shows where it will cut.
     for (const swipe of view.swipes) {
@@ -110,6 +97,22 @@ export function drawSkysplit(ctx: CanvasRenderingContext2D, width: number, heigh
     }
     if (view.trail && ready(art.slash)) drawSlash(ctx, art.slash, px(view.trail.x1), py(view.trail.y1), px(view.trail.x2), py(view.trail.y2), .5);
     else if (view.trail) line(ctx, 'rgba(255, 244, 214, .6)', 2, px(view.trail.x1), py(view.trail.y1), px(view.trail.x2), py(view.trail.y2), 1, [4, 5]);
+    // What each cut did, named where it landed and on top of everything else.
+    for (const cut of view.cuts) {
+        const since = view.at - cut.at, piece = view.pieces.find(candidate => candidate.id === cut.pieceId);
+        if (!piece || since < 0 || since >= TAG_MS) continue;
+        const pose = skysplitPose(piece, launch, cut.at), word = TAG[cut.result];
+        ctx.save();
+        ctx.globalAlpha = view.reduced ? 1 : 1 - (since / TAG_MS) ** 2;
+        ctx.font = `600 ${Math.max(11, Math.round(height / 26))}px Georgia, serif`;
+        ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12, 14, 10, .85)';
+        const half = ctx.measureText(word).width / 2;
+        // A blade across the grain runs straight up through the piece, so its word stands beside the trail.
+        const x = Math.min(width - half - 6, px(pose.x) + (cut.result === 'splinter' ? half + 16 : 0));
+        const y = Math.max(height / 20, py(pose.y) - skysplitRadius(piece.gen) * unit - (cut.result === 'splinter' ? 16 : 8) - (view.reduced ? 0 : since / TAG_MS * 22));
+        ctx.strokeText(word, x, y); ctx.fillStyle = TAG_COLOUR[cut.result]; ctx.fillText(word, x, y);
+        ctx.restore();
+    }
 }
 
 /** One painted piece, centred and turned to its grain. */
@@ -124,6 +127,48 @@ function drawPiece(ctx: CanvasRenderingContext2D, art: SkysplitArt, gen: number,
         const tall = sprite.naturalHeight * long / sprite.naturalWidth;
         ctx.drawImage(sprite, -long / 2, -tall / 2, long, tall);
     } else { ctx.fillStyle = '#7a5433'; ctx.fillRect(-long / 2, -thick / 2, long, thick); }
+    ctx.restore();
+}
+
+/** Where a swipe crosses the log, measured along the grain from the log's centre. */
+function alongLog(x1: number, y1: number, x2: number, y2: number, x: number, y: number, angle: number): number {
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const local = (px: number, py: number) => [(px - x) * cos + (py - y) * sin, (py - y) * cos - (px - x) * sin];
+    const [ax, ay] = local(x1, y1), [bx, by] = local(x2, y2);
+    return Math.abs(by - ay) < 1 ? 0 : ax + (bx - ax) * (-ay / (by - ay));
+}
+
+/** A snapped log: two torn halves tumble away while painted chips fly from the break. */
+function drawBreak(ctx: CanvasRenderingContext2D, art: SkysplitArt, gen: number, x: number, y: number, angle: number, at: number, unit: number, seconds: number, alpha: number) {
+    const sprite = art.pieces[Math.min(gen, art.pieces.length - 1)], long = skysplitHalfLength(gen) * 2 * unit;
+    const fall = 45 * seconds * seconds * unit, breakX = at * long;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+    if (ready(sprite)) for (const side of [-1, 1] as const) {
+        const tall = sprite.naturalHeight * long / sprite.naturalWidth, middle = (breakX + side * long / 2) / 2;
+        ctx.save();
+        ctx.translate(x, y + fall); ctx.rotate(angle);
+        ctx.translate(middle + side * (1 + seconds * 24) * unit, 0); ctx.rotate(side * (.1 + seconds * 1.5)); ctx.translate(-middle, 0);
+        // Both halves are cut by the same torn line, so they were clearly one log.
+        ctx.beginPath(); ctx.moveTo(side * long, -tall);
+        TORN_EDGE.forEach((wander, step) => ctx.lineTo(breakX + wander * long, (step / (TORN_EDGE.length - 1) - .5) * tall * 1.1));
+        ctx.lineTo(side * long, tall); ctx.closePath(); ctx.clip();
+        ctx.drawImage(sprite, -long / 2, -tall / 2, long, tall);
+        ctx.restore();
+    }
+    const cellW = art.chips.naturalWidth / CHIP_COLUMNS, cellH = art.chips.naturalHeight / CHIP_ROWS;
+    const fromX = x + Math.cos(angle) * breakX, fromY = y + Math.sin(angle) * breakX;
+    for (let chip = 0; chip < CHIP_COLUMNS * CHIP_ROWS; chip++) {
+        // Fixed, uneven numbers per chip: every break looks scattered, and a redraw never jumps.
+        const a = chip * .618034 % 1, b = chip * .754878 % 1, c = chip * .569840 % 1;
+        const way = (chip + a * .9) / 12 * Math.PI * 2, speed = (18 + b * 44) * unit, slowed = seconds * (1 - seconds * .35);
+        const chipX = fromX + Math.cos(way) * (speed * slowed + 2 * unit), chipY = fromY + Math.sin(way) * speed * slowed * .85 - 12 * unit * seconds + 62 * unit * seconds * seconds;
+        const wide = long * (.17 + c * .17);
+        ctx.save();
+        ctx.translate(chipX, chipY); ctx.rotate(way + (a - .5) * 16 * seconds);
+        ctx.drawImage(art.chips, chip % CHIP_COLUMNS * cellW, Math.floor(chip / CHIP_COLUMNS) * cellH, cellW, cellH, -wide / 2, -wide * cellH / cellW / 2, wide, wide * cellH / cellW);
+        ctx.restore();
+    }
     ctx.restore();
 }
 

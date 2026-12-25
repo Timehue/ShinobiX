@@ -17,7 +17,7 @@ the woodcutting job and its Skysplit minigame
 | `public/assets/woodcutting/log-knot-v1.webp` | 96 × 96 | The knot a swipe glances off |
 | `public/assets/woodcutting/skysplit-ring-v1.webp` | 420 × 420 | The launch ring, and the faint mark it closes on |
 | `public/assets/woodcutting/skysplit-slash-v1.webp` | 520 × 50 | The blade trail of a swipe |
-| `public/assets/woodcutting/skysplit-splinters-v1.webp` | 440 × 224 | A piece bursting when it is cut across the grain |
+| `public/assets/woodcutting/skysplit-chips-v1.webp` | 528 × 144 | Twelve chips, one to a cell, thrown when a piece is cut across the grain |
 | `public/items/gather-timber-v1.webp` | 320 × 320 | Pine Timber, and the tree marker on the map |
 | `public/items/gather-timber-fine-v1.webp` | 320 × 320 | Cedar Timber |
 | `public/items/gather-timber-superior-v1.webp` | 320 × 320 | Ironwood Timber |
@@ -56,6 +56,9 @@ brightness becomes their transparency. `cutout-effects.py` cuts all three.
   moment the scorer counts as clean.
 - The blade trail lies along x with its bright point on the right, where the
   swipe ends.
+- The chips are cut from the painted burst, `skysplit-splinters-v1.webp` in this
+  folder, by `split-chips.py`. The canvas throws each one on its own path and
+  snaps the log sprite in two along a torn edge.
 - The canvas still draws plain shapes if a sprite has not loaded.
 
 ## Cutting out

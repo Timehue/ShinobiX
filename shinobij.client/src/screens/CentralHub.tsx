@@ -1683,7 +1683,7 @@ export function CentralHub({
                                                     )}
                                                 </div>
                                             </div>
-                                            <CraftIngredientChecklist rows={ingredientRows} />
+                                            <CraftIngredientChecklist rows={ingredientRows} art={itemImage} />
                                             <div className="cf-meter">
                                                 <div className="cf-meter-fill" style={{ width: `${fillPct}%` }} />
                                             </div>

@@ -55,6 +55,15 @@
 .catacombs-note { margin:0; padding:9px 14px; border-left:3px solid var(--exp-script); background:#34281f; color:var(--exp-paper); line-height:1.4; font-size:14px; }
 .catacombs-note strong { color:var(--exp-script); }
 .catacombs-run:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+/* The entrance and its shop use the game's painted strokes: gold for the main action, ink for the rest. */
+.expedition-ui.catacombs-hall.catacombs-hall button {
+    min-height:48px; padding:8px 22px; border:0 solid transparent; border-image:var(--ink-stroke); border-radius:0;
+    background:none; box-shadow:none; color:#f4efe4; font:400 16px/1.2 var(--font-display); text-shadow:none;
+}
+.expedition-ui.catacombs-hall.catacombs-hall button:enabled:not(.secondary, .danger-button, .expedition-exit) { border-image:var(--gold-stroke); background:#c9a964 content-box; color:#17120e; }
+.expedition-ui.catacombs-hall.catacombs-hall button.danger-button { color:#ffc1ae; }
+.expedition-ui.catacombs-hall.catacombs-hall button:disabled { color:#b9b2a8; }
+.catacombs-row > button { min-width:132px; }
 .catacombs-hud { container-type:inline-size; background:#171719; color:var(--exp-paper); }
 .catacombs-hud .expedition-bar { justify-content:space-between; gap:10px 24px; }
 .catacombs-stats { text-align:right; min-width:70px; color:var(--exp-dim); font-size:13px; line-height:1.2; font-variant-numeric:tabular-nums; }

@@ -145,7 +145,7 @@ export function SchematicForge({ kind, character, ownedCount, itemImage, itemNam
                                     onChange={value => setStats({ ...stats, [tier]: value as SchematicWeaponStat | '' })}
                                     options={[{ value: '', label: 'Random' }, ...SCHEMATIC_WEAPON_STATS.map(option => ({ value: option, label: statLabel(option) }))]} />
                             )}
-                            <CraftIngredientChecklist rows={rows} />
+                            <CraftIngredientChecklist rows={rows} art={itemImage} />
                             <details className="sf-odds">
                                 <summary>Roll odds</summary>
                                 <SchematicOdds tier={tier} kind={kind} />

@@ -85,7 +85,7 @@ export function OutpostResourcePanel({ activity, character, commit, onBack, onMa
             subtitle={copy.subtitle} statusLabel={copy.status} statusValue={`${resourceSuccessRate(level, 1)}%`} tone={copy.tone} />
 
         <section className="outpost-field-brief" aria-label={`${copy.label} field skill`}>
-            <div className="outpost-field-method"><p className="resource-kicker">Independent field skill</p>
+            <div className="outpost-field-method">
                 <h3>{copy.method}</h3><p>{copy.brief}</p>
             </div>
             <div className="outpost-skill-progress"><div><span>Skill progression</span><strong>{next ? `${xp} / ${next} XP` : 'Mastered'}</strong></div>
