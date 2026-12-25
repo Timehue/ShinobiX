@@ -1,10 +1,10 @@
 # Gear Schematics and Woodcutting plan
 
-Status: Part A and Part B are built on the branch (2026-12-24), uncommitted.
+Status: Part A and Part B are built and committed.
 Written 2026-12-23. Section C6 lists what was built and where it differs from
-the plan. The numbers are still proposals awaiting sign-off (C4).
+the plan. The owner approved the numbers and names on 2026-12-25 (C4).
 
-Every number marked *proposed* is a starting value for the owner to change.
+Every number marked *proposed* below was approved as written on 2026-12-25.
 All of them will live in two shared files, one for schematics and one for
 woodcutting, so a change is one edit.
 
@@ -37,8 +37,8 @@ recipes need timber.
    exact odds shown before purchase.
 4. Only legendary armor rolls a special. Rare and epic armor do not.
 5. Armor protection is rolled, not fixed by tier.
-6. A rolled weapon's stat is random. A drop item, the **Stat Seal** (working
-   name), is added to a build to pick the stat. One item picks any of the
+6. A rolled weapon's stat is random. A drop item, the **Stat Seal**,
+   is added to a build to pick the stat. One item picks any of the
    four stats.
 7. Rolled gear can be sold on the Sunscar Exchange if it was never equipped.
 8. Missing armor art (rare gloves, epic feet, epic gloves) is painted before
@@ -124,7 +124,7 @@ The same as the other three jobs:
   Heartwood Bark, Ember Ore and Ember Scale still burn first, and Cedar and
   better are never burned.
 
-## A4. The minigame: Skysplit (working name)
+## A4. The minigame: Skysplit
 
 The player launches the log into the air and cuts it into billets before it
 lands. One attempt takes about ten seconds. It is unlike the three existing
@@ -560,7 +560,7 @@ No CSS or SVG shapes over painted art. Rolled gear needs no new art.
 8. Lint, `npm test`, the smoke e2e suite and the combat layout suite.
 9. Guides text and the balance run.
 
-## C4. Numbers awaiting owner review
+## C4. Numbers approved by the owner on 2026-12-25
 
 - Recipe counts and ryo fees (B2).
 - Weapon and armor roll ranges, protection included (B3).
