@@ -116,8 +116,8 @@ test('a tavern line reaches another open tavern by socket push, not by poll', as
         const received = page.locator('.tavern-message').filter({ hasText: line });
         await expect(received.locator('.player-title')).toHaveText('Pactbound');
         await expect(received.getByRole('img', { name: 'Shrine Keeper avatar banner' })).toBeVisible();
-        await expect.poll(() => received.locator('[data-banner=pact] use').evaluate(
-            node => (node as SVGUseElement).getBBox().width,
+        await expect.poll(() => received.locator('[data-banner=pact] .avatar-banner-trim img').evaluate(
+            node => (node as HTMLImageElement).naturalWidth,
         )).toBeGreaterThan(90);
         expect(errors).toEqual([]);
         await page.screenshot({ path: info.outputPath('tavern-push-listener.png'), fullPage: true });

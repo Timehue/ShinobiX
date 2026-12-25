@@ -112,7 +112,7 @@ test('two clans declare, use every battle host, enter a physical bonus shrine, s
         for (const client of [page, rival]) {
             const confirm = ready(client).getByRole('button', { name: 'Ready to battle' });
             await expect(confirm).toBeInViewport({ ratio: .99 });
-            await expect(confirm).toHaveCSS('border-image-source', /button-gold\.webp/);
+            await expect(confirm).toHaveCSS('border-image-source', /brush-gold\.webp/);
         }
         await capture(page,info,'campaign-team-ready');
         await ready(page).getByRole('button',{name:'Ready to battle'}).click();
