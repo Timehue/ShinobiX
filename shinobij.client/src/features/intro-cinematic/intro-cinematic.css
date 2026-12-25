@@ -564,6 +564,7 @@
     color: #f4efe4;
     animation: icx-line-in 240ms ease-out both;
 }
+.icx-line-rest { visibility: hidden; }
 @keyframes icx-line-in {
     from { opacity: 0; transform: translateY(6px); }
     to   { opacity: 1; transform: translateY(0); }
@@ -615,14 +616,27 @@
 /* Sound switch, top-left opposite Skip. Gold while on so a player can see at
    a glance that the scene is meant to be heard; it stays on the vow and
    companion screens too. */
-.icx-sound {
-    border-radius: 0;
-    box-shadow: none;
+.icx-sound-wrap {
     position: absolute;
     top: calc(10px + env(safe-area-inset-top, 0px));
     left: 14px;
     /* Above the choice screens (z 12), so sound stays reachable on them. */
     z-index: 13;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: default;
+}
+.icx-volume {
+    width: 96px;
+    height: 44px;
+    margin: 0;
+    accent-color: #d0b17b;
+    cursor: pointer;
+}
+.icx-sound {
+    border-radius: 0;
+    box-shadow: none;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -1112,6 +1126,7 @@ video.icx-film-clip.is-taken { object-position: 70% 50%; }
     .icx-vision.icx-bloodline { top: calc(64px + env(safe-area-inset-top, 0px)); }
     /* Icon only on phones. */
     .icx-sound { min-width: 44px; justify-content: center; padding: 6px 10px; }
+    .icx-volume { width: 76px; }
     /* The choice screens start below the Sound button instead of printing their heading over it. */
     .icx-choose { padding-top: calc(60px + env(safe-area-inset-top, 0px)); }
     .icx-sound-label { display: none; }
@@ -1164,7 +1179,7 @@ video.icx-film-clip.is-taken { object-position: 70% 50%; }
     }
     .icx-root.icx-root .icx-fox-spirit { left: 2%; }
     /* The bloodline card takes the top-left corner here; Sound moves beside Skip. */
-    .icx-sound { left: auto; right: 112px; }
+    .icx-sound-wrap { left: auto; right: 112px; }
     .icx-root.icx-root .icx-gift-pet { right: 8%; height: min(30dvh, 120px); }
     .icx-root.icx-root .icx-companion-pet { left: 8%; }
     .icx-root.icx-root .icx-world-title { top: 12%; width: 46vw; }

@@ -15,9 +15,9 @@ import type { HollowGateTileKind, HollowGateVariant } from "../types/character";
 
 export const hollowGateFlavorPool: Record<HollowGateTileKind, string[]> = {
     empty: [
-        "Dust hangs in one shaft of light. Floor seals show where the Court's maintenance crews once stood.",
+        "Dust hangs in one shaft of light. Floor seals show where the Sunken Court's maintenance crews once stood.",
         "Broken shrine stones line the passage. A fresh claw mark crosses the oldest carving.",
-        "Chakra mist reaches your ankles. Your next footprint stays visible three breaths too long.",
+        "Chakra mist reaches your ankles and closes over your footprints as soon as you lift your feet.",
         "Water knocks inside a pipe behind the wall. The next knock comes from farther down.",
     ],
     battle: [
@@ -48,7 +48,7 @@ export const hollowGateFlavorPool: Record<HollowGateTileKind, string[]> = {
         "A lean Gate beast lunges from the dark. Your companion meets it before it reaches your throat.",
     ],
     tile_game: [
-        "An obsolete tile seal fractures. A Hollow Hound steps through the broken grid.",
+        "An old tile seal cracks under your hand, and a Hollow Hound steps through the gap.",
         "The shrine's old game table collapses into mist, leaving fresh claw marks across the stone.",
         "Ancient tile sigils gutter out. A spirit hound answers in their place.",
     ],
@@ -62,7 +62,7 @@ export const hollowGateFlavorPool: Record<HollowGateTileKind, string[]> = {
         "A violet ritual circle marks a side chamber. Someone wiped one footprint away and missed the second.",
     ],
     story: [
-        "Stone tablets list the Court workers assigned to this intake. Later hands added the names of shinobi who never returned.",
+        "Stone tablets list the Sunken Court workers who ran this floor. Later hands added the names of shinobi who never returned.",
         "A damaged mural shows workers closing the Hollow Gate from inside the control hall. The final panel was cut away.",
     ],
     boss: [
@@ -76,8 +76,8 @@ export const hollowGateFlavorPool: Record<HollowGateTileKind, string[]> = {
         "Chakra chains bind this door shut. It won't open without a Shrine Key.",
     ],
     npc: [
-        "A hooded Shrine Keeper trims a brazier wick with a kunai and looks up when your boots scrape stone.",
-        "An old shinobi waits beside a chakra brazier. The Shrine Keeper bows in greeting.",
+        "A hooded Shrine Keeper stirs the coals in a brazier with a kunai and looks up when your boots scrape stone.",
+        "An old shinobi in a Shrine Keeper's hood waits beside a chakra brazier and bows to you.",
         "The Shrine Keeper looks up from a worn scroll. \"Choose carefully, traveler.\"",
     ],
     descend: [
@@ -97,8 +97,8 @@ export const hollowGateIntroPages: Array<{ title: string; imageKey: string; line
         imageKey: "shrine:intro-1",
         lines: [
             "The Hollow Gate Key in your hand grows cold.",
-            "Ahead, a broken torii leans against itself, chained shut with Court-era chakra rope.",
-            "The key releases the chain one link at a time. No voice greets you. The Gate checks the seal and opens.",
+            "Ahead, a broken torii is chained shut with chakra rope. The Sunken Court built the Gate to keep its city warm and fed. It ran on people, and it has gone on taking from them long after the Court fell.",
+            "The key releases the chain one link at a time, and the Gate opens.",
         ],
     },
     {
@@ -106,7 +106,7 @@ export const hollowGateIntroPages: Array<{ title: string; imageKey: string; line
         imageKey: "shrine:intro-2",
         lines: [
             "Glowing pawprints cross the first corridor and vanish beneath a closed screen.",
-            "Behind you, the entrance seal knots itself shut. The key opened a one-way intake.",
+            "Behind you, the entrance seal knots itself shut. The key lets you in, but it won't let you back out this way.",
             "The Warden's field note is blunt: find a marked exit, clear the final seal, or use Emergency Forfeit if the Gate stops answering.",
         ],
     },
@@ -114,7 +114,7 @@ export const hollowGateIntroPages: Array<{ title: string; imageKey: string; line
         title: "What Waits Below",
         imageKey: "shrine:intro-3",
         lines: [
-            "Five floors descend through the old intake, and a deep stair goes further down for those who beat the Alpha. Search each floor for keys, field relics, and the next stair, but keep track of the route back to a marked exit.",
+            "There are five floors below you, and a deep stair goes further down for those who beat the Alpha. Search each floor for keys, field relics, and the next stair, but keep track of the route back to a marked exit.",
             "Your Torch of Reiki burns while you walk, not while you fight. Rekindle it at chests and shrines before the light reaches the last mark.",
             "Hollow Shards buy field relics during the run or lasting attunements at the entrance. If you fall, the Gate keeps half your haul unless a Second Wind gets you out.",
             "The Hollow Hound Alpha holds the seal on the fifth floor. Fight it yourself or send your active companion into the tactical ring.",

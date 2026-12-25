@@ -85,9 +85,7 @@ const ASHEN_CHAPTER: Record<number, PilotPageDirection> = {
     2: { backgroundImage: "/scenes/story/cinematic/ashen-register-wall.webp", shot: "medium", focus: "left", backgroundMotion: "drift", tone: "warm", atmosphere: "motes", ambience: "interior", cue: "none" },
     3: { backgroundImage: "/scenes/story/cinematic/ashen-register-wall.webp", shot: "medium", focus: "left", backgroundMotion: "drift", tone: "warm", atmosphere: "motes", ambience: "interior", cue: "none" },
     4: { backgroundImage: "/scenes/story/cinematic/ashen-register-wall.webp", shot: "medium", focus: "left", backgroundMotion: "drift", tone: "warm", atmosphere: "motes", ambience: "interior", cue: "none" },
-    5: { backgroundImage: "/scenes/story/cinematic/ashen-register-wall.webp", shot: "medium", focus: "left", backgroundMotion: "drift", tone: "warm", atmosphere: "motes", ambience: "interior", cue: "none" },
-    6: { backgroundImage: "/scenes/story/cinematic/ashen-register-wall.webp", shot: "medium", focus: "left", backgroundMotion: "drift", tone: "warm", atmosphere: "motes", ambience: "interior", cue: "none" },
-    7: {
+    5: {
         backgroundImage: "/scenes/story/cinematic/ashen-register-wall.webp",
         shot: "medium",
         focus: "center",
@@ -111,7 +109,7 @@ const ASHEN_CHAPTER: Record<number, PilotPageDirection> = {
             },
         },
     },
-    8: {
+    6: {
         backgroundImage: "/scenes/story/cinematic/ashen-black-flower-reveal-v2.webp",
         shot: "medium",
         focus: "left",
@@ -124,7 +122,7 @@ const ASHEN_CHAPTER: Record<number, PilotPageDirection> = {
         ambience: "hollow",
         cue: "none",
     },
-    9: {
+    7: {
         backgroundImage: "/scenes/story/cinematic/ashen-old-grove-trial.webp",
         shot: "wide",
         focus: "center",
@@ -208,7 +206,7 @@ function pilotArtworkDirection(eventId: string, page: VnPage): PilotPageDirectio
     // Story Hall removes unchosen pages. A replay's array offset is therefore
     // not the original story beat, and must never reveal art from that offset.
     const titles = eventId === ASHEN_CHAPTER_ID
-        ? ["The Register Hall", "The Fourth Question", "A Protector", "The Strongest", "A Builder", "A Seeker", "Not Yet", "The Black Flower", "Elder Mori", "The Grove Trial"]
+        ? ["The Register Hall", "The Fourth Question", "The Strongest", "A Builder", "Not Yet", "The Black Flower", "Elder Mori", "The Grove Trial"]
         : eventId === ASHEN_INTERLUDE_ID ? ["The Appraiser", "Kite Harrow", "The Refund"] : [];
     const index = titles.indexOf(page.title);
     return index < 0 ? undefined : pilotDirection(eventId, index);

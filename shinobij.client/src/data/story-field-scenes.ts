@@ -64,7 +64,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     dialogue: [
                         "Picker's wrap. Waxed twice. The broad marker piece is here, and the corner, and the little split near the V. All of it.",
                         "Wait. There's a pressed flower between the pieces. She put those in every book and tool roll, then denied it when they fell out.",
-                        "Wrap the flower between the pieces again. We used the west mast's coil to reach this packet; I want to get it home dry.",
+                        "Wrap the flower between the pieces again. We spent the west mast's coil getting to this packet, and I want it home dry.",
                     ],
                     choices: [choice("sv-signal-cairn-recover", "Wrap the marker pieces and flower. Carry them back across the line.")],
                 }],
@@ -79,7 +79,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     speaker: "Mira Volt",
                     dialogue: [
                         "The trail can wait ten minutes. This rail cannot wait for the next gust. Hold the post square while I take the loose turn out.",
-                        "Yes, the rain is erasing the resale marks. People use this path tomorrow. I won't step over their bad anchor to save my own errand.",
+                        "Yes, the rain is erasing the sellers' marks. People will be on this path tomorrow. I won't step over their bad anchor to save my own errand.",
                         "There. Sound enough. Now I get to ask a shelter full of strangers who bought pieces of Kesa Volt's name. Stay beside me and let me finish the question.",
                     ],
                     choices: [choice("sv-flower-pickers-shelter-continue", "Hold the repaired post while Mira asks about the marker.", "Nobody answers at first. Then a picker points up the rain road and says the last packet went to the split cairn.")],
@@ -120,8 +120,8 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 speaker: "Mira Volt",
                 requireTrait: "sf-sv-picker-road",
                 dialogue: [
-                    "The rail moved half a thumb. I told you it would. Hold the post while I reset it.",
-                    "One picker waved when we passed on the way back. You made me say my mother's name to strangers. I hated that. Then they handed me the flower without asking what it was worth.",
+                    "The rail moved half a thumb, which is about what I expected. Hold the post while I reset it.",
+                    "One picker waved when we passed on the way back. You made me say my mother's name to strangers. I hated that. Then one of them told me where the packet was, and didn't ask what it was worth.",
                     "I hated that less. Brace your boot there.",
                 ],
             },
@@ -215,7 +215,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     scene: "The silted sluice, Toma sorting each pale edge onto the folded oilcloth",
                     speaker: "Toma Reed",
                     dialogue: [
-                        "Reed. And the next name. And the next. The cart got here before the rain; the sluice kept what fell out.",
+                        "Reed. And the next name. And the next. The cart got here before the rain, and the sluice kept what fell out.",
                         "Two plates cracked at old nail holes. The bridge clamps will hold them while we wrap them.",
                         "Wrap them. Then we go back to fix the crossing. People are still using it.",
                     ],
@@ -248,7 +248,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 dialogue: [
                     "Third board moved in the rain. I nearly called the repair a failure. Then I remembered wood moves and brought a wider wedge.",
                     "We waited while the plates drifted farther. I was angry about that too. The bridge was carrying people when we found them.",
-                    "You waited when it cost us the trail. Hold this flush.",
+                    "You could have gone after that cart without me, you know. I'd have understood. Hold this flush.",
                 ],
             },
             {
@@ -258,7 +258,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 requireTrait: "sf-al-followed-cart",
                 dialogue: [
                     "I still think we chose the jobs in the wrong order. I brought a second lamp this time, so apparently I learned something while disapproving.",
-                    "The plates are home. This bridge is sound. I think about both jobs every time I touch these clamps.",
+                    "The plates are home and the bridge is sound, so I've got nothing left to complain about. I'm managing.",
                     "Take the far side. It only needs half a turn, and you always give it three quarters.",
                 ],
             },
@@ -268,7 +268,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
             scene: "The outskirts register post, Toma cleaning rain grit from the returned cedar",
             speaker: "Toma Reed",
             dialogue: [
-                "Use the soft brush. The burned letters are part of the name now; we don't scrub them into looking untouched.",
+                "Use the soft brush. The burned letters are part of the name now, so we don't scrub them into looking untouched.",
                 "When this side is clean, we'll do the bridge rail. It has started wobbling out of spite.",
             ],
         }],
@@ -305,7 +305,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     speaker: "Elder Sova",
                     dialogue: [
                         "Half a cup each. No heroics beyond the light. A cook goes with every watcher because the cooks know where the wind drops flour sacks and the watch knows where people fall.",
-                        "The corporal says the lamps are too low. The cook says the broth is too thin. Neither crew has enough. We'll have to keep close together out there.",
+                        "The corporal says the lamps are too low. The cook says the broth is too thin. They're both right, so stay close together out there.",
                         "Blue ice next. Call every page edge before you touch it. Wax looks like frost in this light.",
                     ],
                     choices: [choice("ff-south-watch-post-continue", "Take a half-wick lamp and join the paired crews at the blue-ice gully.")],
@@ -321,8 +321,8 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     speaker: "Elder Sova",
                     dialogue: [
                         "There's a page edge. Don't pry it loose. Warm the ice with your glove and lift it only when it moves freely.",
-                        "The kitchen crew found the lower sheets by following where loose flour settled. The watch found the upper ones because they knew which shelf breaks first. Keep both facts in the report.",
-                        "Last page. All here. Take the lamp with the steadier wick and put the roll inside my coat for the road back.",
+                        "The kitchen crew found the lower sheets by following where loose flour settled. The watch found the upper ones because they knew which shelf breaks first. Put both crews in the report, or I'll hear about it from the cooks.",
+                        "Last page. All here. Take the lamp with the steadier wick, and carry the roll back to the gate for me.",
                     ],
                     choices: [choice("ff-blue-ice-gully-recover", "Count the recovered pages aloud with both crews, then return them to Sova.")],
                 }],
@@ -354,7 +354,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     dialogue: [
                         "There. Page edge beside the black rock, exactly where the flour mark said the wind would lay it. Call the name before you lift.",
                         "I thought daylight would cost us the roll. Instead half the lower road came because they were warm enough to walk. Put that in the account too.",
-                        "Last page. All here. Nobody gets to say the stove delayed this without also naming who the stove sent up the road.",
+                        "Last page. All here. If the corporal grumbles about his oil, send him to me. I'll read him the names of everyone who walked up here on hot broth.",
                     ],
                     choices: [choice("ff-sunlit-drift-recover", "Pass the recovered pages down the line and carry the true roll back to the gate.")],
                 }],
@@ -379,7 +379,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 requireTrait: "sf-ff-kept-stove",
                 dialogue: [
                     "The kneading table is a search map now. The cooks objected until the wall watch started bringing flour.",
-                    "I thought waiting meant surrendering the pages. You made me wait long enough to see the lower road join the search.",
+                    "I wanted to go up in the dark, you know. You made me sit still, and by morning half the lower road had its boots on.",
                     "Move that ridge mark a finger east. The cook remembers where the snow piled better than I do.",
                 ],
             },
@@ -459,8 +459,8 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     speaker: "Nyx",
                     dialogue: [
                         "The clerk's shutter closed before our paste dried. Good. They said what they would do and did it.",
-                        "First holder says a buyer paid to move three pages through the old toll booth. Second says they found hers under a ferry bench and kept it because buyers were asking. Both will sign in public.",
-                        "The clerk withdrew their help. What we have instead are several people willing to say where one page rested. Keep the returns separate.",
+                        "The first holder says a buyer paid to move three pages through the old toll booth. The second says she found hers under a ferry bench and kept it because buyers were asking. Both will sign in public.",
+                        "So, no clerk. What I've got is a queue of people who can each swear to a page or two and nothing else. Keep the returns separate. If they get shuffled, I'll never sort it out.",
                     ],
                     choices: [choice("ms-night-ferry-landing-continue", "Record each holder separately, then follow their routes to the old toll booth.")],
                 }],
@@ -474,8 +474,8 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     scene: "The old toll booth, Nyx matching page tears while holders give separate accounts",
                     speaker: "Nyx",
                     dialogue: [
-                        "The torn edges match, and every buyer's name is here. The witnesses give different accounts of the route. We'll need to keep those differences in the record.",
-                        "One page came by ferry, two through a fish cart, the rest through hands that will only name the person before them. We write each account as given and leave the gaps visible.",
+                        "The torn edges match, and every buyer's name is here. Nobody here agrees on how it all traveled. Don't tidy that up for them.",
+                        "One page came by ferry, two through a fish cart, the rest through hands that will only name the person before them. Write down what each of them says, and where nobody knows, leave a blank.",
                         "These witnesses agreed to be named. The booth clerk didn't. Keep their account out of this public record.",
                     ],
                     choices: [choice("ms-old-toll-booth-recover", "Bind the returned pages in public and carry the witnessed ledger back to the canal gate.")],
@@ -489,8 +489,8 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 speaker: "Nyx",
                 requireTrait: "sf-ms-source-shielded",
                 dialogue: [
-                    "The booth clerk can still send corrections through several hands. Sensible person. Their name stays off the record, and we can still check the facts they gave us.",
-                    "It would be easier to argue our case with a named witness. But keeping the clerk safe means they can keep helping us. You were right about that.",
+                    "The booth clerk still sends corrections, through enough hands that I couldn't trace one back myself. Sensible person. Their name stays off the record.",
+                    "Buyers keep asking me to produce my witness. I'd love to. But the clerk is safe and still helping us, so you were right about that.",
                     "Watch the front while I check this seal. The back stool stays empty unless they choose it.",
                 ],
             },
@@ -500,7 +500,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 speaker: "Nyx",
                 requireTrait: "sf-ms-open-witnesses",
                 dialogue: [
-                    "The clerk warned us and left. I was angry when you posted the notice anyway. Then the pages came back in hands the buyers could not all frighten at once.",
+                    "The clerk warned us and left. I was angry when you posted the notice anyway. Then half the canal turned up carrying pages, and the buyers couldn't frighten all of them.",
                     "We have every page back, but we lost the clerk's help. I still think we needed it. Hold the fresh list flat while I scrape this one down.",
                     "Careful with the paste. It costs more than the paper and considerably less than a secret.",
                 ],

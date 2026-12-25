@@ -181,7 +181,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         names: [],
         greetings: [
             "Rest a moment, traveler. The road is long.",
-            "Here, take something for the road. An old man's pack is too heavy already.",
+            "Here, take something for the road. My pack's too heavy already.",
             "Sit, sit. Well, don't sit. You're in a hurry, I can tell. Take this anyway.",
             "Take it, take it. An old man needs a lighter pack more than he needs ryo.",
         ],

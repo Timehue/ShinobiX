@@ -9,7 +9,6 @@ async function openIdentityStep(page: Page) {
     await page.addInitScript(() => localStorage.setItem('shinobix:storage-notice-ack', '1'));
     await page.goto('/');
     await page.getByTestId('start-create').click();
-    await page.getByRole('button', { name: 'Choose village', exact: true }).click();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline', exact: true }).click();
     await page.locator('.cc-bloodline-card').first().click();

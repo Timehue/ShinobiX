@@ -191,7 +191,7 @@ export const FIRST_PACT_INTERIORS: readonly FirstPactInterior[] = [
                     {
                         step: "investigate-city-omens",
                         lines: [
-                            "Four hundred years of east-bell entries name the hand on the rope. Last week's entry has no name.",
+                            "Two hundred years of east-bell entries name the hand on the rope. This morning's entry has no name.",
                             "The ink is official and the time is precise. Ask Isu why the hand is missing.",
                         ],
                     },
@@ -199,7 +199,7 @@ export const FIRST_PACT_INTERIORS: readonly FirstPactInterior[] = [
                         step: "return-to-vey",
                         lines: [
                             "Corrections for the bell, intake, and bird count reached my desk before your report reached Vey.",
-                            "I logged the receipt times. Take them to her; she will know what the sequence proves.",
+                            "I logged the receipt times. Take them to her. She will know what the order proves.",
                         ],
                     },
                 ],
@@ -422,7 +422,7 @@ export const FIRST_PACT_INTERIORS: readonly FirstPactInterior[] = [
                         step: "investigate-city-omens",
                         lines: [
                             "Nothing in the garden will drink from the north basin, though I scrubbed it twice and changed the leaves.",
-                            "The pipe runs to Tam's lower intake. Ask her what is pulling the water; she no longer puts the answer on Court forms.",
+                            "The pipe runs to Tam's lower intake. Ask her what is pulling the water. She no longer puts the answer on Court forms.",
                         ],
                     },
                     {

@@ -6,6 +6,7 @@ import { VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
 import { villageForOutskirtsSector } from "../data/sectors";
 import { defaultVnPortrait } from "./vn";
 import type { StoryReckoning, StoryReckoningPage } from "../data/story-reckonings";
+import { STORY_TOOK_THE_SEAT } from "./story-field-content-contract";
 import { storyFieldAftermathEvent, storyFieldBackdrop, storyFieldPages, storyFieldReckoningRedeemed } from "./story-field-work";
 import { readStoryFieldContent } from "./story-field-content-loader";
 import { sectorWandererHomeTile } from "./wanderer-placement";
@@ -39,6 +40,19 @@ export function storyReckoningEligible(character: Character, quest: StoryReckoni
     return quest.crossVillage === true || character.storyVillage === quest.village;
 }
 
+/** The player's traits, plus the page gate for having won the finale by taking
+ * the Kage's place. The four companions refuse that ending, so their side scenes
+ * need another version. Progress 9 is the sealed win proof, as in story-history. */
+export function storySceneTraits(character?: Character): string[] {
+    const traits = character?.storyTraits ?? [];
+    if (!character || (Number(character.storyProgress) || 0) < 9) return traits;
+    const village = character.storyVillage || character.village || "";
+    const finale = `story-${village.toLowerCase().replace(/\W+/g, "-")}-100-8`;
+    const lane = character.storyEpilogues?.find((row) => row.chapterEventId === finale)?.lane
+        ?? [...(character.storyChoices ?? [])].reverse().find((row) => row.eventId === finale && row.battle)?.trait;
+    return lane === (village === "Moonshadow Village" ? "loyal" : "ambitious") ? [...traits, STORY_TOOK_THE_SEAT] : traits;
+}
+
 export function visibleStoryReckonings(character: Character, sector: number): Wanderer[] {
     const village = villageForOutskirtsSector(sector);
     if (!village) return [];
@@ -58,7 +72,7 @@ export function synthStoryReckoningWanderer(quest: StoryReckoning, sector: numbe
     const home = sectorWandererHomeTile(quest.id, sector);
     const aftermath = character ? storyFieldAftermathEvent(quest.id, character, "central") : null;
     const greeting = aftermath?.vnPages?.find((page) => page.speaker === quest.npcName)?.dialogue[0]
-        ?? quest.intro.find((page) => page.speaker === quest.npcName)?.dialogue[0]
+        ?? storyFieldPages(quest.intro, storySceneTraits(character)).find((page) => page.speaker === quest.npcName)?.dialogue[0]
         ?? quest.title;
     return {
         id: quest.id,
@@ -96,7 +110,8 @@ function mapPages(pages: StoryReckoningPage[], acceptTrait: string): NonNullable
     }));
 }
 
-export function storyReckoningIntroEvent(quest: StoryReckoning, biome: Biome): CreatorEvent {
+export function storyReckoningIntroEvent(quest: StoryReckoning, biome: Biome, character?: Character): CreatorEvent {
+    const pages = storyFieldPages(quest.intro, storySceneTraits(character));
     return {
         id: quest.id,
         name: quest.title,
@@ -105,21 +120,21 @@ export function storyReckoningIntroEvent(quest: StoryReckoning, biome: Biome): C
         eventKind: "visualNovel",
         trigger: "manual",
         vnTitle: quest.title,
-        vnScene: quest.intro[0]?.scene ?? "",
+        vnScene: pages[0]?.scene ?? "",
         vnSpeaker: quest.npcName,
         avatarImage: defaultVnPortrait(quest.npcName) || undefined,
         image: storyFieldBackdrop(quest.id) ?? `/scenes/story/${quest.id}.webp`,
-        vnPages: mapPages(quest.intro, STORY_RECKONING_ACCEPT_TRAIT),
+        vnPages: mapPages(pages, STORY_RECKONING_ACCEPT_TRAIT),
         levelReq: quest.levelReq,
         xpReward: 0,
         ryoReward: 0,
         staminaReward: 0,
-        dialogue: quest.intro.flatMap((page) => page.dialogue),
+        dialogue: pages.flatMap((page) => page.dialogue),
     };
 }
 
 export function storyReckoningPayoffEvent(quest: StoryReckoning, biome: Biome, character?: Character): CreatorEvent {
-    const pages = storyFieldPages(quest.payoff, character?.storyTraits ?? []);
+    const pages = storyFieldPages(quest.payoff, storySceneTraits(character));
     return {
         id: `${quest.id}${STORY_RECKONING_RETURN_SUFFIX}`,
         name: `${quest.title} Reckoning`,
@@ -128,7 +143,7 @@ export function storyReckoningPayoffEvent(quest: StoryReckoning, biome: Biome, c
         eventKind: "visualNovel",
         trigger: "manual",
         vnTitle: quest.title,
-        vnScene: quest.payoff[0]?.scene ?? "",
+        vnScene: pages[0]?.scene ?? "",
         vnSpeaker: quest.npcName,
         avatarImage: defaultVnPortrait(quest.npcName) || undefined,
         image: storyFieldBackdrop(quest.id) ?? `/scenes/story/${quest.id}${STORY_RECKONING_RETURN_SUFFIX}.webp`,

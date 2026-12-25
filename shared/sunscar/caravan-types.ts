@@ -13,6 +13,8 @@ export type CaravanChoice = {
     cost?: { supplies?: number; tool?: CaravanTool; ryoFraction?: number };
     requiresFlag?: string; excludesFlag?: string;
     utility?: 'clone' | 'seal' | 'tracker';
+    /** Another choice in this encounter that does the same job. Only one of the two is offered. */
+    yieldsTo?: string;
     outcomes?: { weight: number; result: string; effect: CaravanEffect }[];
 };
 export type CaravanEvent = {

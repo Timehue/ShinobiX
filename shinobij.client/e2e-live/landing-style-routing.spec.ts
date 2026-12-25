@@ -57,7 +57,7 @@ test('fresh mobile landing keeps its complete brand and entry action usable with
     expect(hit, 'the storage notice must not cover the entry action after scrolling it into view').toBe(true);
     await page.screenshot({ path: info.outputPath('mobile-landing-entry.png') });
     await enter.click();
-    await expect(page.getByRole('heading', { name: 'Begin as a shinobi' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Where your record begins' })).toBeVisible();
 });
 
 test('restored player skips landing CSS and opens the saved game screen', async ({ page, request }) => {

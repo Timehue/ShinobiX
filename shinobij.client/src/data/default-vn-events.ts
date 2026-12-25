@@ -89,7 +89,7 @@ export const defaultAncientChestVn: CreatorEvent = {
                 "Narrator: The hinges complain loudly enough to wake every bird in the waystation roof.",
                 "%name: Oilcloth bundles. I don't know that patrol mark. The lacquer around it is badly weathered.",
                 "Narrator: The bundles are tied for quick removal, but undisturbed dust has sealed the knots.",
-                "%name: Take what the road can use. Leave the lid upright so the next patrol knows it is clear.",
+                "%name: I'll take what I can use and leave the lid up, so the next patrol knows it's been checked.",
             ],
             choices: [],
         },

@@ -362,7 +362,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
             situation: 'Bandit outriders hold the forest gate and its two elemental Pylons. Defeat the outriders to secure the first platform.',
             tactics: [
                 'Read each Pylon\'s element before committing a technique into its lane.',
-                'Rotate wounded allies out of the Bandits\' Hamstring pressure instead of trading in place.',
+                'Pull wounded allies back when the Bandits use Hamstring. Don\'t stand there trading hits.',
                 'Establish two attack lanes so the squad cannot be surrounded at the gate.',
             ],
             warnings: ['All eight Bandits begin on the field; this opening trial has no reinforcement wave or recurring floor hazard.'],
@@ -383,7 +383,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
             tactics: [
                 'Use the six stone pillars and Warded Stone to break the Archers\' sightlines.',
                 'Use the 15% squad damage bonus to break the first Bandit line quickly.',
-                'Leave glowing vent tiles before their eruption instead of spending healing through them.',
+                'Step off glowing vent tiles before they erupt, and save your healing for later in the fight.',
             ],
             warnings: ['Five Bandits open the fight; four Archers enter on round 2.', 'Three geysers first erupt on round 3, then repeat every 3 rounds.'],
         },
@@ -408,7 +408,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
             situation: 'Shieldmen lock the frozen court while an old floor seal drains health and chakra from every exposed shinobi.',
             tactics: [
                 'Control the Chakra Well early so the squad can sustain techniques through the Drain.',
-                'Flank Iron Brace and avoid Shield Bash rather than feeding attacks into the shield wall.',
+                'When a Shieldman uses Iron Brace, go around him and hit someone else. Stay out of reach of Shield Bash, because it stuns.',
                 'Use safe pillar lanes to close on the Archers before crossfire overwhelms the court.',
             ],
             warnings: ['Four Shieldmen and two Archers open the fight; two of each reinforce on round 5.', 'Drain returns every round; four geysers begin on round 3 and two static hazard zones remain active.'],
@@ -456,7 +456,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         briefing: {
             situation: 'The Warden advances behind living guards and layered Aegis shields. Break the guard line, then strike together when the shield drops.',
             tactics: [
-                'Remove every guard to end Bulwark\'s 50% damage reduction before committing major techniques.',
+                'Defeat every guard first. While one is alive, Bulwark cuts damage to the Warden by 50%.',
                 'Protect the lowest-defense ally from the Warden\'s focus and pulling strike.',
                 'Coordinate burst windows after the Aegis rises at 60% and 30% health.',
             ],
@@ -483,7 +483,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
             situation: 'The Coven and its Brute enforcers are fighting for a shrine that empowers whichever side controls it.',
             tactics: [
                 'Remove Acolytes before their ground control divides the squad.',
-                'Contest the Battle Shrine for its 10% team damage bonus instead of yielding the center.',
+                'Take the Battle Shrine in the center and hold it. It gives your team 10% more damage.',
                 'Rotate through the Chakra Well and keep Brute knockbacks away from active vents.',
             ],
             warnings: ['All nine enemies begin together and either team can benefit from the shrine.', 'Four geysers first erupt on round 3 while one static hazard remains active.'],
@@ -510,10 +510,10 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         ...CHAPTER_ONE_PRESENTATION,
         artKey: 'hollow-revenant',
         briefing: {
-            situation: 'Three Acolytes seal the Hollow Revenant while it rebuilds itself from the flooded catacomb.',
+            situation: 'Three Acolytes hold a barrier around the Hollow Revenant while it rebuilds itself from the flooded catacomb.',
             tactics: [
                 'Defeat the Acolytes to lower the boss barrier before attempting a burn.',
-                'Contest both recovery fonts; hostile actors can exploit them if the squad yields the ground.',
+                'Hold both recovery fonts. Enemies can heal from them too if you give up the ground.',
                 'Move out of Death Mark or disrupt a pylon to interrupt it. Clear Grave Mirror before resuming damage.',
             ],
             warnings: ['The Revenant regenerates up to 650 health every round and hunts support-oriented shinobi.', 'Death Mark locks a radius-one zone on round 2 and repeats every 3 rounds. A miss exposes the boss.'],
@@ -558,9 +558,9 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         briefing: {
             situation: 'Two Brutes sustain the Pit Ravager\'s barrier. More Bandits enter when it is badly wounded, trapping the squad between them and the vents.',
             tactics: [
-                'Clear the opening Brutes, push to one phase gate, then immediately swap to the summoned Bandits.',
+                'Defeat the two Brutes, bring the boss down to 66% health, then turn on the Bandits it summons. Do the same at 33%.',
                 'Back away from the boss before each even-round nova and leave vent tiles before they erupt.',
-                'Control the Healing Spring so lowest-health focus cannot snowball into a defeat.',
+                'Hold the Healing Spring. The boss goes after whoever has the least health, so keep everyone healed.',
             ],
             warnings: ['Three Bandits appear at both 66% and 33% health, making the boss untargetable while they live.', 'The nova begins on round 2 every 2 rounds; four vents begin on round 2 every 3 rounds.'],
         },
@@ -592,7 +592,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         briefing: {
             situation: 'The Spire Sovereign forces more chakra through its seal as it is wounded. New walls rise while the outer summit breaks away around the squad.',
             tactics: [
-                'Neutralize the Acolyte controllers and Brute displacement threats even though the boss is the only required kill.',
+                'Only the Sovereign has to fall, but deal with the Acolytes and Brutes too. The Acolytes poison the ground and the Brutes knock you back.',
                 'Move toward the safe core before the outer ring becomes lethal after round 11.',
                 'Clear Reflect and cleanse Wound or Poison before committing to the final enrage burn.',
             ],
@@ -764,7 +764,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
                 'Read the Regent\'s slam and avoid being knocked from the safe core into an active vent.',
             ],
             warnings: [
-                'Living adds make the Regent completely untargetable, including after phase summons.',
+                'You can\'t target the Regent while any retainer or summoned Weaver is alive.',
                 'The arena reshapes at 70% and 40% HP, then contracts after round 11.',
                 'At 50% health the Regent attunes to the storm and charges a strike that hits the whole squad whenever its guards are down. Deal 5% of its health in that round, or stun it, to break the charge. The storm also leaves it exposed and drains its health.',
             ],
