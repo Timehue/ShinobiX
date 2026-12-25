@@ -38,10 +38,10 @@ const LABELS: Partial<Record<CompactChapter, Partial<typeof CLUE_LABELS>>> = {
 };
 const CONFIRMED: Readonly<Record<string, string>> = {
     'ritsu-testimony': 'Ritsu names Kuroto of the Caldera Oath.',
-    'convoy-verified-wagon': 'Your verified wagon route leads to the War Compound.',
-    'terms-council': 'The signatures and your investigation name Kuroto.',
+    'convoy-verified-wagon': 'You’ve already traced the wagon to the War Compound.',
+    'terms-council': 'Kuroto’s seal is on the patrol order.',
     'scout-verified-archive': 'You copied the route to the furnace.',
-    'scout-verified-exit': 'You verified the way out in the advance operation.',
+    'scout-verified-exit': 'You found the way out when you copied the plans.',
 };
 const REVIEW_REASONS = { 'no-extraction': 'nobody extracted after defeating the ruler',
     'more-support': 'more challenger support', 'longest-out': 'longest time out of power', 'stable-order': 'the standing clan order settled the tie' };
@@ -70,7 +70,7 @@ function evidenceFor(id: string) {
     for (const clan of COMPACT_CLANS) {
         const def = COMPACT_HIDEOUTS[clan];
         if (id === clan + '-ritsu-access') return `Ritsu checked the ${def.serviceName.toLowerCase()} and left it unlatched.`;
-        if (id === clan + '-testimony') return `${def.operative} identifies ${def.commander}.`;
+        if (id === clan + '-testimony') return `${def.operative} says the orders come from ${def.commander}.`;
         if (id.startsWith(clan + '-testimony-')) return `${def.operative} · ${id.split('-').at(-1)}`;
         const found = compactWorldLeads(clan).find(lead => lead.id === id);
         if (found) return found.evidence;
@@ -82,7 +82,7 @@ function Dossier({ state }: { state: CompactCampaign }) {
     const ledger = state.story;
     if (!ledger) return null;
     const faces = [{ name: 'Ritsu', portrait: RITSU_PORTRAIT, role: ledger.ending ?? 'Courier' }];
-    if (ledger.chapter >= 50) faces.push({ name: 'Kat', portrait: '/npc-portraits/kat.avif', role: 'Outpost officer' });
+    if (ledger.chapter >= 50) faces.push({ name: 'Kat', portrait: '/npc-portraits/kat.avif', role: 'Quartermaster' });
     for (const clan of COMPACT_CLANS) {
         const def = COMPACT_HIDEOUTS[clan];
         if (ledger.chapter >= 65 || (clan === 'caldera' && (state.disposition === 'question' || state.clues.who))) {
@@ -96,13 +96,13 @@ function Dossier({ state }: { state: CompactCampaign }) {
         <div className="compact-cast">{faces.map(face => <figure key={face.name}>
             <img src={face.portrait} alt="" /><figcaption>{face.name}<small>{face.role}</small></figcaption>
         </figure>)}</div>
-        <h5>Confirmed links</h5>
+        <h5>What you know</h5>
         <ul className="compact-dossier">
             {state.disposition === 'question' && <li>Ritsu named Kuroto. Kat took over the route.</li>}
             {state.disposition === 'release' && <li>You released Ritsu at Northroad Saddle.</li>}
-            {state.disposition === 'turn' && <li>Ritsu agreed to open one door.{ledger.favorSpent && ' The favor was used.'}</li>}
-            {ledger.cover && <li>{ledger.cover === 'cover' ? 'You left the courier out of your report.' : 'You named Ritsu in your report.'}</li>}
-            {ledger.promise && <li>{ledger.promise === 'keep-evidence' ? 'You kept the signed page to defend the guide.' : 'You protected the families’ addresses.'}</li>}
+            {state.disposition === 'turn' && <li>Ritsu agreed to open one door.{ledger.favorSpent && ' They’ve opened it.'}</li>}
+            {ledger.cover && <li>{ledger.cover === 'cover' ? 'You left Ritsu out of your report.' : 'You named Ritsu in your report.'}</li>}
+            {ledger.promise && <li>{ledger.promise === 'keep-evidence' ? 'You kept the signed pass to defend the carter.' : 'You destroyed the signed pass to hide the families’ addresses.'}</li>}
             {ledger.dossier.map(id => <li key={id}>{evidenceFor(id)}</li>)}
         </ul>
     </>;
@@ -256,7 +256,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
             settleFn={() => request({ type: 'settle-fight' }, true)} settleOnAnyDone onExit={finish}
             renderResult={({ won, settleState, retry }) => <div className="story-fight-complete" role="dialog" aria-label="Compact encounter result">
                 <div className="story-fight-complete-card"><h2>{won ? 'Victory' : 'Encounter ended'}</h2>
-                    <p>{result.current?.message ?? (won ? 'Confirming the encounter with the Logbook.' : 'Your confirmed leads stay in the Logbook.')}</p>
+                    <p>{result.current?.message ?? (won ? 'This win isn’t in your Logbook yet.' : 'You’ve kept your leads.')}</p>
                     {settleState === 'failed' ? <button onClick={retry}>Retry confirmation</button> :
                         settleState === 'settled' ? <button onClick={finish}>Return to the case</button> : <p>Confirming the result…</p>}
                 </div>
@@ -294,7 +294,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                 </div> : state.phase === 'entry' ? <>
                     <h4>{level < COMPACT_MIN_LEVEL ? 'The wrong dispatch' : COMPACT_STORY[15].title}</h4>
                     {level < COMPACT_MIN_LEVEL ? state.impression
-                        ? <p>The duplicate dispatch stays in your memory. The courier returns at level 15.</p>
+                        ? <p>The duplicate dispatch stays on your mind. You’ll meet that courier again at level 15.</p>
                         : cameoChoice ? <div className="compact-actions"><button disabled={busy} onClick={() => act({ type: 'cameo', impression: 'seal' })}>Remember the split seal</button>
                             <button disabled={busy} onClick={() => act({ type: 'cameo', impression: 'name' })}>Remember the changed name</button></div>
                             : <button onClick={() => narrate({ kind: 'cameo' })}>Read the dispatch</button>
@@ -302,11 +302,11 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                 </> : state.phase === 'rival' ? <><h4>Ritsu · Caldera Oath courier</h4><p>{beat?.returnLine ?? 'Ritsu waits at Northroad Saddle.'}</p>
                     {currentSector === rivalSector ? <button disabled={busy} onClick={() => startFight('rival')}>{chapter === 35 ? 'Rematch Ritsu' : 'Duel Ritsu'}</button>
                         : <button onClick={() => goToSector(rivalSector)}>View sector {rivalSector}</button>}</>
-                    : state.phase === 'choice' ? <><h4>Ritsu lowers their guard</h4><p>“If it’s the convoy you’re after, you’re late. Go on, ask.”</p>
+                    : state.phase === 'choice' ? <><h4>Ritsu lowers their guard</h4><p>“If it’s the blue wagon you’re after, you’re late. Go on, ask.”</p>
                         <div className="compact-actions">
-                            <button disabled={busy} onClick={() => act({ type: 'choose', disposition: 'question' })}>Question · Confirm who</button>
+                            <button disabled={busy} onClick={() => act({ type: 'choose', disposition: 'question' })}>Question · Ask who signed for the wagons</button>
                             <button disabled={busy} onClick={() => act({ type: 'choose', disposition: 'release' })}>Release · Find another witness</button>
-                            <button disabled={busy} onClick={() => act({ type: 'choose', disposition: 'turn' })}>Turn · Offer cover for a way in</button>
+                            <button disabled={busy} onClick={() => act({ type: 'choose', disposition: 'turn' })}>Turn · Cover for Ritsu in return for a way in</button>
                         </div></> : state.phase === 'chapter-intro' && chapter ? <><h4>{beat?.title}</h4>
                             <button onClick={() => narrate({ kind: 'chapter', chapter })}>Read the chapter</button></>
                         : state.phase === 'chapter-end' && chapter ? <><h4>{chapter === 100 ? 'The last conversation' : 'Read the aftermath'}</h4>
@@ -314,7 +314,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                             <button disabled={busy} onClick={() => narrate({ kind: 'conclusion', chapter })}>{chapter === 100 ? 'Speak to Ritsu' : 'Read the aftermath'}</button>
                             {next && level >= next && <button disabled={busy} onClick={() => act({ type: 'continue-story' })}>Skip scene and continue</button>}</>
                             : state.phase === 'decision' ? <><h4>{beat?.title}</h4><p>{beat?.returnLine}</p>
-                                {chapter === 50 && <p>Ritsu waits outside. “They’ll count the missing sacks. Are you putting my name in the report?”</p>}
+                                {chapter === 50 && <p>Ritsu waits outside. “They’ll count the missing sacks, and the watch will read every line you write. Are you putting my name in the report?”</p>}
                                 {chapter === 35 && currentSector !== 60 ? <button onClick={() => goToSector(60)}>View Ashbrook Hills</button>
                                     : <div className="compact-actions">{choices.map(choice => <button key={choice.id} disabled={busy}
                                         onClick={() => act({ type: 'story-decision', choice: choice.id })}>{choice.label}</button>)}</div>}</>
@@ -345,7 +345,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                                     patrolFight={startFight} confront={() => narrate({ kind: 'boss' })} active={!scene} sessionNow={now}
                                     survey={() => act({ type: 'survey' })} influence={support => act({ type: 'world-extract', support })} />
                                     : state.extracted && <><h4>Case closed · Extracted</h4>
-                                        {ledger?.ending ? <p>Ritsu’s decision: <strong>{ledger.ending}</strong>. Your personal story is finished.</p>
+                                        {ledger?.ending ? <p>How it ended with Ritsu: <strong>{ledger.ending}</strong>. Your personal story is finished.</p>
                                             : <button onClick={() => narrate({ kind: 'aftermath' })}>Read the aftermath</button>}
                                         {!ledger && level >= 25 && <button disabled={busy} onClick={() => act({ type: 'continue-story' })}>Continue the personal story</button>}
                                     </>}
@@ -360,7 +360,7 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                         <button disabled={busy} onClick={() => void request().catch(explain)}>Refresh review</button></div>
                     <p><strong>Ruling:</strong> {COMPACT_HIDEOUTS[cycle.ruler].faction}{successor
                         ? <> · <strong>Likely successor:</strong> {COMPACT_HIDEOUTS[successor.clan].faction}</>
-                        : worldLive ? ' · No qualifying extractions. The current ruler stays.' : null}</p>
+                        : worldLive ? ' · No runs have counted yet, so the ruler stays.' : null}</p>
                     <p className="hint">Review: {new Date(compactCutoff(cycle.cycle)).toLocaleString()} · {cycle.qualifyingExtractions} counted operations</p>
                     {review && <p>Last review: {COMPACT_HIDEOUTS[review.winner].faction} · {REVIEW_REASONS[review.reason]}.</p>}
                     <ul className="compact-standings">{COMPACT_CLANS.map(clan => <li key={clan}>{COMPACT_HIDEOUTS[clan].faction}: {clan === cycle.ruler ? 'ruler' : `${cycle.support[clan]} support`}</li>)}</ul>
@@ -371,10 +371,10 @@ export default function CompactCasebook({ character, currentSector, goToSector, 
                             <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'question' })}>Question{hasCurrentBrief && ' · Confirm the commander'}</button>
                             <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'release' })}>Release{hasCurrentBrief && ' · Divert the next patrol'}</button>
                             <button disabled={busy} onClick={() => act({ type: 'world-decide', disposition: 'turn' })}>Turn{hasCurrentBrief && ' · One service favor'}</button>
-                        </div></> : !worldLive ? <p>Review cutoff passed. Refresh to open the new brief.</p>
+                        </div></> : !worldLive ? <p>This week’s review has closed. Press Refresh review for the new one.</p>
                         : !hasCurrentBrief ? <button disabled={busy} onClick={() => act({ type: 'world-brief' })}>Open current operation brief</button>
                             : <>
-                                {world.influencedCycle === cycle.cycle && <p>Practice only. Your contribution to this review is already recorded.</p>}
+                                {world.influencedCycle === cycle.cycle && <p>Practice only. One of your runs already counted this week.</p>}
                                 {state.story?.ending && world.rivalTip && <CompactDispatch board={world} ending={state.story.ending}
                                     here={currentSector === COMPACT_CHECKPOINT_SECTOR} busy={busy} act={act} />}
                                 {officer && !world.contact && !world.clues.who && <div>

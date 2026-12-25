@@ -7,11 +7,11 @@ import {isWorldNight} from './world-phase.js';
 export const FORAGER_SITE=Object.freeze({sector:9,door:102,patches:[25,36] as const,period:300_000,stepMs:3000,inspectMs:26_000});
 export const FORAGER_LINES={
     outgoing:"I'm going to check the leaves beside the upper path.",
-    inspect:"I'm checking these leaves. I leave plants I don't recognize.",
+    inspect:"This one's good. That one I don't recognize, so it stays where it is.",
     next:"I'll check the other edge of this patch before I head back.",
     packing:"I'm putting my notes away before I go back to the village.",
     returning:"I'm heading back to the village gate. Keep the path clear.",
-    wet:"I'll wait in the village until I can see the leaves clearly.",
+    wet:"I'll be in the village. It has a roof, and the fern patch doesn't.",
     night:"I'm going into the village. I'll check the plants when it's light.",
     inside:"I'm finished with this round. I'll wait in the village before I go out again.",
 } as const;

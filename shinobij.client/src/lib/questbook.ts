@@ -60,7 +60,7 @@ export const QUEST_BOOK: Record<string, QuestBookEntry> = {
         bandMin: 20, bandMax: 45, weight: 8, fateShards: 1, award: "Bellbearer",
         stages: [
             { key: "thief",  text: "Defeat the Ashbound Raider using this quest's Fight button to recover Yuki's stolen bell clapper.", metric: "totalAiKills", count: 1, bossId: "ashbound-raider" },
-            { key: "curse",  text: "Court-era seals on the clapper are trying to finish the temple's last alarm. How will you carry it?", metric: "totalAiKills", count: 0,
+            { key: "curse",  text: "The clapper still has Sunken Court seals on it, and they keep trying to ring the temple's old alarm. How will you carry it?", metric: "totalAiKills", count: 0,
                 choice: { prompt: "“If that clapper completes one ring, the old guardian will answer. Decide how much time we can spare.”", options: [
                     { key: "raw",     label: "Wrap it and run",   blurb: "Leave the seals active. Face a stronger Bell-Wraith and earn 1 extra Fate Shard when you finish the quest.", bossStatBonus: 4, bonusFateShards: 1, standing: "bell-raw" },
                     { key: "cleanse", label: "Quiet the seals first", blurb: "Disable the alarm seals before carrying the clapper. The Bell-Wraith will be weaker; this choice adds no extra Fate Shard.", standing: "bell-cleansed" },

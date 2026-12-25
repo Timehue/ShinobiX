@@ -10,16 +10,16 @@ export const LIFE_HUNT_LINES={
     intro:'Fresh marks leave the road. Examine them, then ask the tracker to follow the trail.',
     examine:'Examine the disturbed ground',ask:'Ask the tracker to follow the trail',
     pending:'The tracker is following the animal trail. Finish the trail encounter to bring the party back.',
-    bound:'The animal was bound. We are heading back to the roadside stop.',
-    unbound:'The encounter ended without a binding. We are heading back to the roadside stop.',
-    cold:'We stopped following the trail. We are heading back to the roadside stop.',
-    resting:'We are back at the stop after following the animal trail.',
-    moving:'We are following the tracks to the next sector.',
+    bound:'We got it. We\'re heading back to the stop.',
+    unbound:'It got away from us. We\'re heading back to the stop.',
+    cold:'We lost the trail. We\'re heading back to the stop.',
+    resting:'We\'re back. My feet can tell you how far that trail went.',
+    moving:'The tracks go on. We\'re following them into the next sector.',
     busy:'The tracker is already following this trail.',
     unavailable:'The tracker has moved on after this trail.',
     returnReport:'The trail party has returned to the roadside stop.',
     restingReport:'The trail party is resting at the roadside stop.',
-    onward:'I am carrying on along the road.',
+    onward:'I\'m carrying on along the road.',
 };
 export function lifeNaturalTracker(sector:number,now:number):Wanderer|undefined {
     const exits=sectorExits(sector);

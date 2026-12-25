@@ -36,6 +36,16 @@ export function caravanChoiceBlock(run: CaravanRun, choice: CaravanChoice, chara
     }
     return null;
 }
+/** An encounter offers three choices at most. Where two do the same job, the
+ * player sees the one they can use now. The resolver still accepts either, so a
+ * retried request from an older page settles normally. */
+export function offeredCaravanChoices(run: CaravanRun, choices: readonly CaravanChoice[], character: CaravanCharacter, now = Date.now()): CaravanChoice[] {
+    const hidden = new Set(choices.flatMap(choice => {
+        const other = choices.find(c => c.id === choice.yieldsTo);
+        return other ? [caravanChoiceBlock(run, other, character, now) ? other.id : choice.id] : [];
+    }));
+    return choices.filter(choice => !hidden.has(choice.id));
+}
 export function revealCaravan(run: CaravanRun, extra = 0): void {
     const layer = currentCaravanNode(run)?.layer ?? -1;
     const range = (run.weather === 'sandstorm' ? 1 : 2) + (run.tools.map > 0 ? 1 : 0) + extra;

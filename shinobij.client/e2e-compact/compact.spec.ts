@@ -739,7 +739,7 @@ for (const truce of [false, true]) test(truce ? 'Turn and truce: spend one favor
     await chapter('rematch');
     if (allied) await choose('Hear Ritsu out at the wagon', 'story-decision');
     else {
-        await choose('Ask again in a rematch', 'story-decision');
+        await choose('Take the rematch', 'story-decision');
         const next = await choose('Rematch Ritsu', 'start-fight');
         await playFight(page, info, next.session!);
     }
@@ -768,15 +768,15 @@ for (const truce of [false, true]) test(truce ? 'Turn and truce: spend one favor
     await choose('Read the rejected Census slate', 'inspect');
     await aftermath('terms');
     await chapter('promise');
-    await choose(allied ? 'Help the families disappear safely' : 'Keep the signed evidence', 'story-decision');
+    await choose(allied ? 'Destroy the pass to protect the families' : 'Keep the pass to defend the carter', 'story-decision');
     await aftermath('promise');
     await arrive(58);
     await chapter('scout');
     await press(button(page, /^Speak to Ritsu about the exit/), info);
     await readScene(page, info, 'intent');
-    await choose(allied ? 'Ask Ritsu to watch the fallback stair' : 'Say you will handle the exit alone', 'story-decision');
+    await choose(allied ? 'Ask Ritsu to watch the stair' : 'Tell Ritsu you’ll go alone', 'story-decision');
     await choose('Sight the archive vent', 'inspect');
-    await choose('Mark the extraction stair', 'inspect');
+    await choose('Mark the lower stair', 'inspect');
     await breach();
     const plans = await choose('Copy the plans', 'survey');
     expect(plans.case.story?.completed).not.toContain(85);
@@ -1103,7 +1103,7 @@ async function delayedVillageScene(request: APIRequestContext, page: Page, info:
                     await page.waitForTimeout(225);
                 }
             } else await readScene(page, info, 'delayed-village');
-            const choose = button(page, 'Keep the signed evidence');
+            const choose = button(page, 'Keep the pass to defend the carter');
             await expect(choose).toBeEnabled();
             await expect.poll(async () => (await p.status()).case.phase).toBe('decision');
             await expect(page.getByRole('dialog').filter({ visible: true })).toHaveCount(0);

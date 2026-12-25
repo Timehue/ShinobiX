@@ -132,7 +132,7 @@ export const COAST_BOSS_FORMS: Readonly<Record<string, BossTransformationPlan>> 
     plan('garrison-commander', charge({
         id: 'tide-call', formName: 'Tide Call', aura: 'tempest', speaker: 'Nigami',
         lines: [
-            'That draught kept me standing through three winters on this stair.',
+            'That draught kept me standing through nine winters on this stair.',
             'Take it from me and I still have the tide. Brace yourself.',
         ],
         summary: 'Without the draught Nigami fights in the open and takes {more} more damage, and begins gathering the tide for one heavy blow.',
@@ -160,9 +160,9 @@ export const COAST_BOSS_FORMS: Readonly<Record<string, BossTransformationPlan>> 
         id: 'rime-plate', formName: 'Rime Plate', aura: 'steam', speaker: 'Kogarashi',
         lines: [
             'You split the lock. The cold is still mine to wear.',
-            'This pass has stood shut for forty winters. One more will not trouble it.',
+            'I shut this pass once already this season. I will shut it again tonight.',
         ],
-        summary: 'Frost closes over Kogarashi like armour. The warden takes {less} less damage, but Fire techniques and Taijutsu crack the plates.',
+        summary: 'Frost closes over Kogarashi like armor. The warden takes {less} less damage, but Fire techniques and Taijutsu crack the plates.',
     }, 'Frost Plates', ['Fire', 'Taijutsu'], 'The plates turn most attacks aside. Fire techniques and Taijutsu hit them {weak} harder.')),
 
     plan('twin-warden', burn({
@@ -186,7 +186,7 @@ export const COAST_BOSS_FORMS: Readonly<Record<string, BossTransformationPlan>> 
         charge({
             id: 'closing-the-coast', atHpPct: 33, formName: 'Closing the Coast', aura: 'eclipse', speaker: 'Nanashi',
             lines: [
-                'I shut this shore once with nothing but my own two hands.',
+                'I have held this shore shut with nothing but my own two hands.',
                 'I can shut it again with you standing on it.',
             ],
             summary: 'Nanashi drops her guard to end it. She takes {more} more damage and begins gathering everything she has left for one blow.',

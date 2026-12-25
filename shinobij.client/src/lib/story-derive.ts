@@ -40,9 +40,9 @@ function proofChainRules(v: {
     ready: string; deferred: string;
     composite: string; carried: string; deferredComposite: string;
     any: string; unfinished: string;
-    /** Ways the proof object survived L65: kept by the player OR handed to the
-     *  companion. Either form supports provenance; both reach "unfinished" if
-     *  the handoff conversation never happens. */
+    /** Proof objects the player kept at L65. They become "unfinished" if the
+     *  handoff conversation never happens. A page already given to the companion
+     *  is theirs, so the finale must not say the player is still carrying it. */
     savedObjects: string[];
     witnessPresent: string; witnessLanes: string[];
 }): DeriveRule[] {
@@ -111,7 +111,7 @@ const RULES: DeriveRule[] = [
         ready: "sv88-reason-proof-ready", deferred: "sv88-reason-proof-deferred",
         composite: "sv88-better-storm-ready", carried: "sv88-better-storm-carried",
         deferredComposite: "sv88-better-storm-deferred", any: "sv88-reason-proof-any",
-        unfinished: "sv88-unfinished-answer", savedObjects: ["sv65-saved-the-reason", "sv65-gave-mira-the-page"],
+        unfinished: "sv88-unfinished-answer", savedObjects: ["sv65-saved-the-reason"],
         witnessPresent: "sv92-witness-present", witnessLanes: ["sv92-open-road", "sv92-signed-muster"],
     }),
     // Stormveil: any surviving form of Kesa's reason — including keeping it
@@ -130,7 +130,7 @@ const RULES: DeriveRule[] = [
         ready: "ff88-exit-proof-ready", deferred: "ff88-exit-proof-deferred",
         composite: "ff88-better-roll-ready", carried: "ff88-better-roll-carried",
         deferredComposite: "ff88-better-roll-deferred", any: "ff88-exit-proof-any",
-        unfinished: "ff88-unfinished-answer", savedObjects: ["ff65-saved-the-letter", "ff65-gave-yura-the-letter"],
+        unfinished: "ff88-unfinished-answer", savedObjects: ["ff65-saved-the-letter"],
         witnessPresent: "ff92-witness-present", witnessLanes: ["ff92-called-the-camp", "ff92-took-her-terms"],
     }),
     // ── Moonshadow: the witnessed-return proof chain (the Returning) ──
@@ -140,7 +140,7 @@ const RULES: DeriveRule[] = [
         ready: "ms88-nyx-proof-carried", deferred: "ms88-nyx-proof-deferred",
         composite: "ms88-better-truth-ready", carried: "ms88-better-truth-carried",
         deferredComposite: "ms88-better-truth-deferred", any: "ms88-nyx-proof-any",
-        unfinished: "ms88-unfinished-answer", savedObjects: ["ms65-saved-the-file", "ms65-gave-nyx-the-file"],
+        unfinished: "ms88-unfinished-answer", savedObjects: ["ms65-saved-the-file"],
         witnessPresent: "ms92-witness-present", witnessLanes: ["ms92-vowed-open-ledgers", "ms92-vowed-a-keeper"],
     }),
     // Moonshadow: any L80 "Harrow's Shortcut" completion means the player heard

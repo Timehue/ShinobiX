@@ -91,7 +91,7 @@ export const QUEST_LINES: Readonly<Record<string, QuestLine>> = {
             // journal does not. A wrong reading costs nothing but the next guess.
             { key: 'knots', kind: 'choice', text: 'Read the runner’s tally and say where he stops next.', choice: {
                 prompt: 'Three knots, tied in the order he walks. Where is he going?',
-                answer: 'terraces', wrong: 'Funade shakes his head. “He has been there already. Look at the knots again.”',
+                answer: 'terraces', wrong: 'Funade shakes his head. “He’s been there already. Look at the knots again.”',
                 options: [
                     { key: 'boardwalk', label: 'Tell him the Reedmarsh Boardwalk', blurb: 'The knot wound with reed.' },
                     { key: 'piers', label: 'Tell him the Western Piers', blurb: 'The knot stiff with tar.' },
@@ -452,7 +452,7 @@ export const QUEST_LINES: Readonly<Record<string, QuestLine>> = {
         title: 'Raise the Clan Gate III', marks: 3, giver: 'record-keeper',
         gate: { level: 80, quests: ['clan-gate-2'], region: 1, clan: true },
         stages: [
-            { key: 'record', kind: 'enter', buildingId: RECORD_HOUSE, text: 'Bring the Record House keeper word that a raid is coming for the Landings.' },
+            { key: 'record', kind: 'enter', buildingId: RECORD_HOUSE, text: 'Hear the Record House keeper on the raid that is coming for the Landings.' },
             { key: 'gate', kind: 'enter', buildingId: CLAN_PLOT, landing: { tier: 3 }, text: 'Stand on the founding ground once your clan has raised its Landing to a Defended Landing.' },
             { key: 'seal', kind: 'drop', fightId: 'gate-raiders', itemId: 'quest-garrison-seal', count: 1, text: 'Defeat the first raiders on the founding ground and lift their seal.' },
             { key: 'cord', kind: 'gather', itemId: 'quest-wrack-cord', count: 4, siteIds: ['saltstair-harvest-102'], text: 'Harvest 4 Wrack Cord at Wrack Strand. You need a kama.' },

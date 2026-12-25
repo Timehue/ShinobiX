@@ -90,7 +90,7 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
             if (reply.session || reply.case.phase === 'chapter-end') journal();
             else setNotice(reply.message ?? 'The case is up to date.');
         } catch (error) {
-            if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : 'Reopen the Logbook to recover.');
+            if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : 'Something went wrong. Reopen the Logbook and try again.');
         } finally {
             live.current = null;
             if (!controller.signal.aborted) setBusy(false);
@@ -113,7 +113,7 @@ export default function CompactFieldContact({ character, sector, tile, commit, o
                 {duty && watch && <div className="compact-duty-report">
                     <img src={CHECKPOINT_PROPS[watch.ruler]} alt="" /><p>{duty.sight}</p>
                 </div>}
-                {rival && <><p>Ritsu waits by the blue wagon.</p>{state?.phase === 'rival'
+                {rival && <><p>{state?.story?.chapter === 35 ? 'Ritsu waits by the blue wagon.' : 'Ritsu waits at the split-flame toll post.'}</p>{state?.phase === 'rival'
                     ? <button disabled={busy} onClick={() => void submit({ type: 'start-fight', kind: 'rival' })}>Duel Ritsu</button>
                     : <button disabled={busy} onClick={journal}>Hear the courier’s terms</button>}</>}
                 {operative && <><p>{def.contact}</p><button disabled={busy} onClick={() => void submit({ type: 'start-fight', kind: 'operative' })}>

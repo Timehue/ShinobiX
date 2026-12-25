@@ -199,7 +199,7 @@ const REPEAT_REPORTS: Record<string, { title: string; scene: string; lines: stri
     "rift-engine-echo": {
         title: "A Fresh Column",
         scene: "Sann lays a new manifest beside the signed original",
-        lines: ["I signed the first manifest, and it is still where we filed it. These names came from a later batch of closure bouts.", "Their Echo is standing in %sector. Close the break before the arena gives it another page."],
+        lines: ["I signed the first manifest, and it's still where we filed it. These names are from an older batch of closure bouts, and they've only just come back up the pipe.", "Their Echo is standing in %sector. Close the break before it finds its way back to the arena."],
         decline: "Sann leaves the new manifest open to the unfinished column. He will keep copying until you return or the ink reaches the bottom.",
     },
     "rift-hollow-name": {
@@ -240,18 +240,29 @@ function repeatIntroPages(rift: HollowRift): RiftPage[] {
 function harrowRiftRecord(firstClears: Readonly<Record<string, unknown>>): string {
     const verified = Object.keys(RIFT_REPORT_LABELS).filter((id) => firstClears[id]);
     if (!verified.length) {
-        return "I have reports from six breaks. The witnesses describe the same drain markings at each one. I need you to investigate where they lead.";
+        return "I have reports from six breaks. At three of them, the witnesses describe the same mark, a circle cut in quarters. I know whose mark that is.";
     }
     const labels = verified.map((id) => RIFT_REPORT_LABELS[id]);
-    return `Your verified reports cover ${labels.join(", ")}. The other entries came from their local witnesses; I keep the sources separate.`;
+    return `Your verified reports cover ${labels.join(", ")}. Any other entries came from their local witnesses, and I've marked which is which.`;
 }
+
+/** How each giver mentions the boss's two fragments. Spoken on first and repeat offers. */
+const RIFT_FRAGMENT_LINES: Record<string, string> = {
+    "rift-legacy-echo": "The copy leaves two Dungeon Legendary Fragments behind when it breaks. Those are yours as well.",
+    "rift-hollow-stalker": "The creature sheds two Dungeon Legendary Fragments when you put it down. Keep them. They're not in my orders.",
+    "rift-beast-warren": "You'll get two Dungeon Legendary Fragments off whatever's down there. Keep them. I don't want them near my hounds.",
+    "rift-engine-echo": "The Echo leaves two Dungeon Legendary Fragments when it falls. I've already entered them under your name.",
+    "rift-hollow-name": "The copy will leave two Dungeon Legendary Fragments when it breaks. The Hall has no claim on them, so take them with you.",
+    "rift-mirror-shard": "Two Dungeon Legendary Fragments come loose when the shard breaks. Keep them. I'm not buying tonight.",
+    "rift-gate-heir": "You'll also find two Dungeon Legendary Fragments on the body. They go to you. It's in the contract.",
+};
 
 /** What the quest pays, spoken before the player accepts. Mirrors the server's
  *  riftQuestRyo, its RIFT_QUESTS rewards, and the boss's two fragments. */
 export function riftRewardLine(rift: HollowRift, level: number): string {
     const ryo = rift.reward.weight * (20 + Math.max(1, Math.min(100, Math.floor(level))) * 3);
     const shards = rift.reward.fateShards ?? 0;
-    return `Close this report and you are paid ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. The boss itself drops two Dungeon Legendary Fragments.`;
+    return `The bounty is ${ryo} ryo, ${shards} Fate Shard${shards === 1 ? "" : "s"}, ${rift.reward.boneCharms ?? 0} Bone Charms, and one Veil of the Hollow. ${RIFT_FRAGMENT_LINES[rift.id] ?? "You also keep the boss's two Dungeon Legendary Fragments."}`;
 }
 
 /** The giver's report VN (names the target sector via %sector). */
@@ -312,11 +323,11 @@ const FIRST_CLEAR_REACTIONS: Record<string, RiftPage[]> = {
     }],
     "rift-beast-warren": [{
         title: "Water Before Thanks", scene: "Bel kneels outside the warren with Nara resting against her coat.", speaker: "Houndmaster Bel",
-        dialogue: ["It let go when you broke that shape around her. She's hurt, but she's breathing. Help me ease her onto the blanket.", "Let me give her a little water first. Then we'll carry her home. Take the front corners and lift when I do."],
+        dialogue: ["It let go when you broke that shape around her. She's hurt, but she's breathing. Help me ease her onto the blanket.", "The others came out behind you. I've counted them twice, and they're all here. Let me give Nara a little water first. Then we'll carry her home. Take the front corners and lift when I do."],
     }],
     "rift-engine-echo": [{
         title: "A Name on the Manifest", scene: "Sann lays the recovered manifest flat on the waystation table.", speaker: "Recorder Sann",
-        dialogue: ["Hold that corner down; it keeps curling. The names are still readable, and each fighter's reason is written beside them.", "I'll sign this copy myself. I helped conceal what happened to these people. I want anyone who reads this to know I'm admitting it."],
+        dialogue: ["The paper keeps curling, sorry. The names are still readable, and each fighter's reason is written beside them.", "I'll sign this copy myself. I helped conceal what happened to these people. I want anyone who reads this to know I'm admitting it."],
     }],
     "rift-hollow-name": [{
         title: "Filed Beside the Warning", scene: "Oru places the recovered Hall-mark shard beside the slate.", speaker: "Keeper Oru",
@@ -328,7 +339,7 @@ const FIRST_CLEAR_REACTIONS: Record<string, RiftPage[]> = {
     }],
     "rift-gate-heir": [{
         title: "One Plate, Four Witnesses", scene: "Harrow gathers witnesses from all four roads at a waystation noticeboard.", speaker: "Kite Harrow",
-        dialogue: ["The plate matches the markings in all four reports. Each witness has signed beside the part they can verify. Anyone passing through can read it.", "Here's your copy of the report, with your part in it recorded. Now hold the plate level while I drive the second rivet."],
+        dialogue: ["The plate matches the quartered circle stamped on all four village drains. Each witness has signed beside the part they can verify. Anyone passing through can read it.", "Here's your copy of the report, with your part in it recorded. Stand clear a moment. The second rivet's a stubborn one."],
     }],
 };
 

@@ -44,7 +44,7 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
         commander: run.defeated ? 'Cleared' : run.purpose === 'scout' ? 'Archive' : foe, exit: pursuit ? 'Pursuit' : 'Exit',
     };
     const instruction = pursuit ? 'Take the escape stair by the alarm, or face the patrol at the main exit.'
-        : run.defeated ? 'The stair is in the entrance hall. Only extraction finishes this operation.'
+        : run.defeated ? 'The exit is in the entrance hall. You have to get out to finish.'
         : !updated ? !open ? hold.crossing : 'Inner gate open. Walk with the arrows, WASD or the controls below.'
         : run.chainPulledAt !== undefined ? 'The watch is searching the chain hall.' : undefined;
     const old = run.cutoff != null && sessionNow >= run.cutoff;
@@ -99,9 +99,9 @@ export function CompactCompound({ run, busy, act, confront, active, survey, infl
     const patrol = compactPatrolAt(run);
     const withdraw = <button disabled={busy || !active} onClick={() => act({ type: 'leave' })}>Withdraw</button>;
     const status = <div className="compact-operation-status">
-        <p role="status">Alert: {run.alert} · {pursuit ? 'Alarm stair open · Patrol at main exit' : run.defeated ? 'Reach the extraction stair'
+        <p role="status">Alert: {run.alert} · {pursuit ? 'Escape stair open · Patrol at main exit' : run.defeated ? 'Reach the exit'
             : beam ? 'Inspection beam raised' : !open ? 'Inner gate closed' : run.purpose === 'scout' ? 'Find the archive' : `Find ${foe}`}</p>
-        {run.cutoff != null && <p className="hint">{old ? 'Old review: extraction will not count toward the new ruler.'
+        {run.cutoff != null && <p className="hint">{old ? 'Old review. You can still get out, but this run won’t count.'
             : `Review cutoff: ${new Date(run.cutoff).toLocaleString()}`}</p>}
     </div>;
     return <div className="compact-compound" data-state={run.alert} data-pos={run.pos} data-run={run.id}

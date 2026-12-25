@@ -6,7 +6,7 @@ import { petRoleOf as clientPetRole } from '../../shinobij.client/src/lib/pet-ro
 import { CARAVAN_CONTRACTS } from './caravan-contracts.js';
 import { CARAVAN_EVENTS, caravanEvent } from './caravan-events.js';
 import { generateCaravanMap } from './caravan-map.js';
-import { caravanChoiceBlock, caravanFieldCharacter, caravanObjectiveProgress, caravanRewardPreview, caravanVitalCost, resolveCaravanChoice, revealCaravan, selectCaravanNode } from './caravan-state.js';
+import { caravanChoiceBlock, caravanFieldCharacter, caravanObjectiveProgress, caravanRewardPreview, caravanVitalCost, offeredCaravanChoices, resolveCaravanChoice, revealCaravan, selectCaravanNode } from './caravan-state.js';
 import type { CaravanWeather } from './caravan-types.js';
 
 const now = Date.UTC(2026, 8, 19, 12);
@@ -60,6 +60,21 @@ test('every fixed stamina/chakra charge is enforced by UI eligibility and author
                 const next = choose(character, choice.id).character;
                 assert.equal(next[field], 0, `${event.id}/${choice.id} charges the previewed amount exactly`);
             }
+        }
+    }
+});
+
+test('every encounter offers three choices at most, and never hides the last affordable one', () => {
+    for (const event of CARAVAN_EVENTS) {
+        for (const choice of event.choices) if (choice.yieldsTo) assert.ok(event.choices.some(c => c.id === choice.yieldsTo && !c.yieldsTo), event.id);
+        for (const spent of [false, true]) for (const petRole of ['tracker', 'guard']) {
+            const { run, character } = encounter(event.id, { pets: [{ id: 'field-pet', role: petRole }], ...(spent ? { stamina: 0, chakra: 0, ryo: 0 } : {}) });
+            run.selectedPetId = 'field-pet';
+            if (spent) { run.supplies = 0; for (const tool of Object.keys(run.tools) as (keyof typeof run.tools)[]) run.tools[tool] = 0; }
+            const offered = offeredCaravanChoices(run, event.choices, character, now);
+            assert.ok(offered.length <= 3, event.id + ' shows ' + offered.length);
+            const open = (list: readonly (typeof offered)[number][]) => list.some(c => !caravanChoiceBlock(run, c, character, now));
+            assert.equal(open(offered), open(event.choices), event.id);
         }
     }
 });
