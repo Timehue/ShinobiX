@@ -39,19 +39,19 @@ export const COMPACT_CHECKPOINT_WATCH = {
         title: 'Oath watch',
         sight: 'The Oath guard checks the dispatch cords and stacks red-sealed orders.',
         bait: 'The empty wagons took the lime road. Look for a gate with two red cords.',
-        tell: 'The log marks the lime road washed out. It lists fresh axle tracks behind the Cinder Foothills watch.',
+        tell: 'The register says the lime road’s washed out, so no wagon went that way. The fresh axle tracks are behind the watch at Cinder Foothills.',
     },
     iron: {
         title: 'Freight inspection',
         sight: 'Iron Seal inspectors mark each wagon plate and lower the beam between shipments.',
         bait: 'The freight lift moved downriver. Follow the wagon with the square iron stamp.',
-        tell: 'The current dispatch has a round seal, not square. The load went up to the Emberspine freight ledge.',
+        tell: 'The register shows a round stamp, not a square one. The load went up to the freight ledge on Emberspine Ridge.',
     },
     census: {
         title: 'Witness register',
         sight: 'Census record keepers cross off names under a steady lantern as travelers pass.',
         bait: 'A swaying lantern points to the witness door. Look in the next ravine.',
-        tell: 'The tally matches the shadow of a steady lamp at Lantern Vigil. The swaying lamp is a false marker.',
+        tell: 'The swaying lantern’s a decoy. The register points to the steady one at Lantern Vigil, the one that casts a shadow.',
     },
 } as const satisfies Record<CompactClan, { title: string; sight: string; bait: string; tell: string }>;
 
@@ -101,27 +101,27 @@ export function advanceCompactCycle(value: CompactWorldCycle | null | undefined,
 const WORLD_LEADS: Readonly<Record<CompactClan, readonly CompactLead[]>> = {
     caldera: [
         { id: 'caldera-orders', role: 'who', sector: 59, landmark: 'Northroad Saddle · a red-sealed toll copy', action: 'Check the watch order', evidence: 'Kuroto signed the Caldera Oath watch order.' },
-        { id: 'caldera-carter', role: 'who', sector: 60, landmark: 'Ashbrook Hills · empty blue wagon', action: 'Question the carter', evidence: 'The carter names Kuroto as the commander.' },
-        { id: 'caldera-wagons', role: 'where', sector: 60, landmark: 'Ashbrook Hills · fresh ash on a wagon wheel', action: 'Compare the wagon route', evidence: 'The wagons crossed into the War Compound.' },
-        { id: 'caldera-furrow', role: 'where', sector: 59, landmark: 'Northroad Saddle · deep wheel scars in the ash', action: 'Read the wagon furrow', evidence: 'The tracks enter the War Compound below the Foothills.' },
+        { id: 'caldera-carter', role: 'who', sector: 60, landmark: 'Ashbrook Hills · empty blue wagon', action: 'Question the carter', evidence: 'The carter’s back on his wagon. He says the orders come from Kuroto.' },
+        { id: 'caldera-wagons', role: 'where', sector: 60, landmark: 'Ashbrook Hills · fresh ash on a wagon wheel', action: 'Compare the wagon route', evidence: 'The ash on the wheel is fresh. This wagon’s been inside the War Compound.' },
+        { id: 'caldera-furrow', role: 'where', sector: 59, landmark: 'Northroad Saddle · deep wheel scars in the ash', action: 'Read the wagon furrow', evidence: 'The ruts run straight to the War Compound.' },
         { id: 'caldera-front', role: 'access', sector: 58, landmark: 'Cinder Foothills · the double-knotted watch cord', action: 'Observe the front gate', evidence: 'The front gate opens on the second bell.' },
-        { id: 'caldera-service', role: 'access', sector: 58, landmark: 'Cinder Foothills · a pry bar nailed below the wagon rail', action: 'Check the service latch', evidence: 'The main gate is open; the service stair reaches the far side of the watch.' },
+        { id: 'caldera-service', role: 'access', sector: 58, landmark: 'Cinder Foothills · a pry bar nailed below the wagon rail', action: 'Check the service latch', evidence: 'The pry bar lifts the latch, and the service stair comes up behind the watch. You can still use the front gate.' },
     ],
     iron: [
-        { id: 'iron-inspections', role: 'who', sector: 66, landmark: 'Emberspine Ridge · an inspection stamp at the toll beam', action: 'Match the iron stamp', evidence: 'Renji signed for the current Iron Seal inspections.' },
-        { id: 'iron-clerk', role: 'who', sector: 61, landmark: 'Westfurrow Fields · a clerk beside the ration bins', action: 'Question the supply clerk', evidence: 'The clerk confirms Renji is ordering the inspections.' },
-        { id: 'iron-chain', role: 'where', sector: 61, landmark: 'Westfurrow Fields · a delivery tag tied with chain', action: 'Read the chain tag', evidence: 'The shipment was diverted to the Iron Citadel.' },
+        { id: 'iron-inspections', role: 'who', sector: 66, landmark: 'Emberspine Ridge · an inspection stamp at the toll beam', action: 'Match the iron stamp', evidence: 'Renji’s own stamp is on this week’s inspections.' },
+        { id: 'iron-clerk', role: 'who', sector: 61, landmark: 'Westfurrow Fields · a clerk beside the ration bins', action: 'Question the supply clerk', evidence: 'The clerk says Renji ordered every one of these inspections.' },
+        { id: 'iron-chain', role: 'where', sector: 61, landmark: 'Westfurrow Fields · a delivery tag tied with chain', action: 'Read the chain tag', evidence: 'The tag’s been changed. This load went to the Iron Citadel instead.' },
         { id: 'iron-cistern', role: 'where', sector: 66, landmark: 'Emberspine Ridge · the steam-blackened freight ledge', action: 'Read the freight marks', evidence: 'Freight tracks run under the Iron Citadel, not past it.' },
-        { id: 'iron-front', role: 'access', sector: 66, landmark: 'Emberspine Ridge · two parallel plates at the old inspection gate', action: 'Watch the inspection gate', evidence: 'The inspection gate admits a cart at shift change.' },
-        { id: 'iron-service', role: 'access', sector: 66, landmark: 'Emberspine Ridge · a worn pulley facing away from the gate', action: 'Check the supply conduit', evidence: 'The gate stays available. The supply conduit passes below the outer hall.' },
+        { id: 'iron-front', role: 'access', sector: 66, landmark: 'Emberspine Ridge · two parallel plates at the old inspection gate', action: 'Watch the inspection gate', evidence: 'They let a cart through the inspection gate when the shift changes.' },
+        { id: 'iron-service', role: 'access', sector: 66, landmark: 'Emberspine Ridge · a worn pulley facing away from the gate', action: 'Check the supply conduit', evidence: 'The pulley opens the supply conduit. It runs right under the outer hall. You can still use the gate.' },
     ],
     census: [
-        { id: 'census-slate', role: 'who', sector: 64, landmark: 'Lantern Vigil · two slates below a steady lantern', action: 'Read the steady slate', evidence: 'Virath signed the live Census list.' },
-        { id: 'census-witness', role: 'who', sector: 57, landmark: 'Hollow Temple · a witness behind the back step', action: 'Question the witness', evidence: 'The witness saw Virath replace the list.' },
-        { id: 'census-ash', role: 'where', sector: 57, landmark: 'Hollow Temple · a slate bag burned through on one side', action: 'Read the burned label', evidence: 'The list was sent to the Hidden Sanctuary.' },
-        { id: 'census-shadow', role: 'where', sector: 64, landmark: 'Lantern Vigil · the only lantern that casts a shadow', action: 'Follow the shadow line', evidence: 'The steady light signals the Hidden Sanctuary’s ordinary approach.' },
-        { id: 'census-front', role: 'access', sector: 64, landmark: 'Lantern Vigil · the witness door without a hanging lantern', action: 'Read the witness entry', evidence: 'The witness door opens without waiting for the decoy signal.' },
-        { id: 'census-service', role: 'access', sector: 64, landmark: 'Lantern Vigil · lantern alcove with a second hinge', action: 'Check the decoy passage', evidence: 'The main door remains open; the decoy passage runs behind the steady light.' },
+        { id: 'census-slate', role: 'who', sector: 64, landmark: 'Lantern Vigil · two slates below a steady lantern', action: 'Read the steady slate', evidence: 'Virath signed the slate the Census is using now.' },
+        { id: 'census-witness', role: 'who', sector: 57, landmark: 'Hollow Temple · a witness behind the back step', action: 'Question the witness', evidence: 'The witness saw Virath swap one list for another.' },
+        { id: 'census-ash', role: 'where', sector: 57, landmark: 'Hollow Temple · a slate bag burned through on one side', action: 'Read the burned label', evidence: 'You can still read the label. The list went to the Hidden Sanctuary.' },
+        { id: 'census-shadow', role: 'where', sector: 64, landmark: 'Lantern Vigil · the only lantern that casts a shadow', action: 'Follow the shadow line', evidence: 'The lantern with the shadow marks the way to the Hidden Sanctuary.' },
+        { id: 'census-front', role: 'access', sector: 64, landmark: 'Lantern Vigil · the witness door without a hanging lantern', action: 'Read the witness entry', evidence: 'You can walk in by the witness door. The swaying lantern’s only a decoy.' },
+        { id: 'census-service', role: 'access', sector: 64, landmark: 'Lantern Vigil · lantern alcove with a second hinge', action: 'Check the decoy passage', evidence: 'The alcove swings open. There’s a passage behind the steady light. You can still use the witness door.' },
     ],
 };
 export function compactWorldLeads(clan: CompactClan) {
@@ -144,13 +144,13 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
         ok: true, state: { ...state, ...patch, revision: state.revision + 1 }, message, ...(updatedCycle ? { updatedCycle } : {}),
     });
     if (!state.story?.ending || ctx.level < 100 || state.encounter || !['complete', 'compound'].includes(state.phase))
-        return refuse('Finish the personal Compact story before opening the world board.');
+        return refuse('Finish the Compact story first. World operations open after it.');
     const board = state.world;
     if (command.type === 'world-extract') {
         const run = state.operation;
         if (!run?.clan || run.purpose !== 'world' || run.cycle == null || run.cutoff == null || !compactCanExtract(run))
             return refuse('Defeat the commander and reach the exit first.');
-        if (command.support === run.clan) return refuse('Only a challenger can receive support.');
+        if (command.support === run.clan) return refuse('You can’t back the clan you just fought.');
         const reason = run.cycle !== cycle.cycle || ctx.now >= run.cutoff ? 'after-cutoff'
             : board?.influencedCycle === cycle.cycle ? 'already-counted' : 'counted';
         const counted = reason === 'counted';
@@ -161,13 +161,13 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
         } } : undefined;
         return accept({ phase: 'complete', operation: undefined,
             world: { ...currentBoard, receipt, ...(counted ? { influencedCycle: cycle.cycle } : {}) } },
-        counted ? 'You extracted. Your contribution is recorded for this review.'
-            : reason === 'after-cutoff' ? 'You extracted after the review cutoff. This old run did not change the result.'
-                : 'You extracted. Your account has already contributed to this review.', updated);
+        counted ? 'You’re out. This run counts toward this week’s review.'
+            : reason === 'after-cutoff' ? 'You’re out, but the review had already closed. This run didn’t count.'
+                : 'You’re out. One of your runs already counted this week, so this one was practice.', updated);
     }
     if (state.operation) return refuse('Finish or withdraw from the current operation first.');
     if (command.type === 'world-decide') {
-        if (!board || board.contact !== 'pending') return refuse('There is no pending decision.');
+        if (!board || board.contact !== 'pending') return refuse('There’s nothing to decide right now.');
         const contact = command.disposition;
         const def = COMPACT_HIDEOUTS[board.ruler];
         const evidence = board.ruler + '-testimony';
@@ -175,26 +175,26 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
         return accept({
             story: { ...state.story, dossier: [...new Set([...state.story.dossier, evidence + '-' + contact])] },
             world: { ...board, contact, ...(contact === 'question' ? { clues: { ...board.clues, who: evidence } } : {}) },
-        }, stale ? 'That operation ended. The encounter stays in your dossier. Open the new brief for current leads.'
+        }, stale ? 'That week’s operation is over. Your choice stays in the dossier. Open the new brief for this week’s leads.'
             : contact === 'question' ? `${def.operative} names ${def.commander}. A replacement takes over the post.`
-                : contact === 'turn' ? `${def.operative} will open the ${def.serviceName.toLowerCase()} once. The ordinary route stays open.`
-                    : `${def.operative} remembers your mercy. They will draw the patrol away from your next front approach.`);
+                : contact === 'turn' ? `${def.operative} will open the ${def.serviceName.toLowerCase()} once. You can still use the ${def.frontName.toLowerCase()}.`
+                    : `${def.operative} owes you one. Go in by the ${def.frontName.toLowerCase()} and they’ll draw the patrol off, just once.`);
     }
     if (board?.contact === 'pending') return refuse('Decide what to do with the operative first.');
     if (command.type === 'world-brief') {
-        if (board?.cycle === cycle.cycle && board.ruler === cycle.ruler) return refuse('The active brief is already open.');
+        if (board?.cycle === cycle.cycle && board.ruler === cycle.ruler) return refuse('This week’s brief is already open.');
         return accept({ world: { cycle: cycle.cycle, ruler: cycle.ruler, clues: {},
             ...(board?.influencedCycle != null ? { influencedCycle: board.influencedCycle } : {}),
             ...(board?.receipt ? { receipt: board.receipt } : {}),
-        } }, `New leads point to ${COMPACT_HIDEOUTS[cycle.ruler].title}.`);
+        } }, `This week’s leads point to the ${COMPACT_HIDEOUTS[cycle.ruler].title}.`);
     }
-    if (board?.cycle !== cycle.cycle || board.ruler !== cycle.ruler) return refuse('The review changed the operation. Open its new brief.');
+    if (board?.cycle !== cycle.cycle || board.ruler !== cycle.ruler) return refuse('Open this week’s operation brief first.');
     if (command.type === 'world-rival') {
         if (ctx.sector !== COMPACT_CHECKPOINT_SECTOR) return refuse('Check the dispatch at the Northroad Saddle toll beam.');
         const ending = state.story.ending;
         const watch = COMPACT_CHECKPOINT_WATCH[board.ruler];
         if (command.verify) {
-            if (ending !== 'enemy' || board.rivalTip !== 'bait') return refuse('There is no unverified dispatch to compare.');
+            if (ending !== 'enemy' || board.rivalTip !== 'bait') return refuse('There’s no dispatch to check against the register.');
             const lead = compactWorldLeads(board.ruler).find(item => item.role === 'where')!;
             const clues = { ...board.clues, where: board.clues.where ?? lead.id };
             return accept({ world: { ...board, clues, rivalTip: 'checked' },
@@ -214,18 +214,18 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
     }
     if (command.type === 'world-inspect') {
         const lead = compactWorldLeads(board.ruler).find(item => item.id === command.leadId);
-        if (!lead || lead.sector !== ctx.sector) return refuse('Check that lead at its named location.');
+        if (!lead || lead.sector !== ctx.sector) return refuse('Go to the place named on that lead first.');
         if (board.clues[lead.role] && !(lead.role === 'access' && lead.id.endsWith('-service') && !compactWorldService(board)))
-            return refuse('This role has already been confirmed.');
+            return refuse('You’ve already confirmed that part.');
         return accept({ world: { ...board, clues: { ...board.clues, [lead.role]: lead.id } },
             story: { ...state.story, dossier: [...new Set([...state.story.dossier, lead.id])] },
         }, lead.evidence);
     }
     const def = COMPACT_HIDEOUTS[cycle.ruler];
     if (!compactWorldReady(board) || !ctx.runId || def.sector !== ctx.sector) return refuse(`Confirm the clues and go to ${def.location}.`);
-    if (command.route === 'service' && !compactWorldService(board)) return refuse('You only confirmed the ordinary entrance.');
+    if (command.route === 'service' && !compactWorldService(board)) return refuse('You haven’t found a quieter way in. Use the main entrance.');
     if (command.handover && (command.route !== 'front' || board.rivalTip !== 'truce'))
-        return refuse('You have not confirmed this patrol handover.');
+        return refuse('You don’t know when that patrol changes over.');
     const help = board.contact === 'release' && !board.aidSpent && command.route === 'front' && !command.handover;
     const favor = board.contact === 'turn' && !board.aidSpent && command.route === 'service' && !independentlyOpenService(board);
     return accept({ phase: 'compound', world: { ...board, ...(help || favor ? { aidSpent: true } : {}) }, operation: {
@@ -235,5 +235,5 @@ export function applyCompactWorld(state: CompactCampaign, command: CompactWorldC
         cycle: cycle.cycle, cutoff: compactCutoff(cycle.cycle),
     } }, command.handover ? 'The outer patrol is between shifts. You still need to open the inner gate.'
         : help ? `${def.operative} draws the patrol away from the gate.` : favor ? `${def.operative} opens the service entrance this once.`
-        : `Entered ${def.title}. The ruler and review are fixed for this run.`);
+        : `You’re inside the ${def.title}. A new ruler won’t change this run, but it only counts if you’re out before the review closes.`);
 }

@@ -70,17 +70,17 @@ export type CompactResult = { ok: true; state: CompactCampaign; message?: string
 
 export const COMPACT_LEADS: readonly CompactLead[] = [
     { id: 'foreman-copy', role: 'who', sector: 59, landmark: 'Northroad Saddle · a toll post marked with a split flame',
-        action: 'Inspect the foreman’s duplicate', evidence: 'Kuroto’s quartermaster signed the order in the name of the Caldera Oath.' },
+        action: 'Inspect the foreman’s duplicate', evidence: 'Kat signed the wagon order for Kuroto, who runs the Caldera Oath.' },
     { id: 'carter-statement', role: 'who', sector: 60, landmark: 'Ashbrook Hills · an empty wagon with a patched blue cover',
-        action: 'Question the waiting carter', evidence: 'The carter names Kuroto and recognizes the Caldera Oath seal.' },
+        action: 'Question the waiting carter', evidence: 'The carter says the order came from Kuroto. He’d know the Oath’s seal anywhere.' },
     { id: 'empty-tally', role: 'where', sector: 60, landmark: 'Ashbrook Hills · stones stacked beneath the empty wagon',
-        action: 'Compare the delivery tally', evidence: 'The wagons turned back toward the War Compound below Cinder Foothills.' },
+        action: 'Compare the delivery tally', evidence: 'By the tally, the wagons went back to the War Compound in Cinder Foothills.' },
     { id: 'cut-tracks', role: 'where', sector: 59, landmark: 'Northroad Saddle · wheel ruts heading into ash instead of grass',
-        action: 'Read the broken wheel tracks', evidence: 'The fresh tracks lead toward the War Compound below Cinder Foothills.' },
+        action: 'Read the broken wheel tracks', evidence: 'The ruts are fresh. They lead to the War Compound in Cinder Foothills.' },
     { id: 'watch-change', role: 'access', sector: 58, landmark: 'Cinder Foothills · a watch cord knotted twice',
-        action: 'Watch the change of guard', evidence: 'The outer passage opens on the second bell. The main entrance is available.' },
+        action: 'Watch the change of guard', evidence: 'The guard changes and the front gate opens at second bell, just as Ritsu said.' },
     { id: 'ash-latch', role: 'access', sector: 58, landmark: 'Cinder Foothills · a latch beneath the wagon rail',
-        action: 'Examine the wagon latch', evidence: 'The main entrance opens from the ash side, even without a contact.' },
+        action: 'Examine the wagon latch', evidence: 'The latch lifts from the outside. You can get through the front gate without anyone’s help.' },
 ];
 
 export function emptyCompactCampaign(): CompactCampaign {
@@ -211,7 +211,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
         if (command.kind === 'operative') {
             const board = state.world;
             if (state.phase !== 'complete' || state.operation || !state.story?.ending || !board || board.contact || board.clues.who
-                || ctx.sector !== COMPACT_HIDEOUTS[board.ruler].contactSector) return refuse('Find the named operative at the current sighting.');
+                || ctx.sector !== COMPACT_HIDEOUTS[board.ruler].contactSector) return refuse('Open this week’s brief, then go where the contact was seen.');
             return accept({ encounter: { id: command.id, kind: command.kind, cycle: board.cycle } });
         }
         if (command.kind === 'patrol' || command.kind === 'pursuit') {
@@ -221,49 +221,49 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
                 : compactPursuit(run) && compactCanInteract(run, 'exit'))) return refuse('There is no patrol here.');
             return accept({ encounter: { id: command.id, kind: command.kind } });
         }
-        if (state.operation?.purpose === 'scout' && command.kind === 'commander') return refuse('This is a scouting run. Read the plans instead.');
+        if (state.operation?.purpose === 'scout' && command.kind === 'commander') return refuse('You’re only scouting. Copy the plans instead.');
         if (state.encounter || (command.kind === 'rival' ? state.phase !== 'rival'
             : state.phase !== 'compound' || !state.operation || state.operation.defeated
-                || !compactCanInteract(state.operation, 'commander'))) return refuse('You are not at that encounter.');
+                || !compactCanInteract(state.operation, 'commander'))) return refuse('You can’t start that fight from here.');
         return accept({ encounter: { id: command.id, kind: command.kind } });
     }
     if (command.type === 'battle-ended') {
         if (state.encounter?.id !== command.id) return refuse('That encounter is no longer active.');
         if (state.encounter.kind === 'rival') {
             return accept({ encounter: undefined, phase: command.won ? 'choice' : 'rival' },
-                command.won ? 'Ritsu lowers their guard. Decide what to do next.' : 'Ritsu will meet you again.');
+                command.won ? 'Ritsu lowers their guard. Decide what to do next.' : 'Ritsu’s still here. Try again when you’re ready.');
         }
         if (state.encounter.kind === 'operative') {
-            if (!state.world || state.world.cycle !== state.encounter.cycle) return refuse('That sighting has moved.');
+            if (!state.world || state.world.cycle !== state.encounter.cycle) return refuse('That contact has moved on.');
             return accept({ encounter: undefined, world: { ...state.world, ...(command.won ? { contact: 'pending' as const } : {}) } },
-                command.won ? 'The operative yields. Your decision is pending.' : 'The operative slipped away. The other sources are still available.');
+                command.won ? 'The operative yields. Decide what to do with them.' : 'The operative got away. You can still follow the other leads.');
         }
         if (!state.operation) return refuse('The operation has already ended.');
         if (state.encounter.kind === 'pursuit') {
             if (command.won) return accept({ encounter: undefined, operation: { ...state.operation, pursuitCleared: true } },
-                'The patrol withdraws. The main stair is open.');
+                'The patrol falls back. The main exit is clear.');
             return accept({ encounter: undefined, operation: { ...state.operation, defeated: false,
-                pos: compactAnchors(state.operation.clan).commander } }, 'The patrol cut you off. You are back at the last checkpoint, before the final room.');
+                pos: compactAnchors(state.operation.clan).commander } }, 'The patrol cut you off and drove you back to the final room. You’ll have to finish the job there again.');
         }
         if (state.encounter.kind === 'patrol' && command.won) {
             return accept({ encounter: undefined, operation: { ...state.operation, signalled: true, alert: 'lockdown',
                     ...(state.operation.chainPulledAt !== undefined ? { chainPulledAt: undefined } : {}) } },
-                'The patrol falls back and the inner door opens. Lockdown: the alarm stair remains a safe exit.');
+                'The patrol falls back and the inner door opens, but the alarm’s ringing. When you’re finished, you can get out by the escape stair.');
         }
         if (command.won) {
             return accept({ encounter: undefined, operation: { ...state.operation, defeated: true } },
-                `${compactEncounterName('commander', state.operation)} yields. ${state.operation.alert === 'lockdown' ? 'Use the alarm stair or face the pursuit at the main exit.' : 'Reach the exit to finish.'}`);
+                `${compactEncounterName('commander', state.operation)} yields. ${state.operation.alert === 'lockdown' ? 'Take the escape stair by the alarm, or fight the patrol at the main exit.' : 'Reach the exit to finish.'}`);
         }
         if (command.expired) {
             return accept({ encounter: undefined, operation: { ...state.operation, pos: compactAnchors(state.operation.clan).front } },
-                'The old fight ended. You are back at the safe entrance with your intel intact.');
+                'That fight was cut off. You’re back at the entrance, and you’ve kept everything you found.');
         }
         return accept({ encounter: undefined, operation: undefined, phase: 'investigation' },
-            'The breach ended. Re-enter from the briefing; your intel is intact.');
+            'You were driven out, but you’ve kept your leads. Go back in when you’re ready.');
     }
     if (state.encounter) return refuse('Finish the encounter first.');
     if (command.type === 'choose') {
-        if (state.phase !== 'choice') return refuse('There is no pending decision.');
+        if (state.phase !== 'choice') return refuse('There’s nothing to decide right now.');
         const clues = { ...state.clues };
         if (command.disposition !== 'release') clues.who = 'ritsu-testimony';
         return accept({ disposition: command.disposition, clues, phase: 'investigation' },
@@ -274,7 +274,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     if (command.type === 'inspect') {
         if (state.phase !== 'investigation') return refuse('There is no open investigation.');
         const lead = COMPACT_LEADS.find(item => item.id === command.leadId);
-        if (!lead || lead.sector !== ctx.sector) return refuse('That lead can only be checked at its named site.');
+        if (!lead || lead.sector !== ctx.sector) return refuse('Go to the place named on that lead first.');
         if (state.clues[lead.role]) return refuse('You already confirmed that lead.');
         return accept({ clues: { ...state.clues, [lead.role]: lead.id } }, lead.evidence);
     }
@@ -287,9 +287,9 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     }
     const run = state.operation;
     if (state.phase !== 'compound' || !run) return refuse('There is no active operation.');
-    if (command.type === 'leave') return accept({ phase: 'investigation', operation: undefined }, 'You withdrew with your intel.');
+    if (command.type === 'leave') return accept({ phase: 'investigation', operation: undefined }, 'You slip out. You still have your leads.');
     if (command.type === 'extract') {
-        if (!compactCanExtract(run)) return refuse('Defeat Kuroto and reach the extraction stair.');
+        if (!compactCanExtract(run)) return refuse('Defeat Kuroto, then reach the exit.');
         return accept({ phase: 'complete', operation: undefined, extracted: { runId: run.id, at: ctx.now, route: run.route } });
     }
     if (command.type === 'act') {
@@ -312,7 +312,7 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
             if (!run.signalled && !run.defeated && !run.ambushTriggered) {
                 return accept({ operation: { ...run, alert: 'lockdown', ambushTriggered: true } }, updated
                     ? 'The lantern swings in your hand. From behind the wall, a bell answers.'
-                    : 'The swaying lantern was a decoy. Lockdown. The steady light still casts a shadow; its passage remains open.');
+                    : 'The swaying lantern was a decoy, and now the alarm’s ringing. Try the steady one that casts a shadow.');
             }
         }
         if (compactUsesFreight(run) && !compactPassageOpen(run)) {
@@ -339,5 +339,5 @@ export function applyCompactCommand(state: CompactCampaign, command: CompactComm
     const freight = compactAdvanceFreight(run, next), moved = freight.operation;
     moved.seen = [...new Set([...(run.seen ?? []), ...compactSight(run), ...compactSight(moved)])];
     return accept({ operation: moved }, moved.alert === run.alert ? freight.message :
-        next.alert === 'lockdown' ? 'A guard rang the bell. The service stair closes; the main route is still open.' : 'The patrol saw movement. The compound is suspicious.');
+        next.alert === 'lockdown' ? 'A guard rang the bell. The side entrance is shut, but the main route’s still open.' : 'The patrol saw something move. If they catch sight of you again, they’ll ring the bell.');
 }
