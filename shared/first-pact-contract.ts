@@ -431,7 +431,7 @@ export const FIRST_PACT_DISTRICT_WRITS = [
         giver: "garden-keeper",
         tier: "champion",
         standing: 175,
-        summons: "The order says every branch outside the old plan must go. This tree and that plan are both four hundred years old, but only one is still growing. Keep their saws off it.",
+        summons: "The order says every branch outside the old plan must go. This tree and that plan are both two hundred years old, but only one is still growing. Keep their saws off it.",
         lesson: "The Order opens with a defender and a sage. Check their protection and weather effects before choosing your attacks.",
         defeat: "The Order leaves its cut marks on the trunk. Kaio brings a brush and water, then starts washing the chalk off before the detail has cleared the path.",
         roster: {

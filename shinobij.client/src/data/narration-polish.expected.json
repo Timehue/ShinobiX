@@ -38,7 +38,7 @@
   {
     "id": "NP05",
     "scene": "interlude/story-interlude-frostfang-village-70",
-    "page": 8,
+    "page": 6,
     "field": "choices.0.conclusion",
     "before": "You set the holder's mark face-down, gently, the way you decline a drink from someone who needs to hear no. Vess exhales like a man whose scale finally balanced. Yura says nothing at all, but at the door she gives you the salute she reserves, as far as you know, for one monthly roll call, up a tower, in the snow.",
     "after": "You gently set the holder's mark face-down. Vess exhales. Yura says nothing at all, but at the door she gives you the salute she reserves, as far as you know, for one monthly roll call, up a tower, in the snow.",
@@ -47,7 +47,7 @@
   {
     "id": "NP06",
     "scene": "reckoning/story-reckoning-harrow-unbought/payoff",
-    "page": 0,
+    "page": 1,
     "field": "choices.2.conclusion",
     "before": "She does not pretend she forgot the two hundred. She wrote something short in her ledger that day, and shows you it now: worth watching. She adds a second line under it. Watched.",
     "after": "She shows you the entry she made after your report to Bellis: worth watching. Beneath it, she records your help recovering the forging die.",

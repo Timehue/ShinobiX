@@ -510,7 +510,7 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         ...CHAPTER_ONE_PRESENTATION,
         artKey: 'hollow-revenant',
         briefing: {
-            situation: 'Three Acolytes seal the Hollow Revenant while it rebuilds itself from the flooded catacomb.',
+            situation: 'Three Acolytes hold a barrier around the Hollow Revenant while it rebuilds itself from the flooded catacomb.',
             tactics: [
                 'Defeat the Acolytes to lower the boss barrier before attempting a burn.',
                 'Contest both recovery fonts; hostile actors can exploit them if the squad yields the ground.',

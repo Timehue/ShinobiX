@@ -410,7 +410,10 @@ test("every story VN graph is walkable and ends properly (all trait scenarios)",
         for (const [i, page] of pages.entries()) {
             const choices = page.choices ?? [];
             if (choices.some((c) => c.requireTrait)) {
-                assert.ok(choices.some((c) => !c.requireTrait && !c.forbidTrait), `${label} page ${i}: gated hub without an ungated fallback choice`);
+                // A pair split on one trait (need it / must not have it) is a way forward too.
+                const always = choices.some((c) => !c.requireTrait && !c.forbidTrait)
+                    || choices.some((c) => c.requireTrait && !c.forbidTrait && choices.some((d) => d.forbidTrait === c.requireTrait && !d.requireTrait));
+                assert.ok(always, `${label} page ${i}: gated hub without an ungated fallback choice`);
             }
             if (i < pages.length - 1) {
                 for (const choice of choices) {

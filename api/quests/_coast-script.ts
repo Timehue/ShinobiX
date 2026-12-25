@@ -90,8 +90,8 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         ],
         stages: {
             find: [
-                funade('So the old man sent you. Yes, it’s my hull. I built it for a crossing that every chart says is open water. I won’t rig it until someone tells me there’s a shore on the other side.'),
-                funade('Bring me cord and fittings and I’ll make her ready. You’ll have to find the charts yourself. A runner took the only set off my bench, and he didn’t take them to sell.'),
+                funade('So the old man sent you. Yes, it’s my hull. I built it for a crossing that every harbor chart calls open water. I never rigged it, because nobody could promise me there’s a shore on the other side.'),
+                funade('Bring me cord and fittings and I’ll make her ready. You’ll have to find the charts yourself. I had one old set that shows a coast out there, until a runner took it off my bench, and he didn’t take it to sell.'),
                 funade('Lay in ten lengths of Binding Fiber and eight measures of Iron Sand. Keep two Stormglass Shards handy, too. If the runner takes off in the dark, we’ll want something that throws a light.'),
             ],
             cord: [funade('Binding Fiber first. Eight lengths. She’s sat a year with no rigging and the old cord has gone to dust.')],
@@ -122,7 +122,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
     // ── Saltstair Landing ────────────────────────────────────────────────────
     'first-footing': {
         offer: [
-            urabe('That’s Funade’s rigging. I’d know his knots anywhere. He taught my teacher. So the villages across the water have found the crossing again.'),
+            urabe('Look at that rigging. My teacher used to draw knots like those, and I never thought I’d see them on a real boat. So the villages across the water have found the crossing again.'),
             urabe('I build boats on a shore where nobody is allowed to leave. I’d like that to change. Help me and I’ll tell you how this coast is run, starting with the gate you can’t walk through.'),
         ],
         stages: {
@@ -171,15 +171,15 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             ],
             commander: [
                 nigami('You took the cut tallies off my table. I took those families off this landing’s roll, and that was mine to decide. Now a clerk has them, and he’ll write them back in as if I’d decided nothing.', { chose: ['tallies', 'carry'] }),
-                nigami('You read my table and left it as it lay. So you know what I cut, and you kept quiet about it. That’s how every roll I ever ran from was kept.', { chose: ['tallies', 'leave'] }),
+                nigami('So Orito sends me a shinobi now. I suppose the clerk has told you I cut families off this landing’s roll. I did. That was mine to decide, and I’d decide it the same way tomorrow.', { chose: ['tallies', 'leave'] }),
                 nigami('You’re the one with the paper. I had a village once. It counted every child at seven and sent for them at fourteen. I walked out so that mine would never be counted.'),
                 nigami('Now you’ve found us, and the counting starts again. I will not have it.'),
             ],
         },
         done: [
             orito('He’s alive. I asked, because I write down deaths and I didn’t want to write his. The landing stays open, and the fields beyond it are yours to walk.'),
-            orito('I’ve written the cut families back in, every one. He walked away from being counted, and then he kept a count of his own and cut people out of it. Remember that when you meet the rest of them.', { chose: ['tallies', 'carry'] }),
-            orito('Those cut bundles are still on his table. They’re families he took off the roll. He walked away from being counted, and then he kept a count of his own. Remember that when you meet the rest of them.', { chose: ['tallies', 'leave'] }),
+            orito('I’ve written the cut families back in, every one. It took me until morning, and my hand hurts. A man who walked out over a roll, sitting up there cutting names off his own. You’ll find the others aren’t much better.', { chose: ['tallies', 'carry'] }),
+            orito('Those cut bundles are still on his table, a third of the landing. He walked out of a village over its roll, and then he sat up there and cut names off his own. You’ll find the others aren’t much better.', { chose: ['tallies', 'leave'] }),
             orito('He isn’t the only one keeping a count. Five houses on this coast keep their own, and each of them will want your name on it. Come to my counter, if you haven’t yet, and I’ll tell you who they are.', { unfinished: 'standing-record' }),
         ],
     },
@@ -190,7 +190,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             hagino('You’re the one from the landing. Word came down the relay before you did. I read everything that passes through here, which is how I know that nobody can lay a hand on the adept at Glasswake Shelf.'),
             hagino('The relay also says the landing’s record grew by a third in one night. Orito doesn’t write that fast unless somebody hands him something.', { standing: 'tide-tallies-carried' }),
             hagino('The relay says very little else about you. You were inside the garrison and left nothing behind for someone like me to read.', { standing: 'tide-tallies-left' }),
-            hagino('She stops my couriers whenever she likes and opens what they carry. I want my relay to run without her reading it. That’s all I want. I’m not ashamed of how small it is.'),
+            hagino('She stops my couriers whenever she likes and opens what they carry. I want my relay to run without her reading it first. Reading it is my job.'),
         ],
         stages: {
             relay: [
@@ -254,7 +254,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         },
         done: [
             kusabi('The beast went as far as the mere and then kept going. He stood at the gate and watched it. I’m told he didn’t call it back.'),
-            kusabi('He was right about your villages. He was wrong to think the beast was safe just because it couldn’t leave. The passes above us are open to you now. They’re cold, and so are the people.'),
+            kusabi('He still leaves his door open at night. I haven’t asked him why. The passes above us are open to you now. Take a heavier coat than that one. They’re cold, and so are the people.'),
         ],
     },
 
@@ -263,7 +263,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         offer: [
             haizumi('You’re the reason my ore carts are late. The Rime Gate has been shut since you crossed the fields, and nothing comes up from the forest. I test what comes out of this mountain. I can’t test what doesn’t arrive.'),
             haizumi('The warden froze the gate himself. I can tell you what his frost stands up to and what it doesn’t. Measuring things is what I’m good at.'),
-            haizumi('If you mean to cross for Twin Ward, practice while the gate’s still shut. Take your pick to the Wind Register, your fishing kunai to the shallows below my house, and your kama to the brambles by the gate.'),
+            haizumi('If you mean to go higher than this, get your practice in while the gate’s still shut. Take your pick to the Wind Register, your fishing kunai to the shallows below my house, and your kama to the brambles by the gate.'),
         ],
         stages: {
             assay: [
@@ -279,14 +279,14 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             chain: [seen('A chain knocks somewhere in the lower hall. Above it, the gate wheel is furred white. The warden stands beside it with one hand on the rim.')],
             warden: [
                 kogarashi('The boy from the saddle came down an hour ago with warm hands and a story about a stranger. I should have doubled the gate. I sat and listened to him instead.', { chose: ['sentry', 'warm'] }),
-                kogarashi('My watch found the boy in the hollow, late. He’ll keep his fingers. Someone walked past him to reach this gate, and I know that walk. I’ve seen an army do it.', { chose: ['sentry', 'pass'] }),
-                kogarashi('I shut the passes myself. An empty road carries no army. I learned that from yours, the winter they came up this pass and took every boy who could lift a pack.'),
-                kogarashi('I was one of those boys. I walked back alone. Nothing comes up this road again.'),
+                kogarashi('My watch found the boy in the hollow, late. He’ll keep his fingers. Someone walked past him to reach this gate, and the only fresh tracks by that rock are yours.', { chose: ['sentry', 'pass'] }),
+                kogarashi('I shut the passes myself. An empty road carries no army. My grandfather was twelve the winter yours came up this pass and took every boy who could lift a pack.'),
+                kogarashi('He was one of those boys, and he walked back alone. Nothing comes up this road again.'),
             ],
         },
         done: [
             haizumi('The gate is open and my carts are moving. I’ve written down the hour. I’ve also written down that the warden put his hand on the wheel and turned it himself, after.'),
-            haizumi('The boy from the saddle has been sent down to me to thaw. He asks a great many questions. I’ve answered eleven, and I’ve written down that he lived.', { chose: ['sentry', 'warm'] }),
+            haizumi('The boy from the saddle has been sent down to me to thaw. He asks a great many questions. I’ve answered nineteen so far, and I’ve written down that he lived.', { chose: ['sentry', 'warm'] }),
             haizumi('They brought a boy down from the saddle last night. He’ll lose two toes and keep the rest. I measured. Nobody has asked me who walked past him, and I haven’t said.', { chose: ['sentry', 'pass'] }),
             haizumi('Above the passes is Hushcrown. I’ve never been sent ore from there and I’ve never been asked to test anything. I don’t know what they do. That’s unusual for me, and I dislike it.'),
         ],
@@ -319,7 +319,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             bell: [seen('The Witness Bell does not ring. The watch on the post changes when its shadow reaches the second root, and for a few breaths there is nobody at either lamp.')],
             warden: [
                 futae('There are two of us on this post, and we share one name. My sister speaks well of the villages. I remember what they did. Tonight is my watch.'),
-                futae('You broke four gates to stand here. Each one was shut by someone who had been hurt. Did any of them tell you that?'),
+                futae('You broke four gates to stand here. Nigami, Minawa, Tazuna, and old Kogarashi with his ice. I know every one of them, and I’ll thank you to remember it while we do this.'),
             ],
         },
         done: [
@@ -349,7 +349,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
                 orito('It says you read the names of everyone the last boat left behind, and put the docket back under its stone.', { standing: 'tale-docket-returned' }),
                 orito('It says the Witness Bell is answered now when it rings.', { standing: 'tale-bell-answered' }),
                 orito('It says you found what would answer the Witness Bell, and buried it again.', { standing: 'tale-bell-silent' }),
-                orito('That’s what I have of you. You kept having to decide what got written down. Go and meet the woman who decided nothing should be.'),
+                orito('That’s all I have of you. I’d have liked to make it longer. Go up, then, and if she’ll give you a name for me, write it down before you forget how it’s spelled.'),
             ],
             trace: [seen('Three narrow tracks come together on the Unheard March. Two are worn by patrols. The third is fresh, light, and walked by one person who does not stop to rest.')],
             seal: [seen('The guards on the march wear no garrison mark. They carry the seal anyway. Whoever they answer to still wants her orders obeyed on paper.')],
@@ -359,22 +359,22 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             snare: [seen('Your hands tie the tamer’s knot without your having to think about it. It holds.')],
             senbon: [seen('There is no emberglass this high. The silver grit takes the heat instead and keeps it. You have an hour. You have had an hour before.')],
             ask: [
-                seen('The door of the quiet crown is plain cedar with no mark on it. Every gate on this coast was carved with the names of the families who built it. This one was left bare on purpose.'),
-                seen('When she falls, she will ask what you want. Everyone you met on the way up told you why the coast is shut. Nobody told you what to ask for.'),
+                seen('The remakers say the door of the quiet crown is plain cedar with no mark on it. Every other gate on this coast was carved with the names of the families who built it. This one was left bare on purpose.'),
+                seen('If she falls, she will have to give you an answer. Decide what you will ask her for before you go up.'),
             ],
             garrison: [seen('A broken seal lies in the entry hall. Its witness copy hangs in the gallery above. In the hall beyond, the crest it was pressed from sits on a bare table. She kept all three, and guards them in that order.')],
             crown: [
                 nanashi('So you are the one Orito keeps writing about. I have read all of it. He has neat handwriting.'),
                 nanashi('You took people nobody had counted over my pass on forged paper. I did not stop it. I was one of them once, and nobody forged anything for me.', { finished: 'uncounted-3' }),
                 nanashi('A roll is how they find you. Your villages wrote down every child and came for them at fourteen. We walked out of that, and I have kept this shore off every map since. Then my own commanders started cutting families off a roll of their own.'),
-                nanashi('I have never been written down, and I have never been sent for. You want to change that for everyone here. Come and tell me which way.'),
+                nanashi('I have never been written down, and I have never been sent for. You have come a long way to ask me for something. Make me listen first, and then I will hear it.'),
             ],
         },
         done: [
-            nanashi('You asked me to open it. I will. The boats will come, and behind the boats will come the men with the lists. When they do, remember that you were warned by someone who had read the list.', { chose: ['ask', 'open'] }),
+            nanashi('You asked me to open it. I will. The boats will come, and behind the boats will come the men with the lists. When the first of them steps ashore, I want you standing on that dock with me.', { chose: ['ask', 'open'] }),
             nanashi('Take the bracer. My ridge wardens wore it when the passes were worth guarding. They will be again.', { chose: ['ask', 'open'] }),
-            nanashi('You asked me to keep it shut. I had not expected that from a village shinobi. Then there is one more person on this coast who is written nowhere, and it is you.', { chose: ['ask', 'closed'] }),
-            nanashi('Take the mantle. It is what I wore when I had no name to put on it. You have just given yours away.', { chose: ['ask', 'closed'] }),
+            nanashi('You asked me to keep it shut. I had not expected that from a village shinobi. Then no boat carries your name back across the water, and nobody over there will learn from me where you have been.', { chose: ['ask', 'closed'] }),
+            nanashi('Take the mantle. I wore it for years when people asked my name and I had none to give them. It is warmer than it looks.', { chose: ['ask', 'closed'] }),
             orito('She let me write her name. It’s one word, and it isn’t much of a name. I’ve been looking at it all morning.'),
         ],
     },
@@ -392,7 +392,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             fittings: [urabe('Six fittings from the seam. Take a good look at that seam while you’re there. I’ll want you to remember where it is.')],
             rig: [urabe('Hand me the cord. I’ll show you a boatwright’s hitch. It’s slow to tie and it never slips, which is more than I can say for most people.')],
             fit: [urabe('Four fittings will do the bench. Keep the other two. You’re going to need them, and not for my sake.')],
-            roots: [urabe('Sabiro drinks what the garrison drinks. They pay him in it. You know what that draught does, and you know what undoes it.')],
+            roots: [urabe('Sabiro drinks what the garrison drinks. They pay him in it. One mouthful in the morning and nothing you do to him stays done. Orito knows how to boil the same root into something that undoes it, so take the roots to that counter.')],
             vial: [orito('The wrecker again? He takes the draught as wages. Write that down somewhere, because I’m not permitted to.')],
             wrecker: [
                 sabiro('The boatwright sent you for his irons. He can have them back when he stops building things that sail. I’m paid by the tide to keep this shore the way it is.'),
@@ -401,7 +401,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             urabe('Every iron, and he had even kept them oiled. A man who strips boats for a living knows good tools when he steals them.'),
             urabe('The strand and the seam are yours to work whenever you like. I’ve told the gatherers so. A clan that means to build on this coast will want both, and you’ll know where to send them.'),
-            urabe('I’m also master of the Forge Hall, for my sins. The Iron Sovereigns build things and keep them, and that’s all I’ve ever wanted from this coast. If you want a house behind you, ours has room.'),
+            urabe('I also speak for the Forge Hall, for my sins. The Iron Sovereigns build things and keep them, and that’s all I’ve ever wanted from this coast. If you want a house behind you, ours has room.'),
         ],
     },
     'boatwright-tools-2': {
@@ -415,8 +415,8 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             eel: [urabe('Four caulk eel from the Sounding Pool. They bite. I mention it because nobody mentioned it to me.')],
             haul: [urabe('Stack the spars by the pot. Not near it. My last apprentice stacked them near it.')],
             glue: [urabe('And the eel. Good. Now go and see who is burning my drift, because I can’t caulk a hull with ashes.')],
-            seed: [urabe('Her name is Yaniko and she works behind mirrors. The adept at the shelf taught her the trick before you met the adept. You know the ink for it.')],
-            silt: [seen('The rim of the Mirror Pool is quiet now. Whoever stood here to watch the water has gone. The silt is where it always was.')],
+            seed: [urabe('Her name is Yaniko and she works behind mirrors. Throw anything at her and you get it back in the face. The adept up at the shelf taught her the trick. Hagino has an ink that clouds it, and you’ll want inkseed for that.')],
+            silt: [seen('The rim of the Mirror Pool is quiet at this hour. The silt lies thick where the reflections break, and nobody comes to ask what you want with it.')],
             ink: [hagino('For the drift burner? Good. Her smoke comes down on my relay and my clerks cough for a week. Use the basin.')],
             burner: [
                 yaniko('Every spar that washes up here could be a boat. Every boat could be a way in for your villages. I burn them on the beach, and I sleep well afterward.'),
@@ -430,15 +430,15 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
     'boatwright-tools-3': {
         offer: [
             urabe('There’s one timber I can’t cut on this shore. A keel has to grow in the curve it’ll sail in. The only roots that do that are in the Briarwood, where a storm took a cedar off the cliff.'),
-            urabe('I’ve wanted to lay a real keel for eleven years. I’m not a young man. I’d like to do it while I can still lift one end.'),
+            urabe('I’ve wanted to lay a real keel for twenty years. I’m not a young man. I’d like to do it while I can still lift one end.'),
         ],
         stages: {
-            slip: [urabe('The keel cutters got there first. They take every root before it’s grown and sell it as firewood. Their leader keeps a beast bonded to him, the way the tamer did.')],
+            slip: [urabe('The keel cutters got there first. They take every root before it’s grown and sell it as firewood. Their leader keeps a beast bonded to him, and nothing gets near him while that bond holds.')],
             root: [urabe('Eight lengths of keelroot from the fall. Cut along the curve, never across it. If you cut across it, bring it back anyway and we’ll both be sad.')],
             watch: [seen('The keel cutters walk the Foldwood Path in a line, with axes on their shoulders. Two beasts range ahead of them and one stays close to the man at the back.')],
-            thorn: [seen('The briars at the spindle have grown back since you were last here. Somebody has been stripping cane from the far side. You are not the only one tying knots in this forest.')],
-            links: [urabe('Two links from the old tether will weight a snare. You’ve done this before. I only build boats, so I won’t pretend to tell you how.')],
-            snare: [seen('The knot comes back to your hands. The old tether post has fresh cord marks on it beside your own.')],
+            thorn: [seen('Half the briars at the spindle have been cut to the root. Somebody has been stripping cane from the far side. You are not the only one tying knots in this forest.')],
+            links: [urabe('Two links from the old tether will weight a snare, or so the forest people tell me. I only build boats, so don’t ask me how it’s tied.')],
+            snare: [seen('The old tether post has cord marks worn deep into it. Somebody has tied a great many snares here, and your cord settles into the grooves they left.')],
             haul: [urabe('Set it down gently. Look at that curve. It grew for forty years to become a boat, and it very nearly became kindling.')],
             reaver: [
                 hazeru('Firewood sells. A keel sells once, to a fool who wants to leave. I’m doing this coast a favor by keeping its trees on the ground.'),
@@ -494,15 +494,15 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             hollow: [seen('The couriers rest in the hollow with the roll between them. They pass a strip of dispatch cloth back and forth as they talk. One of them keeps looking uphill.')],
             seal: [ukishi('Take their seal. Leave the roll where it is. I want them to carry it back and find it changed.')],
             thorn: [ukishi('Thorn cane binds an entry into the register. Four canes. The shrine keeper will know what it is for, and she won’t ask.')],
-            forge: [seen('The register room is quiet. Somebody sheltered a person in here once and left in a hurry. A pot of ink on one shelf was left open.')],
+            forge: [seen('The register room is quiet. Somebody hid in here once and left in a hurry. A pot of ink on one shelf was left open.')],
             keeper: [
                 kazoe('I keep the roll. I didn’t decide who goes on it. I only write what I’m told, and I’ve told myself that for twenty years.'),
                 kazoe('If you change a line, I have to answer for it. Show me why I should.'),
             ],
         },
         done: [
-            ukishi('He read the entry and then he read the register. Then he took his own pen and struck the line from the roll himself. I’ve never seen a man look so tired and so relieved.'),
-            ukishi('She walked out by the shrine gate this morning, in daylight, and nobody stopped her. I watched from the cedars. She didn’t look back once.', { chose: ['name', 'runner'] }),
+            ukishi('She read the entry and then she read the register. Then she took her own pen and struck the line from the roll herself. I’ve never seen anyone look so tired and so relieved.'),
+            ukishi('The runner walked out by the shrine gate this morning, in daylight, and nobody stopped her. I watched from the cedars. She didn’t look back once.', { chose: ['name', 'runner'] }),
             ukishi('A dead man signed for us, and nobody can call him a liar. It’s a strange thing to owe. I’ve put a stone on his grave.', { chose: ['name', 'witness'] }),
         ],
     },
@@ -514,7 +514,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             ukishi('The toll captain on the Sillward Traverse counts everyone who crosses. So they’ll cross on a pass that says they’ve already been counted.'),
         ],
         stages: {
-            quay: [ukishi('There’s a split tally hidden in the cleft above the Garrison Ascent. Half of it’s with the couriers. The other half matches a list in the Pass Record House. The clerks call it a docket, and it names a pass.')],
+            quay: [ukishi('There’s half a tally hidden in the cleft above the Garrison Ascent, where the couriers leave things for each other. The other half is pinned to a paper in the Pass Record House. The clerks call it a docket, and it names a pass.')],
             cleft: [seen('The tally is a strip of cedar split down its length. This half has three notches cut close together and one corner sliced off at a slant.')],
             house: [
                 seen('Three dockets lie on the toll counter, each pinned to half a tally. The first has two notches and a square end. The second has three notches and a slanted corner. The third has three notches and a square end.'),
@@ -526,7 +526,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             ],
             seal: [ukishi('The couriers at the cleft carry the seal. You know this part.')],
             stylus: [ukishi('A pass up here is cut, not written. Frost splinter takes an edge fine enough. Three will do.')],
-            forge: [seen('The toll counter is worn in two places, where the captain’s elbows rest. The docket book lies open. Nobody has written in the margin for years.')],
+            forge: [seen('The toll counter is worn in two places, where the captain’s elbows rest. The docket book lies open at today’s page.')],
             cairn: [seen('Sixty people stand out of the wind behind the cairn with everything they own on their backs. Nobody is talking. A child is counting them under her breath and keeps starting again.')],
             captain: [
                 sekimori('I count everyone who crosses. It isn’t cruelty. If I don’t know how many went up, I don’t know how many to look for when the snow comes.'),
@@ -597,7 +597,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             ],
             keeper: [
                 kazoe('I keep every book in this ruin the same way. Nobody outside reads them, and nothing written here walks out of the door.'),
-                kazoe('The last stranger who came in here changed a line in my roll. I’ve been copying more carefully since.', { finished: 'uncounted-2' }),
+                kazoe('You again. You changed a line in my roll the last time you stood in here. I’ve been copying more carefully since.', { finished: 'uncounted-2' }),
             ],
         },
         done: [
@@ -622,8 +622,8 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             snare: [seen('You tie the snare on the old post. It is made to cut the bond between a beast and its keeper, and leave both of them standing.')],
             rise: [seen('The brazier at the checkpoint burns low. A grey hound lies across the shed door, and the captain sits on a crate beside it, counting tallies by the light.')],
             captain: [
-                kagitori('Everything that crosses this rise is counted. It’s what keeps this coast from being robbed blind by whoever has the fastest boat.'),
-                kagitori('You’ve been past me twice. You won’t do it a third time.'),
+                kagitori('Everything that crosses this rise gets counted. I’ve told you why once already, and I’m not going to stand here and do it again.'),
+                kagitori('You got past me the first time. You won’t do it twice.'),
             ],
         },
         done: [
@@ -660,7 +660,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             orito('Your clan has a hall worth burning now, or soon will. I’d like to still be writing about it next year.'),
         ],
         stages: {
-            record: [orito('The one they send is called Tsuketa. She’s paid in the garrison draught, like the wrecker. A fire set by someone who can’t be hurt is very hard to put out.')],
+            record: [orito('The one they send is called Tsuketa. She’s paid in the garrison draught, the same stuff the commander drank. A fire set by someone who can’t be hurt is very hard to put out.')],
             hall: [seen('The hall stands where the stakes stood. Its timber is still pale. Somebody has hung a lamp over the door, and it has not gone out yet.')],
             roots: [orito('Woundroot, six. You know the bank.')],
             fittings: [orito('And two fittings to cap the vials. I keep a count of how many of these you’ve made. It’s higher than I expected.')],
@@ -695,7 +695,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         },
         done: [
             orito('The gate held. I’ve written it, and I’ve written who was standing in it. That’s more than my job asks of me.'),
-            orito('Your clan’s Landing is in my book for good. They can take the ground from you. They can’t make it so that you were never here. I’ve seen to that.'),
+            orito('Your clan’s Landing is in my book for good. If they want it crossed out they’ll have to come past me to do it, and I’ve started locking the door.'),
         ],
     },
 
@@ -716,8 +716,8 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             hound: [seen('The smoke thins around the light. Old Brinejaw is larger than the prints said, grey at the muzzle, and it is looking at your companion, not at you.')],
         },
         done: [
-            ashigara('It let your companion come within a length of it. Then it went back into the smoke on its own. That’s all I wanted. Nobody will hunt a beast that has been seen to stand still.'),
-            ashigara('I’m keeper of a trace, which means I look at the ground for a living. You’ve given me something to look up at. Come back. There’s a pack in the Briarwood I worry about.'),
+            ashigara('It let your companion come within a length of it. Then it went back into the smoke on its own. That’s all I wanted. I’ll tell the landing it stood there quiet as you please, and that ought to keep the spears indoors.'),
+            ashigara('I look at the ground for a living, so it was nice to look up for once. Come back when you can. There’s a pack in the Briarwood I worry about.'),
             ashigara('Those of us who follow the packs are called the Wild Ascendants. We don’t keep a hall, and we don’t keep a pen. If you ever want to run with us, ask for me at the trace.'),
         ],
     },
@@ -735,7 +735,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             lure: [seen('The carp oil is dark and it clings. Your companion sneezes and then leans in to smell it again.')],
             set: [seen('The Scent Stone still carries an old mark. Your companion adds its own beside it before you can set the lures down.')],
             thorn: [seen('The pack closes around the den in a ring. None of them will break it. Whatever holds them there is not hunger.')],
-            links: [seen('The tether post has been used since you were last here. Somebody else in this forest has been cutting bonds, or tying them.')],
+            links: [seen('The tether post has fresh cord marks on it. Somebody else in this forest has been cutting bonds, or tying them.')],
             snare: [seen('You tie the knot. It is strange to make a tamer’s tool for a bond that no tamer made.')],
             mother: [seen('Thornmother comes out of the den slowly, favoring one leg. The pack parts for her and closes behind. She has a length of old wire wound deep in her shoulder.')],
         },
@@ -747,7 +747,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
     'untamed-coast-3': {
         offer: [
             ashigara('There’s a white fox in the passes that no trap has ever held. I’ve been told about it for thirty years by people who didn’t see it. Last month I saw it.'),
-            ashigara('It’s plated in rime from nose to tail. I don’t think it grew that way. I think the warden’s frost got into it, the winter he shut the gate, and it’s been cold ever since.'),
+            ashigara('It’s plated in rime from nose to tail. I don’t think it grew that way. I think the warden’s frost got into it, the first winter he worked that gate, and it’s been cold ever since.'),
         ],
         stages: {
             trace: [ashigara('I don’t want it caught either. I want the frost off it. An old fox shouldn’t have to live frozen because of a man’s quarrel.')],
@@ -756,7 +756,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             lure: [seen('The smelt oil goes stiff in the wind. You work it into the cord with numb fingers while your companion stands against your legs to block the draft.')],
             set: [seen('The wind hums through the hollow at the Wind Collar. Your companion hears something in it that you cannot, and answers once, quietly.')],
             glass: [seen('The emberglass seam is warm under your hand even here. Rime plates the fox from nose to tail, and heat at the seams is the only thing that lifts it.')],
-            splinter: [seen('The Frost Witness has given up a few more splinters since the gate opened. The line of frost on its shaded face is shorter than it was.')],
+            splinter: [seen('The Frost Witness gives up a few splinters where the wind has already cracked it. Frost lies along its shaded face, and it does not melt under your hand.')],
             senbon: [haizumi('For a fox? I’ve tested this heat against frost plate and against nothing else. Write down what happens. I’ll want it for the register.')],
             fox: [seen('Whitemane stands on the saddle with the wind behind it. The rime on its coat rings faintly when it moves. It is old, and it is tired, and it does not run.')],
         },
@@ -777,7 +777,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
                 orito('The Iron Sovereigns keep the Forge Hall and want the coast built and held. The Broken Banner are soldiers who lost their village and kept their ranks. The Wild Ascendants run with the beasts and answer to no wall.'),
                 orito('The Nameless are the ones who were struck off a record somewhere, and they don’t forgive it. The Black Veil carry what the others won’t touch. Those two keep their houses in Brackwater, so you’ll meet them later.'),
             ],
-            forge: [urabe('I build boats, and I’m also master of the Forge Hall, which surprises people. The Iron Sovereigns think the coast should be built on and held. Bring us iron and finished work and you’ll find us fair.')],
+            forge: [urabe('I build boats, and I also speak for the Forge Hall, which surprises people. Kanetsu runs the place and would rather be left to his iron. The Iron Sovereigns think the coast should be built on and held. Bring us iron and finished work and you’ll find us fair.')],
             barracks: [iwao('I don’t keep the gate any more. I keep quarters here for the Broken Banner, and some of us were soldiers a long time before we were exiles. We hold a line. If you’ll hold it with us, we’ll remember.')],
             trace: [ashigara('The Wild Ascendants don’t sit in halls. We follow the packs and keep the old trails open. If you’d rather your companion ran free than sat in a pen, you’ll get on with us.')],
             record: [orito('Then you’ve heard three of them in their own words. Each house keeps its own standing for you, and I keep all five of them on one page. Here’s your first purse of their coin, so you know what they trade in.')],
@@ -823,7 +823,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             hear: [hagino('The shells are how you read it. White side up is safe water. I never learned the rest. I should have asked him while he was there to ask.')],
             ledge: [seen('The shells are still on the ledge, in a line, white side up. The last one is furred with salt. Nobody has moved it in weeks.')],
             drift: [seen('The lead line lies tangled in the drift at Pitchwrack Strand, coiled the way a careful man would coil it. He did not lose it. He was made to put it down.')],
-            desk: [seen('The duty desk has an entry in the watch captain’s hand. It says the ledge is not to be marked. It says a marked ledge is a door, and the coast has enough doors.')],
+            desk: [seen('The duty desk has an entry in the watch captain’s hand. The sounder was taken off the ledge, and the ledge is not to be marked again. It says a marked ledge is a door, and the coast has enough doors.')],
             mark: [seen('The lead line is in your hands. The shells are where he left them. The watch is not looking this way.')],
             tell: [
                 hagino('You marked it. My couriers will come in dry tonight. So will anyone else who can read a shell.', { chose: ['mark', 'mark'] }),
@@ -911,13 +911,13 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             hear: [ukishi('The Pass Record House keeps the last sailing docket in its loft. It was sealed, and the seal’s other half is under the Last Dispatch Cairn. Match them, and you’ll know it’s the true one.')],
             loft: [seen('The docket is a single sheet folded into four. The names run down it in two columns, close together, in a hand that was hurrying.')],
             cairn: [seen('Under the cap of the cairn is a seal pressed into wax. It fits the mark on the docket exactly. This is the list, and it was meant to be found here.')],
-            docket: [seen('You have read it. Forty names. Near the bottom is a family name you have heard on this coast before, from a woman who says she is on no roll at all.')],
+            docket: [seen('You have read it. Forty names. Near the bottom are a woman and her daughter, three years old. Ukishi has looked for this sheet her whole life, and now it is in your hands.')],
             tell: [
                 ukishi('That’s my grandmother. And that is my mother, written as a child of three. We weren’t uncounted. Somebody counted us and left us behind, and I don’t know yet which is worse.', { chose: ['docket', 'bring'] }),
                 ukishi('You put it back. I see. Then I’ll go on not knowing, which I’m practiced at. I think you meant it kindly. I’ll decide later whether it was.', { chose: ['docket', 'return'] }),
             ],
         },
-        done: [ukishi('I’ve stopped looking for it. I either have it or I’ve been spared it. I find that I can rest in either case.')],
+        done: [ukishi('I’ve stopped looking for it. I walk up the quay of an evening now with nothing to ask anyone, and I’m getting to like it.')],
     },
     'tale-second-bell': {
         offer: [

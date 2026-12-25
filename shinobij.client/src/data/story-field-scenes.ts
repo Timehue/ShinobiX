@@ -64,7 +64,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     dialogue: [
                         "Picker's wrap. Waxed twice. The broad marker piece is here, and the corner, and the little split near the V. All of it.",
                         "Wait. There's a pressed flower between the pieces. She put those in every book and tool roll, then denied it when they fell out.",
-                        "Wrap the flower between the pieces again. We used the west mast's coil to reach this packet; I want to get it home dry.",
+                        "Wrap the flower between the pieces again. We spent the west mast's coil getting to this packet, and I want it home dry.",
                     ],
                     choices: [choice("sv-signal-cairn-recover", "Wrap the marker pieces and flower. Carry them back across the line.")],
                 }],
@@ -120,7 +120,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 speaker: "Mira Volt",
                 requireTrait: "sf-sv-picker-road",
                 dialogue: [
-                    "The rail moved half a thumb. I told you it would. Hold the post while I reset it.",
+                    "The rail moved half a thumb, which is about what I expected. Hold the post while I reset it.",
                     "One picker waved when we passed on the way back. You made me say my mother's name to strangers. I hated that. Then they handed me the flower without asking what it was worth.",
                     "I hated that less. Brace your boot there.",
                 ],
@@ -215,7 +215,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     scene: "The silted sluice, Toma sorting each pale edge onto the folded oilcloth",
                     speaker: "Toma Reed",
                     dialogue: [
-                        "Reed. And the next name. And the next. The cart got here before the rain; the sluice kept what fell out.",
+                        "Reed. And the next name. And the next. The cart got here before the rain, and the sluice kept what fell out.",
                         "Two plates cracked at old nail holes. The bridge clamps will hold them while we wrap them.",
                         "Wrap them. Then we go back to fix the crossing. People are still using it.",
                     ],
@@ -248,7 +248,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 dialogue: [
                     "Third board moved in the rain. I nearly called the repair a failure. Then I remembered wood moves and brought a wider wedge.",
                     "We waited while the plates drifted farther. I was angry about that too. The bridge was carrying people when we found them.",
-                    "You waited when it cost us the trail. Hold this flush.",
+                    "You could have gone after that cart without me, you know. I'd have understood. Hold this flush.",
                 ],
             },
             {
@@ -258,7 +258,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 requireTrait: "sf-al-followed-cart",
                 dialogue: [
                     "I still think we chose the jobs in the wrong order. I brought a second lamp this time, so apparently I learned something while disapproving.",
-                    "The plates are home. This bridge is sound. I think about both jobs every time I touch these clamps.",
+                    "The plates are home and the bridge is sound, so I've got nothing left to complain about. I'm managing.",
                     "Take the far side. It only needs half a turn, and you always give it three quarters.",
                 ],
             },
@@ -268,7 +268,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
             scene: "The outskirts register post, Toma cleaning rain grit from the returned cedar",
             speaker: "Toma Reed",
             dialogue: [
-                "Use the soft brush. The burned letters are part of the name now; we don't scrub them into looking untouched.",
+                "Use the soft brush. The burned letters are part of the name now, so we don't scrub them into looking untouched.",
                 "When this side is clean, we'll do the bridge rail. It has started wobbling out of spite.",
             ],
         }],
@@ -459,7 +459,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     speaker: "Nyx",
                     dialogue: [
                         "The clerk's shutter closed before our paste dried. Good. They said what they would do and did it.",
-                        "First holder says a buyer paid to move three pages through the old toll booth. Second says they found hers under a ferry bench and kept it because buyers were asking. Both will sign in public.",
+                        "The first holder says a buyer paid to move three pages through the old toll booth. The second says she found hers under a ferry bench and kept it because buyers were asking. Both will sign in public.",
                         "The clerk withdrew their help. What we have instead are several people willing to say where one page rested. Keep the returns separate.",
                     ],
                     choices: [choice("ms-night-ferry-landing-continue", "Record each holder separately, then follow their routes to the old toll booth.")],

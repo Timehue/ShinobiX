@@ -227,7 +227,7 @@ const LEGENDARY: LegacyDef[] = [
     {
         id: 'moonlit-ghost', name: 'Legacy of the Moonlit Ghost', rarity: 'legendary', category: 'genjutsu',
         villageAffinity: 'Moonshadow', title: 'Moonlit Ghost',
-        flavor: 'Moonshadow booth records show opponents striking the wrong position again and again. Most never saw the real shinobi until the bout ended.',
+        flavor: 'Moonshadow witnesses describe opponents striking the wrong position again and again. Most never saw the real shinobi until the bout ended.',
         reqs: [{"stat":"genjutsuKills","atLeast":600,"weight":2},{"stat":"pvpWins","atLeast":150},{"anyOf":[{"stat":"sectorDiscoveries","atLeast":80},{"stat":"riftQuests","atLeast":25}]}],
     },
     {
@@ -419,7 +419,7 @@ const RARE: LegacyDef[] = [
     { id: 'beast-tracker', name: 'Legacy of the Beast Tracker', rarity: 'rare', category: 'pve', title: 'Beast Tracker',
       flavor: 'Guild trackers trust this shinobi to identify a target from damaged brush, spoor, and one partial print.', reqs: [{"stat":"huntCompletions","atLeast":60,"weight":2},{"anyOf":[{"stat":"eliteKills","atLeast":60},{"stat":"gatheringClaims","atLeast":65}]}] },
     { id: 'boss-breaker', name: 'Legacy of the Boss Breaker', rarity: 'rare', category: 'pve', title: 'Boss Breaker',
-      flavor: 'Great-beast teams record this shinobi staying in the fight long enough to create a hundred thousand points of damage.', reqs: [{"stat":"bossContribution","atLeast":100000,"weight":2},{"anyOf":[{"stat":"weeklyBossTop10","atLeast":1},{"stat":"clanBossOperations","atLeast":4},{"stat":"worldBossOperations","atLeast":4}]}] },
+      flavor: 'Great-beast teams kept finding this shinobi still in the fight after most of the line had pulled back.', reqs: [{"stat":"bossContribution","atLeast":100000,"weight":2},{"anyOf":[{"stat":"weeklyBossTop10","atLeast":1},{"stat":"clanBossOperations","atLeast":4},{"stat":"worldBossOperations","atLeast":4}]}] },
     { id: 'dungeon-delver', name: 'Legacy of the Dungeon Delver', rarity: 'rare', category: 'pve', title: 'Dungeon Delver',
       flavor: 'Dungeon wardens keep finding this shinobi beyond doors their own survey teams had marked unopened.', reqs: [{"stat":"dungeonClears","atLeast":15,"weight":2},{"anyOf":[{"stat":"tilesExplored","atLeast":800},{"stat":"gatheringClaims","atLeast":100}]}] },
     // — village (8: 2 per village) —

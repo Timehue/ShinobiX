@@ -90,6 +90,14 @@ test("changing Nyx custody retracts stale holder state and chamber awakening wai
     assert.equal(chamber.includes("ms100-first-reflection-awake"), true);
 });
 
+test("a page given to the companion at 65 is never treated as still in the player's bag", () => {
+    for (const [village, saved, gave] of [["sv88", "sv65-saved-the-reason", "sv65-gave-mira-the-page"], ["ff88", "ff65-saved-the-letter", "ff65-gave-yura-the-letter"], ["ms88", "ms65-saved-the-file", "ms65-gave-nyx-the-file"]]) {
+        const lane = { sv88: "sv88-logged-the-storm", ff88: "ff88-logged-the-drill", ms88: "ms88-open-returns" }[village]!;
+        assert.equal(deriveStoryTraits([saved, lane]).includes(`${village}-unfinished-answer`), true, saved);
+        assert.equal(deriveStoryTraits([gave, lane]).includes(`${village}-unfinished-answer`), false, gave);
+    }
+});
+
 test("explicit unfinished-answer choices remain atomic during recomputation", () => {
     const traits = deriveStoryTraits(["ms88-unfinished-answer", "ms88-nyx-proof-deferred"]);
     assert.equal(traits.includes("ms88-unfinished-answer"), true);

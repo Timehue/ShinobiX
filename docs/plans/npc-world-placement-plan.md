@@ -111,7 +111,7 @@ Use these posts and short routes when an encounter is due. A route runs out and 
 | Trackers | Ibo the Tracker checks 10 → 11. Kana Reed-Eyes follows marsh signs on 5 → 6. Old Pawprint reads the snow at 27. Shin of the Bent Grass follows 63 → 25. |
 | Pilgrims | Brother Yuki tends lamps at 31. Brother Mibu visits 56. Wandering Aki walks 17 → 23. Old Doteki rests at 15. Keep these identities separate from Sister Yuki and Caravan-master Doteki. |
 | Errand givers | Hermit Kaede receives travelers at 12, The Grey Ascetic at 32, Master Tobei at 44 and Sister Uzune at 64. Their errands concern local tracks, surveys and road work. |
-| Gamblers | Miraa the Sly plays at 24, Old Tatsu at 8 and Kael of Sixes at 52 during public hours. |
+| Gamblers | Miraa the Sly plays at 24, Old Tatsu at 8 and Joro of Sixes at 52 during public hours. |
 | [Fishing and mining](../../shared/resource-nodes.ts) | Nao of the Long Line fishes 18, Reed-Hat Sora 6, Old Net Kiyo 2 and Tide-Reader Mio 22. Old Ganzo Ironhand works 29, Gravel-Tooth Benzo 38, Seam-Boss Tetsu 58 and Pickaxe Hiru 10. Leave approaches free. |
 | Patrols | Storm Road Patrol covers 1 → 8. Ashen Border Patrol covers 9 → 10. Frostfang Scout covers 26 → 35. Moonshadow Sentry guards 17. Use local unit titles elsewhere. |
 | Bandits | Kano Two-Blades watches the gorge at 38, Genta Red-Sash the crossroads at 45, Saito the Cinder the foothills at 58, Renga of the Waste the scrub at 53 and Hibiki the Restless the saddle at 59. |

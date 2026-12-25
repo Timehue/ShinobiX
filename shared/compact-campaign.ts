@@ -137,7 +137,7 @@ export function applyCompactCampaign(state: CompactCampaign, command: CompactPer
                 return accept({ phase: 'rival', story: { ...story, exchange: 'rematch' } });
             case 'hear-out':
                 if (ctx.sector !== 60) return refuse('Meet Ritsu at the wagon in Ashbrook Hills.');
-                return finish('Ritsu talks without demanding another fight. The service stair is no longer only a rumor.', {}, { ...story, exchange: 'hear-out' });
+                return finish('You and Ritsu talk it over instead. Now you know where the service stair is.', {}, { ...story, exchange: 'hear-out' });
             case 'cover': case 'expose': return finish(command.choice === 'cover' ? 'Ritsu keeps a contact inside.' : 'The contact closes the service route, but the ordinary gate remains.',
                 {}, { ...story, cover: command.choice });
             case 'protect-families': case 'keep-evidence': return finish(command.choice === 'protect-families'
@@ -187,7 +187,7 @@ export function applyCompactCampaign(state: CompactCampaign, command: CompactPer
             return refuse('Finish the operation and reach its exit.');
         const patch = { operation: undefined, extracted: { runId: operation.id, at: ctx.now, route: operation.route } };
         if (chapter === 50) return accept({ ...patch, phase: 'decision' }, 'The outpost is behind you. Ritsu waits for your choice.');
-        if (chapter === 100) return finish('The final extraction is recorded. Ritsu waits on the road.', patch,
+        if (chapter === 100) return finish('You are clear of the compound. Ritsu waits on the road.', patch,
             { ...story, ending: story.ending ?? compactEnding(story, state.disposition) });
         return finish('You are out with the plans. The final approach is fixed.', patch);
     }

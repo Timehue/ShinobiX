@@ -177,14 +177,14 @@ export const STORY_ARTWORK_CORRECTIONS: Readonly<Record<string, Readonly<Record<
     "story-interlude-stormveil-village-92": { "The Web From Above": scene("storywide/stormveil-anchor-web-dawn-v1") },
     "story-frostfang-village-4-0": {
         ...Object.fromEntries([
-            "First Bell", "The Intake", "A Guard's Reason", "A Strong Back", "A Debt to Pay", "A Door That Closed", "A Blank Line",
+            "First Bell", "The Intake", "A Guard's Reason", "A Debt to Pay", "A Blank Line",
         ].map((title) => [title, scene("storywide/frostfang-roll-stone-v1")])),
         "The Fogged Plate": scene("storywide/frostfang-mark-plate-v1"),
         "Someone Long Gone": scene("storywide/frostfang-mark-plate-v1"),
     },
     "story-moonshadow-village-4-0": {
         ...Object.fromEntries([
-            "Two Names", "The First Trade", "A Guardian's Answer", "A Buyer's Answer", "A Debtor's Answer", "A Listener's Answer", "An Open Answer",
+            "Two Names", "The First Trade", "A Guardian's Answer", "A Debtor's Answer", "An Open Answer",
         ].map((title) => [title, scene("storywide/moonshadow-registry-booth-v1")])),
         "Half a Second Late": scene("storywide/moonshadow-registry-water-v1"),
         "Line Five": scene("storywide/moonshadow-threshold"),
@@ -192,7 +192,7 @@ export const STORY_ARTWORK_CORRECTIONS: Readonly<Record<string, Readonly<Record<
     },
     "story-stormveil-village-4-0": Object.fromEntries([
         "The Challenge Board", "The Reason Line", "A Shield Reason", "A Ladder Reason",
-        "A Debt Reason", "A Searching Reason", "A Blank Reason", "Posted Twice", "Elder Vanta",
+        "A Blank Reason", "Posted Twice", "Elder Vanta",
     ].map((title) => [title, scene("storywide/stormveil-challenge-board-v1")])),
     "story-ashen-leaf-village-15-1": {
         "Mori Counts": scene("ashen-annex-charts"),

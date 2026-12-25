@@ -199,7 +199,7 @@ const REPEAT_REPORTS: Record<string, { title: string; scene: string; lines: stri
     "rift-engine-echo": {
         title: "A Fresh Column",
         scene: "Sann lays a new manifest beside the signed original",
-        lines: ["I signed the first manifest, and it is still where we filed it. These names came from a later batch of closure bouts.", "Their Echo is standing in %sector. Close the break before the arena gives it another page."],
+        lines: ["I signed the first manifest, and it's still where we filed it. These names are from an older batch of closure bouts, and they've only just come back up the pipe.", "Their Echo is standing in %sector. Close the break before it finds its way back to the arena."],
         decline: "Sann leaves the new manifest open to the unfinished column. He will keep copying until you return or the ink reaches the bottom.",
     },
     "rift-hollow-name": {
@@ -243,7 +243,7 @@ function harrowRiftRecord(firstClears: Readonly<Record<string, unknown>>): strin
         return "I have reports from six breaks. The witnesses describe the same drain markings at each one. I need you to investigate where they lead.";
     }
     const labels = verified.map((id) => RIFT_REPORT_LABELS[id]);
-    return `Your verified reports cover ${labels.join(", ")}. The other entries came from their local witnesses; I keep the sources separate.`;
+    return `Your verified reports cover ${labels.join(", ")}. Any other entries came from their local witnesses, and I've marked which is which.`;
 }
 
 /** What the quest pays, spoken before the player accepts. Mirrors the server's
@@ -316,7 +316,7 @@ const FIRST_CLEAR_REACTIONS: Record<string, RiftPage[]> = {
     }],
     "rift-engine-echo": [{
         title: "A Name on the Manifest", scene: "Sann lays the recovered manifest flat on the waystation table.", speaker: "Recorder Sann",
-        dialogue: ["Hold that corner down; it keeps curling. The names are still readable, and each fighter's reason is written beside them.", "I'll sign this copy myself. I helped conceal what happened to these people. I want anyone who reads this to know I'm admitting it."],
+        dialogue: ["Hold that corner down, would you? It keeps curling. The names are still readable, and each fighter's reason is written beside them.", "I'll sign this copy myself. I helped conceal what happened to these people. I want anyone who reads this to know I'm admitting it."],
     }],
     "rift-hollow-name": [{
         title: "Filed Beside the Warning", scene: "Oru places the recovered Hall-mark shard beside the slate.", speaker: "Keeper Oru",

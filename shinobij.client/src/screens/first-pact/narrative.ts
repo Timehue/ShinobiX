@@ -110,7 +110,7 @@ function firstPactEpilogue(progress: FirstPactProgress, companions: readonly Fir
         {
             kicker: "The Last Bell",
             title: "The last correction begins.",
-            copy: "The bell rings without Isu's hand. Tam's blue grates pull hard enough to sing. People hurry home while the Court replaces their warnings with harmless explanations.",
+            copy: "The bell rings without Isu's hand. Tam's blue grates pull hard enough to sing. People hurry home while the Court corrects its records one last time and writes every warning down as harmless weather.",
         },
         {
             kicker: "What Changed",
@@ -120,7 +120,7 @@ function firstPactEpilogue(progress: FirstPactProgress, companions: readonly Fir
         {
             kicker: "The First Pact",
             title: "Four witnesses cross home with you.",
-            copy: `The Celestial light takes your party back to the present. The ruins are unchanged. ${firstPactEpilogueCompanionCopy(companions)} ${vow?.returnCopy ?? "They remember the living city and the choice they made inside it."} On another crossing, the threshold returns you to the same hours before the final correction. Your vow, findings, and Vale's result remain part of that visit.`,
+            copy: `The Celestial light takes your party back to the present. The ruins are unchanged. ${firstPactEpilogueCompanionCopy(companions)} ${vow?.returnCopy ?? "They remember the living city and the choice they made inside it."} If you cross again, the threshold returns you to these same last hours before the city falls. Your vow, findings, and Vale's result remain part of that visit.`,
         },
     ] as const;
 }
@@ -176,7 +176,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
         },
         "writ-pruning": {
             answered: ["They withdrew. I am still washing their chalk off the old tree.", "Vey marked every branch they meant to cut. The Arbiter can enter that finding."],
-            entered: ["I pinned the finding over their four-hundred-year plan. This year's new branch grows across the signature."],
+            entered: ["I pinned the finding over their two-hundred-year plan. This year's new branch grows across the signature."],
         },
         "writ-impound": {
             answered: ["I can stop holding the gate with my shoulder. I am keeping the bar close.", "Vey copied all four names from the impound order. The Arbiter can enter the finding."],
@@ -230,13 +230,13 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
             }
         } else if (progress.finalTrial.wins > 0) {
             lines.push(
-                `${progress.finalTrial.wins} sitting${progress.finalTrial.wins === 1 ? "" : "s"} answered. The Court records each formation separately; it does not yet accept them as one argument.`,
+                `${progress.finalTrial.wins} sitting${progress.finalTrial.wins === 1 ? "" : "s"} answered. The Court records each formation separately. It does not yet accept them as one argument.`,
                 "My office judges the formation. It does not ask what each companion wanted before entering it. That rule remains in force until your hearing overturns it.",
             );
         } else if (progress.mainStep === "challenge-court-echo" && owed > 0) {
             lines.push(
                 `Orin told you the deficit: ${owed.toLocaleString()} standing. Until you close it, I can refuse your hearing.`,
-                "Your claim has witnesses, but it has not met the Court's standing rule. Answer district writs until refusing you would violate that rule.",
+                "You have witnesses, but the Court only hears people with enough public standing. Beat the squads we sent into the districts, and I will run out of reasons to refuse you.",
             );
         } else if (progress.chapter >= 2) {
             lines.push(
@@ -301,7 +301,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
         }
         if (open.length) {
             lines.push(reserve > 0
-                ? `Entering a finding costs ${FIRST_PACT_FINDING_COST.toLocaleString()} standing. You must keep ${reserve.toLocaleString()} standing reserved for the Balancing trial. Begin that trial or earn enough extra standing to pay for the finding.`
+                ? `Entering a finding costs ${FIRST_PACT_FINDING_COST.toLocaleString()} standing. You must keep ${reserve.toLocaleString()} standing reserved for the Balancing, the hearing Orin schedules. Begin that hearing or earn enough extra standing to pay for the finding.`
                 : `Entering a finding costs ${FIRST_PACT_FINDING_COST.toLocaleString()} standing. You have ${spendable.toLocaleString()} standing available. Earn more standing by defeating Court squads, then return.`);
         } else if (progress.findings.length) {
             lines.push(`${progress.findings.length} finding${progress.findings.length === 1 ? "" : "s"} entered under your name. ${progress.findings.length === 1 ? "It" : "They"} will outlast this room, which I am reliably told is the point of the exercise.`);
@@ -356,7 +356,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
             // the Court's finding is read out once, before the first of them.
             const opening = trial.round === 1
                 ? [
-                    "The champion's gate is open. The Court has issued a finding on your companions and scheduled four sittings.",
+                    "The champion's gate is open. The Court has issued a finding on your companions and scheduled four sittings to argue it. They call that the Balancing.",
                     "Its claim is simple: four independent wills create four risks. The Court promises to keep your four companions safe if they give up the right to refuse orders.",
                     firstPactVow(progress.mainQuest.pactVow)?.consequence ?? "It thinks one order is easier to keep safe than four companions who can say no.",
                 ]
@@ -395,19 +395,19 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
     }
     if (npc.id === "scribe-vey") {
         if (progress.mainStep === "meet-scribe-vey") return {
-            lines: ["Your seal is absent from the current threshold plan. I can verify the mismatch; I cannot verify you. Tell me only what the crossing established."],
+            lines: ["Your seal isn't on any list the Court keeps. I can prove that much and nothing else about you. Tell me how you got here, and leave out anything you're guessing at."],
             choicesLabel: "Tell Vey only what this crossing established",
             choices: [{ label: "I crossed the Celestial Tower threshold from another age.", beat: "meet-scribe" }],
         };
         if (progress.mainStep === "return-to-vey") return {
-            lines: ["Isu heard the bell after the rookbeasts flattened. Tam measured current toward demand that does not exist. Kaio found warm nests under an empty sky.", "That is three witnesses in three districts on one morning. Read my copy and confirm I have not made it neater than what you saw."],
+            lines: ["Isu heard the bell after the rookbeasts flattened. Tam's water is running toward valves that are all shut. Kaio found warm nests under an empty sky.", "That is three witnesses in three districts on one morning. Read my copy and confirm I have not made it neater than what you saw."],
             action: { kind: "main-beat", beat: "report-omens", label: "Enter all three omens unaltered" },
         };
         if (progress.mainStep === "recover-withheld-record") return {
             lines: [
-                "The Menagerie's obedience slate covered this original. It says the first handlers asked their bonded beasts to witness the pact. It does not say they owned them.",
-                "A later margin names them the withheld handlers: people who refused the Court's demand to surrender that choice.",
-                "Take the page to Tam. The fiber and seal match the oldest Gateworks plates; she can test that much without trusting my reading.",
+                "This page was stuck behind the Menagerie's obedience slate. It says the first handlers made a promise to their bonded beasts, and the beasts stood as witnesses to it. Nowhere does it say anyone owned them.",
+                "The Court wanted that promise replaced with ownership. Somebody wrote in the margin about the withheld handlers: people who refused the Court's demand to surrender that choice.",
+                "Take the page to Tam. The fiber and seal match the oldest Gateworks plates. She can test that much without taking my word for it.",
             ],
             action: { kind: "main-beat", beat: "recover-record", label: "Take the Withheld record" },
         };
@@ -425,14 +425,14 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
         if (progress.mainStep === "meet-engineer-tam") return {
             lines: [
                 "Vey reports that you crossed the Celestial Tower threshold from another age with this seal. I cannot test the crossing. I can test the seal.",
-                "Its cut and alloy match the oldest intake plate. That plate pairs two witnesses who consent to remember each other.",
+                "Its cut and alloy match the oldest intake plate. That plate has two names on it, side by side, each agreeing to remember the other.",
                 "I can bypass the lower lock to get you inside. Two assassins guard the inner route. Keep your reserves ready to replace injured companions.",
             ],
             action: { kind: "main-beat", beat: "meet-engineer", label: "Open the old Gateworks route" },
         };
         const mainEncounter = expectedFirstPactMainEncounter(progress);
         if (mainEncounter?.id === "lattice-guardian") return {
-            lines: ["The bypass is open. The Wardens start with two assassins, and they have two more companions in reserve.", mainEncounter.lesson],
+            lines: ["The bypass is open. There are four of them down there, two out front and two waiting behind. I'll hold the lock until you're back.", mainEncounter.lesson],
             action: { kind: "main-battle", encounterId: mainEncounter.id, label: `Descend: ${mainEncounter.title}` },
         };
         return { lines: ["The lower intake is still above recorded demand with every listed valve shut.", "The animals refuse the blue grates. I have stopped calling that a maintenance problem."] };
@@ -444,14 +444,14 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
                 ? "The entered audit keeps the hauling beasts out of the stock count. I still check every shipment."
                 : "The public win stopped Vale's transfer. The auditor still comes tomorrow, so I am checking every shipment.",
         ] }
-        : { lines: ["I paid Vale's feed through the week. Do not tell Sena until after the final; she will waste time arguing with me.", "Win first. She can repay me when the assessor is gone."] };
+        : { lines: ["I paid Vale's feed through the week. Don't tell Sena until after the final. She'll waste time arguing with me.", "Win first. She can repay me when the assessor is gone."] };
     if (npc.id === "kennel-hand") return { lines: ["Leave both alleys open around the cedar. A frightened beast picks a path faster when nobody crowds its hind legs. I will wait where they meet."] };
     if (npc.id === "court-courier") return { lines: ["I delivered three closure orders before noon and carried back four cancellations after the nobles smelled the kennels.", "If you change another order, find me before the afternoon route. I am not walking this district twice."] };
     if (npc.id === "garden-keeper") return progress.mainStep === "investigate-city-omens" && !progress.mainQuest.omens.includes("gardens") ? {
         lines: ["Every bird left the north wall at once. No storm, no hawk. I still had seed in my hand.", "The nests are warm and the eggs remain. Help me record that before someone calls it migration."],
         action: { kind: "main-beat", beat: "omen-gardens", label: "Record the empty sky" },
     } : { lines: ["The birds left warm nests and unbroken eggs. I am keeping the ladders up in case they return."] };
-    return { lines: ["I am carrying bets to the Colosseum before the next bell. Mine is on Vale; the odds were insulting."] };
+    return { lines: ["I am carrying bets to the Colosseum before the next bell. Mine is on Vale. The odds were insulting."] };
 }
 
 function firstPactReactiveDialogue(
@@ -522,9 +522,9 @@ function mainQuestCopy(progress: FirstPactProgress): { kicker: string; title: st
                 kicker: "Epilogue · The Last Bell",
                 title: "Carry What Survives",
                 detail: remaining.length
-                    ? `The threshold is open. Cross now, or walk back through ${remaining.length} changed place${remaining.length === 1 ? "" : "s"} before the last correction.`
+                    ? `The threshold is open. Cross now, or walk back through ${remaining.length} changed place${remaining.length === 1 ? "" : "s"} before the city falls.`
                     : available.length
-                        ? "You have walked back through every surviving change. Return to the Arrival Court before the last correction."
+                        ? "You have seen every place you changed. Return to the Arrival Court before the city falls."
                         : "The threshold is open. Return to the Arrival Court when you are ready to carry the record home.",
                 target: FIRST_PACT_PLAYER_START,
             };
@@ -532,7 +532,7 @@ function mainQuestCopy(progress: FirstPactProgress): { kicker: string; title: st
         case "complete": {
             // A finished crossing used to point at nothing. The Court sits again.
             const sitting = expectedFirstPactStandingCourtRound(progress);
-            if (!sitting) return { kicker: "Chronicle preserved", title: "The First Pact", detail: "The threshold returns you to the same hours before the final correction. Vey retains your vow and findings; Vale retains its recorded result." };
+            if (!sitting) return { kicker: "Chronicle preserved", title: "The First Pact", detail: "The threshold returns you to the same last hours before the city falls. Vey still has your vow and findings, and Vale's result still stands." };
             return {
                 kicker: progress.standingCourt.clears > 0
                     ? `The Standing Court · ${progress.standingCourt.clears} answered`

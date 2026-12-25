@@ -224,7 +224,7 @@ test.describe('Coast field contacts', () => {
         await local.click();
         await expect(page.locator('.continuous-world-map > canvas[tabindex]')).toHaveAttribute('data-world-sector', '101');
         const hall = page.getByRole('dialog', { name: 'Forge Hall' });
-        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await expect(hall.getByText('Kanetsu, Master of the Forge')).toBeVisible({ timeout: 60_000 });
         await hall.getByRole('button', { name: 'Leave', exact: true }).click();
         await page.getByRole('button', { name: /^Sector info/ }).click();
         await page.getByRole('button', { name: 'Find people', exact: true }).click();
@@ -275,7 +275,7 @@ test.describe('Coast field contacts', () => {
         test.setTimeout(120_000);
         await actor(request, context, model.fallback(101, 129)!);
         await openWorld(page);
-        const leader = page.getByRole('button', { name: /^Kanetsu, Master of the Slip/ });
+        const leader = page.getByRole('button', { name: /^Kanetsu, Master of the Forge/ });
         await expect(leader).toHaveCount(1);
         await expect(leader).toHaveAttribute('data-npc-look', 'cinderhold-riven');
         const urabe = page.locator('.coast-patrol[aria-label^="Urabe,"]');
@@ -299,7 +299,7 @@ test.describe('Coast field contacts', () => {
         await page.locator('.continuous-world-map').screenshot({ path: info.outputPath('slip-workers.png') });
         await leader.press('Enter');
         const hall = page.getByRole('dialog', { name: 'Forge Hall' });
-        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await expect(hall.getByText('Kanetsu, Master of the Forge')).toBeVisible({ timeout: 60_000 });
         await expect(hall.getByRole('button', { name: 'Speak with the broker' })).toBeEnabled();
         await expectLeaderPortrait(page, 'Kanetsu');
         await page.screenshot({ path: info.outputPath('forge-hall.png') });

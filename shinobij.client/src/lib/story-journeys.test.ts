@@ -61,7 +61,7 @@ for (const village of STORY_CONTENT_VILLAGES) {
     test(`${village}: every opening motivation and terminal battle choice preserves its complete archive path`, () => {
         const event = storyToCreatorEvent(storylines[village][0], village, 0);
         const paths = routes(event, fixture(village, 0));
-        assert.equal(paths.length, 15);
+        assert.equal(paths.length, 9);
         for (const route of paths) verifyArchive(event, route, village, 1);
     });
     test(`${village}: recorded relationship choices drive every reachable authored level-88 reaction`, () => {

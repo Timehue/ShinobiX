@@ -110,7 +110,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "The marker I mean stands in %sector. A rift split the shrine floor yesterday and rubbed half its oldest glyph smooth.",
                     "The inscription records that person refusing to surrender a choice to the Court. Their name has worn away, but I can still read the account of their refusal.",
-                    "No soul waits in that stone. The Gate is copying the recorded refusal and building a fighter from it. Stop the copy, then take a charcoal rubbing of the original mark for me.",
+                    "No soul waits in that stone. The rift leads down to the Hollow Gate, the Court's old machine, and the Gate is building a fighter out of what's carved there. Stop the copy, then take a charcoal rubbing of the original mark for me.",
                 ],
                 choices: [
                     { text: "I will recover the mark and stop the copy.", accept: true },
@@ -271,7 +271,7 @@ export const hollowRifts: HollowRift[] = [
                     "Hot animal breath rolls out of the rift. Old collars hang from the roots, sorted from largest to smallest.",
                     "One throat calls from below. A dozen animals answer on the same note.",
                     "Nara lies breathing at the center of the warren. Her old collar is still buckled, while a larger outline pulls itself around her like a second shadow.",
-                    "The shadow tightens when she tries to rise and loosens when she goes still. You need to defeat the shadow controlling her. Nara is still alive inside its hold.",
+                    "The shadow tightens when she tries to rise and loosens when she goes still. She has seen you, and her tail moves once. Break the shadow and you can get her out.",
                 ],
                 choices: [
                     { text: "Descend into the warren.", descend: true },
@@ -302,8 +302,8 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Recorder Sann",
                 dialogue: [
                     "I'm Sann. I used to handle the records for Stormveil's arena office. Look at this book. It's adding names while we speak.",
-                    "I copied the manifests that sent fighters' stolen reasons down to the Hollow Gate. Every one carried a circle cut into four quarters.",
-                    "A rift opened over that drain. The stolen reasons are coming back up through it in one mass, and that mass has learned to stand.",
+                    "Stormveil's arena took something from its fighters. They'd walk in knowing what they were angry about and walk out without it. I copied the manifests that shipped those reasons away, and every one was stamped with a circle cut in quarters.",
+                    "Now a rift has opened over the drain they went down. It's all coming back up in one lump, and the lump has learned to stand.",
                 ],
             },
             {
@@ -370,7 +370,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Keeper Oru",
                 dialogue: [
                     "I am Oru. Hold the lamp higher. My eyes are old, and this name deserves to be read without guessing.",
-                    "The shinobi on this slate earned a place in the Hall, then used that standing to do harm. Their era ended with the entry revoked and the reason written beside it.",
+                    "The shinobi on this slate earned a place in the Hall, the wall where we record great deeds, and then used that standing to do harm. When their era ended, the Hall revoked the entry and wrote the reason beside it.",
                     "A rift copied the old technique from that record. It did not bring the person back. It built a perfect stance with nobody inside to decide when to stop.",
                 ],
             },
@@ -381,7 +381,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "The Hall records witnessed deeds, the era in which they happened, and the names people accepted for the patterns they repeated.",
                     "Accepting a Legacy is permanent. The Hall may later condemn what you do with it, but it cannot pretend the earlier deeds never happened.",
-                    "That is why we mark a fallen name instead of chiseling it out. Erasure would give the next liar room to tell the story clean.",
+                    "That's why we mark a fallen name instead of chiseling it out. If we cut it out, somebody would come along in ten years and tell you they were a hero.",
                 ],
             },
             {
@@ -438,7 +438,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Broker Nemo",
                 dialogue: [
                     "Booth is closed. If you came to buy a secret, tonight's secret is that I am terrified. You may have that one free.",
-                    "Moonshadow's Mirror copied the trust people placed in the keeper whenever they handed over names, files, and confessions. A quartered-circle pipe carried those copies to the Hollow Gate.",
+                    "Every booth in the market was built to drain into the Mirror, the big black tank in the Kage's tower. Tell a booth something and the Mirror kept a copy. A second copy went down a pipe with a quartered circle on it.",
                     "A rift broke one piece loose. It walked past this booth wearing my face and greeted me with a name I sold twenty years ago.",
                 ],
             },
@@ -447,9 +447,9 @@ export const hollowRifts: HollowRift[] = [
                 scene: "The canal booth. Nemo keeps one hand flat on a shuttered whisper-booth's cold glass as if holding a door shut, his eyes on the faint quartered mark scored into its frame.",
                 speaker: "Broker Nemo",
                 dialogue: [
-                    "The Mirror was a still-water basin under the market. Each private reading made a copy of the person who trusted the booth.",
+                    "People think it was the secrets it wanted. I thought so for years. I priced them that way.",
                     "The secret itself mattered less to the Mirror than the moment someone believed the keeper would protect them.",
-                    "The basin kept one copy here and sent another down the quartered-circle pipe. The loose shard is wearing those copies as faces.",
+                    "It copied whoever was doing the trusting, face and all. That's what the loose shard is wearing.",
                 ],
             },
             {
@@ -507,7 +507,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "You look tired. Good. I distrust people who reach the end of a long road looking refreshed.",
                     "%riftRecord",
-                    "This last break is not a leak. All four village drains backed up together. The overflow built one body large enough to carry everything at once.",
+                    "This last one isn't a leak. Whatever's been decided upstairs, what was already in the four village drains had to go somewhere. It backed up, all of it together, and built itself one body.",
                 ],
             },
             {
@@ -515,10 +515,10 @@ export const hollowRifts: HollowRift[] = [
                 scene: "The tailboard. Harrow taps a folded ledger against her knee until the paper's edge begins to buckle.",
                 speaker: "Kite Harrow",
                 dialogue: [
-                    "The reports point to the same system. Stormveil takes away people's reasons for fighting. Ashen Leaf takes away the futures they were working toward.",
-                    "Frostfang takes the moment a person decides to leave. Moonshadow copies the trust people place in a secret keeper.",
-                    "Each village keeps enough of what it takes to defend its system. The surplus travels down a hidden pipe marked with one quarter of a circle.",
-                    "Those four pipes feed the Hollow Gate, the Sunken Court machine under all of them. Their backed-up surplus is what you are about to fight.",
+                    "It's the same system every time. Stormveil's pipe carries people's reasons for fighting. Ashen Leaf's carries the futures they were working toward.",
+                    "Frostfang's carries the moment a person decides to leave. Moonshadow's carries copies of the trust people put in a secret keeper.",
+                    "Each village was only ever meant to keep a share. The rest went down a hidden pipe with the quartered circle stamped on it.",
+                    "All four pipes meet at the Hollow Gate, the Sunken Court's old machine underneath us. What you're about to fight is what backed up on the way there.",
                 ],
             },
             {
@@ -527,7 +527,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Kite Harrow",
                 dialogue: [
                     "The body is in %sector. The readings show material from all four drains inside it. I've called it the Gate Heir in the report.",
-                    "No village owns this contract. Every seat benefits from the same buried theft, so none will be first to name it. The order is mine, and you are free to refuse it.",
+                    "No village is paying for this. Every seat has taken its cut out of those pipes at one time or another, so nobody's keen to sign. The contract's mine, and you're free to refuse it.",
                     "If you go, bring back the quartered plate at the center of the body. I will nail it to a waystation board where all four villages must read the same evidence.",
                 ],
                 choices: [

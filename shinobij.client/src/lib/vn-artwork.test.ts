@@ -107,7 +107,7 @@ test('White Silence opens on the new square and follows Harrow into the icehouse
 
 test("explicit art at every authoring level survives pilot and automatic direction", () => {
     const event = opening();
-    const page = event.vnPages![7];
+    const page = event.vnPages![5];
     const input = { event, page, lineIndex: 2, pageImage: page.image!, pilotImage: "/pilot.webp", inferredImage: "/generic.webp" };
     const url = "https://assets.example.test/uploads/8d431.webp?revision=3";
     assert.equal(resolveVnArtworkBackground({ ...input, event: { ...event, image: url } }), url);
@@ -119,7 +119,7 @@ test("explicit art at every authoring level survives pilot and automatic directi
 
 test("compacted replay holds the cedar wall until the black-flower line and then reaches the grove", () => {
     const source = opening();
-    const event = { ...source, vnPages: [0, 1, 2, 7, 8, 9].map((index) => ({ ...source.vnPages![index], choices: undefined })) };
+    const event = { ...source, vnPages: [0, 1, 2, 5, 6, 7].map((index) => ({ ...source.vnPages![index], choices: undefined })) };
     assert.match(presentation(event, 2).backgroundImage, /ashen-register-wall/);
     assert.match(presentation(event, 3, 1).backgroundImage, /ashen-register-wall/);
     assert.match(presentation(event, 3, 2).backgroundImage, /ashen-black-flower-reveal-v2/);
@@ -130,10 +130,10 @@ test("compacted replay holds the cedar wall until the black-flower line and then
 test("opening branches retain their own intake locations before their discoveries", () => {
     for (const [village, expected] of [["Stormveil Village", "stormveil-challenge-board"], ["Moonshadow Village", "moonshadow-registry-booth"], ["Frostfang Village", "frostfang-roll-stone"]]) {
         const event = opening(village);
-        for (let page = 1; page <= 6; page++) assert.ok(presentation(event, page).backgroundImage.includes(expected), `${village}, page ${page}`);
+        for (let page = 1; page <= 4; page++) assert.ok(presentation(event, page).backgroundImage.includes(expected), `${village}, page ${page}`);
     }
-    assert.match(presentation(opening("Moonshadow Village"), 7).backgroundImage, /registry-water/);
-    assert.match(presentation(opening("Frostfang Village"), 7).backgroundImage, /mark-plate/);
+    assert.match(presentation(opening("Moonshadow Village"), 5).backgroundImage, /registry-water/);
+    assert.match(presentation(opening("Frostfang Village"), 5).backgroundImage, /mark-plate/);
 });
 
 test("an injury belongs to its named subject, never somebody mentioned in dialogue", () => {

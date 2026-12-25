@@ -63,7 +63,7 @@ export const COMPACT_STORY: CompactStoryScript = {
             p('If nothing left the yard, why draw up a tally?'),
             kat('Ask your carter. He signed the bottom.')],
         close: [n('Both tallies bear the same wagon number. Only the night copy has a column for children.'),
-            R('He stopped just past the yard to let them climb in. Meet me at Ashbrook Hills before you tell anyone.')],
+            R('He stopped just past the yard so the families could climb in. Meet me at Ashbrook Hills before you tell anyone.')],
         returnLine: 'The carter says he turned back. Kat says the load never left.',
     },
     35: {
@@ -84,11 +84,11 @@ export const COMPACT_STORY: CompactStoryScript = {
     },
     65: {
         title: 'Terms of the Compact',
-        intro: [n('Three statements are attached to the order. In the first, a guard asks if a family can pay in flour instead of standing watch.'),
+        intro: [n('Three clans share these roads, and the agreement between them is called the Compact. All three have put a statement on the same patrol order. In the first, a guard asks if a family can pay in flour instead of standing watch.'),
             K('I buried the last three people who volunteered. If one household can buy its way out, who stands the next watch?'),
-            n('At the freight lift, Renji runs a thumb over a mended link and counts the passengers.'),
+            n('At the freight lift, Renji of the Iron Seal runs a thumb over a mended link and counts the passengers.'),
             I('Eight’s the limit. Driver, get off. I’m not replacing that chain again.'),
-            n('Virath dips a brush. A woman across the desk spells out her name for the third time.'),
+            n('Virath of the Census dips a brush. A woman across the desk spells out her name for the third time.'),
             V('I have the spelling, madam. I’m asking whose name I should cross out to make room for yours.')],
         close: [n('You lay the order flat. Kuroto assigned the patrol. Renji closed the corridor. The names were crossed out under Virath’s seal.'),
             n('The carter hands you a signed page. It authorizes him to guide the families out. On the back he’s listed every door he’ll visit.'),

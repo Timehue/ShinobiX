@@ -127,7 +127,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "category": "genjutsu",
         "villageAffinity": "Moonshadow",
         "title": "Moonlit Ghost",
-        "flavor": "Moonshadow booth records show opponents striking the wrong position again and again. Most never saw the real shinobi until the bout ended.",
+        "flavor": "Moonshadow witnesses describe opponents striking the wrong position again and again. Most never saw the real shinobi until the bout ended.",
         "badge": "moonlit-ghost"
     },
     {
@@ -559,7 +559,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "rare",
         "category": "pve",
         "title": "Boss Breaker",
-        "flavor": "Great-beast teams record this shinobi staying in the fight long enough to create a hundred thousand points of damage.",
+        "flavor": "Great-beast teams kept finding this shinobi still in the fight after most of the line had pulled back.",
         "badge": "boss-breaker"
     },
     {

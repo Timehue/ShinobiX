@@ -94,7 +94,7 @@ export function firstPactCompanionCourtLines(
     const lines: Record<FirstPactVowId, string[]> = {
         "open-road": [
             `${first} checks the west gate whenever it opens. ${second} stays near the formation without blocking that path.`,
-            `${third} waits near the water while ${fourth} faces the sand. Orin leaves four spaces on the docket instead of writing one disposition for the group.`,
+            `${third} waits near the water while ${fourth} faces the sand. Orin gives each of them a separate line on the docket.`,
         ],
         "shared-reason": [
             `${first} watches you when Orin reads your reason aloud. ${second} watches the opposing gate instead.`,
@@ -118,7 +118,7 @@ export function firstPactCompanionEverydayLines(
     if (npcId === "scribe-vey") {
         const record = historicalRecord(companions);
         return [record.joined
-            ? `Vey has entered ${record.joined} beneath your vow${record.unknown ? ` and left ${record.unknown} line${record.unknown === 1 ? "" : "s"} blank` : " on four separate lines"}. She asks where each one stood, then leaves room for the answer to change.`
+            ? `Vey has entered ${record.joined} beneath your vow${record.unknown ? ` and left ${record.unknown} line${record.unknown === 1 ? "" : "s"} blank` : " on four separate lines"}. She asks where each one stood and leaves space under every name to add more.`
             : "Vey keeps four blank lines beneath your vow. “The names are gone from this copy,” she says. “The spaces stay.”"];
     }
     if (!present.length) return [];
@@ -200,7 +200,7 @@ export function firstPactAftermathScene(
                 "Rho turns the stock book around. The old STOCK heading has one red line through it. Beside the feed tally, each hauling beast now has a name board and a blank space for its own work.",
                 vowMoment(
                     `${first} wanders to the open arcade and returns. ${second} has remained beside the name boards; Rho makes room for both at the counter.`,
-                    `${first} settles by the boards while ${second} keeps watch on the feed scales. Rho leaves both places in his account.`,
+                    `${first} settles by the boards while ${second} keeps watch on the feed scales. Rho writes both of them into the day's page.`,
                     `${first} waits by the open counter. ${second} chooses the crowded side by the haulers. Rho does not move either one for the clerk's convenience.`,
                     `Rho clears a place for ${first} beside the name boards, then rechecks the feed weight without moving that place.`,
                     "Rho compares every name board with the feed tally, one line at a time.",

@@ -60,8 +60,8 @@ export function compactConclusion(chapter: CompactChapter, story: CompactStoryLe
     switch (chapter) {
         case 15:
             lines.unshift(disposition === 'turn' ? R('I can get you through one door. In return, you keep me on the road.')
-                : disposition === 'release' ? R('You’re letting me go? I haven’t even told you who signed the order.')
-                    : R('Kuroto signed the order. If they find out I told you, I’ll lose this route.'));
+                : disposition === 'release' ? R('You’re letting me go? I haven’t even told you who signed for those wagons.')
+                    : R('Kuroto signed the order for those wagons. He runs the whole Oath. If they find out I told you, I’ll lose this route.'));
             break;
         case 35:
             lines.unshift(story.exchange === 'hear-out'
