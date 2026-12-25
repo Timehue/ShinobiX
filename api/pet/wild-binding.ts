@@ -21,6 +21,8 @@ import { cleanWorldExploreAuthorityReceipt, worldExploreAuthorityKey } from '../
 import { caravanPetDiscovery } from '../festival/_caravan-pet.js';
 import { trackerTrailDiscovery } from '../sector/_tracker-trail.js';
 import { coastWhistleDiscovery } from '../coast/_whistle.js';
+import { beastMigrationDiscovery, beastMigrationOpening } from '../world/_beast-migration.js';
+import { applyMigrationOpening } from '../../shared/beast-migration.js';
 import { showdownBusyIssue } from './_showdown-readiness.js';
 import { publishShowdownPresence, retireShowdownPresence } from './_showdown-presence.js';
 import { grantWildPet, rollWildPetLevel } from './_encounter.js';
@@ -133,7 +135,8 @@ async function settledDiscovery(playerName: string, token: string, character: Re
         && durable.outcome?.source === 'pet')
         || caravanPetDiscovery(character, encounter.caravanRunId, encounter.requestId)
         || await trackerTrailDiscovery(playerName, encounter.trackerTrailId, encounter.requestId)
-        || await coastWhistleDiscovery(playerName, encounter.coastWhistleId, encounter.requestId);
+        || await coastWhistleDiscovery(playerName, encounter.coastWhistleId, encounter.requestId)
+        || await beastMigrationDiscovery(playerName, encounter.requestId);
     return explored ? encounter : null;
 }
 
@@ -226,6 +229,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 battle.wild = { token, pet: wildPet, resolve: tutorial ? 35 : 100, maxResolve: 100, tutorial,
                     place: discoveryPlace(encounter) ?? null,
                     ...(loanerPet ? { loanerPet } : {}) };
+                // A beast stalked in the migration starts the fight as the throw left it (sealed on the player's row).
+                const opening = await beastMigrationOpening(playerName, encounter.requestId);
+                if (opening) battle.wild.resolve = Math.min(battle.wild.resolve, applyMigrationOpening(battle.enemy[0]!, opening));
                 await kv.set(key, battle, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
                 await publishShowdownPresence(kv, playerName, token);
                 return { session: battle, character };

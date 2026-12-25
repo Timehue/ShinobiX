@@ -1,3 +1,4 @@
+import { isRiftConditionId, riftConditionMet } from '../../shared/rift-conditions.js';
 import { creditElderWins } from '../../shared/elder-elections.js';
 import { HOLLOW_GATE_HUNTER_BREATHER_STEPS } from '../../shared/hollow-gate-pacing.js';
 import { hollowGateLossHp } from '../../shared/hollow-gate-loss.js';
@@ -417,6 +418,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             combatRunId: binding!.runId,
                             acceptedAt: exactRiftBinding.acceptedAt,
                             clearedAt: receipt.settledAt,
+                            // A condition taken at entry is judged here, from the run row the server kept.
+                            ...(isRiftConditionId(run.riftConditionId) ? {
+                                conditionId: run.riftConditionId,
+                                conditionMet: riftConditionMet(run.riftConditionId, {
+                                    steps: Number(run.stepVersion) || 0, floors: Number(run.floorDepth) || 1,
+                                    relicsUsed: run.recentConsumableIds?.length ?? 0, withdrawals: run.withdrawnEncounterIds?.length ?? 0,
+                                }),
+                            } : {}),
                         };
                     }
                     if (next.hollowGateRun && typeof next.hollowGateRun === 'object') {

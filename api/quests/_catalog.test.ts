@@ -145,7 +145,10 @@ test('every quest item is used by a quest, and every fight uses a known loadout'
         used.add(recipe.output.itemId);
         for (const input of recipe.inputs) used.add(input.itemId);
     }
-    for (const item of QUEST_ITEMS) assert.ok(used.has(item.id), `${item.id} belongs to no quest`);
+    // EXEMPT: tools of the weekly Operation (shared/weekly-operation.ts). They are quest-only items
+    // that no quest line grants; api/world/_weekly-operation.ts hands them out and takes them back.
+    const operationTools = new Set(['quest-lieutenants-writ']);
+    for (const item of QUEST_ITEMS) assert.ok(used.has(item.id) || operationTools.has(item.id), `${item.id} belongs to no quest`);
     // The loadouts the world AI fights already build (api/missions/_world-ai-fight.ts).
     const loadouts = new Set(['bruiser', 'boss', 'burst', 'defender']);
     for (const fight of Object.values(QUEST_LINE_CATALOGUE.fights)) {

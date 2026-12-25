@@ -67,6 +67,20 @@ export function subscribeCombatCover(listener: () => void): () => void {
     return () => { listeners.delete(listener); };
 }
 
+/**
+ * Run once no fight covers the page: now, or when the player leaves it. A fight
+ * settles while its result is still on screen, so a dialog opened at that
+ * moment would lie over the result and hide the button that leaves it.
+ */
+export function afterCombat(run: () => void): void {
+    if (!isCoveredByCombat()) { run(); return; }
+    const stop = subscribeCombatCover(() => {
+        if (isCoveredByCombat()) return;
+        stop();
+        run();
+    });
+}
+
 /** React view of the same fact, for components that switch a frame loop off. */
 export function useCombatCover(): boolean {
     return useSyncExternalStore(subscribeCombatCover, isCoveredByCombat, () => false);

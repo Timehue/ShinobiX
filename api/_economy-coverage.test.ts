@@ -105,6 +105,24 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     // the Vanguard raid bonus record from their committed credits only.
     { file: 'api/weekly-boss.ts', sources: ['weeklyboss.payout'] },
     { file: 'api/world-boss-event/_reward.ts', sources: ['worldboss.reward'] },
+    // The merchant run pays once per player per run, behind a settlement receipt.
+    { file: 'api/world/_merchant-run.ts', sources: ['world.merchant-run'] },
+    // The smuggler's run pays once per run, behind a settlement receipt.
+    { file: 'api/world/_smuggler-run.ts', sources: ['world.smuggler-run'] },
+    // The manhunt pays once per hunt, behind a settlement receipt.
+    { file: 'api/world/_manhunt.ts', sources: ['world.manhunt'] },
+    // The infiltration pays once per job, behind a settlement receipt.
+    { file: 'api/world/_infiltration.ts', sources: ['world.infiltration'] },
+    { file: 'api/world/_sealed-messenger.ts', sources: ['world.sealed-messenger', 'world.sealed-messenger.clue'] },
+    // The bandit holdout pays once per player per holdout, behind a settlement receipt.
+    { file: 'api/world/_bandit-holdout.ts', sources: ['world.holdout'] },
+    // A rift's report pays once, when its single-use seal is burned.
+    { file: 'api/sector/rift-quest.ts', sources: ['rift.report'] },
+    // A rift surge pays once per player per surge, behind a settlement receipt.
+    { file: 'api/world/_rift-surge.ts', sources: ['world.rift-surge'] },
+    { file: 'api/world/_wandering-master.ts', sources: ['world.wandering-master'] },
+    // The weekly Operation pays once per week, behind a settlement receipt.
+    { file: 'api/world/_weekly-operation.ts', sources: ['world.weekly-op'] },
     { file: 'api/clan/_objective-payout.ts', sources: ['clanobjective.reward'] },
     { file: 'api/cron/_clan-boss-weekly.ts', sources: ['clanboss.member', 'clanboss.treasury'] },
     { file: 'api/missions/_raid-progression.ts', sources: ['raid.vanguard'] },

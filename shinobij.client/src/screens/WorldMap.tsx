@@ -105,6 +105,9 @@ import { sameJsonValue } from "../lib/pvp-session-runtime";
 import { preloadScreen } from "../lib/screen-preload";
 import { weeklyBossFigure } from "../lib/weekly-boss-art";
 import { useWeeklyBossMap } from "../lib/use-weekly-boss-map";
+import { merchantCartRide } from "../lib/use-merchant-run";
+import { useWorldEventMarks } from "../lib/use-world-event-marks";
+import { useMessengerEscortRide } from "../lib/use-sealed-messenger";
 import type { WorldAiFightContext, WorldAiFightRequest } from "../../../shared/world-ai-fight";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import { ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
@@ -945,6 +948,19 @@ function WorldMapContent({
     }
 
     const { view: worldBossView, event: worldBossEvent, sector: worldBossSector, queueOpen: worldBossQueueOpen, closeQueue: closeWorldBossQueue, standeeIn: worldBossStandeeIn } = useWorldBossMap(globalViewOpen, currentSector, isTraveling);
+    const { merchantRun, eventMarks } = useWorldEventMarks(character.name);
+    // The merchant's cart carries its riders: when it moves on, a rider still where it left goes with it.
+    const cartRide = useRef({ key: "", tries: 0 });
+    useEffect(() => {
+        const ride = merchantCartRide(merchantRun, currentSector);
+        if (ride === null || isTraveling || combatActive || isCombatActive() || character.hospitalized) return;
+        const key = `${merchantRun?.id}:${ride}`;
+        if (cartRide.current.key !== key) cartRide.current = { key, tries: 0 };
+        if (cartRide.current.tries >= 4) return;
+        cartRide.current.tries += 1;
+        travelToSector(ride);
+    }, [merchantRun, currentSector, isTraveling, combatActive, character.hospitalized]);
+    useMessengerEscortRide(character.name, currentSector, isTraveling || combatActive || Boolean(character.hospitalized), isCombatActive, travelToSector);
     const { sector: clanBossSector, name: clanBossName, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
     const mercWanderers = useMemo(() => {
         if (!villageWarViewOpen || !isVillageWarMapEnabled() || mercRoster.sector !== selectedSector) return [];
@@ -1473,6 +1489,14 @@ function WorldMapContent({
             return;
         }
         setWandererDialog({ w, msg: wildPetEncounterFailureMessage(found) });
+    }
+    /** A beast stalked in the migration is met like any wild pet (components/SectorBeastMigration.tsx). */
+    function openStalkedBeast(token: string, pet: Pet) {
+        petEncounterTrailId.current = "";
+        petEncounterToken.current = token;
+        petEncounterExploreOperationId.current = "";
+        setActivePetEncounter(pet);
+        setPetVnDone(false); setPetVnPage(0); setPetVnLine(0);
     }
     async function startBountyHunterFight(w: Wanderer) {
         if (selectedSector == null) return;
@@ -4519,7 +4543,7 @@ function WorldMapContent({
                         playerTile={sectorPlayerPos}
                         playerName={character.name}
                         gatheringCharacter={character}
-                        onGatheringCommit={onVersionedCharacter} onContestResource={handleSelectedSectorPlayerAttack}
+                        onGatheringCommit={onVersionedCharacter} onContestResource={handleSelectedSectorPlayerAttack} onWildEncounter={openStalkedBeast}
                         worldBossCrystals={{ active: worldBossView?.event?.active ?? false, eventId: worldBossView?.event?.eventId, minedNodeIds: worldBossView?.event?.minedCrystalNodeIds ?? [], bossSector: worldBossSector ?? undefined }}
                         playerAvatarImage={resolveOwnAvatar(character, sharedImages)}
                         starterWorldModel={character.starterWorldModel}
@@ -5092,6 +5116,7 @@ function WorldMapContent({
                         )}
                         {weeklyHere && <span className="atlas-boss-flag" aria-hidden="true"><img src={weeklyImage} alt="" /></span>}
                         {clanHere && <span className="atlas-clan-flag" aria-hidden="true"><GameArtIcon kind="clanBoss" size={18} /></span>}
+                        {eventMarks.has(sector.id) && <span className="atlas-hunt-flag" data-event-flag title={eventMarks.get(sector.id)!.text}><GameArtIcon kind={eventMarks.get(sector.id)!.icon} size={18} title={eventMarks.get(sector.id)!.text} /></span>}
                         {huntTrail && (
                             <span
                                 className="atlas-hunt-flag"

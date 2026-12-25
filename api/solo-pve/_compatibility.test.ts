@@ -58,7 +58,9 @@ describe('solo-PvE published content compatibility', () => {
         // items with no combat fields.
         // 374 to 379: the five Warlord's Regalia (2026-12-08), relics whose one PvE
         // element percentage is read by the multiplier layer, like every relic.
-        assert.equal(items.length, 379, 'update the compatibility report when the generated catalog changes');
+        // 379 to 380: the Lieutenant's Stand-Down Writ (2026-12-24), a quest-only
+        // item of the weekly Operation with no combat effect.
+        assert.equal(items.length, 380, 'update the compatibility report when the generated catalog changes');
     });
 
     it('resolves every catalog AI loadout to compatible server-sealed jutsu', () => {

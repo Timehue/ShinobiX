@@ -197,7 +197,7 @@ export function SectorWanderer({
     const fittedTravel = useRef(false);
     useLayoutEffect(() => { fittedTravel.current = worldPlayer !== null && playerGaits; }, [worldPlayer,playerGaits]);
     const img = wanderer.avatarImage || wandererAvatar(wanderer.avatarKey);
-    const preferred = portraitModels.get(img) ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
+    const preferred = wanderer.figure ?? portraitModels.get(img) ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
         ?? ({ beast: "ember-fox", bandit: "world-bandit", wanderingSage: "wandering-sage", bountyHunter: "bounty-hunter", rivalMiner: "rival-miner" } as Record<string, string>)[wanderer.avatarKey] ?? wanderer.avatarKey;
     const standingKind = useNpcLook(wanderer.id, wanderer.name, preferred,
         wanderer.avatarImage || wanderer.verb === "legacyQuest" ? 1 : routine ? 2 : wanderer.verb === "quest" ? 3 : 4, !!wanderer.roadBeastArt);

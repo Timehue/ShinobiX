@@ -179,6 +179,23 @@ import worldResourceHandler from './api/world/resource.js';
 import worldExploreHandler from './api/world/explore.js';
 import worldSectorLayoutHandler from './api/world/sector-layout.js';
 import worldOpenChestHandler from './api/world/open-chest.js';
+import worldMerchantRunHandler from './api/world/merchant-run.js';
+import worldSmugglerRunHandler from './api/world/smuggler-run.js';
+import worldManhuntHandler from './api/world/manhunt.js';
+import worldInfiltrationHandler from './api/world/infiltration.js';
+import worldSealedMessengerHandler from './api/world/sealed-messenger.js';
+import worldRiftSurgeHandler from './api/world/rift-surge.js';
+import adminRiftSurgeHandler from './api/admin/rift-surge.js';
+import worldBanditHoldoutHandler from './api/world/bandit-holdout.js';
+import adminBanditHoldoutHandler from './api/admin/bandit-holdout.js';
+import worldBeastMigrationHandler from './api/world/beast-migration.js';
+import adminBeastMigrationHandler from './api/admin/beast-migration.js';
+import worldWanderingMasterHandler from './api/world/wandering-master.js';
+import adminWanderingMasterHandler from './api/admin/wandering-master.js';
+import worldWeeklyOperationHandler from './api/world/weekly-operation.js';
+import adminSealedMessengerHandler from './api/admin/sealed-messenger.js';
+import adminMerchantRunHandler from './api/admin/merchant-run.js';
+import adminInfiltrationHandler from './api/admin/infiltration.js';
 import saveSnapshotHandler from './api/admin/save-snapshot.js';
 // Cron — daily save-snapshot HTTP trigger. The nightly run is in-process via
 // startSnapshotCron (api/cron/_scheduler.ts); this endpoint stays for manual
@@ -940,6 +957,13 @@ route('/coast/rematch',             coastRematchHandler);
     route('/admin/npc-possess', adminNpcPossessHandler);
     route('/npc-village', npcVillageHandler);
     route('/admin/world-boss-event', adminWorldBossEventHandler);
+    route('/admin/merchant-run', adminMerchantRunHandler);
+    route('/admin/infiltration', adminInfiltrationHandler);
+    route('/admin/sealed-messenger', adminSealedMessengerHandler);
+    route('/admin/bandit-holdout', adminBanditHoldoutHandler);
+    route('/admin/beast-migration', adminBeastMigrationHandler);
+    route('/admin/wandering-master', adminWanderingMasterHandler);
+    route('/admin/rift-surge', adminRiftSurgeHandler);
     route('/admin/combat-usage', adminCombatUsageHandler);
 
     // ─── Admin: asset-registry report + per-domain audit-log reader ─────────────────
@@ -1007,4 +1031,14 @@ route('/coast/rematch',             coastRematchHandler);
     route('/world/explore', worldExploreHandler);
     route('/world/sector-layout', worldSectorLayoutHandler);
     route('/world/open-chest', worldOpenChestHandler);
+    route('/world/merchant-run', worldMerchantRunHandler);
+    route('/world/smuggler-run', worldSmugglerRunHandler);
+    route('/world/manhunt', worldManhuntHandler);
+    route('/world/infiltration', worldInfiltrationHandler);
+    route('/world/sealed-messenger', worldSealedMessengerHandler);
+    route('/world/bandit-holdout', worldBanditHoldoutHandler);
+    route('/world/beast-migration', worldBeastMigrationHandler);
+    route('/world/wandering-master', worldWanderingMasterHandler);
+    route('/world/rift-surge', worldRiftSurgeHandler);
+    route('/world/weekly-operation', worldWeeklyOperationHandler);
 }

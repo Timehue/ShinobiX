@@ -20,6 +20,17 @@ import { EmptyState } from "../components/ui/EmptyState";
 // and destination artwork instead of repeating the same chrome glyphs.
 import { GameIcon } from "../components/icons/GameIcon";
 import { GameArtIcon } from "../components/GameArtIcon";
+import { MerchantRunCard } from "../components/MerchantRunCard";
+import { WorldEventOutlook } from "../components/WorldEventOutlook";
+import { SmugglerRunCard } from "../components/SmugglerRunCard";
+import { ManhuntCard } from "../components/ManhuntCard";
+import { InfiltrationCard } from "../components/InfiltrationCard";
+import { SealedMessengerCard } from "../components/SealedMessengerCard";
+import { BanditHoldoutCard } from "../components/BanditHoldoutCard";
+import { BeastMigrationCard } from "../components/BeastMigrationCard";
+import { WanderingMasterCard } from "../components/WanderingMasterCard";
+import { RiftSurgeCard } from "../components/RiftSurgeCard";
+import { WeeklyOperationCard } from "../components/WeeklyOperationCard";
 import { rewardSummary, statPointNote } from "../lib/currency";
 import { ClaimImpactNotice } from "../components/ClaimImpactNotice";
 import { GrowthRewardGuide } from "../components/GrowthRewardGuide";
@@ -61,6 +72,8 @@ import "../styles/art-backdrop.css";
 import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
 import { useFirstContractMissionTab } from "../lib/use-first-contract-mission-tab";
 import { ScreenHint } from "../components/ScreenHint";
+import { FieldQuickWork } from "../components/FieldQuickWork";
+import { useWorldPayouts } from "../lib/world-mode-store";
 import { companionCoachName, firstFightLessonForMission } from "../lib/first-fight-coach";
 const QuestLinesPanel = lazy(() => import("../components/QuestLinesPanel"));
 
@@ -109,6 +122,7 @@ export function Missions({
     savedBloodlines?: SavedBloodline[];
     creatorJutsus?: Jutsu[];
 }) {
+    useWorldPayouts(character.name, onVersionedCharacter);
     const onVersionedCharacterRef = useRef(onVersionedCharacter);
     useLayoutEffect(() => { onVersionedCharacterRef.current = onVersionedCharacter; }, [onVersionedCharacter]);
     // Live only while a claim cooldown runs. The hall's other render-time clock
@@ -611,6 +625,7 @@ export function Missions({
             )}
 
             {/* -- Weekly Board tab -- */}
+            {activeMissionTab === "weekly" && <WeeklyOperationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />}
             {activeMissionTab === "weekly" && (
                 <WeeklyBoard character={character} updateCharacter={updateCharacter} />
             )}
@@ -692,13 +707,17 @@ export function Missions({
                     <div>
                         <span className="mh-field-eyebrow">Open operations</span>
                         <h3 className="mh-section-title">Field Missions</h3>
-                        <p>Each contract now shows the exact territory you will enter before you accept it.</p>
+                        <p>These assignments are played out in the world. What you choose on the way decides how each one ends and what it pays.</p>
                     </div>
-                    <span className="mh-field-sort">Rank order · D → C → B → A → S</span>
                 </div>
+                {/* The smuggler's run: a load carried on foot, with a choice at every crossing. */}
+                <SmugglerRunCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                <ManhuntCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                <InfiltrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
                 {sortedFieldMissions.length === 0
                     ? <EmptyState icon={<span aria-hidden="true">—</span>}>No field missions posted yet.</EmptyState>
-                    : <div className="mh-field-grid">
+                    : <FieldQuickWork startOpen={(showRookieOrders && !acceptedMissionIds.includes("fetch-d-supply-trail")) || sortedFieldMissions.some((mission) => acceptedMissionIds.includes(mission.id))}>
+                    <div className="mh-field-grid">
                         {sortedFieldMissions.map((mission) => {
                             const accepted = acceptedMissionIds.includes(mission.id);
                             const progress = missionProgress[mission.id] ?? 0;
@@ -802,6 +821,7 @@ export function Missions({
                             );
                         })}
                     </div>
+                    </FieldQuickWork>
                 }
             </section>
             )}
@@ -812,6 +832,14 @@ export function Missions({
                 <h3 className="mh-section-title">World Quests</h3>
                 <p className="hint">Use <strong>Find people</strong> on the World Map to travel to a contact. Open <strong>Sector Info</strong> to talk, start an epic fight or claim an epic reward. For a Hollow Gate rift, enter the marked sector.</p>
                 {!hasWanderingQuest && !activeRift && <p className="hint">Talk to a local sage for an errand or look up a named contact for a longer quest.</p>}
+                <WorldEventOutlook />
+                {/* The merchant is on a clock, so he goes above the long quest lines, not under them. */}
+                <MerchantRunCard playerName={character.name} village={character.village} />
+                <SealedMessengerCard playerName={character.name} />
+                <WanderingMasterCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                <BeastMigrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                <BanditHoldoutCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                <RiftSurgeCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
                 {/* Quest lines: the long one-time quests that open the crossing (level 75 or higher). */}
                 {character.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><QuestLinesPanel playerName={character.name} mode="journal" sector={null} onVersionedCharacter={onVersionedCharacter} character={character} sharedImages={sharedImages} /></Suspense>}
 

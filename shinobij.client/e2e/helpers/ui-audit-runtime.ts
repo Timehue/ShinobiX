@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from "@playwright/test";
+import { LATEST_PATCH_NOTE } from "../../src/data/patch-notes";
 import { PUBLIC_CAPABILITY_IDS } from "../../../shared/public-capabilities";
 import { worldPositionModel } from "../../../shared/continuous-world-layout";
 import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
@@ -130,16 +131,16 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
     let lastCommit: SaveCommit | null = null;
     let runEndsAt = 0, runReadyAt = 0;
 
-    await page.addInitScript(({ showBriefing, accountName }) => {
+    await page.addInitScript(({ showBriefing, accountName, patch }) => {
         localStorage.setItem("ninjav-admin-build-v1", JSON.stringify({ currentAccountName: accountName }));
         localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify(Object.fromEntries([[accountName.toLowerCase(), { token: "ui-audit-token" }]])));
         localStorage.setItem("shinobix:activePlayerPersist", accountName);
         localStorage.setItem("shinobix:activeTokenPersist", "ui-audit-token");
         localStorage.setItem("shinobix:storage-notice-ack", "1");
-        localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", patch);
         if (showBriefing) localStorage.removeItem("dailyBriefing.seen.v1");
         else localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
-    }, { showBriefing, accountName });
+    }, { showBriefing, accountName, patch: LATEST_PATCH_NOTE?.version ?? "" });
 
     await page.route("**/api/**", async (route) => {
         const request = route.request();

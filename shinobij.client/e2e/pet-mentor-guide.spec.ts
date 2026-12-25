@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { LATEST_PATCH_NOTE } from "../src/data/patch-notes";
 import { PUBLIC_CAPABILITY_IDS } from "../../shared/public-capabilities";
 import { PET_TUTORIAL_LESSON_IDS } from "../../shared/pet-tutorial";
 import { worldPositionModel } from "../../shared/continuous-world-layout";
@@ -165,7 +166,7 @@ async function installApi(page: Page, currentSector = 0, completedLessonIds: str
     let worldCursor = worldModel.fallback(currentSector, 78), worldSequence = 0;
     const savedCharacter = { ...character(completedLessonIds), wandererCooldowns: quietRoadCooldowns(currentSector) };
 
-    await page.addInitScript(() => {
+    await page.addInitScript((patch) => {
         // WebKit rejects this large intercepted autosave before page.route can
         // fulfill it. Keep the UI test deterministic inside the page instead.
         let mockedSaveVersion = 1;
@@ -195,8 +196,8 @@ async function installApi(page: Page, currentSector = 0, completedLessonIds: str
         localStorage.setItem("shinobix:activeTokenPersist", "qa-session-token");
         localStorage.setItem("shinobix:storage-notice-ack", "1");
         localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
-        localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
-    });
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", patch);
+    }, LATEST_PATCH_NOTE?.version ?? "");
 
     await page.route("**/api/**", async (route) => {
         const request = route.request();

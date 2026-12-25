@@ -84,6 +84,9 @@ test('field artwork requests only the responsive images needed by its layout', a
     });
     await expectUiAuditBoot(page, await installUiAuditRuntime(page), 'missions');
     await page.getByRole('tab', { name: 'Field', exact: true }).click();
+    // The explore-and-raid missions are folded away, and their lazy pictures
+    // only load once the player opens the section.
+    await page.locator('.mh-field-quick > summary').click();
     const images = page.locator('.mh-field-art img');
     await expect(images).toHaveCount(5);
     await expect.poll(() => images.evaluateAll(nodes => nodes.every(node => {

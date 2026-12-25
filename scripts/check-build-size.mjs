@@ -1910,11 +1910,19 @@ const DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES = 70 * 1024;
 // local build, so the step is 70 KiB. Set COMPACT_ENABLED false and revert this
 // line to drop it.
 const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
+// 2026-12-24 MISSION VARIETY: the four Field assignments, the six world events and the
+// weekly Operation. A local build read 10,835,405 B, 35,202 B over. The world repaint's
+// art index was still shipping written out (86 KB): packing it with the other world data,
+// plus three Compact tables and the coast cast, cut 46,757 B, to 10,788,648 B. The owner
+// said "Trim and then raise" (MISSION_VARIETY). The production image has read up to about
+// 7 KB above a local build, so the step is 4 KiB, for margin only. Revert to drop it.
+const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
     + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES
-    + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES);
+    + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES
+    + MISSION_VARIETY_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

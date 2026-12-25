@@ -81,6 +81,7 @@ export function hollowGateResumeState(
         ...(run.variantId ? { variantId: run.variantId } : {}),
         ...(run.variantLabel ? { variantLabel: run.variantLabel } : {}),
         ...(run.riftDistortionId ? { riftDistortionId: run.riftDistortionId } : {}),
+        ...(run.riftConditionId ? { riftConditionId: run.riftConditionId, stepVersion: whole(run.stepVersion) } : {}),
         ...(run.weeklyAffixId ? { weeklyAffixId: run.weeklyAffixId } : {}),
         ...(run.floorWidth != null ? { floorWidth: run.floorWidth } : {}),
         ...(run.floorHeight != null ? { floorHeight: run.floorHeight } : {}),

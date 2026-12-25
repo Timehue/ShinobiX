@@ -1,3 +1,4 @@
+import { isRiftConditionId, riftConditionBonusRyo } from '../../shared/rift-conditions.js';
 import { randomBytes } from 'node:crypto';
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -196,6 +197,7 @@ test('an unprepared level-12 player descends the intro rift and resolves every e
     let save = await readSave();
     assert.equal(save.character.ryo, 250 + bossReward, 'the boss pays its sealed reward once');
     assert.ok(save.character.riftQuestBossReceipt, 'the boss kill is bound to the accepted rift');
+    assert.equal((save.character.riftQuestBossReceipt as { conditionId?: string }).conditionId, undefined, 'no condition was taken, so none is recorded');
     const paidReward = bossSettled.body.reward as { fragments: number; veils: number };
     assert.equal(paidReward.fragments, 2);
     assert.equal(paidReward.veils, 0, 'a Rift boss pays no Veil; closing the quest does');
@@ -267,4 +269,59 @@ test('an unprepared level-12 player descends the intro rift and resolves every e
     assert.equal(counted('veil-of-the-hollow'), 1, 'closing the quest pays the Rift\'s one Veil, and nothing claws it back');
     assert.equal(save.character.hollowGateRun, null);
     assert.equal(await kv.get(hollowGateRunKey(PLAYER, token)), null, 'the settled run token is consumed');
+});
+
+test('a breach condition taken at entry is sealed in the run, judged when the boss falls, and paid with the report', async () => {
+    await kv.set(saveKey, {
+        _saveVersion: 1,
+        currentSector: riftTargetSector(PLAYER, RIFT),
+        character: { name: PLAYER, level: 12, hp: 300, maxHp: 300, ryo: 250, pets: [], tileCards: [], itemStacks: [] },
+    });
+    const accepted = await call('riftQuest', { action: 'accept', riftId: RIFT });
+    assert.equal(accepted.body.ok, true, JSON.stringify(accepted.body));
+    // The client only says yes. A condition it names itself is ignored: the server picks the day's.
+    const started = await call('start', { variantId: RIFT, requestId: 'rift-condition-start-1', condition: true, conditionId: 'free-money' });
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    const token = String(started.body.token ?? '');
+    const conditionId = String(started.body.riftConditionId ?? '');
+    assert.ok(isRiftConditionId(conditionId), `the start names the sealed condition: ${conditionId}`);
+    assert.equal((await readRun(token) as { riftConditionId?: string }).riftConditionId, conditionId);
+    const chosen = await call('choose', { token, augmentId: (await readRun(token)).offeredAugmentIds[0] });
+    assert.equal(chosen.status, 200, JSON.stringify(chosen.body));
+    const unsealed = await readRun(token);
+    const pinned = validateHollowGateFloorManifest({ floor: 1, finalFloor: true, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1,
+        tiles: riftBoard(), riftDistortionId: unsealed.riftDistortionId });
+    if (!pinned.ok) throw new Error(pinned.reason);
+    await kv.set(hollowGateRunKey(PLAYER, token), { ...unsealed, threat: 96, floorManifests: { '1': pinned.manifest }, position: pinned.manifest.spawn,
+        visitedTiles: hollowGateMarkVisited(unsealed.visitedTiles, pinned.manifest, pinned.manifest.spawn) });
+    const sealed = await call('floorSeal', { token, floor: 1, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1, tiles: riftBoard() });
+    assert.equal(sealed.status, 200, JSON.stringify(sealed.body));
+
+    // One step, no relic, no withdrawal: every condition is kept.
+    const ambush = (await step(token, [1, 1], [2, 1])).body.ambush as { nodeId: string; kind: string };
+    assert.equal(ambush?.kind, 'boss');
+    const bossStart = await call('combatStart', { token, floor: 1, kind: 'boss', nodeId: ambush.nodeId, mode: 'pve' });
+    assert.equal(bossStart.status, 200, JSON.stringify(bossStart.body));
+    await finishFight(String(bossStart.body.runId), 'win');
+    const bossSettled = await call('combatSettle', { token, runId: bossStart.body.runId });
+    assert.equal(bossSettled.body.won, true, JSON.stringify(bossSettled.body));
+    let save = await readSave();
+    const receipt = save.character.riftQuestBossReceipt as { conditionId?: string; conditionMet?: boolean };
+    assert.equal(receipt.conditionId, conditionId);
+    assert.equal(receipt.conditionMet, true);
+    const before = Number(save.character.ryo);
+
+    assert.equal((await call('settle', { token, action: 'extract' })).status, 200);
+    const completed = await call('riftQuest', { action: 'complete', riftId: RIFT });
+    assert.equal(completed.body.ok, true, JSON.stringify(completed.body));
+    const questRyo = riftQuestRyo(12, 5);
+    assert.equal(completed.body.ryo, questRyo, 'the report\'s own pay is unchanged');
+    assert.equal(completed.body.conditionMet, true);
+    assert.equal(completed.body.conditionBonusRyo, riftConditionBonusRyo(questRyo));
+    assert.ok(riftConditionBonusRyo(questRyo) > 0);
+    save = await readSave();
+    assert.equal(save.character.ryo, before + questRyo + riftConditionBonusRyo(questRyo), 'the kept condition pays once, on top');
+    const again = await call('riftQuest', { action: 'complete', riftId: RIFT });
+    assert.notEqual(again.body.ok, true, 'a second claim pays nothing');
+    assert.equal((await readSave()).character.ryo, before + questRyo + riftConditionBonusRyo(questRyo));
 });

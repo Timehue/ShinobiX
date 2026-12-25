@@ -299,6 +299,7 @@ export const ITEM_CATALOG: Record<string, CatalogItem> = {
     "quest-ink-loach": {"id":"quest-ink-loach","name":"Ink Loach","slot":"item","rarity":"common","cost":0,"questOnly":true,"stackable":true,"bonuses":{}},
     "quest-inkseed": {"id":"quest-inkseed","name":"Inkseed","slot":"item","rarity":"common","cost":0,"questOnly":true,"stackable":true,"bonuses":{}},
     "quest-keelroot": {"id":"quest-keelroot","name":"Keelroot","slot":"item","rarity":"common","cost":0,"questOnly":true,"stackable":true,"bonuses":{}},
+    "quest-lieutenants-writ": {"id":"quest-lieutenants-writ","name":"Lieutenant's Stand-Down Writ","slot":"item","rarity":"rare","cost":0,"questOnly":true,"stackable":true,"apCost":35,"bonuses":{}},
     "quest-mirror-silt": {"id":"quest-mirror-silt","name":"Mirror Silt","slot":"item","rarity":"common","cost":0,"questOnly":true,"stackable":true,"bonuses":{}},
     "quest-needle-fish": {"id":"quest-needle-fish","name":"Needle Fish","slot":"item","rarity":"common","cost":0,"questOnly":true,"stackable":true,"bonuses":{}},
     "quest-pact-cutter-snare": {"id":"quest-pact-cutter-snare","name":"Pact-Cutter Snare","slot":"thrown","rarity":"rare","cost":0,"questOnly":true,"stackable":true,"weaponRange":4,"weaponCooldown":5,"weaponEp":15,"apCost":40,"bonuses":{}},

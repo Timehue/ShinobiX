@@ -804,17 +804,25 @@
     font: 500 11px/1.5 "Source Sans 3", sans-serif;
 }
 
-.mission-hall .mh-field-sort {
-    flex: 0 0 auto;
-    padding: 7px 9px;
-    border: 1px solid rgba(112, 203, 255, 0.24);
+.mission-hall .mh-field-quick { margin-top: 18px; }
+
+.mission-hall .mh-field-quick > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid rgba(221, 185, 103, 0.24);
     border-radius: 6px;
-    color: #77cfff;
-    background: rgba(20, 74, 105, 0.12);
-    font: 800 8px/1.2 "Source Sans 3", sans-serif;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    color: #f8e9ba;
+    cursor: pointer;
 }
+
+.mission-hall .mh-field-quick > summary::before { content: "▸"; }
+.mission-hall .mh-field-quick[open] > summary::before { content: "▾"; }
+.mission-hall .mh-field-quick[open] > summary { margin-bottom: 14px; }
+.mission-hall .mh-field-quick > summary > span { color: #a9b7c8; font-size: 13px; }
 
 .mission-hall .mh-field-grid {
     display: grid;
@@ -1313,8 +1321,7 @@
         border-bottom: 0;
     }
     .mission-hall .mh-field-heading > div { display: block; }
-    .mission-hall .mh-field-eyebrow,
-    .mission-hall .mh-field-sort { display: none; }
+    .mission-hall .mh-field-eyebrow { display: none; }
     .mission-hall .mh-field-heading .mh-section-title {
         margin: 18px 0 10px !important;
         color: var(--bsv2-player) !important;

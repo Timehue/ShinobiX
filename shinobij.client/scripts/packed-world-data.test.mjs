@@ -18,6 +18,17 @@ test('packed geometry retains every coordinate, collision cell, landmark and ful
     assert(saved > 35000, `world data saves ${saved} bytes without changing the code budget`);
 });
 
+test('the repaint art index keeps every plate, cut-out and border, and the build ships it packed', async () => {
+    let saved = 0;
+    for (const file of ['world-repaint-art', 'world-repaint-borders']) {
+        const source = readFileSync(new URL(`../src/lib/${file}.json`, import.meta.url), 'utf8');
+        assert.deepEqual(await unpack(source), JSON.parse(source));
+        saved += Buffer.byteLength(JSON.stringify(JSON.parse(source))) - Buffer.byteLength(packedWorldData(source));
+    }
+    assert(saved > 35000, `the repaint index saves ${saved} bytes`);
+    assert.match(readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8'), /world-repaint-\(\?:art\|borders\)/);
+});
+
 test('delivery preserves Unicode, escapes, overlapping runs and unknown future fields', async () => {
     for (const value of [{ text: '忍者 🌊 é \\ "\n'.repeat(600), futureField: [null, false, 1.2345678901234567] }, {}, { text: 'a'.repeat(10000) }]) {
         assert.deepEqual(await unpack(JSON.stringify(value)), value);

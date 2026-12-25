@@ -132,6 +132,11 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/questbook.ts', ['QUEST_BOSSES', 'QUEST_BOOK']],
     ['/src/components/ChroniclePackGallery.tsx', ['BASIC_PACKS']],
     ['/src/components/ScreenHint.tsx', ['HINTS']],
+    // 2026-12-24 mission variety trim: the Compact's lazy tables and the coast cast.
+    ['/shared/compact-world.ts', ['WORLD_LEADS']],
+    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
+    ['/shared/compact-case.ts', ['COMPACT_LEADS']],
+    ['/src/components/underground/coast-cast.ts', ['units']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
@@ -640,6 +645,11 @@ export default defineConfig({
             enforce: 'pre',
             async resolveId(source, importer) {
                 if (source === './journey-plate-index.json' && importer?.replaceAll('\\', '/').endsWith('/first-pact/journey-plates.ts')) {
+                    const resolved = await this.resolve(source, importer, { skipSelf: true });
+                    if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
+                }
+                // The repaint's art index (86 KB written out) loads with the world, never at startup.
+                if (/^\.\/world-repaint-(?:art|borders)\.json$/.test(source) && importer?.replaceAll('\\', '/').endsWith('/src/lib/painted-districts.ts')) {
                     const resolved = await this.resolve(source, importer, { skipSelf: true });
                     if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
                 }

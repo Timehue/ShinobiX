@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
 import { visiblePageSize } from "./helpers/visible-page-size";
 import { PUBLIC_CAPABILITY_IDS } from "../../shared/public-capabilities";
+import { LATEST_PATCH_NOTE } from "../src/data/patch-notes";
 
 type SavePayload = {
     character?: Record<string, unknown>;
@@ -268,6 +269,10 @@ test("the Next Goal Awakening Stone button opens the stone on Central and shows 
         claimedAwakenings: [],
         academyChecklistClaimed: false,
     });
+    // An established player also gets the latest What's New note, which covers Central.
+    await page.addInitScript((version) => {
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", version);
+    }, LATEST_PATCH_NOTE?.version ?? "");
     await createAccount(page);
     await expect.poll(api.hasSave).toBe(true);
     await page.goto("/#/centralHub");
