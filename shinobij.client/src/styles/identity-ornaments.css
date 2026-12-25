@@ -16,7 +16,7 @@
     pointer-events: none;
 }
 
-.avatar-banner-trim > svg {
+.avatar-banner-trim > img {
     display: block;
     width: 100%;
     height: 100%;

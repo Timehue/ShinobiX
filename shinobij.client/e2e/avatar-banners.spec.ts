@@ -103,9 +103,9 @@ test("a tavern portrait leads to free banner previews, versioned equip and remov
     expect(calls).toEqual([]);
     await gallery.getByRole("button", { name: "Ninefold Dawn · Earned" }).click();
     await expect(gallery.locator(".banner-preview")).toContainText("9 / 9");
-    // Check that every external SVG reference paints actual geometry.
-    await expect.poll(() => gallery.locator(".banner-choice use").evaluateAll(nodes =>
-        nodes.filter(node => (node as SVGGraphicsElement).getBBox().width > 96).length)).toBe(10);
+    // Check that every painted fitting actually loads.
+    await expect.poll(() => gallery.locator(".banner-choice .avatar-banner-trim img").evaluateAll(nodes =>
+        nodes.filter(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth >= 256).length)).toBe(10);
     const equip = gallery.getByRole("button", { name: "Equip banner" });
     await equip.click();
     await expect(page.getByRole("alertdialog")).toContainText("may not have gone through");
