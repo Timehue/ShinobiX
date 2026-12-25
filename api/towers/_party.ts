@@ -2,6 +2,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { kv as realKv } from '../_storage.js';
 import { withKvLock as realWithKvLock } from '../_lock.js';
 import { safeName } from '../_utils.js';
+import { blockRelationship } from '../player/_blocks.js';
 import {
     MAX_TOWER_STARTS_PER_DAY,
     needsTowerLapseReconciliation,
@@ -795,6 +796,7 @@ export async function inviteTowerPartyMember(input: {
     const target = safeName(input.target);
     if (!target) return { ok: false, status: 400, code: 'invalid-target', error: 'Choose a valid player.' };
     const actor = safeName(input.actor);
+    const blocks = await blockRelationship(actor, target);
     const result = await mutateTowerParty({
         partyId: input.partyId,
         actor,
@@ -803,6 +805,8 @@ export async function inviteTowerPartyMember(input: {
         fingerprint: input.fingerprint,
         mutate: (party) => {
         if (party.hostSlug !== actor) return { ok: false, status: 403, code: 'host-required', error: 'Only the party host can invite players.', party };
+        // Every room built on this party (Tower, Catacombs, Coast, boss practice) refuses here.
+        if (blocks.aBlockedB || blocks.bBlockedA) return { ok: false, status: 403, code: 'player-blocked', error: 'A player block prevents this invitation.', party };
         if (party.status !== 'forming') return { ok: false, status: 409, code: 'party-locked', error: 'That Tower party has already launched.', party };
         if (party.members.length >= (deps.maxMembers ?? TOWER_PARTY_MAX)) return { ok: false, status: 409, code: 'party-full', error: 'The Tower party is full.', party };
         if (towerPartyHumanMembers(party).some(member => member.slug === target) || party.invitedSlugs.includes(target)) return { ok: true, party, replayed: true };

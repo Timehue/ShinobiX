@@ -250,6 +250,21 @@ describe('Battle Towers authoritative ready rooms', () => {
         if (!competing.ok) assert.equal(competing.code, 'already-in-party');
     });
 
+    it('refuses a targeted invite when either player blocked the other', async () => {
+        const deps = setup();
+        const party = await create(deps);
+        for (const [i, [owner, blocked]] of [['blocker', 'host'], ['host', 'blocker']].entries()) {
+            await globalKv.set(`player-blocks:${owner}`, [blocked]);
+            const refused = await inviteTowerPartyMember({
+                partyId: party.id, actor: 'host', target: 'blocker', requestId: request(210 + i), expectedVersion: party.version, fingerprint: 'invite:blocker',
+            }, deps);
+            await globalKv.del(`player-blocks:${owner}`);
+            assert.equal(refused.ok, false);
+            if (!refused.ok) assert.equal(refused.code, 'player-blocked');
+        }
+        assert.deepEqual(await towerPartyInvitations('blocker', deps), []);
+    });
+
     it('supports targeted invite accept/decline and invitation polling', async () => {
         const deps = setup();
         let party = await create(deps);

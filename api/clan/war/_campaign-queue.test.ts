@@ -245,6 +245,39 @@ test('a team search cannot hang when the remaining slots on one side all belong 
     assert.equal(next.queue.length, 1);
     assert.ok(!next.normal.teamUnavailable);
 });
+test('a ready check hides who the rivals are until everyone confirms, even after a decline', async () => {
+    const now = Date.now();
+    await seed(now);
+    const fill = async (at: number) => {
+        for (const name of ['a-0', 'b-0', 'a-1', 'b-1']) await queue(name, 'join', { mode: 'pvp2v2' }, at);
+        return Object.values((await kv.get<ClanWar>(key))!.campaign!.matches).find(match => match.status === 'ready')!.id;
+    };
+    // The whole reply, not only the match, except the war roster and declarer both clans may read.
+    const reply = async (name: string, action: string, matchId: string, at: number) => {
+        const { war } = await queue(name, action, { matchId }, at) as any;
+        const { eligibleRosters: _roster, ...view } = war.campaignView;
+        return { match: view.matches.find((match: any) => match.id === matchId), wire: JSON.stringify({ ...war, declaredBy: undefined, campaignView: view }) };
+    };
+    const first = await fill(now + 1);
+    await queue('b-0', 'ready', { matchId: first }, now + 2);
+    for (const [viewer, own, rival] of [['a-0', 'a-1', 'b-'], ['b-1', 'b-0', 'a-']]) {
+        const { match, wire } = await reply(viewer, 'state', first, now + 3);
+        const [mine, theirs] = match.fromPlayers.includes(viewer) ? [match.fromPlayers, match.toPlayers] : [match.toPlayers, match.fromPlayers];
+        assert.deepEqual([...mine].sort(), [viewer, own].sort());
+        assert.deepEqual(theirs, ['Opponent 1', 'Opponent 2']);
+        assert.equal(match.readyPlayers.length, 1);
+        assert.ok([...mine, ...theirs].includes(match.readyPlayers[0]), 'the ready mark still lands on a listed player');
+        assert.doesNotMatch(wire, new RegExp(`"${rival}\\d"`));
+    }
+    const declined = await reply('a-0', 'decline', first, now + 4);
+    assert.equal(declined.match.status, 'cancelled');
+    assert.doesNotMatch(declined.wire, /"b-\d"/, 'declining does not reveal who was dodged');
+    const second = await fill(now + 5);
+    for (const name of ['a-0', 'b-0', 'a-1', 'b-1']) await queue(name, 'ready', { matchId: second }, now + 6);
+    const { match } = await reply('a-0', 'state', second, now + 7);
+    assert.equal(match.status, 'active');
+    assert.deepEqual([...match.fromPlayers, ...match.toPlayers].sort(), ['a-0', 'a-1', 'b-0', 'b-1']);
+});
 test('four-player queues require two consenting clanmates on each side', async () => {
     await seed(); await queue('a-0','join',{mode:'pvp2v2'}); await queue('b-0','join',{mode:'pvp2v2'});
     let war = (await kv.get<ClanWar>(key))!; const a = war.campaign!.queue.find(entry=>entry.clan==='Azure')!;

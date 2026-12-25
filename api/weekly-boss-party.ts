@@ -3,7 +3,6 @@ import { authedPlayerOrAdmin } from './_auth.js';
 import { isNpcTarget } from './_npc-guard.js';
 import { cors, safeName } from './_utils.js';
 import { enforceRateLimit } from './_ratelimit.js';
-import { blockRelationship } from './player/_blocks.js';
 import { kv } from './_storage.js';
 import { weeklyBossSpawnIdentity } from './weekly-boss.js';
 import { launchPractice, liveWeeklySpawn, practiceBinding, practiceRoom } from './_weekly-boss-practice.js';
@@ -73,8 +72,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const other = !target || isNpcTarget(target) || party.members.some(m => m.slug === target)
                 ? null : await kv.get<{ character?: unknown }>(`save:${target}`);
             if (!other?.character) return res.status(400).json({ error: 'Choose a player outside this room.' });
-            const blocked = await blockRelationship(slug, target);
-            if (blocked.aBlockedB || blocked.bBlockedA) return res.status(403).json({ error: 'A player block prevents this invitation.' });
         }
         const base = { partyId: party.id, actor: slug, requestId, expectedVersion, fingerprint: target ? `${action}:${target}` : action };
         const result = action === 'accept' ? await joinTowerParty({ ...base, displayName, requireTargetedInvite: true }, deps)

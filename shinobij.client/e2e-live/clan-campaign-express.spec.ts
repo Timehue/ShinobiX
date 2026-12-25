@@ -105,6 +105,10 @@ test('two clans declare, use every battle host, enter a physical bonus shrine, s
         await queue(b[1],'join',{mode:'pvp2v2'});
         const ready=(client:Page)=>client.getByRole('region',{name:'Ready check'});
         for(const client of [page,rival])await expect(ready(client)).toContainText('0 of 4 ready');
+        for(const [client,rivals] of [[page,b],[rival,a]] as const){
+            await expect(ready(client)).toContainText('Opponent 1');
+            for(const player of rivals.slice(0,2))await expect(ready(client)).not.toContainText(player.name.toLowerCase());
+        }
         for (const client of [page, rival]) {
             const confirm = ready(client).getByRole('button', { name: 'Ready to battle' });
             await expect(confirm).toBeInViewport({ ratio: .99 });

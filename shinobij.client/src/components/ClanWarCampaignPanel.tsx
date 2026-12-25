@@ -128,7 +128,7 @@ export function ClanWarCampaignPanel({war:initial,name,clanName,onRefresh,onLaun
                 <button type="button" className="facility-secondary-action" disabled={busy}
                     onClick={()=>void act('decline',{matchId:ready.id})}>Decline</button>
             </div>
-            <small>Attempts are spent when everyone confirms.</small></section>}
+            <small>Attempts are spent when everyone confirms. Rival names stay hidden until then.</small></section>}
         {active&&<section className="clan-campaign-ready"><h4>{MODES[active.mode].label} is ready</h4><p>Your match is reserved. Return to it if the battle screen was interrupted.</p><button disabled={!challenge||!onLaunchBattle} onClick={()=>challenge&&onLaunchBattle?.(challenge,war.id)}>Enter battle</button></section>}
         {!ended&&(scope==='normal'||(!ready&&!active&&!otherQueue))&&<div className="clan-campaign-modes">{CLAN_WAR_QUEUE_MODES.filter(mode=>scope==='normal'||mode===shrine?.mode).map(mode=>{
             const details=MODES[mode],partners=view.queue.filter(entry=>entry.mode==='pvp2v2'&&entry.players.length===1&&!entry.players.includes(me));

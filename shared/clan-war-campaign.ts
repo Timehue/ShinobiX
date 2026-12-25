@@ -480,6 +480,16 @@ export function closeClanWarCampaign(campaign: ClanWarCampaign, now: number,
                 ? { ...match, status: 'cancelled' as const, completedAt: now, cancellation: 'war-closed' } : match])) };
 }
 
+/** Rivals stay unnamed until everyone confirms, so a ready check cannot be used to dodge one person.
+ * A declined or expired check never names them either. The labels hold a space, which no player key can. */
+function hideUnconfirmedRivals(match: ClanWarCampaignMatch, player: string): ClanWarCampaignMatch {
+    const copy = { ...match, fromPlayers: [...match.fromPlayers], toPlayers: [...match.toPlayers], readyPlayers: [...match.readyPlayers] };
+    if (match.startedAt !== undefined || (match.status !== 'ready' && match.status !== 'cancelled')) return copy;
+    const side = match.fromPlayers.some(name => clanWarPlayerKey(name) === player) ? 'toPlayers' : 'fromPlayers';
+    const labels = new Map(match[side].map((name, i) => [clanWarPlayerKey(name), `Opponent ${i + 1}`]));
+    return { ...copy, [side]: [...labels.values()], readyPlayers: match.readyPlayers.map(name => labels.get(clanWarPlayerKey(name)) ?? name) };
+}
+
 /** The wire view deliberately omits raw future locations, private counters and rival queue identities. */
 export function projectClanWarCampaign(campaign: ClanWarCampaign, viewerClan: string, viewerName: string, now: number,
     scoutLevel = 0): ClanWarCampaignView {
@@ -512,8 +522,7 @@ export function projectClanWarCampaign(campaign: ClanWarCampaign, viewerClan: st
         enemyQueueCounts: ownRoster ? enemyQueueCounts : {},
         enemyShrineQueueCounts:ownRoster?enemyShrineQueueCounts:{},
         matches: Object.values(campaign.matches).filter(match => [...match.fromPlayers, ...match.toPlayers]
-            .some(name => clanWarPlayerKey(name) === player)).map(match => ({ ...match,
-                fromPlayers: [...match.fromPlayers], toPlayers: [...match.toPlayers], readyPlayers: [...match.readyPlayers] })),
+            .some(name => clanWarPlayerKey(name) === player)).map(match => hideUnconfirmedRivals(match, player)),
         contributions: ownRoster ? Object.values(campaign.contributions).filter(entry => entry.clan === viewerClan).map(entry => ({ ...entry })) : [],
         ...(ownContribution?{playerContribution:{...ownContribution}}:{}),
         provisioned:day!==null&&!!clanWarOwnValue(campaign.provisions,viewerClan)?.some(entry=>entry.day===day),
