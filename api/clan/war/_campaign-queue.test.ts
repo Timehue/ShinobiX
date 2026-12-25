@@ -18,6 +18,10 @@ before(async () => {
 });
 beforeEach(async () => {
     const keys = await kv.keys('*'); if (keys.length) await kv.del(...keys);
+    // Which clan is "from" is random, so one player can be second in both duel
+    // tests and would otherwise carry the first test's request count over.
+    const { __resetRateLimitsForTest } = await import('../../_ratelimit.js');
+    __resetRateLimitsForTest();
     const { leaveClanShrine } = await import('./_shrine-presence.js');
     for (const player of online.list()) {
         leaveClanShrine(player.name);
@@ -310,6 +314,32 @@ test('leaving a shrine cancels a ready check but preserves an admitted duel and 
     await queue('a-0', 'shrine-leave', location, now + 6);
     war = (await kv.get<ClanWar>(key))!;
     assert.equal(await admission(war, war.pendingChallenges[0], now + 7), null);
+});
+test('a hidden tab beating once a minute keeps its place, in a shrine too, and a silent one does not', async () => {
+    for (const shrine of [false, true]) {
+        // The world heartbeat keeps presence fresh in a hidden tab, so the wait is
+        // played in the recent past, against presence that is current throughout.
+        const now = Date.now() - 10 * 60_000, location = shrine ? { scope: 'shrine', windowIndex: 0 } : {};
+        await seed(now);
+        online.upsert({ name: 'a-0', sector: 12, character: null });
+        if (shrine) await queue('a-0', 'shrine-enter', location, now);
+        const own = { mode: 'pvp1v1', ...location };
+        const waiting = async (at: number) => {
+            await queue('a-1', 'state', {}, at);
+            return (await kv.get<ClanWar>(key))!.campaign!.queue.some(entry => entry.players.includes('a-0'));
+        };
+        await queue('a-0', 'join', own, now);
+        let at = now + 15_000;
+        await queue('a-0', 'heartbeat', { ...own, hidden: true }, at);
+        for (let beat = 0; beat < 4; beat++) {
+            assert.equal(await waiting(at + 59_000), true);
+            at += 60_000;
+            await queue('a-0', 'heartbeat', { ...own, hidden: true }, at);
+        }
+        assert.equal(await waiting(at + CLAN_WAR_RULES.hiddenQueueLeaseMs), false, 'a closed page still gives up its place');
+        await queue('a-0', 'join', { mode: 'pvp1v1' }, at + CLAN_WAR_RULES.hiddenQueueLeaseMs);
+        assert.equal(await waiting(at + CLAN_WAR_RULES.hiddenQueueLeaseMs + CLAN_WAR_RULES.queueLeaseMs), false, 'a visible page keeps the short lease');
+    }
 });
 test('state polls preserve the campaign revision and invalid location combinations cannot strand someone', async () => {
     const now = Date.now(), initial = await seed(now);

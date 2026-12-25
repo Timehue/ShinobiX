@@ -12,6 +12,15 @@ function fixture() {
     return { book, send, advance: (ms: number) => { now += ms; } };
 }
 
+test('a block on either side stops a named invitation', async () => {
+    const { book, send } = fixture();
+    for (const [owner, blocked] of [['lark', 'sedge'], ['sedge', 'lark']]) {
+        const store = { get: async (key: string) => key === `player-blocks:${owner}` ? [blocked] : key.startsWith('save:') ? { character: {} } : null };
+        assert.match(String(await send('Sedge', { store })), /player block/);
+    }
+    assert.deepEqual(book.inbox('sedge'), []);
+});
+
 test('only the named player can use or decline a notice, including names with spaces', async () => {
     const { book, send } = fixture();
     for (const bad of [null, {}, '', '!', 'Lark', 'missing', NPC_ACCOUNT_SLUGS[0]]) assert.ok(await send(bad));

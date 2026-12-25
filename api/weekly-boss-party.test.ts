@@ -50,6 +50,9 @@ test('weekly practice seats only ready players, resumes their one run and never 
     await send('leaf', 'accept', room, {}, 403);
     await send('rose', 'invite', room, { target: 'rose' }, 400);
     await send('rose', 'invite', room, { target: 'unknown' }, 400);
+    await kv.set('player-blocks:leaf', ['rose']);
+    await send('rose', 'invite', room, { target: 'Leaf' }, 403);
+    await kv.del('player-blocks:leaf');
     room = await send('rose', 'invite', room, { target: 'Leaf' });
     assert.deepEqual(room.invited, ['leaf']);
     await send('leaf');

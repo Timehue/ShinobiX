@@ -291,7 +291,7 @@
   --shell-mobile-nav-height: 66px;
   --shell-mobile-nav-clearance: 104px;
   --shell-left-rail-padding: 48px 12px 16px;
-  --shell-right-rail-padding: clamp(10px, 100dvh - 900px, 48px) 10px 10px;
+  --shell-right-rail-padding: clamp(132px, 17vh, 158px) 10px 12px;
   --shell-rail-content-gap: 6px;
   --shell-rail-font-size: 0.86rem;
   --dialog-viewport-margin: clamp(8px, 3vw, 24px);

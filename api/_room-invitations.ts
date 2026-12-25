@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isNpcTarget } from './_npc-guard.js';
 import { safeName } from './_utils.js';
+import { blockListKey, sanitizeBlockList } from './player/_blocks.js';
 
 type Invite = {
     id: string; host: string; target: string; room: string; expires: number; detail?: string;
@@ -46,6 +47,10 @@ export class RoomInvitations {
         }
         const save = await store.get(`save:${target}`) as { character?: unknown } | null;
         if (!save?.character) return 'That player could not be found.';
+        const [hostBlocks, targetBlocks] = await Promise.all([store.get(blockListKey(host)), store.get(blockListKey(target))]);
+        if (sanitizeBlockList(hostBlocks).includes(target) || sanitizeBlockList(targetBlocks).includes(safeName(host))) {
+            return 'A player block prevents this invitation.';
+        }
         const expires = Math.min(input.expires, this.clock() + 10 * 60_000);
         if (expires <= this.clock()) return 'The room has expired.';
         const active = this.active();

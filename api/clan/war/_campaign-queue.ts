@@ -79,7 +79,7 @@ async function currentParticipantError(war: ClanWar, clan: string, names: string
 }
 /** All queue, ready and challenge publication changes share the exact war-row lock. */
 export async function actClanWarQueue(input: { warId: string; playerName: string; action: string; mode?: unknown;
-    scope?: unknown; windowIndex?: unknown; partnerEntryId?: unknown; matchId?: unknown;tile?:unknown }, now = Date.now()): Promise<Record<string, unknown>> {
+    scope?: unknown; windowIndex?: unknown; partnerEntryId?: unknown; matchId?: unknown;tile?:unknown;hidden?:unknown }, now = Date.now()): Promise<Record<string, unknown>> {
     if (!/^[a-z0-9-]{3,100}$/.test(input.warId)) throw new ClanWarQueueRefusal(400, 'Choose a valid clan war.');
     if(input.action==='provisions'){const {activateClanWarProvisions}=await import('./_campaign-provisions.js');return activateClanWarProvisions(input.warId,input.playerName,now);}
     const name = safeName(input.playerName), key = `clan-war:${input.warId}`;
@@ -128,9 +128,12 @@ export async function actClanWarQueue(input: { warId: string; playerName: string
                 const error = await currentParticipantError(next, roster.clan, [name], { mode: input.mode, scope, windowIndex }, now);
                 if (error) throw new ClanWarQueueRefusal(409, error);
                 if (input.action === 'heartbeat' && !inQueue) throw new ClanWarQueueRefusal(409, 'Your queue entry expired. Join again when ready.');
+                // A hidden shrine page stops polling its room, which is what keeps the visit alive.
+                const hidden=input.action==='heartbeat'&&input.hidden===true;
+                if(hidden&&scope==='shrine')refreshClanShrine(name,next,windowIndex!,undefined,now);
                 campaign = mutation(joinClanWarQueue(campaign, { entryId: `cwq-${randomUUID().replaceAll('-', '')}`,
                     clan: roster.clan, name, mode: input.mode, scope, windowIndex,
-                    partnerEntryId: typeof input.partnerEntryId === 'string' ? input.partnerEntryId : undefined, now }));
+                    partnerEntryId: typeof input.partnerEntryId === 'string' ? input.partnerEntryId : undefined, hidden, now }));
             }
         } else if (input.action === 'ready') {
             const matchId = String(input.matchId ?? '');

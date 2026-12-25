@@ -659,6 +659,60 @@ describe('five-day village campaigns', { concurrency: false }, () => {
         assert.equal(retry.status, 200, JSON.stringify(retry.data)); assert.equal(retry.data.battleId, start.data.battleId);
         assert.equal(Object.keys((await kv.get<any>(`world:war:${id}`)).campaign.admissions).length, 1);
     });
+    it('lets the defender rejoin a live shrine battle whose first notice was already handled', async () => {
+        const row = await seed(Date.now() - 21 * 3_600_000), objectiveId = row.campaign.shrine[0].id;
+        for (const player of ['alice', 'bob']) {
+            presence.upsert({ name: player, sector: 47, character: { level: 100, village: player === 'alice' ? A : B } });
+            assert.equal((await call(endpoint, player, { warId: id, action: 'shrine-enter', objectiveId })).status, 200);
+        }
+        const start = await call(endpoint, 'alice', { warId: id, action: 'start', objectiveId });
+        assert.equal(start.status, 200, JSON.stringify(start.data));
+        const { battleId, runId } = start.data, sealed = await kv.get<any>(`pvp:${battleId}`);
+        const [first] = (await kv.get<any[]>('challenges:bob'))!;
+        await kv.del('challenges:bob', 'challenges:alice');
+        const rejoined = await call(endpoint, 'bob', { warId: id, action: 'start', runId });
+        assert.equal(rejoined.status, 200, JSON.stringify(rejoined.data));
+        assert.equal(rejoined.data.battleId, battleId);
+        const [again] = (await kv.get<any[]>('challenges:bob'))!;
+        assert.equal(again.battleId, battleId); assert.equal(again.sectorAttack, true);
+        assert.notEqual(again.id, first.id, 'the client ignores a notice id it has already handled');
+        assert.equal(await kv.get('challenges:alice'), null, 'the attacker is not pulled around by the defender rejoining');
+        assert.deepEqual((await kv.get<any>(`pvp:${battleId}`)).p2, sealed.p2, 'rejoining never reseals the fighters');
+        assert.equal((await call(endpoint, 'bob', { warId: id, action: 'start', objectiveId: row.campaign.strongholds[0].id })).status, 409);
+    });
+    for (const first of ['alice', 'bob'] as const) it(`frees both fighters from a refused battle once its shrine closes, when ${first} acts first`, async () => {
+        const row = await seed(Date.now() - 21 * 3_600_000), objectiveId = row.campaign.shrine[0].id;
+        for (const player of ['alice', 'bob']) {
+            presence.upsert({ name: player, sector: 47, character: { level: 100, village: player === 'alice' ? A : B } });
+            assert.equal((await call(endpoint, player, { warId: id, action: 'shrine-enter', objectiveId })).status, 200);
+        }
+        const start = await call(endpoint, 'alice', { warId: id, action: 'start', objectiveId });
+        assert.equal(start.status, 200, JSON.stringify(start.data));
+        // Rewind to the moment the PvP endpoint refused to create the battle.
+        const { runId, battleId } = start.data, runKey = `village-campaign-run:${runId}`;
+        const run = { ...(await kv.get<any>(runKey)), status: 'prepared' };
+        await kv.set(runKey, run);
+        await kv.del(`pvp:${battleId}`, 'pvp:pending-session:alice', 'pvp:pending-session:bob');
+        const fresh = await kv.get<any>(`world:war:${id}`);
+        fresh.campaign.admissions[runId].prepared = { run };
+        await kv.set(`world:war:${id}`, fresh);
+        const view = (player: string) => call(endpoint, player, { warId: id, action: 'view' });
+        assert.equal((await view(first)).data.run.status, 'prepared', 'an open objective keeps its retry');
+        const closed = await kv.get<any>(`world:war:${id}`);
+        closed.campaign.shrine[0].closesAt = Date.now() - 1;
+        await kv.set(`world:war:${id}`, closed);
+        const other = { warId: id, action: 'start', objectiveId: row.campaign.strongholds.find((o: any) => o.village !== (first === 'alice' ? A : B))!.id };
+        const moved = await call(endpoint, first, other);
+        assert.doesNotMatch(String(moved.data.error), /Finish your current war battle/);
+        const after = await kv.get<any>(`world:war:${id}`);
+        assert.equal(after.campaign.admissions[runId].finished, true);
+        assert.equal(after.campaign.receipts[`run:${runId}`].points, 0);
+        assert.deepEqual(after.campaign.pvp, {});
+        assert.equal((await kv.get<any>(runKey)).status, 'done');
+        assert.equal(await kv.get('village-campaign-assigned:bob'), null);
+        const late = await call(endpoint, 'alice', { warId: id, action: 'start', runId });
+        assert.equal(await kv.get(`pvp:${battleId}`), null, `no unbound duel is created: ${JSON.stringify(late.data)}`);
+    });
     for (const version of [2, 3] as const) for (const capped of [false, true]) it(`v${version}: sealed Kage shrine rewards ${capped ? 'after' : 'before'} the cap settle once despite changed seats`, async () => {
         const row = await seed(Date.now() - (version === 2 ? 21 : 3) * 3_600_000, version), objective = row.campaign.shrine[0];
         objective.bouts = capped ? objective.limit : 0;

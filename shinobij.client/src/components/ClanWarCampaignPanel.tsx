@@ -75,7 +75,7 @@ export function ClanWarCampaignPanel({war:initial,name,clanName,onRefresh,onLaun
         if(!queueId)return;
         return hiddenInterval(async()=>{
             if(pending.current)return;
-            const response=await cwQueueAction({warId:initial.id,action:'heartbeat',mode:queueMode,scope:queueScope,windowIndex:queueWindow});
+            const response=await cwQueueAction({warId:initial.id,action:'heartbeat',mode:queueMode,scope:queueScope,windowIndex:queueWindow,hidden:true});
             if(response.ok)adopt(response);
         },CLAN_WAR_RULES.queueLeaseMs/3);
     },[initial.id,queueId,queueMode,queueScope,queueWindow,adopt]);

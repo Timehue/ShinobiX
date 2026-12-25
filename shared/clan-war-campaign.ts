@@ -19,6 +19,8 @@ export const CLAN_WAR_RULES = Object.freeze({
     admissionBufferMs: 15 * 60_000,
     readyMs: 30_000,
     queueLeaseMs: 45_000,
+    // Browsers slow a hidden tab's timers to about one a minute.
+    hiddenQueueLeaseMs: 150_000,
     recoveryMs: 3 * 24 * 60 * 60_000,
     pairCooldownMs: 7 * 24 * 60 * 60_000,
     minimumMembers: 4,
@@ -280,7 +282,7 @@ export function pruneClanWarQueue(campaign: ClanWarCampaign, now: number): ClanW
 /** Identity/current membership, legal loadouts and physical shrine presence are checked by the server service first. */
 export function joinClanWarQueue(campaign0: ClanWarCampaign, input: {
     entryId: string; clan: string; name: string; mode: ClanWarQueueMode; scope: ClanWarMatchScope;
-    windowIndex?: number; partnerEntryId?: string; now: number;
+    windowIndex?: number; partnerEntryId?: string; hidden?: boolean; now: number;
 }): ClanWarCampaignMutation {
     positiveTime(input.now);
     const campaign = pruneClanWarQueue(campaign0, input.now);
@@ -297,7 +299,8 @@ export function joinClanWarQueue(campaign0: ClanWarCampaign, input: {
             return refusal('already-queued', 'Leave your current queue before changing battle mode.');
         }
         return { ok: true, campaign: { ...campaign, queue: campaign.queue.map(entry => entry.id === existing.id
-            ? { ...entry, heartbeat: value(entry.heartbeat, playerKey, input.now) } : entry) } };
+            ? { ...entry, heartbeat: value(entry.heartbeat, playerKey, input.now
+                + (input.hidden ? CLAN_WAR_RULES.hiddenQueueLeaseMs - CLAN_WAR_RULES.queueLeaseMs : 0)) } : entry) } };
     }
     const partner = input.partnerEntryId
         ? campaign.queue.find(entry => entry.id === input.partnerEntryId)

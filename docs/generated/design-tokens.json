@@ -1466,7 +1466,7 @@
           }
         },
         "shell-right-rail-padding": {
-          "$value": "clamp(10px, 100dvh - 900px, 48px) 10px 10px",
+          "$value": "clamp(132px, 17vh, 158px) 10px 12px",
           "$type": "string",
           "$extensions": {
             "com.shinobix": {

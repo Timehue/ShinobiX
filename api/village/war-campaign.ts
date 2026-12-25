@@ -191,6 +191,7 @@ async function shrineOpponent(war: CampaignWarRow, objectiveId: string, enemy: s
 async function syncCompletedCombat(run: CampaignRun): Promise<CampaignRun> {
     if (run.mode !== 'combat' || run.npc || !run.battleId || (run.status === 'done' && run.result)) return run;
     const combat = await kv.get<{ status: string; winner?: string; endedAt?: number }>(`pvp:${run.battleId}`);
+    if (!combat && run.status === 'prepared') return releaseUndispatchedCombat(run);
     if (combat?.status !== 'done') return run;
     if (combat.winner !== 'p1' && combat.winner !== 'p2') {
         await scoreRun(run, 'draw', combat.endedAt ?? Date.now());
@@ -202,6 +203,20 @@ async function syncCompletedCombat(run: CampaignRun): Promise<CampaignRun> {
     if (receipt) run.result = { scored: receipt.points > 0, points: receipt.points };
     await kv.set(runKey(run.id), run, { ex: RETAIN });
     await kv.delIfEqual(`village-campaign-assigned:${run.defender}`, run.id);
+    return run;
+}
+/**
+ * An assignment whose PvP battle was refused stays prepared, so the attacker can
+ * retry it. Once its objective closes no battle can be admitted for it any more:
+ * end it without points, or both fighters would be held to it all war long.
+ * Call with the run lock held; dispatch creates the battle under the same lock.
+ */
+async function releaseUndispatchedCombat(run: CampaignRun): Promise<CampaignRun> {
+    const war = await kv.get<CampaignWarRow>(`world:war:${run.warId}`), now = Date.now();
+    if (!war?.campaign?.admissions[run.id] || war.endedAt || war.declarationGeneration !== run.generation) return run;
+    const objective = [...war.campaign.shrine, ...war.campaign.strongholds].find(o => o.id === run.objectiveId);
+    if (!objective || now < objective.closesAt) return run;
+    await scoreRun(run, 'draw', now);
     return run;
 }
 async function refreshCombatRun(run: CampaignRun | null): Promise<CampaignRun | null> {
@@ -389,7 +404,7 @@ async function finishPreparedRun(war: CampaignWarRow, run: CampaignRun, solo: So
             await scoreRun(run, run.merc.winner, run.createdAt);
         } else if (run.status !== 'done' && (run.card || run.aiCard || solo)) run.status = 'active';
         await kv.set(runKey(run.id), run, { ex: RETAIN });
-        if (run.mode === 'combat' && !run.npc && run.status !== 'done') await resumeCombat(run, req, war);
+        if (run.mode === 'combat' && !run.npc && run.status !== 'done') await resumeCombat(run, req, war, run.attacker);
         if (!run.npc && !isNpcAccount(run.defender) && ((run.card && run.status !== 'done') || (run.pet && run.status === 'done'))) {
             await pushOfflineNotice(run.defender, { kind: run.pet ? 'village-war-pet-defense' : 'village-war-card-defense', by: run.attacker,
                 sector: war.campaign!.strongholds.find(o => o.id === run.objectiveId)!.sector, at: run.createdAt, campaignRunId: run.id });
@@ -407,9 +422,34 @@ async function finishPreparedRun(war: CampaignWarRow, run: CampaignRun, solo: So
         return run;
     }, { failClosed: true });
 }
-async function resumeCombat(run: CampaignRun, req: VercelRequest, war: CampaignWarRow) {
+async function resumeCombat(run: CampaignRun, req: VercelRequest, war: CampaignWarRow, me: string) {
     if (run.npc || run.mode !== 'combat') return;
-    const challengeId = `campaign-${run.id}`;
+    const challengeId = `campaign-${run.id}`, resuming = run.status === 'active';
+    // The battle belongs to the attacker who created it, so the create endpoint
+    // refuses the defender. They rejoin the live board through its own record.
+    const live = me === run.defender && run.battleId ? await kv.get<PvpSession>(`pvp:${run.battleId}`) : null;
+    const session = live?.status === 'active' && live.villageWarObjective?.runId === run.id
+        && safeName(live.p1.name) === run.attacker && safeName(live.p2.name) === run.defender
+        ? live : await dispatchCombat(run, req, challengeId);
+    if (!session) return;
+    await publishPvpPendingSessionPointers(kv, session);
+    if (war.campaign!.shrine.some(o => o.id === run.objectiveId)) {
+        renewShrineCombatPresence(run.attacker, war, run.objectiveId!, run.battleId!);
+        renewShrineCombatPresence(run.defender, war, run.objectiveId!, run.battleId!);
+    }
+    run.status = 'active';
+    await kv.set(runKey(run.id), run, { ex: RETAIN });
+    const attackerSave = await kv.get<{ character?: Record<string, unknown> }>(`save:${run.attacker}`);
+    // A client never reopens a notice it has already handled, so a player asking
+    // to rejoin needs a notice of their own.
+    const noticeId = (to: string) => resuming && to === me ? `${challengeId}-r${Date.now().toString(36)}` : challengeId;
+    const common = { fromName: run.attacker, toName: run.defender, mode: 'standard',
+        challenger: projectChallengerCharacter(attackerSave?.character), createdAt: run.createdAt, battleId: run.battleId };
+    await notify(run.defender, { ...common, id: noticeId(run.defender), sectorAttack: true });
+    if (session !== live) await notify(run.attacker, { ...common, id: noticeId(run.attacker), toName: run.attacker, fromName: run.defender, accepted: true });
+}
+/** Creates the sealed battle, or returns the attacker's existing one. Null when it is already over. */
+async function dispatchCombat(run: CampaignRun, req: VercelRequest, challengeId: string): Promise<PvpSession | null> {
     const binding = { warId: run.warId, generation: run.generation, objectiveId: run.objectiveId!, runId: run.id };
     await saveChallengeRecord({ id: challengeId, from: run.attacker, to: run.defender, mode: 'standard', status: 'pending',
         createdAt: run.createdAt, challenge: { villageWarObjective: binding } });
@@ -424,23 +464,12 @@ async function resumeCombat(run: CampaignRun, req: VercelRequest, war: CampaignW
     await pvpHandler(dispatch, response as unknown as VercelResponse);
     if (status !== 200) refuse(String(answer.error ?? 'Could not dispatch the combat defense.'));
     run.battleId = String(answer.battleId ?? run.battleId ?? run.id);
-    if ((answer.session as { status?: string } | undefined)?.status === 'done') { await syncCompletedCombat(run); return; }
+    if ((answer.session as { status?: string } | undefined)?.status === 'done') { await syncCompletedCombat(run); return null; }
     // Campaign dispatch seats both real players immediately. Publish their
     // battle presence now, before room cleanup or another assignment can run.
     const session = answer.session as PvpSession | undefined;
     if (!session || session.battleId !== run.battleId || session.villageWarObjective?.runId !== run.id) refuse('The dispatched battle authority is incomplete. Retry the same battle.');
-    await publishPvpPendingSessionPointers(kv, session);
-    if (war.campaign!.shrine.some(o => o.id === run.objectiveId)) {
-        renewShrineCombatPresence(run.attacker, war, run.objectiveId!, run.battleId!);
-        renewShrineCombatPresence(run.defender, war, run.objectiveId!, run.battleId!);
-    }
-    run.status = 'active';
-    await kv.set(runKey(run.id), run, { ex: RETAIN });
-    const attackerSave = await kv.get<{ character?: Record<string, unknown> }>(`save:${run.attacker}`);
-    const common = { id: challengeId, fromName: run.attacker, toName: run.defender, mode: 'standard',
-        challenger: projectChallengerCharacter(attackerSave?.character), createdAt: run.createdAt, battleId: run.battleId };
-    await notify(run.defender, { ...common, sectorAttack: true });
-    await notify(run.attacker, { ...common, toName: run.attacker, fromName: run.defender, accepted: true });
+    return session;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -616,7 +645,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // Reject a different post before dispatching or notifying either fighter.
                     // A finished battle can still need cleanup after a lost acknowledgement.
                     const otherPost = body.objectiveId && body.objectiveId !== sealed.objectiveId;
-                    if (!otherPost || (await kv.get<CampaignRun>(runKey(sealed.id)))?.status !== 'done') requireSameObjective(sealed);
+                    if (!otherPost || (await refreshCombatRun(await kv.get<CampaignRun>(runKey(sealed.id))))?.status !== 'done') requireSameObjective(sealed);
                     const recovered = await finishPreparedRun(freshWar, sealed, pending.prepared.solo as SoloPveSession | undefined, req);
                     if (!otherPost) return recovered;
                 }
@@ -628,7 +657,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         const current = await kv.get<CampaignRun>(runKey(previous.id));
                         if (!current) refuse('The previous battle is unavailable.');
                         await syncCompletedCombat(current);
-                        if (current.status !== 'done' && current.mode === 'combat' && !current.npc) await resumeCombat(current, req, freshWar);
+                        if (current.status !== 'done' && current.mode === 'combat' && !current.npc) await resumeCombat(current, req, freshWar, me);
                         return current;
                     }, { failClosed: true });
                 }
