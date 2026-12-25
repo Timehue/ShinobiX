@@ -88,7 +88,7 @@ export const STORY_ARTWORK_CORRECTIONS: Readonly<Record<string, Readonly<Record<
     'story-epilogue-ashen-leaf-village-ambitious': {
         'The New Keeper': scene("storywide/ashen-rootfire-new-keeper-v1"),
         'The Chair': scene("storywide/ashen-kiln-stair-door-v1"),
-        'The Reed Kitchen': scene("storywide/ashen-kiln-stair-door-v1"),
+        'What Sera Asks': scene("storywide/ashen-kiln-stair-door-v1"),
         'The Next Black Flower': scene("ashen-register-hall-wide"),
     },
     'story-epilogue-frostfang-village-honorable': {

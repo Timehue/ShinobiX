@@ -340,7 +340,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "First lesson. Both halves of the fee, up front.",
             "Well."),
     ], [
-        ch("Take the chalk. Train her like you mean it.", "good", "rd56-trained-the-rescue", "She stops pretending any of this is practice and tells you about Tavik. Reach, weight, which shoulder he favors. Then she chalks a fresh ring: the lesson starts now, full speed.", { bossName: "Anji Vesk", bossIcon: "attack" }),
+        ch("Take the chalk. Train her like you mean it.", "good", "rd56-trained-the-rescue", "She tells you how Tavik fights: his reach, his weight, which shoulder he favors. Then she chalks a fresh ring, and this time she goes at full speed.", { bossName: "Anji Vesk", bossIcon: "attack" }),
         ch("Set a price: one fact about the gate watch for every lesson.", "neutral", "rd56-rotations-for-lessons", "She pays without haggling: rotations, the relief pattern, which gate man drinks on duty. She logs each lesson against each fact in a two-column tablet, balanced, nothing owed.", undefined),
         ch("Break her, and make Tavik your leverage.", "bad", "rd56-leash-on-corin", "You say Tavik's name and let it sit. The keeper pulls his shutters closed. She picks up the chalk anyway.", { bossName: "Anji Vesk", bossIcon: "attack" }),
     ]),
@@ -369,7 +369,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
     ], [
         ch("Pull the trainees off the flats and show both commands the seal.", "good", "rd62-showed-both-commands", "You halt the drill and show both commanders the altered seal. The extra trainee bolts for the tree line. You follow, and the saboteur turns to fight before reaching cover.", { bossName: "The Forty-First", bossIcon: "guard" }),
         ch("Finish the drill clean, then brief the marshals alone.", "neutral", "rd62-briefed-the-marshals", "The drill ends on the scoreboard and the alliance holds in public. By lamplight both marshals read the seal and ask, separately, whether you have ever held a sector command.", undefined),
-        ch("Let the blame land on Frostfang and collect the drill honors.", "bad", "rd62-collected-the-honors", "Stormveil carries you off the flats while Brekka's stripes come off by nightfall. Hasse records the result exactly as witnessed. At supper nobody has kept you a seat.", undefined),
+        ch("Let the blame land on Frostfang and collect the drill honors.", "bad", "rd62-collected-the-honors", "Stormveil carries you off the flats while Brekka's stripes come off by nightfall. Hasse records the result exactly as witnessed. At supper the Frostfang table stops talking when you walk past.", undefined),
     ]),
     roadEvent(66, "fifth-anchor", "The Fifth Anchor", "Corvo Latch", "broker", [
         pg("A Buyer, for Once", "Toll road east of Central, dusk", "Corvo Latch",

@@ -233,7 +233,7 @@ export function firstPactAftermathScene(
                 vowMoment(
                     `${first} goes out by one gate and comes back by the other, then does it again. ${second} follows the second time. Pell lets them.`,
                     `${first} follows Pell toward the name boards while ${second} waits by the frightened animals.`,
-                    `${first} inspects every name board Pell sets out. ${second} waits by the wash basin until the last one is up.`,
+                    `${first} inspects each name board as Pell hangs it. ${second} waits by the wash basin.`,
                     `${first} tests the near alley while Pell sets the next returned name board at animal height.`,
                     "Pell sets the returned name boards in a dry row and leaves both alleys clear.",
                 ),

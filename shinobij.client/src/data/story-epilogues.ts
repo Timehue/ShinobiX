@@ -58,7 +58,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The line held through the whole thing. Every anchor. My mother's splice didn't even creak.",
                         "Three districts asked for anchor lines this morning. I agreed before counting our cable. We have enough to start, at least. The mast crew is already cutting timber.",
-                        "Raiko's hauling cable with the west crew. He asked to. Half of them won't talk to him, and he turns up anyway.",
+                        "Raiko's hauling cable with the west crew. He asked to. Half of them won't talk to him, and he hasn't stopped for a rest yet.",
                         "It won't cover the coast by winter, and I've stopped telling people it will. We'll do one ridge, and then we'll do the next one. Come on. Vanta's buying soup, and he's never bought anything in his life. I want witnesses.",
                     ],
                 },
@@ -203,7 +203,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The tower gate, Mira not coming in",
                     speaker: "Mira Volt",
                     dialogue: [
-                        "You put her slate beside his storm map and made him admit her line works. I stood at this gate thinking that was the end of the board.",
+                        "You put her drawings in front of him and made him admit her line works. I stood at this gate thinking that was the end of the board.",
                         "Then you took his chair. You knew what that board did to my mother, and you're keeping it anyway. I'm not staying here to help you run it.",
                         "The new anchors are sound. Three hundred and eleven roofs will make it through the next storm without your wagers.",
                         "My bag is packed again. After the ridge, I'd stopped planning to use it.",
@@ -231,9 +231,9 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The arena rail, Vanta's stool set directly beneath the reposted board",
                     speaker: "Elder Vanta",
                     dialogue: [
-                        "Thirty years ago I chalked Raiko's name up there, the day he took the seat. He promised kinder odds too, and I was fool enough to take bets on it.",
+                        "Thirty years ago I chalked Raiko's name up there, the day he took the seat. He promised kinder odds, and I was fool enough to take bets on it.",
                         "So I put my stool where the tower can see it. Each time the board posts two friends, I read their reasons before I chalk the purse. If you want me quiet, come down and move me yourself.",
-                        "Raiko's at the healers', asleep. Thirty years, and he's finally got his quiet.",
+                        "Raiko's at the healers', asleep. I sat with him a while before I came down here.",
                         "I won't bet on your good intentions, child. Show me what you do with that seat.",
                     ],
                 },
@@ -266,8 +266,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Morning report. Every district's started laying out a relay. Essen's gate crew is teaching the chant. The Pale Pack and the wall watch are teaching knots together, and arguing about every single one.",
                         "Essen came home in nineteen minutes. The south line still tangles at the ravine, and the east crew lost the chant twice this morning. We drill those routes next.",
-                        "Kael's in the end bed at the infirmary. He asked for the firewood count before he asked for water.",
-                        "None of that heats a barracks, so we're cutting wood as well. Sova's got the next group now. Come and help me check their signals. And eat something first.",
+                        "None of that heats a barracks, so we're cutting wood as well.",
+                        "Kael's in the end bed at the infirmary. He asked for the firewood count before he asked for water. Sova's got the next group now. Come and help me check their signals. And eat something first.",
                     ],
                 },
             ],
@@ -385,8 +385,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Dren's plans are entered under his name: nineteen minutes, no marks, Essen alive. Kael heard every figure. That report stands.",
                         "Now look at your wrist. That's the keeper's script, and it's already spreading. You kept the Count.",
-                        "They carried Kael past me on a litter. He asked who had the Count now, and I told him. He shut his eyes.",
                         "There's no order that covers that. I looked.",
+                        "They carried Kael past me on a litter. He asked if the Count was still running, and I told him it was. He shut his eyes.",
                         "Dren's letter goes into the ridge archive under his name. Don't send for me when the Count needs a captain. My wrist is bare, and my answer is no.",
                     ],
                 },
@@ -404,7 +404,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The valve is warm before you touch it. The keeper registry has already verified you. By second bell the Count is running again, with every marked wrist answering the roll, and the vault goes on turning people's choice to leave into warmth.",
                         "The last of the forty-three are thawed on your order. The wardens walk each of them to the plate and count them back in.",
-                        "On the ridge, one lantern relay burns where a captain answered a dead man's roll. The vault has already begun, quietly, to move its wardens around it.",
+                        "On the ridge, one lantern relay still burns on Dren Coldewe's pattern. The vault has already begun, quietly, to move its wardens around it.",
                         "Two wardens carry Kael up to the infirmary. The script on his arm has stopped spreading.",
                         "The script at your wrist has begun the same slow spread recorded for every keeper before you.",
                         "Beneath the Vault, the lower draw is still open, waiting for your first order.",
@@ -446,7 +446,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "I resigned this post, and I have come back down to do one last thing with it. Your name is entered. I ruled one line beneath it and left the next space open.",
                         "Kael is asleep in the infirmary. I can't remember the last time he slept a whole night.",
-                        "The first person who asks to leave will stand at this stone. I will hand you the book, and you will answer them where every marked wrist can hear.",
+                        "Sooner or later somebody's going to stand at this stone and ask you to let them go. You'll have to answer them out loud, with everyone listening.",
                         "I left you a clean page at the back. You'll want it for the ones who ask to leave. I never kept a list of those, and I should have.",
                     ],
                 },
@@ -480,7 +480,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Everybody wants me to check what came back, and hardly anybody wants to pay a broker to keep it. So I've had to get a new sign.",
                         "What I'm short of is witnesses. The shrine keeper reads a name out every noon, and the square fills up, and a few of them always stay to help the next family.",
-                        "Sable's got her own file back, like everybody else. She sat on the tower steps and read it, and nobody bothered her.",
+                        "The Mirror sent Sable's copy home too, same as everybody's. She sat on the tower steps and read it, and nobody bothered her.",
                         "The sign says VERIFICATION AND WITNESS. NO HOLDINGS. My first customer was the dye-hand. He didn't need anything checked, he just wanted to sit in a booth that doesn't drain. Best sale I never made.",
                     ],
                 },
@@ -557,7 +557,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Most records go home without anyone preparing the owners for what they contain. Arguments break out across the market, and several end in fires.",
                         "The last tenth stays sealed under your covenant, held by consent and open to audit. At the first noon audit, two owners demand release and one asks for another week. The glass obeys all three.",
-                        "The audits pass, season after season, and the line grows shorter. 'Trust the keeper,' people say. By the fourth season, the last lock closes in an almost empty square, with no one near enough to hear whether an owner changed their mind.",
+                        "The audits pass, season after season, and the line grows shorter. 'Trust the keeper,' people say. By the fourth season, the last lock closes in an almost empty chamber, with no one near enough to hear whether an owner changed their mind.",
                         "Below the foundations, the deeper pipe pulls once under the new law, finds nothing lawful left to draw, and shuts.",
                     ],
                 },
@@ -598,8 +598,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "Nerissa Vale sounded strange the first time I said it in that chamber. Then it sounded like mine. I wrote myself a receipt for it. It hangs over my stall, for when I forget.",
                         "You took the key before the echo stopped. I waited at the door for you to open the tank anyway.",
-                        "Sable came out past me with no escort. She asked me if you'd eaten. I didn't know what to tell her.",
                         "You didn't. So don't call it protection to me. My name's still in there, and you've got the key.",
+                        "Sable came out past me with no escort. She asked me if you'd eaten. I didn't know what to tell her.",
                         "Nerissa Vale trades on the east canal now, daylight hours, true names only. Come by if you're ever just a person again.",
                     ],
                 },
@@ -831,11 +831,11 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     ],
                 },
                 {
-                    title: "The Reed Kitchen",
+                    title: "What Sera Asks",
                     scene: "The kiln stair door, Toma not coming in",
                     speaker: "Toma Reed",
                     dialogue: [
-                        "My mother said Aren's name in that chamber, and Hoshina had to remember all of him. You got us down that stair so she could.",
+                        "My mother put Aren's letter in front of Hoshina, and Hoshina had to admit she remembered him. You got us down that stair so she could.",
                         "Now she keeps asking me which one of you to believe, the one who made room for her or the one sitting in Hoshina's chair.",
                         "I don't have an answer for her. She's hardly said anything else since.",
                         "The model stays with our family. Don't send for it, and don't send for us when the racks fill up again. We both know whose stamp will be on them.",

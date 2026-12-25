@@ -271,7 +271,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "I traced those drawings back in the ravine, and I've been over them so often I could rig it blind. That's not the same as knowing it'll hold. If it comes down, the council gets to say she was wrong all along, and I'm the one who proved it.",
                 "Hands steady. Mine, I mean. Yours look fine."),
                 choices: [
-                    { text: "Show her the dry coil you brought.", nextPage: 9, requireTrait: "sf-sv-high-line" },
+                    { text: "Ask her where the dry coil came from.", nextPage: 9, requireTrait: "sf-sv-high-line" },
                     { text: "Tell her the picker-road rail held through the rain.", nextPage: 10, requireTrait: "sf-sv-picker-road" },
                     { text: "Show me the first anchor.", nextPage: 1 }
                 ] },
@@ -361,11 +361,11 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 choices: [
                     { text: "Take the drum. Let her set the pace.", nextPage: 1 }
                 ] },
-            pg("Chalk on the Cable Drum", "Full morning on the ridge, the web humming gently over the district", "Narrator",
-                "The storm's first arm is spent, and the ridge line still stands. Word is already spreading quickly down the coast.",
-                "The Captain writes his report on a cable drum, reads it over, and sends it. Mira walks the anchors once more, testing each splice with her hands.",
+            pg("Chalk on the Cable Drum", "First light on the ridge, the web humming gently over the district", "Narrator",
+                "The storm's first arm is spent, and the ridge line still stands. Nobody off the ridge knows it yet.",
+                "The Captain writes his report on a cable drum, reads it over, and puts it inside his coat. Mira walks the anchors once more, testing each splice with her hands.",
                 "The rest of the cyclone is still out there, and the tower's payment is still due.",
-                "Mira finishes her anchor round and sets a piece of rigging chalk on the cable drum between you. Below, the district is beginning to wake."),
+                "Mira finishes her anchor round and sets a piece of rigging chalk on the cable drum between you. Below, most of the district is still asleep."),
         ], [
             ch("Wake the Low Terraces. Let them see what held over their roofs.", "good", "sv88-woke-the-district", "By full light half the district is on the ridge road, staring up at the humming web while children name the anchors like ships. Questions travel from crew to crew faster than Mira can answer them. By noon three hundred families can point to the line that held and the cold arena beneath it."),
             ch("Keep it quiet. Log every load and reading for Vanta's book.", "neutral", "sv88-logged-the-storm", "You and the Captain measure everything twice while the district sleeps on: wind loads, anchor draw, roof counts, hour by hour. Vanta reads the figures without making a single joke, signs every page, and locks the storm log under the purse books before the tower hears what happened."),
@@ -708,7 +708,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "The second turn is nothing like the first. The screw bites, steadies, and begins to lift, and the sound it makes is low and even, like a man humming over a workbench.",
                 "Water reaches the first terrace flight, then the second, in a steady stream.",
                 "'It climbs,' Toma says. Then again, quieter, to himself: 'It climbs.' He scrubs his face with a muddy wrist and leaves it dirtier. 'He was right. Roots take me, he was right.'",
-                "A lamp comes down the terrace path. It is Sera, carrying tea and dry cloth. Her son has been sneaking out at night, and mothers notice. She looks at the machine a long moment, then at the marks scratched on the housing. 'That's Aren's three,' she says. 'He never closed his threes.'"),
+                "A lamp comes down the terrace path. It is Sera, carrying tea and dry cloth. Her son has been sneaking out at night, and mothers notice. She looks at the machine a long moment, then at the numbers scratched on Aren's old joint. 'That's Aren's three,' she says. 'He never closed his threes.'"),
                 choices: [
                     { text: "Watch the water keep climbing.", nextPage: 5, trait: "al88-water-proven" }
                 ] },
@@ -859,7 +859,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "My mother told her sewing circle, so that's everybody. Jorun's bringing his bridge drawings, don't ask me why. Imera's already ahead of us, and somebody's packed bread.",
                 "How do you want to do this?"),
         ], [
-            ch("Walk in the open, slowly, letting anyone fall in beside you.", "good", "al92-carried-their-trust", "Sixty people reach the tower gate with you, their hands empty. The survey officer refuses to countersign an order to clear the road. Imera names the guard who signed Sena's transfer. The sergeant lowers his weapon and opens the gate. Sera leads the families through."),
+            ch("Walk in the open, slowly, letting anyone fall in beside you.", "good", "al92-carried-their-trust", "Sixty people reach the tower gate with you, and not one of them is armed. The survey officer refuses to countersign an order to clear the road. Imera names the guard who signed Sena's transfer. The sergeant lowers his weapon and opens the gate. Sera leads the families through."),
             ch("Go in through the survey door, with Mori's book and the officer's word.", "neutral", "al92-took-the-count", "The officer escorts you and Mori's records through the survey entrance. The families wait outside while you ask for an audience with Hoshina. You have the shipment logs ready for her to examine."),
             ch("Warn Hoshina that you are coming to make her answer for the people she pruned.", "bad", "al92-wore-their-fear", "Your warning reaches the tower ahead of you. By the time you arrive, extra guards stand at the gate. The families keep following, though they leave a wider gap between themselves and your party."),
         ]),
@@ -1012,7 +1012,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
             { ...pg("A Blank Line, Audited", "The antechamber, Sova's dragged pen-line copied in the file", "Narrator",
                 "Vess pulls your intake copy. Sova left a dash where your reason would have gone.",
                 "Under it, in frost-script no keeper entered, is one line: PRIOR DECISION HELD IN FULL. COLLECTION PENDING.",
-                "The vault is not holding every reason you could have. It is holding the record of one decision to leave, made before you reached this coast.",
+                "The vault is not holding every reason you could have. It is holding the record of one decision to leave, made before you reached Frostfang.",
                 "Why you had no answer at intake, the page can't say. It only shows that the plate found a missing piece of your history and tried to attach it to the Count."),
                 choices: [
                     { text: "The ledger line.", nextPage: 5 }
@@ -1193,7 +1193,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
             ch("Let the wardens' report run ahead, unchallenged, straight to Kael.", "bad", "ff88-baited-the-wardens", "You add nothing to the wardens' account. Their seals, their times, and their report of Essen standing unmarked reach Kael before Yura files a word. She watches the packet leave. 'Now we're trusting Kael to read it straight,' she says."),
         ]),
         interlude("Frostfang Village", 92, "Witnesses", [
-            pg("The Cairn Road", "The vault road at dawn, cairns marking the miles, figures waiting", "Narrator",
+            pg("The Cairn Road", "The vault road at dusk, cairns marking the miles, figures waiting", "Narrator",
                 "Word has got around that you're going down to the vault. By the time you set out, people are already waiting along the cairn road.",
                 "They aren't in formation. They stand at the spacing the lantern crews used. Some hold lanterns copied from Dren's pattern, and others carry unfinished frames and wick cord.",
                 "They came prepared to test a rescue line again if the vault closes its doors.",
@@ -1245,7 +1245,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "I've spent forty years waiting at plates. Tonight I'm waiting for you.",
                 "I've brought the whole book, all ninety winters, with the drill log tucked in the back. If you're going to argue with Kael you'll want the figures. And if you mean to break the thing, somebody ought to stand there and say why. I'm the one who wrote it down.",
                 "I have one request. I wrote the intake words before the gate used them. If any version survives, keep the one that helped light the lamps.",
-                "I had it worked out at six winters. But I was only counting heat. I didn't know what was going down the lower pipe. The meter is almost past its last mark, so come along."),
+                "I'd worked out that the vault could last six more winters. But I was only counting heat. I didn't know what was going down the lower pipe. The meter is almost past its last mark, so come along."),
             pg("The Rows Answer", "The vault forecourt, the White Silence in its rows, lanterns gathering behind", "Captain Yura",
                 "Listen to them answering the roll. Halde's on the lower road. Vessik's out on the snowfield. Tarn answered from the wall.",
                 "I called ten names on the way here, and by the last one the whole slope was answering. Nobody ordered that. I nearly told them to keep it down.",
@@ -1353,7 +1353,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
             { ...pg("A Shelf of One's Own", "The archive's private row, one empty shelf with a fresh brass nameplate", "Shade Master Iro",
                 "This shelf would be yours. Your own file goes behind your own key, where nobody can get at it, and you may read other people's. Yes, I thought you'd notice that part.",
                 "It costs one new secret a month, yours or somebody else's. And whenever you think you're nearly paid up, the archive finds a reason to ask for two.",
-                "You'd be in good company. I've handed that key to Kages, and to some very clever people, and every one of them explained to me why it was different in their case.",
+                "You'd be in good company. I've handed that key to a Kage, and to some very clever people, and every one of them explained to me why it was different in their case.",
                 "Or you leave your file where it is, with people you don't trust. I said I had an offer. I don't believe I said it was a good one."),
                 choices: [
                     { text: "Decide at the shelf.", nextPage: 3 }
@@ -1478,7 +1478,7 @@ export const storyInterludesByVillage: Record<string, StoryInterlude[]> = {
                 "The first person called is a dye-hand from the east canal. Years ago the booths drained his gambling confessions out of him, and sold copies twice. The tower sent his original home with the rest, and he threw it in the canal unopened. Nyx has bought back the copies for tonight, at a fair price.",
                 "He comes. He sees his own file on the table, his name on the spine, three witnesses standing calm around it, and Nyx's hand-lettered sign: THIS BELONGS TO YOU. TAKE IT. NO CHARGE.",
                 "And he bolts. He knocks the stool over and puts his back against the canal rail. He's breathing hard, and he won't take his eyes off his own name.",
-                "'The tower only gave mine back because it kept a copy,' he manages. 'What have you kept? What do you people want from me?' Around the market, nobody is pretending to be busy anymore. Everyone here was raised on the same rule."),
+                "'The tower only gave mine back because it kept a copy,' he manages. 'What have you kept? What do you people want from me?' Around the market, nobody is pretending to be busy anymore. Everyone here was raised to believe that nothing is free."),
                 choices: [
                     { text: "\"I should have asked you instead of buying the trainee's reports. I'm sorry.\"", nextPage: 2, requireTrait: "nyx-suspicion", trait: "ms88-repaired-trust" },
                     { text: "Post the holders' names above the booth: who held his file, and since when.", nextPage: 3, trait: "ms88-named-the-holders" },

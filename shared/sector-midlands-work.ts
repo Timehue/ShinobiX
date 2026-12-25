@@ -16,7 +16,7 @@ export const MIDLANDS_FIELD_LINES={
     southApproach:"I'm heading down to check the southern road.",
     east:"I've checked the southern road. I'm going back to the eastern road post.",
     weather:"You can't work soil in this. It just sticks to you.",
-    courierWeather:"I can't see the next road, so I'm not walking it.",
+    courierWeather:"I'll take the next road when this lets up.",
     fallback:"I'm between jobs, so I'm having a look at the verge.",
 };
 const mask=sectorWalkMask(42)!.map((row,y)=>[...row].map((cell,x)=>MIDLANDS_WORK_CLEARANCE.includes(y*12+x)?'#':cell).join(''));

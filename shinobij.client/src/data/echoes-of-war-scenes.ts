@@ -589,7 +589,7 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
         battleCallbacks: {
             "denied-attack": pg("Entered in Order", "Korin squares the discard pile while a stopped attack remains in the Chronicle", "Korin", "You stopped that one before it landed. Good timing. I'd have wanted you on the wall."),
             "recovered-ground": pg("Entered in Order", "Korin squares the discard pile at the point the challenger recovered", "Korin", "I had you on the last step, and you got back up. I've seen guards fold with less on them."),
-            "rebuilt-line": pg("Entered in Order", "Korin squares the discard pile beside a rebuilt line", "Korin", "I put one down, and you stood another in its place before I could close the gap. That's how you hold a gate."),
+            "rebuilt-line": pg("Entered in Order", "Korin squares the discard pile beside a rebuilt line", "Korin", "I put one down, and you stood another in its place before I could close the gap. I didn't expect you to be that quick."),
             unrecorded: pg("Entered in Order", "Korin squares the discard pile while the Chronicle seals the match", "Korin", "The match is recorded. My account of the gate belongs beside it, under my name."),
         },
         nextEraAcknowledgements: {
