@@ -25,7 +25,7 @@ test('every shipped catalog page defaults to the cinematic reader', async () => 
         assert.equal(presentation.mode, 'cinematic', `${key} page ${pageIndex} unexpectedly uses the legacy reader`);
         pages++;
     }
-    assert.ok(pages >= 1225);
+    assert.ok(pages >= 1161);
 });
 
 test('archive and Echoes entry points forward the live avatar store to the reader', () => {

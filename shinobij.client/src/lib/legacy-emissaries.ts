@@ -67,7 +67,7 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         lore: [
             "People call genjutsu cruel. I think it can be mercy, but anyone who says that too quickly should not be trusted with it.",
             "A canal blade took my left cheek. The porcelain repair fogs in cold weather and makes children stare. I stare back.",
-            "Two reports used the same traveler's name this morning. One called them cautious, one reckless. I trust that they disagree more than I trust either one.",
+            "Two reports about the same traveler reached me this morning. One says cautious, the other says reckless. I'd like to know who was in danger each time before I believe either.",
         ],
         trialLine: "Read each trial objective before you start. When you return, I want to hear how you did the work.",
         quests: [
@@ -82,7 +82,7 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         lore: [
             "I broke my hands twice learning this. The third time, the stone broke first.",
             "The east-post road wore through three pairs of sandals. My training partner rode a cart and called it footwork. We still argue.",
-            "A young man once asked me to bless his fists. I blessed his neighbors instead. He understood, eventually.",
+            "A young man once asked me to bless his fists. I blessed his neighbors instead. He didn't speak to me for a week.",
         ],
         trialLine: "Bring your trial record back when the work is done. I want to hear where you struggled, too. That part never fits on the form.",
         quests: [
@@ -110,7 +110,7 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         tellTint: "#f87171",
         greeting: "Three more names on my list of debts since dawn. Looking for work? I have trials for shinobi and Chronicle players.",
         lore: [
-            "This ledger is chained to me. Or I am chained to it. The interest compounds either way.",
+            "People ask which one of us is chained, me or the ledger. I've never lost it and it's never lost me, so I don't see that it matters.",
             "I brokered a duel between two Kage once. The village that watched still owes me.",
             "The scribes press legends into Chronicle cards. I write the odds beside them. Between the two of us, that's history covered.",
         ],
@@ -126,8 +126,8 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         greeting: "The lower vents carry voices up here. Speak softly unless you want an answer.",
         lore: [
             "This mask was cut from animal bone before I took this post. The scratches came later.",
-            "I was here when the Gate rebuilt a Kage dead for generations from an old intake record. We had no word for the result then. Now we call it a Hollow.",
-            "The Hollow below does not hate you. It repeats whatever the old intake taught it. Learn the pattern before you step close.",
+            "I was here when the Gate rebuilt a Kage who'd been dead for generations. All it had to go on was an old record of what it took from them. We had no word for what came out. Now we call it a Hollow.",
+            "The Hollows below don't hate you. The Sunken Court built a machine down there to take things from people, and they still do what it taught them. Watch how one moves before you step close.",
         ],
         trialLine: "Check the objectives in your trial record before you take a fight. I can't pull you out once it starts.",
         quests: [
@@ -141,7 +141,7 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         greeting: "Shield in one hand, lantern in the other. Guess which one has saved more lives.",
         lore: [
             "My pack has splints, lamp oil, two door braces, and no spare room. If you need saving, try to be a small emergency.",
-            "The lantern has gone out exactly once. I do not talk about that night, and neither does the village that is still here.",
+            "The lantern has gone out exactly once. We got everyone home by holding on to each other's sleeves. I check the oil twice now.",
             "I trained as a medic first. Turns out most wounds are easier to prevent from the front row.",
         ],
         trialLine: "Your trial is village work: long rounds, tired people, and no applause. Check the lamp oil before you go.",
@@ -157,9 +157,9 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         lore: [
             "I drew the finest map of the north road. Then a flood moved the river and three merchants blamed my ink. Now every map I sell comes with a warning.",
             "Every beast I ever followed knew a road no mapmaker did. So I stopped following mapmakers.",
-            "I watched a beast take three straight at the coliseum, then walk its tamer home like the tamer was the pet. The scribes gave it a card. It had earned one.",
+            "I watched a beast take three straight at the colosseum, then walk its tamer home like the tamer was the pet. The scribes gave it a card, and so they should.",
         ],
-        trialLine: "Follow the objectives in your trial record. Tell me what you find along the way; my maps could use the corrections.",
+        trialLine: "Follow the objectives in your trial record. Tell me what you find along the way. My maps could use the corrections.",
         quests: [
             { id: "eq-mapless-edges", label: "Use Explore 25 times for Ojii", metric: "totalTilesExplored", target: 25 },
             { id: "eq-mapless-companions", label: "Win 3 rewarded pet battles for Ojii", metric: "totalPetWins", target: 3 },

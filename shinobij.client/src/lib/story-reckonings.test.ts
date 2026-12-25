@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import type { Character } from "../types/character.js";
 import type { Biome } from "../types/core.js";
 import { storyReckoningById, storyReckonings } from "../data/story-reckonings.js";
-import { storyReckoningEligible, visibleStoryReckonings, storyReckoningIntroEvent, storyReckoningForEventId, synthStoryReckoningWanderer } from "./story-reckonings.js";
+import { storyReckoningEligible, visibleStoryReckonings, storyReckoningIntroEvent, storyReckoningPayoffEvent, storyReckoningForEventId, storySceneTraits, synthStoryReckoningWanderer } from "./story-reckonings.js";
 import { defaultVnPortrait } from "./vn.js";
 import { storyFieldScenes } from "../data/story-field-scenes.js";
-import { STORY_FIELD_CONTENT_SCHEMA_VERSION } from "./story-field-content-contract.js";
+import { STORY_FIELD_CONTENT_SCHEMA_VERSION, STORY_TOOK_THE_SEAT } from "./story-field-content-contract.js";
 import { seedStoryFieldContentForTests } from "./story-field-content-loader.js";
 
 seedStoryFieldContentForTests({ schemaVersion: STORY_FIELD_CONTENT_SCHEMA_VERSION, scenes: storyFieldScenes, reckonings: storyReckonings });
@@ -114,7 +114,7 @@ test("cross-village Kite Harrow stands at the player’s gate once own arc is do
 test("conditional reckoning callbacks keep each source choice on the player", () => {
     const cases = [
         ["story-reckoning-mori-working-copy", "al58-refused-the-cut", /I refused your lesson/],
-        ["story-reckoning-sova-true-roll", "ff42-held-the-doubt", /I kept my own notes on Essen/],
+        ["story-reckoning-sova-true-roll", "ff42-held-the-doubt", /I told Essen what that plate did/],
         ["story-reckoning-yura-exemption", "ff58-took-the-exemption", /I took the exemption/],
         ["story-reckoning-iro-sealed-shelf", "ms58-took-the-shelf", /I accepted access to those files/],
     ] as const;
@@ -124,6 +124,29 @@ test("conditional reckoning callbacks keep each source choice on the player", ()
         const choice = quest.payoff.flatMap(page => page.choices ?? []).find(candidate => candidate.requireTrait === trait);
         assert.ok(choice, trait);
         assert.match(choice.text, expected, trait);
+    }
+});
+
+test("companions who refused the seat ending do not play their friendly scene afterward", () => {
+    const slugs: Record<string, string> = { "Stormveil Village": "stormveil-village", "Ashen Leaf Village": "ashen-leaf-village", "Frostfang Village": "frostfang-village", "Moonshadow Village": "moonshadow-village" };
+    const finished = (village: string, lane: string, storyProgress = 9) => ({ level: 100, storyVillage: village, storyProgress, storyTraits: [], storyChoices: [{ eventId: `story-${slugs[village]}-100-8`, trait: lane, battle: true }] }) as unknown as Character;
+    for (const id of ["mira-marker", "toma-cinders", "yura-exemption", "nyx-ledger", "harrow-unbought"]) {
+        const quest = storyReckoningById(`story-reckoning-${id}`)!;
+        const seat = quest.village === "Moonshadow Village" ? "loyal" : "ambitious";
+        const taken = finished(quest.village, seat);
+        assert.ok(storySceneTraits(taken).includes(STORY_TOOK_THE_SEAT), id);
+        for (const other of [finished(quest.village, "honorable"), finished(quest.village, seat, 8)]) assert.ok(!storySceneTraits(other).includes(STORY_TOOK_THE_SEAT), id);
+        const usual = storyReckoningIntroEvent(quest, "central", finished(quest.village, "honorable"));
+        const cold = storyReckoningIntroEvent(quest, "central", taken);
+        assert.deepEqual(cold.vnPages!.map((page) => page.title), usual.vnPages!.map((page) => page.title), id);
+        assert.notDeepEqual(cold.dialogue, usual.dialogue, id);
+        assert.deepEqual(usual.dialogue, storyReckoningIntroEvent(quest, "central").dialogue, id);
+        assert.equal(synthStoryReckoningWanderer(quest, 1, taken).greeting, cold.dialogue![0], id);
+        for (const event of [cold, storyReckoningPayoffEvent(quest, "central", taken)]) {
+            const titles = event.vnPages!.map((page) => page.title);
+            assert.equal(new Set(titles).size, titles.length, `${id} shows a page twice`);
+            assert.ok(event.vnPages!.at(-1)!.choices!.some((choice) => !choice.requireTrait), `${id} can always be finished`);
+        }
     }
 });
 

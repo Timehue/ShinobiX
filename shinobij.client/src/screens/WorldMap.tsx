@@ -1941,7 +1941,7 @@ function WorldMapContent({
                 setWandererDialog({ w, msg: "Finish the reckoning you already carry before taking another." });
                 return;
             }
-            setSelectedCreatorEvent(storyReckoningIntroEvent(arc, biome));
+            setSelectedCreatorEvent(storyReckoningIntroEvent(arc, biome, character));
             return;
         }
         if (w.id.startsWith(RIFT_GIVER_PREFIX)) {

@@ -59,7 +59,7 @@ test('the mill decision follows the player into the final ledger and journal, in
                     ...state, phase: 'complete', world: { ruler: 'census', cycle: 5, clues: {} },
                 });
                 assert.deepEqual(journal.slice(-ending.length), ending);
-                assert.equal(ending.length, intent ? 6 : 5);
+                assert.equal(ending.length, intent ? 7 : 6);
                 const page = ending[intent ? 1 : 0]!;
                 assert.equal(page.speaker, 'Narrator');
                 assert.match(page.text, promise === 'keep-evidence' ? /signed pass.*carter/ : /witnesses.*carter/);
@@ -79,7 +79,7 @@ test('the last confrontation keeps the family’s evidence while the exit scene 
             cover: 'cover', exchange: 'hear-out', promise: 'protect-families', intent, ending: 'ally' };
         const state: CompactCampaign = { ...emptyCompactCampaign(), story, phase: 'chapter-end' };
         const finish = read({ kind: 'conclusion', chapter: 100 }, state);
-        assert.equal(finish.length, intent ? 6 : 5);
+        assert.equal(finish.length, intent ? 7 : 6);
         if (intent === 'trust') assert.match(finish[0]!.text, /lower stair.*chalk/);
         else if (intent === 'prepare-alone') assert.match(finish[0]!.text, /nobody.*foot.*stair/i);
         else assert.match(finish[0]!.text, /ledger/);

@@ -108,13 +108,17 @@ test('names and titles are present, distinct enough, and flavored', () => {
     }
 });
 
-test('Sage-facing Legacy flavor reads as concise witness evidence, not slogans or game UI', () => {
+test('Legacy flavor is one short line about its subject, with nobody vouching and no game UI', () => {
     const copy = LEGACY_DEFS.map((legacy) => legacy.flavor).join('\n');
     assert.doesNotMatch(copy, /[—–]/);
     assert.doesNotMatch(copy, /\b(?:health bars?|level differences?|the world remembers|the Gate whispers|the swords? (?:speaks?|listens?)|the land has been introducing itself|fires? (?:refuse|stay lit)|storms? caused|the long watch blinked|base reward)\b/i);
     for (const legacy of LEGACY_DEFS) {
         const words = legacy.flavor.trim().split(/\s+/).length;
-        assert.ok(words <= 40, `${legacy.id} flavor is a lore wall (${words} words)`);
+        assert.ok(words <= 24, `${legacy.id} flavor is a lore wall (${words} words)`);
+        // The same line is printed on a card, spoken by the Sage and announced
+        // about any player, so it never guesses a gender or addresses the reader.
+        assert.doesNotMatch(legacy.flavor, /\b(?:he|she|him|her|his|hers|you|your)\b/i, legacy.id);
+        assert.doesNotMatch(legacy.flavor, /\b(?:clerks?|ledgers?|witness(?:es)?|instructors?|records? (?:show|credit|place)|reports? (?:show|describe|place|praise))\b/i, legacy.id);
     }
 });
 
