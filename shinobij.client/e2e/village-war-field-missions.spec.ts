@@ -96,7 +96,7 @@ test('an espionage traveler enters the assigned stronghold, sees sentry and play
     await expect(tracker.getByText(/Enter the enemy stronghold in Sector 18/)).toBeVisible();
     await expect(page.locator('.resource-node-layer')).toBeVisible();
     await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false');
-    const trackerBeforeWalk = await tracker.boundingBox(), terrain = page.locator('[data-world-chunk="18"]');
+    const trackerBeforeWalk = await tracker.boundingBox(), terrain = page.locator('.continuous-world-mover:has(> [data-world-chunk="18"])');
     const terrainBeforeWalk = await terrain.getAttribute('style');
     const tile = save.currentTile;
     const direction = [{ key: 'ArrowRight', next: tile + 1, valid: tile % 12 < 11 }, { key: 'ArrowDown', next: tile + 12, valid: tile < 132 },

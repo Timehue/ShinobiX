@@ -11,6 +11,7 @@ import { westfurrowFields } from './westfurrow-fields';
 import { CONTINUOUS_WORLD_SPACE as space } from '../../../shared/continuous-world-layout';
 import { paintedBorder, visibleBorderArt, type PaintedBorder } from './painted-borders';
 import type { DistrictPainting } from './painted-districts';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
 const owner=space.chunks.find(c=>c.sector===14)!, neighbor=space.chunks.find(c=>c.sector===15)!;
 const road=space.roads.find(r=>r.a.sector===14 && r.b.sector===15)!;
@@ -89,7 +90,7 @@ test('the approach paintings leave the Crossway hill and Westfurrow fields trans
     }
 });
 
-test('Goatstone gully paint stays on blocked banks beside the two crossing roads', async () => {
+test('Goatstone gully paint stays on blocked banks beside the two crossing roads', { skip: oldArtCheckSkipped(40) }, async () => {
     const chunk = space.chunks.find(chunk => chunk.sector === goatstoneTerraces.sector)!;
     const crossing = worldRoadCrossings(space.roads).find(site => site.under === '39-40' && site.over === '40-41')!;
     const approach = goatstoneTerraces.borders!.find(border => border.neighbor === 39)!;

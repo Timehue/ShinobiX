@@ -5,6 +5,7 @@ import type { WorldPoint } from '../../../shared/continuous-world-space';
 import { createFishingCameraLimit } from './world-fishing-camera';
 import { trailCameraBounds } from './world-trail-camera';
 import { cameraLean, createContinuousWorldRenderer, worldTilePx, type LeanBox } from './continuous-world-renderer';
+import { loadWorldCanvas } from './world-canvas';
 import { clampWorldZoom, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
 import { loadContinuousWorld, worldAdoptRequest, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
 import { bindContinuousWorldControl } from './continuous-world-control';
@@ -19,6 +20,10 @@ import { MOVEMENT_KEYS, heldDirection } from './held-direction';
 import type { WorldRunWindow } from '../../../shared/world-run';
 
 type Host = { space?: import('../../../shared/continuous-world-space').VersionedWorldSpace; canvas: HTMLCanvasElement; chunk: HTMLDivElement; marker: HTMLDivElement;
+    /** An empty wrapper around the chunk that carries the camera's translate. Moving the chunk itself
+     *  restyles every tile and resident in it (measured ~20x the cost on a slowed phone); moving a
+     *  wrapper with no rules of its own does not. Without one the chunk is moved, as before. */
+    mover?: HTMLDivElement | null;
     groundStride?: GroundStride;
     clipPace?: (gait: 'walk' | 'run') => number | undefined;
     sprintStyle?: () => import('../../../shared/player-model-ref').SprintStyle;
@@ -34,6 +39,12 @@ type Host = { space?: import('../../../shared/continuous-world-space').Versioned
     /** Where the player is expected to stand (the arrival tile). The ground there is painted while the
      *  server's position is still on its way; the server's answer then places the player as before. */
     provisional?: { sector: number; tile: number };
+    /** Ambient overlays of the mainland canvas (lib/world-ambient): water and leaves under the
+     *  day/night veil, lamps above it. Absent on the Coast. */
+    ambientMotion?: HTMLCanvasElement | null;
+    ambientLights?: HTMLCanvasElement | null;
+    /** The sector's weather now, for the strength of the wind in the trees. */
+    weather?: () => string | undefined;
     onAuthority: (sector: number, tile: number) => void; onStatus: (status: string) => void; signal: AbortSignal };
 /** The server walks a newer world graph than this tab loaded; only a reload can follow it. */
 export const STALE_WORLD_STATUS = 'The world map was updated. Reload to keep exploring.';
@@ -44,23 +55,36 @@ export async function mountContinuousWorld(host: Host) {
     // One round trip: the server adopts its own cursor for this player and answers with it.
     const asked = worldAdoptRequest(host.signal);
     asked.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
-    const world = await loadContinuousWorld(host.space);
+    // The mainland canvas (lib/world-canvas.ts) loads beside the layout; without it the sector paintings show.
+    const [world] = await Promise.all([loadContinuousWorld(host.space), loadWorldCanvas()]);
     host.signal.throwIfAborted();
     const renderer = createContinuousWorldRenderer(host.canvas, world.space, world.navigation, host);
     /** Lays the DOM layers (figure, landmarks, residents) over a drawn view. */
+    // An inline style write restyles the element even when the value is the same, and the chunk holds
+    // every tile button, landmark and resident: writing it each frame restyled all of them each frame
+    // (most of a slow phone's frame in a busy sector). Only a changed value is written.
+    const written = new WeakMap<HTMLElement, Map<string, string>>();
+    const setStyle = (el: HTMLElement, property: string, value: string) => {
+        let seen = written.get(el);
+        if (!seen) written.set(el, seen = new Map());
+        if (seen.get(property) === value) return;
+        seen.set(property, value);
+        el.style.setProperty(property, value);
+    };
     const place = (view: ReturnType<typeof renderer.draw>, at: WorldPoint, moving = false, gait?: 'walk' | 'run') => {
         const size = view.tilePx * 12;
         host.onFigure?.(at.x * view.tilePx, at.y * view.tilePx, size, moving, gait);
-        chunk.style.width = chunk.style.height = `${size}px`;
-        chunk.style.setProperty('--world-tile-px', `${view.tilePx}px`);
-        chunk.style.transform = `translate3d(${view.x}px,${view.y}px,0)`;
+        setStyle(chunk, 'width', `${size}px`);
+        setStyle(chunk, 'height', `${size}px`);
+        setStyle(chunk, '--world-tile-px', `${view.tilePx}px`);
+        setStyle(host.mover ?? chunk, 'transform', `translate3d(${view.x}px,${view.y}px,0)`);
         if (host.space) {
             const feet = (at.y - view.chunk.y) / 12;
-            marker.style.left = (at.x - view.chunk.x) * view.tilePx + 'px';
-            marker.style.top = feet * size + 'px';
-            marker.style.zIndex = chunk.hasAttribute('data-foot-sort') ? String(worldFootOrder(feet)) : '';
+            setStyle(marker, 'left', (at.x - view.chunk.x) * view.tilePx + 'px');
+            setStyle(marker, 'top', feet * size + 'px');
+            setStyle(marker, 'z-index', chunk.hasAttribute('data-foot-sort') ? String(worldFootOrder(feet)) : '');
         }
-        marker.style.setProperty('--world-tile-px', `${view.tilePx}px`);
+        setStyle(marker, '--world-tile-px', `${view.tilePx}px`);
         renderer.foreground(view, at);
     };
     // The arrival tile's ground is on screen while the server's position is on its way (one
@@ -577,6 +601,7 @@ export async function mountContinuousWorld(host: Host) {
         lean = ease(lean, leanGoal, 4);
         shift = lean;
         const view = renderer.draw({ x: walker.position.x + shift[0], y: walker.position.y + shift[1] }, sector, zoom);
+        ambient?.frame(now, view);
         if (hold?.active && now >= holdAimAt) { holdAimAt = now + 120; aimHold(); }
         place(view, walker.position, walker.travelled > before, figureGait);
         const at = walker.position, col = at.x - view.chunk.x - .5, row = at.y - view.chunk.y - .5;
@@ -593,9 +618,20 @@ export async function mountContinuousWorld(host: Host) {
         }
         frame = requestAnimationFrame(tick);
     }
+    // Lamps, water and leaves over the mainland painting, in their own chunk, driven by this tick.
+    // Without ambient.json (or on any failure) nothing is drawn and the world is as before.
+    let ambient: { frame(now: number, view: import('./world-ambient').AmbientView): void; dispose(): void } | null = null;
+    const { ambientMotion, ambientLights } = host;
+    if (!host.space && ambientMotion && ambientLights) {
+        import('./world-ambient').then(({ createWorldAmbient }) => {
+            if (disposed || host.signal.aborted) return;
+            ambient = createWorldAmbient({ motion: ambientMotion, lights: ambientLights, terrain: host.canvas, scene, weather: host.weather });
+        }).catch(() => {});
+    }
     frame = requestAnimationFrame(tick);
     return { go, externalSector(nextSector: number) { requestedSector = nextSector; pendingDestination = null; void resync(); }, dispose() {
         disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose(); viewResize?.disconnect();
+        ambient?.dispose(); ambient = null;
         document.removeEventListener('visibilitychange', resetFrameSample);
         scene?.classList.remove('world-light-effects');
         window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur);

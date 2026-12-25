@@ -365,7 +365,12 @@ const petMoveTakeGrowthBytes = 11_351_624 + 256 * 1024;
 // public/sector-starters, two sheets, a standing still and two manifests each. The tree read
 // 405,045 B over with them. Credit exactly the 2,948,350 B delivered.
 const paintedStarterArtBytes = 2_948_350;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes;
+// 2026-12-24 (owner: "yeah the assest size check doesnt matter we can raise it if the walk test
+// passes"): the one continuous world painting in public/world-canvas, 2,014 ground sheets and
+// 12,446 walk-behind cut-outs. The walk test passed on a slowed low-budget phone (median 41 fps).
+// The built tree read exactly this much over with it; credit that and no slack.
+const worldCanvasArtBytes = 201_712_396;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + worldCanvasArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

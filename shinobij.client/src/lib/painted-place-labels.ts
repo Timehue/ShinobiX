@@ -61,7 +61,7 @@ export function placeRoofLabels(places: Place[], viewport: Box, obstacles: Box[]
 }
 
 export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
-    const roofs = paintedPlaceRoofs[sector], scene = chunk.parentElement;
+    const roofs = paintedPlaceRoofs[sector], scene = chunk.closest<HTMLElement>('.continuous-world-map') ?? chunk.parentElement;
     if (!roofs || !scene) return;
     let frame = 0, geometry = '';
     const plates = () => Array.from(chunk.querySelectorAll<HTMLElement>('[data-place-plate]'));
@@ -124,11 +124,14 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
     const resize = new ResizeObserver(schedule);
     resize.observe(scene);
     const stopWorkplace = bareWorkplaces[sector] ? subscribeDisplayedSectorFloor(sector, schedule) : undefined;
+    // The camera pans the wrapper around the chunk (continuous-world-mover), so watch both.
+    const mover = chunk.parentElement?.classList.contains('continuous-world-mover') ? chunk.parentElement : undefined;
     const camera = new MutationObserver(() => {
-        const next = chunk.style.transform + '/' + chunk.style.width;
+        const next = chunk.style.transform + '/' + chunk.style.width + '/' + (mover?.style.transform ?? '');
         if (next !== geometry) { geometry = next; schedule(); }
     });
     camera.observe(chunk, {attributes: true, attributeFilter: ['style']});
+    if (mover) camera.observe(mover, {attributes: true, attributeFilter: ['style']});
     const content = new MutationObserver(records => {
         const surfaces = '[data-place-plate], .resource-world-node, [data-life-resident]';
         if (records.some(r => (r.target instanceof Element ? r.target : r.target.parentElement)?.closest('[data-place-plate]') ||

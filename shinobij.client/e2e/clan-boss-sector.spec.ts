@@ -86,7 +86,11 @@ async function openClanLobby(page: Page, boss: Locator) {
         const rect = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     })).toBe(true);
-    await (await shortcut.isVisible() ? shortcut : boss).click();
+    // A patrolling boss near the screen edge flips the off-screen beacon on and off as it crosses
+    // half visibility, so take whichever of the two is there at the moment of the tap.
+    await expect(async () => {
+        await (await shortcut.isVisible() ? shortcut : boss).click({ timeout: 3_000 });
+    }).toPass({ timeout: 45_000 });
 }
 
 test("a shared sector keeps the clan lobby and world raid distinct", async ({ page }) => {

@@ -14,7 +14,9 @@ const sectorCss = readFileSync(join(root, "components", "continuous-world.css"),
 const sharedCss = readFileSync(join(root, "styles", "index", "28-desktop-scaling.css"), "utf8");
 
 test("the sector view renders the day/night sky above its terrain canvas", () => {
-    assert.match(sector, /<canvas ref=\{canvas\}[\s\S]*?\/>\s*<DayNightSky className="on-floor" \/>/);
+    // Only the ambient motion overlay (water, leaves) may sit between the terrain and the veil, so the
+    // night darkens it too; the ambient lights follow the veil, so lamps glow through it.
+    assert.match(sector, /<canvas ref=\{canvas\}[\s\S]*?\/>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?(?:\{!space && <div className="world-ambient"[^\n]*world-ambient-motion[^\n]*\}\s*)?<DayNightSky className="on-floor" \/>\s*\{!space && <div className="world-ambient"[^\n]*world-ambient-lights/);
     assert.match(sharedCss, /\.day-night-sky\.on-floor\s*\{\s*z-index:\s*-1;\s*\}/);
     const lift = sectorCss.match(/([^{}\n]+)\{z-index:(\d+);pointer-events:none\}/);
     assert.ok(lift && lift[1].includes(".day-night-sky"), "continuous-world.css lost the sky's z-index rule");

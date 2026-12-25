@@ -179,12 +179,15 @@ test('two real clients see grounded walking, sector departure and the same road 
         await watchPeer(watching, mover.name);
         // An independent literal mask checks the actual rendered marker, not
         // the navigator helper that produces its path.
-        const mask = ['......######','....########','...###TTTT##','....#TTTTTT#','.......T.T..','============',
-            '..##=..=##..','..BB=.T=BB..','.#BB=..=BB..','...==..===..','....=.......','....=.......'].join('');
+        // Sector 31's mask as remade from the one mainland painting (shared/world-canvas-masks.ts).
+        const mask = ['......######','....########','..####TTTT##','.#..#TT....#','............','============',
+            '..##=..=##..','..BB=..=BB#.','.#BB=..=BB..','...==..===..','....=.......','....=.......'].join('');
         const grounded = (spot: Spot) => spot.sector === 31 && tileOf(spot) >= 0 && '.='.includes(mask[tileOf(spot)]!);
+        // Row 3 column 7 (tile 30) is a tree; the nearest open tile is row 4 column 8 (tile 43),
+        // ground the painting opened where the old art had a tree line.
         await walkTo(page, 'Move near blocked tile row 3 column 7');
-        await expect.poll(() => peerTile(peer), { timeout: 30_000 }).toBe(54);
-        await expect.poll(() => acceptedTile(request, mover), { timeout: 30_000 }).toBe('31:54');
+        await expect.poll(() => peerTile(peer), { timeout: 30_000 }).toBe(43);
+        await expect.poll(() => acceptedTile(request, mover), { timeout: 30_000 }).toBe('31:43');
         const firstWalk = await takeSamples(watching);
         const walked = [...new Set(firstWalk.map(tileOf))];
         expect(walked.length).toBeGreaterThan(4);
