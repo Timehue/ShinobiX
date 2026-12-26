@@ -32,7 +32,8 @@ def accepted(body):
     if "outfit" in schema["required"]:
         result["outfit"] = "match"
     if "views" in schema["required"]:
-        name = next(key for key in frames.SHEETS if painter.direction(key) in body["instructions"])
+        name = next(key for key in frames.SHEETS if painter.direction(key) in body["instructions"] or
+                    (key.endswith(("-walk", "-run")) and painter.starter_direction(key) in body["instructions"]))
         result["views"] = {f"pose{i+1}": v for i, v in enumerate(painter.expected_views(name))}
     if "stride" in schema["required"]:
         result["walk_posture"] = {f"pose{i}": "balanced" for i in range(1, 9)}
@@ -50,6 +51,49 @@ def accepted(body):
 
 
 class PortraitRelease(unittest.TestCase):
+    def test_battle_counts_one_pose_and_rejects_detached_or_extra_hands(self):
+        def review(**changes):
+            def vote(body):
+                hands = body["text"]["format"]["schema"]["properties"]["hands"]
+                self.assertEqual((hands["minItems"], hands["maxItems"]), (1, 1))
+                return dict(accepted(body), **changes)
+            return painter.checks("battle", self.images["battle"], self.images["base"], self.images["rest"], vote)
+
+        self.assertIsNone(review(hands=[2]))
+        self.assertIn("legible", review(hands=[2, 2]))
+        for changes in (dict(hands=[3]), dict(stray_hand=True), dict(arms_joined=False)):
+            self.assertTrue(review(**changes))
+
+    def test_gallery_guides_only_the_anchor_and_preserves_movement_inputs(self):
+        calls = {}
+
+        def paint(name, attempt, body, *, size):
+            calls[name] = json.loads(body)
+            return self.images[name]
+
+        with TemporaryDirectory() as tmp:
+            painter.draw_set(self.images["base"], None, paint, accepted, lambda _: True, None, 3,
+                             trial_review=Path(tmp), movement_preview=True, preview_angles=("w",),
+                             gallery=True, starter=True)
+        self.assertIn("Image 4 shows four unrelated characters", calls["base"]["prompt"])
+        gallery = base64.b64decode(calls["base"]["images"][3]["image_url"].split(",")[1])
+        self.assertEqual(gallery, painter.gallery_style.reference())
+        for cycle in ("walk", "run"):
+            images = calls["w-" + cycle]["images"]
+            self.assertEqual(len(images), 3 if cycle == "walk" else 4)
+            self.assertEqual(base64.b64decode(images[0]["image_url"].split(",")[1]), frames.starter_guide("w", cycle))
+
+    def test_gallery_preserves_in_flight_requests(self):
+        with TemporaryDirectory() as tmp:
+            for new in (False, True):
+                edits = Path(tmp) / str(new)
+                if new:
+                    self.assertTrue(painter.gallery_style.for_render(edits))
+                slot = edits / "base-1"
+                slot.mkdir(parents=True)
+                (slot / "submitting").touch()
+                self.assertEqual(painter.gallery_style.for_render(edits), new)
+
     @classmethod
     def setUpClass(cls):
         cls.guides = frames.guides()
@@ -408,8 +452,7 @@ class PortraitRelease(unittest.TestCase):
         fit = {"sourceSha256": archive.digest(portrait), "sheetSha256": archive.digest(costume)}
         descriptor = archive.encode({"templateSha256": "c" * 64, "fit": fit})
         movement, master_sha = "d" * 64, archive.digest(descriptor)
-        sources = {archive.digest(frames.walk_guide(name.split("-")[0]) if name.endswith("-walk")
-                                  else frames.run_guide(name.split("-")[0]) if name.endswith("-run")
+        sources = {archive.digest(frames.starter_guide(*name.split("-")) if name.endswith(("-walk", "-run"))
                                   else painter.spaced_guide(raw)): name for name, raw in self.guides.items()}
         sources[archive.digest(painter.combat.stance_reference())] = "battle"
         sent = []
@@ -440,12 +483,15 @@ class PortraitRelease(unittest.TestCase):
             else:
                 self.assertEqual(identity, portrait)
             if name == "base":
+                self.assertEqual(base64.b64decode(request["images"][3]["image_url"].split(",")[1]),
+                                 painter.gallery_style.reference())
                 self.assertEqual(outfit, costume)
             else:
                 self.assertNotEqual(outfit, costume)
             sent.append((name, operation, archive.digest(outfit)))
             size = tuple(int(x) for x in request["size"].split("x"))
             if name == "battle":
+                self.assertIn("two continuous arm silhouettes", request["prompt"])
                 image = self.images[name]
             else:
                 image = frames.png(self.guides[name].resize(size, Image.Resampling.NEAREST))

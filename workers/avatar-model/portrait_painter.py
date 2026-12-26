@@ -13,6 +13,7 @@ from threading import Event, Lock
 from PIL import Image, ImageOps
 
 import arm_lead
+import gallery_style
 import paint_battle_sprite as combat
 import whole_figures as figures
 from browser_motion import DIRECTIONS, HOME_SKILLS
@@ -445,6 +446,13 @@ def checks(name, registered, portrait, anchor, check, *, original=None, walk=Non
             return WalkRepair(note, tuple(0 if i in wrong else i for i in range(1, 9)), tuple(original))
         return arm_lead.repaint_note(view)
     schema = body["text"]["format"]["schema"]
+    if name == "battle":
+        # The sheet and its detail show one pose twice. Never count the portrait or outfit strip.
+        schema["properties"]["hands"].update(minItems=1, maxItems=1)
+        body["instructions"] += """
+There is only ONE combat pose. Image 2 enlarges image 1. Count visible hands on image 2 alone.
+Return one integer in hands, e.g. [2] for two hands. Later images are identity references only.
+Trace each visible wrist through the elbow to its shoulder. Flag detached hands and extra limbs."""
     views = expected_views(name)
     schema["properties"]["head_aligned"] = {"type": "boolean"}
     schema["required"].append("head_aligned")
@@ -603,7 +611,9 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
             # The reviewer called it natural but also requested a change.
             errors.append("step_order")
         counts = answer["hands"]
-        if len(counts) != rows * cols or any(count > 2 for count in counts):
+        if name == "battle" and len(counts) != 1:
+            errors.append("review")
+        elif any(count > 2 for count in counts) or len(counts) != rows * cols:
             errors.append("stray_hand")
         if objection is not None:
             # Both arms can be confirmed without the foot, the noisiest track.
@@ -662,7 +672,7 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
 
 def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads=6, trial_review=None,
              movement_preview=False, preview_angles=None, diagnostic=None, rigged_walk=False,
-             arm_check=None, pose_check=None, starter=False):
+             arm_check=None, pose_check=None, starter=False, gallery=False):
     """Render an anchor, then a complete first pass before distributing the remaining repairs."""
     if movement_preview and trial_review is None:
         raise ValueError("private-preview-required")
@@ -718,6 +728,16 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             + (starter_direction(name) if guided else direction(name)))
         if name == "battle":
             reference = combat.stance_reference()
+            if gallery:
+                task += (" Paint a single three-quarter guard facing screen left. Turn the chest slightly toward "
+                         "the viewer so both shoulders show. Keep the elbows outside the ribcage. Extend the "
+                         "leading open hand toward screen left at chest height, rear hand low beside the near hip. "
+                         "Show two continuous arm silhouettes, each from shoulder through upper sleeve, bent elbow, "
+                         "cuff and wrist to its own hand. Leave clear gaps between the hands and the coat. "
+                         "Use the stance reference for foot placement and camera, keep both arms in view.")
+                if repair:
+                    task += (" Widen the guard and move both elbows farther away from the torso. Keep each "
+                             "forearm in the picture plane with no foreshortening or crossing the chest.")
         elif guided:
             reference = starter_guide(*name.split("-"))
         elif name.endswith("-walk"):
@@ -728,6 +748,9 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             reference = spaced_guide(guide[name])
         style = STYLE
         images = [portrait, anchor or costume, reference]
+        if gallery and name == "base":
+            images.append(gallery_style.reference())
+            style += gallery_style.direction(4)
         if movement_preview and name == "base":
             images[1] = portrait
             style = style.replace("Image 2 gives the outfit, including details hidden in the portrait.",
@@ -990,11 +1013,14 @@ def render(master, fit, digest_master, movement, portrait_path, work, job, budge
         review = work / "trial-review"
         review.mkdir()
     lead, read = arm_lead.reviewers(key)
+    gallery = gallery_style.for_render(edits)
+    guide = os.environ.get("SPRITE_PORTRAIT_GUIDE")
     frames, battle = draw_set(portrait, costume, painter, lambda body: figures.submit_check(body, key),
                               lambda raw: figures.ask_moderation(raw, key), lambda image: combat.facing(image, key),
                               budget, trial_review=review, rigged_walk=os.environ.get("SPRITE_PORTRAIT_RIG") == "1",
                               arm_check=lead, pose_check=read,
-                              starter=os.environ.get("SPRITE_PORTRAIT_GUIDE") == "starter")
+                              gallery=gallery, starter=guide == "starter" or (
+                                  gallery and not guide and os.environ.get("SPRITE_PORTRAIT_RIG") != "1"))
     archive = work / "style.zip"
     checksum = build_archive(archive, frames, fit, template)
     audit_archive(archive, fit, template)

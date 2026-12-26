@@ -44,7 +44,7 @@ def worker_image():
     image = image.add_local_file(manifest, "/opt/sprite/sprite-worker-release.json", copy=True)
     for name in (".python-version", "requirements-linux-paint.txt",
                  "install_sprite_worker.py", "finish_sprite.py", "player_tiers.py", "paint_sprite_style.py", "browser_motion.py", "battle_pose.py",
-                 "whole_figures.py", "portrait_archive.py", "portrait_frames.py", "portrait_rig.py",
+                 "whole_figures.py", "gallery_style.py", "gallery-v1.png", "portrait_archive.py", "portrait_frames.py", "portrait_rig.py",
                  "verify_moderated_frame.py", "recognition_lineup.py", "recognition_worker.py", "requirements-recognition.txt"):
         image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     if painted:
@@ -53,8 +53,8 @@ def worker_image():
             image = image.env({"SPRITE_PORTRAIT_MOTION": "1"})
             if os.environ.get("SPRITE_PORTRAIT_RIG") == "1":
                 image = image.env({"SPRITE_PORTRAIT_RIG": "1"})
-            if os.environ.get("SPRITE_PORTRAIT_GUIDE") == "starter":
-                image = image.env({"SPRITE_PORTRAIT_GUIDE": "starter"})
+            if os.environ.get("SPRITE_PORTRAIT_GUIDE"):
+                image = image.env({"SPRITE_PORTRAIT_GUIDE": os.environ["SPRITE_PORTRAIT_GUIDE"]})
         for name in ("paint_admitted_costume.py", "limb_repair.py", "paint_portrait.py", "closeup_portrait.py", "armored_raccoon.py",
                      "upright_animal.py", "animal_build.py", "painted_likeness.py", "costume_palette.py", "stocky_body_feet.py",
                      "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
@@ -846,7 +846,7 @@ def health_reader():
         ("paint-packages", runs(INSTALL / "paint/bin/python", "-c", "import cv2, mediapipe, PIL, numpy")),
         *([("painted-modules", imports_from_install("animal_build", "paint_admitted_costume")),
            ("painted-files", installed("paint_admitted_costume.py", "closeup_portrait.py", "paint_battle_sprite.py",
-                                       "sector-costume-light.png", "battle-stance-reference.png")),
+                                       "sector-costume-light.png", "gallery-v1.png", "battle-stance-reference.png")),
            ("openai-key", has_env("OPENAI_API_KEY"))] if painted else []),
     ])
 

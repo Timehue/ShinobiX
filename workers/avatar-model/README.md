@@ -65,8 +65,13 @@ Only a one-style A request carrying the admitted portrait uses this path.
 Existing multi-style jobs keep their original movement contract. The new
 renderer checks the portrait, fitted master, costume and movement hashes
 before sending artwork. The first painting establishes the outfit. All other
-poses and the separate combat painting use that same reference. The guide
-`portrait-poses-v1.webp` supplies choreography only.
+poses and the separate combat painting use that same reference.
+`gallery-v1.png` contains four 144 px views each of the indigo and crimson
+starters, merchant and medic. It sets the finish of the human costume and
+first full figure. The portrait supplies identity and colors. New portrait
+jobs use `starter-poses-v1.webp` for walks and runs and `portrait-poses-v1.webp`
+for other world poses. Pass `-StarterGuide:$false` to use the mannequin for
+movement. Keep the original guide setting when resuming older submissions.
 
 - Each full first pass uses 22 image edits including combat. Repairs share
   the 32-edit render allowance, with at most three attempts per sheet.
