@@ -11,7 +11,7 @@ from zipfile import ZipFile, ZipInfo
 
 from PIL import Image, ImageChops, ImageOps, ImageStat
 
-from browser_motion import (BATTLE_SPRITE_BYTES, DIRECTIONS, HOME_SKILLS, HOME_PAGE_BYTES,
+from browser_motion import (BATTLE_SPRITE_BYTES, COMBAT_WEAPONS, DIRECTIONS, HOME_SKILLS, HOME_PAGE_BYTES,
                             browser_motion_objects, check_home_page)
 from portrait_frames import (CELL, GROUND, HOME_CELL, HOME_GROUND, SHEETS, bounds, check_distinct, check_frame,
                              check_stride, facing, page, travel)
@@ -60,15 +60,18 @@ def motion_bank(direction, checksum):
     return bank
 
 
-def model_header(fit, template, hashes):
+def model_header(fit, template, hashes, combat_weapon=None):
+    if combat_weapon is not None and combat_weapon not in COMBAT_WEAPONS:
+        raise ValueError("invalid-combat-weapon")
     banks = [motion_bank(d, hashes[d + ".webp"]) for d in DIRECTIONS]
     return dict(portrait=fit["sourceSha256"], sheet=fit["sheetSha256"], template=template,
                 mapWidth=1620, directions=DIRECTIONS, heightFraction=.068, sprintStyle="A",
                 banks=banks, styleBBanks=banks, styleCBanks=banks, choreography=FORMAT,
-                home={key: hashes["home-" + key + ".webp"] for key in HOME})
+                home={key: hashes["home-" + key + ".webp"] for key in HOME},
+                **({"combatWeapon": combat_weapon} if combat_weapon else {}))
 
 
-def build_archive(destination, frames, fit, template):
+def build_archive(destination, frames, fit, template, combat_weapon=None):
     if set(frames) != set(SHEETS):
         raise ValueError("incomplete-portrait-paintings")
     files = {d + ".webp": webp(page(facing(frames, d), 4), lossless=True) for d in DIRECTIONS}
@@ -76,7 +79,7 @@ def build_archive(destination, frames, fit, template):
     for name in HOME_SKILLS:
         files["home-" + name + ".webp"] = webp(page(frames[name], 4))
     hashes = {key: digest(value) for key, value in files.items()}
-    files["roster-study.json"] = encode(model_header(fit, template, hashes))
+    files["roster-study.json"] = encode(model_header(fit, template, hashes, combat_weapon))
     with ZipFile(destination, "x") as archive:
         for name, raw in files.items():
             archive.writestr(ZipInfo(name), raw)
@@ -128,7 +131,7 @@ def audit_phase(views, court):
             raise ValueError("portrait-travel-colour")
 
 
-def audit_archive(source, fit, template):
+def audit_archive(source, fit, template, combat_weapon=None):
     """Recompute the entire timeline, atlas bindings and both Home rows for each skill."""
     names = {d + ".webp" for d in DIRECTIONS} | {"home-" + key + ".webp" for key in HOME}
     hashes, home, views = {}, {}, {}
@@ -152,7 +155,8 @@ def audit_archive(source, fit, template):
                     audit_page(raw, 4, 2, HOME_CELL, HOME_GROUND)
             else:
                 views[name[:-5]] = audit_page(raw, 4, 5, CELL, GROUND)
-        if len(set(hashes.values())) != len(hashes) or archive.read("roster-study.json") != encode(model_header(fit, template, hashes)):
+        expected = encode(model_header(fit, template, hashes, combat_weapon))
+        if len(set(hashes.values())) != len(hashes) or archive.read("roster-study.json") != expected:
             raise ValueError("portrait-motion-binding")
         audit_phase(views, court)
     return home
@@ -164,9 +168,11 @@ def verify_combat(raw):
     audit_page(raw, 1, 1, 384, 368)
 
 
-def add_home(folder, result, home, portrait):
+def add_home(folder, result, home, portrait, combat_weapon=None):
     header = json.loads((folder / (result["version"] + ".json")).read_bytes())
     header["home"] = {}
+    if combat_weapon:
+        header["combatWeapon"] = combat_weapon
     for key in HOME:
         name = digest(home[key]) + ".webp"
         (folder / name).write_bytes(home[key])

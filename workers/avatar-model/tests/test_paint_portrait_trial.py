@@ -37,7 +37,7 @@ class PortraitTrial(unittest.TestCase):
         self.stage = dict(movement="d" * 64, choreography="portrait-poses-v1", master=self.master,
                           portrait=self.source, battleSpriteSha256="e" * 64)
 
-    def spawn(self, descriptor, sheet, master, style, asset, portrait=None):
+    def spawn(self, descriptor, sheet, master, style, asset, portrait=None, combat_weapon=None):
         return SimpleNamespace(object_id="fc-" + style, get=lambda: {"receipt": dict(self.stage, style=style)})
 
     def run_trial(self, **options):
@@ -53,6 +53,65 @@ class PortraitTrial(unittest.TestCase):
                                                   self.asset, self.portrait)
         self.finish.remote.assert_called_once_with(self.asset, self.descriptor, self.master,
                                                    {"A": "fc-A"}, self.stage["movement"])
+
+    def test_each_weapon_reaches_the_painter_and_assembly_without_an_extra_edit_pass(self):
+        from browser_motion import COMBAT_WEAPONS
+        for weapon in COMBAT_WEAPONS:
+            with self.subTest(weapon=weapon):
+                self.stage["combatWeapon"] = weapon
+                self.run_trial(portrait_motion=True, combat_weapon=weapon)
+                self.render.spawn.assert_called_with(self.descriptor, self.sheet, self.master,
+                                                     "A", self.asset, self.portrait, combat_weapon=weapon)
+                self.finish.remote.assert_called_with(self.asset, self.descriptor, self.master,
+                                                      {"A": "fc-A"}, self.stage["movement"], combat_weapon=weapon)
+        self.assertEqual(self.render.spawn.call_count, len(COMBAT_WEAPONS))
+        self.assertEqual(self.paint.remote.call_count, len(COMBAT_WEAPONS))
+
+    def test_no_paid_step_with_an_invalid_choice_and_no_fallback_to_another_weapon(self):
+        for motion, weapon in ((False, "axe"), (True, "unknown"), (True, "")):
+            with self.assertRaisesRegex(ValueError, "invalid-trial-combat-weapon"):
+                self.run_trial(portrait_motion=motion, combat_weapon=weapon)
+        self.paint.remote.assert_not_called()
+        self.render.spawn.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "trial-style-weapon-mismatch"):
+            self.run_trial(portrait_motion=True, combat_weapon="axe")
+        self.stage["combatWeapon"] = "spear"
+        with self.assertRaisesRegex(ValueError, "trial-style-weapon-mismatch"):
+            self.run_trial(portrait_motion=True, combat_weapon="axe")
+        self.finish.remote.assert_not_called()
+
+    def test_private_submission_and_collection_require_the_exact_requested_weapon(self):
+        with (TemporaryDirectory() as folder, patch.object(trial, "PORTRAIT_MOTION", True),
+              patch.object(trial.modal, "enable_output"), patch.object(trial.app, "run"),
+              patch.object(trial.portrait_to_game_model, "spawn", return_value=SimpleNamespace(object_id="fc-demo")) as spawn):
+            source = Path(folder) / "portrait.png"
+            source.write_bytes(self.portrait)
+            out = Path(folder) / "trial"
+            with self.assertRaisesRegex(ValueError, "invalid-trial-combat-weapon"):
+                trial.submit(source, out, portrait_motion=True, combat_weapon="any")
+            self.assertFalse(out.exists())
+            spawn.assert_not_called()
+            trial.submit(source, out, portrait_motion=True, combat_weapon="fan")
+            receipt = json.loads((out / "submission.json").read_bytes())
+            self.assertEqual(receipt["combatWeapon"], "fan")
+            asset = receipt["assetId"]
+            spawn.assert_called_once_with(self.portrait, self.source, asset, True, combat_weapon="fan")
+            with (patch.object(trial.modal.FunctionCall, "from_id") as lookup,
+                  patch("browser_motion.worker_delivery_objects", side_effect=lambda result, *_: result["objects"])):
+                for weapon in ("staff", None, "fan"):
+                    raw = json.dumps(dict(portraitSha256=self.source, combatWeapon=weapon, home={},
+                                          styles1x={}, battleSprite="sprite")).encode()
+                    version = sha256(raw).hexdigest()
+                    lookup.return_value.get.return_value = dict(
+                        model=dict(assetId=asset, version=version, objects=1, bytes=len(raw)),
+                        sourceSha256=self.source, objects={version + ".json": raw})
+                    if weapon != "fan":
+                        with self.assertRaisesRegex(ValueError, "trial-delivery-weapon-mismatch"):
+                            trial.collect(out)
+                        self.assertFalse((out / "sector-models").exists())
+                    else:
+                        trial.collect(out)
+                        self.assertEqual((out / "sector-models" / "players" / asset / (version + ".json")).read_bytes(), raw)
 
     def test_default_remains_three_styles_without_portrait_edits(self):
         self.run_trial()

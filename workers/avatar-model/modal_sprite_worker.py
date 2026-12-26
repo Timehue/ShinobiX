@@ -58,6 +58,7 @@ def worker_image():
         for name in ("paint_admitted_costume.py", "limb_repair.py", "paint_portrait.py", "closeup_portrait.py", "armored_raccoon.py",
                      "upright_animal.py", "animal_build.py", "painted_likeness.py", "costume_palette.py", "stocky_body_feet.py",
                      "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
+                     "weapon-poses-v1.webp",
                      "sector-costume-light.png", "paint_battle_sprite.py", "battle-stance-reference.png"):
             image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     image = image.run_commands(
@@ -282,6 +283,8 @@ def read_portrait(raw: bytes, expected_sha256: str, frame_hash: str, operation: 
                                  INSTALL / "reader/bin/python", frame_hash, painted_costumes=release.get("paintedCostumes",False),
                                  stocky=stocky)
     result["pipelineVersion"] = release["intake"]
+    if os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
+        result["combatWeapons"] = True
     if release.get("paintedCostumes"):
         result["paintedCostumes"] = True
         if "descriptor" in result:
@@ -538,11 +541,14 @@ render_secrets = ([modal.Secret.from_name(openai_secret_name or "shinobix-avatar
 @modal.concurrent(max_inputs=3)
 def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str,
                  expected_movement: str | None = None, asset_id: str | None = None, attempt: int | None = None,
-                 painted_for: str | None = None, portrait: bytes | None = None):
+                 painted_for: str | None = None, portrait: bytes | None = None, combat_weapon: str | None = None):
     """painted_for names the asset whose painted combat sprite to use when no server job reserved this call.
     portrait (style A of a one-style job) paints whole figures over the rig's standing, walking and running frames."""
     if style not in ("A", "B", "C"):
         raise ValueError("invalid-run-style")
+    if combat_weapon is not None and (combat_weapon not in ("sword", "spear", "axe", "staff", "daggers", "fan") or portrait is None
+                                      or os.environ.get("SPRITE_PORTRAIT_MOTION") != "1"):
+        raise ValueError("invalid-combat-weapon")
     fit = json.loads(descriptor)["fit"]
     if fit.get("requiresPainting"):
         raise ValueError("closeup-painting-required")
@@ -566,6 +572,8 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
                    "--style", style]
         if expected_movement is not None:
             command.extend(["--expected-movement", expected_movement])
+        if combat_weapon:
+            command.extend(["--combat-weapon", combat_weapon])
         owner = asset_id or painted_for
         painted = painted_battle_sprite(owner, master_sha256) if style == "A" and owner else None
         if painted is not None:
@@ -612,7 +620,7 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
             raise StepFailed(render.returncode, command, None, render.stderr)
         receipt = json.loads((work / "style.json").read_bytes())
         archive = (work / "style.zip").read_bytes()
-        if (receipt["style"] != style or receipt["master"] != master_sha256 or
+        if (receipt["style"] != style or receipt["master"] != master_sha256 or receipt.get("combatWeapon") != combat_weapon or
                 (expected_movement is not None and receipt["movement"] != expected_movement) or
                 hashlib.sha256(archive).hexdigest() != receipt["archive"]):
             raise ValueError("movement-style-binding")
@@ -859,7 +867,8 @@ def health_render():
         ("files", installed("paint_sprite_style.py", "paint/bin/python", "blender/blender")),
         *([("portrait-animation", runs(INSTALL / "paint/bin/python", "-c",
              f"import sys; sys.path.insert(0, {str(INSTALL)!r}); import portrait_painter as p; "
-             "p.guides(); p.combat.stance_reference()"))] if portrait_motion else []),
+             "p.guides(); p.combat.stance_reference(); "
+             "[p.weapon_reference('vanguard', key) for key in p.COMBAT_WEAPONS]"))] if portrait_motion else []),
         ("entry", entry_files()),
         ("blender", runs(INSTALL / "blender/blender", "--background", "--factory-startup", "--version")),
         ("paint-packages", runs(INSTALL / "paint/bin/python", "-c", "import cv2, mediapipe, imageio_ffmpeg")),

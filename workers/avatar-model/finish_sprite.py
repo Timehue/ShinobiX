@@ -85,6 +85,7 @@ def combine_styles(entry, directory, master_digest, archive):
                 raise ValueError("oversized-movement-manifest")
             header = json.loads(bundle.read(metadata))
         if (styles != "A" or receipts["A"]["choreography"] != FORMAT or header.get("choreography") != FORMAT
+                or header.get("combatWeapon") != receipts["A"].get("combatWeapon")
                 or header.get("portrait") != receipts["A"]["portrait"]
                 or receipts["A"]["checks"]["releases"].get("guideSha256") != GUIDE_HASH):
             raise ValueError("invalid-portrait-style")
@@ -154,7 +155,8 @@ def encode_bound_archive(entry, archive, archive_digest, asset_id, destination,
     if "choreography" in movement:
         from portrait_archive import audit_archive, verify_combat
         verify_combat(battle_sprite)
-        home = audit_archive(archive, {"sourceSha256": portrait_digest, "sheetSha256": sheet_digest}, template_digest)
+        home = audit_archive(archive, {"sourceSha256": portrait_digest, "sheetSha256": sheet_digest}, template_digest,
+                             movement.get("combatWeapon"))
     # Only the preinstalled release chooses executable code or an encoder.
     sys.path.insert(0, str(entry.resolve(strict=True).parent))
     import motion_worker_paths  # registers the release's avatar_worker package
@@ -176,7 +178,7 @@ def encode_bound_archive(entry, archive, archive_digest, asset_id, destination,
     result = add_battle_sprite(folder, result, objects, portrait_digest, ffmpeg, battle_sprite=battle_sprite)
     if home is not None:
         from portrait_archive import add_home
-        result = add_home(folder, result, home, portrait_digest)
+        result = add_home(folder, result, home, portrait_digest, movement.get("combatWeapon"))
     return result
 
 

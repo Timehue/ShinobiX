@@ -571,7 +571,7 @@ def check_body(painting_png, facing, kind, model=CHECK_MODEL, portrait_png=None,
 
 
 def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=(), head=False, view_choices=(),
-                  outfit_choices=(), posture_choices=(), running=False, walking=False):
+                  outfit_choices=(), posture_choices=(), running=False, walking=False, weapon_choices=(), design_choices=()):
     """The answer of a complete response from the pinned model (painted_likeness.verdict)."""
     if (not isinstance(response, dict) or response.get("status") != "completed" or response.get("model") != model
             or response.get("error") is not None or response.get("incomplete_details") is not None
@@ -583,6 +583,10 @@ def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=
         raise ValueError("figure-check-content")
     answer = json.loads(texts[0])
     fields = {"frames", "hands", *CHECKS}
+    if weapon_choices:
+        fields.add("weapon_motion")
+        if not isinstance(answer, dict) or answer.get("weapon_motion") not in weapon_choices:
+            raise ValueError("figure-check-schema")
     if outfit_choices:
         fields.add("outfit")
         if not isinstance(answer, dict) or answer.get("outfit") not in outfit_choices:
@@ -591,7 +595,7 @@ def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=
         fields.add("head_aligned")
         if not isinstance(answer, dict) or type(answer.get("head_aligned")) is not bool:
             raise ValueError("figure-check-schema")
-    for field, choices in (("views", view_choices), ("walk_posture", posture_choices)):
+    for field, choices in (("views", view_choices), ("walk_posture", posture_choices), ("weapon_design", design_choices)):
         if not choices:
             continue
         fields.add(field)
@@ -646,6 +650,8 @@ def submit_check(body, api_key, model=CHECK_MODEL):
     return check_verdict(json.loads(raw), model, profile="swing" in properties,
                          running="left_thigh" in properties, walking="left_ankle" in properties,
                          outfit_choices=properties.get("outfit", {}).get("enum", ()),
+                         weapon_choices=properties.get("weapon_motion", {}).get("enum", ()),
+                         design_choices=properties.get("weapon_design", {}).get("properties", {}),
                          head="head_aligned" in properties,
                          view_choices=properties.get("views", {}).get("properties", {}),
                          posture_choices=properties.get("walk_posture", {}).get("properties", {}),

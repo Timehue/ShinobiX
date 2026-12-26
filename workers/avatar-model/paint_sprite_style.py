@@ -63,7 +63,7 @@ def whole_figure_pool(bake_guides, source, portrait_path, work, blender, job, bu
 
 
 def paint(entry, master, digest, style, blender, work, expected_movement=None, battle_sprite_path=None,
-          painted_legs=False, portrait_path=None, figures_job=None, figures_budget=0):
+          painted_legs=False, portrait_path=None, figures_job=None, figures_budget=0, combat_weapon=None):
     """painted_legs keeps an animal's legs at their painted width (modal_sprite_worker.painted_legs); every other
     model renders them at the movement bundle's LEG_SLIM. The bundle's renderers read it from the environment,
     which the style's render and turn processes inherit.
@@ -92,10 +92,13 @@ def paint(entry, master, digest, style, blender, work, expected_movement=None, b
     revision = movement_revision(blender)
     if expected_movement is not None and revision != expected_movement:
         raise MovementRevisionMismatch("movement-worker-revision-mismatch")
+    if combat_weapon and (portrait_path is None or os.environ.get("SPRITE_PORTRAIT_MOTION") != "1"):
+        raise ValueError("portrait-motion-required")
     if portrait_path is not None and os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
         from portrait_painter import Refused, render
         try:
-            return render(master, fit, digest, revision, portrait_path, work, figures_job, figures_budget)
+            return render(master, fit, digest, revision, portrait_path, work, figures_job, figures_budget,
+                          **({"combat_weapon": combat_weapon} if combat_weapon else {}))
         except Refused as error:
             print(error, file=sys.stderr)
             sys.exit(79)
@@ -140,13 +143,15 @@ if __name__ == "__main__":
     parser.add_argument("--battle-sprite", type=Path, help="Painted combat sprite for style A, in place of the posed model")
     parser.add_argument("--painted-legs", action="store_true", help="An animal: keep its legs at their painted width")
     parser.add_argument("--portrait", type=Path, help="Style A: paint whole figures from this saved portrait")
+    from browser_motion import COMBAT_WEAPONS
+    parser.add_argument("--combat-weapon", choices=COMBAT_WEAPONS)
     parser.add_argument("--figures-job", help="The job the whole-figure paintings are billed to")
     parser.add_argument("--figures-budget", type=int, default=0,
                         help="How many whole-figure paintings this render may send (its reserved share of the job's)")
     args = parser.parse_args()
     try:
         paint(args.entry, args.master, args.master_sha256, args.style, args.blender, args.work, args.expected_movement,
-              args.battle_sprite, args.painted_legs, args.portrait, args.figures_job, args.figures_budget)
+              args.battle_sprite, args.painted_legs, args.portrait, args.figures_job, args.figures_budget, args.combat_weapon)
     except MovementRevisionMismatch as error:
         print(error, file=sys.stderr)
         sys.exit(78)

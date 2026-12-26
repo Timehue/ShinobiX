@@ -42,13 +42,26 @@ def verify_mode(requested):
         raise ValueError("trial-motion-setting-mismatch")
 
 
-def verify_portrait_delivery(result, asset, source):
+def weapon_options(combat_weapon, portrait_motion):
+    """Keep the old unarmed call signature and reject unsupported trials before a paid step."""
+    if combat_weapon is None:
+        return {}
+    from browser_motion import COMBAT_WEAPONS
+
+    if portrait_motion is not True or combat_weapon not in COMBAT_WEAPONS:
+        raise ValueError("invalid-trial-combat-weapon")
+    return {"combat_weapon": combat_weapon}
+
+
+def verify_portrait_delivery(result, asset, source, combat_weapon=None):
     from browser_motion import worker_delivery_objects
 
     objects = worker_delivery_objects(result, asset, source)
     manifest = json.loads(objects[result["model"]["version"] + ".json"])
     if not all(key in manifest for key in ("home", "battleSprite", "styles1x")):
         raise ValueError("incomplete-trial-portrait-motion")
+    if manifest.get("combatWeapon") != combat_weapon:
+        raise ValueError("trial-delivery-weapon-mismatch")
 
 
 if modal.is_local() and sys.argv[1:2] != ["collect"] and not {"--help", "-h"}.intersection(sys.argv[1:]):
@@ -135,29 +148,31 @@ def paint_trial(asset, descriptor, master, portrait, source, portrait_motion=Fal
               secrets=[modal.Secret.from_name(PAINT_SECRET, environment_name=ENVIRONMENT,
                                               required_keys=["OPENAI_API_KEY"])] if PORTRAIT_MOTION else [])
 @modal.concurrent(max_inputs=3)
-def render_trial(descriptor, sheet, master, style, asset=None, portrait=None):
+def render_trial(descriptor, sheet, master, style, asset=None, portrait=None, combat_weapon=None):
     verify_mode(portrait is not None)
     if portrait is not None and (style != "A" or not asset):
         raise ValueError("invalid-trial-portrait-style")
     sys.path.insert(0, str(INSTALL))
     from modal_sprite_worker import render_style
 
-    return render_style.local(descriptor, sheet, master, style, painted_for=asset, portrait=portrait)
+    return render_style.local(descriptor, sheet, master, style, painted_for=asset, portrait=portrait,
+                              **weapon_options(combat_weapon, portrait is not None))
 
 
 @app.function(image=assembly_image, cpu=2, memory=4096, timeout=1800, retries=0, max_containers=1)
-def assemble_trial(asset, descriptor, master, calls, movement):
+def assemble_trial(asset, descriptor, master, calls, movement, combat_weapon=None):
     motion = set(calls) == {"A"}
     verify_mode(motion)
     sys.path.insert(0, str(INSTALL))
     from modal_sprite_worker import finish_styles
 
+    options = weapon_options(combat_weapon, motion)
     result = finish_styles.local(asset, descriptor, master, calls, movement=movement)
     if result.get("lostStyle"):
         return result
     source = json.loads(descriptor)["fit"]["sourceSha256"]
     if motion:
-        verify_portrait_delivery(result, asset, source)
+        verify_portrait_delivery(result, asset, source, **options)
         return result
     with TemporaryDirectory() as temporary:
         folder = Path(temporary)
@@ -184,14 +199,18 @@ def assemble_trial(asset, descriptor, master, calls, movement):
 
 
 @app.function(image=assembly_image if PORTRAIT_MOTION else None, timeout=7 * 3600, retries=0, max_containers=1)
-def portrait_to_game_model(portrait, source, asset, portrait_motion=False):
+def portrait_to_game_model(portrait, source, asset, portrait_motion=False, combat_weapon=None):
     if not isinstance(portrait, bytes) or not 0 < len(portrait) <= MAX_PORTRAIT or sha256(portrait).hexdigest() != source:
         raise ValueError("invalid-trial-portrait")
+    if combat_weapon is not None:
+        sys.path.insert(0, str(INSTALL))
+    options = weapon_options(combat_weapon, portrait_motion)
     fit = read_trial.remote(portrait, source, portrait_motion)
-    return run_fitted_trial(portrait, source, asset, fit, portrait_motion=portrait_motion)
+    return run_fitted_trial(portrait, source, asset, fit, portrait_motion=portrait_motion, **options)
 
 
-def run_fitted_trial(portrait, source, asset, fit, *, portrait_motion=False):
+def run_fitted_trial(portrait, source, asset, fit, *, portrait_motion=False, combat_weapon=None):
+    options = weapon_options(combat_weapon, portrait_motion)
     receipt = fit["receipt"]
     if receipt["declined"] is not None:
         raise ValueError("portrait-intake-declined: " + receipt["declined"])
@@ -205,7 +224,7 @@ def run_fitted_trial(portrait, source, asset, fit, *, portrait_motion=False):
         raise ValueError("invalid-trial-paint-result")
     if portrait_motion:
         print("Rendering portrait motion, Home and combat.", flush=True)
-        stages = {"A": render_trial.spawn(descriptor, sheet, master, "A", asset, portrait)}
+        stages = {"A": render_trial.spawn(descriptor, sheet, master, "A", asset, portrait, **options)}
     else:
         print("Painting registered. Rendering all three styles.", flush=True)
         stages = {style: render_trial.spawn(descriptor, sheet, master, style, asset) for style in "ABC"}
@@ -218,6 +237,8 @@ def run_fitted_trial(portrait, source, asset, fit, *, portrait_motion=False):
             print("Incomplete model. Only approved movement strips are available for private review.", flush=True)
             return rendered
         stage = rendered["receipt"]
+        if stage.get("combatWeapon") != combat_weapon:
+            raise ValueError("trial-style-weapon-mismatch")
         if portrait_motion and (stage.get("choreography") != "portrait-poses-v1"
                 or stage.get("portrait") != source or stage.get("master") != master
                 or not stage.get("battleSpriteSha256")):
@@ -225,15 +246,17 @@ def run_fitted_trial(portrait, source, asset, fit, *, portrait_motion=False):
         if stage["style"] != style or (movement is not None and stage["movement"] != movement):
             raise ValueError("inconsistent-trial-motion")
         movement = stage["movement"]
-    result = assemble_trial.remote(asset, descriptor, master, {s: call.object_id for s, call in stages.items()}, movement)
+    result = assemble_trial.remote(asset, descriptor, master, {s: call.object_id for s, call in stages.items()},
+                                   movement, **options)
     if result.get("lostStyle"):
         raise ValueError("trial-render-expired-before-assembly")
     return {"sourceSha256": source, "paintedMasterSha256": master, **result}
 
 
-def submit(source_file, output, *, portrait_motion=False):
+def submit(source_file, output, *, portrait_motion=False, combat_weapon=None):
     if portrait_motion is not PORTRAIT_MOTION:
         raise ValueError("trial-motion-setting-mismatch")
+    options = weapon_options(combat_weapon, portrait_motion)
     with source_file.open("rb") as handle:
         portrait = handle.read(MAX_PORTRAIT + 1)
     if not 0 < len(portrait) <= MAX_PORTRAIT:
@@ -243,10 +266,12 @@ def submit(source_file, output, *, portrait_motion=False):
     receipt = {"sourceSha256": source, "assetId": asset, "environment": ENVIRONMENT}
     if portrait_motion:
         receipt["portraitMotion"] = True
+    if combat_weapon:
+        receipt["combatWeapon"] = combat_weapon
     path = output / "submission.json"
     path.write_text(json.dumps(receipt, indent=2))
     with modal.enable_output(), app.run(detach=True, environment_name=ENVIRONMENT):
-        call = portrait_to_game_model.spawn(portrait, source, asset, portrait_motion)
+        call = portrait_to_game_model.spawn(portrait, source, asset, portrait_motion, **options)
         receipt["callId"] = call.object_id
         staged = path.with_suffix(".tmp")
         staged.write_text(json.dumps(receipt, indent=2))
@@ -279,6 +304,7 @@ def collect_review(output, receipt, result):
 
 def collect(output, *, reassembled=False):
     receipt = json.loads((output / "submission.json").read_bytes())
+    options = weapon_options(receipt.get("combatWeapon"), receipt.get("portraitMotion"))
     call_id = json.loads((output / "reassembly.json").read_bytes())["callId"] if reassembled else receipt["callId"]
     if receipt["environment"] != ENVIRONMENT or not re.fullmatch(r"fc-[A-Za-z0-9]+", call_id):
         raise ValueError("invalid-trial-submission")
@@ -304,7 +330,7 @@ def collect(output, *, reassembled=False):
     if manifest["portraitSha256"] != receipt["sourceSha256"]:
         raise ValueError("trial-delivery-portrait-mismatch")
     if receipt.get("portraitMotion"):
-        verify_portrait_delivery(result, asset, receipt["sourceSha256"])
+        verify_portrait_delivery(result, asset, receipt["sourceSha256"], **options)
     path = output / "sector-models" / "players" / asset
     path.mkdir(parents=True, exist_ok=True)
     manifest_name = version + ".json"
@@ -327,11 +353,15 @@ def collect(output, *, reassembled=False):
 
 
 if __name__ == "__main__":
+    from browser_motion import COMBAT_WEAPONS
+
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     enqueue = commands.add_parser("submit", allow_abbrev=False)
     enqueue.add_argument("--portrait-motion", action="store_true",
                          help="Run the paid full portrait trial with Home and combat, and skip the legacy video.")
+    enqueue.add_argument("--combat-weapon", choices=COMBAT_WEAPONS,
+                         help="Test a new model with this weapon. Requires --portrait-motion.")
     enqueue.add_argument("portrait", type=Path)
     enqueue.add_argument("output", type=Path)
     retrieve = commands.add_parser("collect")
@@ -339,6 +369,6 @@ if __name__ == "__main__":
     retrieve.add_argument("--reassembled", action="store_true")
     args = parser.parse_args()
     if args.action == "submit":
-        submit(args.portrait, args.output, portrait_motion=args.portrait_motion)
+        submit(args.portrait, args.output, portrait_motion=args.portrait_motion, combat_weapon=args.combat_weapon)
     else:
         collect(args.output, reassembled=args.reassembled)

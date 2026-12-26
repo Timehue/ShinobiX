@@ -117,6 +117,40 @@ For offline coverage with the paint environment and its encoder installed,
 run `python -m unittest discover -s workers/avatar-model/tests -p 'test_paint_portrait_motion.py' -v`.
 The test substitutes the remote responses and exercises the actual packer.
 
+### Optional combat weapons
+
+Make Model defaults to unarmed. A new model can bind one Sword, Spear,
+Axe, Staff, Twin Daggers or War Fan Medallion. The portrait check records that
+choice and the background job resumes it even if the window closes. Existing
+models cannot be changed. This affects only the artwork and melee timing.
+Equipment, damage, spell range and world movement stay the same.
+
+The server rolls a separate bonus on each eligible reward. Relic Dungeon
+clears have a 10% chance. Weekly Boss and World Boss payouts each have a
+20% chance. A successful roll selects one of the six items with equal
+probability. Replaying settlement cannot grant another copy.
+
+The portrait motion worker advertises `combatWeapons` during the read.
+An earlier worker cannot accept an armed job. The renderer verifies
+`weapon-poses-v1.webp` and uses the appropriate pair of rows for the chosen
+weapon. Its first cell guides the combat guard. The normal outfit review
+identifies the portrait detail to echo and picks a motif, metal and inlay
+from a fixed vocabulary. The painter matches the portrait's palette and
+shapes the weapon around that motif. Only the motion comes from the guide.
+An unarmed job skips the design step. The approved combat guard then
+supplies the outfit and weapon reference for eight attack and defense
+poses. The two paintings share the existing edit allowance. Review checks
+grip, weapon continuity and body motion. The reviewers reject generic
+equipment, color-only substitutions, mismatched themes and ornaments that
+change during a strike. Ranged casts use the seal poses.
+
+The archive, delivery manifest and library entry record `combatWeapon`.
+An unarmed model omits this field. Only successful publication commits the
+matching one-item deduction, ready asset and monthly slot together.
+Declines, cancellations, failed paintings and failed publication leave
+the medallion in the backpack. The existing monthly cancellation rule
+still applies.
+
 ## One-time hosted setup
 
 Use `shinobix-avatar-staging` for the staged trial. The staging game server's
@@ -397,6 +431,12 @@ the legacy video. Start with the current images. Unset the
 `SPRITE_TRIAL_READER_IMAGE_ID`, `SPRITE_TRIAL_MOTION_IMAGE_ID`,
 `SPRITE_TRIAL_ASSEMBLY_IMAGE_ID` and `SPRITE_TRIAL_ASSEMBLY_COMBINER`
 overrides. Omitting the switch retains the earlier three-style trial.
+
+For an armed private trial, add `--combat-weapon sword` alongside
+`--portrait-motion`. The other choices are `spear`, `axe`, `staff`,
+`daggers` and `fan`. Omit the weapon flag for unarmed. Submission, rendering,
+assembly and collection verify the same choice. The standalone trial has no
+access to a player's medallions or monthly allowance.
 
 The private motion trial reviews walking and running first, reserving the
 initial edit for every other sheet. If the art budget or quality limit

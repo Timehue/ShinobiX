@@ -48,6 +48,8 @@ def advance(request, ledger, function, lookup, terminal_errors):
     if receipt["declined"] is not None:
         return {"status": "declined"}
     response = {"status": "accepted", "receipt": receipt, "pipelineVersion": result["pipelineVersion"]}
+    if result.get("combatWeapons") is True:
+        response["combatWeapons"] = True
     if result.get("paintedCostumes") is True:
         response["paintedCostumes"] = True
         if isinstance(result.get("paintedTemplate"), str):

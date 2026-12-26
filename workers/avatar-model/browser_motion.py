@@ -5,6 +5,8 @@ import json
 from math import isfinite
 import re
 
+COMBAT_WEAPONS = ("sword", "spear", "axe", "staff", "daggers", "fan")
+
 
 # The bundled NPC roster's per-character budget (scripts/sector-model-release.py). A player model has no
 # total size cap (owner, 2026-11-20: an 8 MiB cap failed a finished model at 8,431,780 B); every file
@@ -138,6 +140,8 @@ def checked_browser_objects(read_bytes, revision, portrait):
     root = revision + ".json"
     header = read(root, "json", HEADER_BYTES)
     model = json.loads(header)
+    if "combatWeapon" in model and (model["combatWeapon"] not in COMBAT_WEAPONS or "home" not in model):
+        raise ValueError("invalid-combat-weapon")
     if (model["format"] != "sector-motion-v2" or model["portraitSha256"] != portrait or
             model["mapWidth"] not in (1080, 1620) or model["heightFraction"] != .068 or model["directions"] != DIRECTIONS or
             set(model["styles"]) != set("ABC") or any(len(bank) != 8 for bank in model["styles"].values())):
