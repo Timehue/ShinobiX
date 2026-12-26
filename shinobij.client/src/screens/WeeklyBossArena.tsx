@@ -1,4 +1,5 @@
 import { BannerRewards } from "../components/BannerRewards";
+import { medallionName } from "../../../shared/model-medallions";
 import { WeeklyPracticeRoom } from "../components/WeeklyPracticeRoom";
 import type { TowerSession } from "../lib/towers-api";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -337,6 +338,7 @@ export function WeeklyBossArena({
     const myRank = sortedEntries.findIndex(([n]) => n === myKey);
     const myRankDisplay = myRank >= 0 ? myRank + 1 : null;
     const mySummary = bossState.distributionSummary?.find(e => e.name === myKey);
+    const medallion = medallionName(mySummary?.medallionId);
     // The server sends its live per-contributor ryo caps (api/weekly-boss.ts
     // publicWeeklyBossState), so the copy quotes what the payout will apply.
     const rewardCaps = bossState.rewardCaps;
@@ -583,6 +585,7 @@ export function WeeklyBossArena({
                         <li>+{mySummary.ryo.toLocaleString()} ryo · +10 stat points{mySummaryRyoNote}</li>
                         {mySummary.gotCore && <li>+1 Weekly Boss Core (top 10)</li>}
                         {mySummary.gotKey && <li>+1 Dungeon Key (top 25)</li>}
+                        {medallion && <li>+1 {medallion} · Use in Make Model</li>}
                         {myRewardConfirmed && <li>Check Inventory for any additional item drops. Weekly Boss rewards are paid once per week.</li>}
                     </ul>
                 </div>
@@ -606,6 +609,7 @@ type WeeklyBossRewardEntry = {
     gotKey: boolean;
     /** Sealed by the server with the summary; absent on payouts made before gear drops. */
     gotGear?: boolean;
+    medallionId?: string;
     /** The per-contributor cap that clipped `ryo`; absent when the share was under it. */
     ryoCappedAt?: number;
     isMvp: boolean;

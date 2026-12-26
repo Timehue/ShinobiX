@@ -57,7 +57,9 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/nindo-backgrounds.ts', ['NINDO_BACKGROUNDS']],
     ['/src/lib/pet-warfront-garden.ts', ['GARDEN_MASKS']],
     ['/src/lib/combat-vfx.ts', ['COMBAT_VFX_REGISTRY']],
-    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK']],
+    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK', 'STORY_BOSS_LORE']],
+    ['/shared/compact-world.ts', ['WORLD_LEADS']],
+    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
     ['/shared/pet-witness-card-sources.ts', ['CHRONICLE_PET_WITNESS_SOURCES']],
     ['/src/lib/cinder-bank-returns.ts', ['cinderBankReturns']],
     ['/src/lib/painted-place-roofs.ts', ['paintedPlaceRoofs']],
@@ -696,11 +698,18 @@ export default defineConfig({
             name: 'sector-runtime-data',
             enforce: 'pre',
             async resolveId(source, importer) {
+                // Keep the individual art revision keys and gesture coordinates lossless.
+                if (/\/(?:combat-motion|painted-npcs|post-joints)\.json$/.test(source)) {
+                    const resolved = await this.resolve(source, importer, { skipSelf: true });
+                    if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, 'src/data')) {
+                        return '\0packed-world:' + resolved.id + '.mjs';
+                    }
+                }
                 if (source === './journey-plate-index.json' && importer?.replaceAll('\\', '/').endsWith('/first-pact/journey-plates.ts')) {
                     const resolved = await this.resolve(source, importer, { skipSelf: true });
                     if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
                 }
-                if (!/\/(?:sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
+                if (!/\/(?:cinderhold-world-models|sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
                 const resolved = await this.resolve(source, importer, { skipSelf: true });
                 if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, '../shared')) {
                     return '\0packed-world:' + resolved.id + '.mjs';

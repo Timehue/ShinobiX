@@ -24,6 +24,7 @@ export function mountBattleMotion(anchor: HTMLElement, canvas: HTMLCanvasElement
     loaded?: BattlefieldModelSprite) {
     const art = battleMotionArt(src, visual);
     const model = !art && loaded?.url === src ? modelMotion(loaded, draw) : undefined;
+    const weapon = model ? loaded?.combatWeapon : undefined;
     const surface = (art || model) && canvas.getContext("2d");
     const image = art && surface ? new Image() : undefined;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -97,7 +98,7 @@ export function mountBattleMotion(anchor: HTMLElement, canvas: HTMLCanvasElement
         // unless a new action arrives. Attacks always keep their damage clock.
         if (cue.kind === "transform" && image && !count) return;
         if (cue.kind === "lunge") attacks++;
-        track = model ? modelPoseTrack(cue, attacks - 1, cue.at - runStart)
+        track = model ? modelPoseTrack(cue, attacks - 1, cue.at - runStart, weapon)
             : count && poseTrack(count, cue, attacks - 1, cue.at - runStart);
         delete canvas.dataset.aim;
         const x = cue.dir?.x;
@@ -112,7 +113,8 @@ export function mountBattleMotion(anchor: HTMLElement, canvas: HTMLCanvasElement
                 { duration: ARENA_MOVE_STEP_MS, easing: "ease-out" });
         }
         draw();
-        if (cue.kind !== "move") travel = paintBattleStrike(anchor, cue, art?.id, count || model ? canvas : undefined);
+        if (cue.kind !== "move") travel = paintBattleStrike(anchor, cue, art?.id, count || model ? canvas : undefined,
+            model ? weapon ?? "unarmed" : undefined, model?.accent);
     }
 
     function reduce() {

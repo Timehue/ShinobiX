@@ -1,7 +1,11 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
-import { kv } from '../_storage.js';
+import { kv, type KvCasOp } from '../_storage.js';
+import { isModelWeapon, type ModelWeapon } from '../../shared/model-medallions.js';
+import { spendMedallion } from '../_model-medallions.js';
+import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { pushSaveVersion } from '../_realtime/notify.js';
 import { withKvLock } from '../_lock.js';
 import { withScheduledJobLease } from '../cron/_job-lease.js';
 import { isPlayerModel, type PlayerModel } from '../../shared/player-model-ref.js';
@@ -20,6 +24,7 @@ const styles = ['A','B','C'] as const;
 type Style = typeof styles[number];
 type Stage = Style | 'finish' | 'paint' | 'recognize';
 type DispatchJob = {
+    combatWeapon?:ModelWeapon; verifiedWeapon?:ModelWeapon;
     slug:string; monthKey:string; state:string; attempt:number; assetId:string; revision:number;
     accountId:string; privateRefKey:string;
     sourceSha256:string; masterSha256:string; movement?:string; callId?:string; unknownSince?:number;
@@ -48,9 +53,10 @@ type DispatchJob = {
     settledCosts?:Record<string,unknown>;
 };
 type StageRequest = Pick<DispatchJob,'attempt'|'assetId'|'sourceSha256'|'masterSha256'|'movement'|'completed'|'callId'> &
-    {stage:Stage|'publish'; descriptor?:string; sheet?:string; portrait?:string; model?:StageReply['model'];
+    {stage:Stage|'publish'; descriptor?:string; sheet?:string; portrait?:string; model?:StageReply['model']; combatWeapon?:ModelWeapon;
         recognition?:RecognitionOperation; finishedCall?:string};
 type StageReply = {status:'unknown'|'pending'|'failed'|'complete'|'lost-style'|'invalid-art'; callId?:string; movement?:string;
+    combatWeapon?:ModelWeapon;
     model?:PlayerModel & {objects:number; bytes:number}; descriptor?:string; sheet?:string; lostStyle?:string;
     recognitionReceipt?:RecognitionReceipt;
     /** A failed step's last lines of error output, for the server log only (optional; older workers omit it). */
@@ -179,6 +185,9 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         return;
     }
     const stage=job.finishedCall ? 'recognize' : needsPaint ? 'paint' : jobStyles(job).find(style=>!job.completed?.[style])??'finish';
+    if (job.combatWeapon !== undefined && (!oneStyle(job) || !isModelWeapon(job.combatWeapon))) {
+        await endModelJob(id,job.slug,'output-validation',job); return;
+    }
     if (stage==='recognize' && (!job.delivery || !isRecognitionPolicy(job.recognition) ||
         !/^[a-f0-9]{64}$/.test(job.recognition.nonce))) {
         await endModelJob(id,job.slug,'generation-disabled',job); return;
@@ -259,6 +268,7 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         // A style started ahead of its turn did not know the movement revision; the result is checked below.
         masterSha256:job.masterSha256, attempt:stageAttempt, movement:isStyle(stage) && job.callId ? undefined : job.movement,
         completed:job.completed, callId:job.callId,
+        ...((stage==='A' || stage==='finish') && job.combatWeapon ? {combatWeapon:job.combatWeapon} : {}),
         ...(stage==='recognize' ? {recognition:job.recognition,finishedCall:job.finishedCall,model:job.delivery} : {})};
     if (!job.callId) {
         const {descriptor,master}=await loadArtwork();
@@ -330,7 +340,8 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         return;
     }
     // A refused sheet is a terminal art decision. Never pay to render the entire set again.
-    if ((result.status==='invalid-art' && (stage==='paint' || (stage==='A' && oneStyle(job)))) ||
+    if ((result.status==='invalid-art' && (stage==='paint' || stage==='finish' || (stage==='A' && oneStyle(job)))) ||
+        (result.status==='complete' && (stage==='A' || stage==='finish') && result.combatWeapon!==job.combatWeapon) ||
         (stage==='paint' && result.status==='complete' && (!result.descriptor || !result.sheet))) {
         await endModelJob(id,job.slug,'output-validation',job);
         return;
@@ -391,7 +402,8 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
                 // No total size cap for a player model (owner, 2026-11-20); the worker limits each file.
                 !Number.isSafeInteger(result.model.bytes) || result.model.bytes<=0 ||
                 !Number.isSafeInteger(result.model.objects) || result.model.objects<=0) throw new Error('Invalid finished sprite receipt');
-            next={...next,state:'validate',finishedCall:result.callId,delivery:result.model};
+            next={...next,state:'validate',finishedCall:result.callId,delivery:result.model,
+                ...(result.combatWeapon ? {verifiedWeapon:result.combatWeapon} : {})};
         } else {
             if (!result.movement || !/^[a-f0-9]{64}$/.test(result.movement) ||
                 (job.movement && job.movement!==result.movement)) throw new Error('Invalid movement revision');
@@ -437,7 +449,8 @@ export async function publishSpriteJob(id:string, run=modalStage) {
     const key=prefix+'job:'+id;
     const initial=await kv.get<DispatchJob>(key);
     if (initial?.state!=='validate' || !initial.finishedCall || !initial.delivery) return;
-    if (!validRecognition(initial.recognitionReceipt,initial)) {
+    if (!validRecognition(initial.recognitionReceipt,initial) || initial.combatWeapon!==initial.verifiedWeapon ||
+        (initial.combatWeapon!==undefined && !isModelWeapon(initial.combatWeapon))) {
         await endModelJob(id,initial.slug,'output-validation',initial); return;
     }
     // No provider billing occurs here. The worker can recover a completed upload from R2 alone.
@@ -468,7 +481,7 @@ export async function publishSpriteJob(id:string, run=modalStage) {
     if (reply.status!=='complete' || !reply.model || reply.model.version!==model.version ||
         reply.model.assetId!==job.assetId || reply.model.bytes!==model.bytes || reply.model.objects!==model.objects)
         throw new Error('Unverified sprite publication');
-    await withKvLock(prefix+'admit:'+job.slug,()=>withKvLock(prefix+'admit:budgets',async()=>{
+    const missingItem = await withKvLock(prefix+'admit:'+job.slug,()=>withKvLock(prefix+'admit:budgets',async()=>{
         const queueKey=prefix+'publish', queue=await kv.get<string[]>(queueKey);
         if (!queue?.includes(id)) return;
         const now=Date.now();
@@ -480,14 +493,34 @@ export async function publishSpriteJob(id:string, run=modalStage) {
         catch (error) { console.warn('[avatar-model] Fixed cost not settled for job',id,error instanceof Error ? error.message : ''); }
         const ended={...job,state:'ready',endedAt:now,
             ...(settled ? {reserved:[],settledCosts:settled.settledCosts} : {})};
-        await kv.compareSetMany?.([...ownerGuards,guard,...(settled?.ops??[]),{op:'delete',key:activeKey,expected:id},
-            {op:'cas',key:slotKey,expected:slot,value:{...slot,usedAt:now}},
+        const slotCommit = {key:slotKey,expected:slot,value:{...slot,usedAt:now}};
+        const ops: KvCasOp[] = [guard,...(settled?.ops??[]),{op:'delete',key:activeKey,expected:id},
             {op:'cas',key:assetKey,expected:null,value:{...model,owner:job.slug,jobId:id,status:'ready',
+                ...(job.combatWeapon ? {combatWeapon:job.combatWeapon} : {}),
                 accountId:job.accountId,privateRefKey:job.privateRefKey,
                 sourceSha256:job.sourceSha256,masterSha256:job.masterSha256,readyAt:now}},
             {op:'cas',key,expected:job,value:ended},
-            {op:'cas',key:queueKey,expected:queue,value:queue.filter(item=>item!==id)}]);
+            {op:'cas',key:queueKey,expected:queue,value:queue.filter(item=>item!==id)}];
+        const weapon = job.combatWeapon;
+        if (!weapon) {
+            await kv.compareSetMany?.([...ownerGuards,{op:'cas',...slotCommit},...ops]);
+            return;
+        }
+        // The save write, ownership, ready asset and monthly slot all commit
+        // together. No debit on a failed render, cancelled job or lost race.
+        const result = await mutatePlayerSave(job.slug, ({character,saveKey}) => {
+            if (character.playerModelOwnerId!==job.accountId)
+                return {ok:false,status:409,error:'owner-changed'};
+            const next = spendMedallion(character,weapon);
+            if (!next) return {ok:false,status:409,error:'missing-medallion'};
+            return {ok:true,character:next,value:true,atomicProof:{...slotCommit,
+                additionalOps:[...ownerGuards.filter(op=>op.key!==saveKey),...ops]},
+                afterCommit:({_saveVersion})=>pushSaveVersion(job.slug,_saveVersion)};
+        });
+        return !result.ok && result.error==='missing-medallion';
     },{failClosed:true}),{failClosed:true});
+    // The terminal handler takes the same locks. Release them before it runs.
+    if (missingItem) await endModelJob(id,job.slug,'output-validation',job);
 }
 
 /** A job whose every pass has thrown for this long ends with a refund instead of retrying forever (owner, 2026-11-20).

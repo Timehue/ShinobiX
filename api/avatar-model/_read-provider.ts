@@ -64,7 +64,7 @@ export function workerFailureDetail(reply: unknown): string {
 
 export type ReadReply = { status: 'pending' | 'declined' | 'failed'; detail?: string } | {
     status: 'accepted'; receipt: { sourceSha256: string; fittedMasterSha256: string; sheetSha256: string; style: string; declined: null };
-    descriptor: string; sheet: string; pipelineVersion: string; paintedCostumes?:boolean; paintedTemplate?:string;
+    descriptor: string; sheet: string; pipelineVersion: string; paintedCostumes?:boolean; paintedTemplate?:string; combatWeapons?:true;
 };
 export async function runModelRead(operation: string, sourceSha256: string, raw: Buffer, frameHash: string): Promise<ReadReply> {
     const python = process.env.AVATAR_MODEL_MODAL_PYTHON;

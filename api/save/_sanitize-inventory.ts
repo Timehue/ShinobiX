@@ -1,7 +1,23 @@
 import { INVENTORY_CAP as BASE_INVENTORY_CAP } from '../_inventory-capacity.js';
 import { preserveOwnedItems } from './_entitlement-guard.js';
 import { countEquippedItems } from '../_equipment-ownership.js';
-import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, foldStackedMaterials } from '../../shared/stacked-materials.js';
+import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, foldStackedMaterials, heldUnits } from '../../shared/stacked-materials.js';
+import { MODEL_MEDALLIONS } from '../../shared/model-medallions.js';
+
+/** Autosave may repack medallions, but only a successful model publication
+ * can spend one. Keep a drop even if a tab saw only the new save version. */
+export function preserveMedallions(char: Record<string, unknown>, stored: Record<string, unknown>) {
+    for (const { id } of Object.values(MODEL_MEDALLIONS)) {
+        const owned = heldUnits(stored, id);
+        if (heldUnits(char, id) === owned) continue;
+        const inventory = Array.isArray(char.inventory) ? char.inventory.filter(item => item !== id) : [];
+        const stacks = Array.isArray(char.itemStacks) ? char.itemStacks.filter(item => item?.itemId !== id) : [];
+        if (Array.isArray(stored.inventory)) inventory.push(...stored.inventory.filter(item => item === id));
+        if (Array.isArray(stored.itemStacks)) stacks.push(...stored.itemStacks.filter(item => item?.itemId === id));
+        char.inventory = inventory;
+        char.itemStacks = stacks;
+    }
+}
 
 /**
  * Fold `inventory[]` copies of hunt materials and the Weekly Boss Core into

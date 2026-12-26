@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
+import { MODEL_WEAPONS, type ModelWeapon } from "../../../shared/model-medallions";
 
 /** Exercise the real immutable-object loader with the game's public artwork.
  * Delay the seal page until halfway through the windup. */
-export async function installBattleModel(page: Page, corruptGuard = false) {
+export async function installBattleModel(page: Page, corruptGuard = false, combatWeapon?: ModelWeapon) {
     const files = new Map<string, Buffer>();
     const put = (data: Buffer, suffix = ".webp") => {
         const key = createHash("sha256").update(data).digest("hex") + suffix;
@@ -22,11 +23,15 @@ export async function installBattleModel(page: Page, corruptGuard = false) {
             .composite(layers).webp().toBuffer());
     };
     const assetId = "af".repeat(16);
-    const home = { vanguard: await activity(3), jutsu: await activity(5) };
+    const guide = combatWeapon && await sharp("../workers/avatar-model/weapon-poses-v1.webp")
+        .extract({ left: 0, top: MODEL_WEAPONS.indexOf(combatWeapon) * 512, width: 1024, height: 512 })
+        .resize(768, 384).webp({quality:90}).toBuffer();
+    const home = { vanguard: guide ? put(guide) : await activity(3), jutsu: await activity(5) };
     // A valid image served at the wrong digest must never replace the guard.
     if (corruptGuard) files.set(home.vanguard, files.get(home.jutsu)!);
-    const battleSprite = put(await readFile("public/combat-actors/starters/starter-one-idle.webp"));
-    const revision = put(Buffer.from(JSON.stringify({ format: "sector-motion-v2", battleSprite, home })), ".json");
+    const battleSprite = put(guide ? await sharp(guide).extract({left:0,top:0,width:192,height:192}).webp().toBuffer()
+        : await readFile("public/combat-actors/starters/starter-one-idle.webp"));
+    const revision = put(Buffer.from(JSON.stringify({ format: "sector-motion-v2", battleSprite, home, combatWeapon })), ".json");
     const base = "/fixture-art";
     let deliver!: () => void;
     const pending = new Promise<void>(resolve => { deliver = resolve; });

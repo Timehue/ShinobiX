@@ -73,6 +73,11 @@ test('one saved portrait flows through screening, monthly admission, background 
         assert.deepEqual({ status, body }, { status: 503, body: { error: 'disabled' } });
         process.env[name] = modelCreationFixture[name];
     }
+    for (const input of [{combatWeapon:'bow'}, {combatWeapon:'constructor'}, {combatWeapon:null},
+        {combatWeapon:'axe',assetId:'a'.repeat(32)}, {itemId:'axe-medallion'}, {combatWeapon:['spear']}]) {
+        await readHandler({method:'POST',body:input,headers:{'x-player-token':issuePlayerToken('accepted')}} as never,res as never);
+        assert.deepEqual({status,body},{status:400,body:{error:'input'}});
+    }
     assert.equal(calls, 0);
     assert.deepEqual(await kv.keys('avatar-model:read-day:*'), []);
     process.env.MODAL_TOKEN_ID = 'unrelated-token-id';
@@ -103,6 +108,9 @@ test('one saved portrait flows through screening, monthly admission, background 
     await kv.set(perImageKey('avatar:ac cepted'),image);
     const jobs = (await import('./jobs.js')).default as unknown as typeof readHandler;
     const readToken = accepted.readToken;
+    await jobs({method:'POST', headers:{'x-player-token':issuePlayerToken('accepted')},
+        body:{readToken,idempotencyKey:readToken,combatWeapon:'sword'}} as never,res as never);
+    assert.equal(status,400);
     await jobs({method:'POST', headers:{'x-player-token':issuePlayerToken('accepted')},
         body:{readToken,idempotencyKey:readToken}} as never,res as never);
     assert.equal(status,202);

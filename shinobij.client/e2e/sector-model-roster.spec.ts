@@ -412,16 +412,17 @@ test('sprite worker output preserves pose sheet pixels on either encoding path',
         const bytes = await response.arrayBuffer();
         const decoder = new Worker('/assets/' + worker, {type: 'module'});
         type RawSheet = {width: number; height: number; pixels: Uint8ClampedArray<ArrayBuffer>};
-        const decode = (encodePng: boolean) => new Promise<RawSheet | {blob: Blob} | {error: string}>(resolve => {
+        const decode = (bitmap: boolean) => new Promise<RawSheet | {sheet: ImageBitmap} | {error: string}>(resolve => {
             decoder.onmessage = ({data}) => resolve(data);
             decoder.onerror = event => resolve({error: event.message});
-            decoder.postMessage({...spec, bytes, encodePng});
+            const buffer = bytes.slice(0);
+            decoder.postMessage({...spec, bytes:buffer, bitmap}, [buffer]);
         });
         try {
             const raw = await decode(false);
-            if (!('pixels' in raw)) throw new Error('Raw pose decoder: ' + ('error' in raw ? raw.error : 'unexpected PNG'));
+            if (!('pixels' in raw)) throw new Error('Raw pose decoder: ' + ('error' in raw ? raw.error : 'unexpected bitmap'));
             const encodedSheet = await decode(true);
-            if ('error' in encodedSheet) throw new Error('PNG pose decoder: ' + encodedSheet.error);
+            if ('error' in encodedSheet) throw new Error('Bitmap pose decoder: ' + encodedSheet.error);
             const makeCanvas = () => {
                 const canvas = document.createElement('canvas');
                 canvas.width = raw.width;
@@ -433,17 +434,14 @@ test('sprite worker output preserves pose sheet pixels on either encoding path',
             const original = fallback.getImageData(0, 0, raw.width, raw.height).data;
             const encoded = makeCanvas();
             let dimensions: number[];
-            const type = 'blob' in encodedSheet ? encodedSheet.blob.type : 'raw';
-            if ('blob' in encodedSheet) {
-                const objectUrl = URL.createObjectURL(encodedSheet.blob);
-                const image = new Image();
+            const type = 'sheet' in encodedSheet ? 'bitmap' : 'raw';
+            if ('sheet' in encodedSheet) {
+                const image = encodedSheet.sheet;
                 try {
-                    image.src = objectUrl;
-                    await image.decode();
                     encoded.drawImage(image, 0, 0);
-                    dimensions = [image.naturalWidth, image.naturalHeight];
+                    dimensions = [image.width, image.height];
                 } finally {
-                    URL.revokeObjectURL(objectUrl);
+                    image.close();
                 }
             } else {
                 const {pixels, width, height} = encodedSheet;
@@ -464,7 +462,7 @@ test('sprite worker output preserves pose sheet pixels on either encoding path',
         }
     }, {spec, worker});
     await info.attach('pose-sheet-pixel-parity', {body: JSON.stringify(compare), contentType: 'application/json'});
-    expect(compare.type).toMatch(browserName === 'webkit' ? /^(image\/png|raw)$/ : /^image\/png$/);
+    expect(compare.type).toMatch(browserName === 'webkit' ? /^(bitmap|raw)$/ : /^bitmap$/);
     expect(compare.dimensions).toEqual([spec.cols * spec.cell[0], Math.ceil(spec.frames / spec.cols) * spec.cell[1]]);
     expect(compare.opaquePixels).toBeGreaterThan(100);
     expect(compare.alphaMismatch).toBe(0);

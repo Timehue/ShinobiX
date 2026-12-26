@@ -4,6 +4,7 @@ import { PROFESSION_CHANGE_APPROVAL_ID, PROFESSION_CHANGE_APPROVAL_NAME } from "
 import type { GameItem } from "../types/combat";
 import { isCombatConsumable, isGloveItem, normalizeEquipmentSlot } from "./equipment";
 import { RESOURCE_ITEMS } from '../../../shared/resource-items';
+import { medallionWeapon } from '../../../shared/model-medallions';
 
 export type ItemPresentation = {
     category: string;
@@ -13,6 +14,10 @@ export type ItemPresentation = {
 };
 
 export function presentItem(item: GameItem, petFoodXp?: number): ItemPresentation {
+    if (medallionWeapon(item.id)) {
+        return { category: "Weapon Medallion", use: "Profile → Make Model · New models only",
+            showPlayerSlot: false, effectLabel: "Combat style" };
+    }
     if (item.id === PROFESSION_CHANGE_APPROVAL_ID) {
         return { category: PROFESSION_CHANGE_APPROVAL_NAME, use: "Choose a new profession in the Grand Marketplace", showPlayerSlot: false, effectLabel: "Change profession" };
     }

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { installBattleModel } from "./helpers/battle-model";
+import { isModelWeapon, MODEL_WEAPONS } from "../../shared/model-medallions";
 import { PUBLIC_CAPABILITY_IDS } from "../../shared/public-capabilities";
 import { RANKED_MIN_LEVEL } from "../../shared/ranked-eligibility";
 import { LATEST_PATCH_NOTE } from "../src/data/patch-notes";
@@ -585,6 +586,8 @@ test.describe('painted combat', () => {
         { title: 'a four-hex jutsu reaches the boss before its ranged reply', ranged: true, model: 'starter' },
         { title: 'an equipped model catches up to the live seal and releases at four hexes', ranged: true, model: 'equipped' },
         { title: 'a damaged guard sheet recovers to the equipped still after a verified cast', ranged: true, model: 'damaged' },
+        ...MODEL_WEAPONS.map(model => ({title: `the bound ${model} hits on contact and guards against the boss reply`,
+            ranged: false, model})),
     ];
     for (const { title, ranged, model } of encounters) test(title, async ({ page }, info) => {
         test.setTimeout(120_000);
@@ -597,7 +600,9 @@ test.describe('painted combat', () => {
         session.log = ['--- Round 1 ---', PLAYER_NAME + ' faces Oni.'];
         session.enemy.character.visual = 'clan-boss-oni';
         const corruptGuard = model === 'damaged';
-        const fitted = model === 'starter' ? undefined : await installBattleModel(page, corruptGuard);
+        const weapon = isModelWeapon(model) ? model : undefined;
+        const fitted = model === 'starter' ? undefined : await installBattleModel(page, corruptGuard, weapon);
+        if (weapon) fitted!.deliver();
         const api = await installArenaApi(page, {
             fitted,
             practiceSnapshot: session,
@@ -677,7 +682,7 @@ test.describe('painted combat', () => {
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
         await attack();
         const player = board.locator('[data-battlefield-actor="player"] canvas.battlefield-motion');
-        if (fitted) {
+        if (fitted && ranged) {
             // The command response can arrive after the click, especially on
             // mobile. Start the test clock only once the cast has begun.
             await expect(board.locator('.battlefield-strokes')).toHaveCount(1);
@@ -729,6 +734,11 @@ test.describe('painted combat', () => {
             await hp(caster === 'player' ? 200 : 190, 95);
         };
         await shot('player');
+        if (weapon) {
+            await expect(player).toHaveAttribute('data-page', 'vanguard');
+            await expect(player).toHaveAttribute('data-cell', '2');
+            await board.screenshot({path:info.outputPath(weapon + '-impact.png')});
+        }
         await page.clock.runFor(210); // Recovery between contact and the boss reply.
         if (corruptGuard) {
             await expect(player).toBeHidden();

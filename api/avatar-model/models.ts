@@ -8,6 +8,7 @@ import { cors } from '../_utils.js';
 import { endedModelJob } from './_ended-job.js';
 import { canCreatePlayerModel, modelCreationPolicy } from './_admission.js';
 import { isPlayerModel, type PlayerModel } from '../../shared/player-model-ref.js';
+import { isModelWeapon, type ModelWeapon } from '../../shared/model-medallions.js';
 import { isPendingModelJob, modelJobIdPattern, modelMonthPattern as monthPattern } from '../../shared/avatar-model-job.js';
 import { modelOwnerProof, modelResetKey, type ModelReset } from './_owner.js';
 import { portraitCheckStatus } from './_auto-start.js';
@@ -50,19 +51,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const jobs = await kv.mget<Row[]>(...receipts.map(r => 'avatar-model:job:' + r.jobId));
         const pending = jobs.flatMap((job, i) => {
             const { month, jobId } = receipts[i];
-            const status = { id: jobId, month, state: job?.state };
+            const status = { id: jobId, month, state: job?.state,
+                ...(isModelWeapon(job?.combatWeapon) ? { combatWeapon: job.combatWeapon } : {}) };
             return owned(job) && job?.slug === owner && job.monthKey === month && isPendingModelJob(status) ? [status] : [];
         });
         const completed = jobs.flatMap((job, i) =>
             owned(job) && job?.slug === owner && job.monthKey === receipts[i].month && job.state === 'ready' && typeof job.assetId === 'string' && /^[a-f0-9]{32}$/.test(job.assetId)
                 ? [{ ...receipts[i], assetId: job.assetId }] : []);
         const assets = await kv.mget<Row[]>(...completed.map(r => 'avatar-model:asset:' + r.assetId));
-        const models: (PlayerModel & { month: string })[] = [];
+        const models: (PlayerModel & { month: string; combatWeapon?: ModelWeapon })[] = [];
+        let recentAssetId: string | undefined;
         for (const [i, asset] of assets.entries()) {
             const receipt = completed[i];
             const ref = { assetId: receipt.assetId, version: asset?.version };
-            if (owned(asset) && asset?.owner === owner && asset.status === 'ready' && asset.jobId === receipt.jobId && isPlayerModel(ref))
-                models.push({ ...ref, month: receipt.month });
+            if (owned(asset) && asset?.owner === owner && asset.status === 'ready' && asset.jobId === receipt.jobId && isPlayerModel(ref)) {
+                models.push({ ...ref, month: receipt.month,
+                    ...(isModelWeapon(asset.combatWeapon) ? {combatWeapon:asset.combatWeapon} : {}) });
+                if (!before && recent === receipt.jobId) recentAssetId = ref.assetId;
+            }
         }
         let ended = null;
         if (!before && !pending.length) {
@@ -91,7 +97,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         // A check the model loop is finishing (the player may have closed the window), or how the last one ended.
         const check = !before && !pending.length ? await portraitCheckStatus(owner) : null;
         return res.status(200).json({ models, ...(creationAvailable ? { creationAvailable } : {}), ...(pending.length ? { pending: pending[0] } : {}), ...(ended ? { ended } : {}),
-            ...(check ? { check } : {}), before: months.length > pageSize ? page[page.length - 1] : null });
+            ...(check ? { check } : {}), ...(recentAssetId ? {recentAssetId} : {}),
+            before: months.length > pageSize ? page[page.length - 1] : null });
     } catch (error) {
         console.error('[avatar-model/models]', safeLogValue(error));
         return res.status(500).json({ error: 'Unable to load your world models.' });

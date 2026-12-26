@@ -138,9 +138,14 @@ export function sectorStartEntry(start: MotionClip | undefined, gaitSpeed: numbe
  * The fitted correction parallel to the road moves the cursor. The perpendicular
  * correction belongs to the figure's registration on that road. */
 export function fitSectorStride(bank: Bank, state: {page:string;time:number}, desired: SectorGait | null,
-    dt: number, allowance: number, dx: number, dy: number, paintedStopTime?: number) {
+    dt: number, allowance: number, dx: number, dy: number, paintedTime?: number) {
+    // A slow display frame can span several simulation steps. Keep the single
+    // starting footfall on screen for one paint before entering the stride.
+    if (paintedTime === 0 && desired && state.page === 'start-'+desired && bank[state.page].count === 1) {
+        dt = Math.max(0, Math.min(dt, bank[state.page].period - state.time - 2*EPSILON));
+    }
     function at(elapsed: number) {
-        const pose = advanceSectorStride(bank,state,desired,elapsed,false,paintedStopTime);
+        const pose = advanceSectorStride(bank,state,desired,elapsed,false,paintedTime);
         const parallel = pose.cx*dx + pose.cy*dy;
         return {...pose, distance: Math.max(0,pose.travel+parallel),
             offsetX:pose.cx-dx*parallel, offsetY:pose.cy-dy*parallel};

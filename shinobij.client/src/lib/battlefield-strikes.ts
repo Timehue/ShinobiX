@@ -3,6 +3,7 @@ import brushUrl from "../assets/combat-strokes.webp";
 import liteBrushUrl from "../assets/combat-strokes-lite.webp";
 import { prefersLiteCombatFx, prefersReducedMotion } from "./device-tier";
 import type { BattleCue } from "./battlefield-cues";
+import type { ModelWeapon } from "../../../shared/model-medallions";
 import { dashEnd, dashRelease, dashReturn, dashStart, formRelease, meleeApproach, throwRelease } from "./battlefield-poses";
 
 // The existing painted plate describes what landed. These shorter strokes
@@ -18,8 +19,38 @@ const inks = {
 } as const;
 
 type Ink = keyof typeof inks;
+
+// Pick the strongest inlay color, ignoring transparent borders, deep shadows
+// and the white specular highlights on a blade. Neutral metal stays silver.
+export function weaponInk(pixels: Uint8ClampedArray): Ink {
+    const hues: Ink[] = [
+        "wound", "flame", "gold", "storm", "storm", "life", "life", "life",
+        "life", "life", "gale", "gale", "gale", "frost", "tide", "ward",
+        "ward", "shade", "shade", "shade", "shade", "shade", "wound", "wound",
+    ];
+    const weights = new Float32Array(hues.length);
+    let best = 0, ink: Ink = "steel";
+    for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 160) continue;
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        const value = Math.max(r, g, b), color = value - Math.min(r, g, b);
+        if (color < 30 || value < 60) continue;
+        const hue = value === r ? (g - b) / color : value === g ? (b - r) / color + 2 : (r - g) / color + 4;
+        const bin = (Math.round(hue * 4) + hues.length) % hues.length;
+        // Leather, brass and skin otherwise drown out darker jade or enamel.
+        weights[bin] += color * color * (bin > 3 && bin < 23 ? 5 : 1);
+        if (weights[bin] > best) {
+            best = weights[bin];
+            ink = hues[bin];
+        }
+    }
+    return ink;
+}
+
 type Painter = CanvasRenderingContext2D;
+type ModelStrike = ModelWeapon | "unarmed";
 type Stroke = { cue: BattleCue; x: number; y: number; angle: number; distance: number; facing: number; size: number; approach: number;
+    form?: ModelStrike;
     ink: Ink; weight: number; life: number; lite: boolean; featured: boolean };
 type Stage = { canvas: HTMLCanvasElement; strokes: Stroke[] };
 const boards = new WeakMap<Element, Stage>();
@@ -395,14 +426,14 @@ function draw(c: Painter, fx: Stroke, ms: number) {
         awaken(c, fx, ms);
     } else if (cue.kind === "heal" || cue.kind === "guard" || (cue.kind === "cast" && !fx.distance && (ink === "life" || ink === "ward"))) {
         seal(c, ink, t, lite);
-    } else if (cue.kind === "cast" || (cue.key === "throwable" && cue.kind === "lunge")) {
+    } else if (cue.kind === "cast" || ((cue.flight || cue.key === "throwable") && cue.kind === "lunge")) {
         c.rotate(angle);
         projectile(c, fx, ms);
     } else if (cue.kind === "lunge") {
         c.rotate(angle);
         const p = clamp((ms - 32) / 150);
         const r = (0.52 + 0.24 * ease(p)) * weight;
-        const slant = (p * 2.2 - 1.04) * (Math.cos(angle) < 0 ? -1 : 1);
+        const slant = (fx.form === "axe" ? p * 2.65 - 1.48 : p * 2.2 - 1.04) * (Math.cos(angle) < 0 ? -1 : 1);
         c.globalAlpha = Math.sin(p * Math.PI);
         const step = clamp((ms - dashStart) / (dashEnd - dashStart));
         const forward = fx.approach * step;
@@ -415,7 +446,19 @@ function draw(c: Painter, fx: Stroke, ms: number) {
         // A ranged weapon still lands at the marked tile on the impact beat.
         const reach = !fx.approach && fx.distance > 1.4 ? (fx.distance - 0.65) * step : forward;
         c.translate(reach + Math.min(0.22, 10 / size) * step, 0);
-        if (cue.key === "pierce") {
+        if (fx.form === "unarmed") {
+            // A tight contact ring expands out of the fist or palm.
+            const pulse = clamp((ms - ARENA_IMPACT_LAG_MS + 34) / 92);
+            c.translate(0.48 + 0.2 * ease(p), 0);
+            glow(c, 0, 0, 0.17 + 0.17 * pulse, outer);
+            c.beginPath();
+            c.ellipse(0, 0, 0.06 + 0.14 * pulse, 0.12 + 0.36 * pulse, 0, 0, tau);
+            stroke(c, edge, 0.065 - 0.046 * pulse);
+            if (!lite) sparks(c, 0, 0, pulse, edge);
+            c.restore();
+            return;
+        }
+        if (fx.form === "spear" || (!fx.form && cue.key === "pierce")) {
             // Keep the point and its wake in line with the outstretched arm.
             const tip = 0.52 + 0.48 * ease(p);
             glow(c, tip, 0, 0.24, outer);
@@ -428,10 +471,58 @@ function draw(c: Painter, fx: Stroke, ms: number) {
             c.restore();
             return;
         }
+        if (fx.form === "daggers") {
+            // Cross the two edges in sequence without a second damage event.
+            for (const side of [-1, 1]) {
+                const beat = clamp(p * 1.6 - (side > 0 ? 0.56 : 0));
+                c.globalAlpha = Math.sin(beat * Math.PI);
+                const x = 0.12 + ease(beat) * 0.29;
+                cut(c, x, 0, side * 0.82, 0.62, 0.14, outer + "bb");
+                cut(c, x, 0, side * 0.82, 0.62, 0.043, edge);
+                cut(c, x, 0, side * 0.82, 0.57, 0.019, "#fff");
+            }
+            c.restore();
+            return;
+        }
+        if (fx.form === "fan") {
+            // The open leaves make a widening series of pressure waves.
+            for (let i = 0; i < (lite ? 2 : 3); i++) {
+                const radius = 0.25 + ease(p) * (0.37 + i * 0.18);
+                cut(c, radius * 0.44, 0, slant * 0.36, radius, 0.09, outer + "a0");
+                cut(c, radius * 0.44, 0, slant * 0.36, radius, 0.035, edge);
+            }
+            c.restore();
+            return;
+        }
+        if (fx.form === "staff") {
+            // The blunt, weighted end carries across the ribs.
+            const x = 0.37 + 0.41 * Math.sin(Math.PI * p);
+            const y = (p - 0.5) * 0.83;
+            cut(c, 0.37, 0, slant, r, 0.13, outer + "a0");
+            cut(c, 0.37, 0, slant, r, 0.038, edge);
+            glow(c, x, y, 0.31, outer);
+            c.beginPath();
+            c.arc(x, y, 0.07 + p * 0.14, 0, tau);
+            stroke(c, edge, 0.038);
+            c.restore();
+            return;
+        }
+        if (fx.form === "axe") {
+            // Follow the cleaving edge down to the planted foot.
+            const drop = ease(p) * 1.16 - 0.75;
+            const x = 0.49 + 0.28 * Math.sin(Math.PI * p);
+            cut(c, 0.33, drop - 0.19, slant * 0.55, 0.73, 0.26, outer + "bd");
+            cut(c, 0.33, drop - 0.19, slant * 0.55, 0.73, 0.083, edge);
+            glow(c, x, drop, 0.35, outer);
+            if (!lite && p > 0.38) sparks(c, x, drop, (p - 0.38) / 0.62, edge);
+            c.restore();
+            return;
+        }
+        if (fx.form) cut(c, 0.27, 0, slant, r, 0.17, outer + "ad");
         c.save();
         c.translate(0.36, 0);
         c.rotate(slant);
-        const blade = cue.key === "weapon" || cue.key === "namedWeapon" || cue.key === "slash";
+        const blade = fx.form || cue.key === "weapon" || cue.key === "namedWeapon" || cue.key === "slash";
         const painted = brush(c, !blade && weight > 1 ? "claws" : "slash", p, r * 2.13);
         c.restore();
         if (!painted) {
@@ -495,15 +586,17 @@ function stageFor(board: HTMLElement, w: number, h: number, lite: boolean): Stag
     return stage;
 }
 
-export function paintBattleStrike(actor: HTMLElement, cue: BattleCue, id?: string, sprite?: HTMLCanvasElement) {
-    const board = actor.closest<HTMLElement>(".hex-grid-layer");
+export function paintBattleStrike(actor: HTMLElement, cue: BattleCue, id?: string, sprite?: HTMLCanvasElement,
+    modelStrike?: ModelStrike, weaponColor?: Ink) {
+    const board = actor.closest<HTMLElement>(".hex-grid-layer, .model-combat-stage");
     if (!board || document.hidden || prefersReducedMotion()) return;
     const lite = prefersLiteCombatFx();
     const hit = cue.kind === "hit" || cue.kind === "heavy" || cue.kind === "ko";
     const boss = actor.dataset.battlefieldBossPhase != null || actor.dataset.battlefieldSpriteKind === "boss";
+    const form = cue.kind === "lunge" && !cue.flight && cue.key !== "throwable" ? modelStrike : undefined;
     const featured = cue.kind === "transform" || (boss && (cue.kind === "ko" || !!cue.burst));
     const weight = cue.kind === "ko" || cue.burst ? 1.4
-        : (!hit && boss) || cue.kind === "heavy" || cue.key === "heavy" || cue.key === "namedWeapon" || cue.key?.endsWith("60") ? 1.2 : 1;
+        : form === "axe" || (!hit && boss) || cue.kind === "heavy" || cue.key === "heavy" || cue.key === "namedWeapon" || cue.key?.endsWith("60") ? 1.2 : 1;
     const life = cue.kind === "transform" ? 710 : cue.kind === "ko" ? 510 : cue.kind === "heal" ? 420 :
         cue.kind === "cast" || cue.kind === "lunge" ? shotLifetime(cue) : 330;
     if (performance.now() - cue.at >= life) return;
@@ -523,11 +616,11 @@ export function paintBattleStrike(actor: HTMLElement, cue: BattleCue, id?: strin
     const distance = end ? Math.hypot(end.x - x, end.y - y) / size : 0;
     const stage = stageFor(board, w, h, lite);
     if (!stage) return;
-    const ink = hit ? impactInk(cue, actor, stage.strokes) : strikeInk(cue, id);
+    const ink = hit ? impactInk(cue, actor, stage.strokes) : form && weaponColor ? weaponColor : strikeInk(cue, id);
     const facing = dir?.x ? Math.sign(dir.x) : actor.dataset.battlefieldFacing === "left" ? -1 : 1;
     const approach = !cue.flight && end && sprite && cue.kind === "lunge" && cue.key !== "throwable"
         ? meleeApproach(distance * size, size, end.size) : 0;
-    stage.strokes.push({ cue, x, y, angle, distance, facing, size, ink, weight, life, lite, featured, approach: approach / size });
+    stage.strokes.push({ cue, x, y, angle, distance, facing, size, ink, weight, life, lite, featured, form, approach: approach / size });
     // A full escort can fall on the same frame. Keep the boss's burst,
     // transformation or knockout within the same draw budget on phones.
     if (stage.strokes.length > (lite ? 4 : 12)) {

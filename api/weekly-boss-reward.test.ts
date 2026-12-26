@@ -17,6 +17,19 @@ import {
  */
 const contributors = { alice: 600, bob: 300, cara: 100 };
 
+test('weekly medallions are fixed when the reward is announced and paid once for that week', () => {
+    const weekKey = '2026-W42', aiId = 'boss-ai';
+    const damageByPlayer = Object.fromEntries(Array.from({length:100}, (_, i) => ['fighter' + i, 100]));
+    const entries = computeWeeklyBossRewardEntries({damageByPlayer, weekKey, aiId});
+    const winner = entries.find(entry => entry.medallionId);
+    assert.ok(winner?.medallionId);
+    const first = applyWeeklyBossReward({inventory:[]}, weekKey, aiId, winner);
+    assert.equal((first.character.inventory as string[]).filter(id => id === winner.medallionId).length, 1);
+    const again = applyWeeklyBossReward(first.character, weekKey, aiId, winner);
+    assert.ok(again.alreadyApplied);
+    assert.deepEqual(again.character, first.character);
+});
+
 test('the payout no longer drifts with the ISO week or the fight hpMax', () => {
     const ryoFor = (weekKey: string, hpMax: number) => computeWeeklyBossRewardEntries({ damageByPlayer: contributors, weekKey, aiId: 'boss-ai', hpMax })
         .map((entry) => [entry.name, entry.ryo]);

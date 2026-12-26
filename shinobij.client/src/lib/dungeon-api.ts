@@ -32,14 +32,17 @@ export function dungeonProbeFailureMessage(error: unknown): string {
 }
 
 import { rememberTrail } from './trail-invite';
+import { medallionName } from '../../../shared/model-medallions';
 
-export async function mutateDungeonRunServer(playerName: string, action: 'start' | 'settle' | 'abandon', token = '', presentationEventId?: string, relayCode?: string): Promise<{ character: Character; token: string; _saveVersion?: number; gearDropItemId?: string }> {
+export async function mutateDungeonRunServer(playerName: string, action: 'start' | 'settle' | 'abandon', token = '', presentationEventId?: string, relayCode?: string): Promise<{ character: Character; token: string; _saveVersion?: number; gearDropItemId?: string; medallion?: string }> {
     const response = await fetch('/api/dungeon/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerName, action, token, relayCode, ...(action === 'start' && presentationEventId ? { presentationEventId } : {}) }) });
-    const data = await response.json().catch(() => null) as { character?: Character; token?: string; error?: string; _saveVersion?: number; gearDrop?: { itemId?: string } } | null;
+    const data = await response.json().catch(() => null) as { character?: Character; token?: string; error?: string; _saveVersion?: number; gearDrop?: { itemId?: string }; medallionId?: string } | null;
     if (!response.ok || !data?.character || !data.token) throw new Error(data?.error || 'Dungeon run could not be verified.');
     if (action === 'start' && relayCode) rememberTrail('dungeon', playerName, relayCode);
     const gearDropItemId = typeof data.gearDrop?.itemId === 'string' && data.gearDrop.itemId ? data.gearDrop.itemId : undefined;
-    return { character: data.character, token: data.token, _saveVersion: data._saveVersion, ...(gearDropItemId ? { gearDropItemId } : {}) };
+    const medallion = medallionName(data.medallionId);
+    return { character: data.character, token: data.token, _saveVersion: data._saveVersion,
+        ...(gearDropItemId ? { gearDropItemId } : {}), ...(medallion ? { medallion } : {}) };
 }
 
 type DungeonProbeResult = {

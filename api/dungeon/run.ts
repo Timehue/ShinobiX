@@ -145,6 +145,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ...('requestId' in out && out.requestId ? { requestId: out.requestId } : {}),
                 ...('resolved' in out ? { resolved: out.resolved } : {}),
                 ...('gearDropId' in out && out.gearDropId ? { gearDrop: { itemId: out.gearDropId } } : {}),
+                ...('medallionId' in out && out.medallionId ? { medallionId: out.medallionId } : {}),
                 ...(activeAfter?.entry === 'free' && typeof activeAfter.exploreReceiptId === 'string'
                     ? { exploreReceiptId: activeAfter.exploreReceiptId }
                     : {}),

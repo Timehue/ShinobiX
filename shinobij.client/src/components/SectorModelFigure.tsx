@@ -213,7 +213,22 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     draw();
                     return;
                 }
-                void loadModel(folder, revision, sectorFetchPriority(decodePriority)).then(asset => {
+                const loading = loadModel(folder, revision, sectorFetchPriority(decodePriority));
+                // Fetch the player's decoder alongside their manifest. Start its
+                // workers while the first facing downloads, only for packed art.
+                if (decodePriority === 0 && folder.includes("/players/")) {
+                    void Promise.all([loading, loadPoseDelivery()]).then(async ([asset, delivery]) => {
+                        if (!live || !asset.packed) return;
+                        delivery.startPoseDecoders();
+                        // On first entry, the map can still be positioning the
+                        // player. Decode the opening pose into the shared cache.
+                        if (latest.current) return;
+                        const front = await delivery.loadFacing(folder, asset.packed.styles[style][0]!, 0);
+                        if (live && front.idle?.page)
+                            (await delivery.loadPackedImage(folder, front.idle.page, 0, asset.mapWidth)).release();
+                    }).catch(() => { /* Normal loading below handles failures and retries. */ });
+                }
+                void loading.then(asset => {
                     if (live) {
                         model = { ...asset, banks: asset.banks.map(selectGaits) };
                         draw();
@@ -513,12 +528,16 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 waiting = true;
                 const bank = facingBank(facing);
                 if (!bank) return waitForArt();
-                let state = usingPortrait ? {page:desired ?? "idle",time:0} :
+                // If travel began before this page arrived, the portrait's first
+                // contact is already on the loop sheet. Show it without another fetch.
+                const start = desired && bank["start-"+desired];
+                const sameSheetStart = desired && stride.page === "idle" && start?.count === 1 && start.url === bank[desired]?.url;
+                let state = usingPortrait && !sameSheetStart ? {page:desired ?? "idle",time:0} :
                     direction && bank[stride.page] ? stride : {page:"idle",time:0};
                 // A standing actor faces the chosen road at once and joins its start
                 // clip where the ground already moves, instead of turning in place first.
-                if (desired && state.page === "idle" && bank["start-"+desired]) {
-                    state = {page:"start-"+desired, time:sectorStartEntry(bank["start-"+desired], bank[desired]?.speed)};
+                if (desired && state.page === "idle" && start) {
+                    state = {page:"start-"+desired, time:sectorStartEntry(start, bank[desired]?.speed)};
                 }
                 // Keep the foot and its ground travel on the same clock when one
                 // slow display frame contains several simulation updates.

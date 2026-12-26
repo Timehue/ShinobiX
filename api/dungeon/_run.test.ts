@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test'; import { strict as assert } from 'node:assert'; import { DUNGEON_CLEAR_REWARD, DUNGEON_MIN_RUN_MS, mutateDungeonRun, resolveFreeDungeonMiss } from './_run.js';
 import { applyDungeonWardenSettlement } from './_ai-fight.js';
+import { medallionDrop } from '../_model-medallions.js';
 import { DUNGEON_ELEMENTS, ELEMENTAL_DUNGEONS } from '../../shared/elemental-dungeons.js';
 import { applyDungeonCardTerminal, applyDungeonPetTerminal, dungeonCardMatchId } from './_encounter-proof.js';
 describe('dungeon run authority', () => {
@@ -81,8 +82,21 @@ describe('dungeon run authority', () => {
         // 2026-10 rebalance: Fate Shards 5 → 2; Bone Charms and Aura Stones unchanged.
         assert.deepEqual(DUNGEON_CLEAR_REWARD, { boneCharms: 10, auraStones: 5, fateShards: 2 });
         assert.equal(settled.character.fateShards, 2); assert.equal(settled.character.boneCharms, 10); assert.equal(settled.character.auraStones, 5);
-        assert.deepEqual(settled.character.inventory, ['dungeon-legendary-relic']);
+        const bonus = medallionDrop('dungeon', 'token12345');
+        assert.deepEqual(settled.character.inventory, ['dungeon-legendary-relic', ...(bonus ? [bonus] : [])]);
         const replay = mutateDungeonRun(settled.character, 'settle', 'token12345', 'x', 999999); assert.equal(replay.ok, true); if (replay.ok) assert.equal(replay.alreadyApplied, true);
+
+        // Settle a completed run whose token earned a bonus. Every replay must keep the original count.
+        const token = Array.from({length:500}, (_, i) => 'bonusclear' + i).find(t => medallionDrop('dungeon', t));
+        assert.ok(token);
+        const cleared = {...beastHold.character, activeDungeonRun:{...beastHold.character.activeDungeonRun as object, token}};
+        const award = mutateDungeonRun(cleared, 'settle', token, 'unused', 999999);
+        assert.ok(award.ok && 'medallionId' in award && award.medallionId);
+        assert.equal(award.medallionId, medallionDrop('dungeon', token));
+        const again = mutateDungeonRun(award.character, 'settle', token, 'unused', 999999);
+        assert.ok(again.ok && again.alreadyApplied);
+        assert.deepEqual(again.character, award.character);
+        assert.equal((again.character.inventory as string[]).filter(id => id === award.medallionId).length, 1);
     });
     it('preserves redeemed-run replay but does not grandfather an active Warden-only run', () => {
         const redeemed = mutateDungeonRun({

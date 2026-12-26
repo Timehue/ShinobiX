@@ -1,4 +1,5 @@
 import { NON_STORY_RELICS } from '../../../shared/relics';
+import { MODEL_MEDALLIONS } from '../../../shared/model-medallions';
 import { outpostItems } from './outpost-items';
 import { buildGearSteps } from '../../../shared/gear-steps';
 import { withShopPrice } from '../../../shared/shop-pricing';
@@ -330,6 +331,11 @@ const baseStarterItems: GameItem[] = [
     // -- Weapon forging materials ----------------------------------------------
     { id: "weekly-boss-core", name: "Weekly Boss Core", image: "/items/item-weekly-boss-core-v1.webp", slot: "item", rarity: "legendary", cost: 0, description: "A core earned from boss rewards. A crafting material used to forge epic and legendary weapons: it stands in for an epic weapon's Stormglass catalyst or a legendary weapon's relic at the Crafter. The Village Stores take it for 150 materials.", bonuses: {} },
     { id: HOLLOW_BEAST_CACHE_ID, name: "Hollow Beast Cache", slot: "item", rarity: "legendary", cost: 0, image: "/items/war-supply-cache.webp", description: "A sealed reward cache earned by the top 15 contributors when The Hollow Beast is defeated. Open it from your backpack.", bonuses: {} },
+    ...Object.values(MODEL_MEDALLIONS).map(({ id, name, strike }): GameItem => ({
+        id, name: name + " Medallion", slot: "item", rarity: "rare", cost: 0,
+        image: "/items/" + id + "-v1.webp", bonuses: {},
+        description: `Choose ${name} in Profile → Make Model for ${strike} and a legendary design inspired by your portrait. Binds to one new model. Spent only on success. Cosmetic only. Drops from Relic Dungeons, weekly bosses and world bosses.`,
+    })),
     { id: "dungeon-key", name: "Dungeon Key", slot: "item", rarity: "rare", cost: 0, image: "/items/starter-dungeon-key-v2.webp", description: "An old unattuned key. It opens a Relic Dungeon of any element. Five of them, or any mix with elemental keys, forge a Hollow Gate Key at the Crafter.", bonuses: {} },
     // Elemental Relic Dungeon keys (shared/elemental-dungeons.ts). Their own painted icons arrive with the dungeon art; until then they share the Dungeon Key icon.
     { id: "dungeon-key-fire", name: "Ember Key", slot: "item", rarity: "rare", cost: 0, image: "/items/dungeon-key-fire-v1.webp", description: "A warm iron key. It opens one Fire Relic Dungeon run. Drops from weekly bosses, war crates and Hollow Beast Caches.", bonuses: {} },

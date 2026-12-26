@@ -1,4 +1,5 @@
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from '../_gear-drops.js';
+import { medallionDrop } from '../_model-medallions.js';
 import { dungeonWardenWasDefeated } from './_ai-fight.js';
 import { dungeonCardWasWon, dungeonPetWasWon } from './_encounter-proof.js';
 import { dungeonHoldsBroken, dungeonRunFightsGuardiansFirst } from './_proof-state.js';
@@ -288,7 +289,10 @@ export function mutateDungeonRun(
         gearDropId = pickGearDrop(character);
         if (gearDropId) inventory.push(gearDropId);
     }
-    return { ok: true as const, alreadyApplied: false, token, ...(gearDropId ? { gearDropId } : {}), character: {
+    const medallionId = medallionDrop('dungeon', token);
+    if (medallionId) inventory.push(medallionId);
+    return { ok: true as const, alreadyApplied: false, token, ...(gearDropId ? { gearDropId } : {}),
+        ...(medallionId ? { medallionId } : {}), character: {
         ...character, activeDungeonRun: null, redeemedDungeonRuns: [...receipts, token], inventory,
         serverFreeDungeonProbeReceipts: probeReceipts(character).map((entry) => entry.token === token ? { ...entry, resolvedAt: now } : entry),
         boneCharms: Math.max(0, Math.floor(Number(character.boneCharms) || 0)) + DUNGEON_CLEAR_REWARD.boneCharms,

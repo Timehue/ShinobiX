@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { appendSettlementReceipt, inspectSettlementReceipt, SERVER_SETTLEMENT_RECEIPT_LIMIT } from '../_settlement-receipts.js';
 import { receiptAbsenceProvable } from '../_save-debit-saga.js';
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from '../_gear-drops.js';
+import { medallionDrop } from '../_model-medallions.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { applyDerivedLevel, type XpCharacter } from '../_xp-engine.js';
@@ -72,6 +73,8 @@ export async function settleWorldBossReward(input: {
 
         const material = HIGH_END_MATERIALS[Math.floor(gearRoll(`${eventSeed}:material`) * HIGH_END_MATERIALS.length)]!;
         const itemIds = [WORLD_BOSS_CORE_ID, material];
+        const medallion = medallionDrop('world', eventSeed);
+        if (medallion) itemIds.push(medallion);
         let gearDrop: string | undefined;
         if (gearRoll(`${eventSeed}:weapon-armor`) < GEAR_DROP_CHANCE_BP.boss / 10_000) {
             gearDrop = pickGearDrop(character, stableRng(input.eventId, input.playerSlug)) ?? undefined;

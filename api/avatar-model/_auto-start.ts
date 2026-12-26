@@ -88,7 +88,8 @@ export async function advancePortraitCheck(waiting: Waiting, ports = defaults, n
         // quota: the model has started (the page or an earlier pass).
         if (result.error === 'quota') return settle(owner, null);
         // The check ended (failed), lapsed (expired), or the player may no longer make models (entitlement).
-        if (result.error === 'failed' || result.error === 'expired' || result.error === 'entitlement') return settle(owner, 'failed');
+        if (result.error === 'failed' || result.error === 'expired' || result.error === 'entitlement' ||
+            result.error === 'medallion' || result.error === 'weapon-unavailable') return settle(owner, 'failed');
         // disabled, unavailable (a model reset or a storage blip), limit: wait for the next pass, up to the patience.
         return;
     }

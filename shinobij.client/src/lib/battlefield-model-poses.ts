@@ -1,4 +1,5 @@
 import type { BattleCue } from "./battlefield-cues";
+import type { ModelWeapon } from "../../../shared/model-medallions";
 import { throwRelease, type PoseTrack } from "./battlefield-poses";
 import { ARENA_IMPACT_LAG_MS as contact, ARENA_MOVE_STEP_MS } from "./combat-presentation";
 
@@ -18,11 +19,24 @@ export function modelPoseCell(cell: number) {
 const recover: PoseTrack = [[0, healing], [51, healing + 1], [111, healing + 2], [220, healing + 3], [326, 0]];
 const guard: PoseTrack = [[0, 4], [57, 5], [156, 6], [227, 4], [289, 0]];
 
-export function modelPoseTrack(cue: BattleCue, strike: number, runElapsed = 0): PoseTrack {
+// The first four painted cells are guard, load, contact and follow-through.
+// A thrust retracts quickly. A chop commits later and has a longer recovery.
+const armed: Record<ModelWeapon, PoseTrack> = {
+    sword: [[0, 1], [contact - 20, 2], [164, 3], [229, 4], [292, 0]],
+    spear: [[0, 1], [contact - 32, 2], [146, 3], [204, 7], [266, 0]],
+    axe: [[0, 1], [contact - 10, 2], [185, 3], [269, 4], [341, 0]],
+    staff: [[0, 1], [contact - 16, 2], [166, 3], [244, 4], [318, 0]],
+    daggers: [[0, 1], [contact - 37, 2], [133, 3], [199, 4], [253, 0]],
+    fan: [[0, 1], [contact - 22, 2], [175, 3], [241, 7], [303, 0]],
+};
+export function modelPoseTrack(cue: BattleCue, strike: number, runElapsed = 0, weapon?: ModelWeapon): PoseTrack {
     if (cue.flight && (cue.kind === "cast" || cue.kind === "lunge")) {
         const { release, impact } = cue.flight;
         const beat = (fraction: number) => Math.round(release * fraction);
         const follow = release + Math.round((impact - release) * 0.6);
+        if (cue.key === "throwable" && weapon) return [
+            [0, seal], [beat(0.5), seal + 1], [release, seal + 3], [follow, seal + 6], [impact + 90, 0],
+        ];
         if (cue.key === "throwable") return [
             [0, 4], [beat(0.5), 5], [release, 6], [follow, 3], [impact + 90, 0],
         ];
@@ -39,6 +53,8 @@ export function modelPoseTrack(cue: BattleCue, strike: number, runElapsed = 0): 
             return Array.from({ length: 9 }, (_, i) => [step * i, i === 8 ? 0 : start + (i + offset) % 8] as const);
         }
         case "lunge":
+            if (weapon) return cue.key === "throwable"
+                ? [[0, seal], [throwRelease, seal + 3], [170, seal + 6], [270, 0]] : armed[weapon];
             if (cue.key === "throwable") return [[0, 4], [throwRelease, 6], [170, 3], [270, 0]];
             if (cue.burst || cue.key === "heavy" || strike % 2 === 1)
                 return [[0, 5], [51, 4], [contact - 18, 6], [183, 2], [232, 3], [302, 0]];
@@ -49,8 +65,8 @@ export function modelPoseTrack(cue: BattleCue, strike: number, runElapsed = 0): 
             return [[0, seal + 4], [48, seal + 5], [contact - 12, seal + 3], [188, seal + 6], [305, 0]];
         case "guard": return guard;
         case "heal": return recover;
-        case "hit": return [[0, 5], [100, 4], [175, 1], [242, 0]];
-        case "heavy": return [[0, 5, 6], [94, 5], [181, 4], [254, 1], [322, 0]];
+        case "hit": return [[0, 5], [100, weapon ? 6 : 4], [175, weapon ? 7 : 1], [242, 0]];
+        case "heavy": return [[0, 5, 6], [94, weapon ? 6 : 5], [181, 4], [254, weapon ? 7 : 1], [322, 0]];
         case "ko": return [[0, 5, 5], [121, 4], [226, kneel]];
         case "transform": return [[0, seal], [140, seal + 2], [286, seal + 7], [479, 4], [650, 0]];
     }

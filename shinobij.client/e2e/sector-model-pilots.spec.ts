@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
 import { createServer, type Server } from "node:http";
+import { createHash } from "node:crypto";
 import { playerGaitPace, playerGaitTilesPerSecond } from "../../shared/sector-gait-rates";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -76,6 +77,7 @@ test.beforeEach(({page}) => {
     receivedModelObjects.set(page,received);
     page.on("response",response=>{
         if(response.ok() && (response.url().startsWith(artBase+"/") || response.url().includes("/world-figures/painted/"))) received.add(response.url());
+        if (response.ok() && response.url().includes("/sector-starters/")) received.add(new URL(response.url()).pathname);
     });
 });
 async function installPilotResidents(page: Page, sector: number, now: () => number = Date.now, weather = "clear", kinds: readonly ("patrol" | "medic" | "merchant" | "bell-wraith" | "riftspawn" | "beast" | "raiju-storm-hound" | "hollow-hound")[] = ["patrol", "medic"], routePattern?:{tile:number;repeat:number;frames:[number,number][]}) {
@@ -124,19 +126,50 @@ async function returnToTerrain(back: Locator) {
     }
 }
 
+// Default players use the bundled painted sheet. Check its exact tier and files
+// independently of the previous fitted packages used to exercise authored stops.
+async function paintedStarter(page: Page, kind: string) {
+    expect(kind).toMatch(/^starter-(one|two)$/);
+    const folder = "/sector-starters/" + kind.slice(8) + "/";
+    const root = resolve("public", folder.slice(1));
+    const width = await page.evaluate(prefersStandardSectorSprites) ? 1080 : 1620;
+    const matches = readdirSync(root).filter(file => file.endsWith(".json")).map(file => {
+        const bytes = readFileSync(resolve(root, file));
+        expect(file).toBe(createHash("sha256").update(bytes).digest("hex") + ".json");
+        return { file, manifest: JSON.parse(bytes.toString()) };
+    }).filter(asset => asset.manifest.mapWidth === width);
+    expect(matches).toHaveLength(1);
+    const { file, manifest } = matches[0]!;
+    const sheet = manifest.banks[2]["player-run"].url;
+    expect(sheet).toMatch(/^[a-f0-9]{64}\.webp$/);
+    expect(createHash("sha256").update(readFileSync(resolve(root, sheet))).digest("hex") + ".webp").toBe(sheet);
+    return { folder, file, sheet, manifest };
+}
+
 async function expectStarterArtwork(page: Page, figure: Locator, kind: string) {
-    const revision = npcRevisions.get(kind)!;
-    const registries=readdirSync(resolve("dist/assets")).filter(file=>/^sector-model-pins-.+\.json$/.test(file));
+    const { folder, file, sheet } = await paintedStarter(page, kind);
+    for (const asset of [file, sheet])
+        await expect.poll(() => receivedModelObjects.get(page)?.has(folder + asset)).toBe(true);
+    await expect(figure).toHaveAttribute("data-sheet", folder + sheet);
+    return { revision:file.slice(0,-5), sheet };
+}
+
+// Keep checking the fitted model's authored contacts using a pinned,
+// public sample as an equipped player, without requiring a private portrait.
+async function fittedSample(page: Page, kind: string) {
+    const version = npcRevisions.get(kind)!;
+    const registries = readdirSync(resolve("dist/assets")).filter(file => /^sector-model-pins-.+\.json$/.test(file));
     expect(registries).toHaveLength(1);
-    const built=new Map<string,string>(JSON.parse(await readFile(resolve("dist/assets",registries[0]!),"utf8")));
-    expect(built.get(kind)).toBe(revision);
-    const manifest = JSON.parse(await readFile(resolve(content,kind,revision+".json"),"utf8"));
-    // The full game can exceed the browser's Resource Timing buffer. Observe
-    // actual responses for the test lifetime instead of consulting that buffer.
-    await expect.poll(() => receivedModelObjects.get(page)?.has(
-        artBase+"/"+kind+"/"+revision+".json")).toBe(true);
-    await expect(figure).toHaveAttribute("data-sheet", manifest.format === "sector-motion-v2"
-        ? /[a-f0-9]{64}\.264$/ : new RegExp("/"+kind+"/"));
+    const built = new Map<string,string>(JSON.parse(await readFile(resolve("dist/assets", registries[0]!), "utf8")));
+    expect(built.get(kind)).toBe(version);
+    const assetId = version.slice(0,32);
+    const base = artBase + "/players/" + assetId + "/";
+    await page.route(base + "**", route => {
+        const file = basename(new URL(route.request().url()).pathname);
+        if (!/^[a-f0-9]{64}\.(json|webp|gz|264)$/.test(file)) return route.abort();
+        return route.fulfill({ path:resolve(content,kind,file), headers:{"Access-Control-Allow-Origin":"*"} });
+    });
+    return { assetId, version };
 }
 
 async function enterEquippedSector(page: Page, account: string, model: {assetId:string;version:string}, style: string, tile = 66) {
@@ -168,7 +201,7 @@ async function tapWalkThenRun(page: Page, canvas: Locator, actor: Locator) {
     await expect(toggle).toHaveAttribute("aria-pressed","true");
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-pressed","false");
-    // Recharge before starting the short road so the walk-to-run input lands during travel.
+    // Recharge before starting the road so the walk-to-run input lands during travel.
     await expect(toggle).toBeEnabled({timeout:25_000});
     await canvas.scrollIntoViewIfNeeded();
     const start = Number(await canvas.getAttribute("data-world-x"));
@@ -208,7 +241,7 @@ async function tapWalkThenRun(page: Page, canvas: Locator, actor: Locator) {
         {timeout:10_000,message:'The touch route must paint three distinct fitted run poses'}).toBeGreaterThanOrEqual(3);
     await expect(actor).toHaveAttribute("data-clip","idle",{timeout:12_000});
     const landed = Number(await canvas.getAttribute("data-world-x"));
-    expect((landed-start)*direction).toBeGreaterThan(.75);
+    expect((landed-start)*direction).toBeGreaterThan(2);
     await page.waitForTimeout(180);
     expect(Number(await canvas.getAttribute("data-world-x"))).toBe(landed);
 }
@@ -566,7 +599,9 @@ test("Profile follows a portrait check the server finishes on its own", async ({
     await expect(dialog.getByText('Checking your portrait… You can close this window. Your model starts on its own.')).toBeVisible();
     await expect(dialog.getByRole("button",{name:"Check portrait",exact:true})).toHaveCount(0);
     started = true;
-    await expect(dialog.getByText(/Queued for creation/)).toBeVisible({timeout:40_000});
+    const library = page.getByRole("dialog",{name:"World model"});
+    await expect(library.getByText(/Queued for creation/)).toBeVisible({timeout:40_000});
+    await expect(library.getByRole("button",{name:"Check portrait",exact:true})).toHaveCount(0);
     expect(checks, 'a running check needs no second press').toBe(0);
 });
 
@@ -691,8 +726,8 @@ test("Profile opens Make Model next to Upload avatar and creates one monthly mod
         .screenshot({path: info.outputPath('profile-model-placement.png')});
     await opener.click();
     const dialog = page.getByRole("dialog",{name:"Make Model"});
-    await expect(dialog.getByText(/sent to OpenAI and Modal/)).toBeVisible();
-    await expect(dialog.getByText(/You can close this window at any time/)).toBeVisible();
+    await expect(dialog.getByText(/One model per month/)).toContainText("Failed attempts don’t count.");
+    await expect(dialog.getByText(/Happy with your choice|OpenAI|Modal/)).toHaveCount(0);
     expect(checks).toBe(0);
     await dialog.getByRole("button",{name:"Check portrait",exact:true}).click();
     await expect(dialog.getByRole('status')).toHaveText(/^Checking your portrait…/);
@@ -1093,22 +1128,13 @@ test.describe("equipped player upload", () => {
     });
     for (const sharedStyle of ["C",undefined] as const) test("default starter peer uses "+(sharedStyle??"legacy A")+" running style",async ({page},info)=>{
         test.setTimeout(90_000);
-        test.skip(!artBase,"Mount the local starter packages");
-        const kind="starter-one", revision=npcRevisions.get(kind)!;
-        const manifest=JSON.parse(await readFile(resolve(content,kind,revision+".json"),"utf8"));
-        if(process.env.SECTOR_MODEL_REQUIRE_COMPLETE_ROSTER==="1")expect(manifest.format).toBe("sector-motion-v2");
-        test.skip(manifest.format!=="sector-motion-v2","The replacement starter is still rendering");
+        const kind="starter-one";
         const style=sharedStyle??"A";
-        const facingFile=(await pilotStyles(page,manifest))[style][2];
-        const index=JSON.parse(gunzipSync(await readFile(resolve(content,kind,facingFile))).toString());
-        const expectedRun=index.pages[index.clips.run.file].file;
-        const received=new Set<string>();
-        page.on("response",response=>{if(response.ok())received.add(response.url());});
         const save=uiAuditSave(); save.currentSector=46;save.currentTile=66;
         save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([46])};
         const runtime=await installUiAuditRuntime(page,save);
         await page.route("**/api/world/sector-layout",route=>route.fulfill({json:{
-            obstaclesEnabled:true,playerGaitsEnabled:true,modelArtBase:artBase,
+            obstaclesEnabled:true,playerGaitsEnabled:true,modelArtBase:artBase || "https://models.test/sector-models",
         }}));
         const world=worldPositionModel();let tile=64;
         await page.route("**/api/player/world-move**",route=>{
@@ -1128,14 +1154,14 @@ test.describe("equipped player upload", () => {
         const peer=page.locator(".continuous-world-peer").filter({hasText:"Starter Scout"});
         const sprite=peer.locator(".sector-model-figure");
         await expect(sprite).toHaveAttribute("data-clip","idle",{timeout:15_000});
-        await expectStarterArtwork(page,sprite,kind);
+        const {revision,sheet:expectedRun}=await expectStarterArtwork(page,sprite,kind);
         await expect(peer).toHaveClass(/has-sector-model/);
         expect(await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(false);
         tile=70;
         await expect(sprite).toHaveAttribute("data-facing","2",{timeout:15_000});
         await expect(sprite).toHaveAttribute("data-clip","run",{timeout:15_000});
-        expect(received.has(artBase+"/"+kind+"/"+facingFile)).toBe(true);
-        expect(received.has(artBase+"/"+kind+"/"+expectedRun)).toBe(true);
+        await expect(sprite).toHaveAttribute("data-gait","run");
+        await expect(sprite).toHaveAttribute("data-sheet","/sector-starters/one/"+expectedRun);
         const first=await sprite.getAttribute("data-frame");
         await expect.poll(()=>sprite.getAttribute("data-frame")).not.toBe(first);
         const evidence=info.outputPath("default-peer-style.json");
@@ -1206,7 +1232,8 @@ test.describe("equipped player upload", () => {
                     });
                     await page.keyboard.down(key);
                     try {
-                        await expect(actor).toHaveAttribute("data-clip",/^start-/,{timeout:10_000});
+                        // A single contact can fit between two browser polls.
+                        await expect(actor).toHaveAttribute("data-step-clips",/^start-(walk|run)(,|$)/,{timeout:10_000});
                         await expect(actor).toHaveAttribute("data-facing",String(end));
                     } finally { await page.keyboard.up(key); }
                     await expect(actor).toHaveAttribute("data-clip","idle",{timeout:10_000});
@@ -1229,8 +1256,9 @@ test.describe("equipped player upload", () => {
         for (const [name, model] of Object.entries(fittedPlayers)) for (const {key, facing, dx, dy} of headings) {
             test(name+" travels on the sector road with "+key, async ({page},info) => {
                 test.setTimeout(90000);
-                // This junction has at least four clear tiles on each approach.
-                const {canvas, actor} = await enterEquippedSector(page,name,model,"C",64);
+                // The south road crosses the gate at column 5. Column 4 ends at its pillar.
+                // Column 6 has a clear approach north and a full road across the plaza.
+                const {canvas, actor} = await enterEquippedSector(page,name,model,"C",dy > 0 ? 65 : 66);
                 await canvas.focus();
                 const position = () => canvas.evaluate(el => ({x:Number(el.dataset.worldX),y:Number(el.dataset.worldY)}));
                 await page.keyboard.down(key);
@@ -1265,6 +1293,11 @@ test.describe("equipped player upload", () => {
         test.skip(manifest.format!=="sector-motion-v2","This revision contains steady gaits only");
         const {clips,prefix,mapWidth}=await equippedBank(page,folder,manifest,style,2);
         const account = roster ? name : "AuditNinja";
+        // Leave enough road for the touch walk, the second tap, and a full
+        // stride. At the default phone zoom the camera may show just two
+        // tiles beyond the keyboard stop. Direction tests keep the default.
+        if (info.project.use.hasTouch)
+            await page.addInitScript(()=>localStorage.setItem("sj:world-zoom","0.56"));
         const {canvas,actor}=await enterEquippedSector(page,account,{assetId,version},style);
         const label=page.locator("[data-world-self] .sector-self-label");
         await expect(label).toBeVisible();
@@ -1305,7 +1338,27 @@ test.describe("equipped player upload", () => {
         await info.attach("sector-presentation",{body:await canvas.evaluate(el=>
             el.parentElement?.classList.contains("world-light-effects") ? "light effects" : "full effects"
         ),contentType:"text/plain"});
-        expect(new Set(path.samples.map(s=>s[1])).size).toBeGreaterThan(2);
+        const landing = clips[prefix+path.samples[0][0]];
+        if (manifest.home?.vanguard && manifest.styles.A[2] === manifest.styles.B[2] && landing.count === 1) {
+            // A portrait keeps the exact foot in contact for 65 ms, then returns to idle.
+            // Verify every possible transition, including the actual release, on the same page.
+            const stride = clips[prefix+"run"];
+            expect(stride.count).toBe(8);
+            for (let entry = 0; entry < stride.count; entry++) {
+                expect(clips[prefix+"brake-run-"+entry]).toMatchObject({
+                    source:prefix+"run", target:"idle", entry, file:stride.file,
+                    firstCell:stride.firstCell+entry, count:1, period:.065, times:[0], travel:[0],
+                });
+            }
+            expect(path.samples.length).toBeGreaterThan(0);
+            for (const [name,cell,x] of path.samples) {
+                expect(name).toBe("brake-run-"+landing.entry);
+                expect(cell).toBe(0);
+                expect(x).toBeCloseTo(path.end,5);
+            }
+        } else {
+            expect(new Set(path.samples.map(s=>s[1])).size).toBeGreaterThan(2);
+        }
         for (const [name,cell,x] of path.samples) {
             const clip=clips[prefix+name];
             const remaining=(i:number)=>{
@@ -1452,9 +1505,12 @@ test.describe("equipped player upload", () => {
         await expect(peer).toHaveClass(/has-sector-model/);
     });
     test("a delayed facing page allows travel on the held pose and restores the fitted sprite", async ({page})=>{
+        test.setTimeout(100_000);
         const assetId=process.env.SECTOR_MODEL_TEST_PLAYER_ID,version=process.env.SECTOR_MODEL_TEST_MOTION_VERSION;
         test.skip(!assetId || !version,"Mount a fitted player package");
         const root=JSON.parse(await readFile(resolve(content,"players",assetId!,version+".json"),"utf8"));
+        const {clips,prefix}=await equippedBank(page,resolve(content,"players",assetId!),root,"A",2);
+        const contact=clips[prefix+"start-walk"];
         const save=uiAuditSave(); save.currentSector=46; save.currentTile=66;
         save.character={...save.character,starterCardsClaimed:true,playerModel:{assetId,version},
             wandererCooldowns:quietRoadCooldowns([46])};
@@ -1464,7 +1520,8 @@ test.describe("equipped player upload", () => {
         }}));
         let resume!:()=>void, requested=false;
         const gate=new Promise<void>(resolve=>{resume=resolve;});
-        await page.route("**/"+root.styles.A[2],async route=>{requested=true;await gate;await route.continue();});
+        const styles=await pilotStyles(page,root);
+        await page.route("**/"+styles.A[2],async route=>{requested=true;await gate;await route.continue();});
         await page.addInitScript(()=>localStorage.setItem("legacyRumors.seen.v1:auditninja","[10,20,30,40,45]"));
         await page.goto("/#/worldMap");
         const canvas=page.locator(".continuous-world-map > canvas");
@@ -1482,8 +1539,17 @@ test.describe("equipped player upload", () => {
             await expect.poll(async()=>Number(await canvas.getAttribute("data-world-x"))-start,{timeout:3000}).toBeGreaterThan(.04);
             // Travel went ahead without the page, and the standing pose stayed up.
             await expect(marker).toHaveClass(/has-sector-model/);
+            await actor.evaluate(el=>{
+                const observer=new MutationObserver(()=>{
+                    el.setAttribute("data-first-restored",el.getAttribute("data-clip")!);
+                    observer.disconnect();
+                });
+                observer.observe(el,{attributes:true,attributeFilter:["data-clip"]});
+            });
             resume();
             await expect(actor).toHaveAttribute("data-facing","2");
+            if (contact?.count===1 && contact.file===clips[prefix+"walk"].file)
+                await expect(actor).toHaveAttribute("data-first-restored","start-walk");
         } finally { resume(); await page.keyboard.up("ArrowRight"); }
         await expect(actor).toHaveAttribute("data-clip","idle",{timeout:10000});
     });
@@ -1620,14 +1686,12 @@ test.describe("equipped player upload", () => {
     for (const [name,reference] of Object.entries(profiles)) test(name+" all three running styles survive Settings and a world reload", async ({ page }, info) => {
         test.setTimeout(180_000);
         const {assetId:id, version,starter} = reference;
-        test.skip((!id && !starter) || !version || !artBase, "Mount a completed player package");
+        test.skip(!starter && (!id || !version || !artBase), "Mount a completed player package");
         if (!starter) expect(id).toMatch(/^[0-9a-f]{32}$/);
         expect(version).toMatch(/^[0-9a-f]{64}$/);
         const folder = starter ?? "players/"+id;
-        const manifest = JSON.parse(await readFile(resolve(content, folder, version + ".json"), "utf8"));
-        if (starter && process.env.SECTOR_MODEL_REQUIRE_COMPLETE_ROSTER === "1")
-            expect(manifest.format).toBe("sector-motion-v2");
-        test.skip(!!starter && manifest.format !== "sector-motion-v2", "The replacement starter is still rendering");
+        const manifest = starter ? (await paintedStarter(page,starter)).manifest :
+            JSON.parse(await readFile(resolve(content, folder, version + ".json"), "utf8"));
         const fitted = manifest.format === "sector-motion-v2";
         const styles = ["A","B","C"] as const;
         const east = await Promise.all(styles.map(async style => {
@@ -1636,9 +1700,20 @@ test.describe("equipped player upload", () => {
                 return {style,run:String(pages[clips[prefix+"run"].file].file),walk:String(pages[clips[prefix+"walk"].file].file)};
             }
             const bank = manifest.banks[2];
+            if (starter) return {style,run:String(bank["player-run"].url),walk:String(bank["player-walk"].url)};
             return {style,run:String((style==="A" ? bank.run : bank["run"+style]).url),walk:String(bank.walk.url)};
         }));
-        expect(new Set(east.map(clips=>clips.run)).size).toBe(3);
+        // Painted starters and portrait models can bind one authored stride to
+        // all settings. Three-style uploads still need three distinct runs.
+        const single = fitted && manifest.home?.vanguard && manifest.styles.A[2] === manifest.styles.B[2];
+        if (single) {
+            for (const tier of [manifest.styles,manifest.styles1x]) {
+                expect(new Set(tier.A).size).toBe(8);
+                expect(tier.B).toEqual(tier.A);
+                expect(tier.C).toEqual(tier.A);
+            }
+        }
+        expect(new Set(east.map(clips=>clips.run)).size).toBe(starter || single ? 1 : 3);
         const reported = new Set<string>();
         page.on("request", request => {
             if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/player/world-move") return;
@@ -1659,7 +1734,7 @@ test.describe("equipped player upload", () => {
             wandererCooldowns: quietRoadCooldowns([sector]) };
         const runtime = await installUiAuditRuntime(page, save, false, account);
         await page.route("**/api/world/sector-layout", route => route.fulfill({json: {
-            obstaclesEnabled:true, playerGaitsEnabled:true, modelArtBase:artBase
+            obstaclesEnabled:true, playerGaitsEnabled:true, modelArtBase:artBase || "https://models.test/sector-models"
         }}));
         await page.addInitScript(owner => localStorage.setItem("legacyRumors.seen.v1:"+owner.toLowerCase(), "[10,20,30,40,45]"), account);
         for (const {style,run:runFile,walk:walkFile} of east) {
@@ -1694,6 +1769,12 @@ test.describe("equipped player upload", () => {
                     expect(received.has(modelBase+runFile)).toBe(true);
                 } else await expect(figure).toHaveAttribute("data-sheet", new RegExp(runFile));
                 await expect(figure).toHaveAttribute("data-gait", "run");
+                if (starter) {
+                    await expect(figure).toHaveAttribute("data-clip","run");
+                    await expect(figure).toHaveAttribute("data-facing","2");
+                    const first = await figure.getAttribute("data-frame");
+                    await expect.poll(() => figure.getAttribute("data-frame")).not.toBe(first);
+                }
                 await expect.poll(() => reported.has(style + "/run")).toBe(true);
                 const map = page.locator(".continuous-world-map");
                 if (process.env.SECTOR_MODEL_CAPTURE === "1") {
@@ -1725,20 +1806,23 @@ test.describe("equipped player upload", () => {
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
     test.describe(reducedMotion, () => {
         test.use({ contextOptions: { reducedMotion } });
-        test("player starter follows walk and run controls across the painted map", async ({ page }, info) => {
+        for (const fitted of [false,true]) test((fitted ? "equipped sample" : "player starter") +
+            " follows walk and run controls across the painted map", async ({ page }, info) => {
             test.setTimeout(100_000);
-            test.skip(!artBase, "Mount the fitted starter sheets to test player travel");
+            test.skip(fitted && !artBase, "Mount the fitted samples to test authored stops");
             const save = uiAuditSave();
             const reduced = reducedMotion === "reduce";
             const second = info.project.use.hasTouch ? !reduced : reduced;
+            const kind = "starter-" + (second ? "two" : "one");
+            const playerModel = fitted ? await fittedSample(page,kind) : undefined;
             save.currentSector = 46;
             save.currentTile = 66;
-            save.character = { ...save.character, starterCardsClaimed: true,
+            save.character = { ...save.character, starterCardsClaimed: true, playerModel,
                 avatarImage: second ? "/starter-avatar-two.webp?v=2" : "/api/img?id=avatar:custom",
                 wandererCooldowns: quietRoadCooldowns([46]) };
             await installUiAuditRuntime(page, save);
             await page.route("**/api/world/sector-layout", route => route.fulfill({ json: {
-                obstaclesEnabled: true, playerGaitsEnabled: true, modelArtBase: artBase } }));
+                obstaclesEnabled: true, playerGaitsEnabled: true, modelArtBase: artBase || "https://models.test/sector-models" } }));
             await page.addInitScript(() => localStorage.setItem("legacyRumors.seen.v1:auditninja", "[10,20,30,40,45]"));
             await page.goto("/#/worldMap");
             const back = page.getByRole("button", { name: /Return to Sector 46/ });
@@ -1747,10 +1831,15 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await returnToTerrain(back);
             const layer = page.locator('[data-world-self] .sector-model-figure');
             await expect(layer).toBeVisible();
-            await expectStarterArtwork(page,layer,"starter-"+(second ? "two" : "one"));
-            const kind="starter-"+(second ? "two" : "one");
-            const header=JSON.parse(await readFile(resolve(content,kind,npcRevisions.get(kind)+".json"),"utf8"));
-            const {clips,mapWidth}=await equippedBank(page,resolve(content,kind),header,"A",2);
+            if (playerModel) {
+                const url = artBase + "/players/" + playerModel.assetId + "/" + playerModel.version + ".json";
+                await expect.poll(() => receivedModelObjects.get(page)?.has(url)).toBe(true);
+                await expect(layer).toHaveAttribute("data-sheet",/[a-f0-9]{64}\.264$/);
+            } else await expectStarterArtwork(page,layer,kind);
+            const header = playerModel && JSON.parse(await readFile(resolve(content,kind,playerModel.version+".json"),"utf8"));
+            const east = header && await equippedBank(page,resolve(content,kind),header,"A",2);
+            const clips = east?.clips;
+            const mapWidth = east?.mapWidth ?? 1080;
             function authoredReleaseLimit(gait: "walk" | "run") {
                 const cycle=clips[gait];
                 const stops=Object.values(clips).filter((clip: unknown) => {
@@ -1822,7 +1911,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                         await expect(layer).toHaveAttribute("data-gait",name);
                     }
                 } finally {
-                    await canvas.evaluate(el => window.addEventListener("keyup", () => {
+                    await canvas.evaluate((el, authored) => window.addEventListener("keyup", () => {
                         el.dataset.releaseX = el.dataset.worldX;
                         const actor=document.querySelector<HTMLElement>('[data-world-self] .sector-model-figure')!;
                         const samples:[string,number,number][]=[];
@@ -1833,8 +1922,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                             if(samples.length && clip==="idle") actor.dataset.starterReleasePath=JSON.stringify({samples,end:Number(el.dataset.worldX)});
                             else requestAnimationFrame(record);
                         }
-                        if(!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(record);
-                    }, {once:true, capture:true}));
+                        if(authored) requestAnimationFrame(record);
+                    }, {once:true, capture:true}), fitted && !reduced);
                     await page.keyboard.up("ArrowRight");
                 }
                 const released = Number(await canvas.getAttribute("data-release-x"));
@@ -1848,9 +1937,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                 expect(glide).toBeGreaterThanOrEqual(0);
                 // Portrait/reduced-motion braking uses the compact fallback. A fitted
                 // sprite reaches its next authored contact before settling into idle.
-                const releaseLimit=reduced ? (running ? 8.034 : 3.224) : authoredReleaseLimit(running ? "run" : "walk") * 1080 / mapWidth;
+                const releaseLimit=!fitted || reduced ? (running ? 8.034 : 3.224) : authoredReleaseLimit(running ? "run" : "walk") * 1080 / mapWidth;
                 expect(glide).toBeLessThanOrEqual(releaseLimit + .1);
-                if(!reduced) {
+                if(fitted && !reduced) {
                     await expect(layer).toHaveAttribute("data-starter-release-path",/.+/);
                     const path=JSON.parse((await layer.getAttribute("data-starter-release-path"))!) as {samples:[string,number,number][];end:number};
                     expect(stopped).toBe(path.end);
@@ -1874,7 +1963,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             const report = info.outputPath("ground-speed.json");
             await writeFile(report, JSON.stringify({walk:rates[0],run:rates[1],releasePx:releases}));
             await info.attach("ground-speed", {path:report,contentType:"application/json"});
-            if (info.project.name === "chromium-mobile" && !reduced) {
+            if (info.project.name === "chromium-mobile" && fitted && !reduced) {
                 const touch = await page.context().newCDPSession(page);
                 const westBank=await equippedBank(page,resolve(content,kind),header,"A",6);
                 const touchClips:Record<string,MotionClip>=westBank.clips;

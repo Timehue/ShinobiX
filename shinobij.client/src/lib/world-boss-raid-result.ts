@@ -1,11 +1,13 @@
 import type { WorldBossSettlement } from './world-boss-event-api';
+import { medallionName } from '../../../shared/model-medallions';
 
 export type WorldBossRaidReceipt = { bankedDamage: number; hpRemaining: number };
 
 /** Both the event hub and the map queue display the same server-owned reward. */
 export function worldBossRewardLine(reward: WorldBossSettlement['reward'] | undefined): string {
     if (!reward) return '';
-    const contents = [...reward.itemIds.map(id => id.replace(/-/g, ' ')), ...(reward.gearDrop ? ['weapon or armor'] : [])];
+    const contents = reward.itemIds.map(id => medallionName(id) ?? id.replace(/-/g, ' '));
+    if (reward.gearDrop) contents.push('weapon or armor');
     return `+${reward.ryo.toLocaleString()} Ryo · +${reward.statPoints} stat points · +${reward.boneCharms} Bone Charms${contents.length ? ` · ${contents.join(' · ')}` : ''}`;
 }
 

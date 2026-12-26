@@ -1,4 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { isModelWeapon, MODEL_MEDALLIONS, type ModelWeapon } from '../../shared/model-medallions.js';
+import { heldUnits } from '../../shared/stacked-materials.js';
 import { isPatreonSubscriber } from '../_entitlements.js';
 import { withKvLock } from '../_lock.js';
 import { kv, type KvCasOp } from '../_storage.js';
@@ -80,18 +82,20 @@ export function modelCreationPolicy(): AdmissionPolicy {
     return disabled;
 }
 export type ApprovedRead = {
+    combatWeapon?: ModelWeapon;
     slug: string; sourceSha256: string; profileSha256?: string; masterSha256: string; pipelineVersion: string;
     kitVersion: string; path: 'A' | 'B'; summary: string; expiresAt: number; revision: number; paintCostume?:true;
     accountId?:string; operation?:string; sheetSha256?:string; privateRefKey?:string;
 };
 type Budget = { reservedMicros: number; spentMicros: number };
 type Receipt = { jobId: string; requestHash: string; accountId:string };
-type Save = {character?: {playerModelOwnerId?:string;patreon?: {source?: string; tier?: string}}};
+type Save = {character?: {playerModelOwnerId?:string;patreon?: {source?: string; tier?: string}; inventory?:unknown; itemStacks?:unknown}};
 /** `daily` is the game-wide count of models started today (UTC); `budget` is a provider's monthly spend. */
-type Refusal = 'disabled' | 'input' | 'entitlement' | 'quota' | 'daily' | 'budget' | 'read-expired' | 'busy';
+type Refusal = 'disabled' | 'input' | 'entitlement' | 'quota' | 'daily' | 'budget' | 'read-expired' | 'busy' | 'medallion';
 type Outcome = { jobId: string } | { error: Refusal };
 
 export function validateModelRead(read: ApprovedRead): void {
+    if (read.combatWeapon !== undefined && !isModelWeapon(read.combatWeapon)) throw new Error('Invalid combat weapon');
     if((read.accountId!==undefined && !validModelOwnerId(read.accountId)) ||
         (read.operation!==undefined && !validModelOwnerId(read.operation)) ||
         (read.sheetSha256!==undefined && !/^[a-f0-9]{64}$/.test(read.sheetSha256)))
@@ -164,6 +168,8 @@ export async function admitModelJob(owner: string, token: string, idempotencyKey
             kv.get<{count:number}>(holdKey),
         ]);
         if (!canCreatePlayerModel(save?.character)) return {error:'entitlement'};
+        if (read.combatWeapon !== undefined && (!isModelWeapon(read.combatWeapon) ||
+            !heldUnits(save?.character ?? {}, MODEL_MEDALLIONS[read.combatWeapon].id))) return {error:'medallion'};
         const ownerGuards=await modelOwnerProof(owner,read.accountId);
         const reference=await kv.get<PrivateReference>(read.privateRefKey);
         if(!ownerGuards || save?.character?.playerModelOwnerId!==read.accountId || reference?.owner!==owner ||
@@ -204,6 +210,7 @@ export async function admitModelJob(owner: string, token: string, idempotencyKey
             recognition:{...policy.recognition!,nonce:randomBytes(32).toString('hex')},
             // One run style, the athletic A, with painted whole figures (owner, 2026-12-08). See _dispatch.ts runStyles.
             runStyles:['A'],
+            ...(read.combatWeapon ? { combatWeapon: read.combatWeapon } : {}),
             ...(read.paintCostume ? {paintCostume:true} : {}),
             entitlement:{source:save?.character?.patreon?.source??'subscription',tier:save?.character?.patreon?.tier??null}};
         if (read.expiresAt<=Date.now()) return {error:'read-expired'};

@@ -4,12 +4,12 @@ This report is enforced by `api/solo-pve/_compatibility.test.ts`. A generated or
 
 ## Published content snapshot
 
-Snapshot date: 2026-08-04; item catalog refreshed 2026-10-02 for the 20-relic roster and Village Transfer Scroll.
+The original snapshot is from 2026-08-04. The item count now includes the Sword, Spear, Axe, Staff, Twin Daggers and War Fan Medallions. These six items select the art for a new model in Make Model. They have no combat effects or equipment bonuses.
 
 | Content | Checked | Result |
 | --- | ---: | --- |
 | Current + legacy jutsu catalogs | 217 | 0 unsupported |
-| Item catalog | 203 | 0 unsupported |
+| Item catalog | 385 | 0 unsupported |
 | AI profiles | 71 profiles / 30 unique jutsu references | 0 unresolved or unsupported |
 | Ground-target jutsu | 12 | 0 unsupported |
 | Move-tagged jutsu | 12 | 0 unsupported |
