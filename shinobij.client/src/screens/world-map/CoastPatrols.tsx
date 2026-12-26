@@ -29,13 +29,15 @@ const portraits: Record<string, string> = { "ambush-bandit-3": bandit, "ember-fo
  * a keeper or boss the player's quests put there (`coast.figures` in the quest
  * list, api/quests/_coast-presence.ts). What choosing it does is the caller's.
  */
-export function CoastFigure({ tile, feet, seatedArt, mask, round, patrol = false, scale = 1, model: preferred, label, disabled, pick, image, speakingTile, marker, prop, duty, worker = false }: { worker?: boolean; duty?: CoastDuty; round?: number[]; prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
+export function CoastFigure({ tile, feet, seatedArt, playerTile, mask, round, patrol = false, scale = 1, model: preferred, label, disabled, pick, image, speakingTile, marker, prop, duty, worker = false }: { worker?: boolean; playerTile?: number; duty?: CoastDuty; round?: number[]; prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
     const model = useNpcLook(preferred + "/" + tile + "/" + label, label, preferred, seatedArt || preferred.startsWith("cinderhold-") ? 0 : marker ? 1 : patrol ? 4 : 2);
     const rhythm = postRhythm(label);
     const crossing = useContext(WorldCrossing);
     const motion = useMemo(() => round ? patrolCircuit(tile, round) : mask && !seatedArt ? coastRoutine(mask, tile, patrol, speakingTile) : undefined, [mask, tile, patrol, seatedArt, speakingTile, round]);
-    const { anchor: button, figure, base } = useCoastFigure<HTMLButtonElement>(scale, tile, motion, "walk", !patrol);
+    const { anchor: button, figure, base } = useCoastFigure<HTMLButtonElement>(scale, tile, motion, "walk", !patrol, feet);
     const detail = !seatedArt && feet && scale === ROOM_MODEL_SCALE ? roomModelDetail(model) : undefined;
+    const closeUp = seatedArt && model === "gambler" ? model :
+        detail && (model === "merchant" || model === "tracker") ? model : undefined;
     return <>
         {prop && <span aria-hidden="true" className="coast-station"
             style={{ ...centre(tile), "--station-depth": worldFootOrder((Math.floor(tile / 12) + .5) / 12) - 1 } as React.CSSProperties}>
@@ -47,7 +49,8 @@ export function CoastFigure({ tile, feet, seatedArt, mask, round, patrol = false
             onClick={event => { event.stopPropagation(); pick(); }}>
             {feet && (seatedArt || (image && model === preferred)) ? <img className="sector-avatar-sprite" src={seatedArt ?? detail?.src ?? image} alt=""
                 onError={event => restoreLandscapePose(event.currentTarget, detail, image)} /> : <WorldStandingFigure kind={model} className="sector-avatar-sprite" />}
-            {!seatedArt && !detail && <PostGesture kind={model} id={preferred + "/" + tile} job={duty?.job ?? prop?.kind ?? preferred}
+            {(!seatedArt || closeUp) && <PostGesture kind={model} id={preferred + "/" + tile} job={duty?.job ?? prop?.kind ?? preferred}
+                closeUp={closeUp} playerTile={playerTile}
                 leader={duty?.leader} hostile={patrol || duty?.hostile} reception={duty?.reception} group={duty?.group}
                 route={motion} workTile={tile} finished={prop?.done} />}
             {base && !seatedArt && <SectorModelFigure idleAtPost postId={label} ref={figure} kind={model} artBase={base} frontIdleDetail={detail} />}

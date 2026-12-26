@@ -109,7 +109,7 @@ function Sprite({ starter, equipped, station, activity, pet, model: petModel }: 
             const settling = waiting.current && travel.current;
             if (settling) elapsed = 0;
             const action = walking || settling ? undefined : skill;
-            const pose = action && !still ? practicePose(action, elapsed) : null;
+            const pose = action && !still ? practicePose(action, elapsed, !!practicePage.current) : null;
             if (companion && animal) {
                 const clock = still ? 0 : Math.max(0, time - start);
                 const target = courtPetPose(clock, drills);

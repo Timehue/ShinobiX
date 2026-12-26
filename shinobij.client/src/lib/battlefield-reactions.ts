@@ -1,7 +1,7 @@
 /*
  * battlefield-reactions — the short body motions a combat actor plays when
  * something happens to it: a flinch on a hit, a firmer reel on a heavy one, a
- * brace when a shield takes the blow, a lift on a heal, a nudge toward the
+ * shimmer when a shield takes the blow, a lift on a heal, a nudge toward the
  * target on an attack, and a sag on a KO.
  *
  * Runs on the Web Animations API against the actor ANCHOR (`.battlefield-actor`)
@@ -15,6 +15,7 @@
  * and the plate still show the outcome). Cosmetic only.
  */
 import { prefersReducedMotion } from "./device-tier";
+import { cueBattlefieldActor, type StrikeContext } from "./battlefield-cues";
 import type { CombatActorReactionKind } from "./combat-presentation";
 
 export type ReactionVector = { x: number; y: number };
@@ -100,7 +101,7 @@ export function battlefieldReactionSpec(kind: CombatActorReactionKind, dir: Reac
 }
 
 /** The most recent non-final reaction on each actor, so a new one replaces it. */
-const active = new WeakMap<Element, Animation>();
+const active = new WeakMap<Element, { animation: Animation; selfHeal: boolean }>();
 
 type Animatable = Element & { animate?: (keyframes: Keyframe[], options?: KeyframeAnimationOptions) => Animation };
 
@@ -113,21 +114,36 @@ export function playBattlefieldReaction(
     el: Element | null | undefined,
     kind: CombatActorReactionKind,
     dir?: ReactionVector,
+    strike?: StrikeContext,
 ): Animation | null {
     if (!el) return null;
     const target = el as Animatable;
     if (typeof target.animate !== "function") return null;
     if (prefersReducedMotion()) return null;
     if (target.getAttribute("data-battlefield-down") === "true") return null;
+    // A self heal is announced twice, at cast and at the health change.
+    // Keep the orb at full strength on contact instead of gathering it again.
     const previous = active.get(target);
+    if (kind === "heal" && previous?.selfHeal) return null;
+    // A long attack plants the feet. Only a thrown weapon keeps the throwing pose.
+    if (strike?.flight && kind === "lunge" && strike.key !== "throwable") kind = "cast";
+    cueBattlefieldActor(target, { ...strike, kind, dir, at: performance.now() });
+    // Passive absorption leaves the fighter's current action uninterrupted.
+    if (kind === "guard") return null;
     if (previous) {
-        try { previous.cancel(); } catch { /* already released */ }
+        try { previous.animation.cancel(); } catch { /* already released */ }
         active.delete(target);
     }
+    // The viewer holds the kneeling sprite briefly without fading or
+    // marking the actor down for the rest of the session.
+    if (kind === "ko" && strike?.preview) return null;
     const spec = battlefieldReactionSpec(kind, dir);
     let animation: Animation;
     try {
-        animation = target.animate(spec.keyframes, spec.options);
+        const options = strike?.flight
+            ? { ...spec.options, duration: strike.flight.release + 180 }
+            : spec.options;
+        animation = target.animate(spec.keyframes, options);
     } catch {
         return null;
     }
@@ -136,8 +152,9 @@ export function playBattlefieldReaction(
         // cannot restart a flinch on a fighter that is already on the floor.
         target.setAttribute("data-battlefield-down", "true");
     } else {
-        active.set(target, animation);
-        const release = () => { if (active.get(target) === animation) active.delete(target); };
+        const selfHeal = kind === "cast" && strike?.key === "heal" && !strike.target && !strike.point;
+        active.set(target, { animation, selfHeal });
+        const release = () => { if (active.get(target)?.animation === animation) active.delete(target); };
         animation.addEventListener?.("finish", release);
         animation.addEventListener?.("cancel", release);
     }

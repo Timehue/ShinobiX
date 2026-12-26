@@ -2,6 +2,7 @@ import { BUILTIN_CLASH } from '../clan/war/_card-catalog.js';
 import { CACHE_ITEM_IDS } from '../_hush-infiltration.js';
 import { countEquippedItems } from '../_equipment-ownership.js';
 import { HOLLOW_BEAST_CACHE_ID } from '../../shared/world-boss-cache.js';
+import { MODEL_MEDALLIONS } from '../../shared/model-medallions.js';
 import { ELEMENTAL_DUNGEON_KEY_IDS } from '../../shared/elemental-dungeons.js';
 
 const SERVER_OWNED_ITEM_IDS = new Set([
@@ -16,6 +17,7 @@ const SERVER_OWNED_ITEM_IDS = new Set([
     'warforged-relic',
     'legendary-war-crate',
     HOLLOW_BEAST_CACHE_ID,
+    ...Object.values(MODEL_MEDALLIONS).map(item => item.id),
     'hunt-legendary-material',
     'hunt-ancient-beast-core',
     'hunt-titan-bone',

@@ -4,6 +4,8 @@ import { dungeonElementForRoll, elementalDungeonKeyId } from '../shared/elementa
 import type { VercelRequest, VercelResponse } from './_vercel.js';
 import { kv } from './_storage.js';
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from './_gear-drops.js';
+import { medallionDrop } from './_model-medallions.js';
+import type { ModelMedallionId } from '../shared/model-medallions.js';
 import { keyedSchematicRoll, rollSchematicDrops } from './_schematic-drops.js';
 import { cors, isSafeRecordKey } from './_utils.js';
 import { authedPlayerOrAdmin, isFullAdmin } from './_auth.js';
@@ -131,6 +133,7 @@ type WeeklyBossRewardEntry = {
     gotRelic: boolean;
     /** Sealed with the summary so the arena can list it. Older summaries omit it; the same roll is recomputed. */
     gotGear?: boolean;
+    medallionId?: ModelMedallionId;
     /** The per-contributor cap that clipped `ryo`, sealed so the arena can say so. Absent when uncapped. */
     ryoCappedAt?: number;
     isMvp: boolean;
@@ -183,6 +186,7 @@ export function computeWeeklyBossRewardEntries(
         // folds into ryo inside weeklyBossRyoRewardDetail, and every
         // contributor gets a flat once-per-week stat-pool grant (receipt-gated).
         const pay = weeklyBossRyoRewardDetail(share, isMvp, params);
+        const medallionId = medallionDrop('weekly', boss.weekKey + ':' + name);
         return {
             name,
             damage: dmg as number,
@@ -195,6 +199,7 @@ export function computeWeeklyBossRewardEntries(
             // Every contributor rolls. Sealed here so the arena can list it, and so the
             // credit later pays exactly what the summary promised.
             gotGear: weeklyBossGearRoll(boss.weekKey, boss.aiId, name),
+            ...(medallionId ? { medallionId } : {}),
             ...(pay.cappedAt !== undefined ? { ryoCappedAt: pay.cappedAt } : {}),
             isMvp,
         };
@@ -221,7 +226,7 @@ export function applyWeeklyBossReward(
     character: Record<string, unknown>,
     weekKey: string,
     aiId: string,
-    entry: Pick<WeeklyBossRewardEntry, 'name' | 'ryo' | 'gotCore' | 'gotKey' | 'gotRelic' | 'gotGear'>,
+    entry: Pick<WeeklyBossRewardEntry, 'name' | 'ryo' | 'gotCore' | 'gotKey' | 'gotRelic' | 'gotGear' | 'medallionId'>,
     now = Date.now(),
 ): { character: Record<string, unknown>; alreadyApplied: boolean } {
     // The event can be administratively respawned, but its economy authority
@@ -241,6 +246,8 @@ export function applyWeeklyBossReward(
 
     const inventory = Array.isArray(character.inventory) ? [...(character.inventory as string[])] : [];
     if (entry.gotKey) inventory.push(weeklyBossDungeonKeyId(weekKey, entry.name));
+    const { medallionId } = entry;
+    if (medallionId) inventory.push(medallionId);
     // A relic is unique gear: a second copy is worthless, so a duplicate pays
     // Fate Shards instead of vanishing (same rule as the chest faucet).
     const duplicateRelic = entry.gotRelic && ownsRelic(character, WEEKLY_BOSS_RELIC_ID);
@@ -285,7 +292,8 @@ export function applyWeeklyBossReward(
         character: appendSettlementReceipt(credited, inspected.receipts, {
             requestId: receiptId,
             fingerprint,
-            value: { weekKey, ryo: entry.ryo, gotCore: entry.gotCore, gotKey: entry.gotKey, gotRelic: entry.gotRelic },
+            value: { weekKey, ryo: entry.ryo, gotCore: entry.gotCore, gotKey: entry.gotKey, gotRelic: entry.gotRelic,
+                ...(medallionId ? { medallionId } : {}) },
             settledAt: now,
         }),
         alreadyApplied: false,

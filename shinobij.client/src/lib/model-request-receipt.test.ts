@@ -11,4 +11,8 @@ test('a December creation shows the local reset time until the January UTC bound
     assert.ok(modelRequestOutcome(job, +reset - 1).includes(local));
     assert.doesNotMatch(modelRequestOutcome(job, +reset), /resets/);
     assert.match(modelRequestOutcome({ ...job, slot: 'replaced' }), /Another request holds/);
+    assert.match(modelRequestOutcome({ ...job, combatWeapon: 'axe' }), /kept your Axe Medallion/);
+    assert.match(modelRequestOutcome({ ...job, state:'failed', slot:'available', combatWeapon:'spear' }),
+        /kept your Spear Medallion.*creation was returned/);
+    assert.doesNotMatch(modelRequestOutcome(job), /Medallion/);
 });

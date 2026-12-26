@@ -1,3 +1,5 @@
+import { isModelWeapon, type ModelWeapon } from './model-medallions.js';
+
 export const modelJobStages = {
     queued: 'Queued for creation',
     assemble: 'Fitting your character',
@@ -11,8 +13,9 @@ export const modelJobStages = {
     validate: 'Checking the finished model',
 } as const;
 
-export type PendingModelJob = { id: string; month: string; state: keyof typeof modelJobStages };
-export type EndedModelJob = { id: string; month: string; state: 'failed' | 'cancelled'; slot: 'available' | 'used' | 'replaced' };
+type ModelRequest = { id: string; month: string; combatWeapon?: ModelWeapon };
+export type PendingModelJob = ModelRequest & { state: keyof typeof modelJobStages };
+export type EndedModelJob = ModelRequest & { state: 'failed' | 'cancelled'; slot: 'available' | 'used' | 'replaced' };
 export const modelJobIdPattern = /^[\w-]{1,80}$/;
 export const modelMonthPattern = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 
@@ -20,6 +23,7 @@ export function isPendingModelJob(value: unknown): value is PendingModelJob {
     if (!value || typeof value !== 'object') return false;
     const job = value as Partial<PendingModelJob>;
     return typeof job.id === 'string' && modelJobIdPattern.test(job.id) &&
+        (job.combatWeapon === undefined || isModelWeapon(job.combatWeapon)) &&
         typeof job.month === 'string' && modelMonthPattern.test(job.month) &&
         typeof job.state === 'string' && Object.hasOwn(modelJobStages, job.state);
 }
@@ -28,6 +32,7 @@ export function isEndedModelJob(value: unknown): value is EndedModelJob {
     if (!value || typeof value !== 'object') return false;
     const job = value as Partial<EndedModelJob>;
     return typeof job.id === 'string' && modelJobIdPattern.test(job.id) &&
+        (job.combatWeapon === undefined || isModelWeapon(job.combatWeapon)) &&
         typeof job.month === 'string' && modelMonthPattern.test(job.month) &&
         (job.state === 'failed' || job.state === 'cancelled') &&
         (job.slot === 'available' || job.slot === 'used' || job.slot === 'replaced');
