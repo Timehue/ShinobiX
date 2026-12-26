@@ -6,15 +6,15 @@ export const flows = '^>v<';
 
 const passages = [
     { name: 'The drowned stair', slack: 0, charts: [
-        ['D..#.', '##H#.', '..1..', '##^##', 'SL.#.'],
+        ['D..#.', '##H#.', '..1..', '##^##', 'SL.##'],
         ['...HD', '.##..', '1<.##', '#L##.', 'S..H.'],
     ] },
     { name: 'Undertow', slack: 3, charts: [
-        ['D.H.2', '#.###', 'S.>>1', '.##L#', '...#.'],
+        ['D.H.2', '#.###', 'S.>>1', '.####', '...##'],
         ['D#1..', 'H#^##', '.#^#.', '2<..L', '.##.S'],
     ] },
     { name: 'The answering bell', slack: 2, charts: [
-        ['1<..S', 'H##L.', '.#2>.', '^#L##', '..D#.'],
+        ['1<..S', 'H##L.', '.#2>.', '^#L##', '..D##'],
         ['S.#D.', '#L#L#', '.>.2.', '.##H#', '1.>>.'],
     ] },
     { name: 'Last crossing', slack: 1, charts: [
@@ -42,25 +42,37 @@ function neighbour(tile: number, direction: number) {
     return tile + [-5, 1, 5, -1][direction]!;
 }
 
-export function rowBoat(chart: Shrine, boat: Boat, move: TideMove): Boat | null {
-    if (reachedPier(chart, boat)) return null;
+type Block = 'moored' | 'shore' | 'rock' | 'return' | 'arch' | 'reef' | 'shallow' | 'loop';
+export type Stroke = { next: Boat; blocked?: never } | { next: null; blocked: Block };
+
+// The preview and the server replay must stop at exactly the same landing.
+// Only the board needs to collect the intervening arrows.
+export function traceStroke(chart: Shrine, boat: Boat, move: TideMove, drift?: number[]): Stroke {
+    if (reachedPier(chart, boat)) return { next: null, blocked: 'moored' };
     if (move === 'tide') {
-        return 'HL'.includes(chart.cells[boat.tile]!) ? null : { ...boat, high: !boat.high };
+        return 'HL'.includes(chart.cells[boat.tile]!) ? { next: null, blocked: 'shallow' } : { next: { ...boat, high: !boat.high } };
     }
     let dir = tideMoves.indexOf(move);
-    if (dir < 0) return null;
+    if (dir < 0) return { next: null, blocked: 'shore' };
     let tile = boat.tile;
     // Reject currents that run aground, return to the start or form a loop.
     for (let i = 0; i < chart.cells.length; i++) {
         tile = neighbour(tile, dir);
         const cell = chart.cells[tile];
-        if (!cell || cell === '#' || tile === boat.tile || cell === (boat.high ? 'L' : 'H')) return null;
+        if (!cell) return { next: null, blocked: 'shore' };
+        if (cell === '#') return { next: null, blocked: 'rock' };
+        if (tile === boat.tile) return { next: null, blocked: 'return' };
+        if (cell === (boat.high ? 'L' : 'H')) return { next: null, blocked: boat.high ? 'arch' : 'reef' };
         dir = currentAt(cell, boat.high);
-        if (dir >= 0) continue;
+        if (dir >= 0) { drift?.push(tile); continue; }
         const ring = cell === String(boat.rung + 1);
-        return { tile, high: ring && chart.surge ? !boat.high : boat.high, rung: boat.rung + Number(ring) };
+        return { next: { tile, high: ring && chart.surge ? !boat.high : boat.high, rung: boat.rung + Number(ring) } };
     }
-    return null;
+    return { next: null, blocked: 'loop' };
+}
+
+export function rowBoat(chart: Shrine, boat: Boat, move: TideMove): Boat | null {
+    return traceStroke(chart, boat, move).next;
 }
 
 // The shortest legal crossing sets the Heron's stroke budget. This also

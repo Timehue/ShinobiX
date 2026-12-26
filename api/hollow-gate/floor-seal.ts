@@ -13,7 +13,7 @@ import { hollowGateEncounterRecovery } from './_encounter-recovery.js';
 import { placeDeepSites } from '../../shared/deep-shrine.js';
 import { placeSluices } from '../../shared/drowned-prison.js';
 import { createHollowGateWanderers } from '../../shared/hollow-gate-wanderers.js';
-import { nextPursuitBeat, pursuitForFloor } from '../../shared/hollow-pursuit.js';
+import { pursuitForFloor, pursuitTiming } from '../../shared/hollow-pursuit.js';
 import { hollowGateWanderersForRun } from './_wanderers.js';
 import { hollowGateSeededFloor } from './_seeded-floor.js';
 import { hollowGateAffixFloorExtras } from '../../shared/hollow-gate-depth.js';
@@ -110,7 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     }
                 }
                 run.wanderers = { ...run.wanderers, [String(floor)]: pursuit
-                    ? roster.map(n => ({ ...n, pursuit, beat: nextPursuitBeat(pursuit, run.stepVersion ?? 0) })) : roster };
+                    ? roster.map(n => ({ ...n, pursuit, ...pursuitTiming(pursuit, run.stepVersion ?? 0) })) : roster };
                 if (existing) await kv.set(runKey, run);
             }
             if (existing) {

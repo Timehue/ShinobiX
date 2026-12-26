@@ -37,6 +37,7 @@
 .kiln-beats i { flex:1; height:5px; background:linear-gradient(90deg,#d96528,#ffd381); box-shadow:0 0 8px #e664283d; }
 .kiln-beats i[data-spent=true] { background:#524439; box-shadow:none; }
 .kiln-panel button:focus-visible { outline:3px solid #fff5d2; outline-offset:1px; z-index:1; }
+.kiln-panel .kiln-stone:disabled { cursor:default; }
 .kiln-record { margin:0 auto 12px; max-width:560px; background:#231913; }
 .kiln-record img { width:100%; display:block; }
 .kiln-record figcaption { color:#e0d3c0; padding:12px 16px; }

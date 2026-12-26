@@ -151,7 +151,13 @@
 .catacombs-inscriptions p { margin:0 0 8px; line-height:1.4; }
 .catacombs-inscriptions button { margin:0 5px 8px 0; min-height:44px; }
 .catacombs-inscriptions button[aria-pressed=true] { color:#c1fff1; border-color:#90cebd; }
-.catacombs-tablets { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-tablets,.catacombs-order { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-order button { margin:0; min-width:0; padding:3px; color:#fff0ce; font:600 14px/1.2 "Source Sans 3",sans-serif; background:#2d241a; border:1px solid #887154; border-radius:4px; }
+.catacombs-order button:disabled { opacity:1; cursor:default; }
+.catacombs-order button[aria-pressed=true] { background:#1b4b44; outline:2px solid #a3e7dc; }
+.catacombs-order small { display:block; color:#e7c692; }
+.catacombs-inscriptions [data-fits=true] { color:#9ce7cd; }
+.catacombs-inscriptions [data-fits=false] { color:#ffb39c; }
 .catacombs-tablets button { display:grid; justify-items:center; gap:3px; margin:0; padding:5px 0; background:#111a21; color:#ddf4ee; border:1px solid #658274; border-radius:5px; font-size:12px; }
 .catacombs-tablets i { width:44px; height:44px; background:url('/underground/catacombs-tablets-v1.webp') 0 0 / 200% 200%; }
 .catacombs-tablets [data-sign=Bell] { background-position:100% 0; }
