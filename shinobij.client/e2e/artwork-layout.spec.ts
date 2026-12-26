@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 
 // Exercise the moving scenic fallbacks as well as the static portrait override.
@@ -120,7 +120,8 @@ const portraitIds = ['profession:elder-portrait', 'profession:portrait-petTamer'
 async function expectUncropped(images: Locator) {
     await expect.poll(() => images.evaluateAll(nodes => nodes.every(node => {
         const image = node as HTMLImageElement;
-        return image.complete && image.naturalWidth === 600;
+        // An unstyled image reports the browser default, "fill".
+        return image.complete && image.naturalWidth === 600 && getComputedStyle(image).objectFit !== 'fill';
     }))).toBe(true);
     const frames = await images.evaluateAll(nodes => nodes.map(node => {
         const image = node as HTMLImageElement, style = getComputedStyle(image);
@@ -143,6 +144,14 @@ async function expectUncropped(images: Locator) {
     }
 }
 
+// Hydrate actual sharedImages props through the image fixture. The marker figure
+// makes face cropping obvious in retained captures.
+async function installCustomPortraits(page: Page, shape: '2:3' | '3:4') {
+    await page.route('**/api/images?*', route => route.fulfill({ json: { version: '1', ids: portraitIds } }));
+    await page.route('**/api/img?*', route => route.fulfill({ contentType: 'image/svg+xml', body:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${shape === '2:3' ? 900 : 800}"><rect width="600" height="900" fill="#203c59"/><circle cx="300" cy="145" r="90" fill="#cfa67a"/><circle cx="270" cy="140" r="8"/><circle cx="330" cy="140" r="8"/><rect x="150" y="250" width="300" height="400" rx="60" fill="#b16636"/><g fill="white" font-family="sans-serif" font-size="38" text-anchor="middle"><text x="300" y="50">TOP / HEAD</text><text x="300" y="430">TORSO</text><text x="300" y="760">LOWER BODY</text></g></svg>` }));
+}
+
 // CI phones can correctly auto-select lite effects even with no reduced-motion
 // preference. Select both supported modes so hardware cannot change the contract.
 for (const effects of ['full', 'lite'] as const) {
@@ -155,11 +164,7 @@ for (const effects of ['full', 'lite'] as const) {
             const errors: string[] = [];
             page.on('pageerror', error => errors.push(error.message));
             if (shape !== 'fallback') {
-                // Hydrate actual sharedImages props through the image fixture. The
-                // marker figure makes face cropping obvious in retained captures.
-                await page.route('**/api/images?*', route => route.fulfill({ json: { version: '1', ids: portraitIds } }));
-                await page.route('**/api/img?*', route => route.fulfill({ contentType: 'image/svg+xml', body:
-                    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${shape === '2:3' ? 900 : 800}"><rect width="600" height="900" fill="#203c59"/><circle cx="300" cy="145" r="90" fill="#cfa67a"/><circle cx="270" cy="140" r="8"/><circle cx="330" cy="140" r="8"/><rect x="150" y="250" width="300" height="400" rx="60" fill="#b16636"/><g fill="white" font-family="sans-serif" font-size="38" text-anchor="middle"><text x="300" y="50">TOP / HEAD</text><text x="300" y="430">TORSO</text><text x="300" y="760">LOWER BODY</text></g></svg>` }));
+                await installCustomPortraits(page, shape);
             }
             await page.goto('/#/missions');
             if (effects === 'lite') await expect(page.locator('html')).toHaveClass(/lite-fx/);
@@ -175,6 +180,9 @@ for (const effects of ['full', 'lite'] as const) {
             await page.getByRole('button', { name: /Continue/ }).click();
             const choices = page.locator('.pp-card-art > img');
             await expect(choices).toHaveCount(3);
+            await expect.poll(() => page.locator('.pp-card-art').evaluateAll(plates =>
+                Math.max(...plates.map(plate => Math.abs(plate.parentElement!.clientWidth - (plate as HTMLElement).offsetWidth)))),
+            { message: 'each plate spans its card' }).toBeLessThanOrEqual(1);
             if (shape === 'fallback') await expect(choices.first()).toHaveCSS('object-fit', 'cover');
             else {
                 await expectUncropped(choices);
@@ -184,9 +192,6 @@ for (const effects of ['full', 'lite'] as const) {
                     await page.locator('.pp-card').first().hover();
                     await expectUncropped(choices);
                 }
-                await page.emulateMedia({ reducedMotion: 'reduce' });
-                await expectUncropped(choices);
-                await page.emulateMedia({ reducedMotion: 'no-preference' });
             }
             await page.screenshot({ path: info.outputPath(`profession-${shape.replace(':', '-')}-choices.png`), animations: 'disabled' });
             await page.getByRole('button', { name: /Walk the Healer/ }).click();
@@ -199,6 +204,28 @@ for (const effects of ['full', 'lite'] as const) {
             await expect(page.getByRole('button', { name: "Yes, I'm sure" })).toBeInViewport();
             await page.screenshot({ path: info.outputPath(`profession-${shape.replace(':', '-')}-confirm.png`), animations: 'disabled' });
             expect(errors).toEqual([]);
+        });
+    }
+}
+
+// Reduce Motion is on before the page loads, as it is for a player who uses it.
+// Switching it mid-journey left Linux WebKit unable to answer for over 10 seconds
+// while the portraits were already loaded, so CI reported missing pictures.
+for (const effects of ['full', 'lite'] as const) {
+    for (const shape of ['2:3', '3:4'] as const) {
+        test(`profession ${shape} choices stay uncropped with Reduce Motion on (${effects} effects)`, async ({ page }) => {
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            await page.addInitScript(mode => localStorage.setItem('liteFx.v1', mode), effects === 'lite' ? '1' : '0');
+            const save = uiAuditSave();
+            save.character = { ...save.character, profession: undefined };
+            await installUiAuditRuntime(page, save);
+            await installCustomPortraits(page, shape);
+            await page.goto('/#/missions');
+            await page.getByRole('button', { name: /Continue/ }).click();
+            expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+            const choices = page.locator('.pp-card-art > img');
+            await expect(choices).toHaveCount(3);
+            await expectUncropped(choices);
         });
     }
 }

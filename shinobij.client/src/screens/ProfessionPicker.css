@@ -239,6 +239,8 @@
 .pp-card-art {
     position: relative;
     display: block;
+    /* Without a set width, max-height narrows the plate through its aspect ratio. */
+    width: 100%;
     aspect-ratio: 4 / 3;
     max-height: 210px;
     overflow: hidden;
