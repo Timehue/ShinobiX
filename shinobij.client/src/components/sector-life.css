@@ -13,3 +13,4 @@ body:has(.master-card-match)>.screen-hint-banner{display:none!important}
 [data-npc-look="bandit-holdout"] .sector-avatar-body{transform:scale(1.9)}[data-npc-look="bandit-holdout"]>.sector-wanderer-label{top:-88%}
 [data-npc-look="rift-mouth"] .sector-avatar-body{transform:scale(1.7)}
 :is([data-npc-look="bandit-holdout"],[data-npc-look="rift-mouth"])>:is(.sector-avatar-aura,.sector-avatar-shadow){display:none}
+.merchant-cart>canvas{position:absolute;left:50%;top:82%;transform:translate(-50%,-68.42%);pointer-events:none}.merchant-cart>.sector-wanderer-label{top:-42%}

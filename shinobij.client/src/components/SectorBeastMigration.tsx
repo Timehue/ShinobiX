@@ -11,6 +11,8 @@ import { merchantClock, merchantWait } from '../lib/use-merchant-run';
 import { petSpeciesTemplate, petWorldArt } from '../lib/road-beast';
 import { startWildPetEncounter } from '../lib/wild-pet-encounter-api';
 import { migrationLastText, useBeastMigration, type MigrationActInput, type MigrationReply } from '../lib/use-beast-migration';
+import { roadPose, useTracedRoads } from '../lib/road-travel';
+import type { LoiterPosition } from '../lib/wanderer-loiter';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
 import { landmarkTile, useLandmarkNote, useOpenClock } from './use-sector-mode';
@@ -19,6 +21,11 @@ import './sector-life.css';
 const KIND_NAME: Record<MigrationKind, string> = { straggler: 'straggler', grown: 'grown beast', leader: 'herd leader' };
 const KIND_SCALE: Record<MigrationKind, number> = { straggler: .85, grown: 1, leader: 1.25 };
 const TROUBLE = 'Nothing happened. Try again.';
+/** The leader walks in front, the grown beast and the straggler a little apart behind it. */
+const HERD: Record<MigrationKind, { side: number; behind: number }> = { leader: { side: 0, behind: 0 }, grown: { side: -.6, behind: 1.1 }, straggler: { side: .6, behind: 2 } };
+const HERD_SPEED = .6;
+/** Where each beast was last drawn, and when. One the player goes after stands still there, and walks back to the herd if it is let go. */
+const lastSeen = new Map<string, LoiterPosition & { t: number }>();
 
 /** Three tiles near where travellers arrive, a little apart, one for each beast of the herd. */
 function herdTiles(sector: number): number[] {
@@ -74,8 +81,29 @@ export function SectorBeastMigration({ sector, player, tile, biome, sharedImages
                 ...(species ? { roadBeastArt: { ...petWorldArt(species, sharedImages), scale: KIND_SCALE[beast.kind] } } : {}) };
         });
     }, [shown, sector, sharedImages]);
-    useLandmarkNote(beasts.length && migration?.status === 'walking' ? `${sector}:${migration.id}-${migration.stop}` : '', 'The herd is grazing in the middle of this sector.');
+    useLandmarkNote(beasts.length && migration?.status === 'walking' ? `${sector}:${migration.id}-${migration.stop}` : '', 'The herd is on the road through this sector.');
+    const roads = useTracedRoads(beasts.length > 0);
     if (!migration || (!beasts.length && !open)) return null;
+    const onRoad = migration.status === 'walking' && migration.sector === sector && migration.stalk?.status !== 'stalking' && !migration.thrown?.open;
+    const poseOf = (id: string) => {
+        const seen = `${sector}:${beastsHere(migration, sector).find((entry) => id.endsWith(entry.id))?.species}`;
+        const beast = onRoad && roads ? migration.beasts.find((entry) => id.endsWith(`-${entry.kind}`)) : undefined;
+        // One the player is after stands still, listening, where it was.
+        if (!beast || !roads) return lastSeen.has(seen) ? () => {
+            const spot = { ...lastSeen.get(seen)!, walking: false, t: Date.now() };
+            lastSeen.set(seen, spot);
+            return spot;
+        } : undefined;
+        const pose = roadPose(roads, { key: `${migration.id}:${migration.stop}:${beast.kind}`, sector, previous: migration.previous, next: migration.next, hereMs: migration.hereMs, leavesInMs: migration.leavesInMs, at, speed: HERD_SPEED, ...HERD[beast.kind] });
+        return () => {
+            const due = pose(), last = lastSeen.get(seen), t = Date.now(), late = last ? t - last.t : Infinity;
+            const col = due.col - (last?.col ?? 0), row = due.row - (last?.row ?? 0), far = Math.hypot(col, row), step = late / 1000 * HERD_SPEED * 2.5;
+            const spot: LoiterPosition & { t: number } = last && late < 1500 && far > step
+                ? { col: last.col + col / far * step, row: last.row + row / far * step, walking: true, facing: col < 0 ? -1 : 1, t } : { ...due, t };
+            lastSeen.set(seen, spot);
+            return spot;
+        };
+    };
 
     const { me, stalk, thrown } = migration;
     const elapsed = Math.max(0, clock - at);
@@ -124,7 +152,8 @@ export function SectorBeastMigration({ sector, player, tile, biome, sharedImages
     </details>;
 
     return <>
-        {beasts.map((beast) => <SectorWanderer key={beast.id} wanderer={beast} sector={sector} playerIndex={tile} biome={biome}
+        {/* The herd is not drawn until its road is known, so it never appears somewhere else first. */}
+        {(onRoad && !roads ? [] : beasts).map((beast) => <SectorWanderer key={beast.id} wanderer={beast} sector={sector} playerIndex={tile} biome={biome} pose={poseOf(beast.id)}
             onEngage={() => { setNote(''); setClock(Date.now()); setOpen(true); void refresh(); }} />)}
         <Modal open={open} onClose={() => setOpen(false)} size="md" title="Beast migration">
             <div className="sector-life-dialog" data-migration-dialog={stalking ? 'stalking' : waiting ? 'waiting' : 'herd'}>

@@ -368,8 +368,8 @@ export function applyMigrationOpening(foe: { hp: number; maxHp: number; attack: 
 
 export type MigrationView = {
     id: string; status: MigrationStatus;
-    /** Where the herd is, where it goes next (null at its last stop), and how long it stays. */
-    sector: number; next: number | null; stop: number; stops: number; leavesInMs: number;
+    /** Where the herd is, where it came from (null at its first stop), where it goes next (null at its last), and how long it has been and will stay. */
+    sector: number; previous: number | null; next: number | null; stop: number; stops: number; hereMs: number; leavesInMs: number;
     wary: number; waryMax: number;
     /** The beasts in the herd's sector, and what each stalk would start at. */
     beasts: Array<MigrationBeast & { kind: MigrationKind; distance: number; alarm: number; gone: boolean }>;
@@ -390,7 +390,8 @@ export function migrationView(migration: Migration, player: MigrationPlayer, vie
     const { stalk, thrown } = player;
     const live = stalk?.status === 'stalking';
     return {
-        id: migration.id, status, sector, next: walking ? migration.route[hop + 1] ?? null : null, stop: hop + 1, stops: migration.route.length,
+        id: migration.id, status, sector, previous: migration.route[hop - 1] ?? null, next: walking ? migration.route[hop + 1] ?? null : null, stop: hop + 1, stops: migration.route.length,
+        hereMs: Math.max(0, now - migration.startedAt - hop * migration.hopMs),
         leavesInMs: walking ? Math.max(0, migration.startedAt + (hop + 1) * migration.hopMs - now) : 0, wary, waryMax: MIGRATION_WARY_MAX,
         beasts: walking ? MIGRATION_KINDS.map((kind) => ({
             kind, ...migration.herds[hop]![kind], distance: MIGRATION_BEASTS[kind].distance, alarm: MIGRATION_BEASTS[kind].alarm + wary * MIGRATION_WARY_ALARM,

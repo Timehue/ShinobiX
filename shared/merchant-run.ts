@@ -22,6 +22,7 @@
  * import on the client. api/_merchant-run.ts holds the row, checks who is
  * really standing where, and pays.
  */
+import { cartRollOutMs } from './merchant-road';
 import { SECTOR_ROAD_PAIRS } from './sector-links.js';
 import { CASTLE_SECTORS, CINDERHOLD_SECTORS, VILLAGE_OUTSKIRTS, isPlayableWildSector } from './sector-geo.js';
 
@@ -462,10 +463,11 @@ function standing(run: MerchantRun, slug: string): string | null {
     return moving(run) ?? (beaten(run, slug) ? OUT : run.guards[slug] ? null : 'Board the cart first.');
 }
 
-export function merchantChooseRoad(input: MerchantRun, slug: string, sector: number): MerchantResult {
+export function merchantChooseRoad(input: MerchantRun, slug: string, sector: number, now: number): MerchantResult {
     const blocked = standing(input, slug);
     if (blocked) return refuse(blocked);
     if (!merchantRoads(input).some((road) => road.sector === sector)) return refuse('The merchant cannot take that road from here.');
+    if (now > input.stop.leaveAt - cartRollOutMs(input.hopMs)) return refuse('The cart is already rolling down its road.');
     const run = copy(input);
     run.next = sector;
     run.nextBy = slug;
@@ -488,10 +490,13 @@ export function merchantPushOn(input: MerchantRun, slug: string, now: number): M
     const blocked = standing(input, slug);
     if (blocked) return refuse(blocked);
     if (input.stop.pushed) return refuse('The merchant is already hurrying.');
+    // Too late to gain anything: no cargo is taken for it.
+    if (input.stop.leaveAt - now <= cartRollOutMs(input.hopMs)) return refuse('The cart is already leaving.');
     if (input.cargo <= MERCHANT_PUSH_COST) return refuse('There is too little cargo left to risk a rough pace.');
     const run = copy(input);
     run.stop.pushed = true;
-    run.stop.leaveAt = Math.ceil(now + Math.max(0, run.stop.leaveAt - now) / 2);
+    // Never so soon that he could not roll to the edge of the sector first.
+    run.stop.leaveAt = Math.min(run.stop.leaveAt, Math.ceil(now + Math.max(cartRollOutMs(run.hopMs), (run.stop.leaveAt - now) / 2)));
     lose(run, MERCHANT_PUSH_COST, now);
     say(run, now, `The guards hurry the merchant on. ${MERCHANT_PUSH_COST} cargo is shaken loose.`);
     return { ok: true, run };
@@ -799,6 +804,8 @@ export type MerchantRunView = {
     /** Only the guards know where he is going. */
     destination: number | null;
     hopInMs: number;
+    /** How long he has been in this sector. */
+    hereMs: number;
     cargo: number;
     /** `riders` is the players aboard, of `seats`. `halted`: his time to leave has come and he is waiting for a fight aboard. */
     stop: { npcGuards: number; exposed: number; bandits: MerchantBandits; banditsInMs: number; riders: number; seats: number; halted: boolean };
@@ -835,7 +842,7 @@ export function merchantRunView(run: MerchantRun, viewer: { slug: string; side: 
         id: run.id, status: run.status, guardVillage: run.guardVillage, raidVillage: run.raidVillage, side,
         sector: merchantSector(run), previous: run.path[run.path.length - 2] ?? null, next: live ? run.next : null,
         destination: side === 'guard' || !live ? run.destination : null,
-        hopInMs: live ? Math.max(0, run.stop.leaveAt - now) : 0, cargo: run.cargo,
+        hopInMs: live ? Math.max(0, run.stop.leaveAt - now) : 0, hereMs: Math.max(0, now - run.times[run.times.length - 1]!), cargo: run.cargo,
         stop: {
             npcGuards: live ? merchantFreeNpcGuards(run, now) : 0, exposed: live ? run.stop.exposed : 0, bandits: run.stop.bandits,
             banditsInMs: live && run.stop.bandits === 'waiting' ? Math.max(0, run.stop.banditsUntil - now) : 0,

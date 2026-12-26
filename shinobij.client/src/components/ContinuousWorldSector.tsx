@@ -174,7 +174,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                         appear once the world can be walked and tapped, not during the first-frame preview. */}
                     {!space && !props.suspended && ready && <SectorLife key={`${props.playerName}:${props.sector}`} sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome}
                         traces={props.lifeTraces} openReports={props.onOpenLifeTraces} onTrack={props.onLifeTrack} commit={props.onGatheringCommit} walk={(sector, tile) => engine.current?.go(sector, tile)} />}
-                    {!space && !props.suspended && ready && <SectorMerchantRun sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} onAttack={props.onContestResource} />}
+                    {!space && !props.suspended && ready && <SectorMerchantRun sector={props.sector} player={props.playerName} level={props.gatheringCharacter?.level ?? 1} onAttack={props.onContestResource} />}
                     {!space && !props.suspended && ready && <SectorSealedMessenger sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} onAttack={props.onContestResource} />}
                     {!space && !props.suspended && ready && <SectorWeeklyOperation sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} />}
                     {!space && !props.suspended && ready && <SectorSmugglerRun sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome} level={props.gatheringCharacter?.level ?? 1} />}

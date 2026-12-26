@@ -137,6 +137,12 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
     ['/shared/compact-case.ts', ['COMPACT_LEADS']],
     ['/src/components/underground/coast-cast.ts', ['units']],
+    // 2026-12-25 travelling merchant trim.
+    ['/src/lib/post-actions.ts', ['duties']],
+    ['/src/lib/chronicle-techniques.ts', ['families']],
+    ['/src/lib/chronicle-choreography.ts', ['signatures']],
+    ['/src/lib/chronicle-effects.ts', ['chronicleGestures']],
+    ['/src/data/admin-icons.ts', ['adminIconOptions']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';

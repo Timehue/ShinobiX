@@ -1916,7 +1916,9 @@ const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
 // plus three Compact tables and the coast cast, cut 46,757 B, to 10,788,648 B. The owner
 // said "Trim and then raise" (MISSION_VARIETY). The production image has read up to about
 // 7 KB above a local build, so the step is 4 KiB, for margin only. Revert to drop it.
-const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024;
+// 2026-12-25: the merchant's rolling cart, and couriers and a herd that walk the roads, add
+// 8 KiB more after packing five more lazy tables. Their art and traced roads are data files.
+const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024 + 8 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES

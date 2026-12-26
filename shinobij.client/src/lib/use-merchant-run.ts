@@ -15,10 +15,10 @@ export type MerchantMatch = { kind: 'rider'; slug: string; name: string; village
 
 const ROAD_MS = 10_000;
 
-/** A rider reads again just after the cart is due to leave, so they ride on with it at once. */
+/** Read again just after the cart is due to leave: a rider rides on with it at once, nobody watches it stand at the edge, and it is seen rolling into the next sector. */
 function roadWait(run: MerchantRunView, readAt: number): number {
     const leavesIn = run.hopInMs - (Date.now() - readAt);
-    return run.me.aboard && leavesIn > 0 && leavesIn < ROAD_MS ? leavesIn + 750 : ROAD_MS;
+    return leavesIn > 0 && leavesIn < ROAD_MS ? leavesIn + 750 : ROAD_MS;
 }
 
 /**

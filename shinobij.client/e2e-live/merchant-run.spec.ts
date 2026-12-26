@@ -8,7 +8,7 @@ import { quietRoadCooldowns } from './helpers/quiet-road';
 import { openWorld } from './helpers/world-actor';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { VILLAGE_OUTSKIRTS, sectorBiomeOf } from '../../shared/sector-geo';
-import { arrivalStandTile, travelArrivalTile } from '../../shared/sector-links';
+import { roadSpot } from './road-spot';
 import { MERCHANT_STARTS } from '../../shared/merchant-run';
 
 /*
@@ -83,8 +83,7 @@ async function startRun(request: APIRequestContext, caravanGuards: number): Prom
 /** A guard and a raider put down a few steps from where the cart waits: a phone only shows the board around the player. */
 async function bothBeside(request: APIRequestContext, context: BrowserContext, raiderContext: BrowserContext, run: Row) {
     const from = run.path[0]!;
-    const post = arrivalStandTile(from, travelArrivalTile(run.next, from) ?? 66), column = post % 12;
-    const beside = (steps: number) => post + (column >= 6 ? -steps : steps);
+    const beside = (steps: number) => roadSpot(from, null, run.next, 15 * 60_000, steps);
     const guard = await villager(request, context, 'g', GUARDS, 'starter-one', from, beside(3));
     const raider = await villager(request, raiderContext, 'r', RAIDERS, 'starter-two', from, beside(2));
     return { guard, raider };
@@ -170,6 +169,46 @@ test('a guard boards the merchant\'s cart and a raider attacks it', async ({ bro
     }
 });
 
+test('the cart rolls along the road without a jump', async ({ context, page, request }, testInfo) => {
+    test.setTimeout(300_000);
+    mkdirSync(EVIDENCE, { recursive: true });
+    try {
+        const data = { action: 'start', guardVillage: GUARDS, raidVillage: RAIDERS, hopMs: 100_000 };
+        let started = await order(request, data);
+        if (started.status() === 409) { await order(request, { action: 'stop' }); started = await order(request, data); }
+        expect(started.status(), await started.text()).toBe(200);
+        const run = (await started.json()).run as Row, from = run.path[0]!;
+        await villager(request, context, 'g', GUARDS, 'starter-one', from, roadSpot(from, null, run.next, data.hopMs, 1));
+        await openWorld(page);
+        await expect(merchant(page)).toBeVisible({ timeout: 45_000 });
+        const broken: string[] = [];
+        page.on('pageerror', (error) => broken.push(String(error)));
+        // Every frame until he leaves the sector: where he is, and which way he faces.
+        const watching = page.evaluate(() => new Promise<{ t: number; col: number; row: number; view: string }[]>((done) => {
+            const seen: { t: number; col: number; row: number; view: string }[] = [], first = document.querySelector<HTMLElement>('.merchant-cart'), end = performance.now() + 105_000;
+            const look = (t: number) => {
+                const at = first?.dataset.cartAt?.split(',').map(Number);
+                if (at) seen.push({ t, col: at[0]!, row: at[1]!, view: first!.dataset.cartView ?? '' });
+                if (first?.isConnected && t < end) requestAnimationFrame(look); else done(seen);
+            };
+            requestAnimationFrame(look);
+        }));
+        for (let i = 0; i < 9; i += 1) { await page.waitForTimeout(8_000); await page.screenshot({ path: `${EVIDENCE}/${testInfo.project.name}-roll-${i}.png` }); }
+        const seen = await watching;
+        let travelled = 0;
+        for (let i = 1; i < seen.length; i += 1) {
+            const a = seen[i - 1]!, b = seen[i]!, step = Math.hypot(b.col - a.col, b.row - a.row);
+            travelled += step;
+            // Never faster than a hurried walk, however long the browser took over the frame.
+            if (b.t - a.t < 1500) expect(step, `frame ${i} at ${Math.round(b.t - seen[0]!.t)} ms`).toBeLessThan(.02 + (b.t - a.t) / 1000 * .8);
+        }
+        expect(travelled).toBeGreaterThan(3);
+        expect(broken).toEqual([]);
+    } finally {
+        await order(request, { action: 'stop' });
+    }
+});
+
 test('the cart carries a rider aboard to its next sector', async ({ context, page, request }, testInfo) => {
     test.setTimeout(420_000);
     mkdirSync(EVIDENCE, { recursive: true });
@@ -181,7 +220,7 @@ test('the cart carries a rider aboard to its next sector', async ({ context, pag
         expect(started.status(), await started.text()).toBe(200);
         const run = (await started.json()).run as Row;
         const from = run.path[0]!;
-        const guard = await villager(request, context, 'g', GUARDS, 'starter-one', from, arrivalStandTile(from, travelArrivalTile(run.next, from) ?? 66));
+        const guard = await villager(request, context, 'g', GUARDS, 'starter-one', from, roadSpot(from, null, run.next, data.hopMs, 1));
         await openWorld(page);
         const boarded = await request.post('/api/world/merchant-run', { headers: guard.headers, data: { playerName: guard.name, action: 'stand' } });
         expect(boarded.status(), await boarded.text()).toBe(200);

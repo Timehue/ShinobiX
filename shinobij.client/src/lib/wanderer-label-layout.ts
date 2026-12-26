@@ -64,7 +64,7 @@ export function layoutWandererLabels(figure:HTMLElement) {
         const labels=[...root.querySelectorAll<HTMLElement>('.sector-wanderer-label,.sector-wanderer-bubble')]
             .filter(label=>label.offsetParent&&label.parentElement!.style.visibility!=='hidden')
             .sort((a,b)=>Number(a.classList.contains('sector-wanderer-bubble'))-Number(b.classList.contains('sector-wanderer-bubble')));
-        const entries=labels.map(label=>{const prior=shifts.get(label)??{x:0,y:0},rect=label.getBoundingClientRect(),body=label.parentElement!.querySelector('.sector-avatar-body')!.getBoundingClientRect();return {label,prior,body,rect:{x:rect.x-prior.x,y:rect.y-prior.y,width:rect.width,height:rect.height}};});
+        const entries=labels.map(label=>{const prior=shifts.get(label)??{x:0,y:0},rect=label.getBoundingClientRect(),body=(label.parentElement!.querySelector('.sector-avatar-body') ?? label.parentElement!).getBoundingClientRect();return {label,prior,body,rect:{x:rect.x-prior.x,y:rect.y-prior.y,width:rect.width,height:rect.height}};});
         const visible=entries.filter(({body})=>body.right>bounds.left&&body.left<bounds.right&&body.bottom>bounds.top&&body.top<bounds.bottom);
         // Keep the four-pixel gap between names, without adding another halo
         // around the portrait's already bordered silhouette.

@@ -10,6 +10,7 @@ import {
     merchantScheduleFor, merchantSchematicTier, merchantScoutAhead, merchantSector, merchantStake, merchantStandGuard, merchantWalks, newMerchantRun, parseMerchantFightSource, planMerchantRoute,
     type MerchantRun,
 } from './merchant-run.js';
+import { cartRollOutMs } from './merchant-road.js';
 import { VILLAGE_OUTSKIRTS } from './sector-geo.js';
 
 const T0 = 1_800_000_000_000;
@@ -211,11 +212,11 @@ test('guards choose the road, scout it and can hurry him', () => {
     const fresh = start();
     const roads = merchantRoads(fresh);
     assert.ok(roads.length >= 1);
-    assert.equal(merchantChooseRoad(fresh, 'g1', roads[0]!.sector).ok, false, 'not standing guard');
+    assert.equal(merchantChooseRoad(fresh, 'g1', roads[0]!.sector, 0).ok, false, 'not standing guard');
     let run = must(merchantStandGuard(fresh, 'g1', now));
-    assert.equal(merchantChooseRoad(run, 'g1', 9999).ok, false);
+    assert.equal(merchantChooseRoad(run, 'g1', 9999, 0).ok, false);
     const pick = roads[roads.length - 1]!;
-    run = must(merchantChooseRoad(run, 'g1', pick.sector));
+    run = must(merchantChooseRoad(run, 'g1', pick.sector, 0));
     assert.equal(advanceMerchantRun(run, T0 + HOP).run.path[1], pick.sector);
 
     const scouted = must(merchantScoutAhead(run, 'g1', now, { [pick.sector]: 2 }));
@@ -231,6 +232,9 @@ test('guards choose the road, scout it and can hurry him', () => {
     assert.equal(pushed.stop.leaveAt, T0 + 40_000);
     assert.equal(pushed.cargo, MERCHANT_START_CARGO - MERCHANT_PUSH_COST);
     assert.equal(merchantPushOn(pushed, 'g1', T0 + 21_000).ok, false);
+    // Once he is rolling out he cannot leave any sooner, so nobody is charged cargo for asking.
+    const late = merchantPushOn(run, 'g1', run.stop.leaveAt - cartRollOutMs(run.hopMs));
+    assert.equal(!late.ok && late.error, 'The cart is already leaving.');
 });
 
 test('a guard who stays is credited for the stop, one who leaves is not', () => {

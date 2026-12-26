@@ -820,6 +820,8 @@ export type MessengerCourierView = {
     sector: number;
     previous: number | null;
     next: number | null;
+    /** How long it has been in this sector. */
+    hereMs: number;
     hopInMs: number;
     /** Its time to leave has come and it is waiting for a fight to end. */
     halted: boolean;
@@ -905,6 +907,7 @@ export function messengerView(run: MessengerRun, viewer: { slug: string; side: M
         return {
             index, name: MESSENGER_COURIER_NAMES[index]!, status: courier.status, sector: at,
             previous: courier.at > 0 ? courier.route[courier.at - 1]! : null, next: walking ? courier.route[courier.at + 1] ?? null : null,
+            hereMs: Math.max(0, now - courier.stop.enteredAt),
             hopInMs: walking ? Math.max(0, courier.stop.leaveAt - now) : 0, halted: walking && running && now >= courier.stop.leaveAt,
             here, marks: seen ? courier.marks : null,
             escorts: seen && walking ? messengerEscortsOf(run, index, now).length : null,

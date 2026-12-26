@@ -26,7 +26,7 @@ export function SectorWeeklyOperation({ sector, player, tile, biome, level }: {
     const camp = op?.camp && op.camp.sector === sector ? op.camp : null;
     const week = camp ? op!.week : '';
     const captain = op?.captain ?? '';
-    const wanderer = useLandmark(sector, week && `weekly-op-${week}`, 'bandit-warlord', `${captain}'s Camp`, '#ef4444', `${captain}'s camp is in the middle of this sector.`, 'bandit');
+    const wanderer = useLandmark(sector, week && `weekly-op-${week}`, 'weekly-captain', `${captain}'s Camp`, '#ef4444', `${captain}'s camp is in the middle of this sector.`, 'bandit');
     useAfterFight('weekly-op', () => {
         void refresh().then(() => {
             const seen = weeklyOpNow();

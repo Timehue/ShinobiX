@@ -14,11 +14,11 @@ const LIVE_MS = 10_000;
 
 const live = (run: MessengerView | null) => run?.status === 'muster' || run?.status === 'running';
 
-/** An escort reads again just after their courier is due to leave, so they walk on with it at once. */
+/** Read again just after the next courier is due to leave: its escort walks on with it at once, and it is seen leaving one sector and walking into the next. */
 function liveWait(run: MessengerView, readAt: number): number {
-    const mine = run.me.escort === null ? null : run.couriers[run.me.escort];
-    const dueIn = (run.status === 'muster' ? run.musterInMs : mine?.hopInMs ?? 0) - (Date.now() - readAt);
-    return (mine || run.status === 'muster') && dueIn > 0 && dueIn < LIVE_MS ? dueIn + 750 : LIVE_MS;
+    const passed = Date.now() - readAt, due = run.status === 'muster' ? [run.musterInMs] : run.couriers.filter((courier) => courier.status === 'walking').map((courier) => courier.hopInMs);
+    const dueIn = Math.min(...due.map((ms) => ms - passed).filter((ms) => ms > 0), LIVE_MS);
+    return dueIn < LIVE_MS ? dueIn + 750 : LIVE_MS;
 }
 
 const { useMode, act } = createModeStore({

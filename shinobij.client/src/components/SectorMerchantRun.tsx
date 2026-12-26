@@ -1,20 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Biome } from '../types/core';
+import { useEffect, useRef, useState } from 'react';
 import type { PlayerRecord } from '../types/character';
 import { useLiveSectorPlayers } from '../lib/presence-store';
 import { playerSlug } from '../lib/utils';
-import type { Wanderer } from '../../../shared/wanderer-roster';
 import type { MerchantRunView } from '../../../shared/merchant-run';
-import { arrivalStandTile, travelArrivalTile } from '../../../shared/sector-links';
 import { merchantClock, merchantPaidText, useMerchantRun } from '../lib/use-merchant-run';
 import { requestAiFight } from '../lib/ai-fight-request';
-import { SectorWanderer } from './SectorWanderer';
+import { MerchantCart } from './MerchantCart';
 import { Modal } from './ui/Modal';
 import { gameToast } from './GameToast';
-import { firstTelling, useOpenClock } from './use-sector-mode';
+import { firstTelling, useLandmarkNote, useOpenClock } from './use-sector-mode';
 import './sector-life.css';
 
 const BANDITS: Readonly<Record<string, string>> = { beaten: 'The bandits here were driven off.', paid: 'The bandits here were paid off.', struck: 'Bandits have already hit the wagon here.' };
+
+/** How long the cart is seen at the gate it came home to. */
+const HOME_MS = 3 * 60_000;
 
 /** How a finished run reads to someone who took part. */
 function ending(run: MerchantRunView): string {
@@ -25,12 +25,12 @@ function ending(run: MerchantRunView): string {
 }
 
 /**
- * The walking merchant, in the sector he is standing in, and what the two
+ * The merchant's cart, in the sector it is rolling through, and what the two
  * villages can do beside him. The rules and every refusal are the server's
  * (api/world/_merchant-run.ts); this draws the run and sends the player's choice.
  */
-export function SectorMerchantRun({ sector, player, tile, biome, level, onAttack }: {
-    sector: number; player: string; tile: number; biome: Biome; level: number;
+export function SectorMerchantRun({ sector, player, level, onAttack }: {
+    sector: number; player: string; level: number;
     /** The sector's ordinary attack on another player, for a raider sent against a rider. */
     onAttack?: (player: PlayerRecord) => void | Promise<void>;
 }) {
@@ -49,19 +49,13 @@ export function SectorMerchantRun({ sector, player, tile, biome, level, onAttack
         gameToast(ending(run), { kind: 'info', duration: 9000 });
     }, [run]);
 
-    const runId = here ? run?.id : undefined;
-    const next = here ? run?.next : undefined;
-    // He waits where his next road leaves the sector, so both villages can see which way he is going.
-    // The painted merchant stands in for the cart until the new sectors are in (owner, 2026-12-24).
-    const wanderer = useMemo((): Wanderer | null => {
-        if (!runId) return null;
-        const home = arrivalStandTile(sector, travelArrivalTile(next ?? sector, sector) ?? 66);
-        return {
-            id: `merchant-run-${runId}`, archetype: 'merchant', name: 'Merchant\'s Cart', avatarKey: 'merchant', verb: 'merchant', level: 1,
-            greeting: '', tellTint: '#fbbf24', homeTile: home, waypoints: [home], movement: 'stationary',
-        };
-    }, [runId, next, sector]);
-    if (!run || !here || !wanderer) return null;
+    useLandmarkNote(here && run ? `${sector}:${run.id}` : '', 'The merchant\'s cart is on the road through this sector.');
+
+    // Just home: he rolls up to the gate and stands there a while.
+    if (run?.status === 'arrived' && run.sector === sector && run.hereMs < HOME_MS) {
+        return <MerchantCart key={sector} run={run} at={merchant.at} sector={sector} onEngage={() => gameToast(ending(run), { kind: 'info' })} />;
+    }
+    if (!run || !here) return null;
 
     const left = (ms: number) => merchantClock(ms - (clock - merchant.at));
     const act = (action: string, done: string, road?: number) => {
@@ -101,7 +95,7 @@ export function SectorMerchantRun({ sector, player, tile, biome, level, onAttack
     const defenders = `${stop.riders} of ${stop.seats} seats taken, ${stop.npcGuards} caravan ${stop.npcGuards === 1 ? 'guard' : 'guards'} free`;
 
     return <>
-        <SectorWanderer key={wanderer.homeTile} wanderer={wanderer} sector={sector} playerIndex={tile} biome={biome} onEngage={() => { setNote(''); setClock(Date.now()); setOpen(true); void merchant.refresh(); }} />
+        <MerchantCart key={sector} run={run} at={merchant.at} sector={sector} onEngage={() => { setNote(''); setClock(Date.now()); setOpen(true); void merchant.refresh(); }} />
         <Modal open={open} onClose={() => setOpen(false)} size="sm" title="Merchant's cart">
             <div className="sector-life-dialog" data-merchant-run={run.side ?? 'none'}>
                 <p className="sector-life-task">Cargo {run.cargo} of 100. {stop.halted ? `The cart is waiting for a fight aboard to end, then leaves for sector ${run.next}.` : `The cart leaves for sector ${run.next} in ${left(run.hopInMs)}.`}</p>

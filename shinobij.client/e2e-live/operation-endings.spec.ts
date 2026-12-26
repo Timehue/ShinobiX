@@ -85,7 +85,11 @@ test('the weekly operation: the ledger, the lieutenant, and the captain broken w
     await rest(request, player);
     await travelTo(request, page, player, camp.sector);
     await walkToLandmark(page, camp.sector);
-    await page.getByRole('button', { name: `${(await op()).captain}'s Camp`, exact: true }).click({ timeout: 60_000 });
+    const camp3 = page.getByRole('button', { name: `${(await op()).captain}'s Camp`, exact: true });
+    await expect(camp3).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    await shot('2-captain-on-the-board');
+    await camp3.click({ timeout: 60_000 });
     const sheet = page.locator('.sector-life-dialog[data-weekly-op-dialog]');
     await expect(sheet).toHaveAttribute('data-weekly-op-dialog', 'captain', { timeout: 30_000 });
     await shot('2-the-camp');

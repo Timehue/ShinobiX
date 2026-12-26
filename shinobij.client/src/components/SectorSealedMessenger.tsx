@@ -9,6 +9,7 @@ import { arrivalStandTile, travelArrivalTile } from '../../../shared/sector-link
 import { merchantClock, merchantPaidText } from '../lib/use-merchant-run';
 import { messengerEnding, useSealedMessenger } from '../lib/use-sealed-messenger';
 import { requestAiFight } from '../lib/ai-fight-request';
+import { courierPost, roadPose, useTracedRoads } from '../lib/road-travel';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
 import { gameToast } from './GameToast';
@@ -17,6 +18,8 @@ import './sector-life.css';
 
 type Open = { kind: 'courier'; index: number } | { kind: 'informant' } | null;
 const SILENT = 'Nothing happened. Try again.';
+/** An ordinary walk, in tiles a second. */
+const COURIER_SPEED = .8;
 const actor = { level: 1, greeting: '', archetype: 'courier', avatarKey: 'courier', verb: 'watch', movement: 'stationary' } as const;
 
 /** Where each actor of the event stands in this sector, by actor key. Two actors never share a tile. */
@@ -92,7 +95,15 @@ export function SectorSealedMessenger({ sector, player, tile, biome, level, onAt
         });
         return list;
     }, [runId, hereKey, informantHere, sector]);
+    const roads = useTracedRoads(hereKey !== '');
     if (!run || !live || !wanderers.length) return null;
+    // Couriers who share a road walk a little apart. Before they set out they stand along it, clear of the village gate.
+    const poseOf = (target: Exclude<Open, null>) => {
+        const courier = target.kind === 'courier' ? run.couriers[target.index] : undefined;
+        if (!courier || !roads) return undefined;
+        return roadPose(roads, { key: `${run.id}:${courier.index}:${courier.sector}`, sector, previous: courier.previous, next: courier.next, hereMs: courier.hereMs,
+            leavesInMs: courier.hopInMs, at: messenger.at, speed: COURIER_SPEED, side: (courier.index - 1) * .4, behind: courier.index * .5, post: courier.previous === null ? courierPost(courier.index) : undefined });
+    };
 
     const left = (ms: number) => merchantClock(ms - (clock - messenger.at));
     const send = (action: string, done: string, courier?: number) => {
@@ -133,7 +144,8 @@ export function SectorSealedMessenger({ sector, player, tile, biome, level, onAt
     const title = open?.kind === 'informant' ? MESSENGER_INFORMANT_NAME : shown?.name ?? 'Courier';
 
     return <>
-        {wanderers.map((entry) => <SectorWanderer key={`${entry.wanderer.id}:${entry.wanderer.homeTile}`} wanderer={entry.wanderer} sector={sector} playerIndex={tile} biome={biome}
+        {/* A courier is not drawn until its road is known, so it never appears somewhere else first. */}
+        {wanderers.filter((entry) => roads || entry.open.kind === 'informant').map((entry) => <SectorWanderer key={`${entry.wanderer.id}:${entry.wanderer.homeTile}`} wanderer={entry.wanderer} sector={sector} playerIndex={tile} biome={biome} pose={poseOf(entry.open)}
             onEngage={() => { setNote(''); setClock(Date.now()); setOpen(entry.open); void messenger.refresh(); }} />)}
         <Modal open={open !== null} onClose={() => setOpen(null)} size="sm" title={title}>
             {shown && <CourierSheet run={run} courier={shown} busy={busy} note={note} left={left}

@@ -9,6 +9,7 @@ import { openWorld } from './helpers/world-actor';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { VILLAGE_OUTSKIRTS, sectorBiomeOf } from '../../shared/sector-geo';
 import { arrivalStandTile, travelArrivalTile } from '../../shared/sector-links';
+import { gateSpot, roadSpot, watchWalk } from './road-spot';
 import { MERCHANT_STARTS } from '../../shared/merchant-run';
 
 /*
@@ -93,7 +94,7 @@ async function onTheRoad(request: APIRequestContext): Promise<Row> {
     return (await row(request))!;
 }
 
-/** The tile a courier waits on in a sector, and one a few steps from it: a phone only shows the board around the player. */
+/** The tile the informant waits on in a sector, and one a few steps from it: a phone only shows the board around the player. */
 function beside(sector: number, towards: number, steps: number): number {
     const post = arrivalStandTile(sector, travelArrivalTile(towards, sector) ?? 66);
     return post + (post % 12 >= 6 ? -steps : steps);
@@ -115,8 +116,8 @@ test('a defender votes and signs on at the gate, and a raider there is shown the
         for (const entry of run.couriers) expect([entry.route[0], entry.route[entry.route.length - 1]]).toEqual([GATE, run.relay]);
 
         const second = run.couriers[1]!;
-        const defender = await villager(request, context, 'd', DEFENDERS, 'starter-one', GATE, beside(GATE, second.route[1]!, 3));
-        const raider = await villager(request, raiderContext, 'r', RAIDERS, 'starter-two', GATE, beside(GATE, second.route[1]!, 2));
+        const defender = await villager(request, context, 'd', DEFENDERS, 'starter-one', GATE, gateSpot(GATE, second.route[1]!, 1, 3));
+        const raider = await villager(request, raiderContext, 'r', RAIDERS, 'starter-two', GATE, gateSpot(GATE, second.route[1]!, 1, 2));
         const raiderPage = await raiderContext.newPage();
         await openWorld(page);
         await openWorld(raiderPage);
@@ -188,7 +189,7 @@ test('a raider is told a mark by the informant, and another waylays a courier an
         const first = run.couriers[0]!, stop = first.route[1]!;
         // One raider with the informant, one where the first courier will be standing once it leaves the gate.
         const asker = await villager(request, context, 'a', RAIDERS, 'starter-one', run.informantSector, beside(run.informantSector, run.informantSector, 2));
-        const waylayer = await villager(request, roadContext, 'w', RAIDERS, 'starter-two', stop, beside(stop, first.route[2] ?? stop, 2));
+        const waylayer = await villager(request, roadContext, 'w', RAIDERS, 'starter-two', stop, roadSpot(stop, GATE, first.route[2] ?? null, 15 * 60_000, 2, .8));
         const live = await onTheRoad(request);
         expect(live.real).not.toBeNull();
         expect(live.couriers.map(entry => entry.at)).toEqual([1, 1, 1]);
@@ -259,8 +260,8 @@ test('a raider who waylays an escorted courier is sent against the escort, and b
         // No courier has a guard of its own, so the escort is the only defender the server can pick.
         const run = await startEvent(request, { musterMs: 10_000, hopMs: 15 * 60_000, npcGuards: 0 });
         const first = run.couriers[0]!, stop = first.route[1]!;
-        const escort = await villager(request, context, 'e', DEFENDERS, 'starter-one', stop, beside(stop, first.route[2] ?? stop, 3));
-        const raider = await villager(request, raiderContext, 'r', RAIDERS, 'starter-two', stop, beside(stop, first.route[2] ?? stop, 2));
+        const escort = await villager(request, context, 'e', DEFENDERS, 'starter-one', stop, roadSpot(stop, GATE, first.route[2] ?? null, 15 * 60_000, 3, .8));
+        const raider = await villager(request, raiderContext, 'r', RAIDERS, 'starter-two', stop, roadSpot(stop, GATE, first.route[2] ?? null, 15 * 60_000, 2, .8));
         const live = await onTheRoad(request);
         const raiderPage = await raiderContext.newPage();
         await openWorld(page);
@@ -300,7 +301,7 @@ test('a courier leaving the gate takes its escort with it', async ({ context, pa
         // A muster long enough to load the game and sign on, then the couriers leave while the test watches.
         const run = await startEvent(request, { musterMs: 90_000, hopMs: 15 * 60_000 });
         const first = run.couriers[0]!;
-        const escort = await villager(request, context, 'e', DEFENDERS, 'starter-one', GATE, beside(GATE, first.route[1]!, 2));
+        const escort = await villager(request, context, 'e', DEFENDERS, 'starter-one', GATE, gateSpot(GATE, first.route[1]!, 0, 2));
         await openWorld(page);
         // The server must have the escort at the gate before it will take the sign-on.
         await expect.poll(async () => (await request.post('/api/world/sealed-messenger', { headers: escort.headers, data: { playerName: escort.name, action: 'escort', courier: 0 } })).status(),
@@ -319,4 +320,24 @@ test('a courier leaving the gate takes its escort with it', async ({ context, pa
     } finally {
         await order(request, { action: 'stop' });
     }
+});
+
+test.describe('in full motion', () => {
+    // The suite asks for reduced motion, where the game moves people in still steps.
+    test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+    test('a courier sets out from the gate and walks the road without a jump', async ({ context, page, request }, testInfo) => {
+        test.setTimeout(420_000);
+        mkdirSync(EVIDENCE, { recursive: true });
+        try {
+            const run = await startEvent(request, { musterMs: 75_000, hopMs: 15 * 60_000 }), first = run.couriers[0]!;
+            await villager(request, context, 'g', DEFENDERS, 'starter-one', GATE, gateSpot(GATE, first.route[1]!, 0, 2));
+            await openWorld(page);
+            await expect(courier(page, 0)).toBeVisible({ timeout: 45_000 });
+            const covered = await watchWalk(page, COURIERS[0], 75_000, .8, (i) => page.screenshot({ path: `${EVIDENCE}/${testInfo.project.name}-walk-${i}.png` }));
+            expect(covered).toBeGreaterThan(2);
+        } finally {
+            await order(request, { action: 'stop' });
+        }
+    });
 });

@@ -291,7 +291,7 @@ export async function merchantRunAct(slug: string, save: Save, action: MerchantA
         switch (action) {
             case 'stand': return merchantStandGuard(run, slug, now);
             case 'leave': return merchantLeaveGuard(run, slug);
-            case 'road': return merchantChooseRoad(run, slug, Math.floor(Number(input.sector)));
+            case 'road': return merchantChooseRoad(run, slug, Math.floor(Number(input.sector)), now);
             case 'scout': {
                 const raiders: Record<number, number> = {};
                 for (const road of merchantRoads(run)) {

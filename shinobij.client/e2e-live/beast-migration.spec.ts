@@ -13,6 +13,7 @@ import {
     MIGRATION_BEASTS, MIGRATION_MAX_HOP_MS, MIGRATION_MOVES, MIGRATION_OPENING_FIGHT, MIGRATION_SIGN_TEXT, MIGRATION_STALKS, MIGRATION_STARTS, migrationGrade,
     type Migration, type MigrationStalk, type MigrationView,
 } from '../../shared/beast-migration';
+import { roadSpot, watchWalk } from './road-spot';
 import { walkToLandmark } from './walk-to-landmark';
 
 /*
@@ -35,7 +36,7 @@ const EVIDENCE = '../.ci-evidence/beast-migration';
 const SECTOR = [...MIGRATION_STARTS].sort((a, b) => merchantDistance(GATE, a) - merchantDistance(GATE, b) || a - b)[0]!;
 
 /** A player of the village standing at its gate, with a starter figure like any real new player. */
-async function tracker(request: APIRequestContext, context: BrowserContext) {
+async function tracker(request: APIRequestContext, context: BrowserContext, sector = GATE, tile = 66) {
     const name = uniquePlayerName(stamp => `herd${stamp}`);
     const registered = await registerPlayer(request, name, 'DownwindOf!1234');
     expect(registered.status(), await registered.text()).toBe(200);
@@ -46,7 +47,7 @@ async function tracker(request: APIRequestContext, context: BrowserContext) {
         itemStacks: [{ itemId: 'beast-seal-reinforced', count: 1 }],
         wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)) };
     save.triggeredEvents = (save.triggeredEvents as string[]).map(event => event.replace('stormveil-village', VILLAGE.toLowerCase().replace(/\s+/g, '-')));
-    save.worldGeoV = 2; save.currentSector = GATE; save.currentTile = 66; save.currentBiome = sectorBiomeOf(GATE);
+    save.worldGeoV = 2; save.currentSector = sector; save.currentTile = tile; save.currentBiome = sectorBiomeOf(sector);
     const seeded = await request.post(`/api/save/${name}?signal=1`, { headers: ADMIN, data: save });
     expect(seeded.status(), await seeded.text()).toBe(200);
     await request.post(`/api/save/${name}?ack=1`, { headers });
@@ -104,7 +105,7 @@ test('a player stalks a straggler, catches it dozing, and the capture opens with
         await expect.poll(async () => (await (await request.get(`/api/save/${player.name}`, { headers: player.headers })).json()).currentSector, { timeout: 60_000, intervals: [1_500] }).toBe(SECTOR);
         await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' });
         await openWorld(page);
-        await walkToLandmark(page, SECTOR);
+        await walkToLandmark(page, SECTOR, roadSpot(SECTOR, null, herd.route[1]!, herd.hopMs, 0, .6));
         const figure = page.getByRole('button', { name: `${straggler.name}, straggler`, exact: true });
         await expect(figure).toBeVisible({ timeout: 60_000 });
         await expect(page.getByRole('button', { name: `${herd.herds[0]!.leader.name}, herd leader`, exact: true })).toBeVisible();
@@ -189,4 +190,30 @@ test('a player stalks a straggler, catches it dozing, and the capture opens with
         // Leave no herd walking for the tests that follow.
         await admin({ action: 'stop' });
     }
+});
+
+test.describe('in full motion', () => {
+    // The suite asks for reduced motion, where the game moves people in still steps.
+    test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+    test('the herd walks the road through a sector without a jump', async ({ context, page, request }, testInfo) => {
+        test.setTimeout(420_000);
+        mkdirSync(EVIDENCE, { recursive: true });
+        const admin = (data: Record<string, unknown>) => request.post('/api/admin/beast-migration', { headers: ADMIN, data });
+        const hopMs = 120_000, spot = (next: number | null) => roadSpot(SECTOR, null, next, hopMs, 1, .6);
+        try {
+            await admin({ action: 'stop' });
+            // The road it takes is drawn when it sets out, so the player stands on the way in, which every road shares.
+            await tracker(request, context, SECTOR, spot(null));
+            const started = await admin({ action: 'start', sector: SECTOR, hopMs });
+            expect(started.status(), await started.text()).toBe(200);
+            const herd = (await started.json()).migration as Migration, leader = `${herd.herds[0]!.leader.name}, herd leader`;
+            await openWorld(page);
+            await expect(page.getByRole('button', { name: leader, exact: true })).toBeVisible({ timeout: 45_000 });
+            const covered = await watchWalk(page, leader, hopMs, .6, (i) => page.screenshot({ path: `${EVIDENCE}/${testInfo.project.name}-walk-${i}.png` }));
+            expect(covered).toBeGreaterThan(3);
+        } finally {
+            await admin({ action: 'stop' });
+        }
+    });
 });
