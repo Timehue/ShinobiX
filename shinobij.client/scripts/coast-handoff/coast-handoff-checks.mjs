@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import painted from '../../src/data/painted-npcs.json' with { type: 'json' };
+import { worldStandingFigureUrl } from '../../../shared/world-standing-figure.ts';
 
 const button = (area,name) => area.getByRole('button',{name,exact:true});
 async function picture(image) {
@@ -16,9 +18,35 @@ function clearance(a,b) {
     return Math.hypot(Math.max(a.x-(b.x+b.width),b.x-(a.x+a.width),0),Math.max(a.y-(b.y+b.height),b.y-(a.y+a.height),0));
 }
 
+// Motion cells leave room for a full stride. Still images have transparent
+// margins to centre the feet under asymmetric outfits, hair and headbands.
+async function speakingBounds(actor,model) {
+    const selector=model ? '.sector-model-detail:visible, .sector-model-frame:visible' : '.sector-avatar-sprite';
+    return actor.locator(selector).evaluate(async body=>{
+        const frame=body instanceof HTMLCanvasElement ? body : document.createElement('canvas');
+        if(body instanceof HTMLImageElement) {
+            await body.decode();
+            frame.width=body.naturalWidth;
+            frame.height=body.naturalHeight;
+            frame.getContext('2d').drawImage(body,0,0);
+        }
+        const {x,y,width,height}=body.getBoundingClientRect();
+        const w=frame.width, h=frame.height;
+        const rgba=frame.getContext('2d').getImageData(0,0,w,h).data;
+        let left=w, right=0, top=h, bottom=0;
+        for(let row=0;row<h;row++) for(let col=0;col<w;col++) {
+            if(!rgba[4*(row*w+col)+3]) continue;
+            left=Math.min(left,col); right=Math.max(right,col+1);
+            top=Math.min(top,row); bottom=Math.max(bottom,row+1);
+        }
+        if(right<=left || bottom<=top) throw Error('Empty conversation frame');
+        return {x:x+width*left/w,y:y+height*top/h,width:width*(right-left)/w,height:height*(bottom-top)/h};
+    });
+}
+
 async function checkCourtyard(floor,page,expect,capture,models) {
     const people=floor.locator('.stairs-person');
-    await expect(people).toHaveCount(3);
+    await expect(people).toHaveCount(3,{timeout:15000});
     if(models) await expect(floor.locator('.stairs-person.has-sector-model, .stairs-player.has-sector-model')).toHaveCount(4,{timeout:85000});
     await floor.locator('img.coast-floor, img.sector-avatar-sprite').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
     const stage=await floor.boundingBox(), actors=[], doors=floor.locator('button.coast-site:not(.stairs-person)');
@@ -28,6 +56,14 @@ async function checkCourtyard(floor,page,expect,capture,models) {
     }
     for(const person of await people.all()) {
         const box=await person.boundingBox(), label=await person.getAttribute('aria-label');
+        const offset=await person.evaluate(el=>{
+            const floor=el.closest('.coast-room-board');
+            const area=floor.getBoundingClientRect(), actor=el.getBoundingClientRect();
+            const x=area.left+floor.clientLeft+parseFloat(el.style.left)*floor.clientWidth/100;
+            const y=area.top+floor.clientTop+parseFloat(el.style.top)*floor.clientHeight/100;
+            return Math.hypot(actor.left+actor.width/2-x,actor.bottom-y);
+        });
+        assert(offset<1.5,label+' misses the street foot anchor by '+offset+'px');
         // Read all bounding boxes at the same scroll offset.
         for(const door of await doors.all()) {
             const target=await door.boundingBox();
@@ -46,20 +82,22 @@ async function tapPaintedFloor(floor,x,y) {
     await floor.click({position:{x:x*box.width,y:y*box.height}});
 }
 
-export async function checkResidents({page,board,world,sector,post,list,capture,expect,models},count) {
+export async function checkResidents({page,board,world,sector,post,list,capture,expect,models,readSave},count) {
     await expect(board).toBeVisible({timeout:90000});
     const residents = (await list()).coast.people.filter(p=>p.sector===sector);
     assert.equal(residents.length,count);
     const status=page.locator('.sector-hud-context .coast-world-status');
     const labels=[];
-    await expect(board.locator('button[aria-label^="Challenge "]').first()).toBeVisible({timeout:35000});
+    await expect(board.locator('button[aria-label^="Inspect "]').first()).toBeVisible({timeout:35000});
     const patrols=(await post('/api/coast/patrols',{})).patrols;
     if(sector===105) assert(patrols.length>=2);
-    for(const p of patrols) await expect(button(board,'Challenge '+p.name+' · Level '+p.level)).toBeVisible();
+    for(const p of patrols) await expect(button(board,'Inspect '+p.name+' · Level '+p.level)).toBeVisible();
     if(sector===105) {
+        const starter=(await readSave()).character.starterWorldModel;
+        assert(['starter-one','starter-two'].includes(starter));
         for(const p of residents) await expect(button(board,p.label)).toHaveCount(0);
         const site=world.sectors[sector].sites.find(s=>s.id==='saltstair-houses-105');
-        await button(board,site.verb+': '+site.name).click();
+        await button(page,'Enter '+site.name).first().click();
         const town=page.locator('.stair-houses');
         const rooms=[
             ['Street',['medic','pilgrim','courier']],['Cook house',['merchant']],
@@ -72,7 +110,8 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
             if(room==='Street') await checkCourtyard(courtyard,page,expect,capture,models);
             else {
                 await tapPaintedFloor(courtyard,...thresholds[room]);
-                await expect(town.locator('h2')).toHaveText(room);
+                // Crossing the courtyard can take more than five seconds at walking speed.
+                await expect(town.locator('h2')).toHaveText(room,{timeout:15000});
             }
             const floor=town.locator('.coast-room-board');
             await expect(floor.locator('.stairs-person')).toHaveCount(kinds.length);
@@ -81,19 +120,26 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 if(!kinds.includes(p.model)){await expect(actor).toHaveCount(0);continue;}
                 const seated=room==='Noodle Den' && p.label==='A woman sitting apart';
                 const sprite=actor.locator('img.sector-avatar-sprite');
-                const pose=seated ? 'gambler-seated-v1.webp' : p.model+(room==='Street'?'.webp':'-room-v1.webp');
-                await expect(sprite).toHaveAttribute('src','/coast-map/residents/'+pose);
+                const pose=seated ? 'gambler-seated-v1.webp' : p.model+'-room-v1.webp';
+                await expect(sprite).toHaveAttribute('src',room==='Street' ? worldStandingFigureUrl(p.model)
+                    : '/coast-map/residents/'+pose+'?v='+painted[p.model]);
                 assert(await picture(actor.locator('img.sector-avatar-sprite'))>0);
-                if(models) await expect(actor).toHaveClass(/has-sector-model/,{timeout:85000});
+                if(models && !seated) await expect(actor).toHaveClass(/has-sector-model/,{timeout:85000});
+                if(seated) await expect(actor.locator('.sector-model-figure')).toHaveCount(0);
                 const traveler=floor.locator('.stairs-player');
-                if(models) await expect(traveler).toHaveClass(/has-sector-model/,{timeout:85000});
+                await expect(traveler.locator('.sector-avatar-sprite')).toHaveAttribute('src',worldStandingFigureUrl(starter));
+                if(models) {
+                    await expect(traveler).toHaveClass(/has-sector-model/,{timeout:85000});
+                    const sheet=await traveler.locator('.sector-model-figure').getAttribute('data-sheet');
+                    assert(sheet?.startsWith('/sector-starters/'+starter.slice(8)+'/'),room+' lost the selected starter');
+                }
                 const selector=models ? '.sector-model-figure' : '.sector-avatar-sprite';
                 const scene=await floor.boundingBox();
-                const actorBox=await actor.locator(selector).boundingBox();
+                const actorBox=await (seated ? sprite : actor.locator(selector)).boundingBox();
                 const actorHeight=actorBox.height/scene.height;
                 const playerHeight=(await traveler.locator(selector).boundingBox()).height/scene.height;
                 const low=room==='Street'?.068:.18, high=room==='Street'?.135:.29;
-                if(seated && !models){
+                if(seated){
                     const centerX=(actorBox.x+actorBox.width/2-scene.x)/scene.width;
                     const kneesY=(actorBox.y+actorBox.height-scene.y)/scene.height;
                     assert(Math.abs(centerX-.131)<.005 && Math.abs(kneesY-.352)<.005,'Diner misses the cushion');
@@ -106,8 +152,13 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 assert(playerHeight>=low && playerHeight<=high,room+' player height '+playerHeight);
                 if(room !== 'Street'){
                     for(const figure of [actor,traveler]){
-                        // The remade starters (2026-12-09) have no painted room close-up; the player shows its model frames.
-                        if(models && figure===traveler){ await expect(figure.locator('.sector-model-frame')).toBeVisible(); continue; }
+                        // Only the residents have a room painting. The traveler uses its normal sprite or model.
+                        if(figure===traveler){
+                            const body=figure.locator(models ? '.sector-model-frame' : '.sector-avatar-sprite');
+                            await expect(body).toBeVisible();
+                            if(!models) assert(await picture(body)>0);
+                            continue;
+                        }
                         const liveModel=models && !(figure===actor && seated);
                         const art=figure.locator(liveModel ? '.sector-model-detail' : '.sector-avatar-sprite');
                         await expect(art).toBeVisible();
@@ -119,10 +170,15 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 scales.push(measurement);
                 assert(await hit(actor),'Blocked resident '+p.label);
                 await actor.click();
-                await expect(town.locator('.stairs-residents [role=status]')).toContainText(p.say);
+                await expect(town.locator('.stairs-residents [role=status]')).toContainText(p.say,{timeout:15000});
+                if(models) {
+                    const facing={medic:3,pilgrim:7,courier:1,merchant:6,tracker:2,gambler:6};
+                    await expect(traveler.locator('.sector-model-figure')).toHaveAttribute('data-facing',String(facing[p.model]));
+                }
+                const playerBox=await speakingBounds(traveler,models);
+                const speakerBox=await speakingBounds(actor,models && !seated);
                 if(room==='Street'){
-                    const playerBox=await traveler.locator(selector).boundingBox();
-                    measurement.conversationGap=clearance(actorBox,playerBox)/scene.width;
+                    measurement.conversationGap=clearance(speakerBox,playerBox)/scene.width;
                     assert(measurement.conversationGap>.02,p.label+' is crowded by the player');
                     if(p.model==='courier'){
                         await expect(floor).toHaveAttribute('data-tile','85');
@@ -135,8 +191,7 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 }else{
                     const shop=room==='Provisions shop', kitchen=room==='Cook house';
                     await expect(floor).toHaveAttribute('data-tile',shop?'98':kitchen?'93':'68');
-                    const playerBox=await traveler.locator(models ? '.sector-model-frame' : '.sector-avatar-sprite').boundingBox();
-                    const clearWidth=shop ? actorBox.x-(playerBox.x+playerBox.width) : playerBox.x-(actorBox.x+actorBox.width);
+                    const clearWidth=shop ? speakerBox.x-(playerBox.x+playerBox.width) : playerBox.x-(speakerBox.x+speakerBox.width);
                     measurement.conversationGap=clearWidth/scene.width;
                     assert(measurement.conversationGap > (kitchen ? 0.33 : 0.45),room+' needs clear floor between player and resident');
                 }
@@ -158,8 +213,6 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 await dinerButton.focus();
                 await dinerButton.press('Enter');
                 await expect(town.locator('.stairs-residents [role=status]')).toContainText(diner.say);
-                await button(town,'Walk outside').click();
-                await expect(town.locator('.stairs-street .coast-board')).toBeVisible();
             }else if(room!=='Street'){
                 const resident=residents.find(person=>person.model===kinds[0]);
                 const speakingTile=room==='Cook house' ? 93 : 98;
@@ -169,12 +222,15 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 await button(floor,resident.label).press('Enter');
                 await expect(floor).toHaveAttribute('data-tile',String(speakingTile));
                 await expect(town.locator('.stairs-residents [role=status]')).toContainText(resident.say);
+            }
+            if(room!=='Street'){
+                // The exit also walks the player across the room one tile at a time.
                 await button(town,'Walk outside').click();
-                await expect(town.locator('.stairs-street .coast-board')).toBeVisible();
+                await expect(courtyard).toBeVisible({timeout:15000});
             }
         }
         await tapPaintedFloor(courtyard,.54,.955);
-        await expect(board).toHaveAttribute('data-tile',String(site.returnTile));
+        await expect(board).toHaveAttribute('data-tile',String(site.returnTile),{timeout:15000});
         return {scales,residents:residents.map(p=>p.label),patrols:patrols.map(p=>p.name)};
     }
     for(const person of residents) {

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
+import revisions from '../../data/expedition-cast.json' with { type: 'json' };
 import { guardianMasks } from '../../../../shared/party-guardian';
 import { CATACOMBS_MOB_LOOKS } from '../../../../shared/catacombs-mobs';
 import { alignStride, attention, facesRight, nearbyFigure, planted, residentAttention, restClips, runningClips, stride, strideClips, twoViews } from './actor-motion';
@@ -190,6 +191,18 @@ test('the underground artwork matches its receipts and new characters have neutr
         assert.ok(files.has(prefix + '-idle-v1.webp'), kind);
         if (strideClips.has(kind)) assert.ok(files.has(prefix + '-step-v1.webp'), kind);
         if (runningClips.has(kind)) assert.ok(files.has(prefix + '-walk-v1.webp'), kind);
+    }
+});
+
+test('the projected cast invalidates cached outfits whenever a pose strip changes', () => {
+    const dir = new URL('../../../public/underground/actors/', import.meta.url);
+    const keys = [...twoViews].filter(kind => kind !== 'war-courier').concat('bell-wraith', 'hollow-hound');
+    assert.deepEqual(Object.keys(revisions).sort(), keys.sort());
+    for (const [kind, revision] of Object.entries(revisions)) {
+        const modes = runningClips.has(kind) ? ['idle', 'walk', 'step'] : strideClips.has(kind) ? ['idle', 'step'] : ['idle'];
+        const digest = createHash('sha256');
+        for (const mode of modes) digest.update(readFileSync(new URL(kind + '-' + mode + '-v1.webp', dir)));
+        assert.equal(digest.digest('hex').slice(0, 16), revision, kind);
     }
 });
 

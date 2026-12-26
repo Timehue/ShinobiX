@@ -4,6 +4,8 @@ import { playerGaitPace, playerGaitTilesPerSecond } from "../../shared/sector-ga
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
+import { expectPaintedNpc } from "./helpers/painted-npc";
+import paintedVersions from "../src/data/painted-npcs.json" with { type: "json" };
 import { basename, resolve } from "node:path";
 import { lifeSceneView, lifeWanderer, parseLifeState, type LifeActor } from "../../shared/sector-life";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave, type UiAuditSave } from "./helpers/ui-audit-runtime";
@@ -73,7 +75,7 @@ test.beforeEach(({page}) => {
     const received=new Set<string>();
     receivedModelObjects.set(page,received);
     page.on("response",response=>{
-        if(response.ok() && response.url().startsWith(artBase+"/")) received.add(response.url());
+        if(response.ok() && (response.url().startsWith(artBase+"/") || response.url().includes("/world-figures/painted/"))) received.add(response.url());
     });
 });
 async function installPilotResidents(page: Page, sector: number, now: () => number = Date.now, weather = "clear", kinds: readonly ("patrol" | "medic" | "merchant" | "bell-wraith" | "riftspawn" | "beast" | "raiju-storm-hound" | "hollow-hound")[] = ["patrol", "medic"], routePattern?:{tile:number;repeat:number;frames:[number,number][]}) {
@@ -85,9 +87,11 @@ async function installPilotResidents(page: Page, sector: number, now: () => numb
     }
     if(kinds.includes("bell-wraith"))customPortraits["bell-wraith"]="/portraits/quest-bosses/bell-wraith.webp";
     if(kinds.includes("hollow-hound"))customPortraits["hollow-hound"]="/hollow-gate/hollow-hound-idle.webp";
+    let routeStart: number | undefined;
     await page.route("**/api/sector/life**", async route => {
-        const start = now();
-        const scene = lifeSceneView(sector, parseLifeState(null, start), start, weather);
+        const serverNow = now();
+        const start = routeStart ??= serverNow;
+        const scene = lifeSceneView(sector, parseLifeState(null, serverNow), serverNow, weather);
         const actors = kinds.map((kind, i) => {
             const creature=kind==='riftspawn'||kind==='beast'||kind==='raiju-storm-hound'||kind==='hollow-hound';
             const tile = routePattern?.tile ?? (creature ? (kind==='beast'||kind==='hollow-hound'?66:65) : 65 + 12*i);
@@ -99,7 +103,7 @@ async function installPilotResidents(page: Page, sector: number, now: () => numb
             return { ...actor, wanderer: { ...lifeWanderer(sector,actor), avatarKey: kind === "bell-wraith" ? "nemesis" : kind,
                 ...(customPortraits[kind] ? {avatarImage:customPortraits[kind]} : {}) } };
         });
-        await route.fulfill({ json: { ok: true, serverNow: start, view: { ...scene, actors } } });
+        await route.fulfill({ json: { ok: true, serverNow, view: { ...scene, actors } } });
     });
 }
 async function returnToTerrain(back: Locator) {
@@ -255,16 +259,15 @@ async function enterNamedNpcSector(page: Page, sector: number, tile: number, now
 async function expectNamedNpcModel(page: Page, name: string, slug: string) {
     const actor = page.locator(".sector-wanderer-figure").filter({ has: page.getByAltText(name, { exact: true }) });
     await expect(actor).toHaveClass(/has-sector-model/, { timeout: 30_000 });
-    await expect(actor.locator(".sector-model-figure")).toHaveAttribute("data-sheet", /[a-f0-9]{64}\.264$/);
-    expect(receivedModelObjects.get(page)?.has(`${artBase}/${slug}/${npcRevisions.get(slug)}.json`)).toBe(true);
+    await expectPaintedNpc(actor.locator(".sector-model-figure"), slug, receivedModelObjects.get(page));
     return actor;
 }
 
-test("the Frostfang rival miner renders his fitted model and keeps his encounter portrait", async ({ page }) => {
+test("the rival miner renders his painted model and keeps his encounter portrait", async ({ page }) => {
     test.skip(!artBase, "Requires the staged or hosted NPC model files");
     test.setTimeout(90_000);
-    const sector = 26;
-    const now = Date.parse("2026-11-14T18:01:00Z");
+    const sector = 29;
+    const now = Date.parse("2026-11-15T18:01:00Z");
     const ganzo = rollTradeWanderer(sector, wandererDayBucketFromMs(now));
     expect(ganzo?.name).toBe("Old Ganzo Ironhand");
     const save = uiAuditSave();
@@ -300,8 +303,8 @@ test.describe("named world NPC models", () => {
     test("Tsukika the Quiet Blade", async ({ page }, info) => {
         test.skip(!artBase, "Requires the staged or hosted NPC model files");
         test.setTimeout(90_000);
-        const sector = 19;
-        const now = Date.parse("2026-11-14T03:40:00Z");
+        const sector = 64;
+        const now = Date.parse("2026-11-14T05:40:00Z");
         const tsukika = nightWandererAt(sector, wandererDayBucketFromMs(now), now);
         expect(tsukika?.name).toBe("Tsukika the Quiet Blade");
         const save = uiAuditSave();
@@ -450,7 +453,9 @@ if (process.env.SECTOR_MODEL_LIGHTING_REVIEW) test.describe("Frostfang pilot rev
             if (peer) selectors.push('.continuous-world-peer[title^="Raccoon ("]');
             for (const selector of selectors) {
                 const figure = map.locator(selector + " .sector-model-figure");
-                await expect(figure).toHaveAttribute("data-sheet", /[a-f0-9]{64}\.264$/, {timeout:20_000});
+                const npc = selector.match(/pilot-(patrol|medic)/)?.[1];
+                if (npc) await expectPaintedNpc(figure, npc, receivedModelObjects.get(page));
+                else await expect(figure).toHaveAttribute("data-sheet", /[a-f0-9]{64}\.264$/, {timeout:20_000});
                 const box = await figure.boundingBox();
                 if (!box) throw new Error("Missing fitted character " + selector);
                 expect(box.x).toBeGreaterThanOrEqual(bounds.x);
@@ -464,8 +469,7 @@ if (process.env.SECTOR_MODEL_LIGHTING_REVIEW) test.describe("Frostfang pilot rev
                 await expect(nameplate).toBeVisible();
                 expect(await nameplate.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
             }
-            const expected = [`players/${model.assetId}/${model.version}.json`,
-                ...["patrol","medic"].map(kind => `${kind}/${npcRevisions.get(kind)}.json`)];
+            const expected = [`players/${model.assetId}/${model.version}.json`];
             if (peer) expected.push(`players/${peer.assetId}/${peer.version}.json`);
             for (const revision of expected) expect(manifests.has(revision),revision).toBe(true);
             await info.attach("visible-revisions",{body:JSON.stringify(expected),contentType:"application/json"});
@@ -1005,23 +1009,38 @@ test.describe("equipped player upload", () => {
             await advance(200);
         }
     });
-    test("a moving NPC holds its last pose during a delayed facing and restores its fitted animation",async({page},info)=>{
+    test("a moving NPC holds its planted pose during a delayed movement sheet and restores its animation",async({page},info)=>{
         test.setTimeout(90_000);
-        test.skip(!artBase,"Mount the local NPC packages");
-        const revision=npcRevisions.get("patrol")!;
-        const manifest=JSON.parse(await readFile(resolve(content,"patrol",revision+".json"),"utf8"));
-        expect(manifest.format).toBe("sector-motion-v2");
+        const revision=paintedVersions.patrol;
         let resume!:()=>void;
         const gate=new Promise<void>(ok=>{resume=ok;});
-        let facingRequested=false;
-        const delayedIndex=(await pilotStyles(page,manifest)).A[4];
-        await page.route("**/"+delayedIndex,async route=>{facingRequested=true;await gate;await route.continue();});
+        let held: {position: string; painted: boolean}[] = [];
+        const delayedIndex = "**/world-figures/painted/motion*/patrol.webp*";
+        await page.route(delayedIndex,async route=>{
+            // Start at the first painted frame of the blocked request. Waiting
+            // for locator round trips can use up the entire departure grace.
+            held = await page.evaluate(async () => {
+                const samples: {position: string; painted: boolean}[] = [];
+                let started: number | undefined;
+                do {
+                    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+                    const actor = document.querySelector<HTMLElement>('[data-life-resident="pilot-patrol"]');
+                    const painted = actor?.classList.contains('has-sector-model') ?? false;
+                    if (started === undefined && !painted) continue;
+                    started ??= performance.now();
+                    samples.push({position: actor?.style.transform ?? '', painted});
+                } while (started === undefined || performance.now() - started < 350 || samples.length < 3);
+                return samples;
+            });
+            await gate;
+            await route.continue();
+        });
         const save=uiAuditSave();save.currentSector=46;save.currentTile=70;
         save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([46])};
         const runtime=await installUiAuditRuntime(page,save);
-        await page.route("**/api/world/sector-layout",route=>route.fulfill({json:{obstaclesEnabled:true,modelArtBase:artBase}}));
-        await installPilotResidents(page,46,Date.now,"clear",["patrol"],{tile:64,repeat:48000,
-            frames:[[0,64],[12000,65],[24000,53],[36000,65],[48000,64]]});
+        await page.route("**/api/world/sector-layout",route=>route.fulfill({json:{obstaclesEnabled:true,modelArtBase:artBase || "https://models.test/sector-models"}}));
+        await installPilotResidents(page,46,Date.now,"clear",["patrol"],{tile:64,repeat:16000,
+            frames:[[0,64],[4000,65],[8000,53],[12000,65],[16000,64]]});
         await page.addInitScript(()=>localStorage.setItem("legacyRumors.seen.v1:auditninja","[10,20,30,40,45]"));
         try{
             await expectUiAuditBoot(page,runtime,"worldMap");
@@ -1030,21 +1049,10 @@ test.describe("equipped player upload", () => {
             await returnToTerrain(back);
             const actor=page.locator('[data-life-resident="pilot-patrol"]'),figure=actor.locator('.sector-model-figure');
             await expect(actor).toHaveClass(/has-sector-model/,{timeout:25_000});
-            await expect(figure).toHaveAttribute("data-facing","2");
-            await expect.poll(()=>facingRequested,{timeout:20_000}).toBe(true);
-            // At this waypoint the patrol has finished its eastbound step. Its
-            // next departure is north, whose index is still being held above.
-            // Sample actual painted frames so a one-frame slide or fallback fails.
-            const held = await actor.evaluate(async element => {
-                const samples: {position: string; painted: boolean}[] = [];
-                const started = performance.now();
-                do {
-                    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-                    samples.push({position: element.style.transform, painted: element.classList.contains('has-sector-model')});
-                } while (performance.now() - started < 350 || samples.length < 3);
-                return samples;
-            });
+            await expect.poll(()=>held.length,{timeout:20_000}).toBeGreaterThanOrEqual(3);
+            await expect(figure).toHaveAttribute("data-clip","idle");
             expect(held.every(sample => sample.painted)).toBe(true);
+            expect(held[0].position).toMatch(/^translate\(/);
             expect(new Set(held.map(sample => sample.position)).size).toBe(1);
             await page.screenshot({path:info.outputPath('npc-held-pose.png')});
             resume();
@@ -1953,7 +1961,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await expect(actor).toHaveClass(/has-sector-model/,{timeout:20_000});
             const figure=actor.locator(".sector-model-figure");
             await expect(figure).toHaveAttribute("data-clip","idle");
-            expect(received.has(artBase+"/bell-wraith/"+npcRevisions.get("bell-wraith")+".json")).toBe(true);
+            await expectPaintedNpc(figure,"bell-wraith",received);
+            expect([...received].some(url => /painted\/motion.*\/bell-wraith\.webp/.test(url))).toBe(false);
             if(reducedMotion==="reduce"){
                 await expect(figure).toHaveAttribute("data-frame","0");
                 await page.waitForTimeout(300);
@@ -2001,7 +2010,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                         return [...seen].some(n=>n==='0'||n==='4')&&[...seen].some(n=>n==='2'||n==='6');
                     },{timeout:14_000}).toBe(true);
                 }
-                expect(received.has(artBase+'/'+slug+'/'+npcRevisions.get(slug)+'.json')).toBe(true);
+                await expectPaintedNpc(figure, slug!, received);
             }
             await page.screenshot({path:info.outputPath('articulated-creatures-in-sector.png')});
             expect(errors).toEqual([]);
@@ -2037,7 +2046,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                         return [...seen].some(n=>n==='0'||n==='4')&&[...seen].some(n=>n==='2'||n==='6');
                     },{timeout:14_000}).toBe(true);
                 }
-                expect(received.has(artBase+'/'+slug+'/'+npcRevisions.get(slug)+'.json')).toBe(true);
+                await expectPaintedNpc(figure, slug!, received);
             }
             await page.screenshot({path:info.outputPath('weighted-hound-in-sector.png')});
             expect(errors).toEqual([]);
@@ -2071,15 +2080,15 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await returnToTerrain(back);
             const actor = page.locator('[data-life-resident="pilot-merchant"]');
             if(reducedMotion === "no-preference") {
-                await expect(actor.locator(".sector-avatar-body img")).toBeVisible();
+                // The local merchant can render by avatar key even if the remote model registry is slow.
+                await expectPaintedNpc(actor.locator(".sector-model-figure"), "merchant", received);
                 await expect.poll(() => registryFailures).toBeGreaterThan(0);
                 registryAvailable = true;
             }
             await expect(actor).toHaveClass(/has-sector-model/, {timeout:15_000});
             const layer = actor.locator(".sector-model-figure");
             await expect(layer).toBeVisible();
-            await expect(layer).toHaveAttribute("data-sheet", /[a-f0-9]{64}\.264$/);
-            expect(received.has(artBase+"/merchant/"+npcRevisions.get("merchant")+".json")).toBe(true);
+            await expectPaintedNpc(layer, "merchant", received);
             if(reducedMotion === "reduce") await expect(layer).toHaveAttribute("data-gait", "idle");
             else {
                 await expect(layer).toHaveAttribute("data-gait", "walk");
@@ -2101,21 +2110,21 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             save.character = { ...save.character, starterCardsClaimed: true, wandererCooldowns: quietRoadCooldowns([sector]) };
             const runtime = await installUiAuditRuntime(page, save);
             await page.route("**/api/world/sector-layout", route =>
-                route.fulfill({ json: { obstaclesEnabled: true, modelArtBase: artBase || null } }));
+                route.fulfill({ json: { obstaclesEnabled: true, modelArtBase: artBase || "https://models.test/sector-models" } }));
             await page.addInitScript(() => localStorage.setItem("legacyRumors.seen.v1:auditninja", "[10,20,30,40,45]"));
             const errors: string[] = [];
             page.on("pageerror", e => errors.push(e.message));
             const resources: { url: string, bytes: number }[] = [];
             page.on("response", response => {
-                if (artBase && response.ok() && response.url().startsWith(artBase + "/")) {
+                if (response.ok() && response.url().includes("/world-figures/painted/")) {
                     resources.push({ url: response.url(), bytes: Number(response.headers()["content-length"] ?? 0) });
                 }
             });
-            if (artBase && info.project.name === "chromium-mobile") {
+            if (info.project.name === "chromium-mobile") {
                 const session = await page.context().newCDPSession(page);
                 await session.send("Network.enable");
                 await session.send("Network.emulateNetworkConditionsByRule", { matchedNetworkConditions: [{
-                    urlPattern:artBase+"/*", latency:150, downloadThroughput:125_000,
+                    urlPattern:"*/world-figures/painted/*", latency:150, downloadThroughput:125_000,
                     uploadThroughput:62_500, connectionType:"cellular3g",
                 }] });
             }
@@ -2125,25 +2134,15 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await expect.poll(async () => await back.isVisible() || await page.locator(".continuous-world-map").isVisible(),
                 {timeout:60_000}).toBe(true);
             await returnToTerrain(back);
-            if (!artBase) {
-                // A clean checkout has the portrait and the version pin. Published art
-                // can be mounted with SECTOR_MODEL_TEST_CONTENT or a public test URL.
-                const fallback = page.locator('[data-life-resident="pilot-medic"]');
-                await expect(fallback.locator(".sector-avatar-body img")).toBeVisible();
-                await expect(fallback.locator(".sector-model-figure")).toHaveCount(0);
-                test.skip(true, "Mount the published art pack to certify painted movement and talk");
-                return;
-            }
             await expect(page.locator(".continuous-world-map")).toHaveAttribute("aria-busy", "false", {timeout:30_000});
             for (const kind of ["patrol","medic"]) {
                 const figure = page.locator('[data-life-resident="pilot-'+kind+'"]');
                 await expect(figure).toHaveClass(/has-sector-model/);
                 const layer = figure.locator(".sector-model-figure");
                 await expect(layer).toBeVisible();
-                await expect(layer).toHaveAttribute("data-sheet", new RegExp("/sector-models/"+kind+"/"));
-                const manifestUrl = artBase + "/" + kind + "/" + npcRevisions.get(kind) + ".json";
-                expect(resources.some(item => item.url === manifestUrl)).toBe(true);
-                expect(resources.some(item => item.url.startsWith(artBase+"/"+kind+"/") && /\.(webp|264)$/.test(item.url))).toBe(true);
+                await expectPaintedNpc(layer, kind, receivedModelObjects.get(page));
+                if (reducedMotion === "reduce")
+                    expect(resources.some(({url}) => url.includes("/motion") && url.includes("/" + kind + ".webp"))).toBe(false);
                 if (reducedMotion === "reduce") await expect(layer).toHaveAttribute("data-gait","idle");
                 else {
                     await expect(layer).toHaveAttribute("data-gait","walk");

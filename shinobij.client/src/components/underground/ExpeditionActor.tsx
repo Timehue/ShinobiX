@@ -1,5 +1,6 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { restClips, runningClips, strideClips, twoViews } from './actor-motion';
+import revisions from '../../data/expedition-cast.json' with { type: 'json' };
 import './expedition-actor.css';
 
 function rhythm(seed: string) {
@@ -58,6 +59,7 @@ export function ExpeditionActor({ kind, seed = '', right, away, travel = false, 
     if (!restClips.has(kind)) return null;
     const figure = kind !== 'blood-altar' && kind !== 'vault-seal';
     const file = '/underground/actors/' + kind;
+    const version = Object.hasOwn(revisions, kind) ? '?v=' + revisions[kind as keyof typeof revisions] : '';
     const ready = painted === kind;
     const runner = runningClips.has(kind);
     const walk = gait === 'walk' && runner;
@@ -67,12 +69,12 @@ export function ExpeditionActor({ kind, seed = '', right, away, travel = false, 
         style={rhythm(kind + seed)} aria-hidden="true">
         {figure && <SilhouetteInk id={inkId} />}
         <span className="actor-poses" style={figure ? { '--pose-ink': `url(#${inkId})` } as CSSProperties : undefined}>
-            <img className="actor-rest" key={kind} src={file + '-idle-v1.webp'} draggable={false} alt=""
+            <img className="actor-rest" key={kind} src={file + '-idle-v1.webp' + version} draggable={false} alt=""
                 decoding="async" onLoad={() => setPainted(kind)} onError={() => setPainted('')} />
             {travel && strideClips.has(kind) && (!walk || changeGait) && <StrideSheet key={kind + '-step'}
-                src={file + '-step-v1.webp'} gait={runner ? 'run' : undefined} active={!walk} />}
+                src={file + '-step-v1.webp' + version} gait={runner ? 'run' : undefined} active={!walk} />}
             {travel && runner && (walk || changeGait) && <StrideSheet key={kind + '-walk'}
-                src={file + '-walk-v1.webp'} gait="walk" active={walk} />}
+                src={file + '-walk-v1.webp' + version} gait="walk" active={walk} />}
         </span>
     </span>;
 }

@@ -72,6 +72,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .weekly-boss-stride { display: none; }
+    .weekly-boss-stride[data-cell] + .weekly-boss-figure { visibility: visible; }
     .sector-peer { transition: none; }
     .sector-peer-body.is-entering,
     .sector-peer-body.is-leaving { animation: none; }
@@ -133,6 +135,28 @@
 
 .sector-avatar-figure.is-walking .sector-avatar-body {
     animation: sectorAvatarWalk .42s ease-in-out infinite;
+}
+
+/* The stride already includes the rise and fall. The 120px painting
+   stands on row 156 of its 160px frame. */
+.weekly-boss-stride {
+    position: absolute;
+    left: 50%;
+    bottom: -3.333%;
+    transform: translateX(-50%);
+    width: auto;
+    height: 133.333%;
+    max-width: none;
+    pointer-events: none;
+}
+
+.weekly-boss-stride:not([data-cell]),
+.weekly-boss-stride[data-cell] + .weekly-boss-figure {
+    visibility: hidden;
+}
+
+.sector-avatar-figure.is-walking .sector-avatar-body.has-weekly-strides {
+    animation: none;
 }
 
 .sector-avatar-figure.is-walking .sector-avatar-shadow {

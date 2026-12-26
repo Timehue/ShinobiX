@@ -1098,7 +1098,7 @@ test('Three-quarter live residents keep their own poses and remain in the camera
 test('Three-quarter a delayed refusal stops the route and a missing run sheet keeps the player on screen', async ({ page }) => {
     test.setTimeout(100_000);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.route('**/underground/actors/starter-*-step-v1.webp', route => route.abort());
+    await page.route(url => /^\/underground\/actors\/starter-(one|two)-step-v1\.webp$/.test(url.pathname), route => route.abort());
     const view = await visit(page, 'seat=trail&secret&starter=one', 'Fire');
     const runner = view.locator('.hg-avatar[data-runner]');
     const current = view.locator('.dungeon-cell[aria-current]');

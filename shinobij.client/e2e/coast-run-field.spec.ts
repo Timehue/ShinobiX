@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import revisions from '../src/data/expedition-cast.json' with { type: 'json' };
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { expect, test, type Page } from '@playwright/test';
@@ -111,7 +112,8 @@ for (const [n, route] of routes.entries()) {
             await expect(page.locator('.cr-place')).toContainText(route.name);
             await expect(page.locator('.cr-field')).toHaveAttribute('data-act', String(floor + 1));
             await expect(page.locator('.stronghold-player .expedition-actor')).toHaveAttribute('data-actor', 'starter-' + starter);
-            await expect(page.locator('.stronghold-player .actor-rest')).toHaveAttribute('src', '/underground/actors/starter-' + starter + '-idle-v1.webp');
+            await expect(page.locator('.stronghold-player .actor-rest')).toHaveAttribute('src',
+                '/underground/actors/starter-' + starter + '-idle-v1.webp?v=' + (starter === 'one' ? revisions['starter-one'] : revisions['starter-two']));
             await expect(page.locator('.cr-waypoints [aria-current=step]')).toHaveCount(1);
             await expect(page.locator('.cr-layout')).not.toContainText(/\bboons?\b/i);
             if (stage === 'shrine') {
@@ -183,7 +185,7 @@ test('Walk and run use the common character, keep both gaits and stop at the gua
     await load(page, 'stage=route&starter=two');
     const hero = page.locator('.stronghold-player');
     const walking = hero.locator('.actor-stride[data-walk]');
-    await expect(walking).toHaveAttribute('src', '/underground/actors/starter-two-walk-v1.webp');
+    await expect(walking).toHaveAttribute('src', '/underground/actors/starter-two-walk-v1.webp?v=' + revisions['starter-two']);
     const readyRun = hero.locator('.actor-spare[data-run][data-ready]');
     await expect(readyRun).toBeAttached();
     await expect(readyRun).toBeHidden();
@@ -203,7 +205,7 @@ test('Walk and run use the common character, keep both gaits and stop at the gua
     await expect(hero.locator('.actor-stride[data-run]')).toBeVisible();
     expect(await loaded.evaluate(image => image.isConnected && image.classList.contains('stride-ready'))).toBe(true);
     await expect(hero.locator('.actor-spare[data-walk][data-ready]')).toBeAttached();
-    await expect(hero.locator('.actor-stride')).toHaveAttribute('src', '/underground/actors/starter-two-step-v1.webp');
+    await expect(hero.locator('.actor-stride')).toHaveAttribute('src', '/underground/actors/starter-two-step-v1.webp?v=' + revisions['starter-two']);
     await expect(page.locator('.cr-next')).toHaveAccessibleName('View Choose a route');
     await expect(page.locator('.cr-encounter .pose-ready')).toHaveAttribute('data-actor', 'coast-hagino');
     await expect(page.locator('.coast-room-duty')).toHaveCount(3);

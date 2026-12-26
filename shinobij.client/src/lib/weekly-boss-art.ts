@@ -20,3 +20,7 @@ const figures = new Map([
 export function weeklyBossFigure(id: string) {
     return figures.get(id);
 }
+
+export function isWeeklyBossFigure(url: string) {
+    return [...figures.values()].includes(url);
+}

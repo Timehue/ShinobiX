@@ -1,41 +1,24 @@
 {
   "set": "Shared expedition walk cycles",
-  "artwork": "Original Shinobi Journey environment and character art. Generated with the built-in ImageGen tool and packed into WebP atlases with Sharp. Source SHA-256 values identify the original sheets.",
+  "artwork": "Four alternating steps per diagonal from each detailed sector starter atlas. Source digests identify the original WebP pages.",
   "files": [
     {
       "file": "shinobij.client/public/underground/actors/starter-one-walk-v1.webp",
-      "bytes": 63240,
-      "sha256": "76451fcce1d4aacd070fc35233ce4653fcca2ef18346bd5668ff446a64c980d6",
-      "source": "7d033746556b83cbc0f23100c38d03744c4de23dd8dcfaa41c2f127358ce9ec8",
-      "cell": 148,
+      "bytes": 51518,
+      "sha256": "4f213e03cc53ba59ca660a26b3cd76940f48e27ba81348f6c8b48bb1a28c0648",
+      "source": "3e5cc8e892c04b0eec29ea2a2089a3e6ed3c1dd148fae50809312c26e7f289f7",
+      "cell": 144,
       "rows": 2
     },
     {
       "file": "shinobij.client/public/underground/actors/starter-two-walk-v1.webp",
-      "bytes": 66452,
-      "sha256": "e4d56b294a3d507d63eeac611d0f4306fbff56843a203bf9ddf2099196a408ce",
-      "source": "7d033746556b83cbc0f23100c38d03744c4de23dd8dcfaa41c2f127358ce9ec8",
-      "cell": 148,
+      "bytes": 51374,
+      "sha256": "06cf054e3351d04cd59fcc44221ae369f40b019272c6e404ff17943c00e73777",
+      "source": "8b01f719ebec979e114838491ca9100cf6fd7ebcc16894a70e13ba03219a71d1",
+      "cell": 144,
       "rows": 2
     }
   ],
   "poses": 16,
-  "totalBytes": 129692,
-  "prompts": [
-    {
-      "sheet": "Walk",
-      "source": "f514d61f-c387-4552-82e5-dce44099a146",
-      "references": [
-        "shinobij.client/public/underground/actors/starter-one-idle-v1.webp",
-        "shinobij.client/public/underground/actors/starter-two-idle-v1.webp"
-      ],
-      "prompt": "Edit these original Shinobi Journey character sheets into a SINGLE SQUARE TRANSPARENT 4x4 game sprite sheet, sixteen separated FULL BODY figures on a regular evenly spaced grid in four rows of four. Each row is a four keyframe WALK animation loop. Keep the same scale, masked faces, eyes, hairstyle, outfit construction, stocky heroic proportions, palette, grounded boots, chiseled hand-painted detail and camera angle of the two supplied game characters. Precise elevated three-quarter view throughout. Height and body center must stay constant, feet on one baseline within each row. Each figure occupies 82% of its own square, clear space around ALL four sides. Clean transparent alpha. No colored wash, no yellow or golden lighting, no rim light, no aura or shine, no glow, no stripes of light. Neutral overcast daylight, crisp dark silhouettes. Keep the fine bronze seams on fabric subtle. NO ground, NO FX, no shadow puddles, no extra items, no text, no frame dividers. Show them walking briskly with bent elbows and upright shoulders, alternating legs, opposite arm swing. Do NOT draw the idle or crouched fighting stance. Never change facing WITHIN a row.\nRow 1: blue coat male shinobi from reference 1, seen from front-left, walking diagonally down-left toward us.\nRow 2: SAME navy blue shinobi seen from behind, back to us, walking diagonally up-left away.\nRow 3: red armor female shinobi with dark high ponytail from reference 2, seen from front-left walking down-left toward us.\nRow 4: SAME red shinobi with ponytail, back to us, walking up-left away.\nFor every row the four columns are consecutive gait poses. First column left foot extended in front, right arm forward. Second, weight planted on left foot and right knee passing. Third column RIGHT foot extended in front and left arm forward. Fourth column weight planted on right and left knee passing. Natural heel down, smooth loop, one foot always touches the ground. Four columns and four rows, no clipped heads, hair or boots."
-    },
-    {
-      "sheet": "Step",
-      "source": "11b10d56-b6ec-456d-81c2-010aa41dca22",
-      "references": [],
-      "prompt": "Correct the gait in this sprite sheet. This is a precision edit of our own game asset. Repaint a SECOND sheet with exactly the same sixteen game characters, same four rows and four columns in four equally spaced rows and columns on the same transparent canvas. Preserve the original faces, hair, coats, back and front camera angles, muted colors, and dimensions. The current walk is limping, the same foot is forward twice. Most important: move the NEAR LEG FORWARD in the third column while keeping the original camera angle. In the first column the boot on the viewer's left is forward. In the THIRD column exaggerate a completely different stance: the boot on the viewer's RIGHT is extended IN FRONT and lower, foot touching the ground on the right of the body's center, while the leg on the left trails behind and the left boot lifts up. The advancing thigh on the viewer's right is visible in front of the belt drapery. Make the hips counter rotate with the shoulders. For rows 2 and 4 (back views) bend the knee of the NEAR leg so the LEFT heel comes up behind him while the far leg is extended forward. The four poses should read like a real walk cycle with the legs swapping, not sliding. First and third columns should be as different from each other as possible below the waist. Characters must all still face to the left. Row one navy front-left, row two navy back-left, row three red front-left, row four red back-left. Neutrally lit hand-painted artwork, no golden wash, no yellow tint, no highlights around the silhouettes. Keep clear margins around each character. No text, no scenery, no shadows, no guides, no background."
-    }
-  ]
+  "totalBytes": 102892
 }

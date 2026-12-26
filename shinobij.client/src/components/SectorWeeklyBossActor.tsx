@@ -1,4 +1,5 @@
 import { useNpcLook } from "../lib/npc-looks";
+import { useWeeklyBossStride } from "../lib/use-weekly-boss-stride";
 import { WorldStandingFigure } from './WorldStandingFigure';
 import { PostGesture } from './PostGesture';
 /*
@@ -77,6 +78,7 @@ export function SectorWeeklyBossActor({
     const wrapRef = useRef<HTMLDivElement | null>(null);
     const figRef = useRef<HTMLDivElement | null>(null);
     const spriteRef = useRef<HTMLSpanElement | null>(null);
+    const { canvas, pose } = useWeeklyBossStride(figure);
     const modelRef = useRef<SectorModelHandle>(null);
     const modelMoving = useRef(false);
     const reducedMotion = useRef(prefersReducedMotion());
@@ -155,11 +157,9 @@ export function SectorWeeklyBossActor({
 
     // The stalk loop — always hunts the player.
     useEffect(() => {
-        const reduced = prefersReducedMotion();
-        reducedMotion.current = reduced;
-        const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
+        const media = window.matchMedia("(prefers-reduced-motion: reduce)");
         const schedule = () => {
-            if (reduced) stepTimerRef.current = window.setTimeout(() => tick(performance.now()), REDUCED_STEP_MS);
+            if (reducedMotion.current) stepTimerRef.current = window.setTimeout(() => tick(performance.now()), REDUCED_STEP_MS);
             else rafRef.current = requestAnimationFrame(tick);
         };
         armedAtRef.current = performance.now() + ARM_DELAY_MS;
@@ -167,7 +167,9 @@ export function SectorWeeklyBossActor({
 
         const tick = (ts: number) => {
             if (!lastTsRef.current) lastTsRef.current = ts;
-            const dt = Math.min(maxDt, (ts - lastTsRef.current) / 1000);
+            const reduced = reducedMotion.current;
+            const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
+            const dt = Math.max(0, Math.min(maxDt, (ts - lastTsRef.current) / 1000));
             lastTsRef.current = ts;
 
             const p = posRef.current;
@@ -185,6 +187,7 @@ export function SectorWeeklyBossActor({
             if (armed) {
                 if (distPlayer <= ENGAGE_TILES) {
                     setWalking(false);
+                    pose.current(0, false);
                     paint();
                     if (!greetedRef.current) greetedRef.current = onEngageRef.current() !== false; // refused = retry next tick
                     schedule(); // hold adjacent
@@ -203,26 +206,41 @@ export function SectorWeeklyBossActor({
             const dist = Math.hypot(dx, dy);
             const step = WALK_TILES_PER_SEC * dt;
             setWalking(dist > 0.02);
-            if (Math.abs(dx) > 0.02) { facingRef.current = dx < 0 ? -1 : 1; applyFacing(); }
+            const aim = armed ? dx : pcol - p.col;
+            if (Math.abs(aim) > 0.02) { facingRef.current = aim < 0 ? -1 : 1; applyFacing(); }
 
             if (dist <= step || dist < 0.02) {
                 posRef.current = { col: tCol, row: tRow };
             } else {
                 posRef.current = { col: p.col + (dx / dist) * step, row: p.row + (dy / dist) * step };
             }
+            pose.current(dist > 0.02 ? Math.min(step, dist) : 0, !armed && armedAtRef.current - ts <= 280);
             paint();
             schedule();
         };
 
+        const reschedule = () => {
+            cancelAnimationFrame(rafRef.current);
+            window.clearTimeout(stepTimerRef.current);
+            const reduced = prefersReducedMotion();
+            reducedMotion.current = reduced;
+            if (reduced || document.hidden) modelRef.current?.stop();
+            lastTsRef.current = performance.now();
+            if (!document.hidden) schedule();
+        };
         paint();
-        schedule();
+        reschedule();
+        media.addEventListener("change", reschedule);
+        document.addEventListener("visibilitychange", reschedule);
         // Both schedulers are torn down, or a reduced-motion timer would outlive
         // the sector and keep stalking a player who has already travelled on.
         return () => {
+            media.removeEventListener("change", reschedule);
+            document.removeEventListener("visibilitychange", reschedule);
             cancelAnimationFrame(rafRef.current);
             window.clearTimeout(stepTimerRef.current);
         };
-    }, [sector, worldPlayer, paint]);
+    }, [sector, worldPlayer, paint, pose]);
 
     return inNpcLayer(npcLayer, (
         <div className="sector-wanderer-overlay sector-weekly-boss" ref={wrapRef}>
@@ -247,7 +265,10 @@ export function SectorWeeklyBossActor({
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
                         {figure
-                            ? <img className="weekly-boss-figure" src={figure} alt="" draggable={false} />
+                            ? <>
+                                <canvas ref={canvas} className="weekly-boss-stride" width={160} height={160} aria-hidden="true" />
+                                <img className="weekly-boss-figure" src={figure} alt="" draggable={false} />
+                            </>
                             : <WorldStandingFigure kind={standingKind} name={name} />}
                     </span>
                 </span>
