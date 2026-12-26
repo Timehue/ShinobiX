@@ -3,6 +3,7 @@ import { expect, type APIRequestContext, type Page, type TestInfo, type Locator 
 import { test, API_CONNECTION_RETRIES } from '../e2e-live/helpers/reconnecting-request';
 import { ADMIN } from '../e2e-live/helpers/expedition-player';
 import { dismissStartupNotices } from '../e2e-live/helpers/mission-hall-entry';
+import { quietRoadCooldowns } from '../e2e-live/helpers/quiet-road';
 import { uniqueNameStamp } from '../e2e-live/helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { starterSavedBloodlines } from '../src/data/jutsu';
@@ -126,7 +127,7 @@ async function player(request: APIRequestContext, page: Page, info: TestInfo, le
         equippedJutsuIds: kit, pendingCombatMissionClaims: [], seenHints: ['worldMap'], dailyTilesExplored: 0,
         // The save writer keeps a key a later write leaves out, so after the
         // week probe an open story must clear the probe's finished case.
-        totalTilesExplored: 0, totalAiKills: 0, ...(state ? { compactCase: state } : probeWeek ? { compactCase: null } : {}),
+        totalTilesExplored: 0, totalAiKills: 0, wandererCooldowns: quietRoadCooldowns([sector]), ...(state ? { compactCase: state } : probeWeek ? { compactCase: null } : {}),
         ...(pendingEnding ? { storyEpilogues: [{ version: 1, chapterEventId: 'story-moonshadow-village-100-8',
             lane: 'honorable', status: 'pending', presentationTraits: [] }] } : {}),
     };
@@ -958,6 +959,63 @@ for (const ending of ['ally', 'truce', 'enemy'] as const) test('weekly dispatch:
     expect(p.errors).toEqual([]);
 });
 
+// Work points and residents load just after a sector opens and re-aim a phone's camera. It
+// once jumped the map 30 to 80 px in one frame, so a tap on Kat landed on the ground and
+// walked the player away. Adds a work point while Kat is pressed, then taps where Kat was
+// as soon as the view has glided off that spot.
+async function tapThroughGlide(page: Page) {
+    await page.evaluate(() => {
+        type Glide = { underPress: number; total: number; frame: number };
+        (window as typeof window & { glide?: Promise<Glide> }).glide = new Promise((done, fail) => {
+            const opened = performance.now();
+            let live = 0, pressedAt = 0, lifted = false, start = { x: 0, y: 0 }, last = start, underPress = 0, frame = 0;
+            const step = (now: number) => {
+                const canvas = document.querySelector<HTMLElement>('.continuous-world-map[aria-busy=false] > canvas');
+                const kat = document.querySelector<HTMLElement>('.compact-road-marker'), self = document.querySelector('.continuous-world-self');
+                if (now - opened > 45_000) return fail(new Error(canvas ? 'the view never glided off Kat' : 'the sector map never went live'));
+                requestAnimationFrame(step);
+                if (!canvas || !kat || !self) return;
+                const box = kat.getBoundingClientRect(), at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+                const touch = (type: string, on: HTMLElement) => on.dispatchEvent(new PointerEvent(type,
+                    { bubbles: true, pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: start.x, clientY: start.y }));
+                // The first live frames place the map.
+                if (++live < 3) return;
+                if (live === 3) {
+                    start = last = at;
+                    pressedAt = now;
+                    touch('pointerdown', kat);
+                    const chunk = kat.closest<HTMLElement>('.continuous-world-chunk')!, ground = chunk.getBoundingClientRect(), me = self.getBoundingClientRect();
+                    const work = document.createElement('div');
+                    work.className = 'sector-life-point';
+                    // From beside the player to three tiles off, on the side with room.
+                    const side = me.x + me.width / 2 > innerWidth / 2 ? 0 : -3 * ground.width / 12;
+                    work.style.cssText = 'position:absolute;transform:none;pointer-events:none;visibility:hidden;margin:0;width:25%;height:4%;'
+                        + 'left:' + (me.x + me.width / 2 + side - ground.x) + 'px;top:' + (me.bottom - ground.y - ground.height * .04) + 'px';
+                    chunk.append(work);
+                    return;
+                }
+                const moved = Math.hypot(at.x - start.x, at.y - start.y);
+                frame = Math.max(frame, Math.hypot(at.x - last.x, at.y - last.y));
+                last = at;
+                if (!lifted) {
+                    underPress = Math.max(underPress, moved);
+                    if (now - pressedAt > 350) { lifted = true; touch('pointerup', kat); }
+                    return;
+                }
+                // Off Kat's 44 px marker: the same spot is bare ground now.
+                if (Math.abs(at.x - start.x) < 26 && Math.abs(at.y - start.y) < 26) return;
+                canvas.setPointerCapture = () => undefined; // a scripted pointer cannot be captured
+                touch('pointerdown', canvas); touch('pointerup', canvas);
+                canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: start.x, clientY: start.y }));
+                live = -Infinity;
+                done({ underPress, total: moved, frame });
+            };
+            requestAnimationFrame(step);
+        });
+    });
+    return () => page.evaluate(() => (window as typeof window & { glide?: Promise<{ underPress: number; total: number; frame: number }> }).glide!);
+}
+
 test('an active Kat contact shares one control with the separate Northroad duty post', async ({ page, request }, info) => {
     const week = compactCycleOf(Date.now());
     const state: CompactCampaign = {
@@ -967,12 +1025,20 @@ test('an active Kat contact shares one control with the separate Northroad duty 
         world: { cycle: week, ruler: 'caldera', clues: {} },
     };
     await player(request, page, info, 100, 59, state);
+    // A desktop view shows the whole sector, so its camera has nothing to aim at.
+    const glide = mobile(info) ? await tapThroughGlide(page) : null;
     await openCaseMap(page, info);
+    const moved = await glide?.();
+    if (moved) {
+        expect(moved.underPress, 'the map holds still under a press').toBeLessThan(1);
+        expect(moved.frame, 'then it glides, never jumps').toBeLessThan(moved.total * .75);
+    }
     const sign = page.locator('.compact-duty-post');
     await expect(sign).toHaveAttribute('data-watch', 'caldera');
     await expect(sign).toHaveCSS('pointer-events', 'none');
     await expect(page.locator('.compact-road-marker')).toHaveCount(1);
-    await press(button(page, 'The Compact: Kat'), info);
+    // On a phone the tap aimed before the view moved has already opened Kat.
+    if (!glide) await press(button(page, 'The Compact: Kat'), info);
     const contact = page.getByRole('dialog', { name: 'Kat' });
     await expect(contact.getByRole('button', { name: 'Confront Kat' })).toBeEnabled();
     await expect(contact).toContainText('red-sealed orders');
