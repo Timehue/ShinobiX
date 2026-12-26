@@ -100,6 +100,11 @@ for (const id of ['ashen-dragon', 'moonshadow-oni', 'frostfang-warlord', 'stormv
         await expect(actor.locator('.weekly-boss-figure')).toBeVisible();
         await page.getByRole('button', { name: 'Move southeast' }).click();
         await expect(page.getByTestId('engagements')).toHaveText('2');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect(canvas).toBeVisible();
+        await expect(canvas).toHaveAttribute('data-cell', '0');
+        await expect(actor.locator('.weekly-boss-figure')).toBeHidden();
+        await expect(page.getByTestId('engagements')).toHaveText('2');
         expect(errors).toEqual([]);
     });
 }

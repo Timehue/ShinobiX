@@ -72,8 +72,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .weekly-boss-stride { display: none; }
-    .weekly-boss-stride[data-cell] + .weekly-boss-figure { visibility: visible; }
     .sector-peer { transition: none; }
     .sector-peer-body.is-entering,
     .sector-peer-body.is-leaving { animation: none; }
@@ -150,9 +148,12 @@
     pointer-events: none;
 }
 
-.weekly-boss-stride:not([data-cell]),
-.weekly-boss-stride[data-cell] + .weekly-boss-figure {
-    visibility: hidden;
+.weekly-boss-stride:not([data-cell]) { visibility: hidden; }
+
+/* A motion preference change can repaint before the media listener runs.
+   Only hide the still while the browser can show the painted stride. */
+@media (prefers-reduced-motion: no-preference) {
+    .weekly-boss-stride[data-cell] + .weekly-boss-figure { visibility: hidden; }
 }
 
 .sector-avatar-figure.is-walking .sector-avatar-body.has-weekly-strides {
@@ -191,6 +192,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .weekly-boss-stride { display: none; }
     .sector-avatar-body,
     .sector-avatar-figure.is-walking .sector-avatar-body,
     .sector-avatar-figure.is-walking .sector-avatar-shadow {
