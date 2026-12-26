@@ -1,0 +1,62 @@
+/* Gear schematics: the parts the Crafter, the shops and the Catacombs share.
+   Materials come from ink-game.css: brush strokes, parchment, square corners. */
+.schematic-odds table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.schematic-odds caption { padding: 0 0 4px; text-align: left; color: #d0b17b; font: 400 15px/1.3 var(--font-display); }
+.schematic-odds tbody tr { border-top: 1px solid rgb(184 151 90 / 24%); }
+.schematic-odds :is(th, td) { padding: 5px 8px 5px 0; text-align: left; vertical-align: baseline; font-weight: 400; color: #cfc9c0; background: none; }
+.schematic-odds tbody th { width: 42%; color: #f4efe4; }
+.schematic-odds td:last-child { padding-right: 0; text-align: right; color: #d0b17b; white-space: nowrap; }
+.schematic-odds p { margin: 0; color: #a9a196; font-size: 12px; line-height: 1.45; }
+
+.schematic-choice { min-width: 0; margin: 0; padding: 0; border: 0; }
+.schematic-choice legend { padding: 0 0 4px; color: #d0b17b; font: 400 15px/1.3 var(--font-display); }
+.schematic-choice legend span { color: #a9a196; font: 400 12px/1.3 "Source Sans 3", sans-serif; }
+.schematic-choice > div { display: flex; flex-wrap: wrap; gap: 4px 2px; }
+.schematic-choice label { position: relative; display: block; margin: 0; cursor: pointer; }
+.schematic-choice input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.schematic-choice label > span { display: grid; grid-auto-flow: column; align-items: center; gap: 5px; min-height: 44px; padding: 4px 16px; box-sizing: border-box; border: 0 solid transparent; color: #cfc9c0; font-size: 14px; line-height: 1.2; }
+.schematic-choice label b { color: inherit; font-weight: 400; opacity: .75; }
+.schematic-choice input:checked + span { background: #c9a964 content-box; color: #17120e; border-image: var(--gold-stroke); }
+.schematic-choice input:focus-visible + span { outline: 2px solid #e6c477; outline-offset: -2px; }
+@media (hover: hover) { .schematic-choice label:hover input:enabled:not(:checked) + span { color: #f4efe4; border-image: var(--ink-stroke); } }
+
+/* The Crafter's build cards. */
+.sf { display: grid; gap: 14px; }
+.sf .cf-grid { align-items: start; }
+:root .cf-panel .sf .cf-card { gap: 14px; padding: 16px; }
+.sf-head { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 16px; }
+.sf-head img { display: block; width: 104px; height: 104px; object-fit: contain; }
+.sf-head p { margin: 4px 0 0; color: #cfc9c0; font-size: 13px; line-height: 1.4; }
+:root .cf-panel .sf .sf-name { display: block; color: #f4efe4; font: 400 21px/1.2 var(--font-display); }
+.sf-tier { color: #a9c4d8; }
+.cf-card[data-rarity="epic"] .sf-tier { color: #c3a5d8; }
+.cf-card[data-rarity="legendary"] .sf-tier { color: #d0b17b; }
+.cf-card[data-rarity="mythic"] .sf-tier { color: #df8a78; }
+.sf-odds > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; border-block: 1px solid rgb(184 151 90 / 24%); color: #d0b17b; font: 400 15px/1.3 var(--font-display); }
+.sf-odds > summary::-webkit-details-marker { display: none; }
+.sf-odds > summary::after { content: ""; width: 7px; height: 7px; margin: -4px 5px 0 0; rotate: 45deg; border: solid currentColor; border-width: 0 1px 1px 0; }
+.sf-odds[open] > summary { border-bottom: 0; }
+.sf-odds[open] > summary::after { rotate: 225deg; margin-top: 4px; }
+.sf-build { display: grid; gap: 8px; margin-top: auto; }
+.sf-fee { display: flex; justify-content: space-between; gap: 10px; margin: 0; color: #cfc9c0; font-size: 14px; }
+.sf-fee b { color: #d0b17b; font-variant-numeric: tabular-nums; }
+:root .cf-panel .sf .sf-build button { min-height: 46px; font: 400 17px/1.2 var(--font-display); }
+.sf-error { margin: 0; padding: 10px 12px; background: #2b1a17; color: #f0b3a4; font-size: 14px; }
+
+/* The finished piece, written up on parchment. */
+.sf-built { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 12px 20px; padding: 22px 28px; border: 0 solid transparent; border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px; color: #17120e; }
+.sf-built img { display: block; width: 132px; height: 132px; object-fit: contain; }
+.sf-built p { margin: 0; color: #70291d; font-size: 13px; font-weight: 700; }
+.sf-built strong { display: block; margin: 2px 0 0; color: #17120e; font: 400 26px/1.15 var(--font-display); }
+.sf-built dl { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 22px; margin: 0; }
+.sf-built dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid rgb(23 18 14 / 25%); font-size: 14px; }
+.sf-built dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 480px) {
+    .sf-head { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
+    .sf-head img { width: 84px; height: 84px; }
+    .sf-built { grid-template-columns: 84px minmax(0, 1fr); gap: 8px 14px; padding: 20px 22px; }
+    .sf-built img { width: 84px; height: 84px; }
+    .sf-built strong { font-size: 22px; }
+    .schematic-choice label > span { padding-inline: 13px; }
+}

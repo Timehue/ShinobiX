@@ -1,0 +1,80 @@
+{
+  "generated": "2026-12-23",
+  "tool": "Higgsfield website, image model GPT Image 2.6 Sunburst, 2K, quality Medium, PNG",
+  "renders": [
+    {
+      "id": "grove",
+      "source": "hf_20261224_014314_082ed1c2-7855-43ec-a522-c3e5b33492d3.png",
+      "size": "2048x1360 (3:2)",
+      "prompt": "Hand-painted game background, side view of a quiet woodcutter's clearing in a cedar forest at golden hour. Wide flat mossy ground strip along the bottom fifth with a broad chopping stump at the bottom centre and neat stacks of split firewood at the far left and right. Tall cedar trunks frame both edges. The whole middle and top is open, soft misty sky and distant hills, kept calm and uncluttered. Painterly anime landscape, warm rim light, muted earthy palette. No people, no text, no UI.",
+      "finish": "crop (49, 0, 1999, 1300), scale to 1200x800, WebP q80",
+      "outputs": ["public/assets/woodcutting/skysplit-grove.webp"]
+    },
+    {
+      "id": "logs",
+      "source": "hf_20261224_014334_86791b8e-b27c-4e34-842b-34956ed5b694.png",
+      "size": "2048x2048, returned with real transparency",
+      "prompt": "Game sprite sheet on a plain solid flat pure magenta (#FF00FF) chroma-key background. Four separate firewood pieces stacked top to bottom with wide magenta gaps, each lying perfectly horizontal, side view, same length: 1) a whole round cedar log with rough bark; 2) the same log split in half lengthwise, pale inner wood face up; 3) a quarter-split wedge; 4) a thin split billet. Hand-painted fantasy RPG style, bold dark outlines, warm browns. No cast shadows, no text.",
+      "finish": "cutout.py --rows --width 480, WebP q88",
+      "outputs": [
+        "public/assets/woodcutting/log-whole-v1.webp",
+        "public/assets/woodcutting/log-half-v1.webp",
+        "public/assets/woodcutting/log-quarter-v1.webp",
+        "public/assets/woodcutting/log-billet-v1.webp"
+      ]
+    },
+    {
+      "id": "icons",
+      "source": "hf_20261224_015253_36ca4e4e-bbbf-4e9c-a921-c954bf0d792a.png",
+      "size": "2048x2048 on flat magenta",
+      "prompt": "Game item icon sheet on a plain solid flat pure magenta (#FF00FF) chroma-key background, 2x2 grid with wide magenta gaps. Top left: a bundle of three cut timber planks tied with rope. Top right: a plain iron woodcutter's felling axe with a wooden haft, diagonal. Bottom left: an ornate golden felling axe with an engraved blade, diagonal. Bottom right: a round dark wood knot, top view. Inked comic style, bold dark outlines, flat cel shading, RPG inventory icons. No shadows, no text.",
+      "finish": "cutout.py --grid --icon 320, WebP q88; the knot is cropped to its bounds and scaled to 96x96",
+      "note": "This sheet's timber bundle was replaced by the 'woods' render below.",
+      "outputs": [
+        "public/items/tool-basic-felling-axe-v1.webp",
+        "public/items/tool-golden-felling-axe-v1.webp",
+        "public/assets/woodcutting/log-knot-v1.webp"
+      ]
+    },
+    {
+      "id": "woods",
+      "source": "hf_20261224_035107_d427b49f-ac2f-4fe9-8182-678df3548569.png",
+      "size": "2048x2048 on flat magenta",
+      "prompt": "Game item icon sheet on a flat pure magenta (#FF00FF) chroma-key background, 2x2 grid with wide magenta gaps. Each cell: the same bundle of three cut timber planks tied with rope, same pose and size, in a different wood. Top left: pale yellow pine. Top right: warm red-brown cedar. Bottom left: dark grey-black ironwood with a faint steel sheen. Bottom right: ancient silver-white elderwood with gold grain. Inked comic style, bold dark outlines, flat cel shading, RPG inventory icons. No shadows, no text.",
+      "finish": "cutout.py --grid --icon 320, WebP q88",
+      "outputs": [
+        "public/items/gather-timber-v1.webp",
+        "public/items/gather-timber-fine-v1.webp",
+        "public/items/gather-timber-superior-v1.webp",
+        "public/items/gather-timber-pristine-v1.webp"
+      ]
+    },
+    {
+      "id": "ring",
+      "tool": "Higgsfield website, Seedream 4.5, Unlimited mode, 2K, 2026-12-25",
+      "source": "hf_20261225_080940_9eb71fe0-1cb9-4a16-a578-94be0779ed4f.png",
+      "size": "2048x2048 on black, inside a painted paper frame",
+      "prompt": "A zen enso circle: one closed perfectly round circle painted with a single dry ink brush in pale gold and ivory paint on a flat pure black background. Straight front view, flat 2D calligraphy, exactly as wide as it is tall, centred, almost filling the square. The brush line is thin and the same width all the way round, with fine bristle streaks and a few tiny paint flecks close to the line. The middle is empty black, the corners are empty black. No perspective, no 3D, no metal, no swirl, no text",
+      "finish": "cutout-effects.py light, 420 wide, --inset 0.045 --ring",
+      "outputs": ["public/assets/woodcutting/skysplit-ring-v1.webp"]
+    },
+    {
+      "id": "slash",
+      "tool": "Higgsfield website, Seedream 4.5, Unlimited mode, 2K, 2026-12-25",
+      "source": "hf_20261225_081900_f0281389-a345-4ebe-b619-567f86c1cb0f.png",
+      "size": "2048x2048 on black",
+      "prompt": "One single horizontal dry brush stroke of white and pale gold paint on a flat pure black background, flat 2D calligraphy, straight front view. The stroke is dead level, runs across the middle of the picture from near the left edge to near the right edge, and is long and slim like a sword cut: brilliant white along its centre line, fine gold bristle streaks along its edges, tapering to a sharp point at both ends. Only this one stroke. Above and below it is empty flat black. No second stroke, no diagonal, no text.",
+      "finish": "cutout-effects.py light, 520 wide, --inset 0.05 --flip",
+      "outputs": ["public/assets/woodcutting/skysplit-slash-v1.webp"]
+    },
+    {
+      "id": "splinters",
+      "tool": "Higgsfield website, Seedream 4.5, Unlimited mode, 2K, 2026-12-25",
+      "source": "hf_20261225_080307_2bcb90fd-bdaa-413f-953f-0228a5bb7289.png",
+      "size": "2048x2048 on deep pink, inside a painted paper frame",
+      "prompt": "Game effect sprite on a flat pure magenta (#FF00FF) chroma-key background. A small loose burst of about twenty separate wood splinters and bark chips in the middle of the picture, scattered in a wide flat oval, twice as wide as tall. Jagged pale cedar shards, torn fibres and dark bark flakes pointing outward. A wide empty magenta margin on every side, nothing touches the edges. No log, no trunk, no big pieces. Hand-painted fantasy RPG style, bold dark ink outlines. No smoke, no glow, no shadow, no text.",
+      "finish": "cutout-effects.py solid, 440 wide, --inset 0.08 --turn, then split-chips.py",
+      "outputs": ["public/assets/woodcutting/skysplit-chips-v1.webp"]
+    }
+  ]
+}

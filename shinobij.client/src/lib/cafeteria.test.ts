@@ -35,35 +35,36 @@ test('cookRecipeGate: cap → ryo → material, in the server order', () => {
     assert.deepEqual(cookRecipeGate({ ...base, ryo: 29 }, field, NOW), { ok: false, reason: 'Not enough ryo (30 needed)' });
     assert.deepEqual(cookRecipeGate({ ryo: 100 }, campaign, NOW), { ok: false, reason: 'Needs 4 Beast Meat' });
     assert.deepEqual(cookRecipeGate({ ryo: 100 }, field, NOW), { ok: false, reason: 'Needs 1 Beast Meat' });
-    assert.deepEqual(cookRecipeGate({ ...base, itemStacks: base.itemStacks.filter(stack => stack.itemId !== 'gather-heartwood-bark') }, campaign, NOW), { ok: false, reason: 'Needs 3 Heartwood Bark for cooking fuel (Ember Ore or Ember Scale also burn; have 0)' });
+    assert.deepEqual(cookRecipeGate({ ...base, itemStacks: base.itemStacks.filter(stack => stack.itemId !== 'gather-heartwood-bark') }, campaign, NOW), { ok: false, reason: 'Needs 3 Heartwood Bark for cooking fuel (Ember Ore, Ember Scale or Pine Timber also burn; have 0)' });
 });
 
 test('cookRecipeGate counts Ember Ore and Ember Scale as fuel, the same rows applyCookRecipe burns', () => {
     const noBark = { ryo: 1_000, itemStacks: [{ itemId: 'gather-field-herb', count: 3 }, { itemId: 'hunt-beast-meat', count: 4 }] };
     assert.deepEqual(cookRecipeGate({ ...noBark, itemStacks: [...noBark.itemStacks, { itemId: 'gather-ember-ore', count: 2 }, { itemId: 'hunt-ember-scale', count: 1 }] }, campaign, NOW), { ok: true, material: 'hunt-beast-meat' });
     assert.deepEqual(cookRecipeGate({ ...noBark, itemStacks: [...noBark.itemStacks, { itemId: 'hunt-ember-scale', count: 1 }] }, campaign, NOW),
-        { ok: false, reason: 'Needs 3 Heartwood Bark for cooking fuel (Ember Ore or Ember Scale also burn; have 1)' });
+        { ok: false, reason: 'Needs 3 Heartwood Bark for cooking fuel (Ember Ore, Ember Scale or Pine Timber also burn; have 1)' });
     // Ash Scale is not fuel; only the Ember Drake's scale burns.
     assert.equal(cookRecipeGate({ ...noBark, itemStacks: [...noBark.itemStacks, { itemId: 'hunt-ash-scale', count: 5 }] }, field, NOW).ok, false);
 });
 
 test('cook materials are named, never raw ids', () => {
-    assert.deepEqual(COOK_MATERIAL_IDS, ['gather-river-fish', 'gather-field-herb', 'gather-heartwood-bark', 'gather-ember-ore', 'hunt-ember-scale',
+    assert.deepEqual(COOK_MATERIAL_IDS, ['gather-river-fish', 'gather-field-herb', 'gather-heartwood-bark', 'gather-ember-ore', 'hunt-ember-scale', 'gather-timber',
         'gather-river-fish-fine', 'gather-river-fish-superior', 'gather-river-fish-pristine', 'hunt-beast-meat']);
     assert.equal(cookMaterialChoiceName(campaign), 'Beast Meat');
     assert.equal(cookMaterialChoiceName(field), 'Beast Meat');
     // an id the map has not heard of falls back to itself rather than "undefined"
     assert.equal(cookMaterialName('hunt-unknown'), 'hunt-unknown');
-    for (const id of COOK_MATERIAL_IDS) assert.doesNotMatch(cookMaterialName(id), /^hunt-/, id);
+    for (const id of COOK_MATERIAL_IDS) assert.doesNotMatch(cookMaterialName(id), /^(hunt|gather)-/, id);
+    assert.equal(cookMaterialName('gather-timber'), 'Pine Timber (fuel)');
 });
 
 test('cookRecipeLine reads as voice and takes every number from the recipe', () => {
-    assert.equal(cookRecipeLine(field), '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 30 ryo for five days of field rations.');
-    assert.equal(cookRecipeLine(campaign), '4 Beast Meat, 3 Field Herbs, 3 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 80 ryo for twenty days of siege rations.');
+    assert.equal(cookRecipeLine(field), '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale / Pine Timber) and 30 ryo for five days of field rations.');
+    assert.equal(cookRecipeLine(campaign), '4 Beast Meat, 3 Field Herbs, 3 Heartwood Bark for fuel (or Ember Ore / Ember Scale / Pine Timber) and 80 ryo for twenty days of siege rations.');
     // an unlisted yield still renders, as a numeral rather than a blank
     assert.equal(
         cookRecipeLine({ ...field, ryo: 45, rations: 7 }),
-        '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 45 ryo for 7 days of field rations.',
+        '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale / Pine Timber) and 45 ryo for 7 days of field rations.',
     );
 });
 

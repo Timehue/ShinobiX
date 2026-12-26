@@ -702,6 +702,22 @@
           },
           {
             "type": "h",
+            "text": "Gear schematics"
+          },
+          {
+            "type": "p",
+            "text": "Rare, Epic, Legendary and Mythic weapons, and Rare, Epic and Legendary armor, are built from schematics at the Crafter. A build spends one schematic, graded Iron Sand, Timber and Binding Fiber, hides for armor, and a ryo fee. The roll decides the effect and the numbers, and every roll is yours to keep. A built piece takes the name and look of the gear that carries its effect. Rare builds open at level 30, Epic at 50, Legendary at 65 and Mythic at 80."
+          },
+          {
+            "type": "p",
+            "text": "Basic schematics are sold in the Ryo Shop and the Grand Marketplace, and each one lists its exact odds before you buy. They also drop from fights, Ancient Chests, bosses and quest lines, and the Hollow Shard shop sells them with no purchase limit. An Inscribed schematic always carries the effect in its name. Inscribed schematics come from chests, bosses and clan caches. A weapon's stat is random unless you add a Stat Seal, which lets you choose it."
+          },
+          {
+            "type": "p",
+            "text": "A built piece sells to the shop for a flat price by tier. A basic schematic sells back for a small price, and an Inscribed schematic cannot be sold to the shop. You can list an unworn piece at Sunscar Exchange, but equipping it once removes that option. Schematics and Stat Seals can be listed there too."
+          },
+          {
+            "type": "h",
             "text": "Named equipment"
           },
           {
@@ -805,11 +821,11 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Look for shoal, mineral, and meadow markers in the sector. Select one to see its skill requirement and remaining attempts, then use Approach to walk to the shore, rock base, or meadow. Equip the right tool before starting: a fishing kunai for Fishing, a pickaxe for Mining, or a harvest kama for Harvesting."
+            "text": "Look for shoal, mineral, meadow, and tree markers in the sector. Select one to see its skill requirement and remaining attempts, then use Approach to walk to the shore, rock base, meadow, or tree. Equip the right tool before starting: a fishing kunai for Fishing, a pickaxe for Mining, a harvest kama for Harvesting, or a felling axe for Woodcutting."
           },
           {
             "type": "p",
-            "text": "Each ordinary site gives you three attempts, then replenishes after ten minutes. Wild meadows also bloom in new places every half hour, so a meadow you passed may be gone and another may have appeared. You can play the minigame for a success bonus or choose the relaxed animation at the baseline chance. Both spend an action, and failed or abandoned attempts still count. The Shinobi Outpost in Central lists known sites, tracks all three skills, and lets you manage tools."
+            "text": "Each ordinary site gives you three attempts, then replenishes after ten minutes. Wild meadows also bloom in new places every half hour, so a meadow you passed may be gone and another may have appeared. You can play the minigame for a success bonus or choose the relaxed animation at the baseline chance. Both spend an action, and failed or abandoned attempts still count. The Shinobi Outpost in Central lists known sites, tracks all four gathering skills, and lets you manage tools."
           }
         ]
       },
@@ -1615,7 +1631,7 @@
     "category": "Build Your Shinobi",
     "title": "Professions, Gathering, and Ryo",
     "tagline": "Choose work you enjoy, learn the field skills, and save materials for a purpose.",
-    "blurb": "Profession ranks and Mastery, Fishing, Mining and Harvesting, gathering tools, material use, and everyday money decisions.",
+    "blurb": "Profession ranks and Mastery, Fishing, Mining, Harvesting and Woodcutting, gathering tools, material use, and everyday money decisions.",
     "audience": "All shinobi; professions at level 13",
     "readMinutes": 5,
     "reviewedAt": "November 2026",
@@ -1640,7 +1656,7 @@
     ],
     "quickTake": [
       "Professions unlock at level 13. Healer, Vanguard, and Pet Tamer each have a hub with daily work and rank progress.",
-      "Fishing, Mining and Harvesting are separate skills available alongside any profession. Start with a basic tool and a skill-1 site.",
+      "Fishing, Mining, Harvesting and Woodcutting are separate skills available alongside any profession. Start with a basic tool and a skill-1 site.",
       "Bank spare ryo, collect interest when it is ready, and check a recipe before refining or donating its ingredients."
     ],
     "relatedGuideIds": [
@@ -1710,15 +1726,15 @@
       },
       {
         "id": "field-skills",
-        "heading": "Start Fishing, Mining or Harvesting",
+        "heading": "Start Fishing, Mining, Harvesting or Woodcutting",
         "blocks": [
           {
             "type": "p",
-            "text": "Visit the Shinobi Outpost in Central for the Fishing, Mining and Harvesting tabs. These skills have their own XP and levels, separate from your profession. The Outpost lists sites and their requirements. Begin at a skill-1 site, then move to rich sites at skill 4 and master sites at skill 7."
+            "text": "Visit the Shinobi Outpost in Central for the Fishing, Mining, Harvesting and Felling tabs. Felling is Woodcutting. These skills have their own XP and levels, separate from your profession. The Outpost lists sites and their requirements. Begin at a skill-1 site, then move to rich sites at skill 4 and master sites at skill 7."
           },
           {
             "type": "p",
-            "text": "Buy a Basic Fishing Kunai, Basic Pickaxe or Basic Harvest Kama from the Ryo Shop and equip it in its gathering slot through Inventory or the Outpost. Each basic tool lasts 125 attempts. Golden tools in the Grand Marketplace never break. Gathering tools do not take a combat equipment slot or add battle stats."
+            "text": "Buy a Basic Fishing Kunai, Basic Pickaxe, Basic Harvest Kama or Basic Felling Axe from the Ryo Shop and equip it in its gathering slot through Inventory or the Outpost. Each basic tool lasts 125 attempts. Golden tools in the Grand Marketplace never break. Gathering tools do not take a combat equipment slot or add battle stats."
           },
           {
             "type": "p",
@@ -1726,11 +1742,15 @@
           },
           {
             "type": "p",
-            "text": "A success awards 5 skill XP and a resource. A completed failure awards 1 XP. Each ordinary node shares three attempts among players before a ten-minute refill. Mining, Fishing and Harvesting each have a separate daily allowance of 50 attempts, in addition to 100 explores. All four allowances reset at midnight UTC. Starting gathering spends one attempt and one basic-tool use, even if you fail, cancel, are interrupted, or let it expire. An attempt that does not start spends nothing. Unfinished attempts award no XP. World-event crystal seams use your Mining allowance."
+            "text": "A success awards 5 skill XP and a resource. A completed failure awards 1 XP. Each ordinary node shares three attempts among players before a ten-minute refill. Mining, Fishing, Harvesting and Woodcutting each have a separate daily allowance of 50 attempts, in addition to 100 explores. All five allowances reset at midnight UTC. Starting gathering spends one attempt and one basic-tool use, even if you fail, cancel, are interrupted, or let it expire. An attempt that does not start spends nothing. Unfinished attempts award no XP. World-event crystal seams use your Mining allowance."
           },
           {
             "type": "p",
             "text": "Harvesting happens in wild meadows. Every half hour, meadows spring up in new places across the world as herb patches or fiber reeds, so keep an eye out as you travel. Approach a meadow and play Kama Reaping. Five stalks sway in the wind, and you have three kama strokes. Swipe through each stalk's gold band in the calm between gusts. One stroke can cut several stalks, but a cut below the band tears the roots. A success pays one Field Herb or Binding Fiber, and a perfect row of five clean cuts pays two. Rich and Master meadows in forest and shadow sectors can also yield Heartwood Bark or Shadow Thread."
+          },
+          {
+            "type": "p",
+            "text": "Woodcutting happens at marked trees in the forest sectors and in two shadow sectors, Moonshadow Gates and Moongrotto. Approach a tree and play Skysplit. Throw the log as the ring closes on it: a clean throw keeps it in the air longer. While it tumbles, swipe along its pale grain line to split it. Each half can be split again, down to eight billets. A cut across the grain splinters the piece, and a cut through a knot glances off. A success pays one Timber, and a clean throw with all eight billets pays two. Timber is graded by its wood: Pine, then Cedar, Ironwood and Elderwood. Basic trees give Pine and Cedar, Rich trees reach Ironwood, and Master trees reach Elderwood. Rich and Master trees can also yield Heartwood Bark."
           }
         ]
       },

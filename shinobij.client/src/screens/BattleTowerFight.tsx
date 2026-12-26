@@ -388,6 +388,8 @@ function isInstantGroundEffect(j: JutsuLike | null | undefined): boolean {
 }
 type ItemLike = {
     id?: string;
+    /** The built-in a schematic-built piece looks like. */
+    lookId?: string;
     name?: string;
     image?: string;
     rarity?: string;
@@ -1210,7 +1212,7 @@ export function BattleTowerFight({
     // on the hand slot isn't mistaken for a weapon. Weapons = hand/thrown; consumables = the
     // spent-on-use combat items + potion (NOT thrown — it's a weapon; NOT any worn slot).
     const loadout = useMemo(() => {
-        const slotOf = (it: ItemLike): string => equipSlotForItem({ slot: (it.slot ?? "") as never, name: it.name ?? "" });
+        const slotOf = (it: ItemLike): string => equipSlotForItem({ slot: (it.slot ?? "") as never, name: it.name ?? "", weaponEp: it.weaponEp });
         const items = (Array.isArray(myActor?.character?.pvpItems) ? myActor!.character.pvpItems : []) as ItemLike[];
         const equippedIds = new Set(Object.values((myActor?.character?.equipment ?? {}) as Record<string, string | undefined>).filter(Boolean) as string[]);
         const charges = (myActor?.itemCharges ?? {}) as Record<string, number>;
@@ -1657,7 +1659,7 @@ export function BattleTowerFight({
         (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`], j.name);
     const itemArt = (it: ItemLike) => resolveItemArtwork(
         (typeof it.image === "string" && it.image) || sharedImages?.[`item:${it.id}`],
-        starterItemArtworkFor(it.id ?? ""),
+        starterItemArtworkFor(it.id ?? "") || starterItemArtworkFor(it.lookId ?? ""),
     );
     // Self-cast jutsu (heal/shield/buff) arm and are confirmed by clicking your OWN
     // ninja — matching PvP and the main PvE arena — instead of firing the instant

@@ -11,11 +11,14 @@ import {
 const copies = (id: string, n: number) => Array.from({ length: n }, () => id);
 
 describe('stacked materials (owner ruling A12)', () => {
-    it('covers every hunt material in the catalog and the Weekly Boss Core, and nothing else', () => {
+    it('covers every hunt material, the Weekly Boss Core, and every schematic with the Stat Seal, and nothing else', () => {
         const hunt = Object.keys(ITEM_CATALOG).filter((id) => id.startsWith('hunt-'));
         assert.equal(hunt.length, 14);
-        assert.deepEqual([...STACKED_MATERIAL_IDS].sort(), [...hunt, WEEKLY_BOSS_CORE_ID].sort());
-        for (const id of STACKED_MATERIAL_IDS) assert.ok(CRAFT_POINTS[id] > 0, `${id} keeps its Village Stores value`);
+        const schematics = Object.keys(ITEM_CATALOG).filter((id) => id.startsWith('schematic-'));
+        assert.equal(schematics.length, 32);
+        assert.deepEqual([...STACKED_MATERIAL_IDS].sort(), [...hunt, WEEKLY_BOSS_CORE_ID, ...schematics].sort());
+        for (const id of [...hunt, WEEKLY_BOSS_CORE_ID]) assert.ok(CRAFT_POINTS[id] > 0, `${id} keeps its Village Stores value`);
+        for (const id of schematics) assert.equal(CRAFT_POINTS[id], undefined, `${id} is not a Village Stores donation`);
         assert.equal(isStackedMaterialId('rustfang-kunai'), false);
         assert.equal(isStackedMaterialId(undefined), false);
     });

@@ -35,7 +35,7 @@ const ADMIN_DELETED_ITEM_MARKER = '__ADMIN_DELETED_ITEM__';
 // buildNamedItem strips them today but every forged item already stored predates
 // that. Duplicated rather than imported to keep this module free of the save
 // handler's import graph.
-const FORGED_ITEM_ID = /^named-(weapon|armor)-[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+const FORGED_ITEM_ID = /^(?:named-(?:weapon|armor)-[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|forged-(?:rare|epic|legendary|mythic)-(?:weapon|armor)-[0-9a-f]{32})$/i;
 
 export type AdminItem = Record<string, unknown> & { id: string };
 export type AdminItemCatalog = Map<string, AdminItem> & { readonly deletedIds: ReadonlySet<string> };

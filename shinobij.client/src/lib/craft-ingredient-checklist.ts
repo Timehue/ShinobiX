@@ -8,6 +8,8 @@ export function buildingIngredientChecklist(ingredients: readonly BuildingMateri
 
 export type CraftChecklistState = 'missing' | 'partial' | 'done';
 export type CraftChecklistRow = {
+    /** The lowest item this row accepts, whose picture stands for it. */
+    itemId: string;
     /** Full recipe label, kept for the tooltip and screen readers. */
     label: string;
     /** Label without the trailing grade note; `orBetter` carries it instead. */
@@ -43,6 +45,7 @@ export function craftChecklistRows(ingredients: readonly CraftIngredient[], owne
         }
         const orBetter = / or better$/.test(ingredient.label);
         return {
+            itemId: ingredient.ids[0] ?? '',
             label: ingredient.label,
             name: orBetter ? ingredient.label.replace(/ or better$/, '') : ingredient.label,
             orBetter,

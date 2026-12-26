@@ -135,8 +135,9 @@ async function waitAt(page:Page,target:Pick<BuildingPoint,'sector'|'tile'>){
 test('real material repair journey continues past the old daily cap, resumes, repeats shard payouts and changes the shared building art',async({page,request,context},info)=>{
     test.setTimeout(420_000);
     const week=new Date();week.setUTCHours(0,0,0,0);week.setUTCDate(week.getUTCDate()-(week.getUTCDay()+6)%7);
+    const fresh=readBuildingProgress(undefined,Date.now()),startDay=fresh.day;
     const owner=await player(request,context,'gorgewatch',85,39,{fateShards:5,
-        sectorBuildings:{...readBuildingProgress(undefined,Date.now()),repairs:39,repairsToday:6,rewardsToday:20,shardClaims:1,shardWeek:week.toISOString().slice(0,10)}}),errors:string[]=[];
+        sectorBuildings:{...fresh,repairs:39,repairsToday:6,rewardsToday:20,shardClaims:1,shardWeek:week.toISOString().slice(0,10)}}),errors:string[]=[];
     page.on('pageerror',error=>errors.push(error.message));
     await enterWorld(page,owner.building.sector);
     const finalRequestIds:string[]=[];
@@ -187,8 +188,10 @@ test('real material repair journey continues past the old daily cap, resumes, re
         await expect(page.getByRole('dialog')).toContainText('No building order is active');await page.keyboard.press('Escape');
     }
     const result=await request.get(`/api/save/${owner.name}`,{headers:owner.headers}),saved=await result.json(),progress=readBuildingProgress(saved.character.sectorBuildings,Date.now());
-    expect(progress.repairs).toBe(43);expect(progress.repairsToday).toBe(10);expect(progress.shardClaims).toBe(2);
-    expect(progress.rewardsToday).toBe(24);
+    expect(progress.repairs).toBe(43);expect(progress.shardClaims).toBe(2);
+    // A run that crosses midnight UTC counts only the repairs finished on the new day.
+    if(progress.day===startDay){expect(progress.repairsToday).toBe(10);expect(progress.rewardsToday).toBe(24);}
+    else{expect(progress.repairsToday).toBeLessThanOrEqual(4);expect(progress.rewardsToday).toBe(progress.repairsToday);}
     expect(progress.receipts.reduce((sum,r)=>sum+r.reward.ryo,0)).toBe(720);expect(saved.character.fateShards).toBe(10);expect(saved.character.boneCharms).toBe(3);
     expect(progress.receipts.reduce((sum,r)=>sum+r.reward.fateShards,0)).toBe(5);expect(progress.receipts.reduce((sum,r)=>sum+r.reward.boneCharms,0)).toBe(3);
     const stock=saved.character.itemStacks as {itemId:string;count:number}[];

@@ -187,7 +187,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                 <p className="premium-offers-balance"><span>Your balance</span><strong>{(character.fateShards ?? 0).toLocaleString()}</strong><span>Fate Shards</span></p>
             </header>
             <p className="premium-offers-intro">
-                Fate Shards buy premium card packs in the Card Hall, plus legendary gear and forge rolls at the Grand Marketplace.
+                Fate Shards buy premium card packs in the Card Hall, plus legendary and mythic gear schematics and named forge rolls at the Grand Marketplace.
             </p>
 
             {/* Auto-fit rather than fixed columns: four tiles on a desktop rail,

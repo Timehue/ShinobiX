@@ -37,7 +37,7 @@ export function SunscarExchangeEntrance({ onOpen }: { onOpen: () => void }) {
 }
 
 function AssetPortrait({ asset }: { asset: ExchangeAsset }) {
-    const fallback = catalogArt.get(asset.id) ?? (asset.category === 'weapons' ? weaponArt : asset.category === 'armor' ? armorArt : undefined);
+    const fallback = catalogArt.get(asset.id) ?? catalogArt.get(asset.lookId ?? '') ?? (asset.category === 'weapons' ? weaponArt : asset.category === 'armor' ? armorArt : undefined);
     const image = asset.image && /^(https?:\/\/|\/|data:image\/)/.test(asset.image) ? asset.image : fallback;
     const [failedSource, setFailedSource] = useState<string | null>(null);
     const companion = asset.kind === 'pet' ? { id: asset.id, templateId: asset.templateId, name: asset.name, rarity: asset.rarity,
@@ -201,7 +201,9 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
         const requestedKey = marketWantedRef.current;
         // Buying or cancelling delivers goods the Exchange announces itself, so the
         // gear pop-up stays quiet for that item.
-        if ((action.action === 'buy' || action.action === 'cancel') && selected?.asset.kind === 'item') expectGearDropReveal(selected.asset.id);
+        if ((action.action === 'buy' || action.action === 'cancel') && selected?.asset.kind === 'item') {
+            for (let copy = 0; copy < selected.quantity; copy += 1) expectGearDropReveal(selected.asset.id);
+        }
         try {
             const data = await requestExchange(character.name, action, signal, marketQuery);
             if (signal?.aborted) return;

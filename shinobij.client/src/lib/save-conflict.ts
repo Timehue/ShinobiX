@@ -130,7 +130,7 @@ function canonicalRecord(value: unknown): Record<string, unknown> {
 // Player-forged gear — the same pattern as api/save/_forged-items.ts. The only
 // creatorItems entries a player can author; everything else in that array is
 // shared admin content the player cannot change.
-const FORGED_ITEM_ID = /^named-(weapon|armor)-[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+const FORGED_ITEM_ID = /^(?:named-(?:weapon|armor)-[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|forged-(?:rare|epic|legendary|mythic)-(?:weapon|armor)-[0-9a-f]{32})$/i;
 
 /**
  * The device holds every admin item definition it pulled; a slimmed server save

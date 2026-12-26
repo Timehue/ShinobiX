@@ -2,6 +2,7 @@ import { STAT_CAP_FIELDS, statCapForLevel } from '../combat-core/formulas.js';
 import { AURA_SPHERE_ITEM_ID } from '../pvp/_multipliers.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import { FORGED_ITEM_ID } from './_forged-items.js';
+import { parseMintedGearId, SCHEMATIC_LEVEL } from '../../shared/schematic-roll.js';
 import { meetsItemLevelReq } from '../../shared/item-level-gate.js';
 import { namedGearFitsEquipSlot } from '../../shared/named-gear-rules.js';
 import { isQuestOnlyItem } from '../../shared/quest-items.js';
@@ -280,7 +281,11 @@ function enforceEquipmentOwnership(char: Record<string, unknown>, stored: Record
         // real level (rather than the ledger) also keeps the exam holds
         // meaningful: being frozen at 20 by the Genin exam should gate gear too.
         if (!grandfathered) {
-            const gated = builtin ?? (FORGED_ITEM_ID.test(id) ? { rarity: 'named' as const } : null);
+            // A schematic-built piece is gated by the tier in its server-minted
+            // id, never by a levelReq the save could have rewritten.
+            const minted = parseMintedGearId(id);
+            const gated = builtin ?? (minted ? { levelReq: SCHEMATIC_LEVEL[minted.tier] }
+                : FORGED_ITEM_ID.test(id) ? { rarity: 'named' as const } : null);
             if (gated && !meetsItemLevelReq(gated, equipLevel)) continue;
         }
         equipment[slot] = id;

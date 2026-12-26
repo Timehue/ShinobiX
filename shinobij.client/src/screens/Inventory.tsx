@@ -21,6 +21,8 @@ import { effectiveItemLevelReq, meetsItemLevelReq } from "../../../shared/item-l
 import { HUNT_MATERIAL_SELL_RYO } from "../../../shared/hunt-material-sale";
 import { GEAR_STEP_SELL_RYO, isStepItemId } from "../../../shared/gear-steps";
 import { NAMED_GEAR_SELL_RYO, isNamedGearId } from "../../../shared/named-gear-rules";
+import { parseMintedGearId } from "../../../shared/schematic-roll";
+import { SCHEMATIC_GEAR_SELL_RYO } from "../../../shared/schematic-recipes";
 import { standardSaleUnitValue } from "../../../shared/crafting-recipes";
 import { saleCostBasis } from "../../../shared/shop-pricing";
 import {
@@ -382,6 +384,7 @@ export function Inventory({
         { label: "Fishing", equipmentSlot: "fishingPole", accepts: "fishingPole", className: "slot-fishing-pole" },
         { label: "Mining", equipmentSlot: "pickaxe", accepts: "pickaxe", className: "slot-pickaxe" },
         { label: "Harvesting", equipmentSlot: "kama", accepts: "kama", className: "slot-kama" },
+        { label: "Felling", equipmentSlot: "axe", accepts: "axe", className: "slot-axe" },
     ];
 
     // Combat consumables (thrown / the three item slots / potion) are spent ON
@@ -662,6 +665,10 @@ export function Inventory({
     function sellValueForItem(item: GameItem) {
         // Gear step drops cost 0 and sell for one flat price, the same one the server pays.
         if (isStepItemId(item.id)) return GEAR_STEP_SELL_RYO;
+        // Schematic-built gear sells for one flat price per tier. Checked first, as the
+        // server does: isNamedGearId is true for its ids too.
+        const minted = parseMintedGearId(item.id);
+        if (minted) return SCHEMATIC_GEAR_SELL_RYO[minted.tier];
         // Player forged named gear costs 0 as well and sells for its own flat price.
         if (isNamedGearId(item.id)) return NAMED_GEAR_SELL_RYO;
         // Hunt drop materials are cost:0 (un-buyable); their shared table gives
@@ -785,7 +792,7 @@ export function Inventory({
     const saleArmKey = selectedGameItem ? `${selected?.source}:${selectedGameItem.id}` : "";
     const sellAllArmKey = selectedGameItem ? `all:${selectedGameItem.id}` : "";
     const singleSaleArmedLabel = !selectedGameItem ? ""
-        : isNamedGearId(selectedGameItem.id) ? `Confirm: sell this named piece for ${selectedSellValue} ryo`
+        : isNamedGearId(selectedGameItem.id) && !parseMintedGearId(selectedGameItem.id) ? `Confirm: sell this named piece for ${selectedSellValue} ryo`
             : selected?.source === "equipped" ? `Confirm: sell this equipped piece for ${selectedSellValue} ryo`
                 : `Confirm: sell this ${selectedGameItem.rarity} piece for ${selectedSellValue} ryo`;
     // Equip refuses an off-element or over-level piece (equipItem), so the button

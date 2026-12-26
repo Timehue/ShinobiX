@@ -55,7 +55,7 @@ async function call(player: string, body: Record<string, unknown> = {}, method: 
 }
 
 test('every material shelf names an item the catalog holds, and the draft table is as written', () => {
-    const table = Object.fromEntries(catalog.CATACOMBS_SHOP_ITEMS.map((item) => [item.id, [item.cost, item.limit.kind, item.limit.count]]));
+    const table = Object.fromEntries(catalog.CATACOMBS_SHOP_ITEMS.filter((item) => !item.unlimited).map((item) => [item.id, [item.cost, item.limit.kind, item.limit.count]]));
     assert.deepEqual(table, {
         shuriken: [20, 'weekly', 10], senbon: [25, 'weekly', 10], 'serpent-dust': [25, 'weekly', 10], 'smoke-bomb': [25, 'weekly', 10],
         'pristine-iron-sand': [150, 'weekly', 4], 'superior-rime-crystal': [120, 'weekly', 2], 'superior-ember-ore': [120, 'weekly', 2],
@@ -220,4 +220,72 @@ test('a full inventory refuses a named roll and charges nothing', async () => {
     assert.deepEqual(await countsOf('shop-g1', 'monthly'), {});
     // Materials are stacks, so the same full bag still takes them.
     assert.equal((await call('shop-g1', { itemId: 'legendary-material' })).status, 200);
+});
+
+/*
+ * Gear schematics on the Hollow Shard shelves (owner rulings 2026-12-23: "add
+ * the schematics as rewards for hollow shards" and "these do not need limits").
+ */
+test('the schematic shelves are priced as the shared table says, name catalog items, and have no limit', async () => {
+    const { SCHEMATIC_HOLLOW_SHARD_PRICE: price } = await import('../../shared/schematic-recipes.js');
+    const shelves = Object.fromEntries(catalog.CATACOMBS_SHOP_ITEMS.filter((item) => item.unlimited).map((item) => [item.id, [item.cost, item.levelReq]]));
+    assert.deepEqual(shelves, {
+        'schematic-rare-weapon': [price.rare, 30], 'schematic-rare-armor': [price.rare, 30],
+        'schematic-epic-weapon': [price.epic, 50], 'schematic-epic-armor': [price.epic, 50],
+        'schematic-legendary-weapon': [price.legendary, 65], 'schematic-legendary-armor': [price.legendary, 65],
+        'schematic-mythic-weapon': [price.mythic, 80],
+        'inscribed-legendary-schematic': [price.inscribedLegendary, 65], 'stat-seal': [price.statSeal, 30],
+    });
+    for (const item of catalog.CATACOMBS_SHOP_ITEMS.filter((entry) => entry.unlimited)) {
+        assert.ok(item.description.includes(`level ${item.levelReq}`), `${item.id} states the level it needs`);
+        assert.ok(item.limit.count >= 1_000_000, `${item.id} has no reachable limit`);
+    }
+});
+
+test('a schematic shelf sells the same schematic again and again, as one counted stack', async () => {
+    await seed('shop-s1', { hollowShards: 2_000 });
+    for (let i = 1; i <= 6; i++) {
+        const bought = await call('shop-s1', { itemId: 'schematic-rare-weapon' });
+        assert.equal(bought.status, 200, JSON.stringify(bought.body));
+        assert.deepEqual(bought.body!.reveal, { kind: 'items', itemId: 'schematic-rare-weapon', count: 1 });
+        assert.equal(bought.body!.shards, 2_000 - 150 * i);
+    }
+    const seal = await call('shop-s1', { itemId: 'stat-seal' });
+    assert.equal(seal.status, 200, JSON.stringify(seal.body));
+    const save = await saveOf('shop-s1');
+    assert.deepEqual([save.character.hollowShards, stackOf(save, 'schematic-rare-weapon'), stackOf(save, 'schematic-stat-seal'), save.character.inventory], [900, 6, 1, []]);
+    const shelf = (await call('shop-s1', {}, 'GET')).body!.items.find((entry: { id: string }) => entry.id === 'schematic-rare-weapon');
+    assert.equal(shelf.unlimited, true);
+    assert.equal(shelf.bought, 6);
+});
+
+test('a schematic shelf is refused below its level, and charges nothing', async () => {
+    await seed('shop-s2', { level: 64, hollowShards: 5_000 });
+    for (const [itemId, extra] of [['schematic-legendary-weapon', {}], ['schematic-mythic-weapon', {}], ['inscribed-legendary-schematic', { choice: 'schematic-legendary-weapon-absorb' }]] as const) {
+        const refused = await call('shop-s2', { itemId, ...extra });
+        assert.deepEqual([refused.status, refused.body?.errorCode], [403, 'level-locked'], itemId);
+    }
+    assert.equal((await call('shop-s2', { itemId: 'schematic-epic-armor' })).status, 200);
+    const save = await saveOf('shop-s2');
+    assert.deepEqual([save.character.hollowShards, stackOf(save, 'schematic-epic-armor'), stackOf(save, 'schematic-legendary-weapon')], [4_700, 1, 0]);
+});
+
+test('the Inscribed shelf sells the legendary effect the buyer picks, and nothing else', async () => {
+    await seed('shop-s3', { hollowShards: 4_000 });
+    for (const choice of [undefined, 'schematic-legendary-weapon', 'schematic-epic-weapon-wound', 'schematic-mythic-weapon-absorb', 'named-weapon-roll', 'schematic-legendary-weapon-nothing']) {
+        const refused = await call('shop-s3', { itemId: 'inscribed-legendary-schematic', ...(choice ? { choice } : {}) });
+        assert.deepEqual([refused.status, refused.body?.errorCode], [400, 'choice-required'], String(choice));
+    }
+    assert.equal((await saveOf('shop-s3')).character.hollowShards, 4_000, 'a refused pick charges nothing');
+    const request = { itemId: 'inscribed-legendary-schematic', choice: 'schematic-legendary-armor-reflect', requestId: 'catacombs-shop-inscribed-1' };
+    const bought = await call('shop-s3', request);
+    assert.equal(bought.status, 200, JSON.stringify(bought.body));
+    assert.deepEqual(bought.body!.reveal, { kind: 'items', itemId: 'schematic-legendary-armor-reflect', count: 1 });
+    // The same request again reads back the first answer, even with a different pick.
+    const replay = await call('shop-s3', { ...request, choice: 'schematic-legendary-weapon-absorb' });
+    assert.deepEqual([replay.status, replay.body!.replayed, replay.body!.reveal.itemId], [200, true, 'schematic-legendary-armor-reflect']);
+    const second = await call('shop-s3', { itemId: 'inscribed-legendary-schematic', choice: 'schematic-legendary-weapon-absorb' });
+    assert.equal(second.status, 200, 'no monthly limit');
+    const save = await saveOf('shop-s3');
+    assert.deepEqual([save.character.hollowShards, stackOf(save, 'schematic-legendary-armor-reflect'), stackOf(save, 'schematic-legendary-weapon-absorb')], [1_000, 1, 1]);
 });

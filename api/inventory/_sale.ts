@@ -9,6 +9,8 @@ import { HUNT_MATERIAL_SELL_RYO } from '../../shared/hunt-material-sale.js';
 import { GEAR_STEP_SELL_RYO, isStepItemId } from '../../shared/gear-steps.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import { NAMED_GEAR_SELL_RYO, isNamedGearId } from '../../shared/named-gear-rules.js';
+import { parseMintedGearId } from '../../shared/schematic-roll.js';
+import { SCHEMATIC_GEAR_SELL_RYO } from '../../shared/schematic-recipes.js';
 import { standardSaleUnitValue } from '../../shared/crafting-recipes.js';
 import { saleCostBasis } from '../../shared/shop-pricing.js';
 export { HUNT_MATERIAL_SELL_RYO } from '../../shared/hunt-material-sale.js';
@@ -40,7 +42,10 @@ function normalizeSlot(slot: string): string {
 export function unitSaleValue(item: SettlementItem): number {
     // Gear step drops cost 0 and sell for one flat price (shared/gear-steps.ts).
     if (isStepItemId(item.id) && ITEM_CATALOG[item.id]) return GEAR_STEP_SELL_RYO;
-    // So do player forged named pieces (shared/named-gear-rules.ts).
+    // So do schematic-built pieces, by tier (shared/schematic-recipes.ts), and
+    // player forged named pieces (shared/named-gear-rules.ts).
+    const minted = parseMintedGearId(item.id);
+    if (minted) return SCHEMATIC_GEAR_SELL_RYO[minted.tier];
     if (isNamedGearId(item.id)) return NAMED_GEAR_SELL_RYO;
     if (item.cost <= 0 && item.id in HUNT_MATERIAL_SELL_RYO) return HUNT_MATERIAL_SELL_RYO[item.id];
     // Half the cost, capped for crafted goods at 7/10 of their inputs' NPC value
@@ -51,7 +56,7 @@ export function unitSaleValue(item: SettlementItem): number {
 
 export function isSellableItem(item: SettlementItem): boolean {
     if (isStepItemId(item.id) && ITEM_CATALOG[item.id]) return true;
-    if (isNamedGearId(item.id)) return SELLABLE_SLOTS.has(normalizeSlot(item.slot)) || item.armorQuality != null;
+    if (isNamedGearId(item.id) || parseMintedGearId(item.id)) return SELLABLE_SLOTS.has(normalizeSlot(item.slot)) || item.armorQuality != null;
     if (item.id in HUNT_MATERIAL_SELL_RYO) return true;
     // A crafted good made only of gathered materials is worth nothing to the
     // shop, so it is refused rather than sold for 0.

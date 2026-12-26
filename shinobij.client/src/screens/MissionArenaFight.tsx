@@ -165,7 +165,7 @@ function subscribeMobileCombat(onChange: () => void) {
 }
 const isMobileCombat = () => window.matchMedia(mobileCombatQuery).matches;
 type JutsuLike = { id?: string; name?: string; type?: string; element?: string; target?: string; ap?: number; range?: number; effectPower?: number; method?: string; cooldown?: number; chakraCost?: number; staminaCost?: number; image?: string; description?: string; battleDescription?: string; tags?: Array<{ name?: string; percent?: number }> };
-type ItemLike = { id?: string; name?: string; slot?: string; rarity?: string; image?: string; description?: string; weaponRange?: number; apCost?: number };
+type ItemLike = { id?: string; name?: string; slot?: string; rarity?: string; image?: string; description?: string; weaponRange?: number; weaponEp?: number; apCost?: number };
 /** A VFX plate in flight on the board. `target` is the anchoring actor's id. */
 type ArenaCombatVfx = { id: string; target: string; spec: CombatVfxSpec };
 /** A floating hit number / status label over a fighter's tile (cosmetic). */
@@ -951,7 +951,7 @@ export function MissionArenaFight({
     // Plain derivations (the React Compiler auto-memoizes the component); the
     // board is a small 1v1 so recomputing per render is cheap.
     const loadout = (() => {
-        const slotOf = (it: ItemLike): string => equipSlotForItem({ slot: (it.slot ?? "") as never, name: it.name ?? "" });
+        const slotOf = (it: ItemLike): string => equipSlotForItem({ slot: (it.slot ?? "") as never, name: it.name ?? "", weaponEp: it.weaponEp });
         const items = (Array.isArray(myActor?.character?.pvpItems) ? myActor!.character.pvpItems : []) as ItemLike[];
         const equippedIds = new Set(Object.values((myActor?.character?.equipment ?? {}) as Record<string, string | undefined>).filter(Boolean) as string[]);
         const charges = (myActor?.itemCharges ?? {}) as Record<string, number>;

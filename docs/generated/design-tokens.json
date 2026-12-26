@@ -2392,10 +2392,6 @@
         "valuePx": 360,
         "occurrences": [
           {
-            "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 207
-          },
-          {
             "source": "shinobij.client/src/components/underground-sector.css",
             "line": 199
           },
@@ -2505,6 +2501,10 @@
         "valuePx": 400,
         "occurrences": [
           {
+            "source": "shinobij.client/src/components/resource-gathering.css",
+            "line": 208
+          },
+          {
             "source": "shinobij.client/src/styles/broker-certificates.css",
             "line": 12
           }
@@ -2559,7 +2559,7 @@
           },
           {
             "source": "shinobij.client/src/styles/inventory-aaa.css",
-            "line": 654
+            "line": 671
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
@@ -2622,10 +2622,6 @@
         "axis": "width",
         "valuePx": 440,
         "occurrences": [
-          {
-            "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 206
-          },
           {
             "source": "shinobij.client/src/styles/cache-reward-reveal.css",
             "line": 146
@@ -2791,6 +2787,10 @@
             "line": 57
           },
           {
+            "source": "shinobij.client/src/components/schematic-parts.css",
+            "line": 55
+          },
+          {
             "source": "shinobij.client/src/screens/WorldCrisis.css",
             "line": 75
           },
@@ -2890,6 +2890,10 @@
             "line": 29
           },
           {
+            "source": "shinobij.client/src/components/skysplit.css",
+            "line": 18
+          },
+          {
             "source": "shinobij.client/src/components/veinbreaking.css",
             "line": 107
           },
@@ -2969,6 +2973,10 @@
           {
             "source": "shinobij.client/src/components/resource-minigames.css",
             "line": 19
+          },
+          {
+            "source": "shinobij.client/src/components/skysplit.css",
+            "line": 18
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
@@ -3149,6 +3157,10 @@
           {
             "source": "shinobij.client/src/components/QuestLinesPanel.css",
             "line": 53
+          },
+          {
+            "source": "shinobij.client/src/components/resource-gathering.css",
+            "line": 207
           },
           {
             "source": "shinobij.client/src/features/compact/compact.css",
@@ -3699,6 +3711,10 @@
             "line": 52
           },
           {
+            "source": "shinobij.client/src/components/skysplit.css",
+            "line": 16
+          },
+          {
             "source": "shinobij.client/src/components/underground/expedition-ui.css",
             "line": 101
           },
@@ -4169,7 +4185,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/outpost-resource-panel.css",
-            "line": 135
+            "line": 131
           },
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
@@ -4447,7 +4463,7 @@
           },
           {
             "source": "shinobij.client/src/features/catacombs/catacombs.css",
-            "line": 163
+            "line": 173
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
@@ -4492,6 +4508,21 @@
           {
             "source": "shinobij.client/src/styles/world-boss-event.css",
             "line": 246
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 701,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/outpost-resource-panel.css",
+            "line": 23
+          },
+          {
+            "source": "shinobij.client/src/components/outpost-resource-panel.css",
+            "line": 24
           }
         ]
       },
@@ -4693,7 +4724,7 @@
           },
           {
             "source": "shinobij.client/src/styles/inventory-aaa.css",
-            "line": 592
+            "line": 609
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
@@ -5078,11 +5109,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/17-shop-inventory-loadout.css",
-            "line": 169
+            "line": 167
           },
           {
             "source": "shinobij.client/src/styles/index/17-shop-inventory-loadout.css",
-            "line": 269
+            "line": 267
           },
           {
             "source": "shinobij.client/src/styles/index/18-mobile-safe-adaptive.css",
@@ -5380,7 +5411,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/outpost-resource-panel.css",
-            "line": 131
+            "line": 127
           },
           {
             "source": "shinobij.client/src/components/underground-sector.css",
@@ -5888,6 +5919,10 @@
             "line": 381
           },
           {
+            "source": "shinobij.client/src/styles/ink-records.css",
+            "line": 128
+          },
+          {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
             "line": 224
           },
@@ -6338,7 +6373,7 @@
           },
           {
             "source": "shinobij.client/src/styles/inventory-aaa.css",
-            "line": 577
+            "line": 594
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",

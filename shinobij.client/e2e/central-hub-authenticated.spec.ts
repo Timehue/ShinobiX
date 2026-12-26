@@ -33,14 +33,19 @@ async function checkWorkshop(dialog: Locator, name: string) {
             }
             if (kind === "Armor") {
                 await expect(dialog.getByRole("combobox", { name: "Armor Slot" })).toBeVisible();
-                await expect(dialog.locator(".cf-card").first()).toContainText(/\d+% damage reduction/);
-            } else {
-                const details = dialog.getByRole("button", { name: /^View .+ details$/ });
-                await expect(details.first()).toBeVisible();
-                expect(await details.evaluateAll(buttons => buttons.every(button =>
-                    button.offsetHeight >= 44 && button.offsetWidth >= 44,
-                ))).toBe(true);
             }
+            // A schematic's numbers are rolled, so its card explains them in the odds list.
+            const cards = dialog.getByTestId(`schematic-forge-${kind.toLowerCase()}`).locator(".cf-card");
+            const odds = cards.locator(".sf-odds > summary");
+            await expect(odds).toHaveCount(await cards.count());
+            await expect(odds.first()).toBeVisible();
+            expect(await odds.evaluateAll(nodes => (nodes as HTMLElement[]).every(node =>
+                node.offsetHeight >= 44 && node.offsetWidth >= 44,
+            ))).toBe(true);
+            await odds.first().click();
+            await expect(cards.first().getByRole("row").filter({ hasText: kind === "Armor" ? "Protection" : "Offense" })).toContainText(/\d+(\.\d+)?%/);
+            await odds.first().click();
+            await expect(cards.first().getByRole("table")).toHaveCount(0);
         }
         await dialog.getByRole("button", { name: "Supplies", exact: true }).click();
     }

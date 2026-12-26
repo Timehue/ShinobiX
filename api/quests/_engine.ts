@@ -11,6 +11,7 @@
  * action; where the player stands, what they hold and what they have won are
  * all read from the server's own copies.
  */
+import { grantItemIds } from '../../shared/stacked-materials.js';
 import { addOwned, countOwned, removeOwned } from '../craft/_forge.js';
 import { hasInventoryRoom, inventoryGrowthBlock } from '../_inventory-capacity.js';
 import { aggregateStageChoiceEffects, choiceOption, stageIsChoice } from './_stage-core.js';
@@ -47,6 +48,8 @@ export interface QuestEngineDeps {
      * quest drops gear.
      */
     rollGear?(character: Character, chanceBp: number, questId: string): string | null;
+    /** Schematic ids a quest that drops gear also hands out (api/_schematic-drops.ts). Same answer on every ask. */
+    rollSchematics?(character: Character, questId: string): string[];
 }
 
 export interface QuestDecision {
@@ -669,6 +672,8 @@ export function claimQuestLine(
     // above are checked for room.
     const gear = rewards.gearChanceBp && deps.rollGear ? deps.rollGear(character, rewards.gearChanceBp, questId) : null;
     if (gear) next = addOwned(next, gear, 1, false);
+    const schematics = rewards.gearChanceBp && deps.rollSchematics ? deps.rollSchematics(character, questId) : [];
+    if (schematics.length) next = grantItemIds(next, schematics);
     if (title) next = withTitle(next, title);
     if (fx.standings.length) {
         const prior = Array.isArray(character.questStandings) ? (character.questStandings as unknown[]).filter((s): s is string => typeof s === 'string') : [];

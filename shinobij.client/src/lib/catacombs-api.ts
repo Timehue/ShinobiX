@@ -139,6 +139,6 @@ export type CatacombsShopReveal =
     | { kind: "namedRoll"; item: { name?: string } | null };
 export const fetchCatacombsShop = (playerName: string) => call<CatacombsShopView>("shop", playerName);
 /** `requestId` is the caller's, so a purchase whose reply was lost can be asked for again without paying twice. */
-export const buyCatacombsShop = (playerName: string, order: { itemId: string; requestId: string; name?: string; flavorText?: string; slot?: string }) =>
+export const buyCatacombsShop = (playerName: string, order: { itemId: string; requestId: string; name?: string; flavorText?: string; slot?: string; choice?: string }) =>
     call<{ bought: number; remaining: number; shards: number; character: Character; _saveVersion: number; reveal: CatacombsShopReveal }>("shop", playerName, order);
 export const leaveCatacombsRun = (playerName: string, runId: string) => call<{ ok: true }>("leave", playerName, { runId });

@@ -92,8 +92,11 @@ const rowWith = (ingredients: readonly { ids: readonly string[] }[], id: string)
 const stock = (counts: Record<string, number>) => (id: string) => counts[id] ?? 0;
 
 test('Ember Ore and Ember Scale fuel the forge 1:1 after Heartwood Bark; the Elderbranch keeps exact bark', () => {
-    assert.deepEqual([...FUEL_IDS], ['gather-heartwood-bark', 'gather-ember-ore', 'hunt-ember-scale']);
+    assert.deepEqual([...FUEL_IDS], ['gather-heartwood-bark', 'gather-ember-ore', 'hunt-ember-scale', 'gather-timber']);
     const shuriken = SUPPLY_CRAFT_RECIPES['thrown-shuriken'].ingredients;
+    assert.deepEqual(planCraftIngredients(shuriken, stock({ 'gather-iron-sand': 9, 'gather-binding-fiber': harvest(2), 'gather-timber': 2 })),
+        { 'gather-iron-sand': 9, 'gather-binding-fiber': harvest(2), 'gather-timber': 2 }, 'Pine Timber burns as fuel');
+    assert.deepEqual(planCraftIngredients(shuriken, stock({ 'gather-iron-sand': 9, 'gather-binding-fiber': harvest(2), 'gather-timber-fine': 9 })), null, 'better woods are never burned');
     assert.deepEqual(rowWith(shuriken, 'gather-heartwood-bark')?.ids, [...FUEL_IDS]);
     assert.deepEqual(rowWith(SUPPLY_CRAFT_RECIPES['thrown-senbon'].ingredients, 'gather-heartwood-bark')?.ids, [...FUEL_IDS]);
     const base = { 'gather-iron-sand': 9, 'gather-binding-fiber': harvest(2) };

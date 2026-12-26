@@ -23,6 +23,7 @@ import { HEAL_FLAT_PVE, SHIELD_FLAT_PVE, drainTickPVE, masteryDamageFrac } from 
 import { cappedDamageTags, normalizeTagName, weaponTagCombatPercent } from "./tags";
 import { starterItems } from "../data/starter-items";
 import { isForgedNamedWeaponId, NAMED_WEAPON_TAG_MAX, NAMED_WEAPON_WOUND_MAX } from "../../../shared/named-forge-roll";
+import { parseMintedGearId } from "../../../shared/schematic-roll";
 
 /** Mirrors WEAPON_AMP_TAG_CAP in api/combat-core/formulas.ts. */
 export const WEAPON_AMP_TAG_CAP = 35;
@@ -42,7 +43,7 @@ export const WEAPON_FLAT_TAG_SPLIT = 225;
 export const WEAPON_DRAIN_TICK_SOLO = 150;
 export const WEAPON_DRAIN_TICK_SPLIT = 75;
 
-type WeaponLike = { id?: string; weaponEffect?: string; weaponTags?: Array<{ name: string }> };
+type WeaponLike = { id?: string; weaponEffect?: string; weaponEffectValue?: number; weaponTags?: Array<{ name: string }> };
 
 /** Distinct tags a swing carries: its weaponTags plus a legacy weaponEffect. */
 export function weaponDistinctTagCount(item: WeaponLike): number {
@@ -62,6 +63,10 @@ function builtInFlatAmount(itemId: string | undefined, tag: "Heal" | "Shield" | 
 
 /** The flat Heal/Shield/Drain a swing of this weapon gives (the server decides; this mirrors it). */
 export function weaponFlatTagAmountFor(item: WeaponLike | undefined, tag: "Heal" | "Shield" | "Drain"): number {
+    // A schematic-built Shield weapon grants the amount it rolled (the server clamps it to its tier).
+    if (tag === "Shield" && parseMintedGearId(item?.id) && item?.weaponEffect === "Shield" && Number(item.weaponEffectValue) > 0) {
+        return Math.min(SHIELD_FLAT_PVE, Number(item.weaponEffectValue));
+    }
     if (!item || !isForgedNamedWeaponId(item.id)) return builtInFlatAmount(item?.id, tag) ?? WEAPON_FLAT_TAG_AMOUNTS[tag];
     const solo = weaponDistinctTagCount(item) <= 1;
     if (tag === "Drain") return solo ? WEAPON_DRAIN_TICK_SOLO : WEAPON_DRAIN_TICK_SPLIT;

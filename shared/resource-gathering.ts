@@ -2,9 +2,10 @@
 import type { ResourceActivity, ResourceFamily, ResourceGrade } from './resource-items';
 import type { KunaiCatch } from './kunai-fishing';
 import type { KamaCutTally } from './kama-reaping';
+import type { SkysplitTally } from './skysplit';
 import type { GatheringToolSlot } from './gathering-tool-items';
 import type { HarvestCommonId, HarvestTraceId } from './harvesting';
-export { RESOURCE_GRADES, RESOURCE_FAMILIES, RESOURCE_ITEMS, resourceItemId } from './resource-items';
+export { RESOURCE_GRADES, RESOURCE_FAMILIES, RESOURCE_ITEMS, TIMBER_WOODS, resourceGradeLabel, resourceItemArt, resourceItemId } from './resource-items';
 export type { ResourceActivity, ResourceGrade, ResourceFamily } from './resource-items';
 /** Gathers a shared world node allows before it empties and starts its refill
  *  (api/world/_shared-resource-nodes.ts). */
@@ -24,7 +25,10 @@ export const RESOURCE_ACTIVITY_INFO: Readonly<Record<ResourceActivity, { slot: G
     fishing: { slot: 'fishingPole', skill: 'Fishing', tool: 'fishing kunai' },
     mining: { slot: 'pickaxe', skill: 'Mining', tool: 'pickaxe' },
     harvesting: { slot: 'kama', skill: 'Harvesting', tool: 'harvest kama' },
+    woodcutting: { slot: 'axe', skill: 'Woodcutting', tool: 'felling axe' },
 };
+/** Every activity, in display order. Loop over this instead of naming them. */
+export const RESOURCE_ACTIVITIES = Object.keys(RESOURCE_ACTIVITY_INFO) as readonly ResourceActivity[];
 const whole = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
 export function resourceSkillLevel(xp: unknown): number {
     const value = whole(xp);
@@ -70,6 +74,9 @@ export type ResourcePublicAttempt = {
     /** Harvesting: the plant this attempt bloomed with, and the rare find its level allows.
      * Both are already public on the map; the reward draws stay sealed. */
     harvest?: { family: HarvestCommonId; trace?: HarvestTraceId };
+    /** Woodcutting: the tree's level, which shapes the Skysplit log. It is already
+     * public on the map. The server scores from its own sealed copy, never this one. */
+    wood?: { level: 1 | 4 | 7 };
 };
 export type ResourceReceipt = {
     id: string; activity: ResourceActivity; outcome: 'success' | 'failed' | 'cancelled' | 'expired';
@@ -79,20 +86,23 @@ export type ResourceReceipt = {
     traceId?: string;
     fishingCatch?: KunaiCatch;
     harvestCuts?: KamaCutTally;
+    /** Woodcutting: what the Skysplit run made of the log. */
+    woodCuts?: SkysplitTally;
     worldBossEventId?: string;
     settledAt?: number;
 };
 export type ResourceGatheringState = {
-    fishingXp: number; miningXp: number; harvestingXp: number; date: string; attemptsToday: number;
-    miningAttemptsToday: number; fishingAttemptsToday: number; harvestingAttemptsToday: number;
+    fishingXp: number; miningXp: number; harvestingXp: number; woodcuttingXp: number; date: string; attemptsToday: number;
+    miningAttemptsToday: number; fishingAttemptsToday: number; harvestingAttemptsToday: number; woodcuttingAttemptsToday: number;
     nodes: Record<string, ResourceNodeState>; active?: ResourcePublicAttempt; receipts: ResourceReceipt[];
 };
 export function readResourceGathering(value: unknown): ResourceGatheringState {
     const raw = (value && typeof value === 'object' ? value : {}) as Partial<ResourceGatheringState>;
-    // Saves from before harvesting have neither harvesting field; both read as 0.
-    return { fishingXp: whole(raw.fishingXp), miningXp: whole(raw.miningXp), harvestingXp: whole(raw.harvestingXp), date: String(raw.date ?? ''),
+    // Saves from before harvesting or woodcutting lack those fields; they read as 0.
+    return { fishingXp: whole(raw.fishingXp), miningXp: whole(raw.miningXp), harvestingXp: whole(raw.harvestingXp),
+        woodcuttingXp: whole(raw.woodcuttingXp), date: String(raw.date ?? ''),
         miningAttemptsToday: whole(raw.miningAttemptsToday), fishingAttemptsToday: whole(raw.fishingAttemptsToday),
-        harvestingAttemptsToday: whole(raw.harvestingAttemptsToday),
+        harvestingAttemptsToday: whole(raw.harvestingAttemptsToday), woodcuttingAttemptsToday: whole(raw.woodcuttingAttemptsToday),
         attemptsToday: whole(raw.attemptsToday), nodes: raw.nodes ?? {}, active: raw.active,
         receipts: Array.isArray(raw.receipts) ? raw.receipts.slice(-100) : [] };
 }

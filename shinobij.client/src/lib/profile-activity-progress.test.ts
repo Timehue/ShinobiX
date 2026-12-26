@@ -20,7 +20,9 @@ test('gathering XP shows progress within the level and maximum status', () => {
 });
 test('Harvesting follows Hunting with its own skill level', () => {
     const rows = profileActivityProgress(character({ resourceGathering: { harvestingXp: 260 } as Character['resourceGathering'] }));
-    assert.equal(rows.length, 4);
+    assert.equal(rows.length, 5);
+    assert.equal(rows[4].label, 'Woodcutting');
+    assert.equal(profileActivityProgress(character({ resourceGathering: { woodcuttingXp: 125 } as Character['resourceGathering'] }))[4].value, 'Lv. 2');
     assert.equal(rows[3].label, 'Harvesting');
     assert.equal(rows[3].value, 'Lv. 3');
     assert.equal(rows[3].detail, '10/200 XP to next level');

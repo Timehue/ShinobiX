@@ -1,6 +1,6 @@
 // The generator uses this same rule for versioned, first-party item art.
 // Keeping filenames in sync avoids bundling a second catalog in the client.
-const itemArt = /^\/items\/(?:shop-|item-(?:consum|collar|pvp|pve)-|beast-seal-|tool-|starter-|village-transfer-|profession-change-)[a-z0-9-]+\.webp$/;
+const itemArt = /^\/items\/(?:shop-|item-(?:consum|collar|pvp|pve)-|beast-seal-|schematic-|tool-|starter-|village-transfer-|profession-change-)[a-z0-9-]+\.webp$/;
 
 /** Supply a single shelf candidate, keeping src as the original detail art.
  * Custom images and vector icons keep their own URLs. */

@@ -30,7 +30,7 @@ import {
 } from '../shared/sector-geo.js';
 import { NON_WALKABLE_SECTORS, SECTOR_ROAD_PAIRS } from '../shared/sector-links.js';
 import { SECTOR_GRID_WIDTH, isWalkableTile } from '../shared/sector-walk-mask.js';
-import { HARVEST_NODES, RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES, type ResourceNode } from '../shared/resource-nodes.js';
+import { HARVEST_NODES, RESOURCE_NODES, TIMBER_NODES, WORLD_BOSS_CRYSTAL_NODES, type ResourceNode } from '../shared/resource-nodes.js';
 
 // --- Roam ground and roads --------------------------------------------------
 
@@ -147,7 +147,7 @@ export type NpcGatherActivity = 'mining' | 'fishing' | 'harvesting';
 /** Every tile a gatherer stands on to work a node (event crystals included), per sector. */
 const APPROACH_TILES: ReadonlyMap<number, ReadonlySet<number>> = (() => {
     const out = new Map<number, Set<number>>();
-    for (const node of [...RESOURCE_NODES, ...HARVEST_NODES, ...WORLD_BOSS_CRYSTAL_NODES]) {
+    for (const node of [...RESOURCE_NODES, ...HARVEST_NODES, ...TIMBER_NODES, ...WORLD_BOSS_CRYSTAL_NODES]) {
         const set = out.get(node.sector) ?? new Set<number>();
         set.add(node.approach);
         out.set(node.sector, set);
@@ -187,7 +187,10 @@ export function npcNodeStandTiles(node: Pick<ResourceNode, 'sector' | 'approach'
 }
 
 /** Every gathering node on the NPC ground (event crystal veins excluded), for journeys. */
-export const NPC_GATHER_NODES: readonly ResourceNode[] = [...RESOURCE_NODES, ...HARVEST_NODES].filter((node) => NPC_GROUND_SECTORS.has(node.sector));
+export type NpcGatherNode = ResourceNode & { activity: NpcGatherActivity };
+/** NPCs do not cut wood: there is no painted pose for it, so tree nodes are left out. */
+const npcGatherNode = (node: ResourceNode): node is NpcGatherNode => node.activity !== 'woodcutting';
+export const NPC_GATHER_NODES: readonly NpcGatherNode[] = [...RESOURCE_NODES, ...HARVEST_NODES].filter(npcGatherNode).filter((node) => NPC_GROUND_SECTORS.has(node.sector));
 
 // --- World boss --------------------------------------------------------------
 

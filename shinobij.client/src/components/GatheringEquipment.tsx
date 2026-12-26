@@ -10,6 +10,7 @@ const SLOT_COPY = {
     fishingPole: { title: 'Fishing Kunai', art: 'tool-basic-fishing-pole' },
     pickaxe: { title: 'Pickaxe', art: 'tool-basic-pickaxe' },
     kama: { title: 'Harvest Kama', art: 'tool-basic-harvest-kama' },
+    axe: { title: 'Felling Axe', art: 'tool-basic-felling-axe' },
 } as const;
 
 export function GatheringEquipment({ character, commit }: { character: Character; commit: VersionedCharacterCommit }) {

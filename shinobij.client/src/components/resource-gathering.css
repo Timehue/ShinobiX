@@ -15,9 +15,9 @@
 .outpost-header p{margin:4px 0;max-width:40ch}
 .outpost-daily-attempts{
     display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-columns:repeat(4,minmax(0,1fr));
     gap:8px 0;
-    flex:1 1 255px;
+    flex:1 1 320px;
     padding:10px 0;
     background:#15110ee6;
     border-block:1px solid var(--resource-line);
@@ -34,7 +34,7 @@
 .resource-note{font-size:12px;color:#bbc7c5;line-height:1.6}
 .outpost-tabs{display:flex;gap:4px;padding:8px;border:1px solid var(--resource-line);border-top:0}.outpost-tabs button{flex:1;min-width:0;padding-inline:6px;min-height:44px;border:1px solid transparent;border-radius:5px;color:#c5c9c5;background:transparent;font-weight:700}.outpost-tabs button[aria-selected=true]{background:#302b24;border-color:var(--resource-gold);color:#f0d79d}
 .resource-section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}.resource-section-heading h2,.resource-section-heading h3{margin:0}.resource-section-heading span{font-size:12px;color:var(--resource-muted)}
-.gathering-equipment{padding:18px;background:var(--sj-surface-low);border:1px solid var(--resource-line);border-radius:8px;color:var(--resource-paper);margin-bottom:12px}.gathering-tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.gathering-tool-slot{display:flex;gap:14px;padding:14px;border:1px dashed #637276;border-radius:6px;min-width:0}.gathering-tool-slot.equipped{border-style:solid;border-color:#9e8c66}.gathering-tool-slot img{width:64px;height:80px;object-fit:contain;flex-shrink:0}.gathering-tool-slot>div{min-width:0;flex:1;overflow-wrap:anywhere}.gathering-tool-slot h3{margin:0 0 6px;font-size:15px;color:#f0d79d}.gathering-tool-slot p{margin:4px 0;font-size:13px}.gathering-tool-slot small{color:#bec9c9;line-height:1.5}.gathering-tool-slot button{margin:6px 6px 0 0;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.gathering-equipment{padding:18px;background:var(--sj-surface-low);border:1px solid var(--resource-line);border-radius:8px;color:var(--resource-paper);margin-bottom:12px}.gathering-tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(300px,40%)),1fr));gap:12px}.gathering-tool-slot{display:flex;gap:14px;padding:14px;border:1px dashed #637276;border-radius:6px;min-width:0}.gathering-tool-slot.equipped{border-style:solid;border-color:#9e8c66}.gathering-tool-slot img{width:64px;height:80px;object-fit:contain;flex-shrink:0}.gathering-tool-slot>div{min-width:0;flex:1;overflow-wrap:anywhere}.gathering-tool-slot h3{margin:0 0 6px;font-size:15px;color:#f0d79d}.gathering-tool-slot p{margin:4px 0;font-size:13px}.gathering-tool-slot small{color:#bec9c9;line-height:1.5}.gathering-tool-slot button{margin:6px 6px 0 0;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:12px}
 .resource-node-layer{position:absolute;inset:0;pointer-events:none;z-index:19}
 /* A blooming meadow's painted plant patch: on the ground, 1.6 tiles wide, under its marker. */
 .resource-node-layer .resource-meadow-patch{position:absolute;width:calc(100% / 12 * 1.6);max-width:none;height:auto;aspect-ratio:1;transform:translate(-50%,-50%) rotate(var(--patch-turn,0deg));pointer-events:none;user-select:none}
@@ -108,7 +108,7 @@
 .gather-report-description{min-width:0}
 .gather-report .gather-report-label{margin:0 0 8px;font-size:10px;text-transform:uppercase;letter-spacing:.13em;font-weight:750;color:var(--report-accent)}
 .gather-report h3{font:700 clamp(21px,3vw,27px)/1.2 var(--font-display);margin:0 0 12px;color:var(--report-ink);border:0;padding:0;overflow-wrap:anywhere}
-.gather-report-grade{display:inline-block;border:1px solid #938570;padding:3px 8px;border-radius:2px;color:var(--report-muted);font-size:11px;font-weight:700;line-height:1.4}
+.gather-report-grade{display:inline-block;margin:0 6px 4px 0;border:1px solid #938570;padding:3px 8px;border-radius:2px;color:var(--report-muted);font-size:11px;font-weight:700;line-height:1.4}
 .gather-report-grade--1{color:var(--report-accent);border-color:#9c7842}.gather-report-grade--2{color:#d9c3f0;border-color:#8d7d95}.gather-report-grade--3{color:#ffa7a0;border-color:#9b6464}
 .gather-report .gather-report-stowed{font-size:12px;color:var(--report-muted);margin:8px 0 0;line-height:1.5}
 .gather-report-trace{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 0;border-top:1px dashed var(--report-rule);font-size:11px;color:var(--report-muted)}
@@ -202,6 +202,15 @@
   }
 }
 
-/* Four activities share the Outpost tab bar: on phones the labels shrink rather than spill. */
-@media(max-width:440px){.outpost-tabs{gap:2px;padding:6px}.outpost-tabs button{padding-inline:2px;font-size:12px;letter-spacing:0}}
-@media(max-width:360px){.outpost-tabs button{font-size:11px}}
+/* Five activities share the Outpost tab bar: on phones each tab is as wide as its word needs, so the gaps stay even. */
+/* Phones lay out at 0.85 scale (index.html), so a 390px phone is 458px wide here and a 320px one is 376px. */
+@media(max-width:520px){.outpost-tabs button{flex:1 1 auto}}
+@media(max-width:400px){.outpost-tabs{gap:2px;padding:6px}.outpost-tabs button{padding-inline:4px;font-size:14px!important;letter-spacing:0}}
+
+/* Ink theme: every action in the gathering dialog is a brush stroke, the main one in gold. */
+.resource-dialog button:not(.ui-modal-close),.resource-dialog .gather-report-actions button{border:0 solid transparent;border-image:var(--ink-stroke);border-radius:0;background:none;color:#f4efe4;box-shadow:none;font-family:var(--font-display);font-size:16px;font-weight:400}
+.resource-dialog button.resource-primary,.resource-dialog .gather-report-actions .gather-report-again{border-image:var(--gold-stroke);background:#c9a964 content-box;color:#17120e}
+/* The shared gold button clears its fill; keep solid gold under the brush stroke so the ink text always has contrast. */
+.resource-dialog.resource-dialog button.resource-primary.ui-btn--primary{background:#c9a964 content-box!important}
+.resource-dialog .resource-node-stats strong{color:#d0b17b}
+.gather-report-grade,.gather-report-art>span{border-radius:0}
