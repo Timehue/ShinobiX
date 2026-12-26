@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from PIL import Image
 from imageio_ffmpeg import get_ffmpeg_exe
@@ -32,6 +33,8 @@ def accepted(body):
     result = dict(figures.PASS, frames="game character", hands=[2] * count, head_aligned=True)
     if "weapon_design" in schema["required"]:
         result["weapon_design"] = dict(source="armor", motif="flame tongues", metal="rose copper", accent="ruby")
+    if "combat_motion" in schema["required"]:
+        result["combat_motion"] = "match"
     if "outfit" in schema["required"]:
         result["outfit"] = "match"
     if "views" in schema["required"]:
@@ -77,7 +80,7 @@ class PortraitRelease(unittest.TestCase):
         self.assertEqual(set(painter.WEAPONS), set(browser_motion.COMBAT_WEAPONS))
         self.assertEqual(set(painter.WEAPON_FOCAL_POINTS), set(browser_motion.COMBAT_WEAPONS))
         for weapon, action in (("sword", "sweep"), ("axe", "chop"), ("spear", "drive the point"),
-                               ("staff", "Parry overhead"), ("daggers", "Cross them"), ("fan", "open fan")):
+                               ("staff", "sweep the leading end"), ("daggers", "slash low"), ("fan", "open fan")):
             self.assertIn(action, painter.direction("vanguard", weapon))
             self.assertIn(weapon, painter.direction("battle", weapon))
             for name in ("jutsu", "hunter", "healer", "w-walk", "s-run"):
@@ -94,6 +97,54 @@ class PortraitRelease(unittest.TestCase):
                     self.assertTrue(review(iter(["match", problem, problem])))
         self.assertIn("Barehanded", painter.direction("vanguard"))
         self.assertIn("open hands", painter.direction("battle"))
+
+    def test_combat_rows_keep_foot_contact_through_hit_stagger_and_defeat(self):
+        sheets = set()
+        for weapon in (*browser_motion.COMBAT_WEAPONS, None):
+            with self.subTest(weapon=weapon):
+                task = painter.direction("vanguard", weapon)
+                self.assertIn(painter.REACTIONS, task)
+                self.assertNotRegex(task.lower(), r"\b(kick|parry|block)\b")
+                if weapon is None:
+                    self.assertIn("closed-fist punch", task)
+                sheet = painter.weapon_reference("vanguard", weapon)
+                sheets.add(archive.digest(sheet))
+                cells = frames.register("vanguard", sheet, self.guides["vanguard"])
+                raw = archive.webp(frames.page(cells, 4))
+                browser_motion.check_home_page("vanguard", raw)
+                released = archive.audit_page(raw, 4, 2, frames.HOME_CELL, frames.HOME_GROUND)
+                heights = []
+                for frame in released:
+                    _, top, _, bottom = frames.bounds(frame)
+                    self.assertLessEqual(abs(bottom - frames.HOME_GROUND), 1)
+                    heights.append(bottom - top)
+                self.assertLess(heights[7], heights[6])
+                self.assertLess(heights[6], min(heights[4:6]))
+        self.assertEqual(len(sheets), 7)
+
+    def test_technique_poses_register_as_complete_playable_pages(self):
+        for name in ("jutsu", "healer"):
+            with self.subTest(name=name):
+                sheet = painter.technique_reference(name)
+                cells = frames.register(name, sheet, self.guides[name])
+                raw = archive.webp(frames.page(cells, 4))
+                browser_motion.check_home_page(name, raw)
+                released = archive.audit_page(raw, 4, 2, frames.HOME_CELL, frames.HOME_GROUND)
+                self.assertEqual(len(released), 8)
+
+    def test_combat_actions_require_two_matching_reviews_with_specific_repair_notes(self):
+        for name, issues in painter.COMBAT_BEATS.items():
+            def review(votes):
+                def vote(body):
+                    schema = body["text"]["format"]["schema"]
+                    self.assertIn("combat_motion", schema["required"])
+                    self.assertEqual(schema["properties"]["combat_motion"]["enum"], ["match", *issues])
+                    return dict(accepted(body), combat_motion=next(votes))
+                return painter.checks(name, self.images[name], self.images["base"], self.images["rest"], vote)
+            for fault, note in issues.items():
+                self.assertIsNone(review(iter([fault, "match", "match"])))
+                self.assertEqual(review(iter(["match", fault, fault])), note)
+            self.assertTrue(review(iter(["unknown", "unknown"])))
 
     def test_approved_portrait_drives_design_without_new_requests_or_free_text(self):
         winter = dict(source="hair and eyes", motif="ice facets", metal="frosted silver", accent="ice blue")
@@ -201,6 +252,33 @@ class PortraitRelease(unittest.TestCase):
             folder = root / "release" / "players" / asset
             objects = browser_motion.browser_motion_objects(folder, delivery["version"], fit["sourceSha256"])
             self.assertEqual(json.loads(objects[delivery["version"] + ".json"])["combatWeapon"], "axe")
+            self.assertEqual(json.loads(objects[delivery["version"] + ".json"])["combatReactions"], "recoil-v1")
+
+            # A previously rendered job can arrive at finish after a worker update.
+            with ZipFile(stage) as bundle:
+                parts = {key: bundle.read(key) for key in bundle.namelist()}
+            header = json.loads(parts["roster-study.json"])
+            self.assertEqual(header.pop("combatReactions"), "recoil-v1")
+            def repack(path, value):
+                with ZipFile(path, "w") as bundle:
+                    for key, data in parts.items():
+                        bundle.writestr(key, archive.encode(value) if key == "roster-study.json" else data)
+
+            old = root / "older.zip"
+            repack(old, dict(header, combatReactions="unknown"))
+            with self.assertRaisesRegex(ValueError, "portrait-motion-binding"):
+                archive.audit_archive(old, fit, template, "axe")
+            repack(old, header)
+            with patch.dict(sys.modules, motion_worker_paths=SimpleNamespace()):
+                legacy = finish_sprite.encode_bound_archive(entry, old, archive.digest(old.read_bytes()), asset,
+                    root / "legacy", fit["sourceSha256"], fit["sheetSha256"], template,
+                    ffmpeg=get_ffmpeg_exe(), battle_sprite=still)
+            previous = browser_motion.browser_motion_objects(root / "legacy" / "players" / asset,
+                                                             legacy["version"], fit["sourceSha256"])
+            old_manifest = json.loads(previous[legacy["version"] + ".json"])
+            expected = json.loads(objects[delivery["version"] + ".json"])
+            del expected["combatReactions"]
+            self.assertEqual(old_manifest, expected)
 
     def test_battle_counts_one_pose_and_rejects_detached_or_extra_hands(self):
         def review(**changes):
@@ -344,6 +422,7 @@ class PortraitRelease(unittest.TestCase):
             self.assertEqual(browser_motion.worker_delivery_objects(dict(model=delivery, objects=objects),
                                                                     asset, fit["sourceSha256"]), objects)
             manifest = json.loads(objects[delivery["version"] + ".json"])
+            self.assertEqual(manifest["combatReactions"], "recoil-v1")
             self.assertEqual(objects[manifest["battleSprite"]], battle)
             self.assertEqual({k: objects[v] for k, v in manifest["home"].items()}, home)
             for field, scale in (("styles", 1.5), ("styles1x", 1)):
@@ -606,6 +685,9 @@ class PortraitRelease(unittest.TestCase):
         sources = {archive.digest(frames.starter_guide(*name.split("-")) if name.endswith(("-walk", "-run"))
                                   else painter.spaced_guide(raw)): name for name, raw in self.guides.items()}
         sources[archive.digest(painter.combat.stance_reference())] = "battle"
+        sources[archive.digest(painter.weapon_reference("vanguard", None))] = "vanguard"
+        for name in ("jutsu", "healer"):
+            sources[archive.digest(painter.technique_reference(name))] = name
         sent = []
         moderated = []
 
@@ -644,6 +726,16 @@ class PortraitRelease(unittest.TestCase):
             if name == "battle":
                 self.assertIn("two continuous arm silhouettes", request["prompt"])
                 image = self.images[name]
+            elif name in ("vanguard", "jutsu", "healer"):
+                if name == "vanguard":
+                    self.assertEqual(pose, painter.weapon_reference("vanguard", None))
+                    self.assertIn("closed-fist punch", request["prompt"])
+                else:
+                    self.assertEqual(pose, painter.technique_reference(name))
+                    self.assertIn(painter.TASKS[name], request["prompt"])
+                self.assertNotIn("chin level", request["prompt"])
+                with Image.open(BytesIO(pose)) as guide:
+                    image = frames.png(guide.resize(size))
             else:
                 image = frames.png(self.guides[name].resize(size, Image.Resampling.NEAREST))
             return "test-" + operation, {"data": [{"b64_json": base64.b64encode(image).decode()}]}

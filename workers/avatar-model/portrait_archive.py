@@ -11,7 +11,7 @@ from zipfile import ZipFile, ZipInfo
 
 from PIL import Image, ImageChops, ImageOps, ImageStat
 
-from browser_motion import (BATTLE_SPRITE_BYTES, COMBAT_WEAPONS, DIRECTIONS, HOME_SKILLS, HOME_PAGE_BYTES,
+from browser_motion import (BATTLE_SPRITE_BYTES, COMBAT_REACTIONS, COMBAT_WEAPONS, DIRECTIONS, HOME_SKILLS, HOME_PAGE_BYTES,
                             browser_motion_objects, check_home_page)
 from portrait_frames import (CELL, GROUND, HOME_CELL, HOME_GROUND, SHEETS, bounds, check_distinct, check_frame,
                              check_stride, facing, page, travel)
@@ -67,6 +67,7 @@ def model_header(fit, template, hashes, combat_weapon=None):
     return dict(portrait=fit["sourceSha256"], sheet=fit["sheetSha256"], template=template,
                 mapWidth=1620, directions=DIRECTIONS, heightFraction=.068, sprintStyle="A",
                 banks=banks, styleBBanks=banks, styleCBanks=banks, choreography=FORMAT,
+                combatReactions=COMBAT_REACTIONS,
                 home={key: hashes["home-" + key + ".webp"] for key in HOME},
                 **({"combatWeapon": combat_weapon} if combat_weapon else {}))
 
@@ -155,8 +156,13 @@ def audit_archive(source, fit, template, combat_weapon=None):
                     audit_page(raw, 4, 2, HOME_CELL, HOME_GROUND)
             else:
                 views[name[:-5]] = audit_page(raw, 4, 5, CELL, GROUND)
-        expected = encode(model_header(fit, template, hashes, combat_weapon))
-        if len(set(hashes.values())) != len(hashes) or archive.read("roster-study.json") != expected:
+        expected = model_header(fit, template, hashes, combat_weapon)
+        header = archive.read("roster-study.json")
+        # A job painted before this release can still finish. Only accept
+        # the exact older header, and never relabel its second row as hits.
+        if header != encode(expected):
+            del expected["combatReactions"]
+        if len(set(hashes.values())) != len(hashes) or header != encode(expected):
             raise ValueError("portrait-motion-binding")
         audit_phase(views, court)
     return home
@@ -168,11 +174,13 @@ def verify_combat(raw):
     audit_page(raw, 1, 1, 384, 368)
 
 
-def add_home(folder, result, home, portrait, combat_weapon=None):
+def add_home(folder, result, home, portrait, combat_weapon=None, combat_reactions=None):
     header = json.loads((folder / (result["version"] + ".json")).read_bytes())
     header["home"] = {}
     if combat_weapon:
         header["combatWeapon"] = combat_weapon
+    if combat_reactions is not None:
+        header["combatReactions"] = combat_reactions
     for key in HOME:
         name = digest(home[key]) + ".webp"
         (folder / name).write_bytes(home[key])

@@ -22,6 +22,11 @@ from portrait_archive import FORMAT, audit_archive, build_archive, digest, verif
 from portrait_frames import (GUIDE_HASH, IDLES, SHEETS, check_frame, check_stride, diagonal_head_forward,
                              guides, page, png, register, run_guide, starter_guide, walk_guide)
 
+REACTIONS = ("Row two takes a hit from the left. 5: light flinch, shoulders jerk back, feet planted. "
+             "6: reel farther back, chin up, chest arched, arms lowered. 7: double forward at the waist, "
+             "knees buckling. 8: defeated on one knee, head bowed low. Keep the same head size while the "
+             "body folds lower. Use the same floor line throughout. No attacker or impact effects.")
+
 TASKS = {
     "base": "A relaxed ready stance. Row one faces down-left, front three-quarter. Row two faces up-left, rear "
             "three-quarter. Weight shift, breathe, glance, settle. The feet stay planted within each row.",
@@ -33,12 +38,15 @@ TASKS = {
               "no pick. Kneel, lift a small blue stone, inspect it and put it away.",
     "harvesting": "Gather herbs into a basket and deposit the sprigs. Second row hold a watering can, "
                   "tilt it, pour and right it.",
-    "vanguard": "Barehanded training. Guard, shift weight, extend a punch, recover. Second row guard, "
-                "cover, block with an open palm and return to guard.",
-    "healer": "An emerald healing spark gathers, brightens and fades between the palms. Second row "
+    "vanguard": "Barehanded. Row one: ready stance, load the rear fist with a shoulder turn, drive a straight "
+                "closed-fist punch left, retract the fist and settle the shoulders. Keep both boots grounded. "
+                + REACTIONS,
+    "healer": "Cup empty palms, gather a small emerald healing spark, lift the hands as it brightens, "
+              "then lower the hands as it fades. Keep the light between the palms. Second row "
               "unroll gauze and bandage one wrist.",
-    "jutsu": "Three different hand seals then extend the palms left. Second row two more seals followed "
-             "by two different palm thrusts. No effects. The game adds the element.",
+    "jutsu": "Press palms together, raise a two-finger seal, form a low diamond, push both palms left. "
+             "Second row clasp hands by the shoulder, draw both to the hip, reach halfway with one hand, "
+             "thrust both palms left. Shift the shoulders and weight. No effects. The game adds the element.",
     "hunter": "Read a single open field journal and turn the page. In the second row put the book away, "
               "crouch to inspect the ground, pick up a feather and examine it.",
     "pet": "Signal a companion off screen with hand gestures, palm, fist, point, beckon. Second row "
@@ -62,13 +70,13 @@ WEAPONS = {
             "let the axe settle low in front of the leading boot."),
     "staff": ("one straight fighting staff held in both hands, two matching sculpted blunt endcaps, no blades",
               "Wind the staff above the shoulder, sweep the leading end to the left at rib level, "
-              "follow through low. Keep the hands spaced apart and both ends visible. Parry overhead."),
+              "follow through low. Keep the hands spaced apart and both ends visible."),
     "daggers": ("two matching short daggers, exactly one in each hand, with paired guards and faceted blades",
                 "Raise the leading dagger, lunge and extend it to the left, slash low with the other dagger. "
-                "Show both separate blades in every pose. Cross them to parry and brace in parallel."),
+                "Show both separate blades in every pose."),
     "fan": ("one open folding war fan with a broad scalloped metal edge, radiating ribs and jeweled pivot",
             "Draw the open fan over the rear shoulder, sweep the spread fan to the left at rib height, "
-            "finish low toward the knee. Shield with the open fan to parry. Keep the fan open and face clear."),
+            "finish low toward the knee. Keep the fan open and face clear."),
 }
 # Put the portrait detail on a part large enough to read in the combat cell.
 # Keep functional edges clear and distribute the ornament around the grip.
@@ -98,20 +106,44 @@ WEAPON_FAULTS = {
     "wrong_action": "Show the wind-up, contact and recovery clearly. Move the arms, legs and torso with the weapon.",
     "plain_weapon": "Sculpt the main motif into the profile and add a contrasting inlay. Make both legible at game size.",
     "off_theme": "Match the chosen detail and accent from the portrait. Ignore the pose guide's palette and decoration.",
-    "design_drift": "Keep the approved guard's exact contours, motif, metal and inlay in every pose, including the parry.",
+    "design_drift": "Keep the approved weapon's exact contours, motif, metal and inlay even while staggering.",
+}
+
+# Use the existing two-vote sheet review for combat timing as well as anatomy.
+COMBAT_BEATS = {
+    "vanguard": {
+        "attack": "Show a clear wind-up, extended strike and follow-through across the first row.",
+        "recoil": "Make the first two reactions visibly different. The second arches noticeably farther back.",
+        "stagger": "Bend forward in pose seven. End down on one knee with head bowed in pose eight.",
+    },
+    "healer": {"heal": "Raise and lower the cupped palms around the growing and fading healing light."},
+    "jutsu": {"cast": "Change the hand seals visibly. Release the open palms left in poses four and eight."},
 }
 
 
 def weapon_reference(name, weapon):
-    """Each weapon has one row of attacks and one of defensive poses. The first cell is its guard."""
+    """An attack and a reaction row per fighting style. The final pair is unarmed."""
+    styles = (*COMBAT_WEAPONS, None)
     raw = Path(__file__).with_name("weapon-poses-v1.webp").read_bytes()
-    if digest(raw) != "108705107eb6eee8badef563ad24279dd1114f0f7893dceca6f767e24b401ae4":
+    if digest(raw) != "c0bb0aa6db98332172faf31ff74988f00de1f89e01c435713c986166f710dd6c":
         raise ValueError("weapon-pose-release")
     with Image.open(BytesIO(raw)) as atlas:
-        if atlas.size != (1024, 512 * len(COMBAT_WEAPONS)) or atlas.mode != "RGBA":
+        if atlas.size != (1024, 512 * len(styles)) or atlas.mode != "RGBA":
             raise ValueError("weapon-pose-layout")
-        top = COMBAT_WEAPONS.index(weapon) * 512
+        top = styles.index(weapon) * 512
         return png(atlas.crop((0, top, 256, top + 256) if name == "battle" else (0, top, 1024, top + 512)))
+
+
+def technique_reference(name):
+    """Use the same hand positions for training, casting and recovery."""
+    raw = Path(__file__).with_name("technique-poses-v1.webp").read_bytes()
+    if digest(raw) != "d9a2135cc6e82437ee73482865cd72add716e3498c468c1897a385f9f49519c9":
+        raise ValueError("technique-pose-release")
+    with Image.open(BytesIO(raw)) as atlas:
+        if atlas.size != (1024, 1024) or atlas.mode != "RGBA":
+            raise ValueError("technique-pose-layout")
+        top = ("jutsu", "healer").index(name) * 512
+        return png(atlas.crop((0, top, 1024, top + 512)))
 
 
 def combat_task(name, weapon, design=None):
@@ -130,9 +162,9 @@ def combat_task(name, weapon, design=None):
                   "Avoid generic equipment, recolors, tiny filigree, writing, logos or changes to the costume. ")
     if name == "battle":
         return guard + "One tenth clear margin all around. Show the weapon in hand, not sheathed."
-    return (guard + "Keep the same weapon design, length and grip throughout all eight poses. "
-            "Row one starts in guard. " + strike + " Row two: return to guard, lift the weapon to parry, "
-            "brace against contact, then settle into the initial stance. Keep a common scale and foot line.")
+    return (guard + "Keep the same weapon design and length throughout all eight poses. "
+            "Row one starts in guard. " + strike + " " + REACTIONS +
+            " Retain the weapon in hand, lowered as the fighter recoils and kneels.")
 
 
 def valid_weapon_design(design):
@@ -145,7 +177,7 @@ ANGLES = {
     "nw": "up-left, rear three-quarter with the back of the skull and both shoulder blades visible",
     "n": "straight away from the camera, back of head and back of clothing only, never show eyes, chest or face",
 }
-STYLE = """Paint original full-body character sprites for Shinobi Journey. Use crisp ink silhouettes, painted fabrics,
+FIGURE_STYLE = """Paint original full-body character sprites for Shinobi Journey. Use crisp ink silhouettes, painted fabrics,
 cool shadows and neutral white daylight. No yellow or amber cast, gold rim light, outline glow or bright fringe.
 Keep all real costume colors, features, head shape, complexion, markings, proportions and accessories consistent.
 Preserve an animal's species, ears and single attached tail if present. Two arms, two hands, two legs total.
@@ -158,7 +190,8 @@ Image 3 sets only the pose, scale and camera. Replace every guide character with
 Do not retain any of the pose guide's identity, clothes or colors. Keep the order of poses in image 3.
 Construct the head, neck and upper chest together as one continuous form. Center the base of the skull
 over the neck between the collarbones. Leave room for the neck inside the collar. Keep the same head
-size across poses. The gaze follows travel, chin level, eyes on the horizon. A running lean comes from
+size across poses."""
+STYLE = FIGURE_STYLE + """ The gaze follows travel, chin level, eyes on the horizon. A running lean comes from
 the whole spine, never a dropped or thrust-forward head. No hunched shoulders or chin buried in clothing."""
 
 HEAD_NOTE = ("Align the base of the skull with the spine through a visible natural neck. Keep head size "
@@ -569,6 +602,13 @@ or ornament across poses. Allow foreshortening and genuine occlusion. Only use m
         if name == "vanguard":
             body["instructions"] += (" The last reference is the approved combat guard. Require its weapon shape, "
                                      "materials and proportions throughout, including the same guard in pose one.")
+    beats = COMBAT_BEATS.get(name)
+    if beats:
+        schema["properties"]["combat_motion"] = {"type": "string", "enum": ["match", *beats]}
+        schema["required"].append("combat_motion")
+        body["instructions"] += (" Check combat_motion on the sprite sheet in reading order. "
+                                 "Report the missing or misplaced action, or match if all are clear. " +
+                                 " ".join(f"{key}: {note}" for key, note in beats.items()))
     if name == "battle":
         # The sheet and its detail show one pose twice. Never count the portrait or outfit strip.
         schema["properties"]["hands"].update(minItems=1, maxItems=1)
@@ -584,6 +624,9 @@ Judge head_aligned independently. Inspect the base of the skull, neck and both c
 figure. Return false for a floating, oversized, off-center or sunken head, a pinched or stretched neck,
 a chin buried in the chest, or a head that jumps in size or tilts away from the torso between poses.
 Allow a natural lean of the whole body and a neck partly covered by hair or clothing."""
+    if name == "vanguard":
+        body["instructions"] += (" Poses five to eight deliberately recoil and fold forward. "
+                                 "Allow the chin to lift or bow with an anatomically connected neck.")
     if views:
         slots = {f"pose{i+1}": {"type": "string", "enum": VIEWS} for i in range(len(views))}
         schema["properties"]["views"] = {"type": "object", "properties": slots,
@@ -713,6 +756,8 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
             errors.append("review")
         if armed and answer.get("weapon_motion") != "match":
             errors.append(answer["weapon_motion"] if answer.get("weapon_motion") in WEAPON_FAULTS else "review")
+        if beats and answer.get("combat_motion") != "match":
+            errors.append(answer["combat_motion"] if answer.get("combat_motion") in beats else "review")
         if anchor and answer.get("outfit") != "match":
             errors.append(answer["outfit"] if answer.get("outfit") in OUTFIT_FAULTS else "review")
         if not answer["head_aligned"] or (walking and any(
@@ -772,7 +817,7 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
                 elif name == "n-run" and original is not None:
                     proposals.append(("rear_run", rear_run_proposal(a, e)))
             issues = {k for e in [*faults, *(e for _, e in failed)] for k in e}
-            notes = {**figures.NOTES, **WALK_FAULTS, **OUTFIT_FAULTS, **WEAPON_FAULTS,
+            notes = {**figures.NOTES, **WALK_FAULTS, **OUTFIT_FAULTS, **WEAPON_FAULTS, **(beats or {}),
                      "head": HEAD_NOTE, "review": "Keep every pose clearly legible.",
                      "view": "Wrong angle. Match the head AND torso in each row: " + ", ".join(views[::4]) + ".",
                      "swing": "Move the near elbow gradually through a relaxed arc. "
@@ -863,9 +908,9 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             + (starter_direction(name) if guided else direction(name, combat_weapon, design)))
         armed = combat_weapon and name in ("battle", "vanguard")
         outfit = anchor
-        if armed:
+        if armed or name == "vanguard":
             reference = weapon_reference(name, combat_weapon)
-            if name == "vanguard":
+            if armed and name == "vanguard":
                 if not battle:
                     raise Refused("portrait-incomplete")
                 with Image.open(BytesIO(battle)) as guard:
@@ -882,6 +927,8 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
                 if repair:
                     task += (" Widen the guard and move both elbows farther away from the torso. Keep each "
                              "forearm in the picture plane with no foreshortening or crossing the chest.")
+        elif name in ("jutsu", "healer"):
+            reference = technique_reference(name)
         elif guided:
             reference = starter_guide(*name.split("-"))
         elif name.endswith("-walk"):
@@ -890,7 +937,7 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             reference = run_guide(name.split("-")[0])
         else:
             reference = spaced_guide(guide[name])
-        style = STYLE
+        style = FIGURE_STYLE if name in COMBAT_BEATS else STYLE
         if armed:
             style += (" Follow image 3 only for grip, weapon angle, weight transfer and footwork. "
                       "Ignore its weapon decoration and colors. Keep the identity and costume from images 1 and 2.")
@@ -908,6 +955,8 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
         if name != "battle":
             task += (" Each figure fills about 75% of its square. Leave a transparent border of at least "
                      "8% on every side of every cell, including around props, feet and trailing cloth.")
+            if name == "vanguard":
+                task += " Keep the last two poses naturally shorter, without enlarging the head or body."
         if name in ("nw-walk", "sw-walk") or (name in ("n-walk", "n-run", "w-walk", "s-walk") and "rest" in frames):
             # Reuse the game's idle row for this exact camera. A three-quarter
             # rear reference often makes shoulders rotate during straight travel.

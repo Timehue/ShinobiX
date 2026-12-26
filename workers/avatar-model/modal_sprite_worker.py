@@ -59,6 +59,7 @@ def worker_image():
                      "upright_animal.py", "animal_build.py", "painted_likeness.py", "costume_palette.py", "stocky_body_feet.py",
                      "portrait_painter.py", "arm_lead.py", "portrait-poses-v1.webp", "starter-poses-v1.webp",
                      "weapon-poses-v1.webp",
+                     "technique-poses-v1.webp",
                      "sector-costume-light.png", "paint_battle_sprite.py", "battle-stance-reference.png"):
             image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     image = image.run_commands(
@@ -868,7 +869,8 @@ def health_render():
         *([("portrait-animation", runs(INSTALL / "paint/bin/python", "-c",
              f"import sys; sys.path.insert(0, {str(INSTALL)!r}); import portrait_painter as p; "
              "p.guides(); p.combat.stance_reference(); "
-             "[p.weapon_reference('vanguard', key) for key in p.COMBAT_WEAPONS]"))] if portrait_motion else []),
+             "[p.weapon_reference('vanguard', key) for key in (*p.COMBAT_WEAPONS, None)]; "
+             "p.technique_reference('jutsu'); p.technique_reference('healer')"))] if portrait_motion else []),
         ("entry", entry_files()),
         ("blender", runs(INSTALL / "blender/blender", "--background", "--factory-startup", "--version")),
         ("paint-packages", runs(INSTALL / "paint/bin/python", "-c", "import cv2, mediapipe, imageio_ffmpeg")),

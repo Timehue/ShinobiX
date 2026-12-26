@@ -21,6 +21,7 @@ PAGE_BYTES = 512 * 1024
 BATTLE_SPRITE_BYTES = 256 * 1024
 HOME_SKILLS = ("fishing", "mining", "harvesting", "vanguard", "healer", "jutsu", "hunter", "pet", "petTamer")
 HOME_PAGE_BYTES = 512 * 1024
+COMBAT_REACTIONS = "recoil-v1"
 
 
 def check_home_page(key, data):
@@ -142,6 +143,8 @@ def checked_browser_objects(read_bytes, revision, portrait):
     model = json.loads(header)
     if "combatWeapon" in model and (model["combatWeapon"] not in COMBAT_WEAPONS or "home" not in model):
         raise ValueError("invalid-combat-weapon")
+    if "combatReactions" in model and (model["combatReactions"] != COMBAT_REACTIONS or "home" not in model):
+        raise ValueError("invalid-combat-reactions")
     if (model["format"] != "sector-motion-v2" or model["portraitSha256"] != portrait or
             model["mapWidth"] not in (1080, 1620) or model["heightFraction"] != .068 or model["directions"] != DIRECTIONS or
             set(model["styles"]) != set("ABC") or any(len(bank) != 8 for bank in model["styles"].values())):

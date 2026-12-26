@@ -178,7 +178,8 @@ def encode_bound_archive(entry, archive, archive_digest, asset_id, destination,
     result = add_battle_sprite(folder, result, objects, portrait_digest, ffmpeg, battle_sprite=battle_sprite)
     if home is not None:
         from portrait_archive import add_home
-        result = add_home(folder, result, home, portrait_digest, movement.get("combatWeapon"))
+        result = add_home(folder, result, home, portrait_digest, movement.get("combatWeapon"),
+                          movement.get("combatReactions"))
     return result
 
 

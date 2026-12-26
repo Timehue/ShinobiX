@@ -137,12 +137,21 @@ weapon. Its first cell guides the combat guard. The normal outfit review
 identifies the portrait detail to echo and picks a motif, metal and inlay
 from a fixed vocabulary. The painter matches the portrait's palette and
 shapes the weapon around that motif. Only the motion comes from the guide.
-An unarmed job skips the design step. The approved combat guard then
-supplies the outfit and weapon reference for eight attack and defense
-poses. The two paintings share the existing edit allowance. Review checks
-grip, weapon continuity and body motion. The reviewers reject generic
+An unarmed job skips the design step and uses the last pair of rows for
+a straight punch and reactions. For armed models the approved stance
+supplies the outfit and weapon reference. The two paintings share the
+existing edit allowance. Review checks grip, weapon continuity, body motion,
+healing and hand seals. The reviewers reject generic
 equipment, color-only substitutions, mismatched themes and ornaments that
-change during a strike. Ranged casts use the seal poses.
+change during a strike. The verified `technique-poses-v1.webp` guide shows
+the hand seals and palm releases for ranged casts, then the healing light
+and bandaging drill. These use the existing jutsu and healer pages.
+
+The worker marks new archives and delivery manifests with
+`combatReactions: "recoil-v1"`. The first row of the vanguard page contains
+stance, wind-up, contact and recovery. The second holds a light flinch,
+recoil, stagger and one-knee defeat. Older archives keep their original
+revision and use the legacy reaction sequence.
 
 The archive, delivery manifest and library entry record `combatWeapon`.
 An unarmed model omits this field. Only successful publication commits the
