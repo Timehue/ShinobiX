@@ -83,5 +83,19 @@ export function clearOfSectorResidents(id: string, sector: number, preferred: nu
         if (tileRank < bestRank) { best = tile; bestRank = tileRank; }
         if (bestRank === 0) break;
     }
+    // A gate village fills half its sector and its residents crowd the ground
+    // left outside the walls. When no interior post even keeps the walk off a
+    // resident's tile, try the ring just inside the board's edge.
+    if (bestRank >= 2) {
+        const ring = Array.from({ length: GRID * GRID }, (_, tile) => tile).filter((tile) => {
+            const col = tile % GRID, row = Math.floor(tile / GRID);
+            return (Math.min(col, row) === 1 && Math.max(col, row) <= GRID - 2) || (Math.max(col, row) === GRID - 2 && Math.min(col, row) >= 1);
+        }).sort((a, b) => distance(a) - distance(b) || a - b);
+        for (const tile of ring) {
+            const tileRank = rank(tile);
+            if (tileRank < bestRank) { best = tile; bestRank = tileRank; }
+            if (bestRank === 0) break;
+        }
+    }
     return best;
 }

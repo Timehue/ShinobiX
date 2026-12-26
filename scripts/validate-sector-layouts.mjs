@@ -37,7 +37,8 @@ export function validateSectorLayouts(layouts) {
             assert.deepEqual(unsited, structures, `Building tiles in ${place.id} must match the registry`);
         }
         const palisadeTiles = [...mask].filter(cell => cell === 'P').length;
-        assert.ok(palisadeTiles <= 40, `Oversized village perimeter in sector ${place.id}`);
+        // A village fills about half of its gate sector (owner 2026-12-25); the rest stays open outskirts.
+        assert.ok(palisadeTiles <= 72, `Oversized village perimeter in sector ${place.id}`);
         assert.ok(!signatures.has(mask), `Duplicated sector ${place.id}`); signatures.add(mask);
         for (const n of open) assert.ok(pathInMask(l.mask, open[0], n), `Disconnected ${place.id}:${n}`);
         const exits = sectorExits(place.id);

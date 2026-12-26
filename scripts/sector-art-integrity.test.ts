@@ -75,7 +75,8 @@ test('every village gate and road exit stays reachable while the enclosed street
             if (target.has(tile) && tile !== village.approach)
                 assert.ok(!byId.has(`${sector}:${tile}`), `${village.name} admits tile ${tile}`);
         }
-        if (sector === 26) for (const tile of [81, 82, 94]) {
+        // Frostfang's open snowfield south of its walls (the village fills the north half since 2026-12-25)
+        if (sector === 26) for (const tile of [115, 116, 128]) {
             assert.ok(!target.has(tile), `Frostfang captures the snow at ${tile}`);
             assert.ok(pathInMask(outside, village.approach, tile), `Frostfang blocks the snow at ${tile}`);
         }

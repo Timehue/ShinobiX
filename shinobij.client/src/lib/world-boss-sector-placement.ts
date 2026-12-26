@@ -198,6 +198,9 @@ export function worldBossTileToward(ground: WorldBossGround, tile: number, allow
     const cost = (t: number) => !ground.walkable(t) || !allowed(t) ? Infinity
         : tileSpan(t % GRID - col, Math.floor(t / GRID) - row)
             + (ground.roomy(t) ? 0 : 1.5) + (ground.clear(t) ? 0 : 1) + (inward(t) ? 0 : 1.5) + (ground.standable(t) ? 0 : 4.5)
-            + (ground.clearOfExits(t) ? 0 : 8);
+            + (ground.clearOfExits(t) ? 0 : 8)
+            // A gate set in a walled village's top wall (sector 1's north road)
+            // must not draw it onto rows where its head leaves the board.
+            + (Math.floor(t / GRID) >= MIN_ROW ? 0 : 3);
     return tilesNearest(col, row).reduce((best, t) => cost(t) < cost(best) ? t : best);
 }

@@ -14,7 +14,7 @@ export const RESOURCE_MEADOW_TILES: Readonly<Record<number, readonly number[]>> 
  * A blocked navigation tile alone can be a roof, wall or tree. Only these
  * reviewed rock cells support mining; shorelines use authored hydrology. */
 export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = {
-    1: [7, 59, 132],
+    1: [116, 132, 143], // re-reviewed 2026-12-26 on the half-sector village repaint
     2: [0, 73, 95, 142],
     3: [12, 131],
     4: [24, 143],
@@ -22,7 +22,7 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     6: [24, 95],
     7: [0, 131],
     8: [23, 120],
-    9: [11, 84, 137],
+    9: [110, 134, 138], // re-reviewed 2026-12-26
     10: [11, 18, 97],
     11: [6, 12, 143],
     12: [28, 98, 143],
@@ -30,7 +30,7 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     14: [0, 75, 107],
     15: [0, 136, 142],
     16: [36, 88, 143],
-    17: [3, 23, 84],
+    17: [121, 130, 136], // re-reviewed 2026-12-26; 121 and 130 need painted boulders
     18: [12, 95],
     19: [2, 143],
     20: [39, 131],
@@ -39,7 +39,7 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     23: [7, 120],
     24: [41, 143],
     25: [83, 132],
-    26: [0, 119, 138],
+    26: [119, 121, 136], // re-reviewed 2026-12-26
     27: [11, 35, 120, 142],
     28: [48, 54, 131],
     29: [1, 11, 84, 120],
@@ -75,5 +75,5 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     // Cinderhold's composed floors (2026-11-08, re-authored 2026-11-11): one
     // plain ash-rock outcrop cell each (never a landmark), checked against the
     // admitted painting's hatched mask overlay.
-    67: [2], 68: [96], 69: [26], 70: [12], 71: [50], 72: [84], 73: [108], 74: [86],
+    67: [118], 68: [96], 69: [26], 70: [12], 71: [50], 72: [84], 73: [108], 74: [86],
 };

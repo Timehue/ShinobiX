@@ -27,7 +27,7 @@
 import { dutyNames, onDutyName } from "./road-duties.js";
 import { sectorExits } from "./sector-links.js";
 import { CINDERHOLD_SECTORS, MAX_WILD_SECTOR, isPlayableWildSector, sectorRewardTier } from "./sector-geo.js";
-import { nearestInMask, sectorWalkMask } from "./sector-walk-mask.js";
+import { nearestInMask, sectorWalkMask, walkableInMask, type WalkMask } from "./sector-walk-mask.js";
 import { isWorldNight } from "./world-phase.js";
 import { WORLD_DAY_MS, WORLD_HOUR_MS } from "./world-clock.js";
 import { ordinaryPveHash, ordinaryPveLevel, rollOrdinaryPveEncounter, type OrdinaryPveEncounter } from './ordinary-pve-encounter.js';
@@ -582,9 +582,21 @@ export function rollWanderers(sector: number, dayBucket: number): Wanderer[] {
 
 export function placeWanderer(w: Wanderer, sector: number, occupied?: ReadonlySet<number>): Wanderer {
     const mask = sectorWalkMask(sector);
-    const homeTile = nearestInMask(mask, w.homeTile, occupied);
+    const homeTile = snapIntoMask(mask, w.homeTile, occupied);
     return { ...w, homeTile,
-        waypoints: Array.from(new Set(w.waypoints.map(tile => tile === w.homeTile ? homeTile : nearestInMask(mask, tile)))) };
+        waypoints: Array.from(new Set(w.waypoints.map(tile => tile === w.homeTile ? homeTile : snapIntoMask(mask, tile)))) };
+}
+
+/** A tile already open stays where it is, so an authored post on the edge keeps
+ *  its spot. One that must move steps to the nearest open tile off the board's
+ *  outer ring, and onto the ring only when the interior has none. A gate village
+ *  fills half its sector, so the nearest open tile to a stop inside its walls is
+ *  often the road along the board's edge. */
+function snapIntoMask(mask: WalkMask | undefined, tile: number, occupied?: ReadonlySet<number>): number {
+    if (!mask || (walkableInMask(mask, tile) && !occupied?.has(tile))) return nearestInMask(mask, tile, occupied);
+    const inner = mask.map((line, row) => row === 0 || row === GRID - 1 ? "#".repeat(GRID) : `#${line.slice(1, GRID - 1)}#`);
+    const snapped = nearestInMask(inner, tile, occupied);
+    return walkableInMask(inner, snapped) && !occupied?.has(snapped) ? snapped : nearestInMask(mask, tile, occupied);
 }
 
 function rollRawNightWanderer(sector: number, nightIndex: number, dayBucket: number): Wanderer | null {

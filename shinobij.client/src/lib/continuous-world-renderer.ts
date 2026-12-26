@@ -1028,7 +1028,11 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                     workPainting = (sites.get(sector) ?? canvasWork.get(sector))?.displayedWork(piece);
                 }
             }
-            recordDisplayedSectorFloor(images,sector,src,workPainting);
+            // On a canvas-covered workplace the sector's own floor image is loaded but never drawn
+            // (the mainland painting replaces it). When no work cut-out was drawn either, report the
+            // district ground it stands in for, so a failed cut-out is not mistaken for the undrawn
+            // life painting's work state.
+            recordDisplayedSectorFloor(images,sector,place?.canvas && !workPainting ? place.ground : src,workPainting);
         }
         // originX/originY: device px of the canvas's top-left on the snapped ground, scale: device px
         // per world tile. Overlays (lib/world-ambient) line up with the terrain from these.

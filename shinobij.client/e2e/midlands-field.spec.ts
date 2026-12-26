@@ -29,7 +29,9 @@ for(const mode of ['round','weather','cached exit','missing garden','reduced mot
     save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([42],now)};
     await installUiAuditRuntime(page,save);await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
     let weather='clear',offline=false;const errors:string[]=[],mutations:string[]=[];page.on('pageerror',error=>errors.push(error.message));
-    if(mode==='missing garden')await page.route('**/sector-map/teahouse-fields/ground.avif*',route=>route.abort());
+    // With the world canvas loaded, sector 42 is painted by it and the teahouse-fields ground is never requested.
+    // Without the canvas the district painting draws as before, so the missing garden is its ground failing.
+    if(mode==='missing garden'){await page.route('**/world-canvas/canvas.json*',route=>route.abort());await page.route('**/sector-map/teahouse-fields/ground.avif*',route=>route.abort());}
     await page.route('**/api/world-state**',route=>route.fulfill({json:{territories:[{sector:42,ownerClan:'FieldReview',weather,hp:100}],wars:[],standings:[]}}));
     await page.route('**/api/sector/life**',async route=>{
         if(route.request().method()!=='GET')mutations.push(route.request().method());if(offline){await route.abort();return;}
@@ -47,7 +49,7 @@ for(const mode of ['round','weather','cached exit','missing garden','reduced mot
     }));});
     const read=()=>page.evaluate(()=>window.fieldWorkPoses());await page.clock.runFor(300);
     const floor=()=>page.evaluate(async()=>(await import('/src/lib/sector-displayed-floor.ts')).displayedSectorFloor(42));
-    await expect.poll(floor).toContain(mode==='missing garden'?'/previews/terrain.webp':'/teahouse-fields/ground.avif');
+    await expect.poll(floor).toContain(mode==='missing garden'?'/previews/terrain.webp':'/sector-life/midlands-herb-tea-stop-v2.webp');
     await expect(suzu).toHaveAttribute('data-activity',mode==='round'?'Exchanging road news':mode==='missing garden'?'Checking the roadside verge':'Tending the roadside herb rows');
     if(mode==='missing garden'||mode==='round')await expect(tool).toBeHidden();else{await expect(tool).toBeVisible();expect(await tool.locator('image').getAttribute('href')).toBe('/sector-life/field-hoe-v1.webp');}
     await suzu.click();await expect(page.getByRole('dialog')).toContainText(mode==='round'?"I'm comparing the approaches with Road Courier Kota":mode==='missing garden'?MIDLANDS_FIELD_LINES.fallback:MIDLANDS_FIELD_LINES.work);await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();

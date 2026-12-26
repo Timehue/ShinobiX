@@ -3,10 +3,11 @@ import {walkPath} from './sector-walk-mask.js';
 import {lifeActivityAt,type LifePhase} from './sector-life-motion.js';
 import {isWorldNight} from './world-phase.js';
 
-/** Leafy ground on the outer shoulder of the path northwest of the walled village. */
-export const FORAGER_SITE=Object.freeze({sector:9,door:102,patches:[25,36] as const,period:300_000,stepMs:3000,inspectMs:26_000});
+/** Leafy thicket on open ground below the southwest corner of the walled village
+ * (2026-12 repaint: the village now fills the old northwest fern edge). */
+export const FORAGER_SITE=Object.freeze({sector:9,door:102,patches:[120,132] as const,period:300_000,stepMs:3000,inspectMs:26_000});
 export const FORAGER_LINES={
-    outgoing:"I'm going to check the leaves beside the upper path.",
+    outgoing:"I'm going to check the leaves in the thicket below the village wall.",
     inspect:"I'm checking these leaves. I leave plants I don't recognize.",
     next:"I'll check the other edge of this patch before I head back.",
     packing:"I'm putting my notes away before I go back to the village.",

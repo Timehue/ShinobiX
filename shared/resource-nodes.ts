@@ -119,6 +119,14 @@ const placements: readonly [number, ResourceActivity, number, number, 1 | 4 | 7,
     [72, 'mining', 85, 84, 7, 'Magma heart'],
     [73, 'mining', 109, 108, 7, 'Magma heart'],
     [74, 'mining', 85, 86, 4, 'Ember seam'],
+    // 2026-12-26: each gate village now fills about half its sector (owner 2026-12-25),
+    // which covered the seams of resource-25, 34, 42, 53 and 92. Those IDs are retired;
+    // these replacements (resource-100..104) stand on painted outskirt rocks.
+    [1, 'mining', 117, 116, 1, 'Roadside iron seam'],
+    [9, 'mining', 109, 110, 1, 'Rootbound iron seam'],
+    [17, 'mining', 135, 136, 1, 'Gloom iron seam'],
+    [26, 'mining', 135, 136, 4, 'Rime crystal seam'],
+    [67, 'mining', 117, 118, 4, 'Ember seam'],
 ];
 /** A seam or shoal id is a durable save key with a fixed reward rule. When a
  * sector changes biome (59 and 60 became Midlands ground on 2026-11-11), its
@@ -149,7 +157,7 @@ const historicalNodes: readonly ResourceNode[] =placements.map(([sector, activit
 
 /** Retired locations remain resolvable for already admitted attempts and old
  * receipts. Do not splice placements: resource IDs are durable save keys. */
-export const RETIRED_RESOURCE_NODE_IDS:readonly string[]=['resource-19','resource-23','resource-24','resource-76','resource-78','resource-85','resource-88'];
+export const RETIRED_RESOURCE_NODE_IDS:readonly string[]=['resource-19','resource-23','resource-24','resource-76','resource-78','resource-85','resource-88','resource-25','resource-34','resource-42','resource-53','resource-92'];
 export const RESOURCE_NODES:readonly ResourceNode[]=historicalNodes.filter(node=>!RETIRED_RESOURCE_NODE_IDS.includes(node.id));
 
 /** Kama Reaping meadows (docs/harvesting-minigame-plan.md §5). APPEND ONLY: a
