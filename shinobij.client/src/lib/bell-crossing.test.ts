@@ -1,7 +1,81 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bellShrine, crossing, currentAt, reachedPier, shrineRounds, tideMoves, traceStroke, validCrossing, type Boat, type TideMove } from '../../../shared/bell-shrine';
-import { crossingHint, landingNote, readStroke } from './bell-crossing';
+import { crossingHint, landingNote, readStroke, sailingRoutes, stairLesson } from './bell-crossing';
+
+test('the drowned stair can be sailed by its landmarks in all sixteen orientations', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 10000 && seen.size < 16; seed++) {
+        const token = String(seed), chart = bellShrine(token, 0);
+        if (seen.has(chart.cells)) continue;
+        seen.add(chart.cells);
+        let boat = chart.start;
+        const moves: TideMove[] = [];
+        for (const mark of ['1', 'tide', 'P', 'tide', 'D']) {
+            const lit = sailingRoutes(chart, boat, 128);
+            const [goal, text] = stairLesson(chart, boat, lit);
+            assert.equal(goal, mark);
+            if (mark === 'tide') assert.match(text, boat.high ? /Lower tide/ : /Raise tide/);
+            if (mark === 'P') assert.equal(boat.high, true);
+            if (mark === 'D') assert.equal(boat.high, false);
+            const leg = mark === 'tide' ? ['tide' as const] : lit.get(chart.cells.indexOf(mark));
+            assert.ok(leg?.length);
+            for (const move of leg) {
+                moves.push(move);
+                boat = traceStroke(chart, boat, move).next!;
+            }
+            if (mark === '1') {
+                assert.equal(sailingRoutes(chart, boat, 128).size, 0);
+                assert.equal(boat.rung, 1);
+            }
+        }
+        assert.ok(validCrossing(token, 0, moves));
+        assert.equal(moves.length, crossing(chart)!.length);
+    }
+    assert.equal(seen.size, 16);
+});
+
+test('every lit tile is a legal, affordable trip without a hidden tide change or skipped bell', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 10000 && seen.size < 64; seed++) for (let phase = 0; phase < shrineRounds; phase++) {
+        const chart = bellShrine(String(seed), phase);
+        if (seen.has(chart.cells)) continue;
+        seen.add(chart.cells);
+        const queue = [chart.start], visited = new Set<string>();
+        for (const boat of queue) {
+            const key = [boat.tile, boat.high, boat.rung].join();
+            if (visited.has(key)) continue;
+            visited.add(key);
+            const routes = sailingRoutes(chart, boat, 128);
+            const short = sailingRoutes(chart, boat, 2);
+            for (const [tile, leg] of routes) {
+                assert.equal(short.has(tile), leg.length <= 2);
+                let at = boat;
+                const drift: number[] = [];
+                for (const move of leg) {
+                    assert.notEqual(move, 'tide');
+                    assert.equal(at.rung, boat.rung);
+                    drift.length = 0;
+                    at = traceStroke(chart, at, move, drift).next!;
+                    assert.ok(at);
+                }
+                assert.ok(at.tile === tile || drift.includes(tile));
+            }
+            if (!phase && !reachedPier(chart, boat)) {
+                const [goal] = stairLesson(chart, boat, routes);
+                if (goal === 'tide') assert.ok(traceStroke(chart, boat, 'tide').next);
+                else assert.ok(routes.has(chart.cells.indexOf(goal)), chart.cells + ' at ' + key + ' needs ' + goal);
+            }
+            for (const move of tideMoves) {
+                const next = traceStroke(chart, boat, move).next;
+                if (!next) continue;
+                queue.push(next);
+                if (move !== 'tide') assert.equal(routes.get(next.tile)?.length, 1);
+            }
+        }
+    }
+    assert.equal(seen.size, 64);
+});
 
 test('a current has one landing and costs one stroke, including a bell surge', () => {
     const chart = { ...bellShrine('rain', 2), cells: 'S>>1L' + '#H2D#' + '#'.repeat(15) };

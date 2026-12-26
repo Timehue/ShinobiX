@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { forgePhases, furnaceBoard, furnaceHeat, rotateStone } from '../../../shared/fox-furnace';
 import { furnaceRoute, practiceTurns } from '../lib/furnace-guide';
+import { directions, tilePosition } from '../lib/trial-grid';
 import { playGameSfx } from '../lib/game-audio';
 import { guardians } from './trial-art';
 import { TrialControls, TrialPiece, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
 
-const ports = ['north', 'east', 'south', 'west'];
 const paths = ['V0', 'H64', 'V64', 'H0'];
 
 function Flue({ upper, lit, wanted }: { upper: boolean; lit: boolean; wanted: boolean }) {
@@ -45,7 +45,7 @@ export function FurnaceCircuit({ token, phase, onSubmit, onClose }: {
             return;
         }
         const count = route.filter(n => n === tile).length;
-        const where = 'row ' + (1 + Math.floor(tile / 4)) + ', column ' + (1 + tile % 4);
+        const where = tilePosition(tile, 4);
         guide('Turn the marked stone at ' + where + (count > 1 ? ' ' + count + ' times.' : ' once.'), tile);
     }
     const goal = target === 3 ? 'Light both flues' : target === 1 ? 'Light only the upper flue' : 'Light only the lower flue';
@@ -61,16 +61,18 @@ export function FurnaceCircuit({ token, phase, onSubmit, onClose }: {
             <div className="kiln-track">
                 <div className="kiln-inlet"><TrialPiece piece="fire"/>Fire</div>
                 {stones.map((stone, i) => {
-                    const exits = ports.filter((_, n) => stone & (1 << n)).join(', ');
-                    return <button key={i} className="kiln-stone" data-hot={hot.has(i)} data-turn={turned === i || undefined} data-hint={hint === i}
+                    const exits = directions.filter((_, n) => stone & (1 << n)).join(', ');
+                    const burning = hot.has(i);
+                    const strokes = burning ? ['#ce8137', '#e44812', '#fff0a9'] : ['#967651', '#130f0a', '#948778'];
+                    return <button key={i} className="kiln-stone" data-hot={burning} data-turn={turned === i || undefined} data-hint={hint === i}
                         style={{ gridArea: (1 + Math.floor(i / 4)) + ' / ' + (2 + i % 4) }}
-                        aria-label={'Turn stone ' + (i + 1) + ', ' + exits + (hot.has(i) ? ', hot' : ', cold') + (hint === i ? ', hint' : '')}
+                        aria-label={'Turn stone ' + (i + 1) + ', ' + exits + (burning ? ', hot' : ', cold') + (hint === i ? ', hint' : '')}
                         disabled={busy || ready || exhausted} onClick={() => turn(i)}>
                         <svg key={stone} viewBox="0 0 64 64" aria-hidden="true">
-                            <TrialPiece piece={hot.has(i) ? 'hot' : 'cold'}/>
-                            {[15, 11, 5].map(w => <path key={w} strokeWidth={w} strokeLinecap="round" fill="none"
+                            <TrialPiece piece={burning ? 'hot' : 'cold'}/>
+                            {[15, 11, 5].map((w, j) => <path key={w} stroke={strokes[j]} strokeWidth={w} strokeLinecap="round" fill="none"
                                 d={paths.map((d, n) => stone & (1 << n) ? 'M32 32' + d : '').join(' ')} />)}
-                            <circle cx="32" cy="32" r="4" />
+                            <circle cx="32" cy="32" r="4" fill={burning ? '#fff5bd' : strokes[2]} />
                         </svg>
                     </button>;
                 })}

@@ -3,10 +3,9 @@ import { pressed, shiftStone, stoneVault, vaultRoute, vaultSolved, vaultTrials }
 import { playGameSfx } from '../lib/game-audio';
 import { TrialControls, TrialPiece, TrialHeader, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
+import { arrows, boardKey, directions, tilePosition } from '../lib/trial-grid';
 
-const directions = ['north', 'east', 'south', 'west'];
 const deltas = [-5, 1, 5, -1];
-const keys = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
 const houses = ['sun', 'peak', 'diamond'];
 const emblems = ['M24 30a8 8 0 1 0 16 0a8 8 0 1 0 -16 0', 'M21 38L32 20L43 38Z', 'M21 30L32 19L43 30L32 41Z'];
 
@@ -100,8 +99,8 @@ export function MasonVault({ token, phase, onClose, onSubmit }: {
         guide(push === 0 ? 'Push the ' + name + ' ' + direction + '.' : describe(path[0]!) + ' to line up a push ' + direction + ' on the ' + name + '.', path[0]);
     };
     return <section className="trial-panel gale-panel mason-panel" aria-label="Fortress plates" onKeyDown={e => {
-        const delta = deltas[keys.indexOf(e.key)];
-        if (delta && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); move(state.at + delta); }
+        const delta = deltas[boardKey(e)];
+        if (delta) move(state.at + delta);
     }}>
         <TrialHeader element="Earth" phase={phase} title={vaultTrials[phase]}/>
         <p>{[
@@ -124,19 +123,19 @@ export function MasonVault({ token, phase, onClose, onSubmit }: {
                         event.currentTarget.parentElement?.focus({ preventScroll: true });
                         move(tile);
                     }}
-                    aria-label={['Row ' + (1 + Math.floor(tile / 5)) + ' column ' + (tile % 5 + 1), player && 'You', wall && 'Wall',
+                    aria-label={[tilePosition(tile), player && 'You', wall && 'Wall',
                         gate !== null && (gate ? 'Open gate' : 'Closed gate'), link && 'Gate switch',
                         weight >= 0 && (board.marked ? houses[weight] + ' stone' : 'stone'),
                         plate >= 0 && (board.marked ? houses[plate] + ' plate' : 'plate'), matched && 'held', open && describe(tile)].filter(Boolean).join(', ')}>
                     <Carving {...{ wall, gate, plate, weight, player, matched, link }} marked={board.marked} dir={open ? deltas.indexOf(tile - state.at) : -1}/>
-                    {weight >= 0 && open && <span className="mason-push" aria-hidden="true">{'↑→↓←'[deltas.indexOf(tile - state.at)]}</span>}
+                    {weight >= 0 && open && <span className="mason-push" aria-hidden="true">{arrows[deltas.indexOf(tile - state.at)]}</span>}
                 </button>;
             })}
         </div>
         <div className="gale-count" aria-live="polite">
             <strong>Plates {held.filter(Boolean).length} / {held.length}</strong>
             <span>{done ? 'All plates held' : gated ? (held[0] ? 'Gate open' : 'Gate closed') : 'Moves ' + steps.length}</span>
-            <span className="gale-reader">Row {Math.floor(state.at / 5) + 1} column {state.at % 5 + 1}. {deltas.map(d => state.at + d).filter(t => shiftStone(board, state, t)).map(describe).join(', ')}</span>
+            <span className="gale-reader">At {tilePosition(state.at)}. {deltas.map(d => state.at + d).filter(t => shiftStone(board, state, t)).map(describe).join(', ')}</span>
         </div>
         <p role="status">{note || (done ? 'The foundations settle into place.' : locked ? 'Move limit reached. Undo or reset.' : 'A gold edge marks your next moves.')}</p>
         <TrialControls element="Earth" phase={phase} trial={trial} done={done} onClose={onClose} onHint={hint}/>

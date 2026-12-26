@@ -715,6 +715,12 @@ test('Water hall, drowned stair, tides, reload and Heron discovery', async ({ pa
     await click('Inspect Water seals');
     await expectTrialPieces(page);
     const pool = page.locator('.tide-pool');
+    const tideButton = page.locator('.tide-main');
+    await expect(tideButton.locator('kbd')).toHaveText('T');
+    await expect(tideButton).toHaveAccessibleName('Raise tide');
+    await expect(tideButton).toHaveAttribute('aria-keyshortcuts', 'T');
+    expect(await tideButton.evaluate(el => el.getBoundingClientRect().bottom
+        <= document.querySelector('.tide-pool')!.getBoundingClientRect().top)).toBe(true);
     await expect(page.locator('.tide-reader')).toContainText('Available moves');
     await expect(page.locator('.tide-key')).toHaveText('Low tideArches openReefs closed');
     await expect(pool.locator('[aria-label*="Arch"] .tide-ford svg').first()).toHaveAttribute('viewBox', '3 0 1 1');
@@ -752,6 +758,30 @@ test('Water hall, drowned stair, tides, reload and Heron discovery', async ({ pa
     await expect(page.locator('.tide-panel [role=status]')).toContainText('cover the reef');
     await pool.press('t');
     await expect(pool).toHaveAttribute('data-high', 'true');
+    await click('Reset');
+    // Follow the visible landmarks using only the board. Tapping the
+    // exposed reef in the trapped position changes the water, not the boat.
+    const goal = pool.locator('[data-goal=true][data-sail=true]');
+    await expect(goal).toHaveAccessibleName(/Bell 1/);
+    await goal.click();
+    await expect(tideButton).toHaveAttribute('data-hint', 'true');
+    await expect(pool.locator('[data-sail=true]')).toHaveCount(0);
+    await expect(pool.locator('.tide-wake')).toBeVisible();
+    await page.locator('.tide-panel').screenshot({ path: info.outputPath('raise-at-bell.png') });
+    await pool.locator('[aria-label*="Reef"]').first().click();
+    await expect(pool).toHaveAttribute('data-high', 'true');
+    await expect(pool.locator('[aria-label^="Paper boat"]')).toHaveAccessibleName(/Bell 1/);
+    await expect(goal).toHaveAccessibleName(/Lotus/);
+    await page.locator('.tide-panel').screenshot({ path: info.outputPath('lotus-pool.png') });
+    await goal.click();
+    await expect(tideButton).toHaveAccessibleName('Lower tide');
+    await expect(tideButton).toHaveAttribute('data-hint', 'true');
+    await page.keyboard.press('t');
+    await expect(goal).toHaveAccessibleName(/Pier/);
+    await goal.click();
+    await expect(page.getByRole('button', { name: 'Open passage' })).toBeEnabled();
+    await click('Undo');
+    await expect(page.getByRole('button', { name: 'Open passage' })).toHaveCount(0);
     await click('Reset');
     await navigateShrine(page, token, 0);
     await click('Open passage');

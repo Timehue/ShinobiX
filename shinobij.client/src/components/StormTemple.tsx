@@ -3,6 +3,7 @@ import { charged, conduct, drumNames, openLine, stormRoute, stormTemple, stormTr
 import { playGameSfx } from '../lib/game-audio';
 import { TrialControls, TrialPiece, TrialHeader, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
+import { boardKey, tilePosition } from '../lib/trial-grid';
 
 const hues = ['#ffbd57', '#8cddff', '#9fe8ac', '#ff9cab'];
 
@@ -31,7 +32,7 @@ export function StormTemple({ token, phase, onClose, onSubmit }: {
 
     const { width, cells, pairs } = board;
     const index = (tile: number) => pairs.indexOf(cells[tile]!);
-    const location = (tile: number) => 'row ' + (Math.floor(tile / width) + 1) + ', column ' + (tile % width + 1);
+    const location = (tile: number) => tilePosition(tile, width);
     const active = openLine(board, lines);
     const head = active?.at(-1);
     const options = head == null ? [] : [head - width, head + 1, head + width, head - 1].filter(tile => conduct(board, lines, tile));
@@ -116,9 +117,8 @@ export function StormTemple({ token, phase, onClose, onSubmit }: {
                     aria-label={[label, location(tile), ...currents, tip && 'active',
                         available && 'available', match && 'target', tile === hint && 'hint'].filter(Boolean).join(', ')}
                     onKeyDown={event => {
-                        const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -width, ArrowDown: width }[event.key];
+                        const delta = [-width, 1, width, -1][boardKey(event)];
                         if (!delta) return;
-                        event.preventDefault();
                         const to = tile + delta;
                         if (Math.abs(delta) === 1 && Math.floor(tile / width) !== Math.floor(to / width)) return;
                         event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[data-socket="' + to + '"]')?.focus();

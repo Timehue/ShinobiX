@@ -3,9 +3,7 @@ import { atSummit, bridgeDirection, climb, compass, galeTrials, gustAt, monaster
 import { playGameSfx } from '../lib/game-audio';
 import { TrialControls, TrialPiece, TrialHeader, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
-
-const arrows = ['↑', '→', '↓', '←'];
-const keyStep: Record<string, number> = { ArrowUp: -4, ArrowRight: 1, ArrowDown: 4, ArrowLeft: -1 };
+import { arrows, boardKey, tilePosition } from '../lib/trial-grid';
 
 function Landmark({ roof, flag, player }: { roof: boolean; flag: boolean; player: boolean }) {
     return <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -67,8 +65,8 @@ export function GaleMonastery({ token, phase, onClose, onSubmit }: {
                 : 'Cross ' + describe(path[0]!) + (missing.includes(path[0]!) ? ' to take the pennant.' : ' on this gust.'), path[0]);
     };
     return <section className="trial-panel gale-panel" aria-label="Wind bridges" onKeyDown={e => {
-        const delta = keyStep[e.key];
-        if (delta && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); choose(state.at + delta); }
+        const delta = [-4, 1, 4, -1][boardKey(e)];
+        if (delta) choose(state.at + delta);
     }}>
         <TrialHeader element="Wind" phase={phase} title={galeTrials[phase]}/>
         <p>{phase === 0 ? 'Take the red pennant to the peak. Tap a gold ring or use arrow keys. Cross with the wind or sideways. Wait only under a roof.'
@@ -108,7 +106,7 @@ export function GaleMonastery({ token, phase, onClose, onSubmit }: {
         <div className="gale-count" aria-live="polite">
             <strong>{missing.length ? 'Pennants ' + (board.banners.length - missing.length) + ' / ' + board.banners.length : win ? 'Summit reached' : 'Reach the peak'}</strong>
             <span>{board.limit ? left + (left === 1 ? ' beat left' : ' beats left') : 'Practice'} · {shelter ? 'Sheltered' : 'Exposed'}</span>
-            <span className="gale-reader">Row {Math.floor(state.at / 4) + 1}, column {state.at % 4 + 1}. Wind {compass[gust]}.
+            <span className="gale-reader">At {tilePosition(state.at, 4)}. Wind {compass[gust]}.
                 Open crossings {valid.map(describe).join(', ') || 'none'}.</span>
         </div>
         <p role="status">{!left && !win ? 'The gale closes in. Undo a beat or reset.' : message || (win ? 'The mountain falls silent.'

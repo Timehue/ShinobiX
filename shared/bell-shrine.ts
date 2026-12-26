@@ -6,12 +6,16 @@ export const flows = '^>v<';
 
 const passages = [
     { name: 'The drowned stair', slack: 0, charts: [
-        ['D..#.', '##H#.', '..1..', '##^##', 'SL.##'],
-        ['...HD', '.##..', '1<.##', '#L##.', 'S..H.'],
+        // Ride the low channel to the bell. Cross the reef at high water,
+        // then stop in the far pool to lower the water for the last arch.
+        ['DLP..', '##H#.', '##1H.', '##^##', 'SL.##'],
+        ['..PLD', '...##', 'H####', '1<.##', '##.LS'],
     ] },
     { name: 'Undertow', slack: 3, charts: [
-        ['D.H.2', '#.###', 'S.>>1', '.####', '...##'],
-        ['D#1..', 'H#^##', '.#^#.', '2<..L', '.##.S'],
+        // The first bell sits upstream on the return trip. Reverse the
+        // current, row back, then find a low passage to the second basin.
+        ['D.H2.', '..#..', '#L###', '.S>>1', '..###'],
+        ['D#1..', 'H#^..', '.#^##', '2<..L', '###HS'],
     ] },
     { name: 'The answering bell', slack: 2, charts: [
         ['1<..S', 'H##L.', '.#2>.', '^#L##', '..D##'],
