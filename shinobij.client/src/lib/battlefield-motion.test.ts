@@ -139,7 +139,7 @@ test("attacks make contact on the damage beat, recover in place, and hold the fi
         for (let n = 0; n < 3; n++) {
             const track = poseTrack(size, cue, n);
             for (const [, cell] of track) painted.add(cell);
-            const hits = size === 40 ? [2, 13, 15] : size === 20 ? [2, 9, 7] : [2, 7, 2];
+            const hits = size === 12 ? [2, 7, 2] : [2, 2, 2];
             assert.equal(poseAt(track, ARENA_IMPACT_LAG_MS).cell, hits[n]);
         }
         if (size === 40) {
@@ -155,7 +155,8 @@ test("attacks make contact on the damage beat, recover in place, and hold the fi
             }
         }
         const heavy = poseTrack(size, { ...cue, key: "heavy" }, 0);
-        assert.equal(poseAt(heavy, ARENA_IMPACT_LAG_MS).cell, size === 40 ? 15 : 7);
+        assert.equal(poseAt(heavy, ARENA_IMPACT_LAG_MS).cell, size === 40 ? 2 : 7);
+        for (const [, frame] of heavy) painted.add(frame);
         for (const kind of ["guard", "cast", "heal", "hit", "heavy", "lunge", "move", "ko", "transform"] as const) {
             const track = poseTrack(size, { ...cue, kind, point: { x: 70, y: 40 } }, 0);
             for (const [at, frame, lift = 0] of track) {
@@ -174,7 +175,9 @@ test("attacks make contact on the damage beat, recover in place, and hold the fi
                 assert.equal(poseAt(track, ARENA_MOVE_STEP_MS).cell, 0);
             }
         }
-        assert.equal(painted.size, size, "Every pose must be playable");
+        // Residents' legacy leg attacks are unused. Starters now have a full healing row.
+        const enabled = Array.from({ length: size }, (_, n) => n).filter(n => size !== 20 || (n !== 8 && n !== 9));
+        assert.deepEqual([...painted].sort((a, b) => a - b), enabled);
     }
 });
 
@@ -219,7 +222,7 @@ test("four hexes give both starters, residents and bosses time to gather and rel
         assert.equal(poseAt(track, castBeatMs(flight)).cell, 0);
     }
     const hero = poseTrack(40, cast, 0);
-    assert.deepEqual(hero.slice(0, 5).map(key => key[1]), [4, 5, 28, 29, 30]);
+    assert.deepEqual(hero.slice(0, 4).map(key => key[1]), [5, 28, 29, 30]);
     assert.equal(canStartStride(cast, flight.release - 1), false);
     const knife = castFlight(4, "throwable")!;
     assert.equal(poseAt(poseTrack(40, { ...cast, kind: "lunge", key: "throwable", flight: knife }, 0), knife.release).cell, 26);

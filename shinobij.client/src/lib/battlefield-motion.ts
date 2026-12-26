@@ -88,7 +88,11 @@ export function mountBattleMotion(anchor: HTMLElement, canvas: HTMLCanvasElement
     }
 
     function play(cue: BattleCue) {
-        if (stopped || prefersReducedMotion() || current?.kind === "ko") return;
+        if (stopped || prefersReducedMotion() || (current?.kind === "ko" && !current.preview)) return;
+        if (cue.kind === "guard") {
+            paintBattleStrike(anchor, cue, art?.id);
+            return;
+        }
         if (cue.kind === "move" && current && !canStartStride(current, cue.at)) return;
         if (cue.kind === "move" && (current?.kind !== "move" || cue.at - current.at >= ARENA_MOVE_STEP_MS)) {
             runStart = cue.at;
@@ -98,8 +102,9 @@ export function mountBattleMotion(anchor: HTMLElement, canvas: HTMLCanvasElement
         // unless a new action arrives. Attacks always keep their damage clock.
         if (cue.kind === "transform" && image && !count) return;
         if (cue.kind === "lunge") attacks++;
-        track = model ? modelPoseTrack(cue, attacks - 1, cue.at - runStart, weapon)
+        track = model ? modelPoseTrack(cue, attacks - 1, cue.at - runStart, weapon, loaded?.reactions)
             : count && poseTrack(count, cue, attacks - 1, cue.at - runStart);
+        if (track && cue.kind === "ko" && cue.preview) track = [...track, [1050, 0]];
         delete canvas.dataset.aim;
         const x = cue.dir?.x;
         if (x && (cue.kind === "move" || cue.kind === "lunge" || cue.kind === "cast")) {
@@ -113,8 +118,9 @@ export function mountBattleMotion(anchor: HTMLElement, canvas: HTMLCanvasElement
                 { duration: ARENA_MOVE_STEP_MS, easing: "ease-out" });
         }
         draw();
+        const fist = (count === 40 || count === 20) && (!cue.key || cue.key === "impact" || cue.key === "heavy");
         if (cue.kind !== "move") travel = paintBattleStrike(anchor, cue, art?.id, count || model ? canvas : undefined,
-            model ? weapon ?? "unarmed" : undefined, model?.accent);
+            model || fist ? weapon ?? "unarmed" : undefined, model?.accent);
     }
 
     function reduce() {

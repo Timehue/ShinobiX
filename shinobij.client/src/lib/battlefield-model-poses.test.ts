@@ -21,7 +21,7 @@ test("an equipped fighter releases both palms on the projectile tick, including 
             assert.deepEqual(sample(cast, flight.impact), { page: "jutsu", index: 6 });
             assert.deepEqual(sample(cast, flight.impact + 180), { page: "vanguard", index: 0 });
             assert.deepEqual(sample({ ...cast, kind: "lunge", key: "throwable" }, flight.release),
-                { page: "vanguard", index: 6 });
+                { page: "jutsu", index: 3 });
         }
     }
 });
@@ -40,7 +40,7 @@ test("weapon accents reflect the painted inlay and ignore alpha fringes and neut
     assert.equal(tint(92, 143, 68), "life");
 });
 
-test("each bound weapon connects on the impact tick, parries and clears the hands for a ranged cast", () => {
+test("each bound weapon connects on the impact tick and clears the hands for a ranged cast", () => {
     const recoveries = { spear: 266, sword: 292, axe: 341, staff: 318, daggers: 253, fan: 303 };
     for (const weapon of MODEL_WEAPONS) {
         const pose = (cue: BattleCue, ms: number) =>
@@ -49,7 +49,7 @@ test("each bound weapon connects on the impact tick, parries and clears the hand
         for (const [at, index] of [[0, 1], [ARENA_IMPACT_LAG_MS, 2], [190, 3], [recoveries[weapon], 0]] as const) {
             assert.deepEqual(pose(strike, at), {page: "vanguard", index}, weapon);
         }
-        assert.deepEqual(pose({kind: "guard", at: 0}, 90), {page: "vanguard", index: 5});
+        assert.deepEqual(pose({kind: "guard", at: 0}, 90), {page: "vanguard", index: 0});
         const flight = castFlight(4)!;
         const cast = {kind: "cast", flight, key: "water", at: 0} as const;
         assert.deepEqual(pose(cast, flight.release), {page: "jutsu", index: 7});
@@ -73,15 +73,59 @@ test("combat runs use the two painted diagonals and retain the leading leg acros
     }
 });
 
-test("a generated model alternates punches and palm strikes, covers, heals and holds its defeat", () => {
+test("all unarmed basics punch, real heals use four poses and other self casts use hand seals", () => {
     const strike = { at: 0, kind: "lunge" } as const;
-    assert.deepEqual(sample(strike, ARENA_IMPACT_LAG_MS), { page: "vanguard", index: 2 });
-    assert.deepEqual(sample(strike, ARENA_IMPACT_LAG_MS, 1), { page: "vanguard", index: 6 });
-    assert.deepEqual(sample({ at: 0, kind: "guard" }, 90), { page: "vanguard", index: 5 });
-    assert.deepEqual(sample({ at: 0, kind: "heal" }, 140), { page: "healer", index: 2 });
-    assert.deepEqual(sample({ at: 0, kind: "ko" }, 225), { page: "vanguard", index: 4 });
-    assert.deepEqual(sample({ at: 0, kind: "ko" }, 9000), { page: "hunter", index: 5 });
+    for (const key of [undefined, "impact", "heavy", "weapon"]) {
+        for (let i = 0; i < 5; i++) assert.deepEqual(sample({ ...strike, key }, ARENA_IMPACT_LAG_MS, i),
+            { page: "vanguard", index: 2 });
+    }
+    for (const kind of ["heal", "cast"] as const) {
+        const cue = { at: 0, kind, key: "heal" };
+        assert.deepEqual([0, ARENA_IMPACT_LAG_MS - 1, ARENA_IMPACT_LAG_MS, 281].map(at => sample(cue, at)),
+            [0, 1, 2, 3].map(index => ({page: "healer", index})));
+    }
+    for (const key of [undefined, "buff", "shield", "guard", "cleanse"]) {
+        assert.equal(sample({ at: 0, kind: "cast", key }, 86).page, "jutsu");
+    }
     for (const kind of ["hit", "heavy", "guard", "heal", "transform", "cast", "lunge"] as const) {
         assert.deepEqual(sample({ at: 0, kind }, 9000), { page: "vanguard", index: 0 });
+    }
+});
+
+test("older weapon models keep their weapon through damage and kneel only on defeat", () => {
+    for (const weapon of MODEL_WEAPONS) {
+        for (const kind of ["hit", "heavy", "ko"] as const) {
+            const poses = modelPoseTrack({ kind, at: 0 }, 0, 0, weapon, false).map(([, n]) => modelPoseCell(n, false));
+            assert.deepEqual(poses.at(-1), kind === "ko" ? { page: "hunter", index: 5 } : { page: "vanguard", index: 0 });
+            assert.ok(poses.slice(0, -1).every(pose => pose.page === "vanguard" && [0, 3].includes(pose.index)));
+            assert.ok(poses.some(pose => pose.index === 3));
+        }
+    }
+});
+
+test("a light flinch and a deep stagger recover, defeat holds the last pose on every weapon", () => {
+    for (const weapon of [undefined, ...MODEL_WEAPONS]) {
+        const sequence = (kind: BattleCue["kind"]) => modelPoseTrack({ kind, at: 0 }, 0, 0, weapon);
+        assert.deepEqual(sequence("hit").map(([, n]) => n), [4, 6, 0]);
+        assert.deepEqual(sequence("heavy").map(([, n]) => n), [4, 5, 6, 7, 6, 0]);
+        assert.deepEqual(sequence("ko").map(([, n]) => n), [4, 5, 6, 7]);
+        for (const kind of ["hit", "heavy", "ko"] as const) {
+            const track = sequence(kind);
+            assert.deepEqual(modelPoseCell(poseAt(track, 8000).cell),
+                { page: "vanguard", index: kind === "ko" ? 7 : 0 });
+            for (const [, n] of track) {
+                const old = modelPoseCell(n, false);
+                assert.ok(old.page === "hunter" ? old.index === 4 || old.index === 5 : old.index === 0);
+            }
+        }
+        assert.deepEqual(modelPoseCell(poseAt(sequence("ko"), 9000).cell, false), { page: "hunter", index: 5 });
+        for (const kind of ["lunge", "cast", "move", "guard", "heal", "transform"] as const) {
+            for (const key of [undefined, "impact", "weapon", "heavy", "throwable", "shield", "heal"]) {
+                for (const flight of [undefined, castFlight(4, key)]) {
+                    const track = modelPoseTrack({ at: 0, kind, key, flight }, 1, 0, weapon);
+                    assert.ok(track.every(([, n]) => n < 4 || n >= 8), kind + " must never enter the reaction row");
+                }
+            }
+        }
     }
 });

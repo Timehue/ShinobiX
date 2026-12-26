@@ -4,7 +4,9 @@ import { isModelWeapon, type ModelWeapon } from '../../../shared/model-medallion
 import { readSectorModelObject } from './sector-model-object';
 import { useSectorModelArtBase } from './sector-obstacles';
 
-export type BattlefieldModelSprite = { url: string; folder: string; home: unknown; combatWeapon?: ModelWeapon };
+export type BattlefieldModelSprite = {
+    url: string; folder: string; home: unknown; combatWeapon?: ModelWeapon; reactions: boolean;
+};
 
 async function readBattleSprite(folder: string, revision: string) {
     const bytes = await readSectorModelObject(folder, `${revision}.json`, '.json', 128 * 1024);
@@ -12,6 +14,7 @@ async function readBattleSprite(folder: string, revision: string) {
     if (manifest.format !== 'sector-motion-v2' || typeof manifest.battleSprite !== 'string') return null;
     const still = await readSectorModelObject(folder, manifest.battleSprite, '.webp', 256 * 1024);
     return { still, home: manifest.home as unknown,
+        reactions: manifest.combatReactions === 'recoil-v1',
         combatWeapon: isModelWeapon(manifest.combatWeapon) ? manifest.combatWeapon : undefined };
 }
 
@@ -32,7 +35,8 @@ export function useBattlefieldModelSprite(model?: PlayerModel): BattlefieldModel
             const image = new Image();
             image.src = url;
             await image.decode();
-            if (active) setSprite({ key, url, folder, home: data.home, combatWeapon: data.combatWeapon });
+            if (active) setSprite({ key, url, folder, home: data.home, combatWeapon: data.combatWeapon,
+                reactions: data.reactions });
         }).catch(() => {
             if (url) URL.revokeObjectURL(url);
         });

@@ -394,7 +394,8 @@ const maxSectorBuildingArtBytes = 3_211_096;
 const paintedNpcBytes = 51_018_026;
 // Per-fighter sheets are fetched on first appearance. The combat renderer
 // chooses one of the two sizes of the painted effects atlas.
-const combatMotionBytes = 32_027_582;
+// Both starters include the painted hit reactions and healing poses.
+const combatMotionBytes = 32_098_126;
 // 2026-11-04 (owner approved): the painted Hollow Gate cave set (five chamber
 // floors, the passage floor and three decals; shinobij.client/art-source/hollow-gate-cavern-chambers.json)
 // gets the same exact-byte partition, so it neither consumes nor relaxes the

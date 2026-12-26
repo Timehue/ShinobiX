@@ -157,7 +157,15 @@ function seal(c: Painter, ink: Ink, t: number, lite: boolean) {
     const [outer, edge] = inks[ink];
     const healing = ink === "life";
     c.globalAlpha = clamp((1 - t) * 2.1);
-    const painted = brush(c, healing ? "life" : "ward", t * 1.55, 1.43 + 0.31 * ease(t * 4));
+    // Let the leaves circle the hands and feet without crossing the eyes.
+    c.save();
+    if (healing) {
+        c.scale(1, 0.64);
+        c.globalAlpha *= 0.66;
+    }
+    const painted = healing ? brush(c, "life", t * 1.55, 1.15 + 0.21 * ease(t * 4), 0, 0.4)
+        : brush(c, "ward", t * 1.55, 1.43 + 0.31 * ease(t * 4));
+    c.restore();
     if (!healing && !painted) {
         // Two interlocking, rotating wards. Keep the fighter visible inside.
         const r = 0.38 + 0.25 * ease(t * 4);
@@ -537,7 +545,8 @@ function draw(c: Painter, fx: Stroke, ms: number) {
         const down = cue.kind === "ko";
         const scatter = clamp(ms / (down ? 357 : 269));
         const extent = (1.02 + 0.64 * ease(scatter * 1.7)) * weight;
-        c.globalAlpha = clamp((1 - scatter) * 3.5) * (lite ? 0.72 : 0.8);
+        // Flash on contact, then clear the torso as the fighter reels.
+        c.globalAlpha = clamp((1 - scatter) * 2.2) * (lite ? 0.72 : 0.8) * (1 - 0.48 * ease(scatter * 3));
         const painted = brush(c, impacts[ink], scatter, extent, 0, 0.06);
         c.globalAlpha = (1 - t) ** 1.5;
         if (!painted && ms < 168) glow(c, 0, 0, (0.56 - 0.26 * t) * weight, outer);

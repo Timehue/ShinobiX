@@ -34,6 +34,8 @@ export type StrikeContext = {
     point?: { x: number; y: number };
     burst?: boolean;
     flight?: CastFlight;
+    /** A defeat in the model viewer must release the fighter for the next action. */
+    preview?: boolean;
 };
 
 export type BattleCue = StrikeContext & {

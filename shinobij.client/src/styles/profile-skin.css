@@ -874,7 +874,7 @@
 .model-combat-stage { position: relative; width: min(100%, 336px); padding-top: 44px; overflow: hidden; margin: auto; }
 .model-combat-stage [role="img"] {
     position: relative; left: 50%; width: 98px; height: 116px; margin-bottom: 8px;
-    transform: translateX(-50%); display: grid; place-content: end center;
+    translate: -50% 0; display: grid; place-content: end center;
 }
 .model-combat-stage [data-battlefield-sheet] { left: max(76px, 33%); }
 .model-combat-stage [role="img"] > * { grid-area: 1 / 1; width: 160px; height: 160px; max-width: none; }
@@ -884,12 +884,13 @@
 .model-combat-preview [data-battlefield-sheet] img { visibility: hidden; }
 .model-combat-preview [data-battlefield-sheet] canvas { visibility: visible; }
 .model-combat-preview .profile-model-slots { position: relative; z-index: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.model-combat-preview .profile-model-slots button { padding-inline: 2px; }
+.model-combat-preview .profile-model-slots button { min-height: 44px; padding-inline: 2px; }
 .model-combat-stage [role="img"]:not([data-battlefield-sheet]) + div { display: none; }
 @media (prefers-reduced-motion: reduce) {
     .model-combat-preview .profile-model-slots { display: none; }
 }
 @container (max-width: 265px) {
+    .model-combat-preview .profile-model-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .model-weapon-choice > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .model-weapon-choice img { width: 36px; height: 36px; }
 }

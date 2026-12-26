@@ -48,7 +48,7 @@ test("Make Model only offers owned medallions and binds the choice to the portra
     const choice = dialog.getByRole("group", {name:"Combat weapon"});
     await expect(dialog.getByText(/face and outfit/)).toContainText("Upload avatar");
     await expect(choice.getByText(/stays with this model/)).toContainText("only changes combat animations");
-    await expect(dialog.getByText(/punches and palm strikes/)).toContainText("Relic Dungeons");
+    await expect(dialog.getByText(/basic attack is a punch/)).toContainText("Relic Dungeons");
     await expect(dialog.getByRole("img",{name:"Your current portrait"})).toBeVisible();
     for (const action of ["sweeping cut", "straight thrust", "overhead chop", "two-handed sweep", "two crossing cuts", "wide fan strike"])
         await expect(choice.getByText(action,{exact:true})).toBeVisible();
@@ -169,8 +169,13 @@ for (const state of ["ready", "failed", "cancelled"] as const) {
 
 test.describe("Combat preview", () => {
     test.use({contextOptions:{reducedMotion:"no-preference"}});
-    test("an owned spear model thrusts and casts without offering a weapon change", async ({page}, info) => {
-        const fitted = await installBattleModel(page, false, "spear");
+    for (const [title, weapon, legacy] of [
+        ["an owned spear model thrusts and casts without offering a weapon change", "spear", false],
+        ["an unarmed fighter punches and reacts to hits", undefined, false],
+        ["an older fighter can heal, cast and take hits without a new build", undefined, true],
+    ] as const) test(title, async ({page}, info) => {
+        test.setTimeout(120_000);
+        const fitted = await installBattleModel(page, false, weapon, legacy);
         fitted.deliver();
         const save = uiAuditSave();
         save.character = {...save.character, playerModel:fitted.model, playerModelSlots:[fitted.model,null],
@@ -180,7 +185,7 @@ test.describe("Combat preview", () => {
             obstaclesEnabled:true, playerGaitsEnabled:true, modelArtBase:fitted.base,
         }}));
         await page.route(/\/api\/avatar-model\/models(?:\?.*)?$/, route => route.fulfill({json:{
-            models:[{...fitted.model,month:"2026-11",combatWeapon:"spear"}],before:null,creationAvailable:true,
+            models:[{...fitted.model,month:"2026-11",combatWeapon:weapon}],before:null,creationAvailable:true,
         }}));
         await page.clock.install();
         await expectUiAuditBoot(page,runtime,"profile");
@@ -191,34 +196,75 @@ test.describe("Combat preview", () => {
         const preview = library.getByRole("region",{name:"Combat preview"});
         const canvas = preview.getByRole("img",{name:"Combat stance"}).locator("canvas");
         const strokes = preview.locator(".battlefield-strokes");
-        await expect(preview.getByText("Spear",{exact:true})).toBeVisible();
+        await expect(preview.getByText(weapon ? "Spear" : "Unarmed",{exact:true})).toBeVisible();
         await expect(canvas).toHaveAttribute("data-page","vanguard");
         await preview.evaluate(element => element.scrollIntoView({block:"center",behavior:"instant"}));
         await expect(preview).toBeInViewport({ratio:0.95});
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 3000));
-        await preview.getByRole("button",{name:"Strike"}).click();
+        const button = (name: string) => preview.getByRole("button",{name,exact:true});
+        const attack = weapon ? "Strike" : "Punch";
+        await expect(preview.getByRole("button")).toHaveText([attack, "Cast", "Heal", "Hit", "Heavy hit", "Defeat"]);
+        expect(await preview.getByRole("button").evaluateAll(buttons => buttons.every(el =>
+            el.clientWidth >= el.scrollWidth && el.getBoundingClientRect().height >= 44))).toBe(true);
+        // Cropping a fixed dialog can resize a mobile viewport mid-capture.
+        // Check the fighter and controls where the player actually sees them.
+        const capture = async (name: string) => {
+            await expect(canvas).toBeInViewport({ratio:0.95});
+            await expect(preview).toBeInViewport({ratio:0.95});
+            await page.screenshot({path:info.outputPath(name)});
+        };
+        await button(attack).click();
         await page.clock.runFor(110);
         await expect(canvas).toHaveAttribute("data-cell","2");
         await expect(strokes).toBeVisible();
-        await preview.screenshot({path:info.outputPath("spear-thrust.png")});
+        await capture(weapon ? "spear-thrust.png" : "punch.png");
         await page.clock.runFor(200);
         await expect(canvas).toHaveAttribute("data-action","idle");
-        await preview.getByRole("button",{name:"Parry"}).click();
-        await page.clock.runFor(95);
-        await expect(canvas).toHaveAttribute("data-cell","5");
+        const pose = async (delay: number, action: string, sheet: string, index: number) => {
+            await page.clock.runFor(delay);
+            await expect(canvas).toHaveAttribute("data-action", action);
+            await expect(canvas).toHaveAttribute("data-page", sheet);
+            await expect(canvas).toHaveAttribute("data-cell", String(index));
+        };
+        await button("Hit").click();
+        await pose(54, "hit", "vanguard", legacy ? 0 : 4);
         await expect(strokes).toBeVisible();
-        await page.clock.runFor(300);
-        await preview.getByRole("button",{name:"Cast"}).click();
+        await capture("hit.png");
+        await pose(71, "hit", legacy ? "hunter" : "vanguard", legacy ? 4 : 6);
+        await page.clock.runFor(160);
+        await expect(canvas).toHaveAttribute("data-action","idle");
+        await button("Heavy hit").click();
+        await pose(91, "heavy", legacy ? "hunter" : "vanguard", legacy ? 4 : 5);
+        await capture("recoil.png");
+        await pose(136, "heavy", legacy ? "hunter" : "vanguard", legacy ? 5 : 7);
+        await page.clock.runFor(185);
+        await expect(canvas).toHaveAttribute("data-action","idle");
+        await button("Defeat").click();
+        await pose(365, "ko", legacy ? "hunter" : "vanguard", legacy ? 5 : 7);
+        await capture("defeat.png");
+        await button("Heal").click();
+        await pose(135, "heal", "healer", 2);
+        await expect(strokes).toBeVisible();
+        await capture("heal.png");
+        await page.clock.runFor(420);
+        await button("Cast").click();
         await page.clock.runFor(120);
         await expect(canvas).toHaveAttribute("data-page","jutsu");
         await expect(canvas).toHaveAttribute("data-cast-phase","seal");
         await expect(strokes).toBeVisible();
-        await page.clock.runFor(1200);
+        await capture("seal.png");
+        await pose(120, "cast", "jutsu", 7);
+        await expect(canvas).toHaveAttribute("data-cast-phase","flight");
+        await capture("release.png");
+        await page.clock.runFor(900);
         await expect(canvas).toHaveAttribute("data-page","vanguard");
+        await button("Defeat").click();
+        await page.clock.runFor(1100);
+        await expect(canvas).toHaveAttribute("data-action","idle");
         await page.emulateMedia({reducedMotion:"reduce"});
         await expect(canvas).toBeHidden();
         await expect(preview.locator("img")).toBeVisible();
-        await expect(preview.getByRole("button",{name:"Parry"})).toBeHidden();
+        await expect(button("Hit")).toBeHidden();
         await expect(strokes).toHaveCount(0);
     });
 });

@@ -6,7 +6,7 @@ import { MODEL_WEAPONS, type ModelWeapon } from "../../../shared/model-medallion
 
 /** Exercise the real immutable-object loader with the game's public artwork.
  * Delay the seal page until halfway through the windup. */
-export async function installBattleModel(page: Page, corruptGuard = false, combatWeapon?: ModelWeapon) {
+export async function installBattleModel(page: Page, corruptGuard = false, combatWeapon?: ModelWeapon, legacy = false) {
     const files = new Map<string, Buffer>();
     const put = (data: Buffer, suffix = ".webp") => {
         const key = createHash("sha256").update(data).digest("hex") + suffix;
@@ -23,15 +23,24 @@ export async function installBattleModel(page: Page, corruptGuard = false, comba
             .composite(layers).webp().toBuffer());
     };
     const assetId = "af".repeat(16);
-    const guide = combatWeapon && await sharp("../workers/avatar-model/weapon-poses-v1.webp")
-        .extract({ left: 0, top: MODEL_WEAPONS.indexOf(combatWeapon) * 512, width: 1024, height: 512 })
-        .resize(768, 384).webp({quality:90}).toBuffer();
-    const home = { vanguard: guide ? put(guide) : await activity(3), jutsu: await activity(5) };
+    const style = combatWeapon ? MODEL_WEAPONS.indexOf(combatWeapon) : MODEL_WEAPONS.length;
+    const reference = (name: "weapon" | "technique", row: number) =>
+        sharp("../workers/avatar-model/" + name + "-poses-v1.webp")
+            .extract({ left: 0, top: row * 512, width: 1024, height: 512 })
+            .resize(768, 384).webp({ quality: 90 }).toBuffer();
+    const guide = !legacy && await reference("weapon", style);
+    const home = {
+        vanguard: guide ? put(guide) : await activity(3),
+        jutsu: legacy ? await activity(5) : put(await reference("technique", 0)),
+        healer: legacy ? await activity(4) : put(await reference("technique", 1)),
+        hunter: await activity(6),
+    };
     // A valid image served at the wrong digest must never replace the guard.
     if (corruptGuard) files.set(home.vanguard, files.get(home.jutsu)!);
-    const battleSprite = put(guide ? await sharp(guide).extract({left:0,top:0,width:192,height:192}).webp().toBuffer()
+    const battleSprite = put(guide ? await sharp(guide).extract({ left: 0, top: 0, width: 192, height: 192 }).webp().toBuffer()
         : await readFile("public/combat-actors/starters/starter-one-idle.webp"));
-    const revision = put(Buffer.from(JSON.stringify({ format: "sector-motion-v2", battleSprite, home, combatWeapon })), ".json");
+    const revision = put(Buffer.from(JSON.stringify({ format: "sector-motion-v2", battleSprite, home, combatWeapon,
+        combatReactions: legacy ? undefined : "recoil-v1" })), ".json");
     const base = "/fixture-art";
     let deliver!: () => void;
     const pending = new Promise<void>(resolve => { deliver = resolve; });

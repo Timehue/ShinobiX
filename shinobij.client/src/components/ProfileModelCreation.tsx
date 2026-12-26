@@ -150,7 +150,7 @@ export function ProfileModelCreation({ name, backpack, onCreated }: {
         </details>}
         <p className="model-weapon-note" aria-live="polite">{selected
             ? <>We’ll design your weapon to match your portrait. You’ll spend <strong>one {selected.name} Medallion</strong> only when your model is ready.</>
-            : <>Fight with punches and palm strikes. Find medallions in Relic Dungeons or earn them from weekly and world bosses.</>}</p>
+            : <>Your basic attack is a punch. Find medallions in Relic Dungeons or earn them from weekly and world bosses.</>}</p>
         <p><small>One model per month (UTC). You can’t cancel once you start. Failed attempts don’t count.</small></p>
         <button type="button" disabled={busy || !!missing} onClick={() => void submit()}>{busy ? read ? 'Starting…' : 'Checking…' : read ? 'Retry' : 'Check portrait'}</button>
         {message && <small role="status">{message}</small>}

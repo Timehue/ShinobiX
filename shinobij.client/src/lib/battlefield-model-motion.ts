@@ -46,19 +46,20 @@ export function modelMotion(model: BattlefieldModelSprite, redraw: () => void) {
         request("vanguard", "auto");
         const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
         if (connection?.saveData) return;
+        if (!model.reactions) request("hunter", "low");
         request("jutsu", "low");
         request("travel", "low");
         request("healer", "low");
     }
     function paint(ctx: CanvasRenderingContext2D, cell: number, lift: number) {
-        const { page, index } = modelPoseCell(cell);
+        const { page, index } = modelPoseCell(cell, model.reactions);
         request(page, "high");
         const action = pages.get(page);
         const image = action ?? pages.get("vanguard");
         if (!image) return;
         const travel = action && page === "travel";
-        // Older models without a kneel keep their lowered guard on defeat.
-        const frame = action ? index : page === "hunter" ? (model.combatWeapon ? 6 : 1) : 0;
+        // A slow or missing action must never show an unrelated pose.
+        const frame = action ? index : 0;
         const src = travel ? 144 : 192;
         const cols = travel ? 8 : 4;
         // These sheets face left. Normalize to the other battle sheets'
@@ -72,7 +73,7 @@ export function modelMotion(model: BattlefieldModelSprite, redraw: () => void) {
         ctx.scale(-1, 1);
         ctx.drawImage(image, (frame % cols) * src, Math.floor(frame / cols) * src, src, src, -size / 2, 0, size, size);
         ctx.restore();
-        return { page: action ? page : "vanguard", frame, active: action ? cell !== 0 : frame !== 0 };
+        return { page: action ? page : "vanguard", frame, active: !!action && cell !== 0 };
     }
     return { warm, paint, get accent() { return accent; }, dispose() { disposed = true; pages.clear(); } };
 }

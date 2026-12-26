@@ -586,7 +586,7 @@ test.describe('painted combat', () => {
         { title: 'a four-hex jutsu reaches the boss before its ranged reply', ranged: true, model: 'starter' },
         { title: 'an equipped model catches up to the live seal and releases at four hexes', ranged: true, model: 'equipped' },
         { title: 'a damaged guard sheet recovers to the equipped still after a verified cast', ranged: true, model: 'damaged' },
-        ...MODEL_WEAPONS.map(model => ({title: `the bound ${model} hits on contact and guards against the boss reply`,
+        ...MODEL_WEAPONS.map(model => ({title: `the bound ${model} hits on contact and recoils from the boss reply`,
             ranged: false, model})),
     ];
     for (const { title, ranged, model } of encounters) test(title, async ({ page }, info) => {
@@ -734,9 +734,9 @@ test.describe('painted combat', () => {
             await hp(caster === 'player' ? 200 : 190, 95);
         };
         await shot('player');
+        if (!ranged) await expect(player).toHaveAttribute('data-cell', '2');
         if (weapon) {
             await expect(player).toHaveAttribute('data-page', 'vanguard');
-            await expect(player).toHaveAttribute('data-cell', '2');
             await board.screenshot({path:info.outputPath(weapon + '-impact.png')});
         }
         await page.clock.runFor(210); // Recovery between contact and the boss reply.
@@ -749,7 +749,11 @@ test.describe('painted combat', () => {
             return;
         }
         await shot('enemy');
-        await page.clock.runFor(1200);
+        await expect(player).toHaveAttribute('data-action', 'hit');
+        await expect(player).toHaveAttribute('data-cell', '4');
+        await page.clock.runFor(130);
+        await expect(player).toHaveAttribute('data-cell', fitted ? '6' : '9');
+        await page.clock.runFor(1070);
         const expected = ranged
             ? ['player-cast', 'player-seal', 'player-flight', 'enemy-heavy', 'enemy-cast', 'enemy-seal', 'enemy-flight', 'player-hit']
             : ['player-lunge', 'enemy-heavy', 'enemy-cast', 'player-hit'];

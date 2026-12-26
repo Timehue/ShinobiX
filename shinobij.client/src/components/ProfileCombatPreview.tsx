@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { MODEL_MEDALLIONS } from '../../../shared/model-medallions';
 import type { PlayerModel } from '../../../shared/player-model-ref';
 import { useBattlefieldModelSprite } from '../lib/use-battlefield-model-sprite';
-import { castFlight, cueBattlefieldActor } from '../lib/battlefield-cues';
+import { castFlight } from '../lib/battlefield-cues';
+import { playBattlefieldReaction } from '../lib/battlefield-reactions';
 
 /** Load only on request. A preview reads the same verified files and pose
  * clock as the board, without starting another generation or equipping it. */
@@ -38,15 +39,15 @@ function Fighter({ model }: { model: PlayerModel }) {
     }, [sprite]);
     if (!sprite) return <small role="status">{slow ? 'Combat preview unavailable.' : 'Loading combat preview…'}</small>;
     const weapon = sprite.combatWeapon && MODEL_MEDALLIONS[sprite.combatWeapon];
-    function play(kind: 'lunge' | 'guard' | 'cast') {
+    function play(kind: 'lunge' | 'hit' | 'heavy' | 'cast' | 'heal' | 'ko') {
         if (!stage.current) return;
-        const at = performance.now();
         const board = stage.current.parentElement;
         if (!board) return;
-        cueBattlefieldActor(stage.current, kind === 'cast'
-            ? { at, kind, flight: castFlight(4), key: 'water',
+        const struck = kind === 'hit' || kind === 'heavy' || kind === 'ko';
+        playBattlefieldReaction(stage.current, kind, { x: struck ? -1 : 1, y: 0 }, kind === 'cast'
+            ? { flight: castFlight(4), key: 'water',
                 point: { x: board.clientWidth - 22, y: stage.current.offsetTop + stage.current.offsetHeight * .4 } }
-            : { at, kind, key: kind === 'guard' ? 'guard' : 'impact' });
+            : { key: kind === 'heal' ? 'heal' : 'impact', preview: true });
     }
     return <section className="model-combat-preview" aria-label="Combat preview">
         <strong>{weapon?.name ?? 'Unarmed'}</strong>
@@ -56,9 +57,12 @@ function Fighter({ model }: { model: PlayerModel }) {
                 <canvas ref={canvas} width={160} height={160} />
             </div>
             <div className="profile-model-slots">
-                <button type="button" onClick={() => play('lunge')}>Strike</button>
-                <button type="button" onClick={() => play('guard')}>{weapon ? 'Parry' : 'Block'}</button>
+                <button type="button" onClick={() => play('lunge')}>{weapon ? 'Strike' : 'Punch'}</button>
                 <button type="button" onClick={() => play('cast')}>Cast</button>
+                <button type="button" onClick={() => play('heal')}>Heal</button>
+                <button type="button" onClick={() => play('hit')}>Hit</button>
+                <button type="button" onClick={() => play('heavy')}>Heavy hit</button>
+                <button type="button" onClick={() => play('ko')}>Defeat</button>
             </div>
         </div>
     </section>;

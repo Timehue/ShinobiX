@@ -10,20 +10,16 @@ export type PoseTrack = readonly Key[];
 export type SheetSize = 12 | 20 | 40;
 
 const contact = ARENA_IMPACT_LAG_MS;
-const jab: PoseTrack = [[0, 1], [contact - 35, 2], [contact + 36, 3], [210, 1], [285, 0]];
-const kick: PoseTrack = [[0, 12], [contact - 32, 13], [184, 12], [247, 4], [303, 0]];
-const knee: PoseTrack = [[0, 14], [46, 12, 5], [contact - 22, 15, 17], [165, 15, 9], [213, 14], [296, 0]];
+const jab: PoseTrack = [[0, 1], [contact - 35, 2], [contact + 46, 3], [265, 0]];
+const punch: PoseTrack = [[0, 1], [contact - 17, 2], [197, 3], [317, 0]];
 const dash: PoseTrack = [[0, 1], [contact - 35, 2, 10], [156, 2, 5], [215, 1], [305, 0]];
 const slam: PoseTrack = [[0, 6], [54, 6, 8], [contact - 14, 7], [204, 1], [311, 0]];
-const counter: PoseTrack = [[0, 8], [contact - 28, 9, 5], [185, 8], [252, 1], [307, 0]];
 // The blade should leave the hand on the first open-palm frame.
 export const throwRelease = 58;
 const sword: PoseTrack = [[0, 16], [39, 17], [contact - 18, 18], [189, 19], [296, 0]];
 const thrust: PoseTrack = [[0, 20], [41, 21], [contact - 26, 22], [182, 23], [285, 0]];
 const throwKnife: PoseTrack = [[0, 24], [26, 25], [throwRelease, 26], [152, 27], [289, 0]];
 const finisher: PoseTrack = [[0, 28], [41, 29], [contact - 25, 30], [202, 31], [328, 0]];
-const guardKeys = /^(shield|absorb|reflect|guard)$/;
-const restorative = /^(buff|cleanse|heal)$/;
 
 /** Close a short melee gap with the painting alone. Leave room for the
  * extended arm, the target and the anchor's own ten-pixel follow-through.
@@ -61,9 +57,9 @@ function rangedPoses(count: SheetSize, flight: CastFlight, key?: string): PoseTr
         if (key === "throwable") return [
             [0, 24], [sign(0.52), 25], [release, 26], [follow, 27], [impact, 1], [impact + 150, 0],
         ];
-        // Crossed guard, high seal, low seal, gather, then two open hands.
+        // High seal, low seal, gather and release.
         return [
-            [0, 4], [sign(0.18), 5], [sign(0.46), 28], [sign(0.72), 29],
+            [0, 5], [sign(0.28), 28], [sign(0.65), 29],
             [release, 30], [follow, 7], [impact, key?.endsWith("60") ? 31 : 6],
             [impact + 100, 1], [impact + 188, 0],
         ];
@@ -82,10 +78,15 @@ export function poseTrack(count: SheetSize, cue: BattleCue, strike: number, runE
     const starter = count === 40;
     const resident = count === 20;
     const steps = count === 12 ? 4 : 8;
+    if (cue.kind === "heal" || (cue.kind === "cast" && cue.key === "heal")) {
+        return starter ? [[0, 12], [54, 13], [contact, 14], [226, 15], [326, 0]]
+            : resident ? [[0, 10], [contact, 3], [216, 10], [325, 0]]
+            : [[0, 1], [contact, 3], [229, 1], [325, 0]];
+    }
     switch (cue.kind) {
         case "transform":
             // A short gathering pose, then open the silhouette as the seal breaks.
-            return starter ? [[0, 5], [159, 6], [formRelease, 7], [495, 4], [680, 0]]
+            return starter ? [[0, 5], [159, 6], [formRelease, 7], [495, 28], [680, 0]]
                 : [[0, resident ? 10 : 1], [146, 6], [formRelease, 3], [501, 6], [684, 0]];
         case "move": {
             // Fast multi-hex paths can advance before a run cycle has ended.
@@ -101,30 +102,24 @@ export function poseTrack(count: SheetSize, cue: BattleCue, strike: number, runE
             if (cue.key === "throwable") return starter ? throwKnife : dash;
             if (cue.key === "pierce") return starter ? thrust : dash;
             if (starter && (cue.key === "weapon" || cue.key === "namedWeapon" || cue.key === "slash")) return sword;
-            if (cue.key === "heavy" || cue.burst) return starter ? knee : slam;
-            if (!starter) return resident ? [dash, counter, slam][strike % 3] : [dash, slam][strike % 2];
-            return [jab, kick, knee][strike % 3];
+            if (cue.key === "heavy" || cue.burst) return starter ? punch : slam;
+            if (starter) return strike % 2 ? punch : jab;
+            return resident || !(strike % 2) ? dash : slam;
         case "cast":
-            if (guardKeys.test(cue.key ?? "")) return starter
-                ? [[0, 5], [76, 4], [269, 0]] : [[0, 1], [64, 6], [278, 0]];
             if (resident) return [[0, 10], [contact - 22, 3], [224, 10], [313, 0]];
             if (!starter) return [[0, 1], [48, 6], [contact - 16, 3], [235, 1], [313, 0]];
             if (cue.key?.endsWith("60")) return finisher;
-            if ((!cue.target && !cue.point) || restorative.test(cue.key ?? ""))
-                return [[0, 6], [68, 5], [248, 6], [321, 0]];
+            if (!cue.target && !cue.point) return [[0, 5], [68, 28], [148, 29], [234, 6], [321, 0]];
             return [[0, 5], [54, 6], [contact - 16, 7], [213, 6], [305, 0]];
-        case "guard":
-            return [[0, starter ? 4 : 6], [192, 1], [246, 0]];
-        case "heal":
-            return starter ? [[0, 5], [167, 6], [315, 0]] : [[0, resident ? 10 : 6], [147, 3], [303, 0]];
+        case "guard": return [[0, 0]];
         case "hit":
-            return starter ? [[0, 8], [92, 9], [180, 4], [255, 0]] : [[0, 4], [126, 1], [245, 0]];
+            return starter ? [[0, 4], [99, 9], [224, 0]] : [[0, 4], [126, 1], [245, 0]];
         case "heavy":
-            return starter ? [[0, 8, 6], [125, 10], [246, 9], [328, 0]]
+            return starter ? [[0, 4], [42, 8], [126, 9], [193, 10], [272, 9], [351, 0]]
                 : [[0, 4, 8], [98, 4], [156, resident ? 11 : 1], [245, 1], [325, 0]];
         case "ko":
             // The last painting is held until the defeated actor is removed.
-            return starter ? [[0, 8, 6], [95, 9], [169, 10], [281, 11]]
+            return starter ? [[0, 4], [39, 8], [117, 9], [195, 10], [305, 11]]
                 : [[0, 4, 5], [125, resident ? 11 : 1], [243, 5]];
     }
 }
