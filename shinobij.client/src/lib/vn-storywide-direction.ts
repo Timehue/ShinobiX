@@ -1,5 +1,5 @@
 import type { CreatorEvent, VnActorPose, VnCinematicDirection } from "../types/vn";
-import { storyLeadershipPortrait } from "../data/storywide-leadership-portraits";
+import { storyLeadershipPortrait } from "../data/storywide-leadership-portraits.ts";
 
 type VnPage = NonNullable<CreatorEvent["vnPages"]>[number];
 
