@@ -161,8 +161,17 @@ if (-not $SmokeOnly) {
     }
     $env:SPRITE_RECOGNITION_MODEL = $RecognitionModel
     $tag = if ($dirty) { "$head-dirty" } else { $head }
-    & $modal deploy --env $Environment --tag $tag workers/avatar-model/modal_sprite_worker.py 2>&1 | ForEach-Object { "$_" }
-    if ($LASTEXITCODE -ne 0) { Fail "modal deploy exited $LASTEXITCODE. The live version is still $previous." }
+    # The CLI prints Unicode progress bars even when this pipe redirects
+    # output. A Windows code page can abort the deploy while printing them.
+    $priorEncoding = $env:PYTHONIOENCODING
+    try {
+        $env:PYTHONIOENCODING = 'utf-8'
+        & $modal deploy --env $Environment --tag $tag workers/avatar-model/modal_sprite_worker.py 2>&1 | ForEach-Object { "$_" }
+        $deployExit = $LASTEXITCODE
+    } finally {
+        $env:PYTHONIOENCODING = $priorEncoding
+    }
+    if ($deployExit -ne 0) { Fail "modal deploy exited $deployExit. The live version is still $previous." }
 }
 
 Step 'Health checks and one portrait read on the deployed worker'
