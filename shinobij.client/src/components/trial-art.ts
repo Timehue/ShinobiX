@@ -1,6 +1,3 @@
-// One cached sheet for the five rooms. The board supplies each piece's state and color.
-export const trialArt = new URL('../assets/elemental-trials.svg', import.meta.url).href + '#';
-
 export const guardians = {
     Fire: {
         name: 'Kiln Keeper', art: '/underground/kiln-keeper-v1.webp',

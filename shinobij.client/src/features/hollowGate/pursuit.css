@@ -42,6 +42,21 @@
 }
 .hg-forecast :is([data-beat=Push],[data-beat=Shield]) { background:#153c55; color:#c8edff; border-color:#84d8ff; }
 .hg-forecast [aria-current=step] { outline:2px solid #fff4cc; outline-offset:-2px; }
+@media (min-height:551px) {
+    .hg-forecast li::before {
+        content:''; display:block; margin:0 auto 2px; width:25px; height:25px;
+        background:url(/underground/trials/forecast-v1.webp) 0 0/300% 300%;
+    }
+    .hg-forecast [data-beat=High]::before { background-position:50% 0; }
+    .hg-forecast [data-beat=Shield]::before { background-position:100% 0; }
+    .hg-forecast [data-beat=Advance]::before { background-position:0 50%; }
+    .hg-forecast [data-beat=Locked]::before { background-position:50% 50%; }
+    .hg-forecast [data-beat=Still]::before { background-position:100% 50%; }
+    .hg-forecast [data-beat=Reflect]::before { background-position:0 100%; }
+    .hg-forecast [data-beat=Surge]::before { background-position:50% 100%; }
+    .hg-forecast [data-beat=Ebb]::before { background-position:100% 100%; }
+    .hg-forecast [data-beat=Push]::before { background:url(/underground/sluice-v1.webp) center/contain no-repeat; }
+}
 .hg-watch .hg-watch-art {
     width: calc(100% + 24px);
     max-width: none;

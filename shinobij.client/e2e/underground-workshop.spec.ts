@@ -56,6 +56,13 @@ test('Drowned Prison uses the visible wheel, shows the current and introduces th
     await expect(watch.getByRole('status')).toContainText('Rush next');
     const forecast = watch.locator('.hg-forecast li');
     await expect(forecast).toHaveText(['High', 'High', 'Low', 'Low', 'Low', 'Low']);
+    const icon = (i: number) => forecast.nth(i).evaluate(el => {
+        const style = getComputedStyle(el, '::before');
+        return style.backgroundImage + ' ' + style.backgroundPosition;
+    });
+    const highIcon = await icon(0);
+    expect(highIcon).toContain('/trials/forecast-v1.webp');
+    expect(await icon(2)).not.toBe(highIcon);
     await expect(page.locator('.hg-spirit')).toHaveAttribute('src', /escaped-spirit/);
     await expect(page.locator('[data-actor=escaped-spirit][data-ready]')).toBeVisible();
     await expect(page.locator('.hg-hound-standing')).toHaveCount(0);
@@ -77,6 +84,8 @@ test('Drowned Prison uses the visible wheel, shows the current and introduces th
     await expect(watch).toContainText('Current · 3 moves left · Gates 1/2');
     await expect(watch).toContainText('The current pushes nearby hunters away');
     await expect(forecast).toHaveText(['Push', 'Push', 'Push', 'Low', 'Low', 'High']);
+    expect(await icon(0)).toContain('/underground/sluice-v1.webp');
+    expect(await icon(5)).toBe(highIcon);
     const swept = page.locator('.hg-wanderer[data-intent=swept]');
     await expect(swept.locator('.hg-avatar-label small')).toBeVisible();
     await expect(swept).toHaveAccessibleName(/In the current/);
@@ -472,12 +481,28 @@ async function wireDrums(page: Page, token: string, phase: number, capture?: str
 }
 
 async function expectTrialPieces(page: Page) {
-    // A visible button with an unresolved SVG reference looks like an empty tile.
-    await expect.poll(() => page.locator('.trial-panel use').evaluateAll(pieces =>
-        pieces.length > 0 && pieces.every(piece => {
-            const bounds = (piece as SVGUseElement).getBBox();
-            return bounds.width > 0 && bounds.height > 0;
-        }))).toBe(true);
+    // Verify the sheet actually decodes and every visible piece addresses one complete frame.
+    const images = page.locator('.trial-panel image');
+    await images.first().waitFor({ state: 'attached' });
+    expect(await images.evaluateAll(async elements => {
+        const sheets = new Map<string, HTMLImageElement>();
+        for (const image of elements as SVGImageElement[]) {
+            const url = image.href.baseVal;
+            const strip = image.ownerSVGElement!;
+            const frame = strip.viewBox.baseVal;
+            if (!sheets.has(url)) {
+                const asset = new Image();
+                asset.src = url;
+                await asset.decode();
+                sheets.set(url, asset);
+            }
+            const asset = sheets.get(url)!;
+            if (asset.naturalHeight < 128 || asset.naturalWidth !== asset.naturalHeight * image.width.baseVal.value
+                || frame.width !== 1 || frame.height !== 1 || frame.x < 0 || frame.x >= image.width.baseVal.value
+                || strip.getBoundingClientRect().width < 1 || strip.getBoundingClientRect().height < 1) return false;
+        }
+        return sheets.size === 1;
+    })).toBe(true);
 }
 
 test('Lightning hall, copper path, three circuits, reload and Lynx record', async ({ page }, info) => {
@@ -669,9 +694,16 @@ async function navigateShrine(page: Page, token: string, phase: number) {
     const panel = page.locator('.tide-panel');
     const chart = bellShrine(token, phase);
     await expect(panel.getByText(chart.name)).toBeVisible();
+    let captured = false;
     for (const move of crossing(chart)!) {
-        if (move === 'tide') await panel.locator('.tide-main').click();
-        else if (phase === 2) await panel.locator('.tide-pool').press(({ north: 'ArrowUp', south: 'ArrowDown', west: 'ArrowLeft', east: 'ArrowRight' })[move]);
+        if (move === 'tide') {
+            await panel.locator('.tide-main').click();
+            if (phase === 1 && !captured) {
+                await expect(panel.locator('.tide-pool')).toHaveAttribute('data-high', 'true');
+                await panel.screenshot({ path: test.info().outputPath('undertow.png') });
+                captured = true;
+            }
+        } else if (phase === 2) await panel.locator('.tide-pool').press(({ north: 'ArrowUp', south: 'ArrowDown', west: 'ArrowLeft', east: 'ArrowRight' })[move]);
         else await panel.locator('[data-step="' + move + '"]').click();
     }
 }
@@ -685,11 +717,16 @@ test('Water hall, drowned stair, tides, reload and Heron discovery', async ({ pa
     const pool = page.locator('.tide-pool');
     await expect(page.locator('.tide-reader')).toContainText('Available moves');
     await expect(page.locator('.tide-key')).toHaveText('Low tideArches openReefs closed');
+    await expect(pool.locator('[aria-label*="Arch"] .tide-ford svg').first()).toHaveAttribute('viewBox', '3 0 1 1');
+    await expect(pool.locator('[aria-label*="Reef"] .tide-ford svg').first()).toHaveAttribute('viewBox', '5 0 1 1');
     expect(await pool.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
     await page.locator('.tide-panel').screenshot({ path: info.outputPath('gate-pool.png') });
     await click('Raise tide');
     await expect(pool).toHaveAttribute('data-high', 'true');
     await expect(page.locator('.tide-key')).toHaveText('High tideArches closedReefs open');
+    await expect(pool.locator('[aria-label*="Arch"] .tide-ford svg').first()).toHaveAttribute('viewBox', '4 0 1 1');
+    await expect(pool.locator('[aria-label*="Reef"] .tide-ford svg').first()).toHaveAttribute('viewBox', '6 0 1 1');
+    await page.locator('.tide-panel').screenshot({ path: info.outputPath('high-water.png') });
     await expect(page.locator('.tide-key [data-active=true]')).toContainText('Reefs open');
     await expect(page.locator('.tide-panel [role=status]')).toContainText('Lower tide');
     await click('Undo');
@@ -772,7 +809,7 @@ test('Fire hall, hidden forge, retry, reload, journal and return walk', async ({
         await expect(flues).toHaveText([phase === 2 ? 'Dark' : 'Lit', phase === 1 ? 'Dark' : 'Lit']);
         await expect(flues.first()).toHaveAccessibleName(phase === 2 ? /Upper flue, dark, keep/ : /Upper flue, lit/);
         await expect(flues.last()).toHaveAccessibleName(phase === 1 ? /Lower flue, dark, keep/ : /Lower flue, lit/);
-        await expect(page.locator('.kiln-stone[data-turn] svg')).toHaveCSS('animation-name', 'none');
+        await expect(page.locator('.kiln-stone[data-turn] > svg')).toHaveCSS('animation-name', 'none');
         if (phase === 1) await page.locator('.kiln-panel').screenshot({ path: info.outputPath('flues.png') });
         await click(phase ? 'Break seal' : 'Open passage');
     };
@@ -787,7 +824,7 @@ test('Fire hall, hidden forge, retry, reload, journal and return walk', async ({
     await click('Inspect the fox shrine');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     for (let n = 0; n < 4; n++) await page.locator('.kiln-stone').first().click();
-    await expect(page.locator('.kiln-stone[data-turn] svg')).toHaveCSS('animation-name', 'kilnTurn');
+    await expect(page.locator('.kiln-stone[data-turn] > svg')).toHaveCSS('animation-name', 'kilnTurn');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.getByText(/smothers the fire/)).toBeVisible();
     await click('Undo');

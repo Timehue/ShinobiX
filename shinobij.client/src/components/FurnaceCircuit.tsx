@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { forgePhases, furnaceBoard, furnaceHeat, rotateStone } from '../../../shared/fox-furnace';
 import { furnaceRoute, practiceTurns } from '../lib/furnace-guide';
 import { playGameSfx } from '../lib/game-audio';
-import { trialArt, guardians } from './trial-art';
-import { TrialControls, TrialRecord } from './TrialPanels';
+import { guardians } from './trial-art';
+import { TrialControls, TrialPiece, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
 
 const ports = ['north', 'east', 'south', 'west'];
@@ -12,11 +12,7 @@ const paths = ['V0', 'H64', 'V64', 'H0'];
 function Flue({ upper, lit, wanted }: { upper: boolean; lit: boolean; wanted: boolean }) {
     const label = (upper ? 'Upper' : 'Lower') + ' flue, ' + (lit ? 'lit' : 'dark') + (wanted ? ', goal lit' : ', keep this flue dark');
     return <div className="kiln-flue" role="img" aria-label={label} data-lit={lit} data-wanted={wanted} style={{ gridRow: upper ? 1 : 3 }}>
-        <svg viewBox="0 0 56 62" preserveAspectRatio="none" aria-hidden="true">
-            <use href={trialArt + 'flue'} color={lit ? '#ffdc78' : '#8f7967'} fill={lit ? '#c2390f' : '#130f0c'}/>
-            <use href={trialArt + (lit ? 'fire' : 'grate')}/>
-            {!wanted && <path d="M14 41L46 18" stroke="#ff8d80" strokeWidth="4" />}
-        </svg>
+        <TrialPiece piece={lit ? 'lit' : 'dark'}/>
         <b>{lit ? 'Lit' : 'Dark'}</b>
     </div>;
 }
@@ -63,7 +59,7 @@ export function FurnaceCircuit({ token, phase, onSubmit, onClose }: {
             <p><strong>{goal}.</strong> Tap a stone to turn it clockwise. Fire flows from the left where the channels meet.
                 {target !== 3 && ' Keep the crossed-out flue dark.'}</p>
             <div className="kiln-track">
-                <div className="kiln-inlet">Fire<span aria-hidden="true">➜</span></div>
+                <div className="kiln-inlet"><TrialPiece piece="fire"/>Fire</div>
                 {stones.map((stone, i) => {
                     const exits = ports.filter((_, n) => stone & (1 << n)).join(', ');
                     return <button key={i} className="kiln-stone" data-hot={hot.has(i)} data-turn={turned === i || undefined} data-hint={hint === i}
@@ -71,6 +67,7 @@ export function FurnaceCircuit({ token, phase, onSubmit, onClose }: {
                         aria-label={'Turn stone ' + (i + 1) + ', ' + exits + (hot.has(i) ? ', hot' : ', cold') + (hint === i ? ', hint' : '')}
                         disabled={busy || ready || exhausted} onClick={() => turn(i)}>
                         <svg key={stone} viewBox="0 0 64 64" aria-hidden="true">
+                            <TrialPiece piece={hot.has(i) ? 'hot' : 'cold'}/>
                             {[15, 11, 5].map(w => <path key={w} strokeWidth={w} strokeLinecap="round" fill="none"
                                 d={paths.map((d, n) => stone & (1 << n) ? 'M32 32' + d : '').join(' ')} />)}
                             <circle cx="32" cy="32" r="4" />

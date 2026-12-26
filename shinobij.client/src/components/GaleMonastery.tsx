@@ -1,22 +1,18 @@
 import { useMemo } from 'react';
 import { atSummit, bridgeDirection, climb, compass, galeTrials, gustAt, monastery, mountainRoute } from '../../../shared/gale-monastery';
 import { playGameSfx } from '../lib/game-audio';
-import { trialArt } from './trial-art';
-import { TrialControls, TrialHeader, TrialRecord } from './TrialPanels';
+import { TrialControls, TrialPiece, TrialHeader, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
 
 const arrows = ['↑', '→', '↓', '←'];
 const keyStep: Record<string, number> = { ArrowUp: -4, ArrowRight: 1, ArrowDown: 4, ArrowLeft: -1 };
 
-function Landmark({ roof, flag, player, summit }: { roof: boolean; flag: boolean; player: boolean; summit: boolean }) {
+function Landmark({ roof, flag, player }: { roof: boolean; flag: boolean; player: boolean }) {
     return <svg viewBox="0 0 64 64" aria-hidden="true">
-        <use href={trialArt + 'landing'}/>
-        {roof && !player && <g stroke="#291d17" strokeWidth="2">
-            <use href={trialArt + 'roof'}/>
-            {summit && <path fill="#f5deb1" d="M13 7L32 -4L51 7Z"/>}
-        </g>}
-        {flag && <use href={trialArt + 'flag'}/>}
-        {player && <use href={trialArt + 'climber'}/>}
+        <TrialPiece piece="landing" x="4" y="10" width="56" height="56"/>
+        {roof && !player && <TrialPiece piece="roof" y="-6" width="58" height="53" x="3"/>}
+        {flag && <TrialPiece piece="flag" x={roof ? 29 : 12} y="-8" width="43" height="45"/>}
+        {player && <TrialPiece piece="climber" x="4" y="-7" width="56" height="56"/>}
     </svg>;
 }
 
@@ -89,7 +85,7 @@ export function GaleMonastery({ token, phase, onClose, onSubmit }: {
                     const x = a % 4 * 100 + 50, y = Math.floor(a / 4) * 100 + 50;
                     const angle = (bridgeDirection(a, b) - 1) * 90;
                     return <g key={a + '-' + b} transform={'translate(' + x + ' ' + y + ') rotate(' + angle + ')'}>
-                        <use href={trialArt + 'bridge'} color={silk ? '#e04c27' : '#bf9863'} stroke={silk ? '#b32912' : '#493425'}/>
+                        <TrialPiece piece={silk ? 'silk' : 'bridge'} x="10" y="-25" width="80" height="50"/>
                         {silk && <path d="M50 -9L59 0L50 9L41 0Z" fill="#ffe4b3" stroke="#862911" strokeWidth="3"/>}
                     </g>;
                 })}
@@ -104,7 +100,7 @@ export function GaleMonastery({ token, phase, onClose, onSubmit }: {
                     data-hint={hinted === tile && !player} title={blocked || undefined}
                     aria-label={[player ? 'You' : open ? 'Cross ' + describe(tile) : 'Landing', flag && 'red pennant', summit && 'summit', roof && 'shelter', blocked].filter(Boolean).join(', ')}
                     onClick={event => { event.currentTarget.parentElement?.focus({ preventScroll: true }); choose(tile); }}>
-                    <Landmark roof={roof} player={player} summit={summit} flag={flag}/>
+                    <Landmark roof={roof} player={player} flag={flag}/>
                     {summit && <b>Peak</b>}
                 </button>;
             })}

@@ -54,7 +54,7 @@ export function StairInscriptions({ book }: { book: ReturnType<typeof useStairIn
                 <div className="catacombs-order" role="group" aria-label="Tablet order">
                     {STAIR_SIGNS.map((_, i) => <button key={i} disabled={!answer[i] || answer.length < 2}
                         aria-pressed={selected === i} onClick={() => swap(i)}>
-                        <small>{i + 1}</small>{answer[i] ?? '—'}
+                        <small>{i + 1}</small><i data-sign={answer[i]} aria-hidden="true"/>{answer[i] ?? '—'}
                     </button>)}
                 </div>
                 <p role="status">{selected != null ? 'Swap ' + answer[selected] + ' with another placed tablet.'

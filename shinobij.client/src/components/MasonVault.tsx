@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { pressed, shiftStone, stoneVault, vaultRoute, vaultSolved, vaultTrials } from '../../../shared/stone-vault';
 import { playGameSfx } from '../lib/game-audio';
-import { trialArt } from './trial-art';
-import { TrialControls, TrialHeader, TrialRecord } from './TrialPanels';
+import { TrialControls, TrialPiece, TrialHeader, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
 
 const directions = ['north', 'east', 'south', 'west'];
@@ -13,8 +12,10 @@ const emblems = ['M24 30a8 8 0 1 0 16 0a8 8 0 1 0 -16 0', 'M21 38L32 20L43 38Z',
 
 export function MasonSeal({ held }: { held: boolean }) {
     return <svg className="mason-seal" viewBox="0 0 128 64" aria-hidden="true" data-held={held}>
-        <use href={trialArt + 'seal'}/>
-        <use className="mason-stamp" href={trialArt + 'stamp'}/>
+        <path d="M30 20H98M30 48H98" stroke="#aa7950" strokeWidth="5"/>
+        <TrialPiece piece="plate" x="64"/>
+        <g className="mason-stamp"><TrialPiece piece="stone" x="4" y="3" width="56" height="56"/>
+            <circle cx="32" cy="30" r="10" fill="#ffda8c"/></g>
     </svg>;
 }
 
@@ -24,24 +25,21 @@ function Carving({ wall, gate, plate, weight, matched, player, marked, link, dir
 }) {
     const symbol = marked ? (weight >= 0 ? weight : plate) : 0;
     return <svg viewBox="0 0 64 64" aria-hidden="true" strokeLinejoin="round">
-        {wall && <use href={trialArt + 'wall'}/>}
-        {gate !== null && <g stroke="#321e12" strokeWidth="2">
-            <use href={trialArt + 'gate'}/>
-            {!gate && <use href={trialArt + 'bars'}/>}
-        </g>}
-        {plate >= 0 && <g stroke="#392011" strokeWidth="2">
-            <use href={trialArt + 'plate'} fill={matched ? '#86dec1' : '#efb45c'}/>
-            <path fill="#ffda8c" stroke="none" d={emblems[marked ? plate : 0]}/>
+        {wall && <TrialPiece piece="wall"/>}
+        {gate !== null && <TrialPiece piece={gate ? 'open' : 'gate'}/>}
+        {plate >= 0 && <g>
+            <TrialPiece piece="plate"/>
+            <path fill="#ffda8c" d={emblems[marked ? plate : 0]}/>
         </g>}
         {weight >= 0 && <g className="mason-block" stroke="#201d18" strokeWidth="2.5">
-            <use href={trialArt + 'stone'} fill={matched ? '#267262' : '#59656b'}/>
+            <TrialPiece piece="stone"/>
             <path fill="#fff2cf" d={emblems[symbol]}/>
-            {matched && <path stroke="#b8ffe2" fill="none" strokeWidth="4" d="M39 46L46 53L59 38"/>}
+            {matched && <path stroke="#9effcd" fill="none" strokeWidth="5" d="M35 45L42 52L55 37"/>}
         </g>}
-        {player && <use href={trialArt + 'mason'}/>}
+        {player && <TrialPiece piece="mason"/>}
         {dir >= 0 && weight < 0 && plate < 0 && gate === null &&
             <path transform={'rotate(' + dir * 90 + ' 32 32)'} d="M22 35L32 25L42 35" fill="none" stroke="#ffe9b3" strokeWidth="4"/>}
-        {(link || gate !== null) && <use href={trialArt + 'latch'}/>}
+        {(link || gate !== null) && <g strokeWidth="2"><circle cx="11" cy="11" r="9" fill="#aa381e" stroke="#38170d"/><path stroke="#fff2cb" d="M7 16V6M11 16V6M15 16V6"/></g>}
         {plate >= 0 && !matched && (player || weight >= 0) && <g transform="translate(32 33) scale(.64)">
             <circle cx="32" cy="30" r="16" fill="#382411" stroke="#f0ae53" strokeWidth="3"/>
             <path d={emblems[marked ? plate : 0]} fill="#ffdc94"/>

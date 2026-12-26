@@ -1,14 +1,14 @@
 .gale-panel.storm-panel header,.lynx-record.abbot-record { background-image:url(/underground/trial-lightning-v1.webp); }
 .storm-panel .storm-grid {
     border:3px solid #362a22; outline:1px solid #d5a665;
-    background:linear-gradient(#0b1a31a8,#121624ad),url(/underground/storm-temple-v1.webp) center/145%;
+    background:linear-gradient(#0b1a3152,#12162470),url(/underground/storm-temple-v1.webp) center/109%;
     touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
 }
 .storm-panel .storm-grid button {
     border:1px solid #100f15; box-shadow:inset 1px 1px #b2c7db40;
     touch-action:none; -webkit-tap-highlight-color:transparent;
 }
-.storm-panel .storm-grid button svg { position:absolute; width:77%; height:77%; top:11%; left:11%; z-index:2; filter:drop-shadow(0 4px 2px #0008); }
+.storm-panel .storm-grid button > svg { position:absolute; width:77%; height:77%; top:11%; left:11%; z-index:2; filter:drop-shadow(0 4px 2px #0008); }
 .storm-panel .storm-grid button[data-used=true] { background:#ceddff16; }
 .storm-panel .storm-grid button[data-next=true] { box-shadow:inset 0 0 0 2px #ffda88,inset 0 0 14px #e7bb5838; }
 .storm-panel .storm-grid button[data-match=true]::after {
@@ -18,7 +18,8 @@
 .storm-panel .storm-grid button[data-head=true]::after {
     content:''; position:absolute; inset:4%; border:2px solid #fff1ad; border-radius:50%; box-shadow:0 0 8px #f3c37c80;
 }
-.storm-grid button i { width:17%; aspect-ratio:1; border-radius:50%; border:2px solid #b59a71; background:#181720; box-shadow:0 0 0 3px #080d16; }
+.storm-grid button i { display:block; width:32%; aspect-ratio:1; }
+.storm-grid i svg { display:block; width:100%; height:100%; }
 .storm-grid button:is([data-mark="-"],[data-mark="+"])::before,
 .storm-grid button:is([data-mark="|"],[data-mark="+"]) i::before {
     position:absolute; content:''; left:0; top:34%; width:100%; height:32%; box-sizing:border-box;
@@ -32,7 +33,7 @@
     transform:translateX(-26%); background:none; box-shadow:none; cursor:pointer; filter:drop-shadow(0 5px 3px #130d09);
 }
 .temple-drums span { position:absolute; inset:0; display:flex; justify-content:space-between; align-items:center; }
-.temple-drums span > svg { width:39%; }
+.temple-drums span > svg { width:39%; height:auto; }
 .temple-drums span > svg:last-child { position:absolute; width:33%; left:33.5%; filter:drop-shadow(0 0 4px #5ac3ff); }
 .temple-drums span[data-lit=true] { filter:drop-shadow(0 0 6px #b6e5ff); }
 .dungeon-map .hg-board .temple-drums:disabled { pointer-events:none; }

@@ -415,7 +415,9 @@ test('Three-quarter Catacombs inscriptions require both confirmed stairs and gui
         await heading.click();
         const tablets = book.locator('.catacombs-tablets');
         await expect(tablets.getByRole('button')).toHaveCount(4);
-        await expect(tablets.locator('[data-sign=Heron]')).toHaveCSS('background-image', /catacombs-tablets-v1\.webp/);
+        await expect(tablets.locator('[data-sign=Heron]')).toHaveCSS('background-image', /trials\/tablets-v1\.webp/);
+        const positions = await tablets.locator('[data-sign]').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).backgroundPosition));
+        expect(new Set(positions).size).toBe(4);
         // Solve entirely from the two clues shown to the player.
         const text = await book.innerText();
         const rules = Array.from(text.matchAll(/(\w+) follows (\w+) immediately|(\w+) comes before (\w+)|One tablet sits between (\w+) and (\w+)/g));
@@ -435,6 +437,8 @@ test('Three-quarter Catacombs inscriptions require both confirmed stairs and gui
             await placed.first().click();
             await placed.last().click();
             await expect(placed.first()).toContainText(signs[0]!);
+            await expect(placed.first().locator('i')).toHaveAttribute('data-sign', signs[0]!);
+            await expect(tablets.locator('[data-sign=Heron]')).toHaveCSS('background-image', /catacombs-tablets-v1\.webp/);
             await book.getByRole('button', { name: 'Undo' }).click();
             await expect(placed.first()).toContainText(signs[3]!);
             await expect(placed.last()).toContainText(signs[0]!);

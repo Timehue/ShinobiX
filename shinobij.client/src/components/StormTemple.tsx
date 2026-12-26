@@ -1,17 +1,15 @@
 import { useMemo, useRef } from 'react';
 import { charged, conduct, drumNames, openLine, stormRoute, stormTemple, stormTrials, type Circuits } from '../../../shared/storm-temple';
 import { playGameSfx } from '../lib/game-audio';
-import { trialArt } from './trial-art';
-import { TrialControls, TrialHeader, TrialRecord } from './TrialPanels';
+import { TrialControls, TrialPiece, TrialHeader, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
 
 const hues = ['#ffbd57', '#8cddff', '#9fe8ac', '#ff9cab'];
 
+const crests = ['sun', 'crescent', 'mountain', 'star'] as const;
+
 function Drum({ index }: { index: number }) {
-    return <svg viewBox="0 0 64 64" aria-hidden="true">
-        <use href={trialArt + 'drum'} fill={hues[index]}/>
-        <use href={trialArt + 'drum-' + index}/>
-    </svg>;
+    return <TrialPiece piece={crests[index]!}/>;
 }
 
 export function StormDrums({ lit }: { lit: boolean }) {
@@ -132,7 +130,7 @@ export function StormTemple({ token, phase, onClose, onSubmit }: {
                         choose(tile);
                     }}
                     onClick={event => { if (!event.detail) choose(tile); }}>
-                    {drum >= 0 ? <Drum index={drum}/> : <i/>}
+                    {drum >= 0 ? <Drum index={drum}/> : <i><TrialPiece piece="socket"/></i>}
                 </button>;
             })}
             <svg className="storm-lines" viewBox={'0 0 ' + width * 64 + ' ' + width * 64} aria-hidden="true">

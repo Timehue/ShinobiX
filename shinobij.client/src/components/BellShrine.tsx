@@ -1,28 +1,24 @@
 import { useMemo } from 'react';
 import { bellShrine, currentAt, reachedPier, rowBoat, shrineRounds, tideMoves, type TideMove } from '../../../shared/bell-shrine';
-import { crossingHint, landingNote, readStroke, tideAction, tideArrows } from '../lib/bell-crossing';
+import { crossingHint, landingNote, readStroke, tideAction } from '../lib/bell-crossing';
 import { playGameSfx } from '../lib/game-audio';
-import { trialArt } from './trial-art';
-import { TrialControls, TrialHeader, TrialRecord } from './TrialPanels';
+import { TrialControls, TrialPiece, TrialHeader, TrialRecord } from './TrialPanels';
 import { useTrial } from './use-trial';
 
 const stepKeys: Record<string, TideMove> = { ArrowUp: 'north', ArrowRight: 'east', ArrowDown: 'south', ArrowLeft: 'west', t: 'tide', T: 'tide' };
 const names: Record<string, string> = { '#': 'Rock', H: 'Reef, needs high tide', L: 'Arch, needs low tide', D: 'Pier', S: 'Launch', '.': 'Open water' };
 
-function TileMark({ cell, high, rung }: { cell: string; high: boolean; rung: number }) {
+function TileMark({ cell, high, rung, tile }: { cell: string; high: boolean; rung: number; tile: number }) {
     const direction = currentAt(cell, high);
-    if (direction >= 0) return <span className="tide-arrow">{tideArrows[direction]}</span>;
-    if (cell === 'D') return <span className="tide-pier">Pier</span>;
-    if (cell === 'H' || cell === 'L') return <span className="tide-ford">
-        <svg viewBox="0 0 44 24" aria-hidden="true" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-            <use href={trialArt + (cell === 'H' ? 'reef' : 'arch')}/>
-            <path d={high ? 'M1 8Q6 5 11 8T21 8T31 8T43 8V24H1Z' : 'M1 20Q6 17 11 20T21 20T31 20T43 20V24H1Z'}
-                fill="#206481" stroke="#9ae3ea"/>
-        </svg>{cell === 'H' ? 'Reef' : 'Arch'}</span>;
+    if (direction >= 0) return <TrialPiece piece="current" className="tide-arrow" style={{ transform: 'rotate(' + (direction - 1) * 90 + 'deg)' }}/>;
+    if (cell === '#') return <TrialPiece className="tide-crag" piece={tile % 4 === 2 ? 'pine' : 'crag'}/>;
+    if (cell === 'D' || cell === 'H' || cell === 'L') return <span className="tide-ford">
+        <TrialPiece piece={cell === 'D' ? 'pier' : cell === 'H' ? high ? 'shoal' : 'reef' : high ? 'flood' : 'arch'}/>
+        <b>{cell === 'D' ? 'Pier' : cell === 'H' ? 'Reef' : 'Arch'}</b>
+    </span>;
     if (Number(cell)) return <span className="tide-bell" data-rung={rung >= Number(cell)}>
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-            <use href={trialArt + 'bell'}/>
-        </svg><b>{rung >= Number(cell) ? '✓' : cell}</b></span>;
+        <TrialPiece piece="bell"/><b>{rung >= Number(cell) ? '✓' : cell}</b>
+    </span>;
     return null;
 }
 
@@ -105,9 +101,8 @@ export function BellShrine({ token, phase, onSubmit, onClose }: {
                         event.currentTarget.parentElement?.focus({ preventScroll: true });
                         if (action) change(action);
                     }}>
-                    {here ? <svg className="reed-boat" viewBox="0 0 64 48" aria-hidden="true">
-                        <use href={trialArt + 'boat'}/>
-                    </svg> : <TileMark cell={cell} high={boat.high} rung={boat.rung} />}
+                    <TileMark cell={cell} high={boat.high} rung={boat.rung} tile={i}/>
+                    {here && <TrialPiece className="reed-boat" piece="boat"/>}
                 </button>;
             })}
         </div>

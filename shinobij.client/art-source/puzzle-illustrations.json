@@ -1,0 +1,64 @@
+{
+  "set": "Elemental trials, stair inscriptions and hunter forecasts",
+  "paintedBy": "Original Shinobi Journey puzzle art made with built-in image generation. WebP strips and transparent sheets share static pieces between moves.",
+  "poses": 0,
+  "totalBytes": 660256,
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/trials/forecast-v1.webp",
+      "bytes": 32576,
+      "sha256": "af32748cc610937972bda610c03d19cadac150c77a8d8d6c371d42171d5bd1d1",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "file": "shinobij.client/public/underground/trials/gale-v1.webp",
+      "bytes": 71154,
+      "sha256": "b788d26bad47939568dd851496e0be471264e3d12698b2ec7af1efb11fe850bd",
+      "width": 1056,
+      "height": 176
+    },
+    {
+      "file": "shinobij.client/public/underground/trials/kiln-v1.webp",
+      "bytes": 62600,
+      "sha256": "3c6035fa74f8258a782d0638145935aad1bc1738b83cec89dc98daeab308be86",
+      "width": 880,
+      "height": 176
+    },
+    {
+      "file": "shinobij.client/public/underground/trials/pool-v1.webp",
+      "bytes": 107242,
+      "sha256": "fe007d0bf5efec63919c376cf1a2530b1407bb5afe5aaf78e18a1876fc0c16c8",
+      "width": 1440,
+      "height": 720
+    },
+    {
+      "file": "shinobij.client/public/underground/trials/storm-v1.webp",
+      "bytes": 63980,
+      "sha256": "d8a7dc0f91c9ca0b68097f4f148fef5f2c9ddbaea9c4f9d13adfdee98919e1e8",
+      "width": 880,
+      "height": 176
+    },
+    {
+      "file": "shinobij.client/public/underground/trials/tablets-v1.webp",
+      "bytes": 69886,
+      "sha256": "5300c75a4ecf1ac9bc0d6f8d50d4fd18dfd728854be28bfd79426085299a658e",
+      "width": 352,
+      "height": 352
+    },
+    {
+      "file": "shinobij.client/public/underground/trials/tide-v1.webp",
+      "bytes": 160570,
+      "sha256": "a0da7f94f91cf15faf7ee8997022da80a592704d7793f0e11dab7741d454efba",
+      "width": 1760,
+      "height": 176
+    },
+    {
+      "file": "shinobij.client/public/underground/trials/vault-v1.webp",
+      "bytes": 92248,
+      "sha256": "b2d9e35303648fecba2b2c57182b4ede151d3da4ae390150f3c08f23a8ba7591",
+      "width": 1056,
+      "height": 176
+    }
+  ]
+}

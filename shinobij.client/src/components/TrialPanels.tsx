@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 import type { useTrial } from './use-trial';
 import { guardians, type TrialElement } from './trial-art';
 import './trial-panels.css';
@@ -7,6 +7,27 @@ import './mason-vault.css';
 import './storm-temple.css';
 import './bell-shrine.css';
 import './furnace-circuit.css';
+
+// Frames run left to right in each WebP strip. Only the active room loads its pieces.
+const sheets = {
+    tide: ['boat', 'bell', 'pier', 'arch', 'flood', 'reef', 'shoal', 'crag', 'pine', 'current'],
+    vault: ['mason', 'stone', 'plate', 'wall', 'gate', 'open'],
+    gale: ['climber', 'landing', 'roof', 'flag', 'bridge', 'silk'],
+    storm: ['sun', 'crescent', 'mountain', 'star', 'socket'],
+    kiln: ['dark', 'lit', 'cold', 'hot', 'fire'],
+} as const;
+
+type Piece = typeof sheets[keyof typeof sheets][number];
+const frames = new Map(Object.entries(sheets).flatMap(([sheet, sprites]) =>
+    sprites.map((piece, index) => [piece, { sheet, index, width: sprites.length }] as const)));
+
+export function TrialPiece({ piece, ...props }: SVGProps<SVGSVGElement> & { piece: Piece }) {
+    const { sheet, index, width } = frames.get(piece)!;
+    return <svg width="64" height="64" viewBox={index + ' 0 1 1'} overflow="hidden" preserveAspectRatio="none"
+        aria-hidden="true" pointerEvents="none" {...props}>
+        <image href={'/underground/trials/' + sheet + '-v1.webp'} width={width} height="1"/>
+    </svg>;
+}
 
 type TrialProps = { element: TrialElement; phase: number };
 
