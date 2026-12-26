@@ -371,7 +371,9 @@ const paintedStarterArtBytes = 2_948_350;
 // The built tree read exactly this much over with it; credit that and no slack.
 // 2026-12-26: the half-sector gate villages and 447 road/seam repaints (2,075 sheets, 12,581
 // cut-outs) read 1,031,367 B over; credited exactly, still no slack.
-const worldCanvasArtBytes = 202_743_763;
+// 2026-12-26 later: the four remade walled gate villages and 32 more road/seam repaints
+// (12,586 cut-outs) read 173,421 B over; credited exactly, still no slack.
+const worldCanvasArtBytes = 202_917_184;
 const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + worldCanvasArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
