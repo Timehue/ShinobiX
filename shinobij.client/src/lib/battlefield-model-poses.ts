@@ -5,8 +5,10 @@ import { ARENA_IMPACT_LAG_MS as contact, ARENA_MOVE_STEP_MS } from "./combat-pre
 // The first eight positions are the fighting stance, jab and blocks.
 // Number the remaining rows consecutively so all actions can use the
 // regular arena clock, including very short replay slots.
-const seal = 8, healing = 16, run = 24;
+const seal = 8, healing = 16, run = 24, kneel = 40;
 export function modelPoseCell(cell: number) {
+    // This is the empty-handed, one-knee pose before the tracking tool appears.
+    if (cell === kneel) return { page: "hunter", index: 5 } as const;
     if (cell >= run) return { page: "travel", index: 16 + cell - run } as const;
     if (cell >= healing) return { page: "healer", index: cell - healing } as const;
     if (cell >= seal) return { page: "jutsu", index: cell - seal } as const;
@@ -49,7 +51,7 @@ export function modelPoseTrack(cue: BattleCue, strike: number, runElapsed = 0): 
         case "heal": return recover;
         case "hit": return [[0, 5], [100, 4], [175, 1], [242, 0]];
         case "heavy": return [[0, 5, 6], [94, 5], [181, 4], [254, 1], [322, 0]];
-        case "ko": return [[0, 5, 5], [121, 4], [226, 1]];
+        case "ko": return [[0, 5, 5], [121, 4], [226, kneel]];
         case "transform": return [[0, seal], [140, seal + 2], [286, seal + 7], [479, 4], [650, 0]];
     }
 }

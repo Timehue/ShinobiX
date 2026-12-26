@@ -44,7 +44,8 @@ test("a generated model alternates punches and palm strikes, covers, heals and h
     assert.deepEqual(sample(strike, ARENA_IMPACT_LAG_MS, 1), { page: "vanguard", index: 6 });
     assert.deepEqual(sample({ at: 0, kind: "guard" }, 90), { page: "vanguard", index: 5 });
     assert.deepEqual(sample({ at: 0, kind: "heal" }, 140), { page: "healer", index: 2 });
-    assert.deepEqual(sample({ at: 0, kind: "ko" }, 9000), { page: "vanguard", index: 1 });
+    assert.deepEqual(sample({ at: 0, kind: "ko" }, 225), { page: "vanguard", index: 4 });
+    assert.deepEqual(sample({ at: 0, kind: "ko" }, 9000), { page: "hunter", index: 5 });
     for (const kind of ["hit", "heavy", "guard", "heal", "transform", "cast", "lunge"] as const) {
         assert.deepEqual(sample({ at: 0, kind }, 9000), { page: "vanguard", index: 0 });
     }

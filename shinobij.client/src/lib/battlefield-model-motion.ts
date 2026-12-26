@@ -39,7 +39,8 @@ export function modelMotion(model: BattlefieldModelSprite, redraw: () => void) {
         const image = action ?? pages.get("vanguard");
         if (!image) return;
         const travel = action && page === "travel";
-        const frame = action ? index : 0;
+        // Older models without a kneel keep their lowered guard on defeat.
+        const frame = action ? index : page === "hunter" ? 1 : 0;
         const src = travel ? 144 : 192;
         const cols = travel ? 8 : 4;
         // These sheets face left. Normalize to the other battle sheets'
@@ -53,7 +54,7 @@ export function modelMotion(model: BattlefieldModelSprite, redraw: () => void) {
         ctx.scale(-1, 1);
         ctx.drawImage(image, (frame % cols) * src, Math.floor(frame / cols) * src, src, src, -size / 2, 0, size, size);
         ctx.restore();
-        return { page: action ? page : "vanguard", frame, active: !!action && cell !== 0 };
+        return { page: action ? page : "vanguard", frame, active: action ? cell !== 0 : frame !== 0 };
     }
     return { warm, paint, dispose() { disposed = true; pages.clear(); } };
 }

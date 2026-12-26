@@ -678,6 +678,9 @@ test.describe('painted combat', () => {
         await attack();
         const player = board.locator('[data-battlefield-actor="player"] canvas.battlefield-motion');
         if (fitted) {
+            // The command response can arrive after the click, especially on
+            // mobile. Start the test clock only once the cast has begun.
+            await expect(board.locator('.battlefield-strokes')).toHaveCount(1);
             if (!corruptGuard) await expect(player).toHaveAttribute('data-page', 'vanguard');
             await page.clock.runFor(120);
             fitted.deliver();
