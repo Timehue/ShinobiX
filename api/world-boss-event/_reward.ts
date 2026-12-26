@@ -3,6 +3,7 @@ import { appendSettlementReceipt, inspectSettlementReceipt, SERVER_SETTLEMENT_RE
 import { receiptAbsenceProvable } from '../_save-debit-saga.js';
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from '../_gear-drops.js';
 import { medallionDrop } from '../_model-medallions.js';
+import { keyedSchematicRoll, rollSchematicDrops } from '../_schematic-drops.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { applyDerivedLevel, type XpCharacter } from '../_xp-engine.js';
@@ -80,6 +81,8 @@ export async function settleWorldBossReward(input: {
             gearDrop = pickGearDrop(character, stableRng(input.eventId, input.playerSlug)) ?? undefined;
             if (gearDrop) itemIds.push(gearDrop);
         }
+        // Schematics and the Stat Seal are counted stacks too, and are listed with the package.
+        itemIds.push(...rollSchematicDrops(character.level, 'boss', keyedSchematicRoll(eventSeed)));
         // The Core and the material join their itemStacks entries (owner ruling
         // A12); the gear drop is a unique piece and stays in inventory[].
         const stores = grantItemIds({

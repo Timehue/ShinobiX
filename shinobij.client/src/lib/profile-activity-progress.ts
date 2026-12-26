@@ -5,8 +5,9 @@ import type { Character } from '../types/character';
 
 export function profileActivityProgress(character: Character) {
     const gathering = readResourceGathering(character.resourceGathering);
-    const skillRow = (label: 'Mining' | 'Fishing' | 'Harvesting') => {
-        const xp = label === 'Mining' ? gathering.miningXp : label === 'Fishing' ? gathering.fishingXp : gathering.harvestingXp;
+    const skillRow = (label: 'Mining' | 'Fishing' | 'Harvesting' | 'Woodcutting') => {
+        const xp = label === 'Mining' ? gathering.miningXp : label === 'Fishing' ? gathering.fishingXp
+            : label === 'Harvesting' ? gathering.harvestingXp : gathering.woodcuttingXp;
         const level = resourceSkillLevel(xp), floor = RESOURCE_SKILL_XP[level - 1], next = RESOURCE_SKILL_XP[level];
         return { label, value: `Lv. ${level}`, detail: next === undefined ? 'MAX · level cap reached' : `${(xp - floor).toLocaleString()}/${(next - floor).toLocaleString()} XP to next level` };
     };
@@ -16,5 +17,5 @@ export function profileActivityProgress(character: Character) {
     const requirement = HUNTER_RANKUP[rank];
     return [...rows, { label: 'Hunting', value: HUNTER_RANK_LABELS[rank], detail: requirement
         ? `${countItem(character, requirement.itemId).toLocaleString()}/${requirement.qty.toLocaleString()} ${HUNT_MATERIAL_NAMES[requirement.itemId]} toward next rank`
-        : 'MAX · highest Hunter Rank' }, skillRow('Harvesting')];
+        : 'MAX · highest Hunter Rank' }, skillRow('Harvesting'), skillRow('Woodcutting')];
 }

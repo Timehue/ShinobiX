@@ -216,8 +216,22 @@
    in this lazy Inventory sheet, so none of it reaches the startup graph. */
 .inventory-page .slot-fishing-pole,
 .inventory-page .slot-pickaxe,
-.inventory-page .slot-kama {
+.inventory-page .slot-kama,
+.inventory-page .slot-axe {
+    /* Four tools share the row. Each stays 70px where the loadout is wide
+       enough and shrinks just enough to keep a 4px gap where it is not. */
+    --tool-slot: min(70px, (100% - 32px) / 4);
     top: 534px;
+    width: var(--tool-slot) !important;
+    height: auto !important;
+    aspect-ratio: 1;
+    padding: 2px !important;
+}
+/* "Harvesting" has to fit on one line in the narrowest tool slot. */
+.app-shell .inventory-page :is(.slot-fishing-pole, .slot-pickaxe, .slot-kama, .slot-axe) .equip-slot-label {
+    font-size: 8.5px !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap;
 }
 
 /* The clan scroll takes the free right-hand spot on the Feet row. */
@@ -248,22 +262,25 @@
     line-height: 1.35;
 }
 
-/* The harvest kama takes the centre of the tool row, under the feet. It keeps
-   its centring on hover too: the shared slot hover lift replaces `transform`,
-   which threw it half a slot to the right. */
+/* The harvest kama and the felling axe share the middle of the tool row. The
+   four tools are spread evenly between the row's 10px side margins: each is
+   one third of the free width (the row less the margins and one slot)
+   further along, so they never touch however narrow the loadout gets. */
 .inventory-page .slot-kama,
 .inventory-page .slot-kama.slot-filter-active {
-    left: 50%;
-    transform: translateX(-50%) !important;
+    left: calc(10px + (100% - 20px - var(--tool-slot)) / 3);
+    transform: none !important;
+}
+.inventory-page .slot-axe,
+.inventory-page .slot-axe.slot-filter-active {
+    left: calc(10px + (100% - 20px - var(--tool-slot)) * 2 / 3);
+    transform: none !important;
 }
 
 /* Equip slots light up on hover but never move, like the centre column. The
    lift they override is itself hover-only, so these are too. */
 @media (hover: hover) {
-    .inventory-page .slot-kama:hover {
-        transform: translateX(-50%) !important;
-    }
-    .inventory-page .character-equip-slot:not(.slot-head, .slot-chest, .slot-waist, .slot-legs, .slot-feet, .slot-kama):hover {
+    .inventory-page .character-equip-slot:not(.slot-head, .slot-chest, .slot-waist, .slot-legs, .slot-feet):hover {
         transform: none !important;
     }
 }

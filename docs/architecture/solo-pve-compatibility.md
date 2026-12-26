@@ -9,7 +9,7 @@ The original snapshot is from 2026-08-04. The item count now includes the Sword,
 | Content | Checked | Result |
 | --- | ---: | --- |
 | Current + legacy jutsu catalogs | 217 | 0 unsupported |
-| Item catalog | 385 | 0 unsupported |
+| Item catalog | 426 | 0 unsupported |
 | AI profiles | 71 profiles / 30 unique jutsu references | 0 unresolved or unsupported |
 | Ground-target jutsu | 12 | 0 unsupported |
 | Move-tagged jutsu | 12 | 0 unsupported |

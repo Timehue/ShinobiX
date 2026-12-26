@@ -8,6 +8,7 @@ import { withGearTierUnlock } from '../_gear-drops.js';
 import { SUPPLY_CRAFT_RECIPES, gearCraftIngredients, planCraftIngredients, planSelectedCraftIngredients, type CraftIngredient } from '../../shared/crafting-recipes.js';
 import { buildCraftPointTable } from '../../shared/village-stores-points.js';
 import { isPetFood } from '../../shared/pet-food.js';
+import { isSchematicOnlyGear } from '../../shared/schematic-roll.js';
 
 // Legacy material-point valuations remain the Village Stores donation contract.
 // The Crafter now consumes the exact ingredients in shared/crafting-recipes.ts.
@@ -103,6 +104,9 @@ export function applyForge(character: Record<string, unknown>, kind: CraftKind, 
     }
     // Gear step drops cost 0 and are never a recipe: they only arrive as drops.
     const item = ITEM_CATALOG[recipeId]; if (!item || recipeId.startsWith('named-') || isStepItemId(recipeId)) return null;
+    // Owner ruling 2026-12-23: the fixed weapon and rare armor recipes are
+    // retired. This gear is built from a schematic (api/craft/schematic.ts).
+    if (isSchematicOnlyGear(item)) return null;
     const armor = kind === 'armor';
     const valid = armor
         ? ['body', 'head', 'waist', 'legs', 'feet'].includes(item.slot) && item.rarity === 'rare' && Boolean(item.armorQuality)

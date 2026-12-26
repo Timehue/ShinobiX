@@ -2,7 +2,7 @@ import { GameLettering } from "../components/GameLettering";
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect, react-hooks/purity */
 import { displayPlayerName } from "../../../shared/player-name";
 import { beastBoostOf, boostedBuildingLevel } from "../../../shared/beast-seal";
-import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { playerLensDiscipline } from "../lib/player-lens-discipline";
 import "../styles/index/29-clan-exchange-storefront.css";
 
@@ -84,7 +84,7 @@ import { useActivitySectionRequests } from "../lib/use-activity-section";
 
 import { coastPost, type Landing } from "./world-map/coast-service";
 const CoastClan = lazy(() => import("./world-map/CoastClan"));
-export function ClanHall({ character, updateCharacter, onVersionedCharacter, creatorItems, savedBloodlines, setScreen, sharedImages, onRecordBattle,onLaunchClanWarBattle }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; creatorItems: GameItem[]; savedBloodlines: SavedBloodline[]; setScreen: (s: Screen) => void; sharedImages?: Record<string, string>; onRecordBattle?: (entry: BattleHistoryEntry) => void;onLaunchClanWarBattle?:(challenge:CwChallenge,warId:string)=>void }) {
+export function ClanHall({ character, updateCharacter, onVersionedCharacter, creatorItems, setCreatorItems, savedBloodlines, setScreen, sharedImages, onRecordBattle,onLaunchClanWarBattle }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; creatorItems: GameItem[]; setCreatorItems: Dispatch<SetStateAction<GameItem[]>>; savedBloodlines: SavedBloodline[]; setScreen: (s: Screen) => void; sharedImages?: Record<string, string>; onRecordBattle?: (entry: BattleHistoryEntry) => void;onLaunchClanWarBattle?:(challenge:CwChallenge,warId:string)=>void }) {
     const towerHostLoadout = useMemo(() => buildHostLoadout(character, savedBloodlines, creatorItems), [character, savedBloodlines, creatorItems]);
     const lore = clanLore[character.village];
     const isInClan = !!character.clan;
@@ -796,7 +796,7 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ clanName: clanData.name, recipientName: clanSendPlayer, itemId: clanSendItemId }),
             });
-            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number };
+            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number; item?: GameItem };
             if (!r.ok) {
                 return alert(data?.error ?? `Transfer failed (HTTP ${r.status}).`);
             }
@@ -804,6 +804,8 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
                 // Completed even if refused as stale (see sendClanCurrency).
                 if (!data.character) return;
                 onVersionedCharacter(data.character, data._saveVersion);
+                const { item } = data;
+                if (item) setCreatorItems((current) => [...current.filter((entry) => entry.id !== item.id), item]);
             }
             setClanData(enhanceClanData({ ...clanData, treasury: { ...clanData.treasury, items: removeTreasuryItem(clanData.treasury.items, clanSendItemId) } }));
             gameToast(`Sent ${itemDisplayName(clanSendItemId, allClanItems)} to ${clanSendPlayer}.`);

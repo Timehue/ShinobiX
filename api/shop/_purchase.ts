@@ -8,6 +8,7 @@ import { discountedShopCost, isPurchasableItem, shopDiscountPercent } from './_s
 import { meetsItemLevelReq } from '../../shared/item-level-gate.js';
 import { petSupplyHoldCap } from '../_pet-sim/pet-config.js';
 import { isPetFood } from '../../shared/pet-food.js';
+import { isSchematicSupplyId, SCHEMATIC_HOLD_CAP } from '../../shared/schematic-roll.js';
 
 type Character = Record<string, unknown>;
 
@@ -44,7 +45,7 @@ export function purchaseCatalogItem(character: Character, itemId: unknown, qtyRa
     // Pet food keeps its 9,999 counted stack (pet growth v2). Other pet supplies
     // (PvE gear, battle consumables, evolution stones) buy in bulk too; with no
     // cap they sold one at a time from an empty stack.
-    const cap = isPetFood(id) ? 9999 : beastSeal ? 99 : item.slot === 'potion' ? 2 : combatConsumable ? 50 : petSupplyHoldCap(id);
+    const cap = isPetFood(id) ? 9999 : beastSeal ? 99 : isSchematicSupplyId(id) ? SCHEMATIC_HOLD_CAP : item.slot === 'potion' ? 2 : combatConsumable ? 50 : petSupplyHoldCap(id);
     let qty = cap == null ? 1 : Math.max(1, Math.min(cap, whole(qtyRaw) || 1));
     if (cap != null) qty = Math.min(qty, Math.max(0, cap - itemCount(character, id)));
     else if (itemCount(character, id) > 0 || (tool && gatheringToolOwned(character, id))) return { ok: false as const, reason: 'already-owned' as const };

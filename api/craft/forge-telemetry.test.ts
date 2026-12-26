@@ -60,22 +60,70 @@ async function txns(player: string) {
         .map(({ txnId, currency, delta, source }) => ({ txnId, currency, delta, source }));
 }
 
-test('a gear craft logs its ryo fee as a sink once; the replay logs nothing', async () => {
+test('the fixed weapon recipes are retired: the Crafter refuses one and logs nothing', async () => {
     const player = 'crafttelemetry1';
     const weapon = Object.values(ITEM_CATALOG).find((item) => item.slot === 'hand' && item.rarity === 'rare'
         && item.weaponEp != null && !item.id.startsWith('named-') && gearCraftIngredients(item).length > 0)!;
-    assert.ok(weapon, 'a craftable rare weapon exists');
+    assert.ok(weapon, 'a rare weapon that used to have a recipe exists');
     const materials = await seedFor(player, gearCraftIngredients(weapon), { ryo: GEAR_CRAFT_RYO.rare + 400 });
-    const body = { requestId: 'craft-telemetry-0001', kind: 'weapon', recipeId: weapon.id, quantity: 1, materials };
-    const first = await call(forge, player, body);
+    const stored = await kv.get(`save:${player}`);
+    const refused = await call(forge, player, { requestId: 'craft-telemetry-0001', kind: 'weapon', recipeId: weapon.id, quantity: 1, materials });
+    assert.notEqual(refused.status, 200);
+    assert.deepEqual(await kv.get(`save:${player}`), stored, 'nothing is spent');
+    assert.deepEqual(await txns(player), []);
+});
+
+test('a schematic build logs its ryo fee as a sink once; the replay returns the same piece and logs nothing', async () => {
+    const player = 'crafttelemetry5';
+    const { SCHEMATIC_BUILD_FEE, schematicIngredients } = await import('../../shared/schematic-recipes.js');
+    const schematic = (await import('./schematic.js')).default as unknown as Handler;
+    await seedFor(player, [...schematicIngredients('rare', 'weapon'), { ids: ['schematic-rare-weapon'], count: 1 }],
+        { level: 30, ryo: SCHEMATIC_BUILD_FEE.rare + 400 });
+    const body = { requestId: 'schematictelemetry0001', schematicId: 'schematic-rare-weapon' };
+    const first = await call(schematic, player, body);
     assert.equal(first.status, 200, JSON.stringify(first.body));
-    assert.equal((first.body.character as Json).ryo, 400, 'the rare craft fee comes off the balance');
-    const replay = await call(forge, player, body);
+    const character = first.body.character as Json;
+    const item = first.body.item as Json;
+    assert.equal(character.ryo, 400, 'the build fee comes off the balance');
+    assert.deepEqual(character.itemStacks, [], 'the schematic and every material are spent');
+    assert.deepEqual(character.inventory, [item.id]);
+    assert.match(String(item.id), /^forged-rare-weapon-[0-9a-f]{32}$/);
+    const saved = (await kv.get<Json>(`save:${player}`))!;
+    assert.deepEqual((saved.creatorItems as Json[]).map((entry) => entry.id), [item.id], 'the definition is stored with the save');
+    const replay = await call(schematic, player, body);
     assert.equal(replay.status, 200);
     assert.equal(replay.body.replayed, true);
+    assert.deepEqual(replay.body.item, item);
+    assert.equal((replay.body.character as Json).ryo, 400);
+    // A second build with nothing left is refused and spends nothing.
+    const broke = await call(schematic, player, { requestId: 'schematictelemetry0002', schematicId: 'schematic-rare-weapon' });
+    assert.equal(broke.status, 409);
+    // Below the tier's level the build is refused even with everything in hand.
+    const low = 'crafttelemetry6';
+    await seedFor(low, [...schematicIngredients('rare', 'weapon'), { ids: ['schematic-rare-weapon'], count: 1 }], { level: 29, ryo: 1_000_000 });
+    const gated = await call(schematic, low, { requestId: 'schematictelemetry0003', schematicId: 'schematic-rare-weapon' });
+    assert.equal(gated.status, 409);
+    assert.match(String(gated.body.error), /level 30/);
+    assert.deepEqual(await txns(low), []);
     assert.deepEqual(await txns(player), [
-        { txnId: `craft:${player}:craft-telemetry-0001:ryo`, currency: 'ryo', delta: -GEAR_CRAFT_RYO.rare, source: 'craft.fee' },
+        { txnId: `schematic:${player}:schematictelemetry0001:ryo`, currency: 'ryo', delta: -SCHEMATIC_BUILD_FEE.rare, source: 'craft.schematic' },
     ]);
+});
+
+test('a schematic build counts once toward Legacy crafts', async (t) => {
+    process.env.ENABLE_LEGACY = '1';
+    t.after(() => { delete process.env.ENABLE_LEGACY; });
+    const player = 'crafttelemetry6';
+    const { SCHEMATIC_BUILD_FEE, schematicIngredients } = await import('../../shared/schematic-recipes.js');
+    const { getLegacyStats } = await import('../_legacy-track.js');
+    const schematic = (await import('./schematic.js')).default as unknown as Handler;
+    await seedFor(player, [...schematicIngredients('rare', 'weapon'), { ids: ['schematic-rare-weapon'], count: 1 }],
+        { level: 30, ryo: SCHEMATIC_BUILD_FEE.rare });
+    const before = Number((await getLegacyStats(player)).craftsCompleted) || 0;
+    const body = { requestId: 'schematiclegacy000001', schematicId: 'schematic-rare-weapon' };
+    assert.equal((await call(schematic, player, body)).status, 200);
+    assert.equal((await call(schematic, player, body)).body.replayed, true);
+    assert.equal((await getLegacyStats(player)).craftsCompleted, before + 1);
 });
 
 test('a currency recipe logs the Aura Dust or Bone Charms it makes, and the ryo fee it burns', async () => {

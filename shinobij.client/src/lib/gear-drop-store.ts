@@ -1,5 +1,4 @@
-import { isStepItemId } from "../../../shared/gear-steps";
-import { collapseGearDrops, gainedGearDrops, type GearDrop } from "./gear-drop-watch";
+import { collapseGearDrops, gainedGearDrops, isAnnouncedDropId, type GearDrop } from "./gear-drop-watch";
 
 /**
  * Which gear step items the player has already been told about, and the queue of
@@ -53,7 +52,7 @@ function loadSeen(account: string): Record<string, number> | null {
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
         const out: Record<string, number> = {};
         for (const [id, count] of Object.entries(parsed as Record<string, unknown>)) {
-            if (isStepItemId(id) && Number.isFinite(Number(count)) && Number(count) > 0) out[id] = Math.floor(Number(count));
+            if (isAnnouncedDropId(id) && Number.isFinite(Number(count)) && Number(count) > 0) out[id] = Math.floor(Number(count));
         }
         return out;
     } catch { return null; }
@@ -134,9 +133,10 @@ export function observeGearCounts(name: string | null, counts: ReadonlyMap<strin
  * A screen that shows its own reveal for a dropped item (the chest, a clan cache, an
  * Exchange purchase) calls this just before it adopts the new save, so the same
  * item is not announced twice. It covers one copy and lapses after a short while.
+ * A shop that sells schematics calls it too: a purchase is not a drop.
  */
 export function expectGearDropReveal(itemId: string, now: number = Date.now()): void {
-    if (!isStepItemId(itemId)) return;
+    if (!isAnnouncedDropId(itemId)) return;
     state = { ...state, expected: [...state.expected.filter((entry) => entry.until > now), { itemId, until: now + REVEAL_WINDOW_MS }] };
 }
 

@@ -95,7 +95,7 @@ export type EquipmentSlot =
     // equips into so all three can be carried at once (legacy bare "item" is kept
     // for back-compat with saves that stored a single combat item there).
     | "item" | "item1" | "item2" | "item3" | "thrown" | "potion" | "weapon" | "armor" | "accessory"
-    | "fishingPole" | "pickaxe" | "kama"
+    | "fishingPole" | "pickaxe" | "kama" | "axe"
     // The clan scroll (a scroll id, not an item). Only the server writes it.
     | "scroll";
 
@@ -110,6 +110,8 @@ export type GameItem = {
     /** Pre-scale cost of an item whose shelf price was raised (shared/shop-pricing.ts).
      *  NPC buy-back is priced from this, so a higher price never raises a sale. */
     saleBasis?: number;
+    /** Schematic-built gear: the built-in whose name and art this piece wears. */
+    lookId?: string;
     description: string;
     /** Priced utility item, not gear; keeps its authored level gate despite rarity. */
     serviceItem?: boolean;

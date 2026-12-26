@@ -48,6 +48,7 @@ export const COOK_MATERIAL_NAMES: Record<string, string> = {
     "gather-heartwood-bark": "Heartwood Bark (fuel)",
     "gather-ember-ore": "Ember Ore (fuel)",
     "hunt-ember-scale": "Ember Scale (fuel)",
+    "gather-timber": "Pine Timber (fuel)",
     "hunt-beast-meat": "Beast Meat",
 };
 /** Every material any recipe can consume, in recipe order, de-duplicated. */
@@ -81,7 +82,7 @@ const RECIPE_FOOD_NAME: Partial<Record<CookRecipeId, string>> = {
 /** Food, seasoning, cooking fuel and ryo, followed by the ration yield. */
 export function cookRecipeLine(recipe: CookRecipe): string {
     const days = RATION_DAYS_IN_WORDS[recipe.rations] ?? String(recipe.rations);
-    return `${recipe.materialCount ? `${recipe.materialCount} ` : ''}${cookMaterialChoiceName(recipe)}, ${recipe.herbs} Field Herb${recipe.herbs === 1 ? '' : 's'}, ${recipe.fuel} Heartwood Bark for fuel (or Ember Ore / Ember Scale) and ${recipe.ryo} ryo for ${days} days of ${RECIPE_FOOD_NAME[recipe.id] ?? "rations"}.`;
+    return `${recipe.materialCount ? `${recipe.materialCount} ` : ''}${cookMaterialChoiceName(recipe)}, ${recipe.herbs} Field Herb${recipe.herbs === 1 ? '' : 's'}, ${recipe.fuel} Heartwood Bark for fuel (or Ember Ore / Ember Scale / Pine Timber) and ${recipe.ryo} ryo for ${days} days of ${RECIPE_FOOD_NAME[recipe.id] ?? "rations"}.`;
 }
 
 type OwnedShape = { inventory?: string[]; itemStacks?: { itemId: string; count: number }[] };
@@ -124,7 +125,7 @@ export function cookRecipeGate(character: OwnedShape & { ryo?: number }, recipe:
     const material = recipe.materials.find((m) => countOwnedItem(character, m) >= (recipe.materialCount ?? 1));
     if (!material) return { ok: false, reason: `Needs ${recipe.materialCount ?? 1} ${cookMaterialChoiceName(recipe)}` };
     if (countOwnedItem(character, 'gather-field-herb') < recipe.herbs) return { ok: false, reason: `Needs ${recipe.herbs} Field Herb${recipe.herbs === 1 ? '' : 's'} (have ${countOwnedItem(character, 'gather-field-herb')})` };
-    if (fuelOwned(character) < recipe.fuel) return { ok: false, reason: `Needs ${recipe.fuel} Heartwood Bark for cooking fuel (Ember Ore or Ember Scale also burn; have ${fuelOwned(character)})` };
+    if (fuelOwned(character) < recipe.fuel) return { ok: false, reason: `Needs ${recipe.fuel} Heartwood Bark for cooking fuel (Ember Ore, Ember Scale or Pine Timber also burn; have ${fuelOwned(character)})` };
     return { ok: true, material };
 }
 

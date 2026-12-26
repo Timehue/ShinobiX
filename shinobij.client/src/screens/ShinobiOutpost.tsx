@@ -13,7 +13,7 @@ function OutpostAttempts({ character }: Pick<ComponentProps<typeof HunterBoard>,
     const now = serverNow();
     return <div className="outpost-daily-attempts">
         <span>Attempts left today</span>
-        {(['mining', 'fishing', 'harvesting'] as const).map(activity =>
+        {(['mining', 'fishing', 'harvesting', 'woodcutting'] as const).map(activity =>
             <div key={activity}>
                 {activity}
                 <strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - resourceAttemptsToday(character, activity, now))}
@@ -26,13 +26,13 @@ function OutpostAttempts({ character }: Pick<ComponentProps<typeof HunterBoard>,
 
 export function ShinobiOutpost(props: ComponentProps<typeof HunterBoard>) {
     const [tab, setTab] = useState<'hunting' | ResourceActivity>(() => {
-        try { const saved = sessionStorage.getItem('shinobiOutpost.tab'); return saved === 'fishing' || saved === 'mining' || saved === 'harvesting' ? saved : 'hunting'; } catch { return 'hunting'; }
+        try { const saved = sessionStorage.getItem('shinobiOutpost.tab'); return saved === 'fishing' || saved === 'mining' || saved === 'harvesting' || saved === 'woodcutting' ? saved : 'hunting'; } catch { return 'hunting'; }
     });
     function selectTab(value: 'hunting' | ResourceActivity) {
         setTab(value); try { sessionStorage.setItem('shinobiOutpost.tab', value); } catch { /* optional navigation preference */ }
     }
     function visitWorkshop() {
-        const crafter = tab === 'mining' || tab === 'harvesting';
+        const crafter = tab === 'mining' || tab === 'harvesting' || tab === 'woodcutting';
         if (crafter) {
             try { sessionStorage.setItem('centralHub.initialPanel', 'crafter'); } catch { /* Central still provides the Crafter entrance */ }
         }
@@ -49,8 +49,9 @@ export function ShinobiOutpost(props: ComponentProps<typeof HunterBoard>) {
             <OutpostAttempts character={props.character} />
         </header>
         <div role="tablist" aria-label="Outpost activities" className="outpost-tabs">
-            {(['hunting', 'fishing', 'mining', 'harvesting'] as const).map(value => <button type="button" key={value} role="tab" id={`outpost-tab-${value}`} onKeyDown={handleHorizontalTabKeyDown}
-                aria-selected={tab === value} aria-controls={`outpost-panel-${value}`} tabIndex={tab === value ? 0 : -1} onClick={() => selectTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}
+            {/* Five tabs must fit a phone, so woodcutting takes the short name its loadout slot uses. */}
+            {(['hunting', 'fishing', 'mining', 'harvesting', 'woodcutting'] as const).map(value => <button type="button" key={value} role="tab" id={`outpost-tab-${value}`} onKeyDown={handleHorizontalTabKeyDown}
+                aria-selected={tab === value} aria-controls={`outpost-panel-${value}`} tabIndex={tab === value ? 0 : -1} onClick={() => selectTab(value)}>{value === 'woodcutting' ? 'Felling' : value[0].toUpperCase() + value.slice(1)}</button>)}
         </div>
         <div role="tabpanel" id={`outpost-panel-${tab}`} aria-labelledby={`outpost-tab-${tab}`}>
             {tab === 'hunting' ? <HunterBoard {...props} />

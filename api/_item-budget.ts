@@ -39,6 +39,7 @@
 
 import { FORGED_ITEM_ID, NAMED_ARMOR_STATS, NAMED_GAUNTLET_OFFENSE, NAMED_WEAPON_OFFENSE } from '../shared/named-forge-roll.js';
 import { isForgedNamedWeaponId } from './save/_forged-items.js';
+import { parseMintedGearId, SCHEMATIC_ARMOR, SCHEMATIC_WEAPONS } from '../shared/schematic-roll.js';
 
 const isForgedNamedArmorId = (id: unknown) => /^named-armor-/i.test(String(id ?? '')) && FORGED_ITEM_ID.test(String(id));
 
@@ -60,6 +61,14 @@ const ARMOR_SLOTS = new Set(['head', 'body', 'waist', 'legs', 'feet', 'armor']);
 // Specialty-stat (offense/defense) total budget per slot. Unknown slot → loosest
 // (hand) so a legit item of an unanticipated slot is never clipped.
 function specialtyBudgetForItem(item: Record<string, unknown>): number {
+    // Schematic-built gear: the tier in the server-minted id sets the budget at
+    // that tier's best roll, so a rewritten definition cannot exceed it.
+    const minted = parseMintedGearId(item.id);
+    if (minted?.kind === 'weapon') return SCHEMATIC_WEAPONS[minted.tier].offense.max;
+    if (minted && minted.tier !== 'mythic') {
+        const table = SCHEMATIC_ARMOR[minted.tier];
+        return item.slot === 'hand' && table.gloveOffense ? 4 * table.gloveOffense.max + 4 * table.stats.max : 8 * table.stats.max;
+    }
     if (item.slot === 'hand' && isForgedNamedWeaponId(item.id)) {
         return 4 * NAMED_WEAPON_OFFENSE.max;
     }

@@ -95,7 +95,7 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
     // Idempotency receipts and settlement bookkeeping: they only grow with play,
     // no other player's screen reads them, and every client downloads the whole
     // roster every minute (full-game audit 2026-11-29, P8).
-    'redeemedDungeonRuns', 'redeemedHollowGateRuns', 'redeemedCrafts', 'redeemedNamedForges',
+    'redeemedDungeonRuns', 'redeemedHollowGateRuns', 'redeemedCrafts', 'redeemedNamedForges', 'redeemedSchematicBuilds',
     'redeemedWandererQuests', 'redeemedQuestbookRuns', 'redeemedAwakeningActions',
     'tournamentWinReceipts', 'sunscarExchangeReceipts', 'riftQuestBossReceipt',
     'petBreedingReceipts', 'petBreedingHatchReceipts', 'petBreedingProgressReceipts',

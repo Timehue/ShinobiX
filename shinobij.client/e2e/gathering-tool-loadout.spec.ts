@@ -47,15 +47,20 @@ test('gathering tools equip into their own row of the active loadout', async ({ 
     const harvesting = loadout.getByRole('button', { name: /^Harvesting equipment slot/ });
     await expect(harvesting).toHaveAccessibleName('Harvesting equipment slot, empty');
 
+    const felling = loadout.getByRole('button', { name: /^Felling equipment slot/ });
+    await expect(felling).toHaveAccessibleName('Felling equipment slot, empty');
+
     // The tool row sits under the feet, inside the figure's box, and overlaps no other slot.
-    // The harvest kama takes the centre of that row, between the kunai and the pickaxe.
+    // The harvest kama and the felling axe share the middle of that row, between the kunai and the pickaxe.
     const boxes = await loadout.locator('.character-equip-slot').evaluateAll(slots => slots.map(slot => {
         const rect = slot.getBoundingClientRect();
         return { name: slot.getAttribute('aria-label') ?? '', left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
     }));
     const layout = (await loadout.locator('.inventory-character-layout').boundingBox())!;
     const feet = boxes.find(box => box.name.startsWith('Feet '))!;
-    for (const tool of boxes.filter(box => /^(Fishing|Mining|Harvesting) /.test(box.name))) {
+    const tools = boxes.filter(box => /^(Fishing|Mining|Harvesting|Felling) /.test(box.name));
+    expect(tools.map(tool => tool.name.split(' ')[0])).toEqual(['Fishing', 'Mining', 'Harvesting', 'Felling']);
+    for (const tool of tools) {
         expect(tool.top).toBeGreaterThanOrEqual(feet.bottom);
         expect(tool.left).toBeGreaterThanOrEqual(layout.x - 1);
         expect(tool.right).toBeLessThanOrEqual(layout.x + layout.width + 1);
@@ -66,7 +71,7 @@ test('gathering tools equip into their own row of the active loadout', async ({ 
         }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await expect(loadout.locator('.inventory-panel-count')).toHaveAttribute('aria-label', '1 of 17 equipment slots filled');
+    await expect(loadout.locator('.inventory-panel-count')).toHaveAttribute('aria-label', '1 of 18 equipment slots filled');
     await loadout.screenshot({ path: info.outputPath('gathering-tool-loadout.png') });
 
     // An empty tool slot filters the backpack to that tool, which then equips into it.
