@@ -94,6 +94,12 @@ class InstallImportTest(unittest.TestCase):
             settings = {k: v for call in image.env.call_args_list for k, v in call.args[0].items()}
             self.assertEqual(settings.get("SPRITE_PORTRAIT_MOTION", "0"), enabled)
             packaged = {call.args[1]: Path(call.args[0]) for call in image.add_local_file.call_args_list}
+            check = "/opt/sprite/tests/test_paint_combat_review.py"
+            commands = [part for call in image.run_commands.call_args_list for part in call.args]
+            self.assertEqual(check in packaged, enabled == "1")
+            self.assertEqual("/opt/sprite/paint/bin/python " + check in commands, enabled == "1")
+            if enabled == "1":
+                self.assertTrue(packaged[check].is_file())
             for name in ("portrait_archive.py", "portrait_frames.py", "portrait_painter.py", "gallery_style.py",
                          "whole_figures.py", "paint_battle_sprite.py", "finish_sprite.py", "browser_motion.py"):
                 self.assertEqual(packaged["/opt/sprite/" + name], WORKER / name)

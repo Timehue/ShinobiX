@@ -68,6 +68,13 @@ def worker_image():
         "/opt/sprite/paint/bin/pip install --no-cache-dir -r /opt/sprite/requirements-linux-paint.txt",
         "/opt/sprite/paint/bin/pip check",
     )
+    if painted and os.environ.get("SPRITE_PORTRAIT_MOTION") == "1":
+        # Exercise the real response decoder in the paint environment. A schema
+        # mismatch must stop the build before it replaces a working release.
+        check = "tests/test_paint_combat_review.py"
+        image = image.add_local_file(HERE / check, "/opt/sprite/" + check, copy=True).run_commands(
+            "/opt/sprite/paint/bin/python /opt/sprite/" + check
+        )
     # These archives are deployment inputs. Remote function imports use the baked installation.
     intake = Path(os.environ["SPRITE_INTAKE_ZIP"]).resolve(strict=True)
     movement = Path(os.environ["SPRITE_MOVEMENT_ZIP"]).resolve(strict=True)

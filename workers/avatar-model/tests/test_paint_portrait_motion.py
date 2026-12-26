@@ -56,6 +56,22 @@ def accepted(body):
     return result
 
 
+def review_response(answer):
+    part = dict(type="output_text", text=json.dumps(answer))
+    return BytesIO(json.dumps(dict(status="completed", model=figures.CHECK_MODEL,
+                                   output=[dict(type="message", content=[part])])).encode())
+
+
+def approved_review(request, *, timeout):
+    # Only the transport is fake. The production decoder must accept the exact
+    # structured response requested by every sheet, including the weapon review.
+    body = json.loads(request.data)
+    answer = accepted(body)
+    if "weapon_motion" in body["text"]["format"]["schema"]["required"]:
+        answer["weapon_motion"] = "match"
+    return review_response(answer)
+
+
 class PortraitRelease(unittest.TestCase):
     def test_weapon_guides_register_all_eight_poses_with_the_matching_guard(self):
         self.assertEqual(browser_motion.COMBAT_WEAPONS, ("sword", "spear", "axe", "staff", "daggers", "fan"))
@@ -208,14 +224,10 @@ class PortraitRelease(unittest.TestCase):
                     return frames.png(guard.resize(size))
             return self.images[name]
 
-        def check(body):
-            result = accepted(body)
-            if "weapon_motion" in body["text"]["format"]["schema"]["required"]:
-                result["weapon_motion"] = "match"
-            return result
-
-        art, still = painter.draw_set(self.images["base"], self.images["rest"], paint, check, lambda _: True,
-                                      lambda _: "left", 24, gallery=True, combat_weapon="axe")
+        with patch.object(figures, "urlopen", new=approved_review):
+            art, still = painter.draw_set(self.images["base"], self.images["rest"], paint,
+                                          lambda body: figures.submit_check(body, "fixture"), lambda _: True,
+                                          lambda _: "left", 24, gallery=True, combat_weapon="axe")
         self.assertIn("chop down", painted["vanguard"])
         self.assertNotIn("Barehanded", painted["vanguard"])
         self.assertIn("battle axe", painted["battle"])
@@ -750,7 +762,7 @@ class PortraitRelease(unittest.TestCase):
         with (TemporaryDirectory() as tmp, patch.dict(sys.modules, bundle), patch.object(sys, "path", sys.path[:]),
               patch.dict(os.environ, {"SPRITE_PORTRAIT_MOTION": "1", "OPENAI_API_KEY": "fixture"}),
               patch.object(figures, "submit_edit", side_effect=submit),
-              patch.object(figures, "submit_check", side_effect=lambda body, _: accepted(body)),
+              patch.object(figures, "urlopen", new=approved_review),
               patch.object(figures, "ask_moderation", side_effect=lambda raw, _: moderated.append(len(raw)) is None),
               patch.object(painter.arm_lead, "ask", return_value="opposite") as led,
               patch.object(painter.arm_lead, "ask_poses", return_value=tuple(
