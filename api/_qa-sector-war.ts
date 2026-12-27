@@ -5,6 +5,8 @@ import { safeName } from './_utils.js';
 import { isWarSector, isWarVillage } from './_war-map-sectors.js';
 import { defaultVillageWarRecord, villageWarKey, type WinCondition } from './_war-state.js';
 import { bumpSaveVersion } from './save/_save-version.js';
+import { sectorBuilding } from '../shared/sector-buildings.js';
+import { sectorPositionModel } from './_coast-walk-space.js';
 import {
     GARRISON_UNLOCK_IDLE_MS,
     newSectorWarSession,
@@ -79,22 +81,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 winCondition,
             };
         }
+        const approach = body.atStronghold === true ? sectorBuilding(`stronghold-${sector}`)?.approach : undefined;
+        if (body.atStronghold === true && approach === undefined) return res.status(400).json({ error: 'This sector has no stronghold.' });
+        const position = approach === undefined ? {} : { currentTile: approach, worldPosition: sectorPositionModel(sector).fallback(sector, approach) };
+        const startedAt = body.idle === true ? now - GARRISON_UNLOCK_IDLE_MS - 1_000 : now;
         const contest: SectorWarSession = {
-            ...newSectorWarSession({ sector, attackerVillage, defenderVillage, winCondition, now }),
+            ...newSectorWarSession({ sector, attackerVillage, defenderVillage, winCondition, now: startedAt }),
             declarationGeneration: 1,
-            // Make the genuine garrison path visible immediately as a second
-            // player-facing option; the normal live-player duel remains open.
-            lastLiveBattleAt: now - GARRISON_UNLOCK_IDLE_MS - 1_000,
+            lastLiveBattleAt: startedAt,
         };
         const positionedAttacker = bumpSaveVersion({ ...attackerSave,
             currentSector: sector,
             currentTile: 65,
-            worldGeoV: 2,
+            worldGeoV: 2, ...position,
         }, { previousCharacter: attackerSave.character });
         const positionedDefender = bumpSaveVersion({ ...defenderSave,
             currentSector: sector,
             currentTile: 66,
-            worldGeoV: 2,
+            worldGeoV: 2, ...position,
         }, { previousCharacter: defenderSave.character });
         // A repeated disposable fixture reuses the contest id. Its previous
         // table would otherwise hide the new players' empty seat behind an old

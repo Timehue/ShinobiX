@@ -37,6 +37,11 @@ class PortraitReadTest(unittest.TestCase):
         answer = self.tick()
         self.assertEqual(answer["status"], "accepted")
         self.assertEqual(answer["paintedTemplate"], "masked-collar-template.json")
+        self.assertNotIn("combatWeapons", answer)
+        self.lookup.return_value.get.return_value["combatWeapons"] = "true"
+        self.assertNotIn("combatWeapons", self.tick())
+        self.lookup.return_value.get.return_value["combatWeapons"] = True
+        self.assertIs(self.tick()["combatWeapons"], True)
         self.assertEqual(base64.b64decode(answer["sheet"]), sheet)
         self.worker.spawn.assert_called_once_with(self.source, self.digest, "c"*64, self.job["operation"])
         self.lookup.return_value.get.return_value["sheet"] = b"wrong sheet"

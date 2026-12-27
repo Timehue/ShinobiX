@@ -14,7 +14,7 @@ const namedId = 'named-weapon-123456781234123412341234567890ab';
 const armorId = 'named-armor-223456781234123412341234567890ab';
 const namedDef = { id: namedId, name: 'Ash of the First Sun', slot: 'hand', rarity: 'legendary', cost: 0, levelReq: 90, weaponEp: 173, bonuses: { bukijutsuOffense: 71 }, description: 'Forged beneath the red sun.' };
 const armorDef = { id: armorId, name: 'Veil of Embers', slot: 'body', rarity: 'legendary', cost: 0, levelReq: 90, armorQuality: 'Legendary', bonuses: { ninjutsuDefense: 40 }, description: 'Forged beneath the red sun.' };
-const message = 'Named gear that has been equipped can no longer be sold at Sunscar Exchange. Sell it to the shop for ryo instead.';
+const message = 'Forged gear that has been equipped can no longer be sold at Sunscar Exchange. Sell it to the shop for ryo instead.';
 
 before(async () => {
     ({ kv } = await import('../_storage.js'));

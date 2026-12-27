@@ -36,7 +36,7 @@ function WarfrontLadderQa() {
             opponentClanData={null} clanWarOpponents={[]} incomingClanWarChallenges={[]} arenaTournament={null}
             tournamentRemaining={0} matchRemaining={0} isAdminTournamentManager={false} tournamentFightActive={false} onTournamentFightStateChange={noop} playerRankedEnabled={false}
             rankedQueueActive={false} rankedQueueSize={0} spectatorFights={[]} pendingSpectatorChallenges={[]}
-            onBack={noop} onTabChange={noop} onChallengePlayer={noop} onAcceptDistrictChallenge={noop}
+            onBack={noop} navigate={noop} onTabChange={noop} onChallengePlayer={noop} onAcceptDistrictChallenge={noop}
             onDeclineChallenge={noop} onAdvanceTournamentPlayer={noop} onDeclareTournamentWinner={noop}
             tournamentWinnerBusy={false} onClearTournament={noop} onStartTournament={noop} onJoinRankedQueue={noop}
             onLeaveRankedQueue={noop} onRefreshFights={noop} onSpectateFight={noop} onViewPendingChallenge={noop}

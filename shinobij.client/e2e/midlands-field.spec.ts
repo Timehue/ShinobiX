@@ -52,7 +52,7 @@ for(const mode of ['round','weather','cached exit','missing garden','reduced mot
     if(mode==='missing garden'||mode==='round')await expect(tool).toBeHidden();else{await expect(tool).toBeVisible();expect(await tool.locator('image').getAttribute('href')).toBe('/sector-life/field-hoe-v1.webp');}
     await suzu.click();await expect(page.getByRole('dialog')).toContainText(mode==='round'?"I'm comparing the approaches with Road Courier Kota":mode==='missing garden'?MIDLANDS_FIELD_LINES.fallback:MIDLANDS_FIELD_LINES.work);await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     if(mode==='round'){
-        await kota.click();await expect(page.getByRole('dialog')).toContainText("I'm comparing the approaches with Field Runner Suzu");await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
+        await kota.click();await expect(page.getByRole('dialog')).toContainText("I'm comparing the approaches with Field Runner Chiyo");await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
         expect(await page.locator('.sector-life-point').evaluate(node=>{const r=node.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.sector-life-point')===node;}),'the existing tea-stop marker remains independently reachable').toBe(true);
     }
     const captures:Record<string,Pose>[]=[];

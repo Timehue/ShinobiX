@@ -4,6 +4,7 @@ import type { Screen } from "../types/core";
 import {prepareClanWarReturn} from '../lib/clan-war-navigation';
 import { PetDuelReplayScreen } from "../components/PetDuelReplayScreen";
 import { activeCarriedPets } from "../lib/entitlements";
+import { playerSlug } from "../lib/utils";
 import {
     submitClanWarPet,
     clanWarPetState,
@@ -50,7 +51,7 @@ export function ClanWarPetBattle({ character, setScreen, sharedImages }: { chara
             sharedImages={sharedImages}
             config={{
                 title: "Clan War Pet Battle",
-                intro: "Send a pet to fight for your clan. The server decides the battle and it replays here. Your client reports no result.",
+                intro: "Choose a companion to fight for your clan. Once both sides are ready, watch the battle here.",
                 missingText: "No clan-war pet battle selected.",
                 backLabel: "Return to Clan War",
                 onBack: back,
@@ -72,7 +73,7 @@ export function ClanWarPetBattle({ character, setScreen, sharedImages }: { chara
                 waiting: (s) => {
                     const mine = mySide === "to" ? s.to : s.from;
                     const needed = s.mode === "pet2v2" ? 2 : 1;
-                    if (s.status === "done" || !mine.some(f => f.name.toLowerCase() === character.name.toLowerCase())) return null;
+                    if (s.status === "done" || !mine.some(f => playerSlug(f.name) === playerSlug(character.name))) return null;
                     if (mine.length < needed) return {
                         headline: "Waiting for your teammate to send their pet…",
                         detail: "Your pet is ready. Each teammate sends their own pet before the battle begins.",

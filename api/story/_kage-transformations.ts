@@ -71,7 +71,7 @@ export const STORY_KAGE_TRANSFORMATIONS: Record<StoryKageVillage, BossTransforma
                 speaker: 'Hoshina Enju',
                 lines: [
                     'The flame I carry was never mine to hold back.',
-                    'Let it out, then. Let it burn this whole valley clean.',
+                    'Let it out, then. And somebody keep the village back from the stairs.',
                 ],
             },
             summary: 'A cloak of living fire wraps her and she recovers a quarter of her health. She trades her earth techniques for stronger fire signatures, but the cloak leaves gaps: she takes 25% more damage.',

@@ -37,6 +37,7 @@ export type TacticsPetSheet = {
 };
 export type TacticsRound = { round: number; initialState: ShowdownStateView; state: ShowdownStateView; events: ShowdownEvent[]; notes: string[] };
 export type TacticsView = {
+    invited?: string[];
     ruleset: typeof PET_TACTICS_RULESET;
     /** 'showdown-v1': the room fights with real companions on the Coliseum
      *  engine (2026-10-26). `own`/`enemy` are empty there; `battle` carries the

@@ -150,6 +150,14 @@ test("guide copy does not use em dashes", () => {
     assert.doesNotMatch(copy, /\u2014/, "guide copy must not use em dashes");
 });
 
+test("group guides point players to matchmaking and named invitations", () => {
+    const copy = GUIDES.map((guide) => textForGuide(guide.id)).join(" ");
+    assert.doesNotMatch(copy, /\b(?:lobby|party|room|invite|join|relay) (?:join )?codes?\b/i);
+    assert.match(textForGuide("clans-and-war"), /Find 2v2 match.*clanmate/i);
+    assert.match(textForGuide("companions"), /sparring[^.]*invite your opponent by name/i);
+    assert.match(textForGuide("endgame"), /seal relay[^.]*invites the others by name/i);
+});
+
 test("high-drift guide numbers stay aligned with current game constants", () => {
     const firstHour = textForGuide("first-hour");
     const progression = textForGuide("progression");
@@ -179,7 +187,7 @@ test("high-drift guide numbers stay aligned with current game constants", () => 
     assert.match(world, new RegExp(`${DAILY_SECTOR_EXPLORE_LIMIT} explores, ${DAILY_RESOURCE_ATTEMPT_LIMIT} Mining attempts, and ${DAILY_RESOURCE_ATTEMPT_LIMIT} Fishing attempts per UTC day`, "i"));
     assert.match(economy, new RegExp(`success awards ${RESOURCE_SUCCESS_XP} skill XP`, "i"));
     assert.match(economy, new RegExp(`completed failure awards ${RESOURCE_FAILURE_XP} XP`, "i"));
-    assert.match(economy, new RegExp(`Mining, Fishing and Harvesting each have a separate daily allowance of ${DAILY_RESOURCE_ATTEMPT_LIMIT} attempts`, "i"));
+    assert.match(economy, new RegExp(`Mining, Fishing, Harvesting and Woodcutting each have a separate daily allowance of ${DAILY_RESOURCE_ATTEMPT_LIMIT} attempts`, "i"));
     assert.match(economy, new RegExp(`in addition to ${DAILY_SECTOR_EXPLORE_LIMIT} explores`, "i"));
     assert.doesNotMatch(`${world} ${economy}`, /share 100(?: total)? actions|100 actions per UTC day across Explore/i);
     assert.match(world, new RegExp(`Road bandits offer Fight or Pay ${BANDIT_TOLL_RYO} ryo`, "i"));

@@ -2,6 +2,7 @@ import { questItem } from "../../../shared/quest-items";
 import { ClanScrollSlot } from "../components/ClanScrollSlot";
 import { LEGENDARY_WAR_CRATE_ID } from "../constants/game";
 import { armorReductionForItem, consolidateItemBonuses } from "../lib/equipment";
+import { restoreShopImage, shopThumbnail } from "../lib/shop-thumbnail";
 import { getAllItems, getItemById } from "../lib/items";
 import { weaponTagCombatPercent } from "../lib/tags";
 import { weaponEffectDisplayValue } from "../lib/weapon-effect-display";
@@ -20,6 +21,8 @@ import { effectiveItemLevelReq, meetsItemLevelReq } from "../../../shared/item-l
 import { HUNT_MATERIAL_SELL_RYO } from "../../../shared/hunt-material-sale";
 import { GEAR_STEP_SELL_RYO, isStepItemId } from "../../../shared/gear-steps";
 import { NAMED_GEAR_SELL_RYO, isNamedGearId } from "../../../shared/named-gear-rules";
+import { parseMintedGearId } from "../../../shared/schematic-roll";
+import { SCHEMATIC_GEAR_SELL_RYO } from "../../../shared/schematic-recipes";
 import { standardSaleUnitValue } from "../../../shared/crafting-recipes";
 import { saleCostBasis } from "../../../shared/shop-pricing";
 import {
@@ -381,6 +384,7 @@ export function Inventory({
         { label: "Fishing", equipmentSlot: "fishingPole", accepts: "fishingPole", className: "slot-fishing-pole" },
         { label: "Mining", equipmentSlot: "pickaxe", accepts: "pickaxe", className: "slot-pickaxe" },
         { label: "Harvesting", equipmentSlot: "kama", accepts: "kama", className: "slot-kama" },
+        { label: "Felling", equipmentSlot: "axe", accepts: "axe", className: "slot-axe" },
     ];
 
     // Combat consumables (thrown / the three item slots / potion) are spent ON
@@ -661,6 +665,10 @@ export function Inventory({
     function sellValueForItem(item: GameItem) {
         // Gear step drops cost 0 and sell for one flat price, the same one the server pays.
         if (isStepItemId(item.id)) return GEAR_STEP_SELL_RYO;
+        // Schematic-built gear sells for one flat price per tier. Checked first, as the
+        // server does: isNamedGearId is true for its ids too.
+        const minted = parseMintedGearId(item.id);
+        if (minted) return SCHEMATIC_GEAR_SELL_RYO[minted.tier];
         // Player forged named gear costs 0 as well and sells for its own flat price.
         if (isNamedGearId(item.id)) return NAMED_GEAR_SELL_RYO;
         // Hunt drop materials are cost:0 (un-buyable); their shared table gives
@@ -784,7 +792,7 @@ export function Inventory({
     const saleArmKey = selectedGameItem ? `${selected?.source}:${selectedGameItem.id}` : "";
     const sellAllArmKey = selectedGameItem ? `all:${selectedGameItem.id}` : "";
     const singleSaleArmedLabel = !selectedGameItem ? ""
-        : isNamedGearId(selectedGameItem.id) ? `Confirm: sell this named piece for ${selectedSellValue} ryo`
+        : isNamedGearId(selectedGameItem.id) && !parseMintedGearId(selectedGameItem.id) ? `Confirm: sell this named piece for ${selectedSellValue} ryo`
             : selected?.source === "equipped" ? `Confirm: sell this equipped piece for ${selectedSellValue} ryo`
                 : `Confirm: sell this ${selectedGameItem.rarity} piece for ${selectedSellValue} ryo`;
     // Equip refuses an off-element or over-level piece (equipItem), so the button
@@ -889,9 +897,12 @@ export function Inventory({
                                 >
                                     {equipped?.image ? (
                                         <img
+                                            key={equipped.image}
+                                            srcSet={shopThumbnail(equipped.image)}
                                             src={equipped.image}
                                             alt={equipped.name}
-                                            onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                            decoding="async"
+                                            onError={event => restoreShopImage(event.currentTarget)}
                                         />
                                     ) : equipped ? (
                                         <span className="equip-slot-initials">{itemInitials(equipped.name)}</span>
@@ -1072,16 +1083,15 @@ export function Inventory({
                                             <div className="backpack-item-art">
                                                 <span className="backpack-item-rarity">{rarity}</span>
                                                 {item?.image ? (
-                                                    // Deferred like the shop grid: the backpack is an
-                                                    // unbounded list and the catalog art is 512px for a
-                                                    // thumbnail-sized cell. The equipped-slot images above
-                                                    // stay eager — there are eight and they are on screen.
+                                                    // Reuse the shop tiles for the unbounded backpack grid.
                                                     <img
+                                                        key={item.image}
+                                                        srcSet={shopThumbnail(item.image)}
                                                         src={item.image}
                                                         alt={item.name}
                                                         loading="lazy"
                                                         decoding="async"
-                                                        onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                                        onError={event => restoreShopImage(event.currentTarget)}
                                                     />
                                                 ) : (
                                                     <span className="backpack-item-initials">{itemInitials(itemName)}</span>

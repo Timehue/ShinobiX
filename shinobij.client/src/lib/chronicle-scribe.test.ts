@@ -82,7 +82,7 @@ describe("scribeIntroEvent", () => {
         const all = scribeIntroEvent("forest").vnPages!.flatMap((p) => p.dialogue).join(" ");
         assert.match(all, /Sunken Court's last age/i, "the Court-era origin canon must be spoken");
         assert.match(all, /Hollow Gate was a civic engine/i, "the Gate must be human infrastructure, not a creature or portal");
-        assert.match(all, /record what witnesses saw/i, "cards must be records, not containers");
+        assert.match(all, /write down what each of them saw/i, "cards must be records, not containers");
         assert.match(all, /choices the Court's ledgers kept erasing/i, "the Chronicle preserves action against edited records");
         assert.doesNotMatch(all, /came out of it|forced it back under|trapped soul/i);
         assert.match(all, /can't burn what's in a thousand pockets/i, "the why-cards canon must be spoken");

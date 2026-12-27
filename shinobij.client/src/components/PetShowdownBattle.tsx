@@ -893,7 +893,7 @@ const CAM_SCRATCH = {
 /** Read-only: the portrait master-shot position, as a Vector3 for `lerp`. */
 const CAM_PORTRAIT_POS = new THREE.Vector3(...SHOWDOWN_PORTRAIT_FRAMING.position);
 
-function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, framedCommands = false, orderLens, journey }: {
+function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, framedCommands = false, orderLens, journey, recordedReplay }: {
     beatRef: React.MutableRefObject<SceneBeat>;
     fxRef: React.MutableRefObject<SceneFx>;
     posRef: React.MutableRefObject<Map<string, [number, number, number]>>;
@@ -903,6 +903,7 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
     framedCommands?: boolean;
     journey?: boolean;
     orderLens?: React.RefObject<ReturnType<typeof journeyOrderLens>>;
+    recordedReplay: boolean;
 }) {
     const pos = useRef(new THREE.Vector3(WIDE_POS[0], WIDE_POS[1], WIDE_POS[2]));
     const look = useRef(new THREE.Vector3(0, 1.1, -0.4));
@@ -1174,10 +1175,11 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
             // Arena already reserves the command deck's height. On phones,
             // lower its optical centre slightly to clear the overhead HUD
             // controls. All world effects share this lens shift with the pets.
+            // Replays have the full height between team panels, so center the action.
             // Other modes retain their original portrait command framing.
             const offsetY = lens?.offsetY ?? (journey && orderLens ? 0 : framedCommands
                 ? size.width <= 650 ? -Math.round(size.height * .12) : 0
-                : Math.round(size.height * SHOWDOWN_PORTRAIT_FRAMING.opticalShift * portrait));
+                : recordedReplay ? 0 : Math.round(size.height * SHOWDOWN_PORTRAIT_FRAMING.opticalShift * portrait));
             const offsetX = lens?.offsetX ?? 0;
             if ((offsetX || offsetY) && (!camera.view?.enabled || camera.view.offsetX !== offsetX || camera.view.offsetY !== offsetY || camera.view.fullWidth !== size.width || camera.view.fullHeight !== size.height)) {
                 camera.setViewOffset(size.width, size.height, offsetX, offsetY, size.width, size.height);
@@ -2385,7 +2387,7 @@ function EntranceFace({ entrance }: { entrance: ShowdownEntrance }) {
 }
 
 export const PetShowdownBattle = withPetSceneRecall(PetShowdownBattleView, ['onExit', 'onRematch', 'onForfeit']);
-function PetShowdownBattleView({ initialState, resumed = false, journeySpar = false, artOrder, winPreview, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, victoryDetail, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline, entrance, exitCopy = FORFEIT_COPY }: {
+function PetShowdownBattleView({ initialState, resumed = false, journeySpar = false, artOrder, winPreview, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, victoryDetail, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, recordedReplay = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline, entrance, exitCopy = FORFEIT_COPY }: {
     eventLabel?: string;
     resumed?: boolean;
     journeySpar?: boolean;
@@ -2404,6 +2406,8 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
      *  behind submitTurn supplies each round's events — spectator mode is only
      *  the removal of the human from the loop, not a second playback path. */
     spectator?: boolean;
+    /** A settled replay can be closed without conceding a live battle. */
+    recordedReplay?: boolean;
     /** Hosts may supply their accessibility preference; otherwise use the OS. */
     reducedMotion?: boolean;
     /** Optional in-arena seal ceremony, supplied only by wild encounters. */
@@ -4081,7 +4085,7 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
                 <RendererRetirement />
                 <StageEnvironment stage={stage} place={place} beatRef={beatRef} fxRef={fxRef} quality={renderQuality} reduced={reducedMotion} />
                 <CameraDirector beatRef={beatRef} fxRef={fxRef} posRef={posRef} lineup={lineup} reduced={reducedMotion} wildBinding={wildBinding}
-                    journey={ranks} orderLens={framingOrders ? orderLens : undefined}
+                    recordedReplay={recordedReplay} journey={ranks} orderLens={framingOrders ? orderLens : undefined}
                     framedCommands={hasExternalControls || (phase === 'command' && !journeyEntrance && !spectator)} />
                 {wildBinding && <WildBindingArenaFx
                     cinematic={wildBinding}
@@ -4251,7 +4255,7 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
             )}
 
             {/* ── HUD ── */}
-            <div className="showdown-hud" hidden={journeyEntrance}>
+            <div className="showdown-hud" data-replay={recordedReplay || undefined} hidden={journeyEntrance}>
                 <div className="showdown-topbar" inert={Boolean(panel)}>
                     <TeamPanel
                         side="enemy"
@@ -4278,7 +4282,7 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
                                 <span className="showdown-weather-heading">
                                     <ShowdownIcon name={elementCrest(standingWeather.element)} size={14} />
                                     <strong>{standingWeather.element} field</strong>
-                                    <span>{standingWeather.roundsLeft}R</span>
+                                    {standingWeather.roundsLeft <= stateView.turnCap && <span> · {standingWeather.roundsLeft}R</span>}
                                 </span>
                                 <span className="showdown-weather-effect">
                                     {stateView.weather?.effect ?? <>{standingWeather.element} +{Math.round((SHOWDOWN_WEATHER_BOOST - 1) * 100)}%
@@ -4297,11 +4301,16 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
                         >
                             <ShowdownIcon name="fast" size={15} title={fast ? "Fast playback" : "Normal playback"} />
                         </button>
-                        {!battleDecided && !expired && (
+                        {!battleDecided && !expired && (recordedReplay ? (
+                            <button type="button" className="showdown-chip icon" aria-label="Leave replay"
+                                title={`Leave replay · ${exitLabel}`} onClick={onExit}>
+                                <ShowdownIcon name="caret-back" size={16} title="Leave replay" />
+                            </button>
+                        ) : (
                             <button type="button" className="showdown-chip danger icon" aria-label={exitCopy.label} onClick={() => setConfirmForfeit(true)}>
                                 <ShowdownIcon name="flag" size={15} title={exitCopy.chip} />
                             </button>
-                        )}
+                        ))}
                     </div>
                 </div>
 

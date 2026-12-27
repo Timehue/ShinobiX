@@ -31,7 +31,8 @@ import {
   type ChronicleProjection,
 } from "../lib/chronicle-duel";
 import { getAllTileCards } from "../data/tile-cards";
-import { cardGameLockStatus } from "../lib/chronicle-lock";
+import { cardGameLockStatus, SCRIBE_MIN_LEVEL } from "../lib/chronicle-lock";
+import { GameLettering } from "../components/GameLettering";
 import chronicleScribeArt from "../assets/chronicle/chronicle-scribe-lock.webp";
 import { chronicleDuelistAvatar } from "../lib/chronicle-duelist-art";
 import { ChronicleDuelBoard } from "../components/ChronicleDuelBoard";
@@ -94,6 +95,7 @@ type CardHallProps = {
   creatorCards: TileCard[];
   onBack: () => void;
   onReturnCircuit?: () => void;
+  onOpenWorldMap?: () => void;
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
   onStartFreePlay?: (matchId: string) => void;
@@ -120,26 +122,20 @@ export function CardHall(props: CardHallProps) {
   useFullScaleViewport();
   if (!lock.locked) return <CardHallInner {...props} />;
   return (
-    <div style={{ maxWidth: 560, margin: "48px auto 0", padding: "0 16px", textAlign: "center" }}>
-      <img
-        src={chronicleScribeArt}
-        alt=""
-        aria-hidden="true"
-        style={{
-          width: 108,
-          height: 108,
-          margin: "0 auto 14px",
-          display: "block",
-          objectFit: "contain",
-          borderRadius: "50%",
-          border: "1px solid var(--sj-border-strong)",
-          boxShadow: "0 10px 26px rgba(0,0,0,.4)",
-        }}
-      />
-      <h2 style={{ margin: "0 0 10px" }}>{lock.title}</h2>
-      <p style={{ color: "#9aa3b2", lineHeight: 1.55, fontSize: ".95rem", margin: "0 0 20px" }}>{lock.body}</p>
-      <button onClick={props.onBack}>Back</button>
-    </div>
+    <section className="chronicle-invitation" aria-labelledby="card-hall-title">
+      <img className="chronicle-invitation-art" src={chronicleScribeArt} alt="" width={184} height={184} />
+      <div>
+        <h1 id="card-hall-title"><GameLettering text="Card Hall" compact /></h1>
+        <h2>{lock.title}</h2>
+        <p>{lock.body}</p>
+        <div className="chronicle-invitation-actions">
+          {props.character.level >= SCRIBE_MIN_LEVEL && props.onOpenWorldMap && (
+            <button type="button" onClick={props.onOpenWorldMap}>Open the World Map</button>
+          )}
+          <button type="button" onClick={props.onBack}>Back</button>
+        </div>
+      </div>
+    </section>
   );
 }
 

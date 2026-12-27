@@ -129,6 +129,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // reply is an error, and the fight screen offers "Retry settlement": the bank
         // above is idempotent, so the retry only finishes what is left.
         let callerGearDropId: string | undefined;
+        let callerSchematics: string[] = [];
         for (const member of party) {
             if (!contributions[member]?.active) continue;
             const dropped = await settleGearDropForPlayer({
@@ -138,7 +139,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 notBefore: session.createdAt,
             });
             // The caller's own piece rides in the reply so the result card can name it.
-            if (member === playerName) callerGearDropId = dropped.itemId;
+            if (member === playerName) { callerGearDropId = dropped.itemId; callerSchematics = dropped.schematics ?? []; }
         }
         // These awards use stable event IDs, so retry them even after damage was
         // already settled. That heals a transient player-save failure without
@@ -295,6 +296,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             sectorPressureReducedBy: sector?.reducedBy ?? 0,
             sectorPressureMilestone: sector?.crossedMilestone,
             ...(callerGearDropId ? { gearDrop: { itemId: callerGearDropId } } : {}),
+            ...(callerSchematics.length ? { schematicDrops: callerSchematics } : {}),
             ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             character: awardedCharacter,
             _saveVersion: Number(finalPlayerRecord?._saveVersion) || undefined,

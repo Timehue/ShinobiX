@@ -48,7 +48,7 @@ test("black flower reveal is silent until the authored reveal line", () => {
     const base = {
         event: e,
         page,
-        pageIndex: 7,
+        pageIndex: 5,
         speaker: "Toma Reed",
         speakingSide: "left" as const,
         pageImage: "/old.webp",
@@ -226,7 +226,7 @@ test("every main-story page resolves to a shipped stage background", () => {
     for (const interludes of Object.values(storyInterludesByVillage)) {
         interludes.forEach((interlude) => inspectEvent(interludeToCreatorEvent(interlude)));
     }
-    assert.equal(pageCount, 485);
+    assert.equal(pageCount, 469);
 });
 
 test("premium pilot asset package is complete", () => {

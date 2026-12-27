@@ -1953,12 +1953,19 @@ const FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES = 226 * 1024;
 // 20 KB), and it stays: it is what a player sees when a painting fails to download. Same owner
 // instruction as the two steps above. 56 KiB leaves about 16 KB for the production image.
 const FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES = 56 * 1024;
+// 2026-12-26 FIRST PACT MERGE: the steps above were measured while main still had about 60 KB
+// spare under its own limit. Main has since used that room: its CI build reads 10,796,668 B
+// against 10,800,203 B. Merged, a local build reads 11,254,110 B, 50,451 B over. The district
+// files are already packed (about 260 KB saved the same day), so there was nothing sizeable left
+// to cut. Same owner instruction as the steps above. 60 KiB leaves about 11 KB.
+const FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES = 60 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
     + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES
     + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES
-    + FIRST_PACT_JS_CSS_FAIL_BYTES + FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES + FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES);
+    + FIRST_PACT_JS_CSS_FAIL_BYTES + FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES + FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES
+    + FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

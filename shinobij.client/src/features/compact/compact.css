@@ -1,8 +1,3 @@
-.compact-casebook { border-color: var(--gold-border, #785d3c); }
-.compact-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
-.compact-casebook :is(h3,h4,h5,p) { margin-block: .3rem; }
-.compact-casebook :is(.hint,.compact-heading p) { font-size: max(.84rem,13px); line-height: 1.45; }
-.compact-casebook button { min-height: 44px; }
 .compact-leads { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); gap: .7rem; margin-block: .6rem; }
 .compact-leads article { border: 1px solid #785d3c88; border-radius: .55rem; padding: .7rem; }
 .compact-leads article > div + div { margin-top: .65rem; padding-top: .5rem; border-top: 1px solid #785d3c55; }

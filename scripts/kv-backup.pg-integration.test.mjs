@@ -270,7 +270,9 @@ test('a v3 export of a real kv_store restores into an empty one, byte for byte, 
         tampered[tampered.length - 1] ^= 0xff;
         const tamperedFile = join(dir, 'tampered.enc');
         await writeFile(tamperedFile, tampered);
-        await assert.rejects(restoreRowsIntoTarget(target, await openBackup(tamperedFile, passphrase), [], { batchRows: 16 }), /wrong KV_BACKUP_PASSPHRASE|corrupt/);
+        // The tag can fail while the file is still being opened or only once its rows are
+        // read, depending on timing. Either refusal is right, so both run inside the check.
+        await assert.rejects(async () => restoreRowsIntoTarget(target, await openBackup(tamperedFile, passphrase), [], { batchRows: 16 }), /wrong KV_BACKUP_PASSPHRASE|corrupt/);
         assert.equal(Number((await target.query('select count(*)::int n from public.kv_store')).rows[0].n), 0,
             'nothing from a file that fails its GCM tag stays in the target');
 

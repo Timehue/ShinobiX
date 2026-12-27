@@ -14,6 +14,8 @@
  * Pure leaf — receives the character snapshot via prop, no internal state.
  */
 
+import { AvatarBannerFrame } from "./AvatarBannerFrame";
+import { SmallPortrait } from "./SmallPortrait";
 import { memo } from "react";
 import type { Character } from "../types/character";
 import { formatCompact, formatExact } from "../lib/format-number";
@@ -56,17 +58,11 @@ export const MobileStatusHUD = memo(function MobileStatusHUD({
                 </button>
             )}
             <div className="mthd-identity">
-                <div className="mthd-avatar">
-                    {avatarSrc ? (
-                        <img
-                            src={avatarSrc}
-                            alt=""
-                            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                        />
-                    ) : (
-                        character.name.slice(0, 2).toUpperCase()
-                    )}
-                </div>
+                <AvatarBannerFrame id={character.avatarBanner}>
+                    <div className="mthd-avatar">
+                        <SmallPortrait src={avatarSrc} name={character.name} loading="eager" />
+                    </div>
+                </AvatarBannerFrame>
                 <div className="mthd-name-row">
                     <strong className="mthd-name">{character.name}</strong>
                     <span className="mthd-level">Lv {character.level}</span>

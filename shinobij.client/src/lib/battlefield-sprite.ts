@@ -14,6 +14,7 @@
 import { LEFT_FACING_PETS } from "./pet-summon-index";
 import { isImageAvatar } from "./avatar";
 import { towerHexPixel } from "./tower-grid";
+import { battleSpritePath } from "./battlefield-imports";
 import residentIds from "../data/cinderhold-standing-ids.json";
 
 export type BattlefieldSpriteKind = "humanoid" | "quadruped" | "flying" | "serpentine" | "boss" | "construct";
@@ -50,6 +51,7 @@ const SPRITE_BOX: Record<BattlefieldSpriteKind, { heightPct: number; bottomPx: n
 };
 
 export function inferSpriteKind(src: string): BattlefieldSpriteKind {
+    src = battleSpritePath(src);
     const petKind = /\/combat-actors\/pets\/(flying|serpentine|quadruped|humanoid)\//.exec(src)?.[1];
     if (petKind) return petKind as BattlefieldSpriteKind;
     // The tailed beasts are Clan Bosses, so they stand in the boss box. Their
@@ -71,7 +73,7 @@ export function inferSpriteKind(src: string): BattlefieldSpriteKind {
 
 /** Authored direction of body art; the existing facing system mirrors from it. */
 export function inferSpriteNativeFacing(src: string): BattlefieldSpriteFacing {
-    const path = src.split(/[?#]/, 1)[0];
+    const path = battleSpritePath(src);
     const pet = /\/combat-actors\/pets\/[^/]+\/([\w-]+)-guard\.webp$/.exec(path)?.[1];
     if (pet) return LEFT_FACING_PETS.has(pet) ? "left" : "right";
     const cinderhold = /\/combat-actors\/cinderhold\/([a-z]+)-idle\.webp$/.exec(path)?.[1];

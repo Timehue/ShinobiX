@@ -9,8 +9,10 @@ import { prefetchSectorPresentation, sectorPlayerGaitsOn, worldModelArtBase } fr
 import { wandererAvatar } from "./wanderer-art";
 import { arrivalView, paintedFloorSource, warmLifePainting, warmWorldFloors } from "./world-floor-warm";
 import { HEARTWOOD } from "./heartwood-trial-assets";
+import { heartwoodArrivalProps } from "./heartwood-trial";
 import { sectorSpriteCost } from "./sector-model-tier";
 import { terrainStarter } from "./terrain-starter";
+import { npcIdleBytes, npcIdleUrl, paintedNpcKind } from "./painted-npc";
 
 const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarImage || wandererAvatar(person.avatarKey));
 
@@ -21,6 +23,18 @@ const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarIma
  * first. Returns its share of the 1080-resolution warm-up budget.
  */
 async function warmFigure(artBase: string, figure: ArrivalFigure, budget: number, player?: string): Promise<number> {
+    const npc = player ? undefined : paintedNpcKind(figure.kind, figure.equipped);
+    if (npc) {
+        // Turning at a post never needs a movement sheet. All idle headings
+        // share this one small page, including on the data saver tier.
+        const bytes = sectorSpriteCost(npcIdleBytes(npc), 1620);
+        if (bytes > budget) return 0;
+        const image = new Image();
+        image.fetchPriority = "low";
+        image.src = npcIdleUrl(npc);
+        await image.decode();
+        return bytes;
+    }
     const terrain = player ? terrainStarter(figure.kind, player, figure.equipped) : undefined;
     const revision = figure.equipped?.version ?? terrain?.revision ?? revisions[figure.kind];
     if (!revision) return 0;
@@ -66,7 +80,7 @@ export async function warmSectorArrival({ sector, player, self, cast, arrivalTil
     void layout.catch(() => {});
     const view = paintedFloorSource(sector) ? arrivalView(arrivalTile) : undefined;
     const groveProps = sector === HEARTWOOD && view
-        ? Promise.all([layout, import("./heartwood-trial")]).then(([{ space, navigation }, { heartwoodArrivalProps }]) => {
+        ? layout.then(({ space, navigation }) => {
             const chunk = space.chunks.find(chunk => chunk.sector === sector);
             return chunk ? heartwoodArrivalProps(chunk, space.roads, navigation.terrain, view) : [];
         }) : undefined;

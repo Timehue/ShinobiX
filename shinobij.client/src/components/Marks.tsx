@@ -1,12 +1,11 @@
+import { useState } from "react";
 import { DataIcon } from "./GameArtIcon";
 
 /*
  * Tiny presentational mark / portrait components.
  *
  * Each renders an image when available and a painted fallback
- * otherwise. Pure props in, JSX out — no state, no effects, no closure
- * references to App.tsx. Extracted so they stop counting against
- * App.tsx's react-refresh warnings and can be reused independently.
+ * otherwise. A broken portrait affects only the failed resource.
  */
 
 export function CardVisual({
@@ -14,8 +13,9 @@ export function CardVisual({
     icon,
     label,
 }: { image?: string; icon?: string; label: string }) {
-    return image
-        ? <img className="card-visual-thumb" src={image} alt={label} />
+    const [failed, setFailed] = useState<string>();
+    return image && failed !== image
+        ? <img key={image} onError={() => setFailed(image)} className="card-visual-thumb" src={image} alt={label} />
         : <span className="tile-icon"><DataIcon value={icon} size={30} /></span>;
 }
 
@@ -24,10 +24,11 @@ export function ClanImageMark({
     name,
     frame=false,
 }: { image?: string; name: string; village?: string;frame?:boolean }) {
-    return image
-        ? <img className={`clan-image-mark${frame?' clan-sigil-frame':''}`} src={image} alt={name} />
+    const [failed, setFailed] = useState<string>();
+    return image && failed !== image
+        ? <img key={image} onError={() => setFailed(image)} className={`clan-image-mark${frame?' clan-sigil-frame':''}`} src={image} alt={name} />
         : (
-            <div aria-label={name} className={`clan-image-mark clan-image-fallback${frame?' clan-sigil-frame':''}`}>
+            <div role="img" aria-label={name} className={`clan-image-mark clan-image-fallback${frame?' clan-sigil-frame':''}`}>
                 <DataIcon value="clanHall" size={30} />
             </div>
         );
@@ -38,12 +39,14 @@ export function LeaderPortrait({
     name,
     fallback = "?",
     fallbackImage,
-}: { image?: string; name: string; fallback?: string; fallbackImage?: string }) {
+    pending = false,
+}: { image?: string; name: string; fallback?: string; fallbackImage?: string; pending?: boolean }) {
+    const [failed, setFailed] = useState<string>();
     const src = image || fallbackImage;
-    return src
-        ? <img className="leader-portrait-img" src={src} alt={name} />
+    return !pending && src && src !== failed
+        ? <img key={src} className="leader-portrait-img" src={src} alt={name} onError={() => setFailed(src)} />
         : (
-            <div className="leader-portrait-img leader-portrait-fallback" aria-label={name}>
+            <div role="img" className="leader-portrait-img leader-portrait-fallback" aria-label={name} aria-busy={pending}>
                 {fallback}
             </div>
         );

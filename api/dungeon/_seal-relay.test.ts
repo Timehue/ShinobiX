@@ -21,6 +21,15 @@ test('a lost seat is held for a minute and replacing it does not carry over a so
     assert.ok('relay' in host && host.relay);
     const { code } = host.relay;
     const send = (seat: number, op: string) => relay(name(seat), token(seat), { activity: 'dungeon', code, op });
+    const invite = (seat: number) => relay(name(6), token(6), { activity: 'dungeon', op: 'invite', code, target: name(seat) });
+    assert.ok('error' in await send(7, 'join'));
+    await invite(7);
+    const inbox = await relay(name(7), '', { activity: 'dungeon', op: 'invitations' });
+    assert.ok('relay' in inbox && inbox.invitations?.[0]?.host === name(6));
+    assert.equal(inbox.invitations[0].detail, 'Fire door');
+    await relay(name(7), '', { activity: 'dungeon', op: 'decline', inviteId: inbox.invitations[0].id });
+    assert.ok('error' in await send(7, 'join'));
+    await invite(7);
     await send(7, 'join');
     await send(6, 'start');
     assert.ok('error' in await send(6, 'reset'));
@@ -32,6 +41,7 @@ test('a lost seat is held for a minute and replacing it does not carry over a so
     const reset = await send(6, 'reset');
     assert.ok('relay' in reset && reset.relay?.round === 0 && reset.relay.members.length === 1);
     assert.ok('error' in await send(7, 'claim'));
+    await invite(8);
     await send(8, 'join');
     const next = await send(6, 'start');
     assert.ok('relay' in next && next.relay?.round === 1 && next.relay.to === name(8));
@@ -69,7 +79,10 @@ for (const activity of ['dungeon', 'hollow'] as const) test(activity + ' relay c
     code = (await view(host, 'host')).code;
     assert.ok('error' in await send(host, 'start'));
     assert.ok('error' in await send(9, 'join'));
-    for (const i of seats.slice(1)) await view(i, 'join');
+    for (const i of seats.slice(1)) {
+        await relay(name(host), token(host), { activity, op: 'invite', code, target: name(i) });
+        await view(i, 'join');
+    }
     assert.ok('error' in await send(seats[1]!, 'start'));
     await view(host, 'start');
     assert.ok('error' in await send(host, 'claim'));

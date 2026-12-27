@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { AWAKEN_ROUND, TEMPEST_ROUND, weeklyStyle } from "../../../shared/weekly-boss-styles";
 import { visiblePoll } from "../lib/poll";
 import { fetchTowerState, type TowerSession } from "../lib/towers-api";
+import { IncomingInvitations, InvitePlayers } from "./PlayerInvitations";
 import "../styles/weekly-practice.css";
 
 type Room = {
-    id: string; version: number; host: string; code: string; status: "forming" | "launching" | "active";
+    id: string; version: number; host: string; invited: string[]; status: "forming" | "launching" | "active";
     members: Array<{ slug: string; displayName: string; ready: boolean }>;
     runId?: string;
 };
-type View = { me: string; spawnId: string; party: Room | null };
-type Action = "create" | "join" | "ready" | "unready" | "start" | "leave" | "enter";
+type View = { me: string; spawnId: string; party: Room | null; invitations: { id: string; host: string; memberCount: number }[] };
+type Action = "create" | "accept" | "decline" | "invite" | "revoke-invite" | "ready" | "unready" | "start" | "leave" | "enter";
 
 export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: {
     aiId: string; spawnId?: string; player: string; enabled: boolean; onEnter: (fight: TowerSession) => void;
@@ -18,7 +19,7 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
     const style = weeklyStyle(aiId);
     const [open, setOpen] = useState(false);
     const [view, setView] = useState<View>();
-    const [code, setCode] = useState("");
+    const [target, setTarget] = useState("");
     const [error, setError] = useState("");
     const [pollError, setPollError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -57,12 +58,12 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
             } catch (e) {
                 if (!controller.signal.aborted) setPollError(e instanceof Error ? e.message : "Room unavailable.");
             }
-        }, inRoom ? 3000 : 15000, 0.1, { immediate: true });
+        }, inRoom ? 3000 : 4000, 0.1, { immediate: true });
         return () => { controller.abort(); stop(); };
     }, [open, available, busy, spawnId, inRoom, onEnter, player]);
     useEffect(() => () => pending.current?.abort(), []);
 
-    async function act(action: Action) {
+    async function act(action: Action, options?: { partyId?: string; target?: string }) {
         if (pending.current || !available || !view) return;
         const controller = new AbortController();
         const { signal } = controller;
@@ -73,12 +74,13 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
             let runId = party?.runId;
             if (action !== "enter") {
                 const response = await fetch(endpoint, { method: "POST", signal, headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ action, requestId: crypto.randomUUID(), spawnId, code: code.trim(),
-                        partyId: party?.id, version: party?.version }) });
+                    body: JSON.stringify({ action, requestId: crypto.randomUUID(), spawnId, target: options?.target,
+                        partyId: options?.partyId ?? party?.id, version: party?.version }) });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || "Check the room and try again.");
                 if (signal.aborted) return;
                 setView(data);
+                if (action === "invite" || action === "leave") setTarget("");
                 waitingRoom.current = action === "ready" ? data.party?.id : undefined;
                 runId = data.party?.runId;
             }
@@ -109,18 +111,21 @@ export function WeeklyPracticeRoom({ aiId, spawnId, player, enabled, onEnter }: 
                 <p>Defeat the boss together in 20 rounds. Practice uses no solo attempts, items or stamina. No rewards or ranked damage.</p>
                 {(error || pollError) && <p role="alert">{error || pollError}</p>}
                 {!view && !error && !pollError && <p role="status">Checking for your room…</p>}
-                {view && !party && <form onSubmit={event => { event.preventDefault(); void act("join"); }}>
+                {view && !party && <>
                     <button type="button" disabled={busy} onClick={() => void act("create")}>Create room</button>
-                    <input aria-label="Join code" autoComplete="off" placeholder="Join code" maxLength={8}
-                        value={code} onChange={e => setCode(e.target.value.trim().toUpperCase())} />
-                    <button disabled={busy || code.length !== 8}>Join</button>
-                </form>}
+                    <IncomingInvitations busy={busy} invitations={view.invitations.map(invite => ({
+                        ...invite, detail: `${invite.memberCount}/3 players`,
+                    }))} accept={partyId => void act("accept", { partyId })} decline={partyId => void act("decline", { partyId })} />
+                </>}
                 {party && <>
-                    <div>Room code <strong className="weekly-practice-code">{party.code}</strong> · {party.members.length}/3</div>
+                    <strong>Practice squad · {party.members.length}/3</strong>
                     <ul>{party.members.map(m => <li key={m.slug}>
                         <span>{m.displayName}{m.slug === party.host ? " · Host" : ""}{m.slug === view?.me ? " (you)" : ""}</span>
                         <strong>{m.ready ? "Ready" : "Waiting"}</strong>
                     </li>)}</ul>
+                    {host && party.status === "forming" && <InvitePlayers target={target} change={setTarget} busy={busy}
+                        pending={party.invited} full={party.members.length + party.invited.length >= 3}
+                        send={name => void act("invite", { target: name })} revoke={name => void act("revoke-invite", { target: name })} />}
                     <div className="weekly-practice-actions">
                         {party.status === "forming" ? <>
                             <button disabled={busy} onClick={() => void act(self?.ready ? "unready" : "ready")}>{self?.ready ? "Unready" : "Ready up"}</button>

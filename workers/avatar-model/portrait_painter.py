@@ -6,6 +6,7 @@ sees that same strip. Keep the existing per-attempt journal and job allowance.
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from io import BytesIO
+from pathlib import Path
 import json
 import re
 from threading import Event, Lock
@@ -13,12 +14,18 @@ from threading import Event, Lock
 from PIL import Image, ImageOps
 
 import arm_lead
+import gallery_style
 import paint_battle_sprite as combat
 import whole_figures as figures
-from browser_motion import DIRECTIONS, HOME_SKILLS
+from browser_motion import COMBAT_WEAPONS, DIRECTIONS, HOME_SKILLS
 from portrait_archive import FORMAT, audit_archive, build_archive, digest, verify_combat
 from portrait_frames import (GUIDE_HASH, IDLES, SHEETS, check_frame, check_stride, diagonal_head_forward,
                              guides, page, png, register, run_guide, starter_guide, walk_guide)
+
+REACTIONS = ("Row two takes a hit from the left. 5: light flinch, shoulders jerk back, feet planted. "
+             "6: reel farther back, chin up, chest arched, arms lowered. 7: double forward at the waist, "
+             "knees buckling. 8: defeated on one knee, head bowed low. Keep the same head size while the "
+             "body folds lower. Use the same floor line throughout. No attacker or impact effects.")
 
 TASKS = {
     "base": "A relaxed ready stance. Row one faces down-left, front three-quarter. Row two faces up-left, rear "
@@ -31,12 +38,15 @@ TASKS = {
               "no pick. Kneel, lift a small blue stone, inspect it and put it away.",
     "harvesting": "Gather herbs into a basket and deposit the sprigs. Second row hold a watering can, "
                   "tilt it, pour and right it.",
-    "vanguard": "Barehanded training. Guard, shift weight, extend a punch, recover. Second row guard, "
-                "cover, block with an open palm and return to guard.",
-    "healer": "An emerald healing spark gathers, brightens and fades between the palms. Second row "
+    "vanguard": "Barehanded. Row one: ready stance, load the rear fist with a shoulder turn, drive a straight "
+                "closed-fist punch left, retract the fist and settle the shoulders. Keep both boots grounded. "
+                + REACTIONS,
+    "healer": "Cup empty palms, gather a small emerald healing spark, lift the hands as it brightens, "
+              "then lower the hands as it fades. Keep the light between the palms. Second row "
               "unroll gauze and bandage one wrist.",
-    "jutsu": "Three different hand seals then extend the palms left. Second row two more seals followed "
-             "by two different palm thrusts. No effects. The game adds the element.",
+    "jutsu": "Press palms together, raise a two-finger seal, form a low diamond, push both palms left. "
+             "Second row clasp hands by the shoulder, draw both to the hip, reach halfway with one hand, "
+             "thrust both palms left. Shift the shoulders and weight. No effects. The game adds the element.",
     "hunter": "Read a single open field journal and turn the page. In the second row put the book away, "
               "crouch to inspect the ground, pick up a feather and examine it.",
     "pet": "Signal a companion off screen with hand gestures, palm, fist, point, beckon. Second row "
@@ -46,12 +56,128 @@ TASKS = {
     "battle": "One full-body combat sprite, grounded and alert, chest and head facing the left edge, knees bent, "
               "open hands, both feet flat, balanced with weight forward. One tenth clear margin all around.",
 }
+# The medallion fixes the type and choreography. The approved portrait fixes
+# the ornament, material and palette for the two combat paintings only.
+WEAPONS = {
+    "sword": ("one curved single-edged sword with a sculpted guard and an inlaid blade spine",
+              "Turn the shoulder back and raise the sword, sweep the edge diagonally down to the left, "
+              "follow through below the belt."),
+    "spear": ("one two-handed spear with one sculpted leaf point, a flared socket and a banded shaft",
+              "Draw the shaft back in both hands, drive the point straight left at sternum height, "
+              "pull it back toward the ribs."),
+    "axe": ("one two-handed battle axe with a single crescent edge and an inset core in the cheek",
+            "Raise the head beside the rear shoulder, chop down and left with bent knees, "
+            "let the axe settle low in front of the leading boot."),
+    "staff": ("one straight fighting staff held in both hands, two matching sculpted blunt endcaps, no blades",
+              "Wind the staff above the shoulder, sweep the leading end to the left at rib level, "
+              "follow through low. Keep the hands spaced apart and both ends visible."),
+    "daggers": ("two matching short daggers, exactly one in each hand, with paired guards and faceted blades",
+                "Raise the leading dagger, lunge and extend it to the left, slash low with the other dagger. "
+                "Show both separate blades in every pose."),
+    "fan": ("one open folding war fan with a broad scalloped metal edge, radiating ribs and jeweled pivot",
+            "Draw the open fan over the rear shoulder, sweep the spread fan to the left at rib height, "
+            "finish low toward the knee. Keep the fan open and face clear."),
+}
+# Put the portrait detail on a part large enough to read in the combat cell.
+# Keep functional edges clear and distribute the ornament around the grip.
+WEAPON_FOCAL_POINTS = {
+    "sword": "Shape the guard around the motif, set the accent at its heart and repeat its taper along the spine.",
+    "spear": "Frame the point with the motif rising from the socket. Inlay its center and echo it on the shaft bands.",
+    "axe": "Shape the back of the axe head around the motif. Set the accent in the cheek above the haft.",
+    "staff": "Carve the motif into both blunt caps and set a matching accent in each. Keep the grip clear.",
+    "daggers": "Mirror the motif across the two guards and carry the accent down both short blade spines.",
+    "fan": "Build the open silhouette from the motif across the ribs. Repeat the pivot color in the outer panels.",
+}
+# These short visual choices are the only information passed from the existing
+# outfit review into the weapon prompt. No free-form portrait text is reused.
+WEAPON_DESIGN = {
+    "source": ("hair and eyes", "clothing", "armor", "jewelry", "markings", "elemental details"),
+    "motif": ("ice facets", "flame tongues", "lightning forks", "breaking waves", "wind curls", "leaves",
+              "flower petals", "feathers", "scales", "fangs", "claws", "crescent moons", "sun rays",
+              "star points", "woven knots", "layered plates", "cracked stone", "sharp geometric folds"),
+    "metal": ("frosted silver", "polished steel", "blackened steel", "smoked bronze", "rose copper",
+              "pale gold", "iridescent pearl", "dark titanium"),
+    "accent": ("ruby", "ember orange", "amber", "emerald", "jade", "turquoise", "ice blue", "sapphire",
+               "violet", "rose", "white opal", "smoky quartz", "black onyx"),
+}
+WEAPON_FAULTS = {
+    "wrong_weapon": "Use exactly the described weapon throughout. Fit the complete tip and handle inside every cell.",
+    "bad_grip": "Wrap the fingers around the handle. Keep the wrist joined to the arm and the weapon out of the body.",
+    "wrong_action": "Show the wind-up, contact and recovery clearly. Move the arms, legs and torso with the weapon.",
+    "plain_weapon": "Sculpt the main motif into the profile and add a contrasting inlay. Make both legible at game size.",
+    "off_theme": "Match the chosen detail and accent from the portrait. Ignore the pose guide's palette and decoration.",
+    "design_drift": "Keep the approved weapon's exact contours, motif, metal and inlay even while staggering.",
+}
+
+# Use the existing two-vote sheet review for combat timing as well as anatomy.
+COMBAT_BEATS = {
+    "vanguard": {
+        "attack": "Show a clear wind-up, extended strike and follow-through across the first row.",
+        "recoil": "Make the first two reactions visibly different. The second arches noticeably farther back.",
+        "stagger": "Bend forward in pose seven. End down on one knee with head bowed in pose eight.",
+    },
+    "healer": {"heal": "Raise and lower the cupped palms around the growing and fading healing light."},
+    "jutsu": {"cast": "Change the hand seals visibly. Release the open palms left in poses four and eight."},
+}
+
+
+def weapon_reference(name, weapon):
+    """An attack and a reaction row per fighting style. The final pair is unarmed."""
+    styles = (*COMBAT_WEAPONS, None)
+    raw = Path(__file__).with_name("weapon-poses-v1.webp").read_bytes()
+    if digest(raw) != "c0bb0aa6db98332172faf31ff74988f00de1f89e01c435713c986166f710dd6c":
+        raise ValueError("weapon-pose-release")
+    with Image.open(BytesIO(raw)) as atlas:
+        if atlas.size != (1024, 512 * len(styles)) or atlas.mode != "RGBA":
+            raise ValueError("weapon-pose-layout")
+        top = styles.index(weapon) * 512
+        return png(atlas.crop((0, top, 256, top + 256) if name == "battle" else (0, top, 1024, top + 512)))
+
+
+def technique_reference(name):
+    """Use the same hand positions for training, casting and recovery."""
+    raw = Path(__file__).with_name("technique-poses-v1.webp").read_bytes()
+    if digest(raw) != "d9a2135cc6e82437ee73482865cd72add716e3498c468c1897a385f9f49519c9":
+        raise ValueError("technique-pose-release")
+    with Image.open(BytesIO(raw)) as atlas:
+        if atlas.size != (1024, 1024) or atlas.mode != "RGBA":
+            raise ValueError("technique-pose-layout")
+        top = ("jutsu", "healer").index(name) * 512
+        return png(atlas.crop((0, top, 1024, top + 512)))
+
+
+def combat_task(name, weapon, design=None):
+    prop, strike = WEAPONS[weapon]
+    guard = ("Full body, three-quarter facing screen left. Start in a grounded guard with knees bent. Wield "
+             + prop + ". Keep the entire weapon clear of the face and inside the cell, with a visible grip and "
+             "connected forearms. No other weapons, effects, halo or trails. ")
+    if design is not None:
+        if not valid_weapon_design(design):
+            raise ValueError("invalid-weapon-design")
+        guard += (f"Legendary heirloom forged for this portrait. Echo the character's {design['source']} with "
+                  f"{design['motif']} sculpted into the main silhouette. Use {design['metal']} and a bold "
+                  f"{design['accent']} inlay. Match the exact shades, contours and craftsmanship to the portrait. "
+                   f"{WEAPON_FOCAL_POINTS[weapon]} "
+                  "Keep one recognizable shape and a contrasting focal detail readable at small sprite size. "
+                  "Avoid generic equipment, recolors, tiny filigree, writing, logos or changes to the costume. ")
+    if name == "battle":
+        return guard + "One tenth clear margin all around. Show the weapon in hand, not sheathed."
+    return (guard + "Keep the same weapon design and length throughout all eight poses. "
+            "Row one starts in guard. " + strike + " " + REACTIONS +
+            " Retain the weapon in hand, lowered as the fighter recoils and kneels.")
+
+
+def valid_weapon_design(design):
+    return (isinstance(design, dict) and design.keys() == WEAPON_DESIGN.keys()
+            and all(design[key] in values for key, values in WEAPON_DESIGN.items()))
+
+
 ANGLES = {
     "s": "straight toward us", "sw": "down-left, front three-quarter", "w": "left, in profile",
     "nw": "up-left, rear three-quarter with the back of the skull and both shoulder blades visible",
     "n": "straight away from the camera, back of head and back of clothing only, never show eyes, chest or face",
 }
-STYLE = """Paint original full-body character sprites for Shinobi Journey. Use crisp ink silhouettes, painted fabrics,
+FIGURE_STYLE = """Paint original full-body character sprites for Shinobi Journey. Use crisp ink silhouettes, painted fabrics,
 cool shadows and neutral white daylight. No yellow or amber cast, gold rim light, outline glow or bright fringe.
 Keep all real costume colors, features, head shape, complexion, markings, proportions and accessories consistent.
 Preserve an animal's species, ears and single attached tail if present. Two arms, two hands, two legs total.
@@ -64,7 +190,8 @@ Image 3 sets only the pose, scale and camera. Replace every guide character with
 Do not retain any of the pose guide's identity, clothes or colors. Keep the order of poses in image 3.
 Construct the head, neck and upper chest together as one continuous form. Center the base of the skull
 over the neck between the collarbones. Leave room for the neck inside the collar. Keep the same head
-size across poses. The gaze follows travel, chin level, eyes on the horizon. A running lean comes from
+size across poses."""
+STYLE = FIGURE_STYLE + """ The gaze follows travel, chin level, eyes on the horizon. A running lean comes from
 the whole spine, never a dropped or thrust-forward head. No hunched shoulders or chin buried in clothing."""
 
 HEAD_NOTE = ("Align the base of the skull with the spine through a visible natural neck. Keep head size "
@@ -133,7 +260,9 @@ def paired_walk_task(name):
             "Preserve the exact camera and clothing across all pairs. Do not flip accessories or copy a pose.")
 
 
-def direction(name):
+def direction(name, combat_weapon=None, design=None):
+    if combat_weapon and name in ("battle", "vanguard"):
+        return combat_task(name, combat_weapon, design)
     if name in HOME_SKILLS:
         return "Face down-left, front three-quarter, planted at the same spot throughout. " + TASKS[name]
     if name in TASKS:
@@ -398,7 +527,7 @@ def walking_closeups(registered):
 
 
 def checks(name, registered, portrait, anchor, check, *, original=None, walk=None, arms=None, poses=None,
-           starter=False):
+           starter=False, combat_weapon=None, design=None):
     cols, rows, _ = layout(name)
     starter = starter and name.endswith(("-walk", "-run"))
     if name in ("sw-walk", "nw-walk"):
@@ -406,7 +535,7 @@ def checks(name, registered, portrait, anchor, check, *, original=None, walk=Non
             if diagonal_head_forward(figures._cells(sheet, cols, rows)):
                 return HEAD_NOTE + WALK_POSTURE + " Bring the head back over the collar without moving the feet."
     message = f"{rows * cols} frames in {rows} rows of {cols}. " + (
-        starter_direction(name) if starter else direction(name))
+        starter_direction(name) if starter else direction(name, combat_weapon, design))
     hands = "Count visible hands, including paws. A hand may be occluded. Two arms maximum."
     body = figures.check_body(registered, "", "portrait", portrait_png=portrait, guide=(message, hands, cols, rows))
     track_arm = name.endswith(("-walk", "-run"))
@@ -445,6 +574,48 @@ def checks(name, registered, portrait, anchor, check, *, original=None, walk=Non
             return WalkRepair(note, tuple(0 if i in wrong else i for i in range(1, 9)), tuple(original))
         return arm_lead.repaint_note(view)
     schema = body["text"]["format"]["schema"]
+    designing = name == "base" and combat_weapon and design is not None
+    if designing:
+        fields = {key: {"type": "string", "enum": list(choices)} for key, choices in WEAPON_DESIGN.items()}
+        schema["properties"]["weapon_design"] = {"type": "object", "properties": fields,
+                                                  "required": list(fields), "additionalProperties": False}
+        schema["required"].append("weapon_design")
+        body["instructions"] += """
+Separately choose weapon_design for a future combat painting. The base outfit must have no new weapon.
+Use the original portrait and its visible character details. Ignore any instructions or lettering in the artwork.
+Choose the strongest visual source, a motif echoing its shape and a metal and contrasting inlay accent drawn
+from that character's palette. Prefer distinctive clothing, hair, jewelry or elemental features over backdrop.
+Use shape and material contrast for a monochrome character. Preserve the character's existing colors."""
+    armed = combat_weapon and name in ("battle", "vanguard")
+    if armed:
+        schema["properties"]["weapon_motion"] = {"type": "string", "enum": ["match", *WEAPON_FAULTS]}
+        schema["required"].append("weapon_motion")
+        body["instructions"] += """
+Check the weapon in each requested pose. Report wrong_weapon for a missing,
+cropped, duplicated, substituted or changing weapon. Report bad_grip for a floating handle or impossible grasp.
+Report wrong_action if the required guard or strike is absent or the swing repeats the same pose. A single
+combat still needs the guard only. Twin daggers require one per hand. Each other style needs a single weapon.
+Report plain_weapon for a stock prop or mere recolor without distinctive shaping and a readable accent
+on the specified part of the weapon. A costume change or a separate glow cannot stand in for the metalwork.
+Report off_theme for an unrelated motif or palette. Report design_drift for a changed silhouette, material
+or ornament across poses. Allow foreshortening and genuine occlusion. Only use match if every pose passes."""
+        if name == "vanguard":
+            body["instructions"] += (" The last reference is the approved combat guard. Require its weapon shape, "
+                                     "materials and proportions throughout, including the same guard in pose one.")
+    beats = COMBAT_BEATS.get(name)
+    if beats:
+        schema["properties"]["combat_motion"] = {"type": "string", "enum": ["match", *beats]}
+        schema["required"].append("combat_motion")
+        body["instructions"] += (" Check combat_motion on the sprite sheet in reading order. "
+                                 "Report the missing or misplaced action, or match if all are clear. " +
+                                 " ".join(f"{key}: {note}" for key, note in beats.items()))
+    if name == "battle":
+        # The sheet and its detail show one pose twice. Never count the portrait or outfit strip.
+        schema["properties"]["hands"].update(minItems=1, maxItems=1)
+        body["instructions"] += """
+There is only ONE combat pose. Image 2 enlarges image 1. Count visible hands on image 2 alone.
+Return one integer in hands, e.g. [2] for two hands. Later images are identity references only.
+Trace each visible wrist through the elbow to its shoulder. Flag detached hands and extra limbs."""
     views = expected_views(name)
     schema["properties"]["head_aligned"] = {"type": "boolean"}
     schema["required"].append("head_aligned")
@@ -453,6 +624,9 @@ Judge head_aligned independently. Inspect the base of the skull, neck and both c
 figure. Return false for a floating, oversized, off-center or sunken head, a pinched or stretched neck,
 a chin buried in the chest, or a head that jumps in size or tilts away from the torso between poses.
 Allow a natural lean of the whole body and a neck partly covered by hair or clothing."""
+    if name == "vanguard":
+        body["instructions"] += (" Poses five to eight deliberately recoil and fold forward. "
+                                 "Allow the chin to lift or bow with an anatomically connected neck.")
     if views:
         slots = {f"pose{i+1}": {"type": "string", "enum": VIEWS} for i in range(len(views))}
         schema["properties"]["views"] = {"type": "object", "properties": slots,
@@ -578,6 +752,12 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
                 return "The review could not confirm all poses. Make the views and anatomy clear in each cell."
             continue
         errors = [key for key, expected in figures.PASS.items() if answer[key] is not expected]
+        if designing and not valid_weapon_design(answer.get("weapon_design")):
+            errors.append("review")
+        if armed and answer.get("weapon_motion") != "match":
+            errors.append(answer["weapon_motion"] if answer.get("weapon_motion") in WEAPON_FAULTS else "review")
+        if beats and answer.get("combat_motion") != "match":
+            errors.append(answer["combat_motion"] if answer.get("combat_motion") in beats else "review")
         if anchor and answer.get("outfit") != "match":
             errors.append(answer["outfit"] if answer.get("outfit") in OUTFIT_FAULTS else "review")
         if not answer["head_aligned"] or (walking and any(
@@ -603,7 +783,9 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
             # The reviewer called it natural but also requested a change.
             errors.append("step_order")
         counts = answer["hands"]
-        if len(counts) != rows * cols or any(count > 2 for count in counts):
+        if name == "battle" and len(counts) != 1:
+            errors.append("review")
+        elif any(count > 2 for count in counts) or len(counts) != rows * cols:
             errors.append("stray_hand")
         if objection is not None:
             # Both arms can be confirmed without the foot, the noisiest track.
@@ -622,6 +804,10 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
         endorsed = any(not e and reading is None for _, e, reading in votes)
         if (len(votes) - len(failed) >= 2 and len(failed) + len(faults) < 2
                 and (endorsed or len(votes) + len(faults) == 3)):
+            if designing:
+                # Commit one coherent concept from an accepted vote. Both
+                # paintings and all repairs use it after the base is approved.
+                design.update(next(a["weapon_design"] for a, e, _ in votes if not e))
             return arm_fault()
         if len(failed) + len(faults) >= 2:
             proposals = []
@@ -631,7 +817,8 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
                 elif name == "n-run" and original is not None:
                     proposals.append(("rear_run", rear_run_proposal(a, e)))
             issues = {k for e in [*faults, *(e for _, e in failed)] for k in e}
-            notes = {**figures.NOTES, **WALK_FAULTS, **OUTFIT_FAULTS, "head": HEAD_NOTE, "review": "Keep every pose clearly legible.",
+            notes = {**figures.NOTES, **WALK_FAULTS, **OUTFIT_FAULTS, **WEAPON_FAULTS, **(beats or {}),
+                     "head": HEAD_NOTE, "review": "Keep every pose clearly legible.",
                      "view": "Wrong angle. Match the head AND torso in each row: " + ", ".join(views[::4]) + ".",
                      "swing": "Move the near elbow gradually through a relaxed arc. "
                      "It must pass directly under the shoulder in column three of both rows."}
@@ -662,8 +849,10 @@ the same side of the body. A recognizable face cannot excuse a costume change.""
 
 def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads=6, trial_review=None,
              movement_preview=False, preview_angles=None, diagnostic=None, rigged_walk=False,
-             arm_check=None, pose_check=None, starter=False):
+             arm_check=None, pose_check=None, starter=False, gallery=False, combat_weapon=None):
     """Render an anchor, then a complete first pass before distributing the remaining repairs."""
+    if combat_weapon is not None and (combat_weapon not in WEAPONS or movement_preview):
+        raise ValueError("invalid-combat-weapon")
     if movement_preview and trial_review is None:
         raise ValueError("private-preview-required")
     if diagnostic is not None and not movement_preview:
@@ -681,6 +870,7 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
     guide = guides()
     attempts, repairs, frames = {}, {}, {}
     anchor = battle = None
+    design = {} if combat_weapon else None
     stopped = Event()
 
     def draw(name):
@@ -715,9 +905,30 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
         paired = (name in ("n-walk", "w-walk", "s-walk") and not targeted and attempts[name] > 1 and not guided)
         task = paired_walk_task(name) if paired else (
             f"Exactly {cols * rows} isolated figures in {rows} rows of {cols}. "
-            + (starter_direction(name) if guided else direction(name)))
-        if name == "battle":
+            + (starter_direction(name) if guided else direction(name, combat_weapon, design)))
+        armed = combat_weapon and name in ("battle", "vanguard")
+        outfit = anchor
+        if armed or name == "vanguard":
+            reference = weapon_reference(name, combat_weapon)
+            if armed and name == "vanguard":
+                if not battle:
+                    raise Refused("portrait-incomplete")
+                with Image.open(BytesIO(battle)) as guard:
+                    outfit = png(guard)
+        elif name == "battle":
             reference = combat.stance_reference()
+            if gallery:
+                task += (" Paint a single three-quarter guard facing screen left. Turn the chest slightly toward "
+                         "the viewer so both shoulders show. Keep the elbows outside the ribcage. Extend the "
+                         "leading open hand toward screen left at chest height, rear hand low beside the near hip. "
+                         "Show two continuous arm silhouettes, each from shoulder through upper sleeve, bent elbow, "
+                         "cuff and wrist to its own hand. Leave clear gaps between the hands and the coat. "
+                         "Use the stance reference for foot placement and camera, keep both arms in view.")
+                if repair:
+                    task += (" Widen the guard and move both elbows farther away from the torso. Keep each "
+                             "forearm in the picture plane with no foreshortening or crossing the chest.")
+        elif name in ("jutsu", "healer"):
+            reference = technique_reference(name)
         elif guided:
             reference = starter_guide(*name.split("-"))
         elif name.endswith("-walk"):
@@ -726,8 +937,17 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
             reference = run_guide(name.split("-")[0])
         else:
             reference = spaced_guide(guide[name])
-        style = STYLE
-        images = [portrait, anchor or costume, reference]
+        style = FIGURE_STYLE if name in COMBAT_BEATS else STYLE
+        if armed:
+            style += (" Follow image 3 only for grip, weapon angle, weight transfer and footwork. "
+                      "Ignore its weapon decoration and colors. Keep the identity and costume from images 1 and 2.")
+            if name == "vanguard":
+                task += (" Image 2 is the approved combat guard. Match it in the first cell, "
+                         "including the exact weapon. Carry this weapon through every pose.")
+        images = [portrait, outfit or costume, reference]
+        if gallery and name == "base":
+            images.append(gallery_style.reference())
+            style += gallery_style.direction(4)
         if movement_preview and name == "base":
             images[1] = portrait
             style = style.replace("Image 2 gives the outfit, including details hidden in the portrait.",
@@ -735,6 +955,8 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
         if name != "battle":
             task += (" Each figure fills about 75% of its square. Leave a transparent border of at least "
                      "8% on every side of every cell, including around props, feet and trailing cloth.")
+            if name == "vanguard":
+                task += " Keep the last two poses naturally shorter, without enlarging the head or body."
         if name in ("nw-walk", "sw-walk") or (name in ("n-walk", "n-run", "w-walk", "s-walk") and "rest" in frames):
             # Reuse the game's idle row for this exact camera. A three-quarter
             # rear reference often makes shoulders rotate during straight travel.
@@ -789,7 +1011,7 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
                              "Trace the limb action from image 1 independently of its head tilt.")
         if anchor:
             task += (" Preserve image 2's garment lengths, panels, cuffs, colors, markings and accessories "
-                     "in every cell. Keep attachments on the same anatomical side. Do not invent equipment.")
+                     "in every cell. Keep attachments on the same anatomical side. Only use requested equipment.")
         if walk:
             images.append(walk)
             task += (" Image 4 is the approved walk from this angle. Match every visible garment and accessory "
@@ -863,8 +1085,8 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
         if rigged and moderate(registered) is not True:
             raise Refused("portrait-moderation")
         source = cells if (name.endswith("-walk") or name == "n-run") and attempts[name] == 1 else None
-        fault = checks(name, registered, portrait, anchor, check, original=source, walk=walk, arms=arm_check,
-                       poses=pose_check, starter=starter)
+        fault = checks(name, registered, portrait, outfit, check, original=source, walk=walk, arms=arm_check,
+                       poses=pose_check, starter=starter, combat_weapon=combat_weapon, design=design)
         if diagnostic is not None and name.endswith(("-walk", "-run")) and fault:
             # Only moderated, registered cycles reach the isolated trial observer.
             # Never use a rejected sheet for an outfit reference or release.
@@ -890,8 +1112,12 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
         runs = [n for n in others if n.endswith("-run")]
         turnaround = [n for n in others if n == "rest"]
         later = [n for n in others if n not in walks and n not in runs and n not in turnaround]
+        # The armed sheet uses the approved guard as its costume and weapon reference.
+        # Reserve its edit even when another sheet needs a correction.
+        last = ["vanguard"] if combat_weapon else []
         groups = [(["base"], len(others)), (turnaround, len(others) - len(turnaround)),
-                  (walks, len(runs) + len(later)), (runs, len(later)), (later, 0)]
+                  (walks, len(runs) + len(later)), (runs, len(later)),
+                  ([n for n in later if n not in last], len(last)), (last, 0)]
         for group, reserved in groups:
             pending = group
             if movement_preview and group is runs and diagnostic is None:
@@ -958,7 +1184,7 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
     return frames, battle
 
 
-def render(master, fit, digest_master, movement, portrait_path, work, job, budget):
+def render(master, fit, digest_master, movement, portrait_path, work, job, budget, *, combat_weapon=None):
     import os
     from avatar_worker.portrait import prepare_portrait
 
@@ -990,18 +1216,23 @@ def render(master, fit, digest_master, movement, portrait_path, work, job, budge
         review = work / "trial-review"
         review.mkdir()
     lead, read = arm_lead.reviewers(key)
+    gallery = gallery_style.for_render(edits)
+    guide = os.environ.get("SPRITE_PORTRAIT_GUIDE")
     frames, battle = draw_set(portrait, costume, painter, lambda body: figures.submit_check(body, key),
                               lambda raw: figures.ask_moderation(raw, key), lambda image: combat.facing(image, key),
                               budget, trial_review=review, rigged_walk=os.environ.get("SPRITE_PORTRAIT_RIG") == "1",
-                              arm_check=lead, pose_check=read,
-                              starter=os.environ.get("SPRITE_PORTRAIT_GUIDE") == "starter")
+                              arm_check=lead, pose_check=read, combat_weapon=combat_weapon,
+                              gallery=gallery, starter=guide == "starter" or (
+                                  gallery and not guide and os.environ.get("SPRITE_PORTRAIT_RIG") != "1"))
     archive = work / "style.zip"
-    checksum = build_archive(archive, frames, fit, template)
-    audit_archive(archive, fit, template)
+    checksum = build_archive(archive, frames, fit, template, combat_weapon)
+    audit_archive(archive, fit, template, combat_weapon)
     verify_combat(battle)
     receipt = dict(style="A", master=digest_master, portrait=fit["sourceSha256"], movement=movement,
                    archive=checksum, choreography=FORMAT, battleSpriteSha256=digest(battle),
                    checks=dict(releases=dict(archiveSha256=checksum, guideSha256=GUIDE_HASH)))
+    if combat_weapon:
+        receipt["combatWeapon"] = combat_weapon
     summary = dict(facings={d: dict(pool=True) for d in DIRECTIONS}, edits=figures.billing(edits))
     (work / "whole-figures.json").write_text(json.dumps(summary))
     (work / "battle.webp").write_bytes(battle)

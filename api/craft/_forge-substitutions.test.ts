@@ -6,8 +6,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyForge, countOwned } from './_forge.js';
-import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
-import { SUPPLY_CRAFT_RECIPES, gearCraftIngredients } from '../../shared/crafting-recipes.js';
+import { debitSchematicBuild, readSchematicRequest, type SchematicRequest } from './_schematic.js';
+import { SUPPLY_CRAFT_RECIPES } from '../../shared/crafting-recipes.js';
+import { schematicIngredients } from '../../shared/schematic-recipes.js';
 
 type Stack = { itemId: string; count: number };
 const save = (itemStacks: Stack[], extra: Record<string, unknown> = {}) => ({ level: 100, ryo: 1_000_000, inventory: [] as string[], itemStacks, ...extra });
@@ -15,11 +16,6 @@ const save = (itemStacks: Stack[], extra: Record<string, unknown> = {}) => ({ le
 const supplyNeed = (recipeId: string, materialId: string) => {
     const row = SUPPLY_CRAFT_RECIPES[recipeId]?.ingredients.find(ingredient => ingredient.ids.includes(materialId));
     assert.ok(row, `${recipeId} has a row accepting ${materialId}`);
-    return row.count;
-};
-const gearNeed = (itemId: string, materialId: string) => {
-    const row = gearCraftIngredients(ITEM_CATALOG[itemId]).find(ingredient => ingredient.ids.includes(materialId));
-    assert.ok(row, `${itemId} has a row accepting ${materialId}`);
     return row.count;
 };
 
@@ -66,23 +62,28 @@ describe('Crafter substitutions (item-use pass)', () => {
         assert.equal(countOwned(charm, 'hunt-legendary-material'), 0);
     });
 
-    it('forges a legendary weapon with a Weekly Boss Core as its relic, and an epic one with a core as its catalyst', () => {
-        const lotus = (id: string) => gearNeed('black-lotus-dagger', id);
-        const lotusStacks = [{ itemId: 'gather-iron-sand-pristine', count: lotus('gather-iron-sand-pristine') }, { itemId: 'gather-heartwood-bark', count: lotus('gather-heartwood-bark') },
-            { itemId: 'gather-binding-fiber', count: lotus('gather-binding-fiber') }, { itemId: 'gather-shadow-thread', count: lotus('gather-shadow-thread') }];
-        const legendary = applyForge(save([...lotusStacks, { itemId: 'weekly-boss-core', count: 1 }]), 'weapon', 'black-lotus-dagger', 1)!;
+    it('builds a legendary schematic with a Weekly Boss Core as its relic, and an epic one with a core as its catalyst', () => {
+        // The fixed weapon recipes are retired (owner ruling 2026-12-23); the
+        // core keeps the same two uses in a schematic build.
+        const build = (tier: 'epic' | 'legendary', swap: (ids: readonly string[]) => string, extra: Array<{ itemId: string; count: number }> = []) => {
+            const schematicId = `schematic-${tier}-weapon`;
+            const request = readSchematicRequest({ schematicId }) as SchematicRequest;
+            const stacks = [{ itemId: schematicId, count: 1 }, ...extra,
+                ...schematicIngredients(tier, 'weapon').map(row => ({ itemId: swap(row.ids), count: row.count }))];
+            return debitSchematicBuild({ ...save(stacks), level: 100, ryo: 1_000_000 }, request);
+        };
+        const core = (ids: readonly string[]) => ids.includes('weekly-boss-core') ? 'weekly-boss-core' : ids[0];
+        const legendary = build('legendary', core)!;
         assert.ok(legendary);
-        assert.equal(countOwned(legendary, 'black-lotus-dagger'), 1);
         assert.equal(countOwned(legendary, 'weekly-boss-core'), 0);
-        const katana = (id: string) => gearNeed('ashglass-katana', id);
-        const epic = applyForge(save([{ itemId: 'gather-iron-sand-superior', count: katana('gather-iron-sand-superior') }, { itemId: 'gather-heartwood-bark', count: katana('gather-heartwood-bark') },
-            { itemId: 'gather-binding-fiber', count: katana('gather-binding-fiber') }, { itemId: 'weekly-boss-core', count: katana('weekly-boss-core') }]), 'weapon', 'ashglass-katana', 1)!;
+        const epic = build('epic', core)!;
         assert.ok(epic);
         assert.equal(countOwned(epic, 'weekly-boss-core'), 0);
         // A real relic is still spent ahead of the core when both are held.
-        const both = applyForge(save([...lotusStacks, { itemId: 'warforged-relic', count: 1 }, { itemId: 'weekly-boss-core', count: 1 }]), 'weapon', 'black-lotus-dagger', 1)!;
+        const both = build('legendary', ids => ids.includes('warforged-relic') ? 'warforged-relic' : ids[0], [{ itemId: 'weekly-boss-core', count: 1 }])!;
         assert.equal(countOwned(both, 'warforged-relic'), 0);
         assert.equal(countOwned(both, 'weekly-boss-core'), 1);
+        assert.equal(applyForge(save([{ itemId: 'weekly-boss-core', count: 9 }]), 'weapon', 'black-lotus-dagger', 1), null);
     });
 
     it('makes Treats from a Pristine River Fish once Beast Meat runs out', () => {

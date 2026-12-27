@@ -2,6 +2,7 @@ import { isWalkableTile, nearestWalkableTile } from "../../../shared/sector-walk
 import { lifeStandingTiles } from "../../../shared/sector-life-standing";
 import { lifeForegroundTiles } from "../../../shared/sector-life-path";
 import { loiterRouteClearsTiles } from "./wanderer-loiter";
+import type { Wanderer } from "./wanderers";
 
 const GRID = 12;
 
@@ -84,4 +85,29 @@ export function clearOfSectorResidents(id: string, sector: number, preferred: nu
         if (bestRank === 0) break;
     }
     return best;
+}
+
+/** Stable id the WorldMap engage handler keys off. */
+export const LEGACY_SAGE_WANDERER_ID = "legacy-sage";
+
+/** The Wandering Sage as a sector NPC — rendered by the existing
+ *  <SectorWanderer> billboard (violet tell, never hostile, never cooled).
+ *  Placement is stable per sector so he doesn't jump between polls. */
+export function synthSageWanderer(sector: number): Wanderer {
+    const home = sectorWandererHomeTile(LEGACY_SAGE_WANDERER_ID, sector);
+    return {
+        id: LEGACY_SAGE_WANDERER_ID,
+        name: "Wandering Sage",
+        archetype: "wanderingSage",
+        verb: "quest",
+        level: 99,
+        homeTile: home,
+        waypoints: [home],
+        movement: "stationary",
+        // Deliberately NOT the VN's opening line — the player reads the
+        // billboard first and the VN seconds later (polish-audit finding).
+        greeting: "An old man checks your name against a bundle of field notes, circles it, and rubs at a blister from the road.",
+        tellTint: "#c084fc",
+        avatarKey: "wanderingSage",
+    };
 }

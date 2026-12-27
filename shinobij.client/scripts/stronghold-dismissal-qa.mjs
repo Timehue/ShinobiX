@@ -15,7 +15,7 @@ async function challenge(page) {
 }
 async function attack(page) {
     await page.getByRole('button', { name: 'Inspect Rival', exact: true }).click();
-    await page.getByRole('button', { name: 'Attack player', exact: true }).click();
+    await page.getByRole('button', { name: 'Attack', exact: true }).click();
 }
 async function dismiss(page, method, secondary) {
     const dialog = page.getByRole('dialog');

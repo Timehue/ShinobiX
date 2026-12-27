@@ -1,4 +1,8 @@
-import { TitleIcon } from "../components/TitleIcon";
+import { AVATAR_BANNERS } from "../../../shared/avatar-banners";
+import { bannerSection } from "../lib/activity-spine-navigation";
+import { AvatarBannerCollection } from "../components/AvatarBannerCollection";
+import { EarnedTitles } from "../components/EarnedTitles";
+import { PlayerTitle } from "../components/PlayerTitle";
 import { GameLettering } from "../components/GameLettering";
 import { useOwnAvatar } from "../lib/own-avatar";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
@@ -28,7 +32,7 @@ import { ShinobiIdentityCard } from "../components/ShinobiIdentityCard";
 import { ProfileWorldModel } from "../components/ProfileWorldModel";
 import { LegacyPanel } from "./LegacyPanel";
 import { BattleLogHistoryPanel } from "../components/BattleLogHistoryPanel";
-import { TITLE_STYLES, TITLE_ICONS, TITLE_ICON_LABELS, TITLE_STYLE_COST, TITLE_ICON_COST, titleStyleColor, useLegacyAvailability, useLegacyMutationAvailability } from "../lib/legacy";
+import { TITLE_STYLES, TITLE_ICONS, TITLE_ICON_LABELS, TITLE_STYLE_COST, TITLE_ICON_COST, useLegacyAvailability, useLegacyMutationAvailability } from "../lib/legacy";
 import { useLiveCapabilities } from "../lib/live-capabilities-context";
 import { capabilityAdmissionAllowed } from "../lib/live-capability-admission";
 import { auraSphereDustNeeded, getActiveAuraSphereBonuses, hasEquippedAuraSphere } from "../lib/aura-sphere";
@@ -67,6 +71,9 @@ type ProfileDossierSection = {
     title: string;
     rows: ProfileDossierRow[];
 };
+
+const profileTabs = ['stats', 'jutsu', 'legacy', 'achievements'] as const;
+const profileSections = [...profileTabs, 'banners', ...AVATAR_BANNERS.map(item => bannerSection(item.id))] as const;
 
 export function Profile({
     character: committedCharacter,
@@ -245,7 +252,13 @@ export function Profile({
     // "" while a field is cleared, so typing 25 over a 1 does not read as 125.
     const [statInputs, setStatInputs] = useState<Partial<Record<keyof Stats, number | "">>>({});
     const [statWarning, setStatWarning] = useState("");
-    const [titleInput, setTitleInput] = useState(character.customTitle ?? "");
+    // Keep earned honors out of the paid editor, including those longer than
+    // the custom title limit. The manager summary shows the full worn title.
+    const [titleInput, setTitleInput] = useState(() => {
+        const current = character.customTitle ?? "";
+        const earned = [character.earnedTitles, character.serverTitles, character.legacy?.titles];
+        return current.length <= 15 && !earned.some(titles => titles?.includes(current)) ? current : "";
+    });
     const [profileMutationBusy, setProfileMutationBusy] = useState(false);
     const profileMutationBusyRef = useRef(false);
     // Title style/icon pickers are a Legacy-wave feature. The shared public
@@ -253,7 +266,9 @@ export function Profile({
     const legacyLive = legacyAvailable;
     const TITLE_COST = 10;
     const academyLoadoutStep = normalizeOnboardingStep(character.onboardingStep) === "jutsuLoadout";
-    const initialTab = useActivitySection<'overview' | 'stats' | 'jutsu' | 'legacy' | 'achievements'>("profile.initialTab", ['stats', 'jutsu', 'legacy', 'achievements'], 'overview');
+    const requestedTab = useActivitySection("profile.initialTab", profileSections, 'overview');
+    const initialTab = profileTabs.find(tab => tab === requestedTab) ?? 'overview';
+    const preview = AVATAR_BANNERS.find(item => bannerSection(item.id) === requestedTab);
     const achievementsPanelRef = useRef<HTMLElement | null>(null);
     useEffect(() => {
         if (initialTab !== 'achievements' || !window.matchMedia('(min-width: 801px)').matches) return;
@@ -388,11 +403,27 @@ export function Profile({
         });
     }
 
-    async function mutateProfileTitle(action: 'title' | 'style' | 'icon', value: string): Promise<boolean> {
+    async function mutateProfileTitle(action: 'title' | 'style' | 'icon' | 'banner', value: string): Promise<boolean> {
         try {
-            const response = await fetch('/api/player/profile-title', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerName: character.name, action, value }) });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data?.character) { alert(String(data?.error ?? AMBIGUOUS_ACTION_MESSAGE)); return false; }
+            const response = await fetch('/api/player/profile-title', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout?.(20_000),
+                body: JSON.stringify({ playerName: character.name, action, value, earnedOnly: action === "title" }),
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok || data?.ok !== true) {
+                alert(typeof data?.error === "string" && data.error ? data.error : AMBIGUOUS_ACTION_MESSAGE);
+                return false;
+            }
+            // Only free selections and clears use this route. A mismatched
+            // receipt must not advance the save version or announce an equip.
+            const field = { banner: "avatarBanner", title: "customTitle", style: "customTitleStyle", icon: "customTitleIcon" }[action];
+            if (data.cost !== 0 || !Number.isSafeInteger(data._saveVersion) || data._saveVersion < 0
+                || data.character?.name !== character.name || (data.character[field] ?? "") !== value) {
+                alert(AMBIGUOUS_ACTION_MESSAGE);
+                return false;
+            }
             return onVersionedCharacter(data.character as Character, data._saveVersion) !== false;
         } catch {
             alert(AMBIGUOUS_ACTION_MESSAGE);
@@ -404,6 +435,7 @@ export function Profile({
         if (!requireServerSettlement("profileFateShardTitle")) return;
         const trimmed = titleInput.trim().slice(0, 15);
         if (!trimmed) return alert("Enter a title first.");
+        if (trimmed === character.customTitle) return;
         if ((character.fateShards ?? 0) < TITLE_COST) return alert(`You need ${TITLE_COST} Fate Shards.`);
         await runProfileMutation(async () => {
             if (!(await gameConfirm(`Set your custom title to “${trimmed}” for ${TITLE_COST} Fate Shards?`, { title: "Custom Title", confirmLabel: "Set title" }))) return false;
@@ -461,7 +493,7 @@ export function Profile({
     async function equipTitle(title: string) {
         await runProfileMutation(async () => {
             const changed = await mutateProfileTitle('title', title);
-            if (changed) setTitleInput(title);
+            if (changed) setTitleInput("");
             return changed;
         });
     }
@@ -560,7 +592,6 @@ export function Profile({
     const equippedBloodlineName = equippedBloodline?.name || character.bloodline || "No bloodline";
     const disciplineLabel = playerLensDiscipline(character, savedBloodlines);
     const elementsLabel = ownedElements.length ? ownedElements.join(" / ") : "Not awakened";
-    const currentTitleLabel = character.customTitle || character.storyTitle || "";
     const academyVow = academyVowDefinition(character.academyVow);
     // XP is retired: level progress is earned stat points vs the next threshold.
     const xpLabel = character.level >= MAX_LEVEL
@@ -698,8 +729,7 @@ export function Profile({
 
     return (
         <div className="profile-page-card">
-            {/* Mobile-only tab navigation — hidden on desktop via CSS */}
-            <nav className="profile-mobile-tabs">
+            <nav className="profile-mobile-tabs" aria-label="Character sections">
                 {([
                     { id: 'overview', label: 'Profile' },
                     { id: 'stats',    label: 'Stats'   },
@@ -732,7 +762,7 @@ export function Profile({
                 summary={profileSummary}
                 extraChips={identityExtraChips}
                 showIdentityChips={false}
-                metricIds={["ranked", "pvp", "bounty", "war", "tower", "pets", "clan"]}
+                metricIds={equipModel ? ["ranked", "pvp", "bounty", "war", "tower", "pets", "clan"] : undefined}
                 showTitleBadges={false}
                 showRivalry={Boolean(character.wandererNemesis)}
                 metricAction={equipModel}
@@ -757,6 +787,80 @@ export function Profile({
                 )}
             />}
             </ProfileWorldModel>
+
+            <AvatarBannerCollection key={character.name} preview={preview?.id}
+                    reveal={!academyLoadoutStep && (requestedTab === 'banners' || !!preview)}
+                    character={character} avatarSrc={ownAvatar} busy={profileMutationBusy}
+                onEquip={id => runProfileMutation(() => mutateProfileTitle("banner", id))} />
+
+            <details className="summary-box profile-title-panel profile-title-manager">
+                <summary className="profile-title-manager-summary">
+                    <span>
+                        <strong>Title Manager</strong>
+                        <small>Wear an earned title for free or create your own.</small>
+                    </span>
+                    {character.customTitle ? (
+                        <PlayerTitle title={character.customTitle} styleId={character.customTitleStyle} icon={character.customTitleIcon} />
+                    ) : <em>No public title selected</em>}
+                </summary>
+                <div className="profile-title-manager-body">
+                    <EarnedTitles character={character} includeLegacy={legacyLive} busy={profileMutationBusy} onEquip={equipTitle} />
+                    <p className="act-label">Custom Title</p>
+                    <div className="profile-title-row">
+                        <input
+                            className="profile-title-input"
+                            aria-label="Custom title"
+                            value={titleInput}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setTitleInput(e.target.value.slice(0, 15))}
+                            placeholder="Up to 15 characters"
+                            maxLength={15}
+                        />
+                        <span className="profile-title-counter">{titleInput.length}/15</span>
+                        <button
+                            className="profile-title-btn"
+                            onClick={purchaseTitle}
+                            disabled={profileMutationBusy || (character.fateShards ?? 0) < TITLE_COST || !titleInput.trim() || titleInput.trim() === character.customTitle}
+                        >
+                            Set title · <GameIcon name="shard" size={14} style={PF_COST} />{TITLE_COST}
+                        </button>
+                        {character.customTitle && (
+                            <button className="danger-button" onClick={clearTitle} disabled={profileMutationBusy}>Clear</button>
+                        )}
+                    </div>
+                    {/* Title cosmetics — style color + icon (handoff pricing tiers).
+                        Server-allowlisted; cosmetic only. Gated on the server's
+                        ENABLE_LEGACY being live (see legacyLive above). */}
+                    {character.customTitle && legacyLive && (
+                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+                            <label style={{ fontSize: ".78rem", color: "var(--sj-text-secondary)" }}>
+                                Style (<GameIcon name="shard" size={12} style={PF_COST} />{TITLE_STYLE_COST}):{" "}
+                                <select
+                                    value={character.customTitleStyle ?? ""}
+                                    onChange={(e) => void purchaseTitleStyle(e.target.value)}
+                                    disabled={profileMutationBusy || !legacyActionsAvailable}
+                                >
+                                    {TITLE_STYLES.map((s) => (
+                                        <option key={s.id} value={s.id}>{s.label}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label style={{ fontSize: ".78rem", color: "var(--sj-text-secondary)" }}>
+                                Icon (<GameIcon name="shard" size={12} style={PF_COST} />{TITLE_ICON_COST}):{" "}
+                                <select
+                                    value={character.customTitleIcon ?? ""}
+                                    onChange={(e) => void purchaseTitleIcon(e.target.value)}
+                                    disabled={profileMutationBusy || !legacyActionsAvailable}
+                                >
+                                    {TITLE_ICONS.map((i) => (
+                                        <option key={i || "none"} value={i}>{TITLE_ICON_LABELS.get(i)}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
+                    )}
+                    {character.customTitle && legacyLive && !legacyActionsAvailable && <p className="hint" role="status">Legacy title purchases are temporarily paused. Your current title remains visible.</p>}
+                </div>
+            </details>
 
             {character.academyFieldSeal && (
                 <section className="profile-field-seal" aria-labelledby="profile-field-seal-title">
@@ -866,138 +970,6 @@ export function Profile({
                     </div>
                 )}
             </section>
-
-            <details className="summary-box profile-title-panel profile-title-manager">
-                <summary className="profile-title-manager-summary">
-                    <span>
-                        <strong>Title Manager</strong>
-                        <small>Wear earned titles or edit the title shown beside your name.</small>
-                    </span>
-                    <em>
-                        {character.customTitle
-                            ? <>Current: <span style={{ color: titleStyleColor(character.customTitleStyle) }}><TitleIcon value={character.customTitleIcon} />{character.customTitle}</span></>
-                            : currentTitleLabel ? <>Current: <span>{currentTitleLabel}</span></> : "No public title selected"}
-                    </em>
-                </summary>
-                <div className="profile-title-manager-body">
-                    {(character.earnedTitles?.length ?? 0) > 0 && (
-                        <div style={{ marginBottom: 16 }}>
-                            <p className="act-label">Earned Titles</p>
-                            <p style={{ color: "var(--sj-text-secondary)", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
-                                Earned from achievements. Tap one to wear it (free).
-                            </p>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                                {character.earnedTitles!.map((t) => {
-                                    const active = character.customTitle === t;
-                                    return (
-                                        <button
-                                            key={t}
-                                            onClick={() => equipTitle(t)}
-                                            title={active ? "Currently worn" : `Wear "${t}"`}
-                                            style={{
-                                                padding: "3px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 700,
-                                                cursor: "pointer", whiteSpace: "nowrap",
-                                                color: active ? "#0b1020" : "#e6c477",
-                                                background: active ? "#e6c477" : "rgba(230, 196, 119, .12)",
-                                                border: "1px solid rgba(230, 196, 119, .45)",
-                                            }}
-                                        >
-                                            {active ? "★ " : ""}{t}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-                    {(character.serverTitles?.length ?? 0) > 0 && (
-                        <div style={{ marginBottom: 16 }}>
-                            <p className="act-label">Shinobi Journey Honors</p>
-                            <p style={{ color: "var(--sj-text-secondary)", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
-                                Special titles awarded by the game and verified Play rewards. Tap one to wear it (free).
-                            </p>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                                {[...new Set(character.serverTitles)].map((title) => {
-                                    const active = character.customTitle === title;
-                                    return (
-                                        <button
-                                            key={title}
-                                            onClick={() => equipTitle(title)}
-                                            title={active ? "Currently worn" : `Wear “${title}”`}
-                                            style={{
-                                                padding: "3px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 700,
-                                                cursor: "pointer", whiteSpace: "nowrap",
-                                                color: active ? "var(--sj-void)" : "var(--sj-gold-bright)",
-                                                background: active ? "var(--sj-gold-bright)" : "var(--sj-surface)",
-                                                border: "1px solid rgba(56,189,248,.45)",
-                                            }}
-                                        >
-                                            {active ? "✦ " : ""}{title}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-                    <p className="act-label">Custom Title</p>
-                    <p style={{ color: "var(--sj-text-secondary)", fontSize: "0.85rem", margin: "0.2rem 0 0.75rem" }}>
-                        {character.customTitle
-                            ? <>Current: <span style={{ color: titleStyleColor(character.customTitleStyle), fontWeight: 700 }}><TitleIcon value={character.customTitleIcon} />{character.customTitle}</span></>
-                            : "No title set."}
-                    </p>
-                    <div className="profile-title-row">
-                        <input
-                            className="profile-title-input"
-                            value={titleInput}
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setTitleInput(e.target.value.slice(0, 15))}
-                            placeholder="Up to 15 characters"
-                            maxLength={15}
-                        />
-                        <span className="profile-title-counter">{titleInput.length}/15</span>
-                        <button
-                            className="profile-title-btn"
-                            onClick={purchaseTitle}
-                            disabled={profileMutationBusy || (character.fateShards ?? 0) < TITLE_COST || !titleInput.trim()}
-                        >
-                            Set title: <GameIcon name="shard" size={14} style={PF_COST} />{TITLE_COST}
-                        </button>
-                        {character.customTitle && (
-                            <button className="danger-button" onClick={clearTitle} disabled={profileMutationBusy}>Clear</button>
-                        )}
-                    </div>
-                    {/* Title cosmetics — style color + icon (handoff pricing tiers).
-                        Server-allowlisted; cosmetic only. Gated on the server's
-                        ENABLE_LEGACY being live (see legacyLive above). */}
-                    {character.customTitle && legacyLive && (
-                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
-                            <label style={{ fontSize: ".78rem", color: "var(--sj-text-secondary)" }}>
-                                Style (<GameIcon name="shard" size={12} style={PF_COST} />{TITLE_STYLE_COST}):{" "}
-                                <select
-                                    value={character.customTitleStyle ?? ""}
-                                    onChange={(e) => void purchaseTitleStyle(e.target.value)}
-                                    disabled={profileMutationBusy || !legacyActionsAvailable}
-                                >
-                                    {TITLE_STYLES.map((s) => (
-                                        <option key={s.id} value={s.id}>{s.label}</option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label style={{ fontSize: ".78rem", color: "var(--sj-text-secondary)" }}>
-                                Icon (<GameIcon name="shard" size={12} style={PF_COST} />{TITLE_ICON_COST}):{" "}
-                                <select
-                                    value={character.customTitleIcon ?? ""}
-                                    onChange={(e) => void purchaseTitleIcon(e.target.value)}
-                                    disabled={profileMutationBusy || !legacyActionsAvailable}
-                                >
-                                    {TITLE_ICONS.map((i) => (
-                                        <option key={i || "none"} value={i}>{TITLE_ICON_LABELS.get(i)}</option>
-                                    ))}
-                                </select>
-                            </label>
-                        </div>
-                    )}
-                    {character.customTitle && legacyLive && !legacyActionsAvailable && <p className="hint" role="status">Legacy title purchases are temporarily paused. Your current title remains visible.</p>}
-                </div>
-            </details>
 
             {/* Nindo — the player's customizable profile creed. Replaces the old
                 Profession/Mastery panel, which now lives solely on the Professions

@@ -12,6 +12,7 @@
 
 import type { Pet } from "../types/pet";
 import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract";
+import { clanWarPlayerKey } from "../../../shared/clan-war-campaign";
 
 export type ClanWarPetMode = "pet1v1" | "pet2v2";
 export type ClanWarPetOutcome = "from-wins" | "to-wins" | "draw";
@@ -80,8 +81,9 @@ export function clanWarPetSideOf(
     playerName: string,
     ch: { fromPlayer?: string; fromPlayer2?: string | null; acceptedPlayer?: string | null; acceptedPlayer2?: string | null },
 ): "from" | "to" | null {
-    const n = playerName.trim().toLowerCase();
-    const eq = (v?: string | null) => String(v ?? "").trim().toLowerCase() === n;
+    const n = clanWarPlayerKey(playerName);
+    if (!n) return null;
+    const eq = (v?: string | null) => clanWarPlayerKey(v ?? "") === n;
     if (eq(ch.fromPlayer) || eq(ch.fromPlayer2)) return "from";
     if (eq(ch.acceptedPlayer) || eq(ch.acceptedPlayer2)) return "to";
     return null;

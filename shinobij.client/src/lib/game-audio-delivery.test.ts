@@ -78,6 +78,43 @@ test("every .ogg music track has an .m4a sibling, or it is silent on iOS", () =>
     );
 });
 
+test("story AAC tracks retain their openings and a continuous sample clock", () => {
+    // Read boxes by size so a four-letter sequence inside the audio payload
+    // can never pass as timing metadata.
+    const box = (data: Buffer, name: string): Buffer => {
+        for (let i = 0; i + 8 <= data.length;) {
+            const size = data.readUInt32BE(i);
+            assert.ok(size >= 8 && i + size <= data.length, "invalid music container");
+            if (data.toString("ascii", i + 4, i + 8) === name) return data.subarray(i + 8, i + size);
+            i += size;
+        }
+        throw new Error(`Missing audio box ${name}`);
+    };
+
+    for (const source of requiredOggMusicTracks) {
+        const file = readFileSync(path.join(musicDir, source.replace(/\.ogg$/, ".m4a")));
+        const track = box(box(file, "moov"), "trak");
+        const edits = box(box(track, "edts"), "elst");
+        assert.equal(edits[0], 0);
+        assert.equal(edits.readUInt32BE(4), 1);
+        assert.equal(edits.readInt32BE(12), 1024, `${source} must trim only the AAC priming frame`);
+
+        const table = box(box(box(track, "mdia"), "minf"), "stbl");
+        const timing = box(table, "stts");
+        const runs = timing.readUInt32BE(4);
+        let frames = 0;
+        for (let i = 0; i < runs; i++) {
+            const count = timing.readUInt32BE(8 + 8 * i);
+            const samples = timing.readUInt32BE(12 + 8 * i);
+            const lastFrame = i === runs - 1 && count === 1;
+            assert.ok(samples === 1024 || (lastFrame && samples > 0 && samples < 1024), source);
+            frames += count;
+        }
+        assert.ok(frames > 1);
+        assert.equal(frames, box(table, "stsz").readUInt32BE(8), source);
+    }
+});
+
 test("both music players route through the delivery picker", () => {
     for (const file of ["pet-music.ts", "vn-cinematic-score.ts"]) {
         const source = readFileSync(path.join(here, file), "utf8");

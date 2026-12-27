@@ -1,4 +1,6 @@
-import { TitleIcon } from "../components/TitleIcon";
+import { AvatarBannerFrame } from "../components/AvatarBannerFrame";
+import { PlayerTitle } from "../components/PlayerTitle";
+import { SmallPortrait } from "../components/SmallPortrait";
 /*
  * UserView — read-only profile of another player.
  *
@@ -28,7 +30,7 @@ import { requestFullRoster } from "../lib/roster-delta";
 import { RankBadge } from "../components/RankBadge";
 import { subscribeFollowing, follow, unfollow } from "../lib/friends";
 import { NindoCard } from "../components/NindoCard";
-import { titleStyleColor, fetchLegacyDefinitions, eraAgeName, useLegacyAvailability, type LegacyDefView } from "../lib/legacy";
+import { fetchLegacyDefinitions, eraAgeName, useLegacyAvailability, type LegacyDefView } from "../lib/legacy";
 import { LegacyBadge } from "../components/LegacyBadge";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
@@ -194,7 +196,7 @@ export function UserView({
 
     return (
         <div className="card profile-page-card">
-            <nav className="profile-mobile-tabs">
+            <nav className="profile-mobile-tabs" aria-label="Shinobi profile">
                 {([
                     { id: 'overview',     label: 'Profile' },
                     { id: 'achievements', label: 'Achievements' },
@@ -202,6 +204,7 @@ export function UserView({
                     <button
                         key={id}
                         className={`pmtab${tab === id ? ' pmtab-active' : ''}`}
+                        aria-pressed={tab === id}
                         onClick={() => setTab(id)}
                     >{id === "overview" ? <><GameArtIcon kind="vitality" size={16} /> {label}</> : <><GameArtIcon kind="crown" size={16} /> {label}</>}</button>
                 ))}
@@ -209,11 +212,8 @@ export function UserView({
 
             {/* ── Overview ─────────────────────────────── */}
             <div className={tab !== 'overview' ? 'profile-tab-hidden' : ''}>
-                <div className="profile-page-header">
-                    <div>
-                        <h2>{viewedCharacter.accountName || viewedCharacter.name}</h2>
-                        <p>Viewing another shinobi's profile.</p>
-                    </div>
+                <div className="profile-page-header public-profile-heading">
+                    <p>Viewing another shinobi's profile.</p>
                     <button className="back-btn" onClick={onBack}>Back</button>
                 </div>
 
@@ -237,26 +237,23 @@ export function UserView({
                 )}
 
                 {followError && <p role="status">{followError}</p>}
-                <section className="profile-build-panel" style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}>
+                <section className="profile-build-panel public-shinobi-card" data-village={viewedCharacter.village} aria-labelledby="public-shinobi-name">
                     {/* A rounded square, the same shape as the player's own picture in the
                         side panel (.left-profile-avatar). Avatars are uploaded square, and a
                         circle cut off their corners. */}
-                    <div
-                        className={`art-backdrop user-view-avatar${(viewedCharacter.legacy?.stage ?? 0) >= 2 ? ` legacy-aura-s${Math.min(5, viewedCharacter.legacy!.stage)}` : ""}`}
-                        style={{ ...artBackdropStyle(avatar), width: 110, height: 110, borderRadius: 12, border: "3px solid var(--gold)", boxShadow: "0 0 0 3px rgba(230, 196, 119, 0.15)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.3)" }}
-                    >
-                        {avatar
-                            ? <img src={avatar} alt={viewedCharacter.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-                            : <span style={{ fontSize: "2rem", fontWeight: 700, color: "var(--gold)" }}>{viewedCharacter.name.slice(0, 2).toUpperCase()}</span>}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 240 }}>
+                    <AvatarBannerFrame id={viewedCharacter.avatarBanner}>
+                        <div
+                            className={`art-backdrop user-view-avatar${(viewedCharacter.legacy?.stage ?? 0) >= 2 ? ` legacy-aura-s${Math.min(5, viewedCharacter.legacy!.stage)}` : ""}`}
+                            role="img" aria-label={viewedCharacter.name}
+                            style={artBackdropStyle(avatar)}
+                        >
+                            <SmallPortrait src={avatar} name={viewedCharacter.name} />
+                        </div>
+                    </AvatarBannerFrame>
+                    <div className="public-shinobi-info">
                         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                            <span style={{ fontSize: "1.7rem", fontWeight: 700, color: "var(--sj-text-primary)" }}>{viewedCharacter.accountName || viewedCharacter.name}</span>
-                            {viewedCharacter.customTitle && (
-                                <span style={{ color: viewedCharacter.customTitleStyle ? titleStyleColor(viewedCharacter.customTitleStyle) : "var(--gold)", fontWeight: 700, fontSize: "0.95rem" }}>
-                                    «<TitleIcon value={viewedCharacter.customTitleIcon} />{viewedCharacter.customTitle}»
-                                </span>
-                            )}
+                            <h2 id="public-shinobi-name">{viewedCharacter.accountName || viewedCharacter.name}</h2>
+                            <PlayerTitle title={viewedCharacter.customTitle} styleId={viewedCharacter.customTitleStyle} icon={viewedCharacter.customTitleIcon} />
                             {((viewedCharacter.rankedWins ?? 0) + (viewedCharacter.rankedLosses ?? 0)) > 0 && (
                                 <RankBadge rating={viewedCharacter.rankedRating ?? 1000} showRating />
                             )}
@@ -305,9 +302,9 @@ export function UserView({
                     );
                 })()}
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 10, marginTop: 12 }}>
+                <div className="public-shinobi-stats">
                     {metrics.map((m) => (
-                        <div key={m.label} style={{ background: "rgba(15,23,42,0.7)", border: "1px solid rgba(230, 196, 119, 0.18)", borderRadius: 10, padding: "12px 14px" }}>
+                        <div key={m.label}>
                             <div style={{ color: "var(--text-dim)", fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>{m.label}</div>
                             <div style={{ color: "var(--sj-text-primary)", fontSize: "1.3rem", fontWeight: 700, marginTop: 2 }}>{m.value}</div>
                         </div>

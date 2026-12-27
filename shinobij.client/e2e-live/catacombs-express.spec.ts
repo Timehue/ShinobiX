@@ -14,7 +14,7 @@ import { CATACOMBS_MOB_CHASE_STEP_MS, catacombsMobTile, catacombsRoomIds } from 
  * API, because a party needs two members and one browser is one player.
  *
  * THROUGH THE API: registering and seeding both accounts (admin save seed),
- * and every action of the second member (join by code, ready, read the run,
+ * and every action of the second member (accept invitation, ready, read the run,
  * leave). THROUGH THE UI: forming the party, readying, starting the run,
  * walking one tile (a real /api/catacombs/step) and leaving.
  *
@@ -76,7 +76,21 @@ async function seedMember(request: APIRequestContext, name: string, profession: 
 }
 
 let requests = 0;
-/** One Catacombs call by the member the API drives. */
+
+async function inviteClanmate(page: Page, request: APIRequestContext, mate: Member) {
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await lobby.getByLabel('Invite a clanmate').fill(mate.name);
+    const sent = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/catacombs/party'
+        && response.request().method() === 'POST' && response.request().postDataJSON().action === 'invite');
+    await lobby.getByRole('button', { name: 'Invite', exact: true }).click();
+    const invitation = await sent;
+    expect(invitation.ok(), await invitation.text()).toBe(true);
+    const partyId = (await invitation.json()).party.id;
+    const { party } = await catacombs(request, mate, 'party', { action: 'accept', partyId });
+    await expect(lobby.getByRole('list', { name: 'Party members' }).getByText(mate.name, { exact: true })).toBeVisible({ timeout: 20_000 });
+    return party;
+}
+
 async function catacombs(request: APIRequestContext, member: Member, path: string, body?: Record<string, unknown>) {
     const reply = body
         ? await request.post(`/api/catacombs/${path}`, { headers: member.headers, data: { playerName: member.name, requestId: `live-cata-${Date.now()}-${requests += 1}`, ...body } })
@@ -261,10 +275,8 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     const lobby = page.getByRole('region', { name: 'The Catacombs' });
     await expect(lobby.getByTestId('catacombs-runs')).toHaveText('2 of 2 runs left today', { timeout: 45_000 });
     await lobby.getByRole('button', { name: 'Form a party', exact: true }).click();
-    const code = (await lobby.getByTestId('catacombs-join-code').textContent() ?? '').trim();
-    // Both join first: a new member changes the room, so each readies against the room as it then stands.
-    await catacombs(request, mates[0]!, 'party', { action: 'join', inviteCode: code });
-    let room =(await catacombs(request, mates[1]!, 'party', { action: 'join', inviteCode: code })).party;
+    await inviteClanmate(page, request, mates[0]!);
+    let room = await inviteClanmate(page, request, mates[1]!);
     for (const mate of mates) room = (await catacombs(request, mate, 'party', { action: 'ready', partyId: room.id, expectedVersion: room.version })).party;
     for (const mate of mates) await expect(lobby.getByRole('list', { name: 'Party members' })).toContainText(mate.name, { timeout: 20_000 });
     // The page must have read the room after both mates readied: a Ready pressed against an
@@ -364,11 +376,9 @@ test('two clanmates form a party, enter the Catacombs, walk a tile and leave unp
     const lobby = page.getByRole('region', { name: 'The Catacombs' });
     await expect(lobby.getByTestId('catacombs-runs')).toHaveText('2 of 2 runs left today', { timeout: 45_000 });
 
-    // The browser forms the party; the clanmate joins by its code and readies up.
+    // The leader sends a direct invitation before the clanmate readies up.
     await lobby.getByRole('button', { name: 'Form a party', exact: true }).click();
-    const code = (await lobby.getByTestId('catacombs-join-code').textContent() ?? '').trim();
-    expect(code.length, 'the party shows its join code').toBeGreaterThan(3);
-    let room = (await catacombs(request, mate, 'party', { action: 'join', inviteCode: code })).party;
+    let room = await inviteClanmate(page, request, mate);
     room = (await catacombs(request, mate, 'party', { action: 'ready', partyId: room.id, expectedVersion: room.version })).party;
     expect(room.members.map((member) => member.slug).sort()).toEqual([host.name, mate.name].sort());
     await expect(lobby.getByRole('list', { name: 'Party members' })).toContainText(mate.name, { timeout: 20_000 });

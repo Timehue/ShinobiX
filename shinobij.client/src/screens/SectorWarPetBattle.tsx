@@ -4,7 +4,7 @@ import type { Screen } from "../types/core";
 import type { Pet } from "../types/pet";
 import { PetDuelReplayScreen } from "../components/PetDuelReplayScreen";
 import type { ShowdownReplayScript } from "../../../shared/pet-showdown-contract";
-import { garrisonSectorPet, joinSectorPet, sectorPetState, sectorPetWatch } from "../lib/village-war-map";
+import { garrisonSectorPet, joinSectorPet, sectorPetState, sectorPetWatch, withdrawSectorPet } from "../lib/village-war-map";
 import { stashedContestBackScreen, stashedContestIsGarrison, stashedOpenBattleId } from "../lib/sector-war-engagement";
 import { useOpenSectorBattleGeneration } from "../lib/use-open-sector-battle";
 import { activeCarriedPets } from "../lib/entitlements";
@@ -43,6 +43,7 @@ type PetSession = {
     p1: { name: string; pet?: Pet };
     p2?: { name: string; pet?: Pet };
     status: "awaiting-defender" | "done";
+    createdAt?: number;
     seed?: number;
     winner?: "p1" | "p2" | "draw";
     terrain?: string | null;   // sealed by the server → the replay applies the same home-ground element bonus
@@ -84,7 +85,7 @@ function SectorWarPetBattleView({ character, setScreen, sharedImages }: SectorWa
             sharedImages={sharedImages}
             config={{
                 title: engageId ? "Pet Battle — Sector War" : "Pet Duel — Sector War",
-                intro: "Send a pet to fight for this sector. The duel resolves server-side and replays here.",
+                intro: "Choose a companion to fight for this sector. Watch the replay here when the duel ends.",
                 missingText: "No pet duel selected.",
                 backLabel: backScreen === 'worldMap' ? 'Back to World Map' : 'Back to War Map',
                 onBack: back,
@@ -107,6 +108,10 @@ function SectorWarPetBattleView({ character, setScreen, sharedImages }: SectorWa
                 // Only the attacker who opened the duel waits on it; a defender
                 // gets the picker and answers. Everyone used to get the waiting card.
                 waiting: (s) => sectorPetWaiting(s, me),
+                table: !engageId && !garrison ? {
+                    canWithdraw: s => s.status === "awaiting-defender" && s.viewerSide === "p1" && !!s.createdAt,
+                    withdraw: s => withdrawSectorPet(me, sectorWarId, s.createdAt!),
+                } : undefined,
                 // A decided duel is not the end of the table.
                 nextDuel: (s) => (engageId ? null : sectorPetNextDuelLabel(s, garrison)),
                 ...(engageId ? { pickerless: SECTOR_PET_OPEN_BATTLE_STATUS } : {}),

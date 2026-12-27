@@ -1,6 +1,6 @@
 import type { HomeSkill } from "../../../shared/residence";
 import { loadSectorModel, sectorModelFolder } from "./sector-model-manifest";
-import { readSectorModelObject } from "./sector-model-object";
+import { readModelActionImage } from "./sector-model-action";
 import { poses } from "./residence-scenes";
 
 type Action = HomeSkill | "travel";
@@ -43,22 +43,8 @@ function rodTips(image: HTMLImageElement): [number, number][] | undefined {
 }
 
 async function readPage(folder: string, name: string, action: Action): Promise<CourtPage> {
-    const bytes = await readSectorModelObject(folder, name, ".webp", 512 * 1024, "high");
-    const header = new DataView(bytes);
-    const w = action === "travel" ? 1152 : 768;
-    // Static transparent WebP. Bound the decoded canvas before allocating it.
-    if (bytes.byteLength < 30 || header.getUint32(0) !== 0x52494646 || header.getUint32(4, true) !== bytes.byteLength - 8
-        || header.getUint32(8) !== 0x57454250 || header.getUint32(12) !== 0x56503858 || header.getUint8(20) !== 16
-        || (header.getUint32(24, true) & 0xffffff) !== w - 1
-        || header.getUint16(27, true) !== w / 2 - 1 || header.getUint8(29)) throw Error("Invalid practice sheet");
-    const url = URL.createObjectURL(new Blob([bytes], { type: "image/webp" }));
-    try {
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-        if (image.naturalWidth !== w || image.naturalHeight !== w / 2) throw Error("Invalid practice canvas");
-        return { image, tips: action === "fishing" ? rodTips(image) : undefined };
-    } finally { URL.revokeObjectURL(url); }
+    const image = await readModelActionImage(folder, name, action === "travel", "high");
+    return { image, tips: action === "fishing" ? rodTips(image) : undefined };
 }
 
 /** Reuse the checked world manifest. Older models continue using the saved starter.

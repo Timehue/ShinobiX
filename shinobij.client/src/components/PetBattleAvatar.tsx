@@ -87,7 +87,7 @@ export function PetArenaCard({ owner, pet, sharedImages = {} }: { owner: string;
                 <p>HP {pet.hp} | ATK {pet.attack} | DEF {pet.defense} | SPD {pet.speed}</p>
                 {pet.trait && <p><strong>Trait:</strong> {pet.trait}. {petTraitDescriptions[pet.trait]}</p>}
                 <div className="pet-arena-jutsu-list">
-                    {pet.jutsus.length ? pet.jutsus.map((jutsu) => {
+                    {pet.jutsus?.length ? pet.jutsus.map((jutsu) => {
                         const kindColors: Record<string, string> = { damage: "var(--red-300)", buff: "var(--green-300)", heal: "var(--green-400)", debuff: "#f97316", dot: "var(--purple-400)", move: "var(--blue-300)", barrier: "#7dd3fc", movelock: "#fbbf24" };
                         const col  = kindColors[jutsu.kind] ?? "#aaa";
                         return (
@@ -95,7 +95,7 @@ export function PetArenaCard({ owner, pet, sharedImages = {} }: { owner: string;
                                 <GameArtIcon kind={JUTSU_KIND_ART[jutsu.kind] ?? "attack"} size={15} /> {jutsu.name}{jutsu.power > 0 ? ` · P${jutsu.power}` : ""} · CD{jutsu.cooldown}
                             </span>
                         );
-                    }) : <span style={{ color: "#555" }}>No jutsu</span>}
+                    }) : <span style={{ color: "var(--sj-text-secondary)" }}>No jutsu</span>}
                 </div>
             </div>
         </div>

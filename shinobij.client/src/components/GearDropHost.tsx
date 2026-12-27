@@ -23,8 +23,8 @@ export function GearDropHost({ character, onVersionedCharacter, saveIsClean }: {
     const name = character?.name ?? null;
     useWeeklyBossRewardSync(name, onVersionedCharacter, saveIsClean);
     const counts = useMemo(
-        () => stepCounts(character?.inventory, character?.equipment),
-        [character?.inventory, character?.equipment],
+        () => stepCounts(character?.inventory, character?.equipment, character?.itemStacks),
+        [character?.inventory, character?.equipment, character?.itemStacks],
     );
     useEffect(() => { observeGearCounts(name, counts); }, [name, counts]);
     const drops = useSyncExternalStore(subscribeGearDrops, getGearDropsSnapshot, getGearDropsSnapshot);

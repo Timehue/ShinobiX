@@ -104,7 +104,7 @@ function validLine(value: unknown): boolean {
 function validChoice(value: unknown, pageCount: number, interlude: boolean): boolean {
     const choice = object(value);
     const allowed = interlude
-        ? ["text", "nextPage", "conclusion", "trait", "lane", "requireTrait"]
+        ? ["text", "nextPage", "conclusion", "trait", "lane", "requireTrait", "forbidTrait"]
         : ["text", "nextPage", "conclusion", "trait", "requireTrait", "forbidTrait", "battle"];
     return Boolean(choice && exactKeys(choice, allowed) && nonEmptyString(choice.text)
         && Number.isInteger(choice.nextPage) && Number(choice.nextPage) >= 0 && Number(choice.nextPage) < pageCount

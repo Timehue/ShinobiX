@@ -1130,6 +1130,7 @@ describe('Battle Towers loadout combat (jutsu resources / cooldowns / weapons / 
         startRound(s);
         const r = applyAction(s, floor, { actorId: 'sq-1', type: 'weapon', targetId: 'en-1', itemId: 'sword' }, makeRng(1));
         assert.ok(r.applied, 'weapon attack applied');
+        assert.equal(s.vfx?.[0]?.key, 'weapon');
         assert.ok(getActor(s, 'en-1')!.hp < 1_000_000, 'weapon dealt damage');
     });
 
@@ -1155,6 +1156,7 @@ describe('Battle Towers loadout combat (jutsu resources / cooldowns / weapons / 
         assert.ok(applyAction(s, floor, { actorId: 'sq-1', type: 'weapon', targetId: 'en-1', itemId: 'kunai' }, makeRng(1)).applied);
         assert.equal(getActor(s, 'sq-1')!.itemCharges!['kunai'], 0, 'charge spent');
         assert.equal(getActor(s, 'sq-1')!.itemsUsed!['kunai'], 1, 'spent throwable recorded for settlement');
+        assert.deepEqual(s.vfx?.[0], { key: 'throwable', target: 'en-1', anchor: 'target' });
         const out = applyAction(s, floor, { actorId: 'sq-1', type: 'weapon', targetId: 'en-1', itemId: 'kunai' }, makeRng(1));
         assert.equal(out.reason, 'on-cooldown');
     });

@@ -195,7 +195,7 @@
     border: solid transparent;
     border-width: 0 9px;
     background: #e4bd78 padding-box;
-    border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 22px;
+    border-image: var(--sj-gold-brush) / 0 22px;
     color: #17120e;
     font: 600 16px/1.25 var(--font-display);
 }
@@ -212,8 +212,8 @@
 
 .fc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 12px; }
 .fc-primary, .fc-secondary { min-height: 46px; padding: 12px 18px; font: 700 13px var(--font-body, "Source Sans 3", sans-serif); cursor: pointer; box-shadow: none; text-shadow: none; }
-.fc-primary { border: 0; background: transparent; color: #17120e; border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 24px; }
-.fc-secondary { border: 0; background: transparent; color: #f4efe4; border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 24px; }
+.fc-primary { border: 0; background: transparent; color: #17120e; border-image: var(--sj-gold-brush) / 0 24px; }
+.fc-secondary { border: 0; background: transparent; color: #f4efe4; border-image: var(--sj-ink-brush) / 0 24px; }
 .fc-actions button:disabled { opacity: .5; cursor: wait; }
 .fc-journal .fc-note { margin: 20px 0; padding: 8px 14px; border-left: 2px solid #c3a06c; background: #c3a06c0d; }
 .fc-journal .fc-footnote { color: #cfc9c0; font-size: 11px; }

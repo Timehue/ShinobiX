@@ -48,9 +48,11 @@ for (const [mode, label] of [['combat', 'Shinobi PvP'], ['pet', 'Pet battles onl
         await expect(panel.getByRole('heading', { name: 'Enemy stronghold · Sector 18', exact: true })).toBeVisible();
         await expect(panel.getByText(label, { exact: true })).toBeVisible();
         expect(actions.find(a => a.action === 'enter')?.objectiveId).toBe(objective.id);
-        await panel.getByRole('button', { name: 'Attack the Anbu defense', exact: true }).click();
+        const attack = panel.getByRole('button', { name: 'Attack', exact: true });
+        await expect(attack).toBeInViewport();
+        await attack.click();
         await expect(panel.getByRole('alert')).toHaveText('Finish your current combat settlement first.');
-        expect(actions.find(a => a.action === 'start')?.objectiveId).toBe(objective.id);
+        expect(actions.filter(a => a.action === 'start')).toEqual([{ action: 'start', name: save.character.name, warId, objectiveId: objective.id }]);
         await page.screenshot({ path: info.outputPath(`${mode}-physical-stronghold.png`) });
         await panel.getByRole('button', { name: 'Leave stronghold', exact: true }).click();
         await expect(panel).toHaveCount(0);

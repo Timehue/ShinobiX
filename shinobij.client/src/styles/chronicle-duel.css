@@ -965,16 +965,15 @@ button.chronicle-card {
   border: 1px solid rgba(102, 120, 137, 0.34);
   border-radius: 5px;
   background: rgba(5, 11, 17, 0.72);
-  color: #657487;
+  color: #bdb5a8;
 }
 .chronicle-phase-rail li.passed {
   border-color: rgba(132, 148, 160, 0.4);
-  color: #9ba7b4;
+  color: #d4be94;
 }
 /* Draw, Standby and End resolve automatically: passive, never a stop. */
 .chronicle-phase-rail li.is-automatic:not(.active) {
   border-style: dashed;
-  opacity: 0.62;
 }
 .chronicle-phase-rail .chronicle-phase-auto {
   position: absolute;
@@ -1000,6 +999,7 @@ button.chronicle-card {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.chronicle-combatant__identity > .eyebrow { color: #cdbda6; }
 .eyebrow {
   color: #7f8e9f;
   font-size: 0.6rem;
@@ -3169,13 +3169,17 @@ button.chronicle-card {
   margin: 0;
   overflow: auto;
   border: 1px solid rgba(109, 137, 153, 0.36);
-  padding: 5px 7px;
+  padding: 0 7px;
 }
 .chronicle-log:not([open]) {
   width: auto;
   background: rgba(5, 11, 17, 0.66);
 }
 .chronicle-log summary {
+  /* The padding must belong to the interactive row, including when closed. */
+  box-sizing: border-box;
+  min-height: 24px;
+  padding-block: 6px;
   color: #aab9c4;
   font-size: 0.62rem;
   font-weight: 800;
@@ -4023,7 +4027,6 @@ button.chronicle-card {
     grid-row: 2 / -1;
     top: 2px;
     right: 14px;
-    padding-block: 3px;
   }
 }
 /* The Hall tip returns when the duel ends. Never layer it over a card or action. */
@@ -4596,7 +4599,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
   /* The live phase medallion owns the rail; spent/future phases
      recede instead of six equal grey tabs. */
   .chronicle-phase-rail li:not(.active) {
-    opacity: 0.55;
+    border-color: rgb(186 159 108 / 25%);
   }
 }
 
@@ -5440,7 +5443,9 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     min-height: 44px;
     font-size: 14px;
   }
-  .chronicle-shell--duel-active .chronicle-hand .chronicle-card, .chronicle-shell--duel-active .chronicle-zone {
+  .chronicle-shell--duel-active .chronicle-hand .chronicle-card,
+  .chronicle-shell--duel-active .chronicle-zone,
+  .chronicle-shell--duel-active .chronicle-log summary {
     scroll-margin-block-end: calc(var(--chronicle-dock-height, 64px) + 12px);
   }
   .chronicle-shell--duel-active .chronicle-command-context, .chronicle-shell--duel-active .chronicle-command-dock .chronicle-placement-help, .chronicle-shell--duel-active .chronicle-phase-action-deferred {
@@ -5476,6 +5481,7 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
     order: 6;
   }
   .chronicle-shell--duel-active .chronicle-log summary {
+    min-height: var(--chron-touch);
     font-size: 13px;
     padding: 12px;
   }
@@ -7140,4 +7146,119 @@ html.lite-fx .chronicle-table .chronicle-hand .chronicle-card.selected { transfo
 }
 @media (prefers-reduced-motion: reduce) {
   .chronicle-table :is(.chronicle-card-flight, .chronicle-flight-shadow, .chronicle-card-ghost:not(.still)) { display: none; }
+}
+
+/* An unanswered table and a missing match both lead through the Card Hall.
+   Keep this art outside the active board and its measured play area. */
+.chronicle-shell.chronicle-table-closed {
+  display: grid;
+  align-content: center;
+  background: transparent;
+}
+.chronicle-shell .chronicle-panel.chronicle-table-briefing {
+  width: min(100%, 660px);
+  min-width: 0;
+  margin: clamp(8px, 4vh, 44px) auto;
+  padding: 0 0 clamp(20px, 4vh, 36px);
+  overflow-wrap: anywhere;
+  text-align: center;
+  border: 1px solid var(--sj-border-strong);
+  background: var(--sj-surface-low);
+  color: var(--sj-text-primary);
+}
+.chronicle-table-briefing::before {
+  content: "";
+  display: block;
+  height: clamp(100px, 23vh, 232px);
+  background:
+    linear-gradient(transparent 58%, var(--sj-surface-low)),
+    url("/ui/village-war/stronghold-card-v1.webp") center 67% / cover;
+}
+.chronicle-briefing-title {
+  display: block;
+  color: var(--sj-gold-bright);
+  font: 700 11px/1.5 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  margin: 4px 16px;
+}
+.chronicle-shell .chronicle-table-briefing h2 {
+  margin: 8px 14px;
+  color: var(--sj-text-primary);
+  font: 600 clamp(21px, 3vw, 30px)/1.2 var(--font-display);
+}
+.chronicle-shell .chronicle-table-briefing p {
+  max-width: 49ch;
+  color: var(--sj-text-secondary);
+  padding-inline: 14px;
+  line-height: 1.55;
+  margin: 10px auto 16px;
+}
+.chronicle-shell .chronicle-table-briefing button {
+  min-height: 44px;
+  padding-inline: 22px;
+}
+
+/* The unclaimed codex opens a letter from Ihara, outside the duel shell. */
+.chronicle-invitation {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(144px, 184px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(18px, 3vw, 32px);
+  width: min(100%, 660px);
+  margin: clamp(16px, 8dvh, 88px) auto 0;
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--sj-border-strong);
+  outline: 1px solid var(--sj-border-soft);
+  outline-offset: -6px;
+  background: linear-gradient(125deg, #3a2719ed, #191614f5 45%, #100f0eee);
+  color: var(--sj-text-primary);
+  text-align: left;
+
+  .chronicle-invitation-art {
+    width: 100%;
+    height: auto;
+    border-radius: 50%;
+    border: 2px solid var(--sj-gold);
+    box-shadow: 0 0 0 4px #211711, 0 0 0 5px var(--sj-border-strong), 0 14px 32px #0006;
+  }
+  h1 { margin: 0 0 14px; line-height: 1; }
+  .village-lettering {
+    display: block;
+    width: min(212px, 100%);
+    height: auto;
+    object-fit: contain;
+  }
+  h2 {
+    margin: 0 0 6px;
+    font: 600 clamp(21px, 2.3vw, 28px)/1.2 var(--font-display);
+    color: var(--sj-gold-bright);
+  }
+  p {
+    margin: 0;
+    max-width: 43ch;
+    font-size: .95rem;
+    line-height: 1.6;
+    color: var(--sj-text-secondary);
+  }
+  .chronicle-invitation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+    button { min-height: 44px; padding-inline: 18px; }
+  }
+
+  @media (max-width: 615px) {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+    margin-top: 0;
+    .chronicle-invitation-art {
+      width: clamp(76px, 16dvh, 138px);
+      justify-self: center;
+    }
+    .village-lettering, p { margin-inline: auto; }
+    .chronicle-invitation-actions { justify-content: center; }
+  }
 }

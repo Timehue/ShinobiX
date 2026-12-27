@@ -25,10 +25,16 @@
     --sj-spirit-bright: #d0b17b;
     --sj-seal: #8a2a1e;
     --sj-seal-bright: #c4705f;
-    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
-    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+    --ink-stroke: var(--sj-ink-brush) / 0 26px;
+    --gold-stroke: var(--sj-gold-brush) / 0 26px;
     --paper-ink: #17120e;
-    --paper-tag: url("/creator/jutsu-tag.webp?v=20261212") 74 70 fill / 20px 19px;
+    &, & .public-shinobi-card {
+      --banner-scene: url("/ui/menu-v1/stormveil.webp");
+      &[data-village="Ashen Leaf Village"] { --banner-scene: url("/ui/menu-v1/ashenleaf.webp"); }
+      &[data-village="Moonshadow Village"] { --banner-scene: url("/ui/menu-v1/moonshadow.webp"); }
+      &[data-village="Frostfang Village"] { --banner-scene: url("/ui/menu-v1/frostfang.webp"); }
+    }
+    --paper-tag: url("/ui/menu-v1/paper.webp") 37 35 fill / 20px 19px;
     --village-accent: #b8975a !important;
     --village-accent-soft: #d0b17b !important;
     --facility-accent: #d0b17b !important;
@@ -96,6 +102,9 @@
       }
     }
     .right-menu-panel { background-position: 85% center !important; }
+    .mobile-char-card {
+      background: linear-gradient(90deg, #140f0dd9, #140f0db0), var(--banner-scene) center 53% / cover !important;
+    }
     :is(.left-profile-avatar, .left-profile-name, .left-currency-value, .mobile-char-name,
         .mthd-resource, .mobile-menu-title, .right-menu-section h3, .launch-notice a) {
       color: var(--sj-gold-bright) !important;
@@ -172,7 +181,7 @@
       }
     }
     :is(.ui-btn--primary, .ui-button--primary, .item-action-primary, .btn-primary) {
-      background: none !important;
+      background: #dabc7b content-box !important;
       border-color: transparent !important;
       border-image: var(--gold-stroke) !important;
       font-family: var(--font-display) !important;

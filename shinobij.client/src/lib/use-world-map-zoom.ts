@@ -1,6 +1,6 @@
 // World-map pinch/drag zoom (worldMapZoom.v1).
 //
-// The painted world map (`world_map-v2.webp`) is a fixed 1672x941 layer with 67 sector
+// The painted world map (`world_map-v2.webp`) is a fixed 1672x941 layer with 75 sector
 // markers pinned to percentage coordinates. On desktop it already fits the
 // screen responsively (`.generated-world-map { width:100%; aspect-ratio }`), but
 // the legacy MOBILE path forced it to a fixed 1100×733 canvas with horizontal
@@ -19,6 +19,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getWorldMapRegionView, WORLD_MAP_ASPECT_RATIO, WORLD_MAP_MOBILE_QUERY, type WorldMapRegionId } from "./world-map-regions";
 export { WORLD_MAP_ASPECT_RATIO } from "./world-map-regions";
+import { observeMapPins } from "./world-map-pin-spacing";
+import { isWorldMapZoomEnabled } from "./world-map-zoom-preference";
+export { isWorldMapZoomEnabled } from "./world-map-zoom-preference";
 import { normalizeOnboardingStep } from "./onboarding-step";
 import { ACADEMY_TRAIL_FOCUS_EVENT } from "./academy-trail-focus";
 import { villageOutskirtsSectorNumber } from "../data/sectors";
@@ -93,23 +96,6 @@ export function worldMapMarkerTransitionEasing(fromZoom: number, toZoom: number)
 export function isWorldMapControlTarget(target: EventTarget | null): boolean {
     const closest = (target as { closest?: (selector: string) => unknown } | null)?.closest;
     return typeof closest === "function" && Boolean(closest.call(target, WORLD_MAP_CONTROL_SELECTOR));
-}
-
-/** Default ON only inside the mobile shell. A per-device `worldMapZoom.v1`
- *  value of "0" opts out; an old "1" cannot enable the mobile map on desktop.
- *  The fallback remains responsive and preserves the source aspect. */
-export function isWorldMapZoomEnabled(): boolean {
-    try {
-        if (typeof window === "undefined" || typeof window.matchMedia !== "function"
-            || !window.matchMedia(MOBILE_SHELL_QUERY).matches) return false;
-    } catch {
-        return false;
-    }
-    try {
-        const o = localStorage.getItem("worldMapZoom.v1");
-        if (o === "0") return false;
-    } catch { /* private mode — fall through to viewport default */ }
-    return true;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -277,7 +263,7 @@ export function useWorldMapZoom(initialRegion: WorldMapRegionId = "ashen"): Worl
     const syncTouchGuardRef = useRef<() => void>(() => undefined);
     // ── The camera lives in a ref, NOT in React state ────────────────────────
     // A finger drag produces a pointermove every frame, and this hook is called
-    // from WorldMap — a 5k-line owner rendering 67 sector markers, 95 road paths
+    // from WorldMap — a 5k-line owner rendering 75 sector markers, 95 road paths
     // and the ownership overlay. Routing the camera through setState re-rendered
     // that whole tree per move (measured: ~16ms of reconciliation per frame on a
     // mid-range phone, before the browser had painted anything). Nothing outside
@@ -292,7 +278,7 @@ export function useWorldMapZoom(initialRegion: WorldMapRegionId = "ashen"): Worl
     const markerMotionCleanupRef = useRef<(() => void) | null>(null);
     const rasterReleaseFrameRef = useRef(0);
     const markerElementsRef = useRef<HTMLElement[]>([]);
-    const markerObserverRef = useRef<MutationObserver | null>(null);
+    const markerObserverRef = useRef<{ layout(): void; disconnect(): void } | null>(null);
 
     // ── Writing the camera to the DOM ────────────────────────────────────────
     // `transform` is set DIRECTLY on the element and never through a CSS custom
@@ -431,19 +417,26 @@ export function useWorldMapZoom(initialRegion: WorldMapRegionId = "ashen"): Worl
         }
         if (el) {
             applyView(false);
+            const pins = observeMapPins(el);
+            const currentSize = () => activeRef.current ? sizeRef.current : null;
+            pins.sync(markerElementsRef.current, currentSize());
             // Poll-driven ownership/quest markers can mount during a gesture.
             // Initialize only those new nodes, leaving the camera in flight.
             const observer = new MutationObserver(() => {
                 const previous = new Set(markerElementsRef.current);
                 const markers = [...el.querySelectorAll<HTMLElement>(COUNTER_SCALED_MARKERS)];
                 markerElementsRef.current = markers;
+                pins.sync(markers, currentSize());
                 if (!activeRef.current) return;
                 for (const marker of markers) {
                     if (!previous.has(marker)) marker.style.scale = String(worldMapMarkerScaleForZoom(viewRef.current.zoom));
                 }
             });
             observer.observe(el, { childList: true, subtree: true });
-            markerObserverRef.current = observer;
+            markerObserverRef.current = {
+                layout() { pins.arrange(currentSize()); },
+                disconnect() { observer.disconnect(); pins.disconnect(); },
+            };
         }
     }, [applyView]);
 
@@ -451,6 +444,7 @@ export function useWorldMapZoom(initialRegion: WorldMapRegionId = "ashen"): Worl
     // so the legacy/desktop path renders exactly as it did before this hook.
     useEffect(() => {
         activeRef.current = active;
+        markerObserverRef.current?.layout();
         applyView(false);
         syncTouchGuardRef.current();
     }, [active, applyView]);
@@ -597,6 +591,7 @@ export function useWorldMapZoom(initialRegion: WorldMapRegionId = "ashen"): Worl
             const nextSize = { w: el.clientWidth, h: el.clientHeight };
             if (previousSize.w === nextSize.w && previousSize.h === nextSize.h) return;
             sizeRef.current = nextSize;
+            markerObserverRef.current?.layout();
             if (!activeRef.current) return;
 
             // Remap NOW, in the same task that moves sizeRef. Every camera move
@@ -644,6 +639,11 @@ export function useWorldMapZoom(initialRegion: WorldMapRegionId = "ashen"): Worl
                 return sameView(current, next) ? current : next;
             });
         };
+        // Child refs run before the enclosing atlas measures its frame.
+        // Use the fitted layout for both reads so the region buttons do not
+        // jump when the first resize notification arrives. The layout effect
+        // owns changes to the preference and removes the class on cleanup.
+        if (activeRef.current) el.ownerDocument.documentElement.classList.add("wm-zoom");
         measureRef.current = measure;
         measure();
         const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
@@ -937,6 +937,10 @@ export function useWorldMapZoom(initialRegion: WorldMapRegionId = "ashen"): Worl
         mousePressed.current = false;
         if (!activeRef.current || !viewport || pressed
             || !target.matches(".atlas-sector, .atlas-landmark")) return;
+        // The intersection observer reports the old camera until the next
+        // frame. Make the destination hit-testable in this focus event, even
+        // if a queued resize has already brought it inside the viewport.
+        target.removeAttribute("data-camera-edge");
         // A region may still be easing toward viewRef's endpoint. Finish that
         // move before comparing painted marker bounds with camera coordinates.
         commitView(viewRef.current, false, true);

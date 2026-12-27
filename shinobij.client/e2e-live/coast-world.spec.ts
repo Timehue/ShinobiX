@@ -1,5 +1,5 @@
 import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
-import { expect, type BrowserContext, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -224,7 +224,7 @@ test.describe('Coast field contacts', () => {
         await local.click();
         await expect(page.locator('.continuous-world-map > canvas[tabindex]')).toHaveAttribute('data-world-sector', '101');
         const hall = page.getByRole('dialog', { name: 'Forge Hall' });
-        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await expect(hall.getByText('Kanetsu, Master of the Forge')).toBeVisible({ timeout: 60_000 });
         await hall.getByRole('button', { name: 'Leave', exact: true }).click();
         await page.getByRole('button', { name: /^Sector info/ }).click();
         await page.getByRole('button', { name: 'Find people', exact: true }).click();
@@ -275,7 +275,7 @@ test.describe('Coast field contacts', () => {
         test.setTimeout(120_000);
         await actor(request, context, model.fallback(101, 129)!);
         await openWorld(page);
-        const leader = page.getByRole('button', { name: /^Kanetsu, Master of the Slip/ });
+        const leader = page.getByRole('button', { name: /^Kanetsu, Master of the Forge/ });
         await expect(leader).toHaveCount(1);
         await expect(leader).toHaveAttribute('data-npc-look', 'cinderhold-riven');
         const urabe = page.locator('.coast-patrol[aria-label^="Urabe,"]');
@@ -299,7 +299,7 @@ test.describe('Coast field contacts', () => {
         await page.locator('.continuous-world-map').screenshot({ path: info.outputPath('slip-workers.png') });
         await leader.press('Enter');
         const hall = page.getByRole('dialog', { name: 'Forge Hall' });
-        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await expect(hall.getByText('Kanetsu, Master of the Forge')).toBeVisible({ timeout: 60_000 });
         await expect(hall.getByRole('button', { name: 'Speak with the broker' })).toBeEnabled();
         await expectLeaderPortrait(page, 'Kanetsu');
         await page.screenshot({ path: info.outputPath('forge-hall.png') });
@@ -449,6 +449,34 @@ test('both players see across the seam', async ({ context, browser, request, pag
         await expect(canvas).toHaveAttribute('data-world-sector', '102');
     } finally { await other.close(); }
 });
+
+async function tapStreetGround(room: Locator, tile: number, touch: boolean) {
+    const page = room.page();
+    // A resident can be on the tile. Choose exposed ground so a tap means
+    // "walk here" instead of starting the resident's conversation.
+    const openGround = () => room.evaluate((floor, tile) => {
+        const board = floor.getBoundingClientRect(), cell = board.width / 12;
+        for (const dy of [0, -.28, .28]) for (const dx of [0, -.28, .28]) {
+            const x = board.x + (tile % 12 + .5 + dx) * cell;
+            const y = board.y + (Math.floor(tile / 12) + .5 + dy) * cell;
+            if ([[0, 0], [-5, -5], [5, -5], [-5, 5], [5, 5]].every(([i, j]) => document.elementFromPoint(x + i, y + j) === floor))
+                return { x, y };
+        }
+        return null;
+    }, tile);
+    await expect(async () => {
+        const point = await openGround();
+        if (!point) throw new Error('Waiting for a resident to clear the street tile');
+        await room.evaluate(floor => {
+            floor.removeAttribute('data-test-ground-tap');
+            floor.addEventListener('click', event => floor.setAttribute('data-test-ground-tap', String(event.target === floor)),
+                { capture: true, once: true });
+        });
+        if (touch) await page.touchscreen.tap(point.x, point.y); else await page.mouse.click(point.x, point.y);
+        expect(await room.getAttribute('data-test-ground-tap'), 'The tap reached the walkable ground').toBe('true');
+    }).toPass({ timeout: 20_000 });
+}
+
 for (const equipped of [false, true]) test(equipped ? 'the equipped Make Model walks and runs at the Stair Houses'
     : 'the starter and residents walk at the Stair Houses', async ({ page, context, request }, info) => {
     test.skip(equipped && !(process.env.COAST_QA_PLAYER_CONTENT && process.env.SECTOR_MODEL_TEST_CONTENT),
@@ -468,9 +496,8 @@ for (const equipped of [false, true]) test(equipped ? 'the equipped Make Model w
         const figure = room.locator('.stairs-player .sector-model-figure');
         await expect(figure).toBeVisible();
         if (equipped) await expect.poll(driver.equippedManifestLoaded).toBe(true);
-        const floor = (await room.boundingBox())!;
-        const plaza = { position: { x: floor.width * 6.5 / 12, y: floor.height * 5.5 / 12 } };
-        if (info.project.use.hasTouch) await room.tap(plaza); else await room.click(plaza);
+        else await expect(figure).toHaveAttribute('data-sheet', /^\/sector-starters\/two\//);
+        await tapStreetGround(room, 66, !!info.project.use.hasTouch);
         await expect(figure).toHaveAttribute('data-gait', 'walk');
         await page.screenshot({ path: info.outputPath(equipped ? 'make-model-walking.png' : 'starter-walking.png') });
         await expect(room).toHaveAttribute('data-tile', '66');
@@ -501,6 +528,40 @@ for (const equipped of [false, true]) test(equipped ? 'the equipped Make Model w
         await expect(figure).toHaveAttribute('data-gait', 'run');
         await page.screenshot({ path: info.outputPath(equipped ? 'make-model-running.png' : 'starter-running.png') });
     }
+});
+
+test('the seated resident greets the burgundy starter in the Noodle Den', async ({ page, context, request }, info) => {
+    const site = coastLayout(105)!.sites['saltstair-houses-105'];
+    await actor(request, context, model.fallback(105, site.approach)!);
+    await openWorld(page);
+    await page.getByRole('button', { name: 'Enter ' + site.name, exact: true }).first().click();
+    await page.getByRole('button', { name: 'Noodle Den', exact: true }).click();
+    const room = page.locator('.stairs-counter-room .coast-room-board');
+    const resident = room.getByRole('button', { name: 'A woman sitting apart', exact: true });
+    const gesture = resident.locator('canvas.post-gesture');
+    const seated = resident.locator('img.sector-avatar-sprite');
+    const player = room.locator('.stairs-player');
+    await expect(player.locator('img.sector-avatar-sprite')).toHaveAttribute('src', worldStandingFigureUrl('starter-two'));
+    await expect(seated).toHaveAttribute('src', /^\/coast-map\/residents\/gambler-seated-v1\.webp\?v=.+/);
+    await expect(gesture).toHaveCSS('opacity', '1');
+    await expect(seated).toHaveCSS('opacity', '0');
+    // Compare the actual drawings inside the browser. Keep the pixels out of the test log.
+    const first = await gesture.evaluateHandle(node => (node as HTMLCanvasElement).toDataURL());
+    await resident.click();
+    await expect.poll(() => gesture.evaluate((node, before) => (node as HTMLCanvasElement).toDataURL() !== before, first)).toBe(true);
+    await first.dispose();
+    await expect(page.locator('.stairs-residents [role=status]')).toContainText('A woman sitting apart');
+    await expect(room).toHaveAttribute('data-tile', '68');
+    if (process.env.SECTOR_MODEL_TEST_CONTENT) {
+        const figure = player.locator('.sector-model-figure');
+        await expect(figure).toHaveAttribute('data-sheet', /^\/sector-starters\/two\//);
+        await expect(figure).toHaveAttribute('data-facing', '6');
+    }
+    await room.screenshot({ path: info.outputPath('noodle-den-conversation.png') });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(gesture).toHaveCSS('opacity', '0');
+    await expect(seated).toHaveCSS('opacity', '1');
+    await expect.poll(() => seated.evaluate(img => (img as HTMLImageElement).naturalHeight)).toBe(384);
 });
 
 test('the painted starter fits the Boatwright’s Slip room in 2D mode', async ({ page, context, request }, info) => {
@@ -560,29 +621,7 @@ for (const fitted of [false, true]) test('the street roof hides a passing figure
             observer.observe(element, { attributes: true, attributeFilter: ['data-gait'], attributeOldValue: true });
             return seen;
         }) : null;
-        // A resident can be on the tile. Choose exposed ground so a tap means
-        // "walk here" instead of starting the resident's conversation.
-        const openGround = () => room.evaluate((floor, tile) => {
-            const board = floor.getBoundingClientRect(), cell = board.width / 12;
-            for (const dy of [0, -.28, .28]) for (const dx of [0, -.28, .28]) {
-                const x = board.x + (tile % 12 + .5 + dx) * cell;
-                const y = board.y + (Math.floor(tile / 12) + .5 + dy) * cell;
-                if ([[-5, -5], [5, -5], [-5, 5], [5, 5]].every(([i, j]) => document.elementFromPoint(x + i, y + j) === floor))
-                    return { x, y };
-            }
-            return null;
-        }, tile);
-        await expect(async () => {
-            const point = await openGround();
-            if (!point) throw new Error('Waiting for a resident to clear the street tile');
-            await room.evaluate(floor => {
-                floor.removeAttribute('data-test-ground-tap');
-                floor.addEventListener('click', event => floor.setAttribute('data-test-ground-tap', String(event.target === floor)),
-                    { capture: true, once: true });
-            });
-            if (info.project.use.hasTouch) await page.touchscreen.tap(point.x, point.y); else await page.mouse.click(point.x, point.y);
-            expect(await room.getAttribute('data-test-ground-tap'), 'The tap reached the walkable ground').toBe('true');
-        }).toPass({ timeout: 20_000 });
+        await tapStreetGround(room, tile, !!info.project.use.hasTouch);
         if (stride) {
             await expect.poll(() => stride.evaluate(seen => seen.walk)).toBe(true);
             await stride.dispose();
@@ -876,6 +915,34 @@ test.describe('coastal work on arrival', () => {
         await openWorld(page);
         await marker.press('Enter');
         await expect(job).toContainText('49 harvesting attempts left today');
+    });
+    test('a coast pine opens Skysplit for a shinobi carrying a felling axe',async ({ page, request, context }, info) => {
+        const pine = resourceNode('coast-resource-salt-road-oak')!;
+        const position = model.fallback(pine.sector, pine.approach)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: unlockedCoast, triggeredEvents: veteranStoryEvents,
+            character: { level: 100, equipment: { axe: 'tool-basic-felling-axe' },
+                gatheringToolUses: { 'tool-basic-felling-axe': 0 } },
+        });
+        await openWorld(page);
+        const marker = page.getByRole('button', { name: pine.name, exact: true });
+        await expect(marker.locator('img')).toHaveAttribute('src', '/items/gather-timber-v1.webp');
+        await marker.press('Enter');
+        const job = page.getByRole('dialog', { name: pine.name });
+        const start = job.getByRole('button', { name: /Ready axe/ });
+        await expect(start).toBeEnabled();
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(start);
+        await page.screenshot({ path: info.outputPath('coast-pine-dialog.png') });
+        // The server admits the attempt and Skysplit opens; the game itself is
+        // certified in e2e/resource-gathering.spec.ts.
+        await start.click();
+        await expect(job.getByRole('application', { name: /^Skysplit/ })).toBeVisible();
+        // Left alone, the log lands uncut and the server settles the attempt,
+        // which frees the shared stand for the next shinobi.
+        const result = job.getByRole('region', { name: 'Woodcutting result' });
+        await expect(result).toContainText('49 woodcutting attempts left today', { timeout: 60_000 });
+        await result.getByRole('button', { name: 'Back to map' }).click();
+        await page.screenshot({ path: info.outputPath('coast-pine-marker.png') });
     });
     test('prepare for Twin Ward in Whitecrown before Hushcrown opens', async ({ page, request, context }, info) => {
         const brambles = resourceNode('coast-resource-rime-gate-fibre')!;

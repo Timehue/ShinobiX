@@ -26,7 +26,14 @@ test('all coast profession nodes have stable ordinary identities and reachable w
         } else {
             const layout = coastLayout(node.sector)!;
             const target = layout.mask[Math.floor(node.target / 12)][node.target % 12];
-            assert.equal(target, { mining: '#', fishing: '~', harvesting: '.' }[node.activity], node.id);
+            // A tree stand is a blocked cell with a tree painted on it. The mask
+            // marks some painted trees as rock, so each one is reviewed by eye.
+            assert.match(target, { mining: /^#$/, fishing: /^~$/, harvesting: /^\.$/, woodcutting: /^[T#]$/ }[node.activity], node.id);
+            if (node.activity === 'woodcutting') {
+                assert.equal(node.approach, node.target + 12, node.id + ' is worked from below');
+                assert.equal(node.family, 'gather-timber', node.id);
+                assert.equal(node.trace, node.difficulty === 1 ? undefined : 'gather-heartwood-bark', node.id);
+            }
             if (node.activity === 'fishing') assert.ok(layout.water.includes(node.target), node.id);
             for (const site of Object.values(layout.sites)) {
                 assert.ok(![site.approach, site.returnTile].some(tile => tile === node.target || tile === node.approach), node.id);
@@ -40,7 +47,7 @@ test('all coast profession nodes have stable ordinary identities and reachable w
     }
 });
 test('ordinary gathering covers every skill tier', () => {
-    for (const activity of activities) {
+    for (const activity of [...activities, 'woodcutting'] as const) {
         const nodes = COAST_RESOURCE_NODES.filter(node => node.activity === activity);
         assert.deepEqual([...new Set(nodes.map(node => node.difficulty))], [1, 4, 7], activity);
     }
@@ -62,7 +69,9 @@ test('each region has seven gathering sectors and reaches every activity within 
         const sectors = OPEN_COAST_SECTOR_IDS.filter(sector => coastRegionOf(sector) === region);
         const nodes = COAST_RESOURCE_NODES.filter(node => coastRegionOf(node.sector) === region);
         assert.ok(new Set(nodes.map(node => node.sector)).size >= 7, `region ${region} coverage`);
-        for (const activity of activities) {
+        for (const activity of [...activities, 'woodcutting'] as const) {
+            // Whitecrown is bare rock above the tree line: nothing there to fell.
+            if (activity === 'woodcutting' && region === 4) { assert.equal(nodes.filter(node => node.activity === activity).length, 0); continue; }
             const sources = nodes.filter(node => node.activity === activity && node.difficulty === regionDifficulty[region - 1]);
             assert.ok(new Set(sources.map(node => node.sector)).size >= 2, `region ${region} needs two ${activity} sectors`);
             const reached = new Set(sources.map(node => node.sector));

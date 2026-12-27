@@ -102,6 +102,7 @@ export const ChronicleCardView = memo(function ChronicleCardView({
     return (
       <div
         className={`chronicle-card back ${compact ? "compact" : ""}`}
+        role="img"
         aria-label="Face-down Shinobi Journey card"
       >
         <span>
@@ -196,6 +197,7 @@ export const ChronicleCardView = memo(function ChronicleCardView({
   return (
     <CardRoot
       type={onClick ? "button" : undefined}
+      role={onClick ? undefined : "img"}
       className={`chronicle-card face-up ${card.cardClass} ${card.cardClass === "monster" ? `${card.monsterType}-monster` : ""} ${card.cardClass === "magic" ? `${card.magicType}-magic` : ""} rarity-${card.rarity} ${nameLengthClass} ${compact ? "compact" : ""} ${selected ? "selected" : ""}`}
       style={style}
       onClick={onClick}
@@ -213,6 +215,7 @@ export const ChronicleCardView = memo(function ChronicleCardView({
           <span
             className="chronicle-card__element"
             title={`${card.element} element`}
+            role="img"
             aria-label={`${card.element} element`}
           >
             <b aria-hidden="true">

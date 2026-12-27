@@ -15,11 +15,19 @@
  * reader already counts it.
  */
 import { HUNT_MATERIAL_SELL_RYO } from './hunt-material-sale.js';
+import { allSchematicItems, schematicItemId, STAT_SEAL_ID } from './schematic-roll.js';
 
 export const WEEKLY_BOSS_CORE_ID = 'weekly-boss-core';
 
-/** Every hunt-* material (the NPC sale table names all of them) plus the Weekly Boss Core. */
-export const STACKED_MATERIAL_IDS: readonly string[] = Object.freeze([...Object.keys(HUNT_MATERIAL_SELL_RYO), WEEKLY_BOSS_CORE_ID]);
+/**
+ * Every hunt-* material (the NPC sale table names all of them), the Weekly Boss
+ * Core, and every gear schematic plus the Stat Seal: drops hand those out, so
+ * they must not take an inventory slot each.
+ */
+export const STACKED_MATERIAL_IDS: readonly string[] = Object.freeze([
+    ...Object.keys(HUNT_MATERIAL_SELL_RYO), WEEKLY_BOSS_CORE_ID,
+    ...allSchematicItems().map(item => schematicItemId(item.tier, item.kind, item.effect)), STAT_SEAL_ID,
+]);
 const STACKED = new Set(STACKED_MATERIAL_IDS);
 
 export function isStackedMaterialId(id: unknown): id is string {

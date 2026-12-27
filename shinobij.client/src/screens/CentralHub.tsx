@@ -1,5 +1,6 @@
 import { jutsuArtSrc } from "../lib/jutsu-art";
 import { GameLettering } from "../components/GameLettering";
+import { BannerRewards } from "../components/BannerRewards";
 import { FIRST_PACT_MIN_LEVEL } from "../../../shared/first-pact-entry";
 import { TrailInvite } from "../components/TrailInvite";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
@@ -10,7 +11,6 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { usePublicBloodlines } from "../lib/use-public-bloodlines";
 import { serverNow } from "../lib/server-clock";
 import { NAMED_ITEM_LEVEL_REQ } from "../../../shared/item-level-gate";
-import { isStepItemId } from "../../../shared/gear-steps";
 import { BLOODLINE_FORGE_COSTS } from "../../../shared/bloodline-forge-costs";
 import {
     canPayNamedForge,
@@ -21,6 +21,7 @@ import type { CSSProperties, Dispatch, ReactElement, SetStateAction } from "reac
 import "../styles/central-skin.css";
 import "../styles/central-hub-forge.css";
 import { CraftIngredientChecklist } from "../components/CraftIngredientChecklist";
+import { SchematicForge } from "../components/SchematicForge";
 import { craftChecklistRows, type CraftChecklistRow } from "../lib/craft-ingredient-checklist";
 // Compact local location and material glyphs shared with the rest of the game.
 import {
@@ -38,7 +39,7 @@ import type { IconType } from "../components/icons/LightweightGameIcons";
 import { GameIcon, ShinobiCurrencyIcon } from "../components/icons/GameIcon";
 import { GameArtIcon } from "../components/GameArtIcon";
 import { ElementSigil } from "../components/icons/ElementSigil";
-import centralCommandHero from "../assets/central-command-v2.webp";
+import centralCommandHero from "../assets/menu/capital-gate.webp";
 import arenaDistrictArt from "../assets/central/destinations/arena-district.webp";
 import councilHallArt from "../assets/central/destinations/council-hall.webp";
 import grandMarketplaceArt from "../assets/central/destinations/grand-marketplace.webp";
@@ -50,7 +51,9 @@ import crafterForgeArt from "../assets/central/destinations/crafter.webp";
 import petColosseumArt from "../assets/central/destinations/pet-colosseum.webp";
 import relicDungeonArt from "../assets/central/destinations/relic-dungeons.webp";
 import celestialTowerArt from "../assets/central/destinations/celestial-tower.webp";
-import firstPactArt from "../assets/first-pact/sunken-court-key-art.webp";
+import firstPactArt from "../assets/menu/campaign-court.webp";
+import towerClimbArt from "../assets/towers/endless-tower-hero.webp";
+import echoesArt from "../assets/menu/campaign-echoes.webp";
 import { weeklyBossCardFallback, weeklyBossFigure } from "../lib/weekly-boss-art";
 // Inline glyph style for section headers — sized to the heading text, nudged onto the baseline.
 const HDR_ICON = { verticalAlign: "-0.12em", marginRight: "0.35rem" } as const;
@@ -63,7 +66,7 @@ import type { ArmorQuality, EquipmentSlot, GameItem, ReviewBloodline, SavedBlood
 import type { Rank, Screen } from "../types/core";
 import { AWAKENING_ELEMENTS, AWAKENING_FREE_LV20_ID, AWAKENING_FREE_LV2_ID, AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, DAILY_MISSION_LIMIT, DUNGEON_LEGENDARY_FRAGMENT_ID, DUNGEON_LEGENDARY_RELIC_ID, ELEMENTAL_CORE_ID, ELEMENTAL_SHARD_ID, ELEMENTAL_SHARDS_PER_CORE, HOLLOW_GATE_KEY_ID, VEIL_OF_THE_HOLLOW_ID, WARFORGED_RELIC_ID, WEEKLY_BOSS_CORE_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
 import { PET_PVE_DURABILITY, petConsumables, petPveGear } from "../data/pet-config";
-import { armorReductionForQuality, consumableHoldCap, equipmentSlotLabel, normalizeEquipmentSlot } from "../lib/equipment";
+import { armorReductionForQuality, consumableHoldCap } from "../lib/equipment";
 import { craftDungeonEvents } from "../data/vn-events";
 import { dungeonElementForEvent } from "../data/elemental-dungeon-events";
 import { getCharacterElements } from "../lib/elements";
@@ -72,7 +75,7 @@ import { countItem, unifiedItemStacks } from "../lib/inventory";
 import { publishSharedImage, readImageFile } from "../lib/shared-images";
 import { starterSavedBloodlines } from "../data/jutsu";
 import { WEAPON_POISON_TAG_CAP } from "../lib/tags";
-import { WEAPON_DRAIN_TICK_SOLO, WEAPON_DRAIN_TICK_SPLIT, WEAPON_FLAT_TAG_SOLO, WEAPON_FLAT_TAG_SPLIT, namedRollTagValue, weaponEffectDisplayValue } from "../lib/weapon-effect-display";
+import { WEAPON_DRAIN_TICK_SOLO, WEAPON_DRAIN_TICK_SPLIT, WEAPON_FLAT_TAG_SOLO, WEAPON_FLAT_TAG_SPLIT, namedRollTagValue } from "../lib/weapon-effect-display";
 import { weeklyBossSchedule } from "../lib/weekly-boss";
 import {
     type CreatorEvent
@@ -88,7 +91,6 @@ import { forgeServer, hasPendingForgeCraft, hasPendingNamedForgeRoll, rollNamedF
 import { forgeHollowGateKeyServer } from "../lib/hollow-gate-forge-api";
 import { gameToast } from "../components/GameToast";
 import { gameConfirm } from "../components/GameAlert";
-import { effectiveItemLevelReq } from "../../../shared/item-level-gate";
 import { VILLAGE_SUPPLY_GOODS } from "../../../shared/gathering-materials";
 import { namedForgeIngredients, namedForgeShortfall } from '../../../shared/named-forge-materials';
 import { CRAFT_MATERIAL_NAMES, SUPPLY_CRAFT_RECIPES, gearCraftIngredients, planCraftIngredients, craftIngredientProgress, type CraftMaterialSelection } from '../../../shared/crafting-recipes';
@@ -187,6 +189,11 @@ export function CentralHub({
         updateCharacter(nextCharacter);
         return true;
     };
+    /** The save response holds only the built item's id, so its definition is kept here, as a named roll's is. */
+    const keepSchematicBuild = (next: Character, version: unknown, item: GameItem | null) => {
+        commitServerCharacter(next, version);
+        if (item) setCreatorItems((current) => [...current.filter((entry) => entry.id !== item.id), item]);
+    };
     const [centralLog, setCentralLog] = useState(
         "Welcome to Central, the neutral heart of the shinobi world."
     );
@@ -255,7 +262,6 @@ export function CentralHub({
     function endCraft() {
         setCraftBusy(false);
     }
-    const [weaponInfoItem, setWeaponInfoItem] = useState<GameItem | null>(null);
     // Active-war banner — fetches the world-state once on mount and
     // refreshes every 15s so the banner doesn't lag the war screen.
     // The dismiss is persistent per-war-ID via localStorage: once you
@@ -694,26 +700,6 @@ export function CentralHub({
         }
     }
 
-    // Gear step drops copy their base's rarity and EP but are never a recipe; the
-    // server refuses them, so listing one would be a payable button that errors.
-    const craftableWeapons = useMemo(() => allHubItems
-        .filter((item) => item.slot === "hand" && item.weaponEp != null && ["rare", "epic", "legendary"].includes(item.rarity) && !item.id.startsWith("named-weapon-") && !isStepItemId(item.id))
-        .sort((a, b) => {
-            const rank = { common: 0, uncommon: 0.5, rare: 1, epic: 2, legendary: 3, mythic: 4 } as Record<string, number>;
-            return (rank[a.rarity] ?? 0) - (rank[b.rarity] ?? 0) || a.name.localeCompare(b.name);
-        }), [allHubItems]);
-
-    // Armor items: rare-rarity body/head/waist/legs/feet pieces with
-    // armorQuality set. Restricted to rare for now per design — epic/
-    // legendary armor crafting can be unlocked later by widening the
-    // rarity allowlist.
-    const craftableArmor = useMemo(() => {
-        const ARMOR_SLOTS = new Set(["body", "head", "waist", "legs", "feet"]);
-        return allHubItems
-            .filter((item) => ARMOR_SLOTS.has(normalizeEquipmentSlot(item.slot)) && item.armorQuality && item.rarity === "rare" && !isStepItemId(item.id))
-            .sort((a, b) => a.name.localeCompare(b.name));
-    }, [allHubItems]);
-
     const awakenedElements = getCharacterElements(character);
     const dungeonKeyCount = totalDungeonKeys(character);
     const dailyMissionCount = dailyMissionsCompleted(character);
@@ -754,7 +740,7 @@ export function CentralHub({
                     kicker: "Trade",
                     badge: "Elite stock",
                     art: grandMarketplaceArt,
-                    text: "Browse legendary gear and companion equipment.",
+                    text: "Browse gear schematics and companion equipment.",
                     action: () => setScreen("grandMarketplace"),
                 },
                 {
@@ -885,7 +871,7 @@ export function CentralHub({
                 doves/fireflies over the citadel backdrop (all sit behind the cards
                 via z-index in central-skin.css). */}
             <SceneAmbience biome="central" />
-            <DayNightSky />
+            <DayNightSky intensity={0.32} />
             <SceneCritters biome="central" density={0.7} />
             <header
                 className="central-hero"
@@ -900,10 +886,7 @@ export function CentralHub({
                         <span className="central-hero-title">Central</span>
                         <span className="central-hero-subtitle">The Thousand Gates</span>
                     </h1>
-                    <p>
-                        Choose your district, follow the live signals, and move through the
-                        shinobi world from one clear command center.
-                    </p>
+                    <p>Find a rival at the arena, trade at the market or climb the Celestial Tower.</p>
                 </div>
                 <aside className="central-passport" aria-label="Central arrival status">
                     <div className="central-level-seal" aria-label={`Level ${character.level}`}>
@@ -1067,7 +1050,7 @@ export function CentralHub({
                                 <span>Dungeon keys<strong>{dungeonKeyCount}</strong></span>
                             </div>
                         </header>
-                        {!character.activeDungeonRun?.token && <TrailInvite value={relayCode} change={setRelayCode} dungeon />}
+                        {!character.activeDungeonRun?.token && <TrailInvite player={character.name} value={relayCode} change={setRelayCode} dungeon />}
                         <div className="relic-command-grid">
                             {craftDungeonEvents.map((event) => {
                                 const element = dungeonElementForEvent(event.id);
@@ -1108,30 +1091,31 @@ export function CentralHub({
                 <Modal open={showCelestialPanel} onClose={() => setShowCelestialPanel(false)} bare ariaLabel="Celestial Tower" size="lg" className="central-dialog-shell">
                     <div className="celestial-panel">
                         <h2><GameLettering text="Celestial Tower" /></h2>
-                        <p className="celestial-panel-sub">Three ways to climb: the Battle Towers (the solo Endless Tower, the squad Spire and the story floors), the tower's preserved memories, or a crossing into the living past.</p>
+                        <p className="celestial-panel-sub">Choose a climb or explore the tower’s memories.</p>
                         <div className="celestial-panel-options">
                             <button
                                 className="celestial-option-btn celestial-story-btn"
-                                style={{ "--celestial-story-art": `url(${firstPactArt})` } as CSSProperties}
                                 disabled={character.level < FIRST_PACT_MIN_LEVEL}
                                 onClick={() => { setShowCelestialPanel(false); setScreen("firstPact"); }}
                             >
-                                <span className="celestial-option-icon"><GiTempleGate /></span>
-                                <strong>The First Pact</strong>
+                                <img className="celestial-scene" src={firstPactArt} alt="" />
+                                <strong><span className="celestial-option-icon" aria-hidden="true"><GiTempleGate /></span> The First Pact</strong>
                                 <small>{character.level < FIRST_PACT_MIN_LEVEL ? `Opens at character level ${FIRST_PACT_MIN_LEVEL}.` : "Travel into the past with four companions or a smaller team of your own. Restore the six shrines and reach the tournament."}</small>
                             </button>
                             <button className="celestial-option-btn" onClick={() => { setShowCelestialPanel(false); setScreen("battleTowers"); }}>
-                                <span className="celestial-option-icon"><GiCrossedSwords /></span>
-                                <strong>Battle Towers</strong>
-                                <small>Every climb in one place: the solo Endless Tower's waves, the squad Endless Spire's bosses, and the story floors.</small>
+                                <img className="celestial-scene" src={towerClimbArt} alt="" />
+                                <strong><span className="celestial-option-icon" aria-hidden="true"><GiCrossedSwords /></span> Battle Towers</strong>
+                                <small>Climb the Endless Tower alone, face the Spire’s bosses with a squad, or play the story floors.</small>
                             </button>
                             <button className="celestial-option-btn" onClick={() => { setShowCelestialPanel(false); setScreen("echoesOfWar"); }}>
-                                <span className="celestial-option-icon"><GiScrollUnfurled /></span>
-                                <strong>Echoes of War</strong>
-                                <small>Relive the unfinished Showdowns of a fallen civilization. A Shinobi Chronicle Showdown story campaign; victories pay Chronicle Points.</small>
+                                <img className="celestial-scene" src={echoesArt} alt="" />
+                                <strong><span className="celestial-option-icon" aria-hidden="true"><GiScrollUnfurled /></span> Echoes of War</strong>
+                                <small>Play through the Sunken Court’s unfinished Showdowns. Victories earn Chronicle Points.</small>
                             </button>
                         </div>
-                        <button className="back-btn" style={{ marginTop: "1rem" }} onClick={() => setShowCelestialPanel(false)}>× Close</button>
+                        <BannerRewards ids={["pact", "sunken-court"]} character={character}
+                            navigate={screen => { setShowCelestialPanel(false); setScreen(screen); }} />
+                        <button className="back-btn" onClick={() => setShowCelestialPanel(false)}>× Close</button>
                     </div>
                 </Modal>
             )}
@@ -1252,7 +1236,7 @@ export function CentralHub({
                         <div className="aw-section aw-section--element">
                             <h3><span className="aw-section-icon"><GiSparkles /></span><span>Elemental Awakening<small>Chakra attunement</small></span></h3>
                             <p className="aw-hint">The stone reveals one of five chakra natures.</p>
-                            <div className="aw-element-key" aria-label="Possible chakra natures">
+                            <div className="aw-element-key" role="group" aria-label="Possible chakra natures">
                                 {AWAKENING_ELEMENTS.map((element) => (
                                     <span key={element}><ElementSigil element={element} size={20} /><span>{element}</span></span>
                                 ))}
@@ -1353,7 +1337,7 @@ export function CentralHub({
                                 <span className="aw-forge-protocol">Stone attuned · Archive linked</span>
                             </div>
                             <p className="aw-hint">Bind ancient materials to a ritual grade, then enter the Awakening workspace to shape its identity, element, and inherited techniques.</p>
-                            <div className="aw-forge-journey" aria-label="Bloodline Awakening process">
+                            <div className="aw-forge-journey" role="group" aria-label="Bloodline Awakening process">
                                 <span className="is-active"><b>01</b><small>Choose</small><strong>Ritual grade</strong></span>
                                 <i aria-hidden="true">→</i>
                                 <span><b>02</b><small>Shape</small><strong>Legacy &amp; jutsu</strong></span>
@@ -1380,7 +1364,7 @@ export function CentralHub({
                                                 <div><small>Bloodline grade</small><div className="aw-forge-rank">{tier.rank}</div></div>
                                                 <span className="aw-forge-readiness">{isReady ? "Ritual ready" : `${remaining} needed`}</span>
                                             </div>
-                                            <div className="aw-forge-builder-spec" aria-label={`${tier.rank} builder limits`}>
+                                            <div className="aw-forge-builder-spec" role="group" aria-label={`${tier.rank} builder limits`}>
                                                 <span><b>{jutsuCount}</b><small>Techniques</small></span>
                                                 <span><b>{pointBudget}</b><small>Point cap</small></span>
                                                 <span><b>{percentChoices.map((choice) => `${choice}%`).join(" / ")}</b><small>Tag power</small></span>
@@ -1389,7 +1373,9 @@ export function CentralHub({
                                                 <ShinobiCurrencyIcon name={tier.currencyIcon} size={29} />
                                                 <div><strong>{cost} {tier.materialName}</strong><small>{balance} held in inventory</small></div>
                                             </div>
-                                            <div className="aw-forge-meter" aria-label={`${Math.min(balance, cost)} of ${cost} ${tier.materialName}`}>
+                                            <div className="aw-forge-meter" role="meter" aria-label={tier.materialName}
+                                                aria-valuemin={0} aria-valuemax={cost} aria-valuenow={Math.min(balance, cost)}
+                                                aria-valuetext={`${Math.min(balance, cost)} of ${cost} ${tier.materialName}`}>
                                                 <i style={{ width: `${Math.min(100, Math.floor((balance / cost) * 100))}%` }} />
                                             </div>
                                             <button
@@ -1467,7 +1453,7 @@ export function CentralHub({
                 const materialsPanel = (
                     <details className="cf-mats">
                         <summary className="cf-mats-head">
-                            <span className="cf-mat-sum"><GiStoneStack /> <strong>Your Materials</strong> · <span className="cf-mat-total">{Object.keys(CRAFT_MATERIAL_NAMES).filter(id => ownedCount(id) > 0).length} types in stock</span></span>
+                            <span className="cf-mat-sum"><GiStoneStack aria-hidden="true" /> <strong>Your Materials</strong> <span className="cf-mat-total">{Object.keys(CRAFT_MATERIAL_NAMES).filter(id => ownedCount(id) > 0).length} types in stock</span></span>
                             <span className="cf-mat-toggle" />
                         </summary>
                         <div className="cf-mat-grid">
@@ -1498,9 +1484,9 @@ export function CentralHub({
                             </div>
                             <p className="cf-sub">Forge with mined metal, stitch hides and fiber, and prepare supplies from their listed ingredients. Choose your exact materials before completing a craft.</p>
                             <div className="cf-tabs">
-                                <button disabled={namedForgeAnimation !== null} className={crafterTab === "supplies" ? "active" : ""} onClick={() => setCrafterTab("supplies")}><GiSwapBag />Supplies</button>
-                                <button disabled={namedForgeAnimation !== null} className={crafterTab === "weapons" ? "active" : ""} onClick={() => setCrafterTab("weapons")}><GiCrossedSwords />Weapons</button>
-                                <button disabled={namedForgeAnimation !== null} className={crafterTab === "armor" ? "active" : ""} onClick={() => setCrafterTab("armor")}><GiBreastplate />Armor</button>
+                                <button disabled={namedForgeAnimation !== null} aria-pressed={crafterTab === "supplies"} className={crafterTab === "supplies" ? "active" : ""} onClick={() => setCrafterTab("supplies")}><GiSwapBag />Supplies</button>
+                                <button disabled={namedForgeAnimation !== null} aria-pressed={crafterTab === "weapons"} className={crafterTab === "weapons" ? "active" : ""} onClick={() => setCrafterTab("weapons")}><GiCrossedSwords />Weapons</button>
+                                <button disabled={namedForgeAnimation !== null} aria-pressed={crafterTab === "armor"} className={crafterTab === "armor" ? "active" : ""} onClick={() => setCrafterTab("armor")}><GiBreastplate />Armor</button>
                             </div>
 
                             <div className="cf-body">
@@ -1700,7 +1686,7 @@ export function CentralHub({
                                                     )}
                                                 </div>
                                             </div>
-                                            <CraftIngredientChecklist rows={ingredientRows} />
+                                            <CraftIngredientChecklist rows={ingredientRows} art={itemImage} />
                                             <div className="cf-meter">
                                                 <div className="cf-meter-fill" style={{ width: `${fillPct}%` }} />
                                             </div>
@@ -1716,118 +1702,14 @@ export function CentralHub({
 
                             {crafterTab === "weapons" && <>{materialsPanel}
 
-                            {weaponInfoItem && (
-                                <Modal open={true} onClose={() => setWeaponInfoItem(null)} bare ariaLabel={`${weaponInfoItem.name} details`} size="sm">
-                                    <div className="modal-box weapon-info-modal">
-                                        <button className="modal-close-btn" aria-label="Close" onClick={() => setWeaponInfoItem(null)}>✕</button>
-                                        {itemImage(weaponInfoItem.id) && (
-                                            <img
-                                                src={itemImage(weaponInfoItem.id)}
-                                                alt={weaponInfoItem.name}
-                                                className="weapon-info-img"
-                                            />
-                                        )}
-                                        <h3 className="weapon-info-name">{weaponInfoItem.name}</h3>
-                                        <div className="weapon-info-badge" data-rarity={weaponInfoItem.rarity}>{weaponInfoItem.rarity.toUpperCase()}</div>
-                                        <div className="weapon-info-stats">
-                                            <div><span>Level Req</span><span>{effectiveItemLevelReq(weaponInfoItem)}</span></div>
-                                            <div><span>EP</span><span>{weaponInfoItem.weaponEp ?? 0}</span></div>
-                                            <div><span>Effect</span><span>{weaponInfoItem.weaponEffect ?? "—"}</span></div>
-                                            {weaponInfoItem.weaponEffect && weaponInfoItem.weaponEffectValue != null && (
-                                                <div><span>Effect Value</span><span>{weaponEffectDisplayValue(weaponInfoItem.weaponEffect, weaponInfoItem.weaponEffectValue, weaponInfoItem)}</span></div>
-                                            )}
-                                            {weaponInfoItem.weaponRange != null && (
-                                                <div><span>Range</span><span>{weaponInfoItem.weaponRange}</span></div>
-                                            )}
-                                        </div>
-                                        {weaponInfoItem.description && (
-                                            <p className="weapon-info-desc">{weaponInfoItem.description}</p>
-                                        )}
-                                    </div>
-                                </Modal>
-                            )}
-                            <div className="cf-grid">
-                                {craftableWeapons.map((item) => {
-                                    const ryo = craftRyoForRarity(item.rarity);
-                                    const ready = character.level >= effectiveItemLevelReq(item) && character.ryo >= ryo && gatheredIngredientsReady(item.id);
-                                    const fillPct = recipeProgress(item.id);
-                                    const img = itemImage(item.id);
-                                    const ingredientRows = gatheredIngredientRows(item.id);
-                                    // Same reason labels as the supply cards, so a grey Forge says which gate is closed.
-                                    const forgeLabel = character.level < effectiveItemLevelReq(item) ? `Level ${effectiveItemLevelReq(item)} required`
-                                        : character.ryo < ryo ? "Not enough ryo"
-                                            : !gatheredIngredientsReady(item.id) ? "Missing materials" : "Forge";
-                                    return (
-                                        <div key={item.id} className="cf-card" data-rarity={item.rarity}>
-                                            <div className="cf-card-top">
-                                                <div className="cf-thumb" data-rarity={item.rarity}>
-                                                    {img
-                                                        ? <img src={img} alt={item.name} loading="lazy" />
-                                                        : <span className="cf-thumb-icon"><GiCrossedSwords /></span>}
-                                                </div>
-                                                <div className="cf-card-head">
-                                                    <div className="cf-card-title">
-                                                        <strong>{item.name}</strong>
-                                                        <button type="button" className="weapon-info-btn" onClick={() => setWeaponInfoItem(item)} title="View weapon info" aria-label={`View ${item.name} details`}>i</button>
-                                                    </div>
-                                                    <small>{item.rarity.toUpperCase()} | Lv {effectiveItemLevelReq(item)} | {item.weaponEp ?? 0} EP | {item.weaponEffect ?? "Weapon"}</small>
-                                                    <small className="cf-cost">{ryo.toLocaleString()} ryo</small>
-                                                </div>
-                                            </div>
-                                            <CraftIngredientChecklist rows={ingredientRows} />
-                                            <div className="cf-meter">
-                                                <div className="cf-meter-fill" style={{ width: `${fillPct}%` }} />
-                                            </div>
-                                            <small className="cf-points">Materials {fillPct}%{readyCountLine(ingredientRows)}</small>
-                                            <button onClick={event => selectCraftMaterials('weapon', item.id, item.name, 1, event.currentTarget)} disabled={!ready || craftBusy}>
-                                                {forgeLabel}
-                                            </button>
-                                        </div>
-                                    );
-                                })}
-                            </div></>}
+                            <SchematicForge kind="weapon" character={character} ownedCount={ownedCount} itemImage={itemImage}
+                                itemName={id => hubItemsById.get(id)?.name ?? id} busy={craftBusy} begin={beginCraft} end={endCraft}
+                                onBuilt={keepSchematicBuild} /></>}
 
                             {crafterTab === "armor" && <>{materialsPanel}
-                            <div className="cf-grid">
-                                {craftableArmor.length === 0 ? (
-                                    <p className="hint">No armor recipes yet. An admin can add craftable armor in the item creator.</p>
-                                ) : (
-                                    craftableArmor.map((item) => {
-                                        const ryo = craftRyoForRarity(item.rarity);
-                                        const ready = character.level >= effectiveItemLevelReq(item) && character.ryo >= ryo && gatheredIngredientsReady(item.id);
-                                        const fillPct = recipeProgress(item.id);
-                                        const img = itemImage(item.id);
-                                        const ingredientRows = gatheredIngredientRows(item.id);
-                                        const forgeLabel = character.level < effectiveItemLevelReq(item) ? `Level ${effectiveItemLevelReq(item)} required`
-                                            : character.ryo < ryo ? "Not enough ryo"
-                                                : !gatheredIngredientsReady(item.id) ? "Missing materials" : "Forge";
-                                        return (
-                                            <div key={item.id} className="cf-card" data-rarity={item.rarity}>
-                                                <div className="cf-card-top">
-                                                    <div className="cf-thumb" data-rarity={item.rarity}>
-                                                        {img
-                                                            ? <img src={img} alt={item.name} loading="lazy" />
-                                                            : <span className="cf-thumb-icon"><GiBreastplate /></span>}
-                                                    </div>
-                                                    <div className="cf-card-head">
-                                                        <strong>{item.name}</strong>
-                                                        <small>{item.rarity.toUpperCase()} | Lv {effectiveItemLevelReq(item)} | {equipmentSlotLabel(item.slot)} | {item.armorQuality ?? "—"}</small>
-                                                        <small className="cf-cost">{ryo.toLocaleString()} ryo</small>
-                                                    </div>
-                                                </div>
-                                                <CraftIngredientChecklist rows={ingredientRows} />
-                                                <div className="cf-meter">
-                                                    <div className="cf-meter-fill" style={{ width: `${fillPct}%` }} />
-                                                </div>
-                                                <small className="cf-points">Materials {fillPct}%{readyCountLine(ingredientRows)}</small>
-                                                <button onClick={event => selectCraftMaterials('armor', item.id, item.name, 1, event.currentTarget)} disabled={!ready || craftBusy}>
-                                                    {forgeLabel}
-                                                </button>
-                                            </div>
-                                        );
-                                    })
-                                )}
-                            </div></>}
+                            <SchematicForge kind="armor" character={character} ownedCount={ownedCount} itemImage={itemImage}
+                                itemName={id => hubItemsById.get(id)?.name ?? id} busy={craftBusy} begin={beginCraft} end={endCraft}
+                                onBuilt={keepSchematicBuild} /></>}
 
                             {/* -- Named Armor Forge -- */}
                             {crafterTab === "armor" && (() => {
@@ -1861,8 +1743,9 @@ export function CentralHub({
                                         </div>
 
                                         {/* Slot selector */}
-                                        <label className="nw-label">Armor Slot</label>
+                                        <label className="nw-label" htmlFor="nw-armor-slot">Armor Slot</label>
                                         <select
+                                            id="nw-armor-slot"
                                             className="nw-input"
                                             value={namedArmorSlot}
                                             onChange={(e) => setNamedArmorSlot(e.target.value as EquipmentSlot)}
@@ -1923,16 +1806,18 @@ export function CentralHub({
                                             </div>
                                         </div>
 
-                                        <label className="nw-label">Armor Name</label>
+                                        <label className="nw-label" htmlFor="nw-armor-name">Armor Name</label>
                                         <input
+                                            id="nw-armor-name"
                                             className="nw-input"
                                             value={namedArmorName}
                                             onChange={(e) => setNamedArmorName(e.target.value)}
                                             placeholder="e.g. Stormveil Plate"
                                         />
 
-                                        <label className="nw-label">Flavor Text</label>
+                                        <label className="nw-label" htmlFor="nw-armor-flavor">Flavor Text</label>
                                         <textarea
+                                            id="nw-armor-flavor"
                                             className="nw-input"
                                             rows={3}
                                             value={namedArmorFlavorText}
@@ -1940,8 +1825,9 @@ export function CentralHub({
                                             placeholder="Forged from the scales of the Ash Lizard king…"
                                         />
 
-                                        <label className="nw-label">Armor Image</label>
+                                        <label className="nw-label" htmlFor="nw-armor-image">Armor Image</label>
                                         <input
+                                            id="nw-armor-image"
                                             type="file"
                                             accept="image/*"
                                             onChange={(e) => {
@@ -2085,16 +1971,18 @@ export function CentralHub({
                                             </div>
                                         </div>
 
-                                        <label className="nw-label">Weapon Name</label>
+                                        <label className="nw-label" htmlFor="nw-weapon-name">Weapon Name</label>
                                         <input
+                                            id="nw-weapon-name"
                                             className="nw-input"
                                             value={namedWeaponName}
                                             onChange={(e) => setNamedWeaponName(e.target.value)}
                                             placeholder="e.g. Void Fang"
                                         />
 
-                                        <label className="nw-label">Flavor Text</label>
+                                        <label className="nw-label" htmlFor="nw-weapon-flavor">Flavor Text</label>
                                         <textarea
+                                            id="nw-weapon-flavor"
                                             className="nw-input"
                                             rows={3}
                                             value={namedWeaponFlavorText}
@@ -2102,8 +1990,9 @@ export function CentralHub({
                                             placeholder="A blade forged from the bones of ancient beasts…"
                                         />
 
-                                        <label className="nw-label">Weapon Image</label>
+                                        <label className="nw-label" htmlFor="nw-weapon-image">Weapon Image</label>
                                         <input
+                                            id="nw-weapon-image"
                                             type="file"
                                             accept="image/*"
                                             onChange={(e) => {

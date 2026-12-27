@@ -9,6 +9,8 @@
  * Extracted from App.tsx.
  */
 
+import { AvatarBannerFrame } from "./AvatarBannerFrame";
+import { SmallPortrait } from "./SmallPortrait";
 import { memo, useEffect, useRef, useState } from "react";
 import { levelProgress } from "../lib/character-progress";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
@@ -169,12 +171,12 @@ export const MobileNav = memo(function MobileNav({
                     </div>
 
                     <div className="mobile-char-card">
-                        <div className="mobile-char-avatar">
-                            {avatarSrc
-                                ? <img src={avatarSrc} alt={(character.accountName || character.name)} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-                                : (character.accountName || character.name).slice(0, 2).toUpperCase()
-                            }
-                        </div>
+                        <AvatarBannerFrame id={character.avatarBanner}>
+                            <div className="mobile-char-avatar">
+                                <SmallPortrait src={avatarSrc} name={character.accountName || character.name} loading="eager"
+                                    alt={character.accountName || character.name} />
+                            </div>
+                        </AvatarBannerFrame>
                         <div className="mobile-char-info">
                             <div className="mobile-char-name">{(character.accountName || character.name)}</div>
                             <div className="mobile-char-sub">Lv {character.level} · {character.rankTitle} · {character.village}</div>

@@ -71,6 +71,15 @@ button {
     background: var(--sj-surface);
 }
 
+.guide-summary {
+    padding-block: 6px;
+    cursor: pointer;
+}
+
+@media (pointer: coarse) {
+    .guide-summary { padding-block: 12px; }
+}
+
 @keyframes spin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }

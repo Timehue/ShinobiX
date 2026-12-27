@@ -59,13 +59,36 @@ test('an underlevel member cannot join or ready, but can leave a legacy room', a
     const created = await parties.createTowerParty({ hostSlug: host, binding: { mode: 'story', floor: 1 } });
     assert.ok(created.ok); if (!created.ok) return;
     const rejected = await call(partyHandler, guest, { playerName: guest, action: 'join', inviteCode: created.party.inviteCode, requestId: 'gate-join-request-001' });
-    assert.equal(rejected.status, 403);
+    assert.deepEqual([rejected.status, rejected.body?.errorCode], [403, 'member-ineligible']);
     const joined = await parties.joinTowerParty({ partyId: created.party.id, actor: guest, requestId: 'legacy-join-001', fingerprint: 'legacy', expectedVersion: created.party.version });
     assert.ok(joined.ok); if (!joined.ok) return;
     const body = { playerName: guest, partyId: joined.party.id, expectedVersion: joined.party.version };
     assert.equal((await call(partyHandler, guest, { ...body, action: 'ready', requestId: 'gate-ready-request-001' })).status, 403);
     assert.equal((await call(partyHandler, guest, { ...body, action: 'leave', requestId: 'gate-leave-request-001' })).status, 200);
 });
+test('a Tower ready room is invite-only: the room code alone lets nobody in, and an invited player joins', async () => {
+    const host = 'invite-host', outsider = 'invite-outsider', guest = 'invite-guest';
+    for (const name of [host, outsider, guest]) await seed(name, 30);
+    const created = await call(partyHandler, host, { playerName: host, action: 'create', mode: 'story', floor: 1, requestId: 'invite-only-create-001' });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const room = created.body!.party;
+    // An eligible player who holds the code but was never invited.
+    const refused = await call(partyHandler, outsider, { playerName: outsider, action: 'join', inviteCode: room.inviteCode, requestId: 'invite-only-join-0001' });
+    assert.deepEqual([refused.status, refused.body?.errorCode], [403, 'invite-required'], JSON.stringify(refused.body));
+    assert.equal(await parties.activeTowerPartyForPlayer(outsider), null);
+    assert.deepEqual((await parties.loadTowerParty(room.id))!.members.map(member => member.slug), [host]);
+    // The invited player gets in with the same request.
+    const invited = await call(partyHandler, host, { playerName: host, action: 'invite', partyId: room.id, expectedVersion: room.version, target: guest, requestId: 'invite-only-invite-01' });
+    assert.equal(invited.status, 200, JSON.stringify(invited.body));
+    const joined = await call(partyHandler, guest, { playerName: guest, action: 'join', inviteCode: room.inviteCode, requestId: 'invite-only-join-0002' });
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    assert.deepEqual(joined.body!.party.members.map((member: { slug: string }) => member.slug), [host, guest]);
+    for (const name of [guest, host]) {
+        const current = (await parties.loadTowerParty(room.id))!;
+        assert.equal((await call(partyHandler, name, { playerName: name, action: 'leave', partyId: room.id, expectedVersion: current.version, requestId: `invite-only-leave-${name}` })).status, 200);
+    }
+});
+
 for (const mode of ['story', 'spire'] as const) test(`${mode} launch rechecks every member's saved level before charging or claiming battle leases`, async () => {
     const names = Array.from({ length: 4 }, (_, i) => `gate-${mode}-${i}`);
     for (const name of names) await seed(name, 30);

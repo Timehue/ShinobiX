@@ -441,7 +441,9 @@ async function chooseRegion(page: Page, region: typeof regions[number]) {
         storm: "Stormveil", central: "Central", moon: "Moonshadow",
     }[region]);
     // Keep mobile region selection in the same input mode as map gestures.
-    await button.tap();
+    // The desktop projects that resize down to a phone viewport have no touch.
+    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await button.tap();
+    else await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await settleCamera(page);
     expect(await page.locator(".generated-world-map").evaluate((map) => getComputedStyle(map).willChange),
@@ -489,7 +491,7 @@ async function expectMapFits(page: Page) {
         const unusedBelowAtlas = innerWidth <= 430 && innerHeight >= 700 && nav?.height && !hasFloatingNotice
             ? nav.top - card.getBoundingClientRect().bottom : null;
         const tip = document.querySelector<HTMLElement>(".screen-hint-battle-trigger")?.getBoundingClientRect();
-        const tipOverlaps = tip ? [...document.querySelectorAll(".wm-village-chip, .world-atlas-card .village-back-button")].flatMap((button) => {
+        const tipOverlaps = tip ? [...document.querySelectorAll(".wm-village-chip, .world-atlas-card .wm-topbar button")].flatMap((button) => {
             const rect = button.getBoundingClientRect();
             return Math.min(tip.right, rect.right) - Math.max(tip.left, rect.left) > 1
                 && Math.min(tip.bottom, rect.bottom) - Math.max(tip.top, rect.top) > 1
@@ -538,6 +540,13 @@ async function cameraCoverage(page: Page) {
         // retain fractions; permit a single CSS pixel only at the outer edge.
         const edge = (value: number, size: number) => value < 1 / size ? 0 : value > 1 - 1 / size ? 1 : value;
         const clamp = (value: number) => Math.min(1, Math.max(0, value));
+        const fragments = [...viewport.querySelectorAll<HTMLElement>(".atlas-sector, .atlas-landmark")].filter(marker => {
+            const rect = marker.getBoundingClientRect();
+            const w = Math.min(right, rect.right) - Math.max(left, rect.left);
+            const h = Math.min(bottom, rect.bottom) - Math.max(top, rect.top);
+            const visible = Math.min(w, h);
+            return visible > 0 && visible < 24 && getComputedStyle(marker).pointerEvents !== "none";
+        }).map(marker => marker.getAttribute("aria-label"));
         const fullyVisible: number[] = [];
         const reachable: number[] = [];
         const blocked: { index: number; label: string | null; blockers: string[] }[] = [];
@@ -563,6 +572,7 @@ async function cameraCoverage(page: Page) {
                 bottom: edge(clamp((bottom - map.top) / map.height), map.height),
             },
             fullyVisible,
+            fragments,
             reachable,
             blocked,
         };
@@ -746,6 +756,7 @@ test("six spatial region views fit the screen and cover every sector and map edg
         await chooseRegion(page, region);
         await expectMapFits(page);
         const coverage = await cameraCoverage(page);
+        expect(coverage.fragments, `no partially exposed travel buttons in ${region}`).toEqual([]);
         views.push(coverage.footprint);
         coverage.fullyVisible.forEach((index) => visible.add(index));
         coverage.reachable.forEach((index) => reachable.add(index));
@@ -760,6 +771,86 @@ test("six spatial region views fit the screen and cover every sector and map edg
     await chooseRegion(page, "frost");
     await page.screenshot({ path: testInfo.outputPath("world-map.png") });
     expect(errors).toEqual([]);
+});
+
+test("landscape atlas keeps Find people, the road note and tip separately tappable", async ({ page }, testInfo) => {
+    test.skip(!phoneProjects.includes(testInfo.project.name), "landscape phones in both engines");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await installUiAuditRuntime(page, uiAuditSave());
+    await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
+    const note = page.getByRole("button", { name: /Read road message/i });
+    const tip = page.getByRole("button", { name: "Review World Map tip" });
+    const people = page.getByRole("button", { name: "Find people", exact: true });
+    await expect(note).toBeVisible({ timeout: 45_000 });
+    await expect(people).toBeVisible();
+    await expect(tip).toBeVisible();
+    await settleCamera(page);
+    await expectMapFits(page);
+    for (const width of [568, 480]) {
+        await page.setViewportSize({ width, height: 320 });
+        await settleCamera(page);
+        await expectMapFits(page);
+        for (const action of [note, tip, people]) await action.tap({ trial: true });
+    }
+
+    for (const [button, dialogName] of [
+        [people, "Find people"],
+        [note, "A whisper on the road"],
+        [tip, "World Map tip"],
+    ] as const) {
+        await button.tap();
+        const dialog = page.getByRole("dialog", { name: dialogName });
+        await expect(dialog).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(button).toBeFocused();
+    }
+});
+
+test("short phones can read a road note and tap each destination in a region", async ({ page }, testInfo) => {
+    test.skip(!phoneProjects.includes(testInfo.project.name), "portrait phones in both engines");
+    await page.setViewportSize({ width: 320, height: 568 });
+    const runtimeErrors: string[] = [];
+    page.on("pageerror", error => runtimeErrors.push(error.message));
+    // Leave the level rumor unheard. A new message must not take over the
+    // stage or make the region controls scroll below the navigation.
+    await installUiAuditRuntime(page, townUiAuditSave());
+    await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
+    const note = page.getByRole("button", { name: /Read road message/i });
+    await expect(note).toBeVisible({ timeout: 45_000 });
+    await expectMapFits(page);
+    await note.click();
+    const story = page.getByRole("dialog", { name: "A whisper on the road" });
+    await expect(story).toBeVisible();
+    await expect(story.locator(".wm-road-story p")).toHaveText(/“.+”/);
+    await page.keyboard.press("Escape");
+    await expect(story).toHaveCount(0);
+    await expect(note).toBeFocused();
+    await expect(note.locator("span")).toHaveCount(0);
+
+    const destinations = page.locator(".world-map-scroll :is(.atlas-sector, .atlas-landmark)");
+    await expect(page.locator(".atlas-sector")).toHaveCount(75);
+    const reached = new Set<number>();
+    for (const region of regions) {
+        await chooseRegion(page, region);
+        await expectMapFits(page);
+        const exposed = await destinations.evaluateAll(buttons => buttons.flatMap((button, index) => {
+            const rect = button.getBoundingClientRect();
+            const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+            // The centre and eight points around a 24px target must all
+            // reach this button, even beside a crest's larger hit ring.
+            for (let i = 0; i <= 8; i++) {
+                const angle = i * Math.PI / 4;
+                const radius = i ? 11.8 : 0;
+                const hit = document.elementFromPoint(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+                if (!hit || !button.contains(hit)) return [];
+            }
+            return [index];
+        }));
+        for (const index of exposed) reached.add(index);
+    }
+    expect(reached.size).toBe(await destinations.count());
+    expect(runtimeErrors).toEqual([]);
 });
 
 test("integration: keyboard focusing off-camera sectors preserves region navigation", async ({ page }, testInfo) => {
@@ -780,6 +871,8 @@ test("integration: keyboard focusing off-camera sectors preserves region navigat
     });
     expect(focused, "keyboard focus must not create native camera scrolling").toEqual({ left: 0, top: 0 });
     expect(focusedInCamera, "the off-camera keyboard destination must be brought fully into view").toBe(true);
+    await expect(pin).toHaveCSS("pointer-events", "auto");
+    await expect(pin).toHaveCSS("opacity", "1");
     await chooseRegion(page, "frost");
     const restored = await scroll();
     await testInfo.attach("keyboard-camera-scroll", { body: JSON.stringify({ before, focused, restored }), contentType: "application/json" });
@@ -1424,7 +1517,8 @@ test("pinch restyles only the camera and scale wrappers", async ({ page }, testI
 });
 
 test("integration: removing the atlas during a held press restores keyboard reveal", async ({ page }, testInfo) => {
-    test.skip(!phoneProjects.includes(testInfo.project.name), "camera detach and remount in both mobile engines");
+    if (testInfo.project.name === "firefox-desktop") await page.setViewportSize({ width: 390, height: 844 });
+    else test.skip(!phoneProjects.includes(testInfo.project.name), "camera detach and remount in both mobile engines");
     const save = uiAuditSave();
     const now = Date.now(), bucket = Math.floor(now / (6 * 60 * 60 * 1000));
     const cooldowns: Record<string, number> = {};
@@ -2064,5 +2158,114 @@ test("integration: a mouse on the zoomed map lifts a landmark without losing its
     const pressedAt = await pinCentre();
     await page.mouse.move(pressedAt.x + 60, pressedAt.y + 60, { steps: 6 });
     await page.mouse.up();
+    expect(errors).toEqual([]);
+});
+
+test("compact desktop maps pan, locate the traveller and expand without covering destinations", async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.endsWith("-desktop"), "Desktop rails only");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1024, height: 800 });
+    const errors = await bootWorldMap(page);
+    const bar = page.getByRole("group", { name: "Map view" });
+    const pane = page.locator(".world-map-scroll");
+    const expanded = bar.getByRole("button", { name: "Show side menus" });
+    const remaining = () => pane.evaluate(el => el.scrollWidth - el.scrollLeft - el.clientWidth);
+    const offset = () => pane.evaluate(el => el.scrollLeft);
+    await expect(bar).toBeVisible();
+    await bar.getByRole("button", { name: "East" }).click();
+    await expect.poll(remaining).toBeLessThanOrEqual(1);
+    expect(await offset()).toBeGreaterThan(50);
+    await bar.getByRole("button", { name: "My location" }).click();
+    await expect(page.locator(".atlas-sector-current")).toBeInViewport({ ratio: 1 });
+    await bar.getByRole("button", { name: "West" }).click();
+    await expect.poll(offset).toBeLessThanOrEqual(1);
+    await expectDesktopAtlas(page);
+
+    for (const width of [980, 1024, 1140, 1180, 1280, 1366]) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width < 1366) {
+            await bar.getByRole("button", { name: "Full map" }).press("Enter");
+            await expect(expanded).toBeVisible();
+            await expect(page.locator(".right-menu-panel")).toBeHidden();
+        } else {
+            await expect(bar).toBeHidden();
+        }
+        await expect.poll(remaining).toBeLessThanOrEqual(1);
+        await expect.poll(offset).toBeLessThanOrEqual(1);
+        await expectDesktopAtlas(page);
+        const pins = pane.locator(".atlas-sector, .atlas-landmark");
+        await expect(pins).toHaveCount(83);
+        const blocked = await pins.evaluateAll(elements => elements.flatMap(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.x + box.width / 2, y = box.y + box.height / 2;
+            // Centre plus eight samples around the 24px target circle.
+            for (let i = 0; i <= 8; i++) {
+                const angle = i * Math.PI / 4, radius = i === 8 ? 0 : 11.8;
+                const target = document.elementFromPoint(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+                if (!el.contains(target)) return [el.getAttribute("title")];
+            }
+            return [];
+        }));
+        expect(blocked, `All atlas markers at ${width}px`).toEqual([]);
+        const hiddenNames = await pane.locator(".world-poi-plate-name").evaluateAll(names => {
+            const banners = [...document.querySelectorAll(".vw-banner")].map(el => el.getBoundingClientRect());
+            return names.filter(el => {
+                const name = el.getBoundingClientRect();
+                return banners.some(flag => name.right > flag.left && name.left < flag.right &&
+                    name.bottom > flag.top && name.top < flag.bottom);
+            }).map(el => el.textContent);
+        });
+        expect(hiddenNames, `Ownership flags at ${width}px`).toEqual([]);
+        if (width < 1366) {
+            await expanded.press("Escape");
+            await expect(bar.getByRole("button", { name: "Full map" })).toBeFocused();
+            await expect(page.locator(".right-menu-panel")).toBeVisible();
+        }
+    }
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await bar.getByRole("button", { name: "East" }).click();
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.locator(".wm-village-chip")).toHaveCount(6);
+    await expect.poll(offset).toBe(0);
+    expect(errors).toEqual([]);
+});
+
+test("a delayed map uses the atlas painting and recovers to live terrain on Retry", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const save = uiAuditSave();
+    save.character = { ...save.character, wandererCooldowns: quietRoadCooldowns([40]) };
+    let release!: () => void;
+    const delay = new Promise<void>(resolve => { release = resolve; });
+    const terrain = page.locator(".continuous-world-map > canvas.world-terrain-visible");
+    const status = page.locator(".continuous-world-status");
+    let attempts = 0;
+    const errors = await bootWorldMap(page, save, async () => {
+        await page.route(/\/continuous-world-layout(?:-[\w-]+)?\.json(?:\?.*)?$/, async route => {
+            if (route.request().resourceType() === "fetch" && ++attempts === 1) {
+                await delay;
+                return route.fulfill({ status: 503, body: "Temporarily unavailable" });
+            }
+            return route.fallback();
+        });
+    });
+    try {
+        await page.getByRole("button", { name: /Return to Sector 40$/ }).press("Enter");
+        await expect(status).toContainText("Connecting to world");
+        await expect(status).toBeVisible();
+        await expect(terrain).toHaveCSS("background-image", /room-world-map\.webp/);
+        await page.screenshot({ path: testInfo.outputPath("world-arrival.png") });
+    } finally {
+        release();
+    }
+    const retry = status.getByRole("button", { name: "Retry" });
+    await expect(retry).toBeVisible();
+    const box = await retry.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await retry.click();
+    await expect(terrain).toHaveAttribute("data-world-sector", "40", { timeout: 45_000 });
+    await expect(terrain).not.toHaveCSS("background-image", /room-world-map\.webp/);
+    await expect(page.locator(".continuous-world-map")).toHaveAttribute("aria-busy", "false");
+    expect(attempts).toBe(2);
     expect(errors).toEqual([]);
 });

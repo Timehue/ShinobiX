@@ -297,9 +297,22 @@
   --dialog-viewport-margin: clamp(8px, 3vw, 24px);
   --touch-target-min: 44px;
 
+  /* Keep the painted end caps in proportion at both texture sizes. The
+     consuming buttons set their own border-image widths in CSS pixels. */
+  --sj-ink-brush: url("/ui/menu-v1/brush-ink.webp") 0 17.37% fill;
+  --sj-gold-brush: url("/ui/menu-v1/brush-gold.webp") 0 15.23% fill;
+
+
   /* combat-log / element semantics (already used across battle UIs) */
   --heal:    var(--green-400);
   --damage:  var(--red-400);
   --buff:    var(--cyan-400);
   --debuff:  var(--gold-400);
+}
+
+@media (min-resolution: 2.01dppx) {
+  :root {
+    --sj-ink-brush: url("/landing/button-ink.webp?v=20261211") 0 140 fill;
+    --sj-gold-brush: url("/landing/button-gold.webp?v=20261211") 0 150 fill;
+  }
 }

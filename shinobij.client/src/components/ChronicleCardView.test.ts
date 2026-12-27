@@ -68,7 +68,7 @@ test("generated Monster lore uses Shinobi Journey flavor text instead of roster 
   assert.equal(solarGodBeast.cardClass, "monster");
   assert.equal(
     solarGodBeast.lore,
-    "A fragment of the sun. Witnesses say its fire chakra blazes through every strike.",
+    "The lion whose mane is the sunrise, and whose roar drives the night off the edge of the world.",
   );
 
   for (const card of CHRONICLE_CARD_CATALOG) {

@@ -23,6 +23,7 @@ import { WICK_GUARDIAN_TEMPLATE, WICK_LAMPS, WICK_ROCK_LEDGES } from '../../../.
 import { SectorModelFigure, type SectorModelHandle } from '../../components/SectorModelFigure';
 import { isPlayerModel, starterModel, useSprintStyle } from '../../lib/player-model';
 import { usePlayerGaits, useWorldModelArtBase } from '../../lib/sector-obstacles';
+import { PAINTED_NPC_HEIGHT, paintedNpcKind } from '../../lib/painted-npc';
 import { TERRAIN_STARTER_HEIGHT, TERRAIN_STARTER_STILL, terrainStarter } from '../../lib/terrain-starter';
 import { sharedAvatarFor } from '../../lib/shared-avatar';
 import { journeyFigure, journeyStepMs, pennFigure } from './journey-figures';
@@ -584,9 +585,9 @@ export default function JourneyMap(props:Props){
                 const model=models.current.get(key),starter=kind?terrainStarter(kind,key):undefined;
                 if(model){
                     // The model sees ground travel in its own units. Zoom changes only the final paint.
-                    // A painted starter is drawn taller in its frames than a villager: bring it to their height,
-                    // and let its stride cover more ground units so the feet still hold the floor.
-                    const tall=starter?TERRAIN_STARTER_HEIGHT:54*1.18,unit=30*tall/(54*1.18);
+                    // Painted starters and townspeople fill more of their frames than a custom model: bring them all to
+                    // one height, and let the stride cover more ground units so the feet still hold the floor.
+                    const tall=starter?TERRAIN_STARTER_HEIGHT:paintedNpcKind(kind)?PAINTED_NPC_HEIGHT:54*1.18,unit=30*tall/(54*1.18);
                     if(snap)model.snap(x*unit,y*unit,1080);
                     else model.place(x*unit,y*unit,1080,moving&&!motion.matches,key===self.name&&running?'run':'walk',true,look);
                     c.save();c.translate(xx,yy);

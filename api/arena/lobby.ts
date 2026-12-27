@@ -11,13 +11,16 @@ import {
 } from './_lobby-core.js';
 import { petCombatBusyReason } from '../pet/_pet-busy.js';
 import { activeCarriedPets } from '../_entitlements.js';
+import { RoomInvitations } from '../_room-invitations.js';
 
 /*
  * Co-op Tactical Pet Arena lobby — server-authoritative coordinator for the
  * deterministic 4v4 replay (see api/arena/_lobby-core.ts for the model). One
  * POST endpoint with an `action`, mirroring api/pvp/pet-ranked-queue.ts:
  *   create  host opens a lobby           → { code, lobby }
- *   join    {code, team?}                 → { lobby }
+ *   invite / revoke-invite {code, target} → { lobby }
+ *   invitations / decline                 → { invitations }
+ *   join    {code, inviteId, team?}       → { lobby }
  *   pets    {code, petIds:[a,b]}          → { lobby }   (ownership-validated)
  *   start   {code}  host only             → { lobby }   (seals seed + rosters)
  *   leave   {code}                        → { ok }
@@ -33,6 +36,11 @@ const lobbyKey = (code: string) => `arena:lobby:${code}`;
 const CODE_RE = /^[A-Z0-9]{4}$/;
 const normCode = (v: unknown) => String(v ?? '').trim().toUpperCase();
 const asTeam = (v: unknown): Team | undefined => (v === 'blue' || v === 'red' ? v : undefined);
+const invitations = new RoomInvitations();
+const view = (lobby: Lobby, me: string) => ({
+    ...publicView(lobby, me),
+    invited: me === lobby.host && lobby.state === 'lobby' ? invitations.pending(lobby.code, me) : [],
+});
 
 type LockOut = { status: number; body: Record<string, unknown> };
 
@@ -59,11 +67,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin && !enforceRateLimit(req, res, 'arena-lobby', 90, 60_000, identity.name)) return;
         const me = identity.admin ? safeName(String(req.query.name ?? '')) : identity.name;
         const code = normCode(req.query.code);
-        if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Invalid lobby code.' });
+        if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Lobby unavailable.' });
         const lobby = await kv.get<Lobby>(lobbyKey(code));
         if (!lobby) return res.status(404).json({ error: 'Lobby not found or expired.' });
         res.setHeader('Cache-Control', 'no-store');
-        return res.status(200).json({ lobby: publicView(lobby, me) });
+        if (!findPlayerSlot(lobby, me)) return res.status(403).json({ error: 'Join this lobby first.' });
+        return res.status(200).json({ lobby: view(lobby, me) });
     }
 
     if (req.method !== 'POST') return res.status(405).end();
@@ -79,10 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin && identity.name !== safeName(name)) {
             return res.status(403).json({ error: 'Cannot act as another player.' });
         }
-        // Same shape as the Tower and Clan Boss party routes. A waiting lobby
-        // polls every 2 s (30 a minute). Codes are 4 characters (~1M), so the
-        // tighter create/join budget is what stops a script walking them into
-        // other players' private lobbies or minting rows without bound.
+        // Polls and new seat requests have separate budgets.
         if (!identity.admin && !enforceRateLimit(req, res, 'arena-lobby', 90, 60_000, identity.name)) return;
         if (!identity.admin && (action === 'create' || action === 'join')
             && !enforceRateLimit(req, res, 'arena-lobby-join', 20, 60_000, identity.name)) return;
@@ -93,11 +99,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'create') {
             const minted = await mintLobby(me, now);
             if (!minted) return res.status(500).json({ error: 'Could not open a lobby. Try again.' });
-            return res.status(200).json({ code: minted.code, lobby: publicView(minted.lobby, me) });
+            return res.status(200).json({ code: minted.code, lobby: view(minted.lobby, me) });
         }
 
-        const code = normCode((body as { code?: string }).code);
-        if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Invalid lobby code.' });
+        if (action === 'invitations' || action === 'decline') {
+            if (action === 'decline') invitations.decline(body.inviteId, me);
+            return res.status(200).json({ invitations: invitations.inbox(me) });
+        }
+        const code = normCode(body.code);
+        if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Lobby unavailable.' });
         const key = lobbyKey(code);
 
         // poll — lock-free read.
@@ -105,7 +115,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const lobby = await kv.get<Lobby>(key);
             if (!lobby) return res.status(404).json({ error: 'Lobby not found or expired.' });
             res.setHeader('Cache-Control', 'no-store');
-            return res.status(200).json({ lobby: publicView(lobby, me) });
+            if (!findPlayerSlot(lobby, me)) return res.status(403).json({ error: 'You are no longer in this lobby.' });
+            return res.status(200).json({ lobby: view(lobby, me) });
         }
 
         // pets — pre-load + snapshot the chosen pets from MY save BEFORE the lock
@@ -127,7 +138,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             if (action === 'leave') {
                 if (!lobby) return { status: 200, body: { ok: true } };
-                if (me === lobby.host) { await kv.del(key); return { status: 200, body: { ok: true, closed: true } }; }
+                if (me === lobby.host) {
+                    await kv.del(key);
+                    invitations.revoke(code, me);
+                    return { status: 200, body: { ok: true, closed: true } };
+                }
                 const s = findPlayerSlot(lobby, me);
                 if (s) { s.name = null; s.ready = false; s.pets = []; s.joinedAt = 0; await kv.set(key, lobby, { ex: LOBBY_TTL }); }
                 return { status: 200, body: { ok: true } };
@@ -135,15 +150,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             if (!lobby) return { status: 404, body: { error: 'Lobby not found or expired.' } };
 
-            if (action === 'join') {
+            if (action === 'invite' || action === 'revoke-invite') {
+                if (lobby.host !== me) return { status: 403, body: { error: 'Only the host can invite players.' } };
                 if (lobby.state !== 'lobby') return { status: 409, body: { error: 'Match already started.' } };
-                if (findPlayerSlot(lobby, me)) return { status: 200, body: { lobby: publicView(lobby, me) } };
+                if (action === 'revoke-invite') invitations.revoke(code, me, safeName(String(body.target ?? '')));
+                else {
+                    const error = await invitations.send({ room: code, host: me, target: body.target,
+                        members: lobby.slots.flatMap(s => s.name ? [s.name] : []), capacity: lobby.slots.length,
+                        expires: now + LOBBY_TTL * 1000, store: kv });
+                    if (error) return { status: 400, body: { error } };
+                }
+                return { status: 200, body: { lobby: view(lobby, me) } };
+            }
+
+            if (action === 'join') {
+                if (findPlayerSlot(lobby, me)) return { status: 200, body: { lobby: view(lobby, me) } };
+                if (lobby.state !== 'lobby') return { status: 409, body: { error: 'Match already started.' } };
+                const invite = invitations.forPlayer(body.inviteId, me);
+                if (!invite || invite.room !== code || invite.host !== lobby.host) {
+                    return { status: 403, body: { error: 'That invitation is no longer available.' } };
+                }
                 const seat = openSeat(lobby, asTeam((body as { team?: string }).team));
                 if (!seat) return { status: 409, body: { error: 'Lobby is full.' } };
                 const s = slotOf(lobby, seat.team, seat.slot);
                 s.name = me; s.joinedAt = now; s.ready = false; s.pets = [];
                 await kv.set(key, lobby, { ex: LOBBY_TTL });
-                return { status: 200, body: { lobby: publicView(lobby, me) } };
+                invitations.decline(invite.id, me);
+                return { status: 200, body: { lobby: view(lobby, me) } };
             }
 
             if (action === 'pets') {
@@ -152,7 +185,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!s) return { status: 403, body: { error: 'Join the lobby first.' } };
                 s.pets = preChosen!; s.ready = true;
                 await kv.set(key, lobby, { ex: LOBBY_TTL });
-                return { status: 200, body: { lobby: publicView(lobby, me) } };
+                return { status: 200, body: { lobby: view(lobby, me) } };
             }
 
             if (action === 'start') {
@@ -183,7 +216,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 lobby.state = 'running';
                 lobby.startedAt = now;
                 await kv.set(key, lobby, { ex: LOBBY_TTL });
-                return { status: 200, body: { lobby: publicView(lobby, me) } };
+                invitations.revoke(code, me);
+                return { status: 200, body: { lobby: view(lobby, me) } };
             }
 
             return { status: 400, body: { error: 'Invalid action.' } };

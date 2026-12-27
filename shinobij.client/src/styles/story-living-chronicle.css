@@ -1,4 +1,5 @@
 .story-hall-heading {
+    padding: clamp(12px, 2.4vw, 24px);
     max-width: 1040px;
     margin: 16px auto 0;
 }

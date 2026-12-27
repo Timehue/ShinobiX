@@ -8,6 +8,19 @@
  */
 export type RosterHintScheduler = { hint(rev: string): void; dispose(): void };
 
+// The shell can subscribe before the signed-in connection loads. The same
+// listeners stay registered when the connection drops and reconnects.
+const rosterRevHandlers = new Set<(rev: string) => void>();
+
+export function onRosterRev(fn: (rev: string) => void): () => void {
+    rosterRevHandlers.add(fn);
+    return () => { rosterRevHandlers.delete(fn); };
+}
+
+export function publishRosterRev(rev: string): void {
+    rosterRevHandlers.forEach(handler => handler(rev));
+}
+
 export type RosterHintDeps = {
     /** The revision the client holds now (null before the first load). */
     heldRev: () => string | null;

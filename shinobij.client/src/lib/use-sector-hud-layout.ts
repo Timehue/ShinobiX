@@ -9,7 +9,8 @@ export function useSectorHudLayout(ref: RefObject<HTMLDivElement | null>) {
         const stage = hud?.parentElement;
         if (!hud || !stage) return;
         const center = stage.closest<HTMLElement>('.center-game');
-        const nav = document.querySelector<HTMLElement>('.mobile-bottom-nav');
+        const shell = stage.closest('.app-shell');
+        let nav: HTMLElement | null = null;
         let frame = 0;
         const measure = () => {
             frame = 0;
@@ -18,6 +19,12 @@ export function useSectorHudLayout(ref: RefObject<HTMLDivElement | null>) {
             const side = matchMedia('(min-width: 980px), (min-width: 560px) and (max-height: 450px)').matches;
             setCompact(innerWidth < 980);
             const top = stage.getBoundingClientRect().top + scrollY + (center?.scrollTop ?? 0);
+            const nextNav = (shell ?? document).querySelector<HTMLElement>('.mobile-bottom-nav');
+            if (nav !== nextNav) {
+                if (nav) resize.unobserve(nav);
+                nav = nextNav;
+                if (nav) resize.observe(nav);
+            }
             const navBounds = nav?.getBoundingClientRect();
             const chrome = navBounds?.height ? height - navBounds.top : 0;
             const available = Math.max(128, Math.floor(height - top - chrome - 12));
@@ -52,7 +59,10 @@ export function useSectorHudLayout(ref: RefObject<HTMLDivElement | null>) {
         };
         const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
         const resize = new ResizeObserver(schedule);
-        for (const element of [hud, center, nav]) if (element) resize.observe(element);
+        for (const element of [hud, center]) if (element) resize.observe(element);
+        // The phone menu can finish loading after a breakpoint change.
+        const menuChanges = new MutationObserver(schedule);
+        if (shell) menuChanges.observe(shell, { childList: true });
         // Only a scroll that can move the stage or the help slot changes this
         // layout. Scrolling the chat log or the nearby roster re-ran measure()
         // (matchMedia, getComputedStyle and ~8 rect reads) every frame for nothing.
@@ -69,7 +79,7 @@ export function useSectorHudLayout(ref: RefObject<HTMLDivElement | null>) {
         window.visualViewport?.addEventListener('resize', schedule);
         measure();
         return () => {
-            resize.disconnect(); cancelAnimationFrame(frame);
+            menuChanges.disconnect(); resize.disconnect(); cancelAnimationFrame(frame);
             window.removeEventListener('resize', schedule);
             window.removeEventListener('scroll', scrolled, true);
             window.visualViewport?.removeEventListener('resize', schedule);

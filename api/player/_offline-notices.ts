@@ -15,7 +15,7 @@ import { isExchangeSaleReceipt, type ExchangeSaleReceipt } from '../../shared/su
 // 14-day TTL (refreshed on every push). Appends run under the key's own lock so
 // two raids landing in the same tick can't drop each other's entry.
 
-export type OfflineNoticeKind = 'sleeper-kill' | 'merc-raid' | 'duel-no-show' | 'bounty-placed' | 'bounty-claimed' | 'bounty-refunded' | 'kage-seat-lost' | 'kage-challenge-refunded' | 'village-unfed' | 'exchange-sale' | 'village-war-card-defense' | 'tavern-mention' | 'world-model-removed';
+export type OfflineNoticeKind = 'sleeper-kill' | 'merc-raid' | 'duel-no-show' | 'bounty-placed' | 'bounty-claimed' | 'bounty-refunded' | 'kage-seat-lost' | 'kage-challenge-refunded' | 'village-unfed' | 'exchange-sale' | 'village-war-card-defense' | 'village-war-pet-defense' | 'tavern-mention' | 'world-model-removed';
 
 export type OfflineNotice = {
     kind: OfflineNoticeKind;
@@ -45,7 +45,7 @@ export type OfflineNotice = {
     modelAccountId?: string;
 };
 
-const NOTICE_KINDS: ReadonlySet<string> = new Set<OfflineNoticeKind>(['sleeper-kill', 'merc-raid', 'duel-no-show', 'bounty-placed', 'bounty-claimed', 'bounty-refunded', 'kage-seat-lost', 'kage-challenge-refunded', 'village-unfed', 'exchange-sale', 'village-war-card-defense', 'tavern-mention', 'world-model-removed']);
+const NOTICE_KINDS: ReadonlySet<string> = new Set<OfflineNoticeKind>(['sleeper-kill', 'merc-raid', 'duel-no-show', 'bounty-placed', 'bounty-claimed', 'bounty-refunded', 'kage-seat-lost', 'kage-challenge-refunded', 'village-unfed', 'exchange-sale', 'village-war-card-defense', 'village-war-pet-defense', 'tavern-mention', 'world-model-removed']);
 
 export const OFFLINE_NOTICES_CAP = 10;
 /** Sales have their own allowance so a busy stall cannot bury other reports. */
@@ -90,14 +90,15 @@ export async function prepareOfflineNoticeWrite(key: string, notice: OfflineNoti
 /** Append a report, keeping up to 10 general reports and 100 sale receipts. */
 export async function pushOfflineNotice(targetSlug: string, notice: OfflineNotice): Promise<void> {
     const key = offlineNoticesKey(targetSlug);
+    const defense = notice.kind === 'village-war-card-defense' || notice.kind === 'village-war-pet-defense';
     await withKvLock(key, async () => {
         const raw = await kv.get<unknown>(key);
         const current = Array.isArray(raw) ? raw.filter(isNotice) : [];
         // An uncertain inbox write can be retried by Exchange reconciliation.
         if (notice.kind === 'exchange-sale' && current.some(n => n.kind === 'exchange-sale' && n.sale?.listingId === notice.sale?.listingId)) return;
-        if (notice.kind === 'village-war-card-defense' && current.some(n => n.kind === notice.kind && n.campaignRunId === notice.campaignRunId)) return;
+        if (defense && current.some(n => n.kind === notice.kind && n.campaignRunId === notice.campaignRunId)) return;
         await kv.set(key, appendNotice(current, notice), { ex: OFFLINE_NOTICES_TTL_SEC });
-    }, { failClosed: notice.kind === 'exchange-sale' || notice.kind === 'village-war-card-defense' });
+    }, { failClosed: notice.kind === 'exchange-sale' || defense });
 }
 
 /** Read + clear the inbox (one-shot delivery). Returns [] when there is nothing. */

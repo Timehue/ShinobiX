@@ -226,6 +226,7 @@ const FROZEN = {
     // (exploration trio, chest trio, achievements quad, endless seven) — now
     // one uniform mirror loop; semantics per group were identical.
     SERVER_MIRRORED_CHARACTER_FIELDS: [
+        'avatarBanner', // Only an earned selection made in Profile can replace this.
         'playerModel', // A normal save cannot change the equipped model.
         'playerModelOwnerId',
         'playerModelSlots',
@@ -305,7 +306,7 @@ const FROZEN = {
     SERVER_ARRAY_LEDGER_CHARACTER_FIELDS: [
         'sunscarExchangeReceipts',
         'redeemedTrainingTokens', 'redeemedJutsuTrainingActions', 'redeemedAiFightRewards',
-        'redeemedShopPurchases', 'redeemedShopSales', 'redeemedCrafts', 'redeemedNamedForges',
+        'redeemedShopPurchases', 'redeemedShopSales', 'redeemedCrafts', 'redeemedNamedForges', 'redeemedSchematicBuilds',
         'redeemedTebexPurchases',
         'tournamentWinReceipts',
         'redeemedStoryBattles', 'redeemedPetEncounters', 'claimedCreatorEvents',

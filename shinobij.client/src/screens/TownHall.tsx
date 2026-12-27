@@ -11,7 +11,7 @@ import { refreshVillageMemberState } from "../lib/village-member-state";
 import { getPvpJutsuLoadout } from "../lib/jutsu-loadout";
 import { VillageCampaignPanel } from '../features/villageWar/VillageCampaignPanel';
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useState, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useState, useEffect, useEffectEvent, useMemo, useRef, type Dispatch, type SetStateAction } from "react";
 import { requestFullRoster } from "../lib/roster-delta";
 import "../styles/index/29-clan-exchange-storefront.css";
 import "../styles/index/19-town-hall.css";
@@ -145,7 +145,7 @@ function warStructureUpkeepWr(level: number): number {
     return lvl <= 0 ? 0 : Math.round(2 * Math.pow(lvl, 1.25));
 }
 
-export function TownHall({ character, updateCharacter, onVersionedCharacter, onServerVersion, creatorItems, allServerPlayers, savedBloodlines, creatorJutsus, sharedImages, setScreen, onBack }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; onServerVersion: (version: unknown) => boolean; creatorItems: GameItem[]; allServerPlayers: ServerPlayerSummary[]; savedBloodlines: SavedBloodline[]; creatorJutsus: Jutsu[]; sharedImages: Record<string, string>; setScreen: (s: Screen) => void; onBack: () => void }) {
+export function TownHall({ character, updateCharacter, onVersionedCharacter, onServerVersion, creatorItems, setCreatorItems, allServerPlayers, savedBloodlines, creatorJutsus, sharedImages, setScreen, onBack }: { character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; onVersionedCharacter: VersionedCharacterCommit; onServerVersion: (version: unknown) => boolean; creatorItems: GameItem[]; setCreatorItems: Dispatch<SetStateAction<GameItem[]>>; allServerPlayers: ServerPlayerSummary[]; savedBloodlines: SavedBloodline[]; creatorJutsus: Jutsu[]; sharedImages: Record<string, string>; setScreen: (s: Screen) => void; onBack: () => void }) {
     const villageWarAvailability = useCapabilityViewAvailability("villageWar");
     const sectorMapOpen = capabilityAdmissionAllowed(villageWarAvailability);
     const sectorMapStatus = sectorMapAdmissionMessage(villageWarAvailability);
@@ -239,6 +239,10 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     const [kageResponse, setServerKage] = useState<(ServerKageState & { village: string }) | null>(null);
     const serverKage = kageResponse?.village === character.village ? kageResponse : null;
     const seat = serverKage ?? state;
+    // The cached seat can show the council a moment before a player portrait
+    // arrives. Avoid downloading both, while retaining the local art offline.
+    const [portraitTimeoutVillage, setPortraitTimeoutVillage] = useState<string | null>(null);
+    const waitingForKage = !serverKage && portraitTimeoutVillage !== character.village;
     // (Removed: warTargetVillage state — Town Hall no longer has its own
     // "Start Village War" bypass. The single canonical declare flow lives
     // in VillageWarScreen, gated by its War Resources cost (Honor Seals while
@@ -565,15 +569,20 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     useEffect(() => {
         let alive = true;
         setServerKage(null);
+        setPortraitTimeoutVillage(null);
+        const fallback = window.setTimeout(() => {
+            if (alive) setPortraitTimeoutVillage(character.village);
+        }, 1200);
         const fetchKage = () => fetch(`/api/village/kage?village=${encodeURIComponent(character.village)}`)
             .then(r => r.ok ? r.json() : null)
             .then((serverState: ServerKageState | null) => {
                 if (!alive || !serverState) return;
+                window.clearTimeout(fallback);
                 setServerKage({ ...serverState, village: character.village });
             })
             .catch(() => {});
         const stop = visiblePoll(fetchKage, 12_000, 0.1, { immediate: true });
-        return () => { alive = false; stop(); };
+        return () => { alive = false; window.clearTimeout(fallback); stop(); };
     }, [character.village]);
     useEffect(() => {
         if (tab !== "guard" && tab !== "status") return;
@@ -830,7 +839,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                     itemId: villageSendItemId,
                 }),
             });
-            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number };
+            const data = await r.json().catch(() => ({})) as { error?: string; character?: Character; _saveVersion?: number; item?: GameItem };
             if (!r.ok) {
                 return alert(data?.error ?? `Transfer failed (HTTP ${r.status}).`);
             }
@@ -838,6 +847,8 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                 // Completed even if refused as stale (see sendVillageCurrency).
                 if (!data.character) return;
                 onVersionedCharacter(data.character, data._saveVersion);
+                const { item } = data;
+                if (item) setCreatorItems((current) => [...current.filter((entry) => entry.id !== item.id), item]);
             }
             updateVillageState(addNotice(`${character.name} gifted ${itemDisplayName(villageSendItemId, allVillageItems)} to ${villageSendPlayer}.`, { ...state, treasury: { ...state.treasury, items: removeTreasuryItem(state.treasury.items, villageSendItemId) } }));
         } catch (err) {
@@ -1199,7 +1210,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
             onBack={onBack}
             metrics={[
                 { label: "Village level", value: villageLevel },
-                { label: "Seated Kage", value: displayedKage },
+                { label: "Seated Kage", value: waitingForKage && !seat.seatedKage ? "Checking…" : displayedKage },
                 { label: "Honor seals", value: (character.honorSeals ?? 0).toLocaleString(), tone: "good" },
             ]}
         />
@@ -1213,7 +1224,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                 <section className="summary-box town-hall-panel town-overview">
                     <div className="town-council-view">
                         <h3><GameLettering text="Village overview" /></h3>
-                        <div className="town-leader-row" data-npc={displayedKageIsNpc}><LeaderPortrait image={displayedKageImage} name={displayedKage} fallback={displayedKage.charAt(0).toUpperCase()} fallbackImage={kageSeatVacant ? KAGE_SEAT_VACANT_ART : undefined} /><div><small>Village leadership</small><strong>{displayedKage}</strong><p>{guardList.length.toLocaleString()} {guardList.length === 1 ? "guard" : "guards"} on duty · {state.contributionPoints.toLocaleString()} contribution points</p></div></div>{kageSeatVacant && <p className="hint town-seat-vacant">The seat stands empty. Claim it at the Shinobi Council Hall. <button type="button" className="town-seat-claim" onClick={() => setScreen("shinobiCouncil")}>Open the Council Hall</button></p>}
+                        <div className="town-leader-row" data-npc={displayedKageIsNpc}><LeaderPortrait image={displayedKageImage} pending={waitingForKage} name={displayedKage} fallback={displayedKage.charAt(0).toUpperCase()} fallbackImage={kageSeatVacant ? KAGE_SEAT_VACANT_ART : undefined} /><div><small>Village leadership</small><strong>{displayedKage}</strong><p>{guardList.length.toLocaleString()} {guardList.length === 1 ? "guard" : "guards"} on duty · {state.contributionPoints.toLocaleString()} contribution points</p></div></div>{kageSeatVacant && <p className="hint town-seat-vacant">The seat stands empty. Claim it at the Shinobi Council Hall. <button type="button" className="town-seat-claim" onClick={() => setScreen("shinobiCouncil")}>Open the Council Hall</button></p>}
                     </div>
                     <div className="town-bonus-record">
                         <h4>Active village bonuses</h4>
@@ -1283,7 +1294,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                     <span className="town-focus-summary" data-active={Boolean(selectedElderFocus)}>{selectedElderFocus ? `${selectedElderFocus[0].toUpperCase()}${selectedElderFocus.slice(1)} focus` : "No focus selected"}</span>
                 </div>
                 {elderTerm && <p className="hint town-elder-term">Next reselection: <strong>{new Date(elderTerm.nextSelectionAt).toLocaleString()}</strong>. The Kage must reappoint the First Elder. Your current term: {elderProgress.pvp.toLocaleString()} PvP wins · {elderProgress.pve.toLocaleString()} PvE wins. Ties use player name; if one player leads both, the next eligible PvE player takes the Third Elder seat.</p>}
-                <div className="town-leader-row town-kage-card" data-npc={displayedKageIsNpc}><LeaderPortrait image={displayedKageImage} name={displayedKage} fallback={displayedKage.charAt(0).toUpperCase()} fallbackImage={kageSeatVacant ? KAGE_SEAT_VACANT_ART : undefined} /><p><small>Presiding seat</small><strong>{displayedKage}</strong>{kageActivity && <><br /><small>{kageActivity.lastActive}</small></>}{kageActivity?.warning && <><br /><small className="town-kage-warning"><GameArtIcon kind="warning" size={14} /> {kageActivity.warning}</small></>}</p></div>
+                <div className="town-leader-row town-kage-card" data-npc={displayedKageIsNpc}><LeaderPortrait image={displayedKageImage} pending={waitingForKage} name={displayedKage} fallback={displayedKage.charAt(0).toUpperCase()} fallbackImage={kageSeatVacant ? KAGE_SEAT_VACANT_ART : undefined} /><p><small>Presiding seat</small><strong>{displayedKage}</strong>{kageActivity && <><br /><small>{kageActivity.lastActive}</small></>}{kageActivity?.warning && <><br /><small className="town-kage-warning"><GameArtIcon kind="warning" size={14} /> {kageActivity.warning}</small></>}</p></div>
                 {kageSeatVacant && <p className="hint town-seat-vacant">The seat stands empty. Claim it at the Shinobi Council Hall. <button type="button" className="town-seat-claim" onClick={() => setScreen("shinobiCouncil")}>Open the Council Hall</button></p>}
                 <div className="elder-seat-grid">{ELDER_FOCUS_OPTIONS.map((option, index) => {
                     const appointee = elderSeats[index];
