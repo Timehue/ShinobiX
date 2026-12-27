@@ -1,18 +1,61 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { JOURNEY_LOANS, journeyEncounter, newJourney, recordJourneyResult } from '../../shared/first-pact-journey.js';
-import { chooseJourneyParty, journeyOptions, journeyTeam } from './_journey-party.js';
+import { before, test } from 'node:test';
+import { JOURNEY_ENCOUNTERS, JOURNEY_LOANS, JOURNEY_REPLAYS, journeyBattleFormat, journeyEncounter, journeyOpponentCount, newJourney, recordJourneyResult, type FieldElement, type JourneyEncounter, type JourneyProgress } from '../../shared/first-pact-journey.js';
+import { FRONTIER_ENCOUNTERS } from '../../shared/first-pact-frontier.js';
+import { FEN_FIRST_SLOT, FEN_TEAMS, fenElement, fenFirstForm } from '../../shared/first-pact-rival.js';
+import { journeyArea } from '../../shared/first-pact-journey-world.js';
+import { createFirstPactProgress, normalizeFirstPactProgress } from '../../shared/first-pact-contract.js';
+import { PET_CATALOG } from '../pet/_catalog.js';
+import { beginWithStarter, chooseJourneyParty, journeyOptions, journeyTeam } from './_journey-party.js';
 import { createJourneyShowdown, journeyCompanionRecords, journeyOrderPlan, journeyTrainingNews, resolveJourneyRound } from './_journey-battle.js';
 import { showdownStateView, type ShowdownSession } from '../_pet-showdown/engine.js';
 import { sivKitchenGreeting } from '../../shared/first-pact-town-errands.js';
 import { createOwnedPet } from '../pet/_owned-pet.js';
 
-function enter(id:string, seed=32, formation=[0,1,2,3]) {
-    const encounter=journeyEncounter(id)!;
+function enter(id:string|JourneyEncounter, seed=32, formation=[0,1,2,3], replay?:'hard'|'unbroken'|'weekly', rival?:FieldElement) {
+    const encounter=typeof id==='string'?journeyEncounter(id)!:id;
     const party=JOURNEY_LOANS.map(id=>'loan:'+id);
     const members=party.map(key=>({key,level:encounter.level}));
-    return createJourneyShowdown(encounter,journeyTeam({...newJourney(),party,members},formation.map(i=>party[i]),{}),'journeytest',id,seed);
+    return createJourneyShowdown(encounter,journeyTeam({...newJourney(),party,members},formation.map(i=>party[i]),{}),'journeytest',encounter.id,seed,replay,0,undefined,rival);
 }
+/** The road fights that were doubles before some of them became one-on-one. */
+const asDoubles=(id:string):JourneyEncounter=>({...journeyEncounter(id)!,format:'2v2',size:undefined});
+const names=(s:ShowdownSession)=>s.enemy.map(p=>p.name);
+test('the first crossing remembers the original companion even after changing the active pet',()=>{
+    const starter=createOwnedPet('starter-water',{origin:'starter',instanceId:'starter-water'});
+    const other=createOwnedPet('standard-0',{origin:'wild',instanceId:'fox'});
+    const character={pets:[other,starter],activePetId:other.id};
+    const fresh=newJourney();
+    const j=beginWithStarter(fresh,character);
+    assert.deepEqual(j.party,['owned:starter-water']);
+    assert.equal(beginWithStarter(fresh,{pets:[other]}),fresh);
+    const saved=chooseJourneyParty(j,['owned:fox'],journeyOptions(character,j));
+    assert.equal(beginWithStarter(saved,character),saved);
+    assert.equal(saved.members.length,2);
+});
+
+test('a sixth traveling companion can switch in from the last reserve slot',()=>{
+    const character={pets:Array.from({length:5},(_,i)=>createOwnedPet('standard-'+i,{origin:'wild',instanceId:'road-'+i}))};
+    const fresh={...newJourney(),cleared:['floodbell-habitat']};
+    const options=journeyOptions(character,fresh);
+    const keys=options.map(o=>o.key);
+    assert.equal(keys.length,6);
+    const j=chooseJourneyParty(fresh,keys,options);
+    const s=createJourneyShowdown(journeyEncounter('floodbell-handler')!,journeyTeam(j,keys,character),'traveler','six',103);
+    assert.deepEqual(s.player.map(p=>p.id),keys);
+    assert.equal(s.player.filter(p=>p.benched).length,5);
+    const events=resolveJourneyRound(s,[{kind:'switch',petId:keys[0],benchPetId:keys[5]}]);
+    assert.ok(events.some(e=>e.t==='switch'&&e.inId===keys[5]));
+});
+
+test('each Unbroken clear raises the next difficulty without changing ordinary encounters',()=>{
+    const keys=JOURNEY_LOANS.map(id=>'loan:'+id);
+    const team=journeyTeam({...newJourney(),party:keys,members:keys.map(key=>({key,level:100}))},keys,{});
+    const fight=(clears:number,mode:'unbroken'|'hard')=>createJourneyShowdown(journeyEncounter('floodbell-keeper')!,team,'traveler','repeat',103,mode,clears);
+    assert.ok(fight(2,'unbroken').enemy[0].maxHp>fight(1,'unbroken').enemy[0].maxHp);
+    assert.equal(fight(2,'hard').enemy[0].maxHp,fight(0,'hard').enemy[0].maxHp);
+});
+
 test('opening parties use only chosen owned pets and keep each opponent’s field and bench',()=>{
     for(const size of [1,2,3,4]){
         const character={pets:Array.from({length:size},(_,i)=>createOwnedPet('standard-'+i,{origin:'wild',instanceId:'road-'+i}))};
@@ -24,12 +67,14 @@ test('opening parties use only chosen owned pets and keep each opponent’s fiel
         assert.deepEqual(journey.members,keys.map(key=>({key,level:1})));
         assert.throws(()=>journeyTeam(journey,keys.slice(1),character));
         const team=journeyTeam(journey,keys,character);
-        for(const [id,leads] of [['reedglass-spur-a',1],['floodbell-handler',2],['sitting-4',2]] as const){
+        for(const [id,leads,opponents] of [['reedglass-spur-a',1,4],['floodbell-handler',1,2],['floodbell-spur-a',2,2],
+            ['floodbell-keeper',2,size<4?3:4],['sitting-4',2,4]] as const){
             const fight=createJourneyShowdown(journeyEncounter(id)!,team,'traveler',id,103);
             assert.equal(fight.format,leads===1?'1v1':'2v2');
             assert.deepEqual(fight.player.map(p=>p.id),keys);
             assert.deepEqual(fight.player.filter(p=>p.benched).map(p=>p.id),keys.slice(leads));
-            assert.equal(fight.enemy.length,4);
+            assert.deepEqual(fight.participationIds,keys.slice(0,leads));
+            assert.equal(fight.enemy.length,opponents);
             assert.equal(fight.enemy.filter(p=>!p.benched).length,leads);
         }
     }
@@ -98,17 +143,105 @@ test('an attack that actually drops one of Leth’s two leads earns the saved li
     assert.equal(s.wickMoment?.line,first.name+' broke up Leth’s pair by dropping '+rival.name+'.');
 });
 
-test('Tovin opens with a legal guard and partner attack against the first lead at level one',()=>{
+test('a switch earns practice XP on entry even if the partner wins before the reserve can act',()=>{
+    const s=enter('floodbell-spur-a');
+    const [lead,partner,incoming,waiting]=s.player;
+    const [target,...rest]=s.enemy;
+    target.hp=1;
+    for(const other of rest){other.ko=true;other.hp=0;}
+    const moveIndex=lead.moves.findIndex(m=>m.kind==='damage'&&lead.level>=(m.unlockLevel??1));
+    assert.ok(moveIndex>=0);
+    const events=resolveJourneyRound(s,[
+        {kind:'switch',petId:partner.id,benchPetId:incoming.id},
+        {kind:'move',petId:lead.id,moveIndex,targetId:target.id},
+    ]);
+    assert.equal(s.outcome,'win');
+    assert.ok(events.some(e=>e.t==='switch'&&e.side==='player'&&e.inId===incoming.id));
+    assert.ok(!events.some(e=>e.t==='action'&&e.actorId===incoming.id));
+    assert.equal(incoming.hp,incoming.maxHp);
+    assert.deepEqual(new Set(s.participationIds),new Set([lead.id,partner.id,incoming.id]));
+    const party=s.player.map(row=>row.id);
+    const fight={encounter:'floodbell-spur-a',party,sessionId:s.sessionId};
+    const result=recordJourneyResult({...newJourney(),fight,party,cleared:['floodbell-handler',fight.encounter],
+        members:party.map(key=>({key,level:4}))},s.sessionId,true,undefined,s.participationIds);
+    assert.equal(result.members.find(row=>row.key===incoming.id)?.xp,260);
+    assert.equal(result.members.find(row=>row.key===waiting.id)?.xp,undefined);
+});
+
+test('every road fight has its own format and number of opponents',()=>{
+    // [format, opponents] for handler, spur a, Fen, acolyte a, acolyte b and the keeper.
+    const rows:Record<string,[string,number][]>={
+        floodbell:[['1v1',2],['2v2',2],['1v1',2],['1v1',2],['1v1',2],['2v2',4]],
+        lanternwood:[['1v1',3],['2v2',4],['1v1',3],['1v1',3],['2v2',4],['2v2',4]],
+        reedglass:[['1v1',3],['1v1',4],['1v1',3],['1v1',3],['1v1',4],['2v2',4]],
+        embervault:[['2v2',4],['2v2',4],['1v1',4],['2v2',4],['2v2',4],['2v2',4]],
+        saltwake:[['2v2',4],['2v2',4],['1v1',4],['2v2',4],['2v2',4],['2v2',4]],
+        skyweir:[['2v2',4],['2v2',4],['1v1',4],['2v2',4],['2v2',4],['2v2',4]],
+    };
+    for(const [road,row] of Object.entries(rows)){
+        for(const [i,stop] of ['handler','spur-a','spur-b','acolyte-a','acolyte-b','keeper'].entries()){
+            const s=enter(road+'-'+stop),leads=row[i][0]==='1v1'?1:2;
+            assert.deepEqual([s.format,s.enemy.length],row[i],road+'-'+stop);
+            assert.equal(s.enemy.filter(p=>!p.benched).length,leads);
+            assert.equal(s.player.filter(p=>!p.benched).length,leads);
+            assert.equal(s.player.length,4,'the whole party travels to a one-on-one fight');
+        }
+    }
+    const first=enter('fen-first');
+    assert.deepEqual([first.format,first.enemy.length],['1v1',1]);
+});
+
+test('Tovin braces, bites, and then fights freely at level one',()=>{
     for(const seed of [1,32,103,225]){
         const fight=enter('floodbell-handler',seed);
-        const [near,far]=fight.enemy.filter(p=>!p.benched);
-        assert.deepEqual([near.role,far.role],['defender','tracker']);
-        const plan=journeyOrderPlan(fight)!;
-        assert.deepEqual(plan.orders[0],{kind:'guard',petId:near.id});
-        const attack=plan.orders[1];
-        assert.ok(attack.kind==='move'&&attack.petId===far.id&&attack.targetId===fight.player[0].id);
-        play(fight);
+        const [near,far]=fight.enemy;
+        assert.deepEqual([near.role,far.role,far.benched],['defender','tracker',true]);
+        assert.deepEqual(journeyOrderPlan(fight)!.orders,[{kind:'guard',petId:near.id}]);
+        assert.equal(play(fight).tell,'Tovin’s Tiny Wolf braces.');
+        const [strike]=journeyOrderPlan(fight)!.orders;
+        assert.ok(strike.kind==='move'&&strike.petId===near.id&&strike.targetId===fight.player[0].id);
+        const {tell,events}=play(fight);
+        assert.equal(tell,'Tovin’s Tiny Wolf aims at your '+fight.player[0].name+'.');
+        assert.ok(events.some(e=>e.t==='action'&&e.actorId===near.id&&e.targets.some(t=>t.damage>0)));
         assert.equal(journeyOrderPlan(fight),null);
+    }
+});
+
+test('Ona guards every other turn, and Tev strikes twice before the guard drops',()=>{
+    for(const [id,beats] of [
+        ['floodbell-acolyte-a',['guard','move','guard','move','guard','move']],
+        ['floodbell-acolyte-b',['move','move','guard','move','move','guard']],
+    ] as const){
+        const s=enter(id);
+        assert.deepEqual(beats.map(()=>{
+            const [order]=journeyOrderPlan(s)!.orders;
+            const {tell}=play(s);
+            assert.equal(tell,journeyEncounter(id)!.name+'’s '+s.enemy[0].name+(order.kind==='guard'?' braces.':' aims at your '+s.player[0].name+'.'));
+            return order.kind;
+        }),beats);
+    }
+});
+
+test('Otta’s pup marks and then strikes the one it marked',()=>{
+    const s=enter('lanternwood-handler'),[pup]=s.enemy,[target]=s.player;
+    const mark=play(s);
+    assert.equal(mark.tell,'Magma Pup aims Searing Mark at your '+target.name+'.');
+    assert.ok(mark.events.some(e=>e.t==='action'&&e.actorId===pup.id&&e.moveName==='Searing Mark'&&e.targets.some(t=>t.id===target.id)));
+    const [strike]=journeyOrderPlan(s)!.orders;
+    assert.ok(strike.kind==='move'&&strike.targetId===target.id&&pup.moves[strike.moveIndex].kind==='damage');
+    assert.ok(play(s).events.some(e=>e.t==='action'&&e.actorId===pup.id&&e.targets.some(t=>t.id===target.id&&t.damage>0)));
+    assert.equal(journeyOrderPlan(s),null);
+});
+
+test('a lone lead is relieved from the bench and attacks between changes',()=>{
+    const brin=enter('reedglass-handler');
+    assert.equal(journeyOrderPlan(brin)!.tell,'Stone Turtle is coming forward.');
+    assert.ok(play(brin).events.some(e=>e.t==='switch'&&e.side==='enemy'&&e.outId===brin.enemy[0].id&&!e.reinforcement));
+    assert.equal(journeyOrderPlan(brin),null);
+    for(const id of ['reedglass-acolyte-a','reedglass-acolyte-b']){
+        const s=enter(id),kinds:string[]=[];
+        for(let turn=0;turn<6;turn++){kinds.push(journeyOrderPlan(s)!.orders[0].kind);play(s);}
+        assert.deepEqual(kinds,['switch','move','move','switch','move','move'],id);
     }
 });
 
@@ -165,18 +298,17 @@ test('Eda’s formation briefing matches her two field roles and the first targe
 
 test('the road handlers bring back their named teams and teach the moves they call',()=>{
     for(const [id,first,second] of [
-        ['lanternwood','Magma Pup','Ember Mole'],['reedglass','Gravel Pangolin','Stone Turtle'],
+        ['floodbell','Tiny Wolf','Magma Pup'],['lanternwood','Magma Pup','Ember Mole'],['reedglass','Gravel Pangolin','Stone Turtle'],
         ['embervault','Blue Frog','Black Cat'],['saltwake','Iron Beetle','Cinder Rat'],['skyweir','Tide Minnow','Black Cat'],
     ]){
         const fight=enter(id+'-handler',27),returning=enter(id+'-handler',309,[3,1,0,2]);
         assert.deepEqual(fight.enemy.map(p=>p.templateId),returning.enemy.map(p=>p.templateId));
-        assert.deepEqual(fight.enemy.slice(0,2).map(p=>p.name),[first,second]);
+        assert.deepEqual(names(fight).slice(0,2),[first,second]);
+        if(fight.format==='1v1')continue;
         const [lead,partner]=fight.player;
         const opening=journeyOrderPlan(fight)!;
         const {events}=play(fight);
         const hits=(target:string)=>events.filter(e=>e.t==='action'&&e.actorSide==='enemy'&&e.targets.some(t=>t.id===target));
-        if(id==='lanternwood')assert.equal(hits(lead.id).length,2);
-        if(id==='reedglass')assert.ok(events.some(e=>e.t==='switch'&&e.side==='enemy'&&e.outId===fight.enemy[0].id&&!e.reinforcement));
         if(id==='embervault'){
             assert.equal(opening.lampTarget,lead.id);
             const strike=play(fight);
@@ -193,12 +325,47 @@ test('the road handlers bring back their named teams and teach the moves they ca
     }
 });
 
+test('a doubles battle opened before the change keeps its team, its orders and its words',()=>{
+    // Written down from the code before any of these fights became one-on-one.
+    const w='your Young Direwolf';
+    const before:Record<string,(string|null)[]>={
+        'floodbell-handler':['Tovin’s Tiny Wolf braces. Magma Pup aims at '+w+'.',null],
+        'floodbell-acolyte-a':['Ona’s Terra Porcupine braces. Stormfin Gull aims at '+w+'.','Ona’s Terra Porcupine and Stormfin Gull aim at '+w+'.',
+            'Ona’s Terra Porcupine braces. Stormfin Gull aims at '+w+'.'],
+        'floodbell-acolyte-b':['Tev’s Terra Porcupine braces. Tidal Mink aims at '+w+'.','Tev’s Terra Porcupine and Tidal Mink aim at '+w+'.',
+            'Tev’s Terra Porcupine braces. Tidal Mink aims at '+w+'.'],
+        'lanternwood-handler':['Magma Pup and Ember Mole aim at '+w+'.',null],
+        'lanternwood-acolyte-a':['Stormfin Gull and Terra Porcupine aim at '+w+'.','Stormfin Gull and Terra Porcupine aim at '+w+'.'],
+        'reedglass-handler':['Shadow Bat is coming forward.',null],
+        'reedglass-acolyte-a':['Terra Porcupine is coming forward.','Stormfin Gull is coming forward.','Granite Badger is coming forward.'],
+        'reedglass-acolyte-b':['Tidal Mink is coming forward.','Terra Porcupine is coming forward.','Stormfin Gull is coming forward.'],
+    };
+    for(const [id,tells] of Object.entries(before)){
+        const s=JSON.parse(JSON.stringify(enter(asDoubles(id)))) as ShowdownSession;
+        assert.deepEqual([s.format,s.enemy.length],['2v2',4]);
+        for(const tell of tells){
+            assert.equal(journeyOrderPlan(s)?.tell??null,tell,id+' turn '+s.round);
+            if(tell)play(s);
+        }
+        while(!s.finished)resolveJourneyRound(s,s.player.filter(p=>!p.benched&&!p.ko).map(p=>({kind:'guard' as const,petId:p.id})));
+        assert.ok(s.outcome,id);
+    }
+    // One fallen lead does not turn an old doubles battle into the new one-on-one lesson.
+    const tev=enter(asDoubles('floodbell-acolyte-b'));
+    for(const pet of tev.enemy.slice(1)){pet.ko=true;pet.hp=0;}
+    assert.deepEqual(journeyOrderPlan(tev)!.orders.map(o=>o.kind),['guard']);
+    const tovin=enter(asDoubles('floodbell-handler'));
+    for(const pet of tovin.enemy.slice(1)){pet.ko=true;pet.hp=0;}
+    play(tovin);
+    assert.equal(journeyOrderPlan(tovin),null);
+});
+
 test('Eda calls the fallback when one lead needs rest and drops the pattern when the pair breaks',()=>{
     const s=enter('floodbell-keeper');
     s.enemy[1].winded=true;
     const plan=journeyOrderPlan(s)!;
     assert.deepEqual(plan.orders.map(order=>order.kind),['guard','rest']);
-    assert.equal(plan.tell,'Eda’s Young Direwolf braces. Ember Ocelot takes a breather.');
+    assert.equal(plan.tell,'Eda’s Tide Otter braces. Glacier Marten takes a breather.');
     s.enemy[0].ko=true;
     assert.equal(journeyOrderPlan(s),null);
 });
@@ -226,7 +393,7 @@ test('Lanternwood marks with the companion that owns Opening Strike and focuses 
     const s=enter('lanternwood-keeper');
     const target=s.player[0].id;
     const {tell,events}=play(s);
-    assert.match(tell,/Tidelord Leviathan lines up a mark/);
+    assert.match(tell,/Ember Ocelot lines up a mark/);
     assert.ok(events.some(e=>e.t==='action' && e.actorId===s.enemy[1].id && e.targets.some(hit=>hit.id===target && hit.applied==='mark')));
     assert.ok(events.some(e=>e.t==='action' && e.actorId===s.enemy[0].id && e.targets.some(hit=>hit.id===target)));
     assert.equal(s.wickMoment?.kind,'guard');
@@ -254,14 +421,14 @@ test('Reedglass genuinely hooks in the weakest reserve, and calls an available r
     const weakest=s.player[3];
     weakest.hp=Math.floor(weakest.maxHp/2);
     const {tell,events}=play(s);
-    assert.match(tell,/Ironfang Tiger.*hook/);
+    assert.match(tell,/Thunder Raiju.*hook/);
     assert.ok(events.some(e=>e.t==='switch' && e.side==='player' && e.inId===weakest.id && e.outId===s.player[0].id));
     assert.equal(s.keeperMoment?.petId,weakest.id);
     assert.equal(s.keeperMoment?.priority,4);
-    const tiger=s.enemy[0];
-    tiger.moves.find(m=>m.kind==='pull')!.availableAtRound=99;
+    const raiju=s.enemy[0];
+    raiju.moves.find(m=>m.kind==='pull')!.availableAtRound=99;
     assert.equal(journeyOrderPlan(s)!.orders[0].kind,'switch');
-    tiger.statuses.push({kind:'movelock',rounds:1,magnitude:1,bornRound:s.round});
+    raiju.statuses.push({kind:'movelock',rounds:1,magnitude:1,bornRound:s.round});
     assert.notEqual(journeyOrderPlan(s)!.orders[0].kind,'switch');
 });
 
@@ -270,10 +437,10 @@ test('Embervault calls one turn early, resolves a guarded heavy hit, and rests t
     const attacker=s.enemy[0],target=s.player[0];
     assert.match(play(s).tell,/heavy strike for next turn/);
     const hit=play(s);
-    assert.match(hit.tell,/Storm Lion Maul/);
+    assert.match(hit.tell,/Granite Wombat aims Boulder Press/);
     assert.ok(hit.events.some(e=>e.t==='action' && e.actorId===attacker.id && e.weight==='heavy' && e.targets.some(h=>h.id===target.id && h.guarded)));
     assert.equal(s.keeperMoment?.petId,target.id);
-    assert.match(s.keeperMoment!.line,/guarded against Storm Lion Maul when Oss lowered the lamp/);
+    assert.match(s.keeperMoment!.line,/guarded against Boulder Press when Oss lowered the lamp/);
     const opening=play(s);
     assert.ok(opening.events.some(e=>e.t==='action' && e.actorId===attacker.id && e.targets.some(h=>h.applied==='rest')));
     assert.ok(opening.events.some(e=>e.t==='action' && e.actorId===s.enemy[1].id && e.targets.some(h=>h.damage>0)));
@@ -296,17 +463,17 @@ test('Saltwake splits the opening flags and naturally earns a signature that rea
 });
 
 test('Corre remembers the pet who hits the incoming reserve, even after reloading its formation',()=>{
-    for(const shieldIntact of [true,false]){
+    for(const shielded of [true,false]){
         const s=enter('skyweir-keeper');
         play(s);play(s);
         const resumed=JSON.parse(JSON.stringify(s)) as ShowdownSession;
         const [lead,other]=resumed.player, newcomer=resumed.enemy.find(p=>p.id===resumed.journeyIncomingId)!;
-        assert.ok(newcomer.statuses.some(status=>status.kind==='shield'));
-        if(!shieldIntact)newcomer.statuses=newcomer.statuses.filter(status=>status.kind!=='shield');
+        assert.equal(newcomer.name,'Storm Roc');
+        if(shielded)newcomer.statuses.push({kind:'shield',rounds:2,magnitude:newcomer.maxHp*9,bornRound:s.round,expiresAfterRound:s.round+1});
         const moveIndex=lead.moves.findIndex(m=>m.kind==='damage'&&lead.level>=(m.unlockLevel??1));
         const turn=resolveJourneyRound(resumed,[{kind:'move',petId:lead.id,moveIndex,targetId:newcomer.id},{kind:'guard',petId:other.id}]);
         const landed=turn.some(e=>e.t==='action'&&e.actorId===lead.id&&e.targets.some(t=>t.id===newcomer.id&&t.damage>0));
-        assert.equal(landed,!shieldIntact);
+        assert.equal(landed,!shielded);
         assert.equal(resumed.keeperMoment?.line.includes('after Corre brought it in'),landed);
         if(landed)assert.equal(resumed.keeperMoment?.petId,lead.id);
     }
@@ -387,4 +554,205 @@ test('Skyweir calls the actionable threats after a skipped order, a blocked rota
     assert.equal(recovery.tell,first.name+' rests. '+second.name+' is stunned.');
     assert.ok(recovery.events.some(e=>e.t==='action' && e.actorId===first.id && e.targets.some(t=>t.applied==='rest')));
     assert.ok(recovery.events.some(e=>e.t==='skip' && e.actorId===second.id && e.reason==='stun'));
+});
+
+const KEEPERS=JOURNEY_ENCOUNTERS.filter(e=>e.kind==='keeper');
+const build=(s:ShowdownSession)=>s.enemy.map(p=>[p.id,p.level,p.maxHp,p.attack,p.defense,p.speed]);
+
+test('each keeper brings the same companions to every road and Hard fight, and the weekly draw still changes',()=>{
+    const catalog=JSON.stringify(PET_CATALOG);
+    const leads:Record<string,string[]>={
+        floodbell:['Tide Otter','Glacier Marten'],lanternwood:['Blaze Caracal','Ember Ocelot'],reedglass:['Thunder Raiju','Steel Beetle'],
+        embervault:['Granite Wombat','Terra Porcupine'],saltwake:['Frost Hare','Tidal Mink'],skyweir:['Zephyr Osprey','Pearl Crane'],
+    };
+    for(const e of KEEPERS){
+        const road=enter(e.id,1);
+        assert.deepEqual(names(road).slice(0,2),leads[e.id.replace('-keeper','')]);
+        assert.deepEqual(build(enter(e.id,987654)),build(road));
+        const hard=enter(e.id,1,undefined,'hard');
+        assert.deepEqual(names(hard),names(road));
+        assert.ok(hard.enemy.every(p=>p.level===100));
+        assert.deepEqual(build(enter(e.id,987654,undefined,'hard')),build(hard));
+        const weeks=[1,2,3,4,5,6].map(week=>enter(e.id,week,undefined,'weekly'));
+        assert.ok(weeks.every(s=>s.enemy.length===4));
+        assert.ok(new Set(weeks.map(s=>names(s).join())).size>1,e.id);
+    }
+    assert.equal(JSON.stringify(PET_CATALOG),catalog,'the catalog is never written to');
+});
+
+test('a keeper matches a party of six, and other replays stay at four',()=>{
+    const character={pets:Array.from({length:6},(_,i)=>createOwnedPet('standard-'+i,{origin:'wild',instanceId:'six-'+i}))};
+    const keys=character.pets.map(pet=>'owned:'+pet.id);
+    const six=(level:number)=>journeyTeam({...newJourney(),party:keys,members:keys.map(key=>({key,level}))},keys,character);
+    for(const e of KEEPERS){
+        for(const replay of [undefined,'hard','unbroken'] as const){
+            const s=createJourneyShowdown(e,six(replay?100:e.level),'six','six',5,replay);
+            assert.deepEqual([s.player.length,s.enemy.length,new Set(s.enemy.map(p=>p.templateId)).size],[6,6,6],e.id);
+        }
+        assert.equal(createJourneyShowdown(e,six(100),'six','six',5,'weekly').enemy.length,4);
+    }
+    assert.ok(JOURNEY_REPLAYS.includes('sitting-4'));
+    assert.equal(createJourneyShowdown(journeyEncounter('sitting-4')!,six(100),'six','six',5,'hard').enemy.length,4);
+});
+
+test('a keeper battle opened with the old drawn team still reads its lesson and finishes',()=>{
+    for(const e of KEEPERS){
+        // The weekly draw is built exactly as every keeper team was before.
+        const s=JSON.parse(JSON.stringify(enter(e.id,103,undefined,'weekly'))) as ShowdownSession;
+        const team=s.enemy.map(p=>p.id);
+        assert.ok(journeyOrderPlan(s)?.tell,e.id);
+        while(!s.finished)resolveJourneyRound(s,s.player.filter(p=>!p.benched&&!p.ko).map(p=>({kind:'guard' as const,petId:p.id})));
+        assert.deepEqual(new Set(s.enemy.map(p=>p.id)),new Set(team));
+        assert.ok(s.outcome,e.id);
+    }
+});
+
+const ELEMENTS:FieldElement[]=['Fire','Wind','Lightning','Earth','Water'];
+test('Fen brings his named team to every bout, with his first companion last',()=>{
+    // First companion, then grown, for each element.
+    const own:Record<FieldElement,[string,string]>={Fire:['standard-0','rare-0'],Wind:['standard-3','rare-3'],
+        Lightning:['standard-24','rare-24'],Earth:['standard-23','rare-23'],Water:['standard-4','rare-4']};
+    const teams:Record<string,[string,number][]>={
+        'fen-first':[['first',1]],
+        'floodbell-spur-b':[['standard-17',12],['first',13]],
+        'lanternwood-spur-b':[['standard-17',20],['standard-8',21],['first',22]],
+        'reedglass-spur-b':[['standard-17',33],['standard-8',33],['grown',35]],
+        'embervault-spur-b':[['rare-17',50],['standard-8',50],['standard-7',51],['grown',52]],
+        'saltwake-spur-b':[['rare-17',63],['rare-8',63],['standard-7',64],['grown',65]],
+        'skyweir-spur-b':[['rare-17',80],['rare-8',80],['rare-7',81],['grown',82]],
+    };
+    assert.deepEqual(Object.keys(teams),Object.keys(FEN_TEAMS));
+    for(const element of ELEMENTS)for(const [id,team] of Object.entries(teams)){
+        const s=enter(id,32,undefined,undefined,element);
+        assert.deepEqual(s.enemy.map(p=>[p.templateId,p.level]),
+            team.map(([species,level])=>[species==='first'?own[element][0]:species==='grown'?own[element][1]:species,level]),element+' '+id);
+        assert.equal(s.enemy.at(-1)!.element,element);
+        assert.equal(new Set(s.enemy.map(p=>p.id)).size,team.length);
+        assert.equal(s.format,'1v1');
+        assert.deepEqual(build(enter(id,777,[2,3,0,1],undefined,element)),build(s),'the same team on every attempt');
+    }
+});
+
+test('Fen’s first companion takes one place at the Court and at Stilt Row at the strength it replaces',()=>{
+    const sum=(pet:ShowdownSession['enemy'][number])=>pet.maxHp+pet.attack+pet.defense+pet.speed;
+    for(const [id,slot] of Object.entries(FEN_FIRST_SLOT))for(const element of ELEMENTS){
+        const s=enter(id,1,undefined,undefined,element);
+        assert.equal(s.enemy[slot].templateId,fenFirstForm(element,id));
+        assert.equal(s.enemy.length,id==='sitting-1'?4:6);
+        assert.equal(new Set(s.enemy.map(p=>p.templateId)).size,s.enemy.length);
+        assert.deepEqual(build(enter(id,5555,undefined,undefined,element)),build(s));
+        // Put him in another place to see who was drawn for this one.
+        FEN_FIRST_SLOT[id]=1;
+        try{
+            const drawn=enter(id,1,undefined,undefined,element);
+            for(const i of drawn.enemy.keys())if(i!==slot&&i!==1)assert.deepEqual(build(drawn)[i],build(s)[i]);
+            const ratio=sum(s.enemy[slot])/sum(drawn.enemy[slot]);
+            // His base stats match the champion he replaces. Its trait and gear still move the sealed totals a little.
+            assert.ok(ratio>.88&&ratio<1.08,id+' '+element+' '+ratio);
+        }finally{FEN_FIRST_SLOT[id]=slot;}
+    }
+});
+
+test('Fen’s first bout is weighed against each starter',()=>{
+    const strength=(element:FieldElement)=>{
+        const [young]=enter('fen-first',32,undefined,undefined,element).enemy;
+        const species=PET_CATALOG[young.templateId!];
+        return young.attack/Number(species.attack);
+    };
+    // A sturdy starter meets a stronger companion than a fragile one does.
+    for(const starter of ['Earth','Water'])for(const fragile of ['Fire','Wind','Lightning'])
+        assert.ok(strength(fenElement(starter))>strength(fenElement(fragile)),starter+' and '+fragile);
+});
+
+test('every six-companion trainer fields all six with less health and more attack, and the others keep their number',()=>{
+    const sixes=FRONTIER_ENCOUNTERS.filter(e=>e.size===6);
+    assert.equal(sixes.length,25);
+    assert.ok(sixes.some(e=>e.id==='stilt-row-fen'));
+    for(const e of FRONTIER_ENCOUNTERS){
+        const s=enter(e);
+        assert.equal(s.enemy.length,journeyOpponentCount(e),e.id);
+        assert.equal(s.format,journeyBattleFormat(e));
+        assert.equal(s.enemy.filter(p=>!p.benched).length,s.format==='1v1'?1:2);
+    }
+    for(const e of sixes){
+        if(e.id==='stilt-row-fen')continue;
+        // Five of the same trainer's six come out of the same draw at full strength.
+        const five=enter({...e,size:5}).enemy,six=enter(e).enemy;
+        for(const pet of five){
+            const eased=six.find(p=>p.id===pet.id);
+            if(!eased||eased.level!==pet.level)continue;
+            assert.ok(Math.abs(eased.attack/pet.attack-1.2)<.05,e.id+' attack '+eased.attack/pet.attack);
+            assert.ok(Math.abs(eased.maxHp/pet.maxHp-.475)<.02,e.id+' hp '+eased.maxHp/pet.maxHp);
+        }
+        assert.ok(six.some(p=>five.some(other=>other.id===p.id)),e.id);
+    }
+});
+
+// The start of a real battle, against the in-memory store.
+let kv: typeof import('../_storage.js').kv;
+let battle: typeof import('./_journey-battle.js');
+let sanctuary: typeof import('../pet/_sanctuary.js');
+before(async()=>{
+    process.env.SHINOBIX_QA_MEMORY_KV='1';
+    process.env.SESSION_SECRET='first-pact-battle-test-signing-key';
+    ({kv}=await import('../_storage.js'));
+    battle=await import('./_journey-battle.js');
+    sanctuary=await import('../pet/_sanctuary.js');
+});
+async function travel(name:string,pets:ReturnType<typeof createOwnedPet>[],patch:Partial<JourneyProgress>){
+    const party=patch.party??pets.map(pet=>'owned:'+pet.id);
+    const j={...newJourney(),scene:null,party,members:party.map(key=>({key,level:2})),...patch};
+    await kv.set('save:'+name,{character:{name,level:50,pets},_saveVersion:1});
+    await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:j});
+}
+const stored=async(name:string)=>normalizeFirstPactProgress(await kv.get('first-pact:'+name)).journey!;
+/** Stand beside a site, wherever the road puts it. */
+function beside(area:string,site:string){
+    const [x,y]=journeyArea(area)!.sites.find(s=>s.id===site)!.tile;
+    return {area,x,y};
+}
+const begin=async(name:string,site:string,encounterId:string)=>{
+    const j=await stored(name);
+    return battle.beginJourneyFight(name,{site,encounterId,petIds:j.party,revision:j.revision},3600);
+};
+
+test('Fen’s element is settled by the first bout, and a party swap cannot change it',async()=>{
+    const name='fensettles',starter=createOwnedPet('starter-fire',{origin:'starter',instanceId:'spark'});
+    const other=createOwnedPet('starter-water',{origin:'wild',instanceId:'brook'});
+    const element=fenElement(String(PET_CATALOG['starter-fire'].element));
+    assert.notEqual(element,fenElement(String(PET_CATALOG['starter-water'].element)));
+    await travel(name,[starter],{scenes:['wake','doorstep'],position:beside('home-bank','fen')});
+    const first=await begin(name,'fen','fen-first');
+    assert.equal(first.enemy[0].templateId,fenFirstForm(element,'fen-first'));
+    const j=await stored(name);
+    assert.deepEqual(j.rival,{firstBout:'due',element});
+    // The bout ends and the traveler leaves the starter at home.
+    const swapped={...j,fight:null,party:['owned:brook'],members:[...j.members,{key:'owned:brook',level:2}]};
+    await kv.set('save:'+name,{character:{name,level:50,pets:[other]},_saveVersion:2});
+    await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:swapped});
+    const again=await begin(name,'fen','fen-first');
+    assert.deepEqual(build(again),build(first));
+    assert.equal((await stored(name)).rival?.element,element);
+});
+
+test('a companion resting in the Sanctuary can fight, and leaving it during the start refuses cleanly',async()=>{
+    const name='fenstored',resting=createOwnedPet('starter-earth',{origin:'starter',instanceId:'pebble'});
+    await travel(name,[],{party:['owned:pebble'],scenes:['wake','doorstep'],position:beside('home-bank','fen')});
+    await sanctuary.storePetInSanctuary(name,resting,'roster',1);
+    const progress=await kv.get('first-pact:'+name),save=await kv.get('save:'+name);
+    const real=kv.compareSetMany!;
+    kv.compareSetMany=(async(ops:Parameters<typeof real>[0])=>{
+        kv.compareSetMany=real;
+        await sanctuary.removePetFromSanctuary(name,'pebble');
+        return real.call(kv,ops);
+    }) as typeof real;
+    try{await assert.rejects(begin(name,'fen','fen-first'),/Your party was updated/);}
+    finally{kv.compareSetMany=real;}
+    assert.deepEqual(await kv.get('first-pact:'+name),progress,'no fight and no element was written');
+    assert.deepEqual(await kv.keys('pet:showdown:'+name+':*'),[]);
+    await sanctuary.storePetInSanctuary(name,resting,'roster',1);
+    const fight=await begin(name,'fen','fen-first');
+    assert.deepEqual(fight.player.map(p=>p.id),['owned:pebble']);
+    assert.equal((await stored(name)).fight?.sessionId,fight.sessionId);
+    assert.deepEqual(await kv.get('save:'+name),save,'the save was not touched');
 });

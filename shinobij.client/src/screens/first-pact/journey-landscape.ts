@@ -1,8 +1,9 @@
-import { fieldScenery, inMillrace, millraceRoadSurface, journeyWalkMask, type JourneyArea, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
+import { fieldScenery, inMillrace, journeyWalkMask, type JourneyArea, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
 import { JOURNEY_ROADS } from '../../../../shared/first-pact-journey';
 
 import {saltPanCoast} from '../../../../shared/first-pact-salt-shore';
-import {roadMeadows,inMeadow,meadowSlot} from '../../../../shared/first-pact-meadows';
+import {frontierPlan} from '../../../../shared/first-pact-frontier';
+import {roadMeadows,inMeadow} from '../../../../shared/first-pact-meadows';
 
 type Material = 'ground' | 'path' | 'water' | 'brine' | 'deck' | 'bank' | 'floor' | 'wall' | 'ledge';
 export type FieldProp = { x: number; y: number; art: string; frame?: number; width: number; height: number; building?: boolean; boarding?: JourneySite; entrance?: JourneySite };
@@ -43,6 +44,11 @@ function distanceToTrail(x: number, y: number, vertices: readonly Tile[]) {
 function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored: boolean): Material {
     if(a.id==='cedar-house'&&!walk)return 'bank';
     if (a.kind === 'home' || a.kind === 'rest' || a.kind === 'shrine') return walk ? 'floor' : 'wall';
+    if (a.kind === 'road') {
+        // The road's own plan says where the water and boards are. Its painting covers the rest.
+        const cell = frontierPlan(a.id)!.rows[y][x];
+        return cell === '~' ? 'water' : cell === 'b' ? 'deck' : walk ? 'path' : 'ground';
+    }
     const wave = meanders(x,y);
     let water = false, ledge = false;
     if (a.kind === 'bank') {
@@ -70,39 +76,6 @@ function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored
                 break;
             }
         }
-    } else if (a.kind === 'road') {
-        switch (a.district) {
-            case 0: {
-                const stream=Math.abs(x-64+Math.sin((y-32)/15)*4)<3.3;
-                if(stream && Math.abs(y-32)<=4)return 'water';
-                const spit=Math.max(0,1-Math.abs(x-101)/35);
-                const coast=63+wave+spit*14;
-                // The rope lane follows a low shelf. Carry its bank around both bends,
-                // tapering back into the natural shore beyond the path.
-                const shelf=Math.max(0,1-Math.max(0,80-x,x-122)/14);
-                const shore=coast+shelf*Math.max(0,73+Math.sin((x-80)/7)-coast);
-                water = y > shore || stream;break;
-            }
-            case 1: ledge = Math.abs(y - 46.5 - 1.35*Math.sin(x*.15) - .75*Math.cos(x*.37)) < 4; break;
-            case 2: {
-                const crossing=millraceRoadSurface(x,y,restored);
-                if(crossing)return crossing;
-                water=y>74+wave;break;
-            }
-            case 3: ledge = Math.abs(y - 39 - wave) < 6 || y < 15 + wave; break;
-            case 4: {
-                // Both timber walks start level with the bank at the bait pier.
-                if(y===65 && x>=23 && x<=25)return 'deck';
-                // A straight timber approach leads out into the packet inlet.
-                if(x>=159&&Math.abs(y-49)<=1)return 'path';
-                if(x>=137&&x<=139&&y>=66&&y<=74 || x>=137&&x<=155&&y>=72&&y<=74)return 'deck';
-                const inlet=Math.max(0,Math.min(1,(x-139)/12));
-                const mouth=Math.max(0,1-Math.abs(x-138)/9);
-                water=y>65+wave*(1-mouth)-12*inlet;
-                break;
-            }
-            case 5: ledge = Math.abs(y - 35 - Math.sin(x/19)*9) < 4; break;
-        }
     } else if (a.kind === 'town') {
         if((a.district===0||a.district===4) && y>=52 && y<=56 && x>=15 && x<=(a.district===0?82:95))return 'deck';
         if((a.district===0||a.district===4) && Math.abs(x-(a.district===0?54:56))<=10 && y>=55 && y<=60)return 'deck';
@@ -122,10 +95,9 @@ function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored
         if(walk)return 'deck';
         return 'water';
     }
-    // The two forest trestles cross the ravine. Quarry and mountain trails
-    // follow benches cut into the slope, with exposed rock at their shoulders.
+    // Quarry and mountain trails follow benches cut into the slope, with
+    // exposed rock at their shoulders.
     if (ledge && !walk) return 'ledge';
-    if (ledge && a.kind==='road' && a.district===1 && (Math.abs(x-62)<=2 || Math.abs(x-108)<=2)) return 'deck';
     // Packed earth continues from the street to the two market counters.
     if(a.id==='reedglass-town' && y>=47 && y<=54 && x>=35 && x<=64)return 'path';
     // Cleared work plots and drained beds have different edges from the wild
@@ -136,7 +108,7 @@ function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored
             a.id==='tile-yard' && x>5 && x<34 && y>4 && y<26 ||
             a.id==='salt-pans' && x>7 && (y<10 || x<=12)) return 'bank';
     }
-    if (!walk) return a.kind==='road' && (a.district===4 && y>51+wave || a.district===2 && y>36 && y<55) ? 'bank' : 'ground';
+    if (!walk) return 'ground';
     for (const t of a.trails) {
         if (t.seal !== undefined && !restored) continue;
         const width=(a.kind==='town'||a.kind==='city'?1.8:t.radius>=2?1.45:.93)+wave*.15;
@@ -204,16 +176,13 @@ export function landscape(a: JourneyArea, restored: boolean): Landscape {
     for(const [art,x,y,width,height,frame,state] of furniture?.props??[]){
         if(!state||restored===(state==='won'))props.push({art,x,y,width,height,frame:frame??undefined});
     }
-    if(furniture){
+    // A main road is one painting, with its boat and its banks already in it.
+    if(furniture&&a.kind!=='road'){
         settleBanks(material,a.width,a.height);
         for(const s of a.sites){
             if(!s.paint)continue;
             const [x,y]=s.paint,index=y*a.width+x;
             if(s.style==='packet-berth')props.push({art:'ferry-boat',boarding:s,x:x+1.85,y:y+1.5,width:4.7,height:4.26});
-            // The bollard and its coil sit together on a loading platform off the quay.
-            if(a.id==='saltwake-road'&&s.id==='field-note'){
-                for(const row of [y-1,y])material.fill('deck',row*a.width+x-1,row*a.width+x+1);
-            }
             // A sign on the water side of a boardwalk has a timber footing.
             if(s.kind!=='animal'&&s.target?.area!=='rescue-skiff'&&(material[index]==='water'||material[index]==='brine'))material[index]='deck';
         }
@@ -234,31 +203,6 @@ export function landscape(a: JourneyArea, restored: boolean): Landscape {
         }
         for(const o of props)trim(Math.floor(o.x-o.width/2)-2,Math.floor(o.y-o.height),Math.ceil(o.x+o.width/2)+2,Math.ceil(o.y)+5);
         for(const s of a.sites){const [x,y]=s.paint??s.tile;trim(x-3,y-2,x+3,y+5);}
-    }
-    // A few trunks at the back of a woodland clearing frame the feeding ground.
-    // Keep them on unwalkable shoulders, away from the trail and its landmarks.
-    if(a.kind==='road'){
-        for(const first of [0,2,4]){
-            const patch=meadowSlot(a.id,first);
-            if(patch?.terrain!=='forest')continue;
-            const [cx,cy]=patch.center;
-            for(const [dx,dy,art,height] of [[-4,-5,'hatchery-cedar',3.7],[1,-7,'hatchery-alder',4.4],[5,-4,'hatchery-cedar',3.25]] as const){
-                for(let back=0;back<5;back++){
-                    const x=cx+dx,y=cy+dy-back,i=y*a.width+x;
-                    if(y<2||mask[i]||!['ground','bank'].includes(material[i]))continue;
-                    const width=height*.78,feet=y+.88;
-                    const left=Math.floor(x+.5-width/2),right=Math.ceil(x+.5+width/2);
-                    const top=Math.floor(feet-height);
-                    if(top<0||left<0||right>a.width)continue;
-                    let clear=true;
-                    for(let row=top;row<feet&&clear;row++)clear=!mask.subarray(row*a.width+left,row*a.width+right).some(Boolean);
-                    if(!clear||a.buildings.some(b=>Math.abs(x-b.x)<(width+b.width)/2&&y>b.y-b.height&&y-height<b.y))continue;
-                    if(a.sites.some(s=>Math.hypot(s.tile[0]-x,s.tile[1]-y)<4)||props.some(p=>Math.hypot(p.x-x,p.y-y)<3))continue;
-                    props.push({x,y,art:a.district===5?'snow-pine':art,height,width});
-                    break;
-                }
-            }
-        }
     }
     const value={ material, props };cache.set(key,value);return value;
 }

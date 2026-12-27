@@ -267,6 +267,19 @@ export interface ShowdownSession {
      *  the player's pets cannot fall below 1 HP, so a new player's first pet
      *  fight cannot be lost. Absent everywhere else, which resolve as before. */
     playerCannotFall?: true;
+    /** Sealed at start by First Pact wild party fights: a fallen companion's
+     *  place stays empty until the player picks who comes in, and the turn-cap
+     *  judge weighs only the pets on the field. Absent everywhere else, which
+     *  resolve as before. */
+    playerChoosesReserve?: true;
+    /** Sealed at start by First Pact wild road fights: late-round attrition does
+     *  not apply, and an animal still standing after SHOWDOWN_TURN_CAP leaves
+     *  instead of being judged. Otherwise a party could win by standing still.
+     *  Absent everywhere else, which resolve as before. */
+    animalSlipsAway?: true;
+    /** The animal left that way. `outcome` stays 'loss' because the contract has
+     *  no third value; nothing is won, lost or paid. */
+    slippedAway?: true;
     /** Live PvP only: both teams fell in the same tick. `outcome` stays
      *  'loss' (the contract has no draw); the Pet Arena room reads this flag
      *  and records a draw. Never set outside `pvp`. */
@@ -1340,9 +1353,10 @@ export function sealShowdownTeam(
     format: ShowdownFormat,
     rulesetVersion: NonNullable<ShowdownSession['rulesetVersion']>,
     commitConsumables: boolean,
+    journeyPartySize?: 6,
 ): ShowdownPet[] {
     const size = SHOWDOWN_FORMAT_SIZE[format];
-    return pets.slice(0, SHOWDOWN_MAX_TEAM_ANY).map((raw, i) => {
+    return pets.slice(0, journeyPartySize ?? SHOWDOWN_MAX_TEAM_ANY).map((raw, i) => {
         const sealed = { ...sealShowdownPet(raw, rulesetVersion), benched: i >= size };
         // Gear proc: Aegis-style start shields raise before round one.
         if (sealed.gear?.shieldStartPctOfHp) {
@@ -1369,6 +1383,7 @@ export function createShowdownSession(input: {
     seed: number;
     playerPets: Pet[];
     enemyPets: Pet[];
+    journeyPartySize?: 6;
     enemyTeamName: string;
     /** Whether a WIN from this session may pay. Sealed here at start so the
      *  payout can never be argued from anything the client sends later. The
@@ -1384,6 +1399,8 @@ export function createShowdownSession(input: {
     /** Live entries pass true. Stored-input replays never do, so their
      *  re-derived fights stay byte-identical. Ignored outside progression-v3. */
     partnerRules?: boolean;
+    playerChoosesReserve?: true;
+    animalSlipsAway?: true;
 }): ShowdownSession {
     const rulesetVersion = input.rulesetVersion ?? (input.damageRules === 'legacy-v1' ? 'legacy-v2' : 'progression-v3');
     const sealTeam = (pets: Pet[], commitConsumables: boolean): ShowdownPet[] =>
@@ -1394,6 +1411,8 @@ export function createShowdownSession(input: {
         rulesetVersion,
         ...(rulesetVersion === 'progression-v3' ? { participationIds: [] } : {}),
         ...(rulesetVersion === 'progression-v3' && input.partnerRules === true ? { partnerRules: true } : {}),
+        ...(input.playerChoosesReserve === true ? { playerChoosesReserve: true as const } : {}),
+        ...(input.animalSlipsAway === true ? { animalSlipsAway: true as const } : {}),
         playerName: input.playerName,
         format: input.format,
         tier: input.tier,
@@ -1405,10 +1424,15 @@ export function createShowdownSession(input: {
         rewardEligible: input.rewardEligible === true,
         pvp: input.pvp === true,
         enemyTeamName: input.enemyTeamName,
-        player: sealTeam(input.playerPets, input.rewardEligible === true),
+        player: input.journeyPartySize && !input.rewardEligible
+            ? sealShowdownTeam(input.playerPets,input.format,rulesetVersion,false,input.journeyPartySize)
+            : sealTeam(input.playerPets, input.rewardEligible === true),
         // AI pets are built from the catalog, not from a save, so there is no
         // inventory behind their loadout and nothing to burn.
-        enemy: sealTeam(input.enemyPets, false),
+        // A journey trainer may also bring six. Paid fights keep the usual cap.
+        enemy: input.journeyPartySize && !input.rewardEligible
+            ? sealShowdownTeam(input.enemyPets, input.format, rulesetVersion, false, input.journeyPartySize)
+            : sealTeam(input.enemyPets, false),
         createdAt: Date.now(),
     };
 }
@@ -1768,7 +1792,7 @@ function applyDamage(
     // — an item that ignored attrition would reopen the stall it closes.
     if (charges && charges.lifeline > 0 && !target.ko
         && (target.hp / target.maxHp) * 100 < PET_CONSUMABLE_LIFELINE_THRESHOLD_PCT) {
-        const healed = applyHeal(target, target.maxHp * charges.lifeline / 100, session.round);
+        const healed = applyHeal(target, target.maxHp * charges.lifeline / 100, attritionRound(session));
         charges.lifeline = 0;
         pushConsumableEvent(session, target, 'lifeline', reactions, { heal: healed });
     }
@@ -1779,6 +1803,11 @@ function markParticipation(session: ShowdownSession, pet: ShowdownPet): void {
     if (session.rulesetVersion !== 'progression-v3' || !session.player.includes(pet)) return;
     session.participationIds ??= [];
     if (!session.participationIds.includes(pet.id)) session.participationIds.push(pet.id);
+}
+
+/** The round attrition counts from. A fight without attrition never reaches it. */
+function attritionRound(session: ShowdownSession): number {
+    return session.animalSlipsAway ? 0 : session.round;
 }
 
 function applyHeal(target: ShowdownPet, amount: number, round = 0): number {
@@ -2072,7 +2101,7 @@ function executeMove(
     const sanctuary = actor.role === 'sage' && showdownPartnerBondActive(session, actor, 'defender');
     let drainRemaining = actor.maxHp * .1;
     const healFromHit = (amount: number) => {
-        const healed = applyHeal(actor, progression ? Math.min(drainRemaining, amount) : amount, session.round);
+        const healed = applyHeal(actor, progression ? Math.min(drainRemaining, amount) : amount, attritionRound(session));
         drainRemaining = Math.max(0, drainRemaining - healed);
         return healed;
     };
@@ -2259,7 +2288,7 @@ function executeMove(
         // 0.7pt while pushing judged matches 5.3% -> 8.0%, so sustain is not
         // what holds that role back — its 43 attack is (see ROLE_DAMAGE_MULT).
         const sageBonus = actor.role === 'sage' ? SAGE_HEAL_MULT : 1;
-        const healed = applyHeal(ally, ally.maxHp * (progression ? mastery.healPct : Math.min(0.3, (Math.max(60, power) / 700) * sageBonus)) * (sanctuary ? SHOWDOWN_PARTNER_SANCTUARY_MULT : 1), session.round);
+        const healed = applyHeal(ally, ally.maxHp * (progression ? mastery.healPct : Math.min(0.3, (Math.max(60, power) / 700) * sageBonus)) * (sanctuary ? SHOWDOWN_PARTNER_SANCTUARY_MULT : 1), attritionRound(session));
         targets.push({ id: ally.id, damage: 0, heal: healed, effectiveness: 'neutral', guarded: false, ko: false, applied: 'heal',
             ...(sanctuary && healed > 0 ? { procs: ['Partner: Sanctuary'] } : {}) });
     } else {
@@ -2691,6 +2720,7 @@ export function resolveShowdownRound(
     if (!session.finished) {
         const fieldSize = SHOWDOWN_FORMAT_SIZE[session.format];
         for (const side of ['player', 'enemy'] as Side[]) {
+            if (side === 'player' && session.playerChoosesReserve) continue;
             const team = side === 'player' ? session.player : session.enemy;
             let fielded = livingOf(session, side).length;
             for (const pet of team) {
@@ -2711,7 +2741,7 @@ export function resolveShowdownRound(
     // stretch before the SHOWDOWN_TURN_CAP judge a closing fight instead of a
     // stall for position. The ~96% of fights that finish sooner never see it.
     if (!session.finished) {
-        const pct = showdownAttritionPct(session.round);
+        const pct = showdownAttritionPct(attritionRound(session));
         if (pct > 0) {
             for (const side of ['player', 'enemy'] as const) {
                 for (const pet of session[side]) {
@@ -2735,10 +2765,20 @@ export function resolveShowdownRound(
     // ladder the reference model publishes: surviving pets, combined HP%, combined
     // stamina%, then the speed arrow — here the session's own seeded coin, so
     // a replayed script judges identically.
+    // A chosen-reserve fight sets a whole party against one animal, so waiting
+    // companions do not count there: standing still would win every time.
+    if (!session.finished && session.round >= SHOWDOWN_TURN_CAP && session.animalSlipsAway) {
+        // Nobody is judged, even with the active companion down: the animal is
+        // still standing, so it leaves.
+        session.finished = true;
+        session.outcome = 'loss';
+        session.slippedAway = true;
+        events.push({ t: 'end', outcome: 'loss', slippedAway: true });
+    }
     if (!session.finished && session.round >= SHOWDOWN_TURN_CAP) {
         const tally = (side: Side) => {
             const team = session[side];
-            const alive = team.filter((p) => !p.ko);
+            const alive = team.filter((p) => !p.ko && !(session.playerChoosesReserve && p.benched));
             return {
                 pets: alive.length,
                 hp: alive.reduce((sum, p) => sum + p.hp / Math.max(1, p.maxHp), 0),
@@ -2764,6 +2804,27 @@ export function resolveShowdownRound(
 
     events.push({ t: 'roundEnd', round: session.round });
     return events;
+}
+
+/** The player owes a choice: a place on the field is empty and somebody is waiting. */
+export function showdownNeedsReserve(s: ShowdownSession): boolean {
+    return s.playerChoosesReserve === true && !s.finished
+        && livingOf(s, 'player').length < SHOWDOWN_FORMAT_SIZE[s.format]
+        && s.player.some((p) => !p.ko && p.benched);
+}
+
+/** Fill one empty place with the companion the player picked. Resolves no
+ *  round. Returns [] and changes nothing for an order that no longer applies. */
+export function sendShowdownReserve(s: ShowdownSession, benchPetId: string): ShowdownEvent[] {
+    if (!showdownNeedsReserve(s)) return [];
+    const fallen = s.player.find((p) => p.ko && !p.benched);
+    const inbound = s.player.find((p) => p.id === benchPetId && !p.ko && p.benched);
+    if (!fallen || !inbound) return [];
+    // The fallen pet leaves the field, so a later faint names the right pet.
+    fallen.benched = true;
+    inbound.benched = false;
+    markParticipation(s, inbound);
+    return [{ t: 'switch', side: 'player', outId: fallen.id, inId: inbound.id, reinforcement: true }];
 }
 
 /** Downgrade any illegal command to a safe Guard — never fail the whole turn. */
@@ -2864,10 +2925,12 @@ export function showdownStateView(session: ShowdownSession): ShowdownStateView {
         format: session.format,
         tier: session.tier,
         round: session.round,
-        attritionAt: SHOWDOWN_ATTRITION_START,
+        attritionAt: session.animalSlipsAway ? SHOWDOWN_TURN_CAP + 1 : SHOWDOWN_ATTRITION_START,
         turnCap: SHOWDOWN_TURN_CAP,
         finished: session.finished,
         outcome: session.outcome,
+        ...(showdownNeedsReserve(session) ? { awaitingReserve: true as const } : {}),
+        ...(session.slippedAway ? { slippedAway: true as const } : {}),
         player: session.player.map(showdownPetView),
         enemy: session.enemy.map(showdownPetView),
         enemyTeamName: session.enemyTeamName,

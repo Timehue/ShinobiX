@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { normalizeFirstPactProgress, type FirstPactProgress } from '../../shared/first-pact-contract.js';
+import type { FirstPactProgress } from '../../shared/first-pact-contract.js';
 import { FIRST_PACT_MIN_LEVEL } from '../../shared/first-pact-entry.js';
 import { offeredJourneyDrill } from '../../shared/first-pact-journey-world.js';
 import { kv } from '../_storage.js';
@@ -32,7 +32,8 @@ export async function startJourneyDrill(name:string,revision:unknown,siteId:unkn
 }
 
 async function enrollJourneyDrill(name:string,revision:unknown,siteId:unknown) {
-    const key=firstPactStateKey(name),raw=await kv.get(key),progress=normalizeFirstPactProgress(raw),j=progress.journey;
+    // Read through the save move: an older save can stand where a town's painting now has a wall.
+    const key=firstPactStateKey(name),raw=await kv.get(key),progress=await readFirstPactProgress(name),j=progress.journey;
     if(!j)throw new JourneyError('Enter the crossing first.');
     if(j.drill)return progress;
     if(j.revision!==revision||j.scene||j.spar||j.fight||j.lobbyReturn)throw new JourneyError('Return to the field drill offer.');

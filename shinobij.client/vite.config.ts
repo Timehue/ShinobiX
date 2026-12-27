@@ -643,9 +643,10 @@ export default defineConfig({
                     const resolved = await this.resolve(source, importer, { skipSelf: true });
                     if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
                 }
-                if (!/\/(?:sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
+                if (!/\/(?:sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings|first-pact-frontier\/[a-z]+)\.json$/.test(source)) return;
                 const resolved = await this.resolve(source, importer, { skipSelf: true });
-                if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, '../shared')) {
+                const folder = resolved && path.dirname(path.resolve(resolved.id));
+                if (resolved && ['../shared', '../shared/first-pact-frontier'].some(at => folder === path.resolve(CLIENT_ROOT, at))) {
                     return '\0packed-world:' + resolved.id + '.mjs';
                 }
             },

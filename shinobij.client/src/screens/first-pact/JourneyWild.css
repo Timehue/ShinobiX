@@ -1,0 +1,220 @@
+/* Wild encounter, binding and return to the road. */
+.journey-screen.journey-encounter {
+    display: flex; flex-direction: column; align-items: center;
+    background-position: center; background-size: cover;
+    padding: max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+}
+.journey-encounter {
+    .pact-wild-arrival {
+        margin: auto; text-align: center; color: var(--pact-paper);
+        text-shadow: 0 2px 4px #130e09; font: 600 15px/1.35 var(--pact-body);
+    }
+    .pact-wild-arrival img {
+        display: block; width: min(330px,75vw,48dvh); aspect-ratio: 1; margin: auto;
+        object-fit: cover; clip-path: var(--pact-edge);
+    }
+    .pact-wild-arrival strong {
+        display: block; position: relative; margin: -20px auto 8px; padding: 8px 26px;
+        border-image: var(--pact-stroke); font: 400 clamp(28px,6vw,44px)/1 var(--pact-brush);
+    }
+    .wild-binding-intro {
+        width: min(890px,100%); margin: auto; flex: none;
+        background: var(--pact-washi); color: var(--pact-ink);
+        border: 2px solid #332515; border-radius: 0;
+        box-shadow: inset 0 0 0 2px #d5b472, inset 0 0 0 6px #ead4a85e, inset 0 0 0 7px #79251688, 0 10px 38px #0e0b06a3;
+        grid-template-columns: 1fr 1.15fr; gap: clamp(16px,3vw,36px); padding: clamp(20px,3vw,34px);
+    }
+    .wild-binding-intro::before, .wild-binding-intro-art > span { display: none; }
+    .wild-binding-intro-art {
+        min-height: 0; width: 100%; aspect-ratio: 1; clip-path: var(--pact-edge);
+        border: 0; border-radius: 0; background: #28201a; box-shadow: none;
+    }
+    .wild-binding-intro-art img { width: 100%; max-width: 100%; max-height: none; filter: none; }
+    .wild-binding-intro-copy { font: 500 16px/1.4 var(--pact-body); color: var(--pact-ink); }
+    .wild-binding-intro-copy h2 {
+        margin: 0; color: var(--pact-ink); text-shadow: none; font: 400 clamp(35px,4vw,48px)/1 var(--pact-brush);
+    }
+    .wild-binding-intro-copy p { line-height: 1.32; margin: 10px 0; color: var(--pact-ink); }
+    .wild-binding-intro-copy .wild-binding-eyebrow { color: var(--pact-red); letter-spacing: .1em; }
+    .wild-binding-intro-copy .wild-binding-intro-trait {
+        background: #9f672319; border: 0; border-left: 3px solid var(--pact-red); border-radius: 0; padding: 9px 12px;
+    }
+    .wild-binding-intro-trait span, .wild-binding-intro-copy label { color: var(--pact-red); }
+    .wild-binding-intro-copy .wild-binding-error { color: var(--pact-red); font-weight: 700; }
+    .wild-binding-intro-copy :is(select,button) {
+        min-height: 44px; border-radius: 0; font: inherit; font-weight: 700;
+    }
+    .wild-binding-intro-copy select {
+        background: #fff2d570; border: 1px solid #9a7950; border-bottom-width: 2px; color: var(--pact-ink); color-scheme: light;
+    }
+    .wild-binding-intro-actions {
+        display: grid; grid-template-columns: 1.35fr 1fr; margin-top: 12px; gap: 5px;
+    }
+    .wild-binding-intro-copy button {
+        color: var(--pact-red); background: transparent; border: 0; box-shadow: none; padding: 6px 12px; cursor: pointer;
+    }
+    .wild-binding-intro-actions .wild-binding-primary {
+        border-image: var(--pact-stroke); color: #ffdd92; border-image-width: 0 17px; padding-inline: 18px;
+    }
+}
+.journey-encounter .wild-binding-intro :focus-visible, .wild-binding-overlay[data-pact-seals] .wild-binding-panel :focus-visible { outline: 2px solid var(--pact-red); outline-offset: 1px; }
+.pact-encounter-pack { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-block: 8px; }
+.pact-encounter-pack button { margin-left: auto; }
+.pact-wild-forecast {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px;
+    margin-top: 5px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--pact-faded);
+    strong { color: var(--pact-green); }
+    small { flex-basis: 100%; color: var(--pact-red); font-size: 13px; }
+    .pact-advantage { color: var(--pact-green); }
+}
+.wild-binding-overlay[data-pact-seals][data-gamepad-panel=open]::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: auto; background: #180e055c;
+}
+.wild-binding-overlay[data-pact-seals] {
+    font-family: var(--pact-body);
+    .wild-binding-toggle, .wild-binding-primary, .wild-binding-tutorial button {
+        min-height: 44px; background: transparent; color: #201604; padding: 7px 18px;
+        border: none; border-image: var(--pact-leaf); border-radius: 0; box-shadow: none; font: 750 15px/1.14 var(--pact-body);
+    }
+    .wild-binding-toggle { filter: drop-shadow(0 2px 3px #22150784); cursor: pointer; }
+    .wild-binding-panel {
+        color-scheme: light; padding: 16px; font-size: 15px; border: 2px solid #392a1d; border-radius: 0;
+        box-shadow: inset 0 0 0 2px #cfab65,0 9px 30px #0c080790;
+        background: var(--pact-washi); color: var(--pact-ink); scrollbar-color: #8b6a3e #e6d1aa; scrollbar-width: thin;
+    }
+    .wild-binding-panel-head { border-color: var(--pact-line); }
+    .wild-binding-panel-crest { display: none; }
+    .wild-binding-panel-head strong { font: 400 32px/1 var(--pact-brush); color: var(--pact-ink); }
+    .wild-binding-panel-head :is(p,span), .wild-binding-trait span { color: var(--pact-red); }
+    .wild-binding-panel-head .wild-binding-rarity { border: 0; padding: 0; background: none; }
+    .wild-binding-trait, .wild-binding-tutorial {
+        padding: 8px 10px; background: #91662918; border: 0; border-left: 2px solid var(--pact-red); border-radius: 0;
+    }
+    .wild-binding-panel :is(p,.wild-binding-trait,.wild-binding-tutorial,.wild-binding-tutorial strong) { color: var(--pact-ink); font-size: 14px; line-height: 1.3; }
+    .wild-binding-panel .wild-binding-tutorial button { color: var(--pact-red); background: transparent; border: none; padding: 0 9px; }
+    .wild-binding-vitals {
+        label, label b { font-size: 14px; color: var(--pact-ink); }
+        meter { height: 15px; }
+        meter::-webkit-meter-bar { background: #baa983; border: 0; border-radius: 0; }
+        meter:first-of-type::-webkit-meter-optimum-value { background: #2f7156; border-radius: 0; }
+        meter:last-of-type::-webkit-meter-optimum-value { background: #3e607b; border-radius: 0; }
+    }
+    .wild-binding-bonuses li { background: transparent; color: var(--pact-faded); border: var(--pact-rule); border-radius: 0; }
+    .wild-binding-bonuses li.active { background: var(--pact-green); color: var(--pact-paper); }
+    .wild-binding-seal-heading, .wild-binding-seal-heading small, .wild-binding-readiness span {
+        color: var(--pact-red); font-size: 12px; letter-spacing: .04em;
+    }
+    .wild-binding-seal { min-height: 53px; padding: 6px 14px; color: var(--pact-ink); border: 0; background: transparent; border-radius: 0; }
+    .wild-binding-seal b { font-size: 15px; }
+    .wild-binding-seal small, .wild-binding-panel .wild-binding-footnote, .wild-binding-readiness strong {
+        font-size: 13px; color: var(--pact-faded);
+    }
+    .wild-binding-seal {
+        em { color: var(--pact-red); font-size: 14px; }
+        &.selected {
+            background: transparent; border-image: var(--pact-stroke); border-image-width: 0 14px;
+            color: var(--pact-paper); box-shadow: none;
+        }
+        &.selected :is(small,em,b) { color: #f8e1ac; }
+    }
+    .wild-binding-action-dock { background: #edddb8; border-top: var(--pact-rule); margin-top: 8px; box-shadow: none; }
+    .wild-binding-readiness.is-ready :is(span,strong) { color: var(--pact-green); }
+    .wild-binding-panel .wild-binding-primary { border-image: var(--pact-stroke); color: #ffdc8d; font-size: 16px; }
+    .wild-binding-panel p.wild-binding-error { color: var(--pact-red); font-weight: 650; }
+    .wild-binding-result {
+        background: #171413 url('/landing/closing-ink.webp') center/cover;
+        color: #fff0ca; padding: max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));
+        h2 { font: 400 clamp(42px,5vw,66px)/1 var(--pact-brush); color: #ffdfa2; }
+        p { color: var(--pact-paper); font-size: 16px; }
+        .wild-binding-reward-name { color: #fff1ce; }
+        .wild-binding-primary { margin-top: 10px; }
+    }
+    .wild-binding-result-top { font-size: 11px; letter-spacing: .08em; gap: 16px; }
+}
+.pact-wild-xp {
+    flex: none; width: min(400px,100%); margin: 8px 0 0; padding: 8px 14px;
+    font: 600 15px/1.22 var(--pact-body); text-align: left;
+    color: #fff2d2; background: #19130fde; border-block: 1px solid #b78c5066;
+    .pact-gain-heading { overflow-wrap: anywhere; }
+    .pact-gain-heading b, > strong { color: #ffda91; }
+    > :is(strong,small) { display: block; margin-top: 3px; }
+    small { font-size: 13px; }
+    .journey-new-art { margin-top: 2px; }
+    summary { color: #ffda91; cursor: pointer; font-weight: 750; padding: 5px 0; }
+    summary:focus-visible { outline: 2px solid #ffe3ac; outline-offset: 2px; }
+    .journey-battle-growth li strong { color: #fff2d2; }
+    .journey-battle-growth li b { color: #ffda91; }
+    .journey-battle-growth li span { color: #adeac6; }
+    .pact-xp { color: #adeac6; margin: 3px 0; }
+    .pact-xp [role=meter] { background: #5d574d; border-color: #a69d87; }
+    .pact-xp i { background: #72d99e; box-shadow: none; }
+}
+@media(max-height:720px) {
+    .wild-binding-overlay[data-pact-seals].is-success {
+        .wild-binding-capture-scene {
+            --card: clamp(116px,23dvh,158px); --mid: calc(28px + var(--card) / 2);
+            height: calc(57px + var(--card));
+        }
+        .wild-binding-capture-pet { top: 28px; }
+        .wild-binding-result-top { display: none; }
+        .wild-binding-reward-tags { margin: 5px 0 0; }
+        .wild-binding-result h2 { font-size: 38px; }
+    }
+    .pact-wild-xp { font-size: 14px; padding: 6px 10px; }
+}
+@media(min-width:801px) {
+    .wild-binding-overlay[data-pact-seals] { top: calc(64px + env(safe-area-inset-top)); }
+    .wild-binding-overlay[data-pact-seals] .wild-binding-panel {
+        max-height: calc(100dvh - 132px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+}
+@media(max-width:800px) {
+    .wild-binding-overlay[data-pact-seals] { top: max(12px,env(safe-area-inset-top)); }
+    .wild-binding-overlay[data-pact-seals] .wild-binding-toggle { max-width: 48%; gap: 4px; padding: 4px 12px; font-size: 14px; }
+    .wild-binding-overlay[data-pact-seals] .wild-binding-toggle img { width: 24px; height: 24px; }
+}
+@media(max-width:720px) {
+    .journey-encounter {
+        .wild-binding-intro {
+            width: min(480px,100%); padding: 16px;
+            grid-template-columns: clamp(84px,25vw,118px) 1fr; gap: 3px 14px;
+        }
+        .wild-binding-intro-art { grid-area: 1 / 1 / 3 / 2; }
+        .wild-binding-intro-copy { display: contents; }
+        .wild-binding-intro-copy > * { grid-column: 1 / -1; min-width: 0; }
+        .wild-binding-intro-copy .wild-binding-eyebrow { grid-area: 1 / 2; align-self: end; letter-spacing: .1em; margin: 0; text-transform: uppercase; }
+        .wild-binding-intro-copy h2 { grid-area: 2 / 2; align-self: start; margin: 4px 0 0; border: none; overflow-wrap: anywhere; }
+        .wild-binding-intro-copy .wild-binding-intro-trait { padding: 8px 10px; margin: 0; }
+        .wild-binding-intro-copy label { margin: 8px 0 2px; }
+        .wild-binding-intro-copy select { font-size: 16px; }
+        .wild-binding-intro-actions { margin-top: 6px; }
+    }
+    .pact-encounter-pack { font-size: 14px; margin: 6px 0 0; }
+    .pact-encounter-pack button { padding: 7px 10px; }
+    .pact-encounter-pack img { width: 27px; height: 27px; }
+    .journey-encounter {
+        .wild-binding-intro-copy { font-size: 15px; }
+        .wild-binding-intro-copy h2 { font-size: 32px; }
+        .wild-binding-intro-actions button { padding-inline: 6px; }
+        .wild-binding-intro-actions .wild-binding-primary { padding-inline: 14px; }
+    }
+    .wild-binding-overlay[data-pact-seals] .wild-binding-panel { padding: 12px; }
+    .wild-binding-overlay[data-pact-seals] .wild-binding-result p { font-size: 15px; }
+}
+
+/* Story scenes render outside the field portal. Preserve reading settings and
+   the speaker's portrait while using the same ink and gold controls. */
+body:has(.journey-screen) > .cvn-root {
+    .cvn-dialogue-shell {
+        background: linear-gradient(90deg,#1c1814f8,#251e1bf0),url("/ui/sector-ink-panel-v1.webp") center/cover;
+        border-radius: 0; border-color: #c9a15f; box-shadow: inset 0 0 0 3px #1a1209a8,0 8px 30px #140e0966;
+    }
+    .cvn-speaker { color: #ffe0a3; font-family: "Marcellus",Georgia,serif; letter-spacing: .03em; }
+    .cvn-dialogue-text { color: #fff0d3; }
+    .cvn-dialogue-footer button, .cvn-top-actions .cvn-skip {
+        background: transparent; border: none;
+        border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 17px;
+        padding-inline: 16px; border-radius: 0; box-shadow: none; color: #261c0e;
+    }
+    .cvn-settings-menu { background: #221c17; border: 1px solid #bfa36c; border-radius: 0; }
+}

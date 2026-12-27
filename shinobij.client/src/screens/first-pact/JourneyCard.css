@@ -1,0 +1,51 @@
+.pact-traveler { display: flex; align-items: center; gap: 18px; padding: 8px 0 14px; margin-bottom: 12px; border-bottom: var(--pact-rule); }
+.pact-traveler > img { flex: none; width: 96px; height: 96px; object-fit: cover; object-position: top; clip-path: var(--pact-edge); }
+.pact-traveler > div { flex: 1; min-width: 0; }
+.pact-traveler h3 { margin: 0 0 6px; font: 400 32px/1 var(--pact-brush); overflow-wrap: anywhere; }
+.pact-traveler small { color: var(--pact-red); }
+.pact-traveler dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(136px,1fr)); gap: 4px 14px; margin: 0; }
+.pact-traveler dl div { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+.pact-traveler dt { color: var(--pact-faded); }
+.pact-traveler dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.pact-volume { display: flex; align-items: center; gap: 14px; padding: 8px 0; font-size: 17px; }
+.pact-volume input { flex: 1; min-height: 44px; accent-color: var(--pact-red); }
+.pact-mark-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pact-regions { list-style: none; margin: 4px 0 12px; padding: 0; }
+.pact-regions li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-bottom: var(--pact-rule); font-size: 15px; }
+.pact-regions span { color: var(--pact-faded); }
+.pact-lore { font-style: italic; }
+.pact-set { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 8px; }
+.pact-set label, .pact-rename label { display: block; font-size: 15px; }
+.pact-set select, .pact-rename input { width: 100%; min-height: 44px; font-size: 16px; }
+.pact-title {
+    position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    pointer-events: none; text-align: center; color: #fff0cb; text-shadow: 0 2px 10px #000, 0 0 3px #000; animation: pact-title 3.2s ease both;
+}
+/* Whoever speaks first is heard without the title over them. */
+body:has(.journey-sheet) .pact-title { display: none; }
+.pact-title strong { font: 400 clamp(44px,8vw,86px)/1 var(--pact-brush); }
+.pact-title small { letter-spacing: .2em; font-size: 17px; }
+.pact-title span { font-size: 17px; }
+.pact-saved { display: inline-block; margin-left: 8px; animation: pact-saved 2.4s ease both; }
+@keyframes pact-title { 0%,100% { opacity: 0; } 18%,72% { opacity: 1; } }
+@keyframes pact-saved { 0%,70% { opacity: 1; } 100% { opacity: 0; } }
+.pact-sign {
+    position: absolute; z-index: 5; top: calc(76px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: min(380px,78%);
+    pointer-events: none; visibility: hidden; text-align: center; color: #fff0cb;
+    /* The ropes run off the top of the painting. They thin out there, so they never end in a cut across open sky. */
+    img { display: block; width: 100%; height: auto; mask-image: linear-gradient(transparent,#000 20%); }
+    > div { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    strong { font: 400 26px/1 var(--pact-brush); text-wrap: balance; overflow-wrap: anywhere; }
+    small { font: 700 13px/1.2 var(--pact-body); }
+    &[data-board] { visibility: visible; animation: pact-sign 2.4s ease both; }
+    /* The plain wood inside the carved border. */
+    &[data-board=true] > div { position: absolute; inset: 39.5% 9.5% 19%; text-shadow: 0 1px 2px #1a0e06, 0 0 5px #1a0e06; }
+    &[data-board=false] { text-shadow: 0 2px 8px #000, 0 0 3px #000; }
+}
+@keyframes pact-sign { 0% { opacity: 0; transform: translateY(-14px); } 8%,92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pact-saved { display: none; } .pact-sign[data-board] { animation: none; } }
+/* On a narrow screen the route button and the callout share the top of the road. The sign hangs below both. */
+@media (max-width: 1080px) { .pact-sign { top: 31%; } }
+@media (max-width: 720px) { .pact-sign { width: min(330px,88%); strong { font-size: 24px; } } }
+@media (max-height: 490px) { .pact-sign { top: 40%; width: 300px; strong { font-size: 22px; } } }
+@media (max-width: 550px) { .pact-traveler { gap: 12px; } .pact-traveler > img { width: 72px; height: 72px; } .pact-traveler h3 { font-size: 26px; } }

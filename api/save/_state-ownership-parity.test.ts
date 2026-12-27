@@ -121,7 +121,7 @@ const FROZEN = {
         // Echoes of War campaign record — non-combat bookkeeping.
         'echoesOfWar', 'keeperPath', 'hallLadder', 'echoesWitnessChoices', 'eraJourneys',
         // First Pact Aura Stone payout stamp (first-pact/state), 2026-10-26.
-        'firstPactAuraPaid', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
+        'firstPactAuraPaid', 'firstPactSealGift', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
         'rankedWins', 'rankedLosses', 'rankedSeasonSettlementReceipts', 'pvpRewardSettlementReceipts',
         'petRankedSettlementStamp', 'playerRankedSettlementStamp', 'vanguardRewardSettlementStamp', 'warDeclarationFundingReceipts', 'warMercenaryHireReceipts',
         'aiFightRewardSettlements', 'combatMissionClaimSettlements',
@@ -261,7 +261,7 @@ const FROZEN = {
         'riftFirstClears', 'riftQuestBossReceipt',
         // First Pact Aura Stone payout stamp: only first-pact/state writes it,
         // in the same save write as the stones (2026-10-26).
-        'firstPactAuraPaid', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
+        'firstPactAuraPaid', 'firstPactSealGift', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
         // Classified 2026-11-30 when unclassified fields stopped passing through
         // a generic save (api/save/_unknown-fields.ts): endpoint-written state
         // that had ridden the save unclassified.

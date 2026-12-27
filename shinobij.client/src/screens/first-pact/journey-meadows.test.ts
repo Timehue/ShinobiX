@@ -4,12 +4,15 @@ import sharp from 'sharp';
 import {fileURLToPath} from 'node:url';
 import {existsSync,readFileSync} from 'node:fs';
 import {PET_CATALOG} from '../../../../api/pet/_catalog';
-import {journeyAreas,journeyWalkMask} from '../../../../shared/first-pact-journey-world';
+import {journeyAreas,journeyWalkMask,type JourneyArea} from '../../../../shared/first-pact-journey-world';
 import {journeyPath} from '../../../../shared/first-pact-path';
-import {canApproachWild,meadowSlot,inMeadow,scaleByName,rollRareSlots,WILD_RARE_PERCENT} from '../../../../shared/first-pact-meadows';
-import {rollMeadowVisit} from '../../../../api/first-pact/_wild-roster';
+import {FRONTIER_AREAS} from '../../../../shared/first-pact-frontier';
+import {canApproachWild,grassPatch,meadowSlot,inMeadow,scaleByName,tallGrass,rollRareSlots,WILD_RARE_PERCENT} from '../../../../shared/first-pact-meadows';
+import {rollGreatVisitor,rollMeadowVisit} from '../../../../api/first-pact/_wild-roster';
 import {floodbellFlock,paintPet} from './journey-floodbell';
 import {landscape} from './journey-landscape';
+
+const roadStart=(area:JourneyArea)=>area.sites.find(site=>site.id===FRONTIER_AREAS.get(area.id)!.road!.ends[0])!.tile;
 
 it('draws two animals from one sheet with independent headings, actions and grounded body size',()=>{
     const draws:number[][]=[];
@@ -29,6 +32,21 @@ it('rolls each slot independently with four rare outcomes out of a hundred',()=>
     assert.deepEqual(rollRareSlots(()=>rolls.shift()!),[0,3]);
     assert.deepEqual(rolls,[]);
     for(let roll=0;roll<100;roll++)assert.equal(rollRareSlots(()=>roll).length,roll<4?5:0);
+});
+
+it('a resting place holds a great companion on one day in a hundred, and nowhere else does',()=>{
+    const pick=(limit:number)=>limit===100?50:limit===2000?1:0;
+    const roll=(area:string,ticket:number)=>rollMeadowVisit(area,pick,undefined,rollGreatVisitor(()=>ticket));
+    const greatDay=roll('bellfoot-pit',100),last=greatDay.templates.length-1;
+    assert.match(greatDay.templates[last],/^legendary-\d+$/);
+    assert.equal(meadowSlot('bellfoot-pit',last,greatDay.rareSlots,greatDay.templates)!.rarity,'legendary');
+    assert.equal(PET_CATALOG[greatDay.templates[last]].wildSpawnable===false,false);
+    greatDay.templates.slice(0,last).forEach(id=>assert.match(id,/^(standard|rare)-/));
+    roll('bellfoot-pit',101).templates.forEach(id=>assert.match(id,/^(standard|rare)-/));
+    // A place without a resting ground never draws the ticket at all.
+    let drew=false;
+    rollMeadowVisit('bellfoot-sump',limit=>{drew||=limit===10_000;return 0;}).templates.forEach(id=>assert.match(id,/^(standard|rare)-/));
+    assert.equal(drew,false);
 });
 
 it('every local pool rolls its exact catalog identity with calibrated directional art',async()=>{
@@ -80,10 +98,10 @@ it('every local pool rolls its exact catalog identity with calibrated directiona
     }
     assert.equal(scaleByName['Tide Otter'],scaleByName['River Otter']);
     assert.equal(scaleByName['Ironback Turtle'],scaleByName['Stone Turtle']);
-    assert.equal(found.size,Object.keys(scaleByName).length);
-    // These catalog animals need terrain or buildings outside the authored road habitats.
+    // These catalog animals live off the six shrine roads, in the frontier areas.
     const outside=new Set(['Black Cat','Sand Snake','Temple Gecko','Ember Mole','Scorch Skink','Magma Pup','Dune Armadillo',
         'Dune Viper','Shrine Salamander','Magma Hyena','Scoria Mongoose','Frost Seal','Coral Serval','Glacier Marten','Static Meerkat']);
+    assert.equal(found.size,Object.keys(scaleByName).filter(name=>!outside.has(name)).length);
     for(const pet of Object.values(PET_CATALOG).filter(p=>/^(standard|rare)-\d+$/.test(p.id))){
         assert.equal(found.has(pet.id),!outside.has(pet.name),pet.name);
     }
@@ -91,7 +109,7 @@ it('every local pool rolls its exact catalog identity with calibrated directiona
 
 it('a tap on a far-off animal walks the traveler into reach instead of freezing them',()=>{
     for(const area of journeyAreas())if(area.kind==='road'){
-        const walk=journeyWalkMask(area,false),start=area.trails[0].tiles[0];
+        const walk=journeyWalkMask(area,false),start=roadStart(area);
         for(let slot=0;slot<5;slot++){
             const pet=meadowSlot(area.id,slot)!;
             if(canApproachWild(pet,...start))continue;
@@ -111,20 +129,17 @@ it('a tap on a far-off animal walks the traveler into reach instead of freezing 
     assert.match(map,/canApproachWild\(animal,j\.position\.x,j\.position\.y\)\)live\.current\.onWild\(animal\.slot\);/);
 });
 
-it('keeps standard and rare foragers in their habitats with a reachable shore or clearing',()=>{
+it('keeps standard and rare foragers in their own grass or water, with a reachable shore',()=>{
     for(const area of journeyAreas())if(area.kind==='road')for(const restored of [false,true]){
         const walk=journeyWalkMask(area,restored),field=landscape(area,restored);
         const tick=floodbellFlock(),[px,py]=meadowSlot(area.id,2)!.home;
         let contact=false;
         for(const slot of [0,2,4]){
             const patch=meadowSlot(area.id,slot)!;
-            assert.ok(journeyPath(area,walk,area.trails[0].tiles[0],patch.home).length,area.id+' '+slot);
-            if(patch.terrain==='forest'){
-                assert.ok(field.props.some(p=>/cedar|alder|pine/.test(p.art)&&Math.hypot(p.x-patch.center[0],p.y-patch.center[1])<12));
-            }
+            assert.ok(journeyPath(area,walk,roadStart(area),patch.home).length,area.id+' '+slot);
             if(patch.terrain==='water'){
                 assert.ok(canApproachWild(patch,...patch.home));
-                assert.ok(!canApproachWild(patch,...patch.center));
+                assert.equal(walk[patch.center[1]*area.width+patch.center[0]],0,'nobody can stand where the animal swims');
             }
         }
         for(let frame=0;frame<220;frame++){
@@ -133,11 +148,12 @@ it('keeps standard and rare foragers in their habitats with a reachable shore or
             for(const pet of herd){
                 const x=Math.round(pet.x),y=Math.round(pet.y),i=y*area.width+x,wet=pet.terrain==='water';
                 assert.equal(pet.rarity,[1,3,4].includes(pet.slot)?'rare':'standard');
-                assert.ok(inMeadow(pet.center,pet.x,pet.y,2.01));
+                if(wet)assert.ok(inMeadow(pet.center,pet.x,pet.y,2.01));
+                else assert.ok(grassPatch(area.id,pet.home).has(x+','+y),area.id+' '+[x,y]);
                 assert.equal(walk[i],wet?0:1);
-                assert.equal(field.material[i],wet?'water':'ground',area.id+' '+[x,y]);
-                for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])
-                    assert.ok(!['path','deck'].includes(field.material[(y+dy)*area.width+x+dx]),area.id+' '+[x,y]);
+                assert.equal(field.material[i]==='water',wet,area.id+' '+[x,y]);
+                // The server takes every touch the map shows.
+                if(pet.contact)assert.ok(canApproachWild(pet,px,py),area.id+' '+pet.slot);
                 assert.ok(area.sites.every(s=>s.kind!=='door'||Math.hypot(s.tile[0]-x,s.tile[1]-y)>=2));
                 if(frame<26)assert.equal(pet.contact,false);
                 contact ||= pet.contact;
@@ -146,5 +162,22 @@ it('keeps standard and rare foragers in their habitats with a reachable shore or
         assert.ok(contact,area.id);
         assert.equal(tick(px+12,py,90,walk,area,true,{2:'used'}).length,4);
         assert.ok(tick(px+12,py,90,walk,area,true,{}).every(p=>!p.alert));
+    }
+});
+
+it('a bold animal notices a traveler five tiles off in its grass, and two tiles off from the path',()=>{
+    for(const area of journeyAreas())if(area.kind==='road'){
+        const walk=journeyWalkMask(area,false),bold=meadowSlot(area.id,2)!;
+        assert.equal(bold.disposition,'territorial');
+        let hidden=0,open=0;
+        for(let y=0;y<area.height;y++)for(let x=0;x<area.width;x++){
+            if(!walk[y*area.width+x])continue;
+            // A fresh flock has not moved yet, so the first look is from its own spot.
+            const seen=floodbellFlock()(x,y,0,walk,area,true,{}).find(pet=>pet.slot===2)!;
+            const away=Math.hypot(x-seen.x,y-seen.y),grass=tallGrass(area.id,x,y);
+            assert.equal(seen.alert,away<=(grass?5:2),area.id+' '+[x,y]);
+            if(away>2&&away<=5){if(grass)hidden++;else open++;}
+        }
+        assert.ok(hidden>0&&open>0,area.id+' '+hidden+' '+open);
     }
 });
