@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {journeyArea,journeyAreas} from '../../../../shared/first-pact-journey-world';
 import {frontierPlates,paintedSigns,platePropLive,roadPlates} from './journey-room-paint';
 
@@ -33,4 +33,15 @@ test('each main road is one painting past both ends, with its boards in the pict
         assert.ok(boards.length>=3,area.id);
         assert.deepEqual([...paintedSigns[area.id]!].sort(),boards.sort(),area.id);
     }
+});
+
+test('the build ships the paintings as they are instead of encoding them again',()=>{
+    // A second pass over them kept every original and added 11 minutes to each build.
+    const config=readFileSync(new URL('../../../vite.config.ts',import.meta.url),'utf8');
+    const exclude=/^\s*exclude: \/(.+)\/i,\s*$/m.exec(config.slice(config.indexOf('ViteImageOptimizer({')))?.[1];
+    assert.ok(exclude);
+    const skipped=new RegExp(exclude,'i');
+    assert.ok(skipped.test('dist/first-pact-plates/home-bank.avif'));
+    assert.ok(skipped.test('dist\\sector-map\\highpass-peaks\\ground.avif'));
+    assert.ok(!skipped.test('dist/scenes/arena.png'));
 });

@@ -693,6 +693,7 @@ let kv: typeof import('../_storage.js').kv;
 let battle: typeof import('./_journey-battle.js');
 let sanctuary: typeof import('../pet/_sanctuary.js');
 before(async()=>{
+    process.env.NODE_ENV='test';
     process.env.SHINOBIX_QA_MEMORY_KV='1';
     process.env.SESSION_SECRET='first-pact-battle-test-signing-key';
     ({kv}=await import('../_storage.js'));

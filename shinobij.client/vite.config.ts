@@ -815,7 +815,8 @@ export default defineConfig({
             // Windows' file-handle limit; none are shipped by the live build.
             // The sector AVIFs are final delivery encodes. A second, lossless
             // AVIF pass at bundle close kept all 639 originals and timed out CI.
-            exclude: /(?:[\\/]pet-models[\\/](?:qa|roster-concepts|proofs|sources|roster-references)[\\/])|(?:[\\/]sector-map[\\/].*\.avif$)|(?:\.(?:svg|webp)$)/i,
+            // The First Pact paintings are final too: the same pass kept them all and added 11 minutes.
+            exclude: /(?:[\\/]pet-models[\\/](?:qa|roster-concepts|proofs|sources|roster-references)[\\/])|(?:[\\/](?:sector-map|first-pact-plates)[\\/].*\.avif$)|(?:\.(?:svg|webp)$)/i,
             // Compress PNGs — background images drop from ~2.5–3.5 MB to
             // ~250–600 KB. Quality dropped from 78 → 70: at 70 the visual
             // difference on decorative game art is imperceptible, but

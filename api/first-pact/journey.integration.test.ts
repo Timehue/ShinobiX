@@ -2043,7 +2043,7 @@ test('every way a field art opens refuses without its element, opens once and le
             return journeyWalker(name,j,character);
         };
         const stuck = await stand({...base,party:[wrong]});
-        await assert.rejects(stuck.act('frontier-open',{site:site.id}),/^JourneyError: This needs|Bring an? /,label);
+        await assert.rejects(stuck.act('frontier-open',{site:site.id}),/^Error: This needs [^.]+\. Bring an? /,label);
         await assert.rejects(stuck.act('interact',{site:site.id}),{message:site.obstacle.text},label);
         const walk = await stand({...base,party:[helper]});
         const opened = await walk.act('frontier-open',{site:site.id});
