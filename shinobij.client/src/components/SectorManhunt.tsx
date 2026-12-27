@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Biome } from '../types/core';
 import type { Wanderer } from '../../../shared/wanderer-roster';
 import { MANHUNT_OPENINGS } from '../../../shared/manhunt';
-import { arrivalStandTile, travelArrivalTile } from '../../../shared/sector-links';
 import { merchantClock } from '../lib/use-merchant-run';
 import { manhuntNextStep, useManhunt } from '../lib/use-manhunt';
 import { requestAiFight } from '../lib/ai-fight-request';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
 import { gameToast } from './GameToast';
-import { fightSettled, firstTelling, useAfterFight } from './use-sector-mode';
+import { besideTile, fightSettled, firstTelling, useAfterFight } from './use-sector-mode';
+import { landmarkTile } from '../../../shared/sector-landmark';
 import './sector-life.css';
 
 /**
@@ -69,7 +69,7 @@ export function SectorManhunt({ sector, player, tile, biome, level }: {
     const anchorTile = anchor.figure === figure ? anchor.tile : tile;
     const wanderer = useMemo((): Wanderer | null => {
         if (!figure) return null;
-        const home = arrivalStandTile(sector, anchorTile || (travelArrivalTile(sector, sector) ?? 66));
+        const home = besideTile(sector, anchorTile || landmarkTile(sector));
         const base = { id: `manhunt-${figure}`, level: 1, greeting: '', tellTint: '#94a3b8', homeTile: home, waypoints: [home], movement: 'stationary' as const, verb: 'watch' as const };
         return target ? { ...base, archetype: 'bandit', name, avatarKey: 'bandit', figure: 'manhunt-deserter' }
             : { ...base, archetype: 'courier', name: 'Waymarker', avatarKey: 'courier', figure: 'road-waymarker' };

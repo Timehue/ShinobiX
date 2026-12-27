@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { manhuntNextStep, useManhunt } from '../lib/use-manhunt';
+import { MissionArt } from './MissionArt';
 
 /**
  * The Field tab's manhunt: the wanted notice on offer, or the hunt under way
@@ -22,6 +23,7 @@ export function ManhuntCard({ playerName, onOpenMap }: { playerName: string; onO
     if (!live && !offer) return null;
 
     return <div className="mh-fetch-card" data-manhunt={live ? 'hunting' : 'offer'}>
+        <MissionArt name="manhunt" />
         <div className="mh-fetch-info">
             <strong>Manhunt</strong>
             {live ? <span className="mh-fetch-meta">{manhuntNextStep(hunt)} He is over the border in about {Math.max(1, Math.ceil(hunt.escapesInMs / 60_000))} minutes.</span>

@@ -511,7 +511,8 @@ export function SectorWanderer({
     // the lane comes from the id, not from where they happen to be standing.
     // Authored life already shares the batched collision packer. Start its names
     // near their owners rather than adding a second static vertical offset.
-    const labelLane = routine ? 0 : labelLaneFor(wanderer.id);
+    const ofEvent = !!wanderer.figure || !!pose;
+    const labelLane = routine || ofEvent ? 0 : labelLaneFor(wanderer.id);
     const questMarker = markerFor?.(wanderer) ?? null;
 
     return inNpcLayer(npcLayer, (
@@ -544,7 +545,7 @@ export function SectorWanderer({
                 <span className="sector-avatar-shadow" />
                 {wanderer.id === PET_MENTOR_WANDERER_ID && <span className="tomoe-companion" aria-hidden="true" />}
                 {modelKind && modelArtBase && <SectorModelFigure idleAtPost postId={wanderer.id} key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
-                <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
+                {!ofEvent && <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />}
                 {modelKind && <PostGesture kind={modelKind} id={wanderer.id} life={routine} sector={sector}
                     playerTile={playerIndex} reception={familiar ? "familiar" : undefined} hostile={wanderer.movement === "pursue"}
                     job={wanderer.id === PET_MENTOR_WANDERER_ID ? wanderer.id : routine?.art ?? wanderer.archetype} />}

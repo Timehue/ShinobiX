@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Biome } from '../types/core';
 import type { Wanderer } from '../../../shared/wanderer-roster';
-import { arrivalStandTile, travelArrivalTile } from '../../../shared/sector-links';
 import { merchantClock } from '../lib/use-merchant-run';
 import { smugglerNextStep, useSmugglerRun } from '../lib/use-smuggler-run';
 import { requestAiFight } from '../lib/ai-fight-request';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
 import { gameToast } from './GameToast';
-import { fightSettled, firstTelling, useOpenClock, useAfterFight } from './use-sector-mode';
+import { besideTile, fightSettled, firstTelling, useOpenClock, useAfterFight } from './use-sector-mode';
+import { landmarkTile } from '../../../shared/sector-landmark';
 import './sector-life.css';
 
 const HAZARD_TEXT = { bandits: 'Bandits hold the road here and want a cut of your load.', patrol: 'A border patrol has stopped you and wants to see what you carry.' } as const;
@@ -71,19 +71,25 @@ export function SectorSmugglerRun({ sector, player, tile, biome, level }: {
         return () => window.clearTimeout(timer);
     }, [stop, setClock]);
     const hazard = here ? run.crossing?.hazard : undefined;
-    const figure = here ? `${run.id}:${hazard ?? 'lookout'}` : '';
+    // The buyer waits in the last sector as the load comes in, and is still there once it is handed over.
+    const [met, setMet] = useState('');
+    if (run && heading && sector === run.destination && met !== run.id) setMet(run.id);
+    const buyer = !!run && met === run.id && sector === run.destination && (run.status === 'moving' || run.status === 'delivered');
+    const figure = here ? `${run.id}:${hazard ?? 'lookout'}` : buyer ? `${run.id}:buyer` : '';
     // They stand beside where the player was when they came into view, so a phone's close camera always has them on screen.
     const [anchor, setAnchor] = useState({ figure: '', tile: 0 });
     if (figure && anchor.figure !== figure) setAnchor({ figure, tile });
     const anchorTile = anchor.figure === figure ? anchor.tile : tile;
     const wanderer = useMemo((): Wanderer | null => {
         if (!figure) return null;
-        const home = arrivalStandTile(sector, anchorTile || (travelArrivalTile(sector, sector) ?? 66));
+        const home = besideTile(sector, anchorTile || landmarkTile(sector));
         const base = { id: `smuggler-run-${figure}`, level: 1, greeting: '', tellTint: '#fbbf24', homeTile: home, waypoints: [home], movement: 'stationary' as const };
+        if (buyer) return { ...base, archetype: 'courier', name: 'Buyer', avatarKey: 'courier', verb: 'watch', figure: 'smuggler-buyer' };
         if (hazard === 'bandits') return { ...base, archetype: 'bandit', name: 'Road Bandits', avatarKey: 'bandit', verb: 'watch' };
         if (hazard === 'patrol') return { ...base, archetype: 'patrol', name: 'Border Patrol', avatarKey: 'patrol', verb: 'watch' };
         return { ...base, archetype: 'courier', name: 'Road Lookout', avatarKey: 'courier', verb: 'watch', figure: 'road-lookout' };
-    }, [figure, hazard, sector, anchorTile]);
+    }, [figure, hazard, buyer, sector, anchorTile]);
+    if (run && buyer && wanderer) return <SectorWanderer key={wanderer.id} wanderer={wanderer} sector={sector} playerIndex={tile} biome={biome} onEngage={() => gameToast(smugglerNextStep(run), { kind: 'info' })} />;
     if (!run || !here || !wanderer) return null;
 
     const send = (action: string, input: { sector?: number } = {}) => {
@@ -92,7 +98,7 @@ export function SectorSmugglerRun({ sector, player, tile, biome, level }: {
         setBusy(true);
         act(action, input).then((reply) => {
             setNote(reply.ok ? '' : reply.error ?? 'The buyer did not answer. Try again.');
-            if (reply.ok && action === 'road') gameToast(`Walk to sector ${input.sector} with the load.`, { kind: 'info', duration: 6000 });
+            if (reply.ok && action === 'road') gameToast(`Walk to sector ${input.sector} with the load.`, { kind: 'info', duration: 6000, board: true });
         })
             .finally(() => { busyRef.current = false; setBusy(false); });
     };

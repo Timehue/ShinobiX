@@ -42,7 +42,9 @@ export default function WanderingMasterMatch({ character, sharedImages, match, o
 
     if (match.table === 'cards') {
         // The duel draws in place, so it is lifted over the world here. The companion battle lifts itself.
-        const frame = { tableDuel: match.name };
+        // Genzo's portrait carries no name of its own; the other two carry theirs.
+        const face = /rokuro|toma/i.exec(match.name)?.[0].toLowerCase();
+        const frame = { tableDuel: match.name, opponentAvatar: `/portraits/wandering-master${face ? `-${face}` : ''}.webp` };
         return <CombatInstance><div className="master-card-match" data-master-match="cards" style={{ position: 'fixed', inset: 0, overflowY: 'auto', background: '#111' }}>
             <CardClashDuel character={character} creatorCards={[]} hollowGateCardMatchId={match.id} {...frame}
                 onDungeonWin={end} onDungeonLose={end} onDungeonDraw={end} onDungeonLeave={onClose} />

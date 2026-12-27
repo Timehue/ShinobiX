@@ -1,5 +1,6 @@
 import { migrationLastText, useBeastMigration } from '../lib/use-beast-migration';
 import { merchantWait } from '../lib/use-merchant-run';
+import { MissionArt } from './MissionArt';
 
 /**
  * The Mission Hall's line on the Beast migration: where the herd is, which way
@@ -17,6 +18,7 @@ export function BeastMigrationCard({ playerName, onOpenMap }: { playerName: stri
         // A herd that has gone is shown only to those who went after it.
         if (!last && !waiting) return null;
         return <div className="mh-fetch-card" data-migration-card={migration.status}>
+            <MissionArt name="beast-migration" />
             <div className="mh-fetch-info">
                 <strong>Beast migration</strong>
                 <span className="mh-fetch-meta">The herd has left the wilds.</span>
@@ -26,6 +28,7 @@ export function BeastMigrationCard({ playerName, onOpenMap }: { playerName: stri
         </div>;
     }
     return <div className="mh-fetch-card" data-migration-card="walking">
+        <MissionArt name="beast-migration" />
         <div className="mh-fetch-info">
             <strong>Beast migration</strong>
             <span className="mh-fetch-meta">

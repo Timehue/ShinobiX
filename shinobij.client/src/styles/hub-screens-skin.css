@@ -773,6 +773,20 @@
     pointer-events: none;
 }
 
+/* The long assignments and world events: one even grid, each card headed by its
+   painting (components/MissionArt.tsx) in the combat cards' picture slot. */
+.mission-hall .mh-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 14px;
+    margin: 14px 0;
+}
+.mission-hall .mh-mode-grid:empty { display: none; }
+.mission-hall .mh-fetch-card > .mh-combat-avatar { flex: none; margin: -14px -14px 0; }
+.mission-hall .mh-fetch-card > .mh-combat-avatar + .mh-fetch-info { flex: none; }
+.mission-hall .mh-mode-grid .mh-fetch-actions { margin-top: auto; }
+.mission-hall .mh-mode-grid [data-smuggler-load] { flex-basis: 100%; white-space: normal; }
+
 .mission-hall .mh-field-section { padding-top: 22px !important; }
 
 .mission-hall .mh-field-heading {
@@ -1232,6 +1246,19 @@
         mask-image: none;
     }
     .mission-hall .mh-combat-avatar::after { content: none; }
+    /* A mission or event card keeps the 68px picture beside its title, and its
+       longer text runs full width below. The picture is out of flow, so its
+       size never moves the text, and the hidden backdrop is not fetched. */
+    .mission-hall .mh-mode-grid { gap: 8px; }
+    .mission-hall .mh-fetch-card > .mh-combat-avatar { float: none; width: auto; height: auto; margin: -14px 0 0 -14px; }
+    .mission-hall .mh-fetch-card > .mh-combat-avatar::before { content: none; background-image: none; }
+    .mission-hall .mh-fetch-card > .mh-combat-avatar img { position: absolute; inset: 0; object-fit: cover; }
+    .mission-hall .mh-mode-grid > .mh-fetch-card,
+    .mission-hall [data-weekly-op-stage] { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-content: start; }
+    .mission-hall .mh-mode-grid > .mh-fetch-card > *,
+    .mission-hall [data-weekly-op-stage] > * { grid-column: 1 / -1; }
+    .mission-hall .mh-fetch-card > .mh-combat-avatar.art-backdrop { grid-column: 1; }
+    .mission-hall .mh-fetch-card > .mh-combat-avatar + .mh-fetch-info { grid-column: 2; }
     .mission-hall .mh-combat-body {
         grid-column: 3;
         grid-row: 1;

@@ -125,6 +125,7 @@ import { ordinaryPvePortrait } from '../lib/ordinary-pve-presentation';
 import { aiFightHistoryOutcome, aiFightLeftLabel } from '../lib/ai-fight-result';
 import { canonicalBeastPortraitId } from '../lib/ai-fight-art';
 import { beastPortrait } from '../data/hunter-art';
+import { worldModePortrait } from '../../../shared/world-mode-portrait';
 import type { SoloPveTerminalReason } from '../../../shared/solo-pve-terminal';
 import { bossReadiness } from '../../../shared/expedition-combat';
 import { EncounterDifficultyBadge } from '../components/EncounterDifficultyBadge';
@@ -1359,7 +1360,7 @@ export function MissionArenaFight({
     // sprite, aura and phase replace the old ones (ahead of any authored override).
     const bossFormReveal = useBossFormReveal(session.sessionId, bossFormViewFor(session.bossForms, session.round, enemy?.hp));
     const bossForm = bossFormReveal.shown;
-    const enemyAvatar = mirrorTrial ? playerAvatar : bossForm?.portrait || (encounter && ordinaryPvePortrait(encounter)) || enemyAvatarOverride || sealedEnemyAvatar || sharedImages?.[`ai:${enemyVisual}`] || sharedImages?.[`ai:${canonicalBeastPortraitId(enemyVisual)}`] || beastPortrait(enemyVisual) || (enemyVisual === "builtin-ai-academy-sparring" ? academySparringPartnerImg : enemy?.name?.slice(0, 2).toUpperCase() || "");
+    const enemyAvatar = mirrorTrial ? playerAvatar : bossForm?.portrait || (encounter && ordinaryPvePortrait(encounter)) || enemyAvatarOverride || sealedEnemyAvatar || worldModePortrait(enemyVisual, enemy?.name) || sharedImages?.[`ai:${enemyVisual}`] || sharedImages?.[`ai:${canonicalBeastPortraitId(enemyVisual)}`] || beastPortrait(enemyVisual) || (enemyVisual === "builtin-ai-academy-sparring" ? academySparringPartnerImg : enemy?.name?.slice(0, 2).toUpperCase() || "");
     const enemyName = enemy?.name ?? "Enemy";
     const enemyIdentity = { name: enemyName, archetype: encounter?.archetype, portrait: enemyAvatar };
     const enemyFighterSprite = bundledFighterSprite(enemy?.character, enemyAvatar);

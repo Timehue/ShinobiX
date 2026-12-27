@@ -56,7 +56,7 @@ export type RoadTrip = {
 };
 
 /** Where each courier stands along its road before it sets out, in tiles from the village gate. The first is ahead. */
-export const courierPost = (index: number): number => 1.4 + (2 - index) * 1.1;
+export const courierPost = (index: number): number => 1.4 + (2 - index) * 1.5;
 
 /** Where a traveller is at any moment of its trip. */
 export function roadPose(traced: Traced, trip: RoadTrip): () => LoiterPosition {

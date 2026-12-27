@@ -3,7 +3,9 @@
     python pack.py SOURCE_DIR OUT_DIR
 
 SOURCE_DIR holds the painted originals (roll-wagon, roll-wheel, roll-hbody and
-roll-hlegs .png). Every part keeps its place in the painting, so the numbers in
+roll-hlegs .png) and the guard riding the wagon, cut out with alpha
+(roll-guard-s, -se, -e and -ne .png; from behind his legs hang the wrong way, so
+that view has no guard). Every part keeps its place in the painting, so the numbers in
 src/lib/merchant-cart-art.ts are pixels of those originals.
 """
 import hashlib, json, sys
@@ -33,6 +35,9 @@ for row, (y0, y1) in enumerate([(30, 490), (500, 1000)]):
         px[..., 3] *= ramp[:, None]  # the thigh melts into the painted body
         whole = Image.new("RGBA", legs.size); whole.paste(Image.fromarray(px.astype("uint8")), box[:2]); part(f"{'fh'[row]}{col}", whole, box, .26)
 part("wheel", wheel, (0, 0, *wheel.size), .16)
+for i, (way, at) in enumerate([("s", (91, 184)), ("se", (607, 174)), ("e", (1180, 179)), ("ne", (317, 612))]):
+    whole = Image.new("RGBA", wagon.size); im = load(f"guard-{way}"); whole.paste(im, at)
+    part(f"g{i}", whole, (at[0], at[1], at[0] + im.width, at[1] + im.height), .66)
 
 W, x, y, line, rects = 1024, 0, 0, 0, {}
 placed = []

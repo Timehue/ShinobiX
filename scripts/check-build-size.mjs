@@ -1922,7 +1922,10 @@ const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
 // read 10,864,334 B. Packing the story directions, figure joints, story gates and boss lore cut
 // 14,323 B, to 10,850,011 B. The jutsu text (16 KB) loads at startup, so it stays written out.
 // Same ruling, "Trim and then raise": 44 KiB more, about 7.5 KB of it margin.
-const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024 + 8 * 1024 + 44 * 1024;
+// 2026-12-27: with the missions' painted art wired in, and main's NPC actions and weapon
+// medallions merged, a local build read 10,923,295 B. Packing the caravan events and the
+// Echoes opponents cut 25,531 B, to 10,897,764 B. Same ruling: 48 KiB more, about 9 KB margin.
+const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024 + 8 * 1024 + 44 * 1024 + 48 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES

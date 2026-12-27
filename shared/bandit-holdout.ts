@@ -268,7 +268,8 @@ export function holdoutBossPlan(powderStands: boolean): BossTransformationPlan {
         damageMult: fury.dealt, healPct: fury.healPct,
         mechanic: { kind: 'limit-burn', name: 'Burning Powder', burnPct: fury.burnPct, tell: `The fire burns him as well. It costs Kurogane ${fury.burnPct}% of his health at the end of every turn.` },
     });
-    return { id: `holdout-chief-${powderStands ? 'powder' : 'spent'}`, phases };
+    // Each form's body follows its id: a fallen powder store removes a form, so its place in the list says nothing.
+    return { id: `holdout-chief-${powderStands ? 'powder' : 'spent'}`, phases: phases.map((phase) => ({ ...phase, sprite: `/combat-actors/forms/holdout-chief-${phase.id}.webp` })) };
 }
 
 /** One assault fight as the holdout stands now. */
@@ -521,7 +522,7 @@ export function holdoutDefenceEffect(defence: HoldoutDefenceId, stands: boolean)
 }
 
 export type HoldoutView = {
-    id: string; status: HoldoutStatus; sector: number; leftMs: number;
+    id: string; status: HoldoutStatus; sector: number; /** Until its time runs out. A fallen one lies in ruins that long. */ leftMs: number;
     defences: Array<{ id: HoldoutDefenceId; name: string; standing: boolean; points: number; needed: number; effect: string }>;
     bossDefeats: number; bossNeeded: number;
     /** The assault a player would face if they began one now. */
@@ -558,7 +559,7 @@ export function holdoutView(holdout: Holdout, player: HoldoutPlayer, viewer: { s
                 ...seen,
                 // The cellar fight is this event's own, not the infiltration assignment's.
                 fight: run.status === 'fight' && run.fight ? { sourceId: holdoutSneakSource(holdout.id, attempt, run), guard: INFIL_SENTRIES[run.fight.guard]! } : null,
-                log: seen.log.map((line) => line.replace(' Nothing was paid.', '').replace('The crew moved the ledger before you got to it.', 'You ran out of time in the cellars.')),
+                log: seen.log.map((line) => line.replace(' Nothing was paid.', '').replace('The crew moved the ledger before you got to it.', 'You ran out of time in the cellars.').replaceAll('the ledger', `the ${HOLDOUT_LEDGERS[defence]}`)),
             },
         };
     }
@@ -572,7 +573,7 @@ export function holdoutView(holdout: Holdout, player: HoldoutPlayer, viewer: { s
         };
     }
     return {
-        id: holdout.id, status: holdout.status, sector: holdout.sector, leftMs: live ? Math.max(0, holdout.endsAt - now) : 0,
+        id: holdout.id, status: holdout.status, sector: holdout.sector, leftMs: live || holdout.status === 'fallen' ? Math.max(0, holdout.endsAt - now) : 0,
         defences: HOLDOUT_DEFENCES.map((id) => ({
             id, name: HOLDOUT_DEFENCE_NAMES[id], standing: holdoutStands(holdout, id), points: Math.min(HOLDOUT_SABOTAGE_NEEDED, holdoutPoints(holdout, id)),
             needed: HOLDOUT_SABOTAGE_NEEDED, effect: holdoutDefenceEffect(id, holdoutStands(holdout, id)),

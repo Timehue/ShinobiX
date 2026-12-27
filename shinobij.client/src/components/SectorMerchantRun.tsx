@@ -13,7 +13,7 @@ import './sector-life.css';
 
 const BANDITS: Readonly<Record<string, string>> = { beaten: 'The bandits here were driven off.', paid: 'The bandits here were paid off.', struck: 'Bandits have already hit the wagon here.' };
 
-/** How long the cart is seen at the gate it came home to. */
+/** How long the cart is seen at the gate it came home to, or where it was robbed. */
 const HOME_MS = 3 * 60_000;
 
 /** How a finished run reads to someone who took part. */
@@ -51,8 +51,8 @@ export function SectorMerchantRun({ sector, player, level, onAttack }: {
 
     useLandmarkNote(here && run ? `${sector}:${run.id}` : '', 'The merchant\'s cart is on the road through this sector.');
 
-    // Just home: he rolls up to the gate and stands there a while.
-    if (run?.status === 'arrived' && run.sector === sector && run.hereMs < HOME_MS) {
+    // Just home: he rolls up to the gate and stands there a while. A robbed cart stays where it fell as long.
+    if (run && run.sector === sector && ((run.status === 'arrived' && run.hereMs < HOME_MS) || (run.wreck && run.wreck.agoMs < HOME_MS))) {
         return <MerchantCart key={sector} run={run} at={merchant.at} sector={sector} onEngage={() => gameToast(ending(run), { kind: 'info' })} />;
     }
     if (!run || !here) return null;

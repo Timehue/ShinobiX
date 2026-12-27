@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { Pet } from '../types/pet';
+import type { Biome } from '../types/core';
 import type { ShowdownStateView, ShowdownTurnResponse } from '../../../shared/pet-showdown-contract';
 import { PetShowdownBattle } from './PetShowdownBattle';
 import { CapturedPetActor } from './CapturedPetActor';
@@ -28,11 +29,12 @@ const CAPTURE_ANIMATION_MS = 3600;
 
 export const WildPetBinding = withPetSceneRecall(WildPetBindingView, ['onResolved']);
 function WildPetBindingView({
-    character, token, pet, sharedImages, onVersionedCharacter, onResolved,
+    character, token, pet, land, sharedImages, onVersionedCharacter, onResolved,
 }: {
     character: Character;
     token: string;
     pet: Pet;
+    land?: Biome;
     sharedImages: Record<string, string>;
     onVersionedCharacter: VersionedCharacterCommit;
     onResolved: (outcome: Outcome, destination?: 'roster' | 'sanctuary' | null) => void;
@@ -320,6 +322,7 @@ function WildPetBindingView({
     return <>
         <PetShowdownBattle
             initialState={battle}
+            land={land}
             wildBinding={bindingCinematic}
             onRenderMode={setArenaAvailable}
             onCommandReady={setBattleReady}

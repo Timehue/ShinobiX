@@ -1,5 +1,6 @@
 import { merchantWait } from '../lib/use-merchant-run';
 import { holdoutEndText, holdoutMyPart, useBanditHoldout } from '../lib/use-bandit-holdout';
+import { MissionArt } from './MissionArt';
 
 /**
  * The Mission Hall's line on the Bandit Holdout: where it stands, how its
@@ -16,6 +17,7 @@ export function BanditHoldoutCard({ playerName, onOpenMap }: { playerName: strin
         // A finished holdout is shown only to those who took part in it.
         if (!took && !holdout.paid) return null;
         return <div className="mh-fetch-card" data-holdout-card={holdout.status}>
+            <MissionArt name="bandit-holdout" />
             <div className="mh-fetch-info">
                 <strong>Bandit holdout</strong>
                 <span className="mh-fetch-meta">{holdoutEndText(holdout)}</span>
@@ -25,6 +27,7 @@ export function BanditHoldoutCard({ playerName, onOpenMap }: { playerName: strin
     }
     const standing = holdout.defences.filter((defence) => defence.standing);
     return <div className="mh-fetch-card" data-holdout-card="standing">
+        <MissionArt name="bandit-holdout" />
         <div className="mh-fetch-info">
             <strong>Bandit holdout</strong>
             <span className="mh-fetch-meta">A bandit chief has fortified a stockade in sector {holdout.sector}. It stands for another {merchantWait(holdout.leftMs)}. Players of every village can bring it down.</span>

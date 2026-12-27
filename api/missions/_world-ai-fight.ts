@@ -44,6 +44,7 @@ import { getSectorOwnerVillage } from '../_sector-war-store.js';
 import { activeVillageWarEnemiesOf } from '../world-state.js';
 import { activeWorldCrisisEncounter } from '../world-crisis/_state.js';
 import { narrativeGroupFor } from '../../shared/narrative-groups.js';
+import { worldModePortrait } from '../../shared/world-mode-portrait.js';
 import {
     isWorldAiFightKind,
     type WorldAiFightActivePointer,
@@ -496,7 +497,12 @@ export function worldRuntimeAiProfile(id: string, name: string, level: number, s
     } as unknown as AiFightProfile;
 }
 
-const runtimeProfile = worldRuntimeAiProfile;
+/** The missions' and world events' fighters carry their own face. Display only: nothing in the fight reads it. */
+export const runtimeProfile: typeof worldRuntimeAiProfile = (id, name, ...rest) => {
+    const profile = worldRuntimeAiProfile(id, name, ...rest);
+    const avatarImage = worldModePortrait(id, name);
+    return avatarImage ? { ...profile, avatarImage } : profile;
+};
 
 function playerLevel(character: Record<string, unknown>): number {
     return Math.max(1, Math.min(100, Math.floor(Number(character.level) || 1)));

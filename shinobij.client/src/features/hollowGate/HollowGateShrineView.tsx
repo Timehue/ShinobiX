@@ -498,6 +498,8 @@ export function HollowGateShrineView({
     const isFinalFloor = run.floor >= maxFloor;
     const weeklyAffix = hollowGateAffixById(run.weeklyAffixId);
     const condition = isRiftConditionId(run.riftConditionId) ? run.riftConditionId : null;
+    const conditionIcon = condition === 'swift' ? <GameArtIcon kind="speed" size={22} />
+        : condition && <img src={`/ui/game-icons/condition-${condition === 'bare' ? 'bare-handed' : condition}.webp`} alt="" width={22} height={22} decoding="async" style={{ verticalAlign: 'middle' }} />;
     const bossCleared = Boolean(run.completed) || run.tiles.some(t => t.kind === "boss" && t.resolved);
     const deepStairCap = isFinalFloor && bossCleared && !run.activeCombat ? hollowGateNextDepthCap({ floorDepth: maxFloor, variantId: run.variant?.id }) : null;
     // "Go deeper" on the victory screen: open the stair once that modal has
@@ -698,7 +700,7 @@ export function HollowGateShrineView({
                                     <div className="hg-resource-belt">
                                         <span className="hg-resource" role="group" aria-label={`Shrine Keys: ${formatExact(run.keys)}`} title={`Shrine Keys: ${formatExact(run.keys)}`}><GameArtIcon kind="key" size={22} /><b>{formatCompact(run.keys)}</b><small>Keys</small></span>
                                         <span className="hg-resource" title="Torch of Reiki"><GameArtIcon kind="elementFire" size={22} /><b>{run.torch}/10</b><small>Torch</small></span>
-                                        {condition && <span className="hg-resource" role="group" data-rift-condition={condition} title={riftConditionRule(condition, maxFloor)} aria-label={`Breach condition: ${riftConditionRule(condition, maxFloor)}`}><GameArtIcon kind="scroll" size={22} />
+                                        {condition && <span className="hg-resource" role="group" data-rift-condition={condition} title={riftConditionRule(condition, maxFloor)} aria-label={`Breach condition: ${riftConditionRule(condition, maxFloor)}`}>{conditionIcon}
                                             <b>{condition === 'swift' ? `${run.stepVersion ?? 0}/${riftSwiftSteps(maxFloor)}` : RIFT_CONDITIONS.find(entry => entry.id === condition)!.name}</b><small>{condition !== 'swift' ? 'Condition' : (run.stepVersion ?? 0) > riftSwiftSteps(maxFloor) ? 'Too slow' : 'Swift steps'}</small></span>}
                                         <span className="hg-resource" role="group" aria-label={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`} title={`Banked Hollow Shards: ${formatExact(character.hollowShards)}`}><GameArtIcon kind="hollowShard" size={22} /><b>{formatCompact(character.hollowShards)}</b><small>Shards</small></span>
                                         {(ryoAtRisk > 0 || shardsAtRisk > 0) && <span className="hg-resource-risk"
@@ -879,7 +881,7 @@ export function HollowGateShrineView({
                                         <span>{RIFT_DISTORTION_LABEL[run.riftDistortionId].detail} Watch for its signal mark as you explore. The Rift’s boss, daily offer and rewards stay the same.</span>
                                     </div>}
                                     {condition && <div className="hg-rift-card" role="note">
-                                        <b>Breach condition · {RIFT_CONDITIONS.find(entry => entry.id === condition)!.name}</b>
+                                        <b>{conditionIcon} Breach condition · {RIFT_CONDITIONS.find(entry => entry.id === condition)!.name}</b>
                                         <span>{riftConditionRule(condition, maxFloor)} Kept, it adds {Math.round(RIFT_CONDITION_BONUS * 100)}% Ryō to the rift report.</span>
                                     </div>}
                                     {weeklyAffix && <div className="hg-rift-card" role="note">

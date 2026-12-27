@@ -157,6 +157,8 @@ import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
+import { CARAVAN_EVENTS } from '../shared/sunscar/caravan-events.ts';
+import { ECHOES_OPPONENTS } from './src/data/echoes-of-war.ts';
 import {
     MAJOR_STORY_DIRECTIONS, SIDE_STORY_ENVIRONMENTS, STORYWIDE_ACTORS, STORYWIDE_ACTOR_VARIANTS,
     STORYWIDE_CHARACTER_GENDERS, STORYWIDE_CLIMAX_ENVIRONMENTS, STORYWIDE_ENVIRONMENTS, STORYWIDE_ENVIRONMENT_VARIANTS,
@@ -763,6 +765,9 @@ export default defineConfig({
                         packStaticCatalog(code, name, value), source), map: null };
                 }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
+                // 2026-12-27 mission art trim: two lazy screens' text tables, built by small helpers.
+                if (file.endsWith('/shared/sunscar/caravan-events.ts')) return { code: packStaticCatalog(source, 'CARAVAN_EVENTS', CARAVAN_EVENTS), map: null };
+                if (file.endsWith('/src/data/echoes-of-war.ts')) return { code: packStaticCatalog(source, 'ECHOES_OPPONENTS', ECHOES_OPPONENTS), map: null };
                 if (file.endsWith('/src/lib/vn-storywide-direction.ts')) {
                     // Portrait variants and scene directions reference other tables. Pack their
                     // resolved values while keeping the original pose selectors in the client.

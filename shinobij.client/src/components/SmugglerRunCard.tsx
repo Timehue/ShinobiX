@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { SmugglerLoad } from '../../../shared/smuggler-run';
 import { smugglerNextStep, useSmugglerRun } from '../lib/use-smuggler-run';
+import { MissionArt } from './MissionArt';
 
 /**
  * The Field tab's smuggler's run: the offer and its three loads, or the run
@@ -23,6 +24,7 @@ export function SmugglerRunCard({ playerName, onOpenMap }: { playerName: string;
     if (!live && !offer) return null;
 
     return <div className="mh-fetch-card" data-smuggler-run={live ? run.status : 'offer'}>
+        <MissionArt name="smuggler-run" />
         <div className="mh-fetch-info">
             <strong>Smuggler's run</strong>
             {live ? <span className="mh-fetch-meta">{smugglerNextStep(run)} The buyer in sector {run.destination} waits about {Math.max(1, Math.ceil(run.leftMs / 60_000))} more minutes.</span>

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { arrivalStandTile, travelArrivalTile } from '../../shared/sector-links';
+import { landmarkTile } from '../../shared/sector-landmark';
 import { isWalkableTile } from '../../shared/sector-walk-mask';
 
 /**
@@ -10,7 +10,7 @@ import { isWalkableTile } from '../../shared/sector-walk-mask';
  * chosen from the keyboard as assistive tech does. `home` is the tile of
  * something that stands elsewhere.
  */
-export async function walkToLandmark(page: Page, sector: number, home = arrivalStandTile(sector, travelArrivalTile(sector, sector) ?? 66)) {
+export async function walkToLandmark(page: Page, sector: number, home = landmarkTile(sector)) {
     const apart = (tile: number) => Math.max(Math.abs(tile % 12 - home % 12), Math.abs(Math.floor(tile / 12) - Math.floor(home / 12)));
     // Close by, but not under the figure.
     const beside = Array.from({ length: 144 }, (_, tile) => tile).filter((tile) => apart(tile) > 0 && isWalkableTile(sector, tile)).sort((a, b) => apart(a) - apart(b) || b - a)[0]!;

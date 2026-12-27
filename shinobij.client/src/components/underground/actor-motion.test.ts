@@ -7,14 +7,8 @@ import { fileURLToPath } from 'node:url';
 import revisions from '../../data/expedition-cast.json' with { type: 'json' };
 import { guardianMasks } from '../../../../shared/party-guardian';
 import { CATACOMBS_MOB_LOOKS } from '../../../../shared/catacombs-mobs';
-import { alignStride, attention, facesRight, nearbyFigure, planted, residentAttention, restClips as liveRests, runningClips, stride, strideClips as liveStrides, twoViews as liveDiagonals } from './actor-motion';
+import { alignStride, attention, facesRight, looking, nearbyFigure, planted, residentAttention, restClips, runningClips, stride, strideClips, twoViews } from './actor-motion';
 import { faultEdges, groundInView, guardianFlank, lowerCaption } from './projection';
-
-// The art package includes a two-view patrol for the cellar. Validate its
-// strips alongside the live roster even in builds without that encounter.
-const restClips = new Set([...liveRests, 'cellar-sentry']);
-const strideClips = new Set([...liveStrides, 'cellar-sentry']);
-const twoViews = new Set([...liveDiagonals, 'cellar-sentry']);
 
 test('an actor watches the encounter in screen space, including a player coming up behind it', () => {
     const origin = 4 * 9 + 4;
@@ -76,6 +70,18 @@ test('feet follow the distance walked, including reversals and a slow frame', ()
     let manySteps = 0;
     for (let i = 0; i < 16; i++) manySteps = stride(root, manySteps, 1, 0, 1 / 16);
     assert.equal(manySteps, oneStep);
+});
+
+test('a figure that stops keeps the view it walked in, in all four board directions', () => {
+    const views = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]) => {
+        const attrs = new Set<string>();
+        const root = { dataset: {}, toggleAttribute(name: string, on: boolean) { if (on) attrs.add(name); } } as unknown as HTMLElement;
+        stride(root, 0, dx, dy, 1);
+        const view = looking(dx, dy);
+        assert.deepEqual(view, { lookRight: root.dataset.heading === 'right', lookAway: attrs.has('data-ascending') });
+        return JSON.stringify(view);
+    });
+    assert.equal(new Set(views).size, 4);
 });
 
 test('switching from a sprint to a walk between frames keeps the leading foot in the four-pose sheet', () => {

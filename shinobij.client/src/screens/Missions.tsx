@@ -602,7 +602,7 @@ export function Missions({
                 </button>
                 <button id="mission-tab-weekly" type="button" role="tab" aria-controls="mission-tab-panel" aria-selected={activeMissionTab === "weekly"} tabIndex={activeMissionTab === "weekly" ? 0 : -1} data-tab="weekly" className={activeMissionTab === "weekly" ? "active" : ""} onKeyDown={handleHorizontalTabKeyDown} onClick={() => setActiveMissionTab("weekly")}>
                     <span className="mh-tab-index" aria-hidden="true">{hasProfession ? "04" : "03"}</span>
-                    <GameIcon className="mh-tab-icon" name="clock" size={23} />
+                    <GameArtIcon className="mh-tab-icon" kind="mission" size={23} />
                     <span className="mh-tab-label">Weekly</span>
                 </button>
                 <button id="mission-tab-wandering" type="button" role="tab" aria-controls="mission-tab-panel" aria-selected={activeMissionTab === "wandering"} tabIndex={activeMissionTab === "wandering" ? 0 : -1} data-tab="world" className={activeMissionTab === "wandering" ? "active" : ""} onKeyDown={handleHorizontalTabKeyDown} onClick={() => setActiveMissionTab("wandering")}>
@@ -710,10 +710,12 @@ export function Missions({
                         <p>These assignments are played out in the world. What you choose on the way decides how each one ends and what it pays.</p>
                     </div>
                 </div>
-                {/* The smuggler's run: a load carried on foot, with a choice at every crossing. */}
-                <SmugglerRunCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
-                <ManhuntCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
-                <InfiltrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                <div className="mh-mode-grid">
+                    {/* The smuggler's run: a load carried on foot, with a choice at every crossing. */}
+                    <SmugglerRunCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <ManhuntCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <InfiltrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                </div>
                 {sortedFieldMissions.length === 0
                     ? <EmptyState icon={<span aria-hidden="true">—</span>}>No field missions posted yet.</EmptyState>
                     : <FieldQuickWork startOpen={(showRookieOrders && !acceptedMissionIds.includes("fetch-d-supply-trail")) || sortedFieldMissions.some((mission) => acceptedMissionIds.includes(mission.id))}>
@@ -833,16 +835,19 @@ export function Missions({
                 <p className="hint">Use <strong>Find people</strong> on the World Map to travel to a contact. Open <strong>Sector Info</strong> to talk, start an epic fight or claim an epic reward. For a Hollow Gate rift, enter the marked sector.</p>
                 {!hasWanderingQuest && !activeRift && <p className="hint">Talk to a local sage for an errand or look up a named contact for a longer quest.</p>}
                 <WorldEventOutlook />
-                {/* The merchant is on a clock, so he goes above the long quest lines, not under them. */}
-                <MerchantRunCard playerName={character.name} village={character.village} />
-                <SealedMessengerCard playerName={character.name} />
-                <WanderingMasterCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
-                <BeastMigrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
-                <BanditHoldoutCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
-                <RiftSurgeCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                <div className="mh-mode-grid">
+                    {/* The merchant is on a clock, so he goes above the long quest lines, not under them. */}
+                    <MerchantRunCard playerName={character.name} village={character.village} />
+                    <SealedMessengerCard playerName={character.name} />
+                    <WanderingMasterCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <BeastMigrationCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <BanditHoldoutCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                    <RiftSurgeCard playerName={character.name} onOpenMap={() => setScreen("worldMap")} />
+                </div>
                 {/* Quest lines: the long one-time quests that open the crossing (level 75 or higher). */}
                 {character.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><QuestLinesPanel playerName={character.name} mode="journal" sector={null} onVersionedCharacter={onVersionedCharacter} character={character} sharedImages={sharedImages} /></Suspense>}
 
+                <div className="mh-mode-grid">
                 {activeRift && (
                     <div className="mh-fetch-card">
                         <div className="mh-fetch-info">
@@ -911,6 +916,7 @@ export function Missions({
                         </div>
                     );
                 })()}
+                </div>
 
                 <div style={{ marginTop: 12 }}>
                     <button onClick={() => setScreen("worldMap")}>Go to the World Map</button>

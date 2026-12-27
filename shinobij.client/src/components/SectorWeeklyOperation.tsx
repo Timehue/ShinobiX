@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Biome } from '../types/core';
 import { WKOP_CAPTAIN, WKOP_CAPTAIN_TRIES_PER_DAY, WKOP_GUARD, WKOP_HOLD_NAME, WKOP_WRIT_NAME } from '../../../shared/weekly-operation';
 import { useWeeklyOperation, weeklyOpNow, weeklyOpPayText } from '../lib/use-weekly-operation';
@@ -6,7 +6,7 @@ import { requestAiFight } from '../lib/ai-fight-request';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
 import { gameToast } from './GameToast';
-import { fightSettled, useLandmark, useAfterFight } from './use-sector-mode';
+import { besideTile, fightSettled, useLandmark, useAfterFight } from './use-sector-mode';
 import './sector-life.css';
 
 /**
@@ -26,7 +26,13 @@ export function SectorWeeklyOperation({ sector, player, tile, biome, level }: {
     const camp = op?.camp && op.camp.sector === sector ? op.camp : null;
     const week = camp ? op!.week : '';
     const captain = op?.captain ?? '';
-    const wanderer = useLandmark(sector, week && `weekly-op-${week}`, 'weekly-captain', `${captain}'s Camp`, '#ef4444', `${captain}'s camp is in the middle of this sector.`, 'bandit');
+    const tent = useLandmark(sector, week && `weekly-op-${week}`, 'weekly-camp', `${captain}'s Camp`, '#ef4444', `${captain}'s camp is in the middle of this sector.`, 'bandit');
+    // He stands beside his tent.
+    const chief = useMemo(() => {
+        if (!tent) return null;
+        const home = besideTile(sector, tent.homeTile);
+        return { ...tent, id: `${tent.id}-captain`, name: captain, figure: 'weekly-captain', homeTile: home, waypoints: [home] };
+    }, [tent, captain, sector]);
     useAfterFight('weekly-op', () => {
         void refresh().then(() => {
             const seen = weeklyOpNow();
@@ -34,7 +40,7 @@ export function SectorWeeklyOperation({ sector, player, tile, biome, level }: {
             else setOpen(true);
         });
     });
-    if (!op || !camp || !wanderer) return null;
+    if (!op || !camp || !tent || !chief) return null;
 
     const next = camp.next;
     const fight = () => {
@@ -50,7 +56,7 @@ export function SectorWeeklyOperation({ sector, player, tile, biome, level }: {
     const outOfTries = next.stage === 'captain' && camp.triesLeft <= 0;
 
     return <>
-        <SectorWanderer key={wanderer.id} wanderer={wanderer} sector={sector} playerIndex={tile} biome={biome} onEngage={() => { setNote(''); setOpen(true); void refresh(); }} />
+        {[tent, chief].map((figure) => <SectorWanderer key={figure.id} wanderer={figure} sector={sector} playerIndex={tile} biome={biome} onEngage={() => { setNote(''); setOpen(true); void refresh(); }} />)}
         <Modal open={open} onClose={() => setOpen(false)} size="sm" title={`Weekly Operation: ${captain}'s camp`}>
             <div className="sector-life-dialog" data-weekly-op-dialog={next.stage}>
                 <p className="sector-life-task">{op.stages[2].text}</p>

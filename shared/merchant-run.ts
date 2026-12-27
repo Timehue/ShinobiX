@@ -831,6 +831,8 @@ export type MerchantRunView = {
     stake: { ryo: number; boneCharms: number; items?: MerchantPaid['items'] } | null;
     /** Set once the run is over and this player has been paid (all zero when they earned nothing). */
     paid: MerchantPaid | null;
+    /** A robbed cart stands where it fell: how far through the sector it was, on which road, and how long ago. */
+    wreck: { hereMs: number; hopInMs: number; next: number; agoMs: number } | null;
     now: number;
 };
 
@@ -870,6 +872,7 @@ export function merchantRunView(run: MerchantRun, viewer: { slug: string; side: 
         log: run.log.slice(-6).map((line) => line.text),
         stake: live && side ? merchantStake(run, side, viewer.fullRyo ?? 0, slug, viewer.level) : null,
         paid: run.paid[slug] ?? null,
+        wreck: run.status === 'robbed' && run.endedAt !== null ? { hereMs: Math.max(0, run.endedAt - run.times[run.times.length - 1]!), hopInMs: Math.max(0, run.stop.leaveAt - run.endedAt), next: run.next, agoMs: Math.max(0, now - run.endedAt) } : null,
         now,
     };
 }

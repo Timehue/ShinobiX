@@ -15,7 +15,8 @@ import { roadPose, useTracedRoads } from '../lib/road-travel';
 import type { LoiterPosition } from '../lib/wanderer-loiter';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
-import { landmarkTile, useLandmarkNote, useOpenClock } from './use-sector-mode';
+import { useLandmarkNote, useOpenClock } from './use-sector-mode';
+import { landmarkTile } from '../../../shared/sector-landmark';
 import './sector-life.css';
 
 const KIND_NAME: Record<MigrationKind, string> = { straggler: 'straggler', grown: 'grown beast', leader: 'herd leader' };
@@ -105,6 +106,10 @@ export function SectorBeastMigration({ sector, player, tile, biome, sharedImages
         };
     };
 
+    const picture = (id: string) => {
+        const species = petSpeciesTemplate(id), src = species && petWorldArt(species, sharedImages).pose;
+        return src ? <img className="sector-life-picture" src={src} alt="" width={72} height={72} /> : null;
+    };
     const { me, stalk, thrown } = migration;
     const elapsed = Math.max(0, clock - at);
     const stalking = stalk?.status === 'stalking' ? stalk : null;
@@ -158,7 +163,7 @@ export function SectorBeastMigration({ sector, player, tile, biome, sharedImages
         <Modal open={open} onClose={() => setOpen(false)} size="md" title="Beast migration">
             <div className="sector-life-dialog" data-migration-dialog={stalking ? 'stalking' : waiting ? 'waiting' : 'herd'}>
                 {stalking ? <>
-                    <p className="sector-life-task" data-migration-sign={stalking.sign ?? ''}>You are {paces(stalking.distance)}. {stalking.sign ? MIGRATION_SIGN_TEXT[stalking.sign] : ''}</p>
+                    <p className="sector-life-task" data-migration-sign={stalking.sign ?? ''}>{picture(stalking.beast.species)}You are {paces(stalking.distance)}. {stalking.sign ? MIGRATION_SIGN_TEXT[stalking.sign] : ''}</p>
                     {lastBeat && <p role="status" data-migration-last={lastBeat.grade}>{migrationBeatText(lastBeat)}</p>}
                     <p data-migration-state data-beat={stalking.beat} data-distance={stalking.distance} data-alarm={stalking.alarm}>
                         The {stalking.beast.name} is {alarmWord(stalking.alarm)}. Its alarm is {stalking.alarm}, and it bolts at {MIGRATION_ALARM_BOLT}. It will follow the herd after {stalking.beatsLeft} more {stalking.beatsLeft === 1 ? 'answer' : 'answers'}, or in {merchantClock(stalking.leftMs - elapsed)}.
@@ -174,14 +179,15 @@ export function SectorBeastMigration({ sector, player, tile, biome, sharedImages
                     {notes}
                     {!stalking.here && <p role="status">You have to be standing in sector {stalking.sector} to go on with this stalk.</p>}
                 </> : waiting ? <>
-                    <p className="sector-life-task">You threw at the {waiting.beast.name}, and it is waiting for you.</p>
+                    <p className="sector-life-task">{picture(waiting.beast.species)}You threw at the {waiting.beast.name}, and it is waiting for you.</p>
                     <button type="button" disabled={busy} data-migration-face onClick={() => void run(() => face(waiting))}>Face the {waiting.beast.name}</button>
                     {!waiting.met && <p className="sector-life-help">It will not wait longer than {merchantClock(waiting.leftMs - elapsed)}.</p>}
                 </> : migration.status === 'walking' ? <>
                     <p className="sector-life-task">The herd is in sector {migration.sector} for about {merchantWait(Math.max(0, migration.leavesInMs - elapsed))}. {migration.next ? `It is heading for sector ${migration.next}.` : 'After that it leaves the wilds.'}</p>
                     {last && <p role="status" data-migration-result>{last}</p>}
                     <p>Pick a beast and stalk it. Watch what it does, answer it, and work out its temper from how it takes your answers. Throw when you think you are close enough. The closer and calmer the throw, the weaker the beast starts the fight to bind it.</p>
-                    {migration.beasts.map((beast) => <div key={beast.kind} data-migration-beast={beast.kind}>
+                    {migration.beasts.map((beast) => <div key={beast.kind} className="sector-life-beast" data-migration-beast={beast.kind}>
+                        {picture(beast.species)}
                         <p><strong>{beast.name}</strong>, the {KIND_NAME[beast.kind]}. It is a {beast.rarity} pet, {beast.distance} paces off with its alarm at {beast.alarm}.</p>
                         <button type="button" disabled={busy || beast.gone || me.stalksLeft <= 0} onClick={() => void send('stalk', { kind: beast.kind })}>{beast.gone ? 'It will not let you near again' : `Stalk the ${beast.name}`}</button>
                     </div>)}

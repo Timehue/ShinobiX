@@ -191,7 +191,7 @@ import { drainPendingWorldRewardOperations, type WorldRecoveryResult } from "../
 import { ambushRewardFailureMessage } from "../lib/ambush-reward-feedback";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { roadBeastReadyPets, withRoadBeastIdentity } from "../lib/road-beast";
-import { buildPetEncounterVn } from "../lib/pet-encounter-vn";
+import { buildPetEncounterVn, petEncounterAt } from "../lib/pet-encounter-vn";
 import { canonicalNarrativeEvent } from "../lib/canonical-narrative";
 import { defaultAncientChestVn, defaultPetEncounterVn } from "../data/default-vn-events";
 import { biomeForWorldSector, sectorRegionName, villageOutskirtsSectorNumber, weatherForBiome } from "../data/sectors";
@@ -3928,7 +3928,7 @@ function WorldMapContent({
     }
     if (activePetEncounter && !petVnDone) {
         const petActorImage = petCardImage(activePetEncounter, sharedImages);
-        const cinematicPetEvent = buildPetEncounterVn(canonicalNarrativeEvent(defaultPetEncounterVn, petEncounterVn, ['pet-encounter']), activePetEncounter, petActorImage);
+        const cinematicPetEvent = petEncounterAt(buildPetEncounterVn(canonicalNarrativeEvent(defaultPetEncounterVn, petEncounterVn, ['pet-encounter']), activePetEncounter, petActorImage), petVnPage, petVnLine);
         return (
             <TriggeredVisualNovel
                 event={cinematicPetEvent}
@@ -3949,7 +3949,7 @@ function WorldMapContent({
         return <Suspense fallback={<p role="status">Preparing encounter…</p>}><WildPetBinding
             character={character}
             token={petEncounterToken.current}
-            pet={activePetEncounter}
+            pet={activePetEncounter} land={biomeForWorldSector(selectedSector ?? currentSector)}
             sharedImages={sharedImages}
             onVersionedCharacter={onVersionedCharacter}
             onResolved={() => {

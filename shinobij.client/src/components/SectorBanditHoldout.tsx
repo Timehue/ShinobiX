@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Biome } from '../types/core';
 import type { Character } from '../types/character';
-import type { HoldoutDefenceId } from '../../../shared/bandit-holdout';
+import type { HoldoutDefenceId, HoldoutView } from '../../../shared/bandit-holdout';
 import { merchantClock, merchantWait } from '../lib/use-merchant-run';
 import { holdoutEndText, holdoutMyPart, useBanditHoldout, type HoldoutActInput } from '../lib/use-bandit-holdout';
 import { requestAiFight } from '../lib/ai-fight-request';
@@ -11,6 +11,13 @@ import { Modal } from './ui/Modal';
 import { gameToast } from './GameToast';
 import { fightSettled, firstTelling, useLandmark, useOpenClock, useAfterFight } from './use-sector-mode';
 import './sector-life.css';
+
+/** The stockade as the raids have left it: whole, its tower down, stripped once all three defences are gone, burned out once it has fallen. */
+function stockade({ status, defences }: HoldoutView): string {
+    if (status === 'fallen') return 'bandit-holdout-ruin';
+    if (defences.every((defence) => !defence.standing)) return 'bandit-holdout-wrecked';
+    return defences.some((defence) => defence.id === 'tower' && !defence.standing) ? 'bandit-holdout-tower-down' : 'bandit-holdout';
+}
 
 /**
  * The Bandit Holdout in the sector it stands in: the stockade on the board,
@@ -37,10 +44,12 @@ export function SectorBanditHoldout({ sector, player, tile, biome, level, charac
         if (holdout.paid || holdout.me.jobs > 0 || holdout.me.stages > 0) gameToast(holdoutEndText(holdout), { kind: 'info', duration: 9000 });
     }, [holdout]);
 
-    const here = !!holdout && holdout.status === 'standing' && holdout.sector === sector;
+    const fallen = holdout?.status === 'fallen' && holdout.leftMs > 0;
+    const here = !!holdout && (holdout.status === 'standing' || fallen) && holdout.sector === sector;
     const figure = here ? holdout.id : '';
-    const wanderer = useLandmark(sector, figure && `bandit-holdout-${figure}`, 'bandit-holdout', 'Bandit Stockade', '#b45309', 'The bandit stockade stands in the middle of this sector.');
+    const wanderer = useLandmark(sector, figure && `bandit-holdout-${figure}`, here ? stockade(holdout) : 'bandit-holdout', fallen ? 'Fallen Stockade' : 'Bandit Stockade', '#b45309', fallen ? 'The bandit stockade in the middle of this sector has fallen.' : 'The bandit stockade stands in the middle of this sector.');
     if (!holdout || !here || !wanderer) return null;
+    if (fallen) return <SectorWanderer key={wanderer.id} wanderer={wanderer} sector={sector} playerIndex={tile} biome={biome} onEngage={() => gameToast(holdoutEndText(holdout), { kind: 'info' })} />;
 
     const send = (action: string, input: HoldoutActInput = {}) => {
         if (busyRef.current) return;

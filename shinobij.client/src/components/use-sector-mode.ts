@@ -1,13 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Wanderer } from '../../../shared/wanderer-roster';
-import { arrivalStandTile, travelArrivalTile } from '../../../shared/sector-links';
+import { landmarkTile } from '../../../shared/sector-landmark';
+import { lifeStandingTiles } from '../../../shared/sector-life-standing';
+import { SECTOR_FLOOR_LAYOUTS } from '../../../shared/sector-floor-layouts';
+import { sectorArtKey } from '../../../shared/sector-geo';
+import { isWalkableTile } from '../../../shared/sector-walk-mask';
 import { gameToast } from './GameToast';
 import { afterCombat, isCoveredByCombat } from '../lib/combat-cover';
 
 /* What every mission or event drawn on the sector board needs. */
 
-/** Where something everyone shares stands: the middle of the sector, clear of its residents. */
-export const landmarkTile = (sector: number) => arrivalStandTile(sector, travelArrivalTile(sector, sector) ?? 66);
+/** Free ground a step or two from `tile`, clear of `taken`. The open road comes first: no tree hangs over it. */
+export function besideTile(sector: number, tile: number, taken: readonly number[] = [tile]): number {
+    const mask = SECTOR_FLOOR_LAYOUTS[sectorArtKey(sector)]?.mask, residents = lifeStandingTiles(sector);
+    let best = tile, least = Infinity;
+    for (let row = -2; row <= 2; row += 1) for (let col = -2; col <= 2; col += 1) {
+        const x = tile % 12 + col, y = Math.floor(tile / 12) + row, at = y * 12 + x;
+        if (x < 1 || x > 10 || y < 1 || y > 10 || taken.includes(at) || !isWalkableTile(sector, at)) continue;
+        const cost = Math.hypot(col, row) * 2 + Math.abs(row) * .5 + (mask?.[y]?.[x] === '=' ? 0 : 2) + (residents.includes(at) ? 5 : 0);
+        if (cost < least) { best = at; least = cost; }
+    }
+    return best;
+}
 
 const pointedOut = new Set<string>();
 /** Say once where to look: a player comes in by a road, and a phone shows only the ground near them. */
@@ -15,7 +29,7 @@ export function useLandmarkNote(id: string, text: string) {
     useEffect(() => {
         if (!id || pointedOut.has(id)) return;
         pointedOut.add(id);
-        gameToast(text, { kind: 'info', duration: 7000 });
+        gameToast(text, { kind: 'info', duration: 7000, board: true });
     }, [id, text]);
 }
 

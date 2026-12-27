@@ -101,6 +101,10 @@ describe('the holdout', () => {
         assert.equal(holdout.status, 'fallen');
         assert.equal(holdout.endedAt, NOW + 50);
         assert.equal(holdoutCredit(holdout, 'late', tally({ stages: 9, bossWins: 1 }), NOW + 60), holdout);
+        // Its ruin lies there until its time would have run out.
+        const seen = (at: number) => holdoutView(holdout, newHoldoutPlayer(), { slug: 'ann', here: true, fullRyo: 1000 }, at).leftMs;
+        assert.equal(seen(NOW + 60), holdout.endsAt - NOW - 60);
+        assert.equal(seen(holdout.endsAt + 1), 0);
     });
 });
 

@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { WKOP_CAPTAIN_TRIES_PER_DAY } from '../../../shared/weekly-operation';
 import { useWeeklyOperation, weeklyOpPayText, weeklyOpTimeLeft } from '../lib/use-weekly-operation';
 import { SharedClockLeaf } from './SharedClockLeaf';
+import { MissionArt } from './MissionArt';
 
 const STATE_LABEL = { locked: 'Not open yet', open: 'To do', done: 'Done' } as const;
+const STAGE_ART = ['infiltration', 'manhunt', 'weekly-operation'] as const;
 
 /**
  * The Weekly tab's Operation: this week's crew, its three parts, what each
@@ -34,6 +36,7 @@ export function WeeklyOperationCard({ playerName, onOpenMap }: { playerName: str
         </p>
         <div className="mh-fetch-grid">
             {op.stages.map((stage) => <div key={stage.n} className={`mh-fetch-card${stage.state === 'done' ? ' mh-fetch-complete' : ''}`} data-weekly-op-stage={stage.n} data-weekly-op-state={stage.state} data-weekly-op-result={stage.result ?? ''}>
+                <MissionArt name={STAGE_ART[stage.n - 1] ?? 'weekly-operation'} />
                 <div className="mh-fetch-info">
                     <strong>Part {stage.n}: {stage.title}</strong>
                     <span className="mh-fetch-meta">{STATE_LABEL[stage.state]}</span>

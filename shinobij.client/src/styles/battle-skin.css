@@ -6135,6 +6135,32 @@ body:has(> .combat-instance):has(> .screen-hint-banner) #combat .combat-layout >
     padding-right: 56px !important;
 }
 
+/* A long enemy title: two smaller lines centred on the one-line box, which keeps its height so nothing below moves. */
+.arena-fullscreen.pvp-battle-layout .combat-hud-header h3.combat-name-long {
+    display: flex !important;
+    align-items: center;
+    height: 1lh !important;
+    overflow: visible !important;
+}
+
+.combat-name-long > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: break-word;
+    font-size: max(9.5px, 0.8em);
+    line-height: 1;
+    letter-spacing: 0;
+    white-space: normal;
+}
+
+body:has(> .combat-instance):has(> .screen-hint-banner) .combat-side-hud:last-child .combat-name-long > span {
+    font-size: 10px;
+}
+
 body:has(> .combat-instance) > .screen-hint-banner > .screen-hint-battle-trigger:focus-visible {
     border-color: #b8975a;
     background: linear-gradient(180deg, rgba(18, 54, 76, 0.99), rgba(5, 21, 38, 0.99));
@@ -6160,6 +6186,17 @@ body:has(> .combat-instance) > .screen-hint-banner > .screen-hint-battle-trigger
    rule moves the pill but never shows it, so it cannot undo this. */
 body:has(> .combat-instance.shinobi-combat-shell--tactical) > .screen-hint-banner {
     display: none !important;
+}
+
+/* On a phone the enemy's name has only the pill's own corner. The World Map's
+   tip belongs to the map underneath, so it stands down here as well. */
+@media (max-width: 600px) {
+    body:has(> .combat-instance) > .screen-hint-worldMap {
+        display: none !important;
+    }
+    body:has(> .combat-instance):has(> .screen-hint-worldMap) #combat .combat-layout > .combat-side-hud:last-child .combat-hud-header h3 {
+        padding-right: 0 !important;
+    }
 }
 
 /* The expanded log owns the screen and its upper-right restore control.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { merchantClock, merchantPaidText, merchantWait, useMerchantRun } from '../lib/use-merchant-run';
+import { MissionArt } from './MissionArt';
 
 const PAY = 'Guards are paid Ryō, Bone Charms and resources for the cargo that arrives, and a basic schematic from level 30. Raiders are paid a smaller amount of Ryō, Bone Charms and resources for every fight they win.';
 
@@ -17,6 +18,7 @@ export function MerchantRunCard({ playerName, village }: { playerName: string; v
         if (!next) return null;
         const wait = merchantWait(next.inMs);
         return <div className="mh-fetch-card" data-merchant-next={village === next.guardVillage ? 'guard' : village === next.raidVillage ? 'raid' : 'none'}>
+            <MissionArt name="merchant-run" />
             <div className="mh-fetch-info">
                 <strong>{village === next.guardVillage || village === next.raidVillage ? 'Your village\'s next merchant' : 'The next merchant'}</strong>
                 <span className="mh-fetch-meta">{village === next.guardVillage ? `He sets out for your gate in ${wait}. Your village guards him, and ${next.raidVillage} will try to rob him.`
@@ -29,6 +31,7 @@ export function MerchantRunCard({ playerName, village }: { playerName: string; v
     }
     const stake = run.stake ? merchantPaidText(run.stake, 'resources') : '';
     return <div className="mh-fetch-card" data-merchant-run-card={run.side ?? 'none'}>
+        <MissionArt name="merchant-run" />
         <div className="mh-fetch-info">
             <strong>A merchant is on the road</strong>
             <span className="mh-fetch-meta">He is in sector {run.sector} and leaves for sector {run.next} in {merchantClock(run.hopInMs - (clock - at))}.</span>

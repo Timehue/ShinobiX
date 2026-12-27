@@ -148,6 +148,10 @@ test('the caravan guards are not replaced, and the cart falls when no defender i
     const fallen = merchantDuelSettled(guarded, 'r1', 'g1', 'raid', now);
     assert.deepEqual([fallen.status, fallen.cargo, fallen.wins.r1], ['robbed', 0, 2]);
     assert.equal(advanceMerchantRun(fallen, T0 + 50 * HOP).changed, false);
+    // The empty cart is drawn where it fell, on the road it was taking.
+    const seen = (at: MerchantRun, when: number) => merchantRunView(at, { slug: 'r1', side: 'raid', here: true, riders: 0 }, when);
+    assert.deepEqual(seen(fallen, now + 9_000).wreck, { hereMs: 1_000, hopInMs: fallen.stop.leaveAt - now, next: guarded.next, agoMs: 9_000 });
+    assert.equal(seen(guarded, now).wreck, null);
 
     // With nobody aboard, the last caravan guard is the last defender.
     const empty = merchantFightSettled(must(merchantFightStarted(run, 'r2', 'raid', 'guard', now)), 'r2', 1, 'guard', true, now);

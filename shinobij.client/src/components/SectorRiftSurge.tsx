@@ -4,12 +4,20 @@ import type { VersionedCharacterCommit } from '../types/character';
 import { merchantWait } from '../lib/use-merchant-run';
 import { surgeEndText, surgeMyPart, useRiftSurge } from '../lib/use-rift-surge';
 import { acceptRift } from '../lib/rift-server';
+import { riftBossPortrait } from '../lib/hollow-rifts';
+import { hollowRiftById } from '../data/hollow-rifts';
 import { sectorFloorLayout } from '../lib/sector-floor-layout';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
 import { gameToast } from './GameToast';
 import { firstTelling, useLandmark, useOpenClock } from './use-sector-mode';
 import './sector-life.css';
+
+/** The boss at the bottom of a rift, beside its line in the list. */
+function BossPicture({ riftId }: { riftId: string }) {
+    const rift = hollowRiftById(riftId);
+    return rift && <img className="sector-life-picture" src={riftBossPortrait(rift)} alt="" width={72} height={72} />;
+}
 
 const REFUSED: Record<string, string> = {
     busy: 'Finish or abandon the rift you already carry first.',
@@ -47,7 +55,7 @@ export function SectorRiftSurge({ sector, player, tile, biome, commit }: { secto
     }, [surge]);
 
     const figure = surge?.status === 'open' && surge.sector === sector ? surge.id : '';
-    const wanderer = useLandmark(sector, figure && `rift-surge-${figure}`, 'rift-mouth', 'Rift Mouth', '#7c3aed', 'The rift mouth has opened in the middle of this sector.');
+    const wanderer = useLandmark(sector, figure && `rift-surge-${figure}`, surge && surge.closed >= surge.needed * .75 ? 'rift-mouth-narrow' : surge && surge.closed >= surge.needed * .4 ? 'rift-mouth-closing' : 'rift-mouth', 'Rift Mouth', '#7c3aed', 'The rift mouth has opened in the middle of this sector.');
     if (!surge || !wanderer) return null;
 
     const take = (riftId: string, bossName: string) => {
@@ -60,7 +68,7 @@ export function SectorRiftSurge({ sector, player, tile, biome, commit }: { secto
             await refresh();
             setNote('');
             setOpen(false);
-            gameToast(`The way down to ${bossName} is open ${riftPlace(sector)} this sector. Go in when you are ready.`, { kind: 'info', duration: 7000 });
+            gameToast(`The way down to ${bossName} is open ${riftPlace(sector)} this sector. Go in when you are ready.`, { kind: 'info', duration: 7000, board: true });
         }).finally(() => { busyRef.current = false; setBusy(false); });
     };
 
@@ -72,8 +80,9 @@ export function SectorRiftSurge({ sector, player, tile, biome, commit }: { secto
                 {surge.carrying ? <p data-surge-carrying>You are already on a rift: {surge.carrying}. Finish it or abandon it before you take another.</p>
                     : surge.rifts.length === 0 ? <p>None of these rifts will let you in before level 12.</p> : <>
                         <p>Several rifts run down from here. Choose which one to close. Each ends in a boss, and you may take on its condition as you go in.</p>
-                        <ul className="sector-life-help" aria-label="Rifts at the mouth">
+                        <ul className="sector-life-help sector-life-pictured" aria-label="Rifts at the mouth">
                             {surge.rifts.map((rift) => <li key={rift.id} data-surge-rift={rift.id}>
+                                <BossPicture riftId={rift.id} />
                                 <strong>{rift.bossName}:</strong> {rift.floors} {rift.floors === 1 ? 'floor' : 'floors'}. Closes {rift.points}, or {rift.points + rift.conditionPoints} if you keep its condition. {rift.condition.name}: {rift.condition.rule}{' '}
                                 <button type="button" disabled={busy} data-surge-take={rift.id} onClick={() => take(rift.id, rift.bossName)}>Take on {rift.bossName}</button>
                             </li>)}

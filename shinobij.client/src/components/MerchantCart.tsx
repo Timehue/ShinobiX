@@ -2,20 +2,23 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import type { MerchantRunView } from '../../../shared/merchant-run';
 import { CART_SPEED, cartDistance, pointOnRoad } from '../../../shared/merchant-road';
 import { cartRoad, tracedRoads, type Traced } from '../lib/merchant-cart-road';
-import { CART_SHEET, CART_STRIDE, cartFacing, drawMerchantCart, type CartFacing } from '../lib/merchant-cart-art';
+import { CART_SHEET, CART_STRIDE, cartFacing, drawMerchantCart, drawRobbedCart, ROBBED_CART, type CartFacing } from '../lib/merchant-cart-art';
 import { cellCentre, sectorGridSpacing } from '../lib/sector-marker';
 import { inNpcLayer, layerNpcByDepth, npcBoard, useSectorNpcLayer } from '../lib/sector-npc-layer';
 import { isCoveredByCombat, subscribeCombatCover } from '../lib/combat-cover';
 import { WorldCrossing } from '../lib/world-player-position';
 import { layoutWandererLabels } from '../lib/wanderer-label-layout';
 
-let sheetLoad: Promise<HTMLImageElement> | undefined;
-const cartSheet = () => sheetLoad ??= (async () => {
+const sheets = new Map<string, Promise<HTMLImageElement>>();
+function cartSheet(name: string): Promise<HTMLImageElement> {
+    const known = sheets.get(name);
+    if (known) return known;
     const image = new Image();
-    image.src = `/world-figures/cart/${CART_SHEET}`;
-    await image.decode();
-    return image;
-})().catch((error) => { sheetLoad = undefined; throw error; });
+    image.src = `/world-figures/cart/${name}`;
+    const load = image.decode().then(() => image, (error) => { sheets.delete(name); throw error; });
+    sheets.set(name, load);
+    return load;
+}
 
 /** Sheet pixels to a tile: the driver comes out the size of the other people on the road. */
 const PER_TILE = 290, WIDE = 860, HIGH = 760, GROUND = 520;
@@ -34,23 +37,24 @@ export function MerchantCart({ run, at, sector, onEngage }: {
 }) {
     const layer = useSectorNpcLayer(), crossing = useContext(WorldCrossing);
     const wrap = useRef<HTMLDivElement>(null), figure = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-    const [art, setArt] = useState<{ traced: Traced; sheet: HTMLImageElement } | null>(null);
+    const [art, setArt] = useState<{ traced: Traced; sheet: HTMLImageElement; name: string } | null>(null);
+    const picture = run.wreck ? ROBBED_CART : CART_SHEET;
     const clock = useRef({ run, at });
     useLayoutEffect(() => { clock.current = { run, at }; }, [run, at]);
     useEffect(() => {
         let gone = false, retry = 0;
-        const begin = () => Promise.all([tracedRoads(), cartSheet()]).then(
-            ([traced, sheet]) => { if (!gone) setArt({ traced, sheet }); },
+        const begin = () => Promise.all([tracedRoads(), cartSheet(picture)]).then(
+            ([traced, sheet]) => { if (!gone) setArt({ traced, sheet, name: picture }); },
             () => { if (!gone) retry = window.setTimeout(begin, 5000); });
         void begin();
         return () => { gone = true; window.clearTimeout(retry); };
-    }, []);
+    }, [picture]);
 
     useEffect(() => {
         const board = npcBoard(wrap.current, layer), fig = figure.current, view = canvas.current, ctx = view?.getContext('2d');
         if (!art || !board || !fig || !view || !ctx) return;
-        let frame = 0, last = 0, along = -1, slipCol = 0, slipRow = 0, strides = 0, rolled = 0, speed = 0, key = '', turned = -1e9, drawn = '';
-        let facing: CartFacing | undefined, before: CartFacing | undefined, road: ReturnType<typeof cartRoad> | undefined;
+        let frame = 0, last = 0, along = -1, slipCol = 0, slipRow = 0, strides = 0, rolled = 0, speed = 0, key = '', drawn = '', guarded = false;
+        let facing: CartFacing | undefined, road: ReturnType<typeof cartRoad> | undefined;
         let size = { w: 0, h: 0, padX: 0, padY: 0, gapX: 0, gapY: 0 }, tile = 0, scale = 1;
         const observer = new ResizeObserver(() => {
             const box = board.getBoundingClientRect(), gaps = sectorGridSpacing(getComputedStyle(board));
@@ -64,36 +68,34 @@ export function MerchantCart({ run, at, sector, onEngage }: {
             drawn = '';
         });
         observer.observe(board);
-        const paint = (now: number, way: CartFacing) => {
-            // Between two directions the old painting melts into the new one.
-            const melt = Math.min(1, (now - turned) / 260), next = `${way.view}${way.mirror}:${strides.toFixed(3)}:${melt}`;
+        const paint = (way: CartFacing) => {
+            const next = `${way.view}${way.mirror}:${strides.toFixed(3)}:${guarded}`;
             if (next === drawn) return;
             drawn = next;
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, view.width, view.height);
             ctx.setTransform(scale, 0, 0, scale, WIDE / 2 * scale, GROUND * scale);
-            if (before && melt < 1) drawMerchantCart(ctx, art.sheet, before, strides, rolled);
-            ctx.globalAlpha = before ? melt : 1;
-            drawMerchantCart(ctx, art.sheet, way, strides, rolled);
-            ctx.globalAlpha = 1;
+            if (art.name === ROBBED_CART) drawRobbedCart(ctx, art.sheet);
+            else drawMerchantCart(ctx, art.sheet, way, strides, rolled, guarded);
         };
         const tick = (now: number) => {
             frame = requestAnimationFrame(tick);
-            const { run, at } = clock.current, passed = Date.now() - at, live = run.status === 'travelling';
+            const { run, at } = clock.current, passed = Date.now() - at, live = run.status === 'travelling', { wreck } = run;
+            if (live) guarded = run.stop.npcGuards + run.stop.riders > 0;
             if (!tile || !size.h) return;
-            const which = `${run.previous}>${live ? run.next : ''}`;
+            const next = wreck?.next ?? run.next, which = `${run.previous}>${next ?? ''}`;
             if (!road || which !== key) {
                 const was = road && pointOnRoad(road.line, along);
-                road = cartRoad(art.traced, sector, run.previous, live ? run.next : null); key = which;
+                road = cartRoad(art.traced, sector, run.previous, next); key = which;
                 // The other road can run a little beside this one: he drifts across to it.
                 if (was) { const is = pointOnRoad(road.line, along); slipCol += was.col - is.col; slipRow += was.row - is.row; }
             }
             const { line, fork } = road;
-            const target = live ? cartDistance(line, fork, run.hereMs + passed, Math.max(0, run.hopInMs - passed))
+            const target = wreck ? cartDistance(line, fork, wreck.hereMs, wreck.hopInMs) : live ? cartDistance(line, fork, run.hereMs + passed, Math.max(0, run.hopInMs - passed))
                 : Math.min(line.length, (run.hereMs + passed) / 1000 * CART_SPEED);
             const dt = Math.min(.1, (now - last) / 1000), gap = target - along;
             // First sight, or back from a hidden tab or a fight: he is where the clock says.
-            const seenAnew = along < 0 || now - last > 1500;
+            const seenAnew = along < 0 || now - last > 1500 || !!wreck;
             last = now;
             let step = 0;
             if (seenAnew) { along = target; speed = slipCol = slipRow = 0; }
@@ -106,10 +108,7 @@ export function MerchantCart({ run, at, sector, onEngage }: {
             }
             // The direction of the road under the whole cart, not of one bend in it.
             const a = pointOnRoad(line, along - .7), b = pointOnRoad(line, along + .7), way = cartFacing(b.col - a.col, b.row - a.row, facing);
-            if (!facing || way.view !== facing.view || way.mirror !== facing.mirror) {
-                if (facing && !seenAnew) { before = facing; turned = now; }
-                facing = way;
-            }
+            facing = way;
             strides += step * PER_TILE / CART_STRIDE(way.view);
             rolled += step * PER_TILE;
             const slip = Math.hypot(slipCol, slipRow), kept = slip > .001 ? Math.max(0, 1 - CART_SPEED * dt / slip) : 0;
@@ -120,7 +119,7 @@ export function MerchantCart({ run, at, sector, onEngage }: {
             fig.dataset.cartView = `${way.view}${way.mirror ? 'm' : ''}`;
             layerNpcByDepth(wrap.current, spot.row);
             layoutWandererLabels(fig);
-            paint(now, way);
+            paint(way);
         };
         const start = () => {
             cancelAnimationFrame(frame);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { merchantClock, merchantPaidText } from '../lib/use-merchant-run';
 import { messengerEnding, useSealedMessenger } from '../lib/use-sealed-messenger';
 import { messengerClueText } from '../../../shared/sealed-messenger';
+import { MissionArt } from './MissionArt';
 
 /** "sector 7", "sectors 7 and 12", "sectors 7, 12 and 39". */
 function sectorList(sectors: number[]): string {
@@ -29,6 +30,7 @@ export function SealedMessengerCard({ playerName }: { playerName: string }) {
         // A finished event is shown only to those who had a part in it.
         if (run.status === 'stopped' || !run.side || (!run.paid && run.me.vote === null && run.me.wins < 1)) return null;
         return <div className="mh-fetch-card" data-messenger-card={run.side} data-messenger-status={run.status}>
+            <MissionArt name="sealed-messenger" />
             <div className="mh-fetch-info">
                 <strong>The sealed message</strong>
                 <span className="mh-fetch-meta">{messengerEnding(run, run.paid ? merchantPaidText(run.paid) : '')}</span>
@@ -42,6 +44,7 @@ export function SealedMessengerCard({ playerName }: { playerName: string }) {
     const bonus = run.stake?.bonus ? merchantPaidText(run.stake.bonus) : '';
     const real = run.couriers.find((courier) => courier.real === true && courier.status === 'walking');
     return <div className="mh-fetch-card" data-messenger-card={run.side ?? 'none'} data-messenger-status={run.status}>
+        <MissionArt name="sealed-messenger" />
         <div className="mh-fetch-info">
             <strong>{muster ? 'Three couriers are mustering' : 'A sealed message is on the road'}</strong>
             <span className="mh-fetch-meta">{muster

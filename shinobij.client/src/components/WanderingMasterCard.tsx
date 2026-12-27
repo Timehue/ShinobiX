@@ -1,5 +1,6 @@
 import { merchantWait } from '../lib/use-merchant-run';
 import { masterBegun, masterBoutText, useWanderingMaster } from '../lib/use-wandering-master';
+import { MissionArt } from './MissionArt';
 
 /**
  * The Mission Hall's line on the Wandering Master: who he is, where he stands,
@@ -14,6 +15,7 @@ export function WanderingMasterCard({ playerName, onOpenMap }: { playerName: str
         // One who has gone home is shown only to those who fought him.
         if (!masterBegun(me)) return null;
         return <div className="mh-fetch-card" data-master-card={master.status}>
+            <MissionArt name="wandering-master" />
             <div className="mh-fetch-info">
                 <strong>{master.name}</strong>
                 <span className="mh-fetch-meta">{master.short} has left the road and gone home.</span>
@@ -22,6 +24,7 @@ export function WanderingMasterCard({ playerName, onOpenMap }: { playerName: str
         </div>;
     }
     return <div className="mh-fetch-card" data-master-card="walking">
+        <MissionArt name="wandering-master" />
         <div className="mh-fetch-info">
             <strong>{master.name}</strong>
             <span className="mh-fetch-meta">A wandering master stands in sector {master.sector} and fights anyone who asks. He moves on in {merchantWait(master.movesInMs)} and goes home in {merchantWait(master.leftMs)}.</span>

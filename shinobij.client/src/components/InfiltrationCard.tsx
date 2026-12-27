@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { infilNextStep, useInfiltration } from '../lib/use-infiltration';
+import { MissionArt } from './MissionArt';
 
 /**
  * The Field tab's infiltration: the job on offer, or the job under way and
@@ -22,6 +23,7 @@ export function InfiltrationCard({ playerName, onOpenMap }: { playerName: string
     if (!live && !offer) return null;
 
     return <div className="mh-fetch-card" data-infiltration={live ? run.status : 'offer'}>
+        <MissionArt name="infiltration" />
         <div className="mh-fetch-info">
             <strong>Infiltration</strong>
             {live ? <span className="mh-fetch-meta">{infilNextStep(run)} The crew moves the ledger in about {Math.max(1, Math.ceil(run.leftMs / 60_000))} minutes.</span>

@@ -8,19 +8,21 @@
  * `u` is a pixel of the wagon painting. The parts and their numbers come from
  * art-source/merchant-cart-v1/pack.py.
  */
-export const CART_SHEET = 'cart-c991932659.webp';
+export const CART_SHEET = 'cart-bc9351ec66.webp', ROBBED_CART = 'cart-robbed.webp';
 type Point = readonly [number, number];
 /** Sheet x, y, width, height, then where the part sat in its painting. */
 type Rect = readonly [number, number, number, number, number, number, number, number];
 
 const WAGON: readonly Rect[] = [[0,0,178,255,104,91,373,478],[180,0,265,254,529,94,930,479],[0,257,339,198,979,147,1492,447],[652,0,296,224,78,586,527,925],[447,0,203,238,613,558,920,919]];
-const BODY: readonly Rect[] = [[155,457,103,150,139,55,372,396],[0,457,153,150,549,60,897,402],[626,257,231,163,980,67,1504,438],[446,257,178,183,103,522,507,937],[341,257,103,187,652,532,885,957]];
-const FORE: readonly Rect[] = [[260,457,34,99,128,95,260,475],[368,457,34,98,426,96,556,474],[443,457,38,98,716,97,863,473],[296,457,37,99,1011,95,1153,474],[335,457,31,99,1284,94,1405,473]];
-const HIND: readonly Rect[] = [[404,457,37,98,123,574,265,951],[565,457,38,97,420,573,567,945],[605,457,41,97,706,573,863,945],[520,457,43,97,996,571,1161,944],[483,457,35,97,1278,570,1412,944]];
+const BODY: readonly Rect[] = [[570,457,103,150,139,55,372,396],[415,457,153,150,549,60,897,402],[626,257,231,163,980,67,1504,438],[446,257,178,183,103,522,507,937],[341,257,103,187,652,532,885,957]];
+const FORE: readonly Rect[] = [[675,457,34,99,128,95,260,475],[783,457,34,98,426,96,556,474],[858,457,38,98,716,97,863,473],[711,457,37,99,1011,95,1153,474],[750,457,31,99,1284,94,1405,473]];
+const HIND: readonly Rect[] = [[819,457,37,98,123,574,265,951],[980,457,38,97,420,573,567,945],[0,615,41,97,706,573,863,945],[935,457,43,97,996,571,1161,944],[898,457,35,97,1278,570,1412,944]];
 /** Shoulder, knee and hoof of each painted leg. */
 const FORE_BONES: readonly (readonly [Point, Point, Point])[] = [[[194,150],[193,290],[192,466]],[[490,150],[492,290],[506,466]],[[800,150],[772,295],[800,466]],[[1090,150],[1062,290],[1092,466]],[[1345,150],[1345,290],[1345,466]]];
 const HIND_BONES: readonly (readonly [Point, Point, Point])[] = [[[193,630],[192,760],[191,940]],[[495,630],[458,750],[505,936]],[[795,630],[748,745],[803,936]],[[1090,630],[1045,745],[1090,936]],[[1345,630],[1345,760],[1345,936]]];
-const WHEEL: Rect = [859,257,152,152,36,35,989,983];
+const WHEEL: Rect = [261,457,152,152,36,35,989,983];
+/** The guard on the wagon. From behind he is hidden by the load. */
+const GUARD: readonly Rect[] = [[859,257,85,156,96,189,225,426],[0,457,92,156,612,179,751,416],[94,457,75,156,1185,184,1299,421],[171,457,88,156,322,617,456,854]];
 
 const RADIUS = 88, BODY_SCALE = .66, LEG_SCALE = .335, HIP = 122;
 type View = {
@@ -131,7 +133,7 @@ function wheel(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, at: Poin
  * Draw the cart with the middle of horse and wagon, on the ground, at 0,0.
  * `strides` is the walk so far (see CART_STRIDE) and `rolled` the ground covered in `u`.
  */
-export function drawMerchantCart(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, facing: CartFacing, strides: number, rolled: number) {
+export function drawMerchantCart(ctx: CanvasRenderingContext2D, sheet: CanvasImageSource, facing: CartFacing, strides: number, rolled: number, guarded = false) {
     const view = facing.view, v = VIEWS[view]!, { axle, near, way, ahead } = v, angle = rolled / RADIUS;
     ctx.save();
     if (facing.mirror) ctx.scale(-1, 1);
@@ -163,8 +165,14 @@ export function drawMerchantCart(ctx: CanvasRenderingContext2D, sheet: CanvasIma
     if (v.horseFirst) horse();
     if (!endOn) wheel(ctx, sheet, [axle[0] - near[0], axle[1] - near[1]], v.plane, [0, 0], angle);
     ctx.drawImage(sheet, wx, wy, ww, wh, ax, ay + bob * .3, bx - ax, by - ay);
+    if (guarded && GUARD[view]) { const [x, y, w, h, x0, y0, x1, y1] = GUARD[view]!; ctx.drawImage(sheet, x, y, w, h, x0, y0 + bob * .3, x1 - x0, y1 - y0); }
     wheel(ctx, sheet, [axle[0] + near[0], axle[1] + near[1]], v.plane, v.tread, angle);
     if (endOn) wheel(ctx, sheet, [axle[0] - near[0], axle[1] - near[1]], v.plane, [-v.tread[0], 0], angle);
     if (!v.horseFirst) horse();
     ctx.restore();
+}
+
+/** The cart after a robbery, without horse or driver, with its axle over the ground at 0,0. */
+export function drawRobbedCart(ctx: CanvasRenderingContext2D, picture: CanvasImageSource) {
+    ctx.drawImage(picture, 515 - 703, 84 - 339 - RADIUS, 430, 430);
 }
