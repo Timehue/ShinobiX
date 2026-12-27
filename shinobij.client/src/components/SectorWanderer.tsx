@@ -21,7 +21,7 @@ import type { Wanderer } from "../lib/wanderers";
 import { postRhythm } from "../lib/npc-rest";
 import { useNpcLook } from "../lib/npc-looks";
 import { wandererAvatar } from "../lib/wanderer-art";
-import { loiterPositionAt, type LoiterPosition } from "../lib/wanderer-loiter";
+import { isPlaceFigure, loiterPositionAt, type LoiterPosition } from "../lib/wanderer-loiter";
 import { serverNow } from "../lib/server-clock";
 import { createSectorNavigator } from "../lib/sector-path-waypoint";
 import { advanceAuthoredGroundMotion } from "../lib/authored-ground-motion";
@@ -146,7 +146,8 @@ export function SectorWanderer({
     // Story and service characters are placed by id, not by the board, so ground
     // them here: an actor standing in rock or a building is one nobody can reach.
     const homeTile = safeSectorTile(sector, wanderer.homeTile);
-    const walkable = (tile: number) => isWalkableTile(sector, tile, sectorObstaclesOn());
+    // With nowhere to walk to, a place keeps to its own tile.
+    const walkable = (tile: number) => !isPlaceFigure(wanderer.figure) && isWalkableTile(sector, tile, sectorObstaclesOn());
     const worldPlayer = useContext(WorldPlayerPosition);
     const crossing = useContext(WorldCrossing);
     const npcLayer = useSectorNpcLayer();

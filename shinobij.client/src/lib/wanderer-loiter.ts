@@ -74,6 +74,9 @@ export function loiterRouteClearsTiles(id:string,homeTile:number,walkable:(tile:
     }));
 }
 
+/** A fort, a camp, a hatch, a post or a hole in the ground. It is drawn like an NPC but stays on its tile. */
+export const isPlaceFigure = (figure?: string): boolean => /^(bandit-holdout|rift-mouth|storehouse-hatch|weekly-camp|relay-post|road-waymarker)/.test(figure ?? '');
+
 /** Position at an absolute time; consecutive calls and sector remounts agree.
  *  With `walkable`, every point of the loop stays on ground a player can stand on. */
 export function loiterPositionAt(id: string, homeTile: number, nowMs: number, walkable?: (tile: number) => boolean): LoiterPosition {

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { besideTile, firstTelling } from "./use-sector-mode";
-import { landmarkTile } from "../../../shared/sector-landmark";
-import { lifeStandingTiles } from "../../../shared/sector-life-standing";
+import { landmarkCrowd, landmarkTile } from "../../../shared/sector-landmark";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
 import { sectorFloorLayout } from "../lib/sector-floor-layout";
 
@@ -39,10 +38,10 @@ test("someone placed beside a player stands on free ground one or two steps away
         const home = landmarkTile(sector), second = besideTile(sector, home), third = besideTile(sector, home, [home, second]);
         assert.ok(isWalkableTile(sector, home), `sector ${sector} landmark`);
         sectors += 1;
-        if (lifeStandingTiles(sector).some((tile) => Math.abs(tile % 12 - home % 12) <= 1 && Math.abs(Math.floor(tile / 12) - Math.floor(home / 12)) <= 1)) crowded += 1;
+        if (landmarkCrowd(sector).some((tile) => Math.abs(tile % 12 - home % 12) <= 1 && Math.abs(Math.floor(tile / 12) - Math.floor(home / 12)) <= 1)) crowded += 1;
         assert.equal(new Set([home, second, third]).size, 3, `sector ${sector} has room for three at its landmark`);
     }
-    assert.ok(crowded <= sectors * .05, `${crowded} of ${sectors} landmarks stand right beside a resident`);
+    assert.ok(crowded <= sectors * .1, `${crowded} of ${sectors} landmarks stand right beside a resident or a gathering spot`);
     assert.ok(checked > 1000);
     assert.ok(lost / checked < .01, `${lost} of ${checked} tiles have no free ground beside them`);
 });
