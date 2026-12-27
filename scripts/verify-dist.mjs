@@ -392,7 +392,10 @@ const paintedStarterArtBytes = 2_948_350;
 // (12,586 cut-outs) read 173,421 B over; credited exactly, still no slack.
 // 2026-12-27: Codex repaint rounds 2 and 3 (59 seams, road joins and placeholder clean-ups,
 // 12,578 cut-outs) read 1,694,094 B over; credited exactly, still no slack.
-const worldCanvasArtBytes = 204_611_278;
+// 2026-12-27: sweep 9 (24 repairs, 13 woodcutting trunks). The local build read 38,140 B
+// under, but CI's Production Image reads 89,111 B above a local build, which would leave
+// it 50,971 B over; credited exactly.
+const worldCanvasArtBytes = 204_662_249;
 const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes + worldCanvasArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.

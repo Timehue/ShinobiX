@@ -194,15 +194,18 @@ export const HARVEST_NODES: readonly ResourceNode[] = Array.from({ length: HARVE
  * is sector, approach tile, target tile (the tree), base level, name. The target
  * must be a reviewed cell in RESOURCE_TREE_TILES. */
 const TIMBER_PLACEMENTS: readonly [number, number, number, ResourceNodeLevel, string][] = [
-    [9, 19, 20, 1, 'Gatewatch Maple'], [9, 38, 39, 4, 'Ashen Leaf Gold Maple'],
-    [10, 103, 104, 1, 'Deepwood Oak'], [10, 93, 94, 7, 'Cliffside Elder Oak'],
-    [11, 37, 38, 1, 'Blossom Grove Cherry'], [11, 72, 73, 4, 'Roadside Camphor'],
-    [12, 18, 19, 4, 'Canopy Heights Cedar'], [12, 106, 94, 1, 'Shrine Road Cedar'],
-    [13, 36, 37, 1, 'Headland Oak'], [13, 92, 91, 7, 'Headland Elder Oak'],
+    // Re-placed 2026-12-27 on painted trunks of the one-world painting (the trunk tile stays solid in the
+    // walk mask). Ashen Leaf's walls left one outskirt tree, so its gold maple stands just north in the
+    // Deepwood; Moongrotto's moor and Moonshadow's walls left too few, so two trees stand in Jade River.
+    [9, 143, 142, 1, 'Gatewatch Maple'], [10, 76, 75, 4, 'Ashen Leaf Gold Maple'],
+    [10, 130, 118, 1, 'Deepwood Oak'], [10, 135, 123, 7, 'Cliffside Elder Oak'],
+    [11, 49, 37, 1, 'Blossom Grove Cherry'], [11, 84, 85, 4, 'Roadside Camphor'],
+    [12, 18, 19, 4, 'Canopy Heights Cedar'], [12, 53, 41, 1, 'Shrine Road Cedar'],
+    [13, 88, 87, 1, 'Headland Oak'], [13, 81, 69, 7, 'Headland Elder Oak'],
     [14, 109, 97, 4, 'Gorgeview Pine'],
     [15, 45, 33, 1, 'Heartwood Camphor'], [15, 37, 25, 7, 'Heartwood Elder Camphor'],
-    [17, 109, 97, 1, 'Moonshadow Pear'], [17, 82, 70, 4, 'Moonshadow Cherry'],
-    [23, 38, 39, 1, 'Moongrotto Yew'], [23, 17, 29, 7, 'Moongrotto Elder Yew'],
+    [17, 25, 24, 1, 'Moonshadow Pear'], [18, 130, 118, 4, 'Moonshadow Cherry'],
+    [23, 21, 20, 1, 'Moongrotto Yew'], [18, 10, 11, 7, 'Moongrotto Elder Yew'],
 ];
 export const TIMBER_NODES: readonly ResourceNode[] = TIMBER_PLACEMENTS.map(([sector, approach, target, difficulty, name], index) => ({
     id: `timber-${index + 1}`, name, sector, activity: 'woodcutting', approach, target, difficulty,
