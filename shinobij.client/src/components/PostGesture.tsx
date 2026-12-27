@@ -10,7 +10,7 @@ export function PostGesture(props: Post & { kind: string }) {
     const position = useContext(WorldPlayerPosition);
     const latest = useRef(props);
     useLayoutEffect(() => { latest.current = props; });
-    const { id, kind } = props;
+    const { id, kind, closeUp } = props;
     useEffect(() => {
         const surface = canvas.current;
         if (!surface) return;
@@ -42,6 +42,6 @@ export function PostGesture(props: Post & { kind: string }) {
             shown = false;
             stop?.();
         };
-    }, [id, kind, position]);
+    }, [id, kind, closeUp, position]);
     return excluded.includes(kind) ? null : <canvas className="post-gesture" key={kind} ref={canvas} aria-hidden="true" />;
 }

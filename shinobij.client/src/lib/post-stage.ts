@@ -37,6 +37,7 @@ const direction = (a: LifePoint, b: LifePoint) =>
 
 function playerNear(actor: Actor) {
     const post = actor.post.current;
+    if (post.playerTile !== undefined && actor.board.classList.contains('coast-room-board')) return tilePoint(post.playerTile);
     const player = actor.player?.current;
     if (player) return player.sector === (post.sector ?? Number(actor.board.dataset.worldChunk)) ? player : undefined;
     if (!actor.player && post.playerTile !== undefined) return tilePoint(post.playerTile);
@@ -74,7 +75,7 @@ function sample(actor: Actor, now: number) {
     const { host, post, surface } = actor;
     const point = actor.point = figureGroundPosition(host);
     actor.handover = undefined;
-    actor.moving = !!point?.moving || host.classList.contains('is-walking') || host.classList.contains('has-resident-stride')
+    actor.moving = !!point?.moving || host.classList.contains('is-walking')
         || host.style.visibility === 'hidden' || !surface.isConnected || actor.board.parentElement?.dataset.suspended === 'true';
     if (actor.moving) {
         actor.idleSince = now;
@@ -162,7 +163,7 @@ function play(actor: Actor, now: number, night: boolean) {
         if (t >= 1 || t < 0) actor.transition = undefined;
         else blendPose(actor.transition.from, pose, t);
     }
-    const grip = paintPost(actor.ctx, actor.kind, actor.sheet, actor.supplies, pose, working ? beat.side : undefined);
+    const grip = paintPost(actor.ctx, actor.kind, actor.sheet, actor.supplies, pose, working ? beat.side : undefined, post.closeUp);
     setWorkGrip(host, grip);
     actor.lastPose = pose;
     actor.painted = now;
@@ -202,8 +203,10 @@ async function loadSheet(src: string) {
 let supplies: Promise<HTMLImageElement> | undefined;
 export async function preparePost(surface: HTMLCanvasElement, kind: string, post: RefObject<Post>, player: Player) {
     if (!Object.hasOwn(fits.joints, kind)) return;
+    const room = post.current.closeUp;
     const [sheet, items] = await Promise.all([
-        loadSheet('/world-figures/gestures/' + kind + '.webp?v=' + fits.revision),
+        loadSheet(room ? '/world-figures/room-gestures/' + room + '.webp?v=' + fits.rooms[room].revision
+            : '/world-figures/gestures/' + kind + '.webp?v=' + fits.revision),
         supplies ??= loadSheet(itemsUrl).catch(error => { supplies = undefined; throw error; }),
     ]);
     return () => {
@@ -212,8 +215,10 @@ export async function preparePost(surface: HTMLCanvasElement, kind: string, post
         const ctx = surface.getContext('2d');
         if (!host || !board || !ctx || !sheet.naturalWidth || sheet.naturalWidth !== sheet.naturalHeight) return;
         const height = sheet.naturalWidth / 3 - 2;
-        surface.style.setProperty('--post-height', height + 'px');
-        surface.width = surface.height = 2 * height;
+        // The room rigs are already at close-up resolution. Match their size
+        // on the map to the same standing cell, even on high-density phones.
+        surface.style.setProperty('--post-height', (room ? 102 : height) + 'px');
+        surface.width = surface.height = room ? height : 2 * height;
         const timing = postRhythm(post.current.id);
         const actor: Actor = { surface, host, board, ctx, kind, sheet, supplies: items, post, player,
             seed: timing.offset + timing.period, idleSince: 0, clicked: -Infinity, moving: false, painted: 0,

@@ -6,6 +6,7 @@ import { safeLogValue } from '../../_safe-log.js';
 import { kv } from '../../_storage.js';
 import { cors } from '../../_utils.js';
 import { isPlayerModel } from '../../../shared/player-model-ref.js';
+import { isModelWeapon } from '../../../shared/model-medallions.js';
 import { endedModelJob } from '../_ended-job.js';
 import { isPendingModelJob, modelJobIdPattern, modelMonthPattern } from '../../../shared/avatar-model-job.js';
 import { modelBelongsToAccount } from '../_owner.js';
@@ -27,7 +28,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (!job || job.slug !== owner || !await modelBelongsToAccount(owner,job.accountId) ||
             typeof job.monthKey !== 'string' || !modelMonthPattern.test(job.monthKey))
             return unavailable();
-        const status = { id, month: job.monthKey, state: job.state };
+        const status = { id, month: job.monthKey, state: job.state,
+            ...(isModelWeapon(job.combatWeapon) ? { combatWeapon: job.combatWeapon } : {}) };
         if (isPendingModelJob(status)) return res.status(200).json(status);
         const ended = await endedModelJob(id, owner, job);
         if (ended) return res.status(200).json(ended);
@@ -35,7 +37,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             return unavailable();
         const asset = await kv.get<Record<string, unknown>>('avatar-model:asset:' + job.assetId);
         const model = { assetId: job.assetId, version: asset?.version };
-        if (asset?.owner !== owner || asset.accountId!==job.accountId || asset.jobId !== id || asset.status !== 'ready' || !isPlayerModel(model))
+        if (asset?.owner !== owner || asset.accountId!==job.accountId || asset.jobId !== id || asset.status !== 'ready' ||
+            asset.combatWeapon !== job.combatWeapon || !isPlayerModel(model))
             return unavailable();
         return res.status(200).json({ ...status, model });
     } catch (error) {

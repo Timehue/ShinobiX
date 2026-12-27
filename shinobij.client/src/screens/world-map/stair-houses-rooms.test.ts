@@ -2,8 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { type CoastFloor } from "../../../../shared/coast-world-rules";
-import { GRID, col, row, open, pathTo, coastRoutine } from "./coast-grid";
+import { GRID, col, row, open, pathTo, coastRoutine, residentFootPosition } from "./coast-grid";
 import { DEN, KITCHEN, SHOP, den, residentSpots, shop, street } from "./stair-houses-rooms";
+
+test("residents rest on painted foot anchors and reach the next tile without snapping", () => {
+    for (const { feet } of Object.values(residentSpots)) {
+        const tile = Math.floor(feet[1] * GRID / 100) * GRID + Math.floor(feet[0] * GRID / 100);
+        const point = (distance: number) => residentFootPosition(tile, feet, col(tile) + distance, row(tile));
+        const start = point(0), end = point(1);
+        assert(Math.abs((start.x + .5) / GRID * 100 - feet[0]) < 1e-8);
+        assert(Math.abs((start.y + .5) / GRID * 100 - feet[1]) < 1e-8);
+        assert.deepEqual(end, { x: col(tile) + 1, y: row(tile) });
+        assert(Math.abs(point(.5).x - (start.x + end.x) / 2) < 1e-8);
+        assert(Math.abs(point(.5).y - (start.y + end.y) / 2) < 1e-8);
+    }
+});
 
 test("all six residents can be approached in their own room and the occupied cushion stays blocked", () => {
     const coast = JSON.parse(readFileSync(new URL("../../../../shared/coast-world.json", import.meta.url), "utf8"));

@@ -4479,10 +4479,14 @@ export default function App() {
             alert("The dungeon reward could not be verified. Return to the map and discover a new seal.");
             return;
         }
-        dungeonActionRef.current = true; let gearFound: string | undefined;
+        dungeonActionRef.current = true;
+        let gearFound: string | undefined;
+        let medallion: string | undefined;
         try {
             const result = await mutateDungeonRunServer(character.name, "settle", token);
-            commitVersionedCharacter(result.character, result._saveVersion); gearFound = result.gearDropItemId;
+            commitVersionedCharacter(result.character, result._saveVersion);
+            gearFound = result.gearDropItemId;
+            medallion = result.medallion;
         } catch (error) {
             alert(error instanceof Error ? error.message : "The dungeon reward could not be verified.");
             return;
@@ -4490,7 +4494,8 @@ export default function App() {
             dungeonActionRef.current = false;
         }
         setActiveDungeonRunToken(null);
-        const pay = hiddenDungeonVnEvent.currencyRewards; alert(`${activeDungeonEvent.name} cleared. +${pay?.boneCharms ?? 0} Bone Charms, +${pay?.auraStones ?? 0} Aura Stones, +${pay?.fateShards ?? 0} Fate Shards, +1 Dungeon Legendary Relic.${gearFound ? `\n${gearDropRewardLine(gearFound) ?? ""}` : ""}`);
+        const bonus = medallion ? `\n+1 ${medallion} · Use in Profile → Make Model\n` : " ";
+        const pay = hiddenDungeonVnEvent.currencyRewards; alert(`${activeDungeonEvent.name} cleared.${bonus}+${pay?.boneCharms ?? 0} Bone Charms, +${pay?.auraStones ?? 0} Aura Stones, +${pay?.fateShards ?? 0} Fate Shards, +1 Dungeon Legendary Relic.${gearFound ? `\n${gearDropRewardLine(gearFound) ?? ""}` : ""}`);
         setActiveDungeonEvent(null);
         setScreen(dungeonReturnScreen);
     }

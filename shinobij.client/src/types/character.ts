@@ -297,7 +297,7 @@ export type StoryEpilogueReceipt = {
 // ── Character ─────────────────────────────────────────────────────────────
 
 export type Character = {
-    playerModel?: import('../lib/player-model').PlayerModel;
+    playerModel?: import('../../../shared/player-model-ref').PlayerModel;
     playerModelSlots?: import('../../../shared/player-model-ref').PlayerModelSlots;
     sectorBuildings?: import('../../../shared/sector-building-types').SectorBuildingProgress;
     residence?: import('../../../shared/residence').HomeProgress;

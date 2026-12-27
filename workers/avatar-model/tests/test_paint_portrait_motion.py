@@ -1,6 +1,7 @@
 """An offline provider fixture exercises the portrait release with the real game encoder."""
 import base64
 from gzip import decompress
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from PIL import Image
 from imageio_ffmpeg import get_ffmpeg_exe
@@ -29,10 +31,15 @@ def accepted(body):
     if len(content) not in (count + 2, count + 3, count + 4):
         raise AssertionError("Missing character references")
     result = dict(figures.PASS, frames="game character", hands=[2] * count, head_aligned=True)
+    if "weapon_design" in schema["required"]:
+        result["weapon_design"] = dict(source="armor", motif="flame tongues", metal="rose copper", accent="ruby")
+    if "combat_motion" in schema["required"]:
+        result["combat_motion"] = "match"
     if "outfit" in schema["required"]:
         result["outfit"] = "match"
     if "views" in schema["required"]:
-        name = next(key for key in frames.SHEETS if painter.direction(key) in body["instructions"])
+        name = next(key for key in frames.SHEETS if painter.direction(key) in body["instructions"] or
+                    (key.endswith(("-walk", "-run")) and painter.starter_direction(key) in body["instructions"]))
         result["views"] = {f"pose{i+1}": v for i, v in enumerate(painter.expected_views(name))}
     if "stride" in schema["required"]:
         result["walk_posture"] = {f"pose{i}": "balanced" for i in range(1, 9)}
@@ -49,7 +56,285 @@ def accepted(body):
     return result
 
 
+def review_response(answer):
+    part = dict(type="output_text", text=json.dumps(answer))
+    return BytesIO(json.dumps(dict(status="completed", model=figures.CHECK_MODEL,
+                                   output=[dict(type="message", content=[part])])).encode())
+
+
+def approved_review(request, *, timeout):
+    # Only the transport is fake. The production decoder must accept the exact
+    # structured response requested by every sheet, including the weapon review.
+    body = json.loads(request.data)
+    answer = accepted(body)
+    if "weapon_motion" in body["text"]["format"]["schema"]["required"]:
+        answer["weapon_motion"] = "match"
+    return review_response(answer)
+
+
 class PortraitRelease(unittest.TestCase):
+    def test_weapon_guides_register_all_eight_poses_with_the_matching_guard(self):
+        self.assertEqual(browser_motion.COMBAT_WEAPONS, ("sword", "spear", "axe", "staff", "daggers", "fan"))
+        guards = set()
+        for weapon in browser_motion.COMBAT_WEAPONS:
+            still = painter.weapon_reference("battle", weapon)
+            guards.add(still)
+            sheet = painter.weapon_reference("vanguard", weapon)
+            with Image.open(BytesIO(sheet)) as page:
+                self.assertEqual(page.size, (1024, 512))
+                self.assertEqual(frames.png(page.crop((0, 0, 256, 256))), still)
+            registered = frames.register("vanguard", sheet, self.guides["vanguard"])
+            self.assertEqual(len(registered), 8)
+            frames.check_distinct(registered)
+            with Image.open(BytesIO(still)) as guard:
+                fighter = painter.combat.cut_out(frames.png(guard.resize((1024, 1024))))
+                frames.check_frame(fighter)
+                archive.verify_combat(painter.combat.encode(fighter))
+        self.assertEqual(len(guards), 6)
+
+    def test_each_medallion_changes_only_guard_and_melee_and_requires_two_valid_reviews(self):
+        self.assertEqual(set(painter.WEAPONS), set(browser_motion.COMBAT_WEAPONS))
+        self.assertEqual(set(painter.WEAPON_FOCAL_POINTS), set(browser_motion.COMBAT_WEAPONS))
+        for weapon, action in (("sword", "sweep"), ("axe", "chop"), ("spear", "drive the point"),
+                               ("staff", "sweep the leading end"), ("daggers", "slash low"), ("fan", "open fan")):
+            self.assertIn(action, painter.direction("vanguard", weapon))
+            self.assertIn(weapon, painter.direction("battle", weapon))
+            for name in ("jutsu", "hunter", "healer", "w-walk", "s-run"):
+                self.assertEqual(painter.direction(name), painter.direction(name, weapon))
+            for sheet in ("battle", "vanguard"):
+                def review(votes):
+                    def vote(body):
+                        self.assertIn("weapon_motion", body["text"]["format"]["schema"]["required"])
+                        return dict(accepted(body), weapon_motion=next(votes))
+                    return painter.checks(sheet, self.images[sheet], self.images["base"], self.images["rest"],
+                                          vote, combat_weapon=weapon)
+                self.assertIsNone(review(iter(["match", "bad_grip", "match"])))
+                for problem in (*painter.WEAPON_FAULTS, "not_valid"):
+                    self.assertTrue(review(iter(["match", problem, problem])))
+        self.assertIn("Barehanded", painter.direction("vanguard"))
+        self.assertIn("open hands", painter.direction("battle"))
+
+    def test_combat_rows_keep_foot_contact_through_hit_stagger_and_defeat(self):
+        sheets = set()
+        for weapon in (*browser_motion.COMBAT_WEAPONS, None):
+            with self.subTest(weapon=weapon):
+                task = painter.direction("vanguard", weapon)
+                self.assertIn(painter.REACTIONS, task)
+                self.assertNotRegex(task.lower(), r"\b(kick|parry|block)\b")
+                if weapon is None:
+                    self.assertIn("closed-fist punch", task)
+                sheet = painter.weapon_reference("vanguard", weapon)
+                sheets.add(archive.digest(sheet))
+                cells = frames.register("vanguard", sheet, self.guides["vanguard"])
+                raw = archive.webp(frames.page(cells, 4))
+                browser_motion.check_home_page("vanguard", raw)
+                released = archive.audit_page(raw, 4, 2, frames.HOME_CELL, frames.HOME_GROUND)
+                heights = []
+                for frame in released:
+                    _, top, _, bottom = frames.bounds(frame)
+                    self.assertLessEqual(abs(bottom - frames.HOME_GROUND), 1)
+                    heights.append(bottom - top)
+                self.assertLess(heights[7], heights[6])
+                self.assertLess(heights[6], min(heights[4:6]))
+        self.assertEqual(len(sheets), 7)
+
+    def test_technique_poses_register_as_complete_playable_pages(self):
+        for name in ("jutsu", "healer"):
+            with self.subTest(name=name):
+                sheet = painter.technique_reference(name)
+                cells = frames.register(name, sheet, self.guides[name])
+                raw = archive.webp(frames.page(cells, 4))
+                browser_motion.check_home_page(name, raw)
+                released = archive.audit_page(raw, 4, 2, frames.HOME_CELL, frames.HOME_GROUND)
+                self.assertEqual(len(released), 8)
+
+    def test_combat_actions_require_two_matching_reviews_with_specific_repair_notes(self):
+        for name, issues in painter.COMBAT_BEATS.items():
+            def review(votes):
+                def vote(body):
+                    schema = body["text"]["format"]["schema"]
+                    self.assertIn("combat_motion", schema["required"])
+                    self.assertEqual(schema["properties"]["combat_motion"]["enum"], ["match", *issues])
+                    return dict(accepted(body), combat_motion=next(votes))
+                return painter.checks(name, self.images[name], self.images["base"], self.images["rest"], vote)
+            for fault, note in issues.items():
+                self.assertIsNone(review(iter([fault, "match", "match"])))
+                self.assertEqual(review(iter(["match", fault, fault])), note)
+            self.assertTrue(review(iter(["unknown", "unknown"])))
+
+    def test_approved_portrait_drives_design_without_new_requests_or_free_text(self):
+        winter = dict(source="hair and eyes", motif="ice facets", metal="frosted silver", accent="ice blue")
+        autumn = dict(source="clothing", motif="leaves", metal="smoked bronze", accent="amber")
+        rejected = dict(winter, motif="untrusted text")
+
+        def choose(readings):
+            design, calls = {}, []
+            def check(body):
+                schema = body["text"]["format"]["schema"]
+                fields = schema["properties"]["weapon_design"]["properties"]
+                self.assertEqual(set(fields), set(painter.WEAPON_DESIGN))
+                answer = dict(accepted(body), weapon_design=next(readings))
+                calls.append(body)
+                response = dict(status="completed", model=figures.CHECK_MODEL,
+                                output=[dict(type="message", content=[dict(type="output_text", text=json.dumps(answer))])])
+                return figures.check_verdict(response, head=True, design_choices=fields,
+                                             view_choices=schema["properties"].get("views", {}).get("properties", {}))
+            fault = painter.checks("base", self.images["base"], self.images["rest"], None, check,
+                                   combat_weapon="sword", design=design)
+            return design, fault, len(calls)
+
+        self.assertEqual(choose(iter([winter, winter])), (winter, None, 2))
+        self.assertEqual(choose(iter([rejected, autumn, autumn])), (autumn, None, 3))
+        design, error, _ = choose(iter([rejected, rejected]))
+        self.assertTrue(error)
+        self.assertEqual(design, {})
+        for weapon in browser_motion.COMBAT_WEAPONS:
+            for name in ("battle", "vanguard"):
+                ice = painter.direction(name, weapon, winter)
+                leaf = painter.direction(name, weapon, autumn)
+                self.assertNotEqual(ice, leaf)
+                for request in (ice, leaf):
+                    self.assertIn(painter.WEAPON_FOCAL_POINTS[weapon], request)
+                    for other, detail in painter.WEAPON_FOCAL_POINTS.items():
+                        if other != weapon:
+                            self.assertNotIn(detail, request)
+                for detail in winter.values():
+                    self.assertIn(detail, ice)
+                for detail in autumn.values():
+                    self.assertIn(detail, leaf)
+                with self.assertRaisesRegex(ValueError, "invalid-weapon-design"):
+                    painter.direction(name, weapon, rejected)
+            for name in ("base", "s-run", "jutsu", "rest"):
+                self.assertEqual(painter.direction(name, weapon, winter), painter.direction(name))
+
+    def test_weapon_survives_assembly_and_is_bound_to_the_verified_manifest(self):
+        painted = {}
+        outfit = {}
+
+        def paint(name, attempt, body, *, size):
+            request = json.loads(body)
+            painted[name] = request["prompt"]
+            if name in ("battle", "vanguard"):
+                guide = base64.b64decode(request["images"][2]["image_url"].split(",")[1])
+                self.assertEqual(guide, painter.weapon_reference(name, "axe"))
+                if name == "vanguard":
+                    outfit[name] = base64.b64decode(request["images"][1]["image_url"].split(",")[1])
+                    return guide
+                with Image.open(BytesIO(guide)) as guard:
+                    return frames.png(guard.resize(size))
+            return self.images[name]
+
+        with patch.object(figures, "urlopen", new=approved_review):
+            art, still = painter.draw_set(self.images["base"], self.images["rest"], paint,
+                                          lambda body: figures.submit_check(body, "fixture"), lambda _: True,
+                                          lambda _: "left", 24, gallery=True, combat_weapon="axe")
+        self.assertIn("chop down", painted["vanguard"])
+        self.assertNotIn("Barehanded", painted["vanguard"])
+        self.assertIn("battle axe", painted["battle"])
+        for name in ("battle", "vanguard"):
+            self.assertIn("flame tongues", painted[name])
+            self.assertIn("rose copper", painted[name])
+            self.assertIn("ruby", painted[name])
+        self.assertNotIn("flame tongues", painted["jutsu"])
+        self.assertNotIn("leading open hand", painted["battle"])
+        self.assertNotIn("battle axe", painted["jutsu"])
+        with Image.open(BytesIO(still)) as guard:
+            self.assertEqual(outfit["vanguard"], frames.png(guard))
+        fit = dict(sourceSha256="2"*64, sheetSha256="3"*64)
+        template, master, asset = "4"*64, "5"*64, "6"*32
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sha = archive.build_archive(root / "A.zip", art, fit, template, "axe")
+            with self.assertRaisesRegex(ValueError, "binding"):
+                archive.audit_archive(root / "A.zip", fit, template, "sword")
+            receipt = dict(style="A", master=master, portrait=fit["sourceSha256"], movement="7"*64, archive=sha,
+                           checks=dict(releases=dict(archiveSha256=sha, guideSha256=frames.GUIDE_HASH)),
+                           battleSpriteSha256=archive.digest(still), choreography=archive.FORMAT)
+            (root / "battle.webp").write_bytes(still)
+            entry, stage = root / "entry.py", root / "compiled.zip"
+            entry.touch()
+            (root / "A.json").write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(ValueError, "invalid-portrait-style"):
+                finish_sprite.combine_styles(entry, root, master, stage)
+            (root / "A.json").write_text(json.dumps(dict(receipt, combatWeapon="axe")))
+            self.assertEqual(finish_sprite.combine_styles(entry, root, master, stage), (sha, still))
+            with patch.dict(sys.modules, motion_worker_paths=SimpleNamespace()):
+                delivery = finish_sprite.encode_bound_archive(entry, stage, sha, asset, root / "release",
+                    fit["sourceSha256"], fit["sheetSha256"], template, ffmpeg=get_ffmpeg_exe(), battle_sprite=still)
+            folder = root / "release" / "players" / asset
+            objects = browser_motion.browser_motion_objects(folder, delivery["version"], fit["sourceSha256"])
+            self.assertEqual(json.loads(objects[delivery["version"] + ".json"])["combatWeapon"], "axe")
+            self.assertEqual(json.loads(objects[delivery["version"] + ".json"])["combatReactions"], "recoil-v1")
+
+            # A previously rendered job can arrive at finish after a worker update.
+            with ZipFile(stage) as bundle:
+                parts = {key: bundle.read(key) for key in bundle.namelist()}
+            header = json.loads(parts["roster-study.json"])
+            self.assertEqual(header.pop("combatReactions"), "recoil-v1")
+            def repack(path, value):
+                with ZipFile(path, "w") as bundle:
+                    for key, data in parts.items():
+                        bundle.writestr(key, archive.encode(value) if key == "roster-study.json" else data)
+
+            old = root / "older.zip"
+            repack(old, dict(header, combatReactions="unknown"))
+            with self.assertRaisesRegex(ValueError, "portrait-motion-binding"):
+                archive.audit_archive(old, fit, template, "axe")
+            repack(old, header)
+            with patch.dict(sys.modules, motion_worker_paths=SimpleNamespace()):
+                legacy = finish_sprite.encode_bound_archive(entry, old, archive.digest(old.read_bytes()), asset,
+                    root / "legacy", fit["sourceSha256"], fit["sheetSha256"], template,
+                    ffmpeg=get_ffmpeg_exe(), battle_sprite=still)
+            previous = browser_motion.browser_motion_objects(root / "legacy" / "players" / asset,
+                                                             legacy["version"], fit["sourceSha256"])
+            old_manifest = json.loads(previous[legacy["version"] + ".json"])
+            expected = json.loads(objects[delivery["version"] + ".json"])
+            del expected["combatReactions"]
+            self.assertEqual(old_manifest, expected)
+
+    def test_battle_counts_one_pose_and_rejects_detached_or_extra_hands(self):
+        def review(**changes):
+            def vote(body):
+                hands = body["text"]["format"]["schema"]["properties"]["hands"]
+                self.assertEqual((hands["minItems"], hands["maxItems"]), (1, 1))
+                return dict(accepted(body), **changes)
+            return painter.checks("battle", self.images["battle"], self.images["base"], self.images["rest"], vote)
+
+        self.assertIsNone(review(hands=[2]))
+        self.assertIn("legible", review(hands=[2, 2]))
+        for changes in (dict(hands=[3]), dict(stray_hand=True), dict(arms_joined=False)):
+            self.assertTrue(review(**changes))
+
+    def test_gallery_guides_only_the_anchor_and_preserves_movement_inputs(self):
+        calls = {}
+
+        def paint(name, attempt, body, *, size):
+            calls[name] = json.loads(body)
+            return self.images[name]
+
+        with TemporaryDirectory() as tmp:
+            painter.draw_set(self.images["base"], None, paint, accepted, lambda _: True, None, 3,
+                             trial_review=Path(tmp), movement_preview=True, preview_angles=("w",),
+                             gallery=True, starter=True)
+        self.assertIn("Image 4 shows four unrelated characters", calls["base"]["prompt"])
+        gallery = base64.b64decode(calls["base"]["images"][3]["image_url"].split(",")[1])
+        self.assertEqual(gallery, painter.gallery_style.reference())
+        for cycle in ("walk", "run"):
+            images = calls["w-" + cycle]["images"]
+            self.assertEqual(len(images), 3 if cycle == "walk" else 4)
+            self.assertEqual(base64.b64decode(images[0]["image_url"].split(",")[1]), frames.starter_guide("w", cycle))
+
+    def test_gallery_preserves_in_flight_requests(self):
+        with TemporaryDirectory() as tmp:
+            for new in (False, True):
+                edits = Path(tmp) / str(new)
+                if new:
+                    self.assertTrue(painter.gallery_style.for_render(edits))
+                slot = edits / "base-1"
+                slot.mkdir(parents=True)
+                (slot / "submitting").touch()
+                self.assertEqual(painter.gallery_style.for_render(edits), new)
+
     @classmethod
     def setUpClass(cls):
         cls.guides = frames.guides()
@@ -149,6 +434,7 @@ class PortraitRelease(unittest.TestCase):
             self.assertEqual(browser_motion.worker_delivery_objects(dict(model=delivery, objects=objects),
                                                                     asset, fit["sourceSha256"]), objects)
             manifest = json.loads(objects[delivery["version"] + ".json"])
+            self.assertEqual(manifest["combatReactions"], "recoil-v1")
             self.assertEqual(objects[manifest["battleSprite"]], battle)
             self.assertEqual({k: objects[v] for k, v in manifest["home"].items()}, home)
             for field, scale in (("styles", 1.5), ("styles1x", 1)):
@@ -408,10 +694,12 @@ class PortraitRelease(unittest.TestCase):
         fit = {"sourceSha256": archive.digest(portrait), "sheetSha256": archive.digest(costume)}
         descriptor = archive.encode({"templateSha256": "c" * 64, "fit": fit})
         movement, master_sha = "d" * 64, archive.digest(descriptor)
-        sources = {archive.digest(frames.walk_guide(name.split("-")[0]) if name.endswith("-walk")
-                                  else frames.run_guide(name.split("-")[0]) if name.endswith("-run")
+        sources = {archive.digest(frames.starter_guide(*name.split("-")) if name.endswith(("-walk", "-run"))
                                   else painter.spaced_guide(raw)): name for name, raw in self.guides.items()}
         sources[archive.digest(painter.combat.stance_reference())] = "battle"
+        sources[archive.digest(painter.weapon_reference("vanguard", None))] = "vanguard"
+        for name in ("jutsu", "healer"):
+            sources[archive.digest(painter.technique_reference(name))] = name
         sent = []
         moderated = []
 
@@ -440,13 +728,26 @@ class PortraitRelease(unittest.TestCase):
             else:
                 self.assertEqual(identity, portrait)
             if name == "base":
+                self.assertEqual(base64.b64decode(request["images"][3]["image_url"].split(",")[1]),
+                                 painter.gallery_style.reference())
                 self.assertEqual(outfit, costume)
             else:
                 self.assertNotEqual(outfit, costume)
             sent.append((name, operation, archive.digest(outfit)))
             size = tuple(int(x) for x in request["size"].split("x"))
             if name == "battle":
+                self.assertIn("two continuous arm silhouettes", request["prompt"])
                 image = self.images[name]
+            elif name in ("vanguard", "jutsu", "healer"):
+                if name == "vanguard":
+                    self.assertEqual(pose, painter.weapon_reference("vanguard", None))
+                    self.assertIn("closed-fist punch", request["prompt"])
+                else:
+                    self.assertEqual(pose, painter.technique_reference(name))
+                    self.assertIn(painter.TASKS[name], request["prompt"])
+                self.assertNotIn("chin level", request["prompt"])
+                with Image.open(BytesIO(pose)) as guide:
+                    image = frames.png(guide.resize(size))
             else:
                 image = frames.png(self.guides[name].resize(size, Image.Resampling.NEAREST))
             return "test-" + operation, {"data": [{"b64_json": base64.b64encode(image).decode()}]}
@@ -461,7 +762,7 @@ class PortraitRelease(unittest.TestCase):
         with (TemporaryDirectory() as tmp, patch.dict(sys.modules, bundle), patch.object(sys, "path", sys.path[:]),
               patch.dict(os.environ, {"SPRITE_PORTRAIT_MOTION": "1", "OPENAI_API_KEY": "fixture"}),
               patch.object(figures, "submit_edit", side_effect=submit),
-              patch.object(figures, "submit_check", side_effect=lambda body, _: accepted(body)),
+              patch.object(figures, "urlopen", new=approved_review),
               patch.object(figures, "ask_moderation", side_effect=lambda raw, _: moderated.append(len(raw)) is None),
               patch.object(painter.arm_lead, "ask", return_value="opposite") as led,
               patch.object(painter.arm_lead, "ask_poses", return_value=tuple(

@@ -2382,7 +2382,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1182
+            "line": 1258
           }
         ]
       },
@@ -2696,7 +2696,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3341
+            "line": 3417
           }
         ]
       },
@@ -2844,7 +2844,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1944
+            "line": 2020
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
@@ -3443,7 +3443,7 @@
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
-            "line": 732
+            "line": 734
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
@@ -3543,7 +3543,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 2079
+            "line": 2155
           },
           {
             "source": "shinobij.client/src/styles/sunscar-modes.css",
@@ -4328,7 +4328,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3293
+            "line": 3369
           },
           {
             "source": "shinobij.client/src/styles/story-archive-guidance.css",
@@ -4499,11 +4499,11 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1146
+            "line": 1222
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1759
+            "line": 1835
           },
           {
             "source": "shinobij.client/src/styles/world-boss-event.css",
@@ -5065,7 +5065,7 @@
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
-            "line": 719
+            "line": 721
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
@@ -5177,11 +5177,11 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1196
+            "line": 1272
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3188
+            "line": 3264
           },
           {
             "source": "shinobij.client/src/styles/start-skin.css",
@@ -5374,7 +5374,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3270
+            "line": 3346
           }
         ]
       },
@@ -5766,7 +5766,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 981
+            "line": 1057
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
@@ -6219,7 +6219,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3256
+            "line": 3332
           }
         ]
       },
@@ -6377,7 +6377,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1136
+            "line": 1212
           }
         ]
       },

@@ -7,6 +7,7 @@ import type { Action, Beat } from './post-pose';
 export type Post = {
     id: string;
     job: string;
+    closeUp?: keyof typeof fits.rooms;
     life?: LifeActor;
     route?: LifeMotion;
     reception?: 'familiar' | 'trusted' | 'pledged';
@@ -66,6 +67,7 @@ const work: Record<string, readonly [Action, Action]> = {
 
 export function assignment(post: Post, atStation: boolean, night: boolean): readonly Action[] {
     const { job, life } = post;
+    if (post.closeUp === 'gambler') return ['listen', 'scan', 'attend'];
     if (post.hostile) return ['fold', 'cuff', 'scan'];
     if (post.leader) return chiefs[post.group ?? ''] ?? ['fold', 'scan'];
     if (job === 'resident') return duties[residents[post.id.trim().toLowerCase()]] ?? duties.guard;

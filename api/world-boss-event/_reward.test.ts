@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { medallionDrop } from '../_model-medallions.js';
+import { heldUnits } from '../../shared/stacked-materials.js';
 
 // I-19 (2026-10 economy rebalance): the world boss package is recorded in the
 // economy ledger by the committed credit only, so a replayed settlement logs
@@ -51,4 +53,20 @@ test('a replayed world boss settlement pays and logs its package once', async ()
         .map((txn) => [txn.currency, txn.delta])
         .sort();
     assert.deepEqual(txns, [['boneCharms', 2], ['ryo', 2_500]]);
+});
+
+test('a world boss receipt lists the same bonus medallion on replay and awards it only once', async () => {
+    const playerSlug = 'worldbossmedallion';
+    const roll = (event: string) => medallionDrop('world', 'world-boss:' + event + ':' + playerSlug);
+    const eventId = Array.from({length:200}, (_, i) => 'bonus-' + i).find(roll);
+    assert.ok(eventId);
+    const item = roll(eventId)!;
+    await kv.set('save:' + playerSlug, {_saveVersion:1, character:{name:playerSlug,inventory:[],level:30}});
+    const input = {eventId, eventStartedAt: Date.now() - 60_000, playerSlug};
+    const first = await settleWorldBossReward(input);
+    const second = await settleWorldBossReward(input);
+    assert.ok(first && second);
+    assert.ok(first.reward.itemIds.includes(item));
+    assert.deepEqual(second.reward.itemIds, first.reward.itemIds);
+    assert.equal(heldUnits(second.character,item),1);
 });

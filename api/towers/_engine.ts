@@ -2864,8 +2864,12 @@ function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerA
             return [{ key: 'move', anchor: 'tile', tiles: [action.tile] }];
         case 'attack':
             return foe ? [{ key: ko ? 'ko' : 'impact', target: foe, anchor: 'target' }] : [];
-        case 'weapon':
-            return foe ? [{ key: ko ? 'ko' : 'weapon', target: foe, anchor: 'target' }] : [];
+        case 'weapon': {
+            const item = equippedItem(actor, action.itemId);
+            const key = normalizeSlot(item?.slot) === 'thrown' ? 'throwable'
+                : isForgedNamedWeaponId(item?.id) ? 'namedWeapon' : 'weapon';
+            return foe ? [{ key: ko ? 'ko' : key, target: foe, anchor: 'target' }] : [];
+        }
         case 'heal':
             return foe && foe !== actor.id ? [{ key: 'heal', target: foe, anchor: 'target' }] : [{ key: 'heal', target: actor.id, anchor: 'caster' }];
         case 'cleanse':
