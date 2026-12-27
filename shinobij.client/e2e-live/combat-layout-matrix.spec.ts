@@ -410,7 +410,6 @@ async function seedActiveTowerPvpMatch(request: APIRequestContext, testInfo: Tes
 
 type TowerPartyLayoutView = {
     id: string;
-    inviteCode: string;
     version: number;
     status: 'forming' | 'launching' | 'active' | 'closed';
 };
@@ -715,10 +714,22 @@ async function seedActiveTowerPartyMatch(request: APIRequestContext, testInfo: T
     expect(body.party).toBeTruthy();
     let party = body.party!;
 
+    const invited = await request.post('/api/towers/party', {
+        headers: headers(host),
+        data: {
+            action: 'invite', playerName: host.name, partyId: party.id, target: ally.name,
+            expectedVersion: party.version,
+            requestId: `layout-party-invite-${safeProject(testInfo)}-0001`,
+        },
+    });
+    body = await invited.json() as { error?: string; party?: TowerPartyLayoutView | null };
+    expect(invited.status(), JSON.stringify(body)).toBe(200);
+    party = body.party!;
+
     const joined = await request.post('/api/towers/party', {
         headers: headers(ally),
         data: {
-            action: 'join', playerName: ally.name, inviteCode: party.inviteCode,
+            action: 'accept', playerName: ally.name, partyId: party.id,
             expectedVersion: party.version,
             requestId: `layout-party-join-${safeProject(testInfo)}-0001`,
         },
@@ -2304,10 +2315,13 @@ test('PvP combat layout viewport matrix', async ({ page, request }, testInfo) =>
         acknowledgeEstablishedNotices: true,
         savePreview,
     });
-    await page.addInitScript(({ id, owner, role }) => {
-        localStorage.setItem('pvpSession.v1', JSON.stringify({ owner, pvpBattleId: id, pvpRole: role, pvpBattleContext: { mode: 'standard' }, savedAt: Date.now() }));
+    // The page will run at the authoritative turn instant below. Its init
+    // scripts can run before the clock shim. A wall-clock breadcrumb would
+    // then appear to come from the future and be correctly discarded.
+    await page.addInitScript(({ id, owner, role, savedAt }) => {
+        localStorage.setItem('pvpSession.v1', JSON.stringify({ owner, pvpBattleId: id, pvpRole: role, pvpBattleContext: { mode: 'standard' }, savedAt }));
         localStorage.setItem('lastScreen.v1', 'pvpBattle');
-    }, { id: battleId, owner: accountKey(activeAccount.name), role: activeRole! });
+    }, { id: battleId, owner: accountKey(activeAccount.name), role: activeRole!, savedAt: geometryTime });
     await page.route('**/api/player/heartbeat', async (route) => {
         // Shares the same pooled sockets as `request`.
         const response = await route.fetch({ maxRetries: API_CONNECTION_RETRIES });

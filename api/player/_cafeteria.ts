@@ -100,7 +100,7 @@ export function applyCookRecipe(character: Record<string, unknown>, recipe: Cook
         ? planCraftIngredients([{ ids: FUEL_IDS, count: recipe.fuel, label: 'fuel' }], (id) => countOwned(character, id))
         : {};
     if (!fuelPlan)
-        return { ok: false, error: `${recipe.name} needs ${recipe.fuel} Heartwood Bark for cooking fuel (Ember Ore or Ember Scale also burn).`, dailyCooked, dailyCap: DAILY_RATION_COOK_CAP };
+        return { ok: false, error: `${recipe.name} needs ${recipe.fuel} Heartwood Bark for cooking fuel (Ember Ore, Ember Scale or Pine Timber also burn).`, dailyCooked, dailyCap: DAILY_RATION_COOK_CAP };
     let next = removeOwned({ ...character, ryo: ryo - recipe.ryo }, materialUsed, materialCount);
     next = removeOwned(next, 'gather-field-herb', recipe.herbs);
     for (const [id, amount] of Object.entries(fuelPlan)) next = removeOwned(next, id, amount);

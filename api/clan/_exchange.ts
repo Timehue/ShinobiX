@@ -4,6 +4,7 @@ import { ITEM_CATALOG, EVENT_ITEM_IDS, type CatalogItem } from '../pvp/_item-cat
 import { clanPointMonthKey, clanPointWeekKey } from '../_clan-points.js';
 import { GEAR_DROP_CHANCE_BP, pickGearDrop } from '../_gear-drops.js';
 import { isStepItemId } from '../../shared/gear-steps.js';
+import { isSchematicSupplyId, SCHEMATIC_TIERS, schematicEffects, schematicItemId, schematicTierForLevel } from '../../shared/schematic-roll.js';
 
 // Shelf definitions and hall unlocks are owned by shared/clan-exchange-catalog.
 
@@ -143,7 +144,7 @@ export function refundClanExchangeTreasuryPurchase(args: {
 
 function addItem(character: Record<string, unknown>, itemId: string, count: number): Record<string, unknown> {
     const n = Math.max(1, Math.floor(count));
-    if (STACKABLE_EXCHANGE_ITEM_IDS.has(itemId)) {
+    if (STACKABLE_EXCHANGE_ITEM_IDS.has(itemId) || isSchematicSupplyId(itemId)) {
         const stacks = Array.isArray(character.itemStacks)
             ? (character.itemStacks as Array<Record<string, unknown>>)
             : [];
@@ -204,14 +205,21 @@ export function eligibleCacheItems(
     };
 }
 
-function rollCacheItem(catalog: Record<string, CatalogItem>, cache: 'weapon' | 'armor', rng: () => number): CatalogItem | null {
-    const pools = eligibleCacheItems(catalog, cache);
-    if (pools.all.length === 0) return null;
-    const wantLegendary = rng() >= 0.5;
-    const primary = wantLegendary ? pools.legendary : pools.epic;
-    const fallback = wantLegendary ? pools.epic : pools.legendary;
-    const pool = primary.length ? primary : fallback;
-    return pool[Math.floor(rng() * pool.length)] ?? null;
+/**
+ * Owner ruling 2026-12-23: a cache no longer holds a finished epic or legendary
+ * piece. It holds a schematic of the cache's kind that guarantees one effect,
+ * epic or legendary at even odds as before, held down to the tier the buyer's
+ * level can build (never below rare). Epic armor rolls no special, so that one
+ * is a basic schematic. Two draws, the same count the old stock roll took.
+ */
+function rollCacheSchematic(level: unknown, cache: 'weapon' | 'armor', rng: () => number): CatalogItem | null {
+    const want = rng() >= 0.5 ? 'legendary' : 'epic';
+    const effectRoll = rng();
+    const own = schematicTierForLevel(level) ?? 'rare';
+    const tier = SCHEMATIC_TIERS.indexOf(own) < SCHEMATIC_TIERS.indexOf(want) ? own : want;
+    const effects = schematicEffects(tier, cache);
+    const effect = effects.length ? effects[Math.min(effects.length - 1, Math.floor(effectRoll * effects.length))] : null;
+    return ITEM_CATALOG[schematicItemId(tier, cache, effect)] ?? null;
 }
 
 function applyReward(
@@ -242,7 +250,7 @@ function applyReward(
         };
     }
     if (reward.kind === 'cache') {
-        const stock = rollCacheItem(catalog, reward.cache, rng);
+        const stock = rollCacheSchematic(character.level, reward.cache, rng);
         // One more draw, after the two above, so seeded tests keep their sequence:
         // some caches hold a gear step drop of the cache's own kind instead.
         const stepId = stock && rng() * 10_000 < GEAR_DROP_CHANCE_BP.clanCache
@@ -256,7 +264,7 @@ function applyReward(
                 error: {
                     ok: false,
                     code: 'empty-cache',
-                    error: reward.cache === 'weapon' ? 'No eligible Epic or Legendary weapons are configured.' : 'No eligible Epic or Legendary armor is configured.',
+                    error: reward.cache === 'weapon' ? 'No weapon schematics are configured.' : 'No armor schematics are configured.',
                 },
             };
         }

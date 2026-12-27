@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Character, PlayerRecord, VersionedCharacterCommit } from '../types/character';
-import { HARVEST_NODES, RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES, harvestNodeAs, harvestNodeAt, resourceNode, resourceNodeAtLevel, resourceNodeOffer, type ResourceNode } from '../../../shared/resource-nodes';
-import { readResourceGathering, resourceSkillLevel, resourceSuccessRate, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITY_INFO, RESOURCE_GRADES, type ResourceReceipt } from '../../../shared/resource-gathering';
+import { HARVEST_NODES, RESOURCE_NODES, TIMBER_NODES, WORLD_BOSS_CRYSTAL_NODES, harvestNodeAs, harvestNodeAt, resourceNode, resourceNodeAtLevel, resourceNodeOffer, type ResourceNode } from '../../../shared/resource-nodes';
+import { readResourceGathering, resourceSkillLevel, resourceSuccessRate, resourceAttemptsToday, DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITY_INFO, RESOURCE_GRADES, TIMBER_WOODS, type ResourceReceipt } from '../../../shared/resource-gathering';
 import { GATHER_NAMES } from '../../../shared/gathering-materials';
 import { useSharedResourceNodes } from '../lib/use-shared-resource-nodes';
 import { ResourceNodeContest } from './ResourceNodeContest';
@@ -144,11 +144,12 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
         : HARVEST_NODES.filter(candidate => candidate.sector === sector && shared.nodes?.[candidate.id]).map(offered).filter(candidate => !candidate.dormant);
     const visibleNodes = [
         ...RESOURCE_NODES,
+        ...TIMBER_NODES,
         ...meadows,
         ...(worldBossCrystals?.active ? WORLD_BOSS_CRYSTAL_NODES.filter(candidate => !minedCrystals.has(candidate.id)) : []),
     ];
     return <>
-        {!coastNode && <div className="resource-node-layer" aria-label="Fishing, mining, harvesting, and event crystal nodes">
+        {!coastNode && <div className="resource-node-layer" aria-label="Fishing, mining, harvesting, woodcutting, and event crystal nodes">
         {/* The painted plant patch sits on the ground under each meadow marker. */}
         {meadows.map(meadow => <img key={`${meadow.id}-patch`} className="resource-meadow-patch" src={meadowPatchArt(meadow)} alt="" aria-hidden="true" draggable={false}
             style={{ left: `${(meadow.target % 12 + .5) / 12 * 100}%`, top: `${(Math.floor(meadow.target / 12) + .5) / 12 * 100}%`,
@@ -162,7 +163,7 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                 onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setSelected(resourceNode(candidate.id) ?? candidate); setReceipt(null); setError(''); }}>
                 <span className="resource-node-medallion" aria-hidden="true">
                     <img className="resource-node-art" src={candidate.worldBossCrystal ? '/items/gather-stormglass-shard-v1.webp' : candidate.activity === 'fishing' ? '/items/gather-river-fish.svg'
-                        : candidate.activity === 'harvesting' ? `/items/${candidate.family}-v1.webp` : gatheringToolArtwork('tool-basic-pickaxe')} alt="" draggable={false} />
+                        : candidate.activity === 'harvesting' || candidate.activity === 'woodcutting' ? `/items/${candidate.family}-v1.webp` : gatheringToolArtwork('tool-basic-pickaxe')} alt="" draggable={false} />
                 </span>
                 <small className="resource-node-charges" aria-hidden="true">{sharedNode?.gatherer ? 'BUSY' : candidate.worldBossCrystal ? 'EVENT' : `${remaining}/3`}</small>
             </button>;
@@ -178,14 +179,15 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                 <button type="button" className="resource-cancel" disabled={busy} onClick={() => void request('cancel')}>{now >= active.expiresAt ? 'Close expired attempt' : 'Abandon attempt (attempt stays spent)'}</button>
             </> : node && offer && <div className="resource-node-intro">
                 <div className="resource-node-details" role="region" aria-label="Gathering site details" tabIndex={0}>
-                    <p className="resource-kicker">{node.worldBossCrystal ? 'World threat · Hollow Shard' : node.activity === 'mining' ? 'Mountain seam · Veinbreaking' : node.activity === 'harvesting' ? 'Wild meadow · Kama reaping' : 'Water shoal · Kunai fishing'}</p>
+                    <p className="resource-kicker">{node.worldBossCrystal ? 'World threat · Hollow Shard' : node.activity === 'mining' ? 'Mountain seam · Veinbreaking' : node.activity === 'harvesting' ? 'Wild meadow · Kama reaping' : node.activity === 'woodcutting' ? 'Timber stand · Skysplit' : 'Water shoal · Kunai fishing'}</p>
                     <div className="resource-node-stats"><span>Your skill <strong>{level}</strong></span><span>Shared attempts <strong>{charges}/3</strong></span><span>{node.activity === 'fishing' ? 'Relaxed success' : 'Baseline success'} <strong>{resourceSuccessRate(level, offer.difficulty)}%</strong></span></div>
                     <p>{offer.difficulty === 1 ? 'Basic' : offer.difficulty === 4 ? 'Rich' : 'Master'} site · Requires skill {offer.difficulty} · {node.activity === 'harvesting'
                         ? `${GATHER_NAMES[offer.family] ?? 'Meadow plants'}${offer.trace ? ` · rare find: ${GATHER_NAMES[offer.trace]}` : ''}`
-                        : `Quality up to ${RESOURCE_GRADES[offer.ceiling]}`}</p>
+                        : node.activity === 'woodcutting' ? `Wood up to ${TIMBER_WOODS[offer.ceiling]}${offer.trace ? ` · rare find: ${GATHER_NAMES[offer.trace]}` : ''}` : `Quality up to ${RESOURCE_GRADES[offer.ceiling]}`}</p>
                     <p><strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - today)} {node.activity} attempts left today</strong></p>
                     {node.worldBossCrystal && <p>This vein is shared across the world. A successful mine stores one Hollow Shard for you. Turn it in on the World Bosses screen for contribution points and to fill the world's weakening meter.</p>}
                     {node.activity === 'harvesting' && <p>{!coastNode && 'Wild plants spring up in new places every half hour. '}Cut each stalk at its gold band in the calm between gusts. A perfect row pays double.</p>}
+                    {node.activity === 'woodcutting' && <p>Throw the log as the ring closes, then split it along its pale grain line before it lands. Eight clean billets from a clean throw pay double.</p>}
                     <p>Gathering does not protect you from PvP. Fighting or leaving ends the attempt.</p>
                     <details className="resource-node-rules">
                         <summary>Attempt rules</summary>
@@ -200,9 +202,9 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                     : charges === 0 ? <p role="status">Replenishes in {Math.max(1, Math.ceil((availability.refillAt - now) / 60_000))} {Math.ceil((availability.refillAt - now) / 60_000) <= 1 ? 'minute' : 'minutes'}.</p>
                     : level < offer.difficulty ? <p role="status">Train your {node.activity} skill to {offer.difficulty} to use this node.</p>
                     : !usableTool ? <p role="status">Equip a {info.tool} in Inventory first. Basic tools are available at the Ryo Shop.</p>
-                    : tile !== node.approach || sector !== node.sector ? <button type="button" className="resource-primary" onClick={() => { setSelected(null); onLeave?.(); requestAnimationFrame(() => walk(node.sector, node.approach)); }}>Approach {node.activity === 'mining' ? 'rock base' : node.activity === 'harvesting' ? 'meadow' : 'shore'}</button>
-                    : <><fieldset className="resource-mode"><legend>Gathering style</legend><label><input type="radio" name="gather-mode" checked={mode === 'active'} onChange={() => setMode('active')} />{node.activity === 'fishing' ? 'Kunai fishing · higher-level fish fail the attempt' : node.activity === 'harvesting' ? 'Reap with the kama · up to +10% success' : 'Play minigame · up to +10% success'}</label><label><input type="radio" name="gather-mode" checked={mode === 'relaxed'} onChange={() => setMode('relaxed')} />Watch animation · baseline success</label></fieldset>
-                        <button type="button" className="resource-primary" disabled={busy || today >= DAILY_RESOURCE_ATTEMPT_LIMIT} onClick={() => void request('start')}>{busy ? 'Starting…' : node.activity === 'mining' ? 'Begin mining · 1 attempt' : node.activity === 'harvesting' ? 'Ready kama · 1 attempt' : 'Ready kunai · 1 attempt'}</button></>}
+                    : tile !== node.approach || sector !== node.sector ? <button type="button" className="resource-primary" onClick={() => { setSelected(null); onLeave?.(); requestAnimationFrame(() => walk(node.sector, node.approach)); }}>Approach {node.activity === 'mining' ? 'rock base' : node.activity === 'harvesting' ? 'meadow' : node.activity === 'woodcutting' ? 'tree' : 'shore'}</button>
+                    : <><fieldset className="resource-mode"><legend>Gathering style</legend><label><input type="radio" name="gather-mode" checked={mode === 'active'} onChange={() => setMode('active')} />{node.activity === 'fishing' ? 'Kunai fishing · higher-level fish fail the attempt' : node.activity === 'harvesting' ? 'Reap with the kama · up to +10% success' : node.activity === 'woodcutting' ? 'Split the log yourself · up to +10% success' : 'Play minigame · up to +10% success'}</label><label><input type="radio" name="gather-mode" checked={mode === 'relaxed'} onChange={() => setMode('relaxed')} />Watch animation · baseline success</label></fieldset>
+                        <button type="button" className="resource-primary" disabled={busy || today >= DAILY_RESOURCE_ATTEMPT_LIMIT} onClick={() => void request('start')}>{busy ? 'Starting…' : node.activity === 'mining' ? 'Begin mining · 1 attempt' : node.activity === 'harvesting' ? 'Ready kama · 1 attempt' : node.activity === 'woodcutting' ? 'Ready axe · 1 attempt' : 'Ready kunai · 1 attempt'}</button></>}
                     {error && <p className="resource-warning" role="alert">{error}</p>}
                 </div>
             </div>}
@@ -218,5 +220,6 @@ function clearAttemptInput(id: string) {
         sessionStorage.removeItem(`outpost-kunai:${id}`);
         sessionStorage.removeItem(`outpost-mining:${id}`);
         sessionStorage.removeItem(`outpost-kama:${id}`);
+        sessionStorage.removeItem(`outpost-skysplit:${id}`);
     } catch { /* optional recovery storage */ }
 }

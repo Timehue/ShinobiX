@@ -55,6 +55,8 @@ const text: CSSProperties = {
 };
 
 const link: CSSProperties = {
+    display: "inline-block",
+    paddingBlock: 4,
     color: "#e6c477",
     fontWeight: 700,
     textDecoration: "underline",
@@ -67,7 +69,7 @@ const button: CSSProperties = {
     padding: "6px 15px",
     borderRadius: 0,
     border: "1px solid transparent",
-    borderImage: "url(/landing/button-gold.webp?v=20261211) 0 150 fill / 0 24px",
+    borderImage: "var(--sj-gold-brush) / 0 24px",
     background: "var(--sj-gold-bright)",
     fontFamily: "var(--font-display)",
     color: "#15110a",

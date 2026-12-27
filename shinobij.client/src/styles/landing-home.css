@@ -45,8 +45,8 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
 /* Buttons are painted shapes, not boxes: a torn strip of gold leaf (the same leaf
    as the cloud bands in the paintings) and a sumi brush stroke. border-image
    keeps the torn ends at their own size and stretches only the calm middle. */
-/* A flat gold band behind the painted leaf, inside its torn edge, so the dark label is measured against gold. */ #landing-home .landing-cta--primary { background: linear-gradient(#c5a467, #c5a467) center / calc(100% - 56px) 62% no-repeat; border: 0 solid transparent; border-image: url('/landing/button-gold.webp?v=20261211') 0 150 fill / 0 46px / 0 stretch; color: #15110a; }
-#landing-home .landing-cta--ghost { background: none; border: 0 solid transparent; border-image: url('/landing/button-ink.webp?v=20261211') 0 140 fill / 0 42px / 0 stretch; color: #f0deb0; }
+/* A flat gold band behind the painted leaf, inside its torn edge, so the dark label is measured against gold. */ #landing-home .landing-cta--primary { background: linear-gradient(#c5a467, #c5a467) center / calc(100% - 56px) 62% no-repeat; border: 0 solid transparent; border-image: var(--sj-gold-brush) / 0 46px / 0 stretch; color: #15110a; }
+#landing-home .landing-cta--ghost { background: none; border: 0 solid transparent; border-image: var(--sj-ink-brush) / 0 42px / 0 stretch; color: #f0deb0; }
 #landing-home .landing-cta:focus-visible { outline: 2px solid #f0cc8f; outline-offset: 3px; }
 #landing-home .landing-menu-toggle { border-color: transparent; }
 #landing-home .landing-nav-play, #landing-home .landing-desktop-login { min-height: 44px; padding: 9px 22px; font-size: 16px; }
@@ -114,8 +114,8 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
 .landing-gallery-tabs button { padding: 15px 28px; min-height: 48px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: #adaca7; font-size: 14px; font-weight: 500; box-shadow: none; }
 .landing-gallery-tabs button[aria-selected="true"] { color: #f1d399; border-bottom-color: #d2af73; }
 .landing-gallery-panel { max-width: 1160px; margin: auto; }
-.landing-gallery-image { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 8.2; padding: 8px; background: var(--landing-frame); border: 1px solid #ab8e566e; border-radius: 0; box-shadow: 0 16px 50px #0006; overflow: hidden; }
-.landing-gallery-image > img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.landing-gallery-image { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; width: 100%; aspect-ratio: 16 / 8.2; padding: 8px; background: var(--landing-frame); border: 1px solid #ab8e566e; border-radius: 0; box-shadow: 0 16px 50px #0006; overflow: hidden; }
+.landing-gallery-image > img { display: block; min-width: 0; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .landing-mobile-gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); padding: 24px; border: 1px solid #ab8e566e; background: linear-gradient(160deg, #1c1a18, var(--landing-frame)); }
 #landing-home .landing-mobile-scene { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; transform: none; }
 .landing-mobile-screen { display: flex; width: 100%; aspect-ratio: 390 / 844; padding: 5px; background: var(--landing-frame); border: 1px solid #9b825766; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 24px #0005; }
@@ -150,7 +150,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
 .landing-begin { min-height: 420px; display: grid; place-items: center; text-align: center; padding: 80px 20px; background: linear-gradient(90deg, #0e0d0d66, #0e0d0d99 50%, #0e0d0d66), linear-gradient(0deg, #0e0d0d, transparent 45%), url('/landing/closing-ink.webp?v=20261211-ink') center 40% / cover; border-block: 1px solid #d4b88020; }
 #landing-home .landing-begin .landing-section-title { font-size: clamp(38px, 5vw, 62px); }
 #landing-home .landing-begin-inner > p:not(.landing-cta-note) { margin: 18px auto 28px; color: #c6c4bb; font-size: 17px; }
-.landing-footer { padding: 0 5% 25px; background: #0b0a0a; }
+.landing-footer { padding: 0 5% calc(25px + var(--storage-notice-height, 0px)); background: #0b0a0a; }
 .landing-community { max-width: 1240px; margin: auto; padding: 36px 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--landing-line); }
 #landing-home .landing-community h2 { font-family: "Marcellus", Georgia, serif; font-size: 25px; font-weight: 400; color: #e6e0d4; }
 .landing-footer-inner { display: flex; justify-content: space-between; align-items: center; max-width: 1240px; margin: auto; padding: 32px 0; }

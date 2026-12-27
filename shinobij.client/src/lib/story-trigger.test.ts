@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Character } from "../types/character";
-import { nextStoryTriggerFromContent, interludeToCreatorEvent } from "./story-trigger";
+import { mayHaveStoryBeat, nextStoryTrigger, nextStoryTriggerFromContent, interludeToCreatorEvent } from "./story-trigger";
 import { storyInterludesByVillage } from "../data/story-interludes";
 import { storylines } from "../data/storylines";
 import { STORY_CONTENT_SCHEMA_VERSION, type StoryContentPayload, type StoryContentVillage } from "./story-content-contract";
@@ -111,4 +111,30 @@ test("interludeToCreatorEvent builds a VN-only event: no battle on any choice", 
             }
         }
     }
+});
+
+test("the small entry schedule agrees with the full story for every village, level and chapter", () => {
+    for (const [village, interludes] of Object.entries(storyInterludesByVillage)) {
+        const ids = interludes.map(beat => beat.id);
+        for (let level = 1; level <= 100; level++) {
+            for (let progress = 0; progress <= 9; progress++) {
+                const character = char(level, progress, village);
+                for (const done of [[], ids, ids.slice(0, progress - 1)]) {
+                    assert.equal(mayHaveStoryBeat(character, done), !!next(character, done),
+                        `${village}, level ${level}, chapter ${progress}, interludes ${done.length}`);
+                }
+            }
+        }
+    }
+});
+
+test("a quiet login and session-only dismissal need no village script", async t => {
+    const request = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected script request"); });
+    const id = "story-interlude-stormveil-village-20";
+    assert.equal(await nextStoryTrigger(char(3, 0), []), null);
+    assert.equal(await nextStoryTrigger(char(20, 2), [], [id]), null);
+    assert.equal(await nextStoryTrigger(char(20, 2), [id]), null);
+    assert.equal(request.mock.callCount(), 0);
+    // A refresh without the dismissal offers the same scene.
+    assert.equal(mayHaveStoryBeat(char(20, 2), []), true);
 });

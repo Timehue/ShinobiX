@@ -7,8 +7,8 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    font-size: 0.8rem;
+    gap: 6px;
+    font-size: 0.875rem;
     line-height: 1.3;
 }
 
@@ -16,33 +16,31 @@
     --check: #df9782;
     position: relative;
     display: grid;
-    grid-template-columns: 14px minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 7px;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
     color: var(--text-dim);
 }
 
     .cf-check-row[data-state="partial"] { --check: var(--sj-gold-bright); }
     .cf-check-row[data-state="done"]    { --check: #a7c49c; }
 
+.cf-check-art { position: relative; display: block; width: 34px; height: 34px; }
+.cf-check-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .cf-check-row[data-state="missing"] .cf-check-art img { opacity: 0.6; }
+
 .cf-check-mark {
-    width: 12px;
-    height: 12px;
-    margin-top: 2px;
-    border-radius: 50%;
-    border: 1.5px solid var(--check);
-    display: grid;
-    place-items: center;
-    font-size: 0.6rem;
+    position: absolute;
+    right: -5px;
+    bottom: -3px;
+    color: var(--check);
+    font-size: 1.05rem;
+    font-weight: 700;
     line-height: 1;
-    color: #17120e;
+    text-shadow: 0 0 3px #0e0d0d, 0 0 3px #0e0d0d, 0 1px 2px #0e0d0d;
 }
 
-    .cf-check-row[data-state="partial"] .cf-check-mark { background: var(--sj-surface); }
-    .cf-check-row[data-state="done"] .cf-check-mark    { background: var(--check); }
-
 .cf-check-name { overflow-wrap: anywhere; }
-    .cf-check-row[data-state="done"] .cf-check-name { opacity: 0.75; }
 
 .cf-check-grade { margin-left: 2px; color: var(--text-muted); font-weight: 700; }
 

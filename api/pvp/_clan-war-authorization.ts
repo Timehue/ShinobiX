@@ -5,6 +5,7 @@ import { safeName } from '../_utils.js';
 import { CLAN_WAR_KEY_PREFIX, type ClanChallenge, type ClanWar } from '../clan/war/_storage.js';
 import { pvpSessionPublicationTombstoneFor } from './_session-publication-tombstone.js';
 import { campaignBattleAdmissionError } from '../clan/war/_campaign-queue.js';
+import type { PvpSession } from './session.js';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{3,100}$/;
 const RESERVATION_LEASE_MS = 30_000;
@@ -44,9 +45,11 @@ function exactBinding(
     return challenge;
 }
 
+type DuelRequest = { warId: string; challengeId: string; creator: string; p1: string; p2: string };
+
 function validateChallenge(
     war: ClanWar | null,
-    args: { warId: string; challengeId: string; creator: string; p1: string; p2: string },
+    args: DuelRequest,
 ): ClanChallenge | null {
     const challenge = war?.pendingChallenges.find((candidate) => candidate.id === args.challengeId) ?? null;
     const p1 = safeName(challenge?.fromPlayer ?? '');
@@ -57,6 +60,30 @@ function validateChallenge(
         || !p1 || !p2 || (creator !== p1 && creator !== p2)
         || safeName(args.p1) !== p1 || safeName(args.p2) !== p2) return null;
     return challenge;
+}
+
+export function matchesClanWarPvpSession(
+    session: PvpSession,
+    binding: Pick<ClanWarPvpReservation, 'battleId' | 'warId' | 'challengeId' | 'p1' | 'p2'>,
+): boolean {
+    return session.battleId === binding.battleId
+        && session.rewardAuthority === 'clan-war'
+        && session.clanWarId === binding.warId
+        && session.clanWarChallengeId === binding.challengeId
+        && safeName(session.p1?.name ?? '') === binding.p1
+        && safeName(session.p2?.name ?? '') === binding.p2;
+}
+
+/** A fighter may already be on the board when the other opens it. This
+ * lookup never binds, takes over or creates a session for a busy player. */
+export async function readActiveClanWarDuel(args: DuelRequest): Promise<PvpSession | null> {
+    if (!SAFE_ID.test(args.warId) || !SAFE_ID.test(args.challengeId)) return null;
+    const war = await kv.get<ClanWar>(`${CLAN_WAR_KEY_PREFIX}${args.warId}`);
+    const challenge = validateChallenge(war, args);
+    if (!challenge?.battleId) return null;
+    const session = await kv.get<PvpSession>(`pvp:${challenge.battleId}`);
+    if (session?.status !== 'active' || pvpSessionPublicationTombstoneFor(session, challenge.battleId)) return null;
+    return matchesClanWarPvpSession(session, { ...args, battleId: challenge.battleId }) ? session : null;
 }
 
 /** Bind the stable battle id inside the exact Clan War row it authorizes. */

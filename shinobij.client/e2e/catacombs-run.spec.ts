@@ -193,7 +193,8 @@ test('a party readies up and its leader starts the run', async ({ page }, testIn
 
     const lobby = page.getByRole('region', { name: 'The Catacombs' });
     await expect(lobby.getByTestId('catacombs-runs')).toHaveText('2 of 2 runs left today');
-    await expect(lobby.getByTestId('catacombs-join-code')).toHaveText('CRYPT7');
+    await expect(lobby.getByLabel('Invite a clanmate')).toBeVisible();
+    await expect(lobby).not.toContainText('CRYPT7');
     await expect(lobby.getByRole('list', { name: 'Party members' })).toContainText('Kaede');
     const enter = lobby.getByRole('button', { name: 'Enter the Catacombs' });
     await expect(enter).toBeDisabled();
@@ -608,7 +609,8 @@ test('the Shard shop sells a shelf the wallet can pay for and shows what is shor
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     // The party room is one tap back.
     await lobby.getByTestId('catacombs-shop-toggle').click();
-    await expect(lobby.getByTestId('catacombs-join-code')).toHaveText('CRYPT7');
+    await expect(lobby.getByLabel('Invite a clanmate')).toBeVisible();
+    await expect(lobby).not.toContainText('CRYPT7');
 });
 
 test('the Catacombs entrance shows the level gate and a spent day',async ({ page }) => {

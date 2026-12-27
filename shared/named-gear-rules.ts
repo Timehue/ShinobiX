@@ -35,8 +35,8 @@ export function namedGearFitsEquipSlot(slot: string, id: unknown): boolean {
 
 /** Why a worn named piece cannot be donated to a clan or village treasury, which would let it reach the Exchange through another account. */
 export const NAMED_GEAR_DONATE_BLOCK_MESSAGE =
-    "Named gear that has been equipped cannot be donated. Sell it to the shop for ryo instead.";
+    "Forged gear that has been equipped cannot be donated. Sell it to the shop for ryo instead.";
 
 /** Why a worn named piece cannot be listed. One sentence, shown on the Exchange. */
 export const NAMED_GEAR_EXCHANGE_BLOCK_MESSAGE =
-    "Named gear that has been equipped can no longer be sold at Sunscar Exchange. Sell it to the shop for ryo instead.";
+    "Forged gear that has been equipped can no longer be sold at Sunscar Exchange. Sell it to the shop for ryo instead.";

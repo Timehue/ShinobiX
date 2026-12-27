@@ -91,6 +91,35 @@ test('two clans declare, use every battle host, enter a physical bonus shrine, s
         await page.getByRole('button',{name:'Wars',exact:true}).click();await expect(page.locator('.clan-campaign-kicker')).toHaveText('Preparation');
         await capture(page,info,'campaign-preparation');
         await post(request,'/api/_qa/clan-campaign',admin,{action:'advance',warId,instanceId});
+        // One real browser per side, with a second independently searching
+        // clanmate each. Nobody needs a partner id to get a full match.
+        await rival.getByRole('button',{name:'Wars',exact:true}).click();
+        for(const client of [page,rival]){
+            const find=client.getByRole('button',{name:'Find 2v2 match',exact:true});
+            await expect(find).toBeEnabled({timeout:35_000});
+            await find.click();
+            await expect(client.getByText('Finding a clanmate…',{exact:true})).toBeVisible();
+        }
+        await queue(a[1],'join',{mode:'pvp2v2'});
+        await expect(page.getByText(`Teamed with ${a[1].name.toLowerCase()} · Finding rivals…`,{exact:true})).toBeVisible();
+        await queue(b[1],'join',{mode:'pvp2v2'});
+        const ready=(client:Page)=>client.getByRole('region',{name:'Ready check'});
+        for(const client of [page,rival])await expect(ready(client)).toContainText('0 of 4 ready');
+        for(const [client,rivals] of [[page,b],[rival,a]] as const){
+            await expect(ready(client)).toContainText('Opponent 1');
+            for(const player of rivals.slice(0,2))await expect(ready(client)).not.toContainText(player.name.toLowerCase());
+        }
+        for (const client of [page, rival]) {
+            const confirm = ready(client).getByRole('button', { name: 'Ready to battle' });
+            await expect(confirm).toBeInViewport({ ratio: .99 });
+            await expect(confirm).toHaveCSS('border-image-source', /brush-gold\.webp/);
+        }
+        await capture(page,info,'campaign-team-ready');
+        await ready(page).getByRole('button',{name:'Ready to battle'}).click();
+        await expect(ready(rival)).toContainText('1 of 4 ready');
+        await ready(rival).getByRole('button',{name:'Decline',exact:true}).click();
+        for (const client of [page,rival])await expect(client.getByText(/declined the match.*No attempts spent/)).toBeVisible();
+        expect((await list()).campaignView.normal.clanUsed).toBe(0);
         async function pair(mode:string,from:Player[],to:Player[],extra:Json={}){
             for(const side of [from,to]){
                 const opened=await queue(side[0],'join',{mode,...extra});
@@ -116,8 +145,22 @@ test('two clans declare, use every battle host, enter a physical bonus shrine, s
         await post(request,'/api/clan/war/pvp-2v2',a[0].headers,{action:'settle',challengeId:teamId,playerName:a[0].name});
         const duelId=await pair('pvp1v1',[a[2]],[b[2]]),duelWar=await list(a[2]),challenge=duelWar.pendingChallenges.find((entry:Json)=>entry.id===duelId);
         const fighters=[...a,...b],from=fighters.find(player=>player.name===challenge.fromPlayer)!,to=fighters.find(player=>player.name===challenge.acceptedPlayer)!;
-        const duel=await post(request,'/api/pvp/session',from.headers,{clanWarId:warId,clanWarChallengeId:duelId,baseRewards:true,p1Character:{name:from.name},p2Character:{name:to.name}});
-        for(const [player,role] of [[from,'p1'],[to,'p2']] as const)await post(request,'/api/pvp/move',player.headers,{battleId:duel.battleId,role,action:'join'});
+        for (const player of [from, to]) {
+            const canonical = await save(request, player);
+            await post(request, '/api/player/heartbeat', player.headers, { name: player.name, sector: 40, tile: 65, character: canonical.character });
+        }
+        const openDuel = (player: Player) => post(request, '/api/pvp/session', player.headers, {
+            clanWarId: warId, clanWarChallengeId: duelId, baseRewards: true,
+            p1Character: { name: from.name }, p2Character: { name: to.name },
+        });
+        const duel = await openDuel(from);
+        await post(request, '/api/pvp/move', from.headers, { battleId: duel.battleId, role: 'p1', action: 'join' });
+        // Each browser opens the accepted challenge independently. The first
+        // fighter is already marked in battle by the time the second arrives.
+        const other = await openDuel(to);
+        expect(other.canonicalResume).toBe(true);
+        expect(other.battleId).toBe(duel.battleId);
+        await post(request, '/api/pvp/move', to.headers, { battleId: other.battleId, role: 'p2', action: 'join' });
         await expect.poll(async()=>{const response=await request.get(`/api/pvp/session?id=${duel.battleId}`,{headers:from.headers});const state=await response.json();return Number(state.turnStartedAt??0)<=Date.now();}).toBe(true);
         for(let turn=0;turn<30;turn++){
             const response=await request.get(`/api/pvp/session?id=${duel.battleId}`,{headers:from.headers}),state=await response.json();if(state.status==='done')break;
@@ -153,8 +196,30 @@ test('two clans declare, use every battle host, enter a physical bonus shrine, s
         // The dialog opens before the server admits either player to its room.
         await expect(room.locator('.clan-shrine-player small').getByText('You',{exact:true})).toBeVisible();
         await expect(enemyRoom.locator('.clan-shrine-player small').getByText('You',{exact:true})).toBeVisible();
-        await expect(room.getByRole('heading',{name:'Shinobi Duel',exact:true})).toHaveCount(0);await capture(page,info,'shrine-room');
-        const bonus=await pair('pet1v1',[a[0]],[b[0]],{scope:'shrine',windowIndex:0});
+        await expect(room.getByRole('heading',{name:'Shinobi Duel',exact:true})).toHaveCount(0);
+        await expect(room.locator('.clan-shrine-player.is-rival')).toHaveCount(1);
+        const plates=await room.locator('.clan-shrine-player > small').evaluateAll(labels=>
+            labels.map(label=>label.getBoundingClientRect()).sort((left,right)=>left.left-right.left));
+        expect(plates[0].right).toBeLessThan(plates[1].left);
+        const scores=await room.locator('.clan-campaign-score strong').evaluateAll(scores=>scores.map(score=>score.getBoundingClientRect().top));
+        expect(scores[0]).toBeCloseTo(scores[1],0);
+        await expect(room.getByRole('button',{name:'Join queue',exact:true})).toBeInViewport({ratio:.99});
+        expect(await room.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        await page.screenshot({path:info.outputPath('shrine-room.png')});
+        await room.getByRole('button',{name:'Walk to tile 7, 9',exact:true}).click();
+        await expect.poll(async()=> (await queue(a[0],'shrine-state',{scope:'shrine',windowIndex:0})).room.players
+            .find((visitor:Json)=>visitor.name===a[0].name.toLowerCase())?.tile).toBe(102);
+        await expect(room.getByRole('button',{name:'Leave shrine',exact:true})).toBeEnabled();
+        await room.getByRole('button',{name:'Join queue',exact:true}).click();
+        await expect(room.getByRole('button',{name:'Leave queue',exact:true})).toBeVisible();
+        await enemyRoom.getByRole('button',{name:'Join queue',exact:true}).click();
+        await expect(ready(page)).toContainText('0 of 2 ready');
+        await expect(ready(page).getByRole('button',{name:'Ready to battle'})).toBeInViewport({ratio:.99});
+        await page.screenshot({path:info.outputPath('shrine-ready.png')});
+        const bonus=(await list()).campaignView.matches.find((m:Json)=>m.status==='ready'&&m.scope==='shrine').id;
+        await ready(page).getByRole('button',{name:'Ready to battle'}).click();
+        await expect(ready(rival)).toContainText('1 of 2 ready');
+        await ready(rival).getByRole('button',{name:'Ready to battle'}).click();
         for(const [client,interior] of [[page,room],[rival,enemyRoom]] as const){
             const battle=client.getByRole('heading',{name:'Clan War Pet Battle',exact:true}),enter=interior.getByRole('button',{name:'Enter battle',exact:true});
             // Existing accepted-match recovery can open either participant's battle.

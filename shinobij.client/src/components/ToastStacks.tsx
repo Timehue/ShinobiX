@@ -1,3 +1,5 @@
+import type { Character } from "../types/character";
+import { useBannerUnlocks } from "../lib/use-banner-unlocks";
 import { Suspense } from "react";
 import type { Achievement } from "../constants/achievements";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
@@ -19,7 +21,11 @@ const ToastStacksContent = lazyWithRetry(() =>
  * Toast markup is informational and normally absent. Keep it off the startup
  * graph, but load it reliably as soon as the first toast actually exists.
  */
-export function ToastStacks(props: ToastStacksProps) {
+export function ToastStacks({ character, deferBanners = false, ...props }: ToastStacksProps & {
+    character?: Character | null;
+    deferBanners?: boolean;
+}) {
+    useBannerUnlocks(character, deferBanners);
     if (props.achievementToasts.length === 0 && props.missionToasts.length === 0) return null;
     return (
         <Suspense fallback={null}>

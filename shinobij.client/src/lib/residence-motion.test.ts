@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import { HOME_SKILLS } from '../../../shared/residence';
 import { practicePose } from './residence-motion';
 
+test('equipped combat training only plays attacks, including the longer variation', () => {
+    const cells = new Set<number>();
+    for (let t = 0; t < 90000; t += 33) {
+        cells.add(practicePose('vanguard', t, true).frame);
+        assert.deepEqual(practicePose('healer', t, true), practicePose('healer', t));
+    }
+    assert.deepEqual([...cells].sort(), [0, 1, 2, 3]);
+});
+
 test('every Home routine reaches eight hand-painted poses and stays in bounds through five hours', () => {
     for (const skill of HOME_SKILLS) {
         const seen = new Set<number>();

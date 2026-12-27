@@ -37,16 +37,20 @@ async function call(handler: Handler, player: string, body: Record<string, unkno
     return output;
 }
 
+/** A party is invite-only: the leader invites the player by name, and the player then joins. */
+async function bringIn(leader: string, name: string, room: { id: string; version: number; inviteCode: string }) {
+    const invited = await call(party, leader, { action: 'invite', partyId: room.id, expectedVersion: room.version, target: name });
+    assert.equal(invited.status, 200, JSON.stringify(invited.body));
+    const joined = await call(party, name, { action: 'join', inviteCode: room.inviteCode });
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    return joined.body!.party;
+}
 /** A ready party of these players, led by the first. */
 async function readyParty(names: string[]) {
     const created = await call(party, names[0]!, { action: 'create' });
     assert.equal(created.status, 200, JSON.stringify(created.body));
     let room = created.body!.party;
-    for (const name of names.slice(1)) {
-        const joined = await call(party, name, { action: 'join', inviteCode: room.inviteCode });
-        assert.equal(joined.status, 200, JSON.stringify(joined.body));
-        room = joined.body!.party;
-    }
+    for (const name of names.slice(1)) room = await bringIn(names[0]!, name, room);
     for (const name of names) {
         const ready = await call(party, name, { action: 'ready', partyId: room.id, expectedVersion: room.version });
         assert.equal(ready.status, 200, JSON.stringify(ready.body));
@@ -64,7 +68,8 @@ test('level 49 cannot form, join or be invited to a Catacombs party; level 50 ca
     assert.equal(created.status, 200);
     const room = created.body!.party;
     assert.deepEqual([room.min, room.max, room.canStart], [2, 3, false]);
-    assert.equal((await call(party, 'cata-low', { action: 'join', inviteCode: room.inviteCode })).status, 403);
+    const lowJoin = await call(party, 'cata-low', { action: 'join', inviteCode: room.inviteCode });
+    assert.deepEqual([lowJoin.status, lowJoin.body?.errorCode], [403, 'level-gate']);
     const invited = await call(party, 'cata-host', { action: 'invite', partyId: room.id, expectedVersion: room.version, target: 'cata-low' });
     assert.equal(invited.body?.errorCode, 'target-level-gate');
     // The Tower's own ready rooms never see a Catacombs party.
@@ -106,6 +111,24 @@ test('a Catacombs party is one clan: no clan, another clan and a clan change are
     }
 });
 
+test('a Catacombs party is invite-only: the room code alone lets nobody in, and an invited clanmate joins', async () => {
+    const names = ['cata-i1', 'cata-i2', 'cata-i3'];
+    for (const name of names) await seed(name, 60);
+    const room = (await call(party, names[0]!, { action: 'create' })).body!.party;
+    // An eligible clanmate who holds the code but was never invited.
+    const refused = await call(party, names[1]!, { action: 'join', inviteCode: room.inviteCode });
+    assert.deepEqual([refused.status, refused.body?.errorCode], [403, 'invite-required'], JSON.stringify(refused.body));
+    assert.equal((await call(party, names[1]!, {}, 'GET')).body!.party, null);
+    assert.deepEqual((await call(party, names[0]!, {}, 'GET')).body!.party.members.map((member: { slug: string }) => member.slug), [names[0]]);
+    // The invited player gets in with the same request.
+    const joined = await bringIn(names[0]!, names[2]!, room);
+    assert.deepEqual(joined.members.map((member: { slug: string }) => member.slug), [names[0], names[2]]);
+    for (const name of [names[0]!, names[2]!]) {
+        const current = (await call(party, name, {}, 'GET')).body!.party;
+        await call(party, name, { action: 'leave', partyId: current.id, expectedVersion: current.version });
+    }
+});
+
 test('one player cannot start, and a fourth cannot join', async () => {
     const names = ['cata-a1', 'cata-a2', 'cata-a3', 'cata-a4'];
     for (const name of names) await seed(name, 60);
@@ -116,8 +139,11 @@ test('one player cannot start, and a fourth cannot join', async () => {
     assert.equal(alone.status, 409);
     assert.equal(alone.body?.errorCode, 'invalid-size');
     let room = ready;
-    for (const name of names.slice(1, 3)) room = (await call(party, name, { action: 'join', inviteCode: room.inviteCode })).body!.party;
+    for (const name of names.slice(1, 3)) room = await bringIn(names[0]!, name, room);
     assert.equal(room.members.length, 3);
+    // A full room takes no fourth: the invitation is refused, and so is the join.
+    const fourth = await call(party, names[0]!, { action: 'invite', partyId: room.id, expectedVersion: room.version, target: names[3]! });
+    assert.deepEqual([fourth.status, fourth.body?.errorCode], [409, 'party-full']);
     assert.notEqual((await call(party, names[3]!, { action: 'join', inviteCode: room.inviteCode })).status, 200);
     for (const name of names.slice(0, 3)) {
         const current = (await call(party, name, {}, 'GET')).body!.party;

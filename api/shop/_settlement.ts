@@ -13,6 +13,7 @@ import { effectiveItemLevelReq, meetsItemLevelReq } from '../../shared/item-leve
 import { withGearTierUnlock } from '../_gear-drops.js';
 import { wildBindingSeal } from '../../shared/wild-binding.js';
 import { petSupplyHoldCap } from '../_pet-sim/pet-config.js';
+import { isSchematicOnlyGear, isSchematicSupplyId, SCHEMATIC_HOLD_CAP } from '../../shared/schematic-roll.js';
 import { memberClanBuildingLevels } from '../../shared/beast-seal.js';
 import { PROFESSION_CHANGE_APPROVAL_ID, professionChangeUnlockError } from '../../shared/profession-change.js';
 import { VILLAGE_TRANSFER_SCROLL_ID, VILLAGE_TRANSFER_COST, villageTransferUnlockError } from '../../shared/village-transfer.js';
@@ -34,7 +35,7 @@ export type ShopSettlementResult =
     | { ok: true; character: Record<string, unknown>; value: ShopSettlementValue; replayed: boolean }
     | { ok: false; status: 400 | 409; error: string };
 
-const SHOP_SLOTS = new Set(['head', 'body', 'waist', 'legs', 'feet', 'hand', 'aura', 'weapon', 'thrown', 'item', 'potion', 'accessory', 'fishingPole', 'pickaxe', 'kama']);
+const SHOP_SLOTS = new Set(['head', 'body', 'waist', 'legs', 'feet', 'hand', 'aura', 'weapon', 'thrown', 'item', 'potion', 'accessory', 'fishingPole', 'pickaxe', 'kama', 'axe']);
 const RYO_RARITIES = new Set(['common', 'uncommon', 'rare', 'epic']);
 const FATE_RARITIES = new Set(['legendary', 'mythic']);
 const MAX_STACK = 9999;
@@ -96,6 +97,7 @@ function itemCount(items: StoredItems, itemId: string): number {
 function holdCap(item: SettlementItem): number | null {
     if (isPetFood(item.id)) return MAX_STACK;
     if (wildBindingSeal(item.id)) return 99;
+    if (isSchematicSupplyId(item.id)) return SCHEMATIC_HOLD_CAP;
     const slot = item.slot === 'weapon' ? 'hand' : item.slot === 'armor' ? 'body' : item.slot === 'accessory' ? 'aura' : item.slot;
     if (slot === 'potion') return 2;
     if (slot === 'thrown') return 50;
@@ -113,11 +115,9 @@ function itemCurrency(item: SettlementItem): ShopCurrency | null {
 export function isPurchasableItem(item: SettlementItem): boolean {
     if (isCraftOnlyPetFood(item.id)) return false;
     if (!SHOP_SLOTS.has(item.slot) || item.cost <= 0) return false;
-    const craftOnlyWeapon = item.slot === 'hand' && item.weaponEp != null && ['rare', 'epic', 'legendary'].includes(item.rarity);
-    const normalizedSlot = item.slot === 'armor' ? 'body' : item.slot;
-    const craftOnlyArmor = ['body', 'head', 'waist', 'legs', 'feet'].includes(normalizedSlot)
-        && item.armorQuality != null && item.rarity === 'rare';
-    return !craftOnlyWeapon && !craftOnlyArmor && itemCurrency(item) !== null;
+    // Rare, epic, legendary and mythic weapons and armor are built from
+    // schematics now (shared/schematic-roll.ts); the shop sells the schematics.
+    return !isSchematicOnlyGear(item) && itemCurrency(item) !== null;
 }
 
 function replayValue(receipt: ServerSettlementReceipt): ShopSettlementValue | null {

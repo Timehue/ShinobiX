@@ -29,6 +29,12 @@ function npcPayNotice(reason: string | undefined): string {
 }
 
 export function PvpBattleResultPanel(p: Props) {
+    const result = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+        // Returning and finishing players can tab straight to the result
+        // actions. Leave an ongoing chat or another open panel in focus.
+        if (document.activeElement === document.body) result.current?.focus({ preventScroll: true });
+    }, []);
     const npcLine = npcPayNotice(p.npcPayReason);
     const cancelled = p.outcome === "cancelled";
     const title = cancelled ? "Duel Cancelled" : p.outcome === "victory" ? "Victory"
@@ -42,16 +48,16 @@ export function PvpBattleResultPanel(p: Props) {
     const exitsEnabled = confirmed || failed;
     return (
         <div className={"battle-ended-overlay battle-ended-overlay--stage pvp-result-overlay pvp-result-" + p.outcome}
-            role="dialog" aria-modal="true" aria-labelledby="pvp-battle-result-title">
+            ref={result} tabIndex={-1} role="dialog" aria-labelledby="pvp-battle-result-title">
             <article className="card battle-ended-card pvp-result-card">
                 <header>
-                        <small>{cancelled ? "Duel ended before combat" : `Duel complete · Round ${p.round}`}</small>
+                    <small>{cancelled ? "Duel ended before combat" : `Duel complete · Round ${p.round}`}</small>
                     <h2 id="pvp-battle-result-title" className={p.outcome === "victory" ? "battle-result-win" : p.outcome === "defeat" ? "battle-result-loss" : ""}>{title}</h2>
                     <strong>{p.combatants}</strong>
                 </header>
 
                 {cancelled ? <p>No rewards or penalties.</p> : <section className="pvp-result-rewards" aria-label="Battle rewards">
-                    <header><b>Battle Rewards</b><small>{confirmed ? "Server verified" : "Not verified yet"}</small></header>
+                    <header><b>Battle Rewards</b>{!confirmed && <small>Awaiting confirmation</small>}</header>
                     <p>{p.isSpectator ? "Spectators receive no rewards."
                         : confirmed ? p.settlementNotice || npcLine || "No personal payout for this result."
                             : failed ? "Reward details will appear after your result is recorded."

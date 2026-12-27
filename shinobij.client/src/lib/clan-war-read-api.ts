@@ -4,12 +4,16 @@ import type {CwWar} from './clan-war-api';
 export type {CwWar,CwChallenge,CwChallengeMode,CwChallengeResult} from './clan-war-api';
 
 export const sharedClanWarCache:Record<string,CwWar>=viewerCache.cache;
+export {onClanWarChange} from './clan-war-cache-state';
 
-/** Coalesce pollers per viewer in the on-use list implementation. */
-export async function cwListWars():Promise<CwWar[]> {
+/** A missed poll must not unmount an occupied shrine or a live queue. */
+export async function cwPollWars():Promise<CwWar[] | null> {
     const viewer=viewerCache.scope();
     try {
         const list=await retryDynamicImport(()=>import('./clan-war-list'));
-        return viewerCache.current(viewer)?list.listClanWars(viewer):[];
-    }catch{return [];}
+        return viewerCache.current(viewer)?await list.listClanWars(viewer):[];
+    }catch{return null;}
+}
+export async function cwListWars():Promise<CwWar[]> {
+    return await cwPollWars() ?? [];
 }

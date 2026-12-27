@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
 
-// Run against the immutable game build with SECTOR_MODEL_TEST_CONTENT pointing
-// at the staged objects. Missing portraits or packages remain hard failures.
+// NPCs run against the immutable game build. The separate worker and
+// staged-object checks still take SECTOR_MODEL_TEST_CONTENT.
 export default defineConfig({
     ...base,
     testMatch: 'sector-model-roster.spec.ts',

@@ -2,16 +2,17 @@
   "set": "Underground expeditions. Three-quarter actors, travelling poses, guardians, vault seal and Blood Altar.",
   "paintedBy": "Original Shinobi Journey artwork made with image generation and registered to the projected floor with Sharp.",
   "delivered": "2026-12-14",
-  "totalBytes": 2098098,
+  "totalBytes": 1974814,
   "poses": 312,
   "layout": "Square cells registered at bottom centre. Player runs have eight frames per row. Other clips use four. A second row shows the uphill view. The game mirrors the facing within each frame.",
   "files": [
     {
       "file": "shinobij.client/public/underground/actors/ashenleaf-defender-idle-v1.webp",
-      "bytes": 48336,
-      "sha256": "0fab8c10eaf7fb1cbc1b4fa4c47a122286cd30fa53637c92ed70b8ae445c754c",
-      "cell": 156,
-      "rows": 2
+      "bytes": 39366,
+      "sha256": "177b65ead0ee45650fb8a2e6064ced31aed4326c1603989244628994feffcc76",
+      "cell": 144,
+      "rows": 2,
+      "source": "4431a56b98a7dfc24dd29513fe6c4925fe00368569267a4f5cdd5196487d378e"
     },
     {
       "file": "shinobij.client/public/underground/actors/bell-heron-idle-v1.webp",
@@ -22,17 +23,19 @@
     },
     {
       "file": "shinobij.client/public/underground/actors/bell-wraith-idle-v1.webp",
-      "bytes": 29468,
-      "sha256": "db45c23d0b24839535702df6b996811ee0d9d5fd9869feb6d7ea5f95e548730a",
-      "cell": 148,
-      "rows": 1
+      "bytes": 19008,
+      "sha256": "5e8a4540c530713905884a9b969866dcf603bdf684861e99543667a0a855d790",
+      "cell": 144,
+      "rows": 1,
+      "source": "15ff97cbe8b102c43c374f3bc15ae8e5c38e2051e2cc9d38d8bde6dc53944344"
     },
     {
       "file": "shinobij.client/public/underground/actors/bell-wraith-step-v1.webp",
-      "bytes": 24046,
-      "sha256": "18eb7c3e1fbc935e32d118107d73e7dfd74df046bfadc25a99d4e4b6e535b26c",
-      "cell": 124,
-      "rows": 1
+      "bytes": 20836,
+      "sha256": "89fb4ecc6cc0078db0639e4c7ba18b5316b9875cd1c4c49890b85aab057d5549",
+      "cell": 144,
+      "rows": 1,
+      "source": "8aa3c6d4ae82c6ecca9926285d201f7b1a7faa7b8c013de18f219560f6183b1f"
     },
     {
       "file": "shinobij.client/public/underground/actors/blood-altar-idle-v1.webp",
@@ -134,10 +137,11 @@
     },
     {
       "file": "shinobij.client/public/underground/actors/frostfang-defender-idle-v1.webp",
-      "bytes": 49722,
-      "sha256": "9c23331ae4c4a5a86795d6c7571f7271069accc38e47bd601fa3ddfde822984e",
-      "cell": 156,
-      "rows": 2
+      "bytes": 37814,
+      "sha256": "0aaa37eabe7e515b4701898e21c35a6908583c5e23aa215e14c70d556439a62d",
+      "cell": 144,
+      "rows": 2,
+      "source": "ea2fcc87808a4c3317f2633a599cf4e3b22e7770f3ddc4146ee5449351a13b00"
     },
     {
       "file": "shinobij.client/public/underground/actors/gale-abbot-idle-v1.webp",
@@ -148,31 +152,35 @@
     },
     {
       "file": "shinobij.client/public/underground/actors/hollow-hound-idle-v1.webp",
-      "bytes": 47724,
-      "sha256": "a20491c82bcba11146e71ae53823d4716c39554e2011f52c66fdcb66d3cf895b",
-      "cell": 148,
-      "rows": 1
+      "bytes": 27518,
+      "sha256": "06914e0d112996ef21223a720f0f073af6ce7ac2b1865254dd393e2be95c32e6",
+      "cell": 144,
+      "rows": 1,
+      "source": "92f157cfe63d856c971845b0bb11eaf0039ab1edbef7fd225e1b388b9a6ec817"
     },
     {
       "file": "shinobij.client/public/underground/actors/hollow-hound-step-v1.webp",
-      "bytes": 25444,
-      "sha256": "a2935d59a3685d46e677a7da6471131ffb576c4e36c22ef98d491e8f8ee5c7b2",
-      "cell": 124,
-      "rows": 1
+      "bytes": 21488,
+      "sha256": "8122754df384dc7587c385c596b752fc9962ada8475cf5eda6d51b805ba552eb",
+      "cell": 144,
+      "rows": 1,
+      "source": "0a7cdcda7eb403f3ddcc80cbe31d0175e81c00f6f19ae854400656baf93fd0f0"
     },
     {
       "file": "shinobij.client/public/underground/actors/hollow-warden-idle-v1.webp",
-      "bytes": 42840,
-      "sha256": "9fc541e3df4bfb040eabfe8863cbc9f1fef96fdacf3451b84993cd64a6179030",
-      "cell": 136,
-      "rows": 2
+      "bytes": 34910,
+      "sha256": "e982b2abdd3ec5acbd56e1a2cb7af8d1963608dbbe5d30dde269d5084e67a1f8",
+      "cell": 144,
+      "rows": 2,
+      "source": "a2a9c00bddeeddddab8da9f93d7d430b31ad191b4c11c86e37326c7683df7a01"
     },
     {
       "file": "shinobij.client/public/underground/actors/hollow-warden-step-v1.webp",
-      "bytes": 38076,
-      "sha256": "ebfc5436c9ea3cec5b2a55093482c6848902b00ac8b184a34cf067c7d0cd940a",
-      "cell": 128,
-      "rows": 2
+      "bytes": 32136,
+      "sha256": "f395e7aad8c03e91b45a0ce68500fdb8ade0889427b877e3aaf40e2c315cf4d0",
+      "cell": 144,
+      "rows": 2,
+      "source": "12601842e9a35e1222fd3debe11b1faeaed7425533b1d896eed217813b3263d7"
     },
     {
       "file": "shinobij.client/public/underground/actors/kiln-sentinel-idle-v1.webp",
@@ -183,10 +191,11 @@
     },
     {
       "file": "shinobij.client/public/underground/actors/moonshadow-defender-idle-v1.webp",
-      "bytes": 48598,
-      "sha256": "827774602ea1e16e2bb1d2cffd56d3ec854bd29293b2c785b25a8f1cd152f038",
-      "cell": 156,
-      "rows": 2
+      "bytes": 34710,
+      "sha256": "ca31a7bda1dec452d94a8a329d48e9e6b0fc31b1b4b15031dc4be3de421af127",
+      "cell": 144,
+      "rows": 2,
+      "source": "890bf5b5a0ead4b9bddd430265f30001302045b02ac745ca84601629ca8dd8c8"
     },
     {
       "file": "shinobij.client/public/underground/actors/pet-meeting-idle-v1.webp",
@@ -260,40 +269,45 @@
     },
     {
       "file": "shinobij.client/public/underground/actors/starter-one-idle-v1.webp",
-      "bytes": 54822,
-      "sha256": "5ada736ee609b2464e4fea9a2e3a485fe0728619c2051bd842591a2915d82a5f",
-      "cell": 148,
-      "rows": 2
+      "bytes": 51216,
+      "sha256": "c656b12dbbce321b7cbfbc90ffa2d70ee50b83e1e7baa5c9537fee9f74fe2661",
+      "cell": 144,
+      "rows": 2,
+      "source": "3e5cc8e892c04b0eec29ea2a2089a3e6ed3c1dd148fae50809312c26e7f289f7"
     },
     {
       "file": "shinobij.client/public/underground/actors/starter-one-step-v1.webp",
-      "bytes": 70200,
-      "sha256": "5227f9e1de9adf49a0c734c4225166479bbbc2b6be00e5c9d10b6763eeba8617",
-      "cell": 124,
+      "bytes": 102554,
+      "sha256": "e7a75713248d5e657377d9dc6914439f237bed7acfa0b65add587915622585a9",
+      "cell": 144,
       "rows": 2,
-      "columns": 8
+      "columns": 8,
+      "source": "3e5cc8e892c04b0eec29ea2a2089a3e6ed3c1dd148fae50809312c26e7f289f7"
     },
     {
       "file": "shinobij.client/public/underground/actors/starter-two-idle-v1.webp",
-      "bytes": 57882,
-      "sha256": "91bdfd5add6abc6a8738978c56df211af752706fde1b65c3daaf90aac93a77ab",
-      "cell": 148,
-      "rows": 2
+      "bytes": 65944,
+      "sha256": "fb850f8a2b35463f77f8d51352ad98de01e5059cf4f911443e07a286b129c2d0",
+      "cell": 144,
+      "rows": 2,
+      "source": "8b01f719ebec979e114838491ca9100cf6fd7ebcc16894a70e13ba03219a71d1"
     },
     {
       "file": "shinobij.client/public/underground/actors/starter-two-step-v1.webp",
-      "bytes": 76022,
-      "sha256": "a37819ffb0bae433e3603cd26f585c5d7597850295546afabfc22de6fc89beac",
-      "cell": 124,
+      "bytes": 103920,
+      "sha256": "8fe28bb32b88de6048b9502b0eb2ede37c29330f181ee3a2840cde8ba7bf868a",
+      "cell": 144,
       "rows": 2,
-      "columns": 8
+      "columns": 8,
+      "source": "8b01f719ebec979e114838491ca9100cf6fd7ebcc16894a70e13ba03219a71d1"
     },
     {
       "file": "shinobij.client/public/underground/actors/stormveil-defender-idle-v1.webp",
-      "bytes": 49626,
-      "sha256": "c6dd7340072f90e896ba09d0e5121d0256c182aa19876b78556fad8a47a998db",
-      "cell": 156,
-      "rows": 2
+      "bytes": 35982,
+      "sha256": "f35a4bd1be09d1844b447b70295090cdcb7d0e99d4fb212675388d062cbdf45c",
+      "cell": 144,
+      "rows": 2,
+      "source": "5b8f0b998adccb4b85613abe1557bcd45bec6c97b7b7c20a0c476059cabe92fe"
     },
     {
       "file": "shinobij.client/public/underground/actors/thunder-lynx-idle-v1.webp",
@@ -304,73 +318,83 @@
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-bandit-idle-v1.webp",
-      "bytes": 48060,
-      "sha256": "0decf5a0054ae87efb3f3786ee2ef192873cd2de186ddf743e327cb38abc2bf2",
-      "cell": 136,
-      "rows": 2
+      "bytes": 37422,
+      "sha256": "be81644bdb471836e2298bb028e4c53a6a437e88d2e349a899d38376df91675a",
+      "cell": 144,
+      "rows": 2,
+      "source": "9a81cd883d9b036a055adbd2514bafb724c58738b0632269ff997def5d8c9070"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-bandit-step-v1.webp",
-      "bytes": 37006,
-      "sha256": "5dc7e985ddec2d67bffd3d21de624591704737df25f32eff12ac0c5708f00dd0",
-      "cell": 128,
-      "rows": 2
+      "bytes": 33814,
+      "sha256": "f6d0fab9a449ec767ca7c0180fe1ede243b3604c734bf0449cd2b0c1b9ad69cb",
+      "cell": 144,
+      "rows": 2,
+      "source": "767f6ccbfe414e7b69fbda5a2021363f63545a19bd3ed1d6eef7019250eb8839"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-medic-idle-v1.webp",
-      "bytes": 54784,
-      "sha256": "45a7d402d3d122db8b2af6379dba465cf0367e942a6b55e2650b7158209679e2",
-      "cell": 148,
-      "rows": 2
+      "bytes": 38248,
+      "sha256": "c585c9df0eaf425f5f5d6183a77702467e5d709ce03d0f30fd35ecebe425d29c",
+      "cell": 144,
+      "rows": 2,
+      "source": "a22e92dbc391b39b86c9467f93dec4137c8d0c64b0d3838baed3a317ea9ecc30"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-medic-step-v1.webp",
-      "bytes": 40648,
-      "sha256": "4cdc7a847f8c63b45ae7b30c638d49308f24f4ca2baef4ec252da53c32f7a739",
-      "cell": 132,
-      "rows": 2
+      "bytes": 35058,
+      "sha256": "5bfc4150819d9f0ea5d8022842d1cb948c25f2c46e1bb5847f35d56d1419e7b5",
+      "cell": 144,
+      "rows": 2,
+      "source": "71467255363fde7b84fd29a382e49b0a9eb6954e312f647264f068f114792bab"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-night-ninja-idle-v1.webp",
-      "bytes": 44546,
-      "sha256": "d95fb25a9a2ea533655b602e568d4f67f599316e7aecabf012bcfd838f04e952",
-      "cell": 136,
-      "rows": 2
+      "bytes": 36210,
+      "sha256": "d063aff0c7f03c629d5f8550e9ecd30a2692634f10f85f4d48861c22adbaccc8",
+      "cell": 144,
+      "rows": 2,
+      "source": "acc3a1139ab4b9a62f575a5b5f87cce156bcbfaec3dedeb70dfc4bb1f88c0299"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-night-ninja-step-v1.webp",
-      "bytes": 38142,
-      "sha256": "23af99089f15f52bbf90136cd834b0980123b38cfe738358798b5daa5f97abd7",
-      "cell": 128,
-      "rows": 2
+      "bytes": 31514,
+      "sha256": "8f94eeb58505fe62928d2f8ccec2d7227b6312a2503084083a568dc5c69077b8",
+      "cell": 144,
+      "rows": 2,
+      "source": "22b684b94077a3c102d2f8e228447a99e165595ea23a93c0517a8a7724b8e0e1"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-patrol-idle-v1.webp",
-      "bytes": 45760,
-      "sha256": "7171c289c0b340158c81af866e362b5d9e5ecd6796e6bb6a23e55bbceb5ea0be",
-      "cell": 136,
-      "rows": 2
+      "bytes": 39630,
+      "sha256": "a22b869010122662c3989915fb55e534130b0600c3479c9d7189c0823c05adec",
+      "cell": 144,
+      "rows": 2,
+      "source": "b5887e85c70361402782bc7a85b485181d55ec61649cfef91cb39d00bd725451"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-patrol-step-v1.webp",
-      "bytes": 37782,
-      "sha256": "4fd52d428516e458686a98e2035531ebdc345a2ca2055791cd77a0e86d1f7b5d",
-      "cell": 128,
-      "rows": 2
+      "bytes": 36384,
+      "sha256": "c347a38f97a9f3f25c906afb559947d1e3da1a9a5c2e54e932f2f1a8af89e63b",
+      "cell": 144,
+      "rows": 2,
+      "source": "1406cdead1e6f6d78ca67dcf3e100611208de5e2f7d0891a9234e562e735c800"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-wayfarer-idle-v1.webp",
-      "bytes": 60530,
-      "sha256": "accb9500fe0c144b472c64acc88c7f8f3e39c091e500e104e3f4340497549a5d",
-      "cell": 148,
-      "rows": 2
+      "bytes": 42168,
+      "sha256": "41bef8bb497e93a942b1c9148dfac8f2ebea20c13458cbd3899afa11dcccefb4",
+      "cell": 144,
+      "rows": 2,
+      "source": "35b58fdfcc3d278fe400f2b9ee651f9707e05ce09255ea25d99e19f2615515b9"
     },
     {
       "file": "shinobij.client/public/underground/actors/underground-wayfarer-step-v1.webp",
-      "bytes": 48024,
-      "sha256": "9128c7b4f6282af6b9113ba5c25c3f4877a3525ccda4b59afbf12857e467929a",
-      "cell": 132,
-      "rows": 2
+      "bytes": 36954,
+      "sha256": "68cc6576ba61897d9effa22ceaa7e0345441ccd9cbeffc7d2f89eef1c4d6e629",
+      "cell": 144,
+      "rows": 2,
+      "source": "dc2c944a561acc2146d350ed9e69a942d4bdf272009829eb09dd96031856e076"
     },
     {
       "file": "shinobij.client/public/underground/actors/vault-mason-idle-v1.webp",
@@ -386,5 +410,6 @@
       "cell": 148,
       "rows": 1
     }
-  ]
+  ],
+  "projectedCast": "The two starter atlases and painted field cast are registered by scripts/painted-npcs/expedition.mjs."
 }

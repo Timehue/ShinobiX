@@ -57,7 +57,9 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/nindo-backgrounds.ts', ['NINDO_BACKGROUNDS']],
     ['/src/lib/pet-warfront-garden.ts', ['GARDEN_MASKS']],
     ['/src/lib/combat-vfx.ts', ['COMBAT_VFX_REGISTRY']],
-    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK']],
+    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK', 'STORY_BOSS_LORE']],
+    ['/shared/compact-world.ts', ['WORLD_LEADS']],
+    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
     ['/shared/pet-witness-card-sources.ts', ['CHRONICLE_PET_WITNESS_SOURCES']],
     ['/src/lib/cinder-bank-returns.ts', ['cinderBankReturns']],
     ['/src/lib/painted-place-roofs.ts', ['paintedPlaceRoofs']],
@@ -79,7 +81,8 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
     ['/src/lib/vn-retired-portraits.ts', ['groups']],
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
-    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS', 'STORYWIDE_ENVIRONMENTS']],
+    ['/src/components/underground/coast-cast.ts', ['units']],
+    ['/src/lib/chronicle-portrait.ts', ['mythicPortraits']],
     ['/shared/wick-hollow.ts', ['WICK_HOLLOW_ROWS']],
     ['/src/data/pet-evolutions.ts', ['LINE_COPY']],
     ['/src/data/pet-config.ts', ['petPvpGear', 'petPveGear', 'petCollars', 'petConsumables']],
@@ -141,6 +144,10 @@ import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
+import {
+    MAJOR_STORY_DIRECTIONS, SIDE_STORY_ENVIRONMENTS, STORYWIDE_ACTORS, STORYWIDE_ACTOR_VARIANTS,
+    STORYWIDE_CHARACTER_GENDERS, STORYWIDE_CLIMAX_ENVIRONMENTS, STORYWIDE_ENVIRONMENTS, STORYWIDE_ENVIRONMENT_VARIANTS,
+} from './src/lib/vn-storywide-direction.ts';
 import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig, loadEnv } from 'vite';
@@ -611,6 +618,63 @@ setInterval(() => {
     }
 }, 30_000).unref();
 
+// These modules load together on the same screens. Keep each group lazy and
+// leave its imports in their existing chunks. Following dependencies here
+// would pull React, the world tables and signed-in controls into new entry files.
+const menuChunks = Object.entries({
+    'crisis-updates': [
+        '/src/lib/live-crisis-feed.ts',
+        '/src/lib/world-crisis-herald.ts',
+        '/src/lib/world-crisis.ts',
+        '/src/lib/world-crisis-80.ts',
+    ],
+    'activity-milestones': [
+        '/shared/gathering-supplies.ts',
+        '/shared/coast-quest-badges.json',
+        '/shared/career-milestones.ts',
+    ],
+    'kitchen': [
+        '/shared/resource-material-cost.ts',
+        '/shared/fish-recipes.ts',
+        '/shared/cooking-recipes.ts',
+        '/src/lib/cafeteria.ts',
+    ],
+    'player-messages': ['/shared/chat-push.ts', '/shared/player-name.ts', '/src/lib/match-alert-sfx.ts'],
+    'activity-handoffs': [
+        '/src/lib/academy-handoff.ts',
+        '/src/lib/pet-expedition-navigation.ts',
+        '/src/lib/catacombs-run-health.ts',
+    ],
+    'portrait': ['/src/components/AvatarBannerFrame.tsx', '/src/components/SmallPortrait.tsx'],
+    'pvp-session': ['/src/lib/pvp-pending-fetch.ts', '/src/lib/pvp-session-runtime.ts'],
+    'dialog': ['/src/components/ui/Modal.tsx', '/src/components/ui/CloseButton.tsx'],
+    'game-icons': [
+        '/src/components/icons/LightweightGameIcons.tsx',
+        '/src/components/icons/GameIcon.tsx',
+    ],
+    'inbox': [
+        '/src/lib/mail-unread.ts',
+        '/src/lib/notifications.ts',
+        '/src/lib/use-notifications.ts',
+    ],
+});
+
+function withMenuChunks(runtimeChunk: (id: string) => string | undefined) {
+    return {
+        groups: [
+            { name: runtimeChunk, debugName: 'Shared runtime' },
+            {
+                debugName: 'Menu screens',
+                includeDependenciesRecursively: false,
+                name(id: string) {
+                    const normalizedId = id.replace(/\\/g, '/');
+                    return menuChunks.find(([, paths]) => paths.some(file => normalizedId.endsWith(file)))?.[0] ?? null;
+                },
+            },
+        ],
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     // The Compact's one switch is COMPACT_ENABLED in shared/compact-entry.ts.
@@ -639,11 +703,23 @@ export default defineConfig({
             name: 'sector-runtime-data',
             enforce: 'pre',
             async resolveId(source, importer) {
+                if ((source === './world-repaint-art.json' || source === './world-repaint-borders.json')
+                    && importer?.replaceAll('\\', '/').endsWith('/src/lib/painted-districts.ts')) {
+                    const resolved = await this.resolve(source, importer, { skipSelf: true });
+                    if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
+                }
+                // Keep the individual art revision keys and gesture coordinates lossless.
+                if (/\/(?:combat-motion|painted-npcs|post-joints)\.json$/.test(source)) {
+                    const resolved = await this.resolve(source, importer, { skipSelf: true });
+                    if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, 'src/data')) {
+                        return '\0packed-world:' + resolved.id + '.mjs';
+                    }
+                }
                 if (source === './journey-plate-index.json' && importer?.replaceAll('\\', '/').endsWith('/first-pact/journey-plates.ts')) {
                     const resolved = await this.resolve(source, importer, { skipSelf: true });
                     if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
                 }
-                if (!/\/(?:sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
+                if (!/\/(?:cinderhold-world-models|sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
                 const resolved = await this.resolve(source, importer, { skipSelf: true });
                 if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, '../shared')) {
                     return '\0packed-world:' + resolved.id + '.mjs';
@@ -674,6 +750,16 @@ export default defineConfig({
                         packStaticCatalog(code, name, value), source), map: null };
                 }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
+                if (file.endsWith('/src/lib/vn-storywide-direction.ts')) {
+                    // Portrait variants and scene directions reference other tables. Pack their
+                    // resolved values while keeping the original pose selectors in the client.
+                    const tables = {
+                        MAJOR_STORY_DIRECTIONS, SIDE_STORY_ENVIRONMENTS, STORYWIDE_ACTORS, STORYWIDE_ACTOR_VARIANTS,
+                        STORYWIDE_CHARACTER_GENDERS, STORYWIDE_CLIMAX_ENVIRONMENTS, STORYWIDE_ENVIRONMENTS, STORYWIDE_ENVIRONMENT_VARIANTS,
+                    };
+                    return { code: Object.entries(tables).reduce((code, [name, value]) =>
+                        packStaticCatalog(code, name, value), source), map: null };
+                }
                 // Literal geography tables grew with Cinderhold (2026-11-08); ship them packed.
                 const literalTables = STATIC_LITERAL_TABLES.find(([suffix]) => file.endsWith(suffix));
                 if (literalTables) return { code: literalTables[1].reduce((code, name) => packStaticCatalogLiteral(code, name), source), map: null };
@@ -1649,7 +1735,7 @@ export default defineConfig({
                 // can be cached independently of app code. The app bundle
                 // changes constantly; React itself rarely does, so users
                 // re-download a much smaller diff between deploys.
-                manualChunks(id: string) {
+                codeSplitting: withMenuChunks((id: string) => {
                     const normalizedId = id.replace(/\\/g, '/');
                     // Initial world tables use this decoder too. Keep their import
                     // from pulling the landscape catalog into the startup graph.
@@ -1761,7 +1847,7 @@ export default defineConfig({
                         return 'three-vendor';
                     }
                     return undefined;
-                },
+                }),
             },
         },
     },

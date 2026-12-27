@@ -220,24 +220,24 @@ export function JutsuDropdownList({
                     <label>Name</label>
                     <input value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} placeholder="Name" />
                     <label>Offense</label>
-                    <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as "All" | JutsuType)}>
+                    <select aria-label="Filter by offense" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as "All" | JutsuType)}>
                         <option value="All">All offenses</option>
                         {specialties.map((type) => <option key={type} value={type}>{type}</option>)}
                     </select>
                     <label>Element</label>
-                    <select value={elementFilter} onChange={(e) => setElementFilter(e.target.value as "All" | JutsuElement)}>
+                    <select aria-label="Filter by element" value={elementFilter} onChange={(e) => setElementFilter(e.target.value as "All" | JutsuElement)}>
                         <option value="All">All elements</option>
                         {jutsuElements.map((element) => <option key={element} value={element}>{element}</option>)}
                     </select>
                     <label>Effects</label>
-                    <select value={effectFilter} onChange={(e) => setEffectFilter(e.target.value)}>
+                    <select aria-label="Filter by effect" value={effectFilter} onChange={(e) => setEffectFilter(e.target.value)}>
                         <option value="All">All effects</option>
                         {allTags.map((tagName) => <option key={tagName} value={tagName}>{tagName}</option>)}
                     </select>
                     {!reorderable && (
                         <>
                             <label>Sort</label>
-                            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as JutsuSort)}>
+                            <select aria-label="Sort jutsu" value={sortBy} onChange={(e) => setSortBy(e.target.value as JutsuSort)}>
                                 <option value="name">Name</option>
                                 <option value="type">Offense</option>
                                 <option value="element">Element</option>

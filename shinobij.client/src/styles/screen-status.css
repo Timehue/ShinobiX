@@ -1,0 +1,57 @@
+/* These remain inside the active screen, leaving the surrounding menu usable. */
+.lazy-screen-fallback {
+  display: grid;
+  place-items: center;
+  min-height: clamp(200px, 42dvh, 430px);
+  padding: 1rem;
+}
+.screen-status {
+  box-sizing: border-box;
+  width: min(100%, 380px);
+  text-align: center;
+  margin: 1rem auto;
+  padding: clamp(16px, 4vw, 36px);
+  border-block: 1px solid #997647;
+  background: linear-gradient(90deg, #19140fea, #251d16f5, #19140fea);
+  color: #f4ead4;
+  & .screen-seal { display: block; margin: 0 auto 12px; max-width: 100%; height: auto; }
+  & strong, & h2 { display: block; font: 600 19px/1.25 var(--font-display); color: #f2d498; margin: 0; }
+}
+.screen-loading-rule {
+  display: block;
+  width: 66%;
+  margin: 18px auto 0;
+  height: 2px;
+  background: #6e5336;
+  &::before {
+    display: block;
+    content: "";
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, transparent, #ffda91, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen-loading-rule::before {
+    width: 40%;
+    animation: screen-loading-glint 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes screen-loading-glint { to { transform: translateX(150%); } }
+.screen-recovery {
+  width: min(100%, 520px);
+  margin-inline: auto !important;
+  justify-self: center;
+  overflow-wrap: anywhere;
+  & p { line-height: 1.55; color: #d8cdb9; font-size: 15px; margin: 8px 0 18px; }
+  & .screen-reload {
+    min-height: 44px;
+    padding: 10px 20px;
+    color: #e9d3ac;
+    background: #181615;
+    border: 1px solid #96764a;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  & .screen-reload.update { background: #dfbd7f; color: #21190c; }
+}

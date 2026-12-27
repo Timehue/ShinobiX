@@ -85,7 +85,37 @@ async function warMap(request: APIRequestContext, headers: Record<string, string
     return await response.json() as Json;
 }
 
-async function openLiveSector(page: Page, game: 'Pet battle' | 'Card battle' = 'Pet battle') {
+async function seedWar(request: APIRequestContext, info: TestInfo, winCondition: 'combat' | 'pet' | 'card', options: { atStronghold?: boolean; idle?: boolean } = {}) {
+    const attacker = await seedAccount(request, info, 'openatk', ATTACKER_VILLAGE, pet('open-attacker-pet', 'rare-26', 'Tempest Ocelot', 'Lightning', 82));
+    // The server addresses a war challenge to the account key. A display name
+    // with spaces must still receive the same fight as the attacking client.
+    const defenderTag = options.atStronghold && !options.idle && winCondition !== 'combat' ? 'open def' : 'opendef';
+    const defender = await seedAccount(request, info, defenderTag, DEFENDER_VILLAGE, pet('open-defender-pet', 'rare-1', 'Cinder Otter', 'Fire', 70));
+    const setup = await request.post('/api/_qa/sector-war', {
+        headers: { 'x-admin-password': 'live-express-e2e-admin' },
+        data: {
+            action: 'seed', sector: SECTOR, attackerVillage: ATTACKER_VILLAGE,
+            defenderVillage: DEFENDER_VILLAGE, attackerName: attacker.name,
+            defenderName: defender.name, winCondition, ...options,
+        },
+    });
+    expect(setup.status(), await setup.text()).toBe(200);
+    const contest = (await setup.json() as Json).contest as Json;
+    attacker.canonical = await (await request.get(`/api/save/${attacker.name}`, { headers: attacker.headers })).json() as Json;
+    defender.canonical = await (await request.get(`/api/save/${defender.name}`, { headers: defender.headers })).json() as Json;
+    return { attacker, defender, contest };
+}
+
+async function enterStronghold(page: Page) {
+    const marker = page.locator('button.sector-ground-stronghold:visible,button[aria-label*="Sector Stronghold"]:visible').first();
+    await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
+    await marker.click();
+    await page.getByRole('button', { name: 'Enter the stronghold', exact: true }).click();
+    await page.getByRole('button', { name: 'Enter stronghold', exact: true }).click();
+    await expect(page.locator('.stronghold-players-toggle')).toBeVisible({ timeout: 45_000 });
+}
+
+async function openLiveSector(page: Page, game: 'Pet battle' | 'Card battle' | 'Combat' = 'Pet battle') {
     await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
     const worldMapShell = page.locator('.app-shell[data-screen="worldMap"]');
     const enterWorldMap = page.getByRole('button', { name: 'Enter World Map', exact: true });
@@ -99,7 +129,7 @@ async function openLiveSector(page: Page, game: 'Pet battle' | 'Card battle' = '
     if (await returnToSector.isVisible()) await returnToSector.click();
     else if (await travelToSector.isVisible()) await travelToSector.click();
     await expect(sectorMap).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('button', { name: `Contested · ${game}`, exact: true })).toBeVisible({ timeout: 60_000 });
+    if (game !== 'Combat') await expect(page.getByRole('button', { name: `Contested · ${game}`, exact: true })).toBeVisible({ timeout: 60_000 });
 }
 
 /** Back on the sector board after a battle screen, from either world-map view. */
@@ -117,6 +147,8 @@ async function watchSectorReplayFast(page: Page) {
     // Two normal-speed replays can outlast the result assertion's deadline.
     const replay = page.getByRole('dialog', { name: /Pet Showdown/ });
     await expect(replay).toBeVisible({ timeout: 30_000 });
+    await expect(replay.getByRole('button', { name: 'Leave replay', exact: true })).toBeVisible();
+    await expect(replay.getByRole('button', { name: 'Forfeit the battle', exact: true })).toHaveCount(0);
     await replay.getByRole('button', { name: 'Normal playback', exact: true }).click();
     await expect(replay.getByRole('button', { name: 'Fast playback', exact: true })).toBeVisible();
 }
@@ -176,6 +208,9 @@ test('a real sector pet war is discoverable, replayed, persistent, and isolated 
     await expect(page.getByRole('heading', { name: /Pet Duel — Sector War/ })).toBeVisible();
     await page.getByRole('button', { name: 'Send into battle', exact: true }).click();
     await expect(page.getByText('Waiting for a defender to answer with their pet…', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Withdraw pet' }).click();
+    await page.getByRole('button', { name: 'Send into battle', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Withdraw pet' })).toBeEnabled();
 
     const defended = await request.post('/api/village/sector-pet', {
         headers: defender.headers,
@@ -244,20 +279,7 @@ test('attacking an enemy in a Pet war\'s sector is a pet battle, opened on both 
     test.setTimeout(210_000);
     page.setDefaultTimeout(20_000);
 
-    const attacker = await seedAccount(request, info, 'openatk', ATTACKER_VILLAGE, pet('open-attacker-pet', 'rare-26', 'Tempest Ocelot', 'Lightning', 82));
-    const defender = await seedAccount(request, info, 'opendef', DEFENDER_VILLAGE, pet('open-defender-pet', 'rare-1', 'Cinder Otter', 'Fire', 70));
-    const setup = await request.post('/api/_qa/sector-war', {
-        headers: { 'x-admin-password': 'live-express-e2e-admin' },
-        data: {
-            action: 'seed', sector: SECTOR, attackerVillage: ATTACKER_VILLAGE,
-            defenderVillage: DEFENDER_VILLAGE, attackerName: attacker.name,
-            defenderName: defender.name, winCondition: 'pet',
-        },
-    });
-    expect(setup.status(), await setup.text()).toBe(200);
-    const contest = (await setup.json() as Json).contest as Json;
-    attacker.canonical = await (await request.get(`/api/save/${attacker.name}`, { headers: attacker.headers })).json() as Json;
-    defender.canonical = await (await request.get(`/api/save/${defender.name}`, { headers: defender.headers })).json() as Json;
+    const { attacker, defender, contest } = await seedWar(request, info, 'pet');
 
     const defenderContext = await browser.newContext({
         baseURL, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', serviceWorkers: 'block',
@@ -275,7 +297,8 @@ test('attacking an enemy in a Pet war\'s sector is a pet battle, opened on both 
         await expect(defenderPage.getByRole('heading', { name: 'Pet Duel — Sector War' })).toBeVisible();
 
         // The enemy standing in the sector is offered the war's own game.
-        const battle = page.getByRole('button', { name: `Pet battle ${defender.name}`, exact: true });
+        const battle = page.getByRole('button', { name: `Attack ${defender.name}`, exact: true });
+        await expect(battle).toHaveAttribute('title', 'Pet battle', { timeout: 60_000 });
         await expect(battle).toBeEnabled({ timeout: 60_000 });
         await battle.click();
 
@@ -310,7 +333,7 @@ test('attacking an enemy in a Pet war\'s sector is a pet battle, opened on both 
             await targetResult.getByRole('button', { name: 'Back to World Map', exact: true }).click();
             await backToSector(defenderPage);
         }
-        const again = winnerPage.getByRole('button', { name: `Pet battle ${loserName}`, exact: true });
+        const again = winnerPage.getByRole('button', { name: `Attack ${loserName}`, exact: true });
         await expect(again).toBeEnabled({ timeout: 60_000 });
         await again.click();
         await expect(winnerPage.getByText(/just lost a battle and is recovering/)).toBeVisible();
@@ -330,20 +353,7 @@ test('attacking an enemy in a Card war\'s sector is a card duel the target is se
     test.setTimeout(210_000);
     page.setDefaultTimeout(20_000);
 
-    const attacker = await seedAccount(request, info, 'cardatk', ATTACKER_VILLAGE, pet('card-attacker-pet', 'rare-26', 'Tempest Ocelot', 'Lightning', 82));
-    const defender = await seedAccount(request, info, 'carddef', DEFENDER_VILLAGE, pet('card-defender-pet', 'rare-1', 'Cinder Otter', 'Fire', 70));
-    const setup = await request.post('/api/_qa/sector-war', {
-        headers: { 'x-admin-password': 'live-express-e2e-admin' },
-        data: {
-            action: 'seed', sector: SECTOR, attackerVillage: ATTACKER_VILLAGE,
-            defenderVillage: DEFENDER_VILLAGE, attackerName: attacker.name,
-            defenderName: defender.name, winCondition: 'card',
-        },
-    });
-    expect(setup.status(), await setup.text()).toBe(200);
-    const contest = (await setup.json() as Json).contest as Json;
-    attacker.canonical = await (await request.get(`/api/save/${attacker.name}`, { headers: attacker.headers })).json() as Json;
-    defender.canonical = await (await request.get(`/api/save/${defender.name}`, { headers: defender.headers })).json() as Json;
+    const { attacker, defender, contest } = await seedWar(request, info, 'card');
 
     const defenderContext = await browser.newContext({
         baseURL, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', serviceWorkers: 'block',
@@ -364,7 +374,8 @@ test('attacking an enemy in a Card war\'s sector is a card duel the target is se
         const seated = defenderPage.waitForResponse((response) => response.url().includes('/api/village/sector-card')
             && response.request().postDataJSON()?.action === 'join' && !!response.request().postDataJSON()?.engageId
             && response.status() === 200, { timeout: 60_000 });
-        const duel = page.getByRole('button', { name: `Card battle ${defender.name}`, exact: true });
+        const duel = page.getByRole('button', { name: `Attack ${defender.name}`, exact: true });
+        await expect(duel).toHaveAttribute('title', 'Card battle', { timeout: 60_000 });
         await expect(duel).toBeEnabled({ timeout: 60_000 });
         await duel.click();
         await expect(page.locator('.app-shell[data-screen="sectorCard"]')).toBeVisible();
@@ -402,3 +413,100 @@ test('attacking an enemy in a Card war\'s sector is a card duel the target is se
         await defenderContext.close();
     }
 });
+
+for (const [mode, game, screen] of [['pet', 'Pet battle', 'sectorPet'], ['card', 'Card battle', 'sectorCard'], ['combat', 'Combat', 'pvpBattle']] as const) {
+    test(`one Attack inside a ${mode} war stronghold opens the same fight for both players`, async ({ browser, baseURL, context, page, request }, info) => {
+        test.skip(info.project.name.includes('mobile'), 'The two-client stronghold visit runs once.');
+        test.setTimeout(240_000);
+        const { attacker, defender, contest } = await seedWar(request, info, mode, { atStronghold: true });
+        const other = await browser.newContext({ baseURL, viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+        try {
+            await installSession(context, attacker);
+            await installSession(other, defender);
+            const peer = await other.newPage();
+            for (const client of [page, peer]) {
+                await openLiveSector(client, game);
+                await enterStronghold(client);
+            }
+            await page.locator('.stronghold-players-toggle').click();
+            const roster = page.getByRole('dialog', { name: 'Shinobi in the stronghold' });
+            const target = roster.locator('.stronghold-roster-row').filter({
+                has: page.getByRole('button', { name: new RegExp(`^Attack ${defender.name}$`, 'i') }),
+            });
+            const attack = target.getByRole('button');
+            await expect(attack).toBeEnabled({ timeout: 60_000 });
+            if (mode !== 'combat') await expect(target.getByText(game, { exact: true })).toBeVisible();
+            else await expect(target.getByText(/^(?:Pet|Card) battle$/)).toHaveCount(0);
+            await page.screenshot({ path: info.outputPath('inside-roster.png') });
+            const routes: string[] = [];
+            page.on('request', r => {
+                const path = new URL(r.url()).pathname;
+                if (r.method() !== 'POST') return;
+                if (path === '/api/player/attack') routes.push('combat');
+                else if (/^\/api\/village\/sector-(pet|card)$/.test(path) && r.postDataJSON()?.action === 'engage') routes.push(path.split('-').at(-1)!);
+            });
+            await attack.click();
+            for (const client of [page, peer]) {
+                await expect(client.locator('.app-shell')).toHaveAttribute('data-screen', screen, { timeout: 60_000 });
+                if (mode === 'card') await expect(client.locator('main.chronicle-shell--duel-active')).toBeVisible({ timeout: 45_000 });
+                if (mode === 'pet') await expect(client.getByRole('dialog', { name: /Pet Showdown|Victory|Defeat/ })).toBeVisible({ timeout: 45_000 });
+            }
+            expect(routes).toEqual([mode]);
+            await page.screenshot({ path: info.outputPath('inside-fight.png') });
+            if (mode === 'combat') {
+                // Navigation alone can land a player on a connecting screen.
+                // Both sides must have the same recoverable duel, in opposite seats.
+                const session = (client: Page) => client.evaluate(() => JSON.parse(localStorage.getItem('pvpSession.v1') ?? '{}'));
+                await expect.poll(() => session(page)).toMatchObject({ pvpBattleId: expect.stringMatching(/\S/), pvpRole: 'p1' });
+                const { pvpBattleId } = await session(page);
+                await expect.poll(() => session(peer)).toMatchObject({ pvpBattleId, pvpRole: 'p2' });
+                return;
+            }
+            const key = mode === 'card' ? 'sectorWarCard.v1' : 'sectorWarPet.v1';
+            const seat = (client: Page) => client.evaluate(k => JSON.parse(sessionStorage.getItem(k) ?? '{}'), key);
+            const first = await seat(page);
+            expect(first).toMatchObject({ sectorWarId: contest.id, engageId: expect.any(String) });
+            expect(await seat(peer)).toEqual(first);
+            if (mode === 'card') {
+                await page.getByRole('button', { name: 'Back to World Map', exact: true }).click();
+                await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+                await expect(peer.getByText('The server scored this win for your side of the war.')).toBeVisible({ timeout: 45_000 });
+            }
+            const tally = (await warMap(request, attacker.headers)).contests.find((c: Json) => c.id === contest.id);
+            expect(tally.attackerPoints + tally.defenderPoints).toBeGreaterThan(0);
+        } finally {
+            await other.close();
+        }
+    });
+
+    if (mode === 'combat') continue;
+    test(`Attack garrison opens the ${mode} battle from the stronghold without a second launch step`, async ({ request, context, page }, info) => {
+        test.skip(info.project.name.includes('mobile'), 'The garrison uses a single disposable contest.');
+        test.setTimeout(180_000);
+        const { attacker, defender, contest } = await seedWar(request, info, mode, { atStronghold: true, idle: true });
+        const ready = async (headers: Record<string, string>) => !!(await warMap(request, headers)).contests.find((c: Json) => c.id === contest.id)?.garrisonReady;
+        expect(await ready(attacker.headers)).toBe(true);
+        expect(await ready(defender.headers)).toBe(false);
+        await installSession(context, attacker);
+        await openLiveSector(page, game);
+        await enterStronghold(page);
+        const launch = page.waitForResponse(r => r.url().includes(`/api/village/sector-${mode}`) &&
+            r.request().postDataJSON()?.action === (mode === 'pet' ? 'garrison-duel' : 'join'), { timeout: 60_000 });
+        await page.locator('.stronghold-war-banner').getByRole('button', { name: 'Attack garrison', exact: true }).click();
+        const response = await launch;
+        expect(response.status(), await response.text()).toBe(200);
+        await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', screen);
+        if (mode === 'card') {
+            await expect(page.locator('main.chronicle-shell--duel-active')).toBeVisible({ timeout: 45_000 });
+            await page.getByRole('button', { name: 'Back to World Map', exact: true }).click();
+            await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+            await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
+        } else {
+            await expect(page.getByRole('dialog', { name: /Pet Showdown|Victory|Defeat/ })).toBeVisible({ timeout: 45_000 });
+            await expect(page.getByRole('button', { name: 'Send into battle' })).toHaveCount(0);
+            await page.getByRole('button', { name: /^(?:Leave replay|Back to World Map)$/ }).click();
+            await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
+        }
+        expect(await ready(attacker.headers)).toBe(false);
+    });
+}

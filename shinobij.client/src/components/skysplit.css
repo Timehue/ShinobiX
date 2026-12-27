@@ -1,0 +1,18 @@
+/* Skysplit. The field must stay 3:2: the shared scorer measures every angle in
+   that aspect (SKYSPLIT_FIELD_ASPECT), so the drawing matches the score. */
+.skysplit-game{--skysplit-muted:#c3bea9}
+.skysplit-game .gather-game-heading{padding-block:14px 12px}.skysplit-game .gather-game-heading h3{font-size:27px}
+.skysplit-field{position:relative;width:min(100%,calc(46dvh * 1.5));aspect-ratio:3/2;margin-inline:auto;overflow:hidden;border:1px solid #85724c;background:#3f5240}
+.skysplit-field canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;outline-offset:-5px}
+.skysplit-field canvas:focus-visible{outline:2px solid #e3c688}
+.skysplit-tally{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:4px;padding:6px 8px;background:#171514d9;color:#f6ecd0;font-size:13px;pointer-events:none;text-shadow:0 1px 3px #1a1408}
+.skysplit-tally img{display:block;width:44px;height:auto;margin-right:5px;rotate:-12deg}
+.skysplit-tally time{margin-left:8px;padding-left:8px;border-left:1px solid #e6d0a539;color:#efe3c4;font-variant-numeric:tabular-nums}
+.resource-dialog .skysplit-status{margin:12px 0 5px;min-height:20px;color:#f0dfbf;text-align:center;font-size:13px;line-height:1.5}
+.resource-dialog .skysplit-help{margin:0 0 13px;text-align:center;font-size:10px;color:var(--skysplit-muted);line-height:1.5}
+.skysplit-game>.resource-primary{width:100%;min-height:46px}
+.skysplit-game>.resource-primary:not([data-level]):not(:disabled){filter:brightness(.82)}
+.skysplit-game[data-done] .skysplit-field{border-color:#d6b978}
+@media(max-width:600px){.skysplit-game .gather-game-heading h3{font-size:24px}.skysplit-field{width:min(100%,calc(40dvh * 1.5))}.skysplit-tally{top:8px;right:8px;padding:5px 7px;font-size:12px;gap:2px}.skysplit-tally img{width:30px}.resource-dialog .skysplit-status{font-size:12px}.resource-dialog .skysplit-help{font-size:9px}}
+/* Short landscape phones: the field on the left, words and the button on the right. */
+@media(min-width:480px) and (max-height:500px){.skysplit-game{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:32px auto auto 46px;gap:4px 14px;padding-top:6px}.skysplit-game>.gather-game-heading{grid-column:2;grid-row:1;padding:0}.skysplit-game .gather-game-heading h3{font-size:20px}.skysplit-game .resource-kicker,.skysplit-game .gather-game-method{display:none}.skysplit-field{grid-column:1;grid-row:1/5;width:min(100%,calc(78dvh * 1.5))}.resource-dialog .skysplit-status{grid-column:2;grid-row:2;margin:0;font-size:11px}.resource-dialog .skysplit-help{grid-column:2;grid-row:3;margin:0;font-size:8px}.skysplit-game>.resource-primary{grid-column:2;grid-row:4}}

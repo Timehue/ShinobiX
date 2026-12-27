@@ -239,6 +239,7 @@ function ChronicleDuelistAvatar({
   return (
     <div
       className={`chronicle-duelist-avatar ${opponent ? "opponent" : "player"}`}
+      role="img"
       aria-label={`${name} avatar`}
     >
       <span aria-hidden="true">{avatarInitials(name)}</span>
@@ -929,7 +930,7 @@ export function ChronicleDuelBoard({
               <span
                 className="chronicle-health-meter"
                 style={healthStyle(rivalHp)}
-                aria-label={`${rivalHp.toLocaleString()} Health Points`}
+                aria-hidden="true"
               />
               <span
                 className="chronicle-float-anchor"
@@ -965,6 +966,7 @@ export function ChronicleDuelBoard({
       </header>
       <div
         className="chronicle-opponent-hand"
+        role="group"
         aria-label={`Opponent hand, ${foe.handCount} ${foe.handCount === 1 ? "card" : "cards"}`}
       >
         <span className="chronicle-opponent-hand__count" aria-hidden="true">
@@ -980,7 +982,7 @@ export function ChronicleDuelBoard({
           <b>+{foe.handCount - opponentHandBacks.length}</b>
         ) : null}
       </div>
-      <div className="chronicle-mobile-phase" aria-label={`Turn ${state.turnNumber}, ${phaseMeta?.label ?? state.phase}`}>
+      <div className="chronicle-mobile-phase" role="group" aria-label={`Turn ${state.turnNumber}, ${phaseMeta?.label ?? state.phase}`}>
         <small>Rival hand {foe.handCount}</small>
         <span aria-hidden="true">{CHRONICLE_FOUNDING_FORMAT.phases.map((phase, index) => <i key={phase.id} className={index <= phaseIndex ? "active" : ""} />)}</span>
       </div>
@@ -1082,6 +1084,7 @@ export function ChronicleDuelBoard({
           <span className="chronicle-side-label opponent">OPPONENT FIELD</span>
           <div
             className="chronicle-zone-row opponent backrow"
+            role="group"
             aria-label="Opponent Jutsu and Snare Zones"
           >
             {foe.magicTrapZones.map((zone, index) => {
@@ -1119,6 +1122,7 @@ export function ChronicleDuelBoard({
           </div>
           <div
             className="chronicle-zone-row opponent"
+            role="group"
             aria-label="Opponent Monster Zones"
             ref={foeMonsterRowRef}
           >
@@ -1221,6 +1225,7 @@ export function ChronicleDuelBoard({
           <div className="chronicle-field-divider">
             <div
               className={`chronicle-field-zone ${state.activeField ? "active" : ""} ${selectedIsFieldCard ? "ready" : ""}`}
+              role="group"
               aria-label="Field Card Zone"
             >
               <div className="chronicle-field-zone__label">
@@ -1280,6 +1285,7 @@ export function ChronicleDuelBoard({
 
           <div
             className="chronicle-zone-row player"
+            role="group"
             aria-label="Your Monster Zones"
           >
             {me.monsterZones.map((monster, index) => {
@@ -1377,6 +1383,7 @@ export function ChronicleDuelBoard({
           </div>
           <div
             className="chronicle-zone-row player backrow"
+            role="group"
             aria-label="Your Jutsu and Snare Zones"
           >
             {me.magicTrapZones.map((zone, index) => {
@@ -1480,7 +1487,7 @@ export function ChronicleDuelBoard({
               <span
                 className="chronicle-health-meter"
                 style={healthStyle(playerHp)}
-                aria-label={`${playerHp.toLocaleString()} Health Points`}
+                aria-hidden="true"
               />
               <span
                 className="chronicle-float-anchor"
@@ -1552,7 +1559,7 @@ export function ChronicleDuelBoard({
         </div>
       ) : null}
 
-      <div ref={handRailRef} className="chronicle-hand" aria-label="Your hand">
+      <div ref={handRailRef} className="chronicle-hand" role="group" aria-label="Your hand">
         {(me.hand ?? []).map((id, index) => (
           <ChronicleCardView
             key={`${id}-${index}`}

@@ -113,11 +113,12 @@ test("Frostfang's quarry count and Kessa's escape stay internally consistent", (
 });
 
 test("the four village themes stay distinct through the grid reveal, finale, and epilogue", () => {
+    // Each speaker may say it in their own words, but the four pairings never change.
     const sharedFeedstocks = [
-        /Stormveil supplies the reasons people fight/i,
-        /Ashen Leaf supplies the futures people could have lived/i,
-        /Frostfang supplies the choice to leave/i,
-        /Moonshadow supplies trust people placed in someone/i,
+        /(?:Stormveil supplies|Stormveil's is|Yours brings in) the reasons people fight/i,
+        /(?:Ashen Leaf supplies the|Ashen Leaf's is|Yours is) futures(?: people could have lived|, (?:the )?lives (?:people|somebody) never got to have)/i,
+        /(?:Frostfang supplies the|Frostfang's is the|Frostfang's is people's) choice to leave/i,
+        /(?:Moonshadow supplies|Moonshadow's is) trust/i,
     ];
     const villageThemes: Record<string, RegExp> = {
         "Stormveil Village": /\breason(?:s)?\b|\bwhy\b|\bgrudge(?:s)?\b/i,
@@ -410,7 +411,10 @@ test("every story VN graph is walkable and ends properly (all trait scenarios)",
         for (const [i, page] of pages.entries()) {
             const choices = page.choices ?? [];
             if (choices.some((c) => c.requireTrait)) {
-                assert.ok(choices.some((c) => !c.requireTrait && !c.forbidTrait), `${label} page ${i}: gated hub without an ungated fallback choice`);
+                // A pair split on one trait (need it / must not have it) is a way forward too.
+                const always = choices.some((c) => !c.requireTrait && !c.forbidTrait)
+                    || choices.some((c) => c.requireTrait && !c.forbidTrait && choices.some((d) => d.forbidTrait === c.requireTrait && !d.requireTrait));
+                assert.ok(always, `${label} page ${i}: gated hub without an ungated fallback choice`);
             }
             if (i < pages.length - 1) {
                 for (const choice of choices) {
@@ -460,8 +464,8 @@ test("Legacy canon is witnessed action, never heredity, reincarnation, or a pres
         .flatMap((page) => [page.title, page.scene, ...page.dialogue, ...(page.choices ?? []).flatMap((choice) => [choice.text, choice.conclusion ?? ""])])
         .join(" ");
     assert.match(riftCopy, /ordinary people who lived under the Sunken Court/i);
-    assert.match(riftCopy, /Witnesses preserved accounts.*hundred recurring patterns/i);
-    assert.match(riftCopy, /deeds another person can choose to repeat.*don't inherit/i);
+    assert.match(riftCopy, /People who saw it wrote down what they did.*same hundred kinds of choices/i);
+    assert.match(riftCopy, /don't inherit one from an ancestor.*choose to do the same yourself/i);
     assert.match(riftCopy, /No soul waits in that stone/i);
     assert.match(riftCopy, /take a charcoal rubbing of the original mark/i);
     assert.doesNotMatch(riftCopy, /a soul of the Sunken Court|ancestor living|reincarnat/i);

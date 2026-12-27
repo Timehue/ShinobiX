@@ -11,6 +11,8 @@ import { planTreasuryGift, treasuryGiftMinAmount, treasuryGiftMinMessage } from 
 import { hasRecentIpOrFpOverlap } from '../../_player-ips.js';
 import { settlementFingerprint } from '../../_durable-settlement.js';
 import { recordEconomyTxn } from '../../_economy.js';
+import { forgedItemPatch, readForgedItem } from '../../_forged-item-registry.js';
+import { CREATOR_ITEM_CAP } from '../../craft/named.js';
 
 /*
  * /api/clan/treasury/transfer — POST only
@@ -154,6 +156,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? body.requestId.trim()
             : settlementFingerprint({ clanName: safeName(clanName), recipientName, currency: currency ?? '', itemId: itemId ?? '', amount });
         const fingerprint = settlementFingerprint({ operation: 'clan-treasury-transfer', clanName: safeName(clanName), recipientName, currency: currency ?? '', itemId: itemId ?? '', amount });
+        // The treasury stores only an id, and a forged piece's stats live in its
+        // owner's save, so the gift takes the definition from the registry.
+        const forged = isItem ? await readForgedItem(itemId) : null;
         const settle = () => settleCrossKeyTransfer<ClanRecord>({
             operationType: 'clan-treasury-transfer',
             idempotencyKey: requestId,
@@ -268,7 +273,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
             },
             resultKeys: isCurrency ? ['currency', 'amount', 'burned'] : ['itemId'],
-            creditRecipient: (character) => {
+            creditRecipient: (character, record) => {
                 if (isCurrency) {
                     const key = currency as TransferCurrency;
                     // Treasury gift tax (api/_treasury-gift-tax.ts). The pool loses
@@ -283,7 +288,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Nothing may throw from here on: the treasury write has already
                 // committed by the time this runs. grantItemIds never refuses:
                 // a stacked material joins itemStacks, anything else inventory[].
-                return { character: grantItemIds(character, [itemId]), result: { itemId } };
+                return { character: grantItemIds(character, [itemId]), result: { itemId }, recordPatch: forgedItemPatch(record, forged, CREATOR_ITEM_CAP) };
             },
         });
         // The gate is held from before the check inside the settlement until
@@ -323,7 +328,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 source: 'clan.gift.burn',
             });
         }
-        return res.status(200).json(await crossKeyTransferReply(transfer.result, !isAdmin && identity.name === recipientName, recipientKey));
+        const toCaller = !isAdmin && identity.name === recipientName;
+        const reply = await crossKeyTransferReply(transfer.result, toCaller, recipientKey);
+        return res.status(200).json(toCaller && forged ? { ...reply, item: forged } : reply);
     } catch (err) {
         if (err instanceof SettlementValidationError) {
             return res.status(err.status).json({ ...err.details, error: err.message });

@@ -18,14 +18,15 @@ import { starterItems } from "../data/starter-items";
 import type { GameItem, EquipmentSlot } from "../types/combat";
 import type { Character } from "../types/character";
 import { addItems, unifiedItemStacks } from "./inventory";
-import { armorReductionForItem } from "./equipment";
+import { armorReductionForItem, hasGloveName } from "./equipment";
 import { parseStepItemId } from "../../../shared/gear-steps";
+import { parseMintedGearId } from "../../../shared/schematic-roll";
 
 export function isArmorOrGloveItem(item: GameItem) {
     const armorSlots: EquipmentSlot[] = ["head", "body", "armor", "waist", "legs", "feet"];
     // Gloves ride the "hand" slot (named with glove/gauntlet) or the dedicated
     // "gloves" slot — both are armour for sanitization purposes.
-    const isGlove = (item.slot === "hand" || item.slot === "gloves") && /glove|gauntlet/i.test(item.name);
+    const isGlove = (item.slot === "hand" || item.slot === "gloves") && hasGloveName(item);
     return Boolean(item.armorQuality) || armorSlots.includes(item.slot) || isGlove;
 }
 
@@ -88,7 +89,10 @@ export function getAllItems(creatorItems: GameItem[], weaponElements?: Record<st
             const image = resolveItemArtwork(imageOverrides.get(s.id), s.image);
             return image && image !== s.image ? { ...s, image } : s;
         });
-    const merged = [...customOnly, ...starterWithImages].map(sanitizeArmorAndGloveItem);
+    // Schematic-built gear wears the art of the built-in that carries its effect.
+    const lookArt = new Map(starterWithImages.map(s => [s.id, s.image]));
+    const dressed = customOnly.map(c => c.lookId && lookArt.get(c.lookId) ? { ...c, image: lookArt.get(c.lookId) } : c);
+    const merged = [...dressed, ...starterWithImages].map(sanitizeArmorAndGloveItem);
     // Per-player weapon attunement overlay (character.weaponElements, set by the
     // Elemental Core flow). Stamps the chosen element onto the weapon's
     // `weaponElement` so PvE combat + the Inventory UI reflect it. PvP is
@@ -147,7 +151,16 @@ export function getItemById(items: GameItem[], id?: string) {
 }
 
 export function itemDisplayName(itemId: string, allItems: GameItem[]) {
-    return getItemById(allItems, itemId)?.name ?? itemId;
+    return getItemById(allItems, itemId)?.name ?? forgedItemLabel(itemId) ?? itemId;
+}
+
+/** A treasury holds other players' forged pieces by id alone, so name them by tier and kind. */
+function forgedItemLabel(itemId: string): string | null {
+    const built = parseMintedGearId(itemId);
+    const kind = built?.kind ?? /^named-(weapon|armor)-/.exec(itemId)?.[1];
+    if (!kind) return null;
+    const words = `${built?.tier ?? "named"} ${kind}`;
+    return words[0].toUpperCase() + words.slice(1);
 }
 
 export type TreasuryItemStack = { itemId: string; count: number };

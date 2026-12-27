@@ -45,6 +45,25 @@ const placements: readonly [string, string, ResourceActivity, number, number, nu
     ['windfast-iron', 'Windfast iron ledge', 'mining', 146, 45, 33, 7, 'gather-iron-sand', null],
     ['keelroot-pool', 'Keelroot pool', 'fishing', 147, 122, 121, 7, 'gather-river-fish', null],
     ['unheard-march-fibre', 'Marchbank fibre', 'harvesting', 149, 42, 30, 7, 'gather-binding-fiber', null],
+    // Skysplit trees (2026-12 woodcutting). Each target is a blocked cell with a
+    // tree painted on it, checked by eye against the sector painting, and is
+    // worked from the open ground just below it. Whitecrown is bare rock and has
+    // none. APPEND ONLY.
+    ['slipway-thicket', 'Slipway thicket oak', 'woodcutting', 101, 71, 59, 1, 'gather-timber', null],
+    ['salt-road-oak', 'Salt Road scrub oak', 'woodcutting', 105, 107, 95, 1, 'gather-timber', null],
+    ['hound-trace-oak', 'Hound Trace scrub oak', 'woodcutting', 109, 34, 22, 1, 'gather-timber', null],
+    ['brine-steps-fir', 'Brine Steps fir', 'woodcutting', 111, 33, 21, 1, 'gather-timber', null],
+    ['glasswake-pine', 'Glasswake shore pine', 'woodcutting', 114, 28, 16, 1, 'gather-timber', null],
+    ['sounding-fir', 'Sounding Pool fir', 'woodcutting', 117, 58, 46, 1, 'gather-timber', null],
+    ['reedwatch-fir', 'Reedwatch fir', 'woodcutting', 119, 23, 11, 1, 'gather-timber', null],
+    ['briar-gate-cedar', 'Briar Gate cedar', 'woodcutting', 121, 93, 81, 4, 'gather-timber', null],
+    ['sunken-record-birch', 'Sunken Record birch', 'woodcutting', 124, 40, 28, 4, 'gather-timber', null],
+    ['stillfang-deadwood', 'Stillfang deadwood', 'woodcutting', 127, 50, 38, 4, 'gather-timber', null],
+    ['foldwood-cedar', 'Foldwood cedar', 'woodcutting', 129, 42, 30, 4, 'gather-timber', null],
+    ['bellroot-fir', 'Bellroot elder fir', 'woodcutting', 141, 94, 82, 7, 'gather-timber', null],
+    ['hushcrown-fir', 'Hushcrown elder fir', 'woodcutting', 144, 56, 44, 7, 'gather-timber', null],
+    ['keelroot-fir', 'Keelroot elder fir', 'woodcutting', 147, 81, 69, 7, 'gather-timber', null],
+    ['marchbank-fir', 'Marchbank elder fir', 'woodcutting', 149, 98, 86, 7, 'gather-timber', null],
 ];
 
 export const COAST_RESOURCE_NODES = placements.map(([slug, name, activity, sector, approach, target, difficulty, family, siteId]): CoastResourceNode => ({
@@ -53,4 +72,6 @@ export const COAST_RESOURCE_NODES = placements.map(([slug, name, activity, secto
     ceiling: activity === 'harvesting' ? 0 : difficulty === 1 ? 1 : difficulty === 4 ? 2 : 3,
     ...(activity === 'mining' && (slug === 'whitevein' || slug === 'split-needle') ? { trace: 'gather-rime-crystal' as const } : {}),
     ...(activity === 'harvesting' && difficulty >= 4 && coastRegionOf(sector) !== 4 ? { trace: 'gather-heartwood-bark' as const } : {}),
+    // As on the mainland: any tree above level 1 may shed Heartwood Bark.
+    ...(activity === 'woodcutting' && difficulty >= 4 ? { trace: 'gather-heartwood-bark' as const } : {}),
 }));

@@ -2,7 +2,7 @@
    20s interval refresh; verbatim move from App.tsx, which carries the same
    file-level disable for this idiomatic data-fetch effect. */
 import { useCallback, useEffect, useState } from "react";
-import { cwListWars, type CwWar, type CwChallenge } from "../lib/clan-war-api";
+import { cwPollWars, type CwWar, type CwChallenge } from "../lib/clan-war-api";
 import {ClanWarCampaignPanel} from './ClanWarCampaignPanel';
 import { visiblePoll } from "../lib/poll";
 import { ClanWarManual } from "./ClanWarManual";
@@ -32,6 +32,7 @@ const RATION_TONE_COLOR: Record<ClanStoresTone, string | undefined> = {
 export function ClanWarsPanel({ character, clanName, provisions, storesOpen = true, onOpenTreasury, setScreen, onLaunchBattle,canProvision=false }: { character: Character; clanName: string; provisions?: number | null; storesOpen?: boolean; onOpenTreasury?: () => void; setScreen: (s: Screen) => void;onLaunchBattle?:(challenge:CwChallenge,warId:string)=>void;canProvision?:boolean }) {
     const [wars, setWars] = useState<CwWar[]>([]);
     const [loading, setLoading] = useState(true);
+    const [unavailable, setUnavailable] = useState(false);
     const [showClanWarManual, setShowClanWarManual] = useState(false);
     // The fed/unfed verdict is scoped to a UTC day, so it has to be read
     // against a clock rather than frozen. It is stamped with the war list, so
@@ -40,8 +41,9 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
     const [storesNow, setStoresNow] = useState(() => Date.now());
 
     const refresh = useCallback(async () => {
-        const list = await cwListWars();
-        setWars(list);
+        const list = await cwPollWars();
+        setUnavailable(list === null);
+        if (list) setWars(list);
         setStoresNow(Date.now());
         setLoading(false);
     }, []);
@@ -67,8 +69,8 @@ export function ClanWarsPanel({ character, clanName, provisions, storesOpen = tr
         .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
         .slice(0, 3);
 
-    if (activeWar?.campaignView) return <ClanWarCampaignPanel war={activeWar} name={character.name} clanName={clanName} onRefresh={refresh} onLaunchBattle={onLaunchBattle} onOpenMap={()=>setScreen('worldMap')} canProvision={canProvision}/>;
-    if(!activeWar&&recentEnded[0]?.campaignView)return <ClanWarCampaignPanel war={recentEnded[0]} name={character.name} clanName={clanName} onRefresh={refresh}/>;
+    if (activeWar?.campaignView) return <ClanWarCampaignPanel key={activeWar.campaignView.instanceId} war={activeWar} name={character.name} clanName={clanName} onRefresh={refresh} onLaunchBattle={onLaunchBattle} onOpenMap={()=>setScreen('worldMap')} canProvision={canProvision}/>;
+    if (unavailable && !wars.length) return <p role="alert">Could not reach the war council. <button onClick={() => void refresh()}>Retry</button></p>;
     if (!activeWar&&recentEnded[0]?.campaignView) return <><ClanWarCampaignPanel war={recentEnded[0]} name={character.name} clanName={clanName} onRefresh={refresh} onLaunchBattle={onLaunchBattle}/><div className="menu"><button onClick={()=>setScreen('shinobiCouncil')}>Plan the next campaign</button></div></>;
 
     return (

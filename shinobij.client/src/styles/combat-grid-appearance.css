@@ -8,6 +8,9 @@
     align-items: center;
     width: 100%;
     box-sizing: border-box;
+    /* The details scroll in their own lane. Let the switches use the
+       three-pixel gutter above and below a short terrain strip. */
+    overflow: visible !important;
 }
 #combat .combat-grid-environment-details {
     display: flex;
@@ -26,6 +29,8 @@
     flex: 0 0 auto;
     margin-left: auto;
     display: flex;
+    /* Use the available strip height without taking rows away from the board. */
+    align-self: stretch;
     align-items: center;
     gap: 2px;
     padding: 0;
@@ -36,10 +41,11 @@
     pointer-events: auto;
 }
 
+#combat .combat-grid-appearance-controls > span { align-self: center; }
 #combat .combat-grid-appearance-controls button {
-    min-width: 30px;
-    min-height: 18px;
-    margin: 0;
+    min-width: 34px;
+    min-height: 24px;
+    margin: -3px 0;
     padding: 1px 4px;
     border: 1px solid transparent;
     border-radius: 4px;

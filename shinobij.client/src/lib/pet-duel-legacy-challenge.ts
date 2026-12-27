@@ -2,7 +2,7 @@
 // pet-duel-legacy-challenge.ts — retire the pre-live-PvP pet challenge
 // (docs/pet-coliseum-player-control-plan.md §10).
 //
-// Player-controlled duels use Pet Arena codes and private round orders.
+// Player-controlled duels use Pet Arena invitations and private round orders.
 // Nothing in this build creates the old queued
 // `clanWarPet` challenge any more — but challenges are stored SERVER-side, so one
 // minted before the deploy (or by a client still on a cached bundle) is still
@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const STALE_PET_DUEL_MESSAGE =
-    "This pet challenge has been retired. Open Pet Arena, create an arena code, and share it with the other player.";
+    "This pet challenge has been retired. Open Live PvP in the Pet Arena, choose four companions and invite your opponent by name.";
 
 /** Legacy pet-duel challenge shape — structural, so this module never has to
  *  import the DuelChallenge type out of App.tsx and create a cycle. */

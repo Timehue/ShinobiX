@@ -1,3 +1,4 @@
+import { restoreShopImage, shopThumbnail } from "../lib/shop-thumbnail";
 import { useRef, useState } from "react";
 import type { Character, VersionedCharacterCommit } from "../types/character";
 import {
@@ -90,7 +91,8 @@ export function VillageTransfer({ character, onVersionedCharacter }: {
 
     return <section className="village-transfer" aria-labelledby="village-transfer-title">
         <div className="village-transfer-heading">
-            <img src={VILLAGE_TRANSFER_SCROLL_IMAGE} alt="Village Transfer Scroll" width={72} height={72} decoding="async" />
+            <img srcSet={shopThumbnail(VILLAGE_TRANSFER_SCROLL_IMAGE)} src={VILLAGE_TRANSFER_SCROLL_IMAGE}
+                    loading="lazy" onError={event => restoreShopImage(event.currentTarget)} alt="Village Transfer Scroll" width={72} height={72} decoding="async" />
             <div>
                 <p className="village-transfer-eyebrow">A new allegiance</p>
                 <h3 id="village-transfer-title">{VILLAGE_TRANSFER_SCROLL_NAME}</h3>

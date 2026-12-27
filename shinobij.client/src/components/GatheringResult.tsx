@@ -1,23 +1,24 @@
-import { DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITY_INFO, RESOURCE_ITEMS, RESOURCE_GRADES, RESOURCE_SKILL_XP, readResourceGathering, resourceSkillLevel, type ResourceReceipt } from '../../../shared/resource-gathering';
+import { DAILY_RESOURCE_ATTEMPT_LIMIT, RESOURCE_ACTIVITY_INFO, RESOURCE_ITEMS, RESOURCE_GRADES, TIMBER_WOODS, RESOURCE_SKILL_XP, readResourceGathering, resourceItemArt, resourceSkillLevel, type ResourceReceipt } from '../../../shared/resource-gathering';
 import { gatheringToolRemaining } from '../../../shared/gathering-tools';
 import { GATHER_NAMES } from '../../../shared/gathering-materials';
 import type { ResourceNode } from '../../../shared/resource-nodes';
 import type { Character } from '../types/character';
 import { gatheringToolArtwork } from '../lib/gathering-tool-art';
 
-const EMPTY_TOOL = { mining: 'tool-basic-pickaxe', fishing: 'tool-basic-fishing-pole', harvesting: 'tool-basic-harvest-kama' } as const;
+const EMPTY_TOOL = { mining: 'tool-basic-pickaxe', fishing: 'tool-basic-fishing-pole', harvesting: 'tool-basic-harvest-kama', woodcutting: 'tool-basic-felling-axe' } as const;
 // Retry starts the next attempt at once, so it names the attempt it spends like the first-attempt buttons.
-const AGAIN = { mining: 'Mine again · 1 attempt', fishing: 'Fish again · 1 attempt', harvesting: 'Reap again · 1 attempt' } as const;
+const AGAIN = { mining: 'Mine again · 1 attempt', fishing: 'Fish again · 1 attempt', harvesting: 'Reap again · 1 attempt', woodcutting: 'Fell again · 1 attempt' } as const;
 
 export function GatheringResult({ character, receipt, relaxed = false, node, requiredSkill = 1, charges, today, busy, onBack, onAgain }: {
     character: Character; receipt: ResourceReceipt; relaxed?: boolean; node: ResourceNode | null | undefined; requiredSkill?: number;
     charges: number; today: number; busy: boolean; onBack: () => void; onAgain: () => void;
 }) {
-    const mining = receipt.activity === 'mining', harvesting = receipt.activity === 'harvesting';
+    const mining = receipt.activity === 'mining', harvesting = receipt.activity === 'harvesting', felling = receipt.activity === 'woodcutting';
+    const wood = receipt.woodCuts;
     const info = RESOURCE_ACTIVITY_INFO[receipt.activity] ?? RESOURCE_ACTIVITY_INFO.fishing, activity = info.skill;
     const graded = RESOURCE_ITEMS.find(candidate => candidate.id === receipt.itemId);
     // Harvest ids are plain and ungraded, so they are not in RESOURCE_ITEMS.
-    const item = graded ? { name: graded.name, art: graded.activity === 'fishing' ? '/items/gather-river-fish.svg' : `/items/${graded.family}-v1.webp`, grade: graded.grade }
+    const item = graded ? { name: graded.name, art: graded.activity === 'fishing' ? '/items/gather-river-fish.svg' : resourceItemArt(graded.family, graded.grade), grade: graded.grade }
         : harvesting && receipt.itemId ? { name: GATHER_NAMES[receipt.itemId] ?? 'Meadow harvest', art: `/items/${receipt.itemId}-v1.webp`, grade: undefined } : undefined;
     const gradedTrace = RESOURCE_ITEMS.find(candidate => candidate.id === receipt.traceId);
     const trace = gradedTrace ? { name: gradedTrace.name, art: `/items/${gradedTrace.family}-v1.webp` }
@@ -31,7 +32,7 @@ export function GatheringResult({ character, receipt, relaxed = false, node, req
     const repeat = Boolean(node && charges > 0 && today < DAILY_RESOURCE_ATTEMPT_LIMIT && usableTool && skilled);
     const caught = receipt.fishingCatch, cuts = receipt.harvestCuts;
     const title = item?.name ?? (caught?.tooStrong ? 'Outmatched by the fish.' : receipt.outcome === 'failed'
-        ? mining ? 'The seam gave way.' : harvesting ? 'The harvest was spoiled.' : 'This one got away.'
+        ? mining ? 'The seam gave way.' : harvesting ? 'The harvest was spoiled.' : felling ? 'The log was wasted.' : 'This one got away.'
         : receipt.outcome === 'expired' ? 'Time to move on.' : 'Tools down.');
     const detail = caught?.tooStrong ? `${caught.name} requires Fishing Lv.${caught.requiredLevel}. You were Lv.${caught.fisherLevel}; it broke free.` : receipt.outcome === 'failed' ? mining
         ? receipt.miningFailure === 'extraction' ? 'The fracture held, but no usable ore could be extracted. Mining skill still determines extraction success.'
@@ -39,6 +40,9 @@ export function GatheringResult({ character, receipt, relaxed = false, node, req
         // Animation mode takes no input, so its failure is the baseline roll, not the player's cut.
         : harvesting ? relaxed ? 'The cut stalks were too poor to keep this time.' : cuts && cuts.tear >= 2 ? 'Cutting below the band tore the roots. Wait for the calm and cut at the gold line.'
             : cuts && cuts.clean + cuts.rough + cuts.wasted === 0 ? 'The kama never found a stalk.' : 'The cut stalks were too poor to keep. Cleaner cuts raise your success.'
+        // Animation mode takes no input here either, so its failure is the baseline roll.
+        : felling ? relaxed || !wood ? 'The timber was too rough to keep this time.' : wood.splits === 0 && wood.splinters === 0 ? 'The log came down whole. Swipe along the pale grain line while it is in the air.'
+            : wood.splits === 0 ? 'Cutting across the grain splintered the log. Line your swipe up with the pale grain line.' : 'The timber was too rough to keep. More clean billets raise your success.'
         : 'Your kunai came back empty.'
         : receipt.outcome === 'expired' ? 'The attempt expired before you finished.' : 'You left the node before finishing.';
     const count = receipt.count ?? 1;
@@ -50,17 +54,19 @@ export function GatheringResult({ character, receipt, relaxed = false, node, req
                         : <img className="gather-report-empty" src={gatheringToolArtwork(EMPTY_TOOL[receipt.activity] ?? EMPTY_TOOL.fishing)} alt="" />}
                 </div>
                 <div className="gather-report-description">
-                    <p className="gather-report-label">{item ? mining ? 'Material recovered' : harvesting ? 'Harvest gathered' : 'Catch landed' : 'Field notes'}</p>
+                    <p className="gather-report-label">{item ? mining ? 'Material recovered' : harvesting ? 'Harvest gathered' : felling ? 'Timber stacked' : 'Catch landed' : 'Field notes'}</p>
                     <h3>{title}</h3>
-                    {item ? <>{item.grade !== undefined && <span className={`gather-report-grade gather-report-grade--${item.grade}`}>{RESOURCE_GRADES[item.grade]} quality</span>}
+                    {item ? <>{item.grade !== undefined && <span className={`gather-report-grade gather-report-grade--${item.grade}`}>{felling ? `${TIMBER_WOODS[item.grade]} wood` : `${RESOURCE_GRADES[item.grade]} quality`}</span>}
                         {harvesting && count > 1 && <span className="gather-report-grade gather-report-grade--2">Perfect row · double harvest</span>}
+                        {felling && count > 1 && <span className="gather-report-grade gather-report-grade--2">Perfect split · double timber</span>}
                         <p className="gather-report-stowed">Added to your inventory</p></>
                         : <p className="gather-report-stowed">{detail}</p>}
                     {item && caught && <p className="gather-report-stowed">{caught.name} · Fishing Lv.{caught.requiredLevel}</p>}
                     {cuts && <p className="gather-report-stowed">{cuts.clean} clean · {cuts.rough} rough{cuts.wasted ? ` · ${cuts.wasted} wasted` : ''}{cuts.tear ? ` · ${cuts.tear} torn` : ''}</p>}
+                    {wood && <p className="gather-report-stowed">{wood.billets} of 8 billets{wood.splinters ? ` · ${wood.splinters} splintered` : ''}{wood.glances ? ` · ${wood.glances} glanced off a knot` : ''}</p>}
                 </div>
             </div>
-            {trace && <div className="gather-report-trace"><img src={trace.art} alt="" /><span>{harvesting ? 'Rare meadow find' : 'Rare seam find'} <strong>+1 {trace.name}</strong></span></div>}
+            {trace && <div className="gather-report-trace"><img src={trace.art} alt="" /><span>{harvesting ? 'Rare meadow find' : felling ? 'Rare heartwood find' : 'Rare seam find'} <strong>+1 {trace.name}</strong></span></div>}
             <div className="gather-report-skill">
                 <div className="gather-report-skill-heading"><span>{activity} <strong>Lv. {level}</strong></span><strong>{receipt.xp > 0 ? `+${receipt.xp} XP` : '+0 XP'}</strong></div>
                 <progress aria-label={`${activity} skill progress`} value={next ? xp - floor : 1} max={next ? next - floor : 1} />
@@ -74,7 +80,7 @@ export function GatheringResult({ character, receipt, relaxed = false, node, req
             {!repeat && <p className="gather-report-return-note">{!usableTool ? 'Equip a tool to gather here again.' : charges === 0 ? 'This node replenishes in 10 minutes.' : !skilled ? `This node now requires skill ${requiredSkill}.` : 'Your daily gathering attempts reset at 00:00 UTC.'}</p>}
         </div>
         <div className="gather-report-actions"><button type="button" className="gather-report-back" onClick={onBack}>Back to map</button>
-            {repeat && <button type="button" className="gather-report-again" disabled={busy} onClick={onAgain}>{busy ? 'Starting…' : AGAIN[receipt.activity] ?? AGAIN.fishing}<span aria-hidden="true"> ↻</span></button>}
+            {repeat && <button type="button" className="gather-report-again" disabled={busy} onClick={onAgain}>{busy ? 'Starting…' : AGAIN[receipt.activity] ?? AGAIN.fishing}</button>}
         </div>
     </section>;
 }

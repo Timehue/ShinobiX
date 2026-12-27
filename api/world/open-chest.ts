@@ -10,6 +10,7 @@ import { DAILY_ANCIENT_CHEST_LIMIT, rollAncientChestLoot, settleAncientChestLoot
 import { recordEconomyTxn } from '../_economy.js';
 import { kv } from '../_storage.js';
 import { GEAR_DROP_CHANCE_BP, rollGearDrop } from '../_gear-drops.js';
+import { liveSchematicRoll, withSchematicDrops } from '../_schematic-drops.js';
 import {
     cleanWorldExploreAuthorityReceipt,
     worldExploreAuthorityKey,
@@ -159,7 +160,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // (one KV round-trip saved per chest-open). Credit rules unchanged.
             // Never on the Unmapped Coast: no village holds ground there to scout.
             if (!isCoastSector(sectorId)) await creditSectorIntel(pool.village, Math.floor(Number(body.sector)), INTEL_PER_CHEST, Date.now(), poolOwner).catch(() => undefined);
-            const settled = settleAncientChestLoot(character, loot);
+            const paid = settleAncientChestLoot(character, loot);
+            // A schematic roll on top of the usual loot. It is stored in the
+            // loot, so a retried open replays it and never re-rolls.
+            const bonus = withSchematicDrops(paid.character as Record<string, unknown>, 'ancientChest', liveSchematicRoll);
+            const settled = { character: bonus.character, loot: bonus.schematics.length ? { ...paid.loot, schematicIds: bonus.schematics } : paid.loot };
             const receipt = {
                 id: worldExploreRequestId,
                 operationId: requestId,

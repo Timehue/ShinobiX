@@ -90,7 +90,7 @@ const fieldCrews: Group[] = [
         undefined, record => finished(record, 'crossing-war-2')),
     crew(115, 'harvest', 'A pitch gatherer', 'merchant', 'I’m keeping well back from the drift. Someone’s burning the pitch before we can lift it.',
         ['boatwright-tools-2', 'The drift’s cooled. We’ll have enough pitch for every seam on the next boat.']),
-    crew(117, 'fish', 'A wreck watcher', 'angler', 'See where the water changes colour? I count the ribs of the wreck at low tide. The quay hand at 116 keeps the chart.'),
+    crew(117, 'fish', 'A wreck watcher', 'angler', 'See where the water changes color? I count the ribs of the wreck at low tide. The quay hand at 116 keeps the chart.'),
     crew(118, 'checkpoint', 'A freight clerk', 'coast-veil-gambler', 'Seized freight goes to the checkpoint. The Watch Post across the rise only keeps the muster book.',
         ['folded-cut-1', 'Every bundle that comes through gets two receipts now. I keep one for the runner.']),
     crew(122, 'counter', 'A shrine caretaker', 'pilgrim', 'One cord for each runner who reaches these cedars. I leave space between the knots so I can count them in the dark.',

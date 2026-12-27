@@ -1,0 +1,39 @@
+.shrine-marker:is(.clan-shrine-entrance, .sector-war-shrine-standee) {
+    position: absolute;
+    z-index: 7;
+    left: 50%;
+    top: 58%;
+    width: clamp(96px, 18%, 152px);
+    padding: 0;
+    margin: 0;
+    transform: translate(-50%, -100%);
+    background: none;
+    border: 0;
+    box-shadow: none;
+    color: #ffe6a6;
+    pointer-events: auto;
+    opacity: 1;
+}
+.shrine-marker.clan-shrine-entrance { top: 44%; }
+:has(> .sector-war-shrine-standee) > .clan-shrine-entrance { margin-left: -15%; }
+:has(> .clan-shrine-entrance) > .sector-war-shrine-standee { margin-left: 15%; }
+.shrine-marker:focus-visible { outline: 2px solid #ffdfa1; outline-offset: 3px; }
+.shrine-marker img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 4px #0009); }
+.shrine-marker > span {
+    display: block;
+    margin: -5% -4% 0;
+    padding: 5px;
+    border: 1px solid #d5aa57;
+    box-shadow: inset 0 0 0 2px #211911, 0 3px 6px #0c090878;
+    background: linear-gradient(#32251bf5, #100f0df7);
+    font: 700 clamp(11px, 1.15vw, 14px)/1.15 var(--font-body);
+    text-shadow: 0 1px 2px #000;
+    white-space: normal;
+}
+.shrine-marker small { display: block; margin-top: 3px; font: 600 12px/1.2 var(--font-body); color: #e0ceae; }
+.shrine-marker[data-open=true] img { filter: drop-shadow(0 0 8px #e2a241ac) drop-shadow(0 4px 3px #130902b0); }
+.shrine-marker[data-open=true] small { color: #abebd3; }
+.shrine-marker:disabled:not([data-open=true]) img { filter: saturate(.55) brightness(.78); }
+@media (hover: hover) {
+    .shrine-marker:enabled:hover img { filter: drop-shadow(0 0 10px #ffdf7e) brightness(1.12); }
+}

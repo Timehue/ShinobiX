@@ -6,7 +6,7 @@ import { HEARTWOOD, heartwoodGrovePainting, heartwoodKit, heartwoodMaterials, he
 import { heartwoodShadowPlate } from './heartwood-prop-anchors';
 import { worldTilePx } from './world-view-scale';
 import { steppedWorldZoom, storedWorldZoom } from './world-zoom';
-import { districtPaintings, sceneryInView, scenerySource } from './painted-districts';
+import { districtPaintings, districtShadowSource, sceneryInView, scenerySource } from './painted-districts';
 import { visibleBorderArt } from './painted-borders';
 import { setWorldArtSource } from './world-art-image';
 
@@ -126,7 +126,8 @@ export function warmWorldFloors(sector: number, view?: ArrivalView, groveProps?:
     const district = districtPaintings.find(p => p.sector === sector);
     if (district) {
         start(district.ground);
-        start(district.shadows);
+        const shadow = districtShadowSource(district);
+        if (shadow) start(shadow);
         const bounds = view ?? arrivalView(78);
         const [left, top, right, bottom] = bounds;
         const visible = district.scenery.filter(piece => {

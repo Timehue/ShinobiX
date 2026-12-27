@@ -8,7 +8,7 @@
  * No closures captured.
  */
 
-import { villagePageImage } from "../lib/village-page-image";
+import { villageReturnArt } from "../lib/village-return-art";
 
 export function VillagePill({
     village,
@@ -17,7 +17,7 @@ export function VillagePill({
     if (!village) return null;
     return (
         <span className={`village-pill${highlight ? " village-pill-mine" : ""}`}>
-            <img className="village-pill-thumb" src={villagePageImage(village)} alt="" aria-hidden="true" />
+            <img className="village-pill-thumb" src={villageReturnArt(village)} alt="" aria-hidden="true" />
             <span className="village-pill-name">{village}</span>
         </span>
     );

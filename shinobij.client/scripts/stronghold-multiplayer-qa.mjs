@@ -107,7 +107,7 @@ try {
                 await inspectPlayer(beta, one).waitFor();
                 assert.equal((await kv.get(strongholdVisitKey(one, sector))).threat, 4, 'peer reconnect cannot change another player’s threat');
                 await alpha.screenshot({ path: `${output}/${engineName}-${sector}-two-player-phone.png` });
-                await inspectPlayer(alpha, two).click(); await alpha.getByRole('button', { name: 'Attack player', exact: true }).click();
+                await inspectPlayer(alpha, two).click(); await alpha.getByRole('button', { name: 'Attack', exact: true }).click();
                 await alpha.waitForFunction(() => document.body.dataset.attack === 'true');
                 const made = await post(alpha, 'pvp/session', { playerName: one, battleId: `physical${engineName}${sector}000000000000`, p1Character, p2Character, baseRewards: true, rewardSector: sector, useCurrentVitals: true, requireWorldCoLocation: true });
                 assert.equal(made.status, 200, JSON.stringify(made.body)); assert.equal(made.body.session.rewardAuthority, 'world');

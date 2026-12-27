@@ -1,8 +1,18 @@
-import { useLayoutEffect } from "react";
-import { viewportClassForWidth } from "./viewport-contract";
+import { useLayoutEffect, useSyncExternalStore } from "react";
+import { VIEWPORT_BREAKPOINTS, viewportClassForWidth } from "./viewport-contract";
 import { currentViewportBaseScale } from "./mobile-ui-scale";
 
-/** Installs the root viewport compatibility attribute from one shared source. */
+// Only a change of navigation layout needs a React render. Keyboard and
+// visual-viewport movement continue to update the CSS properties directly.
+const phoneMenu = typeof window === "undefined" ? undefined
+    : window.matchMedia?.(`(max-width: ${VIEWPORT_BREAKPOINTS.md - 1}px)`);
+const onMenuChange = (notify: () => void) => {
+    phoneMenu?.addEventListener("change", notify);
+    return () => phoneMenu?.removeEventListener("change", notify);
+};
+const usesPhoneMenu = () => phoneMenu?.matches ?? false;
+
+/** Publish the viewport attributes and return the active navigation layout. */
 export function useViewportContract() {
     useLayoutEffect(() => {
         let frame = 0;
@@ -53,4 +63,5 @@ export function useViewportContract() {
             if (frame) cancelAnimationFrame(frame);
         };
     }, []);
+    return useSyncExternalStore(onMenuChange, usesPhoneMenu, usesPhoneMenu);
 }

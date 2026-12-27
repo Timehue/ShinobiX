@@ -248,7 +248,7 @@ test('routine responses use server time and the authoritative territory weather 
     const day=await request(name,{},true,'GET');assert.equal(day.status,200);assert.equal(day.body.view.actors[0].activity,'Preparing tea');
     await kv.set(`world:territory:${sector}`,{ownerClan:'TestClan',weather:'rain',hp:100});
     const wet=await request(name,{weather:'clear',hour:12},true,'GET');
-    assert.equal(wet.body.view.actors[0].activity,'Waiting out the weather');assert.match(wet.body.view.actors[0].line,/weather/);
+    assert.equal(wet.body.view.actors[0].activity,'Waiting out the weather');assert.match(wet.body.view.actors[0].line,/stay hot in this/);
     assert.equal(wet.body.view.actors[0].restTile,day.body.view.actors[0].restTile);
     await kv.set(`world:territory:${sector}`,{ownerClan:'TestClan',weather:'clear',hp:100});
     clock=Math.floor(clock/WORLD_DAY_MS)*WORLD_DAY_MS+21*WORLD_HOUR_MS;

@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
 import { standingFigureRevision } from './world-standing-revision.mjs';
+import { standingPose } from './painted-npcs/standing.mjs';
+import painted from '../shinobij.client/src/data/painted-npcs.json' with { type: 'json' };
+import { terrainStarter } from '../shinobij.client/src/lib/terrain-starter.ts';
 
 const client = new URL('../shinobij.client/', import.meta.url);
 const pins = new URL('src/data/sector-models/', client);
@@ -103,14 +106,30 @@ async function strideSheet(directory, model, id) {
     return createHash('sha256').update(bytes).digest('hex').slice(0, 20);
 }
 
-if (!check) await mkdir(output, { recursive: true });
-async function generate(kind, directory, version) {
+async function stagedPose(directory, version) {
     const model = JSON.parse(await readObject(directory, version + '.json'));
     const frame = await standingFrame(directory, model);
     // Isolate the cell before trimming, then normalize the transparent pixels before compression.
     const cell = await frame.png().toBuffer();
     const trimmed = await sharp(cell).trim({ background: '#00000000', threshold: 6 }).webp({ lossless: true }).toBuffer();
-    const figure = await sharp(trimmed).webp({ quality: 88, effort: 6 }).toBuffer();
+    return sharp(trimmed).webp({ quality: 88, effort: 6 }).toBuffer();
+}
+
+if (!check) await mkdir(output, { recursive: true });
+async function generate(kind, directory, version) {
+    // Use the same first frame while the model loads and in standing-only mode.
+    const starter = terrainStarter(kind, '');
+    let figure;
+    if (starter) {
+        // The free-standing poster has extra ribbon space on one side.
+        // The movement page places the weight exactly over the cell centre.
+        const folder = fileURLToPath(new URL('public' + starter.folder, client));
+        const model = JSON.parse(await readObject(folder, starter.revision + '.json'));
+        const idle = await standingFrame(folder, model);
+        figure = await standingPose(await idle.png().toBuffer());
+    } else if (Object.hasOwn(painted, kind)) {
+        figure = await standingPose(await readFile(new URL('public/world-figures/painted/idle/' + kind + '.webp', client)));
+    } else figure = await stagedPose(directory, version);
     const figurePath = join(output, kind + '.webp');
     if (check) {
         const shipped = await readFile(figurePath);

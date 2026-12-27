@@ -27,7 +27,7 @@ const posts: Record<CoastFaction, {
         after: 'We’ve got a full watch at 108 now. Nobody’s taking names off that sheet while I’m here. Iwao has the next dispatch.',
     },
     sovereigns: {
-        name: 'Kanetsu', title: 'Master of the Slip', quest: 'boatwright-tools-1',
+        name: 'Kanetsu', title: 'Master of the Forge', quest: 'boatwright-tools-1',
         before: 'See that pale streak in the hinge? One wave would split it. I’ve sent an inspector to Splitstone, sector 103. Urabe can show you what we need for the next hull.',
         after: 'Hear that ring? That’s good iron from Splitstone. Urabe’s got his tools back and I’ve got six hulls waiting for fittings.',
     },

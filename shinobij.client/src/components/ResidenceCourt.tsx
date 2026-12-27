@@ -109,7 +109,7 @@ function Sprite({ starter, equipped, station, activity, pet, model: petModel }: 
             const settling = waiting.current && travel.current;
             if (settling) elapsed = 0;
             const action = walking || settling ? undefined : skill;
-            const pose = action && !still ? practicePose(action, elapsed) : null;
+            const pose = action && !still ? practicePose(action, elapsed, !!practicePage.current) : null;
             if (companion && animal) {
                 const clock = still ? 0 : Math.max(0, time - start);
                 const target = courtPetPose(clock, drills);
@@ -190,7 +190,11 @@ export function ResidenceCourt({ stations, starter, equipped, village, current, 
     const scene = sceneFor(village);
     const night = hour >= 19 || hour < 6;
     return <div className="rh-court" data-style={scene.style} data-night={night} data-place={scene.file}>
-        <img className="rh-paint" alt="" draggable="false" src={scene.background} />
+        <img className="rh-paint" alt="" draggable="false"
+                srcSet={`/ui/menu-v1/residence-${scene.file}-512.webp 512w, /ui/menu-v1/residence-${scene.file}.webp 992w, ${scene.background} 1536w`}
+                sizes="(max-width: 979px) 100vw, (max-width: 1479px) 66vw, 1536px"
+                src={scene.background}
+                onError={event => event.currentTarget.removeAttribute("srcset")} />
         {scene.layers.map(src => <img className="rh-paint" alt="" key={src} src={src} />)}
         <div className="rh-light" />
         <SceneAmbience biome={scene.file === "frostfang" ? "snow" : scene.file === "moonshadow" ? "shadow" : "forest"}

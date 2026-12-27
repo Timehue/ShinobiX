@@ -5,7 +5,6 @@ import type { Character } from "../types/character";
 import { SCRIBE_SECTOR } from "./chronicle-lock";
 import { scribeWandererFor } from "./chronicle-scribe";
 import { nextRift, synthRiftGiver } from "./hollow-rifts";
-import { synthSageWanderer } from "./legacy";
 import { rollEmissarySpawn } from "./legacy-emissaries";
 import { isAcademyOnboardingActive } from "./onboarding-step";
 import { fieldLessonFor, PET_MENTOR_SECTOR, petMentorWandererFor } from "./pet-tutorial-mentor";
@@ -13,7 +12,7 @@ import { QUEST_BOOK } from "./questbook";
 import { visibleStoryReckonings } from "./story-reckonings";
 import type { StoryRoadEvent } from "../data/story-road-events";
 import { nextRoadEvent, synthRoadWanderer } from "./story-road-events";
-import { sectorWandererHomeTile } from "./wanderer-placement";
+import { sectorWandererHomeTile, synthSageWanderer } from "./wanderer-placement";
 import { isWandererOnCooldown, sectorWandererCast, type Wanderer } from "./wanderers";
 import { canOfferEpic, epicActorId, epicPosts, riftPosts, roadPost } from "./world-posts";
 

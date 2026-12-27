@@ -1,13 +1,13 @@
 /*
  * Co-op Beastbound Warfront lobby (client). Friends team up for a 4v4 formation
- * match: one player hosts (gets a 4-char code), up to three more join by code,
+ * match. One player hosts and invites up to three others by name,
  * each locks in two pets, the host starts. The server (api/arena/lobby.ts) is
  * authoritative — it validates pet ownership, mints the seed, and seals the
  * rosters; this UI just drives the handshake and, once the match is sealed,
  * hands the identical {blue, red, seed} to PetArenaMatch so every client runs
  * the SAME deterministic replay. Preview only — no rewards.
  */
-import { useState, useEffect, useMemo, lazy, Suspense } from "react";
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { visiblePoll } from "../lib/poll";
 import type { Character } from "../types/character";
@@ -20,6 +20,7 @@ import coopHero from "../assets/coliseum/coop-hero.webp";
 import { GameArtIcon } from "./GameArtIcon";
 import { activeCarriedPets } from "../lib/entitlements";
 import { normalizeCoopWarfrontMatch } from "../lib/pet-coop-warfront";
+import { InvitePlayers, IncomingInvitations, type PlayerInvitation } from "./PlayerInvitations";
 
 // The sealed co-op match plays as the Hollow Warfront Rite. It renders as a
 // SPECTATOR: no formation panel and no re-form, because a shared replay cannot
@@ -32,11 +33,14 @@ type Team = "blue" | "red";
 type Seat = { team: Team; slot: 0 | 1; name: string | null; ready: boolean; petCount: number; isYou: boolean };
 type MatchPayload = { seed: number; blue: ArenaSlot[]; red: ArenaSlot[] };
 type PublicLobby = {
-    code: string; host: string; state: "lobby" | "running";
+    code: string; host: string; state: "lobby" | "running"; invited: string[];
     you: { team: Team; slot: 0 | 1 } | null; seats: Seat[]; match: MatchPayload | null; createdAt: number;
 };
 
-async function lobbyApi(name: string, action: string, extra: Record<string, unknown> = {}): Promise<{ lobby?: PublicLobby; ok?: boolean }> {
+type ArenaInvite = PlayerInvitation & { room: string };
+type LobbyReply = { lobby?: PublicLobby; ok?: boolean; invitations?: ArenaInvite[] };
+
+async function lobbyApi(name: string, action: string, extra: Record<string, unknown> = {}): Promise<LobbyReply> {
     // Hard 12s deadline (same as the PvP move submit): this component is a
     // full-screen portal, so a hung request must resolve into the error line
     // rather than hold `busy` forever. The throw is the flow's normal error path.
@@ -55,7 +59,7 @@ async function lobbyApi(name: string, action: string, extra: Record<string, unkn
         throw cause;
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.error || "Request failed.");
+    if (!res.ok) throw Object.assign(new Error(data?.error || "Request failed."), { status: res.status });
     return data;
 }
 
@@ -69,37 +73,77 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
     const breedingPetIds = activeClientBreedingParentIds(character);
     const availablePets = activeCarriedPets(character).filter((pet) => isPetAvailableForWarfront(pet, breedingPetIds));
     const [lobby, setLobby] = useState<PublicLobby | null>(null);
-    const [joinCode, setJoinCode] = useState("");
+    // A tab may reload after an invitation has already been consumed. This
+    // hint only locates the room. Poll verifies the signed-in player's seat.
+    const resumeKey = "warfront.coop." + myName.toLowerCase();
+    const [resumeId, setResumeId] = useState(() => {
+        try { return sessionStorage.getItem(resumeKey) || ""; } catch { return ""; }
+    });
+    const [target, setTarget] = useState("");
+    const [invites, setInvites] = useState<ArenaInvite[]>([]);
+    const [pollError, setPollError] = useState("");
+    const revision = useRef(0);
     const [picks, setPicks] = useState<string[]>([]);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const sealedMatch = lobby?.match;
     const match = useMemo(() => sealedMatch ? normalizeCoopWarfrontMatch(sealedMatch) : null, [sealedMatch]);
 
-    // Poll the lobby every 2s while waiting (stops once the match seals/running).
+    const roomId = lobby?.code || resumeId;
+    const restoring = !!roomId && !lobby;
     useEffect(() => {
-        if (!lobby || lobby.state === "running") return;
+        try {
+            if (roomId) sessionStorage.setItem(resumeKey, roomId);
+            else sessionStorage.removeItem(resumeKey);
+        } catch { /* The live seat still works with tab storage blocked. */ }
+    }, [resumeKey, roomId]);
+    useEffect(() => {
+        if (lobby?.state === "running" || busy) return;
         let active = true;
+        const epoch = revision.current;
         const poll = async () => {
-            try { const d = await lobbyApi(myName, "poll", { code: lobby.code }); if (active && d.lobby) setLobby(d.lobby); }
-            catch (e) { if (active) { setError((e as Error).message); setLobby(null); } }
+            try {
+                const data = await lobbyApi(myName, roomId ? "poll" : "invitations", { code: roomId });
+                if (!active || epoch !== revision.current) return;
+                if (data.lobby) setLobby(data.lobby);
+                if (data.invitations) setInvites(data.invitations);
+                setPollError("");
+            } catch (e) {
+                if (!active || epoch !== revision.current) return;
+                if (roomId && [400, 403, 404].includes((e as { status?: number }).status ?? 0)) {
+                    setResumeId("");
+                    setLobby(null);
+                    setPicks([]);
+                    setInvites([]);
+                    setPollError("");
+                    setError((e as Error).message);
+                } else setPollError("Reconnecting to the arena…");
+            }
         };
-        const stop = visiblePoll(poll, 2000);
+        const stop = visiblePoll(poll, roomId ? 2000 : 4000, .1, { immediate: !roomId || restoring });
         return () => { active = false; stop(); };
-        // Re-key the interval only on the lobby identity/phase, not every poll result.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [lobby?.code, lobby?.state, myName]);
+    }, [roomId, restoring, lobby?.state, myName, busy]);
 
     const run = (fn: () => Promise<void>) => async () => {
-        setBusy(true); setError("");
+        if (busy) return;
+        revision.current++;
+        setBusy(true); setError(""); setPollError("");
         try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
     };
     const create = run(async () => { const d = await lobbyApi(myName, "create"); if (d.lobby) setLobby(d.lobby); });
-    const join = run(async () => {
-        const code = joinCode.trim().toUpperCase();
-        if (code.length !== 4) { setError("Enter the 4-character lobby code."); return; }
-        const d = await lobbyApi(myName, "join", { code }); if (d.lobby) setLobby(d.lobby);
-    });
+    const respond = (action: "join" | "decline", inviteId: string) => run(async () => {
+        const code = invites.find(invite => invite.id === inviteId)?.room;
+        // A lost join reply may still have consumed the invitation.
+        if (action === "join" && code) setResumeId(code);
+        const d = await lobbyApi(myName, action, { inviteId, code });
+        if (d.lobby) setLobby(d.lobby);
+        if (d.invitations) setInvites(d.invitations);
+    })();
+    const invite = (action: "invite" | "revoke-invite", name: string) => run(async () => {
+        const d = await lobbyApi(myName, action, { code: roomId, target: name });
+        if (d.lobby) setLobby(d.lobby);
+        if (action === "invite") setTarget("");
+    })();
     const lockIn = run(async () => {
         if (picks.length !== 2) { setError("Pick exactly 2 pets."); return; }
         if (picks.some((id) => !availablePets.some((pet) => pet.id === id))) {
@@ -108,7 +152,15 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
         const d = await lobbyApi(myName, "pets", { code: lobby!.code, petIds: picks }); if (d.lobby) setLobby(d.lobby);
     });
     const startMatch = run(async () => { const d = await lobbyApi(myName, "start", { code: lobby!.code }); if (d.lobby) setLobby(d.lobby); });
-    const leave = run(async () => { try { await lobbyApi(myName, "leave", { code: lobby!.code }); } catch { /* best-effort */ } onExit(); });
+    const exit = () => {
+        try { sessionStorage.removeItem(resumeKey); } catch { /* optional tab state */ }
+        onExit();
+    };
+    const leave = () => {
+        revision.current++;
+        if (roomId) void lobbyApi(myName, "leave", { code: roomId }).catch(() => {});
+        exit();
+    };
 
     const togglePick = (id: string) =>
         setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 2 ? p : [...p, id]));
@@ -117,17 +169,18 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
     if (lobby?.state === "running" && match) {
         return (
             <Suspense fallback={<Overlay><div style={{ color: "var(--text-dim)" }}>Loading the Warfront…</div></Overlay>}>
-                <PetWarfrontRite blue={match.blue} red={match.red} seed={match.seed} sharedImages={sharedImages} spectator onExit={onExit} />
+                <PetWarfrontRite blue={match.blue} red={match.red} seed={match.seed} sharedImages={sharedImages} spectator onExit={exit} />
             </Suspense>
         );
     }
 
     const mySeat = lobby?.seats.find((s) => s.isYou) ?? null;
-    const iAmHost = lobby?.host === myName;
+    const iAmHost = !!mySeat && lobby?.host === mySeat.name;
+    const readyToStart = !!mySeat?.ready && lobby?.seats.every(s => !s.name || s.ready);
 
     return (
         <Overlay>
-            <div style={{ width: "min(560px, 94vw)", maxHeight: "90vh", overflowY: "auto", ...PANEL, background: "#0b1120" }}>
+            <div role="dialog" aria-label="Co-op Arena" style={{ width: "min(560px, 94vw)", maxHeight: "90dvh", overflowY: "auto", ...PANEL, background: "#0b1120" }}>
                 <div style={{ position: "relative", height: 108, borderRadius: 10, overflow: "hidden", marginBottom: "0.7rem", border: "1px solid var(--slate-800)", backgroundImage: `url(${coopHero})`, backgroundSize: "cover", backgroundPosition: "center 32%" }}>
                     <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,12,22,0.2) 0%, rgba(8,12,22,0.55) 55%, rgba(8,12,22,0.9) 100%)" }} />
                     {/* Never disabled: Close is the only way out of this full-screen
@@ -136,39 +189,30 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                     <strong style={{ position: "absolute", left: 14, bottom: 10, zIndex: 1, fontSize: "1.2rem", letterSpacing: "0.04em", textShadow: "0 2px 6px rgba(0,0,0,0.95)" }}><GameArtIcon kind="petTamer" size={24} /> Co-op Arena</strong>
                 </div>
 
-                {!lobby && (
+                {pollError && <p role="status">{pollError}</p>}
+                {restoring && !pollError && <p role="status">Checking your seat…</p>}
+                {!lobby && !restoring && (
                     <div style={{ display: "grid", gap: "0.7rem" }}>
                         <p style={{ color: "var(--text-dim)", margin: 0, fontSize: "0.85rem" }}>
-                            Team up for a best-of-three 4v4 Beastbound Warfront. Create a lobby and share the code, or join a friend's.
-                            Each player brings 2 pets; empty seats are filled by AI.
+                            Host a 4v4 Beastbound Warfront or accept a friend's invitation.
+                            Each player brings two pets. AI fills empty seats.
                         </p>
                         <div style={PANEL}>
                             <button onClick={create} disabled={busy} style={{ background: "var(--sj-surface-high)", width: "100%" }}><GameArtIcon kind="arena" size={17} /> Create a lobby</button>
                         </div>
-                        <div style={{ ...PANEL, display: "flex", gap: "0.5rem", alignItems: "center" }}>
-                            <input
-                                value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase().slice(0, 4))}
-                                placeholder="CODE" maxLength={4}
-                                style={{ flex: 1, textTransform: "uppercase", letterSpacing: "0.2em", textAlign: "center", fontWeight: 700 }}
-                            />
-                            <button onClick={join} disabled={busy} style={{ background: "var(--sj-surface-high)" }}>Join</button>
-                        </div>
+                        <IncomingInvitations invitations={invites} busy={busy}
+                            accept={id => void respond("join", id)} decline={id => void respond("decline", id)} />
                     </div>
                 )}
 
                 {lobby && (
                     <div style={{ display: "grid", gap: "0.7rem" }}>
-                        {/* Shareable code */}
-                        <div style={{ ...PANEL, textAlign: "center" }}>
-                            <div style={{ color: "var(--text-dim)", fontSize: "0.75rem" }}>Lobby code (share it with friends)</div>
-                            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.5rem", marginTop: "0.2rem" }}>
-                                <span style={{ fontSize: "1.8rem", fontWeight: 800, letterSpacing: "0.25em" }}>{lobby.code}</span>
-                                <button onClick={() => navigator.clipboard?.writeText(lobby.code)} title="Copy code" style={{ background: "var(--slate-700)" }}>Copy</button>
-                            </div>
-                        </div>
+                        {iAmHost && <InvitePlayers target={target} change={setTarget} busy={busy}
+                            send={name => void invite("invite", name)} revoke={name => void invite("revoke-invite", name)}
+                            pending={lobby.invited} full={lobby.seats.filter(seat => !seat.name).length <= lobby.invited.length} />}
 
                         {/* Seats */}
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 175px), 1fr))", gap: "0.5rem" }}>
                             {(["blue", "red"] as Team[]).map((team) => (
                                 <div key={team} style={{ ...PANEL, borderColor: TEAM_COLOR[team] }}>
                                     <div style={{ color: TEAM_COLOR[team], fontWeight: 700, fontSize: "0.8rem", marginBottom: "0.3rem" }}>
@@ -199,12 +243,12 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                             {availablePets.length < 2 ? (
                                 <p style={{ color: "var(--gold-2)", margin: 0, fontSize: "0.8rem" }}>You need at least 2 pets that aren't on expeditions.</p>
                             ) : (
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(72px, 1fr))", gap: "0.35rem" }}>
+                                <div role="group" aria-label="Choose two pets" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(72px, 1fr))", gap: "0.35rem" }}>
                                     {availablePets.map((pet) => {
                                         const sel = picks.includes(pet.id);
                                         const img = petCardImage(pet, sharedImages);
                                         return (
-                                            <button key={pet.id} className={petVisualVariantClass(pet)} onClick={() => togglePick(pet.id)}
+                                            <button key={pet.id} className={petVisualVariantClass(pet)} aria-pressed={sel} onClick={() => togglePick(pet.id)}
                                                 style={{ padding: "0.25rem", background: sel ? "var(--sj-surface-high)" : "var(--slate-800)", border: sel ? "2px solid var(--sj-gold)" : "2px solid transparent", borderRadius: 8, display: "grid", justifyItems: "center", gap: 2 }}>
                                                 {img
                                                     ? <img src={img} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "contain" }} />
@@ -220,11 +264,13 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                         {/* Actions */}
                         <div style={{ display: "flex", gap: "0.5rem" }}>
                             {iAmHost && (
-                                <button onClick={startMatch} disabled={busy} style={{ background: "var(--sj-surface-high)", flex: 1 }}>▶ Start match</button>
+                                <button onClick={startMatch} disabled={busy || !readyToStart} style={{ background: "var(--sj-surface-high)", flex: 1 }}>▶ Start match</button>
                             )}
                             <button onClick={leave} style={{ background: "var(--sj-seal)" }}>Leave lobby</button>
                         </div>
-                        {!iAmHost && <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.75rem", textAlign: "center" }}>Waiting for the host to start…</p>}
+                        {mySeat?.ready && (!iAmHost || !readyToStart) && <p role="status" style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.85rem", textAlign: "center" }}>
+                            {iAmHost ? "Waiting for all players to lock in their pets…" : "Waiting for the host to start…"}
+                        </p>}
                     </div>
                 )}
 

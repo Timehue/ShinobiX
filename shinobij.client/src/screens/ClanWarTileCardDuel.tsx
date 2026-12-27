@@ -372,8 +372,9 @@ export function CardClashDuelScreen({
 
   if (!stash)
     return (
-      <main className="chronicle-shell">
-        <section className="chronicle-panel">
+      <main className="chronicle-shell chronicle-table-closed">
+        <section className="chronicle-panel chronicle-table-briefing">
+          <span className="chronicle-briefing-title">{config.title}</span>
           <h2>{config.emptyTitle}</h2>
           <p>{config.emptyNote}</p>
           <button onClick={() => setScreen(config.backScreen)}>
@@ -418,7 +419,7 @@ export function CardClashDuelScreen({
         </div>
       ) : null}
       {waiting || !view ? (
-        <section className="chronicle-panel" aria-live="polite">
+        <section className="chronicle-panel chronicle-table-briefing" aria-live="polite">
           <h2>{waitEnded ? (waitingInfo && config.waitingEndedTitle?.(waitingInfo)) || "Duel called off" : "Preparing the table"}</h2>
           <p>{config.waitingNote && waitingInfo ? config.waitingNote(waitingInfo) : config.awaitingNote}</p>
           {joinFailed && !waitEnded ? <button disabled={busy} onClick={() => void retryJoin()}>Retry joining battle</button> : null}

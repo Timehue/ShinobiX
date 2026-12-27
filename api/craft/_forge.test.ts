@@ -75,19 +75,19 @@ describe('server Crafter ingredient recipes', () => {
         const out = applyForge({ ...materials, level: 30 }, 'supply', 'beast-seal-master', 1)!;
         assert.equal(countOwned(out, 'beast-seal-master'), 1); assert.equal(countOwned(out, 'gather-stormglass-shard-fine'), 12 - need('gather-stormglass-shard-fine'));
     });
-    it('forges canonical weapons without eating hunt stock or unnecessary Pristine ore', () => {
+    it('no longer forges weapons by fixed recipe: that gear is built from a schematic', () => {
         const base = { level: 100, ryo: 100_000, itemStacks: [
             { itemId: 'gather-iron-sand-fine', count: 4 }, { itemId: 'gather-iron-sand-superior', count: 11 },
             { itemId: 'gather-iron-sand-pristine', count: 7 }, { itemId: 'gather-heartwood-bark', count: 3 },
             { itemId: 'gather-binding-fiber', count: gearNeed('ashen-leaf-saber', 'gather-binding-fiber') }, { itemId: 'hunt-beast-meat', count: 100 }, { itemId: 'hunt-torn-hide', count: 100 },
         ] };
         assert.equal(applyForge(base, 'weapon', 'forged-client-item', 1), null);
-        const out = applyForge(base, 'weapon', 'ashen-leaf-saber', 1)!;
-        assert.ok(out); assert.equal(out.ryo, 100_000 - GEAR_CRAFT_RYO.rare); assert.equal(countOwned(out, 'ashen-leaf-saber'), 1);
-        assert.equal(countOwned(out, 'gather-iron-sand-fine'), 0); assert.equal(countOwned(out, 'gather-iron-sand-superior'), 0);
-        assert.equal(countOwned(out, 'gather-iron-sand-pristine'), 7);
-        assert.equal(countOwned(out, 'hunt-beast-meat'), 100); assert.equal(countOwned(out, 'hunt-torn-hide'), 100);
-        assert.equal(applyForge({ ...base, itemStacks: base.itemStacks.filter(s => s.itemId !== 'gather-binding-fiber') }, 'weapon', 'ashen-leaf-saber', 1), null);
+        // Owner ruling 2026-12-23. Every tier that had a recipe, and rare armor.
+        const snapshot = structuredClone(base);
+        for (const id of ['ashen-leaf-saber', 'ashglass-katana', 'black-lotus-dagger']) assert.equal(applyForge(base, 'weapon', id, 1), null, id);
+        assert.equal(applyForge(base, 'armor', 'iron-kabuto', 1), null);
+        assert.deepEqual(base, snapshot, 'a refused recipe spends nothing');
+        assert.ok(GEAR_CRAFT_RYO.rare > 0 && gearNeed('ashen-leaf-saber', 'gather-binding-fiber') > 0);
     });
     it('uses medicinal ingredients for pills and preserves unrelated rank-up stock', () => {
         const need = (id: string) => supplyNeed('item-defense-pill', id);

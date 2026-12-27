@@ -27,7 +27,7 @@ for (const expected of approved) test(`${expected.id}: approved wording survives
         const choice = source.choices!.find(c => c.trait === 'sv70-fell-on-schedule')!;
         assert.equal(choice.text, expected.choices[0].text);
         assert.equal(choice.conclusion, expected.choices[0].conclusion);
-        assert.equal(choice.nextPage, 8);
+        assert.equal(choice.nextPage, expected.page);
     } else {
         const dialogue = expected.id === 'R03' || expected.id === 'W02' ? source.dialogue.slice(-2)
             : expected.id === 'R04' ? [source.dialogue[1]] : source.dialogue;

@@ -293,7 +293,7 @@ export type StoryEpilogueReceipt = {
 // ── Character ─────────────────────────────────────────────────────────────
 
 export type Character = {
-    playerModel?: import('../lib/player-model').PlayerModel;
+    playerModel?: import('../../../shared/player-model-ref').PlayerModel;
     playerModelSlots?: import('../../../shared/player-model-ref').PlayerModelSlots;
     sectorBuildings?: import('../../../shared/sector-building-types').SectorBuildingProgress;
     residence?: import('../../../shared/residence').HomeProgress;
@@ -344,6 +344,8 @@ export type Character = {
     maxStamina: number;
     rankTitle: string;
     customTitle?: string;
+    /** Server-verified ornament. Old saves have no selection. */
+    avatarBanner?: string;
     storyTitle?: string;
     /** Another player's equipped bloodline as the roster shows it: name and lore only. */
     publicBloodline?: { name: string; lore?: string };
@@ -538,6 +540,8 @@ export type Character = {
     /** Server-authored activity receipts used for permanent achievement progress. */
     redeemedCrafts?: string[];
     redeemedNamedForges?: string[];
+    /** Receipts of schematic builds (api/craft/schematic.ts). Server-owned. */
+    redeemedSchematicBuilds?: string[];
     redeemedWandererQuests?: Array<string | Record<string, unknown>>;
     redeemedQuestbookRuns?: Array<string | Record<string, unknown>>;
     tournamentWinReceipts?: string[];

@@ -22,8 +22,8 @@ const two = outfit("/sector-starters/two/",
     "a95a43b5a3adc880088d345de92595a8e0cc0882ea9f443b85262401580f532a",
     "d7b1158fb68d46c569585c0b6f4d3bf0fff3169d256339cdf4e883ed2f33bd04");
 
-/** Only the outdoor player markers opt in. Residents sometimes arrive with a
- * starter portrait, but use their own appearance once the roster is loaded. */
+/** Shared by the world, rooms and previews. A reserved resident can arrive
+ * with a starter portrait and still needs their own appearance. */
 export function terrainStarter(kind: string, accountName: string, equipped?: PlayerModel,
     enabled = true): TerrainStarter | undefined {
     if (!enabled || equipped) return;

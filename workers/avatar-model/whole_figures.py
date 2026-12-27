@@ -35,6 +35,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import numpy as np
+import gallery_style
 from PIL import Image
 
 # The painter of the costume (paint_portrait.MODEL); the figures must come from the same hand.
@@ -570,7 +571,8 @@ def check_body(painting_png, facing, kind, model=CHECK_MODEL, portrait_png=None,
 
 
 def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=(), head=False, view_choices=(),
-                  outfit_choices=(), posture_choices=(), running=False, walking=False):
+                  outfit_choices=(), posture_choices=(), running=False, walking=False, weapon_choices=(),
+                  combat_choices=(), design_choices=()):
     """The answer of a complete response from the pinned model (painted_likeness.verdict)."""
     if (not isinstance(response, dict) or response.get("status") != "completed" or response.get("model") != model
             or response.get("error") is not None or response.get("incomplete_details") is not None
@@ -582,15 +584,18 @@ def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=
         raise ValueError("figure-check-content")
     answer = json.loads(texts[0])
     fields = {"frames", "hands", *CHECKS}
-    if outfit_choices:
-        fields.add("outfit")
-        if not isinstance(answer, dict) or answer.get("outfit") not in outfit_choices:
+    for field, choices in (("weapon_motion", weapon_choices), ("combat_motion", combat_choices),
+                           ("outfit", outfit_choices)):
+        if not choices:
+            continue
+        fields.add(field)
+        if not isinstance(answer, dict) or answer.get(field) not in choices:
             raise ValueError("figure-check-schema")
     if head:
         fields.add("head_aligned")
         if not isinstance(answer, dict) or type(answer.get("head_aligned")) is not bool:
             raise ValueError("figure-check-schema")
-    for field, choices in (("views", view_choices), ("walk_posture", posture_choices)):
+    for field, choices in (("views", view_choices), ("walk_posture", posture_choices), ("weapon_design", design_choices)):
         if not choices:
             continue
         fields.add(field)
@@ -645,6 +650,9 @@ def submit_check(body, api_key, model=CHECK_MODEL):
     return check_verdict(json.loads(raw), model, profile="swing" in properties,
                          running="left_thigh" in properties, walking="left_ankle" in properties,
                          outfit_choices=properties.get("outfit", {}).get("enum", ()),
+                         weapon_choices=properties.get("weapon_motion", {}).get("enum", ()),
+                         combat_choices=properties.get("combat_motion", {}).get("enum", ()),
+                         design_choices=properties.get("weapon_design", {}).get("properties", {}),
                          head="head_aligned" in properties,
                          view_choices=properties.get("views", {}).get("properties", {}),
                          posture_choices=properties.get("walk_posture", {}).get("properties", {}),
@@ -717,7 +725,8 @@ def ask_moderation(painting_png, api_key):
 
 # --- One model -------------------------------------------------------------------------------------------------------
 
-def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=print, threads=8, *, neutral_light=True):
+def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=print, threads=8, *, neutral_light=True,
+               gallery=False):
     """Paint every facing it can and write the pool. Never raises for a refused or failed sheet: the facing keeps the
     rig's frames. check(painting, facing, kind) answers like check_verdict; moderate(painting) is True when the
     painting may be used. Only a moderated sheet is pooled or sets the look of another. Returns a summary."""
@@ -747,6 +756,9 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=pri
             name = f"{facing}-{kind}"
             try:
                 text = prompt(facing, kind, style is not None, note, neutral_light=neutral_light)
+                if gallery and style is None:
+                    images.append(gallery_style.reference())
+                    text += gallery_style.direction(3)
                 painting = paint(name, attempt, edit_body(text, images))
             except PaintingRefused as error:
                 log(f"whole-figure {name} attempt {attempt} painting refused: {error}")
@@ -869,5 +881,6 @@ def run(guides, portrait, work, pool, job, api_key, log=print, max_edits=MAX_EDI
     paint = painter(edits, job, reserve, lambda body, operation: submit_edit(body, api_key, operation))
     report = paint_pool(guides, portrait, work, pool, paint,
                         lambda painting, facing, kind: ask_check(painting, facing, kind, api_key, portrait_png=portrait),
-                        lambda painting: ask_moderation(painting, api_key), log, neutral_light=neutral_light_for(edits))
+                        lambda painting: ask_moderation(painting, api_key), log, neutral_light=neutral_light_for(edits),
+                        gallery=gallery_style.for_render(edits))
     return dict(facings=report, edits=billing(edits))

@@ -173,5 +173,5 @@ test("every rift states its pay at the player's level before the accept choice",
             assert.equal(last.dialogue.at(-1), riftRewardLine(rift, 60), rift.id);
         }
     }
-    assert.match(riftRewardLine(hollowRifts[0], 12), /^Close this report and you are paid 280 ryo, 1 Fate Shard, 4 Bone Charms, and one Veil of the Hollow\./);
+    assert.match(riftRewardLine(hollowRifts[0], 12), /^The bounty is 280 ryo, 1 Fate Shard, 4 Bone Charms, and one Veil of the Hollow\./);
 });

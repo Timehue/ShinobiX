@@ -4,6 +4,7 @@ import {sharedClanWarCache,type CwChallenge} from './clan-war-read-api';
 import {clanWarLaunchOrigin} from './clan-war-launch-origin';
 import {stringifyPvpSessionPayload,pvpSessionEnvironment} from './pvp-session';
 import {weatherEffects} from '../data/world';
+import {playerSlug} from './utils';
 
 type LaunchContext=Pick<ReturnType<typeof usePvpSessionController>,
     'setPvpSeedSession'|'setPvpBattleId'|'setPvpRole'|'setPvpBattleContext'|'installPvpRecovery'> & {
@@ -16,9 +17,8 @@ type LaunchContext=Pick<ReturnType<typeof usePvpSessionController>,
 export function launchClanWarBattle(context:LaunchContext,ch:CwChallenge,warId?:string,onLaunchFailed?:()=>void) {
     const {ownerName,currentBiome,currentWeather,capturePvpCreateScope,loadPvpSessionCreate,installPvpRecovery,
         setScreen,setPvpSeedSession,setPvpBattleId,setPvpRole,setPvpBattleContext}=context;
-    const me = ownerName.toLowerCase();
-    const onFromSide = (ch.fromPlayer ?? "").toLowerCase() === me
-        || (ch.fromPlayer2 ?? "").toLowerCase() === me;
+    const me = playerSlug(ownerName);
+    const onFromSide = playerSlug(ch.fromPlayer ?? "") === me || playerSlug(ch.fromPlayer2 ?? "") === me;
     // Stash the server-matched context for battle and return;
     // Browser navigation never decides battle or reward authority.
     const inferredWarId = warId ?? Object.values(sharedClanWarCache).find(w => w.pendingChallenges.some(c => c.id === ch.id))?.id ?? "";

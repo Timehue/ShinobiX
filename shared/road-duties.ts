@@ -27,7 +27,7 @@ export const roadDuties: Record<string, Duty> = {
         titles: ["Harbor Sage", "Grove Sage", "Mountain Sage", "Road Sage", "Border Sage", "Traveling Sage", "Shrine Sage"],
     },
     gambler: {
-        routes: { "Miraa the Sly": [24], "Old Tatsu": [8], "Kael of Sixes": [52] },
+        routes: { "Miraa the Sly": [24], "Old Tatsu": [8], "Joro of Sixes": [52] },
         titles: ["Dock Dealer", "Woodland Player", "Pass Dealer", "Tea Table Regular", "Camp Dealer", "Card Sharp", "Traveling Dealer"],
     },
     patrol: {

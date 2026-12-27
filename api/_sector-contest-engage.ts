@@ -28,6 +28,7 @@ import { alertSectorPreparation } from './_war-preparations.js';
 import { kv } from './_storage.js';
 import { safeName } from './_utils.js';
 import { isIncapacitated } from './_elapsed-state.js';
+import { readNpcWound, woundActive, woundShieldUntil } from './_npc-wounds.js';
 import { onlineStore } from './_realtime/online-store.js';
 import { attackBlock, worldInteractionBlock } from './_realtime/presence-gating.js';
 import { kickPlayer } from './_realtime/notify.js';
@@ -127,11 +128,16 @@ export async function gateOpenSectorBattle(args: {
     if (actor && actor.sector !== contest.sector) {
         return { ok: false, status: 409, error: `This war is fought in Sector ${contest.sector}. Go there to fight it.` };
     }
-    const attackable = attackBlock(targetPresence, args.now);
-    if (attackable) return { ok: false, status: attackable.status, error: attackable.error };
-
     const [myCharacter, targetCharacter] = await Promise.all([characterOf(me), characterOf(target)]);
     if (!myCharacter || !targetCharacter) return { ok: false, status: 404, error: 'That shinobi could not be found.' };
+    // Use the saved level for the same newcomer protection as a world raid.
+    // Refresh both positions after the save read in case either player moved.
+    const current = onlineStore.get(target);
+    const changed = worldInteractionBlock(onlineStore.get(me), current, args.now);
+    if (changed) return { ok: false, status: changed.status, error: changed.error };
+    if (current && current.sector !== contest.sector) return { ok: false, status: 409, error: 'You have left the contested sector.' };
+    const attackable = attackBlock(current && { ...current, character: targetCharacter }, args.now);
+    if (attackable) return { ok: false, status: attackable.status, error: attackable.error };
     const myVillage = String(myCharacter.village ?? '').trim();
     const targetVillage = String(targetCharacter.village ?? '').trim();
     const sides = [contest.attackerVillage, contest.defenderVillage];
@@ -141,10 +147,11 @@ export async function gateOpenSectorBattle(args: {
     if (isIncapacitated(myCharacter, args.now)) {
         return { ok: false, status: 409, error: 'Recover from your defeat before you fight again.' };
     }
-    if (isIncapacitated(targetCharacter, args.now)) {
+    const wound = isNpcAccount(target) ? await readNpcWound(target) : null;
+    if (isIncapacitated(targetCharacter, args.now) || woundActive(wound, args.now)) {
         return { ok: false, status: 409, error: 'Target has already been defeated.' };
     }
-    const shieldedUntil = Math.floor(Number(targetCharacter.pvpShieldUntil ?? 0)) || 0;
+    const shieldedUntil = Math.max(Math.floor(Number(targetCharacter.pvpShieldUntil ?? 0)) || 0, woundShieldUntil(wound, args.now));
     if (shieldedUntil > args.now) {
         return { ok: false, status: 409, error: 'Target is recovering from a recent defeat.', retryAfterMs: shieldedUntil - args.now };
     }

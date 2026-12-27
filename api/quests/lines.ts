@@ -20,6 +20,7 @@ import { coastRematchSectorFor } from '../coast/_rematch.js';
 import type { QuestLinePlace } from './_types.js';
 import { questLineRyo } from './_catalog.js';
 import { questLineGearDrop } from './_gear.js';
+import { keyedSchematicRoll, rollSchematicDrops } from '../_schematic-drops.js';
 import { activeQuestCatalogue } from './_active-catalogue.js';
 import {
     abandonQuestLine,
@@ -111,6 +112,7 @@ function engineDeps(playerName: string): QuestEngineDeps {
         grantStatPoints: grantPoolPoints,
         tileDistance,
         rollGear: (character, chanceBp, questId) => questLineGearDrop(playerName, character, chanceBp, questId),
+        rollSchematics: (character, questId) => rollSchematicDrops(character.level, 'questLine', keyedSchematicRoll(`quest-line:${playerName}:${questId}`)),
     };
 }
 

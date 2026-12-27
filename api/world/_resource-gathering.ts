@@ -4,7 +4,7 @@ import { COAST_RESOURCE_NODES } from '../../shared/coast-resource-nodes.js';
 import { randomInt } from 'node:crypto';
 import { addOwned, countOwned, removeOwned } from '../craft/_forge.js';
 import { gatheringTool, gatheringToolRemaining, useGatheringTool } from '../../shared/gathering-tools.js';
-import { validResourceNodeTerrain, type GatherFamily, type GatherTrace, type ResourceNode } from '../../shared/resource-nodes.js';
+import { validResourceNodeTerrain, type GatherFamily, type GatherTrace, type ResourceNode, type ResourceNodeLevel } from '../../shared/resource-nodes.js';
 import { isQuestOnlyItem } from '../../shared/quest-items.js';
 import { questSite } from '../../shared/quest-sites.js';
 import { gatherNode, questSiteWorkable } from '../quests/_sites.js';
@@ -17,6 +17,8 @@ import { scoreFishing } from '../../shared/fishing-game.js';
 import { scoreKunaiFishing, kunaiSeed } from '../../shared/kunai-fishing.js';
 import { scoreKamaReaping, kamaSeed, type KamaCutTally } from '../../shared/kama-reaping.js';
 import { harvestPayout, isHarvestCommonId, type HarvestNodeLevel, type HarvestTraceId } from '../../shared/harvesting.js';
+import { scoreSkysplit, skysplitLevel, skysplitSeed, type SkysplitTally } from '../../shared/skysplit.js';
+import { woodcuttingPayout } from '../../shared/woodcutting.js';
 import type { OnlinePlayer } from '../_realtime/types.js';
 
 export type ResourceSeal = ResourcePublicAttempt & {
@@ -64,7 +66,9 @@ export function mintResourceSeal(character: Record<string, unknown>, node: Resou
     const templates = veinbreaking ? fractureTemplatePool(node.difficulty) : node.difficulty === 1 ? [0, 1] : [2];
     const slot = RESOURCE_ACTIVITY_INFO[node.activity].slot;
     // The kama field is seeded from hookAt + template (kamaSeed), like the kunai.
-    const template = node.activity === 'harvesting' ? randomInt(KAMA_TEMPLATES) : templates[randomInt(templates.length)];
+    // The Skysplit log is seeded the same way (skysplitSeed).
+    const seeded = node.activity === 'harvesting' || node.activity === 'woodcutting';
+    const template = seeded ? randomInt(KAMA_TEMPLATES) : templates[randomInt(templates.length)];
     return { id, nodeId: node.id, activity: node.activity, startedAt: now, expiresAt: now + RESOURCE_ATTEMPT_MS,
         mode, skillLevel: resourceSkillLevel(state[`${node.activity}Xp`]),
         toolId: gatheringTool((character.equipment as Record<string, string> | undefined)?.[slot])?.id,
@@ -72,6 +76,7 @@ export function mintResourceSeal(character: Record<string, unknown>, node: Resou
         ...(node.activity === 'fishing' ? { fishingStyle: 'kunai' as const, fishingShoal: 'ranked' as const } : {}),
         ...(node.activity === 'harvesting' && isHarvestCommonId(node.family)
             ? { harvest: { family: node.family, ...(node.trace ? { trace: node.trace as HarvestTraceId } : {}) } } : {}),
+        ...(node.activity === 'woodcutting' ? { wood: { level: skysplitLevel(node.difficulty) } } : {}),
         movementSequence: player.movementSeq ?? 0, authorityEpoch: player.resourceEpoch ?? 0,
         rules: { version: 2, difficulty: node.difficulty, ceiling: node.ceiling, family: node.family, trace: node.trace },
         successDraw: resourceDraw(), qualityDraw: resourceDraw(), traceDraw: resourceDraw(), toolBroke: false };
@@ -87,6 +92,7 @@ export function admitResourceAttempt(character: Record<string, unknown>, seal: R
         miningAttemptsToday: (state.date === today ? state.miningAttemptsToday : 0) + (seal.activity === 'mining' ? 1 : 0),
         fishingAttemptsToday: (state.date === today ? state.fishingAttemptsToday : 0) + (seal.activity === 'fishing' ? 1 : 0),
         harvestingAttemptsToday: (state.date === today ? state.harvestingAttemptsToday : 0) + (seal.activity === 'harvesting' ? 1 : 0),
+        woodcuttingAttemptsToday: (state.date === today ? state.woodcuttingAttemptsToday : 0) + (seal.activity === 'woodcutting' ? 1 : 0),
         attemptsToday: (state.date === new Date(now).toISOString().slice(0, 10) ? state.attemptsToday : 0) + 1,
         nodes: { ...state.nodes, [node.id]: { attempts, refillAt: attempts === 3 ? now + RESOURCE_REFILL_MS : 0 } },
         active: { id: seal.id, nodeId: seal.nodeId, activity: seal.activity, startedAt: seal.startedAt, expiresAt: seal.expiresAt,
@@ -96,6 +102,7 @@ export function admitResourceAttempt(character: Record<string, unknown>, seal: R
             // A quest site's seam holds a quest material, which is not one of the ore families the map draws.
             ...(seal.activity === 'mining' && !isQuestOnlyItem(seal.rules.family) ? { deposit: (seal.rules.trace ?? seal.rules.family) as ResourceFamily } : {}),
             ...(seal.harvest ? { harvest: seal.harvest } : {}),
+            ...(seal.wood ? { wood: seal.wood } : {}),
             movementSequence: seal.movementSequence, toolBroke: tool.broke, toolId: seal.toolId } } };
 }
 export function resolveResourceAttempt(character: Record<string, unknown>, id: string, input: { cancel?: boolean; placements?: unknown; events?: unknown }, player: OnlinePlayer | null, now: number, seal?: ResourceSeal, saltstairBatchCount = 0) {
@@ -124,15 +131,21 @@ export function resolveResourceAttempt(character: Record<string, unknown>, id: s
         || (player ? player.resourceEpoch ?? 0 : -1) !== active.authorityEpoch;
     let outcome: ResourceReceipt['outcome'] = expired ? 'expired' : input.cancel || interrupted ? 'cancelled' : 'failed';
     let performance = 0, gameFailed = false, fishingCatch: ResourceReceipt['fishingCatch'], harvestCuts: KamaCutTally | undefined;
+    let woodCuts: SkysplitTally | undefined;
     if (!expired && !input.cancel && !interrupted) {
-        // Kunai and kama runs end when the player finishes, not on a timer.
-        const selfPaced = active.mode === 'active' && (active.fishingStyle === 'kunai' || active.activity === 'harvesting');
+        // Kunai, kama and Skysplit runs end when the player finishes, not on a timer.
+        const selfPaced = active.mode === 'active' && (active.fishingStyle === 'kunai' || active.activity === 'harvesting' || active.activity === 'woodcutting');
         if (!selfPaced && now - active.startedAt < 2500) return { ok: false as const, error: 'The attempt is still playing. Try again in a moment.' };
         if (active.mode === 'active') {
             if (active.activity === 'harvesting') {
                 const reaped = scoreKamaReaping(kamaSeed(active), input.events, now - active.startedAt);
                 if (!reaped) return { ok: false as const, error: 'The harvest is still in progress. Finish your strokes before collecting.' };
                 performance = reaped.performance; gameFailed = reaped.failed; harvestCuts = reaped.tally;
+            } else if (active.activity === 'woodcutting') {
+                // Replayed from the sealed seed and the SEALED level, never the client's own count.
+                const felled = scoreSkysplit(skysplitSeed(active), rules.difficulty, input.events, now - active.startedAt);
+                if (!felled) return { ok: false as const, error: 'The log is still in the air. Finish your cuts before collecting.' };
+                performance = felled.performance; gameFailed = felled.failed; woodCuts = felled.tally;
             } else if (active.activity === 'mining') {
                 const solved = solveFractureChain(active.template, input.placements);
                 if (!solved) return { ok: false as const, error: 'Place the required charges at different legal seams before detonating.' };
@@ -154,6 +167,7 @@ export function resolveResourceAttempt(character: Record<string, unknown>, id: s
     const settled = { id, activity: active.activity, outcome, xp, performance, toolBroke: active.toolBroke,
         ...(fishingCatch ? { fishingCatch } : {}),
         ...(harvestCuts ? { harvestCuts } : {}),
+        ...(woodCuts ? { woodCuts } : {}),
         ...(active.activity === 'mining' && outcome === 'failed' ? { miningFailure: gameFailed ? 'fracture' as const : 'extraction' as const } : {}),
         ...(node.worldBossCrystal && active.worldBossEventId ? { worldBossEventId: active.worldBossEventId } : {}), settledAt: now };
     let receipt: ResourceReceipt, next = character;
@@ -170,6 +184,15 @@ export function resolveResourceAttempt(character: Record<string, unknown>, id: s
             performance, traceDraw: active.traceDraw }) : undefined;
         receipt = { ...settled, ...(payout ? { itemId: payout.itemId, count: payout.count } : {}) };
         if (payout) next = addOwned(next, payout.itemId, payout.count, true);
+        if (payout?.traceId) { next = addOwned(next, payout.traceId, 1, true); receipt.traceId = payout.traceId; }
+    } else if (active.activity === 'woodcutting') {
+        // Graded Timber by the shared quality roll, two for a perfect run, and a
+        // chance of Heartwood Bark: all from the SEALED level and draws.
+        const grade = outcome === 'success' ? resourceQuality(active.skillLevel, rules.ceiling, active.qualityDraw) : undefined;
+        const payout = grade == null ? undefined : woodcuttingPayout({ level: rules.difficulty as ResourceNodeLevel, performance, traceDraw: active.traceDraw });
+        const itemId = grade == null ? undefined : resourceItemId(rules.family as ResourceFamily, grade);
+        receipt = { ...settled, itemId, grade, ...(payout && payout.count > 1 ? { count: payout.count } : {}) };
+        if (itemId && payout) next = addOwned(next, itemId, payout.count, true);
         if (payout?.traceId) { next = addOwned(next, payout.traceId, 1, true); receipt.traceId = payout.traceId; }
     } else {
         const grade = outcome === 'success' ? resourceQuality(active.skillLevel, rules.ceiling, active.qualityDraw) : undefined;

@@ -24,6 +24,29 @@ export type CombatHitEvent = {
     label?: string;
 };
 
+/** Hold back health changes until their hits land. Sum the whole queue
+ * before clamping so a heal between two strikes displays correctly. */
+export function healthBeforeContact(id: string, resolved: number, maxHp: number, pending: readonly CombatHitEvent[]) {
+    let hp = resolved;
+    for (const hit of pending) {
+        if (hit.target !== id || !Number.isFinite(hit.amount)) continue;
+        if (hit.kind === "damage") hp += hit.amount;
+        if (hit.kind === "heal") hp -= hit.amount;
+    }
+    return Math.max(0, Math.min(maxHp, hp));
+}
+
+/** Give numbers room beside a face. Separate them outward in melee, and
+ * use the open space between fighters at range. Stay inside the board. */
+export function hitLabelX(x: number, other: number, width: number, size: number) {
+    const side = Math.sign(x - other) || (x < width / 2 ? 1 : -1);
+    const dx = (Math.abs(x - other) > 2 * size ? -side : side) * size * 0.82;
+    const pad = Math.min(width / 2, size * 0.55);
+    const next = x + dx;
+    if (next >= pad && next <= width - pad) return next;
+    return Math.max(pad, Math.min(width - pad, x - dx));
+}
+
 /** A fighter's presentation-relevant vitals, before or after one event. */
 export type CombatVitalsSnapshot = {
     hp: number;
@@ -172,12 +195,12 @@ export type ArenaBeatSchedule<T extends ArenaBeatLike> = {
  * this every plate, number and reaction of the whole exchange lands on the
  * same frame. Beats are spaced in seq order — movement steps at the walk
  * cadence, actions at the action beat — and the whole batch is compressed to
- * fit `ARENA_BATCH_MAX_MS`. `instant` (reduced motion / lite fx) collapses
- * everything onto t=0, which is exactly today's behaviour.
+ * fit `ARENA_BATCH_MAX_MS`. Reduced motion sets `instant` to land each
+ * beat at t=0. Both effects resolutions use the same timing.
  */
 export function arenaBeatSchedule<T extends ArenaBeatLike>(
     fresh: readonly T[],
-    options: { instant?: boolean; stepMs?: number; beatMs?: number; maxMs?: number } = {},
+    options: { instant?: boolean; stepMs?: number; beatMs?: number; maxMs?: number; actionMs?: (beat: T) => number | undefined } = {},
 ): ArenaBeatSchedule<T> {
     const ordered = [...fresh].sort((a, b) => a.seq - b.seq);
     if (options.instant || ordered.length === 0) {
@@ -189,7 +212,7 @@ export function arenaBeatSchedule<T extends ArenaBeatLike>(
     let cursor = 0;
     const raw = ordered.map((beat) => {
         const at = cursor;
-        cursor += beat.movement ? stepMs : beatMs;
+        cursor += beat.movement ? stepMs : (options.actionMs?.(beat) ?? beatMs);
         return { beat, at };
     });
     const total = cursor;

@@ -10,6 +10,7 @@ import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import { npcSaleValue } from '../inventory/_sale.js';
 import { CARD_DUPLICATE_CONVERSION } from '../card-clash/_pack.js';
 import type { SettlementItem } from '../shop/_catalog.js';
+import { isSchematicOnlyGear, isSchematicSupplyId, schematicItemId } from '../../shared/schematic-roll.js';
 
 export const DAILY_ANCIENT_CHEST_LIMIT = 23;
 export type AncientChestLoot = {
@@ -19,6 +20,8 @@ export type AncientChestLoot = {
     chroniclePoints?: number;
     /** Ryo, already counted inside `ryo`, paid for gear already owned: its NPC sale value. */
     duplicateSaleRyo?: number;
+    /** Schematics and Stat Seals rolled on top of the usual loot (api/_schematic-drops.ts). */
+    schematicIds?: string[];
 };
 
 // Higher food tiers are Crafter-only; existing player stock is unaffected.
@@ -141,7 +144,7 @@ export function rollAncientChestLoot(sectorRaw: unknown, random: () => number): 
     else if (roll >= 0.2 - WILD_BINDING_CHEST_DROP_CHANCE && roll < 0.2) loot.itemId = 'beast-seal-tempered';
     else if (roll < 0.2) loot.itemId = TREATS[Math.floor(unit() * TREATS.length)];
     else if (roll < 0.55) loot.itemId = COMMON_GEAR[Math.floor(unit() * COMMON_GEAR.length)];
-    else if (roll < 0.65) loot.itemId = RARE_GEAR[Math.floor(unit() * RARE_GEAR.length)];
+    else if (roll < 0.65) loot.itemId = chestRareGear(RARE_GEAR[Math.floor(unit() * RARE_GEAR.length)]);
     else if (roll < 0.83) loot.cardId = COMMON_CARDS[Math.floor(unit() * COMMON_CARDS.length)];
     else if (roll < 0.92) loot.cardId = RARE_CARDS[Math.floor(unit() * RARE_CARDS.length)];
     else if (roll < 0.97) loot.fateShards = 1;
@@ -149,6 +152,17 @@ export function rollAncientChestLoot(sectorRaw: unknown, random: () => number): 
     else loot.auraStones = 1;
     if (unit() < 0.2) loot.auraDust = 5 + Math.floor(unit() * 11);
     return loot;
+}
+
+/**
+ * Owner ruling 2026-12-23: a chest no longer hands out a finished rare weapon
+ * or armor piece. The same roll gives a rare schematic of that kind instead, so
+ * the band's odds are unchanged. The Chakra Ring and the rare consumables stay.
+ */
+function chestRareGear(id: string): string {
+    const item = ITEM_CATALOG[id];
+    if (!item || !isSchematicOnlyGear(item)) return id;
+    return schematicItemId('rare', item.weaponEp != null ? 'weapon' : 'armor');
 }
 
 /**
@@ -173,7 +187,7 @@ export function applyAncientChestLoot(character: Record<string, unknown>, loot: 
     const stackable = loot.itemId === 'pet-treat' || loot.itemId === 'elemental-pet-treat' || loot.itemId === 'ancient-pet-treat';
     // Pet food (counted stacks since pet growth v2), the Tempered Seal and stacking
     // chest gear land in a counted itemStacks entry.
-    const counted = stackable || loot.itemId === 'beast-seal-tempered' || (!!loot.itemId && isStackedChestGear(loot.itemId));
+    const counted = stackable || loot.itemId === 'beast-seal-tempered' || (!!loot.itemId && (isStackedChestGear(loot.itemId) || isSchematicSupplyId(loot.itemId)));
     const existingStack = itemStacks.find((stack) => stack.itemId === loot.itemId);
     return {
         ...leveled,

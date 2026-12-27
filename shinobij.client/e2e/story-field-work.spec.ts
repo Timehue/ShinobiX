@@ -26,11 +26,13 @@ async function configureReader(page: Page) {
 }
 
 async function expectMobileWhisperAboveNavigation(page: Page) {
-    const whisper = page.getByRole("status").filter({ hasText: /whisper on the road/i });
     const navigation = page.locator(".mobile-bottom-nav");
     const viewport = await visiblePageSize(page);
     expect(viewport).not.toBeNull();
     const compactLandscape = viewport!.width > viewport!.height && viewport!.height <= 480;
+    const compact = viewport!.height <= 800;
+    const whisper = compact ? page.getByRole("button", { name: /Read road message, A whisper on the road/i })
+        : page.getByRole("status").filter({ hasText: /whisper on the road/i });
     await expect(whisper).toBeVisible();
     await expect(whisper).toHaveCSS("opacity", "1");
     if (compactLandscape) await expect(navigation).toBeHidden();
@@ -44,7 +46,8 @@ async function expectMobileWhisperAboveNavigation(page: Page) {
     expect(whisperBox!.y + whisperBox!.height).toBeLessThanOrEqual(navigationBox?.y ?? viewport!.height);
     expect(whisperBox!.x).toBeGreaterThanOrEqual(0);
     expect(whisperBox!.x + whisperBox!.width).toBeLessThanOrEqual(viewport!.width);
-    expect(whisperBox!.width).toBeGreaterThanOrEqual(Math.min(440, viewport!.width - 30));
+    if (compact) await whisper.tap({ trial: true });
+    else expect(whisperBox!.width).toBeGreaterThanOrEqual(Math.min(440, viewport!.width - 30));
     const tip = page.locator('.screen-hint-battle-trigger');
     await expect(tip).toBeVisible();
     const tipBox = await tip.boundingBox();
@@ -375,7 +378,8 @@ test("field work saves a route choice, resumes its next objective, and replays h
     test.skip(!["chromium-desktop", "chromium-mobile", "webkit-mobile"].includes(testInfo.project.name), "covered in desktop/mobile Chromium and mobile Safari");
     await configureReader(page);
     const runtime = await installFieldRuntime(page);
-    await page.goto("/#/worldMap", { waitUntil: "networkidle" });
+    await page.goto("/#/worldMap", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".world-atlas-frame")).toBeVisible({ timeout: 45_000 });
 
     if ((page.viewportSize()?.width ?? 1000) <= 480) {
         await expectMobileWhisperAboveNavigation(page);

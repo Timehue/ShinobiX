@@ -69,8 +69,9 @@ function pageOrigin(): string | undefined {
 
 /** An [img] source this page itself serves: a root-relative path, or an
  *  absolute http(s) URL on the page's own origin. Anything else is undefined. */
-export function safeImageSrc(v: string | undefined, origin: string | undefined = pageOrigin()): string | undefined {
-    if (!v) return undefined;
+export function safeImageSrc(v: unknown, origin: string | undefined = pageOrigin()): string | undefined {
+    // Callers pass values from other players' saves, which may not be text.
+    if (typeof v !== "string" || !v) return undefined;
     const u = v.trim();
     if (SAME_ORIGIN_PATH_RE.test(u)) return u;
     const abs = safeUrl(u);

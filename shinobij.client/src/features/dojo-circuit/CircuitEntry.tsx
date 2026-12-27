@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Screen } from '../../types/core';
+import { showsCircuitReturn } from '../../lib/signed-in-overlays';
 import { loadDojoCircuitEnabled } from '../../lib/world-state';
 import { visiblePoll } from '../../lib/poll';
 import { CircuitMark } from './CircuitMark';
@@ -29,6 +30,6 @@ function CircuitInvitation({ village, playerName, onOpen }: { village: string; p
 export function CircuitReturnRibbon({ name, screen, onReturn }: { name: string; screen: Screen; onReturn: () => void }) {
     const [trial, setTrial] = useState(() => rememberedCircuitTrial(name));
     useEffect(() => { const sync = () => setTrial(rememberedCircuitTrial(name)); sync(); window.addEventListener('dojo-trial-change', sync); return () => window.removeEventListener('dojo-trial-change', sync); }, [name]);
-    if (!trial || !['shinobiTiles', 'cardClashFreePlay', 'petColiseum', 'petArena', 'battleArena'].includes(screen)) return null;
+    if (!trial || !showsCircuitReturn(screen)) return null;
     return <div className="dc-return"><CircuitMark discipline={trial} /><div><strong>Dojo Circuit · {DISCIPLINES[trial].seal}</strong><small>Finish your activity, then return to the Circuit scribe.</small></div><button className="dc-primary" onClick={onReturn}>Return to Circuit</button></div>;
 }

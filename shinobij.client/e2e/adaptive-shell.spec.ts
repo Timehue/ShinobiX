@@ -605,9 +605,11 @@ test("shell breakpoints expose exactly one complete navigation system", async ({
             if (entry.mobile) {
                 await expect(mobileNav).toBeVisible();
                 await expect(leftRail).toBeHidden();
-                await expect(rightRail).toBeHidden();
+                await expect(leftRail.locator(".left-profile-avatar")).toHaveCount(0);
+                await expect(rightRail).toHaveCount(0);
             } else {
-                await expect(mobileNav).toBeHidden();
+                await expect(mobileNav).toHaveCount(0);
+                await expect(page.locator(".mobile-top-hud, .mobile-menu-overlay")).toHaveCount(0);
                 await expect(leftRail).toBeVisible();
                 await expect(rightRail).toBeVisible();
                 await expectNoLargeOverlap(leftRail, page.locator(".center-game"));
@@ -616,8 +618,21 @@ test("shell breakpoints expose exactly one complete navigation system", async ({
             await expectViewportSafe(page, {
                 horizontalScrollers: [".table-scroll", ".ui-tabs", ".admin-tabs"],
             });
+            if (entry.width === 979) {
+                await mobileNav.locator(".menu-btn").click();
+                await expect(page.locator(".mobile-menu-close")).toBeFocused();
+            }
         });
     }
+
+    // The phone menu and its focus trap must be gone after moving to desktop.
+    await page.setViewportSize({ width: 979, height: 768 });
+    const menu = page.locator(".mobile-bottom-nav .menu-btn");
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await menu.click();
+    await expect(page.locator(".mobile-menu-close")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
 });
 
 test("village shell remains usable across the required visual matrix", async ({ page }, testInfo) => {
