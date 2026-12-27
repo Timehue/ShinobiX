@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+    <symbol id="seal" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="18.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="62 2 32 1 15 4"/>
+        <circle cx="24" cy="15" r="5.5"/>
+        <path d="M8 14Q24 21 40 14L37 20Q24 23 11 20ZM11 24Q25 25 37 24L36 27H12Z"/>
+        <path d="M16 20L20 21L19 38L14 36ZM28 21L32 20L34 36L29 38ZM22 24H26V31H22Z"/>
+    </symbol>
+    <symbol id="floodbell" viewBox="0 0 52 52">
+        <path d="M14 35q5-2 5-13 0-10 7-10t7 10q0 10 5 13zm0-4h24M23 39q3 5 6 0M26 8v4M20 21h12"/>
+        <path d="m23 25 3-3 3 3-3 3z" fill="currentColor"/>
+    </symbol>
+    <symbol id="lanternwood" viewBox="0 0 52 52">
+        <path d="M20 10h12v4H20zm-1 28h14v-4H19zm0-24c-8 5-8 14 0 20m14-20c8 5 8 14 0 20M14 19h24M14 29h24M26 38v5"/>
+        <path d="m26 21 3 3-3 3-3-3z" fill="currentColor"/>
+    </symbol>
+    <symbol id="reedglass" viewBox="0 0 52 52">
+        <circle cx="26" cy="24" r="13"/>
+        <circle cx="26" cy="24" r="3"/>
+        <path d="m26 11 0 10m0 6v10M13 24h10m6 0h10M17 15l7 7m4 4 7 7M17 33l7-7m4-4 7-7M12 39q6-3 14 0t14 0"/>
+    </symbol>
+    <symbol id="embervault" viewBox="0 0 52 52">
+        <path d="M25 9c3 12-13 11-11 24 2 11 23 10 24-3 1-6-3-11-4-12 0 3-1 6-4 7 3-8-2-14-5-16z"/>
+        <path d="M26 25c0 6-11 10 0 15 8-4 3-9 0-15z" fill="currentColor"/>
+    </symbol>
+    <symbol id="saltwake" viewBox="0 0 52 52">
+        <path d="M8 31q8 2 14-10c7-14 20-6 17 2-4-5-11-4-11 2 0 5 8 7 14 4M10 35q10-1 13-8 4 9 17 7M15 39l9-3 12 3"/>
+        <circle cx="15" cy="20" r="3"/>
+    </symbol>
+    <symbol id="skyweir" viewBox="0 0 52 52">
+        <path d="m9 35 10-14 4 5 7-14 13 23zm14-9-5 9M25 22l4 2 3-3 4 3M12 16h9q4-3 1-5m8 19h10q3 0 3-3"/>
+    </symbol>
+</svg>

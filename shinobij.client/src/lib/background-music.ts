@@ -33,6 +33,7 @@ let currentScene: BackgroundMusicScene = null;
 // The element only receives a track once playback is allowed.
 let currentTrack = "";
 let loadedTrack = "";
+let regionTrack: string | null = null;
 const lastTrackIndex = { village: -1, combat: -1 };
 let unsubscribeLifecycle: (() => void) | null = null;
 
@@ -83,11 +84,22 @@ function ensureAudio(): HTMLAudioElement | null {
 }
 
 function trackFor(scene: Exclude<BackgroundMusicScene, null>): string {
+    if (scene === "village" && regionTrack) return regionTrack;
     const tracks = TRACKS[scene];
     let index = Math.floor(Math.random() * tracks.length);
     if (tracks.length > 1 && index === lastTrackIndex[scene]) index = (index + 1) % tracks.length;
     lastTrackIndex[scene] = index;
     return tracks[index];
+}
+
+/** Give the exploration score one tune while the player is in a region that has its own. Null returns it to the shuffle. */
+export function setBackgroundMusicRegion(track: number | null): void {
+    const next = track === null ? null : VILLAGE_TRACKS[track % VILLAGE_TRACKS.length];
+    if (next === regionTrack) return;
+    regionTrack = next;
+    if (currentScene !== "village" || !next || currentTrack === next) return;
+    currentTrack = next;
+    syncPlayback();
 }
 
 /** Select the score for the player's actual location or active battle. */

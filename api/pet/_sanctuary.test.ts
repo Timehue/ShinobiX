@@ -5,7 +5,9 @@ import {
     getPetFromSanctuaryCore,
     listPetSanctuaryCore,
     PET_SANCTUARY_PAGE_SIZE,
+    petSanctuaryItemKey,
     removePetFromSanctuaryCore,
+    removePetFromSanctuaryGuardedCore,
     storePetInSanctuaryCore,
 } from './_sanctuary.js';
 
@@ -78,5 +80,43 @@ describe('pet sanctuary storage', () => {
         const listed = await listPetSanctuaryCore(store, 'Mira', { limit: PET_SANCTUARY_PAGE_SIZE });
         assert.equal(listed.items.length, PET_SANCTUARY_PAGE_SIZE);
         assert.equal(listed.nextCursor, null);
+    });
+
+    it('searches extra words only for a caller that supplies them', async () => {
+        const store = _makeMemoryKv();
+        await storePetInSanctuaryCore(store, 'Kaede', pet(1), 'wild', 1);
+        await storePetInSanctuaryCore(store, 'Kaede', pet(2), 'wild', 2);
+        assert.equal((await listPetSanctuaryCore(store, 'Kaede', { search: 'sage' })).items.length, 0);
+        const found = await listPetSanctuaryCore(store, 'Kaede', { search: 'sage', extraText: (entry) => entry.petId === 'ember-fox:2' ? 'Sage' : '' });
+        assert.deepEqual(found.items.map((item) => item.pet.id), ['ember-fox:2']);
+    });
+
+    it('commits a guarded removal with its guard, or changes nothing at all', async () => {
+        const store = _makeMemoryKv();
+        await storePetInSanctuaryCore(store, 'Raiko', pet(1), 'wild', 1);
+        await storePetInSanctuaryCore(store, 'Raiko', pet(2), 'wild', 2);
+        await store.set('guard', { at: 1 });
+        const guard = (at: number) => [{ op: 'cas' as const, key: 'guard', expected: { at }, value: { at: at + 1 } }];
+        assert.equal(await removePetFromSanctuaryGuardedCore(store, 'Raiko', 'ember-fox:1', guard(9)), 'changed');
+        assert.equal((await listPetSanctuaryCore(store, 'Raiko')).total, 2);
+        assert.equal((await getPetFromSanctuaryCore(store, 'Raiko', 'ember-fox:1'))?.pet.id, 'ember-fox:1');
+        assert.deepEqual(await store.get('guard'), { at: 1 });
+
+        const removed = await removePetFromSanctuaryGuardedCore(store, 'Raiko', 'ember-fox:1', guard(1));
+        assert.ok(removed && removed !== 'changed');
+        assert.equal(removed.pet.id, 'ember-fox:1');
+        assert.deepEqual(await store.get('guard'), { at: 2 });
+        const listed = await listPetSanctuaryCore(store, 'Raiko');
+        assert.equal(listed.total, 1);
+        assert.deepEqual(listed.items.map((item) => item.pet.id), ['ember-fox:2']);
+        assert.equal(await removePetFromSanctuaryGuardedCore(store, 'Raiko', 'ember-fox:1', guard(2)), null);
+        assert.deepEqual(await store.get('guard'), { at: 2 }, 'a missing pet leaves the guard alone');
+    });
+
+    it('treats a damaged row as missing instead of failing', async () => {
+        const store = _makeMemoryKv();
+        await store.set(petSanctuaryItemKey('Raiko', 'ember-fox:1'), { schemaVersion: 1, page: 1 });
+        assert.equal(await removePetFromSanctuaryCore(store, 'Raiko', 'ember-fox:1'), null);
+        assert.equal(await removePetFromSanctuaryGuardedCore(store, 'Raiko', 'ember-fox:1', []), null);
     });
 });

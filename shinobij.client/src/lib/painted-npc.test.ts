@@ -1,8 +1,9 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import residents from '../../../shared/cinderhold-world-models.json' with { type: 'json' };
 import { advanceSectorStride, playerGaitTilesPerSecond, sectorGaitTilesPerSecond } from '../../../shared/sector-model-motion';
-import { npcCell, npcIdleBytes, npcIdleUrl, npcRevision, paintedNpcKind, paintedNpcModel } from './painted-npc';
+import { PAINTED_NPC_HEIGHT, npcCell, npcIdleBytes, npcIdleUrl, npcRevision, paintedNpcKind, paintedNpcModel } from './painted-npc';
 import { peerStandingKind } from './peer-standing-kind';
 
 test('only known NPCs and registered resident outfits get painted world figures', () => {
@@ -83,5 +84,18 @@ test('the road clock changes speed without skipping a step and stops on the plan
         assert.equal(stopped.page, 'idle');
         assert.equal(stopped.cell, 0);
         assert.equal(stopped.travel, 0);
+    }
+});
+
+test('townspeople stand at the height the First Pact map scales them by', async () => {
+    const { default: sharp } = await import('sharp');
+    for (const id of ['courier', 'mira-volt', 'house-kuroban', 'storm-caller-ryn', 'elder-sova'] as const) {
+        const page = new URL('../../public/world-figures/painted/idle/' + id + '.webp', import.meta.url);
+        const { data, info } = await sharp(fileURLToPath(page)).ensureAlpha()
+            .extract({ left: 0, top: 0, width: 144, height: 144 }).raw().toBuffer({ resolveWithObject: true });
+        const crown = Math.floor(data.findIndex((value, i) => i % 4 === 3 && value > 60) / 4 / info.width);
+        const { mapWidth, banks } = paintedNpcModel(id, false, true);
+        const height = (-banks[0]!.idle!.origins![0]![1] - crown) * 1080 / mapWidth;
+        assert.ok(Math.abs(height / PAINTED_NPC_HEIGHT - 1) < .05, id + ' stands ' + height);
     }
 });
