@@ -31,7 +31,11 @@ const registries=readdirSync(assets).filter(file=>/^sector-model-pins-.+\.json$/
 assert.equal(registries.length,1,'Build one unambiguous model registry before this test');
 const built=new Map<string,string>(JSON.parse(readFileSync(resolve(assets,registries[0]!),'utf8')));
 const manifest:Record<string,{file:string}>=JSON.parse(readFileSync(resolve(buildRoot,'.vite/manifest.json'),'utf8'));
-const sources:Record<string,string>=JSON.parse(readFileSync(resolve('art/painted-npcs/sources.json'),'utf8')).portraitSha256;
+const artwork=JSON.parse(readFileSync(resolve('art/painted-npcs/sources.json'),'utf8'));
+const sources:Record<string,string>=artwork.portraitSha256;
+const events=Object.keys(artwork.eventReferences).map(slug=>({
+    slug,revision:painted[slug as keyof typeof painted],portrait:worldStandingFigureUrl(slug),
+}));
 const inventoryPath=resolve('../.ci-evidence/bundled-model-sources.json');
 const inventory:{rows:{group:string;id:string;sourceSha256:string}[]}=
     existsSync(inventoryPath) || process.env.SECTOR_MODEL_REQUIRE_COMPLETE_ROSTER==='1'
@@ -63,7 +67,7 @@ for(const filename of readdirSync(resolve('src/data/sector-models')).sort()){
     assert.ok(!portrait.includes('undefined')&&existsSync(resolve(buildRoot,portrait.slice(1))),slug+' portrait is absent from the build');
     candidates.push({slug,revision:painted[slug as keyof typeof painted],portrait,portraitSha256:pin.portraitSha256});
 }
-assert.deepEqual([...candidates.map(row=>row.slug),...catalog.map(npc=>'cinderhold-'+npc.id)].sort(),
+assert.deepEqual([...candidates.map(row=>row.slug),...catalog.map(npc=>'cinderhold-'+npc.id),...events.map(row=>row.slug)].sort(),
     Object.keys(painted).sort(),'Qualify every appearance in the build');
 assert.equal(new Set(candidates.map(row=>row.portraitSha256)).size,candidates.length,'Test each canonical appearance once');
 const coveredPortraits=new Set(candidates.map(row=>row.portraitSha256));
@@ -303,8 +307,12 @@ test.afterEach(async({browserName,page},info)=>{
         errors:info.errors.map(error=>error.message?.slice(0,1000)),
     },null,2));
 });
-for(let start=0;start<candidates.length;start+=3){
-    const batch=candidates.slice(start,start+3);
+// Event appearances use their own painted key without a downloadable model.
+// Exercise those pages on the same scripted road as the pinned residents.
+const roadside=[...candidates,...events];
+for(let start=0;start<roadside.length;start+=3){
+    const batch=roadside.slice(start,start+3);
+    const eventGroup=batch.some(row=>Object.hasOwn(artwork.eventReferences,row.slug));
     test('completed NPC roster '+batch.map(row=>row.slug).join(', '),async({page},info)=>{
         test.setTimeout(90_000);
         const tier=await rosterMotionTier(page,info.project.name);
@@ -316,7 +324,9 @@ for(let start=0;start<candidates.length;start+=3){
             completeInventoryRequired:process.env.SECTOR_MODEL_REQUIRE_COMPLETE_ROSTER==='1',
         },null,2));
         await info.attach('roster-coverage.json',{path:coveragePath,contentType:'application/json'});
-        const save=uiAuditSave();save.currentSector=46;save.currentTile=70;
+        // The phone camera follows the observer. Keep the whole event group
+        // on the road in frame, including the lead walker after a westward step.
+        const save=uiAuditSave();save.currentSector=46;save.currentTile=eventGroup?78:70;
         save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([46])};
         const runtime=await installUiAuditRuntime(page,save);
         await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja','[10,20,30,40,45]'));
@@ -328,12 +338,13 @@ for(let start=0;start<candidates.length;start+=3){
             const now=Date.now(),scene=lifeSceneView(46,parseLifeState(null,now),now,'clear');
             const epoch = patrolStart ??= now;
             const actors=batch.map((row,index)=>{
-                const tile=65+index;
+                const tile=(eventGroup?54:65)+index;
                 const actor:LifeActor={id:'roster-'+row.slug,name:row.slug.replaceAll('-',' '),art:'guard',
                     tile,restTile:tile,workTile:tile-1,activity:row.slug==='bell-wraith'?'Resting':'Walking',line:'The road is clear.',
                     motion:{start:epoch,repeat:13000,frames:row.slug==='bell-wraith'?[[0,tile],[13000,tile]]:
                         [[0,tile],[6000,tile-1],[12000,tile],[13000,tile]]}};
-                return {...actor,wanderer:{...lifeWanderer(46,actor),avatarKey:'merchant',avatarImage:row.portrait}};
+                const avatarKey=Object.hasOwn(artwork.eventReferences,row.slug)?row.slug:'merchant';
+                return {...actor,wanderer:{...lifeWanderer(46,actor),avatarKey,avatarImage:row.portrait}};
             });
             return route.fulfill({json:{ok:true,serverNow:now,view:{...scene,actors}}});
         });
@@ -376,6 +387,7 @@ for(let start=0;start<candidates.length;start+=3){
             await expect(actor).toHaveClass(/has-sector-model/,{timeout:25_000});
             const figure=actor.locator('.sector-model-figure');
             await expect(figure).toBeVisible();
+            if(eventGroup)await expect(figure).toBeInViewport({ratio:1});
             await expect(figure,row.slug+' must use its live gait').toHaveAttribute('data-gait',row.slug==='bell-wraith'?'idle':'walk');
             const frame=await figure.getAttribute('data-frame');
             await expect.poll(()=>figure.getAttribute('data-frame'),{message:row.slug+' must advance its visible poses'}).not.toBe(frame);

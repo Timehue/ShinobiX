@@ -79,7 +79,7 @@ test("every shipped battle body and transformed phase has a matching combat shee
     }
     for (const id of Object.keys(painted)) ids.add(id);
     assert.deepEqual([...ids].sort(), Object.keys(pages).sort());
-    assert.equal(ids.size, 273);
+    assert.equal(ids.size, 290);
 });
 
 test("both effects tiers contain all 28 four-frame sequences", () => {
@@ -106,7 +106,7 @@ test("movement sheets are versioned per body and include both starter and reside
         total += size[0] * size[1] / (160 * 160);
         assert.deepEqual(size, id.startsWith("starter-") ? [1280, 800] : Object.hasOwn(painted, id) ? [800, 640] : [640, 480], id);
     }
-    assert.equal(total, 4148);
+    assert.equal(total, 4464);
 });
 
 test("honor the sealed road identity without painting over a custom or transformed body", () => {

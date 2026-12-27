@@ -7,8 +7,14 @@ import { fileURLToPath } from 'node:url';
 import revisions from '../../data/expedition-cast.json' with { type: 'json' };
 import { guardianMasks } from '../../../../shared/party-guardian';
 import { CATACOMBS_MOB_LOOKS } from '../../../../shared/catacombs-mobs';
-import { alignStride, attention, facesRight, nearbyFigure, planted, residentAttention, restClips, runningClips, stride, strideClips, twoViews } from './actor-motion';
+import { alignStride, attention, facesRight, nearbyFigure, planted, residentAttention, restClips as liveRests, runningClips, stride, strideClips as liveStrides, twoViews as liveDiagonals } from './actor-motion';
 import { faultEdges, groundInView, guardianFlank, lowerCaption } from './projection';
+
+// The art package includes a two-view patrol for the cellar. Validate its
+// strips alongside the live roster even in builds without that encounter.
+const restClips = new Set([...liveRests, 'cellar-sentry']);
+const strideClips = new Set([...liveStrides, 'cellar-sentry']);
+const twoViews = new Set([...liveDiagonals, 'cellar-sentry']);
 
 test('an actor watches the encounter in screen space, including a player coming up behind it', () => {
     const origin = 4 * 9 + 4;

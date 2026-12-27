@@ -404,13 +404,13 @@ const maxPetPortraitBytes = 16 * 1024 * 1024;
 const sectorBuildingArtCount = 45;
 // Festival Grounds' two repaired houses now leave the public lane clear.
 const maxSectorBuildingArtBytes = 3_211_096;
-// The 102 painted NPCs each have a small rest page and two motion resolutions.
+// The 116 painted NPCs each have a small rest page and two motion resolutions.
 // Account only for the delivered pages. Authoring sources stay outside public.
-const paintedNpcBytes = 51_018_026;
+const paintedNpcBytes = 58_137_280;
 // Per-fighter sheets are fetched on first appearance. The combat renderer
 // chooses one of the two sizes of the painted effects atlas.
 // Both starters include the painted hit reactions and healing poses.
-const combatMotionBytes = 32_098_126;
+const combatMotionBytes = 34_071_698;
 // 2026-11-04 (owner approved): the painted Hollow Gate cave set (five chamber
 // floors, the passage floor and three decals; shinobij.client/art-source/hollow-gate-cavern-chambers.json)
 // gets the same exact-byte partition, so it neither consumes nor relaxes the
@@ -597,6 +597,16 @@ if (undergroundArt.size !== CAVERN_ART_FILES.length + RELIC_ART_FILES.length) fa
 // URLs. The bundler cannot warn us about a missing frame or a stale sheet.
 // Leave each file in its existing size budget and count the whole set once.
 const publicRoot = join(root, 'shinobij.client', 'public');
+// The field pages and combat motions have separate revision manifests.
+// Also check each on-demand portrait, still, gesture, prop and cellar clip.
+const eventFiles = paintedFigures('mission-events.json', 72, 1_763_646,
+  /^shinobij\.client\/public\/(?:world-figures\/(?:v1|cart|gestures)|portraits|combat-actors\/(?:named|forms)|underground\/actors|infiltration|ui\/(?:game-icons|missions))\/[a-z0-9-]+\.webp$/);
+for (const file of eventFiles) {
+    if (!clientRelativeFileSet.has(file) || !readFileSync(join(clientDist, file)).equals(readFileSync(join(publicRoot, file)))) {
+        fail('missing or stale mission art: ' + file);
+    }
+}
+console.log('[verify:dist] Mission and world event art: ' + eventFiles.length + ' files.');
 // These sheets are already included in the client budget. Check the full
 // manifest without adding a second allowance for the shared walking poses.
 const coastSheets = paintedFigures('coast-runs.json', 3, 1_247_992,
@@ -644,7 +654,7 @@ try {
 console.log(`[verify:dist] Sprite bootstrap: ${sectorSpriteDelivery.files.length} objects / ${sectorSpriteDelivery.bytes} B (${SECTOR_SPRITE_DELIVERY_LIMIT} B ceiling).`);
 const npcVersions = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/painted-npcs.json'), 'utf8'));
 const npcPages = clientRelativeFiles.filter(file => file.startsWith('world-figures/painted/'));
-if (Object.keys(npcVersions).length !== 102 || npcPages.length !== 306) fail('Incomplete painted NPC roster');
+if (Object.keys(npcVersions).length !== 116 || npcPages.length !== 348) fail('Incomplete painted NPC roster');
 let deliveredNpcBytes = 0;
 for (const [id, revision] of Object.entries(npcVersions)) {
     const hash = createHash('sha256');
@@ -671,7 +681,7 @@ for (const [id, { revision }] of Object.entries(roomGestures)) {
 }
 const motionVersions = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/combat-motion.json'), 'utf8'));
 const motionPages = clientRelativeFiles.filter(file => file.startsWith('combat-motion/'));
-if (Object.keys(motionVersions).length !== 273 || motionPages.length !== 273) fail('Incomplete combat sprite roster');
+if (Object.keys(motionVersions).length !== 290 || motionPages.length !== 290) fail('Incomplete combat sprite roster');
 let deliveredMotionBytes = 0;
 for (const [id, revision] of Object.entries(motionVersions)) {
     const file = 'combat-motion/' + id + '.webp';

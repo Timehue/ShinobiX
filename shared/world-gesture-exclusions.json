@@ -1,1 +1,6 @@
-["ember-fox", "hollow-hound", "riftspawn", "raiju-storm-hound", "bell-wraith", "road-waymarker", "storehouse-hatch", "bandit-holdout", "rift-mouth"]
+[
+  "ember-fox", "hollow-hound", "riftspawn", "raiju-storm-hound", "bell-wraith",
+  "road-waymarker", "storehouse-hatch", "bandit-holdout", "rift-mouth",
+  "bandit-holdout-tower-down", "bandit-holdout-wrecked", "bandit-holdout-ruin",
+  "rift-mouth-closing", "rift-mouth-narrow", "weekly-camp", "relay-post"
+]
