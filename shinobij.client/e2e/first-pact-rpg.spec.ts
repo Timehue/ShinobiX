@@ -28,6 +28,10 @@ import { journeyFigure } from "../src/screens/first-pact/journey-figures";
 import { terrainStarter } from "../src/lib/terrain-starter";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 
+/** The entrance card leaves on its own while a slow machine is still loading the fight, so its lines are
+ * checked together. A second look can come after it has gone. */
+const inOneLook=(...lines:string[])=>new RegExp(lines.map(line=>line.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('[^]*'));
+
 test('both wheels can travel from the opened cart bay down the switchback',async({page})=>{
     for(const id of ['cart-yard','shepherd-steps']){
         const plan=journeySitePlan(id,true)!;
@@ -784,8 +788,7 @@ test('a defeated traveler can mark a handler’s exact post from a distant refug
     // He caught the traveler in his lane, so his line is on the card and there is no team sheet.
     await page.getByRole('button',{name:'Face Tovin E'}).click();
     const entrance=page.getByRole('region',{name:'Opponent entrance'});
-    await expect(entrance).toContainText('Keep the gloves.',{timeout:45_000});
-    await expect(entrance).toContainText('Tovin sends out Tiny Wolf.');
+    await expect(entrance).toContainText(inOneLook('Keep the gloves.','Tovin sends out Tiny Wolf.'),{timeout:45_000});
     await expect(page.getByRole('dialog',{name:'Formation'})).toHaveCount(0);
     if(info.project.name==='chromium-desktop')await page.screenshot({path:info.outputPath('tovin-remembers.png')});
 });
@@ -1215,8 +1218,7 @@ test('Tovin spots the traveler four tiles out and starts at once, and a missing 
     await page.keyboard.press(arrow);
     await page.keyboard.press('e');
     const entrance=page.getByRole('region',{name:'Opponent entrance'});
-    await expect(entrance).toContainText(journeyEncounter('floodbell-handler')!.intro,{timeout:45_000});
-    await expect(entrance).toContainText('Go, '+choices[0].name+'!');
+    await expect(entrance).toContainText(inOneLook(journeyEncounter('floodbell-handler')!.intro,'Go, '+choices[0].name+'!'),{timeout:45_000});
     await page.screenshot({path:info.outputPath('tovin-opening.png')});
     expect(starts).toEqual([expect.objectContaining({journey:true,site:'stop-2',encounterId:'floodbell-handler',revision:revision+1,petIds:party})]);
     // The fight is gone and one companion cannot come. He still stands there, and the team sheet offers the way out.
@@ -1501,8 +1503,7 @@ for(const visitor of [
     else await page.keyboard.press('e');
     // The fight opens by itself with the lead. There is no page to press through first.
     const entrance=page.getByRole('region',{name:'Opponent entrance'});
-    await expect(entrance).toContainText(visitor.name+' appears!',{timeout:45_000});
-    await expect(entrance).toContainText('Go, '+own.name+'!');
+    await expect(entrance).toContainText(inOneLook(visitor.name+' appears!','Go, '+own.name+'!'),{timeout:45_000});
     await expect(page.getByRole('region',{name:'Wild companion encounter'})).toHaveCount(0);
     expect(claimed).toBe(true);
     expect(fight.requests.filter(r=>r.action==='start')).toEqual([expect.objectContaining({token:'bank-encounter',petId:''})]);

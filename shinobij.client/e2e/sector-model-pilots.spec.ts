@@ -1752,8 +1752,9 @@ test.describe("equipped player upload", () => {
             await setting.selectOption(style);
             await page.reload();
             await expect(setting).toHaveValue(style);
-            if (process.env.SECTOR_MODEL_CAPTURE === "1")
-                runtime.placeOnWorldTile(sector, Number(save.currentTile));
+            // Every style starts from the same tile. The key stays down longer on a slow machine, and three
+            // runs in a row reached the shore, where nobody can run any further east.
+            runtime.placeOnWorldTile(sector, Number(save.currentTile));
             await page.goto("/?entry=sector#/worldMap");
             expect(await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(false);
             const back = page.getByRole("button", {name:new RegExp("Return to Sector "+sector+"\\b")});

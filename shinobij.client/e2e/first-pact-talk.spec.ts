@@ -70,6 +70,26 @@ test('six fast presses on a request stop at the answers and send nothing', async
     expect(server.acts()).toEqual([]);
 });
 
+test('a press that lands as the answers appear gives none of them', async ({ page }, info) => {
+    test.skip(!DESKS.includes(info.project.name), 'Desktop and phone reading');
+    await page.addInitScript(() => new MutationObserver((_, observer) => {
+        const answer = document.querySelector<HTMLElement>('[data-talk-choice]');
+        if (!answer) return;
+        observer.disconnect();
+        answer.click();
+        document.documentElement.dataset.earlyPress = 'made';
+    }).observe(document, { childList: true, subtree: true }));
+    const server = await beside(page, BOY);
+    await openWithKey(page);
+    await hearOut(page);
+    await expect(page.locator('html')).toHaveAttribute('data-early-press', 'made');
+    await expect(talkChoices(page)).toHaveText([OFFER, 'Not right now']);
+    expect(server.acts()).toEqual([]);
+    await page.keyboard.press('e');
+    await expect.poll(() => server.journey.frontier?.requests).toEqual({ 'backwater-jar': 0 });
+    expect(server.acts()).toEqual(['journey-interact']);
+});
+
 test('one long press on a person opens the talk, and letting go does not turn the page', async ({ page }, info) => {
     test.skip(!DESKS.includes(info.project.name), 'Desktop pointer and phone layout');
     const area = 'floodbell-town', fen = areaSite(area, 'witness'), at = siteSpot(area, 'witness');

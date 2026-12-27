@@ -727,7 +727,11 @@ async function doRoadWork(page:Page,view:ReturnType<typeof lifeEventView>,clocke
             if(!me||!goal)return Infinity;
             return Math.hypot(goal.x+goal.width/2-me.x-me.width/2,goal.y+goal.height/2-me.y-me.height)/goal.width;
         },{timeout:30_000,intervals:[1000]}).toBeLessThan(1.5);
-        await clickDrifting(target);
+        // The marker steps aside for whoever arrives beside it, so one tap can land where it just was.
+        await expect(async()=>{
+            if(!await dialog.isVisible())await clickDrifting(target);
+            await expect(dialog).toBeVisible({timeout:3_000});
+        }).toPass({timeout:45_000});
     }
     await page.getByRole('dialog').getByRole('button',{name:action,exact:true}).click();
     await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();

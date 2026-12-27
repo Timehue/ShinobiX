@@ -5,10 +5,10 @@ export const talkChoices=(page:Page)=>talkBox(page).getByRole('group',{name:'You
 /** The map's own button. A trainer watching from a lane has a different label. */
 export const interactButton=(page:Page)=>page.getByRole('button',{name:/^(Face .+|(.+ )?Interact) E$/});
 
-/** Presses on the page itself are ignored until it has settled, so wait for the marker or the answers. */
+/** Presses are ignored until the page has settled, so wait for the marker or for answers that can be taken. */
 export async function settledPage(page:Page):Promise<Locator>{
     const box=talkBox(page);
-    await expect(box.locator('.pact-say-next, .pact-say-choices').first()).toBeVisible();
+    await expect(box.locator('.pact-say-next, .pact-say-choices:not([data-held])').first()).toBeVisible();
     return box.locator('.pact-say-text');
 }
 

@@ -59,6 +59,9 @@ function Talk({ name, place, face, plan, choose, finish, close, busy, mark }: Pr
     const [settledPage, settle] = useState('');
     const settled = complete && settledPage === pageKey;
     const choosing = settled && last && plan.choices.length > 0;
+    // A run of quick presses can still be going when the answers appear. They are held until it pauses.
+    const [readyPage, ready] = useState(''), [early, hurry] = useState(0);
+    const held = readyPage !== pageKey;
 
     useEffect(() => {
         const element = box.current!;
@@ -93,6 +96,12 @@ function Talk({ name, place, face, plan, choose, finish, close, busy, mark }: Pr
         const timer = window.setTimeout(() => settle(pageKey), SETTLE_MS);
         return () => window.clearTimeout(timer);
     }, [complete, pageKey]);
+
+    useEffect(() => {
+        if (!choosing) return;
+        const timer = window.setTimeout(() => ready(pageKey), SETTLE_MS);
+        return () => window.clearTimeout(timer);
+    }, [choosing, pageKey, early]);
 
     // A new page, or the choices, take the focus the old text had. The atlas and close buttons keep theirs.
     // A line too long for the box makes the paper scroll until it is split, and a browser may open the dialog
@@ -151,6 +160,8 @@ function Talk({ name, place, face, plan, choose, finish, close, busy, mark }: Pr
             : answers[(at + STEPS[key] + answers.length) % answers.length];
         if (!next || next === document.activeElement) return;
         next.focus();
+        // Moving among the answers means they have been seen.
+        if (at >= 0) ready(pageKey);
         playPetSfx('uiMove');
     }
 
@@ -170,11 +181,11 @@ function Talk({ name, place, face, plan, choose, finish, close, busy, mark }: Pr
                     </button>}
             </div>
             {settled && last && plan.note && <p className="pact-say-note" id={noteId} role={plan.recorded ? 'status' : 'note'}>{plan.note}</p>}
-            {choosing && <div className="pact-say-choices" role="group" aria-label="Your answer">
+            {choosing && <div className="pact-say-choices" role="group" aria-label="Your answer" data-held={held || undefined}>
                 {plan.choices.map((choice, i) => <button type="button" key={choice.id + (choice.topic ?? '')}
                     data-talk-choice={choice.id} data-pact-start={i ? undefined : true} disabled={busy}
                     aria-describedby={i ? undefined : textId + (plan.note ? ' ' + noteId : '')}
-                    onClick={() => choose(choice)}>{choice.label}</button>)}
+                    onClick={() => held ? hurry(early + 1) : choose(choice)}>{choice.label}</button>)}
             </div>}
         </div>
         {mark && <button type="button" className="pact-say-mark" aria-pressed={mark.active}
