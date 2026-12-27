@@ -77,9 +77,12 @@ export async function finishTalk(page:Page):Promise<string>{
 /** The entrance card over a new fight. Returns the names and lines on it, then moves on to the orders. */
 export async function giveOrders(page:Page):Promise<string>{
     const card=page.getByRole('region',{name:'Opponent entrance'});
-    await expect(card).toBeVisible({timeout:60_000});
-    const said=await card.innerText();
-    // The card also leaves on its own. On a slow machine it can go before the press lands.
+    // The card also leaves on its own. On a slow machine it can go before a second look or the press,
+    // so its words are read in the same moment it is first seen.
+    const said=await (await page.waitForFunction(()=>{
+        const shown=document.querySelector<HTMLElement>('section[aria-label="Opponent entrance"]');
+        return shown?.checkVisibility()&&shown.innerText.trim();
+    },undefined,{timeout:60_000})).jsonValue() as string;
     await card.getByRole('button',{name:'Give orders'}).press('Enter',{timeout:5_000}).catch(async error=>{
         if(await card.count())throw error;
     });

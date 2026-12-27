@@ -2329,6 +2329,43 @@
       {
         "direction": "max",
         "axis": "height",
+        "valuePx": 340,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 404
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 371
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 346,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 522
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 349,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 337
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
         "valuePx": 350,
         "occurrences": [
           {
@@ -2376,6 +2413,10 @@
         "axis": "width",
         "valuePx": 359,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 203
+          },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
             "line": 983
@@ -2498,6 +2539,28 @@
       {
         "direction": "max",
         "axis": "width",
+        "valuePx": 390,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 279
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 400,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 598
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
         "valuePx": 400,
         "occurrences": [
           {
@@ -2548,6 +2611,14 @@
           {
             "source": "shinobij.client/src/features/villageWar/village-campaign.css",
             "line": 97
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 323
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 515
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
@@ -2654,6 +2725,14 @@
         "valuePx": 450,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 469
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 563
+          },
+          {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
             "line": 652
           },
@@ -2697,17 +2776,6 @@
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
             "line": 3417
-          }
-        ]
-      },
-      {
-        "direction": "max",
-        "axis": "height",
-        "valuePx": 475,
-        "occurrences": [
-          {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 238
           }
         ]
       },
@@ -2793,6 +2861,18 @@
           {
             "source": "shinobij.client/src/screens/WorldCrisis.css",
             "line": 75
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 584
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 605
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 245
           },
           {
             "source": "shinobij.client/src/styles/academy-jutsu-guide.css",
@@ -2950,6 +3030,75 @@
           {
             "source": "shinobij.client/src/screens/world-map/coast-run.css",
             "line": 428
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 490,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 379
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 395
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 204
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 308
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 50
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 207
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 584
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 325
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 337
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 350
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "height",
+        "valuePx": 491,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 591
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 495,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 197
           }
         ]
       },
@@ -3116,6 +3265,17 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 510,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 378
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 520,
         "occurrences": [
@@ -3266,6 +3426,17 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 539,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 293
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 540,
         "occurrences": [
@@ -3293,12 +3464,50 @@
         "valuePx": 540,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 44
+          },
+          {
             "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
             "line": 287
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
             "line": 70
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 540,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 308
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 325
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 337
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 350
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 541,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 23
           }
         ]
       },
@@ -3319,6 +3528,10 @@
         "valuePx": 550,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 538
+          },
+          {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
             "line": 143
           }
@@ -3329,6 +3542,18 @@
         "axis": "width",
         "valuePx": 550,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 177
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 51
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 416
+          },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
             "line": 7110
@@ -3444,10 +3669,6 @@
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
             "line": 734
-          },
-          {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 120
           },
           {
             "source": "shinobij.client/src/styles/banner-rewards.css",
@@ -3572,6 +3793,10 @@
         "axis": "width",
         "valuePx": 560,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 204
+          },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
             "line": 652
@@ -3731,8 +3956,8 @@
             "line": 12
           },
           {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 229
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 469
           },
           {
             "source": "shinobij.client/src/styles/bloodline-ritual.css",
@@ -3834,6 +4059,10 @@
         "valuePx": 600,
         "occurrences": [
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 194
+          },
+          {
             "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
             "line": 256
           },
@@ -3863,6 +4092,10 @@
           {
             "source": "shinobij.client/src/components/veinbreaking.css",
             "line": 105
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 191
           }
         ]
       },
@@ -3874,6 +4107,10 @@
           {
             "source": "shinobij.client/src/components/WildPetBindingCinematic.css",
             "line": 244
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 293
           }
         ]
       },
@@ -3962,7 +4199,19 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 163
+            "line": 185
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 231
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 379
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 391
           },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
@@ -4028,7 +4277,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 159
+            "line": 227
           }
         ]
       },
@@ -4204,6 +4453,10 @@
             "line": 86
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 439
+          },
+          {
             "source": "shinobij.client/src/styles/caravan-run.css",
             "line": 109
           },
@@ -4268,13 +4521,17 @@
         ]
       },
       {
-        "direction": "min",
+        "direction": "max",
         "axis": "width",
-        "valuePx": 660,
+        "valuePx": 665,
         "occurrences": [
           {
-            "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 114
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 259
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 325
           }
         ]
       },
@@ -4301,6 +4558,10 @@
           {
             "source": "shinobij.client/src/features/villageWar/village-campaign.css",
             "line": 69
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 213
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
@@ -4345,6 +4606,17 @@
           {
             "source": "shinobij.client/src/styles/tower-lobby.css",
             "line": 1246
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 690,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 325
           }
         ]
       },
@@ -4418,6 +4690,10 @@
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
             "line": 1604
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 288
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -4611,6 +4887,21 @@
         ]
       },
       {
+        "direction": "max",
+        "axis": "height",
+        "valuePx": 720,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 515
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 152
+          }
+        ]
+      },
+      {
         "direction": "min",
         "axis": "height",
         "valuePx": 720,
@@ -4711,6 +5002,22 @@
             "line": 1381
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 49
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 162
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 194
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 176
+          },
+          {
             "source": "shinobij.client/src/styles/central-skin.css",
             "line": 761
           },
@@ -4749,6 +5056,17 @@
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
             "line": 926
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 720,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyBook.css",
+            "line": 204
           }
         ]
       },
@@ -4820,6 +5138,17 @@
           {
             "source": "shinobij.client/src/hgpreview.css",
             "line": 38
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
+        "valuePx": 759,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 576
           }
         ]
       },
@@ -4956,7 +5285,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 187
+            "line": 256
           }
         ]
       },
@@ -5066,6 +5395,18 @@
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
             "line": 721
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 394
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 571
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 171
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
@@ -5238,6 +5579,14 @@
             "line": 521
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 591
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
+            "line": 165
+          },
+          {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
             "line": 1369
           },
@@ -5273,9 +5622,35 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 810,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 249
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 811,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 3
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 820,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
+            "line": 3
+          },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
             "line": 1717
@@ -5593,6 +5968,10 @@
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
             "line": 59
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
+            "line": 157
           }
         ]
       },
@@ -6243,6 +6622,14 @@
         "axis": "width",
         "valuePx": 1080,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
+            "line": 48
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
+            "line": 371
+          },
           {
             "source": "shinobij.client/src/styles/hub-screens-skin.css",
             "line": 1129
