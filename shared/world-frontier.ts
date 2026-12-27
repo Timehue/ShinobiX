@@ -14,6 +14,7 @@ import { worldRoadCrossings } from './world-road-crossings';
 export const WORLD_FRONTIER_VERSION = 'f2';
 const APRON = 4, VERGE = 2, CLEAR = 3;
 const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+const BORDERS = [[1, 0], [0, 1]] as const;
 const AROUND = [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => [dx, dy] as const));
 const NONE: readonly WorldNode[] = [];
 /** Yield roughly every this many units of work, so a browser can paint between slices. */
@@ -103,9 +104,9 @@ export function* frontierSteps(space: ContinuousWorldSpace, nodes: Map<string, W
     const queue = listCells.slice();
     for (const i of queue) owner[i] = lists[slot[i]!]![0]!.sector;
     for (let q = 0; q < queue.length; q++) {
-        const i = queue[q]!;
+        const i = queue[q]!, x = xOf(i), y = yOf(i);
         for (const [dx, dy] of STEPS) {
-            const j = at(xOf(i) + dx, yOf(i) + dy);
+            const j = at(x + dx, y + dy);
             if (j >= 0 && land[j] && owner[j]! < 0) { owner[j] = owner[i]!; queue.push(j); }
         }
         if (++work % SLICE === 0) yield;
@@ -115,8 +116,13 @@ export function* frontierSteps(space: ContinuousWorldSpace, nodes: Map<string, W
     // Unlinked neighbours meet at a closed cliff line, never an open seam.
     const close: number[] = [];
     for (const i of cells) {
-        if (land[i] && (owner[i]! < 0
-            || AROUND.some(([dx, dy]) => { const j = at(xOf(i) + dx, yOf(i) + dy); return j >= 0 && clash(owner[i]!, j); }))) close.push(i);
+        if (land[i]) {
+            const x = xOf(i), y = yOf(i), sector = owner[i]!;
+            if (sector < 0 || AROUND.some(([dx, dy]) => {
+                const j = at(x + dx, y + dy);
+                return j >= 0 && clash(sector, j);
+            })) close.push(i);
+        }
         if (++work % SLICE === 0) yield;
     }
     for (const i of close) land[i] = 0;
@@ -197,16 +203,22 @@ export function* frontierSteps(space: ContinuousWorldSpace, nodes: Map<string, W
     // unlinked sector, or beside a bridge approach), the renderer draws a rock line.
     const walls: WorldBoundary[] = [];
     const walkable = (i: number) => i >= 0 && (land[i] === 1 || slot[i]! >= 0);
+    // "index" already points at every remaining land node. Only roads and
+    // painted cells can have multiple nodes at the same coordinates.
+    const connected = (a: WorldNode, j: number) => {
+        if (land[j]) return a.neighbors.includes(created[index[j]!]!.id);
+        for (const b of nodesAt(j)) if (a.neighbors.includes(b.id)) return true;
+        return false;
+    };
     for (const i of [...listCells, ...cells]) {
         if (++work % SLICE === 0) yield;
         if (!walkable(i) || cleared[i] === 2) continue;
-        const here = land[i] ? [nodes.get(`l:${xOf(i)}:${yOf(i)}`)!] : nodesAt(i);
-        for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
-            const j = at(xOf(i) + dx, yOf(i) + dy);
+        const x = xOf(i), y = yOf(i);
+        for (const [dx, dy] of BORDERS) {
+            const j = at(x + dx, y + dy);
             if (!walkable(j) || cleared[j] === 2) continue;
-            const there = land[j] ? [nodes.get(`l:${xOf(j)}:${yOf(j)}`)!] : nodesAt(j);
-            if (here.some(a => there.some(b => a.neighbors.includes(b.id)))) continue;
-            walls.push({ x: xOf(i) + .5 + dx / 2, y: yOf(i) + .5 + dy / 2, horizontal: dy === 1 });
+            if (land[i] ? connected(created[index[i]!]!, j) : nodesAt(i).some(a => connected(a, j))) continue;
+            walls.push({ x: x + .5 + dx / 2, y: y + .5 + dy / 2, horizontal: dy === 1 });
         }
     }
     const terrain: WorldTerrain = { kind(x, y) {

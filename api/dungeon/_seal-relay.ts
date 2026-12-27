@@ -2,6 +2,8 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { readKvProjection } from '../_storage-projection.js';
+import { RoomInvitations } from '../_room-invitations.js';
+import { safeName } from '../_utils.js';
 import { hollowGateRunKey, type HollowGateRunToken } from '../hollow-gate/_run-token.js';
 import { loadHollowGateRunForAction } from '../hollow-gate/_pending-operation.js';
 import { dungeonPattern, elementalDungeonFloor } from '../../shared/elemental-dungeon-floor.js';
@@ -27,7 +29,22 @@ type Room = {
     activity: RelayActivity; expires: number; members: Member[]; round: number; feedback?: string;
 };
 export type RelayRoom = Room;
-type Result = { error: string } | { relay: RelayView | null };
+const invitations = { dungeon: new RoomInvitations(), hollow: new RoomInvitations() };
+type Result = { error: string } | { relay: RelayView | null; invitations?: ReturnType<RoomInvitations['inbox']> };
+
+async function relayInbox(player: string, activity: RelayActivity) {
+    const book = invitations[activity];
+    const entries = await Promise.all(book.inbox(player).map(async entry => {
+        const room = await kv.get<Room>('seal-relay:v1:' + entry.room);
+        if (!room || room.activity !== activity || room.expires <= Date.now() || room.round || room.members.length >= 3
+            || room.members[0]?.name !== entry.host || room.members.some(m => m.name === player)) {
+            book.decline(entry.id, player);
+            return null;
+        }
+        return book.forPlayer(entry.id, player) ? entry : null;
+    }));
+    return entries.filter(entry => entry !== null);
+}
 const duration = 30 * 60_000;
 const away = (m: Member, now: number) => now - m.seen >= 60_000;
 const roll = (m: Member, round: number, activity: RelayActivity) => {
@@ -42,6 +59,8 @@ const present = (code: string, room: Room, member: Member, now: number): RelayVi
     const from = room.members[(at + room.members.length - 1) % room.members.length]!;
     return {
         code, activity: room.activity, round: room.round, expires: room.expires,
+        ...(at === 0 && !room.round ? { invited: invitations[room.activity].pending(code, member.name)
+            .filter(target => !room.members.some(m => m.name === target)) } : {}),
         members: room.members.map(m => ({ name: m.name, title: m.title, ready: m.answer !== undefined, away: away(m, now), self: m === member })),
         feedback: room.feedback, claimed: member.claimed, battle: room.battle,
         ...(!room.battle && room.round > 0 && room.round <= 3 ? {
@@ -79,6 +98,7 @@ export async function prepareTrailSeat(name: string, token: string, rawCode: unk
     const host = expected?.members[0];
     if (!expected || !host?.trail || expected.activity !== choice.activity || expected.round
         || expected.members.length >= 3 || expected.members.some(m => m.name === name)) return null;
+    if (!invitations[choice.activity].pending(code, host.name).includes(name)) return null;
     const pass = await ticket(host.name, host.token, choice.activity);
     const now = Date.now();
     if (!pass || away(host, now) || expected.expires - now < 60_000) return null;
@@ -172,22 +192,32 @@ async function claim(member: Member, activity: RelayActivity) {
 
 export async function sealRelay(name: string, token: string, input: Record<string, unknown>): Promise<Result> {
     const { op, activity, sign } = input;
-    if ((activity !== 'dungeon' && activity !== 'hollow') || !/^[a-f0-9]{32}$/.test(token)) return { error: 'Invalid run.' };
+    if (activity !== 'dungeon' && activity !== 'hollow') return { error: 'Invalid activity.' };
+    const book = invitations[activity];
+    if (op === 'invitations' || op === 'decline') {
+        if (op === 'decline') book.decline(input.inviteId, name);
+        return { relay: null, invitations: await relayInbox(name, activity) };
+    }
+    if (!/^[a-f0-9]{32}$/.test(token)) return { error: 'Invalid run.' };
     const code = op === 'host' ? randomBytes(6).toString('hex') : String(input.code ?? '').trim().toLowerCase();
-    if (!/^[a-f0-9]{12}$/.test(code)) return { error: 'Enter the twelve-character invite code.' };
+    if (!/^[a-f0-9]{12}$/.test(code)) return { error: 'This relay is no longer available.' };
     const key = 'seal-relay:v1:' + code;
     return withKvLock(key, async (): Promise<Result> => {
         const stored = await kv.get<Room>(key);
         const now = Date.now();
-        if (op === 'host' && stored) return { error: 'Request another code.' };
+        if (op === 'host' && stored) return { error: 'Try opening the relay again.' };
         const room: Room | null = op === 'host' ? { members: [], activity, round: 0, expires: now + duration } : structuredClone(stored);
         if (!room || room.expires <= now || activity !== room.activity) return { error: 'No open relay for this activity.' };
         let me = room.members.find(m => m.name === name);
         if (me && me.token !== token) return { error: 'Another run holds this seat.' };
         if (!me && op !== 'host' && op !== 'join') return { error: 'Join this relay first.' };
         if (!me && (room.members.length >= 3 || room.round)) return { error: 'The party has already formed.' };
-        if (op !== 'leave' && op !== 'poll' && !await ticket(name, token, activity))
+        const pass = op !== 'leave' && op !== 'poll' ? await ticket(name, token, activity) : null;
+        if (op !== 'leave' && op !== 'poll' && !pass)
             return { error: 'Each player needs their own paid entry. Free runs, events and Rifts cannot link.' };
+        if (!me && op === 'join' && !book.pending(code, room.members[0]?.name ?? '').includes(name)) {
+            return { error: 'This invitation is no longer available.' };
+        }
         if (!me) {
             me = { name, token, seen: now, mark: 0, shift: 0, trail: op === 'host' };
             room.members.push(me);
@@ -209,7 +239,14 @@ export async function sealRelay(name: string, token: string, input: Record<strin
                 if (seal && seal.count >= seal.target) me.title = seal.name;
             }
         }
-        if (op === 'help' || op === 'regroup') {
+        let inviteDetail: string | undefined;
+        if (op === 'invite' || op === 'revoke-invite') {
+            if (me !== room.members[0] || room.round || !pass) return { error: 'Only the host of an open party can invite players.' };
+            if (op === 'invite') {
+                if (room.members.length >= 3) return { error: 'The party is full.' };
+                inviteDetail = pass.activity === 'dungeon' ? pass.element + ' door' : 'Standard shrine · Floor 1';
+            }
+        } else if (op === 'help' || op === 'regroup') {
             if (!me.trail) return { error: 'Enter together to signal on the map.' };
             me.call = { kind: op, until: now + 15_000 };
         } else if (op === 'leave') {
@@ -308,6 +345,22 @@ export async function sealRelay(name: string, token: string, input: Record<strin
                 }, { failClosed: true });
                 if (!linked) return { error: 'Leave the current party before hosting another.' };
             } else if (!await kv.compareSet(key, stored, room, { ex })) return { error: 'The party changed. Try again.' };
+        }
+        // Publish or withdraw a notice only after the room update succeeds.
+        // A paid seat can race this write through the entry transaction.
+        const host = stored?.members[0]?.name;
+        if (host) {
+            if (room.round || room.members.length >= 3 || room.members[0]?.name !== host) book.revoke(code, host);
+            else for (const member of room.members.slice(1)) book.revoke(code, host, member.name);
+        }
+        if (op === 'revoke-invite') book.revoke(code, name, safeName(String(input.target ?? '')));
+        if (inviteDetail) {
+            // Up to two outstanding offers. The entry transaction still
+            // decides simultaneous requests for the last place.
+            const error = await book.send({ room: code, host: name, target: input.target,
+                members: room.members.map(m => m.name), capacity: room.members.length + 2,
+                detail: inviteDetail, expires: room.expires, store: kv });
+            if (error) return { error };
         }
         return { relay: op === 'leave' ? null : await shareTrails(room, me, present(code, room, me, now), now) };
     }, { failClosed: true });

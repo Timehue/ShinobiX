@@ -79,7 +79,7 @@ export const auraSphereLv9VnEvent: CreatorEvent = {
             dialogue: [
                 "Village Elder: Open your Profile and equip the Aura Sphere in your aura slot if you do not already have one equipped.",
                 "Village Elder: You can equip one Aura Sphere at a time.",
-                "Village Elder: Bring it Aura Dust from real service: battles, raids, village war, dangerous hunts, and old field caches.",
+                "Village Elder: The sphere needs Aura Dust. You'll find it in battles, raids, village war, dangerous hunts, and old field caches.",
                 "Village Elder: In your Profile, use Feed Aura Dust to level up the sphere. Check the displayed cost and bonuses first.",
             ],
         },
@@ -114,9 +114,9 @@ export const hiddenDungeonVnEvent: CreatorEvent = {
             speaker: "Dungeon Warden",
             dialogue: [
                 "Dungeon Warden: You must be level 50 or higher to enter this dungeon.",
-                "Dungeon Warden: The first seal is mine. Defeat the guardian and I open the inner hall. Lose, and I drag you back to these steps once.",
+                "Dungeon Warden: The first seal is a fight. Win it and I open the inner hall. Lose, and I'll drag you back to these steps. Once.",
                 "Player: Once?",
-                "Dungeon Warden: One rescue rope, one pair of shoulders, and a whole night before the next shift. Show me you can stop when the floor turns bad.",
+                "Dungeon Warden: I've got one rescue rope and a bad back, and nobody relieves me until morning. So yes. Once.",
             ],
             leftName: "Player",
             rightName: "Dungeon Warden",
@@ -178,7 +178,7 @@ const elementalDungeonPages: NonNullable<CreatorEvent["vnPages"]> = [
     },
     {
         title: "The Sanctum: The Warden",
-        scene: "The relic burns on an altar at the back of the Sanctum. The Warden stands in front of it.",
+        scene: "The relic rests on an altar at the back of the Sanctum. The Warden stands in front of it.",
         speaker: "Dungeon Warden",
         dialogue: [
             "Dungeon Warden: You beat both of my guardians. Now you fight me.",

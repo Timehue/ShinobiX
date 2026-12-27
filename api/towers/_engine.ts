@@ -3244,7 +3244,7 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
         const weaponJutsu: JutsuLike = {
             id: 'weapon', name: item.name ?? 'Weapon', type: 'Bukijutsu',
             pveWeaponElement: item.weaponElement,
-            isUtility: false, weaponSwing: true, namedWeaponSwing: isForgedNamedWeaponId(item.id), catalogWeaponFlat: catalogWeaponFlatTags(item.id), effectPower: Number(item.weaponEp ?? 15), ap: wCost, range: wRange,
+            isUtility: false, weaponSwing: true, namedWeaponSwing: isForgedNamedWeaponId(item.id), catalogWeaponFlat: catalogWeaponFlatTags(item.id, item), effectPower: Number(item.weaponEp ?? 15), ap: wCost, range: wRange,
             // Elemental-weapon gate (parity with PvP): the swing rides the wielder's
             // bloodline damage multiplier only when the weapon's element is one the
             // wielder has awakened. No element → no boost.

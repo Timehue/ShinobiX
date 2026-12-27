@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCarriedRide } from './use-carried-ride';
 import { messengerEscortRide, type MessengerView } from '../../../shared/sealed-messenger';
 import { createModeStore, shaped } from './world-mode-store';
 
@@ -36,18 +36,7 @@ export const useSealedMessenger = (playerName: string) => ({ ...useMode(playerNa
 /** An escort walks on with their courier: when it moves, an escort still where it left goes with it. */
 export function useMessengerEscortRide(playerName: string, sector: number, held: boolean, fighting: () => boolean, travel: (sector: number) => void) {
     const { run } = useSealedMessenger(playerName);
-    const tried = useRef({ key: '', tries: 0 });
-    const go = useRef({ fighting, travel });
-    useEffect(() => { go.current = { fighting, travel }; });
-    useEffect(() => {
-        const ride = messengerEscortRide(run, sector);
-        if (ride === null || held || go.current.fighting()) return;
-        const key = `${run?.id}:${ride}`;
-        if (tried.current.key !== key) tried.current = { key, tries: 0 };
-        if (tried.current.tries >= 4) return;
-        tried.current.tries += 1;
-        go.current.travel(ride);
-    }, [run, sector, held]);
+    useCarriedRide(run, messengerEscortRide(run, sector), held, fighting, travel);
 }
 
 /** How a finished event reads to this player. */

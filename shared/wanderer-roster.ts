@@ -183,7 +183,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         names: [],
         greetings: [
             "Rest a moment, traveler. The road is long.",
-            "Here, take something for the road. An old man's pack is too heavy already.",
+            "Here, take something for the road. My pack's too heavy already.",
             "Sit, sit. Well, don't sit. You're in a hurry, I can tell. Take this anyway.",
             "Take it, take it. An old man needs a lighter pack more than he needs ryo.",
         ],
@@ -277,7 +277,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
             "Your face matches the bounty slip.",
         ],
     },
-    // The Legacy system's Wandering Sage (lib/legacy.ts synthSageWanderer).
+    // The Wandering Sage has a stable home tile in each sector.
     // weight 0 = never rolled into the natural cast; spawned server-side only,
     // per-player, when a Legacy offer is waiting (api/legacy/sage.ts).
     wanderingSage: {

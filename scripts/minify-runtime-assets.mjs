@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { menuTextures, menuTextureForDelivery } from './runtime-menu-textures.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packChronicleRigs, minifyRuntimeHtmlComments, minifyRuntimeJson, minifyRuntimeSource } from './runtime-asset-minifier.mjs';
@@ -42,3 +43,14 @@ const rigs = readFileSync(join(clientRoot, 'public', rigPath), 'utf8');
 const packed = packChronicleRigs(rigs);
 writeFileSync(join(clientRoot, 'dist', rigPath), packed);
 console.log('[runtime-assets] Chronicle rigs:', Buffer.byteLength(rigs), '->', Buffer.byteLength(packed), 'bytes');
+
+// Use the source tree every time so rebuilding never compresses a prior export.
+// Only explicitly named public files participate. Hashed Vite assets are final.
+let textureSavings = 0;
+for (const { file, quality } of menuTextures) {
+    const source = readFileSync(join(clientRoot, 'public', file));
+    const output = await menuTextureForDelivery(source, quality);
+    writeFileSync(join(clientRoot, 'dist', file), output);
+    textureSavings += source.length - output.length;
+}
+console.log(`[runtime-assets] ${menuTextures.length} residence and inventory textures: saved ${textureSavings} bytes`);

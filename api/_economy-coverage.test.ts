@@ -70,6 +70,8 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     { file: 'api/player/profile-title.ts', sources: ['profile.purchase-title', 'profile.purchase-title-style', 'profile.purchase-title-icon'] },
     // The Crafter's fee sink and currency recipes, the mastery respec fee.
     { file: 'api/craft/forge.ts', sources: ['craft.fee', 'craft.currency'] },
+    // The schematic build fee, under its own tag: one ledger source, one writer.
+    { file: 'api/craft/schematic.ts', sources: ['craft.schematic'] },
     { file: 'api/profession/mastery.ts', sources: ['profession.respec'] },
     // Pets. The arena and Warfront purses are per-win and skip econ:txns.
     { file: 'api/missions/report-pet-event.ts', sources: ['expedition.claim'] },

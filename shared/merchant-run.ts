@@ -23,6 +23,7 @@
  * really standing where, and pays.
  */
 import { cartRollOutMs } from './merchant-road';
+import { schematicDropTier, schematicItemId } from './schematic-roll.js';
 import { SECTOR_ROAD_PAIRS } from './sector-links.js';
 import { CASTLE_SECTORS, CINDERHOLD_SECTORS, VILLAGE_OUTSKIRTS, isPlayableWildSector } from './sector-geo.js';
 
@@ -666,22 +667,10 @@ export function merchantGuardShare(run: MerchantRun, slug: string): number {
 /** The wins an attacker is paid for. */
 export const merchantPaidWins = (run: MerchantRun, slug: string): number => Math.min(MERCHANT_RAID_WIN_CAP, Math.max(0, Math.floor(run.wins[slug] ?? 0)));
 
-/**
- * The basic schematic tier for a character level, as the gear schematics plan
- * sets it (docs/plans/gear-schematics-plan.md, B5): none under 30, then rare,
- * epic, legendary, and mythic from 80.
- */
-export type MerchantSchematicTier = 'rare' | 'epic' | 'legendary' | 'mythic';
-export function merchantSchematicTier(level: number): MerchantSchematicTier | null {
-    return level >= 80 ? 'mythic' : level >= 65 ? 'legendary' : level >= 50 ? 'epic' : level >= 30 ? 'rare' : null;
-}
-
 /** What a player was handed for a run. Kept on the run so every later read can show it. */
 export type MerchantPaid = { ryo: number; boneCharms: number; items: Array<{ itemId: string; name: string; count: number }> };
 
 export type MerchantReward = MerchantPaid & {
-    /** Defenders only. The schematic items are not in the game yet, so nothing is handed over for this. */
-    schematicTier: MerchantSchematicTier | null;
     /** Attackers only: the wins this pays for. */
     wins: number;
 };
@@ -700,13 +689,29 @@ export function merchantResourceDraws(runId: string, slug: string, draws: number
 }
 
 /**
- * What this player stands to earn, for the screen: a defender's delivery as the
- * cargo stands now, or an attacker's pay for one win. Resources come with both.
+ * The one basic schematic a defender of this level is due: weapon or armor,
+ * fixed by the run and the player so a retried payout hands over the same one.
+ * The tier follows the rule every schematic drop uses, so it is null under
+ * level 30, and armor stops at legendary.
  */
-export function merchantStake(run: MerchantRun, side: MerchantSide, fullRyo: number): { ryo: number; boneCharms: number } {
+export function merchantSchematic(runId: string, slug: string, level: number): MerchantPaid['items'][number] | null {
+    const kind = (merchantHash(`${runId}:${slug}:schematic`) >>> 16) % 2 ? 'armor' : 'weapon';
+    const tier = schematicDropTier(level, kind);
+    if (!tier) return null;
+    const word = (text: string) => text[0].toUpperCase() + text.slice(1);
+    return { itemId: schematicItemId(tier, kind), name: `${word(tier)} ${word(kind)} Schematic`, count: 1 };
+}
+
+/**
+ * What this player stands to earn, for the screen: a defender's delivery as the
+ * cargo stands now, or an attacker's pay for one win. Resources come with both,
+ * and a defender's schematic is named.
+ */
+export function merchantStake(run: MerchantRun, side: MerchantSide, fullRyo: number, slug = '', level = 0): { ryo: number; boneCharms: number; items?: MerchantPaid['items'] } {
     if (side === 'raid') return { ryo: Math.max(0, Math.round(fullRyo * MERCHANT_RAID_WIN_RYO_SHARE)), boneCharms: MERCHANT_RAID_WIN_CHARMS };
     const share = Math.max(0, run.cargo) / MERCHANT_START_CARGO;
-    return { ryo: Math.max(0, Math.round(fullRyo * share)), boneCharms: share > 0 ? Math.max(1, Math.round(MERCHANT_GUARD_CHARMS * share)) : 0 };
+    const schematic = share > 0 ? merchantSchematic(run.id, slug, level) : null;
+    return { ryo: Math.max(0, Math.round(fullRyo * share)), boneCharms: share > 0 ? Math.max(1, Math.round(MERCHANT_GUARD_CHARMS * share)) : 0, ...(schematic ? { items: [schematic] } : {}) };
 }
 
 /**
@@ -714,16 +719,17 @@ export function merchantStake(run: MerchantRun, side: MerchantSide, fullRyo: num
  * defender who brings every bit of cargo home at this level.
  */
 export function merchantReward(run: MerchantRun, slug: string, side: MerchantSide, level: number, fullRyo: number): MerchantReward {
-    const nothing: MerchantReward = { ryo: 0, boneCharms: 0, items: [], schematicTier: null, wins: 0 };
+    const nothing: MerchantReward = { ryo: 0, boneCharms: 0, items: [], wins: 0 };
     if (run.status !== 'arrived' && run.status !== 'robbed') return nothing;
     if (side === 'guard') {
         const share = merchantGuardShare(run, slug);
         if (share <= 0) return nothing;
+        const schematic = merchantSchematic(run.id, slug, level);
         return {
             ryo: Math.max(0, Math.round(fullRyo * share)),
             boneCharms: Math.max(1, Math.round(MERCHANT_GUARD_CHARMS * share)),
-            items: merchantResourceDraws(run.id, slug, Math.max(1, Math.round(MERCHANT_GUARD_RESOURCE_DRAWS * share))),
-            schematicTier: merchantSchematicTier(level), wins: 0,
+            items: [...merchantResourceDraws(run.id, slug, Math.max(1, Math.round(MERCHANT_GUARD_RESOURCE_DRAWS * share))), ...(schematic ? [schematic] : [])],
+            wins: 0,
         };
     }
     const wins = merchantPaidWins(run, slug);
@@ -732,7 +738,7 @@ export function merchantReward(run: MerchantRun, slug: string, side: MerchantSid
         ryo: Math.max(0, Math.round(fullRyo * MERCHANT_RAID_WIN_RYO_SHARE * wins)),
         boneCharms: MERCHANT_RAID_WIN_CHARMS * wins,
         items: merchantResourceDraws(run.id, slug, MERCHANT_RAID_WIN_RESOURCE_DRAWS * wins),
-        schematicTier: null, wins,
+        wins,
     };
 }
 
@@ -822,7 +828,7 @@ export type MerchantRunView = {
     };
     log: string[];
     /** What this player stands to earn (a defender's delivery as the cargo stands, an attacker's one win). Null for a bystander. */
-    stake: { ryo: number; boneCharms: number } | null;
+    stake: { ryo: number; boneCharms: number; items?: MerchantPaid['items'] } | null;
     /** Set once the run is over and this player has been paid (all zero when they earned nothing). */
     paid: MerchantPaid | null;
     now: number;
@@ -830,7 +836,7 @@ export type MerchantRunView = {
 
 export const MERCHANT_FOE_NAMES: Readonly<Record<MerchantFoe, string>> = { guard: 'Caravan Guard', bandits: 'Road Bandit' };
 
-export function merchantRunView(run: MerchantRun, viewer: { slug: string; side: MerchantSide | null; here: boolean; riders: number; fullRyo?: number }, now: number): MerchantRunView {
+export function merchantRunView(run: MerchantRun, viewer: { slug: string; side: MerchantSide | null; here: boolean; riders: number; fullRyo?: number; level?: number }, now: number): MerchantRunView {
     const { slug, side } = viewer;
     const live = run.status === 'travelling';
     const scouted = run.scout?.hop === merchantHop(run) ? run.scout : null;
@@ -862,7 +868,7 @@ export function merchantRunView(run: MerchantRun, viewer: { slug: string; side: 
             fights,
         },
         log: run.log.slice(-6).map((line) => line.text),
-        stake: live && side ? merchantStake(run, side, viewer.fullRyo ?? 0) : null,
+        stake: live && side ? merchantStake(run, side, viewer.fullRyo ?? 0, slug, viewer.level) : null,
         paid: run.paid[slug] ?? null,
         now,
     };

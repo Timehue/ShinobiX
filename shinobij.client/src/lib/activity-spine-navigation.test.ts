@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { activityDestination, openActivityDestination, openGoal, readActivitySection } from './activity-spine-navigation';
+import { activityDestination, openActivityDestination, openAvatarBanners, openGoal, readActivitySection } from './activity-spine-navigation';
 import { activitySourceKey } from './activity-spine-source';
 import { activitySpineRequestPath } from './activity-spine-request';
 import type { Character } from '../types/character';
@@ -63,6 +63,15 @@ test('goal buttons that name a panel open that panel, even from the screen alrea
             // The hint is what makes the click do something when the screen does not remount.
             assert.equal(data.get(key), value);
         }
+        const destinations: string[] = [];
+        openAvatarBanners(screen => destinations.push(screen), 'hunt');
+        assert.equal(data.get('profile.initialTab'), 'banners/hunt');
+        openAvatarBanners(screen => destinations.push(screen));
+        assert.equal(data.get('profile.initialTab'), 'banners');
+        assert.deepEqual(destinations, ['profile', 'profile']);
+        openAvatarBanners(() => false, 'pact');
+        assert.equal(data.has('profile.initialTab'), false);
+
         // A refused move (a fight, the hospital) leaves no request to pop the panel open later.
         for (const intent of ['openAwakening', 'openJutsuLoadout'] as const) {
             data.clear();

@@ -1,3 +1,4 @@
+import { publicFlair } from './_public-flair.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
@@ -94,7 +95,7 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
     // Idempotency receipts and settlement bookkeeping: they only grow with play,
     // no other player's screen reads them, and every client downloads the whole
     // roster every minute (full-game audit 2026-11-29, P8).
-    'redeemedDungeonRuns', 'redeemedHollowGateRuns', 'redeemedCrafts', 'redeemedNamedForges',
+    'redeemedDungeonRuns', 'redeemedHollowGateRuns', 'redeemedCrafts', 'redeemedNamedForges', 'redeemedSchematicBuilds',
     'redeemedWandererQuests', 'redeemedQuestbookRuns', 'redeemedAwakeningActions',
     'tournamentWinReceipts', 'sunscarExchangeReceipts', 'riftQuestBossReceipt',
     'petBreedingReceipts', 'petBreedingHatchReceipts', 'petBreedingProgressReceipts',
@@ -112,7 +113,7 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
 // stay private; the bloodline shows as `publicBloodline` (name and lore only).
 const ROSTER_PUBLIC_CHAR_FIELDS = new Set<string>([
     'name', 'accountName', 'level', 'village', 'specialty', 'rank', 'rankTitle',
-    'customTitle', 'customTitleStyle', 'customTitleIcon', 'storyTitle',
+    'storyTitle',  // Worn title, icon, colour and banner come from publicFlair(fullChar).
     'avatarImage', 'starterWorldModel', 'playerModel',
     'clan', 'clanFounder', 'profession', 'professionRank', 'professionXp',
     'rankedRating', 'rankedWins', 'rankedLosses', 'petRankedRating',
@@ -301,6 +302,7 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
                     // Presence is deliberately slim and client-reported. Derive the
                     // public achievement display from the authoritative save instead.
                     Object.assign(character, publicAchievementRecord(fullChar));
+                    Object.assign(character, publicFlair(fullChar));
                     for (const k of ['nindo', 'nindoBg', 'storyTitle']) {
                         const v = fullChar[k];
                         if (typeof v === 'string' && v) (character as Record<string, unknown>)[k] = v;

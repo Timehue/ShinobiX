@@ -1,0 +1,316 @@
+/* One courtyard for both wars. Keep the art square and the controls on the same scroll surface. */
+:is(.war-shrine-dialog, .clan-shrine-dialog) {
+    --shrine-gold: #efd18c;
+    --shrine-soft: #c9c1af;
+    --shrine-line: rgb(226 184 103 / 32%);
+    --shrine-gutter: clamp(12px, 1.65vw, 22px);
+    --shrine-floor-size: clamp(360px, calc(100dvh - 172px), 630px);
+    width: min(calc(100vw - 20px), calc(var(--shrine-floor-size) + 428px));
+    height: auto;
+    max-width: none;
+    max-height: calc(100dvh - 20px);
+    margin: auto;
+    padding: 0;
+    background: #131211;
+    border: 1px solid #a88954;
+    border-radius: 2px;
+    color: #f4efe4;
+    box-shadow: 0 24px 80px #000b, inset 0 0 0 3px #171412, inset 0 0 0 4px #ae8a4f42;
+    font: 400 15px/1.45 var(--font-body);
+    overflow: auto;
+    overscroll-behavior: contain;
+    color-scheme: dark;
+}
+:is(.war-shrine-dialog, .clan-shrine-dialog)::backdrop {
+    background: radial-gradient(ellipse at 50% 44%, rgb(18 14 9 / 71%), rgb(5 6 8 / 92%));
+    backdrop-filter: blur(4px);
+}
+:is(.war-shrine-room, .clan-shrine-room) {
+    min-width: 0;
+    padding: 0 var(--shrine-gutter) 8px;
+    background: radial-gradient(ellipse at 18% 0, #48311e52, transparent 62%);
+    text-align: left;
+}
+:is(.war-shrine-room, .clan-shrine-room) *,
+:is(.war-shrine-room, .clan-shrine-room) { box-sizing: border-box; }
+:is(.war-shrine-room, .clan-shrine-room) :is(button, summary, [role=group]):focus-visible {
+    outline: 2px solid #ffe6aa;
+    outline-offset: 2px;
+}
+.war-shrine-header {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0 16px;
+    padding: 12px 0;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--shrine-line);
+}
+.war-shrine-header::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--shrine-gutter));
+    background: linear-gradient(90deg, #161412b0, #151310ed 45%, #141211e0),
+        url("/ui/village-war/war-shrine-floor-gold-v1.webp") center 45% / cover;
+    pointer-events: none;
+}
+.war-shrine-header > img {
+    width: 76px;
+    height: 62px;
+    object-fit: cover;
+    filter: drop-shadow(0 3px 5px #000a);
+    margin: 0 -7px;
+}
+.war-shrine-title > span, .shrine-section-title > span {
+    font: 700 12px/1.35 var(--font-body);
+    letter-spacing: .095em;
+    text-transform: uppercase;
+    color: var(--shrine-gold);
+}
+.war-shrine-header .war-shrine-title h2 {
+    font: 400 clamp(24px, 2.65vw, 36px)/1.14 var(--font-display);
+    letter-spacing: -.035em;
+    color: #fff6df;
+    background: none;
+    border: 0;
+    margin: 2px 0 0;
+    padding: 0;
+    text-shadow: 0 2px 8px #000a;
+}
+.war-shrine-header .war-shrine-window {
+    margin: 0;
+    padding: 0 18px 0 0;
+    border-right: 1px solid var(--shrine-line);
+    font: 500 14px/1.35 var(--font-body);
+    color: var(--shrine-soft);
+}
+.war-shrine-window strong {
+    font-variant-numeric: tabular-nums;
+    color: var(--shrine-gold);
+    white-space: nowrap;
+}
+.war-shrine-header .war-shrine-leave,
+.shrine-command button,
+.shrine-warning button {
+    width: auto;
+    min-width: 64px;
+    min-height: 44px;
+    height: auto;
+    padding: 9px 15px;
+    font: 700 15px/1.3 var(--font-body);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: #fff5da;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 22px;
+    text-shadow: 0 1px 2px #000;
+    box-shadow: none;
+}
+.war-shrine-header .war-shrine-leave { width: 72px; margin: 0; padding: 8px; }
+.shrine-command :is(.war-shrine-opponents, .clan-campaign-mode-actions) > button,
+.shrine-command .clan-campaign-ready button:first-child {
+    color: #251906;
+    text-shadow: none;
+    font-weight: 800;
+    border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 24px;
+}
+:is(.war-shrine-header, .shrine-command, .shrine-warning) button:disabled { cursor: default; filter: saturate(.42); opacity: .67; }
+.shrine-warning {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0 0 12px;
+    color: #ffbca9;
+}
+.shrine-warning p { margin: 0; }
+.war-shrine-room-body {
+    display: grid;
+    grid-template-columns: minmax(0, var(--shrine-floor-size)) minmax(284px, 1fr);
+    gap: var(--shrine-gutter);
+    align-items: start;
+}
+.shrine-courtyard, .shrine-command { min-width: 0; }
+.war-shrine-floor {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid #b99a5d;
+    background-color: #2a211b;
+    box-shadow: 0 3px 12px #0008;
+    overflow: hidden;
+    container-type: inline-size;
+}
+.war-shrine-floor::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 1px solid #ffd57957;
+    pointer-events: none;
+    box-shadow: inset 0 0 30px #150c0690;
+}
+.war-shrine-floor-art {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+}
+.war-shrine-tiles {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template: repeat(12, minmax(0, 1fr)) / repeat(12, minmax(0, 1fr));
+}
+.war-shrine-floor .war-shrine-tiles button {
+    appearance: none;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    outline-offset: -2px;
+    touch-action: manipulation;
+}
+@media (hover:hover) {
+    .war-shrine-floor .war-shrine-tiles button:enabled:hover {
+        box-shadow: inset 0 0 0 2px #ffdf9f, inset 0 0 13px #ffcb5f87;
+        background: #f2c66c26;
+        cursor: pointer;
+    }
+    :is(.war-shrine-header, .shrine-command, .shrine-warning) button:enabled:hover { filter: brightness(1.16); }
+}
+.war-shrine-player {
+    --shrine-faction: #87dfdb;
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    display: grid;
+    justify-items: center;
+    width: 10%;
+    transform: translate(-50%, -100%);
+    transition: top 135ms linear, left 135ms linear;
+}
+.war-shrine-player.is-enemy { --shrine-faction: #ff9076; }
+.war-shrine-player.is-self { --shrine-faction: #ffdc82; z-index: 3; }
+.war-shrine-player::before {
+    content: "";
+    position: absolute;
+    width: 82%;
+    height: 25%;
+    bottom: -4%;
+    border-radius: 50%;
+    border: 2px solid var(--shrine-faction);
+    background: #150f0bab;
+    box-shadow: 0 1px 3px #000, 0 0 7px var(--shrine-faction);
+}
+.war-shrine-player > img {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 2px 2px #0009);
+}
+.war-shrine-player > small {
+    position: absolute;
+    display: block;
+    top: 105%;
+    width: max-content;
+    padding: 1px 5px;
+    border-bottom: 2px solid var(--shrine-faction);
+    background: #100f0ef0;
+    color: #fff8e7;
+    font: 700 clamp(11px, 2.45cqi, 13px)/1.25 var(--font-body);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    text-align: center;
+}
+.war-shrine-player > small[data-align="left"] { right: 37%; }
+.war-shrine-player > small[data-align="right"] { left: 37%; }
+.shrine-floor-footer {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: .5rem;
+    color: var(--shrine-soft);
+    font-size: 13px;
+}
+.shrine-floor-footer .war-shrine-input-hint { order: -1; margin: 0; line-height: 1.4; }
+.shrine-visitors[open] { grid-column: 1/-1; width: 100%; }
+.shrine-visitors[open] + .war-shrine-input-hint { display: none; }
+.shrine-visitors :is(ul,p) { margin: 0 0 8px; padding: 0; }
+.shrine-visitors li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    overflow-wrap: anywhere;
+    padding: 5px 0;
+    border-top: 1px solid var(--shrine-line);
+}
+.shrine-visitors .is-enemy strong { color: #ffac92; }
+.shrine-visitors .is-ally strong { color: #99e1da; }
+.shrine-command { color: #f4efe4; overflow-wrap: anywhere; }
+.shrine-visitors summary, .shrine-command summary {
+    min-height: 44px;
+    padding-block: 12px;
+    cursor: pointer;
+    color: var(--shrine-gold);
+    font: 650 14px/1.4 var(--font-body);
+}
+.shrine-command .war-shrine-rules {
+    margin-top: 14px;
+    color: var(--shrine-soft);
+    border-top: 1px solid var(--shrine-line);
+    font-size: 14px;
+}
+.shrine-command .war-shrine-rules p { margin: 0 0 10px; line-height: 1.55; }
+@media (max-width: 800px) {
+    .war-shrine-header { gap: 8px; padding: 10px 0; margin-bottom: 12px; }
+    .war-shrine-header .war-shrine-window { padding-right: 10px; font-size: 13px; }
+    .war-shrine-header > img { width: 60px; height: 48px; }
+    .shrine-floor-footer .war-shrine-input-hint span { display: none; }
+}
+@media (max-width: 710px) {
+    :is(.war-shrine-dialog, .clan-shrine-dialog) {
+        width: min(510px, calc(100vw - 12px));
+        max-height: calc(100dvh - 12px);
+        scroll-padding-top: 102px;
+    }
+    .war-shrine-header { position: sticky; top: 0; z-index: 5; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; }
+    .war-shrine-header .war-shrine-window { grid-column: 1/-1; grid-row: 2; padding: 0; border: 0; text-align: center; }
+    .war-shrine-header .war-shrine-title h2 { font-size: clamp(18px, 5.6vw, 26px); }
+    .war-shrine-title > span { font-size: 11px; }
+    .war-shrine-room-body { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .shrine-courtyard { width: min(100%, max(275px, 48dvh)); justify-self: center; }
+    .shrine-command { padding-bottom: 6px; }
+}
+@media (max-width: 360px) {
+    .war-shrine-header { grid-template-columns: minmax(0, 1fr) auto; }
+    .war-shrine-header > img { display: none; }
+    .war-shrine-header .war-shrine-leave { width: 64px; }
+}
+@media (max-height: 510px) and (min-width: 620px) {
+    :is(.war-shrine-dialog, .clan-shrine-dialog) { --shrine-floor-size: max(254px, calc(100dvh - 120px)); width: min(750px, calc(100vw - 16px)); }
+    .war-shrine-header { padding: 5px 0; margin-bottom: 8px; grid-template-columns: minmax(0,1fr) auto auto; }
+    .war-shrine-header > img { display: none; }
+    .war-shrine-header .war-shrine-window { grid-row: auto; grid-column: auto; }
+    .war-shrine-room-body { grid-template-columns: minmax(0, var(--shrine-floor-size)) minmax(260px, 1fr); gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .war-shrine-player { transition: none; }
+}

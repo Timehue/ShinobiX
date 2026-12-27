@@ -57,7 +57,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/nindo-backgrounds.ts', ['NINDO_BACKGROUNDS']],
     ['/src/lib/pet-warfront-garden.ts', ['GARDEN_MASKS']],
     ['/src/lib/combat-vfx.ts', ['COMBAT_VFX_REGISTRY']],
-    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK']],
+    ['/shared/chronicle-duel.ts', ['HIGH_RARITY_DEFAULT_EFFECTS', 'CHRONICLE_FIELD_DEFINITIONS', 'TRAP_ELEMENT_REQUIREMENT_BY_ID', 'CHRONICLE_FIXED_FALLBACK_DECK', 'STORY_BOSS_LORE']],
     ['/shared/pet-witness-card-sources.ts', ['CHRONICLE_PET_WITNESS_SOURCES']],
     ['/src/lib/cinder-bank-returns.ts', ['cinderBankReturns']],
     ['/src/lib/painted-place-roofs.ts', ['paintedPlaceRoofs']],
@@ -79,7 +79,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
     ['/src/lib/vn-retired-portraits.ts', ['groups']],
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
-    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS', 'STORYWIDE_ENVIRONMENTS']],
+    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS', 'STORYWIDE_ENVIRONMENTS', 'MAJOR_STORY_DIRECTIONS']],
     ['/shared/wick-hollow.ts', ['WICK_HOLLOW_ROWS']],
     ['/src/data/pet-evolutions.ts', ['LINE_COPY']],
     ['/src/data/pet-config.ts', ['petPvpGear', 'petPveGear', 'petCollars', 'petConsumables']],
@@ -143,6 +143,8 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/chronicle-choreography.ts', ['signatures']],
     ['/src/lib/chronicle-effects.ts', ['chronicleGestures']],
     ['/src/data/admin-icons.ts', ['adminIconOptions']],
+    // 2026-12-26, after main's schematics and story rewrite came in: more lazy tables.
+    ['/src/generated/story-content/manifest.ts', ['STORY_TRIGGER_GATES']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
@@ -622,6 +624,63 @@ setInterval(() => {
     }
 }, 30_000).unref();
 
+// These modules load together on the same screens. Keep each group lazy and
+// leave its imports in their existing chunks. Following dependencies here
+// would pull React, the world tables and signed-in controls into new entry files.
+const menuChunks = Object.entries({
+    'crisis-updates': [
+        '/src/lib/live-crisis-feed.ts',
+        '/src/lib/world-crisis-herald.ts',
+        '/src/lib/world-crisis.ts',
+        '/src/lib/world-crisis-80.ts',
+    ],
+    'activity-milestones': [
+        '/shared/gathering-supplies.ts',
+        '/shared/coast-quest-badges.json',
+        '/shared/career-milestones.ts',
+    ],
+    'kitchen': [
+        '/shared/resource-material-cost.ts',
+        '/shared/fish-recipes.ts',
+        '/shared/cooking-recipes.ts',
+        '/src/lib/cafeteria.ts',
+    ],
+    'player-messages': ['/shared/chat-push.ts', '/shared/player-name.ts', '/src/lib/match-alert-sfx.ts'],
+    'activity-handoffs': [
+        '/src/lib/academy-handoff.ts',
+        '/src/lib/pet-expedition-navigation.ts',
+        '/src/lib/catacombs-run-health.ts',
+    ],
+    'portrait': ['/src/components/AvatarBannerFrame.tsx', '/src/components/SmallPortrait.tsx'],
+    'pvp-session': ['/src/lib/pvp-pending-fetch.ts', '/src/lib/pvp-session-runtime.ts'],
+    'dialog': ['/src/components/ui/Modal.tsx', '/src/components/ui/CloseButton.tsx'],
+    'game-icons': [
+        '/src/components/icons/LightweightGameIcons.tsx',
+        '/src/components/icons/GameIcon.tsx',
+    ],
+    'inbox': [
+        '/src/lib/mail-unread.ts',
+        '/src/lib/notifications.ts',
+        '/src/lib/use-notifications.ts',
+    ],
+});
+
+function withMenuChunks(runtimeChunk: (id: string) => string | undefined) {
+    return {
+        groups: [
+            { name: runtimeChunk, debugName: 'Shared runtime' },
+            {
+                debugName: 'Menu screens',
+                includeDependenciesRecursively: false,
+                name(id: string) {
+                    const normalizedId = id.replace(/\\/g, '/');
+                    return menuChunks.find(([, paths]) => paths.some(file => normalizedId.endsWith(file)))?.[0] ?? null;
+                },
+            },
+        ],
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     // The Compact's one switch is COMPACT_ENABLED in shared/compact-entry.ts.
@@ -656,6 +715,11 @@ export default defineConfig({
                 }
                 // The repaint's art index (86 KB written out) loads with the world, never at startup.
                 if (/^\.\/world-repaint-(?:art|borders)\.json$/.test(source) && importer?.replaceAll('\\', '/').endsWith('/src/lib/painted-districts.ts')) {
+                    const resolved = await this.resolve(source, importer, { skipSelf: true });
+                    if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
+                }
+                // Where each painted figure's joints sit. Only the walking-figure code reads it.
+                if (source === '../data/post-joints.json') {
                     const resolved = await this.resolve(source, importer, { skipSelf: true });
                     if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
                 }
@@ -1665,7 +1729,7 @@ export default defineConfig({
                 // can be cached independently of app code. The app bundle
                 // changes constantly; React itself rarely does, so users
                 // re-download a much smaller diff between deploys.
-                manualChunks(id: string) {
+                codeSplitting: withMenuChunks((id: string) => {
                     const normalizedId = id.replace(/\\/g, '/');
                     // Initial world tables use this decoder too. Keep their import
                     // from pulling the landscape catalog into the startup graph.
@@ -1777,7 +1841,7 @@ export default defineConfig({
                         return 'three-vendor';
                     }
                     return undefined;
-                },
+                }),
             },
         },
     },

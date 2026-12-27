@@ -405,7 +405,6 @@ async function createAccount(page: Page) {
     // The controls below provide the readiness checks this journey needs.
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();

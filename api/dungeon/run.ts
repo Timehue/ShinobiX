@@ -126,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 { activity: 'dungeon', element: activeAfter?.element }) : null;
             if (join) {
                 if (!activeAfter || seat?.activity !== 'dungeon') return { ok: false as const, status: 409,
-                    error: 'Check your party code, the chosen element and the open seats. No key was spent.' };
+                    error: 'Check the invitation, the chosen element and the open seats. No key was spent.' };
                 activeAfter.partyPattern = seat.pattern;
             }
             const authoritativeSector = action === 'probe-free' && activeAfter?.entry === 'free'

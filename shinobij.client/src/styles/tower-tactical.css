@@ -936,6 +936,25 @@
     filter: none !important;
 }
 
+.tower-actor-label {
+    display: block;
+    margin-top: 3px;
+    pointer-events: none;
+    background: #100e0ce8;
+    color: #fff4de;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+}
+
+.tower-actor-label[data-side] { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); }
+.tower-actor-label[data-side="left"] { right: calc(100% + 3px); }
+.tower-actor-label[data-side="right"] { left: calc(100% + 3px); }
+.tower-actor-label[data-side="inside"] { left: 0; top: 0; transform: none; }
+.tower-actor-life { display: block; height: 4px; background: #3b3330; border: 1px solid #171410; }
+.tower-actor-life > span { display: block; height: 100%; }
+.tower-actor-name { display: block; padding: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .tower-board-actor:disabled {
     opacity: 1;
 }

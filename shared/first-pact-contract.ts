@@ -178,21 +178,21 @@ export type FirstPactAnchorQuality = typeof FIRST_PACT_ANCHOR_QUALITIES[number];
 export const FIRST_PACT_VOWS = [
     {
         id: "open-road",
-        choice: "They may leave me. Their place beside me stays open.",
+        choice: "They can go whenever they like. If they come back, I'll have kept their place.",
         anchors: ["exit"] as const,
         consequence: "The Court argues that letting a companion leave puts the other three at risk. It wants you to promise obedience on their behalf.",
         returnCopy: "One companion pauses at the threshold, looks back, and then crosses after you. Nobody called it back.",
     },
     {
         id: "shared-reason",
-        choice: "I tell them why I fight. Trust is theirs to give.",
+        choice: "I'll tell them why we're fighting, every time. After that it's up to them.",
         anchors: ["reason", "trust"] as const,
         consequence: "The Court says a shared reason is too uncertain to rely on. It wants your companions to follow orders even when they disagree.",
         returnCopy: "At the threshold, the Court repeats your reason in its command voice. One companion waits until the order ends, then crosses beside you for the reason you shared.",
     },
     {
         id: "kept-future",
-        choice: "Record where they disagreed with me. Their future is not mine to edit.",
+        choice: "Write down where they disagreed with me. I don't get to change that later.",
         anchors: ["future"] as const,
         consequence: "The Court treats each recorded disagreement as evidence that your team cannot be trusted. It wants Vey to replace those entries with a pledge of obedience.",
         returnCopy: "Vey leaves every disagreement uncrossed beside your vow. Your four reach the threshold at different paces, wait until all are ready, and cross together.",
@@ -431,7 +431,7 @@ export const FIRST_PACT_DISTRICT_WRITS = [
         giver: "garden-keeper",
         tier: "champion",
         standing: 175,
-        summons: "The order says every branch outside the old plan must go. This tree and that plan are both four hundred years old, but only one is still growing. Keep their saws off it.",
+        summons: "The order says every branch outside the old plan must go. This tree and that plan are both two hundred years old, but only one is still growing. Keep their saws off it.",
         lesson: "The Order opens with a defender and a sage. Check their protection and weather effects before choosing your attacks.",
         defeat: "The Order leaves its cut marks on the trunk. Kaio brings a brush and water, then starts washing the chalk off before the detail has cleared the path.",
         roster: {

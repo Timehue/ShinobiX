@@ -7,20 +7,20 @@ import { resolve } from 'node:path';
 // with their own carried companions on the Coliseum engine, through the
 // Coliseum battle's own command console.
 const base = process.env.PET_TACTICS_QA_URL ?? 'http://127.0.0.1:4318';
-const out = resolve(import.meta.dirname, '../../docs/audits/pet-tactics-prototype');
+const out = process.env.PET_TACTICS_QA_OUTPUT ?? resolve(import.meta.dirname, '../../docs/audits/pet-tactics-prototype');
 const ranked = process.env.PET_ARENA_QA_RANKED === '1';
 const visualOnly = process.env.PET_ARENA_QA_VISUAL_ONLY === '1';
 const artifact = name => resolve(out, `${ranked ? 'ranked-' : ''}${name}`);
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const contexts = [], errors = [], badResponses = [];
-const admit = ranked ? 'Find ranked match' : 'Create arena room';
+const admit = ranked ? 'Find ranked match' : 'Send invite';
 async function player(seat, viewport) {
     const context = await browser.newContext({ viewport, reducedMotion: 'reduce' }); contexts.push(context);
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(`${seat}: ${error.message}`));
     page.on('response', response => { if (response.status() >= 400 && !response.url().includes('/api/')) badResponses.push({ seat, url: response.url(), status: response.status() }); });
-    await page.goto(`${base}/pet-tactics-qa.html?seat=${seat}${ranked ? '&ranked=1' : ''}`, { waitUntil: 'networkidle', timeout: 90000 });
+    await page.goto(`${base}/pet-tactics-qa.html?seat=${seat}${ranked ? '&ranked=1' : ''}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await Promise.any([
         page.getByRole('button', { name: admit }).waitFor({ timeout: 90000 }),
         page.getByRole('button', { name: 'Back to Pet Arena', exact: true }).last().waitFor({ timeout: 90000 }),
@@ -75,12 +75,12 @@ try {
         result.rankedSearchCancel = true;
         await b.getByRole('button', { name: 'Find ranked match' }).click();
     } else {
-        await a.getByRole('button', { name: 'Create arena room' }).click();
-        const code = (await a.locator('.pta-room-code').innerText()).trim();
-        await b.getByLabel('Arena code', { exact: true }).fill(code);
-        await b.getByRole('button', { name: 'Join arena', exact: true }).click();
+        await a.getByLabel('Invite a player', { exact: true }).fill('bob');
+        await a.getByRole('button', { name: 'Send invite' }).click();
+        await b.getByText('alice', { exact: true }).waitFor();
+        await b.getByRole('button', { name: 'Accept', exact: true }).click();
     }
-    await Promise.all([a.locator('.pta-leads').waitFor(), b.locator('.pta-leads').waitFor()]);
+    await Promise.all([a, b].map(page => page.getByRole('region', { name: 'Opening formation' }).waitFor()));
     const preview = await publicView(b);
     result.engine = preview.engine ?? null;
     if (preview.engine !== 'showdown-v1') throw new Error('A new Pet Arena room must run on the Coliseum engine.');
@@ -88,8 +88,8 @@ try {
     if (!preview.battle.player.every(p => p.id.startsWith(`${preview.seat}:`))) throw new Error('Own companions must carry the seat prefix.');
     await a.screenshot({ path: artifact('preview-desktop.png'), fullPage: true });
     await b.screenshot({ path: artifact('preview-mobile.png'), fullPage: true });
-    await b.locator('.pta-leads button').nth(0).click();
-    await b.locator('.pta-leads button').nth(2).click();
+    await b.locator('.muster-card').nth(0).click();
+    await b.locator('.muster-card').nth(2).click();
     await a.getByRole('button', { name: 'Lock opening pair' }).click();
     const privatePreview = await publicView(b);
     if (privatePreview.battle.enemy.some(p => p.benched)) throw new Error('Enemy leads leaked before the second lock.');

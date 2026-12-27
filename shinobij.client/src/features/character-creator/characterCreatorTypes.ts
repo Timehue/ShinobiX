@@ -1,4 +1,4 @@
-export type CreatorStep = "welcome" | "village" | "bloodline" | "avatar" | "preview" | "identity";
+export type CreatorStep = "village" | "bloodline" | "avatar" | "preview" | "identity";
 
 export type IdentityErrors = Partial<Record<"name" | "password" | "confirmPassword", string>>;
 

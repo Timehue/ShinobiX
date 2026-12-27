@@ -15,7 +15,21 @@ import type { CombatVfxKey, CombatVfxSpec } from "../lib/combat-vfx";
 
 export type LbTab = "ranked" | "kills" | "xp" | "clans" | "pets" | "gauntlet" | "endless" | "villageWars" | "weeklyBoss" | "tournament" | "professions" | "legends" | "news" | "eras";
 
-export type TavernMessage = { author: string; text: string; ts: number; rank?: string; customTitle?: string; level?: number; replyTo?: { author: string; text: string } };
+export type TavernMessage = {
+    author: string;
+    text: string;
+    ts: number;
+    rank?: string;
+    customTitle?: string;
+    customTitleStyle?: string;
+    customTitleIcon?: string;
+    avatarBanner?: string;
+    level?: number;
+    replyTo?: { author: string; text: string };
+    /** These fields are stamped by the chat service at publication. */
+    legacyStage?: number;
+    system?: boolean;
+};
 
 type PvpStatusState = {
     name: string;

@@ -4,6 +4,7 @@ import { playerSlug as accountKey } from './utils';
 import { sameSector } from './utils';
 import { peerIsTraveling } from './presence-character';
 import { sharedAvatarFor } from './shared-avatar';
+import { serverNow } from './server-clock';
 import { sectorEngagementFor, type SectorWarContestEntryView } from './sector-war-engagement';
 
 export { accountKey as sectorPlayerKey };
@@ -43,7 +44,7 @@ export function projectSectorPlayers(players: readonly SectorPlayer[], options: 
         const traveling = peerIsTraveling(player);
         const fighting = Boolean(player.inBattle);
         const attackLabel = sectorEngagementFor({ contest: options.contest, sector: options.sector,
-            myVillage: options.village, targetVillage: player.village, now: Date.now() });
+            myVillage: options.village, targetVillage: player.village, now: serverNow() });
         const disabledReason = options.blockedReason || (!sleeping && (
             traveling ? 'This player is traveling.' : fighting ? 'This player is already fighting.'
                 : attackLabel.kind === 'contest' ? options.contestBlockedReason : undefined));

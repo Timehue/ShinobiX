@@ -19,6 +19,8 @@ export type ExchangeAsset = {
     rarity: string;
     description: string;
     image?: string;
+    /** The built-in item whose art a schematic-built piece shows. */
+    lookId?: string;
     /** Stable companion presentation identity, independent of its owned id or nickname. */
     templateId?: string;
     evolutionStage?: 0 | 1 | 2;

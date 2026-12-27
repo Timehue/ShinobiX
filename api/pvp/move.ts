@@ -2792,7 +2792,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     isUtility: false,
                     weaponSwing: true,
                     namedWeaponSwing: isForgedNamedWeaponId(serverItem.id),
-                    catalogWeaponFlat: catalogWeaponFlatTags(serverItem.id),
+                    catalogWeaponFlat: catalogWeaponFlatTags(serverItem.id, serverItem),
                     effectPower: serverItem.weaponEp ?? 15,
                     ap: wApCost,
                     range: weapRange,

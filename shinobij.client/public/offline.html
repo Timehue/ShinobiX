@@ -17,68 +17,115 @@
       instead: following it re-navigates, which is exactly the retry. Inline
       <style> is fine — style-src allows 'unsafe-inline'.
 
-      Deliberately self-contained: no stylesheet, font, or image reference. This
-      page renders when the network is gone, so anything it had to fetch would
-      be the one thing it cannot get.
+      The gate illustration, layout and retry link work without a network.
+      Keep the offline fallback independent of the application bundles.
     -->
     <style>
       :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
       body {
         margin: 0;
         min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
-        padding: 1.25rem;
-        box-sizing: border-box;
-        background: #0f172a;
-        color: #94a3b8;
-        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        --gutter: min(1rem, 4vw);
+        padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+                 max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+        background: radial-gradient(ellipse at 50% 25%, #302322, #100f10 72%);
+        color: #f6ebd5;
+        font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
       }
-      .wrap { width: min(30rem, 100%); margin: auto; text-align: center; }
+      main {
+        width: min(31rem, 100%);
+        min-width: 0;
+        margin: auto;
+        text-align: center;
+        border: 1px solid #8a663e;
+        outline: 1px solid #553b26;
+        outline-offset: 4px;
+        background: #1a1616;
+        box-shadow: 0 16px 60px #05040280;
+        overflow-wrap: anywhere;
+      }
+      svg { display: block; width: 100%; height: auto; }
+      section { padding: .3rem min(6vw, 2.8rem) clamp(1.5rem, 5vh, 2.4rem); }
+      h1, h2, p { margin: 0; }
       h1 {
-        margin: 0;
-        font-size: 1.05rem;
-        letter-spacing: 0.12em;
+        color: #ebb969;
+        font: bold .82rem/1.5 Georgia, serif;
+        letter-spacing: .17em;
         text-transform: uppercase;
-        color: #e2e8f0;
       }
-      p { margin: 0.75rem 0 0; font-size: 0.9rem; line-height: 1.55; }
-      .card {
-        margin-top: 1.25rem;
-        padding: 1.1rem;
-        border: 1px solid #475569;
-        border-radius: 0.75rem;
-        background: #111c30;
-        color: #e2e8f0;
-        box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
-      }
-      .retry {
-        display: inline-block;
-        width: min(100%, 14rem);
-        min-height: 44px;
-        margin-top: 1rem;
-        padding: 0.65rem 1rem;
-        box-sizing: border-box;
-        border: 1px solid #f59e0b;
-        border-radius: 0.55rem;
-        background: #b45309;
-        color: #fff;
-        font: 700 0.9rem system-ui, -apple-system, sans-serif;
+      h2 { margin: .55rem 0 .7rem; font: normal clamp(1.8rem, 7vw, 2.45rem)/1.1 Georgia, serif; }
+      p { max-width: 36ch; margin: 0 auto; color: #e0d2be; }
+      a {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        width: min(100%, 15rem);
+        min-height: 50px;
+        margin: 1.35rem auto 1rem;
+        padding: .65rem var(--gutter);
+        border: 1px solid #ffe6a4;
+        color: #221710;
+        background: linear-gradient(110deg, #c69550, #f9dd95 40%, #e4b765 90%);
+        box-shadow: inset 0 0 0 3px #e3b762, inset 0 0 0 4px #815627;
+        font-weight: 750;
         text-decoration: none;
       }
-      .retry:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
-      .fine { margin-top: 0.65rem; font-size: 0.78rem; opacity: 0.75; }
+      a:hover { background: #ffdd90; }
+      a:active { background: #d2a15b; }
+      a:focus-visible { outline: 3px solid #fff0bd; outline-offset: 4px; }
+      .fine { color: #c4b6a1; font-size: .875rem; }
+      @media (max-height: 530px) and (min-width: 560px) {
+        main { display: grid; grid-template-columns: 30% minmax(0, 1fr); width: min(46rem, 100%); }
+        svg { height: 100%; max-height: 24rem; align-self: center; }
+        section { padding: 1rem; }
+        h2 { font-size: 1.8rem; }
+        p { font-size: .94rem; }
+        a { margin-block: 1rem; }
+      }
+      @media (max-height: 320px) and (min-width: 560px) {
+        body { --gutter: 10px; }
+        section { padding: .55rem .95rem; }
+        h2 { margin: .25rem 0 .35rem; font-size: 1.6rem; }
+        p { line-height: 1.35; }
+        a { margin-block: .55rem; }
+      }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <h1>Shinobi Journey</h1>
-      <div class="card" role="alert">
-        <p style="font-size: 1rem; font-weight: 700; color: #e2e8f0; margin: 0;">You are offline</p>
-        <p>Shinobi Journey needs a connection to reach your village. Any progress
-          already saved is safe on the server &mdash; nothing is lost by closing this.</p>
+    <main>
+      <svg viewBox="0 0 560 198" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+        <path fill="#ad5341" d="M0 0h560v198H0z"/>
+        <path fill="#cd7950" d="m0 18 134 12-51 3 196 13 169-12-51 8 163-16v172H0z"/>
+        <path fill="#d99c5e" d="m0 87 160-22-29 4 244-9-51 6 236 7v125H0z"/>
+        <circle fill="#ffdc89" cx="280" cy="91" r="70"/>
+        <path fill="#e9b46c" d="m76 53 150-3-43 5 71 1-114 5zm250-20 145-11-46 8 64-2-160 9zm-8 41 163-8-85 7 16 2z"/>
+        <path fill="#91503c" d="m0 87 41-11 32 11 32-22 54 38 28-8 54 18 50-7 43 15 68-38 20 3 49-38 55 49 34-17v118H0z"/>
+        <path fill="#643d34" d="m0 57 28 21 11-1 61 42 30-18 10 1 63 32 56-12 53 9 65-27 21 4 37-16 14 10 60-39 14 2 37-20v153H0z"/>
+        <path fill="#433035" d="m0 78 60 43 64-10 71 24 75 8 67-10 56-8 46-21 21 4 51-24 22 5 27-21v130H0z"/>
+        <path fill="#c8834f" d="m32 107 182 23-123-8zm326 17 176-27-74 15z"/>
+        <path fill="#2d2225" d="M0 98l87 39 74-8 41 22 79 2 72-6 90-26 18 6 99-31v102H0z"/>
+        <path fill="#382428" d="M123 82v-8h2v8l19 9-9-1v8l16 8-14-1v18h-27v-18l-13 1 15-8v-8l-9 1z"/>
+        <path fill="#ffcf74" d="M115 107h4v5h-4zm8 0h4v5h-4zm8 0h2v5h-2zM76 138h8v2h-8zm77 3h4v3h-4zm9 1h8v2h-8zm244-4h7v2h-7zm18-5h4v3h-4zm7 0h4v3h-4zm20-2h6v2h-6z"/>
+        <path fill="#261c20" d="m183 51 27 4 64 3 79-3 24-4-14 14-68 3-68-2-29-2zM203 68l154-1-5 6-144 1zm10 23 131-1 2 7-135 2z"/>
+        <path fill="#362026" d="M232 70h14l-3 98h-19zm81 0h14l9 97h-20zM275 71h9v22h-9z"/>
+        <path fill="#90412e" d="m242 77 3-1-3 73h-5zm72 0 3 1 5 71h-5zm-97 16 125-1-1 2-123 1z"/>
+        <path fill="none" stroke="#392328" stroke-width="2" d="M239 101q40 27 81-1"/>
+        <path fill="#3b2729" d="m252 108 6 2-4 10-5-2zm25 5h6l-2 12h-4zm25-4 5-2 4 11-5 2z"/>
+        <path fill="#251d20" d="m25 128 12-14-9 1 12-16-7 1 11-18 10 17-6-1 13 17-9-2 14 17-18-5 1 19h-9v-18zm438 0 13-15-8 1 12-17-6 1 10-20 10 20-6-1 13 17-9-2 14 17-18-5v22h-10l1-23z"/>
+        <path fill="#1a1616" d="m0 128 33 1 67 22 84-7 54 12 79-2 56-7 43 7 46-12 46-13 52-2v71H0z"/>
+        <path fill="#896044" d="M255 153h48l4 2h-56zm-9 6h66l5 2h-75zm-8 7h82l9 3h-98zm-14 9h110l10 3H214z"/>
+        <path fill="none" stroke="#302024" stroke-linecap="round" stroke-width="2" d="M167 37q6 0 11 5 3-7 9-9m-37 12q5 0 8 3 2-5 7-6m-44-18q6 0 10 4 3-6 10-8"/>
+      </svg>
+      <section role="alert" aria-labelledby="offline">
+        <h1>Shinobi Journey</h1>
+        <h2 id="offline">You are offline</h2>
+        <p>Reconnect to Wi-Fi or mobile data to return to your village.</p>
         <a class="retry" href="/">Try again</a>
-        <p class="fine">Reconnect to Wi-Fi or mobile data, then tap Try again.</p>
-      </div>
-    </div>
+        <p class="fine">Your last confirmed save is safe on the server.</p>
+      </section>
+    </main>
   </body>
 </html>

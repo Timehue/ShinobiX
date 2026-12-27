@@ -89,9 +89,9 @@
     margin: 0 !important;
 }
 .card:has(.stat-group-list) .stat-group-heading span {
-    font: 400 10px "Source Sans 3", sans-serif !important;
+    font: 400 12px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.04em !important;
-    color: rgba(196,162,90,0.7) !important;
+    color: #d0b17b !important;
     text-transform: none !important;
 }
 
@@ -143,10 +143,10 @@
     line-height: 1;
 }
 .card:has(.stat-group-list) .location-button small {
-    font: 500 9px "Source Sans 3", sans-serif !important;
+    font: 500 11px "Source Sans 3", sans-serif !important;
     text-transform: none !important;
     letter-spacing: 0.04em !important;
-    color: rgba(196,162,90,0.7) !important;
+    color: #d0b17b !important;
 }
 
 /* Timer row — centered 4-up grid */

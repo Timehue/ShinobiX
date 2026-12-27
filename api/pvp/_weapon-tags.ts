@@ -20,6 +20,7 @@
 import { ITEM_CATALOG } from './_item-catalog.js';
 import { CAPPED_AMP_TAGS, TAG_ALIASES } from './_tags.js';
 import { isForgedNamedWeaponId } from '../../shared/named-forge-roll.js';
+import { parseMintedGearId, SCHEMATIC_WEAPONS } from '../../shared/schematic-roll.js';
 import {
     drainTick,
     healAmountForMastery,
@@ -46,7 +47,16 @@ export type CatalogWeaponFlat = Partial<Record<'Heal' | 'Shield', number>>;
  * ITEM_CATALOG entries qualify — a player-authored item's value is a clamped
  * percent, not a flat amount — and the jutsu ceiling (HEAL_FLAT/SHIELD_FLAT) bounds it.
  */
-export function catalogWeaponFlatTags(itemId: unknown): CatalogWeaponFlat | undefined {
+export function catalogWeaponFlatTags(itemId: unknown, definition?: { weaponEffect?: unknown; weaponEffectValue?: unknown } | null): CatalogWeaponFlat | undefined {
+    // A schematic-built weapon is not in the catalog: its Shield is the amount
+    // it rolled, held to its tier's range by the tier in its server-minted id.
+    const minted = parseMintedGearId(itemId);
+    if (minted) {
+        const range = minted.kind === 'weapon' ? SCHEMATIC_WEAPONS[minted.tier].shield : null;
+        const rolled = Number(definition?.weaponEffectValue);
+        if (!range || definition?.weaponEffect !== 'Shield' || !(rolled > 0)) return undefined;
+        return { Shield: Math.min(SHIELD_FLAT, range.max, Math.max(range.min, Math.floor(rolled))) };
+    }
     const item = typeof itemId === 'string' ? ITEM_CATALOG[itemId] : undefined;
     const tag = item?.weaponEffect;
     const value = Number(item?.weaponEffectValue);
@@ -81,7 +91,7 @@ export function weaponTagEffectText(item: WeaponLike, rawName: string, rawPercen
     const percent = Number(rawPercent) || 0;
     const named = isForgedNamedWeaponId(item.id);
     const count = weaponDistinctTagCount(item);
-    const builtIn = named ? undefined : catalogWeaponFlatTags(item.id);
+    const builtIn = named ? undefined : catalogWeaponFlatTags(item.id, item as { weaponEffect?: unknown; weaponEffectValue?: unknown });
     if (name === 'Heal') return `Heal ${named ? weaponFlatTagAmount(count) : builtIn?.Heal ?? healAmountForMastery(0, 1)} HP`;
     if (name === 'Shield') return `Shield ${named ? weaponFlatTagAmount(count) : builtIn?.Shield ?? shieldAmountForMastery(0)}`;
     if (name === 'Drain') return `Drain ${named ? weaponDrainTick(count) : drainTick(0)} HP + chakra per turn`;

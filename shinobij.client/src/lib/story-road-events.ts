@@ -84,14 +84,14 @@ export function synthRoadWanderer(event: StoryRoadEvent, sector: number): Wander
 
 function callbackForRoad(event: StoryRoadEvent, pageTitle: string, traits: readonly string[]): string | null {
     if (event.id === "story-road-four-seals-one-gate" && pageTitle === "One Lattice") {
-        if (traits.includes("rd66-dropped-the-shaft")) return "I found blasting dust in the map fold. Dropping Corvo's shaft kept the route from becoming a toll road. It did not erase what the gallery proved.";
-        if (traits.includes("rd66-carried-the-map")) return "I set your gallery map beside the four rubbings. Its sleeping-face columns match the older network, while its route remains a separate piece of evidence.";
-        if (traits.includes("rd66-priced-the-routes")) return "I have seen the priced route copies bearing your seal. I used one to align the sockets. The question of their buyers stays with you.";
+        if (traits.includes("rd66-dropped-the-shaft")) return "Corvo Latch told me about his shaft. You were right to drop it, or he'd be charging a toll down there by now. I'd still like to have seen those carved faces.";
+        if (traits.includes("rd66-carried-the-map")) return "I laid the gallery map you brought me next to these. The sleeping faces were cut by the same people. Your street under Central and these four stones are all one piece of work.";
+        if (traits.includes("rd66-priced-the-routes")) return "I've seen the route copies you sold, with your seal on them. I even used one to check these sockets. Who else bought one is your worry, and I would worry.";
     }
     if (event.id === "story-road-last-road" && pageTitle === "The Last Mile") {
-        if (traits.includes("rd74-broke-the-anchor-keys")) return "No anchor key travels with the column. The broken pieces remain at the crossroads, and the road ahead must stand without that shortcut.";
-        if (traits.includes("rd74-bound-the-lattice")) return "A courier's receipt says the Sage still carries the bound seal. Corvel notes its independent custody in the contract margin.";
-        if (traits.includes("rd74-palmed-a-key")) return "The fourth key shifts in your pack as the horses change. Nobody on the road claims to know it is there.";
+        if (traits.includes("rd74-broke-the-anchor-keys")) return "A carter at the waystation says the broken keys are still lying on the shrine stone at the crossroads. Nobody wanted to be the one to pick them up.";
+        if (traits.includes("rd74-bound-the-lattice")) return "A courier has a note for you from the Sage. He still has the seal under his coat, and he'd like you to know that it's heavy.";
+        if (traits.includes("rd74-palmed-a-key")) return "The fourth key shifts in your pack as the horses change. You haven't told anyone on the road that it's there.";
     }
     return null;
 }

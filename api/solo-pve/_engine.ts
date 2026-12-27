@@ -1477,7 +1477,7 @@ function resolveDirectAction(session: SoloPveSession, side: SoloPveSide, action:
             isUtility: false,
             weaponSwing: true,
             namedWeaponSwing: isForgedNamedWeaponId(item.id),
-            catalogWeaponFlat: catalogWeaponFlatTags(item.id),
+            catalogWeaponFlat: catalogWeaponFlatTags(item.id, item),
             suppressBloodline: !characterOwnsElement(self.character, item.weaponElement),
         };
         session.log.push(`${self.name} uses ${weapon.name}:`);

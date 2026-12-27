@@ -7,9 +7,10 @@ import {
     MERCHANT_ROTATION, MERCHANT_ROUTE_HOPS, MERCHANT_SECTOR_EXPOSED, MERCHANT_STARTS, MERCHANT_START_CARGO, MERCHANT_START_HOUR_UTC, MERCHANT_START_WINDOW_MS, MERCHANT_VILLAGES,
     advanceMerchantRun, merchantChooseRoad, merchantDistance, merchantDueRuns, merchantDuelSettled, merchantFightCheck, merchantFightSettled, merchantFightSource,
     merchantAboard, merchantAttack, merchantDefended, merchantDuelGoing, merchantMatchLapsed, merchantNoShow, merchantFightStarted, merchantHop, merchantNextRun, merchantOnWatch, merchantPayOff, merchantPushOn, merchantResourceDraws, merchantReward, merchantRoads, merchantRunView,
-    merchantScheduleFor, merchantSchematicTier, merchantScoutAhead, merchantSector, merchantStake, merchantStandGuard, merchantWalks, newMerchantRun, parseMerchantFightSource, planMerchantRoute,
+    merchantScheduleFor, merchantSchematic, merchantScoutAhead, merchantSector, merchantStake, merchantStandGuard, merchantWalks, newMerchantRun, parseMerchantFightSource, planMerchantRoute,
     type MerchantRun,
 } from './merchant-run.js';
+import { allSchematicItems, schematicItemId } from './schematic-roll.js';
 import { cartRollOutMs } from './merchant-road.js';
 import { VILLAGE_OUTSKIRTS } from './sector-geo.js';
 
@@ -277,26 +278,36 @@ test('a win is counted for a raider who beats a caravan guard or a guard on watc
     assert.equal(lost.wins.r2, undefined);
 });
 
-test('defenders are paid by the cargo that arrives: Ryō, Bone Charms, resources and a schematic tier', () => {
+test('defenders are paid by the cargo that arrives: Ryō, Bone Charms, resources and a schematic', () => {
     const FULL = 4_000;
     let run = must(merchantStandGuard(atStop(false), 'g1', T0 + HOP + 1_000));
-    assert.deepEqual(merchantReward(run, 'g1', 'guard', 40, FULL), { ryo: 0, boneCharms: 0, items: [], schematicTier: null, wins: 0 }, 'nothing until it is over');
+    assert.deepEqual(merchantReward(run, 'g1', 'guard', 40, FULL), { ryo: 0, boneCharms: 0, items: [], wins: 0 }, 'nothing until it is over');
     run = { ...run, status: 'arrived', cargo: 100, score: { g1: MERCHANT_GUARD_MIN_SCORE, idle: MERCHANT_GUARD_MIN_SCORE - 1 } };
     const whole = merchantReward(run, 'g1', 'guard', 40, FULL);
     assert.equal(whole.ryo, FULL);
     assert.equal(whole.boneCharms, MERCHANT_GUARD_CHARMS);
-    assert.equal(whole.schematicTier, 'rare');
-    assert.deepEqual(whole.items, merchantResourceDraws(run.id, 'g1', MERCHANT_GUARD_RESOURCE_DRAWS));
+    const schematic = merchantSchematic(run.id, 'g1', 40)!;
+    assert.match(schematic.itemId, /^schematic-rare-(weapon|armor)$/);
+    assert.deepEqual(whole.items, [...merchantResourceDraws(run.id, 'g1', MERCHANT_GUARD_RESOURCE_DRAWS), schematic]);
+    assert.deepEqual(merchantReward(run, 'g1', 'guard', 29, FULL).items, merchantResourceDraws(run.id, 'g1', MERCHANT_GUARD_RESOURCE_DRAWS), 'none under level 30');
     assert.deepEqual(merchantReward(run, 'g1', 'guard', 40, FULL), whole, 'the same goods on every asking');
     assert.equal(merchantReward(run, 'idle', 'guard', 40, FULL).ryo, 0, 'a guard who took no part');
 
     const half = merchantReward({ ...run, cargo: 50 }, 'g1', 'guard', 40, FULL);
     assert.equal(half.ryo, FULL / 2);
     assert.equal(half.boneCharms, MERCHANT_GUARD_CHARMS / 2);
-    assert.deepEqual(half.items, merchantResourceDraws(run.id, 'g1', MERCHANT_GUARD_RESOURCE_DRAWS / 2));
+    assert.deepEqual(half.items, [...merchantResourceDraws(run.id, 'g1', MERCHANT_GUARD_RESOURCE_DRAWS / 2), schematic], 'one whole schematic however much arrives');
     assert.equal(merchantReward({ ...run, status: 'robbed', cargo: 0 }, 'g1', 'guard', 40, FULL).ryo, 0, 'nothing arrived');
 
-    assert.deepEqual([1, 29, 30, 49, 50, 64, 65, 79, 80, 100].map(merchantSchematicTier), [null, null, 'rare', 'rare', 'epic', 'epic', 'legendary', 'legendary', 'mythic', 'mythic']);
+    // Both kinds come up, each at the player's own tier, and only basic ones that really exist.
+    const basic = new Set(allSchematicItems().filter((item) => !item.effect).map((item) => schematicItemId(item.tier, item.kind)));
+    const at = (level: number) => [...new Set(Array.from({ length: 60 }, (_, index) => merchantSchematic(`run-${index}`, 'g1', level)?.itemId ?? null))].sort();
+    assert.deepEqual([1, 29].map(at), [[null], [null]]);
+    assert.deepEqual(at(30), ['schematic-rare-armor', 'schematic-rare-weapon']);
+    assert.deepEqual(at(64), ['schematic-epic-armor', 'schematic-epic-weapon']);
+    assert.deepEqual(at(79), ['schematic-legendary-armor', 'schematic-legendary-weapon']);
+    assert.deepEqual(at(100), ['schematic-legendary-armor', 'schematic-mythic-weapon'], 'no mythic armor in the game');
+    for (const level of [30, 50, 65, 80]) for (const id of at(level)) assert.ok(basic.has(id!), id!);
 });
 
 test('attackers are paid a smaller bundle for every win, whatever became of the cargo', () => {
@@ -305,7 +316,7 @@ test('attackers are paid a smaller bundle for every win, whatever became of the 
     const one = merchantReward(run, 'r1', 'raid', 40, FULL);
     assert.equal(one.ryo, Math.round(FULL * MERCHANT_RAID_WIN_RYO_SHARE));
     assert.equal(one.boneCharms, MERCHANT_RAID_WIN_CHARMS);
-    assert.equal(one.schematicTier, null);
+    assert.ok(!one.items.some((item) => item.itemId.startsWith('schematic-')), 'a raider earns no schematic');
     assert.deepEqual(one.items, merchantResourceDraws(run.id, 'r1', MERCHANT_RAID_WIN_RESOURCE_DRAWS));
     const three = merchantReward(run, 'r3', 'raid', 40, FULL);
     assert.deepEqual([three.ryo, three.boneCharms, three.wins], [one.ryo * 3, 3, 3]);
@@ -395,7 +406,9 @@ test('the view shows what a player stands to earn', () => {
     assert.deepEqual(merchantRunView(run, { ...viewer, side: 'guard' }, now).stake, { ryo: 2_000, boneCharms: MERCHANT_GUARD_CHARMS / 2 });
     assert.deepEqual(merchantRunView(run, { ...viewer, side: 'raid' }, now).stake, { ryo: Math.round(4_000 * MERCHANT_RAID_WIN_RYO_SHARE), boneCharms: MERCHANT_RAID_WIN_CHARMS });
     assert.equal(merchantRunView(run, { ...viewer, side: null }, now).stake, null);
-    assert.deepEqual(merchantStake({ ...run, cargo: 0 }, 'guard', 4_000), { ryo: 0, boneCharms: 0 });
+    assert.deepEqual(merchantRunView(run, { ...viewer, side: 'guard', level: 50 }, now).stake?.items, [merchantSchematic(run.id, 'p', 50)], 'the schematic he would be handed');
+    assert.equal(merchantRunView(run, { ...viewer, side: 'raid', level: 50 }, now).stake?.items, undefined);
+    assert.deepEqual(merchantStake({ ...run, cargo: 0 }, 'guard', 4_000, 'p', 50), { ryo: 0, boneCharms: 0 });
 });
 
 test('fight sources round-trip and reject anything else', () => {

@@ -1,4 +1,6 @@
 import '../../src/index.css';
+// The signed-in sheet the real game loads with these screens.
+import '../../src/styles/signed-in';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ShinobiOutpost } from '../../src/screens/ShinobiOutpost';

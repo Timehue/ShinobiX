@@ -149,7 +149,7 @@ export function WorldSectorCommandPanel({
                     {sectorGarrisonReady && (
                         <>
                             <p className="sector-empty-note">
-                                No defender has answered for hours. Fight the garrison instead &mdash; it scores less than beating a real defender, but an absent defence no longer holds the sector for free.
+                                {sectorContest.winCondition === "pet" ? "Attack with your active pet team." : "Attack with your saved Chronicle deck."} A garrison victory earns fewer points than a win against a player.
                             </p>
                             <button
                                 type="button"
@@ -158,7 +158,7 @@ export function WorldSectorCommandPanel({
                                 onClick={onFightSectorGarrison}
                             >
                                 <span className="sector-action-icon" aria-hidden="true"><GiShield /></span>
-                                <span>Fight garrison</span>
+                                <span>Attack garrison</span>
                             </button>
                         </>
                     )}

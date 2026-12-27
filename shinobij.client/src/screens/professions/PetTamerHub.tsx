@@ -38,7 +38,7 @@ export function PetTamerHub({ character, onVersionedCharacter, setScreen, onBack
             <ProfessionRankBar character={character} headquarters />
             <section className="ph-panel" aria-label="Active profession bonuses">
                 <ProfessionSectionHeading eyebrow="Profession perks" title="Your pet bonuses" detail="Active bonuses" />
-                <dl className="ph-metrics"><ProfessionMetric label="PvE pet damage" value={`+${pveBonusPct}%`} detail="Fight as one" /><ProfessionMetric label="Training speed" value={`+${trainSpeedPct}%`} detail="Grow together" /><ProfessionMetric label="Expedition rewards" value={`+${expeditionPct}%`} detail="Bring more home" /></dl>
+                <div className="ph-metrics"><ProfessionMetric label="PvE pet damage" value={`+${pveBonusPct}%`} detail="Fight as one" /><ProfessionMetric label="Training speed" value={`+${trainSpeedPct}%`} detail="Grow together" /><ProfessionMetric label="Expedition rewards" value={`+${expeditionPct}%`} detail="Bring more home" /></div>
                 <div className="ph-daily-perk"><strong>{petTamerExpeditionMult(character)}×</strong><p><b>Every journey brings more home</b><span>Every expedition earns {expeditionPct}% more ryo and pet XP, with larger material hauls and better rare-find odds. Expeditioner mastery adds to this bonus.</span></p></div>
             </section>
             <section aria-label="Pet Tamer destinations">

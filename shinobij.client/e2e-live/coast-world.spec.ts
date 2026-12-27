@@ -224,7 +224,7 @@ test.describe('Coast field contacts', () => {
         await local.click();
         await expect(page.locator('.continuous-world-map > canvas[tabindex]')).toHaveAttribute('data-world-sector', '101');
         const hall = page.getByRole('dialog', { name: 'Forge Hall' });
-        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await expect(hall.getByText('Kanetsu, Master of the Forge')).toBeVisible({ timeout: 60_000 });
         await hall.getByRole('button', { name: 'Leave', exact: true }).click();
         await page.getByRole('button', { name: /^Sector info/ }).click();
         await page.getByRole('button', { name: 'Find people', exact: true }).click();
@@ -275,7 +275,7 @@ test.describe('Coast field contacts', () => {
         test.setTimeout(120_000);
         await actor(request, context, model.fallback(101, 129)!);
         await openWorld(page);
-        const leader = page.getByRole('button', { name: /^Kanetsu, Master of the Slip/ });
+        const leader = page.getByRole('button', { name: /^Kanetsu, Master of the Forge/ });
         await expect(leader).toHaveCount(1);
         await expect(leader).toHaveAttribute('data-npc-look', 'cinderhold-riven');
         const urabe = page.locator('.coast-patrol[aria-label^="Urabe,"]');
@@ -299,7 +299,7 @@ test.describe('Coast field contacts', () => {
         await page.locator('.continuous-world-map').screenshot({ path: info.outputPath('slip-workers.png') });
         await leader.press('Enter');
         const hall = page.getByRole('dialog', { name: 'Forge Hall' });
-        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await expect(hall.getByText('Kanetsu, Master of the Forge')).toBeVisible({ timeout: 60_000 });
         await expect(hall.getByRole('button', { name: 'Speak with the broker' })).toBeEnabled();
         await expectLeaderPortrait(page, 'Kanetsu');
         await page.screenshot({ path: info.outputPath('forge-hall.png') });
@@ -876,6 +876,34 @@ test.describe('coastal work on arrival', () => {
         await openWorld(page);
         await marker.press('Enter');
         await expect(job).toContainText('49 harvesting attempts left today');
+    });
+    test('a coast pine opens Skysplit for a shinobi carrying a felling axe',async ({ page, request, context }, info) => {
+        const pine = resourceNode('coast-resource-salt-road-oak')!;
+        const position = model.fallback(pine.sector, pine.approach)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: unlockedCoast, triggeredEvents: veteranStoryEvents,
+            character: { level: 100, equipment: { axe: 'tool-basic-felling-axe' },
+                gatheringToolUses: { 'tool-basic-felling-axe': 0 } },
+        });
+        await openWorld(page);
+        const marker = page.getByRole('button', { name: pine.name, exact: true });
+        await expect(marker.locator('img')).toHaveAttribute('src', '/items/gather-timber-v1.webp');
+        await marker.press('Enter');
+        const job = page.getByRole('dialog', { name: pine.name });
+        const start = job.getByRole('button', { name: /Ready axe/ });
+        await expect(start).toBeEnabled();
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(start);
+        await page.screenshot({ path: info.outputPath('coast-pine-dialog.png') });
+        // The server admits the attempt and Skysplit opens; the game itself is
+        // certified in e2e/resource-gathering.spec.ts.
+        await start.click();
+        await expect(job.getByRole('application', { name: /^Skysplit/ })).toBeVisible();
+        // Left alone, the log lands uncut and the server settles the attempt,
+        // which frees the shared stand for the next shinobi.
+        const result = job.getByRole('region', { name: 'Woodcutting result' });
+        await expect(result).toContainText('49 woodcutting attempts left today', { timeout: 60_000 });
+        await result.getByRole('button', { name: 'Back to map' }).click();
+        await page.screenshot({ path: info.outputPath('coast-pine-marker.png') });
     });
     test('prepare for Twin Ward in Whitecrown before Hushcrown opens', async ({ page, request, context }, info) => {
         const brambles = resourceNode('coast-resource-rime-gate-fibre')!;

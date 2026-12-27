@@ -194,11 +194,15 @@ test('Ashen Leaf finale continues through personal consequence, epilogue and imm
     const reader = page.locator('.cvn-root');
     await expect(reader).toBeVisible();
     await screenshot(page, info, 'finale-opening');
-    const hub = chapter.pages![20];
+    // The evidence and the final battle choice sit on separate pages. Find them by
+    // what they record, so moving a page does not break this.
+    const choices = chapter.pages!.flatMap(p => p.choices ?? []);
+    const proofChoice = choices.find(choice => choice.trait === 'al100-proof-presented-carried')!;
+    const battleChoice = choices.find(choice => choice.battle && choice.trait === 'honorable')!;
     let proofRead = false;
     for (let i = 0; i < 150 && starts === 0; i++) {
-        const proof = reader.getByRole('button', { name: hub.choices![0].text, exact: true });
-        const battle = reader.getByRole('button', { name: hub.choices!.find(choice => choice.trait === 'honorable')!.text, exact: true });
+        const proof = reader.getByRole('button', { name: proofChoice.text, exact: true });
+        const battle = reader.getByRole('button', { name: battleChoice.text, exact: true });
         if (await proof.count() && !proofRead) {
             await expect(proof).toBeEnabled(); await proof.click(); proofRead = true;
         } else if (await battle.count()) {
@@ -207,7 +211,7 @@ test('Ashen Leaf finale continues through personal consequence, epilogue and imm
             // A player who pauses here gets an ordinary autosave, so settlement
             // starts from a stored save without the battle choice, as the real
             // server's would. Wait for it: this path used to run or not by timing.
-            await expect.poll(() => runtime.lastCommit()?.postedState ?? '').toContain(hub.choices![0].trait!);
+            await expect.poll(() => runtime.lastCommit()?.postedState ?? '').toContain(proofChoice.trait!);
             expect(JSON.parse(runtime.lastCommit()!.postedState).character.storyChoices
                 .some((receipt: { battle?: boolean }) => receipt.battle)).toBe(false);
             // Same-frame repeated activation must record/start this finale once.
@@ -234,7 +238,7 @@ test('Ashen Leaf finale continues through personal consequence, epilogue and imm
     await expect.poll(() => runtime.lastCommit()?.postedState ?? '').toContain('"status":"seen"');
     const entry = page.locator('.story-archive-entry').filter({ hasText: chapter.title });
     await entry.locator('.story-archive-toggle').click();
-    await expect(entry).toContainText(hub.choices![0].text);
+    await expect(entry).toContainText(proofChoice.text);
     await entry.getByRole('button', { name: 'Watch cinematic replay' }).scrollIntoViewIfNeeded();
     await screenshot(page, info, 'finale-archive');
     const calls = { starts, settlements, unlocks };

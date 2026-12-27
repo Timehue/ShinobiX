@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
+import { expect, type APIRequestContext, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { test } from './helpers/reconnecting-request';
 import { ADMIN, missionPlayer, rest, savedCharacter, travelTo, winFight, type MissionPlayer } from './helpers/mission-player';
 import { openWorld } from './helpers/world-actor';
@@ -113,9 +113,9 @@ test('a holdout untouched by sabotage is assaulted from the gate to the chief', 
     } finally { await admin({ action: 'stop' }); }
 });
 
-test('a smuggler fights for every held road and is paid by the buyer', async ({ context, page, request }, testInfo) => {
-    test.setTimeout(1_200_000);
-    const shot = shots(page, testInfo, 'smuggler');
+/** One whole run by a player of its own. False when a fight for the road was fairly lost or drawn, which costs the load. */
+async function smugglerRun(request: APIRequestContext, context: BrowserContext, testInfo: TestInfo): Promise<boolean> {
+    const page = await context.newPage(), shot = shots(page, testInfo, 'smuggler');
     const player = await missionPlayer(request, context, { prefix: 'ends', village: VILLAGE, sector: GATE });
     const read = async () => ((await (await request.get(`/api/world/smuggler-run?playerName=${player.name}`, { headers: player.headers })).json()) as { run: SmugglerRunView }).run;
     const taken = await request.post('/api/world/smuggler-run', { headers: player.headers, data: { playerName: player.name, action: 'accept', load: 'light' } });
@@ -127,10 +127,19 @@ test('a smuggler fights for every held road and is paid by the buyer', async ({ 
         await expect.poll(async () => (await read()).status, { timeout: 60_000, intervals: [1_500] }).not.toBe('moving');
         let run = await read();
         if (run.status === 'delivered' || run.status === 'lost') break;
-        await expect(sheet).toBeVisible({ timeout: 60_000 });
+        await expect(sheet, `hop ${hop}, ${run.status} in ${run.sector}, after ${fights} fights`).toBeVisible({ timeout: 60_000 });
+        if (hop === 0) {
+            // A reload in the middle of a stop puts the same choice back in front of the player.
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await openWorld(page);
+            await expect(sheet, 'the stop opens again after a reload').toBeVisible({ timeout: 60_000 });
+        }
         if (run.status === 'crossing') {
             await sheet.getByRole('button', { name: /^Fight for the road/ }).click();
-            await winFight(page, fights === 0 ? (label) => shot(`1-${label}`) : undefined);
+            try { await winFight(page, fights === 0 ? (label) => shot(`1-${label}`) : undefined); } catch (error) {
+                if (await page.getByRole('dialog', { name: /^Fight (lost|drawn)$/ }).isVisible()) return false;
+                throw error;
+            }
             fights += 1;
             await expect.poll(async () => (await read()).status, { timeout: 60_000, intervals: [1_500] }).not.toBe('crossing');
             run = await read();
@@ -146,6 +155,22 @@ test('a smuggler fights for every held road and is paid by the buyer', async ({ 
     expect(end).toMatchObject({ status: 'delivered', cargo: end.startCargo });
     await shot('2-delivered');
     await paidInto(request, player, end.paid!.ryo);
+    return true;
+}
+
+test('a smuggler fights for every held road and is paid by the buyer', async ({ browser, request }, testInfo) => {
+    test.setTimeout(2_400_000);
+    const { baseURL, viewport, isMobile, hasTouch } = testInfo.project.use;
+    // The fights are real and can be lost. A run that loses one is started over by another player, three times at most.
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const context = await browser.newContext({ baseURL, viewport, isMobile, hasTouch, reducedMotion: 'reduce' });
+        try {
+            if (await smugglerRun(request, context, testInfo)) return;
+            testInfo.annotations.push({ type: 'fight lost', description: `attempt ${attempt}` });
+            console.log(`[smuggler] attempt ${attempt} lost a fight for the road`);
+        } finally { await context.close(); }
+    }
+    throw new Error('Three smugglers in a row lost a fight for the road.');
 });
 
 test('a rider brings the merchant home to the village gate and is paid', async ({ context, page, request }, testInfo) => {
@@ -164,10 +189,17 @@ test('a rider brings the merchant home to the village gate and is paid', async (
     try {
         const first = (await started.json()).run as { path: number[] };
         const player = await missionPlayer(request, context, { prefix: 'endr', village: VILLAGE, sector: first.path[0]! });
-        type Run = { status: string; paid: { ryo: number; boneCharms: number; items: unknown[] } | null };
+        type Run = { status: string; sector: number; paid: { ryo: number; boneCharms: number; items: unknown[] } | null };
         const read = async () => ((await (await request.get(`/api/world/merchant-run?playerName=${player.name}`, { headers: player.headers })).json()) as { run: Run }).run;
         await openWorld(page);
-        await expect.poll(async () => (await request.post('/api/world/merchant-run', { headers: player.headers, data: { playerName: player.name, action: 'stand' } })).status(), { timeout: 30_000, intervals: [3_000] }).toBe(200);
+        // On a slow machine the cart can have left before the player was ready: go to where it is now, as a player would.
+        let at = first.path[0]!;
+        await expect.poll(async () => {
+            const { sector } = await read();
+            if (sector !== at) { await travelTo(request, page, player, sector); at = sector; }
+            const reply = await request.post('/api/world/merchant-run', { headers: player.headers, data: { playerName: player.name, action: 'stand' } });
+            return reply.ok() ? 'aboard' : await reply.text();
+        }, { timeout: 150_000, intervals: [3_000] }).toBe('aboard');
         // The rider presses nothing more: the cart carries them from sector to sector to their own gate.
         await expect.poll(async () => (await read()).status, { timeout: 800_000, intervals: [4_000] }).toBe('arrived');
         await expect.poll(async () => (await savedCharacter(request, player)).currentSector, { timeout: 60_000, intervals: [2_000] }).toBe(GATE);

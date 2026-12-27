@@ -45,13 +45,34 @@ for (const role of ['full', 'content'] as const) {
         await page.getByLabel('Password', { exact: true }).fill('qa-portrait-password');
         await page.getByRole('button', { name: 'Login', exact: true }).click();
         await page.getByRole('dialog', { name: 'A Timed Issue Seal visual novel scene', exact: true }).getByRole('button', { name: 'Skip', exact: true }).click();
-        await page.locator('.admin-panel-switcher').getByRole('button', { name: 'Pet Editor', exact: true }).click();
+        const sections = page.getByRole('group', { name: 'Admin sections' });
+        await sections.getByRole('button', { name: 'Pet Editor', exact: true }).click();
+        await expect(sections.getByRole('button', { pressed: true })).toHaveText('Pet Editor');
+        await expect(sections.getByRole('button')).toHaveCount(role === 'full' ? 16 : 9);
+        await expect.poll(() => sections.locator('button').evaluateAll(buttons => buttons.every(button => {
+            const icon = button.querySelector('img');
+            const bounds = button.getBoundingClientRect();
+            return icon?.complete && icon.naturalWidth > 0 && bounds.height >= 44 && bounds.width >= 44
+                && button.scrollWidth <= button.clientWidth + 1 && button.scrollHeight <= button.clientHeight + 1;
+        }))).toBe(true);
         const panel = page.locator('.admin-subpanel').filter({ has: page.getByRole('heading', { name: 'Pet Editor', exact: true }) });
         const overview = panel.locator('details').filter({ hasText: 'Avatars —' }).first();
         await expect(overview.locator('img')).toHaveCount(161);
         const displayed = await overview.locator('img').evaluateAll((images) => images.map((image) => image.getAttribute('src')).sort());
         expect(displayed).toEqual(Object.values(PET_SCENIC_PORTRAITS).sort());
-        await expect.poll(() => overview.locator('img').evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
+        const portraits = overview.locator('img');
+        await portraits.evaluateAll(async images => {
+            // Visit each row so native lazy loading can request the full scrollable catalog.
+            const rows = new Map(images.map(image => [image.getBoundingClientRect().top, image]));
+            for (const item of rows.values()) {
+                item.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+                await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+            }
+            images[0].scrollIntoView({ behavior: "instant", block: "nearest" });
+        });
+        await expect.poll(() => portraits.evaluateAll(images => images.every(image =>
+            image.complete && image.naturalWidth > 0 && image.naturalHeight > 0))).toBe(true);
+        await portraits.evaluateAll(images => Promise.all(images.map(image => image.decode())));
 
         for (const [id, name] of [['rare-3', 'Sky Falcon'], ['rare-40', 'Volt Polecat']]) {
             await panel.locator('select').first().selectOption(id);

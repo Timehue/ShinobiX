@@ -31,6 +31,7 @@ const INVENTORY: ReadonlyArray<{ file: string; mechanism: Mechanism; markers: re
     { file: 'inventory/sell.ts', mechanism: 'in-save-receipt', markers: ['parseSettlementRequestId'] },
     { file: 'craft/forge.ts', mechanism: 'in-save-receipt', markers: ['redeemedCrafts'] },
     { file: 'craft/named.ts', mechanism: 'in-save-receipt', markers: ['redeemedNamedForges'] },
+    { file: 'craft/schematic.ts', mechanism: 'in-save-receipt', markers: ['redeemedSchematicBuilds'] },
     { file: 'missions/report-ai-fight.ts', mechanism: 'in-save-receipt', markers: ['redeemedAiFightRewards'] },
     { file: 'missions/claim-mission.ts', mechanism: 'in-save-receipt', markers: ['claimedServerMissions'] },
     { file: 'missions/report-raid.ts', mechanism: 'single-use-token', markers: ['consumeSingleUseToken'] },

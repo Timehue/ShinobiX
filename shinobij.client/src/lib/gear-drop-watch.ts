@@ -1,4 +1,10 @@
 import { isStepItemId } from "../../../shared/gear-steps";
+import { isSchematicSupplyId } from "../../../shared/schematic-roll";
+
+/** What the drop card announces: a gear step item, a gear schematic or a Stat Seal. */
+export function isAnnouncedDropId(id: string): boolean {
+    return isStepItemId(id) || isSchematicSupplyId(id);
+}
 
 /** One announcement: a single gear step item, or a summary of `extra` more when a lot arrive at once. */
 export type GearDrop = { key: number; itemId: string; extra?: number };
@@ -7,7 +13,7 @@ export type GearDrop = { key: number; itemId: string; extra?: number };
 export const MAX_DROP_CARDS = 3;
 
 /** How many copies of each gear step item the player holds, in the bag or equipped. */
-export function stepCounts(inventory: unknown, equipment: unknown): Map<string, number> {
+export function stepCounts(inventory: unknown, equipment: unknown, itemStacks?: unknown): Map<string, number> {
     const counts = new Map<string, number>();
     // A legacy save can hold one equipped item under two slot names (hand and weapon,
     // body and armor), so each id is counted once however many slots name it.
@@ -15,6 +21,11 @@ export function stepCounts(inventory: unknown, equipment: unknown): Map<string, 
     const ids: unknown[] = [...(Array.isArray(inventory) ? inventory : []), ...equipped];
     for (const id of ids) {
         if (typeof id === "string" && isStepItemId(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    // Schematics and Stat Seals are counted stacks, not bag entries.
+    for (const row of Array.isArray(itemStacks) ? itemStacks as ({ itemId?: unknown; count?: unknown } | null)[] : []) {
+        const id = row?.itemId, count = Math.floor(Number(row?.count) || 0);
+        if (typeof id === "string" && count > 0 && isSchematicSupplyId(id)) counts.set(id, (counts.get(id) ?? 0) + count);
     }
     return counts;
 }

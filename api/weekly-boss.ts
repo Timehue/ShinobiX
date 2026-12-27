@@ -4,6 +4,7 @@ import { dungeonElementForRoll, elementalDungeonKeyId } from '../shared/elementa
 import type { VercelRequest, VercelResponse } from './_vercel.js';
 import { kv } from './_storage.js';
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from './_gear-drops.js';
+import { keyedSchematicRoll, rollSchematicDrops } from './_schematic-drops.js';
 import { cors, isSafeRecordKey } from './_utils.js';
 import { authedPlayerOrAdmin, isFullAdmin } from './_auth.js';
 import { LockContendedError, withKvLock } from './_lock.js';
@@ -251,7 +252,9 @@ export function applyWeeklyBossReward(
         if (gearDrop) inventory.push(gearDrop);
     }
     // The Core is a counted stack (owner ruling A12), so it never takes a slot.
-    const stores = grantItemIds({ inventory, itemStacks: character.itemStacks }, entry.gotCore ? [WEEKLY_BOSS_CORE_ID] : []);
+    // The schematic roll is fixed by the same inputs, so every retry agrees.
+    const schematics = rollSchematicDrops(character.level, 'weeklyBoss', keyedSchematicRoll(`weekly:${weekKey}:${aiId}:${entry.name}`));
+    const stores = grantItemIds({ inventory, itemStacks: character.itemStacks }, [...(entry.gotCore ? [WEEKLY_BOSS_CORE_ID] : []), ...schematics]);
     const leveled = applyDerivedLevel({
         ...character,
         unspentStats: Math.max(0, Math.floor(Number(character.unspentStats) || 0)) + WEEKLY_BOSS_STAT_POINTS,

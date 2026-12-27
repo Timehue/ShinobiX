@@ -77,3 +77,20 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     // admitted painting's hatched mask overlay.
     67: [2], 68: [96], 69: [26], 70: [12], 71: [50], 72: [84], 73: [108], 74: [86],
 };
+
+/** Standing trees for woodcutting nodes. A blocked navigation tile alone can be
+ * a roof, wall or rock, so only cells checked by eye against the sector painting
+ * belong here. Reviewed 2026-12-23 on gridded copies of the paintings: seven
+ * forest sectors and two shadow sectors show real trees. Forest sector 16 is
+ * fern and rock, and the central sectors checked (4, 36, 40, 44, 52, 60) have
+ * blocked cells but no painted tree, so they carry none. */
+export const RESOURCE_TREE_TILES: Readonly<Record<number, readonly number[]>> = {
+    9: [20, 39], 10: [94, 104], 11: [38, 73], 12: [19, 94], 13: [37, 91], 14: [97], 15: [25, 33],
+    17: [70, 97], 23: [29, 39],
+};
+/** The painting each tree review was made against (FLOOR_ART_VERSIONS). A
+ * repainted sector fails the terrain test until its trees are checked again. */
+export const RESOURCE_TREE_ART: Readonly<Record<number, string>> = {
+    9: '6f2d4d67c714', 10: '7a58ffe2323c', 11: 'b1f287eb12a3', 12: 'ab6749b4ae9b', 13: '030314801683',
+    14: 'f7d7e5f5efb6', 15: 'e80f50631434', 17: 'd7ad951a8435', 23: 'aab80959d69e',
+};

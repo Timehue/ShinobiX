@@ -46,7 +46,7 @@ export type EchoesDuelBinding = {
 /** Current-rules PvE host. Encounter callers retain ownership of their reward, HP,
  * torch and seal consequences; the showdown server owns every card-game decision. */
 export function CardClashDuel({
-    character, creatorCards, tileDifficulty = "normal", dungeonSceneImage,
+    character, creatorCards, tileDifficulty = "normal", dungeonSceneImage, storyEventName,
     opponentAvatar, dungeonRunToken, dungeonSlot, echoes, keeperRun, hollowGateCardMatchId, catacombsMob, tableDuel, onVersionedCharacter, onEchoesSettled, onMatchStarted,
     onDungeonWin, onDungeonLose, onDungeonDraw, onDungeonLeave,
 }: {
@@ -56,6 +56,7 @@ export function CardClashDuel({
     creatorCards: TileCard[];
     tileDifficulty?: TileDifficulty;
     dungeonSceneImage?: string;
+    storyEventName?: string;
     opponentAvatar?: string;
     dungeonRunToken?: string;
     /** "hold": the Card Hold duel an Elemental Dungeon boss fight waits on. */
@@ -273,7 +274,7 @@ export function CardClashDuel({
     const sceneStyle = dungeonSceneImage ? { "--chronicle-scene": `url(${dungeonSceneImage})` } as CSSProperties : undefined;
     // Encounter hosts don't pass an avatar, so the Keeper resolves its own.
     const foeName = duel ? duel[duel.viewerSide === "p1" ? "p2" : "p1"].name : "";
-    const headerSmall = tableDuel ? `At the table with ${tableDuel}` : catacombsMob ? `The Catacombs · ${catacombsMob}` : hollowGateCardMatchId
+    const headerSmall = tableDuel ? `At the table with ${tableDuel}` : storyEventName ? `Story encounter · ${storyEventName}` : catacombsMob ? `The Catacombs · ${catacombsMob}` : hollowGateCardMatchId
         ? "Rift · Chronicle Ambush"
         : echoes
         ? `Echoes of War · Floor ${echoes.floor} · ${echoes.opponentName}, ${echoes.opponentTitle}`
@@ -343,6 +344,11 @@ export function CardClashDuel({
         ) : done && tableDuel ? (
             <section className="chronicle-panel" style={{ marginBottom: 12, textAlign: "center" }} data-testid="table-card-result">
                 <h2>{won ? "You won the match" : draw ? "Nobody won the match" : "You lost the match"}</h2>
+                <button onClick={() => void resolve()} disabled={busy}>Continue</button>
+            </section>
+        ) : done && storyEventName ? (
+            <section className="chronicle-panel" style={{ marginBottom: 12, textAlign: "center" }}>
+                <h2>{won ? "Victory" : draw ? "Draw" : "Defeat"}</h2>
                 <button onClick={() => void resolve()} disabled={busy}>Continue</button>
             </section>
         ) : done && catacombsMob ? (

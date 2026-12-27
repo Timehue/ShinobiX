@@ -485,7 +485,9 @@ test("sector details retain all secondary content while the HUD owns primary act
     assert.match(frameSource, /Sector Info/u);
     assert.match(hudSource, /<SectorNearby/u);
     assert.match(hudSource, /<WorldSectorCommandPanel/u);
-    assert.match(rowSource, /'Strike down'[\s\S]*sectorContestLabel[\s\S]*'Attack'/u);
+    assert.match(rowSource, /'Strike down' : 'Attack'/u);
+    assert.match(rowSource, /sectorContestLabel\(contest\.winCondition\)[\s\S]*\{mode && <span>\{mode\}<\/span>\}/u);
+    assert.match(rowSource, /title=\{mode\}/u);
     assert.match(canvasSource, /!suspended && hudLayer/u);
     assert.ok(lineCount(hudSource) <= 120, 'HUD presentation stays bounded');
     for (const source of [hudSource, rowSource]) {

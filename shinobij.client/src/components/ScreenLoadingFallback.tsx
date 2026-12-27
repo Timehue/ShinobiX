@@ -3,8 +3,41 @@ import { useEffect } from "react";
 import { notifyScreen } from "../lib/perfTelemetry";
 import type { Screen } from "../types/core";
 import { TravelingOverlay } from "./TravelingOverlay";
+import { JourneySeal } from "./JourneySeal";
+import { isWorldMapZoomEnabled } from "../lib/world-map-zoom-preference";
 
-const SCREEN_MESSAGES: Partial<Record<Screen, string>> = {
+const SCREEN_MESSAGES: Record<Screen, string> = {
+    start: "Loading Shinobi Journey",
+    professionPicker: "Loading Professions",
+    village: "Entering Village",
+    battleLog: "Opening Battle Log",
+    dojoCircuit: "Preparing Dojo Circuit",
+    clanTown: "Entering Clan Town",
+    worldCrisis: "Loading World Crisis",
+    premiumShop: "Opening Premium Shop",
+    grandMarketplace: "Entering Grand Marketplace",
+    centralHub: "Entering Central",
+    petShowdown: "Preparing Training Grounds",
+    firstPact: "Opening The First Pact",
+    petColiseum: "Entering Pet Coliseum",
+    villageHome: "Returning Home",
+    eventPetBattle: "Preparing Companion Challenge",
+    eventTiles: "Preparing Card Challenge",
+    hunting: "Entering Shinobi Outpost",
+    shinobiCouncil: "Opening Shinobi Council",
+    userHub: "Loading Users",
+    userView: "Loading Shinobi Profile",
+    catacombs: "Entering Catacombs",
+    villageWar: "Loading Village War",
+    villageWarMap: "Loading War Map",
+    tilecardsDuel: "Restoring Card Duel",
+    sectorCard: "Restoring Sector Card Duel",
+    sectorPet: "Restoring Sector Pet Battle",
+    sectorGarrison: "Approaching the Garrison",
+    clanWarPet: "Restoring Clan Pet Battle",
+    clanWar2v2: "Restoring Clan Battle",
+    cardClashFreePlay: "Preparing Chronicle Showdown",
+    guides: "Opening Guides",
     adminLogin: "Loading Admin Login",
     adminPanel: "Loading Admin Tools",
     arena: "Preparing Arena",
@@ -28,7 +61,7 @@ const SCREEN_MESSAGES: Partial<Record<Screen, string>> = {
     petArena: "Preparing Pet Arena",
     petLadder: "Loading Pet Ladder",
     battleTowers: "Loading Battle Towers",
-    dungeon: "Loading Story Scene",
+    dungeon: "Entering Dungeon",
     hollowGateShrine: "Restoring Shrine",
     hollowGateTiles: "Restoring Seal Trial",
     pvpBattle: "Restoring Battle",
@@ -57,33 +90,12 @@ export function ScreenLoadingFallback({ screen, travelingUntil = 0 }: { screen: 
     if (screen === "worldMap" && travelingUntil > 0) return <TravelingOverlay arrivalAt={travelingUntil} />;
 
     return (
-        <div
-            className="lazy-screen-fallback"
-            role="status"
-            aria-live="polite"
-            aria-busy="true"
-            style={{
-                minHeight: 220,
-                padding: "2.25rem 1rem",
-                display: "grid",
-                placeItems: "center",
-                textAlign: "center",
-                color: "var(--slate-300)",
-            }}
-        >
-            <div
-                style={{
-                    padding: "0.9rem 1.15rem",
-                    borderRadius: 12,
-                    background: "rgba(15,23,42,0.78)",
-                    border: "1px solid rgba(148,163,184,0.22)",
-                    boxShadow: "0 18px 42px rgba(0,0,0,0.28)",
-                }}
-            >
-                <strong style={{ display: "block", color: "var(--gold)", marginBottom: 4 }}>
-                    {SCREEN_MESSAGES[screen] ?? "Loading…"}
-                </strong>
-                <span style={{ fontSize: 13, color: "var(--text-dim)" }}>One moment…</span>
+        <div className={screen === "worldMap" && isWorldMapZoomEnabled() ? "lazy-screen-fallback atlas-pending" : "lazy-screen-fallback"}
+            role="status" aria-live="polite" aria-busy="true">
+            <div className="screen-status">
+                <JourneySeal />
+                <strong>{SCREEN_MESSAGES[screen] ?? "Loading…"}</strong>
+                <span className="screen-loading-rule" aria-hidden="true" />
             </div>
         </div>
     );

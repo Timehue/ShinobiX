@@ -69,6 +69,9 @@ async function raise(): Promise<Holdout> {
 
 /** One whole sabotage, never seen: take the job, go in, walk the solver's route, carry the ledger out. */
 async function ghost(name: string, defence: HoldoutDefenceId): Promise<HoldoutView> {
+    // A slow machine can take longer over the routes than a silent player stays online.
+    const { sector } = await row();
+    for (const player of PLAYERS) stand(player, sector);
     await done(name, 'accept', { defence });
     await done(name, 'enter');
     const route = infilGhostRoute((await mine(name)).job!.run);

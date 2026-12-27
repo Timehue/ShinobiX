@@ -1918,7 +1918,11 @@ const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
 // 7 KB above a local build, so the step is 4 KiB, for margin only. Revert to drop it.
 // 2026-12-25: the merchant's rolling cart, and couriers and a herd that walk the roads, add
 // 8 KiB more after packing five more lazy tables. Their art and traced roads are data files.
-const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024 + 8 * 1024;
+// 2026-12-26: with main's schematics, woodcutting and story rewrite merged in, a local build
+// read 10,864,334 B. Packing the story directions, figure joints, story gates and boss lore cut
+// 14,323 B, to 10,850,011 B. The jutsu text (16 KB) loads at startup, so it stays written out.
+// Same ruling, "Trim and then raise": 44 KiB more, about 7.5 KB of it margin.
+const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024 + 8 * 1024 + 44 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES

@@ -79,12 +79,13 @@ function harness(
         await Promise.all(background);
     }
 
+    const updates: Promise<unknown>[] = [];
     async function navigate(url = "https://shinobijourney.com/") {
         let delivered: Promise<FakeResponse> | undefined;
         listeners.get("fetch")?.({
             request: { method: "GET", url, mode: "navigate", destination: "document" },
             respondWith: (pending: Promise<FakeResponse>) => { delivered = Promise.resolve(pending); },
-            waitUntil: () => undefined,
+            waitUntil: (pending: Promise<unknown>) => { updates.push(pending); },
         });
         return delivered ? await delivered : undefined;
     }
@@ -100,7 +101,7 @@ function harness(
         return responded;
     }
 
-    return { install, activate, navigate, apiCall, stored, deletedCaches, reads: () => cacheReads };
+    return { install, activate, navigate, apiCall, stored, deletedCaches, updates, reads: () => cacheReads };
 }
 
 describe("service worker offline fallback", () => {
@@ -115,6 +116,38 @@ describe("service worker offline fallback", () => {
         await assert.doesNotReject(h.install());
         assert.equal(h.stored.has("/offline.html"), false);
     });
+
+    for (const [label, source] of [["source", serviceWorkerSource], ["production", minifiedServiceWorkerSource]] as const) {
+        it(`${label} repairs one failed precache in the background on reconnect`, async () => {
+            let attempts = 0;
+            let online = false;
+            let finish!: () => void;
+            const retry = new Promise<void>(resolve => { finish = resolve; });
+            const h = harness(async ({ url }) => {
+                if (url === "/offline.html") {
+                    attempts++;
+                    if (attempts === 1) throw new Error("First download interrupted");
+                    await retry;
+                    return response("repaired");
+                }
+                if (!online) throw new Error("Offline");
+                return response("online");
+            }, source);
+            await h.install();
+            await assert.rejects(h.navigate(), /Offline/);
+            assert.equal(attempts, 1);
+            online = true;
+            const visits = await Promise.all([h.navigate(), h.navigate()]);
+            assert.deepEqual(visits.map(v => v?.name), ["online", "online"]);
+            assert.equal(h.updates.length, 1);
+            assert.equal(h.stored.size, 0);
+            finish();
+            await Promise.all(h.updates);
+            assert.equal(attempts, 2);
+            online = false;
+            assert.equal((await h.navigate())?.name, "repaired");
+        });
+    }
 
     it("keeps the shell cache when purging old caches", async () => {
         const h = harness(async (req) => response(`fetched:${req.url}`));

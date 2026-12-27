@@ -79,6 +79,28 @@ async function seedSave(name: string, village: string) {
 }
 
 describe('GET /api/village/war-map', { concurrency: false }, () => {
+    for (const winCondition of ['pet', 'card'] as const) it(`offers the ${winCondition} garrison only to the attacking village after the idle window`, async () => {
+        const { newSectorWarSession, sectorWarKey, GARRISON_UNLOCK_IDLE_MS } = await import('../_sector-war.js');
+        const defenderVillage = 'Ashen Leaf Village';
+        await seedSave('frostrunner', VIEWER);
+        await seedSave('warden', defenderVillage);
+        const contest = newSectorWarSession({ sector: 10, attackerVillage: VIEWER, defenderVillage, winCondition, now: Date.now() - GARRISON_UNLOCK_IDLE_MS - 1_000 });
+        const key = sectorWarKey(contest.id);
+        const available = async (name: string) => {
+            const response = await get(name);
+            assert.equal(response.statusCode, 200);
+            const rows = response.body?.contests as { id: string; garrisonReady?: boolean }[];
+            const row = rows.find(c => c.id === contest.id);
+            assert.ok(row);
+            return !!row.garrisonReady;
+        };
+        await kv.set(key, contest);
+        assert.equal(await available('frostrunner'), true);
+        assert.equal(await available('warden'), false);
+        await kv.set(key, { ...contest, lastLiveBattleAt: Date.now() });
+        assert.equal(await available('frostrunner'), false);
+    });
+
     it('requires auth, refuses non-GET, and marks the per-viewer body private/no-store', async () => {
         assert.equal((await get(null)).statusCode, 401);
         assert.equal((await get('frostrunner', 'POST')).statusCode, 405);

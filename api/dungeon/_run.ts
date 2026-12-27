@@ -1,5 +1,7 @@
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from '../_gear-drops.js';
-import { dungeonWardenWasDefeated } from './_ai-fight.js';
+import { keyedSchematicRoll, rollSchematicDrops } from '../_schematic-drops.js';
+import { grantItemIds } from '../../shared/stacked-materials.js';
+import { defeatedWardenLevel, dungeonWardenWasDefeated } from './_ai-fight.js';
 import { dungeonCardWasWon, dungeonPetWasWon } from './_encounter-proof.js';
 import { dungeonHoldsBroken, dungeonRunFightsGuardiansFirst } from './_proof-state.js';
 import { dungeonElementForPresentation } from '../../shared/dungeon-presentation.js';
@@ -288,8 +290,12 @@ export function mutateDungeonRun(
         gearDropId = pickGearDrop(character);
         if (gearDropId) inventory.push(gearDropId);
     }
-    return { ok: true as const, alreadyApplied: false, token, ...(gearDropId ? { gearDropId } : {}), character: {
-        ...character, activeDungeonRun: null, redeemedDungeonRuns: [...receipts, token], inventory,
+    // Schematic roll (api/_schematic-drops.ts), fixed by the run token like the step drop
+    // and capped by the level of the boss that was beaten.
+    const schematics = rollSchematicDrops(character.level, 'boss', keyedSchematicRoll(`dungeon:${token}`), { contentLevel: defeatedWardenLevel(active) });
+    const stores = schematics.length ? grantItemIds({ inventory, itemStacks: character.itemStacks }, schematics) : { inventory };
+    return { ok: true as const, alreadyApplied: false, token, ...(gearDropId ? { gearDropId } : {}), ...(schematics.length ? { schematics } : {}), character: {
+        ...character, activeDungeonRun: null, redeemedDungeonRuns: [...receipts, token], ...stores,
         serverFreeDungeonProbeReceipts: probeReceipts(character).map((entry) => entry.token === token ? { ...entry, resolvedAt: now } : entry),
         boneCharms: Math.max(0, Math.floor(Number(character.boneCharms) || 0)) + DUNGEON_CLEAR_REWARD.boneCharms,
         auraStones: Math.max(0, Math.floor(Number(character.auraStones) || 0)) + DUNGEON_CLEAR_REWARD.auraStones,

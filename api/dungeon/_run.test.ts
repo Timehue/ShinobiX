@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test'; import { strict as assert } from 'node:assert'; import { DUNGEON_CLEAR_REWARD, DUNGEON_MIN_RUN_MS, mutateDungeonRun, resolveFreeDungeonMiss } from './_run.js';
-import { applyDungeonWardenSettlement } from './_ai-fight.js';
+import { applyDungeonWardenSettlement, defeatedWardenLevel } from './_ai-fight.js';
+import { elementalBossProfile } from './_elemental-bosses.js';
+import { parseSchematicItemId } from '../../shared/schematic-roll.js';
 import { DUNGEON_ELEMENTS, ELEMENTAL_DUNGEONS } from '../../shared/elemental-dungeons.js';
 import { applyDungeonCardTerminal, applyDungeonPetTerminal, dungeonCardMatchId } from './_encounter-proof.js';
 describe('dungeon run authority', () => {
@@ -83,6 +85,31 @@ describe('dungeon run authority', () => {
         assert.equal(settled.character.fateShards, 2); assert.equal(settled.character.boneCharms, 10); assert.equal(settled.character.auraStones, 5);
         assert.deepEqual(settled.character.inventory, ['dungeon-legendary-relic']);
         const replay = mutateDungeonRun(settled.character, 'settle', 'token12345', 'x', 999999); assert.equal(replay.ok, true); if (replay.ok) assert.equal(replay.alreadyApplied, true);
+    });
+    it('caps a schematic drop by the level of the boss that was beaten', () => {
+        for (const element of DUNGEON_ELEMENTS) for (const level of [50, 75, 100] as const) {
+            assert.equal(defeatedWardenLevel({ wardenProfileId: elementalBossProfile({}, element, level).id }), level);
+        }
+        assert.equal(defeatedWardenLevel({ wardenProfileId: 'dungeon-warden-75' }), 75);
+        assert.equal(defeatedWardenLevel(null), undefined);
+        const tiersFrom = (level: 50 | 75 | 100) => {
+            const tiers = new Set<string>();
+            for (let i = 0; i < 400; i++) {
+                const token = `captoken${level}x${i}`;
+                let character: Record<string, unknown> = { name: 'Kiri', level: 100, inventory: [], itemStacks: [], pets: [{ id: 'pet-1' }], activeDungeonRun: { token, startedAt: 0, entry: 'key', floorVersion: 1 } };
+                const step = (out: { ok: boolean; character?: Record<string, unknown>; error?: string }) => { assert.ok(out.ok, out.error ?? 'step refused'); character = out.character!; };
+                step(applyDungeonWardenSettlement({ character, dungeonRunToken: token, opponentId: `dungeon-warden-${level}`, proofId: 'aifightproof123', outcome: 'win', now: 1000 }));
+                step(applyDungeonCardTerminal({ character, dungeonRunToken: token, matchId: dungeonCardMatchId('Kiri', token), outcome: 'player', now: 2000 }));
+                step(applyDungeonPetTerminal({ character, dungeonRunToken: token, proofId: 'petfightproof123', outcome: 'win', petIds: ['pet-1'], now: 3000 }));
+                const settled = mutateDungeonRun(character, 'settle', token, 'x', DUNGEON_MIN_RUN_MS + 1);
+                assert.ok(settled.ok, settled.ok ? '' : settled.reason);
+                for (const id of (settled as { schematics?: string[] }).schematics ?? []) { const got = parseSchematicItemId(id); if (got) tiers.add(got.tier); }
+            }
+            return [...tiers].sort();
+        };
+        assert.deepEqual(tiersFrom(50), ['epic']);
+        assert.deepEqual(tiersFrom(75), ['legendary']);
+        assert.deepEqual(tiersFrom(100), ['legendary', 'mythic']);
     });
     it('preserves redeemed-run replay but does not grandfather an active Warden-only run', () => {
         const redeemed = mutateDungeonRun({

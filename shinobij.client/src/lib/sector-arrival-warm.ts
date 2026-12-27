@@ -9,6 +9,7 @@ import { prefetchSectorPresentation, sectorPlayerGaitsOn, worldModelArtBase } fr
 import { wandererAvatar } from "./wanderer-art";
 import { arrivalView, paintedFloorSource, warmLifePainting, warmWorldFloors } from "./world-floor-warm";
 import { HEARTWOOD } from "./heartwood-trial-assets";
+import { heartwoodArrivalProps } from "./heartwood-trial";
 import { sectorSpriteCost } from "./sector-model-tier";
 import { terrainStarter } from "./terrain-starter";
 
@@ -66,7 +67,7 @@ export async function warmSectorArrival({ sector, player, self, cast, arrivalTil
     void layout.catch(() => {});
     const view = paintedFloorSource(sector) ? arrivalView(arrivalTile) : undefined;
     const groveProps = sector === HEARTWOOD && view
-        ? Promise.all([layout, import("./heartwood-trial")]).then(([{ space, navigation }, { heartwoodArrivalProps }]) => {
+        ? layout.then(({ space, navigation }) => {
             const chunk = space.chunks.find(chunk => chunk.sector === sector);
             return chunk ? heartwoodArrivalProps(chunk, space.roads, navigation.terrain, view) : [];
         }) : undefined;

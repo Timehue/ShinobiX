@@ -1,9 +1,10 @@
-import { TitleIcon } from "./TitleIcon";
+import { AvatarBannerFrame } from "./AvatarBannerFrame";
+import { SmallPortrait } from "./SmallPortrait";
+import { PlayerTitle } from "./PlayerTitle";
 import type { ReactNode } from "react";
 import type { Character } from "../types/character";
 import type { BountyEntry } from "../lib/pvp-bounty";
 import { buildReputationProfile, type ReputationBadge } from "../lib/reputation-profile";
-import { titleStyleColor } from "../lib/legacy";
 import { artBackdropStyle } from "../lib/card-art-backdrop";
 import "../styles/art-backdrop.css";
 
@@ -49,7 +50,6 @@ export function ShinobiIdentityCard({
     const metrics = metricIds
         ? profile.metrics.filter((metric) => metricIds.includes(metric.id))
         : profile.metrics;
-    const initials = (character.accountName || character.name).slice(0, 2).toUpperCase();
     const legacyStage = Math.min(5, character.legacy?.stage ?? 0);
     const avatarClasses = [
         "sic-avatar",
@@ -62,28 +62,19 @@ export function ShinobiIdentityCard({
         <section className="shinobi-identity-card" aria-label={`${(character.accountName || character.name)} identity and reputation`}>
             <div className="sic-hero">
                 <div className="sic-avatar-stack">
-                    <div className={avatarClasses} style={artBackdropStyle(avatarSrc)}>
-                        {avatarSrc ? (
-                            <img
-                                src={avatarSrc}
-                                alt={`${(character.accountName || character.name)} avatar`}
-                                onError={(event) => { (event.currentTarget as HTMLImageElement).style.display = "none"; }}
-                            />
-                        ) : (
-                            <span>{initials}</span>
-                        )}
-                    </div>
+                    <AvatarBannerFrame id={character.avatarBanner}>
+                        <div className={avatarClasses} style={artBackdropStyle(avatarSrc)}>
+                            <SmallPortrait src={avatarSrc} name={character.accountName || character.name} loading="eager"
+                                alt={`${character.accountName || character.name} avatar`} />
+                        </div>
+                    </AvatarBannerFrame>
                     {avatarAction ? <div className="sic-avatar-action">{avatarAction}</div> : null}
                 </div>
                 <div className="sic-copy">
                     <p className="sic-kicker">{heading}</p>
                     <div className="sic-name-row">
                         <h3>{(character.accountName || character.name)}</h3>
-                        {character.customTitle && (
-                            <span className="sic-title" style={{ color: titleStyleColor(character.customTitleStyle) }}>
-                                <TitleIcon value={character.customTitleIcon} />{character.customTitle}
-                            </span>
-                        )}
+                        <PlayerTitle title={character.customTitle} styleId={character.customTitleStyle} icon={character.customTitleIcon} />
                     </div>
                     <p className="sic-subtitle">{profile.subtitle}</p>
                     {summary ? <p className="sic-summary">{summary}</p> : null}

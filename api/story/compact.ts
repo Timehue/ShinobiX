@@ -209,7 +209,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             const current = campaignOf(character);
             const started = current.encounter ? boundFight(await readSoloPveSession(current.encounter.id), owner, current) : null;
             if (body.revision !== current.revision) {
-                return { ok: true, character, write: false, value: { case: current, session: started, message: 'The case changed. The board is up to date.' } };
+                return { ok: true, character, write: false, value: { case: current, session: started, message: 'Something changed since you opened this. The board is up to date now.' } };
             }
             const now = Date.now();
             const presence = onlineStore.get(owner);
@@ -227,7 +227,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             // Movement cannot settle an objective: use presence between sites,
             // then recheck the durable combat lock for each interaction.
             if ((siteAction || command.type === 'step') && (traveling || online?.inBattle || siteAction && await battleLockedFor(owner))) {
-                return refuse(409, 'Finish travel or combat before checking this site.');
+                return refuse(409, 'Finish your trip or your fight first.');
             }
             if (worldCommand(command)) {
                 const previous = await kv.get<CompactWorldCycle>(COMPACT_WORLD_KEY);
@@ -266,11 +266,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     return { ok: true, character, write: false, value: { case: current, session: started } };
                 }
                 const rivalSector = current.story ? compactStorySite(current.story) : 59;
-                if (traveling) return refuse(409, 'Finish travel before starting an encounter.');
+                if (traveling) return refuse(409, 'Finish your trip before you start a fight.');
                 if (command.kind === 'operative') {
                     const cycle = await worldView(current, now);
                     if (!cycle || current.world?.cycle !== cycle.cycle || current.world.ruler !== cycle.ruler)
-                        return refuse(409, 'The review changed the sighting. Open the new brief.');
+                        return refuse(409, 'That contact has moved on. Open this week’s brief.');
                 }
                 if (command.kind === 'rival' && ctx.sector !== rivalSector)
                     return refuse(409, `Meet Ritsu in sector ${rivalSector}.`);
@@ -304,7 +304,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             }
             if (command.type === 'settle-fight') {
                 if (!current.encounter) return { ok: true, character, write: false, value: { case: current, session: null } };
-                if (started?.status === 'active') return refuse(409, 'That encounter is still active.');
+                if (started?.status === 'active') return refuse(409, 'That fight isn’t over yet.');
                 if (!started && encounterStarting(current, now)) return refuse(409, STARTING);
                 const next = applyCompactCampaign(current, { type: 'battle-ended', id: current.encounter.id,
                     won: started?.status === 'done' && started.winner === 'player' && started.outcome === 'win',
@@ -312,7 +312,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 if (!next.ok) return refuse(409, next.error);
                 return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };
             }
-            if (command.type === 'extract' && current.operation?.purpose === 'world') return refuse(409, 'Choose how the operation influences the review.');
+            if (command.type === 'extract' && current.operation?.purpose === 'world') return refuse(409, 'Before you leave, choose a clan to back, or undermine the ruler.');
             const next = applyCompactCampaign(current, command, { ...ctx, ...(command.type === 'breach' ? { runId: randomUUID() } : {}) });
             if (!next.ok) return refuse(409, next.error);
             return { ok: true, character: { ...character, compactCase: next.state }, value: { case: next.state, session: null, message: next.message } };

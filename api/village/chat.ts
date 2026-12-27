@@ -7,7 +7,7 @@ import { enforceRateLimitKv } from '../_ratelimit.js';
 import { getActiveSilence, silenceRefusal } from '../admin/moderation.js';
 import { withKvLock } from '../_lock.js';
 import { VILLAGE_CHAT_TTL_SECONDS, villageChatKey } from './_chat-key.js';
-import { isCleanText, sanitizeUserText, TEXT_LIMITS, hasReservedTitleTerm } from '../_text-moderation.js';
+import { isCleanText, sanitizeUserText, TEXT_LIMITS } from '../_text-moderation.js';
 import { LEGACY_BY_ID } from '../_legacy-defs.js';
 import { legacyEnabled } from '../_legacy-track.js';
 import { blockedPlayersFor } from '../player/_blocks.js';
@@ -15,6 +15,8 @@ import { rejectUnclaimedGuest } from '../_guest-gate.js';
 import { socialSurfacesLocked } from '../_guest-gate.js';
 import { kickVillageChat } from '../_realtime/notify.js';
 import { notifyTavernMentions } from './_tavern-mentions.js';
+import type { AvatarBannerId } from '../../shared/avatar-banners.js';
+import { publicFlair, type PublicFlair } from '../player/_public-flair.js';
 import { isGlobalChatRoom } from '../../shared/chat-push.js';
 
 // A quoted reference to the message being replied to. Display-only — just the
@@ -32,6 +34,7 @@ type ChatMessage = {
     customTitle?: string;
     customTitleStyle?: string;
     customTitleIcon?: string;
+    avatarBanner?: AvatarBannerId;
     /** Legacy prestige chip: derived server-side from the author's save
      *  (character.legacy is server-owned/sanitizer-reinjected — unspoofable). */
     legacyStage?: number;
@@ -180,9 +183,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Derive rank/customTitle/level from the authed player's save so they
             // can't be spoofed via the request body (no posing as "Kage" etc.).
             let derivedRank: string | undefined;
-            let derivedCustomTitle: string | undefined;
-            let derivedTitleStyle: string | undefined;
-            let derivedTitleIcon: string | undefined;
+            let flair: PublicFlair = {};
             let derivedLegacyStage: number | undefined;
             let derivedLevel: number | undefined;
             if (!identity.admin) {
@@ -195,20 +196,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         // `char.rank` read was always undefined and the tavern
                         // rank chip never showed for offline authors.
                         if (typeof char.rankTitle === 'string') derivedRank = char.rankTitle;
-                        // Mirror the presence-layer defense (presence-input.ts):
-                        // the tavern chip shows customTitle to every reader, so
-                        // blank any authority-impersonation title ("Admin"/"Kage"/
-                        // "System"/…). The save-time reserved-term gate is
-                        // flag-gated (legacyEnabled), so a title planted while it
-                        // was off must not ride into chat as a fake staff badge.
-                        if (typeof char.customTitle === 'string' && char.customTitle) {
-                            const cleanedTitle = sanitizeUserText(char.customTitle, TEXT_LIMITS.customTitle);
-                            if (cleanedTitle && !hasReservedTitleTerm(cleanedTitle)) derivedCustomTitle = cleanedTitle;
-                        }
-                        // Paid title cosmetics ride along (save-sanitizer
-                        // allowlisted, same trust as customTitle itself).
-                        if (typeof char.customTitleStyle === 'string' && char.customTitleStyle) derivedTitleStyle = char.customTitleStyle;
-                        if (typeof char.customTitleIcon === 'string' && char.customTitleIcon) derivedTitleIcon = char.customTitleIcon;
+                        flair = publicFlair(char);
                         // Legacy prestige (character.legacy is server-owned).
                         // Flag-gated: a rollback freezes prestige chips on NEW
                         // messages too (final-gate finding).
@@ -249,9 +237,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 text: safeText,
                 ts: Date.now(),
                 ...(derivedRank        ? { rank: derivedRank }              : {}),
-                ...(derivedCustomTitle ? { customTitle: derivedCustomTitle } : {}),
-                ...(derivedTitleStyle  ? { customTitleStyle: derivedTitleStyle } : {}),
-                ...(derivedTitleIcon   ? { customTitleIcon: derivedTitleIcon } : {}),
+                ...(flair.customTitle ? { customTitle: flair.customTitle } : {}),
+                ...(flair.customTitleStyle ? { customTitleStyle: flair.customTitleStyle } : {}),
+                ...(flair.customTitleIcon ? { customTitleIcon: flair.customTitleIcon } : {}),
+                ...(flair.avatarBanner ? { avatarBanner: flair.avatarBanner } : {}),
                 ...(derivedLegacyStage != null ? { legacyStage: derivedLegacyStage } : {}),
                 ...(derivedLevel != null ? { level: derivedLevel }          : {}),
                 ...(replyRef ? { replyTo: replyRef } : {}),

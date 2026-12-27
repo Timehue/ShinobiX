@@ -77,17 +77,17 @@ const SCRIBE_PAGES: ScribePage[] = [
         title: "The Cards",
         scene: "She unbuckles the satchel. Hundreds of cards sit inside, sorted with string.",
         dialogue: [
-            "You've seen the cards around. Kids trade them in the tavern. Gamblers fleece each other with them on the roads.",
-            "Player: If every card points to something real, who decides what belongs on one?",
-            "Witnesses argue. I record what witnesses saw and leave the disagreement attached. Nobody fits on one card; that is why the satchel weighs this much.",
+            "You've seen the cards around. Kids trade them, and gamblers fleece each other with them on the roads. Hardly anyone stops to think that every one is about something that really happened.",
+            "Player: So who decides what goes on a card?",
+            "The people who were there, mostly, and they argue. I write down what each of them saw and leave the arguments in. Nobody fits on one card. That's why the satchel weighs this much.",
         ],
     },
     {
         title: "Older Than Your Village",
         scene: "She holds up a card so worn the art is only shadows.",
         dialogue: [
-            "The Chronicle began in the Sunken Court's last age, when the Hollow Gate was a civic engine and people witnessed choices the Court's ledgers kept erasing.",
-            "The first scribes pressed those disputed records onto cards that could travel. This one's from then. Don't breathe on it.",
+            "The Chronicle began in the Sunken Court's last age. The Hollow Gate was a civic engine then, one machine that kept a whole city lit and fed. People were seeing choices the Court's ledgers kept erasing, and they wanted them written down somewhere.",
+            "So the first scribes pressed them onto cards, because you can walk out of a city with a card up your sleeve. This one's from then. Don't breathe on it.",
         ],
     },
     {

@@ -216,6 +216,7 @@ for (const { element, room, record, action, rounds, solve } of circuits) for (co
                 name, hp: 500, maxHp: 500, level: 50, inventory: [], pets: [{ id: 'pet-1' }],
                 itemStacks: [{ itemId: 'dungeon-key', count: 2 }],
             } });
+            if (relayCode) await relay(party[0]!.name, party[0]!.runToken, { activity: 'dungeon', op: 'invite', code: relayCode, target: name });
             const run = await post(dungeon, name, {
                 action: 'start', requestId: 'hall-' + name, presentationEventId: 'relic-dungeon-' + element.toLowerCase(), relayCode,
             });
@@ -282,6 +283,12 @@ for (const activity of ['dungeon', 'hollow'] as RelayActivity[]) {
         assert.ok('relay' in created && created.relay, JSON.stringify(created));
         const { code } = created.relay;
         assert.equal((await start(guest, 'ffffffffffff')).status, 409);
+        const invite = (target: string) => relay(host, token, { activity, code, op: 'invite', target });
+        assert.equal((await start(guest, code)).status, 409, 'knowing the room alone gives no seat');
+        await invite(guest);
+        await relay(host, token, { activity, code, op: 'revoke-invite', target: guest });
+        assert.equal((await start(guest, code)).status, 409);
+        await invite(guest);
         if (!dive) assert.equal((await start(guest, code, { presentationEventId: 'relic-dungeon-water' })).status, 409);
         assert.equal(await keys(guest), 2);
         const g = await start(guest, code);
@@ -341,6 +348,8 @@ for (const activity of ['dungeon', 'hollow'] as RelayActivity[]) {
             assert.equal(moved.relay.explored, undefined);
             assert.ok('error' in await summon());
         }
+        await invite(third);
+        await invite(fourth);
         const race = await Promise.all([start(third, code), start(fourth, code)]);
         assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
         assert.equal(await keys(third) + await keys(fourth), 3);

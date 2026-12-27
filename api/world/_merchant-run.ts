@@ -13,7 +13,8 @@
  *   - a duel between the two villages is scored from the finished PvP session
  *     by the PvP terminal settlement, once per battle id.
  * Pay is worked out here from the row and written once per player per run,
- * behind a settlement receipt: Ryō, Bone Charms and resources.
+ * behind a settlement receipt: Ryō, Bone Charms, resources and, for a defender
+ * of level 30 or more, a basic schematic.
  *
  * Every other day the calendar starts two runs, one after the other
  * (startScheduledMerchantRun), the villages taking turns to guard and to raid.
@@ -43,7 +44,8 @@ import {
     merchantScoutAhead, merchantSector, merchantStandGuard, newMerchantRun, parseMerchantFightSource,
     type MerchantFoe, type MerchantPaid, type MerchantResult, type MerchantRun, type MerchantRunView, type MerchantSide,
 } from '../../shared/merchant-run.js';
-import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, heldUnits } from '../../shared/stacked-materials.js';
+import { isSchematicSupplyId } from '../../shared/schematic-roll.js';
+import { ITEM_STACK_KEY_CAP, ITEM_STACK_MAX, grantItemIds, heldUnits } from '../../shared/stacked-materials.js';
 import { addOwned } from '../craft/_forge.js';
 import { scheduledJobsDisabled } from '../_launch-controls.js';
 
@@ -171,12 +173,14 @@ async function payMerchantRun(run: MerchantRun, slug: string, side: MerchantSide
             const reward = merchantReward(run, slug, side, level, merchantRunFullPay(level));
             if (!reward.ryo && !reward.boneCharms && !reward.items.length) return { ok: true as const, character, write: false, value: { paid: NOTHING, balances: null } };
             const balances = { ryo: wallet(character, 'ryo') + reward.ryo, boneCharms: wallet(character, 'boneCharms') + reward.boneCharms };
-            // SCHEMATIC HOOK: reward.schematicTier is the basic schematic a defender of this level is due.
-            // The schematic items are being built in the gear schematics work and are not in the item
-            // catalog yet, so nothing is handed over for it here. Grant it in this write when they land.
             // Resources go into the pack's stacks, as a gathering find does. One that will not fit is left out.
+            // A schematic is never left out: like every schematic drop, it is credited even to a full pack.
             let stocked: Record<string, unknown> = { ...character, ...balances };
             const items = reward.items.filter((item) => {
+                if (isSchematicSupplyId(item.itemId)) {
+                    stocked = grantItemIds(stocked, [item.itemId]);
+                    return true;
+                }
                 const stacks = Array.isArray(stocked.itemStacks) ? stocked.itemStacks as Array<Record<string, unknown>> : [];
                 const fits = heldUnits(stocked, item.itemId) + item.count <= ITEM_STACK_MAX && (stacks.some((stack) => stack?.itemId === item.itemId) || stacks.length < ITEM_STACK_KEY_CAP);
                 if (fits) stocked = addOwned(stocked, item.itemId, item.count, true);
@@ -227,7 +231,7 @@ async function payEveryoneOwed(run: MerchantRun | null, now: number): Promise<vo
 
 function viewOf(run: MerchantRun, slug: string, side: MerchantSide | null, now: number, character?: Record<string, unknown>): MerchantRunView {
     const here = presentIn(slug, merchantSector(run), now);
-    return merchantRunView(run, { slug, side, here, riders: ridersHere(run, now).length, fullRyo: merchantRunFullPay(levelOf(character)) }, now);
+    return merchantRunView(run, { slug, side, here, riders: ridersHere(run, now).length, fullRyo: merchantRunFullPay(levelOf(character)), level: levelOf(character) }, now);
 }
 
 /**

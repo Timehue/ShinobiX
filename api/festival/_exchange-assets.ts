@@ -6,6 +6,7 @@ import { canAppendPackableChronicleCards } from '../card-clash/_collection-cap.j
 import { maxPets } from '../_entitlements.js';
 import { INVENTORY_CAP } from '../_inventory-capacity.js';
 import { FORGED_ITEM_ID, forgedItemKey } from '../_forged-item-registry.js';
+import { parseMintedGearId } from '../../shared/schematic-roll.js';
 import { kv } from '../_storage.js';
 import { petBusyReason, petBusyMessage } from '../pet/_pet-busy.js';
 import type { SettlementCatalogs } from '../shop/_catalog.js';
@@ -85,9 +86,11 @@ export function sealAsset(record: Obj, catalogs: SettlementCatalogs, kind: Excha
         if (typeof tag.name === 'string' && tag.name) stats.push({ label: 'Weapon tag', value: weaponTagEffectText(definition, tag.name, tag.percent) });
     }
     const asset: ExchangeAsset = { kind, id, name: String(definition.nickname || definition.name || title(id)), category,
-        rarity: FORGED_ITEM_ID.test(id) ? 'named' : String(definition.rarity ?? 'common'),
+        // Schematic-built gear is server-minted too, but keeps its own tier.
+        rarity: FORGED_ITEM_ID.test(id) && !parseMintedGearId(id) ? 'named' : String(definition.rarity ?? 'common'),
         description: String(definition.description || definition.flavorText || (kind === 'pet' ? 'A companion with its own history. Level, traits, growth and lineage travel with this pet.' : 'Offered by a fellow traveler at Sunscar Exchange.')),
         stats, ...(typeof definition.image === 'string' ? { image: definition.image } : {}),
+        ...(kind === 'item' && typeof definition.lookId === 'string' ? { lookId: definition.lookId } : {}),
         ...(kind === 'pet' ? { level: Number(definition.level ?? 1) } : kind === 'item' ? { level: effectiveItemLevelReq(definition) } : {}),
     };
     if (kind === 'pet') {

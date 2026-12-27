@@ -9,7 +9,7 @@ import test from "node:test";
 import { isPlayableWildSector, VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
 import { SECTOR_ROAD_PAIRS, sectorExits } from "../../../shared/sector-links";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
-import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
+import { RESOURCE_NODES, TIMBER_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
 import { STORY_FIELD_JOURNEYS } from "../../../shared/story-field-work";
 import { WORLD_BOSS_DEFINITIONS, WORLD_BOSS_EVENT_HOP_MS } from "../../../shared/world-boss-event";
 import { inferSpriteNativeFacing } from "./battlefield-sprite";
@@ -298,6 +298,7 @@ test("the walking boss never takes another board piece's taps", () => {
         const ground = worldBossGround(sector, walkableIn(sector));
         const marked = new Set([
             ...[...RESOURCE_NODES, ...WORLD_BOSS_CRYSTAL_NODES].filter(node => node.sector === sector).flatMap(node => [node.target, node.approach]),
+            ...TIMBER_NODES.filter(node => node.sector === sector).map(node => node.approach),
             ...Object.values(STORY_FIELD_JOURNEYS).flatMap(journey => Object.values(journey.points)).filter(point => point.sector === sector).map(point => point.tile),
         ]);
         for (let tile = 0; tile < 144; tile += 1) {

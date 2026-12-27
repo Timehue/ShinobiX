@@ -1,8 +1,56 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import { visiblePageSize } from "./helpers/visible-page-size";
 import { PUBLIC_CAPABILITY_IDS } from "../../shared/public-capabilities";
 import { LATEST_PATCH_NOTE } from "../src/data/patch-notes";
+
+async function checkWorkshop(dialog: Locator, name: string) {
+    if (name === "Awakening Stone") {
+        const meters = dialog.getByRole("meter");
+        await expect(meters).toHaveCount(3);
+        await expect(dialog.getByRole("meter", { name: "Bone Charms" })).toHaveAttribute("aria-valuemin", "0");
+        expect(await meters.evaluateAll(nodes => nodes.every(node =>
+            Number(node.getAttribute("aria-valuemax")) > 0
+            && node.getAttribute("aria-valuenow") === node.getAttribute("aria-valuemax"),
+        ))).toBe(true);
+    }
+    if (name === "Crafter") {
+        const summary = dialog.locator(".cf-mats-head");
+        await summary.click();
+        await expect(dialog.locator(".cf-mats[open] .cf-mat-grid")).toBeVisible();
+        const materials = dialog.locator(".cf-mats");
+        expect(await materials.evaluate(panel =>
+            panel.clientHeight >= panel.scrollHeight - 1
+            && panel.getBoundingClientRect().bottom <= panel.parentElement!.querySelector(".cf-special-grid")!.getBoundingClientRect().top,
+        )).toBe(true);
+        await summary.click();
+        await expect(dialog.locator(".cf-mats[open]")).toHaveCount(0);
+        for (const kind of ["Weapon", "Armor"]) {
+            const tab = dialog.getByRole("button", { name: kind === "Weapon" ? "Weapons" : "Armor", exact: true });
+            await tab.click();
+            await expect(tab).toHaveAttribute("aria-pressed", "true");
+            for (const label of [`${kind} Name`, "Flavor Text", `${kind} Image`]) {
+                await expect(dialog.getByLabel(label, { exact: true })).toBeVisible();
+            }
+            if (kind === "Armor") {
+                await expect(dialog.getByRole("combobox", { name: "Armor Slot" })).toBeVisible();
+            }
+            // A schematic's numbers are rolled, so its card explains them in the odds list.
+            const cards = dialog.getByTestId(`schematic-forge-${kind.toLowerCase()}`).locator(".cf-card");
+            const odds = cards.locator(".sf-odds > summary");
+            await expect(odds).toHaveCount(await cards.count());
+            await expect(odds.first()).toBeVisible();
+            expect(await odds.evaluateAll(nodes => (nodes as HTMLElement[]).every(node =>
+                node.offsetHeight >= 44 && node.offsetWidth >= 44,
+            ))).toBe(true);
+            await odds.first().click();
+            await expect(cards.first().getByRole("row").filter({ hasText: kind === "Armor" ? "Protection" : "Offense" })).toContainText(/\d+(\.\d+)?%/);
+            await odds.first().click();
+            await expect(cards.first().getByRole("table")).toHaveCount(0);
+        }
+        await dialog.getByRole("button", { name: "Supplies", exact: true }).click();
+    }
+}
 
 type SavePayload = {
     character?: Record<string, unknown>;
@@ -140,7 +188,6 @@ async function installAuthenticatedApi(page: Page, characterOverrides: Record<st
 async function createAccount(page: Page) {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();
@@ -225,6 +272,13 @@ test("authenticated player can open every Central Hub system", async ({ page }, 
         await opener.click();
         const dialog = page.getByRole("dialog", { name });
         await expect(dialog).toBeVisible();
+        if (name === "Ancient Archives" || name === "Celestial Tower") {
+            const content = dialog.locator(name === "Ancient Archives" ? ".archives-panel" : ".celestial-panel");
+            await expect.poll(() => content.evaluate(panel =>
+                Math.abs(panel.parentElement!.clientWidth - panel.getBoundingClientRect().width),
+            )).toBeLessThanOrEqual(1);
+        }
+        await checkWorkshop(dialog, name);
         if (name === "Awakening Stone") {
             const rerollButtons = dialog.locator(".aw-roll-row .aw-paid-btn");
             await expect(rerollButtons).toHaveCount(2);
@@ -502,12 +556,13 @@ test("Central premium destinations stay within the mobile viewport", async ({ pa
     await expectNoHorizontalOverflow();
     await capture(page, testInfo, "central-premium-mobile");
 
-    for (const name of ["Awakening Stone", "Relic Dungeons"]) {
+    for (const name of ["Awakening Stone", "Crafter", "Relic Dungeons"]) {
         await page.locator(".central-card").filter({ hasText: name }).click();
         const dialog = page.getByRole("dialog", { name });
         await expect(dialog).toBeVisible();
         await expectNoHorizontalOverflow();
         await capture(page, testInfo, `${name.toLowerCase().replaceAll(" ", "-")}-mobile`);
+        await checkWorkshop(dialog, name);
         if (name === "Awakening Stone") {
             const rerollButtons = dialog.locator(".aw-roll-row .aw-paid-btn");
             await expect(rerollButtons).toHaveCount(2);

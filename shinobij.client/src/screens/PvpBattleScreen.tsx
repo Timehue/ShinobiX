@@ -2262,7 +2262,7 @@ export function PvpBattleScreen({
 
     return (
         <ShinobiCombatShell mode="pvp" className={`pvp-battle-layout${amSpectator ? " pvp-spectator" : ""} arena-bg-${arenaBiome}${currentSector === 99 ? " arena-bg-deathsgate" : ""}`}>
-            {(browserOffline || connectionState === "reconnecting") && (
+            {(browserOffline || !done && connectionState === "reconnecting") && (
                 <div className="pvp-reconnecting-pill" role="status" aria-live="polite">
                     <span className="pvp-reconnecting-dot" />
                     Reconnecting…
@@ -2300,6 +2300,7 @@ export function PvpBattleScreen({
                     statuses={me.statuses}
                     currentRound={session.round}
                     isActive={bothJoined && displayedMyTurn && !done}
+                    finished={done}
                     level={me.character?.level as number | undefined}
                     power={pvpEarnedPoints(me.character)}
                 />
@@ -2311,7 +2312,7 @@ export function PvpBattleScreen({
                     />
 
                     <CombatEnvironmentStrip className="combat-grid-environment">
-                        <div className="combat-grid-environment-details">
+                        <div className="combat-grid-environment-details" role="group" aria-label="Terrain and weather" tabIndex={0}>
                         <span className="twp-strip-biome">{biomeLabel(arenaBiome)}</span>
                         <span className="twp-strip-sep">·</span>
                         <span className="twp-strip-label">Terrain</span>
@@ -2336,7 +2337,7 @@ export function PvpBattleScreen({
                         <div>
                             <strong>{me.name} AP</strong>
                             <div className="hud-bar ap-display-bar"><span style={{ width: `${myAp}%` }} /></div>
-                            <small>{myAp}/100 | {!bothJoined ? (session.joined?.[role] ? "Ready" : "Joining") : displayedMyTurn ? "Active" : "Waiting"}</small>
+                            <small>{myAp}/100 | {done ? "Final" : !bothJoined ? (session.joined?.[role] ? "Ready" : "Joining") : displayedMyTurn ? "Active" : "Waiting"}</small>
                         </div>
                         {(!bothJoined || isMyTurn) && !done ? (
                             <CombatRoundTimer
@@ -2365,7 +2366,7 @@ export function PvpBattleScreen({
                         <div>
                             <strong>{opp.name} AP</strong>
                             <div className="hud-bar enemy-ap-display-bar"><span style={{ width: `${oppAp}%` }} /></div>
-                            <small>{oppAp}/100 | {!bothJoined ? (session.joined?.[role === "p1" ? "p2" : "p1"] ? "Ready" : "Joining") : !displayedMyTurn ? "Active" : "Waiting"}</small>
+                            <small>{oppAp}/100 | {done ? "Final" : !bothJoined ? (session.joined?.[role === "p1" ? "p2" : "p1"] ? "Ready" : "Joining") : !displayedMyTurn ? "Active" : "Waiting"}</small>
                         </div>
                     </CombatApPanel>
 
@@ -2395,7 +2396,7 @@ export function PvpBattleScreen({
                                 biome={currentSector === 99 ? "deathsgate" : arenaBiome}
                                 weather={weatherSealed ? weatherFromElements(weatherPosEl, weatherNegEl) : currentWeather}
                             />
-                            <div className="hex-grid-layer" ref={gridLayerRef} style={{
+                            <div className="hex-grid-layer" ref={gridLayerRef} inert={done} style={{
                                 position: "absolute" as const,
                                 width: `${GRID_LAYER_W}px`,
                                 height: `${GRID_LAYER_H}px`,
@@ -2572,7 +2573,7 @@ export function PvpBattleScreen({
                         <PvpBattleResultPanel
                             outcome={battleOutcome}
                             round={session.round}
-                            combatants={`${me.name} · Final · ${opp.name}`}
+                            combatants={`${me.name} vs ${opp.name}`}
                             isSpectator={amSpectator}
                             settlementState={pvpRewardClaimState}
                             settlementNotice={pvpRewardNotice}
@@ -2960,7 +2961,7 @@ export function PvpBattleScreen({
                     <PlainCombatBattleLog
                         lines={battleLogLines}
                         currentRound={session.round}
-                        turnLabel={!bothJoined ? `Waiting for ${awaitingFighterName}` : isMyTurn ? "Your Turn" : `${displayedTurnName}'s Turn`}
+                        turnLabel={done ? "Duel complete" : !bothJoined ? `Waiting for ${awaitingFighterName}` : isMyTurn ? "Your Turn" : `${displayedTurnName}'s Turn`}
                         selfName={me.name}
                         oppName={opp.name}
                     />
@@ -3038,6 +3039,7 @@ export function PvpBattleScreen({
                     statuses={opp.statuses}
                     currentRound={session.round}
                     isActive={bothJoined && !displayedMyTurn && !done}
+                    finished={done}
                     level={opp.character?.level as number | undefined}
                     power={pvpEarnedPoints(opp.character)}
                 />

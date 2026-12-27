@@ -13,6 +13,8 @@ import './sector-life.css';
 
 const HAZARD_TEXT = { bandits: 'Bandits hold the road here and want a cut of your load.', patrol: 'A border patrol has stopped you and wants to see what you carry.' } as const;
 const HAZARD_ROAD = { bandits: 'bandits', patrol: 'a border patrol' } as const;
+/** The stop whose choices were last put in front of the player since the page loaded. The map is rebuilt often, and each stop opens by itself once. */
+let shownStop = '';
 
 /**
  * The player's own smuggler's run, in the sector it has reached: the lookout
@@ -24,7 +26,7 @@ export function SectorSmugglerRun({ sector, player, tile, biome, level }: {
     sector: number; player: string; tile: number; biome: Biome; level: number;
 }) {
     const smuggler = useSmugglerRun(player);
-    const { run, act } = smuggler;
+    const { run, act, refresh } = smuggler;
     const [open, setOpen] = useState(false);
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export function SectorSmugglerRun({ sector, player, tile, biome, level }: {
         gameToast(smugglerNextStep(run), { kind: 'info', duration: 9000 });
     }, [run]);
 
-    useAfterFight('smuggler-run', () => { void smuggler.refresh().then(() => setOpen(true)); });
+    useAfterFight('smuggler-run', () => { void refresh().then(() => setOpen(true)); });
     // Walking into the sector the run is heading for is reported once the server has the player there.
     const heading = run?.status === 'moving' && run.next === sector ? `${run.id}:${run.cargo}:${sector}` : '';
     useEffect(() => {
@@ -48,9 +50,11 @@ export function SectorSmugglerRun({ sector, player, tile, biome, level }: {
         const report = () => {
             if (stopped || arrived.current.tries >= 6) return;
             arrived.current.tries += 1;
-            void act('arrive').then((reply) => {
-                // The reply itself ends this effect (the run is no longer on the road), so only the retry is stopped by it.
-                if (reply.ok) { setNote(''); setClock(Date.now()); setOpen(true); } else if (!stopped) timer = window.setTimeout(report, 2500);
+            void act('arrive').then(async (reply) => {
+                if (reply.ok || stopped) return;
+                // The step may have been taken and only its answer lost. Reading the run again shows it, and ends this effect.
+                await refresh();
+                if (!stopped) timer = window.setTimeout(report, 2500);
             });
         };
         timer = window.setTimeout(report, 600);
@@ -59,6 +63,13 @@ export function SectorSmugglerRun({ sector, player, tile, biome, level }: {
     }, [heading]);
 
     const here = !!run && run.sector === sector && (run.status === 'choosing' || run.status === 'crossing');
+    // A stop needs the player's choice, so it opens by itself: on walking in, and again after a reload or a lost answer.
+    const stop = here && !run.crossing?.fighting ? `${run.id}:${sector}` : '';
+    useEffect(() => {
+        if (!stop || shownStop === stop) return;
+        const timer = window.setTimeout(() => { shownStop = stop; setNote(''); setClock(Date.now()); setOpen(true); }, 0);
+        return () => window.clearTimeout(timer);
+    }, [stop, setClock]);
     const hazard = here ? run.crossing?.hazard : undefined;
     const figure = here ? `${run.id}:${hazard ?? 'lookout'}` : '';
     // They stand beside where the player was when they came into view, so a phone's close camera always has them on screen.

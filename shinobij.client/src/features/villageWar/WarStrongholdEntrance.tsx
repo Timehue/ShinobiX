@@ -17,7 +17,8 @@ export function WarStrongholdEntrance({ character, target, campaign, mission, ad
     const minimumLevel = target.warEntry ? 15 : STRONGHOLD_MIN_LEVEL;
     const entryEligible = target.warEntry ? (character.level ?? 0) >= 15 : strongholdLevelEligible(character.level);
     const espionage = mission?.kind === 'espionage' && mission.status === 'active' && mission.sectors[0] === target.sector;
-    const specialty = target.warEntry && campaign?.strongholds.some(o => o.sector === target.sector && o.village !== character.village) && !espionage;
+    const specialty = target.warEntry && !espionage
+        ? campaign?.strongholds.find(o => o.sector === target.sector && o.village !== character.village) : undefined;
     const obsidian = isDeathsGateStronghold(target.sector);
     const allied = target.village === character.village;
     const description = warStrongholdEntryText(campaign, target.sector, character.village, mission)
@@ -26,7 +27,7 @@ export function WarStrongholdEntrance({ character, target, campaign, mission, ad
                 : 'Explore your village’s twelve-chamber stronghold, fight patrols, and watch for rival players. Your Anbu protects the war reserves in the vault at the far end.'
                 : 'Explore 12 chambers, fight patrols, and watch for rival players. An Anbu guards the war vault at the far end. Each step raises threat. Break through to raid this sector’s war supplies.');
     return <StrongholdDialog title={strongholdTitle(target.sector)} onClose={onClose}>
-        <img src={obsidian ? '/underground/blood-altar-v1.webp' : '/underground/briefing-siege-v1.webp'}
+        <img src={specialty ? `/ui/village-war/stronghold-${specialty.mode}-v1.webp` : obsidian ? '/underground/blood-altar-v1.webp' : '/underground/briefing-siege-v1.webp'}
             className={obsidian ? 'stronghold-boss-portrait' : 'stronghold-entry-art'} alt="" />
         <p>{description}</p>
         <p className='stronghold-reward-detail'>Stronghold entry unlocks at level {minimumLevel}.{!target.warEntry && !obsidian && !allied && ` Anbu treasury raids require level ${HUSH_RAID_MIN_LEVEL}.`}</p>

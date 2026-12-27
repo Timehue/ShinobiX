@@ -1,5 +1,6 @@
 import { NON_STORY_RELICS } from '../../../shared/relics';
 import { outpostItems } from './outpost-items';
+import { schematicItems } from './schematic-items';
 import { buildGearSteps } from '../../../shared/gear-steps';
 import { withShopPrice } from '../../../shared/shop-pricing';
 /*
@@ -745,6 +746,40 @@ const baseStarterItems: GameItem[] = [
         armorQuality: "Rare", levelReq: 20,
         bonuses: allStats(20),
     },
+    {
+        id: "epic-war-sabatons",
+        name: "Tempered War Sabatons",
+        slot: "feet",
+        rarity: "epic",
+        cost: 600,
+        image: "/items/shop-epic-war-sabatons-v1.webp",
+        description: "Blued-steel sabatons with riveted shin plates and a tasselled cord.",
+        armorQuality: "Elite", levelReq: 25,
+        bonuses: allStats(25),
+    },
+    // -- Gloves below legendary. Built from schematics only; never sold. --------
+    {
+        id: "rare-gloves",
+        name: "Rare Handwraps",
+        slot: "hand",
+        rarity: "rare",
+        cost: 340,
+        image: "/items/shop-rare-gloves-v1.webp",
+        description: "Plum cloth handwraps with copper guards and a red cord at the wrist.",
+        levelReq: 20, weaponCooldown: 5,
+        bonuses: { ...allStats(20), ninjutsuOffense: 50, taijutsuOffense: 50, bukijutsuOffense: 50, genjutsuOffense: 50 },
+    },
+    {
+        id: "epic-war-gauntlets",
+        name: "Tempered War Gauntlets",
+        slot: "hand",
+        rarity: "epic",
+        cost: 640,
+        image: "/items/shop-epic-war-gauntlets-v1.webp",
+        description: "Blued-steel gauntlets with flower rivets, bound at the wrist with dark cord.",
+        levelReq: 25, weaponCooldown: 5,
+        bonuses: { ...allStats(25), ninjutsuOffense: 62, taijutsuOffense: 62, bukijutsuOffense: 62, genjutsuOffense: 62 },
+    },
     // -- Common Weapons / Standard tier (Shop — ryo) — 14 EP -------------------------
     {
         id: "rustfang-kunai",
@@ -1037,7 +1072,7 @@ const baseStarterItems: GameItem[] = [
  * `saleBasis`, so buy-back is unchanged (shared/shop-pricing.ts). Gear steps are
  * built from the authored items and cost 0, so the order here does not matter.
  */
-export const starterItems: GameItem[] = [...baseStarterItems, ...buildGearSteps(baseStarterItems), ...outpostItems].map(withShopPrice);
+export const starterItems: GameItem[] = [...baseStarterItems, ...buildGearSteps(baseStarterItems), ...outpostItems, ...schematicItems].map(withShopPrice);
 
 /** Canonical fallback for server-sealed fighters whose compact item rows omit art. */
 const starterItemArtworkById = new Map(

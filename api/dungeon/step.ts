@@ -87,7 +87,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const from = Math.floor(Number(body.from)), to = Math.floor(Number(body.to));
         const journal = body.action === 'journal';
         const challenge = challenges.find(c => c.action === body.action);
-        if (!playerName || (!journal && !runToken) || (!journal && !challenge && body.action !== 'relay' && !trial && !resume && !takeWard && (!requestId || !Number.isInteger(from) || !Number.isInteger(to)))) {
+        const inbox = body.action === 'relay' && (body.op === 'invitations' || body.op === 'decline');
+        if (!playerName || (!journal && !inbox && !runToken) || (!journal && !challenge && body.action !== 'relay' && !trial && !resume && !takeWard && (!requestId || !Number.isInteger(from) || !Number.isInteger(to)))) {
             return res.status(400).json({ error: 'Invalid dungeon step.' });
         }
         const identity = await authedPlayerOrAdmin(req, playerName);

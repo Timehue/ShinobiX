@@ -3,6 +3,7 @@ import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { StorageNotice } from './components/StorageNotice'
 import './index.css'
+import './styles/screen-status.css'
 import './styles/late-normalize.css' // loaded last so cross-cutting chrome (close/back btns) wins the cascade
 import './styles/veiled-steel.css' // final player-facing studio theme; intentionally wins legacy skin conflicts
 import './styles/layout/adaptive-shell.css' // sole normal-page geometry and scrolling authority
@@ -132,35 +133,40 @@ if (willRestore && !legalSlug && !introPreview && !cinematicVnPreview) {
     void import('./lib/sector-model-prefetch.ts').then((m) => m.prefetchSectorModels()).catch(() => {})
 }
 
-const root = createRoot(document.getElementById('root')!)
-root.render(
-    <StrictMode>
-        {cinematicVnPreview && CinematicVnPreview ? (
-            <Suspense fallback={null}>
-                <CinematicVnPreview />
-            </Suspense>
-        ) : introPreview && IntroCinematicPreview ? (
-            <Suspense fallback={null}>
-                <IntroCinematicPreview />
-            </Suspense>
-        ) : legalSlug ? (
-            <Suspense fallback={null}>
-                <LegalPage slug={legalSlug} />
-            </Suspense>
-        ) : (
-            <LiveCapabilitiesProvider>
-                <ErrorBoundary>
-                    <App />
-                </ErrorBoundary>
-                {/* Measure the fixed notice in the first commit so the phone's play buttons stay put. */}
-                <StorageNotice />
-            </LiveCapabilitiesProvider>
-        )}
-    </StrictMode>,
-)
+function mountGame() {
+    const root = createRoot(document.getElementById('root')!)
+    root.render(
+        <StrictMode>
+            {cinematicVnPreview && CinematicVnPreview ? (
+                <Suspense fallback={null}>
+                    <CinematicVnPreview />
+                </Suspense>
+            ) : introPreview && IntroCinematicPreview ? (
+                <Suspense fallback={null}>
+                    <IntroCinematicPreview />
+                </Suspense>
+            ) : legalSlug ? (
+                <Suspense fallback={null}>
+                    <LegalPage slug={legalSlug} />
+                </Suspense>
+            ) : (
+                <LiveCapabilitiesProvider>
+                    <ErrorBoundary>
+                        <App />
+                    </ErrorBoundary>
+                    {/* Measure the fixed notice in the first commit so the phone's play buttons stay put. */}
+                    <StorageNotice />
+                </LiveCapabilitiesProvider>
+            )}
+        </StrictMode>,
+    )
 
-// The CSP-safe pre-React watchdog is intentionally outside the app bundle so
-// it can recover failed module/preload requests. Reaching this synchronous line
-// proves the complete entry graph evaluated and React accepted its first render;
-// cancel the bounded failure UI without waiting for App's data/network boot.
-;(window as Window & { __shinobiBootReady?: () => void }).__shinobiBootReady?.()
+    // React has accepted its first render. Data and session recovery run independently.
+    ;(window as Window & { __shinobiBootReady?: () => void }).__shinobiBootReady?.()
+}
+
+const mountWhenStyled = (window as Window & {
+    __shinobiMountWhenStyled?: (mount: () => void) => void
+}).__shinobiMountWhenStyled
+if (mountWhenStyled) mountWhenStyled(mountGame)
+else mountGame()

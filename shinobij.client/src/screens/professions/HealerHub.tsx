@@ -21,7 +21,7 @@ export function HealerHub({ character: committedCharacter, updateCharacter, setS
             <ProfessionRankBar character={character} headquarters />
             <section className="ph-panel" aria-label="Healer field briefing">
                 <ProfessionSectionHeading eyebrow="The healing arts" title="A village in your care" detail={healerRank >= 10 ? "Worldwide care unlocked" : "Village care"} />
-                <dl className="ph-metrics"><ProfessionMetric label="Chakra available" value={(character.chakra ?? 0).toLocaleString()} detail="Your healing reserve" /><ProfessionMetric label="Raid-assist XP" value="+50%" detail="Treat allies fresh from battle" /><ProfessionMetric label="Worldwide care" value={healerRank >= 10 ? "Unlocked" : "Rank 10"} detail="Reach villagers in any sector" /></dl>
+                <div className="ph-metrics"><ProfessionMetric label="Chakra available" value={(character.chakra ?? 0).toLocaleString()} detail="Your healing reserve" /><ProfessionMetric label="Raid-assist XP" value="+50%" detail="Treat allies fresh from battle" /><ProfessionMetric label="Worldwide care" value={healerRank >= 10 ? "Unlocked" : "Rank 10"} detail="Reach villagers in any sector" /></div>
                 <p className="ph-note">Restore wounded and knocked-out allies in {character.village}. Each heal earns profession XP based on the share of HP restored.</p>
             </section>
             <section className="ph-ward" aria-label="Village ward">

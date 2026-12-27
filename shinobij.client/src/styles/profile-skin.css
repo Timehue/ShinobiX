@@ -509,8 +509,8 @@
     font: 400 12px "Source Sans 3", sans-serif !important;
 }
 .profile-title-counter {
-    color: rgba(196,162,90,0.65) !important;
-    font: 400 10px "Source Sans 3", sans-serif !important;
+    color: var(--sj-text-secondary) !important;
+    font: 600 12px var(--font-body) !important;
 }
 
 /* =========================================================================
@@ -567,9 +567,13 @@
 /* .pmtab-active intentionally has no rule here — veiled-steel.css owns the
    selected-tab material (spirit tint). */
 
-/* Make sure tabs are visible on desktop too */
-@media (min-width: 0px) {
-    .profile-page-card .profile-mobile-tabs { display: grid !important; }
+/* Legacy adds a sixth tab. Give every section a column and protect long labels. */
+@media (min-width: 981px) {
+    .screen-profile .profile-page-card .profile-mobile-tabs {
+        grid-template-columns: none !important;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(max-content, 1fr);
+    }
 }
 
 /* Profile overview panel — proper grid so avatar + info row out cleanly */
@@ -1407,7 +1411,7 @@
     box-shadow: 0 0 10px rgba(78,168,255,0.18);
 }
 .inventory-page .inventory-category-bar button.is-empty:not(.active) {
-    opacity: 0.5;                  /* a category with nothing in it still shows, dimmed */
+    opacity: 0.76;                 /* Retain contrast on unavailable categories. */
 }
 .inventory-page .inventory-category-bar .cat-icon {
     font-size: 13px;
@@ -3409,6 +3413,14 @@
     border-color: rgba(74,222,128,0.4);
     background: rgba(74,222,128,0.08);
 }
+.user-hub-screen .user-hub-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: clamp(6px, 1vw, 12px);
+    min-height: 48px;
+}
 .user-hub-screen .user-hub-row {
     display: flex;
     align-items: center;
@@ -3532,8 +3544,69 @@
     text-transform: uppercase;
     transition: border-color 120ms, background 120ms;
 }
-.user-hub-screen .user-hub-row:focus-visible,
+.user-hub-screen .user-hub-open:focus-visible,
 .user-hub-screen .back-btn:focus-visible {
     outline: 2px solid var(--bsv2-gold-bright);
     outline-offset: 2px;
+}
+
+/* Public identity shares the compact village painting with the profile rail. */
+.app-shell .profile-page-header.public-profile-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 8px 0 12px;
+    padding: 0 0 8px;
+}
+.public-profile-heading p { margin: 0; }
+.public-profile-heading button { flex: none; }
+
+:root .app-shell .profile-page-card .public-shinobi-card {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: clamp(12px, 2.5vw, 24px);
+    align-items: center;
+    background:
+        linear-gradient(105deg, #100d0999, #100d09e6 34%, #100d09d9 72%, #100d096b),
+        var(--banner-scene) center 58% / cover !important;
+    border-block-color: var(--sj-border-strong) !important;
+}
+
+.public-shinobi-card .user-view-avatar {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    flex: none;
+    width: clamp(68px, 20vw, 110px);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 2px solid var(--sj-border-strong);
+    border-radius: 12px;
+    background: var(--sj-surface-low);
+    color: var(--sj-gold-bright);
+    font: 700 1.75rem var(--font-display);
+}
+.user-view-avatar .small-portrait { width: 100%; height: 100%; object-fit: contain; }
+.public-shinobi-card > .avatar-banner { margin: clamp(10px, 3.2vw, 18px); }
+.public-shinobi-info { overflow-wrap: anywhere; }
+:root .app-shell #public-shinobi-name {
+    margin: 0;
+    padding: 0;
+    color: var(--sj-text-primary) !important;
+    font-size: clamp(1.3rem, 2.3vw, 1.75rem) !important;
+    letter-spacing: .04em;
+    border: none;
+}
+.public-shinobi-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr));
+    gap: 6px;
+    margin-block: 12px;
+}
+.public-shinobi-stats > div {
+    padding: 10px 12px;
+    border-inline-start: 2px solid var(--sj-border-strong);
+    background: var(--sj-surface);
+    overflow-wrap: anywhere;
 }

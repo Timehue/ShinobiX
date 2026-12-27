@@ -32,6 +32,7 @@ import gameBg from "../assets/background-image.webp";
 import {
     towerHexPixel, towerLayerSize, towerHexDistance, towerNeighbors, towerTilesInRange, towerClosingRingTiles, HEX_W, HEX_H,
 } from "../lib/tower-grid";
+import { towerNameplates } from "../lib/tower-nameplates";
 import { safeCombatVfxSpec, combatVfxAnchorKey, dedupeCombatVfx, type CombatVfxSpec } from "../lib/combat-vfx";
 import { combatVfxAssetFor } from "../lib/combat-vfx-assets";
 import { TOWER_RULE_VFX } from "../lib/tower-rule-vfx";
@@ -387,6 +388,8 @@ function isInstantGroundEffect(j: JutsuLike | null | undefined): boolean {
 }
 type ItemLike = {
     id?: string;
+    /** The built-in a schematic-built piece looks like. */
+    lookId?: string;
     name?: string;
     image?: string;
     rarity?: string;
@@ -1209,7 +1212,7 @@ export function BattleTowerFight({
     // on the hand slot isn't mistaken for a weapon. Weapons = hand/thrown; consumables = the
     // spent-on-use combat items + potion (NOT thrown — it's a weapon; NOT any worn slot).
     const loadout = useMemo(() => {
-        const slotOf = (it: ItemLike): string => equipSlotForItem({ slot: (it.slot ?? "") as never, name: it.name ?? "" });
+        const slotOf = (it: ItemLike): string => equipSlotForItem({ slot: (it.slot ?? "") as never, name: it.name ?? "", weaponEp: it.weaponEp });
         const items = (Array.isArray(myActor?.character?.pvpItems) ? myActor!.character.pvpItems : []) as ItemLike[];
         const equippedIds = new Set(Object.values((myActor?.character?.equipment ?? {}) as Record<string, string | undefined>).filter(Boolean) as string[]);
         const charges = (myActor?.itemCharges ?? {}) as Record<string, number>;
@@ -1656,7 +1659,7 @@ export function BattleTowerFight({
         (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`], j.name);
     const itemArt = (it: ItemLike) => resolveItemArtwork(
         (typeof it.image === "string" && it.image) || sharedImages?.[`item:${it.id}`],
-        starterItemArtworkFor(it.id ?? ""),
+        starterItemArtworkFor(it.id ?? "") || starterItemArtworkFor(it.lookId ?? ""),
     );
     // Self-cast jutsu (heal/shield/buff) arm and are confirmed by clicking your OWN
     // ninja — matching PvP and the main PvE arena — instead of firing the instant
@@ -1706,6 +1709,8 @@ export function BattleTowerFight({
     const enemies = session.actors.filter(a => a.side === "enemy");
     const actorById = useMemo(() => new Map(session.actors.map(actor => [actor.id, actor])), [session.actors]);
     const actorByTile = useMemo(() => new Map(session.actors.filter(actor => actor.hp > 0).map(actor => [actor.pos, actor])), [session.actors]);
+    const nameplates = useMemo(() => towerNameplates(actorByTile, w, renderedScale), [actorByTile, w, renderedScale]);
+    const plateSize = Math.max(9, Math.min(16, 11 / renderedScale));
     const blockedTileSet = impassableTiles;
     const objectiveTileSet = useMemo(() => new Set(session.map.objectiveTiles), [session.map.objectiveTiles]);
     const hazardTileSet = useMemo(() => new Set(session.map.hazardTiles), [session.map.hazardTiles]);
@@ -1999,7 +2004,7 @@ export function BattleTowerFight({
                     <header className={`tower-fight-header tower-fight-statusbar${canCancelAction ? " has-cancel" : ""}`} style={{
                             ...(encounterArt ? { ["--tower-encounter-art" as string]: `url("${encounterArt.src}")` } : {}),
                         }} data-has-encounter-art={encounterArt ? "true" : undefined} data-art-kind={encounterArt?.kind}>
-                        <h1 className="tower-fight-title" title={storyEncounterTitle}>{isTeamPvp ? `${session.actors.filter(a => a.side === 'squad').length}v${session.actors.filter(a => a.side === 'enemy').length} ${pvpContextLabel}` : storyEncounterTitle}</h1>
+                        <h1 className="tower-fight-title" title={storyEncounterTitle}>{isTeamPvp ? /\b\d+v\d+\b/i.test(pvpContextLabel) ? pvpContextLabel : `${session.actors.filter(a => a.side === 'squad').length}v${session.actors.filter(a => a.side === 'enemy').length} ${pvpContextLabel}` : storyEncounterTitle}</h1>
                         <span className="tower-objective-progress" role="status" title={objectiveDirective} aria-label={`${objectiveDirective}. Objective progress: ${objectiveProgress}`}>{objectiveProgress}</span>
                         <span className="tower-round-readout" title={roundPresentation.hudTitle} aria-label={roundPresentation.hudTitle} style={{
                             color: roundPresentation.hardLimit && session.round >= roundPresentation.hardLimit - 2 ? "var(--red-400)"
@@ -2238,6 +2243,7 @@ export function BattleTowerFight({
                                     const ox = left + HEX_W / 2 - size / 2;
                                     const oy = top + HEX_H * 0.85 - size;
                                     const row = Math.floor(a.pos / w);
+                                    const plate = nameplates.get(a.pos);
                                     const targetable = enemiesInRange.has(a.id) && (mode === "attack" || mode === "weapon" || mode === "clear" || (mode === "jutsu" && !!selJutsu && !isSelfCastJutsu(selJutsu) && !isMoveJutsu(selJutsu) && selJutsu.target !== "EMPTY_GROUND"));
                                     // Self-cast jutsu: the player's own orb is the click target.
                                     const selfTargetable = myActor != null && a.id === myActor.id && (
@@ -2329,14 +2335,12 @@ export function BattleTowerFight({
                                                 {bossRing && <i className={bossRing} aria-hidden />}
                                                 {guarded && <span className="tower-guarded-badge" aria-hidden="true"><GiShield /></span>}
                                             </BattlefieldActor>
-                                            {/* name + hp bar */}
-                                            <span style={{ display: "block", marginTop: 3, textAlign: "center", pointerEvents: "none" }}>
-                                                <span style={{ display: "block", height: 4, width: size, borderRadius: 0, background: "var(--sj-surface-low)", border: "1px solid rgba(0,0,0,0.5)" }}>
-                                                    <span style={{ display: "block", width: `${pct}%`, height: "100%", borderRadius: 0, background: ringColor }} />
+                                            <span className="tower-actor-label" data-side={plate?.side}
+                                                style={{ width: plate?.width ?? size, fontSize: plateSize }}>
+                                                <span className="tower-actor-life">
+                                                    <span style={{ width: `${pct}%`, background: ringColor }} />
                                                 </span>
-                                                <span style={{ display: "block", fontSize: 9, fontWeight: 700, color: "var(--slate-200)", textShadow: "0 1px 3px #000", whiteSpace: "nowrap", marginTop: 1 }}>
-                                                    {a.name}
-                                                </span>
+                                                <span className="tower-actor-name">{a.name}</span>
                                             </span>
                                         </button>
                                     );

@@ -103,7 +103,7 @@ describe('_cafeteria - Village Stores cook recipes', () => {
         const base = { ryo: 80, itemStacks: [{ itemId: 'hunt-beast-meat', count: 4 }, { itemId: 'gather-field-herb', count: CAMPAIGN_HERBS }, { itemId: 'gather-heartwood-bark', count: 1 }] };
         const before = structuredClone(base);
         const result = applyCookRecipe(base, cookRecipe('campaign-rations')!, NOW);
-        assert.deepEqual(result, { ok: false, error: 'Campaign Rations needs 3 Heartwood Bark for cooking fuel (Ember Ore or Ember Scale also burn).', dailyCooked: 0, dailyCap: 40 });
+        assert.deepEqual(result, { ok: false, error: 'Campaign Rations needs 3 Heartwood Bark for cooking fuel (Ember Ore, Ember Scale or Pine Timber also burn).', dailyCooked: 0, dailyCap: 40 });
         assert.deepEqual(base, before);
     });
     it('Ember Ore and Ember Scale burn as fuel 1:1, after the bark is spent (item-use pass)', () => {

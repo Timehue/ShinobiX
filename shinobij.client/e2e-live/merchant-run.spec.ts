@@ -113,7 +113,7 @@ test('a guard boards the merchant\'s cart and a raider attacks it', async ({ bro
         await expect(sheet(page)).toHaveAttribute('data-merchant-run', 'guard');
         await expect(sheet(page)).toContainText('Cargo 100 of 100');
         await expect(sheet(page).locator('[data-merchant-cart]')).toContainText('0 of 6 seats taken, 2 caravan guards free');
-        await expect(sheet(page).locator('[data-merchant-stake]')).toContainText(/the delivery pays [\d,]+ Ryō, 4 Bone Charms and resources/);
+        await expect(sheet(page).locator('[data-merchant-stake]')).toContainText(/the delivery pays [\d,]+ Ryō, 4 Bone Charms, 1 \w+ (?:Weapon|Armor) Schematic and resources/);
         await sheet(page).getByRole('button', { name: 'Board the cart', exact: true }).click();
         await expect(sheet(page).getByText('His next road')).toBeVisible();
         await expect(sheet(page).locator('[data-merchant-cart]')).toContainText('1 of 6 seats taken');
@@ -148,7 +148,7 @@ test('a guard boards the merchant\'s cart and a raider attacks it', async ({ bro
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.locator('#mission-tab-wandering').click();
         await expect(page.locator('[data-merchant-run-card="guard"]')).toContainText('A merchant is on the road');
-        await expect(page.locator('[data-merchant-run-card="guard"]')).toContainText(/the delivery pays [\d,]+ Ryō, 4 Bone Charms and resources/);
+        await expect(page.locator('[data-merchant-run-card="guard"]')).toContainText(/the delivery pays [\d,]+ Ryō, 4 Bone Charms, 1 \w+ (?:Weapon|Armor) Schematic and resources/);
         await shot(page, '5-mission-hall-world-tab');
 
         // With no merchant out, the same tab says when the next one walks and whose turn it is.

@@ -12,9 +12,10 @@ import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import {
     MERCHANT_DUEL_TAKE, MERCHANT_GUARD_CHARMS, MERCHANT_GUARD_RESOURCE_DRAWS, MERCHANT_GUARD_WIN_TAKE, MERCHANT_RAID_WIN_CHARMS,
     MERCHANT_RAID_WIN_RESOURCE_DRAWS, MERCHANT_RAID_WIN_RYO_SHARE, MERCHANT_RESOURCE_POOL, MERCHANT_START_CARGO,
-    merchantFightSource, merchantHop, merchantNextRun, merchantResourceDraws, merchantScheduleFor, merchantSector, type MerchantRun,
+    merchantFightSource, merchantHop, merchantNextRun, merchantResourceDraws, merchantScheduleFor, merchantSchematic, merchantSector, type MerchantRun,
 } from '../../shared/merchant-run.js';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo.js';
+import { ITEM_STACK_KEY_CAP, heldUnits } from '../../shared/stacked-materials.js';
 import {
     MERCHANT_RUN_KEY, merchantRunAct, merchantRunFor, merchantRunFullPay, readMerchantRun, recordMerchantFight, resetMerchantCalendarForTests, settleMerchantDuel,
     startMerchantRun, startScheduledMerchantRun, stopMerchantRun,
@@ -244,7 +245,7 @@ describe('the merchant run', () => {
         assert.ok(after.stop.out.includes('raider'));
     });
 
-    it('pays guards for what arrives and raiders for every win, in Ryō, Bone Charms and resources, once', async () => {
+    it('pays guards for what arrives and raiders for every win, in Ryō, Bone Charms, resources and a schematic, once', async () => {
         const { run, t0, sector } = await started();
         await player('guard', GUARDS, sector, 40);
         await player('raider', RAIDERS, sector, 40);
@@ -274,12 +275,12 @@ describe('the merchant run', () => {
         const guardPaid = guardView.paid!;
         assert.equal(guardPaid.ryo, Math.round(full * share));
         assert.equal(guardPaid.boneCharms, Math.max(1, Math.round(MERCHANT_GUARD_CHARMS * share)));
-        assert.deepEqual(guardPaid.items, merchantResourceDraws(run.id, 'guard', Math.max(1, Math.round(MERCHANT_GUARD_RESOURCE_DRAWS * share))));
+        assert.deepEqual(guardPaid.items, [...merchantResourceDraws(run.id, 'guard', Math.max(1, Math.round(MERCHANT_GUARD_RESOURCE_DRAWS * share))), merchantSchematic(run.id, 'guard', 40)]);
         assert.ok(guardPaid.items.length > 0);
         const guardSave = (await save('guard'))!.character;
         assert.equal(guardSave.ryo, 100 + guardPaid.ryo);
         assert.equal(guardSave.boneCharms, guardPaid.boneCharms);
-        assert.deepEqual(held(guardSave), goods(guardPaid.items), 'the resources are in the pack, stacked');
+        assert.deepEqual(held(guardSave), goods(guardPaid.items), 'the resources and the schematic are in the pack, stacked');
         assert.deepEqual(guardSave.inventory, []);
         assert.equal((guardView.payout?.character as Record<string, unknown>).ryo, guardSave.ryo, 'the paying read hands back the saved character');
 
@@ -316,6 +317,27 @@ describe('the merchant run', () => {
             assert.equal(ITEM_CATALOG[itemId]?.name, name, itemId);
             assert.equal(ITEM_CATALOG[itemId]?.stackable, true, `${itemId} is kept as a stack`);
         }
+        for (const level of [30, 50, 65, 80]) for (let index = 0; index < 20; index += 1) {
+            const { itemId, name } = merchantSchematic(`run-${index}`, 'guard', level)!;
+            assert.equal(ITEM_CATALOG[itemId]?.name, name, itemId);
+        }
+    });
+
+    it('credits the schematic to a full pack, once, when the resources no longer fit', async () => {
+        const { run, t0, sector } = await started();
+        await player('guard', GUARDS, sector, 50);
+        const full = Array.from({ length: ITEM_STACK_KEY_CAP }, (_, index) => ({ itemId: `filler-${index}`, count: 1 }));
+        const before = (await save('guard'))!;
+        await kv.set('save:guard', { ...before, character: { ...before.character, itemStacks: full } });
+        const row = (await kv.get<MerchantRun>(MERCHANT_RUN_KEY))!;
+        await kv.set(MERCHANT_RUN_KEY, { ...row, score: { guard: 2 } });
+        const end = t0 + 40 * HOP;
+        const schematic = merchantSchematic(run.id, 'guard', 50)!;
+        assert.deepEqual((await merchantRunFor('guard', await save('guard'), end))!.paid!.items, [schematic]);
+        await merchantRunFor('guard', await save('guard'), end + 1_000);
+        const after = (await save('guard'))!.character;
+        assert.equal(heldUnits(after, schematic.itemId), 1, 'held once, as a loose copy until a stack is free');
+        assert.deepEqual(after.itemStacks, full, 'nothing else was pushed out');
     });
 
     it('starts a run by the calendar once, for the villages whose turn it is', async () => {
