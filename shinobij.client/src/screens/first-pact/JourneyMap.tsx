@@ -960,7 +960,6 @@ export default function JourneyMap(props:Props){
                     const xx=sx(pet.x),yy=sy(pet.y)+size*.34;
                     const extent=figureHeight*pet.scale;
                     if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
-                    const rare=pet.rarity==='rare';
                     const sheet=fieldAtlas(pet.sheet);
                     if(!sheet)continue;
                     if(xx>=0&&xx<=w&&yy>=extent&&yy<=h)visible++;
@@ -973,7 +972,10 @@ export default function JourneyMap(props:Props){
                         paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving&&!motion.matches,motion.matches?0:clock+pet.slot*184,pet.template);
                         c.restore();
                         figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
-                        if(pet.alert||selectedWild.current===pet.slot||rare&&near<5)captions.push({role:'wildlife',wild:pet.slot,text:pet.name,rare,alert:pet.alert,x:xx,y:yy-extent-8,distance:0});
+                        // All companions use the same focus and range rules before an encounter.
+                        if((selectedWild.current??nearbyWild.current)===pet.slot){
+                            captions.push({role:'wildlife',wild:pet.slot,text:pet.name,x:xx,y:yy-extent-8,distance:0});
+                        }
                     }});
                 }
                 if(el.dataset.wildCount!==String(visible))el.dataset.wildCount=String(visible);
@@ -1015,7 +1017,7 @@ export default function JourneyMap(props:Props){
             }});
             objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
             const nearby=nearbyWild.current===undefined?undefined:meadowSlot(a.id,nearbyWild.current,j.wildVisit?.rareSlots,j.wildVisit?.templates);
-            const hint=nearby?(nearby.rarity==='rare'?'Rare · ':'')+nearby.name:'';
+            const hint=nearby?.name??'';
             if(hint!==previousWildHint){previousWildHint=hint;setWildHint(hint);}
             // Labels stay pinned to what they name. Dodging the walking traveler made a
             // doorway's label leap above and below the player on every stride.

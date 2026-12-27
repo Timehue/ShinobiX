@@ -1447,10 +1447,13 @@ for(const visitor of [
         return json(route,{ok:true,progress,journeyChoices:journeyOptions(save.character,progress.journey)});
     });
     await page.goto('/');
-    const approach=page.getByRole('button',{name:new RegExp((visitor.rare?'Rare · ':'')+visitor.name)});
-    await expect(approach).toBeVisible();
+    const approach=page.getByRole('button',{name:visitor.name});
+    const fieldName=approach.locator('strong');
+    await expect(fieldName).toBeVisible();
+    await expect(fieldName).toHaveText(visitor.name);
     await page.reload();
-    await expect(approach).toBeVisible();
+    await expect(fieldName).toBeVisible();
+    await expect(fieldName).toHaveText(visitor.name);
     const preview=previewRootFor(new URL(page.url()).port);
     const manifest=JSON.parse(await readFile(new URL('../'+preview+'/.vite/manifest.json',import.meta.url),'utf8'));
     const url=manifest['src/assets/first-pact/journey/'+wildSheetName(visitor.id)+'.webp'].file;

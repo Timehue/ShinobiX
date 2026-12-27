@@ -63,14 +63,15 @@ const base: JourneyCaption = {role: 'challenger', text: 'Tovin', x: 120, y: 84, 
 const type = {challenger:'display', wildlife:'wild', traveler:'peer', detail:'detail'} as Parameters<typeof measureNameplate>[1];
 const ctx = {font:'', measureText(text: string) {return {width: text.length * 7};}} as unknown as CanvasRenderingContext2D;
 
-test('statuses share a compact line with their name, while the touch area stays generous', () => {
+test('only busy travelers need a status, while pet labels fit the name alone', () => {
     const name = measureNameplate(ctx, type, base, 320);
     assert.equal(name.detail, '');
     const busy = measureNameplate(ctx, type, {...base, role: 'traveler', busy: true}, 320);
     assert.equal(busy.detail, 'Busy');
-    const wild = measureNameplate(ctx, type, {...base, text:'A', role: 'wildlife', rare:true, alert:true}, 320);
-    assert.equal(wild.detail, 'Rare · On guard');
-    assert.ok(wild.width >= wild.detail.length * 7 + 7 + wild.padding * 2);
+    const wild = measureNameplate(ctx, type, {...base, text:'Tide Otter', role:'wildlife', wild:0}, 320);
+    assert.equal(wild.detail, '');
+    assert.equal(wild.detailSpan, 0);
+    assert.equal(wild.width, 74);
     const bounds = (plate: typeof name) => placeNameplate(base, plate, [], 320, 200, 32, 60)!;
     assert.equal(bounds(name).bottom, bounds(wild).bottom);
     assert.equal(bounds(busy).top, bounds(name).top);

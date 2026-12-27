@@ -4,7 +4,7 @@ import { journeyFigure } from './journey-figures';
 type Subject =
     | { role: 'resident' | 'place' | 'object' | 'challenger' }
     | { role: 'traveler'; busy: boolean }
-    | { role: 'wildlife'; wild?: number; rare?: boolean; alert?: boolean };
+    | { role: 'wildlife'; wild?: number };
 
 export type JourneyCaption = Subject & {
     text: string; x: number; y: number; distance: number; site?: JourneySite;
@@ -43,16 +43,8 @@ export function fieldType(canvas: HTMLCanvasElement) {
 }
 type FieldType = ReturnType<typeof fieldType>;
 
-function subtitle(subject: Subject) {
-    switch (subject.role) {
-        case 'traveler': return subject.busy ? 'Busy' : '';
-        case 'wildlife': return [subject.rare && 'Rare', subject.alert && 'On guard'].filter(Boolean).join(' · ');
-        default: return '';
-    }
-}
-
 export function measureNameplate(c: CanvasRenderingContext2D, type: FieldType, caption: JourneyCaption, viewport: number) {
-    const detail = subtitle(caption);
+    const detail = caption.role === 'traveler' && caption.busy ? 'Busy' : '';
     const font = type[caption.role];
     const padding = caption.role === 'place' ? 3 : 2;
     c.font = font;
@@ -99,7 +91,6 @@ export function drawNameplate(c: CanvasRenderingContext2D, type: FieldType, capt
     const { width, height, detail, detailSpan, font, padding } = plate;
     const x = (left + right) / 2, y = (top + bottom) / 2;
     const { role } = caption;
-    const alerted = role === 'wildlife' && caption.alert;
     const inner = width - 2 * padding;
     const nameWidth = Math.max(1, inner - detailSpan);
     const titleX = x - detailSpan / 2;
@@ -115,7 +106,7 @@ export function drawNameplate(c: CanvasRenderingContext2D, type: FieldType, capt
         c.lineJoin = 'round'; c.lineWidth = 2.5;
         c.strokeStyle = role === 'challenger' ? '#40150f' : '#150f0c';
         c.strokeText(caption.text, titleX, y, nameWidth);
-        c.fillStyle = role === 'challenger' || alerted ? type.alert
+        c.fillStyle = role === 'challenger' ? type.alert
             : role === 'resident' ? type.name : role === 'traveler' ? type.friend
             : role === 'wildlife' ? type.leaf : '#fffaf0';
     }
@@ -124,7 +115,7 @@ export function drawNameplate(c: CanvasRenderingContext2D, type: FieldType, capt
         const detailX = right - padding - (detailSpan - 4) / 2;
         c.font = type.detail;
         c.strokeText(detail, detailX, y, detailSpan - 4);
-        c.fillStyle = role === 'wildlife' ? (alerted ? type.alert : '#ffdc86') : '#e5f7f6';
+        c.fillStyle = '#e5f7f6';
         c.fillText(detail, detailX, y, detailSpan - 4);
     }
     c.restore();
