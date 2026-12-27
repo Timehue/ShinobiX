@@ -1,5 +1,6 @@
 import type { JourneySite } from '../../../../shared/first-pact-journey-world';
 import { journeyFigure } from './journey-figures';
+import { arrangeNameplates, edge, gap, inside, type Bounds, type Offset } from './journey-label-layout';
 
 type Subject =
     | { role: 'resident' | 'place' | 'object' | 'challenger' }
@@ -51,31 +52,64 @@ export function measureNameplate(c: CanvasRenderingContext2D, type: FieldType, c
     const titleWidth = c.measureText(caption.text).width;
     if (detail) c.font = type.detail;
     const detailSpan = detail ? Math.ceil(c.measureText(detail).width) + 4 : 0;
-    const width = Math.min(viewport - 4, 2 * Math.ceil((titleWidth + detailSpan) / 2 + padding));
+    const width = Math.min(viewport - edge*2, 2 * Math.ceil((titleWidth + detailSpan) / 2 + padding));
     return { width, height: 12, detail, detailSpan, font, padding };
 }
 
-type Bounds = { left: number; right: number; top: number; bottom: number };
 type Plate = ReturnType<typeof measureNameplate>;
 
-/** Place only the visible ink here so larger touch targets do not push adjacent names away. */
-export function placeNameplate(caption: JourneyCaption, plate: Pick<Plate, 'width' | 'height'>,
-    occupied: readonly Bounds[], w: number, h: number, tile: number, figureHeight: number): Bounds | undefined {
-    const { width, height } = plate, half = height / 2;
-    if (width <= 0 || caption.x < -width / 2 || caption.x > w + width / 2 ||
-        caption.y < -figureHeight || caption.y > h + figureHeight) return;
-    const preferred = caption.y;
-    for (const offset of caption.distance <= 1 ? [0, -tile, tile] : [0]) {
-        const left = Math.max(2, Math.min(w - width - 2, Math.round(caption.x + offset - width / 2)));
-        const right = left + width;
-        const overlaps = occupied.filter(r => right + 2 > r.left && left - 2 < r.right);
-        const rows = [Math.max(half, Math.min(h - half, Math.round(preferred))),
-            ...overlaps.flatMap(r => [Math.floor(r.top) - half - 2, Math.ceil(r.bottom) + half + 2])];
-        rows.sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred));
-        const y = rows.find(y => y >= half && y <= h - half && Math.abs(y - preferred) <= figureHeight + 24 &&
-            overlaps.every(r => y + half + 1 < r.top || y - half - 1 > r.bottom));
-        if (y !== undefined) return { left, right, top: y - half, bottom: y + half };
+export type FigureBounds = Bounds & {
+    wild?:number; peer?:string; site?:JourneySite; self?:boolean;
+    /** The visible silhouette can be shorter than the clickable sprite cell. */
+    ink?:Bounds; touch?:Bounds;
+};
+
+const silhouette = (body: FigureBounds) => body.ink ?? body;
+
+/** Place all labels before painting. Doors, speech and moving actors share the same space. */
+export function paintNameplates(c: CanvasRenderingContext2D, type: FieldType, captions: readonly JourneyCaption[],
+    figures: FigureBounds[], controls: readonly Bounds[], w: number, h: number, previous: Map<string,Offset>,
+    focus?: JourneySite) {
+    const occupied = [...controls,...figures.map(silhouette)];
+    const entries = captions.map(caption=>{
+        const {site,role,text} = caption;
+        const peer = role==='traveler' ? text : undefined;
+        const wild = role==='wildlife' ? caption.wild : undefined;
+        const key = site ? 'site/'+site.id : peer ? 'peer/'+peer : 'pet/'+wild;
+        const figure = figures.find(f=>site ? f.site===site : peer ? f.peer===peer : wild!==undefined && f.wild===wild);
+        const owner = figure && silhouette(figure);
+        const plate = measureNameplate(c,type,caption,w);
+        let {x,y} = caption;
+        if (owner) {
+            // Use the measured doorway or prop, even when it is offset from the approach tile.
+            x = (owner.left+owner.right)/2;
+            const above = Math.floor(owner.top)-gap-plate.height/2;
+            y = role==='place' ? Math.min(above,caption.y) : above;
+        }
+        const priority = site && site===focus ? 0 : wild!==undefined || caption.distance<=1 ? 1
+            : role==='challenger' || role==='place' ? 2 : caption.distance<=3 ? 3 : 4;
+        return {key,x,y,owner,priority,width:plate.width,height:plate.height,caption,plate,site,peer,wild};
+    });
+    const placements = arrangeNameplates(entries,occupied,w,h,previous);
+    for (const entry of entries) {
+        const bounds = placements.get(entry.key);
+        if (!bounds) continue;
+        drawNameplate(c,type,entry.caption,entry.plate,bounds);
+        figures.push({...bounds,site:entry.site,peer:entry.peer,wild:entry.wild,touch:nameplateTarget(bounds)});
     }
+}
+
+/** Ink and sprites win over invisible padding. In a shared margin, prefer the closest text. */
+export function figureAt(figures: readonly FigureBounds[], x: number, y: number) {
+    let nearest: FigureBounds|undefined, best = Infinity;
+    for (let i=figures.length-1; i>=0; i--) {
+        const f = figures[i];
+        if (inside(f,x,y)) return f;
+        if (!f.touch || !inside(f.touch,x,y)) continue;
+        const distance = Math.max(f.left-x,x-f.right,0)**2 + Math.max(f.top-y,y-f.bottom,0)**2;
+        if (distance<best) {nearest=f;best=distance;}
+    }
+    return nearest;
 }
 
 /** Leave the visible plate slim while preserving a forgiving touch target. */

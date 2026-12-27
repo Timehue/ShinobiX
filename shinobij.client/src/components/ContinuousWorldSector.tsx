@@ -23,6 +23,7 @@ import { useSprintStyle, isPlayerModel, starterModel } from '../lib/player-model
 import { WorldRunButton, useWorldRun } from './WorldRunButton';
 import { HEARTWOOD } from '../lib/heartwood-trial-assets';
 import { bindPaintedPlaceLabels } from '../lib/painted-place-labels';
+import { layoutWandererLabels } from '../lib/wanderer-label-layout';
 import { districtPaintings } from '../lib/painted-districts';
 import { insideVillageWall } from '../../../shared/village-wall-outline';
 
@@ -68,13 +69,14 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const [crossing, setCrossing] = useState(false);
     useLayoutEffect(() => { latest.current = props; localCrops.current = legacy; });
     useLayoutEffect(() => {
-        if (!space && !props.suspended && chunk.current) return bindPaintedPlaceLabels(chunk.current, props.sector);
+        if (!props.suspended && chunk.current) return bindPaintedPlaceLabels(chunk.current, props.sector, !space);
     }, [space, props.suspended, props.sector]);
     useEffect(() => {
         const abort = new AbortController(); let alive = true;
         lastRunResponseRef.current = 0;
         runningUntilRef.current = 0;
         const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let labelWidth = '';
         void mountContinuousWorld({ space, canvas: canvas.current!, chunk: chunk.current!, marker: marker.current!, signal: abort.signal,
             gait: () => gaitEnabled.current ? performance.now() < runningUntilRef.current ? 'run' : 'walk' : undefined,
             onRunWindow, sprintStyle: () => peerStyle.current,
@@ -93,9 +95,14 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             onAuthority: (sector, tile) => latest.current.onWorldAuthority?.(sector, tile), onStatus: setStatus,
             onPosition: (sector, col, row, betweenSectors) => {
                 setCrossing(betweenSectors);
+                const ground = chunk.current;
+                const previous = position.current;
+                if (ground && (previous?.col !== col || previous.row !== row || previous.sector !== sector || labelWidth !== ground.style.width)) {
+                    labelWidth = ground.style.width;
+                    layoutWandererLabels(ground);
+                }
                 position.current = { sector, col, row };
                 const layer = foreground.current;
-                const ground = chunk.current;
                 if (layer && ground) {
                     layer.style.width = ground.style.width;
                     layer.style.height = ground.style.height;

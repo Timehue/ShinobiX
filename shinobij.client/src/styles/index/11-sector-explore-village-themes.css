@@ -710,7 +710,7 @@
 .sector-wanderer-label {
     position: absolute;
     left: 50%;
-    top: calc(-16% - var(--label-lane, 0) * 1.95em);   /* Keep adjacent rows clear of each other. */
+    bottom: calc(88% + 4px + var(--label-lane, 0) * 1.95em);
     transform: translateX(-50%);
     max-width: 420%;
     overflow: hidden;

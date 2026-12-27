@@ -59,7 +59,7 @@
 .has-sector-model > .sector-avatar-sprite,
 .has-sector-model > .sector-avatar-aura { visibility: hidden; }
 .sector-wanderer-figure.has-sector-model > .sector-wanderer-label {
-    top: calc(100% - var(--sector-model-height) - 1.75em - var(--label-lane, 0) * 1.95em);
+    bottom: calc(var(--sector-model-height) + 4px + var(--label-lane, 0) * 1.95em);
 }
 
 /* The portrait's fixed 0.42 s walk bob and shadow pulse do not follow a model's
@@ -74,7 +74,7 @@
 .continuous-world-self.has-sector-model > .sector-self-label {
     display: block;
     top: auto;
-    bottom: calc(var(--sector-model-height) + 3px);
+    bottom: calc(var(--sector-model-height) + 4px);
     z-index: 2;
     font: 750 10.5px/12px var(--font-body);
     color: var(--field-name);

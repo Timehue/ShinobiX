@@ -1,3 +1,4 @@
+import { layoutWandererLabels, worldOverlaySelector } from './wanderer-label-layout';
 import { CINDERHOLD_SECTORS } from '../../../shared/sector-geo';
 import { displayedWorkPainting, subscribeDisplayedSectorFloor } from './sector-displayed-floor';
 import { bareWorkplaces, paintedPlaceRoofs, villageGateLintels, type PaintedRoof } from './painted-place-roofs';
@@ -60,9 +61,31 @@ export function placeRoofLabels(places: Place[], viewport: Box, obstacles: Box[]
     return placed;
 }
 
-export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
-    const roofs = paintedPlaceRoofs[sector], scene = chunk.parentElement;
-    if (!roofs || !scene) return;
+// Controls can appear or expand while everyone is stationary. Watch the map's
+// own children only, so moving sprites do not trigger mutation work.
+function watchWorldControls(scene: HTMLElement, schedule: () => void) {
+    const resize = new ResizeObserver(schedule);
+    resize.observe(scene);
+    for (const node of scene.children) if (node.matches(worldOverlaySelector)) resize.observe(node);
+    const controls = new MutationObserver(records => {
+        for (const {addedNodes, removedNodes} of records) {
+            for (const node of removedNodes) if (node instanceof Element && node.matches(worldOverlaySelector)) {
+                resize.unobserve(node);
+                schedule();
+            }
+            for (const node of addedNodes) if (node instanceof Element && node.matches(worldOverlaySelector)) {
+                resize.observe(node);
+            }
+        }
+    });
+    controls.observe(scene, {childList:true});
+    return () => { resize.disconnect(); controls.disconnect(); };
+}
+
+export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number, painted = true) {
+    const roofs = painted ? paintedPlaceRoofs[sector] : undefined, scene = chunk.parentElement;
+    if (!scene) return;
+    if (!roofs) return watchWorldControls(scene, () => layoutWandererLabels(chunk));
     let frame = 0, geometry = '';
     const plates = () => Array.from(chunk.querySelectorAll<HTMLElement>('[data-place-plate]'));
     function layout() {
@@ -85,6 +108,10 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
         const player = scene!.querySelector<HTMLElement>('.continuous-world-self')?.getBoundingClientRect();
         const obstacles: Box[] = Array.from(chunk.querySelectorAll('.resource-world-node, [data-life-resident] .sector-avatar-body'), node => node.getBoundingClientRect())
             .filter(box => box.width > 0 && box.height > 0);
+        for (const overlay of scene!.querySelectorAll(worldOverlaySelector)) {
+            const box = overlay.getBoundingClientRect();
+            if (box.width && box.height) obstacles.push(box);
+        }
         if (sector === 50) {
             // Reserve the two east approach cells for walking, including the
             // final step from the road mouth to the arrival tile.
@@ -119,10 +146,10 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
                 label.style.top = (box.y - button.top) + 'px';
             }
         }
+        layoutWandererLabels(chunk);
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(scene);
+    const stopControls = watchWorldControls(scene, schedule);
     const stopWorkplace = bareWorkplaces[sector] ? subscribeDisplayedSectorFloor(sector, schedule) : undefined;
     const camera = new MutationObserver(() => {
         const next = chunk.style.transform + '/' + chunk.style.width;
@@ -137,7 +164,7 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
     content.observe(chunk, {subtree: true, childList: true, characterData: true});
     layout();
     return () => {
-        stopWorkplace?.(); camera.disconnect(); resize.disconnect(); content.disconnect(); cancelAnimationFrame(frame);
+        stopWorkplace?.(); camera.disconnect(); stopControls(); content.disconnect(); cancelAnimationFrame(frame);
         for (const label of plates()) {
             if (label.dataset.placePlate === 'esplanade-work-yard') label.parentElement?.style.removeProperty('max-height');
             delete label.dataset.roofLabel;

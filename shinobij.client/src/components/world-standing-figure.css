@@ -46,7 +46,7 @@
 .sector-peer-label {
     position: absolute;
     left: 50%;
-    top: 100%;
+    top: calc(100% + 4px);
     transform: translateX(-50%);
     max-width: 200%;
     overflow: hidden;

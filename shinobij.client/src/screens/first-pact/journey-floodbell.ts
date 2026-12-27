@@ -1,4 +1,5 @@
-import {fieldPetFrame} from '../../lib/field-pet-motion';
+import {fieldPetFrame, petGait} from '../../lib/field-pet-motion';
+import {spriteInk} from './journey-sprite-ink';
 import {naturalPattern} from './journey-materials';
 import {canApproachWild,inMeadow,meadowSlot,WILD_SLOTS} from '../../../../shared/first-pact-meadows';
 import { journeyPath } from '../../../../shared/first-pact-path';
@@ -212,8 +213,12 @@ export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:numbe
     const side=extent*unit/(unit-4), inset=2*side/unit;
     c.save();
     c.translate(x,y-extent*lift);
-    if(Math.sin(angle)>.01)c.scale(-1,1);
+    const mirror=Math.sin(angle)>.01;
+    if(mirror)c.scale(-1,1);
     c.drawImage(img,unit*column,unit*row,unit,unit,-side/2,-side+inset,side,side);
     c.restore();
+    const ink=spriteInk(img,x,y+inset,side,side,{row,mirror});
+    if(walk)ink.top-=extent*petGait(id).lift;
+    return ink;
 }
 
