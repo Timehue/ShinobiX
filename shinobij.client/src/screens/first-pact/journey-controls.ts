@@ -109,7 +109,9 @@ export function handleJourneySheetKey(event: KeyboardEvent<HTMLElement>, dismiss
     if (column && (direction === 'up' || direction === 'down')) {
         const buttons = [...list.querySelectorAll<HTMLButtonElement>('button:enabled')];
         const index = buttons.findIndex(button => button === target);
-        buttons[(index + buttons.length + (direction === 'up' ? -1 : 1)) % buttons.length]?.focus();
+        // Up from the first item in a shop or bag reaches the way out above it.
+        const back = pack && direction === 'up' && !index && event.currentTarget.querySelector<HTMLElement>('.journey-back');
+        (back || buttons[(index + buttons.length + (direction === 'up' ? -1 : 1)) % buttons.length])?.focus();
     } else if (column && pack && direction === 'right' && target.matches('[aria-pressed]')) {
         target.click();
     } else if (pack && target.matches('.pact-action') && direction === 'left') {

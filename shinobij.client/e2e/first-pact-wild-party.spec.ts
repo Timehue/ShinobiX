@@ -419,7 +419,14 @@ for (const device of ['touch', 'keyboard', 'controller'] as const) {
         await play.use(shop.getByRole('button', { name: /^Worn Beast Seal/ }));
         await play.use(shop.getByRole('button', { name: /^Buy ×1 for / }));
         await expect(shop.getByRole('status')).toContainText('Packed Worn Beast Seal');
-        await play.use(shop.getByRole('button', { name: 'Back to encounter' }));
+        const back = shop.getByRole('button', { name: 'Back to encounter' });
+        if (device !== 'touch') {
+            // The way out is one press above the first seal. A controller may already be on it after buying.
+            await play.reach(shop.getByRole('button', { name: /^Worn Beast Seal/ }));
+            await (play.press ? play.press(PAD.up) : page.keyboard.press('ArrowUp'));
+            await expect(back).toBeFocused();
+        }
+        await play.use(back);
         await expect(shop).toHaveCount(0);
         await expect(tray.getByRole('button', { name: /^Worn/ })).toContainText('×1');
         await expect(tray.getByRole('button', { name: 'Bind with Worn Beast Seal' })).toBeEnabled();
