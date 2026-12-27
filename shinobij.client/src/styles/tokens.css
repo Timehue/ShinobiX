@@ -190,6 +190,19 @@
   --font-display: Marcellus, Spectral, "Noto Serif", Georgia, serif;
   --font-mono:    ui-monospace, "Cascadia Code", "Courier New", monospace;
 
+  /* Field names. The Journey canvas reads the same ink and type as the map. */
+  --field-name: #fff1cf;
+  --field-ink: #201c1b;
+  --field-gold: #e4bc77;
+  --field-paper: #f6e6bd;
+  --field-traveler: #adf3ef;
+  --field-wildlife: #c7efab;
+  --field-alert: #ffba8a;
+  --field-sash: linear-gradient(#6b281e, #3f1819);
+  --field-sash-cut: polygon(0 50%, 4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%);
+  --field-sign: linear-gradient(90deg, #803f25 2px, var(--field-paper) 2px calc(100% - 2px), #803f25 calc(100% - 2px));
+  --field-sign-shadow: inset 0 0 0 1px #41281969, 0 1px 1px #160b0980;
+
   --fs-2xs:  10px;   /* micro labels / badges      */
   --fs-xs:   12px;   /* secondary / captions       */
   --fs-sm:   13px;   /* dense UI text              */

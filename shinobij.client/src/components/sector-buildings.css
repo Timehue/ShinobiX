@@ -1,8 +1,14 @@
 .sector-building-threshold{position:absolute;z-index:7;transform:translate(-50%,-100%);margin:0;padding:0;border:0;background:transparent;box-shadow:none;cursor:pointer;touch-action:manipulation;min-width:0;min-height:0}
 @media(hover:hover){.sector-building-threshold:hover{transform:translate(-50%,-100%);background:transparent;box-shadow:none;filter:none}}
 .sector-building-threshold:focus-visible{outline:2px solid #e6ca8e;outline-offset:3px}
-.sector-building-name,.sector-building-condition{position:absolute;left:50%;top:100%;transform:translateX(-50%);width:max-content;max-width:min(170px,34vw);padding:3px 5px;border-radius:4px;background:color-mix(in srgb,var(--sj-background) 92%,transparent);color:var(--sj-text-primary);font:600 clamp(9px,1.1vw,11px)/1.25 var(--font-display);text-shadow:0 1px #000;text-align:center}
-.sector-building-condition{top:calc(100% + 24px);font-size:9px;color:var(--sj-text-secondary)}
+.sector-building-name,.sector-building-condition {
+    position:absolute;left:50%;top:100%;transform:translateX(-50%);width:max-content;max-width:min(170px,34vw);
+    padding:1px 5px;border-radius:1px;background:var(--field-sign);box-shadow:var(--field-sign-shadow);
+    color:var(--field-ink);font:600 clamp(10px,1.1vw,11px)/1.2 var(--font-display);text-shadow:none;text-align:center;
+}
+.sector-building-condition {
+    top:calc(100% + 24px);font:600 10px/1.1 var(--font-body);color:var(--field-name);background:var(--field-ink);
+}
 .sector-building-threshold.is-player-at-label .sector-building-name{top:4px;transform:translateX(-50%)}
 /* Mako works the east side of the frontage. Keep the name by the west eave
    and let the resident receive taps wherever she stands in front of the house. */
@@ -32,7 +38,7 @@ main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{vis
 .building-activity{margin:12px 0;padding:12px;border:1px solid #b39a605c;border-radius:6px}
 .building-activity h3{margin:0 0 8px}
 .building-activity select{max-width:100%;min-height:44px}
-.sector-building-name small{display:block;font:inherit}
+.sector-building-name small{display:block;font:600 10px/1.1 var(--font-body);color:#663c29;white-space:normal}
 .building-relationship{padding:0 0 10px;border-bottom:1px solid #b39a6033}.building-relationship ul{padding-left:20px}
 .building-counter blockquote{border-left:2px solid #b39a60;padding:8px 14px;margin:14px 0;font-style:italic}
 .building-counter-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:0 0 12px;border-bottom:1px solid #b39a604d}
@@ -49,7 +55,7 @@ main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{vis
 .building-recipe-list article,.building-register article{padding:15px 0;border-bottom:1px solid #b39a6033}.building-recipe-list .cf-checklist{margin:10px 0 12px;font-size:13px}.building-register h3{font:20px var(--font-display);color:#e5d3a5;margin:0}
 .building-current-work{padding:12px 0}.building-current-work h3{font:22px/1.3 var(--font-display);color:#eddeb7}.building-cancel{margin-top:20px;font-size:12px}
 .building-receipt{margin-top:16px;padding:10px 14px;border-left:2px solid var(--sj-gold);background:color-mix(in srgb,var(--sj-gold) 7%,transparent)}.building-receipt p{margin:4px 0}.building-error{margin-top:12px;padding:10px 12px;border:1px solid var(--sj-danger);color:#f3ae99}
-@media(max-width:600px){.building-counter{font-size:13px}.building-counter-heading p{font-size:18px}.building-greeting{font-size:16px}.building-actions>button{flex:1 1 140px}.sector-building-name{max-width:100px;font-size:9px}.sector-building-condition{display:none}.sector-building-work-chip{font-size:10px}.building-counter-modal{padding:12px}}
+@media(max-width:600px){.building-counter{font-size:13px}.building-counter-heading p{font-size:18px}.building-greeting{font-size:16px}.building-actions>button{flex:1 1 140px}.sector-building-name{max-width:100px}.sector-building-condition{display:none}.sector-building-work-chip{font-size:10px}.building-counter-modal{padding:12px}}
 @media(prefers-reduced-motion:reduce){.building-counter *{scroll-behavior:auto;transition:none}}
 
 .sector-place-plate { display: contents; }
@@ -60,12 +66,13 @@ main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{vis
     z-index: 1;
     width: max-content;
     max-width: min(235px, calc(100vw - 28px));
-    padding: 1px 4px 2px;
-    border-radius: 3px;
-    background: #171c17cf;
-    color: #f5ecd7;
+    padding: 1px 5px;
+    border-radius: 1px;
+    background: var(--field-sign);
+    box-shadow: var(--field-sign-shadow);
+    color: var(--field-ink);
     text-align: center;
-    font: 600 clamp(9px, 1vw, 10px)/1.14 var(--font-display);
+    font: 600 clamp(10px, 1vw, 11px)/1.15 var(--font-display);
     pointer-events: none;
 }
 .continuous-world-map .sector-place-plate[data-roof-label] > span {
@@ -77,6 +84,9 @@ main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{vis
     padding: 0;
     transform: none;
     background: transparent;
+    box-shadow: none;
+    text-shadow: none;
+    border: 0;
     font: inherit;
     color: inherit;
     white-space: nowrap;
@@ -90,11 +100,9 @@ main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{vis
     overflow: hidden;
 }
 .continuous-world-map .sector-place-plate[data-roof-label] > :is(.sector-building-condition,.sector-village-entrance-action) {
-    font-size: 8px;
-    line-height: 1.05;
-    font-weight: 400;
+    font: 600 10px/1.1 var(--font-body);
     letter-spacing: normal;
-    color: #cbc8ac;
+    color: #663c29;
 }
 .continuous-world-map .sector-place-plate[data-roof-label] > :empty { display: none; }
 .continuous-world-map button:enabled > .sector-place-plate[data-roof-label] > span {

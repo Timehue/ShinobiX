@@ -120,28 +120,23 @@
     top: 100%;
     display: grid;
     justify-items: center;
-    gap: 1px;
-    margin-top: 2px;
-    padding: 2px 9px 3px;
+    gap: 0;
+    margin-top: 1px;
+    padding: 1px 7px;
     transform: translateX(-50%);
     border: 1px solid rgba(255, 158, 132, .6);
-    border-radius: 999px;
-    background: rgba(24, 6, 8, .84);
-    color: #ffd9cc;
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1.15;
+    clip-path: var(--field-sash-cut);
+    background: var(--field-sash);
+    color: var(--field-name);
+    font: 600 11px/1.15 var(--font-display);
     white-space: nowrap;
     /* It hangs below the button's box and reads "Join the raid", so it is the
        first thing a player taps. A tap on it must not fall through and walk. */
     pointer-events: auto;
 }
 .sector-world-boss-name small {
-    color: #ffc872;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    color: #ffda91;
+    font: 600 10px/1.1 var(--font-body);
 }
 /* The Clan Boss keeps its gold nameplate as it walks the sector. */
 .sector-world-boss-sprite.is-clan-boss {
@@ -192,9 +187,10 @@
     top: auto;
     bottom: 100%;
     font-size: 11px;
-    background: rgba(33, 9, 6, .93);
-    border-color: #ed895a;
-    padding: 2px 7px;
+    background: var(--field-sash);
+    clip-path: var(--field-sash-cut);
+    border-block: 1px solid var(--field-gold);
+    padding: 0 7px 1px;
 }
 .sector-weekly-boss .sector-wanderer-figure:focus-visible {
     outline: 2px solid #ffce78;

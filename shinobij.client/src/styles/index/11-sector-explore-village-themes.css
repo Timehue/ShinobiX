@@ -705,12 +705,8 @@
     width: 52%; height: 12%;
     bottom: -3%;
 }
-/* Name pill. Two wanderers standing near each other used to print overlapping,
-   unreadable text: the pill was one fixed height above every figure, had no
-   width limit, and every figure shared one stacking level. It now sits in one
-   of three stable per-wanderer lanes (--label-lane, set in SectorWanderer),
-   truncates instead of sprawling across its neighbours, and lifts to full
-   width on hover — which is also when the figure is raised above the others. */
+/* Start near the figure. The collision pass then reserves the measured name,
+   quest mark included, before it places transient speech. */
 .sector-wanderer-label {
     position: absolute;
     left: 50%;
@@ -720,15 +716,27 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.55rem;
-    line-height: 1.2;
-    font-weight: 700;
-    color: #fff;
-    background: rgba(20, 16, 28, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    padding: 1px 6px;
-    border-radius: 999px;
+    font: 600 clamp(11px, .9vw, 12px)/1.1 var(--font-display);
+    color: var(--field-name);
+    background: linear-gradient(90deg, transparent, #201714d9 5px calc(100% - 5px), transparent);
+    border-bottom: 1px solid var(--field-gold);
+    padding: 1px 5px;
+    text-shadow: 0 1px 2px #110d0a;
     pointer-events: none;
+}
+.sector-wanderer-label[data-subject="challenger"] {
+    background: var(--field-sash);
+    clip-path: var(--field-sash-cut);
+    border-top: 1px solid var(--field-gold);
+    padding: 0 7px 1px;
+}
+.sector-wanderer-label[data-subject="wildlife"] {
+    background: #152820f5;
+    color: var(--field-wildlife);
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-style: italic;
+    border-radius: 9px 2px;
 }
 
 /* No hover effect on an NPC: it does nothing until it is clicked. */
@@ -741,8 +749,7 @@
     max-width: 168px;
     white-space: normal;
     text-align: center;
-    font-size: 0.62rem;
-    line-height: 1.2;
+    font: 500 11px/1.2 var(--font-body);
     color: #1c1c22;
     background: #fff;
     border: 1px solid rgba(0, 0, 0, 0.12);

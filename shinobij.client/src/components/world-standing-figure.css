@@ -52,14 +52,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.55rem;
-    font-weight: 700;
-    line-height: 1.1;
-    color: #fff;
-    background: rgba(20, 16, 28, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    font: 700 clamp(11px, .9vw, 12px)/1.15 var(--font-body);
+    color: var(--field-traveler);
+    background: linear-gradient(90deg, transparent, #102633ec 5px calc(100% - 5px), transparent);
     padding: 1px 5px;
-    border-radius: 999px;
     pointer-events: none;
 }
 

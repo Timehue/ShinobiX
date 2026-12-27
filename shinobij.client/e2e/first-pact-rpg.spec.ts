@@ -82,7 +82,7 @@ test('the blue kitchen door is visible from the lane and names itself within rea
         Object.assign(window,{wickbridgePaint:paint});
         const proto=CanvasRenderingContext2D.prototype;
         proto.fillText=new Proxy(proto.fillText,{apply(fn,ctx,args){
-            if(ctx.canvas.closest('.journey-field')&&args[0]==='Open Siv’s kitchen door')paint.door=true;
+            if(ctx.canvas.closest('.journey-field')&&args[0]==='Siv’s kitchen')paint.door=true;
             return Reflect.apply(fn,ctx,args);
         }});
         proto.drawImage=new Proxy(proto.drawImage,{apply(fn,ctx,args){
@@ -122,6 +122,7 @@ test('the blue kitchen door is visible from the lane and names itself within rea
     journey.position.y=45;
     await page.reload();
     await expect.poll(painted).toEqual({house:true,door:true});
+    await expect(page.locator('.journey-field .journey-talk')).toContainText('Open Siv’s kitchen door');
     if(isMobile)await page.getByRole('button',{name:'Walk up',exact:true}).tap();
     else await page.locator('.journey-field > canvas').press('ArrowUp');
     await expect(page.getByRole('heading',{name:'Siv’s kitchen',exact:true})).toBeVisible();
@@ -632,7 +633,7 @@ async function reloadJourneyField(page:Page){
 }
 
 async function paintedAvatarHeight(page:Page) {
-    return page.locator('.journey-field canvas').evaluate(async canvas => {
+    return page.locator('.journey-field > canvas').evaluate(async canvas => {
         const field = canvas as HTMLCanvasElement, ctx = field.getContext('2d')!;
         const ellipse = ctx.ellipse, drawImage = ctx.drawImage;
         let feet: {x:number;y:number} | undefined;
@@ -1136,12 +1137,25 @@ test('Tovin spots the traveler four tiles out, shows his leads and offers a retu
         localStorage.setItem('lastScreen.v1','firstPact');
         const ctx=CanvasRenderingContext2D.prototype;
         ctx.fillText=new Proxy(ctx.fillText,{apply(draw,brush,args){
-            if(brush.canvas.closest('.journey-field')&&args[0]==='Tovin · Watching west'){
-                Object.assign(window,{bridgeLabel:{x:args[1],y:args[2]}});
+            if(brush.canvas.matches('.journey-field > canvas')){
+                if(args[0]==='Tovin')Object.assign(window,{bridgeLabel:{x:args[1],y:args[2]}});
+                if(/Watching (north|east|south|west)/i.test(args[0]))Object.assign(window,{directionCaption:true});
+            }
+            return Reflect.apply(draw,brush,args);
+        }});
+        const idle='/world-figures/painted/idle/toma-reed.webp';
+        ctx.drawImage=new Proxy(ctx.drawImage,{apply(draw,brush,args){
+            if(brush.canvas.matches('.journey-field > canvas')&&args[0] instanceof HTMLImageElement&&
+                new URL(args[0].src).pathname===idle){
+                // The west pose is the reflected side view on the five-view sheet.
+                Object.assign(window,{westPose:args[1]===2*args[3]&&brush.getTransform().a<0});
             }
             return Reflect.apply(draw,brush,args);
         }});
     });
+    if(touch)await page.route('**/api/world/sector-layout',route=>json(route,{
+        obstaclesEnabled:true,playerGaitsEnabled:false,modelArtBase:'/journey-model-check',
+    }));
     const choices=journeyLoanChoices(),party=choices.map(p=>p.key),progress=createFirstPactProgress();
     progress.journey={...newJourney(),scene:null,party,members:party.map(key=>({key,level:1})),
         position:{area:'floodbell-road',x:59,y:32}};
@@ -1158,11 +1172,14 @@ test('Tovin spots the traveler four tiles out, shows his leads and offers a retu
         return json(route,{ok:true,progress,journeyChoices:choices});
     });
     await page.goto('/',{waitUntil:'domcontentloaded'});
-    const field=page.locator('.journey-field canvas');
+    const field=page.locator('.journey-field > canvas');
     await expect(field).toBeVisible();
     await paintedAvatarHeight(page);
-    // At five tiles the player can read his facing before taking the step that starts the battle.
+    // Before the triggering step, his pose carries the warning in both renderers.
     await page.waitForFunction(()=>Boolean((window as Window & {bridgeLabel?:unknown}).bridgeLabel));
+    if(touch)await expect(page.locator('[data-resident="floodbell-road/stop-2"] .sector-model-figure')).toHaveAttribute('data-facing','6');
+    else await page.waitForFunction(()=>(window as Window & {westPose?:boolean}).westPose);
+    expect(await page.evaluate(()=>Boolean((window as Window & {directionCaption?:boolean}).directionCaption))).toBe(false);
     if(touch)await page.getByRole('button',{name:'Walk right',exact:true}).tap();
     else await field.press('ArrowRight');
     await expect(page.getByText('Tovin spotted you!',{exact:true})).toBeVisible();

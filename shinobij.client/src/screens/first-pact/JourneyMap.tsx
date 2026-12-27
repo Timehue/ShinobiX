@@ -20,12 +20,14 @@ import { SectorModelFigure, type SectorModelHandle } from '../../components/Sect
 import { isPlayerModel, starterModel, useSprintStyle } from '../../lib/player-model';
 import { usePlayerGaits, useWorldModelArtBase } from '../../lib/sector-obstacles';
 import { sharedAvatarFor } from '../../lib/shared-avatar';
-import { journeyFigure, journeyStepMs, pennFigure } from './journey-figures';
+import { journeyFigure, journeyStepMs, paintFacingNpc, pennFigure } from './journey-figures';
+import { npcIdleUrl, npcStage, paintedNpcKind } from '../../lib/painted-npc';
 
 import { journeyArt,wildlifeDirectory } from './journey-art';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import { foragingAnimal, wildPose } from './journey-wild-motion';
-import { fieldApproach, fieldInteraction, heading, walkToSite, type localAtlasMark } from './journey-directions';
+import { fieldApproach, fieldInteraction, walkToSite, type localAtlasMark } from './journey-directions';
+import { doorTitle, drawNameplate, fieldType, measureNameplate, nameplateTarget, placeNameplate, siteSubject, type JourneyCaption } from './journey-nameplates';
 
 const images=new Map<string,HTMLImageElement>();
 const finishedErrandFrames: Record<number, number> = {1:14, 7:15, 12:13};
@@ -41,11 +43,14 @@ const fieldNotes=[
     {size:1.75,width:.96,height:.77}, // mooring bollard
     {size:1.78,width:.75,height:.96}, // scouts’ report stand
 ];
-function artwork(key:string){
+function loadArtwork(key:string){
     if(!images.has(key)){
         const img=new Image(); img.src=journeyArt[key]??key; images.set(key,img);
     }
-    const img=images.get(key)!;
+    return images.get(key)!;
+}
+function artwork(key:string){
+    const img=loadArtwork(key);
     return img.complete && img.naturalWidth ? img : null;
 }
 import {canApproachWild,meadowSlot,wildSheetName,wildSpeciesName,WILD_ARRIVAL_GRACE_MS} from '../../../../shared/first-pact-meadows';
@@ -281,6 +286,7 @@ export default function JourneyMap(props:Props){
     },[nearest,step,stopWalking,callout,props.locked,props.journey.position.area]);
     useEffect(()=>{
         const el=canvas.current!,ctx=el.getContext('2d');if(!ctx)return;
+        const nameType=fieldType(el);
         const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
         let frame=0,last=0,bridgeStep=0,spinnerStep=0,workStep=0,workTime=0;
         let animal=foragingAnimal();
@@ -385,7 +391,7 @@ export default function JourneyMap(props:Props){
             const lights=paintedRoom||fittedField||wharf||grove?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
-            const captions:{text:string;x:number;y:number;distance:number;site?:JourneySite}[]=[];
+            const captions:JourneyCaption[]=[];
             const mask=journeyWalkMask(a,restored);
             const ridge=plan&&(plan.rows[0].includes('*')||a.id==='west-shaft');
             const terrain=cave?null:artwork(room&&!ridge&&!aboard?'terrain':'field-ground');
@@ -397,17 +403,27 @@ export default function JourneyMap(props:Props){
             }
             function drawFigure(key:string,kind:string,x:number,y:number,xx:number,yy:number,moving:boolean,snap:boolean,portrait?:string,look?:Tile){
                 shade(xx,yy,figureHeight*.69,figureHeight*.23);
-                const model=models.current.get(key);
+                const model=models.current.get(key),npc=paintedNpcKind(kind);
                 if(model){
                     // The model sees ground travel in its own units. Zoom changes only the final paint.
-                    if(snap)model.snap(x*30,y*30,1080);
+                    if(snap)model.snap(x*30,y*30,1080,look);
                     else model.place(x*30,y*30,1080,moving&&!motion.matches,'walk',true,look);
                     c.save();c.translate(xx,yy);
-                    const magnification=figureHeight/(54*1.18);
+                    // Fit the moving figure below the same name anchor as its still pose.
+                    const magnification=figureHeight/(npc ? npcStage.body*1080/npcStage.mapWidth : 54*1.18);
                     c.scale(magnification,magnification);
                     const painted=model.paintAt?.(c,0,0);
                     c.restore();
                     if(painted)return;
+                }
+                if(npc&&look){
+                    const sheet=loadArtwork(npcIdleUrl(npc));
+                    // Only fall back to the front portrait if the directional sheet fails.
+                    if(!sheet.complete)return;
+                    if(sheet.naturalWidth){
+                        paintFacingNpc(c,npc,look,xx,yy,figureHeight,sheet);
+                        return;
+                    }
                 }
                 const standing=kind?artwork(worldStandingFigureUrl(kind)):null;
                 if(standing){
@@ -666,7 +682,8 @@ export default function JourneyMap(props:Props){
                     // Keep the whole rack or lamp curb on its side of the footpath.
                     actorX+=Math.sign(x-s.approach[0])*Math.max(0,(observation.size*observation.width-1)/2);
                 }
-                const halt=meeting.current, watch=s.watch && j.party.length>0 && !j.cleared.includes(s.encounter!) ? s.watch : undefined;
+                const sightline=s.watch&&!j.cleared.includes(s.encounter!)?s.watch:undefined;
+                const halt=meeting.current, watch=j.party.length?sightline:undefined;
                 if(halt?.site===s && watch &&
                     halt.at[0]===p.x && halt.at[1]===p.y){
                     const walked=motion.matches?0:Math.min(halt.steps,Math.max(0,(now-halt.start-200)/220));
@@ -707,7 +724,7 @@ export default function JourneyMap(props:Props){
                     npcMoving=!motion.matches&&workStep!==before;
                 }
                 const kitchenTable=a.id==='siv-kitchen' && s.kind==='job';
-                let towardTraveler:Tile|undefined=watch;
+                let towardTraveler:Tile|undefined=sightline;
                 if(s===live.current.speaker && journeyFigure(s) && (actorX!==p.x||actorY!==p.y)){
                     selfLook.current=[actorX-p.x,actorY-p.y];
                     towardTraveler=[p.x-actorX,p.y-actorY];
@@ -718,11 +735,14 @@ export default function JourneyMap(props:Props){
                         figures.push({left:center-halfWidth,right:center+halfWidth,top:yy-height,bottom:yy,site:s});
                     }
                     function post(){prop('waypost',xx,yy,size*.83,size*1.5);hit(size*.415,size*1.5);}
-                    let caption=watch ? s.name+' · Watching '+heading([0,0],watch) : s.name;
+                    let caption=s.name;
                     let captionY=yy-size*1.48;
                     const distance=Math.min(journeySiteDistance(s,[p.x,p.y]),journeyDistance([actorX,actorY],[p.x,p.y]));
                     if(s.kind==='door'){
                         const to=journeyArea(s.target!.area)!;
+                        caption=doorTitle(s.name,to.name);
+                        // A south exit sits in the floor, just beyond the approaching traveler's feet.
+                        if(room && y===a.height-2)captionY=yy-size*.5;
                         if(s.style==='grove-keeper'){
                             drawFigure(a.id+'/'+s.id,'patrol',actorX,actorY,xx,yy,false,changedArea,undefined,[p.x-actorX,p.y-actorY]);
                             hit(figureHeight*.35,figureHeight);caption='Cedar House keeper';captionY=yy-figureHeight-10;
@@ -904,7 +924,7 @@ export default function JourneyMap(props:Props){
                             drawFigure(a.id+'/'+s.id,kind,actorX,actorY,xx-reach,yy,npcMoving,changedArea,undefined,towardTraveler);
                             if(pair)drawFigure(a.id+'/penn',pennFigure,x,y,xx+reach,yy,false,changedArea,undefined,towardTraveler);
                             hit(reach+figureHeight*.34,figureHeight);
-                            captionY=yy-figureHeight-15;
+                            captionY=yy-figureHeight-9;
                         }else if(!room)post();
                     }
                     if(!active)return;
@@ -914,7 +934,11 @@ export default function JourneyMap(props:Props){
                     // A room's way out, and a window or notice with no figure to tap, is named
                     // from as far as E reaches for it. Its label is then the touch target.
                     const bare=s.kind==='door'||!figures.some(f=>f.site===s);
-                    if(distance<(watch?7.1:room&&!bare?1.4:3.1) ||!room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor)captions.push({text:caption,x:xx,y:captionY,distance,site:s});
+                    if(distance<(watch?7.1:room&&!bare?1.4:3.1) ||!room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor){
+                        const visitor=grove&&s.id==='visitor'&&j.groveVisitor&&!j.groveVisitor.token;
+                        const subject=visitor ? {role:'wildlife' as const} : siteSubject(s,j.cleared);
+                        captions.push({...subject,text:caption,x:xx,y:captionY,distance,site:s});
+                    }
                 }});
             }
             nearbyWild.current=undefined;
@@ -949,7 +973,7 @@ export default function JourneyMap(props:Props){
                         paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving&&!motion.matches,motion.matches?0:clock+pet.slot*184,pet.template);
                         c.restore();
                         figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
-                        if(pet.alert||selectedWild.current===pet.slot||rare&&near<5)captions.push({text:pet.name+(rare?' · Rare':'')+(pet.alert?' · On guard':''),x:xx,y:yy-extent-12,distance:0});
+                        if(pet.alert||selectedWild.current===pet.slot||rare&&near<5)captions.push({role:'wildlife',wild:pet.slot,text:pet.name,rare,alert:pet.alert,x:xx,y:yy-extent-9,distance:0});
                     }});
                 }
                 if(el.dataset.wildCount!==String(visible))el.dataset.wildCount=String(visible);
@@ -980,8 +1004,8 @@ export default function JourneyMap(props:Props){
                 peerFeet.set(peer.name,feet);
                 objects.push({depth:feet.y,draw:()=>{
                     traveler(peer,feet.x,feet.y,.35,moving,snapped);
-                    captions.push({text:peer.name+(peer.busy?' · Busy':''),x:sx(feet.x)+size*(offsets.current.get(peer.name)??0),
-                        y:sy(feet.y)+size*.35-figureHeight-15,distance:journeyDistance([p.x,p.y],[feet.x,feet.y])});
+                    captions.push({role:'traveler',text:peer.name,busy:peer.busy,x:sx(feet.x)+size*(offsets.current.get(peer.name)??0),
+                        y:sy(feet.y)+size*.35-figureHeight-9,distance:journeyDistance([p.x,p.y],[feet.x,feet.y])});
                 }});
             }
             objects.push({depth:p.y,draw:()=>{
@@ -990,36 +1014,31 @@ export default function JourneyMap(props:Props){
                 traveler(self,p.x,p.y,.42,selfMoving,teleport);
             }});
             objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
-            paintedFigures.current=figures;
             const nearby=nearbyWild.current===undefined?undefined:meadowSlot(a.id,nearbyWild.current,j.wildVisit?.rareSlots,j.wildVisit?.templates);
             const hint=nearby?(nearby.rarity==='rare'?'Rare · ':'')+nearby.name:'';
             if(hint!==previousWildHint){previousWildHint=hint;setWildHint(hint);}
             // Labels stay pinned to what they name. Dodging the walking traveler made a
             // doorway's label leap above and below the player on every stride.
             const occupied=figures.filter(f=>!f.self);
-            c.font='600 12px system-ui';c.textAlign='center';c.textBaseline='middle';
+            const targets:FigureBounds[]=[];
             for(const caption of captions.sort((a,b)=>a.distance-b.distance)){
-                const width=c.measureText(caption.text).width+16;
-                if(caption.x < -width/2 || caption.x>w+width/2 || caption.y < -figureHeight || caption.y>h+figureHeight)continue;
-                // A nearby post can fill every row above the speaker. Try the shoulder
-                // on either side while the label is still within a tile of its owner.
-                for(const offset of caption.distance<=1?[0,-size,size]:[0]){
-                    const x=Math.max(width/2+2,Math.min(w-width/2-2,caption.x+offset)),left=x-width/2,right=x+width/2;
-                    const overlaps=occupied.filter(r=>right+2>r.left&&left-2<r.right);
-                    const rows=[caption.y,...overlaps.flatMap(r=>[r.top-14,r.bottom+14])].sort((a,b)=>Math.abs(a-caption.y)-Math.abs(b-caption.y));
-                    const y=rows.find(y=>y>=12&&y<=h-12&&Math.abs(y-caption.y)<=figureHeight+24&&overlaps.every(r=>y+12<r.top||y-12>r.bottom));
-                    if(y===undefined)continue;
-                    // A label is drawn above what it names. A tap on the words selects that site.
-                    if(caption.site)figures.push({left,right,top:y-11,bottom:y+11,site:caption.site});
-                    if(meadow||lampWalk||fieldKit||wharf){
-                        c.lineWidth=3;c.strokeStyle='#322b25';c.strokeText(caption.text,x,y);c.fillStyle='#fff0d4';c.fillText(caption.text,x,y);
-                        occupied.push({left,right,top:y-11,bottom:y+11});break;
-                    }
-                    c.fillStyle='#0a1020eb';c.fillRect(left,y-11,width,22);
-                    c.strokeStyle='#a98a52';c.strokeRect(left+.5,y-10.5,width-1,21);c.fillStyle='#f5e6bb';c.fillText(caption.text,x,y);
-                    occupied.push({left,right,top:y-11,bottom:y+11});break;
+                const plate=measureNameplate(c,nameType,caption,w);
+                if(caption.role==='place'&&caption.site){
+                    // Pin a sign above its own entrance so it stays off the visitor at the sill.
+                    const entrance=figures.find(f=>f.site===caption.site);
+                    if(entrance)caption.y=Math.min(caption.y,Math.floor(entrance.top)-plate.height/2-2);
                 }
+                const bounds=placeNameplate(caption,plate,occupied,w,h,size,figureHeight);
+                if(!bounds)continue;
+                drawNameplate(c,nameType,caption,plate,bounds);
+                occupied.push(bounds);
+                const subject=caption.role==='traveler'?{peer:caption.text}
+                    :caption.role==='wildlife'&&caption.wild!==undefined?{wild:caption.wild}:{site:caption.site};
+                figures.push({...bounds,...subject});
+                targets.push({...nameplateTarget(bounds),...subject});
             }
+            // The pointer looks from the end. A visible label or body wins over a neighbor's padding.
+            paintedFigures.current=targets.reverse().concat(figures);
             if(live.current.mark || !['home','rest','shrine'].includes(a.kind)){
                 const mw=w<600?94:134,mh=mw*a.height/a.width;
                 const ox=w-mw-12,oy=12,scale=mw/a.width;

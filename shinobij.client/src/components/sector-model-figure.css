@@ -76,9 +76,10 @@
     top: auto;
     bottom: calc(var(--sector-model-height) + 3px);
     z-index: 2;
-    color: #fff2d4;
+    font-weight: 750;
+    color: var(--field-name);
     background: #241d16f2;
-    border-color: #ba9758;
+    border-color: var(--field-gold);
     border-radius: 3px;
 }
 .continuous-world-self.has-sector-model > .sector-avatar-shadow {
