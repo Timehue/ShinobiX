@@ -536,7 +536,6 @@ export default function JourneyMap(props:Props){
                 const span=extent/step;
                 return tiles+before+after<=span?(tiles+after-before-span)/2:Math.min(tiles+after-span,Math.max(-before,position+.5-span/2));
             };
-            const aimX=camera(p.x,a.width,w,stepX,beyond&&spare(-beyond.left),beyond&&spare(beyond.left+beyond.width-a.width));
             // On entering the garden, keep the roof and the person at the gate in the same shot.
             let focusY=a.id==='siv-yard'?Math.max(p.y-h/size*.38,Math.min(p.y,14)):p.y;
             if(a.id==='moth-orchard'){
@@ -546,6 +545,10 @@ export default function JourneyMap(props:Props){
                 focusY-=approach*Math.min(clippedRoof,h/size*.34);
             }
             const aimY=camera(focusY,a.height,h,size,beyond&&spare(-beyond.top),beyond&&spare(beyond.top+beyond.height-a.height));
+            let aimX=camera(p.x,a.width,w,stepX,beyond&&spare(-beyond.left),beyond&&spare(beyond.left+beyond.width-a.width));
+            // On a phone the last rows of a road sit beside the walking pad. The view cannot drop any lower there,
+            // so it slides up to one tile to the left and brings what stands next to the player out from under it.
+            if(beyond&&w<600)aimX-=Math.max(0,Math.min(1,(focusY+.5-h/size/2-aimY)/2,aimX+spare(-beyond.left)));
             const follow=room||motion.matches||teleport||resized||previousScale!==size?1:1-Math.exp(-dt/55);
             cameraX+=(aimX-cameraX)*follow;cameraY+=(aimY-cameraY)*follow;previousScale=size;
             const left=paintedRoom?Math.max(roomLeft,Math.min(roomLeft+roomWidth-w/stepX,compactRoom?cameraX:p.x+.5-w/stepX/2)):wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;

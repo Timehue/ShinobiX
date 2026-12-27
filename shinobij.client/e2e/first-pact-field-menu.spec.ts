@@ -657,7 +657,8 @@ test('sprite battles allow choosing a rival on the field and bringing in a reser
 
 test('the interaction key enters formation, then directional orders can be chosen and undone', async ({page}, info) => {
     test.skip(!['chromium-desktop','chromium-compact'].includes(info.project.name), 'Keyboard and short-screen orders');
-    test.setTimeout(100_000);
+    // Eight screen sizes and six pictures of a live 3D stage take over 100 seconds on a CI machine.
+    test.setTimeout(240_000);
     const { actions }=await atFloodbellGate(page);
     await page.keyboard.press('z');
     await keyThrough(page,'z');
@@ -672,10 +673,9 @@ test('the interaction key enters formation, then directional orders can be chose
     })).toBe(true);
     await capture(page, info.outputPath('formation.png'));
     await page.keyboard.press('z');
-    await expect(page.getByRole('button',{name:'Give orders'})).toBeFocused({timeout:45_000});
-    await capture(page, info.outputPath('entrance.png'));
-    await page.keyboard.press('z');
-    const menu = page.locator('.pet-native-console .showdown-menu');
+    // The entrance card closes by itself. A bare key press that lands after it would choose the first move.
+    await giveOrders(page,'z');
+    const menu =page.locator('.pet-native-console .showdown-menu');
     await expect(menu.locator('button:focus')).toHaveCount(1,{timeout:45_000});
     for (const stance of [/^Guard\b/, /^Rest\b/, /^Switch\b/]) {
         await expect(menu.getByRole('button',{name:stance})).toBeInViewport({ratio:0.95});

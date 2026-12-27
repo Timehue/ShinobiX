@@ -80,6 +80,14 @@ test.beforeEach(({page}) => {
         if (response.ok() && response.url().includes("/sector-starters/")) received.add(new URL(response.url()).pathname);
     });
 });
+/** Hold one sector under clear skies. Scheduled weather follows the real clock, so without this a test that
+ * measures walking speed also measures whatever sky happens to be drawn in the hour it runs. */
+async function holdClearSkies(page: Page, sector: number) {
+    await page.route("**/api/world-state**", route => route.fulfill({json:{
+        territories:[{sector,ownerClan:"ReviewHolding",weather:"clear",hp:100}],wars:[],standings:[]}}));
+}
+const expectClearSkies = (page: Page) =>
+    expect(page.locator(".sector-sky-current").first()).toHaveText("Clear Skies",{timeout:20_000});
 async function installPilotResidents(page: Page, sector: number, now: () => number = Date.now, weather = "clear", kinds: readonly ("patrol" | "medic" | "merchant" | "bell-wraith" | "riftspawn" | "beast" | "raiju-storm-hound" | "hollow-hound")[] = ["patrol", "medic"], routePattern?:{tile:number;repeat:number;frames:[number,number][]}) {
     const customPortraits:Record<string,string>={};
     for(const [kind,prefix] of [["riftspawn","riftspawn"],["beast","demo-emberfox"],["raiju-storm-hound","raiju-storm-hound"]]){
@@ -1733,6 +1741,7 @@ test.describe("equipped player upload", () => {
                 : {playerModel: {assetId:id, version}}),
             wandererCooldowns: quietRoadCooldowns([sector]) };
         const runtime = await installUiAuditRuntime(page, save, false, account);
+        await holdClearSkies(page, sector);
         await page.route("**/api/world/sector-layout", route => route.fulfill({json: {
             obstaclesEnabled:true, playerGaitsEnabled:true, modelArtBase:artBase || "https://models.test/sector-models"
         }}));
@@ -1751,6 +1760,7 @@ test.describe("equipped player upload", () => {
             const canvas = page.locator(".continuous-world-map > canvas");
             await expect(back.or(canvas).first()).toBeVisible({timeout:60_000});
             await returnToTerrain(back);
+            await expectClearSkies(page);
             const figure = page.locator("[data-world-self] .sector-model-figure");
             if (starter) await expectStarterArtwork(page,figure,starter);
             else await expect(figure).toHaveAttribute("data-sheet", fitted ? /[a-f0-9]{64}\.264$/ : new RegExp("/players/"+id+"/"));
@@ -1821,6 +1831,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                 avatarImage: second ? "/starter-avatar-two.webp?v=2" : "/api/img?id=avatar:custom",
                 wandererCooldowns: quietRoadCooldowns([46]) };
             await installUiAuditRuntime(page, save);
+            await holdClearSkies(page, 46);
             await page.route("**/api/world/sector-layout", route => route.fulfill({ json: {
                 obstaclesEnabled: true, playerGaitsEnabled: true, modelArtBase: artBase || "https://models.test/sector-models" } }));
             await page.addInitScript(() => localStorage.setItem("legacyRumors.seen.v1:auditninja", "[10,20,30,40,45]"));
@@ -1829,6 +1840,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             const canvas = page.locator(".continuous-world-map > canvas");
             await expect(back.or(canvas).first()).toBeVisible({ timeout: 60_000 });
             await returnToTerrain(back);
+            await expectClearSkies(page);
             const layer = page.locator('[data-world-self] .sector-model-figure');
             await expect(layer).toBeVisible();
             if (playerModel) {
