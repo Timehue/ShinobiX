@@ -76,11 +76,12 @@
     top: auto;
     bottom: calc(var(--sector-model-height) + 3px);
     z-index: 2;
-    font-weight: 750;
+    font: 750 10.5px/12px var(--font-body);
     color: var(--field-name);
-    background: #241d16f2;
-    border-color: var(--field-gold);
-    border-radius: 3px;
+    padding: 0 2px;
+    background: transparent;
+    border: 0;
+    text-shadow: var(--field-outline);
 }
 .continuous-world-self.has-sector-model > .sector-avatar-shadow {
     top: 100%;

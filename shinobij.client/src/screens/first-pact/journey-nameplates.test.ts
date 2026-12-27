@@ -74,16 +74,18 @@ test('statuses share a compact line with their name, while the touch area stays 
     const bounds = (plate: typeof name) => placeNameplate(base, plate, [], 320, 200, 32, 60)!;
     assert.equal(bounds(name).bottom, bounds(wild).bottom);
     assert.equal(bounds(busy).top, bounds(name).top);
-    assert.equal(name.height, 16);
+    assert.equal(name.height, 12);
+    assert.equal(name.width, 40);
     const tap = nameplateTarget(bounds(name));
-    assert.ok(tap.bottom - tap.top >= 24);
+    assert.ok(tap.bottom - tap.top >= 26);
+    assert.ok(tap.right - tap.left >= 50);
     assert.ok(tap.left < bounds(name).left && tap.right > bounds(name).right);
 });
 
 test('labels stay inside narrow fields and clear nearby names and portraits', () => {
-    const first = placeNameplate(base, {width:100,height:16}, [], 240, 200, 32, 60)!;
+    const first = placeNameplate(base, {width:100,height:12}, [], 240, 200, 32, 60)!;
     const body = {left:98, right:142, top:99, bottom:160};
-    const second = placeNameplate(base, {width:130,height:16}, [first, body], 240, 200, 32, 60)!;
+    const second = placeNameplate(base, {width:130,height:12}, [first, body], 240, 200, 32, 60)!;
     assert.ok(second.bottom < first.top);
     const long = measureNameplate(ctx, type, {...base, text:'A'.repeat(75)}, 240);
     const edge = placeNameplate({...base, x:235, y:8},long,[],240,200,32,60)!;

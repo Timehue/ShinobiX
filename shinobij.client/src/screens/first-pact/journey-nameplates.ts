@@ -32,12 +32,12 @@ export function fieldType(canvas: HTMLCanvasElement) {
     const display = token('font-display') || 'Georgia, serif';
     const body = token('font-body') || 'system-ui, sans-serif';
     return {
-        resident: '400 12px ' + display, challenger: '400 12px ' + display,
-        place: '600 11px ' + display, object: '600 11.5px ' + body,
-        traveler: '700 12px ' + body, wildlife: 'italic 700 12px ' + body,
-        detail: '600 10px ' + body,
+        resident: '400 10.5px ' + display, challenger: '600 10.5px ' + display,
+        place: '600 10px ' + display, object: '600 10.5px ' + body,
+        traveler: '700 10.5px ' + body, wildlife: 'italic 700 10.5px ' + body,
+        detail: '600 9.5px ' + body,
         ink: token('field-ink'), name: token('field-name'), paper: token('field-paper'),
-        gold: token('field-gold'), friend: token('field-traveler'),
+        friend: token('field-traveler'),
         leaf: token('field-wildlife'), alert: token('field-alert'),
     };
 }
@@ -54,13 +54,13 @@ function subtitle(subject: Subject) {
 export function measureNameplate(c: CanvasRenderingContext2D, type: FieldType, caption: JourneyCaption, viewport: number) {
     const detail = subtitle(caption);
     const font = type[caption.role];
-    const padding = caption.role === 'object' ? 3 : caption.role === 'challenger' ? 7 : 5;
+    const padding = caption.role === 'place' ? 3 : 2;
     c.font = font;
     const titleWidth = c.measureText(caption.text).width;
     if (detail) c.font = type.detail;
-    const detailSpan = detail ? Math.ceil(c.measureText(detail).width) + 7 : 0;
+    const detailSpan = detail ? Math.ceil(c.measureText(detail).width) + 4 : 0;
     const width = Math.min(viewport - 4, 2 * Math.ceil((titleWidth + detailSpan) / 2 + padding));
-    return { width, height: 16, detail, detailSpan, font, padding };
+    return { width, height: 12, detail, detailSpan, font, padding };
 }
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
@@ -88,7 +88,7 @@ export function placeNameplate(caption: JourneyCaption, plate: Pick<Plate, 'widt
 
 /** Leave the visible plate slim while preserving a forgiving touch target. */
 export function nameplateTarget(box: Bounds): Bounds {
-    const dx = Math.max(3, (36 - box.right + box.left) / 2);
+    const dx = Math.max(7, (50 - box.right + box.left) / 2);
     const dy = Math.max(0, (26 - box.bottom + box.top) / 2);
     return { left: box.left - dx, right: box.right + dx, top: box.top - dy, bottom: box.bottom + dy };
 }
@@ -106,49 +106,26 @@ export function drawNameplate(c: CanvasRenderingContext2D, type: FieldType, capt
     c.save();
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font;
     if (role === 'place') {
-        // A narrow paper slip with lacquered ends.
-        c.fillStyle = '#321f16dc'; c.fillRect(left, top + 1, width, height - 1);
-        c.fillStyle = type.paper; c.fillRect(left + 2, top + 2, width - 4, height - 4);
-        c.fillStyle = '#803f25';
-        for (const end of [left, right - 2]) c.fillRect(end, top, 2, height);
+        // A fine paper sign is reserved for destinations.
+        c.fillStyle = '#371e14cc'; c.fillRect(left, top, width, height);
+        c.fillStyle = type.paper; c.fillRect(left + 1, top + 1, width - 2, height - 2);
         c.fillStyle = type.ink;
-    } else if (role === 'challenger') {
-        // Short, tapered ends. The pose alone conveys facing.
-        c.fillStyle = '#511d18f5';
-        c.beginPath();
-        c.moveTo(left, y); c.lineTo(left + 4, top + 1); c.lineTo(right - 4, top + 1);
-        c.lineTo(right, y); c.lineTo(right - 4, bottom - 1); c.lineTo(left + 4, bottom - 1);
-        c.closePath(); c.fill();
-        c.fillStyle = type.gold;
-        c.fillRect(left + 4, top + 1, width - 8, 1);
-        c.fillRect(left + 4, bottom - 2, width - 8, 1);
-        c.fillStyle = type.name;
     } else {
-        // Fade to the painting instead of putting a solid panel behind every name.
-        if (role !== 'object') {
-            const wash = c.createLinearGradient(left, 0, right, 0);
-            const tint = role === 'resident' ? '#201714c7' : role === 'traveler' ? '#102633ec'
-                : alerted ? '#311912eb' : '#13241de8';
-            const edge = Math.min(.3, 6 / width);
-            wash.addColorStop(0, 'transparent'); wash.addColorStop(edge, tint);
-            wash.addColorStop(1 - edge, tint); wash.addColorStop(1, 'transparent');
-            c.fillStyle = wash; c.fillRect(left, top + 1, width, height - 2);
-            if (role === 'resident') {
-                c.fillStyle = type.gold; c.fillRect(left + 5, bottom - 1, width - 10, 1);
-            }
-        }
-        c.lineJoin = 'round'; c.lineWidth = role === 'object' ? 2.6 : 1.6; c.strokeStyle = '#171310';
+        // Trace just the letters so no banner covers the scene behind a figure.
+        c.lineJoin = 'round'; c.lineWidth = 2.5;
+        c.strokeStyle = role === 'challenger' ? '#40150f' : '#150f0c';
         c.strokeText(caption.text, titleX, y, nameWidth);
-        c.fillStyle = role === 'resident' ? type.name : role === 'traveler' ? type.friend
-            : role === 'wildlife' ? (alerted ? type.alert : type.leaf) : '#fffaf0';
+        c.fillStyle = role === 'challenger' || alerted ? type.alert
+            : role === 'resident' ? type.name : role === 'traveler' ? type.friend
+            : role === 'wildlife' ? type.leaf : '#fffaf0';
     }
     c.fillText(caption.text, titleX, y, nameWidth);
     if (detail) {
-        const start = right - padding - detailSpan;
+        const detailX = right - padding - (detailSpan - 4) / 2;
         c.font = type.detail;
-        c.fillStyle = '#ebdfbd96'; c.fillRect(Math.round(start) + 3, y - 3, 1, 6);
-        c.fillStyle = role === 'wildlife' ? (alerted ? type.alert : type.gold) : '#e5f7f6';
-        c.fillText(detail, start + (detailSpan + 7) / 2, y, Math.max(1, detailSpan - 7));
+        c.strokeText(detail, detailX, y, detailSpan - 4);
+        c.fillStyle = role === 'wildlife' ? (alerted ? type.alert : '#ffdc86') : '#e5f7f6';
+        c.fillText(detail, detailX, y, detailSpan - 4);
     }
     c.restore();
 }

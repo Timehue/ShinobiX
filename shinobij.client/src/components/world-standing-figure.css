@@ -52,10 +52,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 700 clamp(11px, .9vw, 12px)/1.15 var(--font-body);
+    font: 700 10.5px/12px var(--font-body);
     color: var(--field-traveler);
-    background: linear-gradient(90deg, transparent, #102633ec 5px calc(100% - 5px), transparent);
-    padding: 1px 5px;
+    text-shadow: var(--field-outline);
+    padding: 0 2px;
     pointer-events: none;
 }
 

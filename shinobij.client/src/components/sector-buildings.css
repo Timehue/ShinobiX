@@ -3,8 +3,8 @@
 .sector-building-threshold:focus-visible{outline:2px solid #e6ca8e;outline-offset:3px}
 .sector-building-name,.sector-building-condition {
     position:absolute;left:50%;top:100%;transform:translateX(-50%);width:max-content;max-width:min(170px,34vw);
-    padding:1px 5px;border-radius:1px;background:var(--field-sign);box-shadow:var(--field-sign-shadow);
-    color:var(--field-ink);font:600 clamp(10px,1.1vw,11px)/1.2 var(--font-display);text-shadow:none;text-align:center;
+    padding:0 3px;border-radius:1px;background:var(--field-sign);box-shadow:var(--field-sign-shadow);
+    color:var(--field-ink);font:var(--field-sign-type);text-shadow:none;text-align:center;
 }
 .sector-building-condition {
     top:calc(100% + 24px);font:600 10px/1.1 var(--font-body);color:var(--field-name);background:var(--field-ink);
@@ -66,13 +66,13 @@ main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{vis
     z-index: 1;
     width: max-content;
     max-width: min(235px, calc(100vw - 28px));
-    padding: 1px 5px;
+    padding: 0 3px;
     border-radius: 1px;
     background: var(--field-sign);
     box-shadow: var(--field-sign-shadow);
     color: var(--field-ink);
     text-align: center;
-    font: 600 clamp(10px, 1vw, 11px)/1.15 var(--font-display);
+    font: var(--field-sign-type);
     pointer-events: none;
 }
 .continuous-world-map .sector-place-plate[data-roof-label] > span {

@@ -745,7 +745,7 @@ export default function JourneyMap(props:Props){
                         if(room && y===a.height-2)captionY=yy-size*.5;
                         if(s.style==='grove-keeper'){
                             drawFigure(a.id+'/'+s.id,'patrol',actorX,actorY,xx,yy,false,changedArea,undefined,[p.x-actorX,p.y-actorY]);
-                            hit(figureHeight*.35,figureHeight);caption='Cedar House keeper';captionY=yy-figureHeight-10;
+                            hit(figureHeight*.35,figureHeight);caption='Cedar House keeper';captionY=yy-figureHeight-8;
                         }else if(s.style==='packet-berth'){
                             if(!siteAvailable(s,j)){
                                 caption='Packet landing';
@@ -924,7 +924,7 @@ export default function JourneyMap(props:Props){
                             drawFigure(a.id+'/'+s.id,kind,actorX,actorY,xx-reach,yy,npcMoving,changedArea,undefined,towardTraveler);
                             if(pair)drawFigure(a.id+'/penn',pennFigure,x,y,xx+reach,yy,false,changedArea,undefined,towardTraveler);
                             hit(reach+figureHeight*.34,figureHeight);
-                            captionY=yy-figureHeight-9;
+                            captionY=yy-figureHeight-8;
                         }else if(!room)post();
                     }
                     if(!active)return;
@@ -973,7 +973,7 @@ export default function JourneyMap(props:Props){
                         paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving&&!motion.matches,motion.matches?0:clock+pet.slot*184,pet.template);
                         c.restore();
                         figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
-                        if(pet.alert||selectedWild.current===pet.slot||rare&&near<5)captions.push({role:'wildlife',wild:pet.slot,text:pet.name,rare,alert:pet.alert,x:xx,y:yy-extent-9,distance:0});
+                        if(pet.alert||selectedWild.current===pet.slot||rare&&near<5)captions.push({role:'wildlife',wild:pet.slot,text:pet.name,rare,alert:pet.alert,x:xx,y:yy-extent-8,distance:0});
                     }});
                 }
                 if(el.dataset.wildCount!==String(visible))el.dataset.wildCount=String(visible);
@@ -1005,7 +1005,7 @@ export default function JourneyMap(props:Props){
                 objects.push({depth:feet.y,draw:()=>{
                     traveler(peer,feet.x,feet.y,.35,moving,snapped);
                     captions.push({role:'traveler',text:peer.name,busy:peer.busy,x:sx(feet.x)+size*(offsets.current.get(peer.name)??0),
-                        y:sy(feet.y)+size*.35-figureHeight-9,distance:journeyDistance([p.x,p.y],[feet.x,feet.y])});
+                        y:sy(feet.y)+size*.35-figureHeight-8,distance:journeyDistance([p.x,p.y],[feet.x,feet.y])});
                 }});
             }
             objects.push({depth:p.y,draw:()=>{
