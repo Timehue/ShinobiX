@@ -1,0 +1,3569 @@
+{
+ "district": 2,
+ "areas": [
+  {
+   "id": "reedglass-road",
+   "name": "Millrace",
+   "look": "marsh",
+   "size": [84,28],
+   "blurb": "The mill road, which crosses the same channel twice on its way to Two Wells.",
+   "road": {
+    "ends": [
+     "to-lanternwood-town",
+     "to-reedglass-town"
+    ],
+    "sites": {
+     "to-lanternwood-town": {
+      "tile": [0,18]
+     },
+     "to-reedglass-town": {
+      "tile": [83,9]
+     },
+     "to-fry-pools": {
+      "tile": [44,1]
+     },
+     "to-floodbell-town": {
+      "tile": [72,26]
+     },
+     "stop-0": {
+      "tile": [6,16],
+      "paint": [6,15]
+     },
+     "stop-1": {
+      "tile": [33,14],
+      "paint": [33,13]
+     },
+     "stop-2": {
+      "tile": [34,11],
+      "paint": [35,11],
+      "watch": [0,1]
+     },
+     "stop-3": {
+      "tile": [66,24],
+      "paint": [66,25]
+     },
+     "stop-4": {
+      "tile": [51,9],
+      "paint": [51,10]
+     },
+     "stop-5": {
+      "tile": [80,8],
+      "paint": [80,7]
+     },
+     "spur-0": {
+      "tile": [6,25],
+      "paint": [6,24]
+     },
+     "spur-1": {
+      "tile": [54,21],
+      "paint": [54,20],
+      "watch": [0,1]
+     },
+     "field-note": {
+      "tile": [3,25],
+      "paint": [3,24]
+     },
+     "pail": {
+      "tile": [40,2],
+      "paint": [40,1]
+     },
+     "fen-road": {
+      "tile": [59,20],
+      "watch": [0,-1]
+     }
+    }
+   },
+   "rows": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~bbbbbbbb~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~bbbbbbbbbbbbbbbb~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~bbbb~~~~~~~~bbbb~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~gggg~~~~~~~~~~bb~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~gggggg~~~ggggggeegg~ggggggggeeee~~~~~~gg~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~ggggg~~~gggeeeeeeeggggggggeeeeeebbbbeegg~~~~~~~~~~ggggg~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~gg~~~~~~gggeeeggggggggggggeeeeebbbbeeegggggggggeeeeeeeeeeeeee",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~geeg~~~~ggggg~~~gggg~~~~~geegggggeeeeeeeeeeeeeeeeee",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~ggeeggggeeee~~~~~eeeeeeeeee",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~geeg~~~geegg~~~~~~~~~~ggggg",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~geeg~~~geeg~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~gggggggggg~~~bb~~~~~~~~~~~~~~~~~~~~geeg~~~~ggeeggg~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~gggggggggeeeeeeeeeeeeeeeg~~~~~~~~~~~~~~~~~~~geeg~~~~ggeeeeggg~~ggggg~~~~",
+    "~~~~~~~~~~~ggggggggg~~~~~~~~~gggggeeg~~~~~~~~~~~~~~~~~~~geeg~~~~~gggeeeeeeeeeeeee~~~",
+    "~~~~gggggggggeeeg~~~~~~~~~~~~~~ggeee~~~~~~~~~~~~~~~~~~~~~geeg~~~~~ggggggeeeeeeeegg~~",
+    "ggggeeeeeeeeeeeeg~~~~~ggggggggggeeeg~~~~~~~~~~~~~~~~~~~~~geegg~~~~~~~~~~~gggg~eegg~~",
+    "eeeeeeeeeeeeeeegggggggggggggggeeeeg~~~~~~~~~~~~~~~~~~~~~~ggeeg~~~~~~~~~~~~~~~~geeg~~",
+    "gggggggeeg~geeeegggggggggggggeeeggg~~~~~~~~~~~~~~~~~~~~~ggeeg~~~~~~~~~~~~~~~~~~gee~~",
+    "~~~~~~~eeg~~~eeeggggggggggggggeeeg~~~~~~~~~~~~~~~~~~~~~~geeeg~~~~~~~~~~~~~~~~~~geeg~",
+    "~~~~~~~eeg~~~~eeggggggggg~~~~~~eeeg~~~~~~~~ggggg~~~~ggggeeeeggg~~~~~~~~~~~~~~gggeeg~",
+    "~~~~~~~gee~~~~geeg~~~~~~~~~~~~~~eeg~~~~~ggggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeg~",
+    "~~~~~~~geeg~~~~geeg~~~~~~~~~~~geee~~~~gggeeeeeeeeeeeeeeeeeegggeeeeeeeeeeeeeeeeeee~~~",
+    "~~~~~~~geeg~~~~~geeeeggg~~~ggeeeeg~~~~~~grrrrggggg~~~~~~~~~~~ggggggggggeeeggg~~~~~~~",
+    "~bbbbbbbbb~~~~~~~~geeeeeeeeeeeeeg~~~~~~~~~rr~~~~~~~~~~~~~~~~~~~~~~~~~~~geg~~~~~~~~~~",
+    "~~bbbbbbbb~~~~~~~~~~~ggeeeeeg~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~e~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "                                         gggggg",
+    "                                        gggggggg",
+    "                                        ggggggggg             w",
+    "                                         ggggg                w",
+    "                                                              w",
+    "",
+    "",
+    "",
+    "                 w",
+    "                 w",
+    "",
+    "                      ggggggg",
+    "                 ggggggggggggg",
+    "                  ggggggggggg",
+    "                 ggggggggggg",
+    "                 gggggggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "kit:gate",
+     0,
+     16,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     83,
+     7,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     44,
+     0,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     73,
+     26,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     41,
+     25,
+     1.6,
+     1.8
+    ]
+   ],
+   "trainers": [
+    {
+     "id": "hale",
+     "name": "Hale",
+     "at": [10,15],
+     "face": [10,16],
+     "watch": "s",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Water",
+      "Earth"
+     ],
+     "lead": "standard-31",
+     "figure": "rival-miner",
+     "intro": "“The mill’s stopped, so I’ve got nothing to carry and nobody to talk to. You’ll do for both.”",
+     "win": "“Thanks. That’s the most I’ve moved all day.”",
+     "loss": "“Look at that. I should let the mill stop more often.”"
+    },
+    {
+     "id": "sorra",
+     "name": "Sorra",
+     "at": [22,23],
+     "face": [22,24],
+     "watch": "s",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Lightning",
+      "Water"
+     ],
+     "lead": "standard-40",
+     "figure": "mira-volt",
+     "intro": "“Everyone who doesn’t want wet knees comes this way. That’s why I stand here.”",
+     "win": "“Next time I’ll stand in the reeds. Nobody ever beats me there.”",
+     "loss": "“Dry knees and a lost bout. You can’t have everything.”"
+    },
+    {
+     "id": "dunstan",
+     "name": "Dunstan",
+     "at": [60,14],
+     "face": [59,14],
+     "watch": "w",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water",
+      "Lightning"
+     ],
+     "lead": "standard-48",
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“This side’s been dry for a month. My lot haven’t had a swim or a fight. They’d like the fight.”",
+     "win": "“That cheered them up, and they lost. I don’t understand them at all.”",
+     "loss": "“There’s a well further on. Don’t get your hopes up about the bucket.”"
+    },
+    {
+     "id": "merle",
+     "name": "Merle",
+     "at": [82,19],
+     "face": [81,19],
+     "watch": "w",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Water"
+     ],
+     "lead": "standard-44",
+     "figure": "storm-caller-ryn",
+     "intro": "“Stop there a moment. Can you hear water? No, neither can I. Then we may as well have a bout.”",
+     "win": "“You’re good. If you find out who’s got our water, be that good to them.”",
+     "loss": "“Go and rest at the well. The stone’s cool, at least.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "crock",
+     "art": "find-things#12",
+     "name": "Pickle crock",
+     "at": [41,25],
+     "face": [41,24],
+     "gives": "meal",
+     "text": "A crock of pickled radish sits on the last barge step. The lid says “help yourself” in three different hands."
+    },
+    {
+     "id": "lockcharm",
+     "art": "find-things#4",
+     "name": "Paper charm in the lock book",
+     "at": [20,6],
+     "face": [21,6],
+     "gives": "charm",
+     "text": "The lock keeper’s book lies open under a stone. A paper charm marks the last page with writing on it."
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [2,16],
+     "face": [2,17],
+     "text": "MILLRACE. East over both bridges to Two Wells. The seed loft is down the lane on your right."
+    },
+    {
+     "id": "fork-board",
+     "at": [13,13],
+     "face": [13,14],
+     "text": "Straight on through the reeds, the short way. Round by the lower towpath, the dry way. Wild companions feed in the reeds."
+    },
+    {
+     "id": "east-board",
+     "at": [70,7],
+     "face": [70,8],
+     "text": "TWO WELLS is just ahead. Millrace runs west to Wickbridge. The bank on this side drops one way, toward the bridge."
+    }
+   ]
+  },
+  {
+   "id": "lock-ladder",
+   "name": "Lock Ladder",
+   "look": "marsh",
+   "size": [
+    78,
+    26
+   ],
+   "blurb": "Road 8. Three locks lift the canal from Two Wells to the summit pound, with the towpath on one bank and the reeds on the other.",
+   "carve": [
+    ["ledge", [[21, 9], [21, 12]], "w"],
+    ["ledge", [[45, 7], [45, 10]], "w"],
+    ["grass", 18, 16, 7, 2],
+    ["grass", 39, 24, 5, 1],
+    ["grass", 39, 23, 4, 1],
+    ["grass", 66, 12, 3, 3],
+    ["foot", 33, 15, 1, 1]
+   ],
+   "rows": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~gggggg~ggggggggggg~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ggggeeeeee~eeeeeeeeeee~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ggggggggggggggggggeeeeeeeeee~eeeeeeeeeee~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~ggggggggeeeeeeeeeeeeeeeeeeeeeegggggg~ggggggggggg~~",
+    "~~ggggggggggggggggggggggggggeeeeeeeeeeeeeeeeeeeeeeeeeeggggbb~~~~~~~~~~bb~~~~~~",
+    "~~eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeegggggggggggggggggg~~~~bb~~~~~~~~~~bb~~~~~~",
+    "~~eeeeeeeeeeeeeeeeeeeeeeeeeegggggggg~bb~~~~~~~~~~~~~bb~~~~bb~~~~~~~~~~bb~~~~~~",
+    "~~gggggggggggggggggggggggggg~~~~~~~~~bb~~~~~~~~~~~~~bb~~~~gggg~~~ggggggggg~~~~",
+    "~~~~~~~~~~~~~~~bb~~~~~~~~~bb~~~~~~~~~bb~~~~~~~~~~~~~bb~~~~gggg~~~ggggggggg~~~~",
+    "~~~~~~~~~~~~~~~bb~~~~~~~~~bb~~~~~~~~~gggg~~~~~~~~~~~ggg~~~gggg~~~ggggggggg~~~~",
+    "~~~~~~~~~~~~~~~bb~~~~~~~~~bb~~~~~ggg~gggg~~~~~~~~~~~ggg~~~ggggggbggggggggg~~~~",
+    "~~~~~~~~~~~~~~ggggggggggggggg~~~~ggg~gggg~~~~~~~~~~~ggg~~~ggggggbgggggggg~~~~~",
+    "~~~~~~~~~~~~~gggggggggggggggg~~~~~~~~gggg~~~~~~~~~~~ggg~~~ggggggbgggggg~~~~~~~",
+    "~~~~~~~~~~~~~gggggggggggggggg~~~~~~~~gggg~~~~~~~~~~~bbb~~~~gg~~~~ggggg~~~~~~~~",
+    "~~~~~~~~~~~~~~~ggggggggggggg~~~~~~~~~~ggg~~~~~~~~~~~bbb~~~~~~~~~~~~ggg~~~~~~~~",
+    "~~~~~~~~~~~~~~~gggggggggggg~~~~~~~~~~gggg~~~~~~~~~~~ggg~~~~~~~~~~~~ggg~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~ggggggggg~~~~~~~~~~~gggg~~~~~~~~~~~ggg~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~gggg~~~~~~~~~~~~~~gggggggggggggggggg~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~ggg~~~~~~~~~~~~~~gggggggggggggggg~g~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~gggggggggggg~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "props": [
+    ["kit:gate", 1, 10, 1.6, 1.6],
+    ["kit:gate", 76, 5, 1.6, 1.6],
+    ["hatchery-willow", 25, 8, 4.2, 4.8],
+    ["hatchery-alder", 48, 6, 3.6, 4.4],
+    ["bowl-table", 43, 6, 2, 1.5],
+    ["frontier-marks#6", 33, 15, 3, 3],
+    ["hoist", 64, 4, 2, 2.4],
+    ["mill", 45, 21, 6, 6],
+    ["kit:cave", 45, 21, 2.4, 2.4]
+   ],
+   "people": [
+    {
+     "id": "bottom-keeper",
+     "name": "Bottom-lock keeper",
+     "at": [13, 9],
+     "face": [13, 10],
+     "figure": "mapless-ojii",
+     "text": "“The towpath steps up at every lock and the wall is too wet to climb. Cross by the bottom gate, go up through the reeds, and cross back at the top.”",
+     "after": "“Full pounds all the way up since the wells came back. I have not had to wait for water once this week.”"
+    },
+    {
+     "id": "halfway",
+     "name": "Half-way keeper",
+     "at": [41, 7],
+     "face": [41, 8],
+     "figure": "elder-sova",
+     "refuge": true,
+     "text": "“This is the middle lock, so this is where people sit down. There is a bowl on the table and a dry bench under it.”"
+    },
+    {
+     "id": "fitter",
+     "name": "Flight fitter",
+     "at": [50, 7],
+     "face": [50, 8],
+     "figure": "coast-sovereign-smith",
+     "text": "“Every gate on this flight was wound by motor once. Now it is me and a crank, and I am the part that wears out.”"
+    },
+    {
+     "id": "yard-hand",
+     "name": "Mill yard hand",
+     "at": [41, 22],
+     "face": [41, 23],
+     "figure": "rival-miner",
+     "text": "“The wheel under this mill pumped water back up the flight. It has not turned in my time, but I still sweep the yard.”",
+     "after": "“I put my ear to the yard stones this morning. Something down there is turning over, slowly.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "tull",
+     "name": "Tull",
+     "at": [8, 9],
+     "face": [8, 10],
+     "watch": "s",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Water"
+     ],
+     "figure": "angler",
+     "intro": "“I count everything that goes up the flight, and a bout is how I count walkers.”",
+     "win": "“One walker, counted and passed.”",
+     "loss": "“I will mark you down as turned back.”"
+    },
+    {
+     "id": "asha",
+     "name": "Asha",
+     "at": [26, 19],
+     "face": [25, 19],
+     "watch": "w",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Lightning",
+      "Water"
+     ],
+     "figure": "toma-reed",
+     "intro": "“You kept to the dry path, so you get me instead of the reeds.”",
+     "win": "“The reeds would have been quicker, I admit.”",
+     "loss": "“Try the reeds next time and see if they are kinder.”"
+    },
+    {
+     "id": "kerrin",
+     "name": "Kerrin",
+     "at": [32, 8],
+     "face": [32, 9],
+     "watch": "s",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Water"
+     ],
+     "figure": "patrol",
+     "intro": "“The flight pays me to stand between two locks and look hard at people.”",
+     "win": "“I have looked, and you may go up.”",
+     "loss": "“Go back down a lock and think it over.”"
+    },
+    {
+     "id": "bram",
+     "name": "Bram",
+     "at": [47, 22],
+     "face": [47, 23],
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“Nobody goes down the wheel steps without showing me a steady team first.”",
+     "win": "“Steady enough for the dark, so go on down.”",
+     "loss": "“The steps will still be here when you are ready.”"
+    },
+    {
+     "id": "nessa",
+     "name": "Nessa",
+     "at": [56, 6],
+     "face": [56, 7],
+     "watch": "s",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "kite-harrow",
+     "intro": "“I tow barges for a living and the barges are late, so you will have to do.”",
+     "win": "“That was better sport than a barge.”",
+     "loss": "“Even the barges put up more of a pull than that.”"
+    },
+    {
+     "id": "orrin",
+     "name": "Dunna",
+     "at": [69, 17],
+     "face": [68, 17],
+     "watch": "w",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth"
+     ],
+     "figure": "tracker",
+     "intro": "“I walk this bank every day looking for leaks, and you are the first thing I have found.”",
+     "win": "“No leak in you that I can see.”",
+     "loss": "“You are losing water somewhere, so go and find where.”"
+    },
+    {
+     "id": "dace",
+     "name": "Evarr",
+     "at": [69, 12],
+     "face": [70, 12],
+     "watch": "e",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Water",
+      "Wind"
+     ],
+     "figure": "captain-yura",
+     "intro": "“This is the top gate of the flight, and nobody crosses it who has not beaten me.”",
+     "win": "“The summit is yours, and Sluice End is just past the gate.”",
+     "loss": "“The gate stays shut to you today.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "gate-tin", "art": "find-things#0",
+     "name": "Gate keeper’s tin",
+     "at": [33, 16],
+     "face": [34, 16],
+     "gives": "charm",
+     "text": "A flat tin is wedged under the winding gear on the islet. Inside, wrapped in oiled paper, is a charm nobody came back for."
+    },
+    {
+     "id": "eel-pot", "art": "find-things#10",
+     "name": "Wicker eel pot",
+     "at": [20, 23],
+     "face": [20, 22],
+     "gives": "meal",
+     "text": "An eel pot lies in the reeds with a cloth tied over its mouth. Somebody has left bread and a smoked eel in it and forgotten which bed."
+    },
+    {
+     "id": "lunch-crock", "art": "find-things#3",
+     "name": "Leak walker’s crock",
+     "at": [68, 20],
+     "face": [68, 19],
+     "gives": "meal",
+     "text": "A stone crock sits on the bank with a spoon through its handle. It is full of cold barley and still sealed with wax."
+    },
+    {
+     "id": "windlass", "art": "find-things#8",
+     "name": "Iron windlass",
+     "at": [22, 22],
+     "face": [21, 22],
+     "needs": {
+      "started": [
+       "ladder-windlass"
+      ]
+     },
+     "text": "An iron crank handle lies in the reed bed. Its square socket is packed with mud and a frog is sitting on the grip."
+    },
+    {
+     "id": "paddle-gear", "art": "find-things#8",
+     "name": "Seized paddle gear",
+     "at": [54, 9],
+     "face": [54, 8],
+     "needs": {
+      "started": [
+       "ladder-seized-paddle"
+      ]
+     },
+     "text": "A rack and pinion stands in an iron frame above the top gate. A dead motor the size of a bucket is bolted to its shaft."
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [5, 9],
+     "face": [5, 10],
+     "text": "ROAD 8 · LOCK LADDER. Three locks east to Sluice End. The towpath steps up at each lock. Walkers going up cross by the gates and climb the reed bank."
+    },
+    {
+     "id": "east-board",
+     "at": [
+      73,
+      5
+     ],
+     "face": [
+      73,
+      6
+     ],
+     "text": "SUMMIT POUND. Sluice End lies through this gate. Courier boats load at the quay. Two Wells is three locks down behind you."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Reed Heron",
+     "River Otter",
+     "Blue Frog",
+     "Spark Shrew",
+     "Tide Minnow"
+    ],
+    "rare": [
+     "Tide Otter",
+     "Volt Polecat"
+    ],
+    "meadows": [[21, 17], [41, 23], [67, 13]]
+   }
+  },
+  {
+   "id": "sluice-end",
+   "name": "Sluice End",
+   "look": "fen",
+   "size": [
+    36,
+    26
+   ],
+   "blurb": "The lock keepers’ hamlet at the top of the flight. Four houses, a chandler’s stall and the quay where the courier boats load.",
+   "carve": [
+    [
+     "rect",
+     0,
+     0,
+     36,
+     14
+    ],
+    [
+     "trail",
+     [
+      [
+       2,
+       10
+      ],
+      [
+       9,
+       10
+      ],
+      [
+       14,
+       9
+      ],
+      [
+       21,
+       9
+      ],
+      [
+       26,
+       10
+      ],
+      [
+       33,
+       10
+      ]
+     ],
+     1
+    ],
+    [
+     "trail",
+     [
+      [
+       5,
+       8
+      ],
+      [
+       5,
+       9
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       13,
+       7
+      ],
+      [
+       13,
+       8
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       21,
+       8
+      ],
+      [
+       21,
+       12
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       29,
+       8
+      ],
+      [
+       29,
+       13
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       28,
+       11
+      ],
+      [
+       28,
+       13
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       10,
+       11
+      ],
+      [
+       10,
+       13
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       11,
+       11
+      ],
+      [
+       11,
+       13
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       4,
+       14
+      ],
+      [
+       19,
+       14
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       4,
+       15
+      ],
+      [
+       19,
+       15
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       24,
+       14
+      ],
+      [
+       31,
+       14
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       24,
+       15
+      ],
+      [
+       31,
+       15
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       10,
+       16
+      ],
+      [
+       10,
+       21
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       11,
+       16
+      ],
+      [
+       11,
+       21
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       26,
+       16
+      ],
+      [
+       29,
+       16
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       26,
+       17
+      ],
+      [
+       29,
+       17
+      ]
+     ]
+    ],
+    [
+     "foot",
+     0,
+     0,
+     36,
+     7
+    ],
+    [
+     "foot",
+     0,
+     7,
+     11,
+     1
+    ],
+    [
+     "foot",
+     18,
+     7,
+     18,
+     1
+    ],
+    [
+     "foot",
+     15,
+     7,
+     2,
+     1
+    ],
+    [
+     "foot",
+     0,
+     8,
+     2,
+     6
+    ],
+    [
+     "foot",
+     34,
+     8,
+     2,
+     6
+    ],
+    [
+     "foot",
+     15,
+     11,
+     5,
+     2
+    ],
+    [
+     "foot",
+     16,
+     13,
+     4,
+     1
+    ],
+    [
+     "foot",
+     31,
+     13,
+     2,
+     1
+    ],
+    [
+     "foot",
+     12,
+     15,
+     1,
+     1
+    ],
+    [
+     "foot",
+     31,
+     15,
+     1,
+     1
+    ],
+    [
+     "foot",
+     24,
+     15,
+     1,
+     1
+    ],
+    [
+     "foot",
+     29,
+     17,
+     1,
+     1
+    ], ["foot",26,16,1,1]
+   ],
+   "props": [
+    [
+     "cedar",
+     31,
+     2,
+     3.7,
+     4.5
+    ],
+    [
+     "broadleaf",
+     10,
+     4,
+     3.9,
+     4.6
+    ],
+    [
+     "home",
+     6,
+     7,
+     6,
+     6
+    ],
+    [
+     "healer",
+     14,
+     6,
+     5.4,
+     5.4
+    ],
+    [
+     "home",
+     22,
+     7,
+     6,
+     6
+    ],
+    [
+     "home",
+     30,
+     7,
+     6,
+     6
+    ],
+    [
+     "kit:gate",
+     1,
+     8,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:gate",
+     34,
+     8,
+     1.6,
+     1.6
+    ],
+    [
+     "market",
+     17,
+     13,
+     5,
+     3.4
+    ],
+    [
+     "bell",
+     24,
+     15,
+     1.6,
+     1.9
+    ],
+    [
+     "lantern",
+     12,
+     15,
+     1,
+     1.6
+    ],
+    [
+     "lantern",
+     31,
+     15,
+     1,
+     1.6
+    ],
+    [
+     "windsocks",
+     5,
+     18,
+     1.6,
+     2.4
+    ],
+    [
+     "capstan",
+     29,
+     17,
+     1.6,
+     1.4
+    ],
+    [
+     "ferry-boat",
+     14,
+     20,
+     3,
+     4
+    ],
+    [
+     "ferry-boat",
+     27,
+     20,
+     5,
+     2.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "seller",
+     "name": "Quay chandler",
+     "at": [
+      15,
+      13
+     ],
+     "face": [
+      14,
+      13
+     ],
+     "figure": "merchant",
+     "stock":["consum-lifeline-elixir","consum-cleansing-incense"],
+     "text": "“Rope, lamp wick and road supplies. The boat crews buy from the water side and walkers buy from this one.”",
+     "after": "“The boats are loading again, so I have sold more wick this week than all last season.”"
+    },
+    {
+     "id": "boatman",
+     "name": "Courier boatman",
+     "at": [
+      11,
+      21
+     ],
+     "face": [
+      10,
+      21
+     ],
+     "figure": "angler",
+     "text": "“The courier boats start from this jetty. They carry letters and sleepers down every water that still has a quay on it, once the far shrine lets the tide run true.”",
+     "after": "“She is caulked and dry, and the pound is full. All we want now is word from the coast that the tide is keeping time.”"
+    },
+    {
+     "id": "tamsin",
+     "name": "Tamsin",
+     "at": [
+      21,
+      13
+     ],
+     "face": [
+      21,
+      12
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“I kept the summit pound for thirty years with an otter to check the paddles. The pound is still here.”"
+    },
+    {
+     "id": "caller",
+     "name": "Stage caller",
+     "at": [
+      25,
+      15
+     ],
+     "face": [
+      25,
+      14
+     ],
+     "figure": "storm-caller-ryn",
+     "text": "“One stroke on the bell means a boat is in. Two means a boat is leaving. Three means I have dropped the hammer in the pound again.”"
+    },
+    {
+     "id": "splicer",
+     "name": "Rope splicer",
+     "at": [
+      30,
+      13
+     ],
+     "face": [
+      30,
+      12
+     ],
+     "figure": "pet-mentor-tomoe",
+     "text": "“A tow rope lasts one summer on the flight. I splice the good halves of two dead ones and call it new.”"
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [
+      2,
+      8
+     ],
+     "face": [
+      2,
+      9
+     ],
+     "text": "SLUICE END. Flight office first door. Healer second door. Chandler on the quay. The Lock Ladder goes down to Two Wells by the west gate."
+    },
+    {
+     "id": "east-board",
+     "at": [
+      33,
+      8
+     ],
+     "face": [
+      33,
+      9
+     ],
+     "text": "ROAD 9 · REED MAZE. East gate. The cutters’ ways are not marked. Keep the wind pole in sight and you will find the hut."
+    },
+    {
+     "id": "quay-board",
+     "at": [
+      9,
+      13
+     ],
+     "face": [
+      9,
+      14
+     ],
+     "text": "COURIER BOATS. Letters by weight. Sleepers pay at the far end. No boat leaves the summit until the coast shrine rings the tide in."
+    }
+   ]
+  },
+  {
+   "id": "sluice-office",
+   "name": "The Flight Office",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "blurb": "The office where every boat on the Lock Ladder is written into a book, going up and coming down.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "foot",
+     4,
+     3,
+     7,
+     3
+    ],
+    [
+     "foot",
+     10,
+     7,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "desk",
+     6,
+     5,
+     1.9,
+     1.5
+    ],
+    [
+     "cabinet",
+     10,
+     3,
+     1.5,
+     1.9
+    ],
+    [
+     "lantern",
+     4,
+     5,
+     1,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "clerk",
+     "name": "Flight clerk",
+     "at": [
+      8,
+      5
+     ],
+     "face": [
+      8,
+      6
+     ],
+     "figure": "coast-nameless-scribe",
+     "text": "“Every boat up the flight is a line in the book, and every line is a lockful of water. I can tell you what the summit weighs.”"
+    }
+   ]
+  },
+  {
+   "id": "sluice-healer",
+   "name": "The Summit Healer",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "blurb": "The healer’s room at Sluice End. Most of what comes through the door is rope burn and crushed fingers.",
+   "carve": [
+    [
+     "rect",
+     1,
+     3,
+     10,
+     6
+    ],
+    [
+     "foot",
+     1,
+     3,
+     5,
+     2
+    ],
+    [
+     "foot",
+     7,
+     3,
+     3,
+     1
+    ],
+    [
+     "foot",
+     10,
+     3,
+     1,
+     2
+    ],
+    [
+     "foot",
+     9,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     1,
+     5,
+     1,
+     3
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     2,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "cabinet",
+     8,
+     3,
+     1.5,
+     1.9
+    ],
+    [
+     "hearth",
+     10,
+     4,
+     1.7,
+     1.7
+    ]
+   ],
+   "people": [
+    {
+     "id": "healer",
+     "name": "Summit healer",
+     "at": [
+      8,
+      5
+     ],
+     "face": [
+      8,
+      6
+     ],
+     "figure": "underground-medic",
+     "refuge": true,
+     "text": "“Set them down on the mat and sit yourself on the bench. I do the companions first because they complain less.”"
+    },
+    {
+     "id": "patient",
+     "name": "Lock hand in a sling",
+     "at": [
+      1,
+      6
+     ],
+     "face": [
+      2,
+      6
+     ],
+     "figure": "toma-reed",
+     "text": "“A balance beam swung back and took my shoulder with it. The beam is fine, so everyone tells me.”"
+    }
+   ]
+  },
+  {
+   "id": "sluice-pound-house",
+   "name": "The Pound House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "blurb": "The pound keeper’s house. Reed mats cover the floor and there is a basket by the hearth with nobody in it.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "foot",
+     2,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     5,
+     4,
+     2,
+     2
+    ],
+    [
+     "foot",
+     4,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     9,
+     3,
+     2,
+     3
+    ],
+    [
+     "foot",
+     2,
+     8,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "hearth",
+     5,
+     5,
+     1.7,
+     1.7
+    ],
+    [
+     "rack",
+     9,
+     5,
+     2,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "plaiter",
+     "name": "Sedge plaiter",
+     "at": [
+      8,
+      5
+     ],
+     "face": [
+      8,
+      6
+     ],
+     "figure": "lantern-warden-mei",
+     "text": "“My mother keeps the pound and I keep her in mats. She stands outside all day because the basket by the hearth is empty.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "mat-charm", "art": "find-things#2",
+     "name": "Charm in a reed mat",
+     "at": [
+      4,
+      8
+     ],
+     "face": [
+      4,
+      7
+     ],
+     "gives": "charm",
+     "text": "A new mat is rolled by the door. A paper charm has been plaited into its edge, and a note says it is for whoever needs the road more."
+    }
+   ]
+  },
+  {
+   "id": "sluice-courier-loft",
+   "name": "The Courier Loft",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "blurb": "The sorting room for the courier boats. Sacks wait along the wall for a tide that has not come yet.",
+   "carve": [
+    [
+     "rect",
+     1,
+     3,
+     11,
+     6
+    ],
+    [
+     "foot",
+     1,
+     3,
+     8,
+     1
+    ],
+    [
+     "foot",
+     1,
+     4,
+     2,
+     3
+    ],
+    [
+     "foot",
+     10,
+     3,
+     2,
+     3
+    ],
+    [
+     "foot",
+     11,
+     6,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "mail",
+     5,
+     3,
+     1.6,
+     1.2
+    ],
+    [
+     "desk",
+     2,
+     5,
+     1.9,
+     1.5
+    ],
+    [
+     "mail",
+     11,
+     5,
+     1.6,
+     1.2
+    ]
+   ],
+   "people": [
+    {
+     "id": "sorter",
+     "name": "Courier sorter",
+     "at": [
+      3,
+      5
+     ],
+     "face": [
+      4,
+      5
+     ],
+     "figure": "mira-volt",
+     "text": "“Every sack is sorted by quay, and I have sorted them all twice. If the boats do not sail soon I will start on a third way.”"
+    },
+    {
+     "id": "off-shift",
+     "name": "Off-shift boatman",
+     "at": [
+      10,
+      7
+     ],
+     "face": [
+      9,
+      7
+     ],
+     "figure": "gambler",
+     "text": "“You sleep on a courier boat and wake up at another fire. That is the whole trade. The hard part is the waiting, and I am good at it.”"
+    }
+   ]
+  },
+  {
+   "id": "reed-maze",
+   "name": "Reed Maze",
+   "look": "marsh",
+   "size": [
+    28,
+    52
+   ],
+   "blurb": "Road 9. Reed banks taller than a walker, cut into ways by the reed cutters and never signed. The barge steps are north and the fall is east.",
+   "carve": [
+    ["ledge", [[2, 35], [4, 35]], "s"],
+    ["ledge", [[22, 25], [24, 25]], "s"],
+    ["ledge", [[15, 3], [15, 4]], "e"],
+    ["grass", 12, 43, 3, 2],
+    ["grass", 2, 7, 3, 3],
+    ["grass", 22, 37, 3, 3]
+   ],
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGeeeeGGG",
+    "GGGGGGeeeeeeeeeeeeeeeeeeeGGG",
+    "GGGGeeeeeeeeeeeeeeeeeeeeeGGG",
+    "GGGGeeeeGGeeeeGGGeeeGGGGGGGG",
+    "GGGeeeGGGGGGeeeGGGeeeGGGGGGG",
+    "GGeeeeeeGGGGGeeGGGeeeGGeGGGG",
+    "GGeeeeeeeGGGGeeGGeeeeGGeeGGG",
+    "GGeeeeeeeeGGeeeGGeeeGGeeeGGG",
+    "GGeeeeGeeeGGeeeGeeeGGeeeGGGG",
+    "GGGeeeGeeeGGeeeGeeeeeeeeGGGG",
+    "GGGeeeGeeeGGeeeGeeeeeeeeeGGG",
+    "GGGGeeGeeeGGGeeGeeeeeeeeeGGG",
+    "GGGeeeGGeGGGGeeGGeGGGGeeeGGG",
+    "GGGeeeGGGGGGGGGGGGGGGeeeGGGG",
+    "GGeeeeGGGGeeeeGGeeeeGeeeGGGG",
+    "GGeeeeeeeeeeeeeeeeeeGGeeeGGG",
+    "GGGeeeeeeeeeeeeeeeeeGGeeeGGG",
+    "GGGeeeGeGGGGGeeeGGGGGGeeeGGG",
+    "GGGGeeGGGGGGGGeeeGGGGeeeeGGG",
+    "GGGeeeeeeGGGGeeeGGGGeeeeGGGG",
+    "GGeeeeeeeeeGeeeeGGGeeeeeGGGG",
+    "GGeeeeGeeeeGeeeGGGeeeeeeGGGG",
+    "GGeeeeGGeeeGGeGGGeeeeGeeeGGG",
+    "GGeeeGGGeeeeGGGGGGeeeGeeeGGG",
+    "GGGeeGGGeeeeGGGeeeeeeGeeeGGG",
+    "GGGeeGGeeeeeeeeeeeeeeGeeeGGG",
+    "GGeeeGGGeeeeeeeeGGeeeGeeeeG~",
+    "GGeeeGGeeeeeeeGGGGGGGGeeeGG~",
+    "GGeeeGGGGGGGGGGGGGGGGeeeeG~~",
+    "GGeeeGGGGGGGGeGGGGeeeeeeGG~~",
+    "GGeeeeeGeeeeeeGGGGeeeeeeGG~~",
+    "GGGeeeeeeeeeeeeGGeeeeGeeeGG~",
+    "GGeeeeeeeeGeeeeeGeeeGGeeeGG~",
+    "GGeeeGGGGGGGeeeGGeeeGGGeeGG~",
+    "GGeeeGGGeGGGGeeeGeeeGGeeeGG~",
+    "GGGeeeeeeeGGGeeeGGeeeGeeeGG~",
+    "GGGeeeeeeeeGGGeeGGeeeGeeeGG~",
+    "GGGeeeeGGeeeGGeeeGeeGeeeeG~~",
+    "GGGeeeeGGeeeGGeeeGGGGGeeeGG~",
+    "GGGeeeGGGeeeGGeeeGGGGGGeeeG~",
+    "GGeeeGGGeeeeeeeeGGeeeeeeeGG~",
+    "GGGeeeGGeeeeeeeeGeeeeeeeGGG~",
+    "GGGeeeGGGeeeeeeGGGeeeeeeGGG~",
+    "GGGGeeeGGGGGGeGGGGGGGGeeeG~~",
+    "GGGeeeeeGGGGGGGGGeeGGGeeeG~~",
+    "GGeeeeeeeeeGeeeeeeeeeeeeeG~~",
+    "GGeeeeeeeeeeeeeeeeeeeeeee~~~",
+    "GGeeeeGGGeeeeeGGGeeeeeGG~~~~",
+    "GGGGGGGG~~~~~~~GGG~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~G"
+   ],
+   "props": [
+    ["kit:gate", 1, 47, 1.6, 1.6],
+    ["kit:steps", 23, 1, 1.6, 1.6],
+    ["kit:cave", 25, 27, 2.4, 2.4],
+    ["frontier-marks#13", 6, 31, 2.2, 2.2],
+    ["bowl-table", 6, 29, 2, 1.5],
+    ["slipway-reeds", 11, 30, 2.4, 2],
+    ["slipway-reeds", 16, 30, 2.4, 2]
+   ],
+   "people": [
+    {
+     "id": "cutter",
+     "name": "Reed cutter",
+     "at": [
+      7,
+      29
+     ],
+     "face": [
+      8,
+      29
+     ],
+     "figure": "pilgrim",
+     "refuge": true,
+     "text": "“This is the cutters’ hut, or it will be when it has walls. Sit down under the wind pole. You can see it from most of the maze if you jump.”"
+    },
+    {
+     "id": "punter",
+     "name": "Reed punter",
+     "at": [
+      18,
+      49
+     ],
+     "face": [
+      18,
+      48
+     ],
+     "figure": "angler",
+     "text": "“I pole the cut reed out by the south water. It is the long way round to everywhere, but it does go to the fall.”"
+    },
+    {
+     "id": "fall-watcher",
+     "name": "Fall watcher",
+     "at": [
+      22,
+      29
+     ],
+     "face": [
+      22,
+      28
+     ],
+     "figure": "wandering-sage",
+     "text": "“All the water on the summit that is not in the canal comes over this sill. There is a cave behind it. I have seen the lights, and I have never got in dry.”",
+     "after": "“The fall runs twice as heavy since the wells filled. Whatever sleeps behind it does not seem to mind.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "rusk",
+     "name": "Fenna",
+     "at": [6, 40],
+     "face": [5, 40],
+     "watch": "w",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water"
+     ],
+     "figure": "tracker",
+     "intro": "“I have been lost in here since breakfast, and a bout will pass the time.”",
+     "win": "“I am still lost, but I feel better about it.”",
+     "loss": "“At least one of us knows where they are going now.”"
+    },
+    {
+     "id": "isel",
+     "name": "Isel",
+     "at": [15,34],
+     "face": [14, 34],
+     "watch": "w",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "intro": "“The quail nest along this bank and I let nobody through who cannot handle a companion gently.”",
+     "win": "“You handle them well, so mind the nests and go on.”",
+     "loss": "“Go round by the long way, and go quietly.”"
+    },
+    {
+     "id": "mott",
+     "name": "Mott",
+     "at": [5,24],
+     "face": [4, 24],
+     "watch": "w",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth",
+      "Water"
+     ],
+     "figure": "rival-miner",
+     "intro": "“I cut this bank myself, so I say who walks on it.”",
+     "win": "“Walk on it, then, and mind where I have left the sickle.”",
+     "loss": "“Cut your own bank and you can lose on that one.”"
+    },
+    {
+     "id": "carrow",
+     "name": "Carrow",
+     "at": [17, 24],
+     "face": [18, 24],
+     "watch": "e",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "coast-wild-tracker",
+     "intro": "“I watch for storms from this bank, and you are the only weather I have seen all day.”",
+     "win": "“You were a fair squall, and it has passed.”",
+     "loss": "“That was hardly a shower.”"
+    },
+    {
+     "id": "linn",
+     "name": "Linn",
+     "at": [16,10],
+     "face": [
+      17,
+      10
+     ],
+     "watch": "e",
+     "level": 7,
+     "size": 4,
+     "elements": [
+      "Lightning",
+      "Water",
+      "Wind"
+     ],
+     "figure": "mira-volt",
+     "needs": {
+      "cleared": [
+       "reed-maze-carrow"
+      ]
+     },
+     "intro": "“Carrow whistled that somebody good was coming, and I have been standing ready ever since.”",
+     "win": "“She was right, and the barge steps are two turns on.”",
+     "loss": "“I will tell Carrow she whistled too soon.”"
+    },
+    {
+     "id": "teague",
+     "name": "Teague",
+     "at": [21,39],
+     "face": [22, 39],
+     "watch": "e",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Lightning"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“People pay me to guide them to the fall, and you are walking there for nothing.”",
+     "win": "“Go on for nothing, then, and tell nobody.”",
+     "loss": "“The guided walk is two bowls of rice, payable now.”"
+    },
+    {
+     "id": "sorrel",
+     "name": "Isk",
+     "at": [5, 10],
+     "face": [4, 10],
+     "watch": "w",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Earth"
+     ],
+     "figure": "kite-harrow",
+     "intro": "“This corner is all dead ends and I am the best thing in it.”",
+     "win": "“Second best thing in it, as of now.”",
+     "loss": "“I told you what was in this corner.”"
+    },
+    {
+     "id": "vey",
+     "name": "Vey",
+     "at": [16, 20],
+     "face": [15, 20],
+     "watch": "w",
+     "level": 4,
+     "size": 2,
+     "elements": [
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "toma-reed",
+     "intro": "“I hid something down this bank and I am not having it found by just anyone.”",
+     "win": "“You are not just anyone, so help yourself.”",
+     "loss": "“It stays hidden, and so do I.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "punt-box", "art": "find-things#0",
+     "name": "Punt locker",
+     "at": [
+      17,
+      43
+     ],
+     "face": [
+      18,
+      43
+     ],
+     "gives": "meal",
+     "text": "The stern locker of a rotted punt sits on the bank by itself. A cutter’s dinner is in it, tied in a cloth and not very old."
+    },
+    {
+     "id": "nest-charm", "art": "find-things#2",
+     "name": "Charm in an old nest",
+     "at": [
+      18,
+      39
+     ],
+     "face": [
+      18,
+      38
+     ],
+     "gives": "charm",
+     "text": "A heron’s nest from some other year sits in the reeds at head height. A paper charm has been woven into the rim with the sticks."
+    },
+    {
+     "id": "vey-jar", "art": "find-things#3",
+     "name": "Buried pickle jar",
+     "at": [
+      13,
+      24
+     ],
+     "face": [
+      13,
+      23
+     ],
+     "gives": "meal",
+     "text": "A jar is sunk to its neck in the mud with a flat stone on the lid. It holds pickled radish, and somebody has eaten exactly half."
+    },
+    {
+     "id": "pole-charm", "art": "find-things#2",
+     "name": "Charm on a sounding pole",
+     "at": [
+      19,
+      18
+     ],
+     "face": [
+      18,
+      18
+     ],
+     "gives": "charm",
+     "text": "A sounding pole stands in the last clearing with depth marks burned up its length. A charm is tied at the mark for a dry year."
+    },
+    {
+     "id": "bread-tin", "art": "find-things#0",
+     "name": "Cutter’s bread tin",
+     "at": [
+      8,
+      14
+     ],
+     "face": [
+      8,
+      13
+     ],
+     "gives": "meal",
+     "text": "A bread tin hangs from a reed stook on a loop of twine. The loaf inside is hard at one end and perfectly good at the other."
+    },
+    {
+     "id": "float-charm", "art": "find-things#2",
+     "name": "Charm in a cork float",
+     "at": [
+      13,
+      14
+     ],
+     "face": [
+      13,
+      13
+     ],
+     "gives": "charm",
+     "text": "A net float has drifted up into the dead end and stuck. It rattles. Someone has pushed a rolled charm in through the split."
+    },
+    {
+     "id": "barge-biscuit", "art": "find-things#0",
+     "name": "Barge biscuit",
+     "at": [
+      23,
+      7
+     ],
+     "face": [
+      23,
+      8
+     ],
+     "gives": "meal",
+     "text": "A paper packet of barge biscuit lies on a dry tussock under the bank. The steps are just over the reeds, and it must have been thrown."
+    },
+    {
+     "id": "punt", "art": "find-things#14",
+     "name": "Sunk punt",
+     "at": [
+      24,
+      49
+     ],
+     "face": [
+      24,
+      48
+     ],
+     "needs": {
+      "started": [
+       "maze-sunk-punt"
+      ]
+     },
+     "text": "A punt lies on the bottom of the cut with a foot of brown water over its gunwale. Its pole stands upright in the mud beside it."
+    },
+    {
+     "id": "seed-heads", "art": "kit:reeds",
+     "name": "Ripe reed heads",
+     "at": [
+      8,
+      2
+     ],
+     "face": [
+      8,
+      3
+     ],
+     "needs": {
+      "started": [
+       "maze-reed-seed"
+      ]
+     },
+     "text": "The reeds along this bank are the oldest in the maze. Their heads hang heavy and grey, well above the reach of an arm."
+    }
+   ],
+   "signs": [
+    {
+     "id": "south-board",
+     "at": [
+      3,
+      49
+     ],
+     "face": [
+      2,
+      49
+     ],
+     "text": "ROAD 9 · REED MAZE. Barge steps and the Millrace to the north-east. Wild companions feed in the uncut beds. The cutters ask you not to move their marker poles."
+    },
+    {
+     "id": "north-board",
+     "at": [
+      24,
+      4
+     ],
+     "face": [
+      23,
+      4
+     ],
+     "text": "BARGE STEPS. The Millrace is up these steps. Sluice End is south-west through the reeds, and no two cutters agree on the way."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "White Crane",
+     "Marsh Eel",
+     "Mud Toad",
+     "Breeze Finch",
+     "Zap Quail",
+     "Kite Magpie"
+    ],
+    "rare": [
+     "Azure Toad",
+     "Squall Plover",
+     "Thunder Jerboa"
+    ],
+    "meadows": [[13, 43], [3, 8], [23, 38]]
+   }
+  },
+  {
+   "id": "wheel-pit",
+   "name": "Wheel Pit",
+   "look": "ruin",
+   "size": [
+    34,
+    26
+   ],
+   "blurb": "The wheel chamber under the Ladder Mill, built to pump the flight’s water back to the summit and left to stand.",
+   "carve": [
+    ["ledge", [[12, 4], [12, 6]], "w"],
+    ["grass", 6, 19, 2, 2],
+    ["grass", 27, 16, 2, 2],
+    ["grass", 15, 8, 2, 2],
+    ["foot", 21, 7, 3, 1]
+   ],
+   "rows": [
+    "##################################",
+    "##################################",
+    "##################################",
+    "################sss~~~~~~~sss#####",
+    "###ssssssssssssssss~~~~~~~sss#####",
+    "###ssssssssssssssss~~~~~~~sss#####",
+    "###ssssssssssssssss~~~~~~~sss#####",
+    "###ssssss#######sssssssssssss#####",
+    "####sss########ssssssssssssss#####",
+    "####sss########ssssssssssssss#####",
+    "####ssss##########sssssssssss#####",
+    "####sss###########sssssssss#######",
+    "####sssssss##########sss##########",
+    "####sssssss##########sss##########",
+    "####sssssss##########sss##########",
+    "########sss##########ssss##ssss###",
+    "########sss##########sss###ssss###",
+    "########sss##########sss###ssss###",
+    "########sss###s######sss###ssss###",
+    "######sssssssssssssssssssssssss###",
+    "######sssssssssssssssssssssssss###",
+    "######sssssssssssssssssssssssss###",
+    "########sssss######ssssssssss#####",
+    "##################################",
+    "##################################",
+    "##################################"
+   ],
+   "props": [
+    ["/underground/cavern-prop-exit-v1.webp", 4, 3, 2.2, 2.6],
+    ["hoist", 8, 3, 2, 2.4],
+    ["/underground/war-sluice-v1.webp", 19, 2, 2.6, 2.6],
+    ["frontier-marks#7", 22, 5, 3.6, 3.6],
+    ["capstan", 22, 7, 1.6, 1.4],
+    ["/underground/cavern-prop-descend-v1.webp", 29, 11, 2.1, 2.1]
+   ],
+   "people": [
+    {
+     "id": "millwright",
+     "name": "Old millwright",
+     "at": [
+      26,
+      4
+     ],
+     "face": [
+      26,
+      5
+     ],
+     "figure": "sage",
+     "text": "“The wheel sat in that pool and the motor sat on the wheel. I oiled both as a boy. Somebody below has been oiling them since, and it is not me.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "gant",
+     "name": "Gant",
+     "at": [7, 10],
+     "face": [6, 10],
+     "watch": "w",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Lightning"
+     ],
+     "figure": "rival-miner",
+     "intro": "“I come down for the scrap brass, and I do not share a gallery.”",
+     "win": "“There is brass enough for two, I suppose.”",
+     "loss": "“Go up and wait until I have finished.”"
+    },
+    {
+     "id": "marle",
+     "name": "Marle",
+     "at": [
+      14,
+      18
+     ],
+     "face": [
+      14,
+      19
+     ],
+     "watch": "s",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Fire",
+      "Earth"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I am drawing every machine in this hall, and you are standing in front of one.”",
+     "win": "“You may pass, but please do not lean on anything.”",
+     "loss": "“Stand over there, out of the light.”"
+    },
+    {
+     "id": "hob",
+     "name": "Jorra",
+     "at": [
+      24,
+      15
+     ],
+     "face": [
+      23,
+      15
+     ],
+     "watch": "w",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Lightning"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“I heard the wheel move last night and I am not letting anyone up there until I know why.”",
+     "win": "“Go and look, then, and tell me what you find.”",
+     "loss": "“It is safer down this end for now.”"
+    },
+    {
+     "id": "pernel",
+     "name": "Pernel",
+     "at": [24, 7],
+     "face": [24, 8],
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Lightning",
+      "Water"
+     ],
+     "figure": "coast-sovereign-artificer",
+     "intro": "“I am trying to wake this motor with what my team can spare, and I could use the practice.”",
+     "win": "“Your team has more to spare than mine.”",
+     "loss": "“That is the first thing that has gone right for me today.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "store-rations", "art": "find-things#0",
+     "name": "Pump crew rations",
+     "at": [
+      29,
+      14
+     ],
+     "face": [
+      29,
+      15
+     ],
+     "gives": "meal",
+     "text": "A shelf in the store alcove still holds the pump crew’s tins. Most are rust. One is sound, and it is full of hard biscuit."
+    },
+    {
+     "id": "oil-can", "art": "find-things#1",
+     "name": "Long-spout oil can",
+     "at": [
+      18,
+      3
+     ],
+     "face": [
+      18,
+      4
+     ],
+     "needs": {
+      "started": [
+       "pit-oil-can"
+      ]
+     },
+     "text": "A brass oil can with a spout as long as a forearm stands on the ledge by the wheel pool. It is full, and the oil is fresh."
+    }
+   ],
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [6, 4],
+     "face": [6, 5],
+     "art": "waypost",
+     "text": "Chalked on a post: WHEEL CHAMBER BY THE WEST GALLERY AND THE STORE HALL. THE SHORT PASSAGE ONLY RUNS ONE WAY, AND THAT WAY IS OUT."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Iron Beetle",
+     "Arc Vole",
+     "Cinder Rat",
+     "Pebble Crab"
+    ],
+    "rare": [
+     "Steel Beetle",
+     "Surge Stoat"
+    ],
+    "meadows": [[7, 20], [28, 17], [16, 8]]
+   }
+  },
+  {
+   "id": "wheel-pit-gallery",
+   "name": "The Gear Gallery",
+   "look": "ruin",
+   "size": [
+    32,
+    24
+   ],
+   "blurb": "The gallery under the wheel, where the shafts ran to the pumps. The gears are greased and nobody at the mill does it.",
+   "carve": [
+    ["ledge", [[27, 10], [29, 10]], "s"],
+    ["grass", 10, 3, 3, 1],
+    ["grass", 10, 4, 2, 1],
+    ["grass", 3, 14, 3, 2],
+    ["grass", 25, 20, 3, 1],
+    ["foot", 19, 20, 2, 1]
+   ],
+   "rows": [
+    "################################",
+    "################################",
+    "################################",
+    "#########ssss#######ssssssssss##",
+    "###sssssssssssssssssssssssssss##",
+    "###sssssssssssssssssssssssssss##",
+    "###sssssssssssssssssssssssssss##",
+    "####sss######sss#####sss###sss##",
+    "####sss####################sss##",
+    "####ssss###################sss##",
+    "####sss####################sss##",
+    "####sss####################sss##",
+    "####sss####################sss##",
+    "###sssss###################sss##",
+    "###sssss##sssssssss########sss##",
+    "###sssss#sssssssssssss#####sss##",
+    "###sssssssssssssssssssssssssss##",
+    "###sssssssssssssssssssssssssss##",
+    "###sssssssssssssssssssssssssss##",
+    "###ssssssssssssssssssssssssss###",
+    "##################sss###sssss###",
+    "################################",
+    "################################",
+    "################################"
+   ],
+   "props": [
+    ["/underground/cavern-prop-exit-v1.webp", 25, 15, 2.2, 2.6],
+    ["/underground/cavern-prop-descend-v1.webp", 22, 8, 2.1, 2.1],
+    ["frontier-marks#7", 14, 12, 3.6, 3.6],
+    ["capstan", 18, 8, 1.6, 1.4],
+    ["desk", 19, 20, 2, 1.4]
+   ],
+   "trainers": [
+    {
+     "id": "oiler",
+     "name": "Gloved oiler",
+     "at": [
+      18,
+      20
+     ],
+     "face": [
+      18,
+      19
+     ],
+     "watch": "n",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Earth",
+      "Water"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“We keep these shafts turning for the ones in our care, and you were not asked down.”",
+     "win": "“Walk on quietly, because they sleep below.”",
+     "loss": "“Up the stair, please, and mind the grease.”"
+    },
+    {
+     "id": "tallyman",
+     "name": "Gloved tallyman",
+     "at": [
+      7,
+      9
+     ],
+     "face": [
+      6,
+      9
+     ],
+     "watch": "w",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "coast-nameless-scribe",
+     "intro": "“Eleven were signed to us in the dry months, and I will not have the count disturbed.”",
+     "win": "“Count them yourself, and you will find them all fed.”",
+     "loss": "“Eleven, and it will stay eleven.”"
+    },
+    {
+     "id": "rigger",
+     "name": "Gloved rigger",
+     "at": [
+      14,
+      7
+     ],
+     "face": [
+      14,
+      6
+     ],
+     "watch": "n",
+     "level": 10,
+     "size": 4,
+     "elements": [
+      "Lightning",
+      "Lightning",
+      "Water",
+      "Earth"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“The Warden asked for quiet on the gear train, and I mean to give it to her.”",
+     "win": "“Then make your noise below, where she can hear it.”",
+     "loss": "“Quiet it is, and thank you.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "gear-charm", "art": "find-things#2",
+     "name": "Charm on a gear tooth",
+     "at": [14, 13],
+     "face": [14, 14],
+     "gives": "charm",
+     "text": "A paper charm is tied to one tooth of the great gear with red thread. It has been round with the wheel, and it is black with grease on one side."
+    },
+    {
+     "id": "loft-tin", "art": "find-things#0",
+     "name": "Greaser’s supper tin",
+     "at": [3, 19],
+     "face": [4, 19],
+     "gives": "meal",
+     "text": "A supper tin stands on a beam in the corner of the gear loft. The rice in it was cooked today, and no name is scratched on the lid."
+    }
+   ],
+   "signs": [
+    {
+     "id": "notice",
+     "at": [21, 14],
+     "face": [21, 15],
+     "art": "waypost",
+     "text": "A notice in a careful hand: THOSE IN KEEPING REST BELOW. NO BELLS. NO NAMES CALLED. THEY DO NOT ANSWER, AND IT ONLY GRIEVES THE CALLER."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Bolt Mouse",
+     "Ember Mole",
+     "Gravel Pangolin",
+     "Rock Badger"
+    ],
+    "rare": [
+     "Static Meerkat",
+     "Glass Serpent"
+    ],
+    "meadows": [[26, 20], [4, 15], [11, 4]]
+   }
+  },
+  {
+   "id": "wheel-pit-sump",
+   "name": "The Tail Race",
+   "look": "mine",
+   "size": [
+    30,
+    24
+   ],
+   "blurb": "The lowest level of the Wheel Pit, where the mill’s water runs out. The Severed Hand keeps what it was given here.",
+   "carve": [
+    ["grass", 14, 8, 3, 2],
+    ["grass", 6, 19, 3, 2],
+    ["grass", 21, 19, 2, 2],
+    ["foot", 12, 18, 2, 1]
+   ],
+   "rows": [
+    "##############################",
+    "##############################",
+    "##############################",
+    "###rrrr###########r~~~rr######",
+    "###rrrrrrrrrrrrrrrr~~~rrrr####",
+    "###rrrrrrrrrrrrrrrr~~~rrrrr###",
+    "#####rrrrrrrrrrrrrbbbbbrrrr###",
+    "#############rrrrrbbbbbrrrr###",
+    "##############rrrrr~~~rrrrr###",
+    "##############rrrrr~~~rrrrr###",
+    "###################~~~rrrrr###",
+    "########################rrr###",
+    "########################rrr###",
+    "#######################rrrr###",
+    "#######################rrrr###",
+    "###rr#~~~~~~~~~~~~~~~~#rrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrrr####",
+    "###rrrrrr##bbbbbrrrrrrrr######",
+    "###rr#rrr##bbbbb####rrrr######",
+    "###rr#rrr##bbbbb#####rr#######",
+    "##############################",
+    "##############################",
+    "##############################"
+   ],
+   "props": [
+    ["/underground/cavern-prop-exit-v1.webp", 4, 2, 2.2, 2.6],
+    ["hoist", 3, 14, 2, 2.4],
+    ["/underground/war-sluice-v1.webp", 20, 2, 2.6, 2.6],
+    ["mail", 12.5, 18, 1.6, 1.2]
+   ],
+   "people": [
+    {
+     "id": "otter",
+     "name": "River otter in a lidded basket",
+     "at": [13, 20],
+     "face": [13, 19],
+     "figure": "beast:standard-4",
+     "needs": {
+      "started": [
+       "sluice-kept-otter"
+      ]
+     },
+     "gone": {
+      "done": [
+       "sluice-kept-otter"
+      ]
+     },
+     "text": "A man in a cut glove sits beside a lidded basket. The otter inside lies with its chin on the rim and does not look round when you say its name."
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lampman",
+     "name": "Gloved lampman",
+     "at": [
+      11,
+      3
+     ],
+     "face": [
+      11,
+      4
+     ],
+     "watch": "s",
+     "level": 11,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "patrol",
+     "intro": "“I keep one lamp lit down here so that those in keeping are never left in the dark.”",
+     "win": "“Take a lamp with you, because the planks are wet.”",
+     "loss": "“I will light you back to the stair.”"
+    },
+    {
+     "id": "wheelwright",
+     "name": "Gloved wheelwright",
+     "at": [
+      26,
+      12
+     ],
+     "face": [
+      25,
+      12
+     ],
+     "watch": "w",
+     "level": 12,
+     "size": 4,
+     "elements": [
+      "Lightning",
+      "Earth",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "blade-keeper-hana",
+     "intro": "“I turn the wheel one tooth a night so the water stays sweet for them, and that is all the harm I do.”",
+     "win": "“Ask the Warden what a signature is worth, because I only turn the wheel.”",
+     "loss": "“One tooth a night, and tonight it turns without you.”"
+    },
+    {
+     "id": "warden",
+     "name": "Warden Coll",
+     "at": [14, 18],
+     "face": [15, 18],
+     "watch": "e",
+     "level": 13,
+     "size": 5,
+     "tier": "champion",
+     "elements": [
+      "Lightning",
+      "Water",
+      "Earth",
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "elder-vanta",
+     "needs": {
+      "cleared": [
+       "wheel-pit-sump-wheelwright"
+      ]
+     },
+     "intro": "“When the wells went dry a pound keeper signed her otter to us, because she could not bear to watch it thirst. It has water here. It will never be parted from a keeper again. Tell me which part of that is unkind.”",
+     "win": "“It lifted its head. In all these months it has not done that for me. Take the basket up, and I will send word to the Warden in the quarry of what you are.”",
+     "loss": "“It did not lift its head. Leave it where it is safe.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "cage-rations", "art": "find-things#0",
+     "name": "Keepers’ ration box",
+     "at": [
+      3,
+      20
+     ],
+     "face": [
+      4,
+      20
+     ],
+     "gives": "meal",
+     "text": "A ration box stands in the old cage store. The Hand feeds its own people as carefully as its charges, and there is a full day’s bread in it."
+    },
+    {
+     "id": "signed-glove", "art": "find-things#5",
+     "name": "Glove with a charm sewn in",
+     "at": [
+      26,
+      15
+     ],
+     "face": [
+      25,
+      15
+     ],
+     "gives": "charm",
+     "text": "A glove with one finger cut away hangs on a nail by the passage. A charm is stitched into the cuff, as neatly as everything else down here."
+    }
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      8,
+      3
+     ],
+     "face": [
+      8,
+      4
+     ],
+     "art": "frontier-marks#5",
+     "text": "A tally board, ruled and chalked: KEPT SINCE THE DRY WELLS · ELEVEN. RETURNED · NONE. WATERED DAILY. A glove with one finger cut away is nailed above it."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Tiny Wolf",
+     "Cinder Moth",
+     "Shadow Bat",
+     "Temple Gecko"
+    ],
+    "rare": [
+     "Young Direwolf",
+     "Duskwings Bat"
+    ],
+    "meadows": [[15, 9], [7, 20], [21, 19]]
+   }
+  },
+  {
+   "id": "glasswater-grotto",
+   "name": "Glasswater Grotto",
+   "look": "cave",
+   "size": [
+    36,
+    25
+   ],
+   "blurb": "The cave behind the summit fall. Its water is so clear that the cutters say you can read a letter through a bucket of it.",
+   "carve": [
+    ["ledge", [[20, 2], [20, 4]], "w"],
+    ["grass", 12, 14, 3, 2],
+    ["grass", 32, 5, 2, 3],
+    ["grass", 19, 22, 3, 2]
+   ],
+   "rows": [
+    "####################################",
+    "####################################",
+    "##########rrrr##rrrrrrrrrrrr########",
+    "#######rrrrrrrrrrrrrrrrrrrrrrr######",
+    "######rrrrrrrrrrrrrrrrrrrrrrrrrr####",
+    "######rrr###################rrrrrr##",
+    "#####rrr#####################rrrrr##",
+    "#####rrr#####################rrrrr##",
+    "######rr#########~~~~#######rrrrrr##",
+    "####rrrrrr#r####~~~~~~r#####rrrrrr##",
+    "####rrrrrrrrr##r~~~~~~rrrrrrrrrrrr##",
+    "####rrrrrrrrrrrrr~~~~rrrrrrrrrrrr###",
+    "#####rrrrrrrrrrrrrrrrrrrrrrrr##rrr##",
+    "########r##rrrrrrrrrrrrr#r##########",
+    "############rrrrrrrrrrrr############",
+    "############rrrrrrrrrrrr############",
+    "##############rrrrrrrrr#############",
+    "################rrrrr###############",
+    "#################rrr################",
+    "#################rrrrrr#############",
+    "###########r####rrrrrrrrrr##########",
+    "###########rrrrrrrrrrrrrrrrr########",
+    "###########rrrrrrrrrrr##rrrr########",
+    "####################rr##############",
+    "####################################"
+   ],
+   "props": [
+    ["/underground/cavern-prop-exit-v1.webp", 3, 8, 2.2, 2.6],
+    ["/underground/cavern-prop-descend-v1.webp", 32, 13, 2.1, 2.1],
+    ["/underground/cavern-crystals-v1.webp", 18, 7, 2.2, 2.2]
+   ],
+   "people": [
+    {
+     "id": "gatherer",
+     "name": "Glass gatherer",
+     "at": [
+      15,
+      16
+     ],
+     "face": [
+      16,
+      16
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“The crystal grows where the fall seeps through. I take what has dropped and nothing off the wall. Speak low past the stair, because something below likes the quiet.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "quill",
+     "name": "Lethe",
+     "at": [
+      11,
+      9
+     ],
+     "face": [
+      11,
+      10
+     ],
+     "watch": "s",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I walked through a waterfall to get in here, so I am not in a mood to step aside.”",
+     "win": "“I will step aside, and I am still wet.”",
+     "loss": "“You can go back out through it, the same as I came in.”"
+    },
+    {
+     "id": "tansy",
+     "name": "Odrin",
+     "at": [
+      25,
+      13
+     ],
+     "face": [
+      25,
+      12
+     ],
+     "watch": "n",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Water",
+      "Earth"
+     ],
+     "figure": "mira-volt",
+     "intro": "“My team sparks off this wet rock like flint, and I have been wanting to show somebody.”",
+     "win": "“Yours sparked harder, which I did not expect.”",
+     "loss": "“Did you see that, off the wall?”"
+    },
+    {
+     "id": "ferrin",
+     "name": "Ferrin",
+     "at": [
+      11,
+      20
+     ],
+     "face": [
+      11,
+      21
+     ],
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Water"
+     ],
+     "figure": "gambler",
+     "intro": "“I bet a man at the quay that nobody else would find this gallery, and you have cost me a supper.”",
+     "win": "“Two suppers, now, because I bet on the bout as well.”",
+     "loss": "“That is one supper back.”"
+    },
+    {
+     "id": "oriel",
+     "name": "Oriel",
+     "at": [
+      33,
+      10
+     ],
+     "face": [
+      32,
+      10
+     ],
+     "watch": "w",
+     "level": 10,
+     "size": 4,
+     "elements": [
+      "Water",
+      "Wind",
+      "Lightning",
+      "Water"
+     ],
+     "figure": "coast-nameless-scribe",
+     "intro": "“I sit by this stair so that nobody goes down to the still pool in a hurry.”",
+     "win": "“You are not hurrying, so go down and go gently.”",
+     "loss": "“Come back when you have slowed down.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "still-water", "art": "find-things#1",
+     "name": "Clear water at the pool’s lip",
+     "at": [
+      22,
+      9
+     ],
+     "face": [
+      22,
+      10
+     ],
+     "needs": {
+      "started": [
+       "grotto-still-water"
+      ]
+     },
+     "text": "The pool comes right to the rock here. The water is so clear that the bottom looks close enough to touch, and it is not."
+    },
+    {
+     "id": "west-cache", "art": "find-things#9",
+     "name": "Gatherer’s cache",
+     "at": [
+      10,
+      22
+     ],
+     "face": [
+      11,
+      22
+     ],
+     "gives": "meal",
+     "text": "A cloth bundle is tucked behind a crystal at the west end of the gallery. It holds dried fish and a note that says “take it, I have gone home.”"
+    },
+    {
+     "id": "crystal-charm", "art": "find-things#2",
+     "name": "Charm under a crystal",
+     "at": [
+      27,
+      22
+     ],
+     "face": [
+      26,
+      22
+     ],
+     "gives": "charm",
+     "text": "A fallen crystal lies across a folded charm at the east end of the gallery. The paper is dry, and the crystal has grown a little way round it."
+    }
+   ],
+   "signs": [
+    {
+     "id": "mouth-post",
+     "at": [
+      8,
+      13
+     ],
+     "face": [
+      8,
+      12
+     ],
+     "art": "waypost",
+     "text": "Cut into a post: GLASSWATER. POOL HALL EAST. STILL POOL BELOW. THE HIGH GALLERY RUNS OUT, NOT IN. SPEAK LOW."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Mist Ferret",
+     "Clay Tortoise",
+     "Moss Hedgehog",
+     "Glide Sparrow"
+    ],
+    "rare": [
+     "Mist Lynx",
+     "Arc Buzzard"
+    ],
+    "meadows": [[13, 15], [32, 6], [20, 22]]
+   }
+  },
+  {
+   "id": "glasswater-deep",
+   "name": "The Still Pool",
+   "look": "cave",
+   "size": [
+    30,
+    24
+   ],
+   "blurb": "The chamber under the grotto, where the fall’s water comes to rest. The pool has no ripple on it and no one throws a stone to make one.",
+   "carve": [
+    ["grass", 3, 16, 3, 2],
+    ["grass", 20, 15, 3, 2],
+    ["grass", 22, 6, 2, 2]
+   ],
+   "rows": [
+    "##############################",
+    "##############################",
+    "##############################",
+    "########rrr###################",
+    "########rrr###################",
+    "#######rrrr###################",
+    "#######rrrr###########rr######",
+    "######rrrrr##########rrrr#####",
+    "######rrrr###########rrrr#####",
+    "#####rrrr~~~~~~~~~~~~rrrrr####",
+    "#####rrrr~~~~~~~~~~~~rrrrr####",
+    "####rrrrr~~~~~~~~~~~~~rrrr####",
+    "####rrr~~~~~~~~~~~~~~~rrrr####",
+    "####rrr~~~~~~~~~~~~~~rrrrrr###",
+    "###rrrr~~~~~~~~~~~~~rrrrrrr###",
+    "###rrrr~~~~~~~~~~~~rrrrrrr####",
+    "###rrrrrr~~~~~~~~~~rrrrrrr####",
+    "###rrrrrrrr~~~~~~~rrrrrrr#####",
+    "######rrrrrrrrrrrrrrrrrrr#####",
+    "#######rrrrrrrrrrrrrrrr#######",
+    "#########rrrrrrrrrrr##########",
+    "##############################",
+    "##############################",
+    "##############################"
+   ],
+   "props": [
+    ["/underground/cavern-prop-exit-v1.webp", 9, 2, 2.2, 2.6],
+    ["/underground/cavern-prop-shrine-v1.webp", 22, 5, 1.4, 1.8]
+   ],
+   "people": [
+    {
+     "id": "pilgrim",
+     "name": "Still-pool pilgrim",
+     "at": [11, 7],
+     "face": [10, 7],
+     "figure": "pilgrim",
+     "text": "“I have come down every year since I was small. Twice the alcove was not empty. I did not go closer either time, and I am glad of it.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "maren",
+     "name": "Maren",
+     "at": [8, 11],
+     "face": [7, 11],
+     "watch": "w",
+     "level": 12,
+     "size": 4,
+     "elements": [
+      "Water",
+      "Lightning",
+      "Water",
+      "Wind"
+     ],
+     "figure": "storm-caller-ryn",
+     "intro": "“I have waited a season by this pool for one sight of it, and I will not have it frightened off.”",
+     "win": "“You fight quietly, I will say that for you.”",
+     "loss": "“Go up softly and leave the pool to me.”"
+    },
+    {
+     "id": "yarrow",
+     "name": "Rask",
+     "at": [25, 9],
+     "face": [24, 9],
+     "watch": "w",
+     "level": 14,
+     "size": 4,
+     "elements": [
+      "Lightning",
+      "Water",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "wandering-sage",
+     "needs": {
+      "cleared": [
+       "glasswater-deep-maren"
+      ]
+     },
+     "intro": "“I am the last thing between a traveler and the alcove, and I take that seriously.”",
+     "win": "“Go under the arch, and if something is resting there, let it choose.”",
+     "loss": "“The alcove can wait another day, and so can you.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "west-offering", "art": "find-things#11",
+     "name": "Offering bowl of rice cakes",
+     "at": [
+      3,
+      14
+     ],
+     "face": [
+      4,
+      14
+     ],
+     "gives": "meal",
+     "text": "A bowl of rice cakes sits in the west nook. A card leans against it: “for the pool, or for you if the pool is not hungry.”"
+    },
+    {
+     "id": "east-charm", "art": "find-things#2",
+     "name": "Charm on a dry ledge",
+     "at": [
+      26,
+      14
+     ],
+     "face": [
+      25,
+      14
+     ],
+     "gives": "charm",
+     "text": "A charm lies on a ledge in the east nook, weighted with a pebble of clear crystal. The ink has not run at all."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Brook Newt",
+     "Frost Cub",
+     "Storm Shrike",
+     "Stone Turtle"
+    ],
+    "rare": [
+     "Brine Cormorant",
+     "Tidal Mink"
+    ],
+    "meadows": [[4, 17], [21, 16], [22, 7]],
+    "sanctum": {
+     "legendary": [
+      "Tidelord Leviathan",
+      "Abyss Kraken",
+      "Thunder Drake",
+      "Storm Wyvern",
+      "Thunder Raiju"
+     ]
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "reedglass-town",
+    38,
+    63
+   ],
+   "b": ["lock-ladder", 2, 11],
+   "out": "Take the towpath to the Lock Ladder",
+   "back": "Walk back into Two Wells",
+   "markA": [
+    37,
+    63
+   ]
+  },
+  {
+   "a": ["lock-ladder", 34, 11],
+   "b": ["lock-ladder", 34, 15],
+   "out": "Cross by the middle gate",
+   "back": "Cross by the middle gate",
+   "obstacle": {
+    "element": "Lightning",
+    "name": "Open lock gate",
+    "text": "The middle gate stands open over the water. The winding motor that turns it sits on the pier, and it has been dead for years.",
+    "opened": "The motor hums and the wheel begins to turn. The gate swings round between the pier and the bank, and its top makes a footway."
+   }
+  },
+  {
+   "a": ["lock-ladder", 45, 22],
+   "b": [
+    "wheel-pit",
+    4,
+    4
+   ],
+   "out": "Go in under the mill by the wheel arch",
+   "back": "Climb the steps to the mill yard"
+  },
+  {
+   "a": [
+    "lock-ladder",
+    63,
+    6
+   ],
+   "b": [
+    "lock-ladder",
+    65,
+    6
+   ],
+   "out": "Cross the lift bridge",
+   "back": "Cross the lift bridge",
+   "obstacle": {
+    "element": "Lightning",
+    "name": "Raised lift bridge",
+    "text": "The mill leat cuts the towpath here. The bridge over it stands straight up on its hoist, and the hoist motor is cold.",
+    "opened": "The motor turns over and the hoist pays out. The bridge comes down across the leat and settles onto its sill."
+   }
+  },
+  {
+   "a": [
+    "lock-ladder",
+    75,
+    6
+   ],
+   "b": [
+    "sluice-end",
+    2,
+    10
+   ],
+   "out": "Go through the gate into Sluice End",
+   "back": "Take Road 8 down the Lock Ladder"
+  },
+  {
+   "a": [
+    "sluice-end",
+    5,
+    8
+   ],
+   "b": [
+    "sluice-office",
+    6,
+    8
+   ],
+   "out": "Go into the Flight Office",
+   "back": "Go back out to the street"
+  },
+  {
+   "a": [
+    "sluice-end",
+    13,
+    7
+   ],
+   "b": [
+    "sluice-healer",
+    6,
+    8
+   ],
+   "out": "Go into the healer’s room",
+   "back": "Go back out to the street"
+  },
+  {
+   "a": [
+    "sluice-end",
+    21,
+    8
+   ],
+   "b": [
+    "sluice-pound-house",
+    6,
+    8
+   ],
+   "out": "Go into the Pound House",
+   "back": "Go back out to the street"
+  },
+  {
+   "a": [
+    "sluice-end",
+    29,
+    8
+   ],
+   "b": [
+    "sluice-courier-loft",
+    6,
+    8
+   ],
+   "out": "Go into the Courier Loft",
+   "back": "Go back out to the street"
+  },
+  {
+   "a": [
+    "sluice-end",
+    33,
+    10
+   ],
+   "b": [
+    "reed-maze",
+    2,
+    48
+   ],
+   "out": "Take the east gate into the Reed Maze",
+   "back": "Go through the gate into Sluice End"
+  },
+  {
+   "a": [
+    "reedglass-road",
+    42,
+    25
+   ],
+   "b": [
+    "reed-maze",
+    23,
+    2
+   ],
+   "out": "Go down the barge steps into the Reed Maze",
+   "back": "Climb the barge steps to the Millrace"
+  },
+  {
+   "a": [
+    "reed-maze",
+    13,
+    31
+   ],
+   "b": [
+    "reed-maze",
+    13,
+    29
+   ],
+   "out": "Push through the old cut",
+   "back": "Push through the old cut",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Overgrown cut",
+    "text": "The reeds have closed over an old cutters’ way. They stand as thick as a thatched wall, and they lean back when pushed.",
+    "opened": "The reeds bend down at the corner and stay down. A gap shows through the wall, just wide enough for one."
+   }
+  },
+  {
+   "a": [
+    "reed-maze",
+    25,
+    28
+   ],
+   "b": [
+    "glasswater-grotto",
+    4,
+    9
+   ],
+   "out": "Go in behind the fall",
+   "back": "Go out through the fall",
+   "obstacle": {
+    "element": "Water",
+    "name": "The summit fall",
+    "text": "The fall comes down across the cave mouth in one sheet. It would knock a walker flat and carry the pack away.",
+    "opened": "The water draws aside like a curtain on a pole and holds there. Behind it is a ledge of dry rock and a dark way in."
+   }
+  },
+  {
+   "a": [
+    "glasswater-grotto",
+    32,
+    12
+   ],
+   "b": ["glasswater-deep", 9, 3],
+   "out": "Go down to the still pool",
+   "back": "Climb back up to the grotto"
+  },
+  {
+   "a": [
+    "wheel-pit",
+    28,
+    10
+   ],
+   "b": ["wheel-pit-gallery", 25, 16],
+   "out": "Go down the pump stair",
+   "back": "Climb the stair to the wheel chamber"
+  },
+  {
+   "a": ["wheel-pit-gallery", 22, 7],
+   "b": [
+    "wheel-pit-sump",
+    4,
+    3
+   ],
+   "out": "Go down to the tail race",
+   "back": "Climb the stair to the gear gallery"
+  },
+  {
+   "a": [
+    "wheel-pit-sump",
+    3,
+    15
+   ],
+   "b": ["wheel-pit", 8, 4],
+   "out": "Ride the cage hoist up to the lobby",
+   "back": "Ride the cage hoist down to the tail race",
+   "obstacle": {
+    "element": "Lightning",
+    "name": "Dead cage hoist",
+    "text": "A cage hangs in a shaft on a greased chain. The winding motor above it has a cold casing and a lever that moves nothing.",
+    "opened": "The motor catches with a sound like a kicked beehive. A lamp comes on in the cage, and its door swings open."
+   }
+  },
+  {
+   "a": [
+    "reedglass-road",
+    30,
+    6
+   ],
+   "b": [
+    "reedglass-road",
+    26,
+    6
+   ],
+   "out": "Cross by the lock gate",
+   "back": "Cross back to the mill bank",
+   "obstacle": {
+    "element": "Lightning",
+    "name": "Stuck lock gate",
+    "text": "The lock gate has stopped halfway with a gap in the middle. Its motor hums and clicks, and nothing moves.",
+    "opened": "The motor catches. The gate swings shut with a thump, and the walkway on top of it meets in the middle."
+   }
+  }
+ ],
+ "requests": [
+  {
+   "id": "ladder-windlass",
+   "name": "The Borrowed Crank",
+   "giver": [
+    "lock-ladder",
+    "bottom-keeper"
+   ],
+   "offer": "“My windlass is gone off its hook. Without it I open the paddles with a fence post, which is slow and bad for the post. A lad took it up the bank to crack nuts, and he came back without it.”",
+   "log": "The bottom-lock keeper’s windlass was left somewhere on the reed bank of the first lock.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "lock-ladder",
+      "windlass"
+     ],
+     "hint": "Look in the reed pocket south of the first lock’s bank.",
+     "text": "You pull the windlass out of the mud. The frog gets off the grip in its own time."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "lock-ladder",
+      "bottom-keeper"
+     ],
+     "hint": "Carry the windlass back to the bottom-lock keeper.",
+     "text": "“That is her. And there are nut shells in the socket, so the lad was telling the truth about one thing.”"
+    }
+   ],
+   "thanks": "“Paddles up in six turns. The fence post has gone back to being a fence.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "ladder-seized-paddle",
+   "name": "A Stiff Paddle",
+   "giver": [
+    "lock-ladder",
+    "fitter"
+   ],
+   "offer": "“The top paddle on this lock has seized half open, and the pound above is leaking away through it. The old motor would free it in one turn if anything alive could wake it. My crank cannot.”",
+   "log": "The flight fitter needs the dead motor on the middle lock’s top paddle woken for one turn.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Lightning",
+     "at": [
+      "lock-ladder",
+      "paddle-gear"
+     ],
+     "hint": "The paddle gear stands by the top gate of the middle lock. A Lightning companion can wake its motor.",
+     "text": "The motor jumps and whines. The rack drops a hand’s width with a bang, and the water under the gate goes quiet."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "lock-ladder",
+      "fitter"
+     ],
+     "hint": "Tell the flight fitter the paddle is down.",
+     "text": "“I felt that through my boots. Shut tight.” The fitter looks at the crank in his hand as if it had let him down."
+    }
+   ],
+   "thanks": "“The pound is holding level. I have hung the crank up for the afternoon to teach it a lesson.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "sluice-kept-otter",
+   "name": "Bobbin the Otter",
+   "giver": [
+    "sluice-end",
+    "tamsin"
+   ],
+   "hand": true,
+   "offer": "“When the wells went dry the pound dropped to mud, and my otter lay in it panting. A man in a cut glove said he had water and would keep him safe. I signed. His name is Bobbin, and they took him down under the mill.”",
+   "log": "Tamsin, the pound keeper at Sluice End, signed her otter Bobbin away to gloved strangers when the wells were dry.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "wheel-pit-sump",
+      "warden"
+     ],
+     "hint": "The gloved people are camped at the bottom of the Wheel Pit, under the mill on the Lock Ladder. Their Warden has the otter.",
+     "text": "The otter lifts its chin off the rim of the basket and looks straight at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "wheel-pit-sump",
+      "otter"
+     ],
+     "hint": "Take the basket from the keeping room.",
+     "text": "You pick the basket up. The otter puts both forepaws on the lid and pushes, the way it would test a paddle."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "sluice-end",
+      "tamsin"
+     ],
+     "hint": "Carry Bobbin home to Tamsin at Sluice End.",
+     "text": "“Bobbin.” The otter is out of the basket and into the pound before she has finished the word, and then straight back out to shake itself over her boots."
+    }
+   ],
+   "thanks": "“He has checked every paddle on the summit twice. Two of them were wrong, and he was right.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.75,
+    "keepsake": "An otter-chewed paddle peg"
+   }
+  },
+  {
+   "id": "sluice-night-list",
+   "name": "The Night List",
+   "giver": [
+    "sluice-end",
+    "boatman"
+   ],
+   "offer": "“When the boats do sail I want the first night’s list right. The sorter has it, and the stage caller has to read it out, and the two of them have not spoken since the business with the hammer. Carry it between them for me.”",
+   "log": "The courier boatman wants the first night’s list carried from the sorter to the stage caller.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "sluice-courier-loft",
+      "sorter"
+     ],
+     "hint": "Ask the courier sorter in the Courier Loft for the night list.",
+     "text": "“Here. Six quays, in the order the boat reaches them. Tell that man it is alphabetical by water, not by town, and he is not to improve it.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "sluice-end",
+      "caller"
+     ],
+     "hint": "Take the list to the stage caller by the bell on the quay.",
+     "text": "“By water. Of course it is by water.” He reads it through twice under his breath and gets it right both times. “Tell the boatman I have it. Do not tell her I said it was good.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "sluice-end",
+      "boatman"
+     ],
+     "hint": "Tell the boatman on the jetty that the caller has the list.",
+     "text": "“He read it without changing anything? Then they are speaking again, whether they know it or not.”"
+    }
+   ],
+   "thanks": "“He practises the list every evening now. Three strokes on the bell first, by accident, and then the list.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "maze-sunk-punt",
+   "name": "The Sunk Punt",
+   "giver": [
+    "reed-maze",
+    "punter"
+   ],
+   "offer": "“I loaded her too heavy on the east corner and she went down under me like a tired dog. She is sound. She only wants the water under her instead of over her, and I cannot bail a cut.”",
+   "log": "The reed punter’s punt has sunk at the south-east corner of the Reed Maze.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Water",
+     "at": [
+      "reed-maze",
+      "punt"
+     ],
+     "hint": "The punt lies at the south-east corner of the maze. A Water companion can draw the cut out from over it.",
+     "text": "The cut pulls back from the bank and heaps up. The punt rises through it streaming and sits level, with one surprised eel in the bottom."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "reed-maze",
+      "punter"
+     ],
+     "hint": "Tell the reed punter the punt is afloat.",
+     "text": "“Up and dry? And she kept the eel?” The punter is already wading. “That is supper and the boat both.”"
+    }
+   ],
+   "thanks": "“Half loads from now on. I have cut a mark on the pole to remind me.”",
+   "reward": {
+    "meals": 2,
+    "charms": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "sluice-flight-book",
+   "name": "The Flight Book",
+   "giver": [
+    "sluice-office",
+    "clerk"
+   ],
+   "offer": "“Evarr at the top gate borrowed last year’s flight book to settle an argument about a barge. She says she will give it to whoever beats her on the gate and to no clerk living. I am a clerk.”",
+   "log": "The flight clerk wants last year’s flight book back from Evarr at the top gate of the Lock Ladder.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "lock-ladder",
+      "dace"
+     ],
+     "hint": "Evarr guards the top gate of the third lock on the Lock Ladder.",
+     "text": "Evarr takes a ledger out of her coat and hands it over. A reed marks the page with the barge on it."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "sluice-office",
+      "clerk"
+     ],
+     "hint": "Carry the flight book back to the Flight Office.",
+     "text": "The clerk opens it at the reed and reads one line. “She was right about the barge. I will not be telling her so.”"
+    }
+   ],
+   "thanks": "“The book is back on its shelf, and the reed is still in it. I find I cannot take it out.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "grotto-still-water",
+   "name": "A Flask of Still Water",
+   "giver": [
+    "sluice-healer",
+    "patient"
+   ],
+   "offer": "“The healer says rest. My grandmother says a cloth wrung in Glasswater takes the heat out of a joint. One of them has a certificate. Would you fill this flask at the pool behind the fall, and say nothing to the one with the certificate?”",
+   "log": "A lock hand in the healer’s room wants a flask filled at the pool in Glasswater Grotto.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "glasswater-grotto",
+      "still-water"
+     ],
+     "hint": "Fill the flask at the east lip of the pool in Glasswater Grotto, behind the fall in the Reed Maze.",
+     "text": "You fill the flask. Held up to the lamp, it looks empty."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "sluice-healer",
+      "patient"
+     ],
+     "hint": "Bring the flask to the lock hand in the healer’s room.",
+     "text": "He has the cloth ready. The healer watches him wring it out and says nothing, and then holds out a second cloth."
+    }
+   ],
+   "thanks": "“The shoulder is better. The healer says it was the rest, and my grandmother says otherwise, and I am staying out of it.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A stoppered flask of clear water"
+   }
+  },
+  {
+   "id": "pit-oil-can",
+   "name": "The Long Spout",
+   "giver": [
+    "lock-ladder",
+    "yard-hand"
+   ],
+   "offer": "“My long-spout oil can went missing from the yard a month back. It is the only one that reaches the mill’s top bearing. I think it went down the wheel steps, and I do not go down the wheel steps.”",
+   "log": "The mill yard hand on the Lock Ladder has lost his long-spout oil can, probably into the Wheel Pit.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "wheel-pit",
+      "oil-can"
+     ],
+     "hint": "Look on the ledge by the wheel pool in the Wheel Pit, under the mill.",
+     "text": "You take the can. It is heavier than it should be, because somebody has kept it full."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "lock-ladder",
+      "yard-hand"
+     ],
+     "hint": "Carry the oil can back up to the mill yard.",
+     "text": "“Full? I left it empty.” He tips a drop onto his thumb and rubs it. “Good oil, too. Better than mine. Who is down there?”"
+    }
+   ],
+   "thanks": "“Top bearing is oiled. I have chained the can to the wall, and I look at the wheel steps more than I used to.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "maze-reed-seed",
+   "name": "Seed for the Summit Bed",
+   "giver": [
+    "sluice-pound-house",
+    "plaiter"
+   ],
+   "offer": "“The reed bed by the pound died back in the dry months, and I plait what it grows. The oldest stand in the maze is in the north-west corner, with heads too high to reach. A good wind would shake the seed down into a cloth.”",
+   "log": "The sedge plaiter at Sluice End wants seed shaken from the old reeds in the north-west of the Reed Maze.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Wind",
+     "at": [
+      "reed-maze",
+      "seed-heads"
+     ],
+     "hint": "The old stand is on the north bank of the maze, in its north-west corner. A Wind companion can shake the heads.",
+     "text": "The whole stand bows and springs back. Grey seed comes down like the first minute of snow, and you catch a hatful."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "sluice-pound-house",
+      "plaiter"
+     ],
+     "hint": "Carry the seed back to the Pound House at Sluice End.",
+     "text": "She runs the seed through her fingers into a bowl. “Enough for the bed and a row along the quay. In two summers I shall have more reed than hands.”"
+    }
+   ],
+   "thanks": "“It is sown. My mother walks down to look at bare mud every morning, and I have not the heart to tell her how long reeds take.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A twist of reed seed"
+   }
+  }
+ ]
+}

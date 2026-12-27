@@ -1,13 +1,14 @@
 import { PET_TACTICS_IDENTITIES } from './pet-tactics-catalog.js';
+import { FRONTIER_AREAS, frontierPlan } from './first-pact-frontier.js';
 /** The original walkable clearings remain part of each region's terrain. */
 type Point = readonly [number, number];
 const meadows: Record<string, readonly Point[]> = {
-    'floodbell-road': [[37,21],[79,31],[125,41]],
-    'lanternwood-road': [[37,32],[75,72],[125,30]],
-    'reedglass-road': [[37,25],[80,28],[121,60]],
-    'embervault-road': [[37,22],[81,52],[115,29]],
-    'saltwake-road': [[38,31],[84,33],[128,42]],
-    'skyweir-road': [[37,33],[77,8],[125,69]],
+    'floodbell-road': [[25,20],[55,6],[73,18]],
+    'lanternwood-road': [[8,50],[14,21],[18,62]],
+    'reedglass-road': [[38,8],[23,19],[43,6]],
+    'embervault-road': [[23,18],[51,21],[58,7]],
+    'saltwake-road': [[31,15],[25,13],[52,18]],
+    'skyweir-road': [[17,72],[14,44],[14,15]],
 };
 export const roadMeadows = (area: string) => meadows[area] ?? [];
 const meadowSpecies:Record<string,string>={
@@ -34,9 +35,9 @@ const habitats:Record<string, readonly Habitat[]> = {
         {terrain:'forest',legacy:['Red Fox','Crimson Fox']},
     ],
     'reedglass-road': [
-        {terrain:'water',legacy:['River Otter','Tide Otter'],bank:[80,34],water:[80,36]},
-        {terrain:'water',legacy:['Reed Heron','Pearl Crane'],bank:[18,41],water:[18,39]},
-        {terrain:'water',legacy:['Stone Turtle','Ironback Turtle'],bank:[125,38],water:[125,36]},
+        {terrain:'water',legacy:['River Otter','Tide Otter'],bank:[38,8],water:[38,10]},
+        {terrain:'meadow',legacy:['Reed Heron','Pearl Crane']},
+        {terrain:'meadow',legacy:['Stone Turtle','Ironback Turtle']},
     ],
     'embervault-road': [
         {terrain:'forest',legacy:['Red Fox','Crimson Fox']},
@@ -44,7 +45,7 @@ const habitats:Record<string, readonly Habitat[]> = {
         {terrain:'scree',legacy:['Stone Turtle','Granite Badger']},
     ],
     'saltwake-road': [
-        {terrain:'water',legacy:['River Otter','Tidal Mink'],bank:[85,63],water:[85,66]},
+        {terrain:'water',legacy:['River Otter','Tidal Mink'],bank:[32,15],water:[32,16]},
         {terrain:'scree',legacy:['Ashen Crow','Ashwing Raven']},
         {terrain:'meadow',legacy:['Snow Rabbit','Frost Hare']},
     ],
@@ -54,6 +55,13 @@ const habitats:Record<string, readonly Habitat[]> = {
         {terrain:'meadow',legacy:['Snow Rabbit','Frost Hare']},
     ],
 };
+// Byways and caves bring their own feeding grounds. Their animals stand on the bank, never in the water.
+for (const area of FRONTIER_AREAS.values()) {
+    if (!area.wild) continue;
+    meadows[area.id] = area.wild.meadows as unknown as Point[];
+    const terrain = area.wild.terrain ?? (area.look === 'wood' || area.look === 'hamlet' ? 'forest' : area.look === 'marsh' || area.look === 'fen' || area.look === 'shore' ? 'meadow' : 'scree');
+    habitats[area.id] = area.wild.meadows.map(() => ({ terrain, legacy: [area.wild!.standard[0], area.wild!.rare[0]] as const }));
+}
 // The visible animal's longest dimension, in standing traveler heights.
 export const scaleByName:Record<string,number>={
     'Red Fox':.72,'Snow Rabbit':.49,'Forest Hawk':.68,'River Otter':.55,'Stone Turtle':.52,
@@ -74,6 +82,9 @@ export const scaleByName:Record<string,number>={
     'Gust Tern':.49,'Squall Plover':.35,'Drift Albatross':1.04,'Volt Polecat':.43,'Surge Stoat':.34,
     'Thunder Jerboa':.31,'Arc Buzzard':.84,'Granite Wombat':.70,'Stoneback Tapir':1.09,'Quartz Aardvark':.74,
     'Terra Porcupine':.62,'Bramble Capybara':.84,
+    'Black Cat':.45,'Sand Snake':.40,'Temple Gecko':.30,'Ember Mole':.34,'Scorch Skink':.33,'Magma Pup':.55,
+    'Dune Armadillo':.50,'Dune Viper':.50,'Shrine Salamander':.40,'Magma Hyena':.90,'Scoria Mongoose':.42,
+    'Frost Seal':.80,'Coral Serval':.80,'Glacier Marten':.45,'Static Meerkat':.40,
 };
 const nameByTemplate = new Map(PET_TACTICS_IDENTITIES.map(([id,name])=>[id,name]));
 export const wildSpeciesName=(template:string)=>nameByTemplate.get(template);
@@ -94,16 +105,34 @@ export function meadowSlot(area:string,slot:number,rareSlots:readonly number[]=[
     if(!habitat)return;
     const home=habitat.bank??meadows[area][group], center=habitat.water??home;
     const rare=rareSlots.includes(slot);
-    const rarity:'rare'|'standard'=rare?'rare':'standard';
     const template=templates?.[slot]??templateByName.get(habitat.legacy[rare?1:0])!;
+    // A great companion at its resting place keeps its own rank; everything else is the slot's roll.
+    const rarity:'rare'|'standard'|'legendary'|'mythic'=template.startsWith('legendary-')?'legendary':template.startsWith('mythic-')?'mythic':rare?'rare':'standard';
     const name=nameByTemplate.get(template)!;
-    return {slot,group,home,center,terrain:habitat.terrain,sheet:wildSheetName(template),wades:waders.has(name),
-        name,template,scale:scaleByName[name],rarity,
+    return {area,slot,group,home,center,terrain:habitat.terrain,sheet:wildSheetName(template),wades:waders.has(name),
+        name,template,scale:scaleByName[name]??1.1,rarity,
         disposition:group===1?'territorial':group===0?'wary':'calm'};
 }
 export function inMeadow(home:Point,x:number,y:number,radius:number) {
     return Math.hypot(x-home[0],y-home[1]) <= radius;
 }
+const patches=new Map<string,ReadonlySet<string>>();
+const cell=(x:number,y:number)=>Math.round(x)+','+Math.round(y);
+export const tallGrass=(area:string,x:number,y:number)=>frontierPlan(area)?.marks[Math.round(y)]?.[Math.round(x)]==='g';
+/** The connected tall grass round a feeding ground, at most eight tiles out. Empty where the ground is bare. */
+export function grassPatch(area:string,home:Point):ReadonlySet<string> {
+    const key=area+':'+cell(...home),known=patches.get(key);
+    if(known)return known;
+    const patch=new Set<string>(),queue:Point[]=tallGrass(area,...home)?[home]:[];
+    for(let next=queue.pop();next;next=queue.pop()){
+        const [x,y]=next;
+        if(patch.has(cell(x,y))||!tallGrass(area,x,y)||Math.hypot(x-home[0],y-home[1])>8)continue;
+        patch.add(cell(x,y));queue.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+    }
+    patches.set(key,patch);return patch;
+}
+/** In the animal's grass, or one step from it. On bare ground the old circle still holds. */
 export function canApproachWild(animal:NonNullable<ReturnType<typeof meadowSlot>>,x:number,y:number) {
-    return inMeadow(animal.home,x,y,animal.terrain==='water'?1:3.5);
+    if(animal.terrain==='water')return inMeadow(animal.home,x,y,1);
+    return inMeadow(animal.home,x,y,3.5)||[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>grassPatch(animal.area,animal.home).has(cell(x+dx,y+dy)));
 }

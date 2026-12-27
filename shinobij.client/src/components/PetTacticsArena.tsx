@@ -298,7 +298,8 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
             turnDeadline={commandReady ? view.deadline - offset - 1000 : undefined}
             onRoundPresented={acknowledge} onForfeit={async () => { await run('concede'); }} onExit={leaveResult}
             onFinished={() => setTerminalPresented(true)} onRematch={leaveResult} hideRematch
-            exitLabel={view.ranked && settlement !== 'recorded' ? 'Record ranked result' : journeyRoom?'Return to the road':'Back to Pet Arena'} eventLabel={`Pet Arena · ${view.opponent}`}
+            exitLabel={view.ranked && settlement !== 'recorded' ? 'Record ranked result' : journeyRoom?'Return to the road':'Back to Pet Arena'}
+            journeySpar={!!journeyRoom} eventLabel={journeyRoom ? view.opponent ?? 'Road challenge' : `Pet Arena · ${view.opponent}`}
             resultTitle={() => view.result === 'draw' ? 'DRAW' : view.result === 'win' ? 'VICTORY' : 'DEFEAT'}
             resultNote={() => `${view.ranked ? settlement === 'recorded' ? 'Pet Elo recorded' : 'Recording Pet Elo' : 'Unrated sparring'} · ${view.reason ?? 'Battle complete'} · ${view.round} rounds`}
             externalControls={terminalPresented && !error || commandReady && !error ? undefined : <div className="pta-console">

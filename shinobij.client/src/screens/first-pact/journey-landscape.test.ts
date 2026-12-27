@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync } from 'node:fs';
 import { entersWalkingExit, journeyArea, journeyAreas, journeySiteDistance, journeyWalkMask, siteAvailable, siteLockText, traceJourneyTrail, visibleJourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
+import { frontierPlan } from '../../../../shared/first-pact-frontier';
 import { newJourney } from '../../../../shared/first-pact-journey';
 import { journeySitePlan } from '../../../../shared/first-pact-site-tiles';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
@@ -35,7 +36,7 @@ test('feeding runs keep the turtle in the shallows, the heron in brine, the fox 
 });
 
 test('the lamp hooks and mooring rope can be inspected at their own fittings from the road',()=>{
-    for(const [areaId,name,frame] of [['lanternwood-road','Lamp hooks',1],['saltwake-road','Mooring steps',0]] as const){
+    for(const [areaId,name] of [['lanternwood-road','Lamp hooks'],['saltwake-road','Mooring steps']] as const){
         const area=journeyArea(areaId)!,site=area.sites.find(s=>s.name===name)!;
         assert.equal(site.kind,'sign');
         assert.equal(site.style,'fixture');
@@ -46,41 +47,46 @@ test('the lamp hooks and mooring rope can be inspected at their own fittings fro
             assert.equal(mask[y*area.width+x],0);
             assert.equal(mask[ay*area.width+ax],1);
             assert.ok(journeySiteDistance(site,site.approach!)<=1);
-            assert.ok(props.some(p=>p.art==='road-landmarks'&&p.frame===frame&&Math.round(p.x)===x&&p.y===y));
-            if(name==='Lamp hooks')assert.equal(props.filter(p=>p.frame===1 && Math.hypot(p.x-x,p.y-y)<2).length,restored?1:2);
-            if(name==='Mooring steps'){
-                const floor=landscape(area,restored).material;
-                assert.equal(floor[(y+1)*area.width+x],'water');
-                assert.equal(floor[(ay+1)*area.width+ax],'deck');
-                assert.deepEqual(site.tile,site.approach);
-            }
+            // The hooks and the mooring ring are in the painting. Nothing is drawn over them.
+            assert.deepEqual(props,[]);
+            if(name==='Mooring steps')assert.equal(landscape(area,restored).material[y*area.width+x],'water');
         }
     }
 });
 
-test('the bait sign leads down to a deckhand on dry ground and a heron in the water',()=>{
+test('the bait sign leads down to a deckhand and a heron in the water',()=>{
     const area=journeyArea('saltwake-road')!;
     const sign=area.sites.find(s=>s.id==='bait-sign')!,hand=area.sites.find(s=>s.id==='bait-hand')!;
     const heron=area.sites.find(s=>s.kind==='animal')!;
-    assert.equal(journeyFigure(hand),'angler');
+    assert.equal(journeyFigure(hand),'lantern-warden-mei');
     assert.ok(sign.approach![1]<hand.approach![1]);
     assert.ok(journeySiteDistance(heron,sign.tile)>1);
     for(const restored of [false,true]){
         const mask=journeyWalkMask(area,restored),floor=landscape(area,restored).material;
         const at=([x,y]:Tile)=>floor[y*area.width+x];
-        assert.equal(at(hand.paint!),'bank');
         assert.equal(at(heron.paint!),'water');
         assert.equal(at(heron.forage!),'water');
-        assert.equal(at(heron.approach!),'deck');
-        for(const x of [23,24,25]){
-            assert.equal(at([x,65]),'deck','the inland end spans the full width of the walk');
-            assert.equal(mask[65*area.width+x],1);
-        }
-        assert.equal(at([29,68]),'water','the open slip separates the two shore walks');
-        assert.equal(at([29,69]),'deck');
-        assert.equal(at([29,72]),'water','the head stands over the tide');
+        for(const dry of [sign.approach!,hand.approach!,heron.approach!])assert.notEqual(at(dry),'water');
         assert.ok(journeyPath(area,mask,sign.approach!,hand.approach!).length);
         assert.ok(journeyPath(area,mask,hand.approach!,heron.approach!).length);
+    }
+});
+
+test('each main road leaves its scenery to the painting and takes its water from the plan',()=>{
+    for(const area of journeyAreas()){
+        if(area.kind!=='road')continue;
+        assert.deepEqual(area.buildings,[],area.id);
+        const {rows}=frontierPlan(area.id)!;
+        for(const restored of [false,true]){
+            const {props,material}=landscape(area,restored),mask=journeyWalkMask(area,restored);
+            assert.deepEqual(props,[],area.id);
+            material.forEach((surface,i)=>{
+                const cell=rows[Math.floor(i/area.width)][i%area.width];
+                assert.equal(surface==='water',cell==='~',area.id+' '+i);
+                assert.equal(surface==='deck',cell==='b',area.id+' '+i);
+                if(surface==='water')assert.equal(mask[i],0,area.id+' '+i);
+            });
+        }
     }
 });
 
@@ -99,6 +105,19 @@ test('every habitat leaves a reachable place beside the resident in both shrine 
     }
 });
 
+test('only Fen wears the courier figure, and no two people on a road look alike',()=>{
+    for(const area of journeyAreas()){
+        const seen=new Map<string,string>();
+        for(const site of area.sites){
+            const figure=journeyFigure(site);
+            if(!figure)continue;
+            assert.equal(figure==='courier',site.name==='Fen',area.name+': '+site.name);
+            assert.equal(seen.get(figure)??site.name,site.name,area.name+' shows '+figure+' twice');
+            seen.set(figure,site.name);
+        }
+    }
+});
+
 test('every town witness has a different silhouette from the worker standing beside them',()=>{
     for(const area of journeyAreas()){
         if(area.kind!=='town')continue;
@@ -113,37 +132,6 @@ test('every town witness has a different silhouette from the worker standing bes
     }
     for(const id of ['lanternwood-town','siv-kitchen']){
         assert.equal(journeyFigure(journeyArea(id)!.sites.find(s=>s.name==='Siv')!),'lantern-warden-mei');
-    }
-});
-
-test('the Echo Cut wall backs the boarded opening and leaves the drum keeper off the trail',()=>{
-    const road=journeyArea('embervault-road')!;
-    const note=road.sites.find(s=>s.id==='field-note')!, drummer=road.sites.find(s=>s.id==='spur-0')!;
-    for(const restored of [false,true]){
-        const mask=journeyWalkMask(road,restored);
-        const wall=landscape(road,restored).props.find(p=>p.art==='echo-cut-bench')!;
-        const toe=wall.y+.88, left=wall.x+.5-wall.width/2, right=left+wall.width;
-        for(let row=Math.floor(toe-wall.height);row<toe;row++){
-            for(let col=Math.floor(left);col<right;col++)assert.equal(mask[row*road.width+col],0);
-        }
-        const [x,y]=note.paint!;
-        assert.ok(x>left&&x<right&&toe<=y&&toe>y-.5,'the opening must meet the wall at road level');
-        const [dx,dy]=drummer.paint!;
-        assert.equal(mask[dy*road.width+dx],0);
-        assert.ok(journeyPath(road,mask,drummer.approach!,note.approach!).length);
-    }
-});
-
-test('the mooring post and coil at Spare Berth stand on continuous planks beside the quay',()=>{
-    const area=journeyArea('saltwake-road')!;
-    const note=area.sites.find(site=>site.id==='field-note')!;
-    const [x,y]=note.paint!, [readerX,readerY]=note.approach!;
-    for(const restored of [false,true]){
-        const field=landscape(area,restored);
-        for(const row of [y-1,y])for(const column of [x-1,x]){
-            assert.equal(field.material[row*area.width+column],'deck');
-        }
-        assert.equal(field.material[readerY*area.width+readerX],'deck');
     }
 });
 
@@ -283,20 +271,18 @@ test('Wick Hollow lamps and rock ledges stand above the corridor and leave the p
     }
 });
 
-test('the Wick Hollow mouth sits uphill of the path with a walkable turnoff to the opening',()=>{
+test('the Wick Hollow mouth stands against its wall and a traveler comes back out on the same step',()=>{
     const road=journeyArea('lanternwood-road')!,cave=journeyArea('wick-hollow')!;
-    const entrance=road.sites.find(s=>s.target?.area===cave.id)!,mouth=road.buildings.find(b=>b.art==='wick-mouth')!;
-    const returnTile=cave.sites.find(s=>s.target?.area===road.id)!.target!;
+    const entrance=road.sites.find(s=>s.target?.area===cave.id)!,[x,y]=entrance.tile;
+    const back=cave.sites.find(s=>s.target?.area===road.id)!.target!;
+    assert.deepEqual([back.x,back.y],[x,y]);
     for(const restored of [false,true]){
         const floor=journeyWalkMask(road,restored);
-        const here=(x:number,y:number)=>floor[y*road.width+x];
-        assert.ok(entrance.approach![1]-mouth.y>=1);
-        assert.equal(here(...entrance.paint!),0);
-        assert.equal(here(returnTile.x,returnTile.y),1);
-        for(let x=35;x<=41;x++)for(let y=21;y<=23;y++)assert.equal(here(x,y),1);
-        assert.deepEqual(journeyPath(road,floor,[38,22],entrance.approach!),[[38,21],[38,20]]);
-        assert.ok(journeySiteDistance(entrance,[38,22])<=1,'the former arrival still reaches the entrance');
+        assert.equal(floor[y*road.width+x],1);
+        assert.equal(floor[(y-1)*road.width+x],0);
+        assert.equal(floor[(y+1)*road.width+x],1);
     }
+    assert.equal(entersWalkingExit(road,entrance,[x,y+1],[x,y]),true);
 });
 
 test('standing scenery leaves the walking tiles free throughout the journey', () => {
@@ -306,7 +292,7 @@ test('standing scenery leaves the walking tiles free throughout the journey', ()
             const walk = (x: number, y: number) => mask[y * area.width + x];
             const { props, material } = landscape(area, restored);
             for (const prop of props) {
-                if (prop.building || prop.art==='hatchery-bridge' || prop.art==='millrace-bridge' || prop.art==='lamp-walk-bridge') continue;
+                if (prop.building || prop.art==='hatchery-bridge') continue;
                 for(const building of area.buildings){
                     const overlap=Math.abs(prop.x-building.x)<(prop.width+building.width)/2 &&
                         prop.y>building.y-building.height && prop.y-prop.height<building.y;
@@ -320,7 +306,7 @@ test('standing scenery leaves the walking tiles free throughout the journey', ()
                     }
                 }
             }
-            const plan=journeySitePlan(area.id,restored);
+            const plan=area.frontier?undefined:journeySitePlan(area.id,restored);
             const earthPaths=plan?.rows.some(row=>row.toLowerCase().includes('e'));
             for (const [art, x, y, , , state] of plan?.props ?? []) {
                 if (art === 'hatchery-bridge' || state && (state === 'won') !== restored) continue;
@@ -336,7 +322,8 @@ test('standing scenery leaves the walking tiles free throughout the journey', ()
                     continue;
                 }
                 assert.equal(walk(...site.paint), 0, `${area.name}: ${site.name} stands on the path`);
-                if ((site.kind === 'door' && !site.workSide || site.kind === 'note') && site.paint[1] > 0) {
+                // A road's note stands clear of the wall in its painting, and a traveler passes behind it.
+                if ((site.kind === 'door' && !site.workSide || site.kind === 'note' && area.kind !== 'road') && site.paint[1] > 0) {
                     const [x,y] = site.paint;
                     assert.equal(walk(x,y-1), 0, `${area.name}: the top of ${site.name} hangs over the path`);
                 }
@@ -410,7 +397,7 @@ test('both service entrances take a step toward the sill but let travelers walk 
 });
 
 test('Lanternwood lamps stand clear of the entire walking lane before and after restoration',()=>{
-    for(const id of ['lanternwood-road','lanternwood-town','moth-orchard']){
+    for(const id of ['lanternwood-town','moth-orchard']){
         const area=journeyArea(id)!;
         for(const restored of [false,true]){
             const mask=journeyWalkMask(area,restored);
@@ -436,7 +423,8 @@ test('scenery leaves marked paths, snow shelves, quarry trails and doorways visi
     for (const area of journeyAreas()) {
         for (const restored of [false,true]) {
             const plan=journeySitePlan(area.id,restored);
-            if (!plan) continue;
+            // Frontier fittings follow the frontier validator's placement rule instead.
+            if (!plan || area.frontier) continue;
             // On open terrain these surfaces are routes. Inside, boards can also
             // be the furnished floor of an entire room or ship.
             const outdoors = plan.rows.some(row=>/[egnr]/i.test(row));
@@ -590,77 +578,6 @@ test('the slipway boat leaves the family in view before and after launch', () =>
     }
 });
 
-test('the low bank carries the rope lane on dry ground above a continuous shoreline',()=>{
-    const road=journeyArea('floodbell-road')!;
-    for(const restored of [false,true]){
-        const {material}=landscape(road,restored), mask=journeyWalkMask(road,restored);
-        for(let x=79;x<=123;x++){
-            for(let y=67;y<=69;y++){
-                assert.ok(mask[y*road.width+x]);
-                const surface=material[y*road.width+x];
-                if(y===68&&x>=80&&x<=122)assert.equal(surface,'path');
-                else assert.ok(surface==='bank'||surface==='path');
-            }
-            assert.equal(material[82*road.width+x],'water');
-        }
-    }
-});
-
-test('both painted approaches enter the timber deck on the saved crossing row',async ()=>{
-    const road=journeyArea('floodbell-road')!;
-    const bridge=landscape(road,false).props.find(p=>p.art==='hatchery-bridge')!;
-    const {default:sharp}=await import('sharp');
-    const {fileURLToPath}=await import('node:url');
-    const path=fileURLToPath(new URL('../../assets/first-pact/journey/slipway-meadow.webp',import.meta.url));
-    const {data,info}=await sharp(path).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-    const scale=info.width/road.width;
-    // In the trimmed bridge painting, the midway plank is 44% down from the rail top.
-    const deck=bridge.y+.88-bridge.height*.56;
-    const [x,row]=road.sites.find(s=>s.forced)!.tile;
-    assert.ok(Math.abs(deck-(row+.92))<.15);
-    for(const side of [-1,1]){
-        for(const setback of [.15,.55]){
-            const col=Math.round((x+.5+side*(bridge.width/2+setback))*scale);
-            let total=0,center=0;
-            for(let y=(row-3)*scale;y<=(row+4)*scale;y++){
-                const weight=data[(y*info.width+col)*4+3];
-                total+=weight;center+=weight*y/scale;
-            }
-            assert.ok(total>0&&Math.abs(center/total-deck)<.22,'dirt misses the open end on side '+side);
-        }
-    }
-});
-
-test('the field bridge spans the stream at Tovin and the upland roads stay on rock', () => {
-    const road=journeyArea('floodbell-road')!;
-    for(const restored of [false,true]){
-        const {material,props}=landscape(road,restored);
-        const bridge=props.find(p=>p.art==='hatchery-bridge')!;
-        const [x,y]=road.sites.find(s=>s.forced)!.tile;
-        assert.equal(bridge.x,x);
-        assert.equal(material[y*road.width+x],'water');
-        const verge=props.filter(p=>p.art==='slipway-verge');
-        assert.deepEqual(verge.map(p=>p.frame).sort(),[0,1,2,2,3]);
-        const mask=journeyWalkMask(road,restored);
-        for(let column=x-7;column<=x+6;column++){
-            assert.equal(mask[y*road.width+column],1,'both approaches and the deck stay open');
-            for(const p of verge){
-                const foot=p.y+.88;
-                assert.ok(Math.abs(column-p.x)>p.width/2 || y<foot-p.height || y>foot,
-                    'riverside scenery covers the crossing at '+[column,y]);
-            }
-        }
-        for(const side of [-1,1]){
-            const landing=x+side*Math.floor(bridge.width/2);
-            assert.equal(material[y*road.width+landing],'path');
-            assert.equal(journeyWalkMask(road,restored)[y*road.width+landing],1);
-        }
-        for(const id of ['embervault-road','skyweir-road']){
-            assert.ok(!landscape(journeyArea(id)!,restored).material.includes('deck'),id);
-        }
-    }
-});
-
 test('Ilen and the west well share one market crossing with an open channel below it', () => {
     const town = journeyArea('reedglass-town')!;
     const [east,y] = town.sites.find(s => s.id === 'witness')!.tile;
@@ -738,15 +655,18 @@ test('Chalkstep’s bench, serving hatch and cut steps share one clear lunch lan
     }
 });
 
-test('the packet has a dry boarding plank and open water around the hull at both ends',()=>{
+test('the packet has a dry boarding step at both ends, and open water around the hull at Lowbank',()=>{
     for(const id of ['saltwake-road','floodbell-town']){
         const area=journeyArea(id)!,berth=area.sites.find(s=>s.style==='packet-berth')!;
-        const approach:Tile=id==='saltwake-road'?[138,49]:[68,54];
+        const approach:Tile=id==='saltwake-road'?area.sites.find(s=>s.name==='Mooring steps')!.tile:[68,54];
         for(const restored of [false,true]){
             const {props,material}=landscape(area,restored),mask=journeyWalkMask(area,restored);
-            const boat=props.find(p=>p.boarding===berth)!;
-            assert.ok(boat.x+.5+boat.width/2+1<=area.width,'leave water beyond the bow at the camera limit');
             assert.ok(journeyPath(area,mask,approach,berth.tile).length);
+            const boat=props.find(p=>p.boarding===berth);
+            // Chain Coast's painting has the packet tied up at its landing.
+            assert.equal(!boat,id==='saltwake-road');
+            if(!boat)continue;
+            assert.ok(boat.x+.5+boat.width/2+1<=area.width,'leave water beyond the bow at the camera limit');
             const cell=(x:number,y:number)=>Math.round(y)*area.width+Math.round(x);
             const plank=cell(boat.x-2.88,boat.y-1.82);
             assert.equal(material[plank],'deck');
@@ -790,53 +710,6 @@ test('Salt Quay keeps the pier walkable while the rescue skiff changes berths',(
     assert.match(siteLockText(boarding,fresh),/past the chain/);
 });
 
-test('each open road and side trail can be walked along its center through every bend',()=>{
-    for(const area of journeyAreas()){
-        if(area.kind!=='road')continue;
-        for(const restored of [false,true]){
-            const mask=journeyWalkMask(area,restored);
-            for(const trail of area.trails){
-                if(trail.seal!==undefined&&!restored)continue;
-                for(const [x,y] of traceJourneyTrail(trail.tiles))
-                    assert.equal(mask[y*area.width+x],1,area.name+' at '+[x,y]);
-            }
-        }
-    }
-});
-
-test('the Millrace road bridges cross open water and land on reachable banks',()=>{
-    const a=journeyArea('reedglass-road')!;
-    for(const restored of [false,true]){
-        const {material,props}=landscape(a,restored),mask=journeyWalkMask(a,restored);
-        const spans=[[36,2],[74,2],[100,1],[116,1],...(restored?[[138,1]]:[])];
-        const bridges=props.filter(p=>p.art==='millrace-bridge');
-        assert.deepEqual(bridges.map(p=>p.x),spans.map(([x])=>x));
-        for(let x=0;x<a.width;x++){
-            const channel=[];
-            for(let y=25;y<46;y++){
-                const i=y*a.width+x,surface=material[i];
-                if(surface==='deck'||surface==='water')channel.push(y);
-                if(surface==='water')assert.equal(mask[i],0,'open water at '+[x,y]);
-                if(surface==='deck')assert.equal(mask[i],1,'unreachable boards at '+[x,y]);
-            }
-            assert.equal(channel.length,4,'continuous headrace at '+x);
-            assert.equal(channel[3]-channel[0],3);
-            const span=spans.find(([centre,radius])=>Math.abs(centre-x)<=radius);
-            for(const y of channel)assert.equal(material[y*a.width+x],span?'deck':'water','bank edge at '+[x,y]);
-            if(span && x===span[0]){
-                const from:Tile=[x,channel[0]-1],to:Tile=[x,channel[3]+1];
-                assert.equal(journeyPath(a,mask,from,to).length,5,'crossing at '+x);
-                const bridge=bridges.find(p=>p.x===x)!;
-                const south=bridge.y+.88,north=south-bridge.height;
-                assert.ok(north<channel[0] && south>channel[3]+1,'both sills rest on dry land');
-                assert.ok(bridge.width>2*span[1]+1 && bridge.width<2*span[1]+2,'rails flank the walkable deck');
-            }
-        }
-        const turtle=a.sites.find(s=>s.id==='stop-1')!;
-        assert.equal(mask[turtle.approach![1]*a.width+turtle.approach![0]],1,'watch the turtle from the bridge');
-    }
-});
-
 test('the Ropewalk spinning lane stays on earth up to the Letter Steps landing',()=>{
     const area=journeyArea('ropewalk')!;
     for(const restored of [false,true]){
@@ -878,13 +751,11 @@ test('salt beds sit between walkable earth banks, with timber at the loading she
     }
 });
 
-test('cut-off water pockets along the road and salt works settle into the bank', () => {
-    for (const [id,x,y] of [['reedglass-road',0,43],['reedglass-road',108,54],['saltwake-road',81,53],['salt-pans',9,10]] as const) {
-        const area = journeyArea(id)!;
-        for (const restored of [false,true]) {
-            const {material} = landscape(area,restored);
-            assert.equal(material[y*area.width+x],'bank',id);
-            assert.ok(material.includes('water'),id);
-        }
+test('a cut-off water pocket at the salt works settles into the bank', () => {
+    const area = journeyArea('salt-pans')!;
+    for (const restored of [false,true]) {
+        const {material} = landscape(area,restored);
+        assert.equal(material[10*area.width+9],'bank');
+        assert.ok(material.includes('water'));
     }
 });

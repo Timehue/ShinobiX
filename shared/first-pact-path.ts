@@ -1,4 +1,4 @@
-import { entersWalkingExit, siteAvailable, walkingExitTile, type JourneyArea, type JourneySite, type Tile } from './first-pact-journey-world.js';
+import { entersWalkingExit, journeyStepAllowed, siteAvailable, walkingExitTile, type JourneyArea, type JourneySite, type Tile } from './first-pact-journey-world.js';
 import type { JourneyProgress } from './first-pact-journey.js';
 
 export const walkingDirections = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]} as const;
@@ -35,7 +35,7 @@ export function journeyPath(area: JourneyArea, mask: Uint8Array, from: Tile, to:
         for (const [dx,dy] of Object.values(walkingDirections)) {
             const tx = x + dx, ty = y + dy, next = ty * area.width + tx;
             if (tx < 0 || ty < 0 || tx >= area.width || ty >= area.height || !mask[next] || parents[next] !== -1) continue;
-            if (blocked?.(next, [x,y], [tx,ty])) continue;
+            if (blocked?.(next, [x,y], [tx,ty]) || !journeyStepAllowed(area, [x,y], [tx,ty])) continue;
             parents[next] = current;
             queue.push(next);
         }

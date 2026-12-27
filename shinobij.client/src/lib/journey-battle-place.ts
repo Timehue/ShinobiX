@@ -1,4 +1,5 @@
 import type { ShowdownStateView } from '../../../shared/pet-showdown-contract';
+import { FRONTIER_ENCOUNTERS, frontierArea } from '../../../shared/first-pact-frontier';
 const districts = ['floodbell', 'lanternwood', 'reedglass', 'embervault', 'saltwake', 'skyweir'] as const;
 type Place = typeof districts[number] | 'wick-hollow' | 'tournament';
 
@@ -36,7 +37,21 @@ export function journeyBattlePlace(encounter?: string) {
     if (encounter === 'wick-hollow-guardian') return grounds['wick-hollow'];
     if (encounter?.startsWith('sitting-')) return grounds.tournament;
     const district = districts.find(id => encounter?.startsWith(id + '-'));
-    return district && grounds[district];
+    if (district) return grounds[district];
+    // A frontier bout is fought where it is met: under rock in a cave, mine or cellar, otherwise on its district's ground.
+    const met = FRONTIER_ENCOUNTERS.find(e => e.id === encounter);
+    if (!met) return;
+    const look = frontierArea(met.area)?.look;
+    if (look === 'cave' || look === 'mine' || look === 'ruin') return grounds['wick-hollow'];
+    return met.district === 6 ? grounds.tournament : grounds[districts[met.district]];
+}
+
+/** The ambience of a frontier area, by what kind of place it is. */
+export function journeyGroundSound(area: string) {
+    const look = frontierArea(area)?.look;
+    if (!look) return;
+    return look === 'cave' || look === 'mine' || look === 'ruin' || look === 'house' ? 'ambience-interior' as const :
+        look === 'hamlet' ? 'ambience-village' as const : 'ambience-road' as const;
 }
 
 export type JourneyBattlePlace = NonNullable<ReturnType<typeof journeyBattlePlace | typeof journeyWildBattlePlace>>;

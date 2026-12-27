@@ -31,6 +31,8 @@ const rests: Partial<Record<PaintedNpc, { period: number; times: number[] }>> = 
     "raiju-storm-hound": { period: 3.65, times: [0, 1.35, 1.78, 2.3] },
     riftspawn: { period: 3.9, times: [0, 1.38, 1.92, 2.5] },
 };
+/** Crown to sole of a standing person, in 1080-map pixels: 131 of the 144 px stage on a 1620 map. */
+export const PAINTED_NPC_HEIGHT = 131 * 1080 / 1620;
 const idleCount = (kind: PaintedNpc) => rests[kind]?.times.length ?? 1;
 export const npcIdleBytes = (kind: PaintedNpc) => 5 * idleCount(kind) * 144 * 144 * 4;
 

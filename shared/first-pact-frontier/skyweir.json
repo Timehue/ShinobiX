@@ -1,0 +1,4952 @@
+{
+ "district": 5,
+ "areas": [
+  {
+   "id": "skyweir-road",
+   "name": "Switchback",
+   "look": "ridge",
+   "size": [30,80],
+   "blurb": "The pass road, climbing five shelves from the sunny slope to the snow gate above North Sill.",
+   "road": {
+    "ends": [
+     "to-saltwake-town",
+     "to-skyweir-town"
+    ],
+    "sites": {
+     "to-saltwake-town": {
+      "tile": [0,74]
+     },
+     "to-skyweir-town": {
+      "tile": [29,6]
+     },
+     "to-signal-notch": {
+      "tile": [22,23]
+     },
+     "stop-0": {
+      "tile": [4,73],
+      "paint": [4,72]
+     },
+     "stop-1": {
+      "tile": [15,61],
+      "paint": [15,60],
+      "forage": [16,60]
+     },
+     "stop-2": {
+      "tile": [4,48],
+      "paint": [5,48],
+      "watch": [0,1]
+     },
+     "stop-3": {
+      "tile": [16,28],
+      "paint": [16,27]
+     },
+     "stop-4": {
+      "tile": [5,20],
+      "paint": [4,20]
+     },
+     "stop-5": {
+      "tile": [28,5],
+      "paint": [28,4]
+     },
+     "spur-0": {
+      "tile": [18,77],
+      "paint": [18,76]
+     },
+     "spur-1": {
+      "tile": [11,11],
+      "paint": [12,11],
+      "watch": [-1,0]
+     },
+     "field-note": {
+      "tile": [10,78],
+      "paint": [9,78]
+     },
+     "flag-runner": {
+      "tile": [20,18],
+      "paint": [20,19]
+     }
+    }
+   },
+   "rows": [
+    "******************************",
+    "******************************",
+    "******************************",
+    "******************************",
+    "****************************n*",
+    "**************************nnnn",
+    "*************************nneee",
+    "************************neeenn",
+    "***********n************nenn**",
+    "*****bbbbbbn****nnnnn**nnen***",
+    "*****bbbbbbnn****nnnnn*neen***",
+    "*****bbbbbbnn**********nenn***",
+    "*********nen***********nennn**",
+    "*********nenn*********nnenn***",
+    "********nnennnnnnnnnnnnnenn***",
+    "****nnnnnnennnnnnnnnnnneen****",
+    "****nnnnnnennnnnnnnnnneenn****",
+    "*****nnnneeeeeeeeeeeeeennn****",
+    "******neeee*nnnnnnnnnnenn*****",
+    "******nennn**nnn****n*en******",
+    "****nnnen****nnnn*****een*****",
+    "*****neen****nnnn*****nen*****",
+    "*****neen****nnn******ee******",
+    "*****nnenn***nnn******en******",
+    "******nenn***nnn**************",
+    "******nennn*nnnn**************",
+    "*****nnenn**nnnn**************",
+    "****nnnenn**nnnnn*************",
+    "****nnneennnnnnnnnnnnnnnnn****",
+    "****nnnnennnnnnnnnnnnnnnnnnn**",
+    "****nnnneeeeeeeeeeeeeeeennnnn*",
+    "*****nnnnnnnnnnnnnnnnnneeeenn*",
+    "*******nnnnnnnnnnnnnn***nnenn*",
+    "********nnn*********n***neen**",
+    "********nnn*************nenn**",
+    "********nnn*************nenn**",
+    "********nnn****e*******nnenn**",
+    "*******nnnnnnnnenn*****nnen***",
+    "*****neeeeeeeeeeeenn***nnen***",
+    "****neenn*******neenn***neen**",
+    "***nnen**********neenn**nnenn*",
+    "***neen***********nenn***nenn*",
+    "***nennn*******nnnneen**neenn*",
+    "****ennnnnnnnnnnnnnneenneenn**",
+    "***neeennnnnnnnnnnnneeeeennn**",
+    "***neneennnnnnnnnnneennnnnn***",
+    "***nenn*nnnnnnnnnnnnnnnnnn****",
+    "****en***nnnnnn****nnnnn******",
+    "****en**************nnnn******",
+    "***nen**************nnn*******",
+    "***nenn*************nnn*******",
+    "***neen*************nnn*******",
+    "****neen************nnn*******",
+    "****nnenn***********nnn*******",
+    "*****nenn***********nnnn******",
+    "*****nenn***********nnnn******",
+    "****neenn************nnnn*****",
+    "***nnenn*************nnnn*****",
+    "***nnen*************nnnnn*****",
+    "***nnenn***********nnnnn******",
+    "***ggegggg*****gg*ggggg*******",
+    "***ggeeggggggggggggggggggg****",
+    "***gggeeeeeeeeggggggggggggg***",
+    "****gggggggggeeeeeeeeeeeeggg**",
+    "****gggggggggg***gggggggeegg**",
+    "**********ggg*********gggegg**",
+    "**********ggg**********gggeg**",
+    "**********ggg***********ggeg**",
+    "**********gggg*gggg*****ggegg*",
+    "*********ggggggggggggg*gggegg*",
+    "*********ggggggggggggggggeeg**",
+    "*********gggeegggggggggggegg**",
+    "****g***ggggegggggg***ggeeg***",
+    "gggggggggggee*********ggegg***",
+    "eeeeeeeeeegeg**********gegg***",
+    "gggggggggeeeg**********gegg***",
+    "***g****ggeeg*bbbbbbb*geeg****",
+    "*********gggeeggggeeeeeegg****",
+    "*********ggggeeeeeegggggg*****",
+    "******************************"
+   ],
+   "marks": [
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "            ggggg             ",
+    "           ggggggg            ",
+    "            gggggg            ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "             sss              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "        sss                   ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "               ggg            ",
+    "         ggggggggg            ",
+    "        ggggggggggg           ",
+    "         gggggggggg           ",
+    "         ggggggggg            ",
+    "          ggggg               ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                    sss       ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "          sss                 ",
+    "               gggg           ",
+    "              gggggggg        ",
+    "              ggggggggg       ",
+    "               ggggggg        ",
+    "               gggg           ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              ",
+    "                              "
+   ],
+   "carve": [
+    [
+     "foot",
+     16,
+     60,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "kit:gate",
+     0,
+     72,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     29,
+     4,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     21,
+     23,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     15,
+     35,
+     1.6,
+     1.8
+    ]
+   ],
+   "trainers": [
+    {
+     "id": "osric",
+     "name": "Osric",
+     "at": [8,72],
+     "face": [8,73],
+     "watch": "s",
+     "level": 0,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Wind",
+      "Earth"
+     ],
+     "lead": "standard-49",
+     "figure": "wandering-sage",
+     "intro": "“It’s five shelves to the top, and my knees know every one. Let’s have a bout while I get my breath.”",
+     "win": "“That woke me up. My knees are still asleep.”",
+     "loss": "“Slow and steady. That’s how you climb, and that’s how you win.”"
+    },
+    {
+     "id": "tilda",
+     "name": "Tilda",
+     "at": [15,76],
+     "face": [15,77],
+     "watch": "s",
+     "level": 1,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Fire",
+      "Water"
+     ],
+     "lead": "standard-39",
+     "figure": "pet-mentor-tomoe",
+     "intro": "“You’ve come round by the shelter for the soup. I’m first in the queue, so you’ll have to beat me to it.”",
+     "win": "“Go on, then. Tell the cook I said to give you the big bowl.”",
+     "loss": "“The soup’s mine. You can have what’s left.”"
+    },
+    {
+     "id": "signe",
+     "name": "Signe",
+     "at": [9,60],
+     "face": [9,61],
+     "watch": "s",
+     "level": 1,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water",
+      "Lightning"
+     ],
+     "lead": "standard-21",
+     "figure": "bounty-hunter",
+     "intro": "“I’ve walked this shelf all morning looking for one lost sheep. At last, something that will stand still.”",
+     "win": "“You don’t stand still at all. If you see a sheep, send her down.”",
+     "loss": "“That’s better. Now, have you seen a sheep?”"
+    },
+    {
+     "id": "runa",
+     "name": "Runa",
+     "at": [20,33],
+     "face": [20,32],
+     "watch": "n",
+     "level": 2,
+     "size": 4,
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Water",
+      "Wind"
+     ],
+     "lead": "standard-10",
+     "figure": "elder-vanta",
+     "intro": "“The sun’s warm on this side. Put your pack down. We can fight without gloves on.”",
+     "win": "“I’ve gone cold all of a sudden. Give me my gloves back.”",
+     "loss": "“Stay in the sun a while. It’s all ice round the next corner.”"
+    },
+    {
+     "id": "ketil",
+     "name": "Ketil",
+     "at": [27,12],
+     "face": [26,12],
+     "watch": "w",
+     "level": 3,
+     "size": 4,
+     "elements": [
+      "Water",
+      "Earth",
+      "Water",
+      "Wind"
+     ],
+     "lead": "standard-24",
+     "figure": "gambler",
+     "intro": "“The gate’s just up there, and it’s shut. You’ll have time for one more bout, believe me.”",
+     "win": "“I’ve been waiting at that gate two days. At least somebody’s going up it with a win.”",
+     "loss": "“Don’t worry. The gate will still be shut when you’ve had a rest.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "soup",
+     "art": "find-things#13",
+     "name": "Flask of soup",
+     "at": [11,8],
+     "face": [11,9],
+     "gives": "meal",
+     "text": "A flask stands in the snow at the lookout. It is still warm, and the cup has been wiped clean for the next person."
+    },
+    {
+     "id": "kitecharm",
+     "art": "find-things#4",
+     "name": "Paper charm on a kite tail",
+     "at": [16,9],
+     "face": [17,9],
+     "gives": "charm",
+     "text": "A torn kite lies against the rock. One of the papers on its tail is a charm, tied with a good knot."
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [3,76],
+     "face": [3,75],
+     "text": "SWITCHBACK. Five shelves up to North Sill. The lower shelter is on the right, and there is soup."
+    },
+    {
+     "id": "fork-board",
+     "at": [13,69],
+     "face": [13,70],
+     "text": "Straight on through the frost grass, the short way. Down by the shelter, the long way."
+    },
+    {
+     "id": "crest-board",
+     "at": [10,19],
+     "face": [10,18],
+     "text": "You can jump down from shelf to shelf where the snow is trodden. You cannot climb back up there."
+    },
+    {
+     "id": "east-board",
+     "at": [27,8],
+     "face": [27,7],
+     "text": "NORTH SILL is through the gate. Switchback goes down to Salt Quay."
+    }
+   ]
+  },
+  {
+   "id": "cornice-walk",
+   "name": "Cornice Walk",
+   "look": "ridge",
+   "size": [
+    24,
+    72
+   ],
+   "blurb": "Road 17. Cliff shelves above Switchback, where the wind does half the walking and the kite makers bridge the gaps.",
+   "carve": [
+    [
+     "trail",
+     [
+      [
+       11,
+       68
+      ],
+      [
+       11,
+       66
+      ],
+      [
+       5,
+       65
+      ],
+      [
+       5,
+       60
+      ],
+      [
+       4,
+       54
+      ],
+      [
+       5,
+       50
+      ],
+      [
+       6,
+       48
+      ],
+      [
+       12,
+       47
+      ],
+      [
+       12,
+       43
+      ],
+      [
+       11,
+       41
+      ],
+      [
+       16,
+       37
+      ],
+      [
+       18,
+       34
+      ],
+      [
+       18,
+       30
+      ],
+      [
+       18,
+       24
+      ],
+      [
+       13,
+       22
+      ],
+      [
+       12,
+       19
+      ],
+      [
+       10,
+       17
+      ],
+      [
+       6,
+       14
+      ],
+      [
+       5,
+       9
+      ],
+      [
+       6,
+       7
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       10,
+       17
+      ],
+      [
+       17,
+       15
+      ],
+      [
+       17,
+       12
+      ]
+     ]
+    ],
+    [
+     "ledge",
+     [
+      [
+       14,
+       57
+      ],
+      [
+       17,
+       57
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       2,
+       32
+      ],
+      [
+       6,
+       32
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     18,
+     59,
+     3,
+     1
+    ],
+    [
+     "foot",
+     17,
+     39,
+     4,
+     1
+    ],
+    [
+     "foot",
+     19,
+     40,
+     2,
+     1
+    ],
+    [
+     "foot",
+     10,
+     30,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "************************",
+    "************************",
+    "************************",
+    "************************",
+    "************************",
+    "************************",
+    "************************",
+    "*****nnnnn*****nnnnn****",
+    "****nnnnnn****nnnnnnn***",
+    "****nnnnnn****nnnnnnn***",
+    "****nnnnnnn*************",
+    "****nnnnnnn*************",
+    "****nnnnnn*****nnnnnn***",
+    "****nnnnnn*****nnnnnn***",
+    "****nnnnnn****nnnn******",
+    "****nnnnnnnnnnnnnnnnn***",
+    "****nnnnnnnnnnnnnnnnn***",
+    "*****nnnnnnnnnnnnnnn****",
+    "********nnnnn***********",
+    "*********nnnnn**********",
+    "**********nnnnn*********",
+    "*****nnnn**nnnnnn*******",
+    "****nnnnnnnnnnnnnnn*****",
+    "***nnnnnnnnnnnnnnnnn****",
+    "**nnnnnnnnnnnnnnnnnn****",
+    "**nnnnnn*****nnnnnnn****",
+    "**nnnnn*******nnnnnn****",
+    "**nnnnn*******nnnnnn****",
+    "**nnnn********nnnnnn****",
+    "**nnnn********nnnnnnn***",
+    "**nnnnn**nnn**nnnnnnn***",
+    "**nnnnn**nnn**nnnnnnn***",
+    "**nnnnn**nnn**nnnnnn****",
+    "**nnnnn*******nnnnnn****",
+    "***nnnn********nnnnn****",
+    "***nnnn********nnnnn****",
+    "***nnnnn*******nnnnn****",
+    "***nnnnnnnn***nnn*******",
+    "****nnnnnnnnnnnnn*******",
+    "***nnnnnnnnnnnnnnnnnn***",
+    "****nnnnnnnnnnnnnnnnn***",
+    "******nnnnnnnnnnnnnnn***",
+    "*********nnnn***********",
+    "**********nnnn**********",
+    "**********nnnnn*********",
+    "***********nnnn*********",
+    "****nnnnnn**nnnnnnn*****",
+    "***nnnnnnnnnnnnnnnn*****",
+    "***nnnnnnnnnnnnnnnn*****",
+    "****nnnnnnnnnnnnnnnn****",
+    "****nnnnn******nnnnn****",
+    "***nnnnnn******nnnnn****",
+    "***nnnnnnn****nnnnnnn***",
+    "***nnnnnnn****nnnnnnn***",
+    "***nnnnnn*****nnnnnn****",
+    "***nnnnnn*****nnnnn*****",
+    "****nnnnnn****nnnn******",
+    "****nnnnnnn***nnnn******",
+    "*****nnnnnn***nnnn******",
+    "*****nnnnnn**nnnnnnnn***",
+    "*****nnnnn***nnnnnnnn***",
+    "****nnnnnn**nnnnnnnnn***",
+    "***nnnnnn***nnnnnnnnn***",
+    "***nnnnnn***nnnnnnnnn***",
+    "***nnnnnnnnnnnnnnnnnn***",
+    "***nnnnnnnnnnnnnnnnnn***",
+    "***nnnnnnnnnnnnnnnnnn***",
+    "****nnnnnnnnnnnnnnnn****",
+    "******nnnnnnnnnnnn******",
+    "************************",
+    "************************",
+    "************************"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "       gg",
+    "       gggg",
+    "      ggggg",
+    "       ggg",
+    "       ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "              ggg",
+    "              ggg",
+    "              gggg",
+    "               ggg",
+    "               ggg",
+    "              ggg",
+    "              gggg",
+    "               ggg",
+    "               gg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "       gg",
+    "      gggg",
+    "      ggg",
+    "      ggg",
+    "      gggg",
+    "       gggg",
+    "       gggg",
+    "        ggg",
+    "       ggg",
+    "       gg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "kit:cave",
+     6,
+     6,
+     2.6,
+     2.6
+    ],
+    [
+     "kit:cave",
+     17,
+     6,
+     2.6,
+     2.6
+    ],
+    [
+     "kit:steps",
+     11,
+     69,
+     1.6,
+     1.6
+    ],
+    [
+     "rack",
+     19,
+     59,
+     2,
+     1.6
+    ],
+    [
+     "sail",
+     18.5,
+     39,
+     2.4,
+     2.6
+    ],
+    [
+     "bowl-table",
+     19.5,
+     40,
+     2,
+     1.5
+    ],
+    [
+     "kit:post",
+     12,
+     31,
+     1,
+     1
+    ]
+   ],
+   "signs": [
+    {
+     "id": "south-board",
+     "at": [
+      10,
+      64
+     ],
+     "text": "ROAD 17 · CORNICE WALK. North along the shelves to the Ice Stair and the Weir Vault. The banks drop one way. Kite bridges fly when the wind is asked."
+    },
+    {
+     "id": "north-board",
+     "at": [
+      11,
+      15
+     ],
+     "text": "ICE STAIR by the west shelf. WEIR VAULT by the east shelf, over the kite bridge. Signal keepers only past the bridge in a white wind."
+    }
+   ],
+   "people": [
+    {
+     "id": "kiter",
+     "name": "Kite maker",
+     "at": [
+      18,
+      61
+     ],
+     "figure": "kite-harrow",
+     "text": "“A bridge here is a kite with planks on its string. It lies flat until the wind is told to lift it.”",
+     "after": "“The pass is open and the wind has steadied. I have not lost a kite in nine days.”",
+     "face": [
+      18,
+      62
+     ]
+    },
+    {
+     "id": "drover",
+     "name": "Shelf shepherd",
+     "at": [
+      5,
+      46
+     ],
+     "figure": "pilgrim",
+     "text": "“Go up by the grass and come down by the bank. The bank only goes one way, and so do my knees.”"
+    },
+    {
+     "id": "windbreak",
+     "name": "Shepherd at the windbreak",
+     "at": [
+      18,
+      40
+     ],
+     "figure": "elder-vanta",
+     "refuge": true,
+     "text": "“Sit behind the sail. It is the only place on this walk where a bowl stays where you put it.”",
+     "face": [
+      18,
+      41
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "joss",
+     "name": "Ushi",
+     "at": [
+      4,
+      51
+     ],
+     "watch": "s",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Wind"
+     ],
+     "figure": "toma-reed",
+     "intro": "“I swept the snow off this path myself, so you can pay the toll in a bout.”",
+     "win": "“Paid in full, and I will sweep it again tomorrow.”",
+     "loss": "“The grass is free, if you would rather walk in that.”"
+    },
+    {
+     "id": "varn",
+     "name": "Velk",
+     "at": [
+      18,
+      50
+     ],
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Water",
+      "Wind"
+     ],
+     "figure": "world-bandit",
+     "intro": "“I carry line for the kite makers, and I am early, so I have time for you.”",
+     "win": "“Now I am late, and it was worth it.”",
+     "loss": "“Still early, as it turns out.”"
+    },
+    {
+     "id": "kesh",
+     "name": "Kesh",
+     "at": [
+      10,
+      43
+     ],
+     "watch": "e",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Earth"
+     ],
+     "figure": "patrol",
+     "intro": "“This neck is where the wind picks people off, so I look at everyone who goes through it.”",
+     "win": "“You stand well enough to go on up.”",
+     "loss": "“Go back down and come up again when you are steadier.”"
+    },
+    {
+     "id": "marl",
+     "name": "Marl",
+     "at": [
+      18,
+      27
+     ],
+     "watch": "s",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Water"
+     ],
+     "figure": "angler",
+     "intro": "“You took the dry path, and the dry path has me on it.”",
+     "win": "“Go on, and mind the edge where the snow overhangs.”",
+     "loss": "“Try the grass next time, because it does not hit back as hard.”"
+    },
+    {
+     "id": "hollin",
+     "name": "Hollin",
+     "at": [
+      4,
+      22
+     ],
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "mira-volt",
+     "intro": "“I am waiting for a kite to come down, and a bout would pass the time.”",
+     "win": "“The kite is still up there, but that was a good bout.”",
+     "loss": "“Come back when the kite has landed and try me again.”"
+    },
+    {
+     "id": "orrin",
+     "name": "Wyss",
+     "at": [
+      13,
+      19
+     ],
+     "watch": "w",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water",
+      "Wind"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“Above me there are two caves and one bridge, and not everybody should go to them.”",
+     "win": "“You should, and you can tell them Wyss said so.”",
+     "loss": "“Not today, so walk the shelves a while longer.”"
+    },
+    {
+     "id": "tarn",
+     "name": "Tarn",
+     "at": [
+      8,
+      7
+     ],
+     "watch": "w",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Water",
+      "Earth"
+     ],
+     "figure": "tracker",
+     "intro": "“People in cut gloves went into that fall with baskets, and I want to know whose side you are on.”",
+     "win": "“You are not one of theirs, so go in and count what they carried.”",
+     "loss": "“Then you are not ready for what is inside.”"
+    },
+    {
+     "id": "ulla",
+     "name": "Yenna",
+     "at": [
+      15,
+      8
+     ],
+     "watch": "e",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "storm-caller-ryn",
+     "intro": "“The signal keepers set me at this door, and the bridge does not count as knocking.”",
+     "win": "“That will do for a knock, so go in quietly.”",
+     "loss": "“The bridge goes both ways, and you may take it back.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "spar", "art": "find-things#0",
+     "name": "Tin on the kite stand",
+     "at": [
+      10,
+      30
+     ],
+     "gives": "charm",
+     "text": "A tin is tied to the foot of the old kite mast. Inside is a paper charm, folded the way a kite is folded.",
+     "face": [
+      10,
+      31
+     ]
+    },
+    {
+     "id": "crock", "art": "find-things#3",
+     "name": "Shepherd’s crock",
+     "at": [
+      20,
+      52
+     ],
+     "gives": "meal",
+     "text": "A stone crock sits in the back of the shelf with a slate on top. It holds hard cheese and a heel of bread.",
+     "face": [
+      20,
+      53
+     ]
+    },
+    {
+     "id": "kite", "art": "frontier-marks#8",
+     "name": "Grounded count kite",
+     "at": [
+      18,
+      14
+     ],
+     "needs": {
+      "started": [
+       "cornice-count-kite"
+      ]
+     },
+     "text": "A long white kite lies along the wall with its line pegged down. The tail is knotted in fives.",
+     "face": [
+      18,
+      15
+     ]
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Cliff Swallow",
+     "Kite Magpie",
+     "Snow Rabbit",
+     "White Crane",
+     "Dust Swift"
+    ],
+    "rare": [
+     "Sky Falcon",
+     "Frost Hare"
+    ],
+    "meadows": [
+     [
+      7,
+      56
+     ],
+     [
+      15,
+      30
+     ],
+     [
+      8,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "fold-track",
+   "name": "Fold Track",
+   "look": "ridge",
+   "size": [
+    76,
+    24
+   ],
+   "blurb": "Road 18. The drove road west of North Sill, trodden flat by sheep going up to High Fold and coming down fatter.",
+   "carve": [
+    [
+     "trail",
+     [
+      [
+       72,
+       10
+      ],
+      [
+       68,
+       10
+      ],
+      [
+       64,
+       8
+      ],
+      [
+       58,
+       7
+      ],
+      [
+       53,
+       8
+      ],
+      [
+       48,
+       10
+      ],
+      [
+       42,
+       10
+      ],
+      [
+       38,
+       11
+      ],
+      [
+       33,
+       12
+      ],
+      [
+       27,
+       13
+      ],
+      [
+       22,
+       13
+      ],
+      [
+       19,
+       11
+      ],
+      [
+       15,
+       10
+      ],
+      [
+       4,
+       10
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       19,
+       11
+      ],
+      [
+       19,
+       4
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       68,
+       12
+      ],
+      [
+       66,
+       15
+      ],
+      [
+       61,
+       15
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       59,
+       15
+      ],
+      [
+       54,
+       15
+      ],
+      [
+       50,
+       11
+      ]
+     ]
+    ],
+    [
+     "ledge",
+     [
+      [
+       60,
+       15
+      ],
+      [
+       60,
+       17
+      ]
+     ],
+     "e"
+    ],
+    [
+     "ledge",
+     [
+      [
+       28,
+       5
+      ],
+      [
+       28,
+       6
+      ]
+     ],
+     "e"
+    ],
+    [
+     "foot",
+     59,
+     4,
+     1,
+     4
+    ]
+   ],
+   "rows": [
+    "****************************************************************************",
+    "****************************************************************************",
+    "*******************************************************n********************",
+    "****************************************************nnnnnnnn****************",
+    "******************nnnnnnn*************************nnnnnnnnnn****************",
+    "******************nnnnnnnnnnnnnn******************nnnnnnnnnn****************",
+    "****nn************nnnnnnnnnnnnnnnnnn**************nnnnnnnnnnnnnnn***********",
+    "****nnnnnnnnn*****nnnn*********nnnnnn***********nnnnnnnnnnnnnnnnnnnn********",
+    "****nnnnnnnnnnn***nnnn*************nnnn********nnnnnnnnnnnnnnnnnnnnnnnn*****",
+    "****nnnnnnnnnnnnnnnnnn**************nnnn**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn***",
+    "****nnnnnnnnnnnnnnnnnnn*************nnnnnnnnnnnnnnnnnnn*******nnnnnnnnnnn***",
+    "****nnnnnnnnnnnnnnnnnnnnnn*******nnnnnnnnnnnnnnnnnnnn***********nnnnnnnnn***",
+    "****nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn*************nnnnn****",
+    "****nnnnnnn*******nnnnnnnnnnnnnnnnnnnnnnn*********nnnnn************nnnn*****",
+    "****nnn*************nnnnnnnnnnnnnnnnnnn***********nnnnnnnnn****nnnnnnnn*****",
+    "*********************nnnnnnnnnnnnnnnn**************nnnnnnnnnnnnnnnnnnn******",
+    "**********************nnnnnnnnnnnnn*******************nnnnnnnnnnnnnn********",
+    "***********************nnnnnn***************************nnnnnnnn************",
+    "****************************************************************************",
+    "*************************nnnn***********************************************",
+    "**************************nnn***********************************************",
+    "****************************************************************************",
+    "****************************************************************************",
+    "****************************************************************************"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "                                                     ggggg",
+    "                                                    ggggggg",
+    "                                                    ggggggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "          gg",
+    "        gggg",
+    "                                 ggg",
+    "                              gggggg",
+    "                             gggggg",
+    "                             gggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "kit:gate",
+     74,
+     10,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:gate",
+     19,
+     3,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:gate",
+     2,
+     10,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:boulder",
+     60,
+     13,
+     3,
+     3
+    ],
+    [
+     "kit:boulder",
+     25,
+     18,
+     1.4,
+     1.4
+    ],
+    [
+     "kit:boulder",
+     27,
+     18,
+     1.4,
+     1.4
+    ],
+    [
+     "hearth",
+     45,
+     8,
+     1.7,
+     1.7
+    ]
+   ],
+   "signs": [
+    {
+     "id": "east-board",
+     "at": [
+      70,
+      8
+     ],
+     "text": "ROAD 18 · FOLD TRACK. West to High Fold, an hour with sheep and half that without. Wild companions feed in the long grass. The footpath goes round it."
+    },
+    {
+     "id": "west-board",
+     "at": [
+      5,
+      8
+     ],
+     "text": "ROOT STAIR · DOWN TO LANTERNWOOD. The gate is barred until the stair is cut clear of root and windfall. High Fold is behind you, by the gate in the north wall."
+    }
+   ],
+   "people": [
+    {
+     "id": "counter",
+     "name": "Tally shepherd",
+     "at": [
+      71,
+      12
+     ],
+     "figure": "mapless-ojii",
+     "text": "“Every flock is counted past the big stone. If the count is short, somebody walks back up. It is usually me.”",
+     "after": "“The count has come out right every day since the pass opened. I do not trust it.”"
+    },
+    {
+     "id": "bothy",
+     "name": "Bothy keeper",
+     "at": [
+      46,
+      9
+     ],
+     "figure": "elder-sova",
+     "refuge": true,
+     "text": "“There is broth on, and a dry place by the wall. Set your bowl down and stop a while.”"
+    },
+    {
+     "id": "bellman",
+     "name": "Shepherd without a bell",
+     "at": [
+      21,
+      14
+     ],
+     "figure": "angler",
+     "text": "“My lead ewe walks in front and the rest follow the sound of her. Just now they are following nothing at all.”"
+    },
+    {
+     "id": "gateman",
+     "name": "Gate warden",
+     "at": [
+      5,
+      12
+     ],
+     "figure": "patrol",
+     "text": "“This is the top of the Root Stair. It is barred, and it stays barred until the wood people have cleared their end.”",
+     "after": "“They are cutting on the wood side. I can hear the axes when the wind drops.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "bram",
+     "name": "Zarro",
+     "at": [
+      71,
+      8
+     ],
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Earth"
+     ],
+     "figure": "toma-reed",
+     "intro": "“I am meant to be watching the gate, and you are the most interesting thing to come through it.”",
+     "win": "“I will go back to watching the gate now.”",
+     "loss": "“The gate will still be here when you come back.”"
+    },
+    {
+     "id": "cade",
+     "name": "Cade",
+     "at": [
+      51,
+      8
+     ],
+     "watch": "e",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Water"
+     ],
+     "figure": "pilgrim",
+     "intro": "“The sheep keep to the grass and I keep to the path, and now you are on the path as well.”",
+     "win": "“We can share the path, as long as you walk on the left.”",
+     "loss": "“The grass is over there, where the sheep are.”"
+    },
+    {
+     "id": "esk",
+     "name": "Esk",
+     "at": [
+      52,
+      15
+     ],
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Water"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I walk a lame ewe home by the low lane every evening, and she can wait while we do this.”",
+     "win": "“She waited better than I fought.”",
+     "loss": "“She is not impressed with either of us.”"
+    },
+    {
+     "id": "dell",
+     "name": "Dell",
+     "at": [
+      42,
+      9
+     ],
+     "watch": "s",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "rival-miner",
+     "intro": "“Nothing goes through this neck until I have counted it, and I count travelers with a bout.”",
+     "win": "“That makes one traveler, counted and passed.”",
+     "loss": "“You do not count yet, so come back and try again.”"
+    },
+    {
+     "id": "garth",
+     "name": "Garth",
+     "at": [
+      22,
+      16
+     ],
+     "watch": "e",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "gambler",
+     "intro": "“I bet myself that the next one down this path would turn and run.”",
+     "win": "“I have lost the bet and the bout, and I will pay myself later.”",
+     "loss": "“I win twice, which does not happen often.”"
+    },
+    {
+     "id": "ivo",
+     "name": "Ivo",
+     "at": [
+      21,
+      5
+     ],
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Wind",
+      "Earth"
+     ],
+     "figure": "coast-wild-tracker",
+     "intro": "“I bring strays down from the high shelves, and I like to know what else is walking about up here.”",
+     "win": "“You are no stray, and the Fold will be glad of you.”",
+     "loss": "“I have carried lambs that fought harder than that.”"
+    },
+    {
+     "id": "jora",
+     "name": "Jora",
+     "at": [
+      16,
+      12
+     ],
+     "watch": "n",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "captain-yura",
+     "intro": "“The gate beyond me is barred, and I am here to see who wants to look at a barred gate.”",
+     "win": "“Go and look at it, then, for all the good it will do you.”",
+     "loss": "“It is still barred, and so is this neck.”"
+    },
+    {
+     "id": "kell",
+     "name": "Kell",
+     "at": [
+      13,
+      8
+     ],
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“I came up the Root Stair before it closed, and I have been waiting for a fair bout ever since.”",
+     "win": "“That was fair, and it was worth the climb.”",
+     "loss": "“I have had better bouts with the weather.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "cheese", "art": "find-things#4",
+     "name": "Wrapped ewe’s cheese",
+     "at": [
+      24,
+      4
+     ],
+     "gives": "meal",
+     "text": "A round of ewe’s cheese sits in a niche above the lane, wrapped in a cloth with a knot at each corner."
+    },
+    {
+     "id": "tuft", "art": "find-things#2",
+     "name": "Charm in a wool tuft",
+     "at": [
+      28,
+      20
+     ],
+     "gives": "charm",
+     "text": "A tuft of wool is caught on the rock behind the slide. Somebody has rolled a paper charm into the middle of it."
+    },
+    {
+     "id": "flask", "art": "find-things#1",
+     "name": "Drover’s flask",
+     "at": [
+      4,
+      14
+     ],
+     "gives": "meal",
+     "text": "A leather flask hangs on a peg in the corner of the gate yard. It is full of cold barley tea, and there is a seed cake tied to the strap."
+    },
+    {
+     "id": "bell", "art": "find-things#15",
+     "name": "Bellwether’s bell",
+     "at": [
+      69,
+      15
+     ],
+     "needs": {
+      "started": [
+       "fold-bellwether"
+      ]
+     },
+     "text": "A small bronze bell lies in the snow at the end of the low lane. Its strap has worn through at the buckle."
+    },
+    {
+     "id": "trough", "art": "find-things#14",
+     "name": "Buried water trough",
+     "at": [
+      4,
+      6
+     ],
+     "needs": {
+      "started": [
+       "fold-buried-trough"
+      ]
+     },
+     "text": "One corner of a stone trough shows above the drift. The rest is under snow packed as hard as the wall."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Loam Marmot",
+     "Meadow Deer",
+     "Frost Cub",
+     "Glide Sparrow",
+     "Tiny Wolf"
+    ],
+    "rare": [
+     "Thorn Stag",
+     "Young Direwolf"
+    ],
+    "meadows": [
+     [
+      55,
+      4
+     ],
+     [
+      31,
+      15
+     ],
+     [
+      9,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "high-fold",
+   "name": "High Fold",
+   "look": "ridge",
+   "size": [
+    40,
+    34
+   ],
+   "blurb": "A shepherd town above the snow line, built round the one great pen that gave it its name.",
+   "carve": [
+    [
+     "trail",
+     [
+      [
+       20,
+       31
+      ],
+      [
+       20,
+       20
+      ]
+     ],
+     1
+    ],
+    [
+     "trail",
+     [
+      [
+       20,
+       21
+      ],
+      [
+       13,
+       20
+      ],
+      [
+       10,
+       18
+      ],
+      [
+       9,
+       13
+      ],
+      [
+       13,
+       10
+      ],
+      [
+       19,
+       9
+      ],
+      [
+       25,
+       9
+      ],
+      [
+       28,
+       12
+      ],
+      [
+       28,
+       18
+      ],
+      [
+       25,
+       20
+      ],
+      [
+       21,
+       21
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       7,
+       9
+      ],
+      [
+       8,
+       11
+      ],
+      [
+       9,
+       13
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       5,
+       18
+      ],
+      [
+       9,
+       18
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       10,
+       26
+      ],
+      [
+       15,
+       26
+      ],
+      [
+       19,
+       24
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       29,
+       25
+      ],
+      [
+       25,
+       26
+      ],
+      [
+       21,
+       24
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       28,
+       18
+      ],
+      [
+       33,
+       18
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       32,
+       10
+      ],
+      [
+       30,
+       12
+      ],
+      [
+       28,
+       13
+      ]
+     ]
+    ],
+    [
+     "foot",
+     15,
+     11,
+     9,
+     1
+    ],
+    [
+     "foot",
+     14,
+     12,
+     11,
+     1
+    ],
+    [
+     "foot",
+     13,
+     13,
+     13,
+     1
+    ],
+    [
+     "foot",
+     12,
+     14,
+     15,
+     1
+    ],
+    [
+     "foot",
+     12,
+     15,
+     15,
+     1
+    ],
+    [
+     "foot",
+     12,
+     16,
+     15,
+     1
+    ],
+    [
+     "foot",
+     12,
+     17,
+     15,
+     1
+    ],
+    [
+     "foot",
+     13,
+     18,
+     13,
+     1
+    ],
+    [
+     "foot",
+     15,
+     19,
+     10,
+     1
+    ],
+    [
+     "foot",
+     10,
+     8,
+     3,
+     1
+    ],
+    [
+     "foot",
+     2,
+     13,
+     6,
+     5
+    ],
+    [
+     "foot",
+     30,
+     13,
+     6,
+     4
+    ],
+    [
+     "foot",
+     8,
+     21,
+     6,
+     5
+    ],
+    [
+     "foot",
+     2,
+     21,
+     6,
+     4
+    ],
+    [
+     "foot",
+     27,
+     20,
+     6,
+     5
+    ]
+   ],
+   "rows": [
+    "****************************************",
+    "****************************************",
+    "****************************************",
+    "****************************************",
+    "****************************************",
+    "****************************************",
+    "****************************************",
+    "****************************************",
+    "**********nnnnnnnnnnnnnnnnnnn***********",
+    "*****nnnnnnnnnnnnnnnnnnnnnnnnn**********",
+    "****nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "***nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn***",
+    "***nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn***",
+    "*nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn***",
+    "*nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn*******",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn*******",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn*******",
+    "***nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn*******",
+    "***nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn*******",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn******",
+    "**nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "***nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn***",
+    "****nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn****",
+    "****************nnnnnnnnnnnn************",
+    "*******************nnnn*****************",
+    "*******************nnn******************",
+    "****************************************",
+    "****************************************"
+   ],
+   "props": [
+    [
+     "healer",
+     7,
+     8,
+     6,
+     6
+    ],
+    [
+     "town-errands#5",
+     10.5,
+     8,
+     1.6,
+     1.6
+    ],
+    [
+     "town-errands#6",
+     12,
+     8,
+     1.7,
+     1.7
+    ],
+    [
+     "home",
+     18,
+     7,
+     6,
+     6
+    ],
+    [
+     "frontier-marks#9",
+     25,
+     7,
+     2.4,
+     2.4
+    ],
+    [
+     "home",
+     33,
+     9,
+     6,
+     6
+    ],
+    [
+     "home",
+     5,
+     17,
+     6,
+     6
+    ],
+    [
+     "market",
+     33,
+     16,
+     5,
+     4
+    ],
+    [
+     "cart",
+     30,
+     16,
+     2,
+     1.5
+    ],
+    [
+     "rack",
+     5,
+     24,
+     2,
+     1.6
+    ],
+    [
+     "home",
+     11,
+     25,
+     6,
+     6
+    ],
+    [
+     "workshop",
+     30,
+     24,
+     6,
+     5.5
+    ],
+    [
+     "kit:gate",
+     20,
+     32,
+     1.6,
+     1.6
+    ]
+   ],
+   "signs": [
+    {
+     "id": "gate-board",
+     "at": [
+      22,
+      30
+     ],
+     "text": "HIGH FOLD. Healer by the north wall. Wool and road supplies at the stall east of the pen. Kites flown to order at the Loft. Shut the gate.",
+     "face": [
+      21,
+      30
+     ]
+    }
+   ],
+   "people": [
+    {
+     "id": "stall",
+     "name": "Wool factor",
+     "at": [
+      33,
+      17
+     ],
+     "figure": "merchant",
+     "stock": [
+      "consum-lifeline-elixir",
+      "consum-phantom-charm"
+     ],
+     "text": "“Fleece goes down the track and everything else comes up it. I sell the everything else, and road supplies with it.”",
+     "after": "“Carts are through from the city side. I have had to learn to haggle again.”",
+     "face": [
+      33,
+      18
+     ]
+    },
+    {
+     "id": "penman",
+     "name": "Hask",
+     "at": [
+      12,
+      18
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "text": "“Four hundred head in that pen and I can tell you every one. It is the gap beside me I keep counting.”",
+     "face": [
+      12,
+      19
+     ]
+    },
+    {
+     "id": "beacon-keeper",
+     "name": "Beacon keeper",
+     "at": [
+      23,
+      8
+     ],
+     "figure": "lantern-warden-mei",
+     "text": "“When the fold beacon burns, anyone out on the shelves can find the gate. It has not burned since the white wind.”",
+     "after": "“You can see the beacon from the North Sill wall now. They wave a lamp back at us.”",
+     "face": [
+      23,
+      9
+     ]
+    },
+    {
+     "id": "bencher",
+     "name": "Woman on the well bench",
+     "at": [
+      13,
+      8
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“The well is older than the wall, and the pen is older than the well. The sheep think they are older than all of it.”",
+     "face": [
+      13,
+      9
+     ]
+    },
+    {
+     "id": "runner",
+     "name": "Kite runner",
+     "at": [
+      27,
+      28
+     ],
+     "figure": "toma-reed",
+     "text": "“I run the line out while the kite goes up. If I trip, the kite comes down on the dyer’s roof, and she keeps it.”",
+     "face": [
+      27,
+      27
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "pike",
+     "name": "Pike",
+     "at": [
+      4,
+      28
+     ],
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water",
+      "Wind"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“The Fold settles its arguments in this corner, and I have not had an argument all week.”",
+     "win": "“That is settled, and I feel better for it.”",
+     "loss": "“Settled in my favour, as these things usually are.”",
+     "face": [
+      5,
+      28
+     ]
+    }
+   ],
+   "finds": [
+    {
+     "id": "brazier", "art": "find-things#6",
+     "name": "Cold fold beacon",
+     "at": [
+      25,
+      8
+     ],
+     "needs": {
+      "started": [
+       "fold-cold-beacon"
+      ]
+     },
+     "text": "The beacon is an iron basket under the fold bell, packed with pine knots. Every knot is glazed with ice.",
+     "face": [
+      25,
+      9
+     ]
+    },
+    {
+     "id": "ribbon", "art": "find-things#2",
+     "name": "Charm on a shearing ribbon",
+     "at": [
+      36,
+      11
+     ],
+     "gives": "charm",
+     "text": "A row of shearing ribbons hangs in the corner of the wall, one for each year. A paper charm is pinned to the newest.",
+     "face": [
+      35,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fold-healer",
+   "name": "The Fold Healer",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The healer’s room by the north wall. It smells of lanolin and pine tar.",
+   "carve": [
+    [
+     "rect",
+     1,
+     3,
+     10,
+     4
+    ],
+    [
+     "rect",
+     4,
+     7,
+     7,
+     2
+    ],
+    [
+     "foot",
+     1,
+     3,
+     3,
+     4
+    ],
+    [
+     "foot",
+     4,
+     3,
+     7,
+     1
+    ],
+    [
+     "foot",
+     8,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     10,
+     7,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     2.4,
+     3.6,
+     2,
+     1.6
+    ],
+    [
+     "bed",
+     2.4,
+     6,
+     2,
+     1.6
+    ],
+    [
+     "hearth",
+     5,
+     3,
+     1.7,
+     1.7
+    ],
+    [
+     "cabinet",
+     9,
+     3,
+     1.5,
+     1.9
+    ]
+   ],
+   "people": [
+    {
+     "id": "healer",
+     "name": "Fold healer",
+     "at": [
+      7,
+      4
+     ],
+     "figure": "underground-medic",
+     "refuge": true,
+     "text": "“Boots off and companions on the mat. I treat frostbite first and foolishness second.”",
+     "face": [
+      7,
+      5
+     ]
+    },
+    {
+     "id": "patient",
+     "name": "Climber with a wrapped hand",
+     "at": [
+      4,
+      5
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“I went up inside the frozen fall for a wager. I won the wager. The fall kept two fingernails and my axe.”",
+     "face": [
+      5,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fold-drover-house",
+   "name": "The Drover’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A house on the north wall where the crooks by the door outnumber the people.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     6,
+     6
+    ],
+    [
+     "rect",
+     8,
+     6,
+     3,
+     3
+    ],
+    [
+     "foot",
+     2,
+     3,
+     6,
+     1
+    ],
+    [
+     "foot",
+     2,
+     4,
+     5,
+     1
+    ],
+    [
+     "foot",
+     5,
+     5,
+     2,
+     1
+    ],
+    [
+     "foot",
+     10,
+     6,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     3.5,
+     2,
+     1.6
+    ],
+    [
+     "hearth",
+     5.5,
+     4.6,
+     1.7,
+     1.7
+    ],
+    [
+     "rack",
+     10,
+     6,
+     2,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "drover",
+     "name": "Old drover",
+     "at": [
+      4,
+      5
+     ],
+     "figure": "elder-mori",
+     "text": "“I took flocks down the Root Stair for forty years. The stair has not changed. It is the legs that go.”",
+     "face": [
+      4,
+      6
+     ]
+    },
+    {
+     "id": "daughter",
+     "name": "Drover’s daughter",
+     "at": [
+      10,
+      7
+     ],
+     "figure": "pet-mentor-tomoe",
+     "text": "“He still wakes at lambing time and reaches for his boots. I have hidden them twice this month.”",
+     "face": [
+      9,
+      7
+     ]
+    }
+   ],
+   "finds": [
+    {
+     "id": "pot", "art": "find-things#3",
+     "name": "Pot on the hearth",
+     "at": [
+      6,
+      5
+     ],
+     "gives": "meal",
+     "text": "A pot of mutton and barley stands on the hearth stone with a ladle in it. A bowl has been left out for whoever comes in.",
+     "face": [
+      6,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fold-spinner-house",
+   "name": "The Spinner’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A house on the north wall with a wheel that has not stopped turning since the first snow.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     5
+    ],
+    [
+     "rect",
+     4,
+     8,
+     5,
+     1
+    ],
+    [
+     "foot",
+     2,
+     3,
+     6,
+     3
+    ],
+    [
+     "foot",
+     8,
+     3,
+     3,
+     1
+    ],
+    [
+     "foot",
+     2,
+     7,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     2.6,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "rack",
+     9.5,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "vat",
+     2,
+     7,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "spinner",
+     "name": "Spinner",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "elder-sova",
+     "text": "“Hill wool spins thin and holds like wire. The kite makers know it, and they never bring enough to trade.”",
+     "face": [
+      8,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fold-signal-house",
+   "name": "The Signal House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The signal keeper’s house west of the pen, with one window that faces North Sill.",
+   "carve": [
+    [
+     "rect",
+     4,
+     3,
+     5,
+     2
+    ],
+    [
+     "rect",
+     2,
+     5,
+     9,
+     4
+    ],
+    [
+     "foot",
+     4,
+     3,
+     5,
+     1
+    ],
+    [
+     "foot",
+     2,
+     5,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "lantern",
+     4.6,
+     3,
+     1,
+     1.6
+    ],
+    [
+     "desk",
+     7.5,
+     3,
+     1.9,
+     1.5
+    ],
+    [
+     "cabinet",
+     2.5,
+     5,
+     1.5,
+     1.9
+    ]
+   ],
+   "people": [
+    {
+     "id": "signaller",
+     "name": "Signal keeper",
+     "at": [
+      6,
+      4
+     ],
+     "figure": "wandering-sage",
+     "text": "“I read the lamps from North Sill and answer them. Most nights the whole message is that it is cold.”",
+     "after": "“The lamps say the city road is open. I answered that we knew, because we could hear the carts.”",
+     "face": [
+      6,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fold-dyer-house",
+   "name": "The Dyer’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A house on the gate street where everything, the cat included, has been blue at least once.",
+   "carve": [
+    [
+     "rect",
+     1,
+     4,
+     11,
+     5
+    ],
+    [
+     "foot",
+     1,
+     4,
+     5,
+     2
+    ],
+    [
+     "foot",
+     6,
+     4,
+     6,
+     1
+    ],
+    [
+     "foot",
+     11,
+     6,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "vat",
+     1.6,
+     4.6,
+     1.6,
+     1.4
+    ],
+    [
+     "vat",
+     3.6,
+     4.6,
+     1.6,
+     1.4
+    ],
+    [
+     "rack",
+     9,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "desk",
+     11,
+     6.6,
+     1.9,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "dyer",
+     "name": "Dyer",
+     "at": [
+      5,
+      6
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "text": "“Blue from the hill lichen, red from the root, and yellow from a thing I am not going to tell you about.”",
+     "face": [
+      5,
+      7
+     ]
+    },
+    {
+     "id": "apprentice",
+     "name": "Dyer’s hand",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "toma-reed",
+     "text": "“My hands were this colour when I started here. That is what I tell people.”",
+     "face": [
+      8,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fold-kite-loft",
+   "name": "The Kite Loft",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The kite makers’ workshop on the gate street. Every rafter has a kite hung from it and no two are alike.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "foot",
+     2,
+     3,
+     9,
+     1
+    ],
+    [
+     "foot",
+     2,
+     4,
+     1,
+     2
+    ],
+    [
+     "foot",
+     10,
+     6,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "sail",
+     6,
+     3.6,
+     2.4,
+     2.6
+    ],
+    [
+     "rack",
+     10,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "hearth",
+     2,
+     4,
+     1.7,
+     1.7
+    ],
+    [
+     "vat",
+     10,
+     7,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "master",
+     "name": "Loft master",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "sage",
+     "text": "“A kite tells the ridge what the wind is doing. Ten on one line tell a shepherd where his flock is. We make both.”",
+     "face": [
+      8,
+      6
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "quill",
+     "name": "Ashe",
+     "at": [
+      3,
+      7
+     ],
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "kite-harrow",
+     "intro": "“The master says I fly my companions the way I fly kites, with too much line, and I would like a second opinion.”",
+     "win": "“Too much line it is, and I will not be telling the master.”",
+     "loss": "“There was nothing wrong with my line that time.”",
+     "face": [
+      4,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ice-stair-foot",
+   "name": "Ice Stair · The Plunge",
+   "look": "cave",
+   "size": [
+    34,
+    24
+   ],
+   "blurb": "The hollow behind a frozen fall. The plunge pool is solid to the bottom and the first stair is cut in the ice beside it.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       6,
+       10
+      ],
+      [
+       8,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     17,
+     14,
+     3,
+     2
+    ],
+    [
+     "foot",
+     11,
+     17,
+     2,
+     1
+    ],
+    [
+     "foot",
+     11,
+     18,
+     3,
+     1
+    ],
+    [
+     "foot",
+     14,
+     18,
+     3,
+     1
+    ],
+    [
+     "foot",
+     13,
+     14,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "##################################",
+    "##################################",
+    "############rrr#########rrrrrrr###",
+    "#######rrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "######rrrrrrrrrrrrrrrrrrrrrrrrrrr#",
+    "#####rrrrrrrrrrrrrrrrrrrrrrrrrrrr#",
+    "#####rrrrrr###################rrr#",
+    "#####rrrrr####################rrr#",
+    "######rrr#####################rrr#",
+    "######rrr################rrrrrrrr#",
+    "######rrr##rrr###########rrrrrrr##",
+    "######rrr##rrr###########rrrrrr###",
+    "######rrr######rrrrrrrrrrrrrrrr###",
+    "##rrrrrrrr#####rrrrrrrrrrrrrrrr###",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "###rrrrrrr#rrrrrrrrrrrrrrrrr#rrrr#",
+    "####rrrr###rrrrrr#rrrrrrrrr##rrrr#",
+    "###################rrrrrrr########",
+    "####################rrrr##########",
+    "##################################",
+    "##################################",
+    "##################################"
+   ],
+   "marks": [
+    "",
+    "",
+    "            ggg",
+    "            ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "                              gg",
+    "                             gggg",
+    "                             gggg",
+    "                    gggg",
+    "                    gggg",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     4,
+     12,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     28,
+     8,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     15,
+     18,
+     1.2,
+     1.8
+    ]
+   ],
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [
+      9,
+      12
+     ],
+     "art": "waypost",
+     "text": "Cut into the post: ICE STAIR. THREE FLIGHTS TO THE HEAD OF THE FALL. THE GALLERIES ARE THE QUICK WAY DOWN. Below it, in fresh chalk: KEEPING IS KINDNESS.",
+     "face": [
+      9,
+      13
+     ]
+    }
+   ],
+   "people": [
+    {
+     "id": "cutter",
+     "name": "Ice cutter",
+     "at": [
+      16,
+      15
+     ],
+     "figure": "rival-miner",
+     "text": "“I cut blocks from the pool for the Fold’s cold store. Lately there are bootprints on the stair that are not mine.”",
+     "face": [
+      16,
+      16
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lum",
+     "name": "Lum",
+     "at": [
+      26,
+      12
+     ],
+     "watch": "s",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth",
+      "Water"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I climb this stair for the practice, and you are standing on my first step.”",
+     "win": "“Go up, and kick your steps in on the second flight.”",
+     "loss": "“Come back down and start again from the pool.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "icicle", "art": "find-things#2",
+     "name": "Charm frozen in the wall",
+     "at": [
+      13,
+      9
+     ],
+     "gives": "charm",
+     "text": "A paper charm hangs inside a skin of clear ice on the alcove wall. The meltwater has freed one corner of it."
+    },
+    {
+     "id": "tin", "art": "find-things#0",
+     "name": "Cutter’s tin",
+     "at": [
+      27,
+      1
+     ],
+     "gives": "meal",
+     "text": "A dented tin sits on a shelf chipped out of the gallery wall. It holds oatcakes and a twist of salt."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Mist Ferret",
+     "Shadow Bat",
+     "Blue Frog"
+    ],
+    "rare": [
+     "Frostbite Cub",
+     "Glacier Marten"
+    ],
+    "meadows": [
+     [
+      22,
+      19
+     ],
+     [
+      13,
+      3
+     ],
+     [
+      30,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ice-stair-flight",
+   "name": "Ice Stair · The Flight",
+   "look": "cave",
+   "size": [
+    30,
+    26
+   ],
+   "indoors": true,
+   "blurb": "Halfway up the inside of the fall. The water froze in one night here, and the column still has the shape of falling.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       3,
+       12
+      ],
+      [
+       5,
+       12
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     4,
+     21,
+     1,
+     1
+    ],
+    [
+     "foot",
+     6,
+     22,
+     1,
+     1
+    ],
+    [
+     "foot",
+     7,
+     22,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "##############################",
+    "##############################",
+    "##############################",
+    "##############################",
+    "#######rrrrrr#####rrrrrrrr####",
+    "#####rrrrrrrrrr##rrrrrrrrrr###",
+    "####rrrrrrrrrrrrrrrrrrrrrrr###",
+    "###rrrrr######rrrrrrrrrrrrr###",
+    "###rrrr#######rrrrrrrrrrrr####",
+    "###rrr###########rrrrrrrr#####",
+    "###rrr#############rrrr#######",
+    "###rrr#############rrrr#######",
+    "###rrr#############rrrr#######",
+    "###rrr#############rrrr#######",
+    "###rrrr##########rrrrrrrrr####",
+    "##rrrrr#########rrrrrrrrrrr###",
+    "##rrrrr#########rrrrrrrrrrrr##",
+    "###rrrrr########rrrrrrrrrrrr##",
+    "###rrrrrrr######rrrrrrrrrrr###",
+    "###rrrrrrrrrrrrrrrrrrrrrrrr###",
+    "###rrrrrrrrrrrrrrrrrrrrrrr####",
+    "####rrrrrrrrrrrrrrrrrrrrr#####",
+    "######rrrrrr#####rrrrrrrr#####",
+    "######################rrr#####",
+    "##############################",
+    "##############################"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "              ggg",
+    "              ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "       ggg",
+    "       gg",
+    "",
+    "                      ggg",
+    "                      ggg",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     5,
+     22,
+     2.1,
+     2.1
+    ],
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     23,
+     3,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     18,
+     13,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     23,
+     13,
+     1.2,
+     1.8
+    ]
+   ],
+   "people": [
+    {
+     "id": "climber",
+     "name": "Resting climber",
+     "at": [
+      3,
+      18
+     ],
+     "figure": "tracker",
+     "text": "“People in gloves went past me carrying baskets with the lids tied down. They said good day very politely.”",
+     "face": [
+      3,
+      19
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "moss",
+     "name": "Moss",
+     "at": [
+      19,
+      11
+     ],
+     "watch": "e",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "coast-sovereign-smith",
+     "intro": "“I forge the ice irons for the Fold, and I test them on this flight and on whoever I meet on it.”",
+     "win": "“The irons held and you held better.”",
+     "loss": "“The irons are sound, so the fault was yours.”"
+    },
+    {
+     "id": "nall",
+     "name": "Gloved runner",
+     "at": [
+      11,
+      4
+     ],
+     "watch": "s",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Water",
+      "Earth"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“This gallery is how we carry them up without waking them, and you are being very loud.”",
+     "win": "“Go quietly, then, because they are sleeping above.”",
+     "loss": "“Thank you for leaving, and they thank you as well.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "axe", "art": "find-things#8",
+     "name": "Ice axe in the wall",
+     "at": [
+      25,
+      14
+     ],
+     "needs": {
+      "started": [
+       "fold-ice-axe"
+      ]
+     },
+     "text": "An ice axe is sunk to the head in the landing wall. Two fingernails’ worth of scratches run down the ice below it."
+    },
+    {
+     "id": "loaf", "art": "find-things#4",
+     "name": "Loaf in an oilcloth",
+     "at": [
+      7,
+      22
+     ],
+     "gives": "meal",
+     "text": "Somebody has left a loaf wrapped in oilcloth at the stair foot. It is frozen through and none the worse for it.",
+     "face": [
+      8,
+      22
+     ]
+    },
+    {
+     "id": "knot", "art": "find-things#2",
+     "name": "Charm on a rope end",
+     "at": [
+      8,
+      4
+     ],
+     "gives": "charm",
+     "text": "A cut rope end is pegged to the gallery wall. A paper charm is tied into the last knot."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Mist Ferret",
+     "Rock Badger",
+     "Arc Vole",
+     "Shadow Bat"
+    ],
+    "rare": [
+     "Mist Lynx",
+     "Duskwings Bat"
+    ],
+    "meadows": [
+     [
+      8,
+      18
+     ],
+     [
+      23,
+      22
+     ],
+     [
+      15,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ice-stair-head",
+   "name": "Ice Stair · The Head",
+   "look": "cave",
+   "size": [
+    32,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The cave at the head of the fall, where the river went in before it froze. Somebody has made it warm.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       4,
+       12
+      ],
+      [
+       6,
+       12
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     4,
+     21,
+     1,
+     1
+    ],
+    [
+     "foot",
+     6,
+     21,
+     1,
+     1
+    ],
+    [
+     "foot",
+     12,
+     4,
+     3,
+     1
+    ],
+    [
+     "foot",
+     9,
+     4,
+     2,
+     1
+    ],
+    [
+     "foot",
+     16,
+     4,
+     3,
+     1
+    ],
+    [
+     "foot",
+     13,
+     14,
+     2,
+     1
+    ],
+    [
+     "foot",
+     27,
+     18,
+     2,
+     1
+    ],
+    [
+     "foot",
+     28,
+     16,
+     1,
+     1
+    ],
+    [
+     "foot",
+     17,
+     22,
+     1,
+     2
+    ],
+    [
+     "foot",
+     21,
+     22,
+     1,
+     2
+    ]
+   ],
+   "rows": [
+    "################################",
+    "################################",
+    "################################",
+    "################################",
+    "######rrrrrrrrrrrrrr############",
+    "#####rrrrrrrrrrrrrrrrrrrrrrr####",
+    "####rrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "####rrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "####rrrrrrr#rrrrrrrrrrrrrrrr####",
+    "####rrrrrr###rrrrr##rrrrrrr#####",
+    "####rrr##############rrrrr######",
+    "####rrr##############rrrrr######",
+    "####rrr##############rrrrr######",
+    "####rrr#############rrrrrrr#####",
+    "###rrrr######rrrrrrrrrrrrrrr####",
+    "###rrrrr####rrrrrrrrrrrrrrr#####",
+    "##rrrrrr####rrrrrrrrrrrrrrrrrr##",
+    "##rrrrrr####rrrrrrrrrrrrrrrrrr##",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrrrr#####",
+    "####rrrrrrrr##rrrrrrrrrrrrr#####",
+    "###############rrrrrrrrrr#######",
+    "#################rrrrrrr########",
+    "##################rrr###########",
+    "################################"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "       ggg",
+    "       ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "                           ggg",
+    "                           ggg",
+    "",
+    "",
+    "",
+    "",
+    "                  ggg",
+    "                  ggg",
+    "                  ggg",
+    ""
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     5,
+     22,
+     2.1,
+     2.1
+    ],
+    [
+     "hearth",
+     13,
+     4,
+     1.7,
+     1.7
+    ],
+    [
+     "desk",
+     9.5,
+     4,
+     1.9,
+     1.5
+    ],
+    [
+     "/underground/fortress-supplies-v1.webp",
+     13.5,
+     14,
+     2,
+     2
+    ]
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      8,
+      17
+     ],
+     "art": "frontier-marks#5",
+     "text": "A tally board hangs by the stair, chalked in a neat hand: KEPT SINCE THE PASS SHUT · FOURTEEN. RETURNED · NONE. A glove with one finger cut away is nailed above it.",
+     "face": [
+      8,
+      18
+     ]
+    }
+   ],
+   "people": [
+    {
+     "id": "kept",
+     "name": "Grey herding wolf in a basket",
+     "at": [
+      17,
+      4
+     ],
+     "figure": "beast:rare-24",
+     "needs": {
+      "started": [
+       "fold-kept-nip"
+      ]
+     },
+     "gone": {
+      "done": [
+       "fold-kept-nip"
+      ]
+     },
+     "text": "A man in a cut glove sits beside a lidded basket lined with fleece. The small grey wolf inside does not lift her head when you say her name.",
+     "face": [
+      17,
+      5
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lookout",
+     "name": "Gloved lookout",
+     "at": [
+      10,
+      18
+     ],
+     "watch": "s",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Water",
+      "Earth"
+     ],
+     "figure": "coast-wild-tracker",
+     "intro": "“Nobody climbs a frozen fall by mistake, so tell me what you signed, or else tell me why you are here.”",
+     "win": "“You signed nothing, so go and see that they are warm.”",
+     "loss": "“Go down the gallery, because we keep what we are given.”"
+    },
+    {
+     "id": "porter",
+     "name": "Gloved porter",
+     "at": [
+      21,
+      11
+     ],
+     "watch": "e",
+     "level": 10,
+     "size": 4,
+     "elements": [
+      "Earth",
+      "Water",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“I carried fourteen up this fall on my back and not one of them was jolted.”",
+     "win": "“Ask the Warden about the wolf, because I only carry.”",
+     "loss": "“I will carry you down as gently as I carried them up.”"
+    },
+    {
+     "id": "warden",
+     "name": "Warden Sorrel",
+     "at": [
+      13,
+      6
+     ],
+     "watch": "s",
+     "level": 13,
+     "size": 5,
+     "tier": "champion",
+     "elements": [
+      "Water",
+      "Wind",
+      "Earth",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "blade-keeper-hana",
+     "needs": {
+      "cleared": [
+       "ice-stair-head-porter"
+      ]
+     },
+     "intro": "“He signed while the pass was closing and his hands were too cold to hold her. She is warm here, and she will never be left out on a ridge again. Tell me which part of that is unkind.”",
+     "win": "“She lifted her head for you. Take her down, and tell the shepherd that the Fifth Warden kept her well.”",
+     "loss": "“She did not look up, so leave her where it is warm.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "glove", "art": "find-things#5",
+     "name": "Cut glove on a peg",
+     "at": [
+      7,
+      4
+     ],
+     "gives": "charm",
+     "text": "A glove with one finger cut away hangs on a peg in the gallery. A paper charm is folded inside the palm, unsigned."
+    },
+    {
+     "id": "stores", "art": "find-things#9",
+     "name": "Camp stores",
+     "at": [
+      14,
+      14
+     ],
+     "gives": "meal",
+     "text": "The camp’s stores are stacked in the corner, each sack labelled in the same neat hand. One is marked FOR GUESTS.",
+     "face": [
+      14,
+      15
+     ]
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Pine Owl",
+     "Rock Badger",
+     "Spark Shrew"
+    ],
+    "rare": [
+     "Silver Owl",
+     "Frost Seal"
+    ],
+    "meadows": [
+     [
+      8,
+      9
+     ],
+     [
+      28,
+      17
+     ],
+     [
+      19,
+      23
+     ]
+    ]
+   }
+  },
+  {
+   "id": "weir-vault",
+   "name": "Weir Vault",
+   "look": "cave",
+   "size": [
+    36,
+    24
+   ],
+   "blurb": "The vault where the first signal keepers held the ridge’s meltwater behind a stone weir. The sluice has been shut for a lifetime.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       8,
+       7
+      ],
+      [
+       10,
+       7
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     17,
+     9,
+     4,
+     1
+    ],
+    [
+     "foot",
+     17,
+     10,
+     3,
+     1
+    ],
+    [
+     "foot",
+     29,
+     17,
+     1,
+     1
+    ],
+    [
+     "foot",
+     33,
+     17,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "####################################",
+    "####################################",
+    "##########rrrrrrrrrrrrrrrrrrrrrrrr##",
+    "#####rrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "####rrrrrrr##################rrrrr##",
+    "#####rrrrrr###################rrrr##",
+    "########rrr###################rrrr##",
+    "########rrr###################rrrr##",
+    "########rrr##rrrrrrrrrrrrr####rrrr##",
+    "########rrr#rrrrrrrrrrrrrrrrrrrrrr##",
+    "##rrrrrrrr##rrrrrrrrrrrrrrrrrrrrr###",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#",
+    "####rrrr#rrrrrrrrrrrrrrrrr##rrrrrrr#",
+    "#############rrrrrrrrrrrrr##rrrrrr##",
+    "##########rrrrrrrrrrrrrrrr###rrrrr##",
+    "##########rrrrrrrrrrrrrrr###########",
+    "###########rrrrrrrrrrrrr############",
+    "################rrrrrr##############",
+    "####################################",
+    "####################################",
+    "####################################"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "     gg",
+    "    ggg",
+    "    ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "                                 gg",
+    "                                 gg",
+    "                                 gg",
+    "",
+    "          ggg",
+    "          ggg",
+    "           gg",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     4,
+     10,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     31,
+     18,
+     2.1,
+     2.1
+    ],
+    [
+     "/underground/war-sluice-v1.webp",
+     18.5,
+     7,
+     2.6,
+     2.6
+    ],
+    [
+     "/underground/war-bell-v1.webp",
+     14,
+     7,
+     1.6,
+     2
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     29,
+     17,
+     1.6,
+     1.6
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     33,
+     17,
+     1.6,
+     1.6
+    ]
+   ],
+   "signs": [
+    {
+     "id": "slate",
+     "at": [
+      7,
+      10
+     ],
+     "art": "waypost",
+     "text": "A slate is bolted to the post: WEIR VAULT. KEPT BY THE SIGNAL HOUSE. THE LOWER VAULT IS SHUT WHILE THE BRAZIERS ARE COLD. DO NOT WAKE WHAT RESTS BELOW.",
+     "face": [
+      7,
+      11
+     ]
+    }
+   ],
+   "people": [
+    {
+     "id": "keeper",
+     "name": "Vault keeper",
+     "at": [
+      23,
+      11
+     ],
+     "figure": "coast-sovereign-artificer",
+     "text": "“The weir held a winter’s melt once. Now it holds a pool you could step across, and I read the gauge all the same.”",
+     "face": [
+      23,
+      12
+     ]
+    }
+   ],
+   "trainers": [
+    {
+     "id": "rook",
+     "name": "Rook",
+     "at": [
+      11,
+      11
+     ],
+     "watch": "s",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Wind",
+      "Earth"
+     ],
+     "figure": "patrol",
+     "intro": "“The Signal House pays me to stand in this passage, and it pays me a little more to be thorough.”",
+     "win": "“That was thorough enough, so go through.”",
+     "loss": "“Go back out the way you came in.”"
+    },
+    {
+     "id": "una",
+     "name": "Una",
+     "at": [
+      15,
+      10
+     ],
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Water",
+      "Wind"
+     ],
+     "figure": "mira-volt",
+     "intro": "“I came down to draw the pool and stayed to listen to it, and you may listen as well after a bout.”",
+     "win": "“Now be quiet, and you will hear it drip.”",
+     "loss": "“You are too noisy for this hall.”",
+     "face": [
+      15,
+      11
+     ]
+    },
+    {
+     "id": "senna",
+     "name": "Senna",
+     "at": [
+      27,
+      9
+     ],
+     "watch": "s",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "lantern-warden-mei",
+     "intro": "“I trim the lamps between the hall and the braziers, and I do not let just anyone near the braziers.”",
+     "win": "“You may go near them, but they are stone cold, I warn you.”",
+     "loss": "“The lamps are for looking at from back there.”"
+    },
+    {
+     "id": "tolk",
+     "name": "Tolk",
+     "at": [
+      18,
+      2
+     ],
+     "watch": "s",
+     "level": 9,
+     "size": 4,
+     "elements": [
+      "Earth",
+      "Lightning",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "storm-caller-ryn",
+     "intro": "“The gallery is the keepers’ way out, and I am the reason it is not a way in.”",
+     "win": "“Go on, since out is west and the drop is at the end.”",
+     "loss": "“The way out is behind you.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "gauge", "art": "find-things#7",
+     "name": "Gauge slate",
+     "at": [
+      23,
+      8
+     ],
+     "needs": {
+      "started": [
+       "fold-gauge"
+      ]
+     },
+     "text": "A slate hangs beside the sluice with a column of dates and depths in chalk. The last twelve lines all give the same depth."
+    },
+    {
+     "id": "biscuit", "art": "find-things#0",
+     "name": "Keepers’ biscuit box",
+     "at": [
+      26,
+      1
+     ],
+     "gives": "meal",
+     "text": "A box of hard biscuit stands on a ledge in the gallery. The lid says SIGNAL HOUSE and, under that, HELP YOURSELF."
+    },
+    {
+     "id": "wick", "art": "find-things#2",
+     "name": "Charm in a lamp niche",
+     "at": [
+      33,
+      1
+     ],
+     "gives": "charm",
+     "text": "An empty lamp niche in the corner holds a paper charm, weighted down with a river pebble."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Stone Turtle",
+     "Brook Newt",
+     "Storm Shrike",
+     "Bolt Mouse"
+    ],
+    "rare": [
+     "Squall Plover",
+     "Granite Badger"
+    ],
+    "meadows": [
+     [
+      11,
+      18
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      33,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "weir-vault-deep",
+   "name": "Weir Vault · The Still Water",
+   "look": "cave",
+   "size": [
+    30,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The lower vault, where the melt that never left has lain frozen since before the Fold had a wall. Something has made its bed beside it.",
+   "carve": [
+    [
+     "foot",
+     13,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     17,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     9,
+     13,
+     9,
+     1
+    ],
+    [
+     "foot",
+     7,
+     14,
+     13,
+     1
+    ],
+    [
+     "foot",
+     5,
+     15,
+     15,
+     1
+    ],
+    [
+     "foot",
+     5,
+     16,
+     15,
+     1
+    ],
+    [
+     "foot",
+     7,
+     17,
+     13,
+     1
+    ],
+    [
+     "foot",
+     9,
+     18,
+     10,
+     1
+    ],
+    [
+     "foot",
+     11,
+     19,
+     6,
+     1
+    ],
+    [
+     "foot",
+     21,
+     11,
+     1,
+     1
+    ],
+    [
+     "foot",
+     26,
+     21,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "##############################",
+    "##############################",
+    "##############################",
+    "#############rrrrr############",
+    "#############rrrrr############",
+    "#############rrrrr############",
+    "##############rrrr############",
+    "##############rrr#############",
+    "##############rrr#############",
+    "##############rrr#############",
+    "##############rrr#############",
+    "########rrrrrrrrrrrrrr########",
+    "######rrrrrrrrrrrrrrrrrr######",
+    "######rrrrrrrrrrrrrrrrrrr#####",
+    "#######rrrrrrrrrrrrrrrrrrr####",
+    "#####rrrrrrrrrrrrrrrrrrrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrr#####",
+    "###rrrrrrrrrrrrrrrrrrrrrr#####",
+    "#####rrrrrrrrrrrrrrrrrrrrr####",
+    "#####rrrrrrrrrrrrrrrrrrrrrr###",
+    "######rrrr##rrrrrr###rrrrrrr##",
+    "#####################rrrrrrr##",
+    "######################rrrrr###",
+    "##############################"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "        g",
+    "      ggg",
+    "      ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "      ggg",
+    "      gggg            ggggg",
+    "                      ggggg",
+    "                      ggggg",
+    ""
+   ],
+   "props": [
+    [
+     "/underground/cavern-lantern-v1.webp",
+     13,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     17,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     15,
+     2,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     26,
+     21,
+     1.8,
+     1.8
+    ]
+   ],
+   "people": [
+    {
+     "id": "vigil",
+     "name": "Signal keeper at vigil",
+     "at": [
+      20,
+      11
+     ],
+     "figure": "pilgrim",
+     "text": "“We take it in turns to sit with the still water. Nobody has ever told us what we are waiting for.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "vey",
+     "name": "Brin",
+     "at": [
+      16,
+      8
+     ],
+     "watch": "w",
+     "level": 12,
+     "size": 4,
+     "elements": [
+      "Water",
+      "Wind",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "captain-yura",
+     "intro": "“The braziers are lit and somebody has to ask who lit them, and tonight that is my duty.”",
+     "win": "“It was you, and it was well done, so walk softly by the south alcove.”",
+     "loss": "“Go back up the stair and leave the still water alone.”",
+     "face": [
+      15,
+      8
+     ]
+    },
+    {
+     "id": "wend",
+     "name": "Wend",
+     "at": [
+      24,
+      18
+     ],
+     "level": 14,
+     "size": 5,
+     "elements": [
+      "Wind",
+      "Water",
+      "Earth",
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "duel-broker-kesshi",
+     "intro": "“I have sat forty vigils here and seen it stir twice, so I will see what you are before you go any nearer.”",
+     "win": "“You may go nearer, and if it looks at you, look back.”",
+     "loss": "“You are not ready to be looked at.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "cache", "art": "find-things#9",
+     "name": "Vigil keepers’ cache",
+     "at": [
+      3,
+      16
+     ],
+     "gives": "meal",
+     "text": "A tin box sits in the west alcove with a blanket folded on top. Inside are dried apple rings and a cake of pressed tea.",
+     "face": [
+      4,
+      16
+     ]
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Gravel Pangolin",
+     "Breeze Finch",
+     "Tide Minnow",
+     "Storm Gull"
+    ],
+    "rare": [
+     "Glacier Marten",
+     "Cyclone Harrier",
+     "Volt Polecat"
+    ],
+    "meadows": [
+     [
+      7,
+      12
+     ],
+     [
+      7,
+      21
+     ],
+     [
+      24,
+      23
+     ]
+    ],
+    "sanctum": {
+     "legendary": [
+      "Glacier Wolf",
+      "Frost Lynx",
+      "Frost Wyrm",
+      "Tempest Hawk",
+      "Tempest Pegasus"
+     ]
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "skyweir-road",
+    15,
+    36
+   ],
+   "b": [
+    "cornice-walk",
+    11,
+    68
+   ],
+   "out": "Climb the goat path to the Cornice Walk",
+   "back": "Go down the goat path to Switchback"
+  },
+  {
+   "a": [
+    "cornice-walk",
+    16,
+    46
+   ],
+   "b": [
+    "cornice-walk",
+    16,
+    41
+   ],
+   "out": "Cross the low kite bridge",
+   "back": "Cross the low kite bridge",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Slack kite bridge",
+    "text": "A plank bridge lies slack down the rock face, hung from a kite that is sitting on the snow.",
+    "opened": "The wind gets under the kite and the line comes taut. The planks lift and hang level across the gap."
+   }
+  },
+  {
+   "a": [
+    "cornice-walk",
+    14,
+    31
+   ],
+   "b": [
+    "cornice-walk",
+    11,
+    31
+   ],
+   "out": "Cross to the kite stand",
+   "back": "Cross back to the shelf",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Kite stand bridge",
+    "text": "Two planks on a kite line hang down into the gap. The old kite mast stands on a rock just out of reach.",
+    "opened": "The wind gets under the kite and the line comes taut. The planks lift and hang level across the gap."
+   }
+  },
+  {
+   "a": [
+    "cornice-walk",
+    17,
+    12
+   ],
+   "b": [
+    "cornice-walk",
+    17,
+    9
+   ],
+   "out": "Cross the keepers’ kite bridge",
+   "back": "Cross the keepers’ kite bridge",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Keepers’ kite bridge",
+    "text": "The shelf is broken clean through. A bridge of planks lies folded on the far side, beside a grounded kite.",
+    "opened": "The wind gets under the kite and the line comes taut. The planks lift and hang level across the gap."
+   }
+  },
+  {
+   "a": [
+    "cornice-walk",
+    6,
+    7
+   ],
+   "b": [
+    "ice-stair-foot",
+    4,
+    13
+   ],
+   "out": "Go in behind the frozen fall",
+   "back": "Go out onto the Cornice Walk"
+  },
+  {
+   "a": [
+    "ice-stair-foot",
+    12,
+    14
+   ],
+   "b": [
+    "ice-stair-foot",
+    12,
+    11
+   ],
+   "out": "Step through the melted curtain",
+   "back": "Step through the melted curtain",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Ice curtain",
+    "text": "A curtain of ice has grown across the side passage. An iron brazier stands in front of it, full of frosted charcoal.",
+    "opened": "The brazier catches. The curtain sweats, cracks down the middle and falls in on itself."
+   }
+  },
+  {
+   "a": [
+    "ice-stair-foot",
+    28,
+    9
+   ],
+   "b": [
+    "ice-stair-flight",
+    5,
+    21
+   ],
+   "out": "Climb the first flight",
+   "back": "Go down to the plunge pool"
+  },
+  {
+   "a": [
+    "ice-stair-flight",
+    23,
+    4
+   ],
+   "b": [
+    "ice-stair-head",
+    5,
+    20
+   ],
+   "out": "Climb to the head of the fall",
+   "back": "Go down to the ice column"
+  },
+  {
+   "a": [
+    "cornice-walk",
+    17,
+    7
+   ],
+   "b": [
+    "weir-vault",
+    4,
+    11
+   ],
+   "out": "Go into the Weir Vault",
+   "back": "Go out onto the Cornice Walk"
+  },
+  {
+   "a": [
+    "weir-vault",
+    31,
+    17
+   ],
+   "b": [
+    "weir-vault-deep",
+    15,
+    3
+   ],
+   "out": "Go down the keepers’ stair",
+   "back": "Climb the stair to the sluice hall",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Frozen stair",
+    "text": "The stair down is sheeted in ice from wall to wall. A cold brazier stands at each side of it.",
+    "opened": "Both braziers take at once. The ice runs off the steps in a sheet, and warm air goes down ahead of you."
+   }
+  },
+  {
+   "a": [
+    "skyweir-town",
+    33,
+    49
+   ],
+   "b": [
+    "fold-track",
+    72,
+    10
+   ],
+   "out": "Take the Fold Track out to the sheepfolds",
+   "back": "Go up into North Sill",
+   "markA": [
+    29,
+    51
+   ]
+  },
+  {
+   "a": [
+    "fold-track",
+    26,
+    17
+   ],
+   "b": [
+    "fold-track",
+    26,
+    19
+   ],
+   "out": "Climb through the cleared slide",
+   "back": "Climb back to the lane",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Snow slide",
+    "text": "A slide of snow and scree has come down off the bank and set hard across a gap in the rock.",
+    "opened": "The slide shudders and pours away down the slope. A way through shows between two boulders."
+   }
+  },
+  {
+   "a": [
+    "fold-track",
+    19,
+    4
+   ],
+   "b": [
+    "high-fold",
+    20,
+    31
+   ],
+   "out": "Go through the gate into High Fold",
+   "back": "Go out onto the Fold Track"
+  },
+  {
+   "a": [
+    "high-fold",
+    7,
+    9
+   ],
+   "b": [
+    "fold-healer",
+    6,
+    8
+   ],
+   "out": "Go into the healer’s house",
+   "back": "Go back out into High Fold"
+  },
+  {
+   "a": [
+    "high-fold",
+    18,
+    8
+   ],
+   "b": [
+    "fold-drover-house",
+    6,
+    8
+   ],
+   "out": "Go into the Drover’s House",
+   "back": "Go back out into High Fold"
+  },
+  {
+   "a": [
+    "high-fold",
+    32,
+    10
+   ],
+   "b": [
+    "fold-spinner-house",
+    6,
+    8
+   ],
+   "out": "Go into the Spinner’s House",
+   "back": "Go back out into High Fold"
+  },
+  {
+   "a": [
+    "high-fold",
+    5,
+    18
+   ],
+   "b": [
+    "fold-signal-house",
+    6,
+    8
+   ],
+   "out": "Go into the Signal House",
+   "back": "Go back out into High Fold"
+  },
+  {
+   "a": [
+    "high-fold",
+    10,
+    26
+   ],
+   "b": [
+    "fold-dyer-house",
+    6,
+    8
+   ],
+   "out": "Go into the Dyer’s House",
+   "back": "Go back out into High Fold"
+  },
+  {
+   "a": [
+    "high-fold",
+    29,
+    25
+   ],
+   "b": [
+    "fold-kite-loft",
+    6,
+    8
+   ],
+   "out": "Go into the Kite Loft",
+   "back": "Go back out into High Fold"
+  },
+  {
+   "a": [
+    "skyweir-road",
+    19,
+    14
+   ],
+   "b": [
+    "skyweir-road",
+    19,
+    10
+   ],
+   "out": "Cross by the kite line",
+   "back": "Cross back to the top shelf",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Fogged gap",
+    "text": "Fog fills a gap in the rock. You can hear a kite snapping in the wind on the other side.",
+    "opened": "The fog lifts out of the gap in one piece. A rope bridge hangs there, and it looks sound."
+   }
+  }
+ ],
+ "requests": [
+  {
+   "id": "cornice-count-kite",
+   "name": "Fives and Tens",
+   "giver": [
+    "cornice-walk",
+    "kiter"
+   ],
+   "offer": "“My count kite is pegged down on the top shelf, and I cannot fly it and read it both. Have something with wind in it put the kite up, and I will do the reading from here.”",
+   "log": "The kite maker on the Cornice Walk wants her count kite raised from the top shelf.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Wind",
+     "at": [
+      "cornice-walk",
+      "kite"
+     ],
+     "hint": "The kite lies in the east corner of the top hall, below the two caves. A Wind companion can lift it.",
+     "text": "The kite goes up as if it had been waiting. The knotted tail streams out, five and five and five."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "cornice-walk",
+      "kiter"
+     ],
+     "hint": "Go back down to the kite maker at the south end.",
+     "text": "“Fifteen knots showing and steady from the west. That is the first honest reading I have had all month.”"
+    }
+   ],
+   "thanks": "“It is still up there. I am going to leave it until it frays.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "fold-cold-beacon",
+   "name": "A Light on the Wall",
+   "giver": [
+    "high-fold",
+    "beacon-keeper"
+   ],
+   "offer": "“The white wind put ice through the beacon, right down to the grate. I have struck a flint at it until my thumb bled. It wants a companion that carries its own fire.”",
+   "log": "The fold beacon in High Fold is iced solid and will not light.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Fire",
+     "at": [
+      "high-fold",
+      "brazier"
+     ],
+     "hint": "The beacon stands under the fold bell on the north wall. A Fire companion can kindle it.",
+     "text": "The ice hisses and lets go. The pine knots catch one after another until the whole basket is burning."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "high-fold",
+      "beacon-keeper"
+     ],
+     "hint": "Tell the beacon keeper it is lit.",
+     "text": "“There it goes.” She holds both hands out to it. “Somebody on the shelves has just turned round and seen that.”"
+    }
+   ],
+   "thanks": "“I bank it at dawn and wake it at dusk. It has not gone out since.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "fold-buried-trough",
+   "name": "Water for the Drove",
+   "giver": [
+    "fold-track",
+    "gateman"
+   ],
+   "offer": "“There is a stone trough in the corner of this yard, under all that. When the stair opens, the first flock up it will want a drink. Something that digs could have it clear in a breath.”",
+   "log": "The gate warden on the Fold Track wants the buried trough dug out of the drift.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Earth",
+     "at": [
+      "fold-track",
+      "trough"
+     ],
+     "hint": "The trough is in the north-west corner of the gate yard. An Earth companion can lift the drift.",
+     "text": "The drift heaves and falls away from the stone. The trough stands clear, with a skin of clean ice in the bottom."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "fold-track",
+      "gateman"
+     ],
+     "hint": "Tell the gate warden the trough is clear.",
+     "text": "“The whole trough? I was going to do that with a shovel, in the spring.” He looks at the shovel with some relief."
+    }
+   ],
+   "thanks": "“I broke the ice in it this morning. That is all the work it needs now.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "fold-kept-nip",
+   "name": "Warm and Fed",
+   "giver": [
+    "high-fold",
+    "penman"
+   ],
+   "hand": true,
+   "offer": "“The night the pass shut, half the flock was still out, and Nip had run herself lame fetching them. A man in a cut glove said she would be warm and fed until the thaw. I signed with a hand I could not feel.”",
+   "log": "Hask of High Fold signed his herding wolf Nip away to gloved strangers the night the pass shut.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "ice-stair-head",
+      "warden"
+     ],
+     "hint": "The gloved people are camped at the head of the Ice Stair, off the Cornice Walk. Their warden has Nip.",
+     "text": "The grey wolf lifts her head out of the fleece, slowly, and looks at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "ice-stair-head",
+      "kept"
+     ],
+     "hint": "Take the basket from beside the warden.",
+     "text": "You lift the basket. The wolf puts her nose over the rim and breathes in, the way a dog does at a gate it knows."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "high-fold",
+      "penman"
+     ],
+     "hint": "Carry Nip home to Hask at the pen in High Fold.",
+     "text": "“Nip.” She is out of the basket and round the pen before he has finished the word, and four hundred sheep turn to face her."
+    }
+   ],
+   "thanks": "“She will not come indoors. She sleeps against the pen gate, where she can hear them.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.75,
+    "keepsake": "A tuft of grey wolf fleece"
+   }
+  },
+  {
+   "id": "fold-bellwether",
+   "name": "Following Nothing",
+   "giver": [
+    "fold-track",
+    "bellman"
+   ],
+   "offer": "“The bell came off my lead ewe somewhere on the low lane, east of the big stone. She will not walk in front without it, and none of the others will walk at all.”",
+   "log": "A shepherd on the Fold Track has lost the bell off his lead ewe on the low lane.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "fold-track",
+      "bell"
+     ],
+     "hint": "Look at the east end of the low lane on the first reach, below the Counting Stone.",
+     "text": "You pick the bell up by its broken strap. It rings once, and somewhere west of you a great many sheep answer."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "fold-track",
+      "bellman"
+     ],
+     "hint": "Carry the bell back to the shepherd in the west hall.",
+     "text": "“They heard that from here. Look at them, every head up.” He is already cutting a new strap from his own belt."
+    }
+   ],
+   "thanks": "“New strap, same bell. She walks in front as if nothing had happened.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "fold-crook-wager",
+   "name": "The Counted Crook",
+   "giver": [
+    "fold-track",
+    "counter"
+   ],
+   "offer": "“Dell counts in the neck and I count at the gate, and we did not agree. I wagered my crook on it. I was wrong by one sheep. She says she will give it to whoever can get past her.”",
+   "log": "The tally shepherd lost his crook to Dell in a wager over the count.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "fold-track",
+      "dell"
+     ],
+     "hint": "Dell stands in the first neck on the Fold Track, west of the Counting Stone.",
+     "text": "Dell takes a crook down from the rock behind her and holds it out by the middle."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "fold-track",
+      "counter"
+     ],
+     "hint": "Take the crook back to the tally shepherd at the east gate.",
+     "text": "“Forty years I have had this.” He turns it over twice. “She has oiled it. That is worse than keeping it.”"
+    }
+   ],
+   "thanks": "“We counted together this morning. Same number. Neither of us enjoyed it.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "fold-ice-axe",
+   "name": "Two Fingernails",
+   "giver": [
+    "fold-healer",
+    "patient"
+   ],
+   "offer": "“My axe is still in the wall on the second flight of the Ice Stair, where I let go of it. It was my mother’s. The healer says I am not to climb for a month, and she is listening.”",
+   "log": "A climber in the healer’s house left her ice axe on the second flight of the Ice Stair.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "ice-stair-flight",
+      "axe"
+     ],
+     "hint": "The axe is in the north-east corner of the landing round the ice column, on the Flight.",
+     "text": "You rock the axe twice and it comes free. The pick is as sharp as the day it went in."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "fold-healer",
+      "patient"
+     ],
+     "hint": "Bring the axe to the climber in the healer’s house in High Fold.",
+     "text": "“That is her.” She takes it in her good hand and tests the weight. The healer clears her throat, and she puts it down."
+    }
+   ],
+   "thanks": "“Three weeks and two days. I am counting, and so is the healer.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "fold-gauge",
+   "name": "The Same Depth",
+   "giver": [
+    "fold-signal-house",
+    "signaller"
+   ],
+   "offer": "“The vault keeper sends up the pool depth every week, and for twelve weeks it has been the same figure. Either the pool has stopped or he has. Bring me the gauge slate and ask him which.”",
+   "log": "The signal keeper in High Fold wants the gauge slate from the Weir Vault, and a word with its keeper.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "weir-vault",
+      "gauge"
+     ],
+     "hint": "The slate hangs in the north-east corner of the sluice hall in the Weir Vault.",
+     "text": "You lift the slate off its nail. Twelve lines, one depth, each in the same careful chalk."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "weir-vault",
+      "keeper"
+     ],
+     "hint": "Ask the vault keeper in the sluice hall about the figures.",
+     "text": "“It is the same because it is frozen. I measured it every week regardless. Tell the Signal House a man can be right twelve times running.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "fold-signal-house",
+      "signaller"
+     ],
+     "hint": "Take the slate and the answer to the signal keeper in High Fold.",
+     "text": "“Frozen. Of course it is frozen.” The signal keeper hangs the slate by the window. “I shall tell him he was right. Once.”"
+    }
+   ],
+   "thanks": "“He sent up a new figure this week. A finger lower. He underlined it.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.5,
+    "keepsake": "A stub of gauge chalk"
+   }
+  },
+  {
+   "id": "fold-long-thread",
+   "name": "Ten on One Line",
+   "giver": [
+    "fold-kite-loft",
+    "master"
+   ],
+   "offer": "“A ten-kite line wants thread that will not stretch, dyed so a shepherd can read it against snow. The spinner has the thread and the dyer has the colour, and neither will speak to me since the kite came down on the roof.”",
+   "log": "The loft master needs spun thread and a dye for the ten-kite line, and cannot ask for either.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "fold-spinner-house",
+      "spinner"
+     ],
+     "hint": "Ask the spinner on the north wall for kite thread.",
+     "text": "“For the Loft? Tell him it is the last of the autumn clip, and that he still owes me for the first of it.” She hands you the hank anyway."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "fold-dyer-house",
+      "dyer"
+     ],
+     "hint": "Take the thread to the dyer on the gate street.",
+     "text": "“Red, then, so it shows on snow.” The hank goes into the vat and comes out the colour of a robin. “And he may have his kite back. It scares the cat.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "fold-kite-loft",
+      "master"
+     ],
+     "hint": "Bring the red thread to the loft master.",
+     "text": "“Thread, colour and the kite as well.” He runs the line through his fingers. “You have done in an afternoon what I failed to do all winter.”"
+    }
+   ],
+   "thanks": "“Ten kites, one red line. You can count a flock from the North Sill wall with it.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.25,
+    "keepsake": "A length of red kite thread"
+   }
+  }
+ ]
+}

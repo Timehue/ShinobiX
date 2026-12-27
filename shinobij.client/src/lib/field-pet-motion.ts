@@ -1,4 +1,6 @@
-// The four rows are front idle, rear idle, front travel and rear travel.
+import { PET_TRAVEL_MS } from "../generated/pet-travel";
+
+// Legacy sheets have four rows, front idle, rear idle, front travel and rear travel.
 // Paired sheets hold the rest and alert poses twice each. Their rear view
 // only has strides, so plant the feet on the first rear pose when stopped.
 const flight = new Set([
@@ -46,4 +48,49 @@ export function petHeading(dx: number, dy: number, previous: { right: boolean; r
     const distance = Math.hypot(dx, dy);
     if (distance < .00001) return previous;
     return { right: Math.abs(dx) < distance * .1 ? previous.right : dx > 0, rear: dy < -.38 * distance };
+}
+
+export type FieldPetMotion = "idle" | "walk" | "run";
+export const FIELD_PET_FRAMES = 8;
+export const FIELD_PET_ROWS = 24;
+
+export function petDirection(heading: number) {
+    return ((Math.round(heading * 4 / Math.PI) % 8) + 8) % 8;
+}
+
+export function companionDurations(id: string) {
+    return PET_TRAVEL_MS[id] ?? [2200, 880, 520];
+}
+
+/** Starting at south, with +π/2 pointing east.
+ * Height, lift and the contact plane are baked by the same skeleton as battle. */
+export function companionFrame(id: string, elapsedMs: number, motion: FieldPetMotion, heading: number) {
+    const direction = petDirection(heading);
+    const sequence = motion === "walk" ? 1 : motion === "run" ? 2 : 0;
+    const duration = companionDurations(id)[sequence];
+    const column = Math.floor(Math.max(0, elapsedMs) / duration * FIELD_PET_FRAMES) % FIELD_PET_FRAMES;
+    return { column, row: direction * 3 + sequence };
+}
+
+export function paintFieldPet(
+    c: CanvasRenderingContext2D, img: HTMLImageElement, id: string, x: number, feet: number,
+    extent: number, heading: number, motion: FieldPetMotion, elapsedMs: number,
+) {
+    if (!img.naturalWidth || !img.naturalHeight || extent <= 0) return;
+    // A previous map may still be open with a 4×4 image in memory.
+    if (img.naturalWidth === img.naturalHeight) {
+        const unit = img.naturalWidth / 4;
+        const { column, row } = fieldPetFrame(id, elapsedMs, motion !== "idle", Math.cos(heading) < -.38);
+        const side = extent * unit / (unit - 4);
+        c.save();
+        c.translate(x, feet);
+        if (Math.sin(heading) > .01) c.scale(-1, 1);
+        c.drawImage(img, unit * column, unit * row, unit, unit, -side / 2, -side + 2 * side / unit, side, side);
+        c.restore();
+        return;
+    }
+    const unit = img.naturalWidth / FIELD_PET_FRAMES;
+    const { column, row } = companionFrame(id, elapsedMs, motion, heading);
+    const side = extent / .93;
+    c.drawImage(img, unit * column, unit * row, unit, unit, x - side / 2, feet - side * .965, side, side);
 }

@@ -1,6 +1,6 @@
 import {expect,type Page} from '@playwright/test';
 import {fieldScenery,type Tile} from '../../../shared/first-pact-journey-world';
-import {paintedRooms} from '../../src/screens/first-pact/journey-room-paint';
+import {frontierPlates,paintedRooms,roadPlates} from '../../src/screens/first-pact/journey-room-paint';
 import plateIndex from '../../src/screens/first-pact/journey-plate-index.json';
 
 type Bounds = {x:number;y:number;width:number;height:number};
@@ -52,7 +52,9 @@ export async function observeJourneyPaint(page:Page){
             if(!url)return result;
             const pathname=new URL(url,location.href).pathname;
             const tile=/\/plates\/([^/]+)\/[^/]+\/(\d+)-(\d+)-(\d+)\.webp$/.exec(pathname);
-            const key=tile?.[1]??names[pathname];
+            // A place painted whole reports under its own id at either size.
+            const whole=/\/first-pact-plates\/([a-z0-9-]+?)(?:-s)?\.avif$/.exec(pathname);
+            const key=tile?.[1]??whole?.[1]??names[pathname];
             if(!key)return result;
             if(key==='pear-gate-shut'||key==='pear-gate-open')canvas.dataset.pearGate=key.slice('pear-gate-'.length);
             let [x,y,width,height]=args.slice(-4) as number[];
@@ -75,6 +77,8 @@ export async function observeJourneyPaint(page:Page){
 }
 
 export function groundRegistration(id:string):[string,number,number,number,number]{
+    const plate=roadPlates[id]??frontierPlates[id];
+    if(plate)return [id,plate.left,plate.top,plate.width,plate.height];
     const room=paintedRooms[id];
     if(room)return [room.art,room.left??-1.5,room.top,room.width??15,room.height];
     const inset=fieldScenery[id]?.groundInset;

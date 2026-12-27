@@ -21,7 +21,15 @@ import {
 } from "../lib/vn-cinematic-score";
 import type { ResolvedVnPresentation } from "../lib/vn-presentation";
 import { vnPlayerFigure, vnPortraitFrame } from "../lib/vn-portrait-framing";
-import { advanceVnTypewriter, type VnTypedState } from "../lib/vn-typewriter";
+import {
+    advanceVnTypewriter,
+    initialTextSpeed,
+    nextTextSpeed,
+    saveTextSpeed,
+    vnTypingPace,
+    type VnTextSpeed as TextSpeed,
+    type VnTypedState,
+} from "../lib/vn-typewriter";
 
 type Actor = {
     name: string;
@@ -32,7 +40,6 @@ type Actor = {
     player?: boolean;
 };
 
-type TextSpeed = "normal" | "fast" | "instant";
 type TextSize = "default" | "large" | "xlarge";
 type Contrast = "standard" | "high";
 
@@ -43,21 +50,6 @@ function initialAutoRead(): boolean {
     } catch {
         return false;
     }
-}
-
-function initialTextSpeed(): TextSpeed {
-    if (typeof window === "undefined") return "normal";
-    try {
-        const saved = window.localStorage.getItem("vnTextSpeed.v1");
-        if (saved === "fast" || saved === "instant") return saved;
-    } catch { /* private mode */ }
-    return "normal";
-}
-
-function nextTextSpeed(speed: TextSpeed): TextSpeed {
-    if (speed === "normal") return "fast";
-    if (speed === "fast") return "instant";
-    return "normal";
 }
 
 function titleForSpeed(speed: TextSpeed): string {
@@ -270,8 +262,7 @@ export function CinematicVisualNovelStage({
 
     useEffect(() => {
         if (!spoken || instant) return;
-        const increment = speed === "fast" ? 3 : 2;
-        const interval = speed === "fast" ? 14 : 23;
+        const { characters: increment, interval } = vnTypingPace(speed);
         let count = 0;
         const id = window.setInterval(() => {
             count = Math.min(spoken.length, count + increment);
@@ -303,7 +294,7 @@ export function CinematicVisualNovelStage({
     const cycleTextSpeed = useCallback(() => {
         setSpeed((current) => {
             const next = nextTextSpeed(current);
-            try { window.localStorage.setItem("vnTextSpeed.v1", next); } catch { /* private mode */ }
+            saveTextSpeed(next);
             return next;
         });
     }, []);

@@ -26,3 +26,38 @@ export function promptablePets(
         (p) => !p.skipsNextAction || (p.canSwitchOut && livingBenchCount > 0),
     );
 }
+
+/** Whether one fielded pet can be given an order. The server keeps its own copy
+ *  of this rule, so both sides test against this table. */
+export const PROMPT_CASES: readonly {
+    name: string; skipsNextAction: boolean; canSwitchOut: boolean; livingBench: number; promptable: boolean;
+}[] = [
+    { name: "ready, alone", skipsNextAction: false, canSwitchOut: true, livingBench: 0, promptable: true },
+    { name: "ready, with a reserve", skipsNextAction: false, canSwitchOut: true, livingBench: 1, promptable: true },
+    { name: "trapped but able to act", skipsNextAction: false, canSwitchOut: false, livingBench: 1, promptable: true },
+    { name: "stunned, with a reserve", skipsNextAction: true, canSwitchOut: true, livingBench: 1, promptable: true },
+    { name: "stunned, alone", skipsNextAction: true, canSwitchOut: true, livingBench: 0, promptable: false },
+    { name: "winded or trapped, with a reserve", skipsNextAction: true, canSwitchOut: false, livingBench: 1, promptable: false },
+    { name: "winded, alone", skipsNextAction: true, canSwitchOut: false, livingBench: 0, promptable: false },
+];
+
+/** The fallen companion whose place is still empty. One that has already been
+ *  replaced is both `ko` and `benched`, so it is never named again. */
+export function companionToReplace(player: readonly ShowdownPetView[]): ShowdownPetView | undefined {
+    return player.find((p) => p.ko && !p.benched);
+}
+
+/** The companions a party recap should list: everyone who stood on the field,
+ *  the replaced ones included, but not a reserve that was never needed.
+ *  `fought` starts again when a fight is reopened, so wounds count as well. */
+export function companionsWhoFought(
+    player: readonly ShowdownPetView[],
+    fought: ReadonlySet<string>,
+): ShowdownPetView[] {
+    return player.filter((p) => !p.benched || p.ko || p.hp < p.maxHp || fought.has(p.id));
+}
+
+/** How long an entrance card stays up on its own: long enough to read the line. */
+export function entranceHoldMs(line = ""): number {
+    return Math.min(16_000, Math.max(3200, 1400 + 45 * line.length));
+}

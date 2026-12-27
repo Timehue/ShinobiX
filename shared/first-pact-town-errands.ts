@@ -83,9 +83,9 @@ export type TownErrandStop = {
 export const TOWN_ERRANDS: Record<string, TownErrandStop[]> = {
     floodbell: [
         { tile:[56,54], name:'Sounding pole', action:'Take the sounding pole', directions:'Look for Fen’s pole beside the fish market.',
-            text:'Fen holds out a pole taller than she is. “Mum used to make me stand up here with the bags. Will you come down and read it with me?”' },
+            text:'Fen holds out a pole taller than he is. “Mum used to make me stand up here with the bags. Will you come down and read it with me?”' },
         { tile:[80,60], name:'Bottom step', action:'Mark the waterline', directions:'Follow the boardwalk east to the ferry. Stop at the bottom step, just before the plank.',
-            text:'Your companion waits on the dry step. Fen dips the pole. One finger of daylight shows between the water and yesterday’s cut. She holds out the chalk.' },
+            text:'Your companion waits on the dry step. Fen dips the pole. One finger of daylight shows between the water and yesterday’s cut. He holds out the chalk.' },
     ],
     lanternwood: [
         { tile:[56,32], name:'Siv’s basket', action:'Carry the basket', directions:'Find the bread basket beside the market.',

@@ -283,6 +283,14 @@ export function showdownAttritionPct(round: number): number {
     return steps <= 0 ? 0 : steps * SHOWDOWN_ATTRITION_BLEED_PCT;
 }
 
+/** Whole numbers for compact battle gauges. Only an empty gauge reads
+ * zero and only a full one reads 100. Combat and seal rolls use their own values. */
+export function showdownGaugePercent(current: number, maximum: number): number {
+    if (current <= 0 || maximum <= 0) return 0;
+    if (current >= maximum) return 100;
+    return Math.max(1, Math.min(99, Math.round(current * 100 / maximum)));
+}
+
 export const SHOWDOWN_FORMAT_SIZE: Readonly<Record<ShowdownFormat, number>> = Object.freeze({
     "1v1": 1,
     "2v2": 2,
@@ -553,13 +561,21 @@ export interface ShowdownStateView {
     format: ShowdownFormat;
     tier: ShowdownTier;
     round: number;
-    /** The round attrition begins — the fight's pressure cue, not a limit. */
+    /** The round attrition begins — the fight's pressure cue, not a limit.
+     *  Past `turnCap` when this fight has no attrition. */
     attritionAt: number;
     /** The judged turn cap (SHOWDOWN_TURN_CAP) — the round readout's
      *  denominator, restored by the full-the reference model ruling. */
     turnCap: number;
     finished: boolean;
     outcome: ShowdownOutcome | null;
+    /** The player's companion fell and the player picks who comes in next. */
+    awaitingReserve?: true;
+    /** A wild animal was still standing when the last round ended, and left.
+     *  `finished` is true and `outcome` reads 'loss' only because the contract
+     *  has no third value: nobody won or lost, so check this before `outcome`.
+     *  Set only by First Pact road encounters. */
+    slippedAway?: true;
     player: ShowdownPetView[];
     enemy: ShowdownPetView[];
     enemyTeamName: string;
@@ -676,6 +692,8 @@ export type ShowdownEvent =
         /** Present when the SHOWDOWN_TURN_CAP judge decided it, with the rung
          *  of the tiebreak ladder that separated the sides. */
         byJudge?: true; judgeReason?: ShowdownJudgeReason;
+        /** The wild animal left unbeaten. Same meaning as the state's field; never sent with `byJudge`. */
+        slippedAway?: true;
     };
 
 export interface ShowdownTurnResponse {

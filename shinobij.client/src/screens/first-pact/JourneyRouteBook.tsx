@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { HABITATS, hasCompleteWildlifeJournal, wildlifeObserver } from '../../../../shared/first-pact-wildlife';
-import { JOURNEY_ROADS, journeyHasSeal, keeperMemory, resolveJourneyParty, type JourneyChoice, type JourneyProgress } from '../../../../shared/first-pact-journey';
+import { JOURNEY_PARTY_SIZE, JOURNEY_ROADS, journeyHasSeal, keeperMemory, resolveJourneyParty, type JourneyChoice, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { journeyArea } from '../../../../shared/first-pact-journey-world';
 import { currentDestination, localDirections, openItinerary, townErrandLead, wildlifeTrail, type AtlasMark } from './journey-directions';
 import { PET_SCENIC_PORTRAITS } from '../../lib/pet-portrait-assets.generated';
 import { JourneyFieldNotes } from './JourneyFieldNotes';
+import { JourneyRequests } from './JourneyRequests';
 import { HabitatPainting } from './JourneyHabitatVisit';
+import { ShrineImprints } from './JourneyInsignia';
+import { JourneyBattleGrowth } from './JourneyTrainingRecord';
 
 type ErrandProps = {
     lead: NonNullable<ReturnType<typeof townErrandLead>>;
@@ -73,7 +76,7 @@ export function JourneyPartnerAtBowls({district,journey,choices,order,setOrder,b
         <img src={PET_SCENIC_PORTRAITS[partner.species]||partner.image} alt=""/>
         <p>{HABITATS[district].atBowls}<br/><small>{partner.battleStyle} · Journey Lv {level(key)}</small></p>
         {index>=0?<p role="status">Ready in {place(index)}. Confirm companions to travel together.</p>
-            :order.length<4?<button onClick={()=>setOrder([...order,key])}>Add to {place(order.length)}</button>
+            :order.length<JOURNEY_PARTY_SIZE?<button onClick={()=>setOrder([...order,key])}>Add to {place(order.length)}</button>
             :<><p>Who will sit this trip out?</p><div className="journey-options">{order.map((previous,i)=>{
                 const next=order.map((k,slot)=>slot===i?key:k);
                 if(typeof resolveJourneyParty(next,choices)==='string')return null;
@@ -161,15 +164,37 @@ function WildlifeBook({journey,choices,marked,markPlace}:BookProps){
 export function JourneyRouteBook({journey,choices,marked,markPlace,unfoldNotes}:BookProps & {unfoldNotes:()=>void}) {
     const goal = currentDestination(journey);
     const restored = JOURNEY_ROADS.filter((_, i) => journeyHasSeal(journey, i));
+    const area = journeyArea(journey.position.area)!;
+    const markedGoal = marked?.area.id === goal.area && marked.site?.id === goal.site && !marked.animal;
+    const last = journey.lastWild;
+    // Everyone who fought is on the page. Older results name one companion.
+    const trained = (last?.team ?? (last ? [last] : [])).flatMap(row => row.gain ? [{ ...row, ...row.gain, gain: row.gain }] : []);
+    const chapter = JOURNEY_ROADS[area.district]?.id;
+    const plate = ['home','bank'].includes(area.kind) ? 'slipway-dawn' : (chapter || 'avatar') + '-challenge';
     return <>
-        <section className="journey-book-entry" aria-label="Current objective">
-            <small>{journeyArea(journey.position.area)!.name}</small>
-            <h3>{goal.title}</h3>
+        <header className="pact-journal-stamps">
+            <strong>Shrine seals · {restored.length} / {JOURNEY_ROADS.length}</strong>
+            <ShrineImprints journey={journey}/>
+        </header>
+        <section className="journey-book-entry pact-objective" aria-label="Current objective">
+            <div className="pact-objective-heading" style={{backgroundImage:
+                'linear-gradient(90deg,#1a120dee,#1b120e80 52%,transparent),url("/scenes/story/first-pact-'+plate+'-v1.webp")'}}>
+                <small>{area.name}</small>
+                <h3>{goal.title}</h3>
+            </div>
             <p>{goal.action}</p>
+            {(goal.site || goal.area !== area.id) && <button type="button" className="pact-objective-mark" onClick={() => markedGoal ? markPlace() : markPlace(goal.area,goal.site)}>
+                {markedGoal ? 'Clear destination' : 'Mark destination'}
+            </button>}
             <JourneyDirections journey={journey} destination={goal.area} siteId={goal.site}/>
         </section>
+        {trained.length > 0 && <details className="journey-directions pact-last-bout">
+            <summary>Last wild encounter · {trained.length > 1 ? trained.length + ' companions' : trained[0].name} +{trained.reduce((sum, row) => sum + row.gained, 0).toLocaleString('en-US')} XP</summary>
+            <JourneyBattleGrowth levels={trained} experience={trained.map(row => row.gain)}
+                choices={choices} portrait={choice=>choice && PET_SCENIC_PORTRAITS[choice.species]}/>
+        </details>}
         {marked && <section className="journey-book-entry" aria-label="Atlas mark">
-            <small><span className="journey-mark-key" aria-hidden="true">◇</span> Marked on your atlas{marked.site?' · '+marked.area.name:''}</small><h3>{marked.site?.name??marked.area.name}</h3>
+            <small><span className="journey-mark-key" aria-hidden="true">◇</span> Marked on your atlas{marked.site||marked.animal?' · '+marked.area.name:''}</small><h3>{marked.animal?.name??marked.site?.name??marked.area.name}</h3>
             {openItinerary(journey,marked.area.id) ? <JourneyDirections journey={journey} destination={marked.area.id} siteId={marked.site?.id}/>
                 : <p>There is no open crossing from here.</p>}
             <button type="button" onClick={()=>markPlace()}>Remove atlas mark</button>
@@ -189,6 +214,7 @@ export function JourneyRouteBook({journey,choices,marked,markPlace,unfoldNotes}:
                     </div>;
                 })}
             </section>}
+        <JourneyRequests journey={journey} marked={marked} markPlace={markPlace}/>
         {restored.length > 0 && <details className="journey-directions journey-town-records">
             <summary>Restored towns · {restored.length}/6</summary>
             {restored.map(road => {
@@ -215,5 +241,6 @@ export function JourneyRouteBook({journey,choices,marked,markPlace,unfoldNotes}:
             })}
         </details>}
         <JourneyFieldNotes journey={journey} unfold={unfoldNotes} marked={marked} markPlace={markPlace}/>
+        {!journey.notes.length && <p className="pact-note-hint">Look for one field note on each road. Visit it again after earning the local seal.</p>}
     </>;
 }
