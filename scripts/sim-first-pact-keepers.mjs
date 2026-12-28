@@ -4,6 +4,8 @@
  * --only keeps the rows whose encounter id contains the given text.
  * Careful and ordinary play are separate rows. Both sides are played by the battle AI, which reads
  * a keeper's signals less well than a person does, so read the trend and not the exact number.
+ * The player's companions can land critical hits, except in replays. Every fight here starts at full health,
+ * as a keeper's does. playtest-first-pact-campaign.mjs carries health from one fight to the next.
  */
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +81,7 @@ function play({ id, party, size, style, level, replay, clears = 0, rival }) {
     let wins = 0, rounds = 0, judged = 0;
     for (let i = 0; i < fights; i++) {
         const formation = lineup(team.length, i).slice(0, size).map(index => structuredClone(team[index]));
-        const session = createJourneyShowdown(encounter, formation, 'simulation', 'sim-' + i, 1009 + i * 137, replay, clears, undefined, rival);
+        const session = createJourneyShowdown(encounter, formation, 'simulation', 'sim-' + i, 1009 + i * 137, replay, clears, undefined, rival, 50021 + i * 211);
         while (!session.finished) {
             if (session.round >= 150) throw new Error(id + ' did not settle');
             resolveJourneyRound(session, chooseShowdownAiCommands({ ...session, tier: policy }, 'player'));

@@ -10,7 +10,8 @@ import { isStoredCompanion, journeyPets, journeyStorageKeys, withStoredCompanion
 import { gainServerPetXp } from '../pet/_progress.js';
 import { applyGrowthAllocation, normalizePetGrowth } from '../pet/_growth.js';
 import { showdownBusyIssue } from '../pet/_showdown-readiness.js';
-import { courtPartyKeys, JOURNEY_LOANS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, resolveJourneyParty, validJourneyPartySize, type JourneyChoice, type JourneyLook, type JourneyMember, type JourneyProgress } from '../../shared/first-pact-journey.js';
+import { canResetJourneyPoints, courtPartyKeys, JOURNEY_LOANS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, journeyPointsSpent, resolveJourneyParty, validJourneyPartySize, type JourneyChoice, type JourneyLook, type JourneyMember, type JourneyProgress } from '../../shared/first-pact-journey.js';
+import { withJourneyHealth } from '../../shared/first-pact-health.js';
 import { journeyLevelXp, journeyMemberXp } from '../../shared/first-pact-experience.js';
 import { journeyArea, journeySiteDistance } from '../../shared/first-pact-journey-world.js';
 import { journeyTrainingPreview } from './_journey-training.js';
@@ -104,8 +105,9 @@ export function chooseJourneyParty(j: JourneyProgress, keys: unknown, choices: J
     for (const key of party) if (!members.has(key)) members.set(key, { key, level: 1 });
     // Accepting at the bowls consumes the same invitation as a roadside welcome.
     const accepted = j.lastWild?.recruit && party.includes(j.lastWild.recruit);
-    return { ...j, party, members: [...members.values()],
-        ...(accepted && { lastWild: { ...j.lastWild!, recruit: undefined } }) };
+    // Choosing restores nobody. The record of a companion who left the roster goes with it.
+    return withJourneyHealth({ ...j, party, members: [...members.values()],
+        ...(accepted && { lastWild: { ...j.lastWild!, recruit: undefined } }) }, j.health);
 }
 export async function choosePlayerJourneyParty(playerName: string, j: JourneyProgress, keys: unknown, character: SavePet) {
     // The old party is attached only while Fen's companion is still unsettled.
@@ -185,11 +187,25 @@ export function courtTeam(j:JourneyProgress,order:unknown,character:SavePet):Pet
     }
     return journeyTeam(j,order,character,true);
 }
-export function allocateJourneyGrowth(j: JourneyProgress, key: unknown, allocation: unknown, character: SavePet) {
+function trainee(j: JourneyProgress, key: unknown, character: SavePet) {
     const member = j.members.find(p => p.key === key && j.party.includes(p.key));
     const option = journeyOptions(character,j).find(p => p.key === key && !p.disabled);
     if (!member || !option) throw new JourneyError('Select a companion in your party.');
+    return { member, option };
+}
+/** Gives back every saved point, once, to a companion trained before critical hits existed. */
+export function resetJourneyGrowth(j: JourneyProgress, key: unknown, character: SavePet): JourneyProgress {
+    const { member } = trainee(j, key, character);
+    if (!canResetJourneyPoints(member)) throw new JourneyError('This companion has no free reset.');
+    const { allocation: _saved, ...rest } = member;
+    return { ...j, members: j.members.map(p => p === member ? { ...rest, pointRules: 2 } : p) };
+}
+export function allocateJourneyGrowth(j: JourneyProgress, key: unknown, allocation: unknown, character: SavePet): JourneyProgress {
+    const { member, option } = trainee(j, key, character);
     const result = applyGrowthAllocation(buildJourneyMember(option, member, character), allocation);
     if (!result.ok) throw new JourneyError(result.error);
-    return { ...j, members: j.members.map(p => p === member ? { ...p, allocation: result.pet.growthAllocation as Record<string, number> } : p) };
+    const trained: JourneyMember = { ...member, allocation: result.pet.growthAllocation as Record<string, number> };
+    // First points spent under today's rules are permanent. Older ones keep their free reset.
+    if (!journeyPointsSpent(member) && journeyPointsSpent(trained)) trained.pointRules = 2;
+    return { ...j, members: j.members.map(p => p === member ? trained : p) };
 }

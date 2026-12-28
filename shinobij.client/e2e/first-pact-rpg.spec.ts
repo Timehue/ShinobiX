@@ -14,7 +14,7 @@ import { journeyEncounter, newJourney, recordJourneyResult, JOURNEY_LOANS, JOURN
 import { createJourneyShowdown, journeyCompanionRecords, journeyOrderPlan, journeyTrainingNews } from "../../api/first-pact/_journey-battle";
 import { showdownStateView } from "../../api/_pet-showdown/engine";
 import { canonicalPetTemplate, createOwnedPet } from "../../api/pet/_owned-pet";
-import { allocateJourneyGrowth, chooseJourneyParty, journeyOptions, journeyTeam } from "../../api/first-pact/_journey-party";
+import { allocateJourneyGrowth, chooseJourneyParty, journeyOptions, journeyTeam, resetJourneyGrowth } from "../../api/first-pact/_journey-party";
 import { journeyArea, journeyDistance, journeyWalkMask, type Tile } from "../../shared/first-pact-journey-world";
 import { journeyPath } from "../../shared/first-pact-path";
 import { journeySitePlan, siteFloor } from "../../shared/first-pact-site-tiles";
@@ -2516,6 +2516,71 @@ test("healer training previews the journey bonus, keeps drafts per companion and
     await train();
     await expect(power).toHaveValue('2');
     await expect(page.getByText('7 points available')).toBeVisible();
+});
+
+test('points saved before critical hits can be taken back once', async ({page},info) => {
+    test.skip(!['chromium-desktop','chromium-mobile'].includes(info.project.name),'One desktop and one phone sheet');
+    test.slow();
+    const save=uiAuditSave();
+    save.character={...save.character,level:50,pets:[]};
+    await installUiAuditRuntime(page,save);
+    await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
+    const progress=createFirstPactProgress(), choices=journeyLoanChoices(), party=choices.map(c=>c.key);
+    progress.journey={...newJourney(),scene:null,scenes:['wake','doorstep'],party,position:{area:'floodbell-rest',x:4,y:5},
+        members:party.map((key,i)=>({key,level:20,allocation:{vitality:20,power:20,guard:17},...(i===1&&{pointRules:2 as const})}))};
+    const resets:string[]=[];
+    await page.route('**/api/first-pact/state',route=>{
+        const body=route.request().postDataJSON();
+        if(body.action==='journey-growth') {
+            const updated=body.reset===true?resetJourneyGrowth(progress.journey!,body.key,save.character)
+                :allocateJourneyGrowth(progress.journey!,body.key,body.allocation,save.character);
+            if(body.reset===true)resets.push(body.key);
+            progress.journey={...updated,revision:updated.revision+1};
+        }
+        return json(route,{ok:true,progress,journeyChoices:choices});
+    });
+    await page.goto('/',{waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:/Interact E/}).click();
+    await answer(page,'Something else');
+    await page.getByRole('button',{name:'Spend Growth Points'}).click();
+    const offer=page.getByRole('group',{name:'Free point reset'}), power=page.getByRole('spinbutton',{name:'Power',exact:true});
+    const agility=page.getByRole('spinbutton',{name:'Agility',exact:true});
+    await expect(offer).toContainText(choices[0].name+' has one free point reset.');
+    await expect(page.getByText(/Saved points stay fixed/)).toHaveCount(0);
+    // The whole offer stays clear of the save bar, which sticks to the bottom of the sheet.
+    const clear=async()=>{
+        const block=(await offer.boundingBox())!, bar=(await page.locator('.pact-training-save').boundingBox())!;
+        expect(block.y).toBeGreaterThanOrEqual(0);
+        expect(block.y+block.height).toBeLessThanOrEqual(bar.y);
+    };
+    await clear();
+    await page.screenshot({path:info.outputPath('reset-offer.png')});
+    await offer.getByRole('button',{name:'Reset points'}).click();
+    await expect(offer).toContainText('Take back all 57 saved points from '+choices[0].name+'?');
+    await expect(offer.getByRole('button',{name:'Keep them'})).toBeFocused();
+    await clear();
+    await page.screenshot({path:info.outputPath('reset-confirm.png')});
+    await offer.getByRole('button',{name:'Keep them'}).click();
+    expect(resets).toEqual([]);
+    await expect(power).toHaveValue('20');
+    await offer.getByRole('button',{name:'Reset points'}).click();
+    await offer.getByRole('button',{name:'Take back points'}).click();
+    await expect(page.getByText(choices[0].name+' has every point back.')).toBeVisible();
+    await expect(page.getByRole('combobox',{name:'Companion'})).toBeFocused();
+    await expect(page.getByText(/Saved points stay fixed/)).toBeVisible();
+    await expect(offer).toHaveCount(0);
+    await expect(power).toHaveValue('0');
+    await agility.fill('20');
+    await expect(page.getByText(/20% chance of a critical hit/)).toBeVisible();
+    await page.screenshot({path:info.outputPath('reset-agility.png')});
+    await page.getByRole('button',{name:'Save training'}).click();
+    await expect(page.getByText('Training saved for '+choices[0].name+'.')).toBeVisible();
+    await expect(offer).toHaveCount(0);
+    // The second companion was trained under today's rules, so it has nothing to take back.
+    await page.getByRole('combobox',{name:'Companion'}).selectOption(party[1]);
+    await expect(power).toHaveValue('20');
+    await expect(offer).toHaveCount(0);
+    expect(resets).toEqual([party[0]]);
 });
 
 test("the visible upper body of a traveler opens the right conversation on the map", async ({page,isMobile},info) => {

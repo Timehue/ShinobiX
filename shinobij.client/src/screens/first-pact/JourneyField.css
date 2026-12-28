@@ -54,6 +54,11 @@
 .journey-party-link .pact-party-names { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .pact-travelers { display: flex; margin-left: 10px; }
 .pact-travelers img { margin-left: -5px; object-fit: cover; border-radius: 50%; border: 1px solid #d7ad6c; }
+/* The ring around a hurt companion's portrait is as long as the health it has left. */
+.pact-travelers img[data-hurt] {
+    padding: 3px; border-color: #f0906c;
+    background: conic-gradient(#f4cf8b var(--pact-health), #8c2a1c 0);
+}
 .journey-party-link b { font-size: 21px; }
 @media (hover:hover) {
     .journey-header button:not(.pact-menu-trigger):hover, .journey-status button:hover { color: var(--pact-gold); }

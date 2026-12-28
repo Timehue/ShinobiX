@@ -4,7 +4,9 @@
  */
 import assert from 'node:assert/strict';
 import { JOURNEY_LOANS, JOURNEY_REPLAYS, JOURNEY_ROADS, JOURNEY_ROUNDS, earnedJourneyLevel, fenBoutDue, journeyEncounter, journeyMayFight, newJourney, recordJourneyResult } from '../shared/first-pact-journey.ts';
+import { healJourney, journeyHealthShare, sealJourneyHealth, startAtJourneyHealth, usesJourneyHealth } from '../shared/first-pact-health.ts';
 import { HABITATS } from '../shared/first-pact-wildlife.ts';
+import { journeyPerformance } from '../api/first-pact/_journey-world.ts';
 import { chooseJourneyParty, courtTeam, journeyOptions, journeyTeam, allocateJourneyGrowth, withRivalElement } from '../api/first-pact/_journey-party.ts';
 import { applyJourneyCourtBudget, createJourneyShowdown, resolveJourneyRound } from '../api/first-pact/_journey-battle.ts';
 import { createFirstPactProgress, expectedFirstPactStandingCourtRound, firstPactMirrorRoster, firstPactRosterOf, settleFirstPactStandingCourtRound } from '../shared/first-pact-contract.ts';
@@ -135,7 +137,12 @@ function playParty(name, count) {
                 ? [party[visitor],...party.filter(key=>key!==party[visitor])]
                 : formationAfter(party,losses);
             const fight = createJourneyShowdown(e,journeyTeam(journey,formation,character),'playtest',id,seed,
-                undefined,0,undefined,journey.rival.element);
+                undefined,0,undefined,journey.rival.element,50021+run*4001+attempt*211);
+            const entrants=e.habitat?formation.slice(0,1):formation;
+            // Walk back to a bed when the party is worn down, as a careful traveler would.
+            if(entrants.reduce((sum,key)=>sum+journeyHealthShare(journey,key),0)<700*entrants.length)journey=healJourney(journey);
+            const health=usesJourneyHealth(journey,e)?sealJourneyHealth(journey,entrants):undefined;
+            if(health)startAtJourneyHealth(fight.player,health);
             // Count one first shrine fight per new recruit. Settling a team
             // victory alone cannot show whether the recruit helped in battle.
             const firstShrineTest=name==='field-partners' && e.id.endsWith('-acolyte-a') && !losses;
@@ -151,10 +158,9 @@ function playParty(name, count) {
             row.minLead=Math.min(row.minLead,fight.player[0].level);
             row.maxLead=Math.max(row.maxLead,fight.player[0].level);
             row[won?'wins':'losses']++;
-            const entrants=e.habitat?formation.slice(0,1):formation;
             const before = journey.members;
-            journey = recordJourneyResult({...journey,fight:{sessionId:id,encounter:e.id,party:entrants}},id,won,
-                undefined, fight.participationIds);
+            journey = recordJourneyResult({...journey,fight:{sessionId:id,encounter:e.id,party:entrants,health}},id,won,
+                undefined, fight.participationIds, journeyPerformance(fight));
             const rewards = journey.lastResult.experience ?? [];
             if (!won) assert.deepEqual(journey.members,before);
             for (const gain of rewards) {

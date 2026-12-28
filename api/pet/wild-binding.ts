@@ -13,6 +13,7 @@ import { activeCarriedPets } from '../_entitlements.js';
 import { createShowdownSession, resolveShowdownRound, sendShowdownReserve, showdownNeedsReserve, showdownPetView, showdownStateView, type ShowdownSession } from '../_pet-showdown/engine.js';
 import { chooseShowdownAiCommands } from '../_pet-showdown/ai.js';
 import { meadowSlot } from '../../shared/first-pact-meadows.js';
+import { sealJourneyCrit } from '../first-pact/_journey-crit.js';
 import type { WildTrainingProof } from '../first-pact/_journey-wild-experience.js';
 import { JOURNEY_PARTY_SIZE, type JourneyWildTraining } from '../../shared/first-pact-journey.js';
 import type { JourneyExperience } from '../../shared/first-pact-experience.js';
@@ -73,7 +74,8 @@ const attemptIdOf = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-
 const battleKey = (player: string, token: string) => `pet:wild-binding:${player}:${token}`;
 const encounterKey = (player: string, token: string) => `pet-encounter:${player}:${token}`;
 const wildName = (pet: Record<string, unknown>) => (pet.elder ? 'Elder ' : '') + String(pet.name ?? 'Wild companion');
-const pct = (current: number, max: number) => max > 0 ? Math.max(0, Math.min(100, Math.round(current * 100 / max))) : 0;
+/** An animal still standing never rounds down to 0, which would price every seal at nothing. */
+const pct = (current: number, max: number) => max > 0 && current > 0 ? Math.max(1, Math.min(100, Math.round(current * 100 / max))) : 0;
 const roll = () => randomInt(1_000_000_000) / 1_000_000_000;
 
 /** The companion in the field. The wild animal always fights one at a time. */
@@ -246,13 +248,12 @@ async function closeDiscovery(playerName: string, token: string, resolution: 'be
 async function closeFinishedDiscovery(playerName: string, token: string, session: WildSession) {
     if (!session.finished) return;
     const bound = !!session.wild.lastAttempt?.success;
-    // Finish travel XP before releasing the movement lock. A retry after a
-    // lost receipt reuses the same server-owned battle and journey revision.
-    if (session.wild.journeyProof && session.outcome === 'win') {
-        const { settleWildVictory, wildPartyTraining } = await import('../first-pact/_journey-wild-experience.js');
-        const proof = session.wild.journeyProof;
-        session.wild.training = await settleWildVictory(playerName, token,
-            { ...proof, training: wildPartyTraining(proof, session.participationIds ?? []) }, bound);
+    // Finish travel XP and health before releasing the movement lock. A retry after
+    // a lost receipt reuses the same server-owned battle and journey revision.
+    if (session.wild.journeyProof) {
+        const { settleWildBattle } = await import('../first-pact/_journey-wild-experience.js');
+        const training = await settleWildBattle(playerName, token, session);
+        if (session.outcome === 'win') session.wild.training = training;
     }
     await closeDiscovery(playerName, token, bound ? 'befriended' : 'declined');
 }
@@ -329,7 +330,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ...(road && { journeyProof: road.proof, party: true as const }),
                     ...(loanerPet ? { loanerPet } : {}) };
                 // The lead has already entered, so a seal thrown before the first round pays it.
-                if (road) battle.participationIds = [mine.id];
+                if (road) {
+                    battle.participationIds = [mine.id];
+                    const { startWildHealth } = await import('../first-pact/_journey-wild-experience.js');
+                    startWildHealth(battle.player, road.proof);
+                    sealJourneyCrit(battle, road.pets, randomInt(1, 0x7fffffff), true);
+                }
                 await kv.set(key, battle, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
                 await publishShowdownPresence(kv, playerName, token);
                 return { session: battle, character };

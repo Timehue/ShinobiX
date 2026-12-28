@@ -19,6 +19,15 @@ it("reports actual HP and damage values, including overexertion and zero healing
     assert.match(describeShowdownBeat(action("heal"), nameOf), /Wolf restores 0 HP/);
 });
 
+it("names a critical hit after the hit it belongs to, and never names another trait", () => {
+    const e = action(undefined, 40);
+    e.targets[0].procs = ["STAB", "Critical"];
+    e.targets.push({ ...e.targets[0], id: "a", damage: 9, procs: ["STAB"] });
+    assert.equal(describeShowdownBeat(e, nameOf), "Fox uses Technique. Wolf takes 40 damage. A critical hit. Fox takes 9 damage.");
+    e.targets = [{ ...e.targets[0], ko: true }];
+    assert.equal(describeShowdownBeat(e, nameOf), "Fox uses Technique. Wolf takes 40 damage, Wolf is knocked out. A critical hit.");
+});
+
 it("narrates utility results without exposing internal IDs or claiming an attempted debuff landed", () => {
     assert.match(describeShowdownBeat(action("cleanse"), nameOf), /Wolf's harmful conditions are cleared/);
     assert.match(describeShowdownBeat(action("buff"), nameOf), /gains attack power/);
