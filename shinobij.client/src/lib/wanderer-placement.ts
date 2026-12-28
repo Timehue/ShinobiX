@@ -35,7 +35,13 @@ export function sectorWandererHomeTile(id: string, sector: number, walkerId = id
     const cached = postTiles.get(key);
     if (cached !== undefined) return cached;
     // The open verge below the Waymarker shelter clears the pack inspector and both cedar crowns.
-    const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111 : sectorStrideTile(id, sector);
+    // Tomoe keeps her grove post at tile 54. Her loiter loop goes two tiles west, then two south
+    // (wanderer-loiter.ts routeFor), so from 54 it covers columns 4 to 6 and stays inside a phone's
+    // 7.5-tile view around the road. With the grove opened west, a post at 52 or 38 walked her to
+    // column 2, off the left edge for most of each loop.
+    const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111
+        : sector === 11 && id === 'pet-mentor-tomoe' ? 54
+        : sectorStrideTile(id, sector);
     const tile = clearOfSectorResidents(walkerId, sector, preferred);
     if (postTiles.size >= 512) postTiles.clear();
     postTiles.set(key, tile);
@@ -83,6 +89,20 @@ export function clearOfSectorResidents(id: string, sector: number, preferred: nu
         const tileRank = rank(tile);
         if (tileRank < bestRank) { best = tile; bestRank = tileRank; }
         if (bestRank === 0) break;
+    }
+    // A gate village fills half its sector and its residents crowd the ground
+    // left outside the walls. When no interior post even keeps the walk off a
+    // resident's tile, try the ring just inside the board's edge.
+    if (bestRank >= 2) {
+        const ring = Array.from({ length: GRID * GRID }, (_, tile) => tile).filter((tile) => {
+            const col = tile % GRID, row = Math.floor(tile / GRID);
+            return (Math.min(col, row) === 1 && Math.max(col, row) <= GRID - 2) || (Math.max(col, row) === GRID - 2 && Math.min(col, row) >= 1);
+        }).sort((a, b) => distance(a) - distance(b) || a - b);
+        for (const tile of ring) {
+            const tileRank = rank(tile);
+            if (tileRank < bestRank) { best = tile; bestRank = tileRank; }
+            if (bestRank === 0) break;
+        }
     }
     return best;
 }

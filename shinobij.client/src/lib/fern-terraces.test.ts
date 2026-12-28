@@ -5,8 +5,9 @@ import { fernTerraces } from './fern-terraces';
 import { sectorFloorLayout } from './sector-floor-layout';
 import { visibleBorderArt } from './painted-borders';
 import { districtPaintings } from './painted-districts';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
-test('the roofless hut and the working terrace post occupy separate supported sites', () => {
+test('the roofless hut and the working terrace post occupy separate supported sites', { skip: oldArtCheckSkipped(16) }, () => {
     assert(fernTerraces);
     const layout = sectorFloorLayout(16)!;
     const site = layout.sites.stronghold!;

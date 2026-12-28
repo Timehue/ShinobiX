@@ -33,7 +33,8 @@ function mark(layer: HTMLElement, step: Step, surface: Surface, player: boolean)
 export function GroundContact({ sector, biome, weather, player, mask }: Props) {
     const layer = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        const node = layer.current, chunk = node?.parentElement, board = chunk?.parentElement;
+        // The board is the map; the chunk may sit inside the camera's wrapper (continuous-world-mover).
+        const node = layer.current, chunk = node?.parentElement, board = chunk?.closest<HTMLElement>('.continuous-world-map') ?? chunk?.parentElement;
         if (!node || !chunk || !board) return;
         const motion = matchMedia('(prefers-reduced-motion: reduce)');
         const people = chunk.getElementsByClassName('sector-avatar-figure');

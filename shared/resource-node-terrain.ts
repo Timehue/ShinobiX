@@ -14,7 +14,7 @@ export const RESOURCE_MEADOW_TILES: Readonly<Record<number, readonly number[]>> 
  * A blocked navigation tile alone can be a roof, wall or tree. Only these
  * reviewed rock cells support mining; shorelines use authored hydrology. */
 export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = {
-    1: [7, 59, 132],
+    1: [116, 132, 143], // re-reviewed 2026-12-26 on the half-sector village repaint
     2: [0, 73, 95, 142],
     3: [12, 131],
     4: [24, 143],
@@ -22,7 +22,7 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     6: [24, 95],
     7: [0, 131],
     8: [23, 120],
-    9: [11, 84, 137],
+    9: [110, 134, 138], // re-reviewed 2026-12-26
     10: [11, 18, 97],
     11: [6, 12, 143],
     12: [28, 98, 143],
@@ -30,7 +30,7 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     14: [0, 75, 107],
     15: [0, 136, 142],
     16: [36, 88, 143],
-    17: [3, 23, 84],
+    17: [121, 130, 136], // re-reviewed 2026-12-26; 121 and 130 need painted boulders
     18: [12, 95],
     19: [2, 143],
     20: [39, 131],
@@ -39,7 +39,7 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     23: [7, 120],
     24: [41, 143],
     25: [83, 132],
-    26: [0, 119, 138],
+    26: [119, 121, 136], // re-reviewed 2026-12-26
     27: [11, 35, 120, 142],
     28: [48, 54, 131],
     29: [1, 11, 84, 120],
@@ -75,7 +75,7 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
     // Cinderhold's composed floors (2026-11-08, re-authored 2026-11-11): one
     // plain ash-rock outcrop cell each (never a landmark), checked against the
     // admitted painting's hatched mask overlay.
-    67: [2], 68: [96], 69: [26], 70: [12], 71: [50], 72: [84], 73: [108], 74: [86],
+    67: [118], 68: [96], 69: [26], 70: [12], 71: [50], 72: [84], 73: [108], 74: [86],
 };
 
 /** Standing trees for woodcutting nodes. A blocked navigation tile alone can be
@@ -85,12 +85,13 @@ export const RESOURCE_ROCK_TILES: Readonly<Record<number, readonly number[]>> = 
  * fern and rock, and the central sectors checked (4, 36, 40, 44, 52, 60) have
  * blocked cells but no painted tree, so they carry none. */
 export const RESOURCE_TREE_TILES: Readonly<Record<number, readonly number[]>> = {
-    9: [20, 39], 10: [94, 104], 11: [38, 73], 12: [19, 94], 13: [37, 91], 14: [97], 15: [25, 33],
-    17: [70, 97], 23: [29, 39],
+    // re-reviewed 2026-12-27 on the one-world painting (painted trunks, kept solid in the walk mask)
+    9: [142], 10: [75, 118, 123], 11: [37, 85], 12: [19, 41], 13: [69, 87], 14: [97], 15: [25, 33],
+    17: [24], 18: [11, 118], 23: [20],
 };
 /** The painting each tree review was made against (FLOOR_ART_VERSIONS). A
  * repainted sector fails the terrain test until its trees are checked again. */
 export const RESOURCE_TREE_ART: Readonly<Record<number, string>> = {
     9: '6f2d4d67c714', 10: '7a58ffe2323c', 11: 'b1f287eb12a3', 12: 'ab6749b4ae9b', 13: '030314801683',
-    14: 'f7d7e5f5efb6', 15: 'e80f50631434', 17: 'd7ad951a8435', 23: 'aab80959d69e',
+    14: 'f7d7e5f5efb6', 15: 'e80f50631434', 17: 'd7ad951a8435', 18: '12ef364f2466', 23: 'aab80959d69e',
 };
