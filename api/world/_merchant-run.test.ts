@@ -268,7 +268,12 @@ describe('the merchant run', () => {
         const end = t0 + 40 * HOP;
         const over = (await readMerchantRun(end))!;
         assert.equal(over.status, 'arrived');
-        const held = (character: Record<string, unknown>) => Object.fromEntries((character.itemStacks as Array<{ itemId: string; count: number }>).map((stack) => [stack.itemId, stack.count]));
+        // Resources stack; a medallion is a loose copy in the pack.
+        const held = (character: Record<string, unknown>) => {
+            const all: Record<string, number> = Object.fromEntries((character.itemStacks as Array<{ itemId: string; count: number }>).map((stack) => [stack.itemId, stack.count]));
+            for (const itemId of character.inventory as string[]) all[itemId] = (all[itemId] ?? 0) + 1;
+            return all;
+        };
         const goods = (items: Array<{ itemId: string; count: number }>) => Object.fromEntries(items.map((item) => [item.itemId, item.count]));
 
         const share = over.cargo / MERCHANT_START_CARGO;
@@ -281,8 +286,8 @@ describe('the merchant run', () => {
         const guardSave = (await save('guard'))!.character;
         assert.equal(guardSave.ryo, 100 + guardPaid.ryo);
         assert.equal(guardSave.boneCharms, guardPaid.boneCharms);
-        assert.deepEqual(held(guardSave), goods(guardPaid.items), 'the resources and the schematic are in the pack, stacked');
-        assert.deepEqual(guardSave.inventory, []);
+        assert.deepEqual(held(guardSave), goods(guardPaid.items), 'everything he was paid is in the pack');
+        assert.deepEqual(guardSave.inventory, eventMedallion('world', run.id, 'guard').map((item) => item.itemId), 'only a medallion is left loose');
         assert.equal((guardView.payout?.character as Record<string, unknown>).ryo, guardSave.ryo, 'the paying read hands back the saved character');
 
         const raiderView = (await merchantRunFor('raider', await save('raider'), end))!;

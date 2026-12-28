@@ -2710,7 +2710,7 @@
           },
           {
             "source": "shinobij.client/src/styles/hub-screens-skin.css",
-            "line": 1550
+            "line": 1584
           },
           {
             "source": "shinobij.client/src/styles/keeper-path-entrance.css",
@@ -2801,7 +2801,7 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6913
+            "line": 6950
           }
         ]
       },
@@ -3997,6 +3997,10 @@
             "line": 469
           },
           {
+            "source": "shinobij.client/src/styles/battle-skin.css",
+            "line": 6193
+          },
+          {
             "source": "shinobij.client/src/styles/bloodline-ritual.css",
             "line": 66
           },
@@ -4753,7 +4757,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6191
+            "line": 6228
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -4800,7 +4804,7 @@
           },
           {
             "source": "shinobij.client/src/styles/hub-screens-skin.css",
-            "line": 1133
+            "line": 1155
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
@@ -6081,7 +6085,7 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 7015
+            "line": 7052
           },
           {
             "source": "shinobij.client/src/styles/combat-grid-appearance.css",
@@ -6680,7 +6684,7 @@
           },
           {
             "source": "shinobij.client/src/styles/hub-screens-skin.css",
-            "line": 1129
+            "line": 1151
           },
           {
             "source": "shinobij.client/src/styles/jutsu-training-skin.css",
@@ -6861,7 +6865,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6191
+            "line": 6228
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",

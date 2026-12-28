@@ -12,6 +12,7 @@ import { infilGhostRoute } from '../../shared/infiltration-solver.js';
 import { merchantResourceDraws } from '../../shared/merchant-run.js';
 import { eventMedallion } from './_event-medallion.js';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo.js';
+import { heldUnits } from '../../shared/stacked-materials.js';
 import {
     HOLDOUT_BOSS_DEFEATS_NEEDED, HOLDOUT_GATE_GUARDS, HOLDOUT_GHOST_SABOTAGE, HOLDOUT_OPEN_MS, HOLDOUT_PAY_BOSS,
     HOLDOUT_PAY_PER_SABOTAGE, HOLDOUT_PAY_PER_STAGE, HOLDOUT_RESOURCE_DRAWS, HOLDOUT_SABOTAGE_NEEDED, HOLDOUT_SECTORS, HOLDOUT_SNEAK_ATTEMPTS, HOLDOUT_SNEAK_LOCKOUT_MS,
@@ -351,8 +352,8 @@ describe('the bandit holdout', () => {
         assert.equal(await ryo('ann'), START_RYO + pay);
         const draws = [...merchantResourceDraws(holdout.id, 'ann', Math.max(1, Math.round(HOLDOUT_RESOURCE_DRAWS * share))), ...eventMedallion('world', holdout.id, 'ann')];
         assert.deepEqual(paid.holdout!.paid?.items, draws);
-        const stacks = (await save('ann'))!.character.itemStacks as Array<{ itemId: string }>;
-        for (const item of draws) assert.ok(stacks.some((stack) => stack.itemId === item.itemId), `${item.itemId} is in the pack`);
+        const pack = (await save('ann'))!.character;
+        for (const item of draws) assert.equal(heldUnits(pack, item.itemId), item.count, `${item.itemId} is in the pack`);
         // Looking again pays nothing more.
         const again = await seen('ann');
         assert.equal(again.payout, undefined);

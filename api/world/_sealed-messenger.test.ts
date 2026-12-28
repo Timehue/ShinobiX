@@ -382,7 +382,12 @@ describe('the sealed messenger', () => {
         const end = t0 + MUSTER + 40 * HOP;
         assert.equal((await readMessengerRun(end))!.status, 'delivered');
         for (const village of [DEFEND, RAID]) assert.match(await chat(village), /The message has arrived/);
-        const held = (character: Record<string, unknown>) => Object.fromEntries((character.itemStacks as Array<{ itemId: string; count: number }>).map((stack) => [stack.itemId, stack.count]));
+        // Resources stack; a medallion is a loose copy in the pack.
+        const held = (character: Record<string, unknown>) => {
+            const all: Record<string, number> = Object.fromEntries((character.itemStacks as Array<{ itemId: string; count: number }>).map((stack) => [stack.itemId, stack.count]));
+            for (const itemId of character.inventory as string[]) all[itemId] = (all[itemId] ?? 0) + 1;
+            return all;
+        };
         const goods = (items: Array<{ itemId: string; count: number }>) => Object.fromEntries(items.map((item) => [item.itemId, item.count]));
 
         const voterView = await messengerFor('voter', await save('voter'), end);
@@ -393,7 +398,7 @@ describe('the sealed messenger', () => {
         const voterSave = (await save('voter'))!.character;
         assert.equal(voterSave.ryo, 100 + full);
         assert.equal(voterSave.boneCharms, MERCHANT_GUARD_CHARMS);
-        assert.deepEqual(held(voterSave), goods(voterPaid.items), 'the resources are in the pack, stacked');
+        assert.deepEqual(held(voterSave), goods(voterPaid.items), 'everything paid is in the pack');
         assert.equal((voterView!.payout?.character as Record<string, unknown>).ryo, voterSave.ryo, 'the paying read hands back the saved character');
 
         const raiderPaid = (await view('raider', end)).paid!;
