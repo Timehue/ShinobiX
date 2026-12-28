@@ -52,6 +52,10 @@ export function sectorWandererHomeTile(id: string, sector: number, walkerId = id
 const tileGap = (a: number, b: number) =>
     Math.max(Math.abs(a % GRID - b % GRID), Math.abs(Math.floor(a / GRID) - Math.floor(b / GRID)));
 
+/** Painted frontier gear (FRONTIER_SITES clearance), inlined so the client bundle
+ * does not pull in the frontier work module. The test pins it to the source. */
+export const PAINTED_GEAR_TILES: Readonly<Partial<Record<number, readonly number[]>>> = { 55: [88, 100, 101], 60: [77] };
+
 /**
  * A stationary NPC's home tile, kept clear of the sector's residents.
  *
@@ -67,7 +71,7 @@ const tileGap = (a: number, b: number) =>
 export function clearOfSectorResidents(id: string, sector: number, preferred: number): number {
     const standing = lifeStandingTiles(sector);
     const walkable = (tile: number) => isWalkableTile(sector, tile);
-    const foreground = lifeForegroundTiles(sector);
+    const foreground = [...lifeForegroundTiles(sector), ...(PAINTED_GEAR_TILES[sector] ?? [])];
     const gap = (tile: number) => standing.reduce((least, other) => Math.min(least, tileGap(tile, other)), Infinity);
     // A walk that clears every tile on or beside a resident by a full tile
     // keeps two tiles between the actor and that resident.

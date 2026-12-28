@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sectorStrideTile, sectorWandererHomeTile, synthSageWanderer } from "./wanderer-placement";
+import { PAINTED_GEAR_TILES, sectorStrideTile, sectorWandererHomeTile, synthSageWanderer } from "./wanderer-placement";
+import { worldCanvasHiddenTile } from "../../../shared/world-canvas-hidden";
 import { loiterPositionAt, loiterRouteClearsTiles } from "./wanderer-loiter";
 import { synthChronicleScribe } from "./chronicle-scribe";
 import { synthRiftGiver } from "./hollow-rifts";
@@ -57,7 +58,7 @@ function assertClearOfResidents(wanderer: Wanderer, sector: number) {
     const walk = walkGap(wanderer.id, sector, wanderer.homeTile);
     assert.ok(walk >= 1, `${label} walks onto a resident's tile`);
     const beside = besideResidents(sector);
-    const room = INTERIOR.some((tile) => walkable(tile) && loiterRouteClearsTiles(wanderer.id, tile, walkable, beside));
+    const room = INTERIOR.some((tile) => walkable(tile) && !worldCanvasHiddenTile(sector, tile) && loiterRouteClearsTiles(wanderer.id, tile, walkable, beside));
     if (room) assert.ok(walk >= 2, `${label} walks beside a resident although the sector has room`);
 }
 
@@ -100,7 +101,7 @@ describe("recurring wanderer placement", () => {
     it("keeps the stride tile when the whole walk clears residents and foreground scenery", () => {
         for (const sector of WILD_SECTOR_IDS) for (const id of ["chronicle-scribe", "legacy-sage", ...storyRoadEvents.map((event) => event.id)]) {
             const stride = nearestWalkableTile(sector, sectorStrideTile(id, sector));
-            const visible = loiterRouteClearsTiles(id, stride, tile => isWalkableTile(sector, tile), lifeForegroundTiles(sector));
+            const visible = !worldCanvasHiddenTile(sector, stride) && loiterRouteClearsTiles(id, stride, tile => isWalkableTile(sector, tile), [...lifeForegroundTiles(sector), ...(FRONTIER_SITES[sector]?.clearance ?? [])]);
             if (visible && walkGap(id, sector, stride) >= 2) assert.equal(sectorWandererHomeTile(id, sector), stride, `${id} in sector ${sector}`);
         }
     });
@@ -177,5 +178,11 @@ describe("quest givers and sector residents", () => {
         assert.ok(lifeStandingTiles(55).includes(70), "Gen rests at tile 70");
         assert.ok(gap(homeTile, 70) >= 2, `Ojii stands at ${homeTile}, beside Gen's 70`);
         assertClearOfResidents({ ...spawn.wanderer, homeTile }, 55);
+    });
+});
+
+describe("painted frontier gear", () => {
+    it("matches the frontier sites' clearance", () => {
+        for (const sector of [55, 60]) assert.deepEqual(PAINTED_GEAR_TILES[sector], FRONTIER_SITES[sector]?.clearance);
     });
 });

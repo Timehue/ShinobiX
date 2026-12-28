@@ -43,7 +43,7 @@ export const lifeWindowEnds = (now: number) => (lifeWindowAt(now) + 1) * LIFE_WI
 export const lifeEnabledSector = (sector: number) => isPlayableWildSector(sector);
 /** Work/rest points authored beside the admitted painted dressing, not arbitrary map centers. */
 export const LIFE_WORK_SITES: Readonly<Record<number,{camp:number;work:number;approaches?:readonly[number,number]}>> = {
-    2:{camp:113,work:100},15:{camp:115,work:116},31:{camp:114,work:101},42:{camp:112,work:99,approaches:[65,125]},
+    2:{camp:113,work:100},15:{camp:115,work:116},31:{camp:114,work:89},42:{camp:112,work:99,approaches:[65,125]},
 };
 
 /** Keep every staged action in the same connected walk component as the camp. */
@@ -53,7 +53,9 @@ export function lifeAnchors(sector: number): [number, number, number] {
     const layout = SECTOR_FLOOR_LAYOUTS[sectorArtKey(sector)];
     const camp = nearestWalkableTile(sector, LIFE_WORK_SITES[sector]?.camp ?? layout?.sites.shrine?.approach ?? layout?.village?.approach ?? layout?.sites.cairn?.approach ?? layout?.sites.stronghold?.approach ?? 78);
     // A resident is never posted where the painting's houses, trees or walls hide them from the road.
-    const seen = (tile: number) => !worldCanvasShadedTile(sector, tile);
+    // Road mouths sit under the next sector's art at the seam, so they always count as seen.
+    const mouths = sectorExits(sector).map(exit => exit.tile);
+    const seen = (tile: number) => mouths.includes(tile) || !worldCanvasShadedTile(sector, tile);
     const around = Array.from({ length: 144 }, (_, tile) => tile).filter(tile => isWalkableTile(sector, tile) && walkPath(sector, camp, tile));
     const gapTo = (a: number, b: number) => Math.abs(a % 12 - b % 12) + Math.abs(Math.floor(a / 12) - Math.floor(b / 12));
     const home = seen(camp) ? camp : around.filter(seen).sort((a, b) => gapTo(a, camp) - gapTo(b, camp) || a - b)[0] ?? camp;
@@ -156,7 +158,8 @@ export function lifeSceneView(sector: number, state: LifeEventState, now: number
         const resume=!!LIFE_WORK_SITES[sector]||view.kind==='tracks'&&!['Waiting out the weather','Resting at the stop'].includes(actors[0].activity);
         const helper=!!playerName&&state.contributors.some(name=>name.toLowerCase()===playerName.toLowerCase());
         actors[0]={...actors[0],activity:resume?actors[0].activity:'Resting after the work',atRest:actors[0].atRest||!resume,motion:resume?actors[0].motion:undefined,line:helper?LIFE_EVENTS[view.kind].replies[2]:actors[0].line};
-        const rest=sector===42?111:lifeRestTile(sector,5);
+        // A short rest pool can wrap index 5 back onto the resident's own rest tile; take the next free one.
+        const rest=sector===42?111:[5,4,3,2,1].map(index=>lifeRestTile(sector,index)).find(tile=>tile!==actors[0].restTile)??lifeRestTile(sector,5);
         actors.push({id:`visitor:${sector}`,name:'Passing traveler',art:'caretaker',tile:rest,restTile:rest,workTile:lifeAnchors(sector)[1],activity:'Resting at the stop',atRest:true,line:"I'm stopping here for a rest before I carry on.",phases:[{at:state.updatedAt,activity:'Resting at the stop',line:"I'm stopping here for a rest before I carry on.",workTile:rest,approach:{activity:'Walking to the roadside stop',line:"I'm heading to a spot beside the road for a rest."}}]});
     }
     let description=view.kind==='tracks'&&view.phase==='aftermath'&&actors[0]?.atRest
