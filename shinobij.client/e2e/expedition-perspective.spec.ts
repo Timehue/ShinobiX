@@ -415,20 +415,45 @@ test('Three-quarter Catacombs inscriptions require both confirmed stairs and gui
         await heading.click();
         const tablets = book.locator('.catacombs-tablets');
         await expect(tablets.getByRole('button')).toHaveCount(4);
-        await expect(tablets.locator('[data-sign=Heron]')).toHaveCSS('background-image', /catacombs-tablets-v1\.webp/);
+        await expect(tablets.locator('[data-sign=Heron]')).toHaveCSS('background-image', /trials\/tablets-v1\.webp/);
+        const positions = await tablets.locator('[data-sign]').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).backgroundPosition));
+        expect(new Set(positions).size).toBe(4);
         // Solve entirely from the two clues shown to the player.
-        const signs = Array.from((await book.innerText()).matchAll(/(\w+) follows (\w+) immediately/g)).flatMap(m => [m[2]!, m[1]!]);
-        expect(new Set(signs).size).toBe(4);
+        const text = await book.innerText();
+        const rules = Array.from(text.matchAll(/(\w+) follows (\w+) immediately|(\w+) comes before (\w+)|One tablet sits between (\w+) and (\w+)/g));
+        const orders = (names: string[]): string[][] => names.length
+            ? names.flatMap(s => orders(names.filter(n => n !== s)).map(rest => [s, ...rest])) : [[]];
+        const answers = orders(await tablets.getByRole('button').allInnerTexts()).filter(row => rules.every(m =>
+            m[1] ? row.indexOf(m[1]) === row.indexOf(m[2]!) + 1 : m[3] ? row.indexOf(m[3]) < row.indexOf(m[4]!)
+                : Math.abs(row.indexOf(m[5]!) - row.indexOf(m[6]!)) === 2));
+        expect(answers).toHaveLength(1);
+        const signs = answers[0]!;
         const select = (name: string) => tablets.getByRole('button', { name, exact: true }).click();
         if (floor === 3) {
             for (const sign of signs.slice().reverse()) await select(sign);
             await expect(book.getByRole('status')).toContainText('Out of order');
             await expect(view.locator('.catacombs-trace')).toHaveCount(0);
+            const placed = book.getByRole('group', { name: 'Tablet order' }).getByRole('button');
+            await placed.first().click();
+            await placed.last().click();
+            await expect(placed.first()).toContainText(signs[0]!);
+            await expect(placed.first().locator('i')).toHaveAttribute('data-sign', signs[0]!);
+            await expect(tablets.locator('[data-sign=Heron]')).toHaveCSS('background-image', /catacombs-tablets-v1\.webp/);
+            await book.getByRole('button', { name: 'Undo' }).click();
+            await expect(placed.first()).toContainText(signs[3]!);
+            await expect(placed.last()).toContainText(signs[0]!);
             await book.getByRole('button', { name: 'Undo' }).click();
             await expect(tablets.locator('button:disabled')).toHaveCount(3);
             await book.getByRole('button', { name: 'Reset' }).click();
         }
-        for (const sign of signs) await select(sign);
+        if (floor === 5) {
+            for (const index of [1, 0, 2, 3]) await select(signs[index]!);
+            await expect(book.locator('[data-fits=false]').first()).toBeVisible();
+            const slots = book.getByRole('group', { name: 'Tablet order' }).getByRole('button');
+            await slots.nth(1).click();
+            await expect(book.getByRole('status')).toContainText('Swap');
+            await slots.first().click();
+        } else for (const sign of signs) await select(sign);
         await expect(heading).toContainText('steps away');
         await expect(book).not.toHaveAttribute('open', '');
         const arrow = view.locator('.catacombs-trace').first();
@@ -574,6 +599,7 @@ test('Three-quarter deep devices keep labels clear and report only accepted char
         }
         await expect(site.locator('[data-device]')).toHaveAttribute('data-spent', 'true');
         await expect(status).toContainText(region === 'sound' ? 'Quiet turns · 3' : region === 'vault' ? 'Lure · 5' : 'Surge shield · 3');
+        if (region === 'abyss') await expect(page.locator('.hg-forecast [data-beat=Shield]')).toHaveCount(3);
         await step(start);
         await expect(status).toContainText(region === 'sound' ? 'Quiet turns · 2' : region === 'vault' ? 'Lure · 4' : 'Surge shield · 3');
     }
@@ -617,6 +643,9 @@ test('Three-quarter solo Rift hunters signal a confirmed step without revealing 
     ] as const) {
         const room = await visit(page, 'rift=' + id + '&focus=bandit&patrol', 'rift');
         const cue = room.locator('.hg-cave-location [role=status]');
+        const forecast = page.locator('.hg-forecast li');
+        if (id === 'mirror-shard') await expect(forecast).toHaveText(['Still', 'Reflect', 'Still', 'Reflect']);
+        if (id === 'engine-echo') await expect(forecast).toHaveText(['Advance', 'Advance', 'Locked', 'Locked']);
         await expect(cue).toHaveText(before);
         await expect(cue).toBeInViewport();
         const here = room.locator('[aria-current=location]');
@@ -628,6 +657,8 @@ test('Three-quarter solo Rift hunters signal a confirmed step without revealing 
         else await next.click();
         await expect(next).toHaveAttribute('aria-current', 'location');
         await expect(cue).toHaveText(after);
+        if (id === 'mirror-shard') await expect(forecast).toHaveText(['Reflect', 'Still', 'Reflect', 'Still']);
+        if (id === 'engine-echo') await expect(forecast).toHaveText(['Advance', 'Locked', 'Locked', 'Advance']);
         await expect(room.locator('.hg-wanderer').filter({ hasText: role }).first()).toBeInViewport();
         if (id === 'legacy-echo') {
             const print = room.locator('.rift-track');

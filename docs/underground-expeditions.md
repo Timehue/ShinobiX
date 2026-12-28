@@ -20,7 +20,9 @@ Breaking the last seal adds the Keeper's portrait and story to the expedition jo
 
 #### Water and the drowned stair
 
-Inspect the seals beside the paper boat. Tap an adjacent square or focus the pool and use the arrow keys. Gold edges mark available strokes. Currents carry you to the next patch of still water in a single stroke. Low water opens arches, high water covers reefs and changing the tide reverses every current. Leave a reef or arch before changing the tide.
+Inspect the seals beside the paper boat. Tap any bright square to sail to it at the current water level. The boat stops at each new bell. Gold edges mark single strokes. Small numbers on longer trips show their stroke cost. Use the arrow keys to row one stroke at a time. A current carries you to still water in a single stroke.
+
+Use **Raise tide** or **Lower tide** above the pool, or press **T** while the puzzle has focus. Low water opens arches. High water covers reefs. Changing the tide reverses every current. Move clear of a reef or arch before turning the tide. On the practice crossing, the lotus marks a safe place to stop near the pier. When the tide button lights up, tapping the blocked reef or arch also changes the water for you.
 
 Ring the numbered bells in order and land at the pier to reveal the stair. Follow it to the Bell Heron. During **Undertow**, budget a stroke for each tide change. In **The answering bell** and **Last crossing**, ringing a new bell also reverses the tide for free. Use **Hint** to find the next stroke from your current position. **Undo** and **Reset** affect only this crossing.
 
