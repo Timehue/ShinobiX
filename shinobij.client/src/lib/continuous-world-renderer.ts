@@ -263,9 +263,13 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     // counter) still stand over the painting, and its work stop still reaches the NPCs.
     const canvasWork = new Map<number, ReturnType<typeof canvasStatefulScenery>>();
     const canvasWorkPlans: {chunk:WorldChunk; painting:DistrictPainting}[] = [];
+    // Every painted stronghold keeps its ownership cloth, also one under the mainland painting,
+    // where the district floor that tintSectorBanners dyes is not drawn.
+    const bannerSectors = new Set<number>();
     if (!coast) for (const painting of districtPaintings) {
         const chunk = chunks.get(painting.sector);
         if (!chunk || !matchesApproaches(chunk)) continue;
+        bannerSectors.add(chunk.sector);
         if (!canvasSectors.touched.has(chunk.sector)) {
             sites.set(chunk.sector, paintedDistrict(chunk, painting, siteArt(chunk.sector, painting.ground)));
             plannedDistricts.push({chunk,painting});
@@ -275,7 +279,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
     }
     // Hang the dyed cloth on the rebuilt watch post, using its painted eave and footing.
-    const banners = [...sites.keys()].flatMap(id => {
+    const banners = [...new Set([...sites.keys(), ...bannerSectors])].flatMap(id => {
         const roof = paintedPlaceRoofs[id]?.stronghold;
         const chunk = chunks.get(id);
         if (!roof || !chunk || !sectorBannerRegions(id).length) return [];

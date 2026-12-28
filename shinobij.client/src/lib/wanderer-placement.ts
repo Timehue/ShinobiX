@@ -35,7 +35,11 @@ export function sectorWandererHomeTile(id: string, sector: number, walkerId = id
     const cached = postTiles.get(key);
     if (cached !== undefined) return cached;
     // The open verge below the Waymarker shelter clears the pack inspector and both cedar crowns.
-    const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111 : sectorStrideTile(id, sector);
+    // Tomoe keeps her grove post at tile 52. Once the woodcutting tree at tile 37 made tile 38 the
+    // first clear tile, she and Kuro stood at the left edge of a phone's 7.5-tile view.
+    const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111
+        : sector === 11 && id === 'pet-mentor-tomoe' ? 52
+        : sectorStrideTile(id, sector);
     const tile = clearOfSectorResidents(walkerId, sector, preferred);
     if (postTiles.size >= 512) postTiles.clear();
     postTiles.set(key, tile);

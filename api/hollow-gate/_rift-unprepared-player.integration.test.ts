@@ -6,6 +6,7 @@ import { hollowGateCombatReward } from './_combat-session.js';
 import { hollowGateRunEventCredit, rollEvent } from './event.js';
 import { hollowGateRunRyoScale } from './_gate-scale.js';
 import { hollowGateMarkVisited, validateHollowGateFloorManifest } from './_floor-manifest.js';
+import { hollowGateAffixFloorExtras } from '../../shared/hollow-gate-depth.js';
 import { hollowGateRunKey, rewardMultiplierForToken, type HollowGateRunToken } from './_run-token.js';
 
 // The intro rift's real audience, end to end through the real handlers: a
@@ -74,7 +75,9 @@ const tileIndex = (x: number, y: number) => y * WIDTH + x;
 
 /** A legal single-floor rift board. The walk under test runs along row 1:
  * spawn (1,1) → (2,1) → Hound at (3,1) → (4,1) → (5,1) → boss at (6,1). */
-function riftBoard() {
+// extraElites: the week's affix adds elites to every floor (hollowGateAffixFloorExtras), and
+// floor-seal validates against that week's count, so the board carries them too.
+function riftBoard(extraElites = 0) {
     const tiles = Array.from({ length: WIDTH * HEIGHT }, () => ({ kind: 'empty', terrain: 'room_floor' }));
     const place = (x: number, y: number, kind: string) => { tiles[tileIndex(x, y)] = { kind, terrain: 'room_floor' }; };
     place(3, 1, 'battle');
@@ -82,7 +85,7 @@ function riftBoard() {
     place(1, 15, 'exit');
     let x = 2;
     for (const [kind, count] of [
-        ['battle', 4], ['elite', 1], ['chest', 3], ['shard_vein', 1], ['locked', 1], ['shrine', 1], ['story', 1], ['npc', 1],
+        ['battle', 4], ['elite', 1 + extraElites], ['chest', 3], ['shard_vein', 1], ['locked', 1], ['shrine', 1], ['story', 1], ['npc', 1],
     ] as const) {
         for (let placed = 0; placed < count; placed += 1) place(x++, 10, kind);
     }
@@ -165,12 +168,13 @@ test('an unprepared level-12 player descends the intro rift and resolves every e
     // so this walk's hand-drawn board is pinned in the run as already sealed.
     // floor-seal then reseals it as it would after a reload.
     const unsealed = await readRun(token);
+    const extras = hollowGateAffixFloorExtras(unsealed.weeklyAffixId);
     const pinned = validateHollowGateFloorManifest({ floor: 1, finalFloor: true, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1,
-        tiles: riftBoard(), riftDistortionId: unsealed.riftDistortionId });
+        tiles: riftBoard(extras.elites), riftDistortionId: unsealed.riftDistortionId, extras });
     if (!pinned.ok) throw new Error(pinned.reason);
     await kv.set(hollowGateRunKey(PLAYER, token), { ...unsealed, floorManifests: { '1': pinned.manifest }, position: pinned.manifest.spawn,
         visitedTiles: hollowGateMarkVisited(unsealed.visitedTiles, pinned.manifest, pinned.manifest.spawn) });
-    const sealed = await call('floorSeal', { token, floor: 1, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1, tiles: riftBoard() });
+    const sealed = await call('floorSeal', { token, floor: 1, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1, tiles: riftBoard(extras.elites) });
     assert.equal(sealed.status, 200, JSON.stringify(sealed.body));
 
     // ── 1. The first threat ambush. Card ambushes open at level 20, so a
