@@ -1,10 +1,6 @@
 import type { Character } from '../types/character';
 import { useState } from 'react';
-import { KeeperRecord } from './FurnaceCircuit';
-import { HeronRecord } from './BellShrine';
-import { AbbotRecord } from './GaleMonastery';
-import { MasonRecord } from './MasonVault';
-import { LynxRecord } from './StormTemple';
+import { TrialRecord } from './TrialPanels';
 import { expeditionSeals } from '../../../shared/expedition-seals';
 import { equippedEmblem, wearEmblem } from '../lib/trail-invite';
 import { GameArtIcon } from './GameArtIcon';
@@ -51,11 +47,11 @@ export function UndergroundJournal({ character }: { character: History }) {
         </li>)}</ol>
         {failed ? <p>Discoveries unavailable. Reopen the journal to retry.</p>
             : record?.name === character.name && <>
-                {record.keeper ? <KeeperRecord /> : <p>Missing illustration · In the Fire Gate Hall, look for a fox in the soot.</p>}
-                {record.heron ? <HeronRecord /> : <p>Missing illustration · In the Water Gate Hall, listen for a submerged bell.</p>}
-                {record.abbot ? <AbbotRecord /> : <p>Missing illustration · In the Wind Gate Hall, look for the torn pennant.</p>}
-                {record.mason ? <MasonRecord /> : <p>Missing illustration · In the Earth Gate Hall, follow the grooves to the bronze plate.</p>}
-                {record.lynx ? <LynxRecord /> : <p>Missing illustration · In the Lightning Gate Hall, inspect the silent drums.</p>}
+                {record.keeper ? <TrialRecord element="Fire"/> : <p>Missing illustration · In the Fire Gate Hall, look for a fox in the soot.</p>}
+                {record.heron ? <TrialRecord element="Water"/> : <p>Missing illustration · In the Water Gate Hall, listen for a submerged bell.</p>}
+                {record.abbot ? <TrialRecord element="Wind"/> : <p>Missing illustration · In the Wind Gate Hall, look for the torn pennant.</p>}
+                {record.mason ? <TrialRecord element="Earth"/> : <p>Missing illustration · In the Earth Gate Hall, follow the grooves to the bronze plate.</p>}
+                {record.lynx ? <TrialRecord element="Lightning"/> : <p>Missing illustration · In the Lightning Gate Hall, inspect the silent drums.</p>}
             </>}
     </details>;
 }

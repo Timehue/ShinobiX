@@ -28,6 +28,35 @@
 .hg-watch summary::after { content: '+'; position: absolute; right: 2px; font-size: 19px; }
 .hg-watch details[open] summary::after { content: '−'; }
 .hg-watch details > span { display: block; }
+.hg-forecast {
+    display:flex; gap:3px; padding:0; margin:2px 0 8px; max-width:400px;
+    list-style:none; font:600 13px/1.4 'Source Sans 3',sans-serif;
+}
+.hg-forecast::before { content:"Next"; align-self:center; margin-right:3px; }
+.hg-forecast li {
+    flex:1; padding:4px 0; text-align:center; border-top:2px solid #73988f;
+    background:#13322fed; color:#c3f2dd;
+}
+.hg-forecast :is([data-beat=High],[data-beat=Advance],[data-beat=Reflect],[data-beat=Surge]) {
+    background:#492c1b; border-color:#dba073; color:#ffdab5;
+}
+.hg-forecast :is([data-beat=Push],[data-beat=Shield]) { background:#153c55; color:#c8edff; border-color:#84d8ff; }
+.hg-forecast [aria-current=step] { outline:2px solid #fff4cc; outline-offset:-2px; }
+@media (min-height:551px) {
+    .hg-forecast li::before {
+        content:''; display:block; margin:0 auto 2px; width:25px; height:25px;
+        background:url(/underground/trials/forecast-v1.webp) 0 0/300% 300%;
+    }
+    .hg-forecast [data-beat=High]::before { background-position:50% 0; }
+    .hg-forecast [data-beat=Shield]::before { background-position:100% 0; }
+    .hg-forecast [data-beat=Advance]::before { background-position:0 50%; }
+    .hg-forecast [data-beat=Locked]::before { background-position:50% 50%; }
+    .hg-forecast [data-beat=Still]::before { background-position:100% 50%; }
+    .hg-forecast [data-beat=Reflect]::before { background-position:0 100%; }
+    .hg-forecast [data-beat=Surge]::before { background-position:50% 100%; }
+    .hg-forecast [data-beat=Ebb]::before { background-position:100% 100%; }
+    .hg-forecast [data-beat=Push]::before { background:url(/underground/sluice-v1.webp) center/contain no-repeat; }
+}
 .hg-watch .hg-watch-art {
     width: calc(100% + 24px);
     max-width: none;
@@ -56,6 +85,8 @@
 }
 .underground-world--prison .hg-watch span { max-width: 65%; }
 .underground-world--prison .hg-watch b { color: #a5f8e7; font-size: 14px; }
+.underground-world--prison .hg-watch b[data-tide=high] { color: #ffce95; }
+.underground-world--prison .hg-watch b[data-tide=current] { color: #b5e4ff; }
 @media (max-width: 930px) {
     .underground-world--prison .hg-watch span { max-width: none; }
     .underground-world--prison .hg-watch-art { mask-image: none; opacity: .2; }

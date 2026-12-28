@@ -1,4 +1,20 @@
 import { hollowGateWandererDistance, hollowGateWandererFriendly, type HollowGateWanderer } from '../../../shared/hollow-gate-wanderers';
+import { nextPursuitBeat } from '../../../shared/hollow-pursuit';
+
+// Read only the shared clock and active effects. A single beat from an
+// older run cannot tell us how many more steps that beat will last.
+export function patrolForecast(watch: HollowGateWanderer) {
+    const { pursuit, beatStep, beat, sluices, device } = watch;
+    if (!pursuit || beatStep == null || !beat || nextPursuitBeat(pursuit, beatStep) !== beat) return [];
+    const length = pursuit === 'tide' || pursuit === 'abyss' ? 6 : 4;
+    let shield = device?.region === 'abyss' ? device.remaining : 0;
+    return Array.from({ length }, (_, i) => {
+        const next = nextPursuitBeat(pursuit, beatStep + i);
+        if (i < (sluices?.current ?? 0)) return 'Push';
+        if (next === 'Surge' && shield > 0) { shield--; return 'Shield'; }
+        return next === 'Low water' ? 'Low' : next === 'High water' ? 'High' : next;
+    });
+}
 
 type Reading = { intent: 'hunt' | 'return'; subtitle: string; target?: number };
 
