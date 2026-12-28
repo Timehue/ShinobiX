@@ -319,8 +319,7 @@ button {
 
 .location-grid,
 .stat-grid,
-.jutsu-list,
-.jutsu-combat-grid {
+.jutsu-list {
     display: grid;
     gap: 12px;
 }

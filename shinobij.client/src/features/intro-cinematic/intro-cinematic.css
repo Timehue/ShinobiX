@@ -422,13 +422,6 @@
     pointer-events: none;
     animation: icx-title 4.4s ease both;
 }
-.icx-title-kicker {
-    color: #d0b17b;
-    font-size: clamp(11px, 1.4vw, 14px);
-    font-weight: 800;
-    letter-spacing: 0.5em;
-    text-transform: uppercase;
-}
 .icx-title-main {
     font-family: var(--font-display);
     color: var(--gold-300);
