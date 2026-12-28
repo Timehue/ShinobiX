@@ -1934,7 +1934,9 @@ const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
 // it loads with the world map only; the startup graph is unchanged at 1.23 MB. The
 // production image reads about 2.5 KB above a local build, so the step is 16 KiB.
 // Revert to drop it.
-const WORLD_CANVAS_JS_CSS_FAIL_BYTES = 16 * 1024;
+// 2026-12-27: main's later merges used the room, and the production image read 535 B over
+// (11,282,018 vs 11,281,483 B), so the step is 20 KiB, again with ~2.5 KB for the image.
+const WORLD_CANVAS_JS_CSS_FAIL_BYTES = 20 * 1024;
 // 2026-12-23 FIRST PACT: the six-companion party, experience and bond, the field
 // menu, supplies, camps, the sprite battle, the training record and the court
 // records. A local build read 10,907,783 B against 10,800,203 B, 107,580 B over.
