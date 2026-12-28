@@ -224,16 +224,6 @@
     flex: 1;
 }
 
-    .cf-card-head .cf-card-title { margin: 0; }
-
-    .cf-card-title .weapon-info-btn {
-        width: 44px;
-        height: 44px;
-        padding: 0;
-        flex: none;
-    }
-    .cf-card-title .weapon-info-btn svg { width: 21px; height: 21px; }
-
 .cf-cost { color: #d8a13a !important; font-weight: 600; }
 
 /* Rarity accents — tint the card border + thumbnail to match the item grade. */
@@ -249,13 +239,6 @@
 }
 
 .cf-special { padding: 11px 12px; }
-
-.cf-card-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-}
 
 .cf-meter {
     width: 100%;

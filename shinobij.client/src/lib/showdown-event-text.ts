@@ -32,7 +32,7 @@ export function describeShowdownBeat(event: ShowdownEvent, nameOf: (id: string) 
                 if (target.effectiveness === "super") parts.push("super effective");
                 else if (target.effectiveness === "weak") parts.push("not very effective");
                 if (target.ko) parts.push(`${who} is knocked out`);
-                return parts.join(", ");
+                return parts.join(", ") + (target.procs?.includes("Critical") ? ". A critical hit" : "");
             });
             const overdraft = event.overexerted
                 ? ` ${actor} overexerts${event.overexertDamage ? `, losing ${event.overexertDamage} HP,` : ""} and will miss its next action.`

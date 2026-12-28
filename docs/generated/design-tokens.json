@@ -2337,7 +2337,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 371
+            "line": 372
           }
         ]
       },
@@ -2359,7 +2359,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 337
+            "line": 338
           }
         ]
       },
@@ -2415,7 +2415,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
-            "line": 203
+            "line": 208
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
@@ -2423,7 +2423,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1258
+            "line": 1257
           }
         ]
       },
@@ -2786,7 +2786,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3417
+            "line": 3416
           }
         ]
       },
@@ -2883,7 +2883,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 245
+            "line": 246
           },
           {
             "source": "shinobij.client/src/styles/academy-jutsu-guide.css",
@@ -2891,7 +2891,7 @@
           },
           {
             "source": "shinobij.client/src/styles/central-hub-forge.css",
-            "line": 415
+            "line": 398
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
@@ -2935,7 +2935,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 2020
+            "line": 2019
           },
           {
             "source": "shinobij.client/src/styles/sunscar-exchange.css",
@@ -3075,7 +3075,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
-            "line": 207
+            "line": 212
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
@@ -3083,15 +3083,15 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 325
+            "line": 326
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 337
+            "line": 338
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 350
+            "line": 351
           }
         ]
       },
@@ -3113,7 +3113,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
-            "line": 197
+            "line": 202
           }
         ]
       },
@@ -3468,7 +3468,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1157
+            "line": 1150
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -3514,15 +3514,15 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 325
+            "line": 326
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 337
+            "line": 338
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 350
+            "line": 351
           }
         ]
       },
@@ -3578,7 +3578,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 416
+            "line": 419
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -3717,7 +3717,7 @@
           },
           {
             "source": "shinobij.client/src/styles/central-hub-forge.css",
-            "line": 597
+            "line": 580
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -3801,7 +3801,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 2155
+            "line": 2154
           },
           {
             "source": "shinobij.client/src/styles/sunscar-modes.css",
@@ -3931,7 +3931,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 943
+            "line": 936
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -4046,7 +4046,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 950
+            "line": 934
           },
           {
             "source": "shinobij.client/src/styles/index/39-sector-world.css",
@@ -4078,7 +4078,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 644
+            "line": 643
           },
           {
             "source": "shinobij.client/src/styles/sunscar-hub.css",
@@ -4097,7 +4097,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
-            "line": 194
+            "line": 199
           },
           {
             "source": "shinobij.client/src/styles/index/33-hollow-gate-cinematic.css",
@@ -4132,7 +4132,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 191
+            "line": 192
           }
         ]
       },
@@ -4553,7 +4553,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1275
+            "line": 1126
           }
         ]
       },
@@ -4564,11 +4564,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 259
+            "line": 260
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 325
+            "line": 326
           }
         ]
       },
@@ -4626,7 +4626,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3369
+            "line": 3368
           },
           {
             "source": "shinobij.client/src/styles/story-archive-guidance.css",
@@ -4653,7 +4653,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 325
+            "line": 326
           }
         ]
       },
@@ -4718,11 +4718,11 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 806
+            "line": 660
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1184
+            "line": 1035
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
@@ -4812,11 +4812,11 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1222
+            "line": 1221
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1835
+            "line": 1834
           },
           {
             "source": "shinobij.client/src/styles/world-boss-event.css",
@@ -4992,51 +4992,51 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 759
+            "line": 616
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 806
+            "line": 660
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1184
+            "line": 1035
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1242
+            "line": 1093
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1275
+            "line": 1126
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1296
+            "line": 1147
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1303
+            "line": 1154
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1317
+            "line": 1168
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1329
+            "line": 1180
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1348
+            "line": 1199
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1372
+            "line": 1223
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1381
+            "line": 1232
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyCard.css",
@@ -5044,11 +5044,11 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
-            "line": 162
+            "line": 167
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
-            "line": 194
+            "line": 199
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyWild.css",
@@ -5219,15 +5219,15 @@
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 954
+            "line": 808
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 969
+            "line": 823
           },
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1113
+            "line": 967
           },
           {
             "source": "shinobij.client/src/features/villageWar/town-hall-war-display.css",
@@ -5271,7 +5271,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/01-base-app-chrome.css",
-            "line": 587
+            "line": 586
           },
           {
             "source": "shinobij.client/src/styles/index/06-combat-core.css",
@@ -5359,7 +5359,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 521
+            "line": 514
           }
         ]
       },
@@ -5392,7 +5392,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 727
+            "line": 584
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -5426,7 +5426,7 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1108
+            "line": 1101
           },
           {
             "source": "shinobij.client/src/features/warShrine/shrine-courtyard.css",
@@ -5566,11 +5566,11 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1272
+            "line": 1271
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3264
+            "line": 3263
           },
           {
             "source": "shinobij.client/src/styles/start-skin.css",
@@ -5624,7 +5624,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 521
+            "line": 514
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyOrders.css",
@@ -5675,7 +5675,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyParty.css",
-            "line": 249
+            "line": 250
           }
         ]
       },
@@ -5797,7 +5797,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3346
+            "line": 3345
           }
         ]
       },
@@ -5850,11 +5850,11 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 935
+            "line": 928
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 943
+            "line": 936
           },
           {
             "source": "shinobij.client/src/screens/WorldCrisis80.css",
@@ -5938,7 +5938,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 721
+            "line": 720
           },
           {
             "source": "shinobij.client/src/styles/sunscar-caravan.css",
@@ -6019,7 +6019,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",
-            "line": 157
+            "line": 162
           }
         ]
       },
@@ -6193,7 +6193,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1057
+            "line": 1056
           },
           {
             "source": "shinobij.client/src/styles/residence.css",
@@ -6308,7 +6308,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 741
+            "line": 598
           },
           {
             "source": "shinobij.client/src/styles/central-skin.css",
@@ -6438,7 +6438,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 727
+            "line": 584
           },
           {
             "source": "shinobij.client/src/styles/index/05-pet-yard.css",
@@ -6446,7 +6446,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 571
+            "line": 570
           }
         ]
       },
@@ -6646,7 +6646,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 3332
+            "line": 3331
           }
         ]
       },
@@ -6695,7 +6695,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/character-creator/character-creator.css",
-            "line": 1316
+            "line": 1167
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -6812,7 +6812,7 @@
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
-            "line": 1212
+            "line": 1211
           }
         ]
       },

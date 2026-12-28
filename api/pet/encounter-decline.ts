@@ -5,6 +5,7 @@ import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { withKvLock } from '../_lock.js';
+import type { FinishedWildBattle } from '../first-pact/_journey-wild-experience.js';
 import {
     cleanPetEncounterPointer,
     petEncounterActiveKey,
@@ -50,7 +51,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // restart after the battle saved), so leaving the trail completes
             // it and records the battle's own outcome.
             const battle = encounter?.battleRequired === true
-                ? await kv.get<{ finished?: boolean; wild?: { lastAttempt?: { success?: boolean } } }>(`pet:wild-binding:${playerName}:${token}`)
+                ? await kv.get<FinishedWildBattle>(`pet:wild-binding:${playerName}:${token}`)
                 : null;
             if (battle && battle.finished !== true) {
                 return { error: 'Finish or forfeit the active wild battle.' };
@@ -59,6 +60,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!encounter || safeName(String(encounter.playerName ?? '')) !== playerName
                 || active?.outcome !== 'hit' || active.token !== token) {
                 return { error: 'invalid-or-spent-encounter' };
+            }
+            // The pointer holds the journey still, so a road battle settles before it goes.
+            if (battle?.wild?.journeyProof) {
+                const { settleWildBattle } = await import('../first-pact/_journey-wild-experience.js');
+                await settleWildBattle(playerName, token, battle);
             }
             const requestId = active.requestId;
             const requestReceiptKey = petEncounterRequestKey(playerName, requestId);

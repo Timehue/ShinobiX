@@ -19,7 +19,7 @@ import {
     wildTraitHint, WILD_BINDING_FAILED_ATTEMPT_BONUS, WILD_BINDING_FAILED_ATTEMPT_MAX, WILD_BINDING_TRUST_MAX,
 } from '../../../shared/wild-binding';
 import {
-    captureWildPet, forfeitWildBattle, readWildBattle, startWildBattle, turnWildBattle,
+    captureWildPet, forfeitWildBattle, readWildBattle, startWildBattle, turnWildBattle, wildBattleOpen,
     type WildBindingView,
 } from '../lib/wild-binding-api';
 import './WildPetBinding.css';
@@ -27,6 +27,7 @@ import './WildPetBindingCinematic.css';
 import '../styles/pet-battle-theme.css';
 
 import { JourneyWinPreview, WildTrainingPreview } from '../screens/first-pact/JourneyExperience';
+import { healthNote, wildLead } from '../screens/first-pact/journey-health';
 import type { JourneyEntrance } from '../screens/first-pact/journey-entrance';
 
 type Forecast = ComponentProps<typeof WildTrainingPreview>['forecast'];
@@ -52,7 +53,9 @@ function WildPetBindingView({
     onVersionedCharacter: VersionedCharacterCommit;
     onResolved: (outcome: Outcome, destination?: 'roster' | 'sanctuary' | null) => void;
     journey?: {
-        team: { id: string; name: string; level: number; element?: string; disabled?: string; preferred?: boolean; forecast: Forecast }[];
+        team: { id: string; name: string; level: number; element?: string; disabled?: string; preferred?: boolean; forecast: Forecast;
+            /** Whole percent. Only a hurt companion has it. */
+            health?: number }[];
         sealCount: number;
         shop: () => void;
         renderTraining: (training: NonNullable<WildBindingView['training']>) => ReactNode;
@@ -69,14 +72,18 @@ function WildPetBindingView({
     const roster = useMemo(() => activeCarriedPets<Pet>(character), [character]);
     const travelers = journey?.team.length ? journey.team : undefined;
     const choices = travelers ?? roster;
-    const first = travelers?.find(p=>p.preferred && !p.disabled)?.id ?? travelers?.find(p=>!p.disabled)?.id
-        ?? character.activePetId ?? choices[0]?.id ?? '';
+    const meeting = travelers && wildLead(travelers), sent = meeting?.sent, lead = meeting?.lead;
+    // When someone is hurt and there is a better choice, the player sees it before the fight opens.
+    const [choice] = useState(meeting?.choice);
+    /** After a reload the server says whether the fight had begun. If it had not, the choice is still open. */
+    const [unopened, setUnopened] = useState(false);
+    const first = sent?.id ?? character.activePetId ?? choices[0]?.id ?? '';
     const [selectedPetId, setSelectedPetId] = useState(first);
     const chosenPetId = choices.some((companion) => companion.id === selectedPetId) ? selectedPetId : choices[0]?.id ?? '';
     const traveler = travelers?.find(p=>p.id===chosenPetId);
     const unavailable = traveler?.disabled;
-    // On the road the fight opens by itself. The page below is only for when it cannot.
-    const [starting, setStarting] = useState(() => !!travelers?.some((companion) => !companion.disabled));
+    // On the road the fight opens by itself. The page below is for when it cannot, and for choosing when a companion is hurt.
+    const [starting, setStarting] = useState(() => !!sent && (!choice || journey?.fresh === false));
     const [battle, setBattle] = useState<ShowdownStateView | null>(null);
     /** The server's last word. The arena keeps its own copy and replays up to it. */
     const [latest, setLatest] = useState<ShowdownStateView | null>(null);
@@ -177,6 +184,10 @@ function WildPetBindingView({
     async function begin(petId = chosenPetId) {
         if (busy) return;
         setBusy(true); setError('');
+        if (starting && choice && !await wildBattleOpen(character.name, token)) {
+            setBusy(false); setUnopened(true);
+            return setStarting(false);
+        }
         const response = await startWildBattle(character.name, token, petId);
         if ('error' in response) { setBusy(false); setStarting(false); return setError(response.error); }
         if (response.state.finished) { setBusy(false); return finish('ended'); }
@@ -208,8 +219,8 @@ function WildPetBindingView({
     useEffect(() => {
         if (!starting || begun.current) return;
         begun.current = true;
-        // Without a companion marked for this trail, the server sends the first one who is ready.
-        void begin(travelers?.find((companion) => companion.preferred && !companion.disabled)?.id ?? '');
+        // Without a name the server sends the first companion who is ready.
+        void begin(sent && (sent.preferred || sent.id !== lead?.id) ? sent.id : '');
     });
     const onShown = journey?.onShown;
     useEffect(() => {
@@ -348,6 +359,7 @@ function WildPetBindingView({
         {cardArt && <img alt="" src={cardArt}/>}
         <strong>{pet.name}</strong>
         <span>{journey?.place && journey.place + ' · '}Preparing the encounter…</span>
+        {sent?.health !== undefined && journey?.fresh !== false && <div>{sent.name + healthNote(sent.health)}</div>}
     </div>;
     if (!battle || !latest || !wild) return (
         <section ref={intro} className={onRoad ? "wild-binding-intro"
@@ -369,8 +381,9 @@ function WildPetBindingView({
                     <select id="wild-binding-companion" value={chosenPetId} data-gamepad-horizontal-select={journey ? 'true' : undefined}
                         onChange={(event) => setSelectedPetId(event.target.value)}>
                         {choices.map((companion) => <option key={companion.id} value={companion.id}
-                            disabled={!!travelers?.find(row=>row.id===companion.id)?.disabled}>{companion.name} · Lv {companion.level}{journey && companion.element && ' · ' + companion.element}</option>)}
+                            disabled={!!travelers?.find(row=>row.id===companion.id)?.disabled}>{companion.name} · Lv {companion.level}{healthNote(travelers?.find(row=>row.id===companion.id)?.health)}{journey && companion.element && ' · ' + companion.element}</option>)}
                     </select>
+                    {choice && lead && chosenPetId === first && traveler && <p>{(choice === 'replaced' ? lead.name + ' is hurt, so ' + traveler.name + ' goes first.' : traveler.name + ' is hurt.') + ' You can choose someone else.'}</p>}
                     {unavailable ? <p role="status">{unavailable}</p> :
                         traveler && <WildTrainingPreview forecast={traveler.forecast} element={traveler.element} opponent={pet.element}/>}
                 </> : <p className="wild-binding-loaner-note">The Guild will lend you a fox for this first fight. The pet you bind becomes your own companion.</p>}
@@ -553,7 +566,7 @@ function WildPetBindingView({
             wildBinding={bindingCinematic}
             onRenderMode={setArenaAvailable}
             onCommandReady={commandReady}
-            resumed={journey?.fresh === false}
+            resumed={journey?.fresh === false && !unopened}
             entrance={entrance}
             exitCopy={onRoad ? RUN_COPY : undefined}
             forfeitStatus={onRoad ? running : undefined}

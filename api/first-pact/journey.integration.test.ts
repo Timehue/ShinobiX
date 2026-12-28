@@ -1198,7 +1198,9 @@ test('Kes offers an optional shinobi drill, summons on her turn, and a refreshed
     const name='pactfieldkes',area='floodbell-town',start=newJourney();
     const site=journeyArea(area)!.sites.find(s=>s.kind==='drill')!;
     const character={name,level:50,hp:3000,maxHp:3000,chakra:400,maxChakra:400,stamina:400,maxStamina:400,pets:[]};
-    const drillState={...start,scene:null,position:{area,x:site.tile[0],y:site.tile[1]},cleared:['lanternwood-keeper']};
+    const rested='loan:'+JOURNEY_LOANS[0];
+    const drillState={...start,scene:null,position:{area,x:site.tile[0],y:site.tile[1]},cleared:['lanternwood-keeper'],
+        members:[{key:rested,level:5}],health:{[rested]:300}};
     await kv.set('save:'+name,{_saveVersion:1,character});
     await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:drillState});
     const enroll=()=>world.actJourney(name,character,{action:'journey-drill',revision:0});
@@ -1248,6 +1250,7 @@ test('Kes offers an optional shinobi drill, summons on her turn, and a refreshed
     assert.equal(recovered.drill,undefined);
     assert.equal(recovered.drillResult?.sessionId,id);
     assert.deepEqual(recovered.position,recovered.refuge);
+    assert.equal(recovered.health,undefined,'a lost drill wakes at the refuge, restored');
     assert.deepEqual(recovered.cleared,drillState.cleared);
     assert.deepEqual((await world.recoverJourney(name)).journey,recovered);
     const acknowledged=await world.actJourney(name,character,{action:'journey-ack-result',sessionId:id,revision:recovered.revision});

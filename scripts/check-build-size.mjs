@@ -1985,6 +1985,11 @@ const FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES = 56 * 1024;
 // files are already packed (about 260 KB saved the same day), so there was nothing sizeable left
 // to cut. Same owner instruction as the steps above. 60 KiB leaves about 11 KB.
 const FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES = 60 * 1024;
+// 2026-12-27 FIRST PACT HEALING: half healing, agility critical hits and the point reset, on a main
+// that had gained the dungeon puzzle paintings. The production image read 11,269,527 B against
+// 11,265,099 B, 4,428 B over. Removing styles for 13 classes nothing uses saved about 3 KB, which
+// leaves about 1.4 KB. Same owner instruction as the steps above. 6 KiB leaves about 5 KB.
+const FIRST_PACT_HEALING_JS_CSS_FAIL_BYTES = 6 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
@@ -1992,7 +1997,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES
     + MISSION_VARIETY_JS_CSS_FAIL_BYTES
     + FIRST_PACT_JS_CSS_FAIL_BYTES + FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES + FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES
-    + FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES + WORLD_CANVAS_JS_CSS_FAIL_BYTES);
+    + FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES + FIRST_PACT_HEALING_JS_CSS_FAIL_BYTES + WORLD_CANVAS_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

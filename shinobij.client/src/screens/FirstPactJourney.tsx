@@ -1,6 +1,6 @@
 import { HABITATS, habitatHomecoming, hasCompleteWildlifeJournal } from '../../../shared/first-pact-wildlife';
 import {journeyTab} from '../lib/journey-tab';
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { cacheDynamicImport, lazyWithRetry, retryDynamicImport } from '../lib/lazyWithRetry';
 import type { Character } from '../types/character';
@@ -22,6 +22,7 @@ import { JOURNEY_PARTY_SIZE, JOURNEY_ROADS, JOURNEY_ROUNDS, JOURNEY_STANDARD_BAS
 import { journeyTrainingLimit, wildLevelForecast, type JourneyExperience } from '../../../shared/first-pact-experience';
 import { groveWildLevel, wildSlotLevel } from '../../../shared/first-pact-wild-levels';
 import { JourneyWinPreview } from './first-pact/JourneyExperience';
+import { HALF_HEALTH_LINE, boutHealth, firstHurt, healthNote, hurtPercent } from './first-pact/journey-health';
 import { PactStamp } from './first-pact/JourneyInsignia';
 import { fieldCompanionHome, frontierWayOpen, journeyAmbush, journeyArea, journeyWindowScene, offeredJourneyDrill, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, openSill, walkingExitTile, type JourneySite } from '../../../shared/first-pact-journey-world';
 import sceneBookUrl from '../../../shared/first-pact-scenes.json?url&no-inline';
@@ -223,6 +224,9 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
         site?:JourneySite;restored?:boolean;line?:string;again?:boolean}|null>(null);
     const battle=openedBattle?.state;
     const [replay,setReplay]=useState<{id:string;page:number}|null>(null);
+    /** Half health is explained once per visit, after the first fight that leaves a whole party hurt.
+     * A later visit may say it again. Nothing is saved for it. */
+    const toldHealth=useRef(false);
     const conceding=useRef(false),[concession,setConcession]=useState<{pending:boolean;error:string|null}>({pending:false,error:null});
     const [retry,setRetry]=useState(0),[line,setLine]=useState(0);
     const [binding,setBinding]=useState<FieldBinding|null>(null);
@@ -537,10 +541,19 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
         }
         finally{lock.current=false;if(alive.current){setBusy(false);setStarting(false);}}
     }
+    function healthNews(before:JourneyProgress|undefined,after:JourneyProgress){
+        if(toldHealth.current||!firstHurt(before,after))return '';
+        toldHealth.current=true;
+        return HALF_HEALTH_LINE;
+    }
     async function leaveBattle(){
         if(battle&&!battle.journeyEncounterId){setBattle(null);setPanel(latest.current?.previousBattle&&!latest.current.progress.journey?'world':'desk');setRetry(n=>n+1);return;}
-        const updated=await act('state');
-        if(updated&&!updated.fight){setBattle(null);setPanel('world');}
+        const before=latest.current?.progress.journey, updated=await act('state');
+        if(updated&&!updated.fight){
+            setBattle(null);setPanel('world');
+            const news=healthNews(before,updated);
+            if(news)setFieldReply(news);
+        }
     }
     async function concedeBattle(){
         if(!battle||conceding.current)return;
@@ -675,6 +688,9 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
     const practiceLink=practiceRoad&&<button onClick={findPractice}>
         {needsPractice?'Find ':'Practice with '}{practiceRoad.handlers[0].name} on {practiceRoad.road}
     </button>;
+    const health=panel==='formation'&&candidate?boutHealth(j,candidate,j.party)
+        :{shown:panel==='party',line:panel==='party'&&j.health?'Confirming your companions here restores everyone to full health.':undefined};
+    const teamHealth=(key:string)=>health.shown?healthNote(hurtPercent(j,key)):'';
     let matchLine='';
     if(panel==='formation'&&candidate&&!soloBout){
         const foes=journeyOpponentCount(candidate,order.length),pair=candidate.name.includes(' and ');
@@ -756,7 +772,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
         if(extra?.rest&&site&&area){
             if(area.kind==='rest')playGameSfx('refuge-bowl');
             const location=area.kind==='rest'?JOURNEY_ROADS[area.district].town:area.name;
-            setFieldReply((site.after ? site.name+' · '+site.after+' ' : '')+'Rest point saved · '+location);
+            setFieldReply((site.after ? site.name+' · '+site.after+' ' : '')+'Rest point saved · '+location+(j?.health?'. Your companions are rested and ready.':''));
         }
         return updated;
     }
@@ -987,7 +1003,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                 team:j.party.flatMap(key=>{
                 const companion=choice(key), record=member(key);
                 if(!companion||!record)return [];
-                return [{id:key.startsWith('owned:')?key.slice(6):key,name:companion.name,level:record.level,disabled:companion.disabled,
+                return [{id:key.startsWith('owned:')?key.slice(6):key,name:companion.name,level:record.level,disabled:companion.disabled,health:hurtPercent(j,key),
                     preferred:key===trainee,element:journeySpecies(companion.species)?.element,
                     forecast:wildLevelForecast(record,journeyTrainingLimit(earnedJourneyLevel(j),!!j.finalists),binding.pet.rarity==='rare',
                         (slot?wildSlotLevel(area.id,Number(slot),j.wildVisit):groveWildLevel(binding.pet.templateId??''))??record.level)}];
@@ -997,19 +1013,21 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                 setBinding(null);close();
                 void act('state').then(next=>{
                     if(!next||!alive.current)return;
+                    const news=healthNews(j,next),say=(text:string)=>setFieldReply(text+(news&&' '+news));
                     const result=next.lastWild?.token===binding.token?next.lastWild:undefined;
                     const earned=result?.team?.flatMap(({gain,...row})=>gain?[{...row,gain}]:[])??[];
                     const one=result?.gain?{...result,gain:result.gain}:earned[0],leveled=earned.find(row=>row.gain.to>row.gain.from);
                     if(outcome==='captured'){
                         const level=result?.recruit&&(next.members.find(m=>m.key===result.recruit)?.level??result.wildLevel);
-                        setFieldReply(binding.pet.name+(destination==='sanctuary'
+                        say(binding.pet.name+(destination==='sanctuary'
                             ?level?' is safe in your Sanctuary at Journey Lv '+level+'. Open Party to bring them along.':' is resting in your Sanctuary.'
                             :result?.recruit?' joined your roster. Open Party to bring them along.':' joined your roster. Open Party to find the nearest bowls.'));
-                    }else if(earned.length>1)setFieldReply(earned[0].name+' and '+(earned.length===2?earned[1].name:earned.length-1+' others')+' earned XP.'+
+                    }else if(earned.length>1)say(earned[0].name+' and '+(earned.length===2?earned[1].name:earned.length-1+' others')+' earned XP.'+
                         (leveled?' '+leveled.name+' reached level '+leveled.gain.to+'.':''));
-                    else if(one)setFieldReply(one.name+' earned '+one.gain.gained+' XP.'+
+                    else if(one)say(one.name+' earned '+one.gain.gained+' XP.'+
                         (one.gain.to>one.gain.from?' Lv '+one.gain.to+'!':'')+
                         (one.learned?.length?' Learned '+one.learned.map(art=>art.name).join(', ')+'.':''));
+                    else if(news)setFieldReply(news);
                 });
             }}/></Suspense>
         </JourneySpriteView>
@@ -1043,11 +1061,15 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
             {j.party.length&&!j.lobbyReturn
             ?<button type="button" className="journey-party-link" onClick={event=>{
                 event.currentTarget.focus({preventScroll:true});setPanel('companions');
-            }} aria-label="Your companions">
+            }} aria-label={['Your companions',...j.party.flatMap(key=>{
+                const percent=hurtPercent(j,key);
+                return percent===undefined?[]:[(choice(key)?.name??'Companion')+' '+percent+'% health'];
+            })].join(' · ')}>
                 <strong>Companions</strong>
                 <span className="pact-travelers" aria-hidden="true">{j.party.map(key=>{
-                    const src=companionPortrait(choice(key));
-                    return src && <img key={key} src={src} alt="" width="36" height="36"/>;
+                    const src=companionPortrait(choice(key)),percent=hurtPercent(j,key);
+                    return src && <img key={key} src={src} alt="" width="36" height="36" data-hurt={percent}
+                        style={percent===undefined?undefined:{'--pact-health':percent+'%'} as CSSProperties}/>;
                 })}</span>
                 <span className="pact-party-names">{j.party.map(key=>choice(key)?.name??j.finalistNames?.[key]??'Away').join(' · ')}</span>
                 <b aria-hidden="true">›</b></button>
@@ -1222,7 +1244,8 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                 {practiceLink}
                 <button onClick={()=>prepareParty(j)}>Change party</button><button disabled={!j.party.length} onClick={()=>setPanel('growth')}>Spend Growth Points</button></>}
             {panel==='growth'&&atRefuge&&<JourneyTrainingBench journey={j} choices={options} busy={busy} portrait={companionPortrait}
-                save={async(key,allocation)=>Boolean(await act('growth',{site:site?.id,key,allocation}))}/>}
+                save={async(key,allocation)=>Boolean(await act('growth',{site:site?.id,key,allocation}))}
+                reset={async key=>Boolean(await act('growth',{site:site?.id,key,reset:true}))}/>}
             {canMark&&<button type="button" aria-pressed={siteMarked} onClick={toggleSiteMark}>
                     {siteMarked?'Remove atlas mark':'Mark in atlas'}
                 </button>}
@@ -1250,6 +1273,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                         <img src="/ui/icon-96/upgrades.webp" width="24" height="24" alt=""/>Spend Growth Points
                     </button>}
                 {matchLine&&<p>{matchLine}</p>}
+                {health.line&&<p>{health.line}</p>}
                 {panel==='formation'&&candidate?.kind==='round'&&j.cleared.includes(candidate.id)&&<p>You’ve won this round before. Win again to advance.</p>}
                 {panel === 'formation' && candidate?.id === 'floodbell-keeper' &&
                     <section className="journey-keeper-opening" aria-label={candidate.name+'’s opening pair'}>
@@ -1296,7 +1320,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                         const pet=choice(key),portrait=companionPortrait(pet);
                         return <button key={key} disabled={busy||!pet||!!pet.disabled} aria-pressed={order[0]===key} onClick={()=>chooseSolo(key)}>
                             {portrait&&<img src={portrait} alt="" width="42" height="42"/>}
-                            <span><strong>{pet?.name??'Unavailable companion'}</strong><br/><small>{pet?.battleStyle}<br/>Lv {member(key)?.level??1}</small></span>
+                            <span><strong>{pet?.name??'Unavailable companion'}</strong><br/><small>{pet?.battleStyle}<br/>Lv {member(key)?.level??1}{teamHealth(key)}</small></span>
                         </button>;
                     })}</div>
                     {projectedLevels[0]&&<small role="status">{choice(projectedLevels[0].key)?.name} on a win · Lv {projectedLevels[0].to}</small>}
@@ -1307,7 +1331,7 @@ function Journey(props:Props&{curtainRef:RefObject<Curtain|null>}){
                     return <li key={key} data-lead={i<leadCount||undefined}>
                         {portrait&&<img src={portrait} alt=""/>}
                         <div><strong>{o?.name??'Unavailable companion'}</strong>
-                        <small>{i<leadCount?'Lead '+(i+1):'Reserve '+(i-leadCount+1)} · Journey Lv {member(key)?.level??1}<span className="pact-origin"> · {o?companionOrigin(key):'Unavailable'}</span></small>
+                        <small>{i<leadCount?'Lead '+(i+1):'Reserve '+(i-leadCount+1)} · Journey Lv {member(key)?.level??1}{teamHealth(key)}<span className="pact-origin"> · {o?companionOrigin(key):'Unavailable'}</span></small>
                         {o?.battleStyle&&<small>{o.battleStyle}</small>}
                         {gain&&<small className="pact-win-gain">
                             {gain.to>gain.from ? <span>On a win · Lv {gain.to}</span> : 'On a win'} · +{gain.gained.toLocaleString('en-US')} XP

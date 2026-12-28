@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { FirstPactProgress } from '../../shared/first-pact-contract.js';
 import { FIRST_PACT_MIN_LEVEL } from '../../shared/first-pact-entry.js';
+import { healJourney } from '../../shared/first-pact-health.js';
+import type { JourneyProgress } from '../../shared/first-pact-journey.js';
 import { offeredJourneyDrill } from '../../shared/first-pact-journey-world.js';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
@@ -97,9 +99,11 @@ export async function recoverJourneyDrill(name:string,progress:FirstPactProgress
     return updateFirstPactProgress(name,p=>{
         if(p.journey?.drill?.sessionId!==binding.sessionId)return p;
         const {drill,...journey}=p.journey;
-        return {...p,journey:{...journey,revision:journey.revision+1,
+        const next:JourneyProgress={...journey,revision:journey.revision+1,
             position:outcome==='win'?journey.position:{...journey.refuge},
             drillsWon:outcome==='win'?[...new Set([...(journey.drillsWon??[]),drill.area])]:journey.drillsWon??[],
-            drillResult:{...drill,outcome}}};
+            drillResult:{...drill,outcome}};
+        // A drill costs the companions nothing. Waking at the refuge restores them.
+        return {...p,journey:outcome==='win'?next:healJourney(next)};
     });
 }

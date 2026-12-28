@@ -80,6 +80,9 @@ export const startWildBattle = (playerName: string, token: string, petId: string
 export const readWildBattle = (playerName: string, token: string) =>
     post(playerName, token, 'state');
 
+/** Whether this encounter's fight has begun. A reload keeps the encounter either way. */
+export const wildBattleOpen = async (playerName: string, token: string) => !('error' in await readWildBattle(playerName, token));
+
 export const turnWildBattle = (playerName: string, token: string, commands: ShowdownCommand[], expectedRound: number) =>
     post(playerName, token, 'turn', { commands, expectedRound });
 

@@ -3,7 +3,15 @@ import test from 'node:test';
 import { newJourney } from '../../../../shared/first-pact-journey';
 import { meadowSlot } from '../../../../shared/first-pact-meadows';
 import { journeySpecies } from './journey-follower';
-import { journeyPointsLeft, planJourneyTraining, trainingPlans, trainingTrail } from './journey-training-plan';
+import { agilityCritText, journeyPointsLeft, planJourneyTraining, trainingPlans, trainingTrail } from './journey-training-plan';
+
+test('the Agility line gives the critical chance and when it stops growing', () => {
+    assert.equal(agilityCritText(0), '0% chance of a critical hit.');
+    assert.equal(agilityCritText(20), '20% chance of a critical hit.');
+    assert.match(agilityCritText(109), /critical hit\.$/);
+    for (const points of [110, 297])
+        assert.equal(agilityCritText(points), '50% chance of a critical hit, the most possible.');
+});
 
 /** Beside the first clearing of the first road. */
 const [x,y] = meadowSlot('floodbell-road',0,undefined,['standard-1'])!.home;
