@@ -18,6 +18,7 @@ import { withKvLock } from '../_lock.js';
 import { safeName } from '../_utils.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { onlineStore } from '../_realtime/online-store.js';
+import { eventMedallion, withMedallion } from './_event-medallion.js';
 import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlement-receipts.js';
 import { dailyLoginRyo } from '../player/_daily-login.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -133,7 +134,9 @@ async function payWeeklyOp(op: WeeklyOp, slug: string, now: number): Promise<Pay
                 if (fits) stocked = addOwned(stocked, item.itemId, item.count, true);
                 return fits;
             });
-            const paid: WeeklyOpPaid = { ...pay, items };
+            const medallion = eventMedallion('weekly', `weekly-op:${op.week}`, slug);
+            stocked = withMedallion(stocked, medallion);
+            const paid: WeeklyOpPaid = { ...pay, items: [...items, ...medallion] };
             return {
                 ok: true as const, value: { paid, balances },
                 character: appendSettlementReceipt(stocked, seen.receipts, { requestId, fingerprint, value: { week: op.week, ...paid }, settledAt: now }),

@@ -36,7 +36,7 @@ export function WanderingMasterCard({ playerName, onOpenMap }: { playerName: str
         <span className="hint">{masterBoutText(master)}</span>
         {me.stage !== 'beaten' && <span className="hint">
             {me.stage === 'halt' ? `You can start ${me.matchesLeft} more ${me.matchesLeft === 1 ? 'match' : 'matches'} today.` : `You can start ${me.fightsLeft} more ${me.fightsLeft === 1 ? 'fight' : 'fights'} today, and he keeps every wound between them.`}
-            {' '}Beating him pays up to {me.ryoStrong.toLocaleString()} Ryō and resources.
+            {' '}Beating him pays up to {me.ryoStrong.toLocaleString()} Ryō and resources, with a chance of a weapon medallion.
         </span>}
         <div className="mh-fetch-actions">
             <button type="button" onClick={onOpenMap}>Open the world map</button>

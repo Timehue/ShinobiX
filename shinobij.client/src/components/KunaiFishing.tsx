@@ -7,7 +7,7 @@ import { drawKunaiFishing, type FishArt, type GearArt } from './kunai-fishing-re
 import './kunai-fishing.css';
 
 export default function KunaiFishing({ attempt, busy, resolve, golden = false }: {
-    attempt: ResourcePublicAttempt; busy: boolean; resolve: (input: Record<string, unknown>) => void; golden?: boolean;
+    attempt: Pick<ResourcePublicAttempt,'mode'|'fishingShoal'|'skillLevel'|'id'|'startedAt'|'template'|'hookAt'>; busy: boolean; resolve: (input: Record<string, unknown>) => void; golden?: boolean;
 }) {
     const seed = kunaiSeed(attempt), relaxed = attempt.mode === 'relaxed';
     const skillLevel = attempt.fishingShoal === 'ranked' ? attempt.skillLevel : undefined;

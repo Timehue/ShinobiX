@@ -33,5 +33,7 @@ art and walk masks in the tree.
 `python trace_roads.py REPO_ROOT EXITS_JSON OUT_DIR PROOF_DIR` needs numpy, scipy
 and Pillow. `EXITS_JSON` is a list of `{ sector, art, exits: [[tile, destination], ...] }`
 made from `sectorExits`, with a village's gate as one more `[approach, 0]`. Look at
-every proof sheet it draws, then put the new file name in
+every proof sheet it draws. The four village sectors and three sectors of standing stones
+are set by hand in `BY_HAND`, because the walls and stones cover the walk mask's road:
+move those turns if their paint moves. Last, then put the new file name in
 `src/lib/merchant-cart-road.ts`.

@@ -17,6 +17,7 @@ import { withKvLock } from '../_lock.js';
 import { postVillageHerald } from '../_announce.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { onlineStore } from '../_realtime/online-store.js';
+import { eventMedallion, withMedallion } from './_event-medallion.js';
 import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlement-receipts.js';
 import { dailyLoginRyo } from '../player/_daily-login.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -134,7 +135,9 @@ async function paySurge(surge: RiftSurge, slug: string, now: number): Promise<Pa
                 if (fits) stocked = addOwned(stocked, item.itemId, item.count, true);
                 return fits;
             });
-            const paid: SurgePaid = { ryo: reward.ryo, items };
+            const medallion = surge.status === 'shut' && reward.ryo > 0 ? eventMedallion('world', surge.id, slug) : [];
+            stocked = withMedallion(stocked, medallion);
+            const paid: SurgePaid = { ryo: reward.ryo, items: [...items, ...medallion] };
             return {
                 ok: true as const, value: { paid, balance },
                 character: appendSettlementReceipt(stocked, seen.receipts, { requestId, fingerprint, value: { surgeId: surge.id, outcome: surge.status, ...paid }, settledAt: now }),

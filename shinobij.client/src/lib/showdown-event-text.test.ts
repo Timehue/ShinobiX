@@ -29,6 +29,11 @@ it("narrates utility results without exposing internal IDs or claiming an attemp
     assert.doesNotMatch(describeShowdownBeat(action("stun", 12), nameOf), /stunned/, "a hit can carry an attempted status that immunity blocked");
 });
 
+it("does not call a slipped-away animal a defeat", () => {
+    assert.equal(describeShowdownBeat({ t: "end", outcome: "loss", slippedAway: true }, nameOf), "The wild animal slipped away.");
+    assert.equal(describeShowdownBeat({ t: "end", outcome: "loss" }, nameOf), "Defeat. The battle is over.");
+});
+
 it("explains non-numeric consumable effects and reports reflected knockouts", () => {
     const e: Extract<ShowdownEvent, { t: "consumable" }> = { t: "consumable", petId: "a", side: "player", targetId: "a", itemName: "Cleanse Charm", effect: "cleanse", damage: 0, heal: 0, ko: false, spent: true };
     assert.match(describeShowdownBeat(e, nameOf), /Fox removes harmful conditions/);

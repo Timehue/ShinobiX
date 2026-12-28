@@ -10,6 +10,7 @@ import adminHandler from '../admin/bandit-holdout.js';
 import { infilEnter, infilLayout, newInfiltration } from '../../shared/infiltration.js';
 import { infilGhostRoute } from '../../shared/infiltration-solver.js';
 import { merchantResourceDraws } from '../../shared/merchant-run.js';
+import { eventMedallion } from './_event-medallion.js';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo.js';
 import {
     HOLDOUT_BOSS_DEFEATS_NEEDED, HOLDOUT_GATE_GUARDS, HOLDOUT_GHOST_SABOTAGE, HOLDOUT_OPEN_MS, HOLDOUT_PAY_BOSS,
@@ -348,7 +349,7 @@ describe('the bandit holdout', () => {
         assert.equal(paid.holdout!.paid?.ryo, pay);
         assert.ok(paid.payout?.character);
         assert.equal(await ryo('ann'), START_RYO + pay);
-        const draws = merchantResourceDraws(holdout.id, 'ann', Math.max(1, Math.round(HOLDOUT_RESOURCE_DRAWS * share)));
+        const draws = [...merchantResourceDraws(holdout.id, 'ann', Math.max(1, Math.round(HOLDOUT_RESOURCE_DRAWS * share))), ...eventMedallion('world', holdout.id, 'ann')];
         assert.deepEqual(paid.holdout!.paid?.items, draws);
         const stacks = (await save('ann'))!.character.itemStacks as Array<{ itemId: string }>;
         for (const item of draws) assert.ok(stacks.some((stack) => stack.itemId === item.itemId), `${item.itemId} is in the pack`);

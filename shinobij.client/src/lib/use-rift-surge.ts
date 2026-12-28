@@ -21,7 +21,7 @@ export function surgeMyPart(surge: SurgeSeen): string {
     const { me } = surge;
     if (!me.rifts) return 'You have closed no rift here yet.';
     const part = `You have closed ${me.rifts} ${me.rifts === 1 ? 'rift' : 'rifts'} here, worth ${me.points}.`;
-    return surge.status === 'open' ? `${part} That pays ${me.ryoIfShut.toLocaleString()} Ryō and resources if the mouth is shut in time, or ${me.ryoIfExpired.toLocaleString()} Ryō if it is not.` : part;
+    return surge.status === 'open' ? `${part} That pays ${me.ryoIfShut.toLocaleString()} Ryō, resources and a chance of a weapon medallion if the mouth is shut in time, or ${me.ryoIfExpired.toLocaleString()} Ryō if it is not.` : part;
 }
 
 /** How the surge ended and what it paid this player. Empty while it is open. */

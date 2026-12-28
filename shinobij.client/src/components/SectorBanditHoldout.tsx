@@ -94,7 +94,7 @@ export function SectorBanditHoldout({ sector, player, tile, biome, level, charac
                         </li>)}
                     </ul>
                     <p data-holdout-plan>An assault now is {plan.stages.length} fights in a row: {plan.stages.map((stage) => stage.name).join(', ')}. The chief has {plan.bossForms} forms{plan.hungry ? ', and every bandit is going hungry and has less health' : ''}.</p>
-                    <p data-holdout-mine>{holdoutMyPart(me)}{me.share > 0 ? ` That pays ${me.ryoIfFallen.toLocaleString()} Ryō and resources if the holdout falls, or ${me.ryoIfExpired.toLocaleString()} Ryō if its time runs out.` : ' Sabotage and fights won are paid when the holdout falls, and at a reduced share if its time runs out.'}</p>
+                    <p data-holdout-mine>{holdoutMyPart(me)}{me.share > 0 ? ` That pays ${me.ryoIfFallen.toLocaleString()} Ryō, resources and a chance of a weapon medallion if the holdout falls, or ${me.ryoIfExpired.toLocaleString()} Ryō if its time runs out.` : ' Sabotage and fights won are paid when the holdout falls, and at a reduced share if its time runs out.'}</p>
 
                     {job ? <>
                         <p>A hatch behind the stockade leads down to its cellars. Four sentries walk them. The {job.ledger} is in the strongroom, and the key to it hangs in another room. Carry it out and the {defenceName(job.defence)} is sabotaged.</p>

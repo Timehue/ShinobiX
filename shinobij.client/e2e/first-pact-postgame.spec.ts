@@ -1,6 +1,7 @@
 import { expect, test, type Route } from "@playwright/test";
 import { createFirstPactProgress, type FirstPactProgress } from "../../shared/first-pact-contract";
 import { newJourney } from "../../shared/first-pact-journey";
+import { PET_TACTICS_IDENTITIES } from "../../shared/pet-tactics-catalog";
 import { installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -8,10 +9,11 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 const ROLES = ["defender", "sage", "tracker", "assassin", "defender", "assassin"] as const;
 const TEMPLATES = ["standard-0", "standard-1", "standard-2", "standard-3", "standard-4", "rare-1"];
-const rental = (index: number) => ({
-    id: `rental-${index}-${TEMPLATES[index]}`, templateId: TEMPLATES[index], name: `Rental ${index + 1}`,
-    rarity: "legendary", level: 100, element: "Fire", role: ROLES[index], hp: 900, attack: 140, defense: 120, speed: 110, jutsus: [],
-});
+const rental = (index: number) => {
+    const [templateId, name, element, rarity, role] = PET_TACTICS_IDENTITIES.find(([id])=>id===TEMPLATES[index])!;
+    return { id: `rental-${index}-${templateId}`, templateId, name, rarity, level: 100, element, role,
+        hp: 900, attack: 140, defense: 120, speed: 110, jutsus: [] };
+};
 
 function ownPet(id: string, role: string) {
     return { id, name: id, role, rarity: "rare", level: 90, xp: 0, maxLevel: 100, hp: 500, attack: 80, defense: 80, speed: 80, jutsus: [], unlockedForPve: true, happiness: 90 };
@@ -61,14 +63,32 @@ test("Orin's Stable Exhibition drafts four rentals through the squad dialog", as
     await squad.getByRole('button',{name:'Start a draft'}).click();
     const rentals=squad.getByRole('group',{name:'Leads first, then reserves'}).getByRole('button');
     await expect(rentals).toHaveCount(6);
+    await expect(rentals.first()).toContainText(pool[0].element+' · '+pool[0].role[0].toUpperCase()+pool[0].role.slice(1));
+    await expect(rentals.nth(2)).toContainText('Lv 100');
+    await expect.poll(()=>rentals.locator('img').evaluateAll(images=>
+        images.filter(image=>image instanceof HTMLImageElement && image.naturalWidth>0).length)).toBe(6);
     const seal=squad.getByRole('button',{name:'Seal these four rentals'});
     await expect(seal).toBeDisabled();
     for (const i of [0,1,2,3]) await rentals.nth(i).click();
     await expect(rentals.nth(4)).toBeDisabled();
+    await expect(rentals.first()).toContainText('Lead 1');
+    await expect(rentals.nth(2)).toContainText('Reserve 1');
+    await expect(squad.getByRole('status')).toContainText('4 of 4 selected');
+    await squad.getByRole('button',{name:'Stable Exhibition'}).click();
+    await expect(seal).toBeEnabled();
+    await rentals.nth(1).click();
+    await expect(rentals.nth(2)).toContainText('Lead 2');
+    await expect(seal).toBeDisabled();
+    await rentals.nth(1).click();
+    await expect(rentals.nth(1)).toContainText('Reserve 2');
+    expect(await squad.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await page.screenshot({path:testInfo.outputPath('draft.png')});
     await seal.click();
     await expect(squad.getByRole('button',{name:'Begin round'})).toBeEnabled();
     await expect(squad).toContainText('Exhibition round 1 of 7');
-    expect(bodies.find((body) => body.action === "exhibition-draft")?.petIds).toEqual(pool.slice(0, 4).map((pet) => pet.id));
+    expect(bodies.find((body) => body.action === "exhibition-draft")?.petIds).toEqual([0,2,3,1].map(i=>pool[i].id));
+    await expect(rentals.nth(1)).toContainText('Lead 2');
+    await expect(rentals.nth(1)).toContainText(pool[2].name);
     await page.screenshot({ path: testInfo.outputPath(`first-pact-exhibition-${testInfo.project.name}.png`), fullPage: true });
     expect(pageErrors).toEqual([]);
 });

@@ -55,7 +55,7 @@ export function WeeklyOperationCard({ playerName, onOpenMap }: { playerName: str
         </div>
         <p className="hint" data-weekly-op-pay>
             {op.paid ? `Paid this week: ${weeklyOpPayText(op.paid)}.`
-                : `Pay when the captain falls, once this week: ${weeklyOpPayText(op.pay, `${op.pay.resourceDraws} draws of gathered resources`)}.`}
+                : `Pay when the captain falls, once this week: ${weeklyOpPayText(op.pay, `${op.pay.resourceDraws} draws of gathered resources`)}, with a chance of a weapon medallion.`}
         </p>
         {op.stage === 4 && !op.paid && <div className="mh-fetch-actions">
             <button type="button" className="mh-claim-btn" disabled={busy} data-weekly-op-claim onClick={collect}>Collect the pay</button>

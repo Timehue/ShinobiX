@@ -36,6 +36,7 @@ import { isIncapacitated } from '../_elapsed-state.js';
 import { hasRecentIpOrFpOverlapStrict } from '../_player-ips.js';
 import { onlineStore } from '../_realtime/online-store.js';
 import { ATTACKABLE_MIN_LEVEL } from '../_realtime/presence-gating.js';
+import { eventMedallion, withMedallion } from './_event-medallion.js';
 import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlement-receipts.js';
 import { dailyLoginRyo } from '../player/_daily-login.js';
 import { pvpWorldBattleSector } from '../pvp/_sector-war-continuation.js';
@@ -196,7 +197,9 @@ async function payMessenger(run: MessengerRun, slug: string, side: MessengerSide
                 if (fits) stocked = addOwned(stocked, item.itemId, item.count, true);
                 return fits;
             });
-            const paid: MessengerPaid = { ryo: reward.ryo, boneCharms: reward.boneCharms, items };
+            const medallion = side === 'defend' ? eventMedallion('world', run.id, slug) : [];
+            stocked = withMedallion(stocked, medallion);
+            const paid: MessengerPaid = { ryo: reward.ryo, boneCharms: reward.boneCharms, items: [...items, ...medallion] };
             return {
                 ok: true as const, value: { paid, balances },
                 character: appendSettlementReceipt(stocked, seen.receipts, { requestId, fingerprint, value: { runId: run.id, side, wins: reward.wins, caughtReal: reward.caughtReal, share: reward.share, ...paid }, settledAt: now }),

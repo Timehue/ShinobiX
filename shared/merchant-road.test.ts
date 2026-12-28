@@ -50,10 +50,12 @@ test('the traced roads belong to the world art and walk masks in this tree', (t)
 });
 
 test('every traced road joins its two exits without a gap', () => {
+    // A village's back exit is under its wall, so that line starts where the painted road meets the village.
+    const gates = new Set(Object.values(VILLAGE_OUTSKIRTS).map(String));
     for (const [sector, roads] of Object.entries(traced.roads)) for (const [key, line] of Object.entries(roads)) {
         const [from, to] = key.split('-').map(Number) as [number, number];
         const ends: [number, number, number][] = [[line[0]!, line[1]!, from], [line.at(-2)!, line.at(-1)!, to]];
-        for (const [col, row, tile] of ends) assert.ok(Math.hypot(col / 100 - tile % 12, row / 100 - Math.floor(tile / 12)) < 2, `sector ${sector} road ${key} misses exit ${tile}`);
+        for (const [col, row, tile] of ends) assert.ok(Math.hypot(col / 100 - tile % 12, row / 100 - Math.floor(tile / 12)) < (gates.has(sector) ? 3.2 : 2), `sector ${sector} road ${key} misses exit ${tile}`);
         for (let i = 2; i < line.length; i += 2) assert.ok(Math.hypot(line[i]! - line[i - 2]!, line[i + 1]! - line[i - 1]!) < 75, `sector ${sector} road ${key} has a gap`);
     }
 });

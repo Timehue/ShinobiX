@@ -37,6 +37,7 @@ import { buildShowdownAiTeam } from '../_pet-showdown/ai.js';
 import { createShowdownSession, type ShowdownSession } from '../_pet-showdown/engine.js';
 import type { Pet } from '../_pet-sim/pet-types.js';
 import { onlineStore } from '../_realtime/online-store.js';
+import { eventMedallion, withMedallion } from './_event-medallion.js';
 import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlement-receipts.js';
 import { createAiMatch, type AiMatchSession } from '../card-clash/_ai-engine.js';
 import { CARD_CLASH_AI_TOKEN_TTL_SECONDS, cardClashAiTokenKey } from '../card-clash/_ai-reward.js';
@@ -240,7 +241,9 @@ async function payMaster(bout: MasterBout, slug: string, now: number): Promise<P
                 if (fits) stocked = addOwned(stocked, item.itemId, item.count, true);
                 return fits;
             });
-            const paid: MasterPaid = { ryo: reward.ryo, items };
+            const medallion = reward.ryo > 0 ? eventMedallion('world', bout.masterId, slug) : [];
+            stocked = withMedallion(stocked, medallion);
+            const paid: MasterPaid = { ryo: reward.ryo, items: [...items, ...medallion] };
             return {
                 ok: true as const, value: { paid, balance },
                 character: appendSettlementReceipt(stocked, seen.receipts, { requestId, fingerprint, value: { masterId: bout.masterId, table: bout.settled, ...paid }, settledAt: now }),

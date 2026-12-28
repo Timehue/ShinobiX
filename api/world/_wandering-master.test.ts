@@ -12,6 +12,7 @@ import { cardClashAiTokenKey } from '../card-clash/_ai-reward.js';
 import { showdownAdmissionKey } from '../pet/_showdown-admission.js';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo.js';
 import { merchantResourceDraws } from '../../shared/merchant-run.js';
+import { eventMedallion } from './_event-medallion.js';
 import {
     MASTER_FIGHTS_PER_DAY, MASTER_HALT_SHARE, MASTER_MATCHES_PER_DAY, MASTER_MATCH_MS, MASTER_MOVE_MS, MASTER_OPEN_MS, MASTER_PAY_PER_LOSS, MASTER_PAY_STRONG, MASTER_RESOURCE_DRAWS, MASTER_SECTORS,
     MASTER_STRONG_TABLE_WEAR, MASTER_TABLE_HEAL, type MasterBout, type MasterTable, type MasterView, type WanderingMaster,
@@ -293,7 +294,7 @@ describe('the end and the pay', () => {
         assert.equal(await ryo('ann'), START_RYO + pay);
         assert.equal([one, two].filter((seen) => seen.payout?.character).length, 1);
         assert.equal((await view('ann')).me.paid!.ryo, pay);
-        assert.deepEqual((await mine('ann')).paid!.items, merchantResourceDraws(master.id, 'ann', Math.round(MASTER_RESOURCE_DRAWS * share)));
+        assert.deepEqual((await mine('ann')).paid!.items, [...merchantResourceDraws(master.id, 'ann', Math.round(MASTER_RESOURCE_DRAWS * share)), ...eventMedallion('world', master.id, 'ann')]);
         // The mark lost from the row is not a second purse.
         await kv.set('master-bout:ann', { ...(await mine('ann')), paid: null });
         assert.equal((await view('ann')).me.paid!.ryo, pay);

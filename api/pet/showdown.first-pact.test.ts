@@ -102,7 +102,7 @@ after(() => {
     delete process.env.SESSION_SECRET;
 });
 
-test("Eda's command preview distinguishes both Direwolves on entry, resume and release", async () => {
+test("Eda's command preview names whose companion is whose on entry, resume and release", async () => {
     const party=JOURNEY_LOANS.map(id=>'loan:'+id);
     const journey={...newJourney(),party,members:party.map(key=>({key,level:10})),
         scene:null,scenes:['floodbell-challenge'],position:{area:'floodbell-shrine',x:8,y:6},
@@ -116,14 +116,24 @@ test("Eda's command preview distinguishes both Direwolves on entry, resume and r
     for(const state of [first,(await post({action:'state',sessionId})).body!.state as ShowdownStateView]){
         assert.equal(state.journeyGuardId,state.enemy[0].id);
         assert.deepEqual(state.journeyThreats,[state.player[0].id]);
-        assert.equal(state.journeyTell,'Eda’s Young Direwolf braces. Ember Ocelot aims at your Young Direwolf.');
+        assert.equal(state.journeyTell,'Eda’s Tide Otter braces. Glacier Marten aims at your Young Direwolf.');
     }
+    // A battle opened before Eda had her own team still holds a Direwolf on each side.
+    const key=`pet:showdown:${PLAYER}:${sessionId}`;
+    const open=(await kv.get<ShowdownSession>(key))!;
+    const older=structuredClone(open);
+    older.enemy[0].name='Young Direwolf';
+    older.enemy[1].name='Ember Ocelot';
+    await kv.set(key,older);
+    const resumed=(await post({action:'state',sessionId})).body!.state as ShowdownStateView;
+    assert.equal(resumed.journeyTell,'Eda’s Young Direwolf braces. Ember Ocelot aims at your Young Direwolf.');
+    await kv.set(key,open);
     const released=await post({action:'turn',sessionId,commands:party.slice(0,2).map(petId=>({kind:'guard',petId}))});
     assert.equal(released.statusCode,200,JSON.stringify(released.body));
     const state=released.body!.state as ShowdownStateView;
     assert.equal(state.journeyGuardId,undefined);
     assert.deepEqual(state.journeyThreats,[first.player[0].id]);
-    assert.equal(state.journeyTell,'Eda’s Young Direwolf and Ember Ocelot aim at your Young Direwolf.');
+    assert.equal(state.journeyTell,'Eda’s Tide Otter and Glacier Marten aim at your Young Direwolf.');
 });
 
 test("the closed Court campaign refuses its old battles for every account and opens no session", async () => {

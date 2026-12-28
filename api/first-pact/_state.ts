@@ -1,6 +1,8 @@
 import { randomInt } from 'node:crypto';
+import { FRONTIER_AREAS, RECUT_ROADS } from '../../shared/first-pact-frontier.js';
 import { meadowSlot, roadMeadows, WILD_SLOTS } from '../../shared/first-pact-meadows.js';
-import { rollMeadowVisit } from './_wild-roster.js';
+import { isRestingPlace, rollGreatVisitor, rollMeadowVisit } from './_wild-roster.js';
+import { journeySky, meadowKey } from '../../shared/first-pact-sky.js';
 import {GROVE_AREA, groveDay, rollGroveVisitor} from '../../shared/first-pact-grove.js';
 import type {JourneyProgress} from '../../shared/first-pact-journey.js';
 import { kv } from "../_storage.js";
@@ -41,9 +43,23 @@ const oldRefugeTiles: Record<string, readonly [number, number]> = {
     'moth-orchard':[28,29], 'tile-yard':[31,20], tournament:[28,26],
 };
 
+// Where each road's handler stood across the 160-tile map, for saves made before that road was recut.
+const oldHandlerX: Record<string, number> = {
+    'floodbell-road':64, 'lanternwood-road':59, 'reedglass-road':67, 'embervault-road':63, 'saltwake-road':65, 'skyweir-road':67,
+};
 function normalizeFirstPactProgress(stored:unknown,now:number):FirstPactProgress {
     const progress=normalizeContract(stored,now),j=progress.journey;
     if(!j?.position || !Array.isArray(j.cleared))return progress;
+    // An old position means nothing on a new map, even where the tile happens to be floor. Stand the traveler
+    // at the end of the road they had reached: the shrine town's gate if they were past a beaten handler.
+    const moved=RECUT_ROADS.filter(id=>!j.roadCut?.includes(id));
+    function onNewRoad(point:JourneyPoint):JourneyPoint {
+        if(!moved.includes(point.area))return point;
+        const past=j!.cleared.includes(point.area.replace('-road','-handler')) && point.x>oldHandlerX[point.area];
+        const door=FRONTIER_AREAS.get(point.area)!.road!.ends[past?1:0];
+        const [x,y]=journeyArea(point.area)!.sites.find(site=>site.id===door)!.tile;
+        return {area:point.area,x,y};
+    }
     // Current feet, healer respawn and the parked road all use the same seal-dependent floor.
     function landing(point:JourneyPoint, savedRefuge=false){
         const {area,x,y}=point,a=journeyArea(area);
@@ -66,10 +82,10 @@ function normalizeFirstPactProgress(stored:unknown,now:number):FirstPactProgress
     const refuge=j.refuge&&landing(j.refuge,true);
     const atOldBed=refuge!==j.refuge && j.lastResult?.won===false && j.refuge && j.position.area===j.refuge.area
         && j.position.x===j.refuge.x && j.position.y===j.refuge.y;
-    const position=atOldBed?refuge:landing(j.position);
-    const parked=j.lobbyReturn,road=parked&&landing(parked.position);
-    if(position===j.position && refuge===j.refuge && road===parked?.position)return progress;
-    return {...progress,journey:{...j,position,refuge,...(parked&&road?{lobbyReturn:{...parked,position:road}}:{})}};
+    const position=atOldBed?refuge:landing(onNewRoad(j.position));
+    const parked=j.lobbyReturn,road=parked&&landing(onNewRoad(parked.position));
+    if(!moved.length && position===j.position && refuge===j.refuge && road===parked?.position)return progress;
+    return {...progress,journey:{...j,position,refuge,...(moved.length?{roadCut:[...(j.roadCut??[]),...moved]}:{}),...(parked&&road?{lobbyReturn:{...parked,position:road}}:{})}};
 }
 
 export async function readFirstPactProgress(playerName: string, now = Date.now()): Promise<FirstPactProgress> {
@@ -88,25 +104,39 @@ export function arriveInWildArea(previous:JourneyProgress|undefined, next:Journe
     const day=groveDay(now);
     const areas={...(previous?.meadowDay?.day===day ? previous.meadowDay.areas : {})};
     const prior=previous?.wildVisit;
+    let stayed=false;
     if(previous && roadMeadows(previous.position.area).length){
         const oldArea=previous.position.area;
         const sameDay=previous.meadowDay ? previous.meadowDay.day===day : !prior?.enteredAt || groveDay(prior.enteredAt)===day;
         if(sameDay){
             // Older saves displayed a fixed habitat pair when no species IDs were stored.
             // Materialize exactly what was on screen, including any claimed slot.
-            areas[oldArea]={
-                enteredAt:prior?.enteredAt??0,slots:prior?.slots??{},rareSlots:prior?.rareSlots??[],
+            stayed=oldArea===next.position.area;
+            areas[meadowKey(oldArea,prior?.night)]={
+                ...prior,enteredAt:prior?.enteredAt??0,slots:prior?.slots??{},rareSlots:prior?.rareSlots??[],
                 templates:prior?.templates??Array.from({length:WILD_SLOTS},(_,slot)=>meadowSlot(oldArea,slot,prior?.rareSlots)!.template),
             };
         }
     }
     const area=next.position.area;
-    if(area===GROVE_AREA)return visitGrove({...next,meadowDay:{day,areas}},now);
-    if(!roadMeadows(area).length)return {...next,meadowDay:{day,areas},wildVisit:{enteredAt:now,slots:{}}};
-    const visit=areas[area] ?? {slots:{},...rollMeadowVisit(area,randomInt)};
-    const wildVisit={...visit,enteredAt:previous?.position.area===area && areas[area] ? areas[area].enteredAt : now};
-    areas[area]=wildVisit;
-    return {...next,meadowDay:{day,areas},wildVisit};
+    let great=previous?.meadowDay?.day===day ? previous.meadowDay.great : undefined;
+    const today=()=>({day,areas,...(great&&{great})});
+    if(area===GROVE_AREA)return visitGrove({...next,meadowDay:today()},now);
+    const sky=journeySky(journeyArea(area)?.district??0,now);
+    // Outside a feeding ground the visit still notes the hour, so the field guide reads the right tracks.
+    if(!roadMeadows(area).length)return {...next,meadowDay:today(),wildVisit:{enteredAt:now,slots:{},...(sky.night&&{night:true})}};
+    // Nobody's animals change around them at dusk. The night set is out the next time the traveler arrives.
+    const night=stayed ? !!prior?.night : sky.night;
+    const key=meadowKey(area,night);
+    if(!areas[key]){
+        if(isRestingPlace(area))great??=rollGreatVisitor(randomInt);
+        const roll=rollMeadowVisit(area,randomInt,{...sky,night},great,!!next.finalists?.length);
+        if(/^(legendary|mythic)-/.test(roll.templates[WILD_SLOTS-1]))great='met';
+        areas[key]={enteredAt:now,slots:{},...roll,...(night&&{night})};
+    }
+    const wildVisit={...areas[key],enteredAt:stayed ? areas[key].enteredAt : now};
+    areas[key]=wildVisit;
+    return {...next,meadowDay:today(),wildVisit};
 }
 
 export async function updateFirstPactProgress(

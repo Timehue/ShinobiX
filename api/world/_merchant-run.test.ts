@@ -14,6 +14,7 @@ import {
     MERCHANT_RAID_WIN_RESOURCE_DRAWS, MERCHANT_RAID_WIN_RYO_SHARE, MERCHANT_RESOURCE_POOL, MERCHANT_START_CARGO,
     merchantFightSource, merchantHop, merchantNextRun, merchantResourceDraws, merchantScheduleFor, merchantSchematic, merchantSector, type MerchantRun,
 } from '../../shared/merchant-run.js';
+import { eventMedallion } from './_event-medallion.js';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo.js';
 import { ITEM_STACK_KEY_CAP, heldUnits } from '../../shared/stacked-materials.js';
 import {
@@ -275,7 +276,7 @@ describe('the merchant run', () => {
         const guardPaid = guardView.paid!;
         assert.equal(guardPaid.ryo, Math.round(full * share));
         assert.equal(guardPaid.boneCharms, Math.max(1, Math.round(MERCHANT_GUARD_CHARMS * share)));
-        assert.deepEqual(guardPaid.items, [...merchantResourceDraws(run.id, 'guard', Math.max(1, Math.round(MERCHANT_GUARD_RESOURCE_DRAWS * share))), merchantSchematic(run.id, 'guard', 40)]);
+        assert.deepEqual(guardPaid.items, [...merchantResourceDraws(run.id, 'guard', Math.max(1, Math.round(MERCHANT_GUARD_RESOURCE_DRAWS * share))), merchantSchematic(run.id, 'guard', 40), ...eventMedallion('world', run.id, 'guard')]);
         assert.ok(guardPaid.items.length > 0);
         const guardSave = (await save('guard'))!.character;
         assert.equal(guardSave.ryo, 100 + guardPaid.ryo);
@@ -333,7 +334,7 @@ describe('the merchant run', () => {
         await kv.set(MERCHANT_RUN_KEY, { ...row, score: { guard: 2 } });
         const end = t0 + 40 * HOP;
         const schematic = merchantSchematic(run.id, 'guard', 50)!;
-        assert.deepEqual((await merchantRunFor('guard', await save('guard'), end))!.paid!.items, [schematic]);
+        assert.deepEqual((await merchantRunFor('guard', await save('guard'), end))!.paid!.items, [schematic, ...eventMedallion('world', run.id, 'guard')]);
         await merchantRunFor('guard', await save('guard'), end + 1_000);
         const after = (await save('guard'))!.character;
         assert.equal(heldUnits(after, schematic.itemId), 1, 'held once, as a loose copy until a stack is free');

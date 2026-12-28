@@ -12,7 +12,7 @@ import { sectorFetchPriority } from "../lib/sector-model-object";
 import { loadSectorModel as loadModel, sectorModelFolder, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
 import { peerStandingKind } from "../lib/peer-standing-kind";
 import { npcCell, npcRevision, paintedNpcKind, paintedNpcModel } from "../lib/painted-npc";
-import { nearestSectorGait, playerGaitPace } from "../../../shared/sector-gait-rates";
+import { nearestSectorGait, playerGaitPace, playerGaitTilesPerSecond } from "../../../shared/sector-gait-rates";
 import { createPosePrerequisite } from "../lib/sector-pose-prerequisite";
 import { missingSectorModelFeature, reportSectorModelUnavailable, reportSectorModelUnsupported, type SectorModelStage } from "../lib/sector-model-health";
 
@@ -621,7 +621,12 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     if (!lastSheet && !watch.current && !npc) view = 0;
                     const bank = facingBank(view);
                     if (!bank) { waitForArt(painted ? PAINTED_GRACE_MS : 400); return; }
-                    if (!lastSheet || pos.snapped || !prior || prior.width !== pos.width || (!pos.routed && (dt > .35 || referenceDistance > 45))) {
+                    // A long frame at a run covers more than 45 reference pixels (a run is 450 px/s, so
+                    // any frame over 100 ms). That is still travel, not a jump: allow the ground the
+                    // stated gait covers in the frame, so a slow device keeps the running pose.
+                    const allowance = pos.moving && pos.gait ? playerGaitTilesPerSecond[pos.gait] * 90 * dt * 1.25 : 0;
+                    const jumped = !pos.routed && (dt > (allowance ? .55 : .35) || referenceDistance > 45 + allowance);
+                    if (!lastSheet || pos.snapped || !prior || prior.width !== pos.width || jumped) {
                         gait = "idle";
                         stride = {page:"idle",time:0};
                         index = 0;

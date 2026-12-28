@@ -1,9 +1,9 @@
 import type { DeepDevice } from '../../../shared/deep-shrine';
 
 export const deviceInfo = {
-    vault: ['Scales', 'Step on the scales to draw nearby hunters away from their posts for five moves.'],
-    sound: ['Chimes', 'Hunters rush when you change direction. Step on a chime to silence your next three turns.'],
-    abyss: ['Tide stone', 'Hunters rush for three steps, then drift for three. Step on a stone during Ebb to stop three Surge steps.'],
+    vault: ['Scales', 'Step on the scales to lure nearby hunters there for five moves. Leave by another path while they gather.'],
+    sound: ['Chimes', 'Hunters rush when you change direction. A chime silences your next three changes of direction. Straight steps cost no charge.'],
+    abyss: ['Tide stone', 'Hunters rush for three steps, then drift for three. Land on a stone when Ebb is next to stop three Surge steps. A stone stays ready if you land during Surge.'],
 } as const;
 
 export function deviceCue({ region, remaining, sites, used }: DeepDevice, player: number, beat?: string) {

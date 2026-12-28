@@ -41,7 +41,7 @@ export function BanditHoldoutCard({ playerName, onOpenMap }: { playerName: strin
             {' '}An assault now is {holdout.plan.stages.length} fights, and the chief has {holdout.plan.bossForms} forms{holdout.plan.hungry ? '. The bandits are going hungry and have less health' : ''}.
             {' '}Sabotage a defence from the cellars to make the assault easier for everyone, or assault the gate as it stands.
         </span>
-        <span className="hint">{holdoutMyPart(me)}{me.share > 0 ? ` That pays ${me.ryoIfFallen.toLocaleString()} Ryō and resources if the holdout falls, or ${me.ryoIfExpired.toLocaleString()} Ryō if its time runs out.` : ''}</span>
+        <span className="hint">{holdoutMyPart(me)}{me.share > 0 ? ` That pays ${me.ryoIfFallen.toLocaleString()} Ryō, resources and a chance of a weapon medallion if the holdout falls, or ${me.ryoIfExpired.toLocaleString()} Ryō if its time runs out.` : ''}</span>
         <div className="mh-fetch-actions">
             <button type="button" onClick={onOpenMap}>Open the world map</button>
         </div>

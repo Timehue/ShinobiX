@@ -37,6 +37,7 @@ import { postVillageHerald } from '../_announce.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { isIncapacitated } from '../_elapsed-state.js';
 import { onlineStore } from '../_realtime/online-store.js';
+import { eventMedallion, withMedallion } from './_event-medallion.js';
 import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlement-receipts.js';
 import { dailyLoginRyo } from '../player/_daily-login.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -182,7 +183,9 @@ async function payHoldout(holdout: Holdout, slug: string, now: number): Promise<
                 if (fits) stocked = addOwned(stocked, item.itemId, item.count, true);
                 return fits;
             });
-            const paid: HoldoutPaid = { ryo: reward.ryo, items };
+            const medallion = holdout.status === 'fallen' ? eventMedallion('world', holdout.id, slug) : [];
+            stocked = withMedallion(stocked, medallion);
+            const paid: HoldoutPaid = { ryo: reward.ryo, items: [...items, ...medallion] };
             return {
                 ok: true as const, value: { paid, balance },
                 character: appendSettlementReceipt(stocked, seen.receipts, { requestId, fingerprint, value: { holdoutId: holdout.id, outcome: holdout.status, share: holdoutPaidShare(holdout, slug), ...paid }, settledAt: now }),

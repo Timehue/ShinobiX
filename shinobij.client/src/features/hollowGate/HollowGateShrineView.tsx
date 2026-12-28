@@ -18,7 +18,7 @@ import { HollowGateAvatar } from "./HollowGateAvatar";
 import { HOLLOW_GATE_STEP_MS } from "./use-hollow-gate-walk";
 import { deepFoe, type DeepRegion } from '../../../../shared/deep-shrine';
 import { questRift, riftCast, riftFoe, type RiftId } from '../../../../shared/rift-guardians';
-import { readRiftPatrol } from '../../lib/rift-patrol';
+import { patrolForecast, readRiftPatrol } from '../../lib/rift-patrol';
 import { deviceCue, deviceInfo } from '../../lib/deep-device';
 import { prisonArt, prisonName } from '../../../../shared/drowned-prison';
 import { ExpeditionActor } from '../../components/underground/ExpeditionActor';
@@ -397,7 +397,10 @@ export function HollowGateShrineView({
     const water = run.wanderers?.[0]?.sluices;
     const device = !run.variant ? run.wanderers?.[0]?.device : undefined;
     const region = device?.region;
-    const tide = water?.current ? 'current' : run.wanderers?.[0]?.beat === 'High water' ? 'high' : 'low';
+    const waterBeat = run.wanderers?.[0]?.beat || watch?.beat;
+    const clock = water || device ? run.wanderers?.[0] : watch;
+    const forecast = watch && clock ? patrolForecast(clock) : [];
+    const tide = water?.current ? 'current' : waterBeat === 'High water' ? 'high' : 'low';
     const guide = rule && pursuitGuides[rule];
     const watchArt = !run.variant ? `depth-${rule}`
         : pursuitForFloor(run.floor, run.variant.id) ? `watch-${run.variant.id}` : undefined;
@@ -725,10 +728,18 @@ export function HollowGateShrineView({
                                     <summary>
                                         <strong>{guide[0]}</strong>
                                         {device ? <b>{deviceInfo[device.region][0]} · {device.sites.length - device.used.length}/{device.sites.length} ready</b>
-                                            : water ? <b role="status">{water.current ? `Current · ${water.current} moves left` : `Next step · ${run.wanderers?.[0]?.beat}`} · Gates {water.wheels.length - water.opened.length}/{water.wheels.length}</b>
+                                            : water && watch ? <b role="status" data-tide={tide}>{water.current
+                                                ? `Current · ${water.current} ${water.current === 1 ? 'move' : 'moves'} left`
+                                                : tide === 'high' ? 'High water · Rush next' : 'Low water · Normal pace'} · Gates {water.wheels.length - water.opened.length}/{water.wheels.length}</b>
                                             : watch?.beat && <b>Next step · {watch.beat}</b>}
                                     </summary>
-                                    <span>{watch ? device ? deviceInfo[device.region][1] + ' Contact still starts a fight.' : guide[1] : 'The patrols have fallen silent.'}</span>
+                                    {!!forecast.length && <ol className="hg-forecast" aria-label="Patrol forecast, next move first">
+                                        {forecast.map((label, i) => <li key={i} data-beat={label} aria-current={i === 0 ? 'step' : undefined}>{label}</li>)}
+                                    </ol>}
+                                    <span>{!watch ? 'The patrols have fallen silent.'
+                                        : device ? deviceInfo[device.region][1] + ' Contact still starts a fight.'
+                                        : water?.current ? 'The current pushes nearby hunters away. The tide keeps turning while it flows. Avoid direct contact.'
+                                        : guide[1]}</span>
                                 </details>
                             </aside>}
                             <div className="hg-layout">

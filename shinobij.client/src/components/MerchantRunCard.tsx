@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { merchantClock, merchantPaidText, merchantWait, useMerchantRun } from '../lib/use-merchant-run';
 import { MissionArt } from './MissionArt';
 
-const PAY = 'Guards are paid Ryō, Bone Charms and resources for the cargo that arrives, and a basic schematic from level 30. Raiders are paid a smaller amount of Ryō, Bone Charms and resources for every fight they win.';
+const PAY = 'Guards are paid Ryō, Bone Charms and resources for the cargo that arrives, and a basic schematic from level 30, with a chance of a weapon medallion. Raiders are paid a smaller amount of Ryō, Bone Charms and resources for every fight they win.';
 
 /** The Mission Hall's line on the walking merchant: where he is, where he goes next, whose side you are on, and what it pays. Between runs, when the next one sets out. */
 export function MerchantRunCard({ playerName, village }: { playerName: string; village?: string }) {

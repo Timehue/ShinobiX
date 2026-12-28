@@ -1,0 +1,4404 @@
+{
+ "district": 3,
+ "areas": [
+  {
+   "id": "embervault-road",
+   "name": "Echo Cut",
+   "look": "heath",
+   "size": [80,28],
+   "blurb": "The quarry road to Chalkstep, which drops to the lower working and climbs back to the upper one.",
+   "road": {
+    "ends": [
+     "to-reedglass-town",
+     "to-embervault-town"
+    ],
+    "sites": {
+     "to-reedglass-town": {
+      "tile": [0,13]
+     },
+     "to-embervault-town": {
+      "tile": [79,13]
+     },
+     "to-tile-yard": {
+      "tile": [10,21]
+     },
+     "to-west-shaft": {
+      "tile": [70,20]
+     },
+     "stop-0": {
+      "tile": [4,12],
+      "paint": [4,11]
+     },
+     "stop-1": {
+      "tile": [22,17],
+      "paint": [22,16]
+     },
+     "stop-2": {
+      "tile": [37,12],
+      "paint": [37,13],
+      "watch": [-1,0]
+     },
+     "stop-3": {
+      "tile": [42,10],
+      "paint": [42,9]
+     },
+     "stop-4": {
+      "tile": [64,6],
+      "paint": [64,5]
+     },
+     "stop-5": {
+      "tile": [76,12],
+      "paint": [76,11]
+     },
+     "spur-0": {
+      "tile": [23,2],
+      "paint": [24,2]
+     },
+     "spur-1": {
+      "tile": [53,3],
+      "paint": [54,3],
+      "watch": [-1,0]
+     },
+     "field-note": {
+      "tile": [16,3],
+      "paint": [16,2]
+     },
+     "tile-cart": {
+      "tile": [5,14],
+      "paint": [5,15]
+     }
+    }
+   },
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGbbbbbbGGGGGGGGGGGGGGGGGGGGGGGGGGgggGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGgegbbbbbbGGGGGGGGGGGGGGGGGGGGGGGGGgggggGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGggeeeeeeeeeeeeeegggggggggGGGGGGGGGGGGgeeggGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGgeeeeeeeeeeeeeeeeeeeeeeeeeeGGGGGGGGGGGGeeGGGGGGGgggGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGgeeegggggggggggggeeeeeegggGGGGGGGGGGGggeeggggggggggggggGGGGGGGGGGggGG",
+    "GGGGGGGGGGGgeeGGGGGGGGGGGGGGGGggeegGGGGGGGGGGGgggeeeeeggggggeeeeeeeeggggGGGGgggG",
+    "GGGGGGGGGGGgeeGGGGGGGGGGGGGGGGGggeegGGGGGGGGGggeeeeeeeeeeeeeeeeeeeeeeeegggGGgggG",
+    "GGGGGGGGGGGGeeGGGGGGGGGGGGGGGGGGgeegGGGGGGGGGggeeggggeeeeeeGGGGGggggeeeegGGGGGGG",
+    "GGGGGGGGGGGGeegGGeeeeggggGGGGGGGgeegGGGGGgegGGgeeGGGGgggGGGGGGGGGGGGGGeeeGGGGGGG",
+    "GGGGGGGgggggeegGGeeeeeeeeeeeeegggeegGGGGGgegGGGeegGGGgggGGGGGGGGGGGGGGgeegGGGGGG",
+    "gggeeeeeeeeeeeggGgggGGGggeeeeeeeeeeeeeeeeeegGGGeeeGGGgggGGGGGGGGGGGGGGgeeeeggggg",
+    "eeeeeeeeeeeeeeggggggGGGGGGGGGGgggeeeeeeeeeegGGGgeeGGGgggGGGGGGGGGGGGGGggeeeeeeee",
+    "eeegggggGGggeeegggggGGGGGGGGGGGGeeggGGGGgeegGGGgeeGGgggggGGGGGGGGGGGGGGggggeeeee",
+    "GGGGGGGGGGGggeeegGGGGGGGGGGGGGGgeegGGGGGgeegGGGgeeeeeeeeeeegggGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGgeeeegGGGGGGGGGGGGgeegGGGGGgeeeGGGGgeeeeeeeeeeeeeegGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGgeeeeeeggggggGGGGggeeegGGGGGgeeGGGGGgggggGGGGGGGeeegGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGgeegggeeeggggggggggggeggGGGGGgeeGGGGGGGgggGGGGGGGGeegGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGgeegGGGgggggggggggggggggGGGGGGgeegGGGGggggggggggggGeegGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGgegGGGGGgggggggggggggggGGGGGGGGgeegggggggggggggggggeeggGGGGGGeGGGGGGGGG",
+    "GGGGGGGGGGeGGGGGGGGGggggggggggGGGGGGGGGGgeeegggggggggggggggeeeeeeeeeeeegGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGggGGGGGGGGGGGGGgeeegggggggGGGGgGGeegeeeeeeeeegGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgeeggggGGGGGGGGGeeegGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGeeegGGGGGGGeeeeeegGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgeeeeeeeeeeeeegGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGeeeeeeeeegGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+   ],
+   "marks": [
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                           ggg                  ",
+    "                                                        gggggg                  ",
+    "                                                        gggg                    ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                 sss                                 sss                        ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                    gggg    gg                                                  ",
+    "                   gggggggggggg                  sss                            ",
+    "                  ggggggggggggg                gg   ggggggg                     ",
+    "                  gggggggggggg                ggggggggggggg                     ",
+    "                     gggggggg                gggggggggggggg                     ",
+    "                          gg                 ggggggg    g                       ",
+    "                                              ggg                               ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                ",
+    "                                                                                "
+   ],
+   "props": [
+    [
+     "kit:gate",
+     0,
+     11,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     79,
+     11,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     11,
+     21,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:cave",
+     70,
+     19,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     38,
+     5,
+     1.6,
+     1.8
+    ]
+   ],
+   "trainers": [
+    {
+     "id": "kip",
+     "name": "Kip",
+     "at": [8,10],
+     "face": [8,11],
+     "watch": "s",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Fire"
+     ],
+     "lead": "standard-15",
+     "figure": "toma-reed",
+     "intro": "“I’m not allowed past the lamp until I’ve won a bout. Please say you’re not very good.”",
+     "win": "“You’re very good. I’ll be standing by this lamp all week.”",
+     "loss": "“I won! Wait till I tell Meret. No, don’t go yet, she’ll want to hear it from you.”"
+    },
+    {
+     "id": "rowena",
+     "name": "Rowena",
+     "at": [28,7],
+     "face": [28,6],
+     "watch": "n",
+     "level": 1,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Wind",
+      "Earth"
+     ],
+     "lead": "standard-36",
+     "figure": "kite-harrow",
+     "intro": "“This level’s for people with work to do up here. Show me you can work.”",
+     "win": "“You’d do well on a rope crew. The ramp’s at the far end.”",
+     "loss": "“The lower road’s quicker, if you don’t mind the grass.”"
+    },
+    {
+     "id": "stig",
+     "name": "Stig",
+     "at": [63,18],
+     "face": [62,18],
+     "watch": "w",
+     "level": 1,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Lightning"
+     ],
+     "lead": "standard-23",
+     "figure": "underground-wayfarer",
+     "intro": "“I’ve been hauling stone up this ramp since six. Give me a reason to put it down.”",
+     "win": "“That was worth stopping for. Now help me find where I put my gloves.”",
+     "loss": "“Right. Back to the stone. It doesn’t argue, at least.”"
+    },
+    {
+     "id": "alda",
+     "name": "Alda",
+     "at": [58,14],
+     "face": [58,15],
+     "watch": "s",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Lightning",
+      "Earth"
+     ],
+     "lead": "standard-25",
+     "figure": "coast-wild-tracker",
+     "intro": "“Hear that echo? It tells me how many of you there are. One traveler, and how many companions?”",
+     "win": "“The echo never said you were that quick.”",
+     "loss": "“Clap when you come back up. I’ll know it’s you.”"
+    },
+    {
+     "id": "bartle",
+     "name": "Bartle",
+     "at": [67,10],
+     "face": [67,9],
+     "watch": "n",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Fire"
+     ],
+     "lead": "standard-13",
+     "figure": "coast-sovereign-smith",
+     "intro": "“I sharpen every pick in Chalkstep. Let’s find out if you’ve got an edge on you.”",
+     "win": "“Sharp enough. Go on through, and mind the lamp rack.”",
+     "loss": "“You’re a little blunt today. A night’s rest will see to it.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "tin",
+     "art": "find-things#12",
+     "name": "Second lunch tin",
+     "at": [48,4],
+     "face": [49,4],
+     "gives": "meal",
+     "text": "A lunch tin sits on the ledge where the sun reaches it. The lid is scratched with the words “For whoever climbs up.”"
+    },
+    {
+     "id": "dustcharm",
+     "art": "find-things#4",
+     "name": "Paper charm in a crevice",
+     "at": [79,8],
+     "face": [78,8],
+     "gives": "charm",
+     "text": "A paper charm is folded into a crack in the rock. It was put there before the roof fell, and it is still dry."
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [2,15],
+     "face": [2,14],
+     "text": "ECHO CUT. East by the lower working to Chalkstep. The tile kiln is down the ramp on your right."
+    },
+    {
+     "id": "fork-board",
+     "at": [14,9],
+     "face": [14,10],
+     "text": "Down the ramp and through the grass, the short way. Up the steps to the drum platform, the long way."
+    },
+    {
+     "id": "east-board",
+     "at": [74,15],
+     "face": [74,14],
+     "text": "CHALKSTEP is just ahead. Echo Cut runs west to Two Wells. Climb down only where the rock is cut."
+    }
+   ]
+  },
+  {
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGrrrrrrerrrrrrrGGGGGGG",
+    "GGGGGGGreeeeeerrrrrrrGGGGGGG",
+    "GGGGGGGrerrrrrrrrrrrGGGGGGGG",
+    "GGGGGGGrerGGGrrGGGGGGGGGGGGG",
+    "GGGGGGGrerGGGrrGGGGGrGGGGGGG",
+    "GGGGGGrrerrrrrrrrrrrrrGGGGGG",
+    "GGGGGGrrerrrrrrrGGGrrrGGGGGG",
+    "GGGGGGrrerrrrrrrGGGGrrGGGGGG",
+    "GGGGGGrreerrrrrrrrrrrrGGGGGG",
+    "GGGGGGGGreeeeeeeeeeerGGGGGGG",
+    "GGGGGGGGGGGGGrrGGGrerGGGGGGG",
+    "GGGGGGrrGGGGGrrGGGrerrGGGGGG",
+    "GGGGGGrrrrrrrrrrrreerrGGGGGG",
+    "GGGGGGreeeeeeeeeeeerGGGGGGGG",
+    "GGGGGGrerGGGGrrGGGGGGGGGGGGG",
+    "GGGGGGrerGGGGrrGGGGGrrGGGGGG",
+    "GGGGGrrerrrrrrrrrrrrrrrGGGGG",
+    "GGGGGrrreeeeeeeeeeeerrrGGGGG",
+    "GGGGGGGGrrrrrrrrrrrrerGGGGGG",
+    "GGGGGGGGGGGGGrrGGGGrerGGGGGG",
+    "GGGGGrrrGGGGGrrGGGGrerrGGGGG",
+    "GGGGrrrrrrrrrrrrrrreerrrGGGG",
+    "GGGGrreeeeeeeeeeeeerrrrrGGGG",
+    "GGGGrrerrrrrrrrrGGGGrrrrGGGG",
+    "GGGGGrerrrrrrrrrGGGGGGGGGGGG",
+    "GGGGGrerGGGGGrrGGGGGGGGGGGGG",
+    "GGGGGrerGGGGGrrGGGGGrrrrrGGG",
+    "GGGGGrerrrrrrrrrGGGGrrrrrGGG",
+    "GGGGGrerrrrrrrrrrrrrrrrrrGGG",
+    "GGGGGreGGGGGrrrrrrrrrrrrrGGG",
+    "GGGGGreeerrrrrrrrrrrrrrrGGGG",
+    "GGGGGGGGeeeeeeeeeeeeeerGGGGG",
+    "GGGGGGGGGGGGGrrGGGGGrerGGGGG",
+    "GGrrGrrrGGGGGrrGGGGGrerGGGGG",
+    "GGrrrrrrrrrrrrrGGGrreerrGGGG",
+    "GGGGrrreeeeeeeeeeeeeerrrGGGG",
+    "GGGGGrerrrrrrrrrrrrrGGGGGGGG",
+    "GGGGGrerGGGGGrrGGGGGGGGGrGGG",
+    "GGGGGrerGGGGGrrGGGGGrrrrrrGG",
+    "GGGGrrerrrrrrrrrrrrrrrrrrrGG",
+    "GGGGrreeerrrrrrrrrrreeeerGGG",
+    "GGGGGGGGeeeeeeeeeeeeGGrerGGG",
+    "GGGrGGGGGGGGGrrGGGGGGGrerrGG",
+    "GGGrrrrrGGGGGrrGGGGGrrrerrGG",
+    "GGGGrreerrrrrrrrrrrreeerGGGG",
+    "GGGGreeGeeeeeeeeeeeeGGGGGGGG",
+    "GGGGrerGGGGGGrrGGGGGGGGGGGGG",
+    "GGGrrerrGGGGGrrGGGGGrrrrrGGG",
+    "GGGrrerrrrrrrrrrrrrrrrrrrGGG",
+    "GGGrrerrrrrrrrrrrrrrrrrrrGGG",
+    "GGGrrreerrrrrrrGGGGrrrrrrGGG",
+    "GGGGrrreeeeeeerrrreeeerrGGGG",
+    "GGGGGGGGrrrrrreeeeerGrerGGGG",
+    "GGrrGGGGGGGGGrrGGGGGGrerrrGG",
+    "GGrrrrrrGGrGGrrGGGGGrrerrrGG",
+    "GGGGrreerrrrrrrrrrrreerrGGGG",
+    "GGGGreeGeeeeeeeeeeeeGGGGGGGG",
+    "GGGGrerGGGGGGrrGGGGGGGGGrGGG",
+    "GGGrrerrGGGGGrrGGGGGrrrrrrGG",
+    "GGGrrreerrrrrrrrrrrrrrrrrrGG",
+    "GGGGrrrreeeeerrrrrrrrrrrGGGG",
+    "GGGGGGGGrrrrrerrrrrrGGGGGGGG",
+    "GGGGGGGGGGrrrerrrrGGGGGGGGGG",
+    "GGGGGGGGGGrrrerrrrGGGGGGGGGG",
+    "GGGGGGGGGGGrrerrGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+   ],
+   "carve": [
+    [
+     "grass",
+     15,
+     9,
+     5,
+     1
+    ],
+    [
+     "grass",
+     15,
+     10,
+     1,
+     2
+    ],
+    [
+     "grass",
+     20,
+     9,
+     1,
+     2
+    ],
+    [
+     "grass",
+     8,
+     31,
+     5,
+     1
+    ],
+    [
+     "grass",
+     7,
+     32,
+     7,
+     1
+    ],
+    [
+     "grass",
+     15,
+     52,
+     5,
+     2
+    ],
+    [
+     "grass",
+     9,
+     43,
+     4,
+     1
+    ],
+    [
+     "grass",
+     10,
+     44,
+     2,
+     1
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       8
+      ],
+      [
+       14,
+       8
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       15
+      ],
+      [
+       14,
+       15
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       19
+      ],
+      [
+       14,
+       19
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       24
+      ],
+      [
+       14,
+       24
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       30
+      ],
+      [
+       14,
+       30
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       37
+      ],
+      [
+       14,
+       37
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       42
+      ],
+      [
+       14,
+       42
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       47
+      ],
+      [
+       14,
+       47
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       51
+      ],
+      [
+       14,
+       51
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       58
+      ],
+      [
+       14,
+       58
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       62
+      ],
+      [
+       14,
+       62
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     4,
+     23,
+     2,
+     2
+    ],
+    [
+     "foot",
+     13,
+     3,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "kit:cave",
+     13,
+     3,
+     2.4,
+     2.4
+    ],
+    [
+     "kit:steps",
+     13.5,
+     69,
+     1.9,
+     1.9
+    ],
+    [
+     "frontier-marks#3",
+     17.5,
+     28,
+     3.4,
+     3.4
+    ],
+    [
+     "bowl-table",
+     4.5,
+     24,
+     2,
+     1.5
+    ],
+    [
+     "echo-haul-cart",
+     7.5,
+     67,
+     2.2,
+     1.5
+    ],
+    [
+     "kit:boulder",
+     17,
+     11,
+     2.6,
+     2
+    ]
+   ],
+   "people": [
+    {
+     "id": "carter",
+     "name": "Slag carter",
+     "at": [
+      10,
+      66
+     ],
+     "figure": "rival-miner",
+     "text": "“Eleven ramps up, and you walk every one. Coming down you sit on the slide in the middle and it does the walking.”",
+     "after": "“They’re tipping clean stone again since the shaft opened. The heap’s a hand higher every week.”"
+    },
+    {
+     "id": "picker",
+     "name": "Ore picker",
+     "at": [
+      10,
+      58
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“The grass on the heaps grows where the ash blew. Things live in it that like the warmth.”"
+    },
+    {
+     "id": "watchman",
+     "name": "Tip watchman",
+     "at": [
+      6,
+      24
+     ],
+     "figure": "mapless-ojii",
+     "refuge": true,
+     "text": "“This bench is the half-way. There’s tea in the bowl and a dry board to sit on.”"
+    },
+    {
+     "id": "adit-keeper",
+     "name": "Adit keeper",
+     "at": [
+      17,
+      4
+     ],
+     "figure": "lantern-warden-mei",
+     "text": "“I chalk the hour on this slate when the sun moves. Nobody below would know it otherwise.”",
+     "after": "“Noon, near enough. I heard the lunch shed knock three times and nobody ran.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "tully",
+     "name": "Tully",
+     "at": [
+      20,
+      55
+     ],
+     "watch": "w",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Earth"
+     ],
+     "figure": "toma-reed",
+     "intro": "“I’m meant to be counting carts, and there are no carts, so I’ll count you.”",
+     "win": "“One traveler, going up, in a hurry.”",
+     "loss": "“One traveler, going back down.”"
+    },
+    {
+     "id": "garn",
+     "name": "Garn",
+     "at": [
+      7,
+      51
+     ],
+     "watch": "w",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Fire"
+     ],
+     "figure": "gambler",
+     "intro": "“This ramp is the only shade on the heap and I have been standing in it since breakfast.”",
+     "win": "“Take the shade with you, I’m done with it.”",
+     "loss": "“Back down the slide with you, it’s quicker.”"
+    },
+    {
+     "id": "jessa",
+     "name": "Jessa",
+     "at": [
+      8,
+      45
+     ],
+     "watch": "e",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Earth"
+     ],
+     "figure": "mira-volt",
+     "intro": "“You took the cart track, so you want what the cart track has, and that is me.”",
+     "win": "“Next time go through the grass like a sensible person.”",
+     "loss": "“The grass would have been kinder.”"
+    },
+    {
+     "id": "orrin",
+     "name": "Ilva",
+     "at": [
+      19,
+      38
+     ],
+     "watch": "e",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“I break the big lumps so the carts can pass, and you are standing where a lump would be.”",
+     "win": "“You pass, and I never even lifted the pick.”",
+     "loss": "“You are a lump, and I’ll break you smaller next time.”"
+    },
+    {
+     "id": "marn",
+     "name": "Marn",
+     "at": [
+      20,
+      33
+     ],
+     "watch": "w",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "tracker",
+     "intro": "“My two chase the rats off the lunch tins, and they have not had a proper run all week.”",
+     "win": "“That was a proper run, and they’ll sleep now.”",
+     "loss": "“They’ll want another go tomorrow.”"
+    },
+    {
+     "id": "dace",
+     "name": "Dace",
+     "at": [
+      8,
+      20
+     ],
+     "watch": "e",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "coast-wild-tracker",
+     "intro": "“Everybody who walks this bench owes the watchman a story, and mine is going to be about you.”",
+     "win": "“It’s a better story this way round.”",
+     "loss": "“He’ll laugh at that one.”"
+    },
+    {
+     "id": "hollis",
+     "name": "Hollis",
+     "at": [
+      10,
+      9
+     ],
+     "watch": "w",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Fire",
+      "Earth"
+     ],
+     "figure": "captain-yura",
+     "needs": {
+      "cleared": [
+       "spoil-road-orrin"
+      ]
+     },
+     "intro": "“Ilva sent word that somebody got past him, and Underlode likes to know who is at its door.”",
+     "win": "“You’ll do for Underlode, so mind your head on the lintel.”",
+     "loss": "“The door stays where it is, and so do you.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "tin", "art": "find-things#0",
+     "name": "Lunch tin on a nail",
+     "at": [
+      22,
+      15
+     ],
+     "gives": "meal",
+     "text": "A lunch tin hangs from a nail in a prop at the end of the bench. The egg inside is boiled, and today’s."
+    },
+    {
+     "id": "tally-stone", "art": "find-things#14",
+     "name": "Painted tally stone",
+     "at": [
+      2,
+      37
+     ],
+     "gives": "charm",
+     "text": "A flat stone sits in the hollow with cart tallies painted on it in red. A paper charm is folded underneath."
+    },
+    {
+     "id": "flask", "art": "find-things#1",
+     "name": "Carter’s flask",
+     "at": [
+      20,
+      4
+     ],
+     "gives": "meal",
+     "text": "A stone flask stands at the far end of the top bench with a crust laid across its mouth. The tea in it is still warm."
+    },
+    {
+     "id": "wheel", "art": "find-things#14",
+     "name": "Buried cart wheel",
+     "at": [
+      25,
+      47
+     ],
+     "needs": {
+      "started": [
+       "spoil-buried-wheel"
+      ]
+     },
+     "text": "An iron rim shows through the spoil at the end of the bench. The rest of the wheel is under a slip of grey stone as big as a table."
+    }
+   ],
+   "signs": [
+    {
+     "id": "south-board",
+     "at": [
+      16,
+      66
+     ],
+     "text": "ROAD 11 · SPOIL ROAD. North by eleven ramps to Underlode. Wild companions feed in the ash grass. The cart track goes round it."
+    },
+    {
+     "id": "north-board",
+     "at": [
+      10,
+      4
+     ],
+     "text": "UNDERLODE ADIT. Lamps are lit below at all hours. The slide in the middle of each bench goes down and does not come up."
+    }
+   ],
+   "id": "spoil-road",
+   "name": "Spoil Road",
+   "look": "heath",
+   "size": [
+    28,
+    72
+   ],
+   "blurb": "Road 11. Twelve benches cut into the slag heap north of Chalkstep. The carts zigzag up it and everything else slides down.",
+   "wild": {
+    "standard": [
+     "Gravel Pangolin",
+     "Rock Badger",
+     "Flint Jackal",
+     "Dust Swift",
+     "Kite Magpie"
+    ],
+    "rare": [
+     "Granite Badger",
+     "Scoria Mongoose"
+    ],
+    "meadows": [
+     [
+      17,
+      9
+     ],
+     [
+      10,
+      32
+     ],
+     [
+      17,
+      53
+     ]
+    ]
+   }
+  },
+  {
+   "marks": [
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                             ggggggggg                  ",
+    "            gggggggggg                     gggggggggggg                 ",
+    "          ggggggggggggg                     ggggggggggggg               ",
+    "           gggggggggggggg                     gggggg                    ",
+    "             gggggggg                                                   ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                       ggg              ",
+    "                                                      gggggg            ",
+    "                                                     ggggggg            ",
+    "                                                      gggg              ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        ",
+    "                                                                        "
+   ],
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGggggGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGggggGGGGGGGGggggggggggggGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGgggggggggggggGGGGGGGGGGGGGGGGGGggggggggggggggggGGGGGGGGGGGGGG",
+    "GGGGGGGGGgggggggggggggggggGGGGGggggggGGGGggggggggggggggggggGGGGGGGGGGGGG",
+    "GGGGGGGGgggggggggggggggggggGGGGggggggGGGGgggggggggggggggggggGGGggggggGGG",
+    "GGGGGGGgggggggggggggggggggggGGGggggggGGGGgggggggggggggggggggGGGggggggGGG",
+    "GGGGgggggggggggggggggggggggggggggggggGGGGggGGGGGGggGGGGGGGGggggggggggGGG",
+    "GGGgggggggGGGGGGGGGGGGGGGGgggggggggggGGGGggGGGGGGggGGGGGGGGggggggggggGGG",
+    "GGggggggggGGGGGGGGGGGGGGGGgggggggggggGGGGgggggggggggggggggggggggggGGGGGG",
+    "GGggggggggggggggggggggggggggGGGggggggGGGGgggggggggggggggggggGGGgggGGGGGG",
+    "GGggggggggggggggggggggggggggGGGggggggGGGGgggggggggggggggggggGGGgggGGGGGG",
+    "GGggggggggggggggggggggggggggGGGggggggGGGGgggggggggggggggggggGGGggggggGGG",
+    "GGGggggggggggggggggggggggggGGGGggggggGGGGGggggggggggggggggggGGGggggggGGG",
+    "GGGGgggggggggggGGgggggggggGGGGGGggggGGGGGGGggggggggggggggggGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgggggGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGggggGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgggGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGggggGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGggggGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGgggggggGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGggggggGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGggggggGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+   ],
+   "carve": [
+    [
+     "trail",
+     [
+      [
+       2,
+       12
+      ],
+      [
+       8,
+       12
+      ],
+      [
+       8,
+       8
+      ],
+      [
+       27,
+       8
+      ],
+      [
+       29,
+       9
+      ],
+      [
+       36,
+       9
+      ]
+     ],
+     0
+    ],
+    [
+     "trail",
+     [
+      [
+       41,
+       9
+      ],
+      [
+       42,
+       7
+      ],
+      [
+       59,
+       7
+      ],
+      [
+       59,
+       9
+      ],
+      [
+       66,
+       9
+      ],
+      [
+       66,
+       7
+      ]
+     ],
+     0
+    ],
+    [
+     "trail",
+     [
+      [
+       42,
+       10
+      ],
+      [
+       44,
+       13
+      ],
+      [
+       47,
+       15
+      ],
+      [
+       47,
+       21
+      ]
+     ],
+     0
+    ],
+    [
+     "ledge",
+     [
+      [
+       18,
+       11
+      ],
+      [
+       18,
+       15
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       51,
+       10
+      ],
+      [
+       51,
+       15
+      ]
+     ],
+     "w"
+    ],
+    [
+     "foot",
+     5,
+     14,
+     1,
+     1
+    ],
+    [
+     "foot",
+     34,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     35,
+     5,
+     2,
+     1
+    ],
+    [
+     "foot",
+     36,
+     8,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "kit:gate",
+     1,
+     11,
+     1.6,
+     1.6
+    ],
+    [
+     "frontier-marks#1",
+     11.5,
+     10,
+     2.7,
+     2.7
+    ],
+    [
+     "frontier-marks#1",
+     17.5,
+     10,
+     2.7,
+     2.7
+    ],
+    [
+     "frontier-marks#1",
+     24,
+     10,
+     2.7,
+     2.7
+    ],
+    [
+     "frontier-marks#1",
+     45,
+     9,
+     2.7,
+     2.7
+    ],
+    [
+     "echo-spoil",
+     48,
+     9,
+     2.4,
+     1.4
+    ],
+    [
+     "frontier-marks#1",
+     57,
+     9,
+     2.7,
+     2.7
+    ],
+    [
+     "frontier-marks#1",
+     67,
+     12,
+     2.7,
+     2.7
+    ],
+    [
+     "frontier-marks#2",
+     38.5,
+     10,
+     4.4,
+     4.4
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     36,
+     8,
+     1.6,
+     1.6
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     34,
+     5,
+     1.6,
+     1.6
+    ],
+    [
+     "rack",
+     31.5,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "hearth",
+     36,
+     5,
+     1.7,
+     1.7
+    ],
+    [
+     "kit:cave",
+     66,
+     5,
+     2.4,
+     2.4
+    ],
+    [
+     "kit:cave",
+     50,
+     20,
+     2.4,
+     2.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "carrier",
+     "name": "Tile carrier",
+     "at": [
+      6,
+      14
+     ],
+     "figure": "angler",
+     "text": "“My grandfather fired these. I only carry what the one kiln at the yard still makes, and I come here to eat my lunch in the quiet.”"
+    },
+    {
+     "id": "sweeper",
+     "name": "Ash sweeper",
+     "at": [
+      35,
+      6
+     ],
+     "figure": "elder-sova",
+     "refuge": true,
+     "text": "“I keep one hearth warm in the old drying yard. Sit by it. Ash is a clean thing if you let it be.”"
+    },
+    {
+     "id": "stoker",
+     "name": "Old stoker",
+     "at": [
+      31,
+      13
+     ],
+     "figure": "elder-vanta",
+     "text": "“You walk through the long kiln to get east. It wants its brazier lit first, or you are walking into a sock.”",
+     "after": "“They are talking of firing two kilns again, now the men are out. Two, mind, not twelve.”"
+    },
+    {
+     "id": "leaver",
+     "name": "Man with a bundle",
+     "at": [
+      64,
+      13
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“I came up the clay adit this morning and I have not decided which way to walk yet. It is the first sky I’ve seen since spring.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "sorrel",
+     "name": "Sorrel",
+     "at": [
+      25,
+      8
+     ],
+     "watch": "w",
+     "level": 3,
+     "size": 2,
+     "elements": [
+      "Fire",
+      "Wind"
+     ],
+     "figure": "kite-harrow",
+     "intro": "“The ash grass is slow going and you chose the path, so you must have the time for me.”",
+     "win": "“You had the time and the team, both.”",
+     "loss": "“The grass is still there if you want it.”"
+    },
+    {
+     "id": "brask",
+     "name": "Brask",
+     "at": [
+      29,
+      8
+     ],
+     "face": [
+      29,
+      9
+     ],
+     "watch": "s",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "coast-sovereign-smith",
+     "intro": "“This gap was the kiln master’s gate, and nobody carried a tile through it without being looked over.”",
+     "win": "“Sound all through, so carry on.”",
+     "loss": "“Cracked, and you can go back on the heap.”"
+    },
+    {
+     "id": "edda",
+     "name": "Edda",
+     "at": [
+      33,
+      14
+     ],
+     "level": 4,
+     "size": 2,
+     "elements": [
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "mira-volt",
+     "intro": "“I come here to practise where nothing can catch light, because it all burned already.”",
+     "win": "“Well, you caught me out instead.”",
+     "loss": "“See, nothing caught at all.”"
+    },
+    {
+     "id": "jun",
+     "name": "Jun",
+     "at": [
+      58,
+      7
+     ],
+     "watch": "w",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Wind",
+      "Earth"
+     ],
+     "figure": "gambler",
+     "intro": "“I bet the sweeper nobody would walk the whole Line this month, so I need you to turn round.”",
+     "win": "“There goes my supper money.”",
+     "loss": "“Turn round, there’s a good traveler.”"
+    },
+    {
+     "id": "tams",
+     "name": "Tams",
+     "at": [
+      46,
+      17
+     ],
+     "watch": "e",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "patrol",
+     "intro": "“The clay adit is Underlode’s back door, and I am the bolt on it.”",
+     "win": "“The bolt’s drawn, so go and see what the door is like.”",
+     "loss": "“Bolted, and it stays bolted.”"
+    },
+    {
+     "id": "ruk",
+     "name": "Ruk",
+     "at": [
+      61,
+      8
+     ],
+     "face": [
+      61,
+      9
+     ],
+     "watch": "s",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“The last kiln on the Line is mine to sleep in, and you are walking through my front room.”",
+     "win": "“Wipe your feet on the way through, then.”",
+     "loss": "“Out you go, the same way you came in.”"
+    },
+    {
+     "id": "veda",
+     "name": "Veda",
+     "at": [
+      68,
+      9
+     ],
+     "watch": "w",
+     "level": 7,
+     "size": 4,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "blade-keeper-hana",
+     "needs": {
+      "cleared": [
+       "kiln-line-ruk"
+      ]
+     },
+     "intro": "“Something knocks in that gallery that is not a miner, and I do not let people in to knock back unless they can stand up to me.”",
+     "win": "“You can stand, so go in quietly and leave it something.”",
+     "loss": "“It would not have liked you either.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "saggar", "art": "find-things#3",
+     "name": "Sealed saggar",
+     "at": [
+      16,
+      13
+     ],
+     "gives": "charm",
+     "text": "A clay firing box lies in the ash below the bank with its lid waxed on. Somebody put a paper charm in it instead of a pot."
+    },
+    {
+     "id": "biscuit", "art": "find-things#0",
+     "name": "Kiln biscuit",
+     "at": [
+      35,
+      2
+     ],
+     "gives": "meal",
+     "text": "A tray of hard biscuit sits on the firing shelf. It was baked by the last heat this chamber ever held, and it has kept."
+    },
+    {
+     "id": "crock", "art": "find-things#3",
+     "name": "Clay digger’s crock",
+     "at": [
+      44,
+      23
+     ],
+     "gives": "meal",
+     "text": "A crock of pickled egg stands in the corner of the clay pit with a slate over it. The slate says “not yours” and then, lower down, “all right.”"
+    },
+    {
+     "id": "pilot", "art": "find-things#6",
+     "name": "Cold pilot brazier",
+     "at": [
+      68,
+      13
+     ],
+     "needs": {
+      "started": [
+       "kiln-last-pilot"
+      ]
+     },
+     "text": "An iron basket stands on three legs by the last kiln. The charcoal in it was laid forty years ago and never lit.",
+     "face": [
+      68,
+      14
+     ]
+    },
+    {
+     "id": "ash-jar", "art": "find-things#3",
+     "name": "Jar of sieved ash",
+     "at": [
+      31,
+      5
+     ],
+     "needs": {
+      "started": [
+       "underlode-white-ash"
+      ]
+     },
+     "text": "A stoneware jar stands by the rack with a cloth tied over it. The ash inside is as fine and pale as flour."
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [
+      6,
+      9
+     ],
+     "text": "ROAD 12 · KILN LINE. East along the ash track to the clay yard. Twelve kilns, none lit. The long kiln is dark: bring fire."
+    },
+    {
+     "id": "east-board",
+     "at": [
+      63,
+      6
+     ],
+     "face": [
+      63,
+      7
+     ],
+     "text": "CLAY YARD. The opening in the bank is Knocker’s Gallery. Miners do not go in. The clay adit to Underlode is south of the second row."
+    }
+   ],
+   "id": "kiln-line",
+   "name": "Kiln Line",
+   "look": "heath",
+   "size": [
+    72,
+    26
+   ],
+   "blurb": "Road 12. The ash track north of Echo Cut, past two rows of kilns that have been cold for forty years.",
+   "wild": {
+    "standard": [
+     "Cinder Rat",
+     "Ashen Crow",
+     "Scorch Skink",
+     "Cinder Moth",
+     "Red Fox"
+    ],
+    "rare": [
+     "Ashwing Raven",
+     "Cinder Weasel"
+    ],
+    "meadows": [
+     [
+      17,
+      5
+     ],
+     [
+      50,
+      4
+     ],
+     [
+      56,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "rows": [
+    "##############################################",
+    "##############################################",
+    "##############################################",
+    "##############################################",
+    "##############################################",
+    "##############################################",
+    "##############################################",
+    "##############################################",
+    "####################rrrrrrr###################",
+    "#############rrrrrrrrrrrrrrrrrrr##############",
+    "######rrrrrrrrrrrrrrrrrrrrrrrrrrrrr###########",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#######",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "####rrrrrrrrrrrrrrr#############rrrrrrrrrrrr##",
+    "########rrrr####rrr################rrrrrr#####",
+    "################rrr#################rrrr######",
+    "################rrr##################rrr######",
+    "################rrr##################rrr######",
+    "################rrrr#################rrr######",
+    "#####rrrrrrrrr##rrrr#################rrr######",
+    "####rrrrrrrrrrrrrrrrrrrrrrrr########rrrr######",
+    "####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "#####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "#######rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "#############rrrrrrrrrrrrrrrrrrrrrrrrrrr######",
+    "#################rrrrrrrrrrrrrrr##############",
+    "###################rrrrrrrr###################",
+    "##############################################",
+    "##############################################",
+    "##############################################"
+   ],
+   "carve": [],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     1,
+     11,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     44,
+     12,
+     2.2,
+     2.6
+    ],
+    [
+     "home",
+     8,
+     9,
+     5,
+     5
+    ],
+    [
+     "healer",
+     15,
+     8,
+     5,
+     5
+    ],
+    [
+     "market",
+     24,
+     7,
+     5,
+     4
+    ],
+    [
+     "siv-house",
+     29,
+     8,
+     5,
+     5
+    ],
+    [
+     "home",
+     36,
+     10,
+     5,
+     5
+    ],
+    [
+     "home",
+     11,
+     18,
+     5,
+     5
+    ],
+    [
+     "home",
+     31,
+     20,
+     5,
+     5
+    ],
+    [
+     "frontier-marks#15",
+     23,
+     19,
+     4,
+     4
+    ],
+    [
+     "town-errands#5",
+     41,
+     20,
+     1.5,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "seller",
+     "name": "Lamp-oil seller",
+     "at": [
+      22,
+      8
+     ],
+     "figure": "merchant",
+     "stock": [
+      "consum-thornmail-oil",
+      "consum-smoke-pellet"
+     ],
+     "text": "“Oil, wick, hard bread and road supplies. Down here you buy the light first and the supper after.”",
+     "after": "“The rescue crew bought me out of wick for a week. I am not complaining about it.”"
+    },
+    {
+     "id": "trimmer",
+     "name": "Street trimmer",
+     "at": [
+      12,
+      10
+     ],
+     "figure": "lantern-warden-mei",
+     "text": "“There are forty lamps on the two streets and I trim them in the same order every day. If I changed it, people would be late for things.”"
+    },
+    {
+     "id": "garrow",
+     "name": "Garrow",
+     "at": [
+      26,
+      20
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "text": "“I set timber on the third level for thirty years. I stand here now and listen down the shaft, which is not a trade.”"
+    },
+    {
+     "id": "carrier",
+     "name": "Water carrier",
+     "at": [
+      40,
+      21
+     ],
+     "figure": "world-bandit",
+     "text": "“The well is seep water off the Deep Levels. It tastes of iron, and you stop noticing by the second cup.”"
+    },
+    {
+     "id": "idler",
+     "name": "Off-shift hewer",
+     "at": [
+      21,
+      12
+     ],
+     "figure": "gambler",
+     "text": "“Visitors always look up for the sky. It is rock, the same as the floor, only further away.”"
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [
+      5,
+      10
+     ],
+     "text": "UNDERLODE. Healer on the upper street. Oil and supplies at the stall. Every lamp taken below is hung at the Lamp Tally first."
+    },
+    {
+     "id": "east-board",
+     "at": [
+      40,
+      11
+     ],
+     "text": "CLAY ADIT. East to the Kiln Line and the open air. Shut the door behind you: the draught takes the lamps."
+    },
+    {
+     "id": "cage-board",
+     "at": [
+      20,
+      20
+     ],
+     "text": "CAGE SHAFT · DEEP LEVELS. Three levels. Hang your lamp at the Tally before you ride. No riding on the ore tubs.",
+     "face": [
+      20,
+      21
+     ]
+    }
+   ],
+   "id": "underlode",
+   "name": "Underlode",
+   "look": "mine",
+   "size": [
+    46,
+    30
+   ],
+   "indoors": true,
+   "blurb": "A town inside the hill, two streets and a cage shaft, where the lamps are counted out and counted back in."
+  },
+  {
+   "carve": [
+    [
+     "rect",
+     3,
+     3,
+     7,
+     1
+    ],
+    [
+     "rect",
+     2,
+     4,
+     9,
+     4
+    ],
+    [
+     "rect",
+     3,
+     8,
+     7,
+     1
+    ],
+    [
+     "foot",
+     3,
+     3,
+     5,
+     1
+    ],
+    [
+     "foot",
+     8,
+     3,
+     3,
+     3
+    ],
+    [
+     "foot",
+     6,
+     4,
+     1,
+     1
+    ],
+    [
+     "foot",
+     10,
+     6,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "cabinet",
+     4,
+     3,
+     1.5,
+     1.9
+    ],
+    [
+     "bed",
+     9,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "vat",
+     6,
+     3,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "healer",
+     "name": "Underlode healer",
+     "at": [
+      5,
+      4
+     ],
+     "figure": "underground-medic",
+     "refuge": true,
+     "text": "“Lay them on the mat and sit down yourself. Dust in the chest is the same cure for all of you: rest and warm water.”",
+     "face": [
+      5,
+      5
+     ]
+    },
+    {
+     "id": "patient",
+     "name": "Kiln man with wrapped hands",
+     "at": [
+      9,
+      6
+     ],
+     "figure": "coast-sovereign-smith",
+     "text": "“I picked up a tile I thought was cold. Forty years I have done this, and I still thought it was cold.”",
+     "face": [
+      9,
+      7
+     ]
+    }
+   ],
+   "id": "underlode-healer",
+   "name": "The Underlode Healer",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The healer’s room on the upper street. The lamps here are kept turned low so that tired eyes can rest."
+  },
+  {
+   "carve": [
+    [
+     "rect",
+     1,
+     4,
+     11,
+     3
+    ],
+    [
+     "rect",
+     5,
+     7,
+     3,
+     2
+    ],
+    [
+     "foot",
+     10,
+     4,
+     2,
+     1
+    ],
+    [
+     "foot",
+     1,
+     5,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "rack",
+     4,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "rack",
+     7,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "desk",
+     11,
+     4,
+     1.9,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "tallyman",
+     "name": "Tally keeper",
+     "at": [
+      9,
+      4
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“You hang your lamp on your number before you ride the cage, and you take it off when you come up. That is the whole of the law here.”",
+     "after": "“Every hook was full the night the second shaft opened. I sat and looked at them until the oil ran out.”",
+     "face": [
+      9,
+      5
+     ]
+    },
+    {
+     "id": "boy",
+     "name": "Wick cutter",
+     "at": [
+      3,
+      5
+     ],
+     "figure": "toma-reed",
+     "text": "“I cut wicks to the length of my thumb. She measures them anyway.”",
+     "face": [
+      3,
+      6
+     ]
+    }
+   ],
+   "id": "underlode-lamp-tally",
+   "name": "The Lamp Tally",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A long room with a numbered hook for every lamp in Underlode. A hook with no lamp on it is somebody still below."
+  },
+  {
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "foot",
+     2,
+     3,
+     9,
+     1
+    ],
+    [
+     "foot",
+     5,
+     4,
+     3,
+     1
+    ],
+    [
+     "foot",
+     9,
+     6,
+     2,
+     1
+    ],
+    [
+     "foot",
+     4,
+     8,
+     1,
+     1
+    ],
+    [
+     "foot",
+     10,
+     8,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "hearth",
+     6,
+     4,
+     1.7,
+     1.7
+    ],
+    [
+     "vat",
+     10,
+     6,
+     1.6,
+     1.4
+    ],
+    [
+     "desk",
+     9.5,
+     3,
+     1.9,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "baker",
+     "name": "Baker",
+     "at": [
+      8,
+      6
+     ],
+     "figure": "pet-mentor-tomoe",
+     "text": "“The first loaves go down the cage for the early shift. I have never once seen the shift that eats them.”"
+    }
+   ],
+   "id": "underlode-bake-house",
+   "name": "The Bake House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The oven that feeds both streets. It is the warmest room under the hill and the only one that smells of anything but lamp oil."
+  },
+  {
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "block",
+     2,
+     3,
+     2,
+     3
+    ],
+    [
+     "foot",
+     4,
+     3,
+     7,
+     1
+    ],
+    [
+     "foot",
+     8,
+     7,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "bed",
+     9.5,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "bowl-table",
+     9,
+     7,
+     2,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "day-man",
+     "name": "Day-shift hewer",
+     "at": [
+      9,
+      6
+     ],
+     "figure": "rival-miner",
+     "text": "“He leaves me notes on the table about the stove. I leave him notes about his boots. We get on very well.”",
+     "face": [
+      8,
+      6
+     ]
+    },
+    {
+     "id": "night-man",
+     "name": "Night-shift hewer",
+     "at": [
+      4,
+      5
+     ],
+     "figure": "coast-sovereign-smith",
+     "text": "“I am asleep. This is me asleep. Tell him the stove is fine and it is his boots that smell.”",
+     "face": [
+      4,
+      6
+     ]
+    }
+   ],
+   "finds": [
+    {
+     "id": "note", "art": "find-things#7",
+     "name": "Stack of notes",
+     "at": [
+      8,
+      7
+     ],
+     "gives": "charm",
+     "text": "A year of notes is stacked under a lamp glass by the door. Between two of them somebody has pressed a paper charm flat and forgotten it.",
+     "face": [
+      7,
+      7
+     ]
+    }
+   ],
+   "id": "underlode-shift-house",
+   "name": "The Shift House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A bunk room shared by two hewers who work opposite shifts and have not been awake at the same time for a year."
+  },
+  {
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "block",
+     8,
+     3,
+     3,
+     3
+    ],
+    [
+     "foot",
+     2,
+     3,
+     6,
+     1
+    ],
+    [
+     "foot",
+     4,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     8,
+     6,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "hearth",
+     4,
+     5,
+     1.7,
+     1.7
+    ]
+   ],
+   "people": [
+    {
+     "id": "daughter",
+     "name": "Garrow’s daughter",
+     "at": [
+      9,
+      7
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "text": "“He had a mole called Sprag that went ahead of him down every heading. He does not go down now, and he will not say why.”",
+     "face": [
+      9,
+      8
+     ]
+    }
+   ],
+   "id": "underlode-timber-house",
+   "name": "The Timberman’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "Garrow’s house on the lower street. A small leather harness hangs on a peg by the door with nothing in it."
+  },
+  {
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "trail",
+     [
+      [
+       4,
+       5
+      ],
+      [
+       8,
+       5
+      ]
+     ],
+     1
+    ],
+    [
+     "foot",
+     2,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     6,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     9,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     9,
+     7,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "desk",
+     6.5,
+     3,
+     1.9,
+     1.5
+    ],
+    [
+     "lantern",
+     9,
+     3,
+     1,
+     1.6
+    ],
+    [
+     "bowl-table",
+     9.5,
+     7,
+     2,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "hewer",
+     "name": "Old hewer",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "sage",
+     "text": "“When we heard knocking ahead of the pick, we stopped and left bread. It was never a man knocking, and it was never wrong.”"
+    }
+   ],
+   "id": "underlode-first-house",
+   "name": "The First House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The oldest front on the lower street, cut by the first crew to winter under the hill. The lintel is one piece of slate."
+  },
+  {
+   "rows": [
+    "######################################",
+    "######################################",
+    "######################################",
+    "###rrrrr##############################",
+    "###rrrrrr###r##################rrrr###",
+    "##rrrrrrrrrrrrrrr###########rrrrrrrr##",
+    "###rrrrrrrrrrrrrrrrrrrrr####rrrrrrr###",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrr#rr##rr###",
+    "####rrrr###rrrrrrrrrrrrrrrrrrrr##rr###",
+    "#####rrr######rrrrrrrrrrrrrrrrr##rrr##",
+    "#####rrr#########rrrrrrrrrrrrrr##rrr##",
+    "####rrr############rrr######rrr#rrr###",
+    "####rrr###########rrrr##########rrr###",
+    "####rrr############rrr###########rrr##",
+    "###rrrr############rrr###########rrr##",
+    "###rrrr###########rrrrrrrrrr####rrrr##",
+    "###rrrrr#######rrrrrrrrrrrrr####rrr###",
+    "##rrrrrrrr###rrrrrrrrrrrrrrr#r#rrrr###",
+    "###rrrrrrr##rrrrrrrrrrrrrrrrrrrrrrrr##",
+    "###rrrrrr###rrrrrrrrrrrrrrrrrrrrrrrr##",
+    "###rrrr#######rrrrrrrrrrrrrrrrrrrrr###",
+    "###############rrrrrrrrrrrr#####rrr###",
+    "################rrrrrrr###############",
+    "######################################",
+    "######################################",
+    "######################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       29,
+       7
+      ],
+      [
+       30,
+       7
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     7,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     23,
+     7,
+     5,
+     2
+    ],
+    [
+     "foot",
+     29,
+     11,
+     2,
+     1
+    ],
+    [
+     "foot",
+     23,
+     15,
+     5,
+     1
+    ],
+    [
+     "foot",
+     23,
+     17,
+     2,
+     2
+    ],
+    [
+     "foot",
+     26,
+     18,
+     1,
+     1
+    ],
+    [
+     "foot",
+     12,
+     18,
+     2,
+     1
+    ],
+    [
+     "foot",
+     13,
+     17,
+     1,
+     1
+    ],
+    [
+     "foot",
+     12,
+     19,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     5,
+     2,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     33,
+     22,
+     2.1,
+     2.1
+    ],
+    [
+     "hoist",
+     20,
+     5,
+     4,
+     3.4
+    ],
+    [
+     "echo-haul-cart",
+     25.5,
+     8,
+     2.2,
+     1.5
+    ],
+    [
+     "echo-haul-cart",
+     23.5,
+     18,
+     2.2,
+     1.5
+    ],
+    [
+     "echo-spoil",
+     12.5,
+     18,
+     2.4,
+     1.8
+    ]
+   ],
+   "people": [
+    {
+     "id": "onsetter",
+     "name": "Cage onsetter",
+     "at": [
+      8,
+      4
+     ],
+     "figure": "patrol",
+     "text": "“Two bells is men riding, three is ore. If you hear four, stand against the wall and do not ask me what four is.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "colm",
+     "name": "Colm",
+     "at": [
+      12,
+      4
+     ],
+     "watch": "s",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "rival-miner",
+     "intro": "“Nobody walks the tub road without a ticket, and a bout is the only ticket I can read.”",
+     "win": "“That ticket’s good to the bottom.”",
+     "loss": "“No ticket, no tub road.”"
+    },
+    {
+     "id": "hesp",
+     "name": "Hesp",
+     "at": [
+      24,
+      9
+     ],
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I couple tubs all shift and the tubs never fight back, so you would be a kindness.”",
+     "win": "“Kindly done, and I mean that.”",
+     "loss": "“Back to the tubs, then.”"
+    },
+    {
+     "id": "yarrow",
+     "name": "Yarrow",
+     "at": [
+      18,
+      12
+     ],
+     "watch": "e",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "storm-caller-ryn",
+     "intro": "“This incline carries the whole level’s ore, and I count what goes down it, including you.”",
+     "win": "“One traveler, counted and passed.”",
+     "loss": "“Struck off the count.”"
+    },
+    {
+     "id": "brock",
+     "name": "Brock",
+     "at": [
+      14,
+      20
+     ],
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“I sort stone from ore by the sound it makes, and I would like to hear what your team sounds like.”",
+     "win": "“Ore, the lot of you.”",
+     "loss": "“Stone, and back on the heap you go.”",
+     "face": [
+      15,
+      20
+     ]
+    },
+    {
+     "id": "nim",
+     "name": "Nim",
+     "at": [
+      29,
+      17
+     ],
+     "watch": "s",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Earth",
+      "Water"
+     ],
+     "figure": "mira-volt",
+     "intro": "“Past me it gets wet, and the wet level takes people who were not ready for the dry one.”",
+     "win": "“You were ready, so keep your lamp high.”",
+     "loss": "“Dry off your pride and come back.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "dinner-pail", "art": "find-things#0",
+     "name": "Dinner pail",
+     "at": [
+      3,
+      20
+     ],
+     "gives": "meal",
+     "text": "A dinner pail hangs from a peg at the end of the old heading. The pasty in it is cold, and wrapped in a cloth with today’s chalk mark.",
+     "face": [
+      4,
+      20
+     ]
+    },
+    {
+     "id": "prop-charm", "art": "find-things#2",
+     "name": "Charm on a pit prop",
+     "at": [
+      35,
+      5
+     ],
+     "gives": "charm",
+     "text": "A paper charm is nailed to the last prop in the return gallery. Every miner who passes has touched it, and the corner is worn through.",
+     "face": [
+      34,
+      5
+     ]
+    },
+    {
+     "id": "lamp-41", "art": "find-things#12",
+     "name": "Lamp number forty-one",
+     "at": [
+      27,
+      15
+     ],
+     "needs": {
+      "started": [
+       "underlode-empty-hook"
+      ]
+     },
+     "text": "A brass lamp stands on the sorting bench with 41 stamped on its base. It is full, trimmed and cold, and a folded cap lies beside it.",
+     "face": [
+      27,
+      16
+     ]
+    }
+   ],
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [
+      9,
+      7
+     ],
+     "art": "waypost",
+     "text": "Chalked on the post: TUB HALL EAST. SORTING FLOOR DOWN THE INCLINE. STAIR TO THE WET CUT IS PAST THE SORTERS.",
+     "face": [
+      9,
+      6
+     ]
+    }
+   ],
+   "id": "deep-rail-head",
+   "name": "Deep Levels · The Rail Head",
+   "look": "mine",
+   "size": [
+    38,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The first level under Underlode, where the cage lands and the ore tubs are coupled for the long pull to the shaft.",
+   "wild": {
+    "standard": [
+     "Ember Mole",
+     "Iron Beetle",
+     "Shadow Bat",
+     "Loam Marmot"
+    ],
+    "rare": [
+     "Steel Beetle",
+     "Quartz Aardvark"
+    ],
+    "meadows": [
+     [
+      28,
+      11
+     ],
+     [
+      15,
+      18
+     ],
+     [
+      8,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "rows": [
+    "######################################",
+    "######################################",
+    "######################################",
+    "######################################",
+    "######################################",
+    "######################################",
+    "##############rrrrrr##########rrr#####",
+    "###rrrrr####rrrrrrrrrrrr##~~~rrrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrrr~~~rrrrrr###",
+    "###rrrrrrrrrrrrrrrrrrrrrrr~~~rrrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrr~~~~~~~~~~###",
+    "####rrrrr###rrrrrrrrrr~~~~~~~~~~~~####",
+    "####rrrr####rrrrrr~~~~~~~~~~~~~#######",
+    "#####rrr###~~~~~~~~~~~~~~~~~~~########",
+    "#####rrr##~~~~~~~~~~~~~~~~~~~#########",
+    "#####rrr##~~~~~~~~~~~~~~~~~~###rrr####",
+    "#####rrrr##~~~~~~~~~~rrrrrr###rrrrr###",
+    "#####rrrrrrrrrrrrrrrrrrrrrrr##rrrrr###",
+    "#####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "#####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "#####rrr#########rrrrrrrrrrrrrrrrrr###",
+    "#################rrrr########rrrrrr###",
+    "#################rrrr#########rrrr####",
+    "#################rrrr#################",
+    "################rrrrrrrrr#############",
+    "###########rrrrrrrrrr~~~~#############",
+    "############rrrrrrrr~~~~~#############",
+    "#############rrrrrr#~~~~##############",
+    "######################################",
+    "######################################"
+   ],
+   "carve": [
+    [
+     "boards",
+     [
+      [
+       15,
+       12
+      ],
+      [
+       15,
+       17
+      ]
+     ],
+     0
+    ],
+    [
+     "ledge",
+     [
+      [
+       9,
+       17
+      ],
+      [
+       9,
+       19
+      ]
+     ],
+     "w"
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     5,
+     6,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     32,
+     23,
+     2.1,
+     2.1
+    ],
+    [
+     "hoist",
+     13.5,
+     24,
+     3,
+     3.4
+    ],
+    [
+     "vat",
+     16,
+     21,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "pumpman",
+     "name": "Pump tender",
+     "at": [
+      17,
+      20
+     ],
+     "figure": "coast-sovereign-artificer",
+     "text": "“The water comes in at the east wall and I send it out at the south. I am losing by about a bucket a day.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "olla",
+     "name": "Olla",
+     "at": [
+      10,
+      8
+     ],
+     "watch": "s",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth",
+      "Water"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“Everything past this door is wet to the knee, and I like to know a traveler can keep their feet.”",
+     "win": "“You keep them well enough, so go and get them wet.”",
+     "loss": "“Back up the dry stair.”"
+    },
+    {
+     "id": "stane",
+     "name": "Stane",
+     "at": [
+      16,
+      17
+     ],
+     "watch": "w",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "tracker",
+     "intro": "“I laid that plank, and anybody who steps off it on my side owes me for the wear.”",
+     "win": "“Paid in full, and mind the middle board.”",
+     "loss": "“Then you can swim back.”"
+    },
+    {
+     "id": "perrin",
+     "name": "Perrin",
+     "at": [
+      27,
+      17
+     ],
+     "watch": "s",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water",
+      "Fire"
+     ],
+     "figure": "patrol",
+     "intro": "“The company pays me to stop people at this door, and it has never told me why.”",
+     "win": "“I’ll tell them you insisted.”",
+     "loss": "“Stopped, as paid for.”"
+    },
+    {
+     "id": "gwil",
+     "name": "Gwil",
+     "at": [
+      19,
+      26
+     ],
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "angler",
+     "intro": "“I fish the sump when the pump is off, and you have scared everything down to the bottom.”",
+     "win": "“They’ll come up again when you’ve gone.”",
+     "loss": "“Now sit still and let me fish.”"
+    },
+    {
+     "id": "rusk",
+     "name": "Rusk",
+     "at": [
+      30,
+      21
+     ],
+     "level": 10,
+     "size": 4,
+     "elements": [
+      "Earth",
+      "Water",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "captain-yura",
+     "intro": "“I have seen who lives on the third level, and I would not send down anybody who could not beat me first.”",
+     "win": "“Go down, then, and do not sign anything.”",
+     "loss": "“You are better off up here.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "bottle", "art": "find-things#1",
+     "name": "Stone bottle",
+     "at": [
+      33,
+      6
+     ],
+     "gives": "charm",
+     "text": "A stone bottle sits on a ledge in the drowned heading, corked and dry inside. A paper charm is rolled in the neck."
+    },
+    {
+     "id": "bread-tin", "art": "find-things#0",
+     "name": "Pump tender’s bread tin",
+     "at": [
+      12,
+      6
+     ],
+     "gives": "meal",
+     "text": "A bread tin is wedged on a dry shelf in the corner of the hall. There is a slice of lardy cake in it and a note that says “Tuesday.”"
+    },
+    {
+     "id": "drain", "art": "find-things#14",
+     "name": "Choked sump drain",
+     "at": [
+      21,
+      25
+     ],
+     "needs": {
+      "started": [
+       "wet-cut-drain"
+      ]
+     },
+     "text": "An iron grating is set in the pump room floor. Grey silt has set over it like mortar, and the water stands a hand deep on top."
+    }
+   ],
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [
+      3,
+      11
+     ],
+     "art": "waypost",
+     "text": "Chalked on the post: ONE PLANK. ONE AT A TIME. THE DRAIN GALLERY IS THE DRY WAY BACK. DO NOT DRINK IT."
+    }
+   ],
+   "id": "deep-wet-cut",
+   "name": "Deep Levels · The Wet Cut",
+   "look": "mine",
+   "size": [
+    38,
+    30
+   ],
+   "indoors": true,
+   "blurb": "The second level, where a flooded working runs the width of the hall and the pumps have not caught up with it in years.",
+   "wild": {
+    "standard": [
+     "Brook Newt",
+     "Pebble Crab",
+     "Spark Shrew",
+     "Clay Tortoise"
+    ],
+    "rare": [
+     "Ironback Turtle",
+     "Azure Toad"
+    ],
+    "meadows": [
+     [
+      20,
+      11
+     ],
+     [
+      23,
+      16
+     ],
+     [
+      32,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "rows": [
+    "####################################",
+    "####################################",
+    "####################################",
+    "####################################",
+    "####rrrr####rrrrrrrrrrrr####rrrr####",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "###rrrrr#####rrrrrrrrrrrr##rrrrr####",
+    "####rrrr########rrrr#rrr####rrr#####",
+    "####rrr##########rrr#rrr############",
+    "#####rrr#########rrr################",
+    "#####rrr#########rrr################",
+    "#####rrr#########rrr################",
+    "####rrr##########rrr################",
+    "####rrr##########rrr################",
+    "####rrr##rrrrrrrrrrrrrrrrrrrrr######",
+    "###rrrr#rrrrrrrrrrrrrrrrrrrrrrr#####",
+    "###rrrr#rrrrrrrrrrrrrrrrrrrrrrrr####",
+    "####rrr#rrrrrrrrrrrrrrrrrrrrrrrr####",
+    "########rrrrrrrrrrrrrrrrrrrrrrrr####",
+    "##########rrrrrrrrrrrrrrrrrrrrr#####",
+    "############rrr##rrrr###rrrrr#######",
+    "############rrr#####################",
+    "####################################",
+    "####################################",
+    "####################################",
+    "####################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       7,
+       17
+      ],
+      [
+       7,
+       19
+      ]
+     ],
+     "w"
+    ],
+    [
+     "foot",
+     29,
+     20,
+     2,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     5,
+     3,
+     2.2,
+     2.6
+    ],
+    [
+     "desk",
+     21.5,
+     3,
+     1.9,
+     1.5
+    ],
+    [
+     "town-errands#4",
+     14,
+     3,
+     1.5,
+     1.5
+    ],
+    [
+     "town-errands#4",
+     11,
+     15,
+     1.5,
+     1.5
+    ],
+    [
+     "town-errands#4",
+     24,
+     15,
+     1.5,
+     1.5
+    ],
+    [
+     "town-errands#4",
+     29.5,
+     21,
+     1.5,
+     1.5
+    ]
+   ],
+   "people": [
+    {
+     "id": "mole",
+     "name": "Ember mole in a wire cage",
+     "at": [
+      28,
+      21
+     ],
+     "figure": "storm-caller-ryn",
+     "needs": {
+      "started": [
+       "underlode-kept-mole"
+      ]
+     },
+     "gone": {
+      "done": [
+       "underlode-kept-mole"
+      ]
+     },
+     "text": "A man in a cut glove sits beside a wire cage. The mole inside lies with its nose to the bars and does not turn when you say its name."
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lampman",
+     "name": "Gloved lampman",
+     "at": [
+      11,
+      5
+     ],
+     "watch": "s",
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Lightning"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“We lit this level when nobody else would, and we ask only that you do not disturb what is resting in it.”",
+     "win": "“Walk softly, then, for they startle.”",
+     "loss": "“Thank you, and the stair is behind you.”"
+    },
+    {
+     "id": "haulier",
+     "name": "Gloved haulier",
+     "at": [
+      17,
+      12
+     ],
+     "watch": "e",
+     "level": 11,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Water"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“The roof came down and the men upstairs had nobody to give their animals to, so we came with cages and they were grateful.”",
+     "win": "“Ask the Warden whether they were grateful, I only pull the tubs.”",
+     "loss": "“Gently, now, up you go.”"
+    },
+    {
+     "id": "binder",
+     "name": "Gloved binder",
+     "at": [
+      10,
+      20
+     ],
+     "level": 12,
+     "size": 4,
+     "format": "2v2",
+     "elements": [
+      "Lightning",
+      "Earth",
+      "Fire",
+      "Water"
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "intro": "“I feed forty every morning and not one of them has gone hungry or been left behind, which is more than their owners could promise.”",
+     "win": "“They ate better today for watching you, and I do not know what to do with that.”",
+     "loss": "“There, you see, nothing here needs rescuing.”",
+     "face": [
+      10,
+      19
+     ]
+    },
+    {
+     "id": "warden",
+     "name": "Warden Brecca",
+     "at": [
+      26,
+      19
+     ],
+     "watch": "w",
+     "level": 13,
+     "size": 5,
+     "tier": "champion",
+     "elements": [
+      "Earth",
+      "Fire",
+      "Lightning",
+      "Earth",
+      "Water"
+     ],
+     "figure": "duel-broker-kesshi",
+     "needs": {
+      "cleared": [
+       "deep-keeping-haulier"
+      ]
+     },
+     "intro": "“A timberman signed his mole to us with the roof still falling. He asked that it never be left in the dark without a keeper again, and it has not been. Tell me which part of that you have come to undo.”",
+     "win": "“It lifted its head. In all this time it has not done that for me. Take the cage up, and tell the Hand on the Long Stair what a third warden could not hold.”",
+     "loss": "“It did not stir. Leave it where it is safe.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "preserves", "art": "find-things#3",
+     "name": "Crate of pit preserves",
+     "at": [
+      32,
+      6
+     ],
+     "gives": "meal",
+     "text": "A company crate in the dry store has been opened and neatly re-lidded. They have taken exactly half the jars and left the rest."
+    },
+    {
+     "id": "glove", "art": "find-things#5",
+     "name": "Cut glove on a nail",
+     "at": [
+      4,
+      12
+     ],
+     "gives": "charm",
+     "text": "A glove with one finger cut away hangs on a nail in the man-way. A paper charm is pinned inside the cuff, and nobody has signed it."
+    }
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      18,
+      3
+     ],
+     "art": "frontier-marks#5",
+     "text": "A tally board in a neat hand: IN KEEPING SINCE THE FALL · FORTY. ASKED FOR · ONE. RETURNED · NONE. A glove is nailed above it with one finger cut away."
+    }
+   ],
+   "id": "deep-keeping",
+   "name": "Deep Levels · The Keeping Level",
+   "look": "mine",
+   "size": [
+    36,
+    28
+   ],
+   "indoors": true,
+   "blurb": "The third level, given up after the cave-in. Somebody has swept it, hung lamps, and set out rows of small cages.",
+   "wild": {
+    "standard": [
+     "Black Cat",
+     "Arc Vole",
+     "Temple Gecko"
+    ],
+    "rare": [
+     "Duskwings Bat",
+     "Night Panther"
+    ],
+    "meadows": [
+     [
+      22,
+      9
+     ],
+     [
+      13,
+      22
+     ],
+     [
+      29,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "rows": [
+    "######################################",
+    "######################################",
+    "############rrrrr#####################",
+    "###########rrrrrrrrrrrrrrrrrr#########",
+    "###########rrrrrrrrrrrrrrrrrrr########",
+    "############rrr##rrr#######rrr########",
+    "#################rrr#######rrrr#######",
+    "#################rrr########rrr#######",
+    "###############rrrrrr#######rr########",
+    "#############rrrrrrrrrrrrr##rr########",
+    "####rrrr#####rrrrrrrrrrrrr##rr########",
+    "####rrrrr###rrrrrrrrrrrrrr##rrrrrrr###",
+    "####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "###rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "####rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "####rrrrr####rrrrrrrrrrrrr###rrrrrr###",
+    "#############rrrrrrrrrrrr####rrrr#####",
+    "##############rrrrrrrrrr##############",
+    "################rrrrr#################",
+    "######################################",
+    "######################################",
+    "######################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       22,
+       3
+      ],
+      [
+       22,
+       4
+      ]
+     ],
+     "w"
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     5,
+     9,
+     2.2,
+     2.6
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     33,
+     10,
+     2.1,
+     2.1
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     24,
+     8,
+     1.8,
+     1.8
+    ],
+    [
+     "/underground/cavern-crystals-v1.webp",
+     13,
+     1,
+     2.2,
+     2.2
+    ]
+   ],
+   "people": [
+    {
+     "id": "listener",
+     "name": "Clay digger with a cup",
+     "at": [
+      8,
+      10
+     ],
+     "figure": "pilgrim",
+     "text": "“Put a cup to the wall and you hear it. Three knocks, a wait, then two. I have been writing them down for eleven years.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "ibbet",
+     "name": "Ibbet",
+     "at": [
+      11,
+      12
+     ],
+     "watch": "s",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Fire",
+      "Earth"
+     ],
+     "figure": "wandering-sage",
+     "intro": "“I ask everyone who comes in what they are bringing it, and you have not brought anything.”",
+     "win": "“So you brought a good bout, and that will have to do.”",
+     "loss": "“Come back with bread.”"
+    },
+    {
+     "id": "morl",
+     "name": "Morl",
+     "at": [
+      15,
+      16
+     ],
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Fire",
+      "Earth"
+     ],
+     "figure": "gambler",
+     "intro": "“I have a wager with myself that it knocks louder when somebody loses, so do me the favour.”",
+     "win": "“Not a sound, and there goes that theory.”",
+     "loss": "“There, did you hear that?”"
+    },
+    {
+     "id": "thess",
+     "name": "Thess",
+     "at": [
+      27,
+      11
+     ],
+     "watch": "s",
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "storm-caller-ryn",
+     "intro": "“The diggers walled the shaft for a reason, and I stand here so that nobody forgets there was one.”",
+     "win": "“You have not forgotten, you just do not mind, so go on.”",
+     "loss": "“Remembered, then.”"
+    },
+    {
+     "id": "quill",
+     "name": "Quill",
+     "at": [
+      35,
+      13
+     ],
+     "watch": "w",
+     "level": 11,
+     "size": 4,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“I have waited at this wall two winters to see what sleeps under it, and I am not giving up my place in the line.”",
+     "win": "“After you, then, and tell me what colour it is.”",
+     "loss": "“The line starts behind me.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "geode", "art": "find-things#14",
+     "name": "Split geode",
+     "at": [
+      10,
+      4
+     ],
+     "gives": "charm",
+     "text": "A split geode sits in the crystal gallery like a bowl. Somebody has left a paper charm in it, and the crystals have begun to grow over one corner."
+    },
+    {
+     "id": "bowl", "art": "find-things#11",
+     "name": "Knocker’s bowl",
+     "at": [
+      23,
+      8
+     ],
+     "needs": {
+      "started": [
+       "knocker-share"
+      ]
+     },
+     "text": "A wooden bowl stands on the stone shelf at the head of the gallery. It is empty and licked clean, and the dust round it is unmarked."
+    },
+    {
+     "id": "loaf", "art": "find-things#4",
+     "name": "Loaf on the shelf",
+     "at": [
+      30,
+      10
+     ],
+     "gives": "meal",
+     "text": "A whole loaf lies on a ledge by the walled shaft, left this morning by the look of it. Whatever it was left for has not wanted it."
+    }
+   ],
+   "signs": [
+    {
+     "id": "scratch",
+     "at": [
+      3,
+      12
+     ],
+     "art": "waypost",
+     "face": [
+      4,
+      12
+     ],
+     "text": "Scratched in the post: THIS IS NOT COMPANY GROUND. LEAVE SOMETHING. TAKE NOTHING THAT KNOCKS."
+    }
+   ],
+   "id": "knockers-gallery",
+   "name": "Knocker’s Gallery",
+   "look": "cave",
+   "size": [
+    38,
+    22
+   ],
+   "indoors": true,
+   "blurb": "A cave behind the clay yard that no miner will work, because something in it knocks back.",
+   "wild": {
+    "standard": [
+     "Magma Pup",
+     "Stone Turtle",
+     "Sand Snake",
+     "Bolt Mouse"
+    ],
+    "rare": [
+     "Magma Hyena",
+     "Terra Porcupine"
+    ],
+    "meadows": [
+     [
+      14,
+      11
+     ],
+     [
+      21,
+      17
+     ],
+     [
+      30,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "rows": [
+    "##############################",
+    "##############################",
+    "##############################",
+    "##############rrr#############",
+    "#############rrrrr############",
+    "#############rrrrr############",
+    "#############rrrr#############",
+    "#############rrrr#############",
+    "#############rrrr#############",
+    "#############rrrrr############",
+    "############rrrrrrrrrrr#######",
+    "##########rrrrrrrrrrrrrrr#####",
+    "########rrrrr####rrrrrrrrr####",
+    "#######rrrrr######rrrrrrrr####",
+    "#####rrrrrrr######rrrrrrrr####",
+    "####rrrrrrrr######rrrrrrrr####",
+    "####rrrrrrrr######rrrrrrr#####",
+    "###rrrrrrrrrr####rrrrrrrr#####",
+    "###rrrrrrrrrrrrrrrrrrrr#######",
+    "###rrrrrrrrrrrrrrrrrr#########",
+    "####rrrrrrrrrrrrrrrr##########",
+    "#####rrrrrrrrrrrrr############",
+    "#######rrrrrrrrrrr############",
+    "########rrrrrrrrr#############",
+    "##########rrrrr###############",
+    "##############################",
+    "##############################",
+    "##############################"
+   ],
+   "carve": [],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     15,
+     2,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/cavern-offering-v1.webp",
+     11,
+     10,
+     1.8,
+     1.8
+    ],
+    [
+     "kit:boulder",
+     15,
+     17,
+     5,
+     5
+    ]
+   ],
+   "trainers": [
+    {
+     "id": "arda",
+     "name": "Arda",
+     "at": [
+      16,
+      8
+     ],
+     "face": [
+      15,
+      8
+     ],
+     "watch": "w",
+     "level": 13,
+     "size": 4,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "blade-keeper-hana",
+     "intro": "“I came down to catch it and stayed to keep others from trying, and I cannot tell you when that changed.”",
+     "win": "“You are not here to catch it either, I think, so go and look.”",
+     "loss": "“Up the stair, and quietly.”"
+    },
+    {
+     "id": "sten",
+     "name": "Sten",
+     "at": [
+      23,
+      16
+     ],
+     "level": 14,
+     "size": 5,
+     "format": "2v2",
+     "elements": [
+      "Fire",
+      "Fire",
+      "Earth",
+      "Lightning",
+      "Wind"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“Thirty years I knocked on this rock from the other side, and when I broke through there was only the warm and nobody to thank, so I thank whoever comes.”",
+     "win": "“That is the best thanks I have given yet.”",
+     "loss": "“Thank you all the same, and come again.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "warm-tin", "art": "find-things#0",
+     "name": "Tin on the warm shelf",
+     "at": [
+      3,
+      16
+     ],
+     "gives": "meal",
+     "text": "A tin of oat cakes sits on the west shelf where the rock is warmest. They are as hot as if they had just come from an oven."
+    },
+    {
+     "id": "pick-head", "art": "find-things#8",
+     "name": "Worn pick head",
+     "at": [
+      26,
+      14
+     ],
+     "gives": "charm",
+     "text": "A pick head lies on the east shelf, worn to a stub. A paper charm is tied through the eye of it with a bootlace."
+    }
+   ],
+   "id": "knockers-rest",
+   "name": "Knocker’s Rest",
+   "look": "cave",
+   "size": [
+    30,
+    28
+   ],
+   "indoors": true,
+   "blurb": "The chamber under the walled shaft. The rock is warm to the hand, and the knocking comes from here.",
+   "wild": {
+    "standard": [
+     "Magma Pup",
+     "Ember Mole",
+     "Desert Lizard",
+     "Cliff Swallow"
+    ],
+    "rare": [
+     "Blaze Caracal",
+     "Stoneback Tapir",
+     "Granite Wombat"
+    ],
+    "meadows": [
+     [
+      5,
+      18
+     ],
+     [
+      22,
+      12
+     ],
+     [
+      12,
+      22
+     ]
+    ],
+    "sanctum": {
+     "legendary": [
+      "Ironfang Tiger",
+      "Inferno Chimera",
+      "Magma Behemoth",
+      "Armored Polar Bear",
+      "Ash Garuda"
+     ]
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "embervault-town",
+    39,
+    30
+   ],
+   "b": [
+    "spoil-road",
+    13,
+    68
+   ],
+   "out": "Take the Spoil Road up the heap",
+   "back": "Go down the steps into Chalkstep",
+   "markA": [
+    42,
+    29
+   ]
+  },
+  {
+   "a": [
+    "spoil-road",
+    13,
+    4
+   ],
+   "b": [
+    "underlode",
+    2,
+    11
+   ],
+   "out": "Go in by the Underlode adit",
+   "back": "Climb out to the top of the Spoil Road"
+  },
+  {
+   "a": [
+    "spoil-road",
+    22,
+    30
+   ],
+   "b": [
+    "spoil-road",
+    22,
+    27
+   ],
+   "out": "Climb the cleared ramp",
+   "back": "Go down the cleared ramp",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Slipped ramp",
+    "text": "A second ramp once joined these two benches. A slip of spoil has buried it to the height of your chest, and it runs when you put a foot on it.",
+    "opened": "The spoil shudders and packs itself flat. A stepped ramp of pale stone shows through, worn hollow down the middle."
+   }
+  },
+  {
+   "a": [
+    "embervault-road",
+    37,
+    5
+   ],
+   "b": [
+    "kiln-line",
+    2,
+    12
+   ],
+   "out": "Take the ash track to the Kiln Line",
+   "back": "Go back down to Echo Cut"
+  },
+  {
+   "a": [
+    "kiln-line",
+    36,
+    10
+   ],
+   "b": [
+    "kiln-line",
+    41,
+    10
+   ],
+   "out": "Walk through the long kiln",
+   "back": "Walk back through the long kiln",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Dark of the long kiln",
+    "text": "The long kiln is a brick tunnel as black as a boot. An iron brazier stands cold beside it, and the lamps inside have been out for years.",
+    "opened": "The brazier catches and roars. The lamps down the tunnel take the flame one by one, until light shows at both mouths."
+   }
+  },
+  {
+   "a": [
+    "kiln-line",
+    33,
+    5
+   ],
+   "b": [
+    "kiln-line",
+    33,
+    3
+   ],
+   "out": "Step into the firing chamber",
+   "back": "Step out into the drying yard",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Cold firing door",
+    "text": "The firing chamber has an iron door that opens only when the brazier beside it is hot. The brazier is full of grey ash and a bird’s nest.",
+    "opened": "The ash glows and the nest goes up in one breath. The latch ticks as it warms, and the iron door swings open."
+   }
+  },
+  {
+   "a": [
+    "kiln-line",
+    66,
+    6
+   ],
+   "b": [
+    "knockers-gallery",
+    5,
+    10
+   ],
+   "out": "Go into Knocker’s Gallery",
+   "back": "Go out to the clay yard"
+  },
+  {
+   "a": [
+    "kiln-line",
+    50,
+    21
+   ],
+   "b": [
+    "underlode",
+    43,
+    12
+   ],
+   "out": "Go down the clay adit to Underlode",
+   "back": "Climb the clay adit to the Kiln Line",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Sealed clay adit",
+    "text": "The adit mouth is packed with rammed clay and rubble from wall to wall. Somebody shut Underlode’s back door and meant it.",
+    "opened": "The clay cracks across and falls in on itself. The passage behind it is open and dry, and you can smell lamp oil on the draught."
+   }
+  },
+  {
+   "a": [
+    "underlode",
+    8,
+    10
+   ],
+   "b": [
+    "underlode-bake-house",
+    6,
+    8
+   ],
+   "out": "Go into the Bake House",
+   "back": "Go back out to the upper street"
+  },
+  {
+   "a": [
+    "underlode",
+    15,
+    9
+   ],
+   "b": [
+    "underlode-healer",
+    6,
+    8
+   ],
+   "out": "Go into the healer’s room",
+   "back": "Go back out to the upper street"
+  },
+  {
+   "a": [
+    "underlode",
+    29,
+    9
+   ],
+   "b": [
+    "underlode-lamp-tally",
+    6,
+    8
+   ],
+   "out": "Go into the Lamp Tally",
+   "back": "Go back out to the upper street"
+  },
+  {
+   "a": [
+    "underlode",
+    36,
+    11
+   ],
+   "b": [
+    "underlode-shift-house",
+    6,
+    8
+   ],
+   "out": "Go into the Shift House",
+   "back": "Go back out to the upper street"
+  },
+  {
+   "a": [
+    "underlode",
+    11,
+    19
+   ],
+   "b": [
+    "underlode-timber-house",
+    6,
+    8
+   ],
+   "out": "Go into the Timberman’s House",
+   "back": "Go back out to the lower street"
+  },
+  {
+   "a": [
+    "underlode",
+    31,
+    21
+   ],
+   "b": [
+    "underlode-first-house",
+    6,
+    8
+   ],
+   "out": "Go into the First House",
+   "back": "Go back out to the lower street"
+  },
+  {
+   "a": [
+    "underlode",
+    23,
+    20
+   ],
+   "b": [
+    "deep-rail-head",
+    5,
+    3
+   ],
+   "out": "Ride the cage down to the Deep Levels",
+   "back": "Ride the cage up to Underlode"
+  },
+  {
+   "a": [
+    "deep-rail-head",
+    33,
+    21
+   ],
+   "b": [
+    "deep-wet-cut",
+    5,
+    7
+   ],
+   "out": "Go down the stair to the Wet Cut",
+   "back": "Climb the stair to the Rail Head"
+  },
+  {
+   "a": [
+    "deep-wet-cut",
+    25,
+    8
+   ],
+   "b": [
+    "deep-wet-cut",
+    29,
+    8
+   ],
+   "out": "Wade the drowned heading",
+   "back": "Wade back to the hall",
+   "obstacle": {
+    "element": "Water",
+    "name": "Drowned heading",
+    "text": "The heading dips under black water for three strides. A current pulls through it toward the wall, strong enough to take a boot.",
+    "opened": "The pull turns and drags the water back into the rock. The floor of the heading shows, wet and level, with a rail still spiked to it."
+   }
+  },
+  {
+   "a": [
+    "deep-wet-cut",
+    32,
+    22
+   ],
+   "b": [
+    "deep-keeping",
+    5,
+    4
+   ],
+   "out": "Go down the stair to the third level",
+   "back": "Climb the stair to the Wet Cut"
+  },
+  {
+   "a": [
+    "knockers-gallery",
+    33,
+    11
+   ],
+   "b": [
+    "knockers-rest",
+    15,
+    3
+   ],
+   "out": "Go down the diggers’ shaft",
+   "back": "Climb the shaft to the gallery",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Walled shaft",
+    "text": "The clay diggers walled the shaft with dressed stone and packed the joints with clay. The wall is warm, and it has been knocked on from both sides.",
+    "opened": "The stones lean out of the wall one at a time and settle on the floor. Warm air comes up the shaft, and the knocking stops."
+   }
+  },
+  {
+   "a": [
+    "embervault-road",
+    73,
+    8
+   ],
+   "b": [
+    "embervault-road",
+    76,
+    8
+   ],
+   "out": "Go through the cleared gallery",
+   "back": "Go back to the upper working",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Fallen gallery",
+    "text": "The roof of this gallery has come down in one heap. Cold air blows through the gaps between the stones.",
+    "opened": "The stones roll apart and settle against the walls. There is a small dry room behind them."
+   }
+  }
+ ],
+ "requests": [
+  {
+   "id": "underlode-kept-mole",
+   "name": "In the Dark",
+   "hand": true,
+   "giver": [
+    "underlode",
+    "garrow"
+   ],
+   "offer": "“The roof was coming down and a woman in a cut glove held out a cage. She said Sprag would never be left in the dark alone. I put my mark on her paper with a hand I could not hold still.”",
+   "log": "Garrow the timberman signed his ember mole Sprag away to gloved strangers during the cave-in.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "deep-keeping",
+      "warden"
+     ],
+     "hint": "The gloved people hold the third of the Deep Levels. Their warden has the mole.",
+     "text": "The mole lifts its nose from the bars and turns it, slowly, toward you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "deep-keeping",
+      "mole"
+     ],
+     "hint": "Take the wire cage from beside the Warden.",
+     "text": "You lift the cage. The mole scratches twice at the floor of it, the way a timberman sounds a prop."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "underlode",
+      "garrow"
+     ],
+     "hint": "Carry Sprag up the cage shaft to Garrow on the lower street.",
+     "text": "“Sprag.” The mole is out of the cage and into his sleeve before he has finished the word, and Garrow stands very still with one arm held out."
+    }
+   ],
+   "thanks": "“He went ahead of me down the shaft this morning. I had forgotten I could follow.”",
+   "reward": {
+    "meals": 1,
+    "charms": 2,
+    "xp": 1,
+    "keepsake": "A small leather harness"
+   }
+  },
+  {
+   "id": "spoil-buried-wheel",
+   "name": "Three Wheels",
+   "giver": [
+    "spoil-road",
+    "carter"
+   ],
+   "offer": "“A slip took my cart on the fourth bench up and gave me back three wheels. The fourth is under it. I could dig for a week, or something that moves earth could do it while I watch.”",
+   "log": "The slag carter’s fourth wheel is buried under a slip on the Spoil Road.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Earth",
+     "at": [
+      "spoil-road",
+      "wheel"
+     ],
+     "hint": "The rim shows at the east end of the fourth bench up. An Earth companion can shift the slip.",
+     "text": "The slip parts down the middle and rolls off either side. The wheel stands up out of it, whole, with a lunch cloth still tied to one spoke."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "spoil-road",
+      "carter"
+     ],
+     "hint": "Tell the carter his wheel is clear.",
+     "text": "“And my lunch cloth? With the knot in it?” He sets off up the ramp faster than you have seen him move. “I thought she’d never forgive me that cloth.”"
+    }
+   ],
+   "thanks": "“Four wheels and a cloth. I’m a made man.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "kiln-last-pilot",
+   "name": "Laid and Never Lit",
+   "giver": [
+    "kiln-line",
+    "stoker"
+   ],
+   "offer": "“I laid the pilot for the twelfth kiln the morning they shut the Line. Forty years it has sat there laid. I do not want the kiln fired. I only want to see whether I laid it right.”",
+   "log": "The old stoker wants the pilot brazier at the last kiln lit, once.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Fire",
+     "at": [
+      "kiln-line",
+      "pilot"
+     ],
+     "hint": "The pilot brazier stands in the clay yard at the east end of the Line. A Fire companion can light it.",
+     "text": "The charcoal takes from the bottom, evenly, the whole basket at once. It burns with no smoke at all."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "kiln-line",
+      "stoker"
+     ],
+     "hint": "Tell the old stoker how it burned.",
+     "text": "“From the bottom? All at once, and no smoke?” He sits down on the kiln step and laughs until he has to wipe his eyes. “I laid it right. I always did wonder.”"
+    }
+   ],
+   "thanks": "“I can see the glow from here at dusk. Let it burn out on its own, it has earned that.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A stick of forty-year charcoal"
+   }
+  },
+  {
+   "id": "underlode-empty-hook",
+   "name": "Hook Forty-One",
+   "giver": [
+    "underlode-lamp-tally",
+    "tallyman"
+   ],
+   "offer": "“Hook forty-one has been bare three shifts. Nobody is missing at any table. I cannot close the book on a bare hook, and I cannot leave the Tally to go and look.”",
+   "log": "The tally keeper in Underlode has an empty hook and nobody missing.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "deep-rail-head",
+      "lamp-41"
+     ],
+     "hint": "Look on the sorting bench at the Rail Head, the first of the Deep Levels.",
+     "text": "You take the lamp and the cap. The cap has a name inked in the band, and a few words under it: “gone up by the clay adit.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "kiln-line",
+      "leaver"
+     ],
+     "hint": "Whoever left the lamp walked out by the clay adit. Look in the clay yard on the Kiln Line.",
+     "text": "“That’s my cap. I left the lamp where she would find it, and then I found I could not go and tell her.” He turns the cap over twice. “Say I am not lost. Say I only stopped.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "underlode-lamp-tally",
+      "tallyman"
+     ],
+     "hint": "Take the lamp back to the tally keeper.",
+     "text": "She hangs the lamp on forty-one and looks at it for a while. Then she takes it down again, and puts it in the cupboard with the door open. “In case he starts again.”"
+    }
+   ],
+   "thanks": "“The book is closed. The cupboard is not.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "spoil-borrowed-pick",
+   "name": "The Good Pick",
+   "giver": [
+    "spoil-road",
+    "watchman"
+   ],
+   "offer": "“Ilva on the ramp below has my good pick. He says he will give it to whoever beats him, because then at least it goes to somebody useful. I am seventy. Be useful for me.”",
+   "log": "The tip watchman wants his good pick back from Ilva on the Spoil Road.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "spoil-road",
+      "orrin"
+     ],
+     "hint": "Ilva stands at the east ramp, two benches below the watchman.",
+     "text": "Ilva hands over a pick with a handle worn as smooth as a spoon. “Tell him I oiled it.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "spoil-road",
+      "watchman"
+     ],
+     "hint": "Take the pick up to the tip watchman.",
+     "text": "“Oiled it, did he?” The watchman sniffs the handle. “Linseed. I use tallow. Well, it is the thought.”"
+    }
+   ],
+   "thanks": "“It hangs over the bowl now. I do not use it. I like to know where it is.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "underlode-day-bread",
+   "name": "What Hour Is It",
+   "giver": [
+    "underlode-bake-house",
+    "baker"
+   ],
+   "offer": "“I bake by the hour and there is no hour down here. The adit keeper chalks it on a slate at the top of the Spoil Road. Would you read it for me? My boy used to run up, before he went on shift.”",
+   "log": "The Underlode baker wants the hour read off the adit keeper’s slate.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "spoil-road",
+      "adit-keeper"
+     ],
+     "hint": "The adit keeper stands by the mouth of the adit at the top of the Spoil Road.",
+     "text": "“For the baker? Tell her it is an hour past noon. And tell her the slate has said so for an hour and I have been waiting on the bread.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "underlode-bake-house",
+      "baker"
+     ],
+     "hint": "Tell the baker the hour.",
+     "text": "“Past noon? Then the early loaves went down at breakfast and I have fed the wrong shift.” She laughs, and cuts you the end of the warm one. “They will not have minded.”"
+    }
+   ],
+   "thanks": "“I have asked the trimmer to knock on my door at lamp twelve. It is not the sun, but it is regular.”",
+   "reward": {
+    "meals": 2
+   }
+  },
+  {
+   "id": "knocker-share",
+   "name": "The Knocker’s Share",
+   "giver": [
+    "underlode-first-house",
+    "hewer"
+   ],
+   "offer": "“I left a bowl of bread and milk on the shelf in the Gallery at the new moon, as we always did. My legs will not take me back for the bowl. Bring it, and tell me how you found it.”",
+   "log": "The old hewer in Underlode left a bowl in Knocker’s Gallery and wants it brought home.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "knockers-gallery",
+      "bowl"
+     ],
+     "hint": "The bowl stands on the stone shelf at the north-east corner of the great gallery.",
+     "text": "You pick up the bowl. It is clean to the grain, and the dust on the shelf has no mark in it but the ring where the bowl stood."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "underlode-first-house",
+      "hewer"
+     ],
+     "hint": "Carry the bowl back to the old hewer in the First House.",
+     "text": "“Empty, and no tracks.” He turns the bowl to the lamp and nods. “Rats leave tracks. Then it is still there, and still hungry, and the hill is sound for another season.”"
+    }
+   ],
+   "thanks": "“My granddaughter says she will carry the next bowl. I have told her to knock first.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A wooden bowl, licked clean"
+   }
+  },
+  {
+   "id": "wet-cut-drain",
+   "name": "A Bucket a Day",
+   "giver": [
+    "deep-wet-cut",
+    "pumpman"
+   ],
+   "offer": "“The sump drain in the pump room has silted shut. I have rodded it and I have cursed it. It wants a great pull of water through it from below, and I have only a pump that pushes.”",
+   "log": "The pump tender on the Wet Cut needs the sump drain pulled clear.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Water",
+     "at": [
+      "deep-wet-cut",
+      "drain"
+     ],
+     "hint": "The drain is in the pump room at the south end of the Wet Cut. A Water companion can pull it clear.",
+     "text": "The standing water spins, dimples, and goes down the grating with a noise like a cart on cobbles. The silt goes with it."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "deep-wet-cut",
+      "pumpman"
+     ],
+     "hint": "Tell the pump tender the drain is running.",
+     "text": "“I heard it from here. I thought the roof was going.” He looks at the cut for a long moment. “It is down a finger already. I may be winning.”"
+    }
+   ],
+   "thanks": "“A bucket a day the other way now. I have started a tally on the wall.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "underlode-white-ash",
+   "name": "White Ash",
+   "giver": [
+    "underlode-healer",
+    "patient"
+   ],
+   "offer": "“The healer wants sieved kiln ash for the dressing, the white kind, and she will not use lamp soot. The sweeper on the Kiln Line keeps a jar. I would go, but look at the state of my hands.”",
+   "log": "A burned kiln man in Underlode needs sieved white ash from the Kiln Line for his dressing.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "kiln-line",
+      "sweeper"
+     ],
+     "hint": "Ask the ash sweeper in the drying yard, half-way along the Kiln Line.",
+     "text": "“For burned hands? Then he picked up a tile.” She clicks her tongue. “The jar is by the rack. Take it all. And tell him ash remembers heat longer than men do.”"
+    },
+    {
+     "kind": "find",
+     "at": [
+      "kiln-line",
+      "ash-jar"
+     ],
+     "hint": "The jar stands by the tile rack in the north-west corner of the drying yard.",
+     "text": "You lift the jar. It weighs almost nothing, and a little ash smokes out through the cloth."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "underlode-healer",
+      "patient"
+     ],
+     "hint": "Carry the ash to the kiln man in the healer’s room.",
+     "text": "“She said that? About ash remembering?” He holds out both wrapped hands for the jar and then thinks better of it. “Put it on the shelf. I am learning.”"
+    }
+   ],
+   "thanks": "“The wrappings come off at the week’s end. I am to test every tile with the back of my hand, like an apprentice.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.5
+   }
+  }
+ ]
+}

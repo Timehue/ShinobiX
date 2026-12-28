@@ -225,7 +225,7 @@ function CourierSheet({ run, courier, busy, note, left, onVote, onEscort, onLeav
             {muster && <p className="sector-life-help">The couriers cannot be stopped at the gate. An informant will wait in sector {run.informantSector} once they leave.</p>}
             {run.stake && !muster && <p className="sector-life-help" data-messenger-stake>Each fight won pays {merchantPaidText(run.stake, 'resources')}, when the event ends{run.stake.bonus ? `, and catching the real courier pays ${merchantPaidText(run.stake.bonus)} more` : ''}. Wins so far: {me.wins}.</p>}
         </>}
-        {run.side === 'defend' && run.stake && <p className="sector-life-help" data-messenger-stake>When the real message arrives, everyone who voted or escorted is paid {merchantPaidText(run.stake, 'resources')}.</p>}
+        {run.side === 'defend' && run.stake && <p className="sector-life-help" data-messenger-stake>When the real message arrives, everyone who voted or escorted is paid {merchantPaidText(run.stake, 'resources')}, with a chance of a weapon medallion.</p>}
         {!run.side && <p>This event is between {run.defendVillage}, who send the message, and {run.raidVillage}, who try to stop it.</p>}
 
         {note && <p role="status">{note}</p>}
