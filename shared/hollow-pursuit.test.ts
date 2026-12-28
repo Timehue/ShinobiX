@@ -17,6 +17,7 @@ test('each next-step cue describes the actual subsequent beat', () => {
     for (const rule of Object.keys(pursuitGuides) as Pursuit[]) for (let i = 1; i <= 12; i++) {
         const after = step(rule, i);
         assert.equal(after.beat, nextPursuitBeat(rule, i));
+        assert.equal(after.beatStep, after.beat ? i : undefined);
         assert.ok([0, 1, 11].includes(Math.abs(after.tile - 46)));
         assert.equal(step(rule, i, { spent: true }).tile, 46);
     }

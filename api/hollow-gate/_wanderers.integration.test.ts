@@ -59,6 +59,10 @@ test('floor seals a bounded roster, rival identity, immutable origins and Rift s
         const npcs = hollowGateWanderersForRun(run)!;
         assert.deepEqual(npcs.map(n => n.role), ['medic', 'wayfarer', 'bandit', 'night-ninja', 'patrol']);
         assert.equal(npcs[0].sluices?.wheels.length, variant ? undefined : 2);
+        if (!variant) {
+            assert.equal(npcs[0].beat, 'Low water');
+            assert.equal(npcs[0].beatStep, 0);
+        }
         assert.notEqual(npcs[4].village, 'Moonshadow Village');
         for (const hunter of npcs.slice(2)) {
             assert.equal(run.floorManifests!['1'].nodes[String(hunter.origin)], 'battle');

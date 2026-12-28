@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advanceHollowGateWanderers, type HollowGateWanderer } from '../../../shared/hollow-gate-wanderers';
 import { nextPursuitBeat, type Pursuit } from '../../../shared/hollow-pursuit';
-import { readRiftPatrol } from './rift-patrol';
+import { patrolForecast, readRiftPatrol } from './rift-patrol';
 
 const board = { width: 11, height: 9, floor: 1, nodes: {}, walkable: '1'.repeat(99), spawn: { x: 1, y: 1 } };
 const hunter = (tile: number, pursuit: Pursuit): HollowGateWanderer => ({
@@ -11,6 +11,23 @@ const hunter = (tile: number, pursuit: Pursuit): HollowGateWanderer => ({
 const lit = new Set([...board.walkable].map((_, i) => i));
 const advance = (roster: HollowGateWanderer[], count = 1) =>
     advanceHollowGateWanderers(board, roster, { x: 7, y: 4 }, count, [], { x: 6, y: 4 });
+
+test('patrol forecasts start on the next accepted move and respect active mechanisms', () => {
+    const tide = hunter(46, 'tide');
+    assert.deepEqual(patrolForecast(tide), []);
+    assert.deepEqual(patrolForecast({ ...tide, beatStep: 5 }), []);
+    const high = advance([tide], 4)[0]!;
+    assert.deepEqual(patrolForecast(high), ['High', 'High', 'Low', 'Low', 'Low', 'Low']);
+    const flowing = { ...high, sluices: { wheels: [51], opened: [51], current: 3 } };
+    assert.deepEqual(patrolForecast(flowing), ['Push', 'Push', 'Push', 'Low', 'Low', 'Low']);
+    assert.equal(flowing.sluices.current, 3);
+    const abyss = advance([hunter(46, 'abyss')], 2)[0]!;
+    assert.deepEqual(patrolForecast({ ...abyss, device: { region: 'abyss', sites: [], used: [], remaining: 2 } }),
+        ['Shield', 'Ebb', 'Ebb', 'Ebb', 'Shield', 'Surge']);
+    assert.deepEqual(patrolForecast(advance([hunter(46, 'engine')], 1)[0]!), ['Advance', 'Locked', 'Locked', 'Advance']);
+    assert.deepEqual(patrolForecast(advance([hunter(46, 'mirror')], 1)[0]!), ['Reflect', 'Still', 'Reflect', 'Still']);
+    assert.deepEqual(patrolForecast(advance([hunter(46, 'echo')], 1)[0]!), []);
+});
 
 test('echo hunters turn toward the previous accepted footfall and forget a trail beyond the door', () => {
     const roster = advance([hunter(46, 'echo')]);

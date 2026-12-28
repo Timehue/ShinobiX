@@ -2576,6 +2576,17 @@
       {
         "direction": "max",
         "axis": "width",
+        "valuePx": 410,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/trial-panels.css",
+            "line": 33
+          }
+        ]
+      },
+      {
+        "direction": "max",
+        "axis": "width",
         "valuePx": 412,
         "occurrences": [
           {
@@ -3039,6 +3050,10 @@
         "valuePx": 490,
         "occurrences": [
           {
+            "source": "shinobij.client/src/components/bell-shrine.css",
+            "line": 59
+          },
+          {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
             "line": 379
           },
@@ -3149,7 +3164,7 @@
           },
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 78
+            "line": 109
           },
           {
             "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
@@ -3382,6 +3397,17 @@
       },
       {
         "direction": "min",
+        "axis": "width",
+        "valuePx": 520,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/bell-shrine.css",
+            "line": 59
+          }
+        ]
+      },
+      {
+        "direction": "min",
         "axis": "height",
         "valuePx": 521,
         "occurrences": [
@@ -3409,7 +3435,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 70
+            "line": 101
           }
         ]
       },
@@ -3557,6 +3583,17 @@
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
             "line": 7110
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "height",
+        "valuePx": 551,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/features/hollowGate/pursuit.css",
+            "line": 45
           }
         ]
       },
@@ -4175,7 +4212,7 @@
           },
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 78
+            "line": 109
           },
           {
             "source": "shinobij.client/src/features/hushInfiltration/stronghold.css",
@@ -4318,7 +4355,7 @@
           },
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 64
+            "line": 95
           },
           {
             "source": "shinobij.client/src/screens/HunterBoard.apex.css",
@@ -4739,7 +4776,7 @@
           },
           {
             "source": "shinobij.client/src/features/catacombs/catacombs.css",
-            "line": 173
+            "line": 181
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
@@ -5328,6 +5365,17 @@
       },
       {
         "direction": "max",
+        "axis": "height",
+        "valuePx": 790,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/components/trial-panels.css",
+            "line": 37
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "width",
         "valuePx": 799,
         "occurrences": [
@@ -5664,7 +5712,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 163
+            "line": 194
           },
           {
             "source": "shinobij.client/src/screens/PetLadder.css",
@@ -5967,7 +6015,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/hollowGate/pursuit.css",
-            "line": 59
+            "line": 90
           },
           {
             "source": "shinobij.client/src/screens/first-pact/JourneyField.css",

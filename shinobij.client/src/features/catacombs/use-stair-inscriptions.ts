@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
-import { stairCipher, stairLeg, type STAIR_SIGNS } from '../../../../shared/catacombs-inscriptions';
+import { stairCipher, stairLeg, type StairSign } from '../../../../shared/catacombs-inscriptions';
 import type { HollowGateShrineRun } from '../../types/character';
 
-type Sign = typeof STAIR_SIGNS[number];
-type Page = { marks: number[]; answer: Sign[]; pin?: number | null };
-const empty: Page = { marks: [], answer: [] };
+type Page = { marks: number[]; orders: StairSign[][]; selected?: number; pin?: number | null };
+const empty: Page = { marks: [], orders: [] };
 
 /** One notebook per run. Party discoveries unlock clues, but the answer and
  * chosen bearing belong to this explorer, including after a return upstairs. */
@@ -14,7 +13,8 @@ export function useStairInscriptions(seed: string, board: HollowGateShrineRun, v
     const cipher = useMemo(() => stairCipher(seed, floor, tiles.flatMap((t, i) =>
         t.kind === (floor > 1 ? 'exit' : 'descend') ? [i] : [])), [seed, floor, tiles]);
     const [pages, setPages] = useState<Record<number, Page>>({});
-    const { marks, answer, pin } = pages[floor] ?? empty;
+    const { marks, orders, selected, pin } = pages[floor] ?? empty;
+    const answer = orders.at(-1) ?? [];
     const change = useCallback((patch: Partial<Page>) => {
         setPages(old => ({ ...old, [floor]: { ...(old[floor] ?? empty), ...patch } }));
     }, [floor]);
@@ -37,5 +37,5 @@ export function useStairInscriptions(seed: string, board: HollowGateShrineRun, v
     const leg = useMemo(() => goal == null ? null : stairLeg(mask, width, at, goal), [mask, width, at, goal]);
     const trace = new Set<number>();
     if (leg) for (let i = 1; i <= Math.min(3, leg.count); i++) trace.add(at + i * leg.delta);
-    return { floor, clues, count, cipher, answer, solved, bosses, target, leg, trace, change, record };
+    return { floor, clues, count, cipher, orders, answer, selected, solved, bosses, target, leg, trace, change, record };
 }
