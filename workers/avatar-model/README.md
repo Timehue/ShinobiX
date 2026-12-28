@@ -65,8 +65,13 @@ Only a one-style A request carrying the admitted portrait uses this path.
 Existing multi-style jobs keep their original movement contract. The new
 renderer checks the portrait, fitted master, costume and movement hashes
 before sending artwork. The first painting establishes the outfit. All other
-poses and the separate combat painting use that same reference. The guide
-`portrait-poses-v1.webp` supplies choreography only.
+poses and the separate combat painting use that same reference.
+`gallery-v1.png` contains four 144 px views each of the indigo and crimson
+starters, merchant and medic. It sets the finish of the human costume and
+first full figure. The portrait supplies identity and colors. New portrait
+jobs use `starter-poses-v1.webp` for walks and runs and `portrait-poses-v1.webp`
+for other world poses. Pass `-StarterGuide:$false` to use the mannequin for
+movement. Keep the original guide setting when resuming older submissions.
 
 - Each full first pass uses 22 image edits including combat. Repairs share
   the 32-edit render allowance, with at most three attempts per sheet.
@@ -111,6 +116,49 @@ poses and the separate combat painting use that same reference. The guide
 For offline coverage with the paint environment and its encoder installed,
 run `python -m unittest discover -s workers/avatar-model/tests -p 'test_paint_portrait_motion.py' -v`.
 The test substitutes the remote responses and exercises the actual packer.
+
+### Optional combat weapons
+
+Make Model defaults to unarmed. A new model can bind one Sword, Spear,
+Axe, Staff, Twin Daggers or War Fan Medallion. The portrait check records that
+choice and the background job resumes it even if the window closes. Existing
+models cannot be changed. This affects only the artwork and melee timing.
+Equipment, damage, spell range and world movement stay the same.
+
+The server rolls a separate bonus on each eligible reward. Relic Dungeon
+clears have a 10% chance. Weekly Boss and World Boss payouts each have a
+20% chance. A successful roll selects one of the six items with equal
+probability. Replaying settlement cannot grant another copy.
+
+The portrait motion worker advertises `combatWeapons` during the read.
+An earlier worker cannot accept an armed job. The renderer verifies
+`weapon-poses-v1.webp` and uses the appropriate pair of rows for the chosen
+weapon. Its first cell guides the combat guard. The normal outfit review
+identifies the portrait detail to echo and picks a motif, metal and inlay
+from a fixed vocabulary. The painter matches the portrait's palette and
+shapes the weapon around that motif. Only the motion comes from the guide.
+An unarmed job skips the design step and uses the last pair of rows for
+a straight punch and reactions. For armed models the approved stance
+supplies the outfit and weapon reference. The two paintings share the
+existing edit allowance. Review checks grip, weapon continuity, body motion,
+healing and hand seals. The reviewers reject generic
+equipment, color-only substitutions, mismatched themes and ornaments that
+change during a strike. The verified `technique-poses-v1.webp` guide shows
+the hand seals and palm releases for ranged casts, then the healing light
+and bandaging drill. These use the existing jutsu and healer pages.
+
+The worker marks new archives and delivery manifests with
+`combatReactions: "recoil-v1"`. The first row of the vanguard page contains
+stance, wind-up, contact and recovery. The second holds a light flinch,
+recoil, stagger and one-knee defeat. Older archives keep their original
+revision and use the legacy reaction sequence.
+
+The archive, delivery manifest and library entry record `combatWeapon`.
+An unarmed model omits this field. Only successful publication commits the
+matching one-item deduction, ready asset and monthly slot together.
+Declines, cancellations, failed paintings and failed publication leave
+the medallion in the backpack. The existing monthly cancellation rule
+still applies.
 
 ## One-time hosted setup
 
@@ -392,6 +440,12 @@ the legacy video. Start with the current images. Unset the
 `SPRITE_TRIAL_READER_IMAGE_ID`, `SPRITE_TRIAL_MOTION_IMAGE_ID`,
 `SPRITE_TRIAL_ASSEMBLY_IMAGE_ID` and `SPRITE_TRIAL_ASSEMBLY_COMBINER`
 overrides. Omitting the switch retains the earlier three-style trial.
+
+For an armed private trial, add `--combat-weapon sword` alongside
+`--portrait-motion`. The other choices are `spear`, `axe`, `staff`,
+`daggers` and `fan`. Omit the weapon flag for unarmed. Submission, rendering,
+assembly and collection verify the same choice. The standalone trial has no
+access to a player's medallions or monthly allowance.
 
 The private motion trial reviews walking and running first, reserving the
 initial edit for every other sheet. If the art budget or quality limit

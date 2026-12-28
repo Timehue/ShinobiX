@@ -1,13 +1,37 @@
-import { JOURNEY_ROADS, JOURNEY_ROUNDS, journeyEncounter, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
+import { JOURNEY_ROADS, JOURNEY_ROUNDS, fenBoutDue, fenFirstDue, fenFirstOpen, fenShrineText, journeyEncounter, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { journeyArea, journeyAreas, journeyDistance, journeyEncounterTiles, journeySiteDistance, journeyWalkMask, siteAvailable, visibleJourneySite, waitingJourneyEncounter, walkingExitTile, type JourneyArea, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
 import { journeyPath, localWalkBarrier } from '../../../../shared/first-pact-path';
 import { ROAD_WALKS } from '../../../../shared/first-pact-road-walks';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import { TOWN_ERRANDS } from '../../../../shared/first-pact-town-errands';
+import { meadowSlot, WILD_SLOTS } from '../../../../shared/first-pact-meadows';
+import { meadowKey } from '../../../../shared/first-pact-sky';
+import { wildSlotLevel } from '../../../../shared/first-pact-wild-levels';
 
-type Destination = { title: string; action: string; area: string; site: string };
+type PadDirection = 'left' | 'up' | 'right' | 'down';
 
-export type AtlasMark = { area: JourneyArea; site?: JourneySite; errandTown?: string; wildlife?: string };
+/** A small neutral center lets a thumb pause without lifting. Keep the
+ * previous axis close to a diagonal, so an uneven swipe can still go straight. */
+export function padHeading(dx:number, dy:number, radius:number, held:PadDirection|null):PadDirection|null {
+    const distance = Math.hypot(dx,dy);
+    if (distance < radius * .29 || distance > radius * 1.65) return null;
+    const across = Math.abs(dx), down = Math.abs(dy);
+    if (held && Math.abs(across-down) < radius * .13) {
+        if (held === 'left' || held === 'right') return dx < 0 ? 'left' : 'right';
+        return dy < 0 ? 'up' : 'down';
+    }
+    return across > down ? dx < 0 ? 'left' : 'right' : dy < 0 ? 'up' : 'down';
+}
+
+/** A stretch of road has no `site`. The traveler looks around there instead. */
+type Destination = { title: string; action: string; area: string; site?: string };
+
+/** The place where a trainer can be met right now. Fen has two spots on some roads and stands at one of them. */
+export function encounterSite(area: JourneyArea | undefined, encounter: string | undefined, j: JourneyProgress) {
+    return encounter ? area?.sites.find(site => site.encounter === encounter && visibleJourneySite(site, j)) : undefined;
+}
+
+export type AtlasMark = { area: JourneyArea; site?: JourneySite; errandTown?: string; wildlife?: string; animal?: NonNullable<ReturnType<typeof meadowSlot>> };
 
 /** A handler's challenge takes priority. At equal reach, face the person or object you mean. */
 export function fieldInteraction(area:JourneyArea,j:JourneyProgress,at:Tile,facing?:Tile) {
@@ -83,6 +107,16 @@ export function readAtlasMark(value?: string | null, journey?: JourneyProgress):
     if (!value) return;
     const [id, siteId] = value.split('/');
     const area = journeyArea(id);
+    if (siteId?.startsWith('tracks-')) {
+        if (!area || !journey) return;
+        const visit = id === journey.position.area ? journey.wildVisit : journey.meadowDay?.areas[meadowKey(id, journey.wildVisit?.night)];
+        if (!visit || (id !== journey.position.area && !openItinerary(journey, id))) return;
+        const { slots, templates, rareSlots } = visit;
+        const slot = Number(siteId.split('-')[1]);
+        const animal = meadowSlot(id, slot, rareSlots, templates);
+        if (!animal || slots[slot] || siteId !== 'tracks-' + slot + '-' + animal.template) return;
+        return { area, animal };
+    }
     if(siteId==='wildlife' && area && journey){
         const district=JOURNEY_ROADS[area.district]?.id;
         if(district && HABITATS[district].area===id)return wildlifeTrail(journey,district);
@@ -95,7 +129,11 @@ export function readAtlasMark(value?: string | null, journey?: JourneyProgress):
         const lead = journey && townErrandLead(journey, area.district);
         return lead && { area: lead.area, site: lead.site, errandTown: lead.town };
     }
-    if (area) return { area, site: siteId ? area.sites.find(site => site.id === siteId) : undefined };
+    if (!area) return;
+    const site = siteId ? area.sites.find(place => place.id === siteId) : undefined;
+    // Fen moves between the road and his lookout. A mark on him follows.
+    const moved = site && journey && !visibleJourneySite(site, journey) && encounterSite(area, site.encounter, journey);
+    return { area, site: moved || site };
 }
 
 export function rematchDestination(j:JourneyProgress) {
@@ -103,6 +141,10 @@ export function rematchDestination(j:JourneyProgress) {
     if (!result || result.won) return;
     const opponent=journeyEncounter(result.encounter);
     if (!opponent || opponent.habitat) return;
+    if (opponent.id === 'fen-first') {
+        const area=journeyArea('home-bank')!;
+        return fenFirstOpen(j) ? {area,site:area.sites.find(s=>s.id==='fen')!} : undefined;
+    }
     // Older registrar receipts omitted the replay mode. Cleared keepers and a
     // finished campaign bracket can only be challenged again at the registrar.
     const replay=j.lobbyReturn || result.replay || (j.finalists && opponent.kind==='round')
@@ -113,16 +155,26 @@ export function rematchDestination(j:JourneyProgress) {
         return {area,site};
     }
     for (const area of journeyAreas()) {
-        const site=area.sites.find(s=>s.encounter===opponent.id);
+        const site=encounterSite(area,opponent.id,j);
         if (site) return {area,site};
     }
 }
 
 export function currentDestination(j: JourneyProgress): Destination {
     if (j.lobbyReturn) return { title:'Tournament registrar', action:'The registrar keeps the event book at the north counter. The south threshold returns you to your place on the road.', area:'tournament-lobby', site:'registrar' };
+    if (j.closed) {
+        const onward: (Destination & { done: boolean })[] = [
+            { done:j.scenes.includes('seventh-shrine'), title:'Below the city', action:'A stair behind the court goes down to the Undercourt. Find out who the grey cords belong to.', area:'undercourt-shrine', site:'unbound' },
+            { done:j.cleared.includes('stilt-row-fen'), title:'Fen’s big match', action:'Fen is waiting on Stilt Row with six companions and the end of a rope.', area:'stilt-row', site:'fen' },
+            { done:!!j.frontier?.visited?.includes('the-unfenced'), title:'The Unfenced', action:'Walk out past the east gate of Tournament City. Nobody has put up a fence there.', area:'the-unfenced', site:'herder' },
+        ];
+        const next = onward.find(stop => !stop.done && openItinerary(j, stop.area));
+        if (next) return { title:next.title, action:next.action, area:next.area, site:next.site };
+    }
     if (j.closed) return { title:'The open court', action:'Your crossing is recorded. Visit the registrar for another sitting, or revisit the towns whose seals you carry.', area:'tournament', site:'desk' };
     if (j.finalists) return { title:'Back to the slipway', action:'Bring your winning party home. Look through the window, then close the crossing at the Tower threshold.', area:'home', site:j.scenes.includes('homecoming') ? 'tower' : 'window' };
-    if (!j.party.length) return { title:'Four bowls at the slipway', action:'Meet Mara outside the house and choose the companions who will travel with you.', area:'home-bank', site:'bowls' };
+    if (!j.party.length) return { title:'The slipway bowls', action:'Meet Mara outside the house. Your first companion can join you here.', area:'home-bank', site:'bowls' };
+    if (fenFirstDue(j)) return { title:'Fen at the slipway', action:'Fen wants a bout before you leave. Win or lose, you can go on afterwards.', area:'home-bank', site:'fen' };
     const pending = JOURNEY_ROADS.findIndex((_, i) => !journeyHasSeal(j, i));
     const road = JOURNEY_ROADS[pending];
     const here = journeyArea(j.position.area)!;
@@ -138,12 +190,20 @@ export function currentDestination(j: JourneyProgress): Destination {
         const round = JOURNEY_ROUNDS[j.round];
         return { title:'Tournament sitting · '+(j.round + 1)+' of '+JOURNEY_ROUNDS.length, action:'Meet '+round.name+' at the tournament rail.', area:'tournament', site:'rail' };
     }
-    if (!j.cleared.includes(road.id+'-handler')) return { title:road.road, action:'Find '+road.handlers[0].name+' on '+road.road+'.', area:road.id+'-road', site:'stop-2' };
+    const way = road.id+'-road';
+    if (!j.cleared.includes(road.id+'-handler')) {
+        // Fen has just handed over three seals. Point at the animals before the bridge until one has been tried.
+        if (pending === 0 && j.rival?.firstBout === 'faced' && !j.lastWild && !Object.keys(j.sightings ?? {}).length)
+            return { title:'Tracks on '+road.road, action:'Look for the animals in the clearing before the bridge. Tire one out, then throw a Beast Seal. '+road.handlers[0].name+' is waiting on the bridge when you’re ready.', area:way };
+        return { title:road.road, action:'Find '+road.handlers[0].name+' on '+road.road+'.', area:way, site:encounterSite(journeyArea(way),road.id+'-handler',j)?.id };
+    }
+    if (fenBoutDue(j, road.id)) return { title:'Fen on '+road.road, action:fenShrineText(road.id), area:way, site:encounterSite(journeyArea(way),road.id+'-spur-b',j)?.id };
     const lower = !j.cleared.includes(road.id+'-acolyte-a');
     const upper = !j.cleared.includes(road.id+'-acolyte-b');
     const name = lower ? road.handlers[3].name : upper ? road.handlers[4].name : road.keeper;
-    const shrine = road.id+'-shrine';
-    return { title:journeyArea(shrine)!.name, action:'Face '+name+' at '+journeyArea(shrine)!.name+', in '+road.town+'.', area:shrine, site:lower ? 'lower' : upper ? 'upper' : 'keeper' };
+    const shrine = journeyArea(road.id+'-shrine')!;
+    const next = lower ? '-acolyte-a' : upper ? '-acolyte-b' : '-keeper';
+    return { title:shrine.name, action:'Face '+name+' at '+shrine.name+', in '+road.town+'.', area:shrine.id, site:encounterSite(shrine,road.id+next,j)?.id };
 }
 
 type Leg = { from: JourneyArea; exit: JourneySite };
@@ -163,11 +223,60 @@ export function openItinerary(j: JourneyProgress, destination: string): Leg[] | 
         for (const exit of from.sites) {
             const next = exit.target && journeyArea(exit.target.area);
             if (!next || visited.has(next.id) || !siteAvailable(exit, j)) continue;
-            if (from.kind === 'bank' && next.kind === 'road' && !j.party.length) continue;
+            if (from.kind === 'bank' && next.kind === 'road' && (!j.party.length || fenFirstDue(j))) continue;
             const crossing=from.id==='siv-yard'||next.id==='siv-yard'?1:2;
             queue.push({from:next,cost:cost+crossing,firstWalk:legs.length?firstWalk:journeySiteDistance(exit,[j.position.x,j.position.y]),legs:[...legs,{from,exit}]});
         }
     }
+}
+
+/** Use the live slots on this road and only confirmed visits elsewhere.
+ * The remembered copy of this road doesn't reflect searches until departure. */
+export function freshWildTracks(j: JourneyProgress) {
+    const tracks: { area: JourneyArea; animal: NonNullable<AtlasMark['animal']>; slot: number; level: number; steps: number; distance: number }[] = [];
+    for (const road of JOURNEY_ROADS) {
+        const id = road.id + '-road';
+        const local = id === j.position.area;
+        const visit = local ? j.wildVisit : j.meadowDay?.areas[meadowKey(id, j.wildVisit?.night)];
+        if (!visit) continue;
+        const steps = local ? 0 : openItinerary(j, id)?.length;
+        if (steps === undefined) continue;
+        for (let slot = 0; slot < WILD_SLOTS; slot++) {
+            if (visit.slots[slot]) continue;
+            const animal = meadowSlot(id, slot, visit.rareSlots, visit.templates);
+            if (!animal) continue;
+            const distance = local ? journeyDistance([j.position.x, j.position.y], [animal.home[0], animal.home[1]]) : 0;
+            tracks.push({ area: journeyArea(id)!, animal, slot, level: wildSlotLevel(id, slot, visit)!, steps, distance });
+        }
+    }
+    return tracks.sort((a,b) => a.steps - b.steps || a.distance - b.distance);
+}
+
+export function closestWildTrack(j: JourneyProgress, species: string) {
+    return freshWildTracks(j).find(track => track.animal.template === species);
+}
+
+/** Count open crossings only. A healer just beyond a closed road cannot change the party. */
+export function closestPartyBowls(journey: JourneyProgress) {
+    const here = journeyArea(journey.position.area);
+    if (!here || journey.lobbyReturn) return;
+    const district = JOURNEY_ROADS[here.district];
+    const areas = new Set([here.id, ...(district ? [district.id + '-rest'] : []), 'home-bank',
+        ...JOURNEY_ROADS.map(road=>road.id+'-rest')]);
+    let best: { area:string; site:string; distance:number } | undefined;
+    for (const area of areas) {
+        const site = journeyArea(area)?.sites.find(item=>item.kind==='party' && siteAvailable(item,journey));
+        if (!site) continue;
+        const path = openItinerary(journey,area);
+        if (!path || (best && path.length >= best.distance)) continue;
+        best = { area, site:site.id, distance:path.length };
+        if (!path.length) break;
+    }
+    return best;
+}
+
+export function nextJourneyStop(journey: JourneyProgress, mark: AtlasMark) {
+    return journey.position.area === mark.area.id ? mark.site : openItinerary(journey, mark.area.id)?.[0]?.exit;
 }
 
 export function localAtlasMark(journey: JourneyProgress, mark?: AtlasMark) {
@@ -175,9 +284,13 @@ export function localAtlasMark(journey: JourneyProgress, mark?: AtlasMark) {
     const here = journeyArea(journey.position.area);
     if (!here) return;
     const arrived = here.id === mark.area.id;
-    const site = arrived ? mark.site : openItinerary(journey, mark.area.id)?.[0]?.exit;
+    if (arrived && mark.animal) return {
+        tile: [mark.animal.home[0], mark.animal.home[1]] as Tile,
+        description: 'Tracking ' + mark.animal.name + '.',
+    };
+    const site = nextJourneyStop(journey, mark);
     if (!site || !visibleJourneySite(site, journey)) return;
-    const destination = mark.site?.name ?? mark.area.name;
+    const destination = mark.animal?.name ?? mark.site?.name ?? mark.area.name;
     return {
         tile: walkingExitTile(here, site) ?? site.approach ?? site.tile,
         description: arrived ? 'Atlas mark: '+destination+'.' : 'To reach '+destination+', use '+site.name+'.',

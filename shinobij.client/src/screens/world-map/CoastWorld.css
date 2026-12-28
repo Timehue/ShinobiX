@@ -186,7 +186,8 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .stairs-header > button { font-size: 13px; padding: .4rem .65rem; min-height: 44px; }
 
 .stair-houses .coast-site.stairs-person { transform: translate(-50%, -100%); min-width: 35px; min-height: 35px !important; width: 7.5%; height: 8.8%; border: 0; background: transparent; overflow: visible; }
-.stair-houses .stairs-street .stairs-person { translate: -50% -100%; transform: none; transform-origin: bottom center; }
+/* The translation above places the feet at (0, 0) before the street's depth scale. */
+.stair-houses .stairs-street .stairs-person { transform-origin: top left; }
 .stair-houses .stairs-person img.sector-avatar-sprite { position: absolute; inset: auto auto 0 50%; height: var(--stairs-figure-height); width: auto; max-width: none; object-fit: contain; transform: translateX(-50%); border: 0; border-radius: 0; background: transparent; filter: drop-shadow(0 1px 1px #211d18); }
 .stair-houses .stairs-counter-room .coast-site:not(.stairs-person) span { background: #211a15ea; color: #f6e5cb; border: 1px solid #99774d; border-radius: 4px; padding: .2rem .4rem; font: 600 clamp(10px,1.8vw,14px) var(--font-display); white-space: nowrap; }
 .stair-houses .coast-site-body h3 { display: none; }
@@ -202,7 +203,7 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .stairs-player::before { content: ""; position: absolute; left: 0; bottom: -1px; transform: translateX(-50%); width: calc(var(--stairs-figure-height) * .3); height: calc(var(--stairs-figure-height) * .08); border-radius: 50%; background: radial-gradient(ellipse, #030610b8, transparent 71%); }
 
 /* Painted close-ups use the same frame and foot anchor as the live world model. */
-:is(.stairs-person, .stairs-player) .sector-model-detail { display: none; }
+.stairs-person .sector-model-detail { display: none; }
 .stair-houses .has-room-detail > .sector-model-figure[data-clip="idle"][data-facing="0"][data-frame="0"] > .sector-model-frame {
     display: none;
 }
@@ -210,8 +211,6 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
     display: block; position: absolute; max-width: none; object-fit: fill;
     pointer-events: none; filter: none; border: 0; border-radius: 0; background: transparent;
 }
-
-.stairs-player.has-sector-model.has-room-detail::before { bottom: -2cqw; }
 
 /* Folded legs shorten the silhouette while the head stays at the indoor figure scale. */
 .stair-houses .coast-room .coast-site.stairs-person.stairs-seated {

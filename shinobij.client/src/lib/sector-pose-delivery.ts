@@ -98,10 +98,21 @@ export function createDecodeQueue(lanes: readonly DecodePriority[] = [2]) {
 const workers: Array<Worker | undefined> = [];
 const decodes = createDecodeQueue([0, 2]);
 const spawnDecoder = () => new Worker(new URL('./sector-pose.worker.ts',import.meta.url),{type:'module'});
+export function startPoseDecoders() {
+    for (let i=0; i<2; i++) {
+        if (workers[i]) continue;
+        const worker = workers[i] = spawnDecoder();
+        // An early startup failure must leave the lane free to retry on demand.
+        worker.onerror = () => {
+            worker.terminate();
+            if (workers[i] === worker) workers[i] = undefined;
+        };
+    }
+}
 function unpack(bytes: ArrayBuffer,page: Page,ticket: DecodeTicket) {
     return decodes.run(ticket, lane => new Promise<ImageBitmap | ImageData>((resolve,reject)=>{
         // Both start together, so neither lane's first page also waits on its decoder starting up.
-        if (!workers[lane]) for (let i = 0; i < 2; i++) workers[i] ??= spawnDecoder();
+        if (!workers[lane]) startPoseDecoders();
         const worker = workers[lane]!;
         const reset = () => {worker.terminate();if (workers[lane]===worker) workers[lane]=undefined;reject(Error('Pose decoder unavailable'));};
         const timer = setTimeout(reset,12000);

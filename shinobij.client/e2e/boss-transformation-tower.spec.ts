@@ -77,11 +77,35 @@ test('the Spire Sovereign transforms: cut-scene first, then the new portrait, sp
     await screenshot(page, info, 'cutscene-after');
     for (let line = 1; line < form.cutscene.lines.length; line++) await scene.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(scene.locator('.cvn-dialogue-text')).toContainText(form.mechanic!.name);
+    // Keep the scene deterministic, then watch the actual release pose on the board.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const reveal = await combat.evaluateHandle(root => {
+        const seen = { releases: 0, effects: false };
+        const active = new Set<Element>();
+        new MutationObserver(records => {
+            for (const record of records) {
+                const target = record.target;
+                if (target instanceof HTMLCanvasElement && target.dataset.action === 'transform'
+                    && target.closest('[data-battlefield-boss-phase="1"]') && !active.has(target)) {
+                    seen.releases++;
+                    active.add(target);
+                }
+                for (const child of record.addedNodes) {
+                    if (child instanceof HTMLCanvasElement && child.matches('.battlefield-strokes')) seen.effects = true;
+                }
+            }
+        }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-action'] });
+        return seen;
+    });
     await scene.getByRole('button', { name: 'Resume battle', exact: true }).click();
     await expect(scene).toBeHidden();
 
     const intro = page.getByRole('button', { name: 'Enter battle', exact: true });
     if (await intro.isVisible()) await intro.click();
+    await expect.poll(() => reveal.evaluate(state => state)).toEqual({ releases: 1, effects: true });
+    const newBody = token.locator('[data-battlefield-sheet="boss-sovereign-eclipse-brand"] canvas.battlefield-motion');
+    await expect(newBody).toHaveAttribute('data-action', 'idle');
+    await reveal.dispose();
     await screenshot(page, info, 'transformed');
     const chip = combat.locator('.boss-form-chip:visible');
     await expect(chip).toHaveCount(1);
@@ -98,5 +122,6 @@ test('the Spire Sovereign transforms: cut-scene first, then the new portrait, sp
     await expect(chip).toContainText(form.formName, { timeout: 60_000 });
     await expect(page.getByRole('dialog', { name: `${form.formName} visual novel scene` })).toHaveCount(0);
     await expect(token.locator(`img[src*="${form.sprite}"]`).first()).toBeVisible();
+    await expect(newBody).toHaveAttribute('data-action', 'idle');
     expect(errors).toEqual([]);
 });

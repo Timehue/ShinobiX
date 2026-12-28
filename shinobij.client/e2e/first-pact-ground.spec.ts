@@ -28,7 +28,7 @@ test('adjoining ground patches cover every pixel as the camera pans', async ({pa
             for(const area of [road,town])for(const phase of [0,.17,.5,.83]){
                 c.clearRect(0,0,128,128);
                 const harbor=area.id===town.id;
-                draw(patches,c,atlas,area,true,(harbor?70:62)+phase,(harbor?54.75:30.75)-phase,
+                draw(patches,c,atlas,area,true,(harbor?70:62)+phase,(harbor?54.75:14.75)-phase,
                     23,128,128,harbor?quay:undefined);
                 const pixels=c.getImageData(0,0,canvas.width,canvas.height).data;
                 let opacity=255;

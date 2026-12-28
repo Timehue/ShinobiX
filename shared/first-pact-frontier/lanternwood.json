@@ -1,0 +1,4607 @@
+{
+ "district": 1,
+ "areas": [
+  {
+   "id": "lanternwood-road",
+   "name": "Lamp Walk",
+   "look": "wood",
+   "size": [30,80],
+   "blurb": "The lamp road up from the ferry quay, over the ravine and through the cedars to Wickbridge.",
+   "road": {
+    "ends": [
+     "to-floodbell-town",
+     "to-lanternwood-town"
+    ],
+    "sites": {
+     "to-floodbell-town": {
+      "tile": [14,77]
+     },
+     "to-lanternwood-town": {
+      "tile": [29,8]
+     },
+     "to-wick-hollow": {
+      "tile": [19,47]
+     },
+     "to-siv-kitchen": {
+      "tile": [16,5]
+     },
+     "to-moth-orchard": {
+      "tile": [2,61]
+     },
+     "stop-0": {
+      "tile": [12,71],
+      "paint": [11,71]
+     },
+     "stop-1": {
+      "tile": [6,50],
+      "paint": [5,50]
+     },
+     "stop-2": {
+      "tile": [14,37],
+      "paint": [15,37],
+      "watch": [0,1]
+     },
+     "stop-3": {
+      "tile": [9,32],
+      "paint": [9,33]
+     },
+     "stop-4": {
+      "tile": [20,6],
+      "paint": [20,5]
+     },
+     "stop-5": {
+      "tile": [27,7],
+      "paint": [27,6]
+     },
+     "spur-0": {
+      "tile": [2,38],
+      "paint": [1,38]
+     },
+     "spur-1": {
+      "tile": [16,13],
+      "paint": [16,12],
+      "watch": [0,1]
+     },
+     "field-note": {
+      "tile": [2,36],
+      "paint": [1,36]
+     },
+     "lamp-boy": {
+      "tile": [5,63],
+      "paint": [4,63]
+     }
+    }
+   },
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGeeGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGeeGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGgeeGGGGGG",
+    "GGGGGGGGGGgGGGGGgGGGggeeGGGGGG",
+    "GGGGGGGGggggggggggGGggeggGGgGG",
+    "GGGGGGggeeeeeeeeeeeeeeeggggggg",
+    "GGGGGggeeeeeeeeeeeeeeeeeeeeeee",
+    "GGGGggeeegGGGGGGGggggggggggggg",
+    "GGGGgeeggGGGGGGGGGGGGGGGgGGGGG",
+    "GGGGgeeggGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGgeegGGGGGGGGbGGGGGGGGGGGGG",
+    "GGGggeegGGGGbbbbbbbbGGGGGGGGGG",
+    "GGGggeeegGGGbbbbbbbbGGGGGGGGGG",
+    "GGGggeeeebbbbbGGGGbbbbbbeggGGG",
+    "GGggegggebbbbb~~~~bbbbbbeeggGG",
+    "GggeggggG~~~~~~~~~~~GGGgeeegGG",
+    "GGggggggGG~~~~~~~~~~GGGGeeggGG",
+    "GGGggggGGGGgggggggGGGGggeeggGG",
+    "GGGgggggggggggggggggggggeeggGG",
+    "GGGggggggggggggggggggggggeeGGG",
+    "GGGGggggggggggggggggggggeegGGG",
+    "GGGGgggggggggggggGGgggggeegGGG",
+    "GGGGGgggGGgggggGGGGGGGGeeegGGG",
+    "GGGGGgggGGGGGGGGGGGGGGGeegGGGG",
+    "GGGGggggGGGGGGGGGGGGGGGeeggGGG",
+    "GGGGgggggGGGGGGGGGGGGGGeegGGGG",
+    "GGGGgggggggGGGGGGGGGGGgeeggGGG",
+    "GGGGggggggggggGGGGGgeeeeeggGGG",
+    "GGGGGggggggggeeeeeeeeeeggggGGG",
+    "GGGGGggggeeeeeeeeeeeggggggGGGG",
+    "GGGGGGgggegGGgeegggggGGGGGGGGG",
+    "~~~~~~~~~g~~~~bb~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~",
+    "~~gg~~~~~~~~~~bb~~~ggggg~~~~~~",
+    "~gggg~~~~~~~~~bb~~~gggg~~~~~~~",
+    "~~gegg~~~~~~~~bb~~~~~~~~~~~~~~",
+    "~ggeeg~~ggg~~~bb~~~~~~~~~~~~~~",
+    "GGggeeeggggg~~bbGGGGGGGGGGGGGG",
+    "GGggggeeeeeeeeeeeeeeeeegggGGGG",
+    "GGgggggggeeeeggeeeeeeeeeeegGGG",
+    "GGGgggggegggggggGGGGGgeeeeggGG",
+    "GGGGggggegGGGGgggGGGGGggeeegGG",
+    "GGGGgggeggGGGGgggGGGGGGggeegGG",
+    "GGGGGggggggGGGggGGGGGGGGgeegGG",
+    "GGGGGggggggGGGggGGGGGGgGeeeGGG",
+    "GGGGGgggggGGGGggGGGeGggeeegGGG",
+    "GGGGGgggggGGGGggGGGegeeeegGGGG",
+    "GGGGGgggggGGGGggGGGeeeeegGGGGG",
+    "GGGGGggggggGGGgggGGeeegGGGGGGG",
+    "GGGGGGggggggGGgggGGeeggGGGGGGG",
+    "GGGGGGggggggGggggGGeegGGGGGGGG",
+    "GGGGGggggggGGgggGGeeggGGGGGGGG",
+    "GGGGgggggggGggggGgeegGGGGGegGG",
+    "GGGGggggggGGggggGgeeGGGGGgegGG",
+    "GGGGGgggggGGgggGGgeegGGGGgegGG",
+    "GGGGGggeggGgggGGGeeegGGGgeggGG",
+    "GGGGGggeegggggggeeeggGGGegggGG",
+    "GGGGggggeggggeeeeegggeeegggGGG",
+    "GGeeeeeeeeeeeeeeggggggggggGGGG",
+    "GGeeeeeeeeeegeeegggggggggGGGGG",
+    "GGgggggggggggeegggggggggGGGGGG",
+    "GGGGgggGGGgggeegggggggggGGGGGG",
+    "GGGGGGGGGGGGgeegGggggggGGGGGGG",
+    "GGGGGGGGGGGGeeegGGggggGGGGGGGG",
+    "GGGGGGGGGGGeeegGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGgeegGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGgeeegGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGggeegggGGGGGGGGGGGGG",
+    "GGGGGGGGGGGgeeegGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGggeeeggGGGGGGGGGGGG",
+    "GGGGGGGGGGGGggeegGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGggeeggGGGGGGGGGGGG",
+    "~~~~~~~~~~~bbbbbbbb~~~~~~~~~~~",
+    "~~~~~~~~~~~bbbbbbbb~~~~~~~~~~~",
+    "~~~~~~~~~~~~~bbbb~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~bbbb~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "            gggggg",
+    "         gggggggggggg",
+    "        gggggggggggggg",
+    "        gggggggggggggg",
+    "         gggggggg  ggg",
+    "          ggggg",
+    "     sss",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "       gggg",
+    "     gggggg",
+    "     ggggg",
+    "     ggggg",
+    "     ggggg",
+    "      ggggg",
+    "      gggggg",
+    "      gggggg",
+    "     gggggg  sss",
+    "     gggggg",
+    "    gggggg",
+    "     gggg",
+    "",
+    "",
+    "",
+    "                    gggg",
+    "                  gggggg",
+    "                 ggggggg",
+    "                 gggggg",
+    "                 gggggg",
+    "                   ggg",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "props": [
+    [
+     "kit:gate",
+     14,
+     78,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     29,
+     6,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:cave",
+     19,
+     46,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     16,
+     4,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     1,
+     61,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     26,
+     53,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     22,
+     1,
+     1.6,
+     1.8
+    ]
+   ],
+   "trainers": [
+    {
+     "id": "wilm",
+     "name": "Wilm",
+     "at": [14,68],
+     "face": [13,68],
+     "watch": "w",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Fire",
+      "Wind"
+     ],
+     "lead": "standard-27",
+     "figure": "lantern-warden-mei",
+     "intro": "“The ferry’s gone and the next one’s an hour. I’ve been hoping somebody would get off.”",
+     "win": "“That was a good way to spend ten minutes. Only fifty to go.”",
+     "loss": "“I’ve been practicing on the gulls. It shows, doesn’t it?”"
+    },
+    {
+     "id": "junia",
+     "name": "Junia",
+     "at": [22,46],
+     "face": [22,47],
+     "watch": "s",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Lightning",
+      "Earth"
+     ],
+     "lead": "standard-42",
+     "figure": "chronicle-scribe",
+     "intro": "“You took the lit side. So does everyone who’s afraid of the hawk. Now you have me to deal with.”",
+     "win": "“Fine. The hawk would have been easier, I suppose.”",
+     "loss": "“You could still try the grass. The hawk’s asleep most of the morning.”"
+    },
+    {
+     "id": "corby",
+     "name": "Corby",
+     "at": [26,26],
+     "face": [25,26],
+     "watch": "w",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Lightning"
+     ],
+     "lead": "standard-38",
+     "figure": "hunter-shirakawa",
+     "intro": "“Don’t step on the branches there. I’ve just laid them out by length. Oh, go on, I need a rest anyway.”",
+     "win": "“You didn’t break a single branch. I’m almost sorry I lost.”",
+     "loss": "“Mind the long ones on your way back down.”"
+    },
+    {
+     "id": "tace",
+     "name": "Tace",
+     "at": [10,5],
+     "face": [10,6],
+     "watch": "s",
+     "level": 2,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Wind"
+     ],
+     "lead": "standard-24",
+     "figure": "blade-keeper-hana",
+     "intro": "“I trim every lamp from here to the river. I’ve earned a bout, and you look awake.”",
+     "win": "“You can tell Leth her last lamp’s been lit by a loser.”",
+     "loss": "“I still have six lamps to do. Come back when I’m tired.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "pears",
+     "art": "find-things#10",
+     "name": "Two pears in a scarf",
+     "at": [1,17],
+     "face": [2,17],
+     "gives": "meal",
+     "text": "Two pears are tied in a scarf and hung from a branch. The scarf has a hawk stitched on the corner."
+    },
+    {
+     "id": "lampcharm",
+     "art": "find-things#4",
+     "name": "Paper charm in a lamp glass",
+     "at": [23,35],
+     "face": [22,35],
+     "gives": "charm",
+     "text": "An old lamp stands on the ledge with no oil in it. Somebody has rolled a paper charm and left it inside the glass."
+    }
+   ],
+   "signs": [
+    {
+     "id": "quay-board",
+     "at": [17,71],
+     "face": [16,71],
+     "text": "LAMP WALK. North over the ravine to Wickbridge. The ferry to Lowbank leaves from the quay behind you."
+    },
+    {
+     "id": "fork-board",
+     "at": [11,57],
+     "face": [11,58],
+     "text": "Left through the tall grass, the short way. Right along the lamps, the long way. Wild companions feed in the grass."
+    },
+    {
+     "id": "top-board",
+     "at": [24,10],
+     "face": [24,9],
+     "text": "WICKBRIDGE is east through the gate. The Root Stair climbs north from here. Lamp Walk goes down to the ferry."
+    }
+   ]
+  },
+  {
+   "id": "charcoal-track",
+   "name": "Charcoal Track",
+   "look": "wood",
+   "size": [
+    28,
+    78
+   ],
+   "blurb": "Road 5. The burners’ sledge track north from the Lamp Walk, through the deepest wood and the longest grass in Lanternwood.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       13,
+       54
+      ],
+      [
+       15,
+       54
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       41
+      ],
+      [
+       14,
+       41
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     16,
+     33,
+     1,
+     1
+    ],
+    [
+     "foot",
+     11,
+     35,
+     4,
+     4
+    ],
+    [
+     "foot",
+     8,
+     39,
+     2,
+     1
+    ],
+    [
+     "foot",
+     10,
+     39,
+     1,
+     1
+    ],
+    [
+     "foot",
+     16,
+     36,
+     1,
+     3
+    ]
+   ],
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGggeggGGG",
+    "GGGGGGGGGGGGGGGGGGGgggeggGGG",
+    "GGGGGGGGGGGGGGGGGGGggeeggGGG",
+    "GGGGGGGGGGGGGGGGGGGGgeeggGGG",
+    "GGGGGGGGGGGGGGGGGGGGGeegGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGeegGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGeegGGGG",
+    "GGGGGGGGGGGGGGGGGGGGgeeggGGG",
+    "GGGGGGGGGGGGGGGGGGGGggeegGGG",
+    "GGGgggGGGGGGGGGGGGGGggeegGGG",
+    "GGGgggGGGGGGGGGGGGGGgeeggGGG",
+    "GGGgggGGGGggggggGGGGgeeggGGG",
+    "GGGgggGGggggggggggggeeeggGGG",
+    "GGGggggGgggggggggggeeegggGGG",
+    "GGGggggGggggggggggeeeggggGG~",
+    "GGGGggggggggggggeeeeggGGgGG~",
+    "GGGGGgggggggeeeeeeggggGGGGG~",
+    "GGGGGggggeeeeeeeggggggGGGG~~",
+    "GGGGGgggeeeegggggGGgggGGGG~~",
+    "GGGGGgeeegggGGGGGGGGgggGGG~~",
+    "GGGGggeeggGGGGGGGGGGgggggg~~",
+    "GGGGgeeggGGGGGGGGGGGgggggg~~",
+    "GGGGgeegGGGGGGGGGGGGGgggg~~G",
+    "GGGggeegGGGGGGGGGGGGGgggg~~G",
+    "GGGGeegGGGGGGGGGGGGGGggggg~G",
+    "GGGGgegGGGGGGGGGGGGGGggggg~G",
+    "GGGGgeeGGGGGGGGGGGGGGgggg~~G",
+    "GGGGgeegGGGGGGGGGGGGGgggg~~G",
+    "GGGGgeeGGGGGGGGGGGGGgggGG~~G",
+    "GGGGgeeGGGGGGGGGGGGGgggGG~~G",
+    "GGGGgeeGGGGGGGGGGGGGgggGGG~G",
+    "GGGGgeeGGGgeeegGGGGGggggG~~G",
+    "GGGggeeggeeeeeeegGGGGgggG~~G",
+    "GGGggeeeeeeeeeeeeGGGGgggG~~G",
+    "GGGggeeeeeeeeeeeeGGGGgggG~~G",
+    "GGGggeggeeeeeeeeeGGGGgggg~~G",
+    "GGGggeggeeeeeeeegGGGGgggg~~G",
+    "GGGggeeggeeeeeegGGGGggggg~~G",
+    "GGGGgeegGGGGeeeGGGGGggggg~~G",
+    "GGGGgeegGGGGeeeGGGGGggggg~~G",
+    "GGGGGgeeegggeeeGGGGGggggg~~G",
+    "GGGGGggeeeegggggGGGgggggg~~G",
+    "GGGGGGggeeeeeeegggggggggg~~G",
+    "GGGGGGgggggeeeeeeeggggggg~~G",
+    "GGGGGggggggggggeeeeeggggg~~~",
+    "GGGGGgggggggggggggeeeegggg~~",
+    "GGGGggggggggggggggggeegggg~G",
+    "GGGGgggggggggggggggggeeggg~~",
+    "GGGGgggGGGggggggggGGgeeggg~~",
+    "GGGGgggGGGGGGeeeGGGGgeeggg~~",
+    "GGGGgggGGGGGGeeeGGGGgeeggg~~",
+    "GGGGGGGGGGGGGeeeGGGGgeegGG~~",
+    "GGGGGGGGGGGGGeeeGGGGGeegGG~~",
+    "GGGGGGGGGGGGGeeeGGGGGeegGG~~",
+    "GGGGgggGGGGGeeeeGGGGGgegGG~~",
+    "GGGGgggGGGGGeeeeGGGGggeegg~~",
+    "GGGGgggGGGGGgggggGGGggeggg~~",
+    "GGGGgggGGGggggggggGGgeeggg~~",
+    "GGGGgggGGggggggggggggeeggg~~",
+    "GGGGgggGGgggggggggggeegggg~G",
+    "GGGGgggGGGgggggggggeeegggg~~",
+    "GGGGgggGGGGgggggggeeegGGGG~~",
+    "GGGGGgggGGGggggeeeeeggGGGG~~",
+    "GGGGGgggggggeeeeeeggggGGGG~~",
+    "GGGGGggggeeeeeeeggggggGGGG~~",
+    "GGGGGggeeeeegggggGGgggGGGG~~",
+    "GGGGggeeegggggGGGGGggggGGGG~",
+    "GGGGgeeeggGGGGGGGGGGggggGGG~",
+    "GGGGgeegGGGGGGGGGGGGGgggGGG~",
+    "GGGggeegGGGGGGGGGGGGGgggGGGG",
+    "GGGggeggGGGGGGGGGGGGGgggGGGG",
+    "GGGgeeggGGGGGGGGGGGGGGGGGGGG",
+    "GGGgeeggGGGGGGGGGGGGGGGGGGGG",
+    "GGGggeggGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+   ],
+   "marks": [
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "   ggg                      ",
+    "   ggg                      ",
+    "   ggg    ggggg             ",
+    "   ggg  ggggggggg           ",
+    "   gggg ggggggggg           ",
+    "   gggg ggggggggg           ",
+    "    ggg                     ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                    gggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                    ggg     ",
+    "                    ggg     ",
+    "                    ggg     ",
+    "                    gggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                    gggg    ",
+    "                    gggg    ",
+    "                    ggg     ",
+    "                    ggg     ",
+    "                   gggg     ",
+    "                   gggg     ",
+    "                            ",
+    "                            ",
+    "          gggggggg          ",
+    "         gggggggggg         ",
+    "         gggggggggg         ",
+    "           ggggggg          ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "            ggg             ",
+    "          gggggggg          ",
+    "         ggggggggg          ",
+    "         ggggggggg          ",
+    "          ggggggg           ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                    gg      ",
+    "                    ggg     ",
+    "                    gggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                     ggg    ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            ",
+    "                            "
+   ],
+   "props": [
+    [
+     "kit:gate",
+     5,
+     76,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:bush",
+     5,
+     54,
+     1.7,
+     1.7
+    ],
+    [
+     "kit:cave",
+     12,
+     32,
+     2.4,
+     2.4
+    ],
+    [
+     "cedar",
+     16,
+     33,
+     4.3,
+     5.2
+    ],
+    [
+     "frontier-marks#11",
+     13,
+     38,
+     2.8,
+     2.8
+    ],
+    [
+     "cart",
+     16,
+     38,
+     2,
+     1.5
+    ],
+    [
+     "echo-haul-cart",
+     24.5,
+     55,
+     2.2,
+     1.5
+    ],
+    [
+     "kit:gate",
+     22,
+     1,
+     1.6,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "carrier",
+     "name": "Sack carrier",
+     "at": [
+      3,
+      71
+     ],
+     "figure": "world-bandit",
+     "text": "“The root banks drop one way. Go out through the long grass, and jump the banks coming home with a full sack.”",
+     "after": "“The lamps are lit all the way down again. I can count my own sacks on the path now.”"
+    },
+    {
+     "id": "burner",
+     "name": "Clamp burner",
+     "at": [
+      10,
+      38
+     ],
+     "figure": "rival-miner",
+     "refuge": true,
+     "text": "“A clamp wants watching three days and three nights. Sit by it with me. There is tea, and the bedroll is dry.”",
+     "face": [
+      10,
+      37
+     ]
+    },
+    {
+     "id": "tally",
+     "name": "Tally keeper",
+     "at": [
+      14,
+      33
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“One lamp hangs on this cedar for every clamp alight in the wood. The Row reads its supper off these branches.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "bevan",
+     "name": "Bevan",
+     "at": [
+      19,
+      64
+     ],
+     "face": [
+      18,
+      64
+     ],
+     "watch": "w",
+     "level": 0,
+     "size": 2,
+     "elements": [
+      "Fire"
+     ],
+     "figure": "toma-reed",
+     "intro": "“I carry sacks along this path all day and nobody ever stops. You have stopped, so send one out.”",
+     "win": "“That was better than talking. Mind the grass on your way.”",
+     "loss": "“Back to the sacks, then. Stop again some time.”"
+    },
+    {
+     "id": "garl",
+     "name": "Garl",
+     "at": [
+      23,
+      55
+     ],
+     "face": [
+      22,
+      55
+     ],
+     "watch": "w",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Fire"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“This neck is where I rest my sledge, and you are standing where it goes.”",
+     "win": "“I’ll pull it over. Go on through.”",
+     "loss": "“The sledge stays where it is.”"
+    },
+    {
+     "id": "lida",
+     "name": "Lida",
+     "at": [
+      24,
+      46
+     ],
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Wind"
+     ],
+     "figure": "pilgrim",
+     "intro": "“I am waiting for the smoke to tell me which way the wind sits. A bout would pass the time.”",
+     "win": "“West, it says. And you have the better team.”",
+     "loss": "“The smoke says you should try again.”"
+    },
+    {
+     "id": "rusk",
+     "name": "Morrow",
+     "at": [
+      7,
+      40
+     ],
+     "face": [
+      6,
+      40
+     ],
+     "watch": "w",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "tracker",
+     "intro": "“Nobody walks up to a burning clamp without somebody asking their business. I am asking.”",
+     "win": "“Honest business. The yard is just ahead on your right.”",
+     "loss": "“Then the clamp can do without you today.”"
+    },
+    {
+     "id": "harl",
+     "name": "Harl",
+     "at": [
+      6,
+      27
+     ],
+     "face": [
+      5,
+      27
+     ],
+     "watch": "w",
+     "level": 3,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Fire"
+     ],
+     "figure": "gambler",
+     "intro": "“This neck is mine until somebody moves me, and the sack carriers can go round by the grass.”",
+     "win": "“Moved. I shall lean on the bank instead.”",
+     "loss": "“Round by the grass, like the rest of them.”"
+    },
+    {
+     "id": "joss",
+     "name": "Joss",
+     "at": [
+      19,
+      18
+     ],
+     "face": [
+      18,
+      18
+     ],
+     "watch": "w",
+     "level": 3,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Fire"
+     ],
+     "figure": "coast-wild-tracker",
+     "intro": "“I cut this path through the grass myself, so I say who walks it.”",
+     "win": "“Walk it, then. I’ll cut another.”",
+     "loss": "“The grass is free. The path is not.”"
+    },
+    {
+     "id": "calla",
+     "name": "Calla",
+     "at": [
+      24,
+      14
+     ],
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "kite-harrow",
+     "needs": {
+      "cleared": [
+       "charcoal-track-garl"
+      ]
+     },
+     "intro": "“Garl says you got past his sledge. He never lets anybody past his sledge.”",
+     "win": "“So it was not luck. Don’t tell him I said so.”",
+     "loss": "“It was luck, then. I thought as much.”"
+    },
+    {
+     "id": "orrin",
+     "name": "Torv",
+     "at": [
+      23,
+      7
+     ],
+     "face": [
+      22,
+      7
+     ],
+     "watch": "w",
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Fire",
+      "Earth"
+     ],
+     "figure": "patrol",
+     "intro": "“Charcoal Row pays me to look over whoever comes up the track. Stand still and be looked over.”",
+     "win": "“You will do. The healer is the second door on the Row.”",
+     "loss": "“Not today. Go down and come up again.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "loaf", "art": "find-things#4",
+     "name": "Loaf in a sack",
+     "at": [
+      22,
+      72
+     ],
+     "gives": "meal",
+     "text": "A charcoal sack hangs from a branch stub with a loaf of ash bread inside. A strip of bark pinned to it says “for whoever came the long way.”",
+     "face": [
+      22,
+      71
+     ]
+    },
+    {
+     "id": "knot", "art": "find-things#2",
+     "name": "Charm in the grass",
+     "at": [
+      4,
+      11
+     ],
+     "gives": "charm",
+     "text": "Somebody has tied a paper charm into the long grass with a wick knot. It is dry, and nobody has come back for it."
+    },
+    {
+     "id": "lamp", "art": "find-things#12",
+     "name": "Fallen tally lamp",
+     "at": [
+      4,
+      12
+     ],
+     "needs": {
+      "started": [
+       "track-tally-lamp"
+      ]
+     },
+     "text": "A small tin lamp lies in the grass with its hook bent straight. The glass is whole."
+    }
+   ],
+   "signs": [
+    {
+     "id": "south-board",
+     "at": [
+      7,
+      72
+     ],
+     "face": [
+      6,
+      72
+     ],
+     "text": "ROAD 5 · CHARCOAL TRACK. North through the deep wood to Charcoal Row. Wild companions feed in the long grass. The sledge path goes round it."
+    },
+    {
+     "id": "north-board",
+     "at": [
+      19,
+      4
+     ],
+     "face": [
+      20,
+      4
+     ],
+     "text": "Charcoal Row lies north of this board. Lampblack Den is by the clamp yard, half-way down the track behind you."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Cinder Moth",
+     "Moss Hedgehog",
+     "Leaf Monkey",
+     "Pine Owl",
+     "Wild Boar"
+    ],
+    "rare": [
+     "Ember Ocelot",
+     "Bramble Capybara"
+    ],
+    "meadows": [
+     [
+      14,
+      61
+     ],
+     [
+      14,
+      48
+     ],
+     [
+      13,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "charcoal-row",
+   "name": "Charcoal Row",
+   "look": "hamlet",
+   "size": [
+    40,
+    28
+   ],
+   "blurb": "A hamlet of charcoal burners at the head of the track. Five roofs, a soot stall and the door to the old oil cellars.",
+   "carve": [
+    [
+     "foot",
+     3,
+     16,
+     5,
+     4
+    ],
+    [
+     "foot",
+     10,
+     16,
+     2,
+     2
+    ],
+    [
+     "foot",
+     15,
+     15,
+     4,
+     1
+    ],
+    [
+     "foot",
+     14,
+     16,
+     6,
+     4
+    ],
+    [
+     "foot",
+     11,
+     22,
+     5,
+     1
+    ],
+    [
+     "foot",
+     23,
+     17,
+     4,
+     2
+    ],
+    [
+     "foot",
+     27,
+     17,
+     7,
+     6
+    ],
+    [
+     "foot",
+     34,
+     19,
+     4,
+     1
+    ]
+   ],
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGgggegggGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGgggegggggggeggggGGGGGGGGGGGGGG",
+    "GGGGGGGGGGgggeggggggeegggggggegggGGGGGGG",
+    "GGGgggeggggggeeeeeeeeggggggggeggggeeggGG",
+    "GGggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeegggGG",
+    "GGgggggggggeeeeeeeeeeeeegggggggggggggGGG",
+    "GGGggggggggeeeeeeeeeeeegggggggggggGGGGGG",
+    "GGGggggggggeeeeeeeeeeeegggggggggggGGGGGG",
+    "GGGggggggggeeeeeeeeeeeegggggggggggGGGGGG",
+    "GGGggggggggeeeeeeeeeeeegggggggggggggggGG",
+    "GGggeeeeeeeeeeeeeeeeeeggggggggggggggeggG",
+    "GGggeeeggggggeeeeeeeeeeggggggggggggeGGGG",
+    "GGGggggggggggggggggeegeeeeggggggggeeGGGG",
+    "GGGGGGGGGGGGGGGGgggeeggggeeeeeeeeeegggGG",
+    "GGGGGGGGGGGGGGGGGggeegggggggggggggggGGGG",
+    "GGGGGGGGGGGGGGGGGGggeggGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+   ],
+   "props": [
+    [
+     "home",
+     7,
+     12,
+     6,
+     6
+    ],
+    [
+     "healer",
+     14,
+     10,
+     6,
+     6
+    ],
+    [
+     "home",
+     22,
+     9,
+     6,
+     6
+    ],
+    [
+     "home",
+     30,
+     11,
+     6,
+     6
+    ],
+    [
+     "kit:cave",
+     35.2,
+     12,
+     2.4,
+     2.4
+    ],
+    [
+     "market",
+     5,
+     19,
+     5,
+     4
+    ],
+    [
+     "town-errands#5",
+     10.5,
+     17,
+     1.6,
+     1.6
+    ],
+    [
+     "frontier-marks#11",
+     17,
+     19,
+     2.8,
+     2.8
+    ],
+    [
+     "home",
+     31,
+     22,
+     6,
+     6
+    ],
+    [
+     "kit:gate",
+     20,
+     26,
+     1.6,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "seller",
+     "name": "Lampblack seller",
+     "at": [
+      8,
+      19
+     ],
+     "figure": "merchant",
+     "stock":["consum-cleansing-incense","consum-smoke-pellet"],
+     "text": "“Lampblack by the cake, wick by the span, and road supplies if you are walking on. Everything a lamp needs but the oil.”",
+     "after": "“Wickbridge burns its lamps all night again. I have sold more black this month than in the whole of last year.”"
+    },
+    {
+     "id": "watcher",
+     "name": "Clamp watcher",
+     "at": [
+      16,
+      20
+     ],
+     "figure": "rival-miner",
+     "text": "“That mound is the house clamp. It was alight before I was born, and my whole trade is seeing that it stays dull.”"
+    },
+    {
+     "id": "mender",
+     "name": "Sack mender",
+     "at": [
+      9,
+      13
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“Every sack on the Row has been mended by me at least twice. Some of them are more mend than sack.”"
+    },
+    {
+     "id": "old-burner",
+     "name": "Old burner",
+     "at": [
+      17,
+      11
+     ],
+     "figure": "mapless-ojii",
+     "text": "“You can tell a burner by the eyebrows. We have none. Mine went in my first year and never came back.”"
+    },
+    {
+     "id": "watchman",
+     "name": "Row watchman",
+     "at": [
+      25,
+      11
+     ],
+     "figure": "patrol",
+     "text": "“When a clamp breaks open we all run with wet sacks. It has happened once in my time, and once was plenty.”",
+     "after": "“Quiet nights since the lamps came back. I can see a clamp smoking wrong from one end of the Row to the other.”"
+    },
+    {
+     "id": "cellar-keeper",
+     "name": "Cellar keeper",
+     "at": [
+      33,
+      13
+     ],
+     "figure": "elder-vanta",
+     "text": "“Those are the old oil cellars. The lampmakers laid down a hundred years of oil in them. Then the owls moved in, and nobody argued.”"
+    },
+    {
+     "id": "gate-lad",
+     "name": "Gate lad",
+     "at": [
+      22,
+      24
+     ],
+     "figure": "toma-reed",
+     "text": "“I am meant to count the sledges in and out. I lost count at noon and I have been guessing ever since.”",
+     "face": [
+      21,
+      24
+     ]
+    }
+   ],
+   "finds": [
+    {
+     "id": "wick-charm", "art": "find-things#2",
+     "name": "Charm on a wick",
+     "at": [
+      36,
+      19
+     ],
+     "gives": "charm",
+     "text": "A paper charm has been plaited into a length of lamp wick and hung on a nail at the back of the Wick Loft yard."
+    }
+   ],
+   "signs": [
+    {
+     "id": "gate-board",
+     "at": [
+      18,
+      23
+     ],
+     "face": [
+      19,
+      23
+     ],
+     "text": "CHARCOAL ROW. Healer at the second door. Soot stall in the west yard. Wet your sacks before you pass a clamp."
+    },
+    {
+     "id": "cellar-board",
+     "at": [
+      37,
+      13
+     ],
+     "face": [
+      37,
+      14
+     ],
+     "text": "OWL CELLARS. Three floors of jar rows. Carry a shaded lamp, and do not wake what roosts at the bottom."
+    }
+   ]
+  },
+  {
+   "id": "row-burner-house",
+   "name": "The Head Burner’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The first house on the Row. The hearth is banked low and never quite out.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "trail",
+     [
+      [
+       4,
+       5
+      ],
+      [
+       8,
+       5
+      ]
+     ],
+     1
+    ],
+    [
+     "foot",
+     2,
+     3,
+     2,
+     2
+    ],
+    [
+     "foot",
+     5,
+     4,
+     3,
+     2
+    ],
+    [
+     "foot",
+     9,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     2,
+     8,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "hearth",
+     6,
+     5,
+     1.7,
+     1.7
+    ],
+    [
+     "vat",
+     2,
+     8,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "head-burner",
+     "name": "Head burner",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "elder-mori",
+     "text": "“We burn slowly and we talk slowly. Wood that is hurried turns to ash, and so does a burner.”",
+     "face": [
+      8,
+      6
+     ]
+    },
+    {
+     "id": "daughter",
+     "name": "Burner’s daughter",
+     "at": [
+      4,
+      6
+     ],
+     "figure": "lantern-warden-mei",
+     "text": "“He has not slept a whole night in forty years. He wakes every hour and smells the air.”",
+     "face": [
+      4,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "row-healer",
+   "name": "The Row Healer",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The healer’s room on Charcoal Row. It smells of burn salve and boiled linen.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "trail",
+     [
+      [
+       7,
+       6
+      ],
+      [
+       9,
+       6
+      ]
+     ],
+     1
+    ],
+    [
+     "foot",
+     2,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     2,
+     6,
+     2,
+     1
+    ],
+    [
+     "foot",
+     5,
+     3,
+     1,
+     2
+    ],
+    [
+     "foot",
+     6,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     9,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     9,
+     6,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "bed",
+     3,
+     6,
+     2,
+     1.6
+    ],
+    [
+     "cabinet",
+     7,
+     3,
+     1.5,
+     1.9
+    ],
+    [
+     "hearth",
+     10,
+     3,
+     1.7,
+     1.7
+    ]
+   ],
+   "people": [
+    {
+     "id": "healer",
+     "name": "Row healer",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "medic",
+     "refuge": true,
+     "text": "“Burns first, coughs second, and everything else can wait its turn. Set your companions down by the bed.”",
+     "face": [
+      8,
+      6
+     ]
+    },
+    {
+     "id": "patient",
+     "name": "Man with a wrapped hand",
+     "at": [
+      4,
+      6
+     ],
+     "figure": "coast-sovereign-smith",
+     "text": "“I reached into a clamp for a rake I had dropped. The rake is fine.”",
+     "face": [
+      4,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "row-tally-house",
+   "name": "The Tally House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The third house on the Row, where every sack that leaves the wood is chalked on the wall.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "foot",
+     2,
+     3,
+     7,
+     1
+    ],
+    [
+     "foot",
+     9,
+     3,
+     2,
+     3
+    ],
+    [
+     "foot",
+     2,
+     7,
+     1,
+     1
+    ],
+    [
+     "foot",
+     2,
+     8,
+     3,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "lantern",
+     8,
+     3,
+     1,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "tallyman",
+     "name": "Tallyman",
+     "at": [
+      5,
+      4
+     ],
+     "figure": "coast-nameless-scribe",
+     "text": "“Sixty sacks a clamp and nine clamps a season. I chalk it on the wall, because paper burns.”",
+     "face": [
+      5,
+      5
+     ]
+    }
+   ],
+   "finds": [
+    {
+     "id": "chalk-tin", "art": "find-things#0",
+     "name": "Tin of pressed dates",
+     "at": [
+      4,
+      8
+     ],
+     "gives": "meal",
+     "text": "A tin sits by the door with CARRIERS chalked on the lid. It holds pressed dates, and there is one row left.",
+     "face": [
+      4,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "row-oilman-house",
+   "name": "The Oilman’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The last house on the Row, beside the cellar mouth. An oil dipper hangs over the bed.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "block",
+     8,
+     3,
+     3,
+     2
+    ],
+    [
+     "block",
+     10,
+     5,
+     1,
+     1
+    ],
+    [
+     "trail",
+     [
+      [
+       4,
+       6
+      ],
+      [
+       5,
+       6
+      ]
+     ],
+     1
+    ],
+    [
+     "foot",
+     2,
+     3,
+     6,
+     2
+    ],
+    [
+     "foot",
+     3,
+     6,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     4,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "vat",
+     9,
+     4,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "oilman",
+     "name": "Old oilman",
+     "at": [
+      7,
+      5
+     ],
+     "figure": "sage",
+     "text": "“I drew oil in those cellars as a boy. The oldest jar in Lanternwood is down there. It burns without smoke and it smells of plums.”",
+     "face": [
+      7,
+      6
+     ]
+    },
+    {
+     "id": "niece",
+     "name": "Oilman’s niece",
+     "at": [
+      5,
+      6
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“He talks about that jar the way other men talk about a horse they once owned.”",
+     "face": [
+      5,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "row-wick-loft",
+   "name": "The Wick Loft",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The only place in Lanternwood where lamp wick is plaited. Hanks of it hang from every beam.",
+   "carve": [
+    [
+     "rect",
+     2,
+     4,
+     9,
+     5
+    ],
+    [
+     "trail",
+     [
+      [
+       4,
+       5
+      ],
+      [
+       8,
+       5
+      ]
+     ],
+     1
+    ],
+    [
+     "foot",
+     2,
+     4,
+     1,
+     1
+    ],
+    [
+     "foot",
+     9,
+     4,
+     2,
+     1
+    ],
+    [
+     "foot",
+     5,
+     5,
+     3,
+     1
+    ],
+    [
+     "foot",
+     4,
+     8,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "rack",
+     2,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "lantern",
+     10,
+     4,
+     1,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "plaiter",
+     "name": "Ines the wick plaiter",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "pet-mentor-tomoe",
+     "text": "“Three strands, as tight as you can pull, and never plait in a draught. There is a basket by the door that I have not moved.”",
+     "face": [
+      8,
+      6
+     ]
+    },
+    {
+     "id": "apprentice",
+     "name": "Loft apprentice",
+     "at": [
+      4,
+      5
+     ],
+     "figure": "mira-volt",
+     "text": "“I have plaited forty spans today and she has unpicked thirty of them.”",
+     "face": [
+      4,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lampblack-den",
+   "name": "Lampblack Den",
+   "look": "cave",
+   "size": [
+    38,
+    24
+   ],
+   "indoors": true,
+   "blurb": "A long soot gallery under the clamp yard, where the burners scrape lampblack off the roof. Its lamps went out when the wood went dark.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       7,
+       9
+      ],
+      [
+       8,
+       9
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     19,
+     9,
+     4,
+     1
+    ],
+    [
+     "foot",
+     24,
+     10,
+     2,
+     1
+    ],
+    [
+     "foot",
+     19,
+     19,
+     4,
+     1
+    ]
+   ],
+   "rows": [
+    "######################################",
+    "######################################",
+    "############rrr#######################",
+    "##########rrrrrrr###rrrrr#######rrrr##",
+    "########rrrrrrrrrrrrrrrrrrrr##rrrrrr##",
+    "#######rrrrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "#######rrr##############rrrrrrrr#rrr##",
+    "#######rrr#######################rrr##",
+    "#######rr########################rrr##",
+    "#######rr#########rrrrrr#######rrrrr##",
+    "#######rr#########rrrrrrrr####rrrrrr##",
+    "###rrrrrrr#######rrrrrrrrr###rrrrrrr##",
+    "###rrrrrrr######rrrrrrrrrr###rrrrrrr##",
+    "###rrrrrrrrrrr##rrrrrrrrrrrrrrrrrrrr##",
+    "###rrrrrrrrrrr##rrrrrrrrrrrrrrrrrrrr##",
+    "###rrrrrrrrrr###rrrrrrrrrrrrrrrrrrrr##",
+    "###rrrrrrr######rrrrrrrrrr####rrrrrr##",
+    "###rrrrrrr#######rrrrrrrrr####rrrrr###",
+    "#####rrr##########rrrrrr######rrrrr###",
+    "###################rrrr###############",
+    "######################################",
+    "######################################",
+    "######################################",
+    "######################################"
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     4,
+     10,
+     2.2,
+     2.6
+    ],
+    [
+     "rack",
+     20.5,
+     9,
+     2,
+     1.6
+    ],
+    [
+     "vat",
+     24.5,
+     10,
+     1.6,
+     1.4
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     32,
+     19,
+     2.1,
+     2.1
+    ]
+   ],
+   "people": [
+    {
+     "id": "scraper",
+     "name": "Soot scraper",
+     "at": [
+      8,
+      17
+     ],
+     "figure": "underground-wayfarer",
+     "text": "“The black on this roof is a hundred years deep. We scrape it, cake it and dry it. The drying is the trouble.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "tam",
+     "name": "Tam",
+     "at": [
+      3,
+      17
+     ],
+     "level": 5,
+     "size": 2,
+     "elements": [
+      "Fire",
+      "Earth"
+     ],
+     "figure": "gambler",
+     "intro": "“I bet the scraper a soot cake that nobody would come down today. Make it worth what I have lost.”",
+     "win": "“Worth a cake, that was. I’ll pay her.”",
+     "loss": "“I reckon she owes me half a cake back.”"
+    },
+    {
+     "id": "emmer",
+     "name": "Emmer",
+     "at": [
+      28,
+      13
+     ],
+     "watch": "w",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Lightning",
+      "Earth"
+     ],
+     "figure": "rival-miner",
+     "intro": "“I am the lamplighter of this den, and you have been lighting my lamps for me.”",
+     "win": "“Keep the trade. You are better at it than I am.”",
+     "loss": "“Leave the lamps to the lamplighter.”"
+    },
+    {
+     "id": "quill",
+     "name": "Aldis",
+     "at": [
+      20,
+      3
+     ],
+     "watch": "s",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Fire"
+     ],
+     "figure": "storm-caller-ryn",
+     "intro": "“The gallery is the short way out, and I am the toll on it.”",
+     "win": "“Paid in full. Mind the drop at the west end.”",
+     "loss": "“No toll, no gallery.”"
+    },
+    {
+     "id": "fitch",
+     "name": "Fitch",
+     "at": [
+      35,
+      12
+     ],
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Fire",
+      "Wind"
+     ],
+     "figure": "tracker",
+     "intro": "“There are gloved people on the floor below, and I do not like the look of them. Show me you can look after yourself.”",
+     "win": "“You can. Go quietly on the stair.”",
+     "loss": "“Then stay up here with me a while.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "dinner", "art": "find-things#0",
+     "name": "Scraper’s dinner tin",
+     "at": [
+      35,
+      3
+     ],
+     "gives": "meal",
+     "text": "A dinner tin sits on a shelf of rock above the soot line. The lid is tied down with wick, and the pie inside is whole."
+    },
+    {
+     "id": "brazier", "art": "find-things#6",
+     "name": "Cold drying brazier",
+     "at": [
+      3,
+      14
+     ],
+     "needs": {
+      "started": [
+       "den-cold-brazier"
+      ]
+     },
+     "text": "An iron brazier stands against the wall with a tray of grey soot cakes over it. The coals are black and damp."
+    }
+   ],
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [
+      10,
+      12
+     ],
+     "face": [
+      10,
+      13
+     ],
+     "art": "waypost",
+     "text": "Chalked on the post: LAMPS ARE OUT BEYOND THIS POST. DO NOT WALK THE HALL BLIND. THE STAIR DOWN IS AT THE EAST END."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Shadow Bat",
+     "Ember Mole",
+     "Cinder Rat",
+     "Spark Shrew"
+    ],
+    "rare": [
+     "Cinder Weasel",
+     "Duskwings Bat"
+    ],
+    "meadows": [
+     [
+      21,
+      18
+     ],
+     [
+      13,
+      3
+     ],
+     [
+      6,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "lampblack-deep",
+   "name": "The Low Den",
+   "look": "cave",
+   "size": [
+    34,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The lower gallery of Lampblack Den. Gloved strangers have made a camp of it, and theirs are the only lamps lit.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       10,
+       22
+      ],
+      [
+       11,
+       22
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     20,
+     10,
+     2,
+     1
+    ],
+    [
+     "foot",
+     15,
+     15,
+     2,
+     1
+    ],
+    [
+     "foot",
+     12,
+     15,
+     2,
+     1
+    ],
+    [
+     "foot",
+     18,
+     15,
+     2,
+     2
+    ],
+    [
+     "foot",
+     21,
+     15,
+     2,
+     1
+    ],
+    [
+     "foot",
+     27,
+     14,
+     1,
+     1
+    ],
+    [
+     "foot",
+     31,
+     18,
+     1,
+     1
+    ],
+    [
+     "foot",
+     31,
+     21,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "##################################",
+    "##################################",
+    "##################################",
+    "################rrrrr#############",
+    "###############rrrrrrr############",
+    "###############rrrrr##############",
+    "##################################",
+    "##################################",
+    "##################################",
+    "##################################",
+    "###rrrr######rrrrrrrrrr###########",
+    "###rrrrr#rr#rrrrrrrrrrrr##########",
+    "###rrrrrrrrrrrrrrrrrrrrr##########",
+    "###rrrrrrrrrrrrrrrrrrrrrr#########",
+    "###rrrrrr###rrrrrrrrrrrrrr#rrrrr##",
+    "###rrrrrr###rrrrrrrrrrrrrrrrrrrr##",
+    "###rrrrr######rrrrrr###rrrrrrrrr##",
+    "####rrrr######rrrr########rrrrrr##",
+    "####rrr###################rrrrrr##",
+    "####rrr###################rrrrrr##",
+    "####rrr#####rrrrrrrr######rrrrrr##",
+    "####rrrr##rrrrrrrrrrr#####rrrrrr##",
+    "####rrrr##rr####rrrrrrrrrrrrrrr###",
+    "#####rrrrrrrr#######rrrrrrrr######",
+    "######rrrrrr######################",
+    "##################################"
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     4,
+     9,
+     2.2,
+     2.6
+    ],
+    [
+     "bowl-table",
+     20.6,
+     10,
+     2,
+     1.5
+    ],
+    [
+     "town-errands#4",
+     30,
+     13,
+     1.5,
+     1.5
+    ],
+    [
+     "town-errands#4",
+     28,
+     13,
+     1.5,
+     1.5
+    ],
+    [
+     "rack",
+     17,
+     2,
+     2,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "fox",
+     "name": "Red fox in a lamp crate",
+     "at": [
+      31,
+      19
+     ],
+     "face": [
+      30,
+      19
+     ],
+     "figure": "beast:standard-0",
+     "needs": {
+      "started": [
+       "row-kept-fox"
+      ]
+     },
+     "gone": {
+      "done": [
+       "row-kept-fox"
+      ]
+     },
+     "text": "A woman in a cut glove sits beside a slatted lamp crate. The red fox inside does not lift its head when you say its name."
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lookout",
+     "name": "Gloved lookout",
+     "at": [
+      10,
+      11
+     ],
+     "watch": "s",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Wind",
+      "Earth"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“You carry no paper of ours. Then nothing down here is yours to ask after.”",
+     "win": "“Go and ask, then. The Warden answers everyone.”",
+     "loss": "“Up the stair with you. What is kept is kept.”"
+    },
+    {
+     "id": "binder",
+     "name": "Gloved binder",
+     "at": [
+      22,
+      10
+     ],
+     "face": [
+      22,
+      11
+     ],
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Fire",
+      "Earth",
+      "Lightning"
+     ],
+     "figure": "duel-broker-kesshi",
+     "intro": "“I write the names in the book. A name in the book is a promise, and we keep ours.”",
+     "win": "“I shall write that you came, and nothing more.”",
+     "loss": "“Your name is not in the book. Go home.”"
+    },
+    {
+     "id": "porter",
+     "name": "Gloved porter",
+     "at": [
+      25,
+      14
+     ],
+     "watch": "s",
+     "level": 11,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Fire",
+      "Fire"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“The fire was on their roofs when they signed. We carried out what they handed us, and not one was singed.”",
+     "win": "“Ask the Warden about the fox. I only carry.”",
+     "loss": "“Carried out, like the rest.”"
+    },
+    {
+     "id": "warden",
+     "name": "Warden Corve",
+     "at": [
+      29,
+      16
+     ],
+     "face": [
+      28,
+      16
+     ],
+     "watch": "w",
+     "level": 13,
+     "size": 4,
+     "tier": "champion",
+     "elements": [
+      "Fire",
+      "Earth",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "blade-keeper-hana",
+     "needs": {
+      "cleared": [
+       "lampblack-deep-porter"
+      ]
+     },
+     "intro": "“A woman signed her fox to us while the fire stood at her door. It has not been cold or hungry or afraid since. Tell me which part of that is theft.”",
+     "win": "“It lifted its head for you, and in three seasons it never did for me. Take the crate, and tell the wardens beyond the wood what you saw.”",
+     "loss": "“It did not look up. Leave it in keeping.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "ration", "art": "find-things#0",
+     "name": "Porter’s ration bag",
+     "at": [
+      8,
+      22
+     ],
+     "face": [
+      8,
+      23
+     ],
+     "gives": "meal",
+     "text": "A ration bag hangs on a peg at the end of the back passage. It holds twice-baked bread and a twist of salt, and nobody has counted it."
+    },
+    {
+     "id": "papers", "art": "find-things#7",
+     "name": "Blank keeping papers",
+     "at": [
+      19,
+      2
+     ],
+     "face": [
+      19,
+      3
+     ],
+     "gives": "charm",
+     "text": "A sheaf of keeping papers lies on the shelf with every line empty. A paper charm is folded in among them, and it is the only sheet with writing on it."
+    }
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      13,
+      9
+     ],
+     "face": [
+      13,
+      10
+     ],
+     "art": "frontier-marks#5",
+     "text": "A tally board, freshly chalked: KEPT THIS BURNING · FOURTEEN. RETURNED · NONE. A glove with one finger cut away is nailed beneath it."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Ember Mole",
+     "Scorch Skink",
+     "Black Cat",
+     "Arc Vole"
+    ],
+    "rare": [
+     "Scoria Mongoose",
+     "Night Panther"
+    ],
+    "meadows": [
+     [
+      15,
+      17
+     ],
+     [
+      18,
+      20
+     ],
+     [
+      29,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "owl-cellars",
+   "name": "Owl Cellars",
+   "look": "ruin",
+   "size": [
+    36,
+    24
+   ],
+   "indoors": true,
+   "blurb": "The lampmakers’ oil cellars under Charcoal Row. Three rows of jar bays, and owls on every beam.",
+   "rows": [
+    "####################################",
+    "####################################",
+    "####################################",
+    "####################################",
+    "##ssssss#######################sss##",
+    "##ssssssssssssssssssssssssssssssss##",
+    "##ssssssssssssssssssssssssssssssss##",
+    "##ssssssssssssssssssssssssssssssss##",
+    "###sssss###sssss##########ssss#sss##",
+    "###########sssss##########ssss#sss##",
+    "###########sssss##########ssss######",
+    "###########sssss###sssss##ssss######",
+    "###########sssss###sssss##ssss######",
+    "###########sssss###sssss##ssss######",
+    "###########sssss###sssss##sssss#####",
+    "###########ssssssssssssssssssss#####",
+    "###########ssssssssssssssssssss#####",
+    "###########sssssssss#####sssss######",
+    "############ssss####################",
+    "############ssss####################",
+    "####################################",
+    "####################################",
+    "####################################",
+    "####################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       20,
+       5
+      ],
+      [
+       20,
+       7
+      ]
+     ],
+     "w"
+    ],
+    [
+     "foot",
+     2,
+     4,
+     2,
+     1
+    ],
+    [
+     "foot",
+     19,
+     13,
+     1,
+     1
+    ],
+    [
+     "foot",
+     15,
+     9,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     5,
+     3,
+     2.2,
+     2.6
+    ],
+    [
+     "desk",
+     2.5,
+     4,
+     1.9,
+     1.5
+    ],
+    [
+     "vat",
+     16,
+     10,
+     1.6,
+     1.4
+    ],
+    [
+     "vat",
+     18,
+     12,
+     1.6,
+     1.4
+    ],
+    [
+     "vat",
+     30,
+     11,
+     1.6,
+     1.4
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     32,
+     10,
+     2.1,
+     2.1
+    ]
+   ],
+   "people": [
+    {
+     "id": "counter",
+     "name": "Jar counter",
+     "at": [
+      3,
+      5
+     ],
+     "figure": "mapless-ojii",
+     "text": "“I count the jars on this floor every spring. The number is never the same twice, and I have stopped asking the owls about it.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "yarrow",
+     "name": "Bexa",
+     "at": [
+      15,
+      10
+     ],
+     "watch": "w",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "wandering-sage",
+     "intro": "“I came down for one jar of oil a week ago, and I have been watching the owls ever since.”",
+     "win": "“The owls liked that. They are all looking at you.”",
+     "loss": "“They have turned their backs, and so shall I.”"
+    },
+    {
+     "id": "hob",
+     "name": "Hob",
+     "at": [
+      33,
+      8
+     ],
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "elder-vanta",
+     "intro": "“The stair below is steep and the rows below are worse. I only let down people who can stand up.”",
+     "win": "“You can stand. Down you go.”",
+     "loss": "“Sit a while first.”",
+     "face": [
+      32,
+      8
+     ]
+    }
+   ],
+   "finds": [
+    {
+     "id": "walnuts", "art": "find-things#3",
+     "name": "Jar of pickled walnuts",
+     "at": [
+      22,
+      10
+     ],
+     "gives": "meal",
+     "text": "One small jar on the back shelf of the middle row holds pickled walnuts instead of oil. The wax is whole."
+    }
+   ],
+   "signs": [
+    {
+     "id": "post",
+     "at": [
+      8,
+      4
+     ],
+     "face": [
+      8,
+      5
+     ],
+     "art": "waypost",
+     "text": "Painted on the post: ROW ONE, ROW TWO, ROW THREE. THE AISLE FLOOR IS DOWN AT ROW TWO. GO ROUND BY ROW ONE."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Temple Gecko",
+     "Cinder Rat",
+     "Bolt Mouse",
+     "Black Cat"
+    ],
+    "rare": [
+     "Silver Owl",
+     "Volt Polecat"
+    ],
+    "meadows": [
+     [
+      20,
+      12
+     ],
+     [
+      29,
+      15
+     ],
+     [
+      14,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "owl-vaults",
+   "name": "The Lower Rows",
+   "look": "ruin",
+   "size": [
+    34,
+    24
+   ],
+   "indoors": true,
+   "blurb": "The second floor of the Owl Cellars, where the oldest jars stand in one aisle round a bricked-up bay.",
+   "rows": [
+    "##################################",
+    "##################################",
+    "##################################",
+    "##################################",
+    "##########################sssss###",
+    "##########################sssss###",
+    "##########################sssss###",
+    "#########sssssssssssssssssssss####",
+    "########ssssssssssssssssssssss####",
+    "########ssssssssssssssssssssss####",
+    "########sssss###########ssss######",
+    "########sssss###########ssss######",
+    "########ssss############sssss#####",
+    "###ssss#ssss###sssssss##ssssss####",
+    "###sssssssss##sssssssss#ssssss####",
+    "###sssssssss############ssss######",
+    "########ssss############ssss######",
+    "########ssss############ssss######",
+    "########sssssssssssssssssssssss###",
+    "########sssssssssssssssssssssss###",
+    "########sssssssssssssssssssssss###",
+    "##############ssss################",
+    "##################################",
+    "##################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       15,
+       7
+      ],
+      [
+       15,
+       9
+      ]
+     ],
+     "e"
+    ],
+    [
+     "foot",
+     15,
+     13,
+     4,
+     1
+    ],
+    [
+     "foot",
+     9,
+     7,
+     2,
+     1
+    ],
+    [
+     "foot",
+     29,
+     13,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     28,
+     3,
+     2.2,
+     2.6
+    ],
+    [
+     "vat",
+     12,
+     6,
+     1.6,
+     1.4
+    ],
+    [
+     "vat",
+     18,
+     6,
+     1.6,
+     1.4
+    ],
+    [
+     "vat",
+     14,
+     17,
+     1.6,
+     1.4
+    ],
+    [
+     "vat",
+     22,
+     17,
+     1.6,
+     1.4
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     4,
+     16,
+     2.1,
+     2.1
+    ]
+   ],
+   "people": [
+    {
+     "id": "owl-watcher",
+     "name": "Owl watcher",
+     "at": [
+      30,
+      5
+     ],
+     "figure": "chronicle-scribe",
+     "text": "“They roost a floor down and hunt up this stair at dusk. Stand still when they pass. It feels like somebody shutting a door beside your ear.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "varn",
+     "name": "Varn",
+     "at": [
+      22,
+      18
+     ],
+     "watch": "s",
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Wind",
+      "Lightning"
+     ],
+     "figure": "pilgrim",
+     "intro": "“I am walking every aisle of this cellar once, for a vow, and you are standing in the ninth.”",
+     "win": "“The vow says nothing against losing. Pass.”",
+     "loss": "“Eight aisles went well, and now the ninth has too.”"
+    },
+    {
+     "id": "ulla",
+     "name": "Ulla",
+     "at": [
+      11,
+      7
+     ],
+     "level": 11,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "mira-volt",
+     "intro": "“My beetles eat the mould off the jar lids, and they are bored of mould.”",
+     "win": "“Back to the lids, all of you.”",
+     "loss": "“That cheered them up no end.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "old-oil", "art": "find-things#3",
+     "name": "The last jar",
+     "at": [
+      30,
+      17
+     ],
+     "needs": {
+      "started": [
+       "cellar-old-oil"
+      ]
+     },
+     "text": "The last jar in the bottom row is no bigger than a teapot. Its wax seal has a plum stone pressed into it."
+    },
+    {
+     "id": "seal", "art": "find-things#2",
+     "name": "Lampmaker’s charm",
+     "at": [
+      20,
+      13
+     ],
+     "gives": "charm",
+     "text": "A row of jars stands untouched behind the brick, each with a paper charm tied round its neck. One charm comes away whole."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Pine Owl",
+     "Shadow Bat",
+     "Iron Beetle",
+     "Loam Marmot"
+    ],
+    "rare": [
+     "Silver Owl",
+     "Steel Beetle"
+    ],
+    "meadows": [
+     [
+      28,
+      14
+     ],
+     [
+      15,
+      21
+     ],
+     [
+      9,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "owl-roost",
+   "name": "The Owl Roost",
+   "look": "ruin",
+   "size": [
+    28,
+    22
+   ],
+   "indoors": true,
+   "blurb": "The bottom of the Owl Cellars. The press hall holds no oil now, and something old sleeps in the alcove behind it.",
+   "carve": [
+    [
+     "foot",
+     10,
+     11,
+     7,
+     3
+    ],
+    [
+     "foot",
+     22,
+     11,
+     1,
+     1
+    ],
+    [
+     "foot",
+     21,
+     14,
+     2,
+     2
+    ],
+    [
+     "foot",
+     20,
+     17,
+     2,
+     1
+    ],
+    [
+     "foot",
+     16,
+     17,
+     1,
+     1
+    ],
+    [
+     "foot",
+     1,
+     15,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "############################",
+    "############################",
+    "############################",
+    "############sss#############",
+    "############sss#############",
+    "############sss#############",
+    "############sss#############",
+    "############sss#############",
+    "############sss#############",
+    "#####ssssssssssssssssss#####",
+    "#####ssssssssssssssssss#####",
+    "#####ssssssssssssssssss#####",
+    "#sss#ssssssssssssssssss#####",
+    "#ssssssssssssssssssssss#####",
+    "#ssssssssssssssssssssss#####",
+    "#sss#ssssssssssssssssss#####",
+    "#####ssssssssssssssssss#####",
+    "#####sssssssssssssssss######",
+    "############ssss############",
+    "###########ssssss###########",
+    "###########sssss############",
+    "############################"
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     13,
+     2,
+     2.2,
+     2.6
+    ],
+    [
+     "vat",
+     13,
+     13,
+     1.6,
+     1.4
+    ],
+    [
+     "rack",
+     21.5,
+     15,
+     2,
+     1.6
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     16,
+     17,
+     1.2,
+     1.8
+    ]
+   ],
+   "people": [
+    {
+     "id": "feeder",
+     "name": "Owl feeder",
+     "at": [
+      22,
+      12
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "text": "“There are forty-one on the beams tonight. They do not mind me. They mind the alcove, and so do I.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "pym",
+     "name": "Pym",
+     "at": [
+      14,
+      8
+     ],
+     "face": [
+      13,
+      8
+     ],
+     "watch": "w",
+     "level": 12,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Fire",
+      "Lightning"
+     ],
+     "figure": "lantern-warden-mei",
+     "intro": "“Nobody carries a lit lamp past me until they have shown they can hold it steady.”",
+     "win": "“Steady enough. Shade it with your hand in the hall.”",
+     "loss": "“Out goes the lamp, and out go you.”"
+    },
+    {
+     "id": "zell",
+     "name": "Zell",
+     "at": [
+      19,
+      10
+     ],
+     "level": 14,
+     "size": 4,
+     "elements": [
+      "Wind",
+      "Lightning",
+      "Earth",
+      "Fire"
+     ],
+     "figure": "sage",
+     "needs": {
+      "cleared": [
+       "owl-roost-pym"
+      ]
+     },
+     "intro": "“I was the last cellar master here, and I still try whoever comes this deep.”",
+     "win": "“Then you may stand in the alcove. Stand quietly.”",
+     "loss": "“Not this deep. Not yet.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "cheese", "art": "find-things#4",
+     "name": "Cellar master’s shelf",
+     "at": [
+      2,
+      12
+     ],
+     "gives": "meal",
+     "text": "A shelf in the side room holds a round of hard cheese under a cloth. A note on it says “for the next one down.”"
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Pine Owl",
+     "Ashen Crow",
+     "Temple Gecko"
+    ],
+    "rare": [
+     "Ashwing Raven",
+     "Silver Owl"
+    ],
+    "meadows": [
+     [
+      8,
+      10
+     ],
+     [
+      19,
+      16
+     ],
+     [
+      13,
+      19
+     ]
+    ],
+    "sanctum": {
+     "legendary": [
+      "Umbra Fox",
+      "Spirit Deer",
+      "Verdant Treant",
+      "Void Raven",
+      "Ancient Crane"
+     ]
+    }
+   }
+  },
+  {
+   "id": "root-stair",
+   "name": "Root Stair",
+   "look": "wood",
+   "size": [
+    26,
+    58
+   ],
+   "blurb": "Road 6. The climb from the wood toward the snow ridge, up banks that the cedar roots hold together.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       5,
+       44
+      ],
+      [
+       8,
+       44
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       14,
+       19
+      ],
+      [
+       18,
+       19
+      ]
+     ],
+     "s"
+    ]
+   ],
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGgegGGGGGGGGGGGGG",
+    "GGGGGGGGGGgegGGGGGGGGGGGGG",
+    "GGGGGGGGGGgegGGGGGGGGGGGGG",
+    "GGGGGGGGGGgegGGGGGGGGGGGGG",
+    "GGGGGggggggegggggggGGGGGGG",
+    "GGGgggggggeegggggggGGGGGGG",
+    "GGGggggggeegggggggggGGGGGG",
+    "GGGGgggeeeggggggggggGGGGGG",
+    "GGGGggeegggggggggggGGGGGGG",
+    "GGGGggegggGGGggggggGGGGGGG",
+    "GGGggeeggGGGGggggggGGGGGGG",
+    "GGGggeeggGGGGGgggggGGGGGGG",
+    "GGGggeeggGGGGGggggggGGGGGG",
+    "GGGGgeeggGGGGGggggggGGGGGG",
+    "GGGGgeeggGGGGGgggggGGGGGGG",
+    "GGGggeeggGGGGGgggggGGGGGGG",
+    "GGGggeeggGGGGGgggggGGGGGGG",
+    "GGgggeeggGGGGGgggggGGGGGGG",
+    "GGgggeeggGGGGGggggggGGGGGG",
+    "GGGggeeggGGGGGggggggGGGGGG",
+    "GGGggeeggGGGGGggggggGGGGGG",
+    "GGGgggeegGGGGGgggggGGGGGGG",
+    "GGGGgggeeggggggggggGGGGGGG",
+    "GGGGggggeeegggggggGGGGGGGG",
+    "GGGGGgggggeegggggGGGGGGGGG",
+    "GGGGGGGGgggeeggGGGGGGGGGGG",
+    "GGGGGGGGGGggeggGGGGGGGGGGG",
+    "GGGGGGGGGGGgegGGGGGGGGGGGG",
+    "GGGGGGGGGGGgegGGGGGGGGGGGG",
+    "GGGGGGGGGGGgeggGGGGGGGGGGG",
+    "GGGGGGGGGGggeggggGGGGGGGGG",
+    "GGGGGgggggggeeggggggggGGGG",
+    "GGGGgggggggggeeggggggGGGGG",
+    "GGGGGgggggggggeeggggGGGGGG",
+    "GGGGGGgggggggggegggGGGGGGG",
+    "GGGGGgggggGGGggeeggGGGGGGG",
+    "GGGGgggggGGGGggeeggGGGGGGG",
+    "GGGGgggggGGGGgggeggGGGGGGG",
+    "GGGGgggggGGGGGggegggGGGGGG",
+    "GGGGGggggGGGGGggegggGGGGGG",
+    "GGGGGggggGGGGGggeggGGGGGGG",
+    "GGGGGggggGGGGgggeggGGGGGGG",
+    "GGGGGggggGGGGgggeggGGGGGGG",
+    "GGGGgggggGGGgggeeggGGGGGGG",
+    "GGGGggggggGGgggeggGGGGGGGG",
+    "GGGGggggggGGggeeggGGGGGGGG",
+    "GGGGggggggggggegggGGGGGGGG",
+    "GGGGGggggggggeeggggGGGGGGG",
+    "GGGGGgggggggeegggggGGGGGGG",
+    "GGGGGGggggggeggggggGGGGGGG",
+    "GGGGGGGgggggeggggggGGGGGGG",
+    "GGGGGGGgggggegggggGGGGGGGG",
+    "GGGGGGGGGGggeggGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGG"
+   ],
+   "marks": [
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "               ggg        ",
+    "             ggggggg      ",
+    "               ggggg      ",
+    "                 gg       ",
+    "                          ",
+    "   gg                     ",
+    "   gg  gg                 ",
+    "   gg  gg                 ",
+    "    g  gg                 ",
+    "    g  gg                 ",
+    "   gg  gg                 ",
+    "   gg  gg                 ",
+    "  ggg  gg                 ",
+    "  ggg  gg                 ",
+    "   gg  gg                 ",
+    "   gg  gg                 ",
+    "   ggg                    ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                  g       ",
+    "             gg  gg       ",
+    "             ggg gg       ",
+    "              gg ggg      ",
+    "              gg ggg      ",
+    "              gg gg       ",
+    "             ggg gg       ",
+    "             ggg gg       ",
+    "            ggg  gg       ",
+    "            ggg gg        ",
+    "            g   gg        ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          "
+   ],
+   "props": [
+    [
+     "kit:gate",
+     12,
+     56,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:boulder",
+     10,
+     45,
+     1.4,
+     1.4
+    ],
+    [
+     "bowl-table",
+     6,
+     32,
+     2,
+     1.5
+    ],
+    [
+     "cedar",
+     11,
+     23,
+     4.3,
+     5.2
+    ],
+    [
+     "windsocks",
+     8,
+     6,
+     1.6,
+     2.4
+    ],
+    [
+     "windsocks",
+     14,
+     6,
+     1.6,
+     2.4
+    ],
+    [
+     "kit:steps",
+     11,
+     2,
+     1.6,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "walker",
+     "name": "Stair walker",
+     "at": [
+      18,
+      53
+     ],
+     "figure": "wandering-sage",
+     "text": "“Go up by the grass and come down by the roots. The roots are a stair one way and a wall the other.”"
+    },
+    {
+     "id": "sleeper",
+     "name": "Root sleeper",
+     "at": [
+      7,
+      33
+     ],
+     "figure": "pilgrim",
+     "refuge": true,
+     "text": "“There is a dry hollow under the big root, and my fire is small but honest. Rest your feet before the next bank.”"
+    },
+    {
+     "id": "rag-reader",
+     "name": "Rag reader",
+     "at": [
+      16,
+      7
+     ],
+     "figure": "storm-caller-ryn",
+     "text": "“One rag is for the wood wind and one is for the ridge wind. When they point the same way, the cloud comes down into the cut.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "sedge",
+     "name": "Sedge",
+     "at": [
+      18,
+      39
+     ],
+     "watch": "s",
+     "level": 3,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Earth"
+     ],
+     "figure": "coast-wild-tracker",
+     "intro": "“I watch this path for deer, and you have frightened every one of them off it.”",
+     "win": "“They will come back. So will you, I expect.”",
+     "loss": "“Walk softer next time.”"
+    },
+    {
+     "id": "birk",
+     "name": "Birk",
+     "at": [
+      5,
+      37
+     ],
+     "level": 4,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Lightning"
+     ],
+     "figure": "rival-miner",
+     "intro": "“I am digging out a root for a ridge pole, and I am glad of any excuse to stop.”",
+     "win": "“Back to the root, then.”",
+     "loss": "“That was a fine rest.”"
+    },
+    {
+     "id": "ket",
+     "name": "Ket",
+     "at": [
+      13,
+      30
+     ],
+     "watch": "w",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Fire"
+     ],
+     "figure": "kite-harrow",
+     "intro": "“The banks above are mine to mind, and I let nobody up who would fall off them.”",
+     "win": "“You will not fall. Up you go.”",
+     "loss": "“Down you go, and gently.”"
+    },
+    {
+     "id": "linna",
+     "name": "Linna",
+     "at": [
+      18,
+      12
+     ],
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Lightning",
+      "Wind",
+      "Earth"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“I came down from the ridge for charcoal, and I am putting off the climb home.”",
+     "win": "“No more putting off. Thank you, I think.”",
+     "loss": "“One more rest, then.”"
+    },
+    {
+     "id": "dace",
+     "name": "Corin",
+     "at": [
+      12,
+      6
+     ],
+     "watch": "w",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Wind",
+      "Fire"
+     ],
+     "figure": "captain-yura",
+     "intro": "“Past this cut the cloud takes people, so I turn back anybody who cannot mind a team in it.”",
+     "win": "“You can. Mind the cloud all the same.”",
+     "loss": "“Turned back. Try me on a clear day.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "bundle", "art": "find-things#9",
+     "name": "Wayfarer’s bundle",
+     "at": [
+      22,
+      34
+     ],
+     "gives": "meal",
+     "text": "A bundle is wedged into the fork of a root and wrapped in oilcloth. It holds seed cake, still good."
+    },
+    {
+     "id": "root-charm", "art": "find-things#2",
+     "name": "Charm in the root",
+     "at": [
+      2,
+      8
+     ],
+     "gives": "charm",
+     "text": "A paper charm has been pushed deep into a crack in the oldest root. It comes out smelling of resin."
+    },
+    {
+     "id": "rags", "art": "find-things#9",
+     "name": "Fouled wind rag",
+     "at": [
+      14,
+      7
+     ],
+     "needs": {
+      "started": [
+       "stair-wind-rag"
+      ]
+     },
+     "text": "The ridge rag has wound itself round its pole until it is a tight grey rope. It does not move in the wind at all."
+    }
+   ],
+   "signs": [
+    {
+     "id": "foot-board",
+     "at": [
+      6,
+      53
+     ],
+     "text": "ROAD 6 · ROOT STAIR. North and up to the snow ridge. Climb by the long grass. The root banks drop one way only."
+    },
+    {
+     "id": "cut-board",
+     "at": [
+      9,
+      7
+     ],
+     "text": "THE CUT. Cloud lies in it most days. Do not go up blind. Wait for a wind."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Leaf Monkey",
+     "Meadow Deer",
+     "Breeze Finch",
+     "Rock Badger",
+     "Tiny Wolf"
+    ],
+    "rare": [
+     "Thorn Stag",
+     "Bamboo Ape"
+    ],
+    "meadows": [
+     [
+      15,
+      45
+     ],
+     [
+      7,
+      20
+     ],
+     [
+      16,
+      9
+     ]
+    ]
+   }
+  },
+  {
+   "id": "root-stair-high",
+   "name": "The High Stair",
+   "look": "ridge",
+   "size": [
+    26,
+    54
+   ],
+   "blurb": "The upper half of Road 6, above the cloud. Snow shelves, a shepherds’ bell and the barred gate to the fold country.",
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       5,
+       40
+      ],
+      [
+       8,
+       40
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       17
+      ],
+      [
+       14,
+       17
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     8,
+     29,
+     1,
+     1
+    ]
+   ],
+   "rows": [
+    "**************************",
+    "**************************",
+    "**************************",
+    "***************nnenn******",
+    "***************nnenn******",
+    "***************nnenn******",
+    "***************nnennn*****",
+    "**************nnnennn*****",
+    "**************nnnennn*****",
+    "********nnnnn****enn******",
+    "*****nnnnnnnnnnneenn******",
+    "***nnnnnnnnnnnnneenn******",
+    "***nnnnnnnnnneeeenn*******",
+    "****nnneeeeeeeeennn*******",
+    "****nneeennnnnnnnn********",
+    "****neennnnnnnnn**********",
+    "****neen****nnn***********",
+    "****neen****nnn***********",
+    "****neen****nnn***********",
+    "****neenn**nnnnn**********",
+    "****neennnnnnnnnn*********",
+    "****nneennnnnnnnnn********",
+    "****nnneeeeennnnnn********",
+    "*****nnnneeeeeennn********",
+    "*******nnnnnneeenn********",
+    "*************neenn********",
+    "**************een*********",
+    "**************een*********",
+    "*************neen*********",
+    "*****nnnnnnnnneenn********",
+    "****nnnnnnnnnneennnnn*****",
+    "****nnnnnnnnnneennnnnn****",
+    "*****nnnnnnnnneennnnn*****",
+    "*****nnnnnnnnneennn*******",
+    "*****nnnnn**nnnennn*******",
+    "*****nnnn***nnneen********",
+    "*****nnnn***nnneen********",
+    "****nnnnn****nneenn*******",
+    "****nnnnn****nnnenn*******",
+    "****nnnnn****nnnenn*******",
+    "*****nnnn***nnnnenn*******",
+    "*****nnnn***nnnnen********",
+    "*****nnnn***nnnnen********",
+    "*****nnnnn**nnneen********",
+    "****nnnnnn**nnneen********",
+    "****nnnnnn*nnneenn********",
+    "****nnnnnnnnneeenn********",
+    "****nnnnnnnnneennn********",
+    "*****nnnnnnneennnn********",
+    "******nnnnnnennnn*********",
+    "********nnnnennn**********",
+    "**********nnenn***********",
+    "**************************",
+    "**************************"
+   ],
+   "marks": [
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "             ggg          ",
+    "             ggg          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "        ggggg             ",
+    "         gggg             ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "             gg           ",
+    "             ggg          ",
+    "             ggg          ",
+    "            gggg          ",
+    "            gggg          ",
+    "             gg           ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          ",
+    "                          "
+   ],
+   "props": [
+    [
+     "kit:steps",
+     12,
+     52,
+     1.6,
+     1.6
+    ],
+    [
+     "kit:boulder",
+     10,
+     40,
+     1.4,
+     1.4
+    ],
+    [
+     "hatchery-stones",
+     5,
+     28,
+     1.6,
+     1.1
+    ],
+    [
+     "bowl-table",
+     8,
+     29,
+     2,
+     1.5
+    ],
+    [
+     "frontier-marks#9",
+     11,
+     28,
+     2.4,
+     2.4
+    ],
+    [
+     "waypost",
+     13,
+     26,
+     0.8,
+     1.5
+    ],
+    [
+     "waypost",
+     17,
+     26,
+     0.8,
+     1.5
+    ],
+    [
+     "kit:gate",
+     17,
+     2,
+     1.6,
+     1.6
+    ]
+   ],
+   "people": [
+    {
+     "id": "shepherd",
+     "name": "Ridge shepherd",
+     "at": [
+      6,
+      29
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "refuge": true,
+     "text": "“There is a windbreak here and a pot on the fire. Sit down out of it. The ridge is no place to be proud.”"
+    },
+    {
+     "id": "gate-keeper",
+     "name": "Fold gate keeper",
+     "at": [
+      15,
+      4
+     ],
+     "figure": "elder-sova",
+     "text": "“The Fold Track runs on from this gate to High Fold. The bar stays on until the fold shepherds send word that the track is dug out.”",
+     "after": "“There is no word from the fold yet. Snow keeps its own calendar up here.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "tansy",
+     "name": "Tansy",
+     "at": [
+      17,
+      35
+     ],
+     "watch": "s",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Wind"
+     ],
+     "figure": "coast-wild-beastkeeper",
+     "intro": "“My flock grazes along this strip, and you are walking through their dinner.”",
+     "win": "“They have eaten round you. No harm done.”",
+     "loss": "“Go round by the long grass.”"
+    },
+    {
+     "id": "nab",
+     "name": "Nab",
+     "at": [
+      16,
+      26
+     ],
+     "watch": "w",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“I hunt the hare on this shelf, and I do not share the shelf.”",
+     "win": "“There are hares enough for two. Go on.”",
+     "loss": "“Mine, as I said.”"
+    },
+    {
+     "id": "iver",
+     "name": "Iver",
+     "at": [
+      7,
+      17
+     ],
+     "watch": "w",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Water",
+      "Lightning"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“Somebody on this ridge owes me a debt, and I am stopping everyone until I find them.”",
+     "win": "“Not you. You fight too honestly.”",
+     "loss": "“Not you either, but I enjoyed asking.”"
+    },
+    {
+     "id": "halda",
+     "name": "Halda",
+     "at": [
+      19,
+      7
+     ],
+     "level": 10,
+     "size": 4,
+     "elements": [
+      "Wind",
+      "Water",
+      "Earth",
+      "Wind"
+     ],
+     "figure": "blade-keeper-hana",
+     "intro": "“I walked down from High Fold to see who the wood sends up, and so far it has sent nobody worth the walk.”",
+     "win": "“Worth the walk. I shall tell them so at the fold.”",
+     "loss": "“Nobody yet. I can wait.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "cache", "art": "find-things#9",
+     "name": "Shepherd’s cache",
+     "at": [
+      21,
+      30
+     ],
+     "gives": "meal",
+     "text": "A flat stone covers a hollow in the snow. Under it is a bag of dried mutton and a note that says “pay it back at the fold.”"
+    },
+    {
+     "id": "frozen-charm", "art": "find-things#2",
+     "name": "Charm in the ice",
+     "at": [
+      2,
+      11
+     ],
+     "gives": "charm",
+     "text": "A paper charm is frozen into the lip of a snow shelf, as flat as a pressed leaf. It peels away whole."
+    },
+    {
+     "id": "bell", "art": "find-things#15",
+     "name": "Frozen bell",
+     "at": [
+      11,
+      29
+     ],
+     "needs": {
+      "started": [
+       "high-cloud-bell"
+      ]
+     },
+     "text": "The Cloud Bell hangs from its post with its tongue frozen fast to the lip. A skin of ice covers the whole mouth."
+    }
+   ],
+   "signs": [
+    {
+     "id": "low-board",
+     "at": [
+      9,
+      50
+     ],
+     "text": "ROOT STAIR · THE HIGH STAIR. Up by the long grass to the bell shelf. The snow banks drop one way only."
+    },
+    {
+     "id": "gate-board",
+     "at": [
+      19,
+      4
+     ],
+     "text": "FOLD TRACK · SKYWEIR RIDGE. This gate is barred until the fold shepherds have dug the track out."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Snow Rabbit",
+     "Frost Cub",
+     "Glide Sparrow",
+     "Kite Magpie",
+     "Cliff Swallow"
+    ],
+    "rare": [
+     "Frost Hare",
+     "Gust Tern",
+     "Young Direwolf"
+    ],
+    "meadows": [
+     [
+      13,
+      40
+     ],
+     [
+      11,
+      21
+     ],
+     [
+      15,
+      11
+     ]
+    ]
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "lanternwood-road",
+    26,
+    54
+   ],
+   "b": [
+    "charcoal-track",
+    5,
+    75
+   ],
+   "out": "Take the sledge track north into the deep wood",
+   "back": "Walk back down to the Lamp Walk"
+  },
+  {
+   "a": [
+    "charcoal-track",
+    5,
+    56
+   ],
+   "b": [
+    "charcoal-track",
+    5,
+    52
+   ],
+   "out": "Push through the old sledge cut",
+   "back": "Push through the old sledge cut",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Bramble wall",
+    "text": "Bramble fills the old sledge cut from one log stack to the other, as thick as a hedge. The thorns are as long as nails.",
+    "opened": "The bramble flares and falls to ash in a breath. The old sledge cut runs straight on behind it."
+   }
+  },
+  {
+   "a": [
+    "charcoal-track",
+    12,
+    33
+   ],
+   "b": [
+    "lampblack-den",
+    4,
+    11
+   ],
+   "out": "Go down into Lampblack Den",
+   "back": "Climb out to the clamp yard"
+  },
+  {
+   "a": [
+    "charcoal-track",
+    22,
+    2
+   ],
+   "b": [
+    "charcoal-row",
+    20,
+    25
+   ],
+   "out": "Walk up into Charcoal Row",
+   "back": "Take Road 5 south down the Charcoal Track"
+  },
+  {
+   "a": [
+    "charcoal-row",
+    6,
+    13
+   ],
+   "b": [
+    "row-burner-house",
+    6,
+    8
+   ],
+   "out": "Go into the Head Burner’s House",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "charcoal-row",
+    13,
+    11
+   ],
+   "b": [
+    "row-healer",
+    6,
+    8
+   ],
+   "out": "Go into the healer’s room",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "charcoal-row",
+    21,
+    10
+   ],
+   "b": [
+    "row-tally-house",
+    6,
+    8
+   ],
+   "out": "Go into the Tally House",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "charcoal-row",
+    29,
+    12
+   ],
+   "b": [
+    "row-oilman-house",
+    6,
+    8
+   ],
+   "out": "Go into the Oilman’s House",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "charcoal-row",
+    30,
+    23
+   ],
+   "b": [
+    "row-wick-loft",
+    6,
+    8
+   ],
+   "out": "Go into the Wick Loft",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "charcoal-row",
+    35,
+    13
+   ],
+   "b": [
+    "owl-cellars",
+    5,
+    4
+   ],
+   "out": "Go in at the cellar mouth under the hill",
+   "back": "Climb the steps to Charcoal Row"
+  },
+  {
+   "a": [
+    "lampblack-den",
+    13,
+    14
+   ],
+   "b": [
+    "lampblack-den",
+    16,
+    14
+   ],
+   "out": "Go on into the dark hall",
+   "back": "Go back to the first room",
+   "obstacle": {
+    "element": "Fire",
+    "name": "The dark hall",
+    "text": "Past the two short posts the den is black. Nobody has kept a light on them, and you can hear the floor drop away somewhere ahead.",
+    "opened": "A lamp catches on one post, and then on the other. The light falls across the planks, and you can see where to put your feet."
+   }
+  },
+  {
+   "a": [
+    "lampblack-den",
+    32,
+    18
+   ],
+   "b": [
+    "lampblack-deep",
+    4,
+    10
+   ],
+   "out": "Go down the scrapers’ stair",
+   "back": "Climb the stair to the lamp hall"
+  },
+  {
+   "a": [
+    "lampblack-deep",
+    18,
+    10
+   ],
+   "b": [
+    "lampblack-deep",
+    18,
+    5
+   ],
+   "out": "Step into the side store",
+   "back": "Step back into the camp",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Unlit side store",
+    "text": "A side store opens off the camp, and nobody has carried a lamp into it. The soot on the floor is ankle deep and shows no footprints.",
+    "opened": "The old wall lamps take the flame with a cough of soot. A stone passage runs in behind the curtain, lit all the way to the shelves."
+   }
+  },
+  {
+   "a": [
+    "owl-cellars",
+    32,
+    9
+   ],
+   "b": [
+    "owl-vaults",
+    28,
+    4
+   ],
+   "out": "Go down to the lower rows",
+   "back": "Climb the stair to the top rows"
+  },
+  {
+   "a": [
+    "owl-vaults",
+    18,
+    18
+   ],
+   "b": [
+    "owl-vaults",
+    18,
+    14
+   ],
+   "out": "Climb through into the bricked bay",
+   "back": "Climb back out to the aisle",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Bricked bay",
+    "text": "A bay in the middle of the rows was bricked shut long ago. The wall still fills the arch, with a bank of clay heaped at its foot.",
+    "opened": "The clay heaves and the middle of the wall falls in. Behind it the bay is dry, and the jars in it have not been touched in a lifetime."
+   }
+  },
+  {
+   "a": [
+    "owl-vaults",
+    4,
+    15
+   ],
+   "b": [
+    "owl-roost",
+    13,
+    3
+   ],
+   "out": "Go down the press stair",
+   "back": "Climb the stair to the lower rows"
+  },
+  {
+   "a": [
+    "lanternwood-road",
+    22,
+    2
+   ],
+   "b": [
+    "root-stair",
+    12,
+    55
+   ],
+   "out": "Take the Root Stair north toward the ridge",
+   "back": "Walk back down to the Lamp Walk"
+  },
+  {
+   "a": [
+    "root-stair",
+    11,
+    3
+   ],
+   "b": [
+    "root-stair-high",
+    12,
+    51
+   ],
+   "out": "Climb the cut to the High Stair",
+   "back": "Go down the cut to the Root Stair",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Cloud in the cut",
+    "text": "Cloud lies in the cut as thick as fleece. You cannot see the next step, or whether there is one.",
+    "opened": "The cloud tears and streams away down the hill. The stair goes on, step over step, up into the snow."
+   }
+  },
+  {
+   "a": [
+    "root-stair-high",
+    17,
+    3
+   ],
+   "b": [
+    "fold-track",
+    4,
+    10
+   ],
+   "out": "Go through the fold gate onto Fold Track",
+   "back": "Go through the fold gate onto the High Stair",
+   "needs": {
+    "seal": 4
+   },
+   "lock": "The fold gate is barred on the ridge side. The shepherds lift the bar for travelers who carry the Saltwake seal."
+  },
+  {
+   "a": [
+    "lanternwood-road",
+    20,
+    40
+   ],
+   "b": [
+    "lanternwood-road",
+    20,
+    36
+   ],
+   "out": "Go down through the burnt bramble",
+   "back": "Climb back to the lamps",
+   "obstacle": {
+    "element": "Fire",
+    "name": "Bramble bank",
+    "text": "Bramble as thick as your wrist fills the way down to a ledge. Something made of glass is shining behind it.",
+    "opened": "The bramble curls up and goes to ash. Three steps are cut in the bank underneath."
+   }
+  }
+ ],
+ "requests": [
+  {
+   "id": "row-kept-fox",
+   "name": "Signed in Smoke",
+   "giver": [
+    "row-wick-loft",
+    "plaiter"
+   ],
+   "hand": true,
+   "offer": "“The night the house clamp broke, the fire came along the Row as far as my door. A stranger in a cut glove said my fox would be kept out of it, and I signed. I would have signed the roof away. She was called Kip.”",
+   "log": "Ines the wick plaiter signed her fox Kip away to gloved strangers on the night of the fire.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "lampblack-deep",
+      "warden"
+     ],
+     "hint": "The gloved people have camped on the lower floor of Lampblack Den. Their warden has the fox.",
+     "text": "The fox lifts its head out of the straw and looks straight at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "lampblack-deep",
+      "fox"
+     ],
+     "hint": "Take the lamp crate from the corner of the keeping room.",
+     "text": "You pick up the crate. The fox turns round twice in the straw and lies down facing the way you are walking."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "row-wick-loft",
+      "plaiter"
+     ],
+     "hint": "Carry Kip home to Ines in the Wick Loft on Charcoal Row.",
+     "text": "“Kip.” The fox is out of the crate and into the basket by the door before the lid is fully up. Ines goes on plaiting, and her hands are not steady."
+    }
+   ],
+   "thanks": "“She sleeps in the basket again. I have stopped bolting the door.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.75,
+    "keepsake": "A red fox hair plaited into wick"
+   }
+  },
+  {
+   "id": "den-cold-brazier",
+   "name": "Damp Coals",
+   "giver": [
+    "lampblack-den",
+    "scraper"
+   ],
+   "offer": "“The drying brazier went out when the lamps did, and damp coal will not take a spark from my flint. Cakes that do not dry go back to mud. Have you anything that breathes fire?”",
+   "log": "The soot scraper in Lampblack Den needs the drying brazier lit.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Fire",
+     "at": [
+      "lampblack-den",
+      "brazier"
+     ],
+     "hint": "The brazier stands against the west wall of the first room. A Fire companion can kindle it.",
+     "text": "The coals take with a soft thump. The grey cakes on the tray begin to steam."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "lampblack-den",
+      "scraper"
+     ],
+     "hint": "Tell the soot scraper the brazier is burning.",
+     "text": "“I can feel it from here.” She turns a cake over with one finger. “They will be dry by morning. I had forgotten what warm hands were like.”"
+    }
+   ],
+   "thanks": "“Every cake on that tray is sold already. I have had to start a second.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "stair-wind-rag",
+   "name": "The Ridge Rag",
+   "giver": [
+    "root-stair",
+    "rag-reader"
+   ],
+   "offer": "“The ridge rag has wound itself round its pole and I cannot read it. I am too short to reach and too old to climb. One good hard breath of wind from the right side would have it off.”",
+   "log": "The rag reader on the Root Stair needs the ridge rag blown free of its pole.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Wind",
+     "at": [
+      "root-stair",
+      "rags"
+     ],
+     "hint": "The fouled rag hangs on the east pole at the top of the Root Stair. A Wind companion can blow it free.",
+     "text": "The rag unwinds in one long snap and stands straight out from the pole, pointing down the hill."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "root-stair",
+      "rag-reader"
+     ],
+     "hint": "Tell the rag reader which way it points.",
+     "text": "“Down the hill? Then the ridge is blowing clear.” The reader licks a finger and holds it up anyway. “So it is.”"
+    }
+   ],
+   "thanks": "“Both rags are reading true. I have not been wrong about the cloud since.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "track-tally-lamp",
+   "name": "One Lamp Short",
+   "giver": [
+    "charcoal-track",
+    "tally"
+   ],
+   "offer": "“One lamp for every clamp alight, and tonight I am a lamp short. The wind had it off the cedar in the night and I heard it go north. I cannot leave the count to go and look.”",
+   "log": "The tally keeper on the Charcoal Track has lost a tally lamp somewhere north of the cedar.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "charcoal-track",
+      "lamp"
+     ],
+     "hint": "Look in the grass pocket at the north end of the west bank, past the neck where Harl stands.",
+     "text": "You bend the hook back against your knee. The wick is still damp with oil."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "charcoal-track",
+      "tally"
+     ],
+     "hint": "Carry the lamp back to the tally keeper at the cedar.",
+     "text": "“That is the one. Nine clamps, nine lamps.” She hangs it back on its branch and counts the tree again from the top."
+    }
+   ],
+   "thanks": "“The count is right. The Row ate on time tonight.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "row-wick-order",
+   "name": "A Dry Cake",
+   "giver": [
+    "charcoal-row",
+    "seller"
+   ],
+   "offer": "“I need forty spans of wick by the new moon, and I owe the Wick Loft an apology. The plaiter has not opened her door to me since I sold her a damp cake. Her apprentice might listen.”",
+   "log": "The lampblack seller on Charcoal Row needs a wick order carried to the Wick Loft.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "row-wick-loft",
+      "apprentice"
+     ],
+     "hint": "Ask the apprentice in the Wick Loft, the house in the east yard.",
+     "text": "“Forty spans? I can plait forty. She will unpick thirty, so tell him sixty. And tell him to bring a dry cake this time.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "charcoal-row",
+      "seller"
+     ],
+     "hint": "Take the answer back to the lampblack seller at the soot stall.",
+     "text": "“Sixty spans and a dry cake. That is cheap, for an apology.” The seller is already wrapping the best cake on the stall."
+    }
+   ],
+   "thanks": "“She opened the door. She did not smile, but she opened it.”",
+   "reward": {
+    "meals": 2
+   }
+  },
+  {
+   "id": "cellar-old-oil",
+   "name": "The Last Jar",
+   "giver": [
+    "row-oilman-house",
+    "oilman"
+   ],
+   "offer": "“Bottom row, last jar. I sealed it myself with a plum stone in the wax, the year my knees were good. I should like to smell it once more before the owls have the whole cellar.”",
+   "log": "The old oilman on Charcoal Row wants the last jar from the lower rows of the Owl Cellars.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "owl-vaults",
+      "old-oil"
+     ],
+     "hint": "Go down to the second floor of the Owl Cellars. The last jar stands at the east end of the south aisle.",
+     "text": "You lift the little jar. Something shifts on a beam overhead and settles again."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "row-oilman-house",
+      "oilman"
+     ],
+     "hint": "Carry the jar up to the old oilman on Charcoal Row.",
+     "text": "He breaks the wax with his thumb and holds the jar under his nose for a long time. “Plums,” he says. “I told them. Nobody believed me about the plums.”"
+    }
+   ],
+   "thanks": "“We lit one lamp with it. The whole house smelled of an orchard.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5,
+    "keepsake": "A plum stone in old wax"
+   }
+  },
+  {
+   "id": "track-top-neck",
+   "name": "Forty Sacks",
+   "giver": [
+    "charcoal-track",
+    "carrier"
+   ],
+   "offer": "“Harl has planted himself in the top neck and sends every carrier round by the grass. I have forty sacks due on the Row and a bad knee. He says he will shift for whoever beats him.”",
+   "log": "A sack carrier on the Charcoal Track wants Harl moved out of the top neck.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "charcoal-track",
+      "harl"
+     ],
+     "hint": "Harl stands in the neck at the top of the west bank, north of the clamp yard.",
+     "text": "Harl steps out of the neck and props himself against the bank, whistling."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "charcoal-track",
+      "carrier"
+     ],
+     "hint": "Tell the sack carrier by the south board that the neck is clear.",
+     "text": "“Moved? Harl?” She has the first sack on her shoulder before you have finished saying it."
+    }
+   ],
+   "thanks": "“Forty sacks up and forty down. My knee has forgiven you.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "cellar-owl-count",
+   "name": "Forty-One",
+   "giver": [
+    "owl-cellars",
+    "counter"
+   ],
+   "offer": "“I count jars. I should dearly like to count owls, just once, but my lamp frightens them and the stairs frighten me. There is a woman at the bottom who feeds them. Ask her the number.”",
+   "log": "The jar counter in the Owl Cellars wants to know how many owls roost on the bottom floor.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "owl-roost",
+      "feeder"
+     ],
+     "hint": "The owl feeder keeps to the press hall on the bottom floor of the Owl Cellars.",
+     "text": "“Forty-one, and one that is not an owl. Tell him forty-one. He will sleep better.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "owl-cellars",
+      "counter"
+     ],
+     "hint": "Take the number back to the jar counter on the first floor.",
+     "text": "“Forty-one.” He writes it at the foot of the jar ledger and draws a small owl beside it. “You stopped before you said something else. I shall not ask.”"
+    }
+   ],
+   "thanks": "“Forty-one owls and four hundred and six jars. This spring, anyway.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "high-cloud-bell",
+   "name": "The Cloud Bell",
+   "giver": [
+    "root-stair-high",
+    "gate-keeper"
+   ],
+   "offer": "“The shepherds ring the bell on the shelf below when the cloud comes down, so that anybody on the stair can walk toward it. Its tongue has frozen to the lip. I have breathed on it until I was dizzy.”",
+   "log": "The fold gate keeper on the High Stair needs the Cloud Bell thawed.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Fire",
+     "at": [
+      "root-stair-high",
+      "bell"
+     ],
+     "hint": "The Cloud Bell hangs at the back of the shelf where the ridge shepherd camps. A Fire companion can thaw it.",
+     "text": "The ice runs off the bell in one sheet. The tongue drops free and strikes once, and the note carries a long way down the hill."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "root-stair-high",
+      "gate-keeper"
+     ],
+     "hint": "Tell the keeper at the fold gate that the bell is free.",
+     "text": "“I heard it from here. So did every sheep on the ridge.” The keeper counts something on both hands and nods. “They all turned round.”"
+    }
+   ],
+   "thanks": "“It rang twice this week. Two people walked in out of the cloud who might not have.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.25
+   }
+  }
+ ]
+}

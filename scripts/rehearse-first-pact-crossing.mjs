@@ -16,8 +16,8 @@ const {issuePlayerToken}=require('./api/_auth.js');
 const {createOwnedPet}=require('./api/pet/_owned-pet.js');
 const {gainServerPetXp}=require('./api/pet/_progress.js');
 const {chooseShowdownAiCommands}=require('./api/_pet-showdown/ai.js');
-const {JOURNEY_ROADS,earnedJourneyLevel,encounterGreeting,journeyEncounter,journeyHasSeal}=require('./shared/first-pact-journey.js');
-const {journeyArea,journeyWalkMask,journeyEncounterTiles,journeySiteDistance,siteAvailable}=require('./shared/first-pact-journey-world.js');
+const {JOURNEY_ROADS,earnedJourneyLevel,encounterGreeting,fenBoutDue,journeyEncounter,journeyHasSeal}=require('./shared/first-pact-journey.js');
+const {journeyArea,journeyWalkMask,journeyEncounterTiles,journeySiteDistance,siteAvailable,waitingJourneyEncounter}=require('./shared/first-pact-journey-world.js');
 const {journeyPath,localWalkBarrier}=require('./shared/first-pact-path.js');
 const {HABITATS,habitatHomecoming}=require('./shared/first-pact-wildlife.js');
 
@@ -40,6 +40,7 @@ const party=pets.map(p=>'owned:'+p.id);
 const pairs=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
 const defeats=new Map();
 let journey, steps=0, battles=0, turns=0;
+const wayside=[];
 
 async function post(handler,action,fields={}){
     // Allow normal walking credit and rate windows to elapse without delaying the run.
@@ -67,16 +68,25 @@ async function approach(siteId){
     const area=journeyArea(journey.position.area);
     const site=area.sites.find(s=>s.id===siteId);
     assert.ok(site,area.id+' / '+siteId);
-    const from=[journey.position.x,journey.position.y];
-    const floor=journeyWalkMask(area,journeyHasSeal(journey,area.district)).slice();
-    for(const guard of area.sites){
-        if(guard===site)continue;
-        for(const [x,y] of journeyEncounterTiles(area,journey,guard))floor[y*area.width+x]=0;
+    let path;
+    for(;;){
+        const from=[journey.position.x,journey.position.y];
+        const open=journeyWalkMask(area,journeyHasSeal(journey,area.district)),floor=open.slice();
+        for(const guard of area.sites){
+            if(guard===site)continue;
+            for(const [x,y] of journeyEncounterTiles(area,journey,guard))floor[y*area.width+x]=0;
+        }
+        const watch=journeyEncounterTiles(area,journey,site);
+        const arrived=([x,y])=>watch.length?watch.some(([gx,gy])=>gx===x&&gy===y):journeySiteDistance(site,[x,y])<=1;
+        path=journeyPath(area,floor,from,arrived,localWalkBarrier(area,journey,site));
+        if(path.length||arrived(from))break;
+        // Some trainers watch the only way through, so the walk waits for their bout.
+        const guard=journeyPath(area,open,from,arrived,localWalkBarrier(area,journey,site))
+            .map(tile=>waitingJourneyEncounter(area,journey,tile)).find(Boolean);
+        assert.ok(guard&&guard!==site,area.id+' has no path to '+site.id);
+        await clear(area.id,guard.id,guard.encounter);
+        if(journeyEncounter(guard.encounter).kind==='trail')wayside.push(guard.encounter);
     }
-    const watch=journeyEncounterTiles(area,journey,site);
-    const arrived=([x,y])=>watch.length?watch.some(([gx,gy])=>gx===x&&gy===y):journeySiteDistance(site,[x,y])<=1;
-    const path=journeyPath(area,floor,from,arrived,localWalkBarrier(area,journey,site));
-    assert.ok(path.length||arrived(from),area.id+' has no path to '+site.id);
     for(let i=0;i<path.length;i+=24){
         const tiles=path.slice(i,i+24);
         await act('walk',{tiles});
@@ -178,6 +188,11 @@ try{
     await approach('bowls');
     await act('party',{site:'bowls',party});
     assert.deepEqual(journey.members.map(m=>m.level),party.map(()=>1));
+    // The road waits for Fen's first bout. A loss opens the door as well.
+    const beatFen=await fight('home-bank','fen','fen-first');
+    assert.equal(journey.rival.firstBout,'faced');
+    const fenElement=journey.rival.element;
+    assert.ok(fenElement);
     for(const [i,{id}] of JOURNEY_ROADS.entries()){
         const road=id+'-road',rest=id+'-rest',shrine=id+'-shrine';
         const orchardFirst=earlyOrchard && id===recruitDistrict;
@@ -223,6 +238,8 @@ try{
             console.log(recruit.partner+' led the practice win on '+journeyArea(trainer+'-road').name+' and reached level '+target+'.');
         }
         if(orchardFirst)await clear(road,'stop-2',id+'-handler');
+        const fenWaits=fenBoutDue(journey,id);
+        if(fenWaits)await clear(road,'fen-road',id+'-spur-b');
         await trainAt(rest,'healer');
         await clear(shrine,'lower',id+'-acolyte-a');
         await clear(shrine,'upper',id+'-acolyte-b');
@@ -231,10 +248,10 @@ try{
         await travel(road);
         await visit('field-note');
         const site=journeyArea(road).sites.find(s=>s.id===(secondTrails?'spur-1':'spur-0'));
-        await clear(road,site.id,site.encounter);
+        if(!journey.cleared.includes(site.encounter))await clear(road,site.id,site.encounter);
         await act('state');
         assert.ok(journey.cleared.includes(site.encounter));
-        assert.ok(!journey.cleared.includes(id+(secondTrails?'-spur-a':'-spur-b')));
+        assert.equal(journey.cleared.includes(id+(secondTrails?'-spur-a':'-spur-b')),!secondTrails&&fenWaits);
         assert.deepEqual(journeyEncounterTiles(journeyArea(road),journey,site),[]);
         console.log(id+' restored, note recorded, '+site.name+' beaten on '+JOURNEY_ROADS[i].handlers[secondTrails?2:1].site+'.');
         if(secondTrails){
@@ -264,7 +281,10 @@ try{
         if(concede){assert.equal(won,false);assert.equal(journey.round,0);testedReset=true;}
     }
     assert.ok(testedReset);
-    assert.equal(journey.cleared.length,34+Number(!!recruit)+Number(cellarRoute));
+    assert.equal(journey.rival.element,fenElement);
+    console.log(wayside.length+' trainers met on the only way through: '+wayside.map(id=>journeyEncounter(id).name).join(', ')+'.');
+    // On the second trails, his two waiting bouts are the lookout bouts.
+    assert.equal(journey.cleared.length,34+wayside.length+(secondTrails?0:2)+Number(beatFen)+Number(!!recruit)+Number(cellarRoute));
     assert.equal(journey.notes.length,6);
     assert.deepEqual(journey.finalists.map(key=>journey.members.find(m=>m.key===key).level),journey.party.map(()=>100));
     const finalists=[...journey.finalists];

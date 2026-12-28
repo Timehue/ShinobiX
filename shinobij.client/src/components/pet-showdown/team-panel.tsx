@@ -7,7 +7,7 @@ import {
     type ShowdownPetView,
 } from "../../lib/pet-showdown-api";
 import {
-    SHOWDOWN_ELEMENT_BEATS,
+    SHOWDOWN_ELEMENT_BEATS, showdownGaugePercent,
 } from "../../../../shared/pet-showdown-contract";
 
 const STATUS_GLYPH: Record<string, ShowdownIconName> = {
@@ -65,7 +65,7 @@ function Num({ cur, max, pct }: { cur: number; max: number; pct?: boolean }) {
     const safeMax = Math.max(1, Math.round(max));
     const safeCur = Math.max(0, Math.round(cur));
     if (pct) {
-        return <span className="sd-num pct">{Math.round((safeCur / safeMax) * 100)}<i>%</i></span>;
+        return <span className="sd-num pct">{showdownGaugePercent(safeCur, safeMax)}<i>%</i></span>;
     }
     return <span className="sd-num">{safeCur}<i>/{safeMax}</i></span>;
 }

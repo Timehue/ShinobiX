@@ -1394,10 +1394,27 @@ try {
         .map(([, asset]) => asset.file));
     const campaignArt = withRel.filter(({rel}) => /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i.test(rel) &&
         (journeyImages.has(rel) || rel.startsWith('assets/field/') || rel.startsWith('scenes/first-pact/') ||
-            rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-')));
+            rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-') ||
+            rel.startsWith('first-pact-plates/')));
     const campaignBytes = campaignArt.reduce((sum, file) => sum + file.size, 0);
     // Both regional tile tiers plus 161 visit-loaded wildlife sheets, with the usual 64 KiB margin.
-    const campaignArtLimit = 47_897_021 + 64 * 1024;
+    // 2026-12-24 FIRST PACT FRONTIER: the road kit and the landmark sheet (two 1024px atlases,
+    // 543,784 B together; re-encoding at lower quality saved under 80 KB and softened them) and the
+    // rest of the frontier art read 48,981,745 B. It is all loaded on a visit. The owner said
+    // "trim what you can then raise the cap if theres nothing left to trim".
+    // 2026-12-24 PAINTED FRONTIER: the 83 frontier places are now one painting each, and this count
+    // includes them (public/first-pact-plates). AVIF took them from 24,951,064 B to 13,320,633 B with
+    // no difference visible side by side. A visit loads only the painting of the place it enters.
+    // Three story backdrops and one portrait add 324,937 B. The owner asked for the places to be
+    // painted, and to "fix and finish" the open size question.
+    // The same day Echo Cut, the first of the older roads, was painted whole after the owner said its stamped
+    // trees looked "just thrown there". The other five followed (4,917,851 B) on "Yes use the credits make
+    // sure the first pact world all looks the same". All six shipped at two sizes then. They have since been
+    // recut and repainted at one size for every screen, so their two terms below are more than they use.
+    // Six older towns followed under the same request, also at two sizes (3,728,260 B).
+    // The last two towns and six side places followed (5,777,187 B). The 48 old map files the paintings
+    // replaced were removed first (2,947,500 B).
+    const campaignArtLimit = 62_627_315 + 920_910 + 4_917_851 + 3_728_260 + 5_777_187 - 2_947_500 + 64 * 1024;
     console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
     if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));
@@ -1910,11 +1927,45 @@ const DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES = 70 * 1024;
 // local build, so the step is 70 KiB. Set COMPACT_ENABLED false and revert this
 // line to drop it.
 const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
+// 2026-12-23 FIRST PACT: the six-companion party, experience and bond, the field
+// menu, supplies, camps, the sprite battle, the training record and the court
+// records. A local build read 10,907,783 B against 10,800,203 B, 107,580 B over.
+// Most of that is the mode's own styles (seven new sheets under
+// screens/first-pact, 111 KB of source). A check found nothing to cut: no First Pact CSS class is
+// unreferenced, no rule body is repeated, there is no inline image data, and the
+// scenes already ship as an on-demand JSON asset. The owner said "trim what you
+// can then raise the cap if theres nothing left to trim". All of it loads only
+// inside First Pact; the startup gate is unchanged. This is 112 KiB, about 7 KB
+// above the local reading for the production image. Revert to drop it.
+const FIRST_PACT_JS_CSS_FAIL_BYTES = 112 * 1024;
+// 2026-12-24 FIRST PACT FRONTIER: seven district files (83 areas, 196 trainers, 61
+// requests, 565 KB of JSON source) compile into the First Pact chunk. A local build
+// read 11,268,063 B against 10,914,891 B, 353,172 B over. The text is the content
+// itself, so there is nothing to cut; moving the districts to on-demand files like
+// the scenes would take them out of this budget and is the follow-up. Same owner
+// instruction as the step above. 360 KiB leaves about 15 KB for the production image.
+// 2026-12-26: vite.config.ts now packs the district files, which saved about 260 KB. A local
+// build reads 11,192,137 B, so the step comes down from 360 KiB to 226 KiB and keeps about 11 KB.
+const FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES = 226 * 1024;
+// 2026-12-25 FIRST PACT RECORDS: the traveler's card, district records, requests, barter, camps,
+// day and night, weather and the painted-place tables. A local build read 11,324,265 B against
+// 11,283,531 B, 40,734 B over. The only code the paintings replaced is the drawn ground (under
+// 20 KB), and it stays: it is what a player sees when a painting fails to download. Same owner
+// instruction as the two steps above. 56 KiB leaves about 16 KB for the production image.
+const FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES = 56 * 1024;
+// 2026-12-26 FIRST PACT MERGE: the steps above were measured while main still had about 60 KB
+// spare under its own limit. Main has since used that room: its CI build reads 10,796,668 B
+// against 10,800,203 B. Merged, a local build reads 11,254,110 B, 50,451 B over. The district
+// files are already packed (about 260 KB saved the same day), so there was nothing sizeable left
+// to cut. Same owner instruction as the steps above. 60 KiB leaves about 11 KB.
+const FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES = 60 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
     + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES
-    + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES);
+    + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES
+    + FIRST_PACT_JS_CSS_FAIL_BYTES + FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES + FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES
+    + FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

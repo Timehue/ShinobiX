@@ -16,8 +16,6 @@ type Habitat = {
     template: `standard-${number}`;
     /** Last place to stand along the feeding run. The animal moves parallel to it from paint. */
     forage: Tile;
-    /** End of a short roadside run. Unset when the animal waits at its perch. */
-    roadForage?: Tile;
     crossingMs: number;
     restMs: number;
     wary?: boolean;
@@ -45,7 +43,7 @@ type Habitat = {
 export const HABITATS: Record<string, Habitat> = {
     floodbell: {
         area:'ropewalk', partner:'Towline Rabbit', template:'standard-1', forage:[32,19],
-        crossingMs:1450, restMs:2200, wary:true, roadForage:[33,41],
+        crossingMs:1450, restMs:2200, wary:true,
         homePractice:'Your rabbit ducks under the winch. Three little noses poke out after it. It comes back onto the packed dirt and thumps twice.',
         visitingPartner:{key:'loan:habitat-skyweir',greeting:'The Towline Rabbit pulls a rope end out from under the winch. The Notch Rabbit grabs the other end. The spinner puts down her hoop. “Hang on. Let me get the little ones out of the way.”'},
         recognition:'The rabbit comes out when it sees {companion}. It drops a bit of rope between them, backs up and thumps the dirt.',
@@ -130,10 +128,10 @@ export const HABITATS: Record<string, Habitat> = {
     },
     saltwake: {
         area:'salt-pans', partner:'Pan Heron', template:'standard-33', forage:[23,16],
-        crossingMs:3700, restMs:4300, wary:true, roadForage:[34,67],
+        crossingMs:3700, restMs:4300, wary:true,
         homePractice:'Your heron sets a feather down beside the basket. It walks to the far end of the salt bed and turns to face your party.',
         recognition:'The heron lays its fishing feather on the bank. It steps into the shallows opposite {companion} and spreads its wings.',
-        journalReply:'“It caught a fish with a feather?” Fen digs in her pocket. “I had a good one here yesterday.”',
+        journalReply:'“It caught a fish with a feather?” Fen digs in his pocket. “I had a good one here yesterday.”',
         atBowls:'A white feather floats in the water bowl. The heron stands over it, waiting for a fish.',
         resident:'basket',
         fromRoad:'“A deckhand can spare a scrap. Out at the last salt pan that bird has to find its own bait. Go see what it uses.”',
@@ -151,7 +149,7 @@ export const HABITATS: Record<string, Habitat> = {
     },
     skyweir: {
         area:'signal-notch', partner:'Notch Rabbit', template:'standard-1', forage:[34,9],
-        crossingMs:1250, restMs:2400, wary:true, roadForage:[31,48],
+        crossingMs:1250, restMs:2400, wary:true,
         homePractice:'Your rabbit scratches a patch of grit clear. A gust lifts one ear. It settles back on its heels and waits for a partner.',
         visitingPartner:{key:'loan:habitat-floodbell',greeting:'The Notch Rabbit wriggles into its mitten. The Towline Rabbit pushes in after it. For a moment the mitten has two tails. A gust rolls it over and both rabbits tumble out.'},
         recognition:'The rabbit lets go of the mitten when {companion} comes up the path. It hops to a patch of bare grit and stamps twice.',

@@ -264,7 +264,7 @@ import { visiblePoll } from "./lib/poll";
 import { BATTLE_LEAVE_NOTICE, useBattleNavigationGuard } from "./lib/use-battle-navigation-guard";
 import { blocksClanWarAutoLaunch, visibleClanWarChallengeId, isBattleFlowScreen as resolveBattleFlowScreen } from "./lib/battle-flow-screen";
 import { isBattleViewScreen, savedRunScreen, shouldHideBattleChrome } from "./lib/notifications-core";
-import { usePetHomeReturn, petHomeReturnLabel } from "./lib/pet-home-navigation";
+import { usePetHomeReturn, petHomeReturnLabel, markPactVisit, visitingFromPact } from "./lib/pet-home-navigation";
 import { mergePlayerRoster, mergeRosterSnapshot } from "./lib/roster-merge";
 import { setOwnAvatarFallback } from "./lib/own-avatar";
 import { sharedAvatarFor } from "./lib/shared-avatar";
@@ -4479,10 +4479,14 @@ export default function App() {
             alert("The dungeon reward could not be verified. Return to the map and discover a new seal.");
             return;
         }
-        dungeonActionRef.current = true; let gearFound: string | undefined;
+        dungeonActionRef.current = true;
+        let gearFound: string | undefined;
+        let medallion: string | undefined;
         try {
             const result = await mutateDungeonRunServer(character.name, "settle", token);
-            commitVersionedCharacter(result.character, result._saveVersion); gearFound = result.gearDropItemId;
+            commitVersionedCharacter(result.character, result._saveVersion);
+            gearFound = result.gearDropItemId;
+            medallion = result.medallion;
         } catch (error) {
             alert(error instanceof Error ? error.message : "The dungeon reward could not be verified.");
             return;
@@ -4490,7 +4494,8 @@ export default function App() {
             dungeonActionRef.current = false;
         }
         setActiveDungeonRunToken(null);
-        const pay = hiddenDungeonVnEvent.currencyRewards; alert(`${activeDungeonEvent.name} cleared. +${pay?.boneCharms ?? 0} Bone Charms, +${pay?.auraStones ?? 0} Aura Stones, +${pay?.fateShards ?? 0} Fate Shards, +1 Dungeon Legendary Relic.${gearFound ? `\n${gearDropRewardLine(gearFound) ?? ""}` : ""}`);
+        const bonus = medallion ? `\n+1 ${medallion} · Use in Profile → Make Model\n` : " ";
+        const pay = hiddenDungeonVnEvent.currencyRewards; alert(`${activeDungeonEvent.name} cleared.${bonus}+${pay?.boneCharms ?? 0} Bone Charms, +${pay?.auraStones ?? 0} Aura Stones, +${pay?.fateShards ?? 0} Fate Shards, +1 Dungeon Legendary Relic.${gearFound ? `\n${gearDropRewardLine(gearFound) ?? ""}` : ""}`);
         setActiveDungeonEvent(null);
         setScreen(dungeonReturnScreen);
     }
@@ -5104,7 +5109,7 @@ export default function App() {
 
                 {/* Suspense for lazy screens; the per-screen ErrorBoundary (keyed by screen) isolates a render crash to one view so the nav stays usable and navigating away clears it. Small lazy extras get their own null boundary so they never blank the screen. */}
                 <Suspense fallback={<ScreenLoadingFallback screen={screen} travelingUntil={isTraveling ? travelingUntil : 0} />}>
-                {!activeTriggeredEvent && character && (screen === "villageHome" || (screen === "pvpBattle" && pvpBattleContext?.spectatingFromScreen === "villageHome")) && <ScreenErrorBoundary><VillageHome key={character.name} character={character} syncing={saveCoordinator.beginCharacterSync} commit={commitVersionedCharacter} spectating={screen !== "villageHome"} practiceSlot={practiceSlot} lesson={activeJutsuTraining} bloodlines={savedBloodlines} jutsus={creatorJutsus} roster={playerRoster} images={sharedImages} leave={() => navigate("village")} watch={id => { setPvpBattleContext({ spectatingFromScreen: "villageHome" }); setPvpBattleId(id); setPvpRole("p1"); setScreen("pvpBattle"); }} /></ScreenErrorBoundary>}
+                {!activeTriggeredEvent && character && (screen === "villageHome" || (screen === "pvpBattle" && pvpBattleContext?.spectatingFromScreen === "villageHome")) && <ScreenErrorBoundary><VillageHome key={character.name} character={character} syncing={saveCoordinator.beginCharacterSync} commit={commitVersionedCharacter} spectating={screen !== "villageHome"} practiceSlot={practiceSlot} lesson={activeJutsuTraining} bloodlines={savedBloodlines} jutsus={creatorJutsus} roster={playerRoster} images={sharedImages} fromFirstPact={visitingFromPact(character.name)} leave={() => navigate(visitingFromPact(character.name) ? "firstPact" : "village")} watch={id => { setPvpBattleContext({ spectatingFromScreen: "villageHome" }); setPvpBattleId(id); setPvpRole("p1"); setScreen("pvpBattle"); }} /></ScreenErrorBoundary>}
                 <ScreenErrorBoundary key={screen}>
                 {character && ['home', 'pets', 'inventory', 'shinobiTiles'].includes(screen) && (
                     <Suspense fallback={null}><ExchangeReturnPrompt key={character.name} account={character.name} onReturn={() => navigate('sunscarFestival')} /></Suspense>
@@ -5494,7 +5499,7 @@ export default function App() {
                 )}
                 {!activeTriggeredEvent && screen === "sunscarFestival" && character && (
                     <SunscarFestival
-                        key={character.name}
+                        key={character.name} fromFirstPact={visitingFromPact(character.name)}
                         character={character}
                         onVersionedCharacter={commitVersionedCharacter}
                         setScreen={navigate}
@@ -5534,7 +5539,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "pets" && character && <PetYard key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} onImmediateSave={(char) => { void pushSaveToServer(char, currentAccountName).catch(() => {}); }} />}
                 {!activeTriggeredEvent && screen === "petArena" && character && <PetArena character={character} updateCharacter={setCharacter} allServerPlayers={allServerPlayers} setScreen={setScreen} returnScreen={petHomeReturnScreen} sharedImages={sharedImages} duelChallenges={duelChallenges} setDuelChallenges={setDuelChallenges} pendingPetBattleOpponent={pendingPetBattleOpponent?.wanderer ? null : pendingPetBattleOpponent} onPendingPetBattleStarted={() => setPendingPetBattleOpponent(null)} pendingArenaMatch={pendingArenaMatch} onPendingArenaMatchStarted={() => setPendingArenaMatch(null)} pendingArenaResponse={pendingArenaResponse} onArenaResponseHandled={() => { if (pendingArenaResponse) void clearChallengeOnServer(pendingArenaResponse); setPendingArenaResponse(null); }} onClanWarBattleEnd={autoReportClanWarBattleResult} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onServerVersion={acceptExternalSaveVersion} onVersionedCharacter={(next, version, origin) => saveConflictAccountKey(next.name) === saveConflictAccountKey(origin) ? (commitVersionedCharacter(next, version) ? "accepted" : "stale") : "foreign"} />}
                 {!activeTriggeredEvent && screen === "petShowdown" && character && <PetShowdown character={character} updateCharacter={setCharacter} setScreen={setScreen} sharedImages={sharedImages} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} />}
-                {!activeTriggeredEvent && screen === "firstPact" && character && <FirstPact character={character} sharedImages={sharedImages} onHospital={() => navigate("hospital")} onExit={() => setScreen("centralHub")} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onVersionedCharacter={commitVersionedCharacter}
+                {!activeTriggeredEvent && screen === "firstPact" && character && <FirstPact character={character} sharedImages={sharedImages} onHospital={() => navigate("hospital")} onExit={() => setScreen("centralHub")} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onVersionedCharacter={commitVersionedCharacter} canVisitHouse={currentSector===0} visit={destination=>{const opened=navigate(destination);if(opened)markPactVisit(character.name);return opened;}}
                     onWorldOpponent={name=>attackSectorPlayer({firstPactRoad:true,opponent:{name},character,isTraveling,creatorItems,creatorJutsus,savedBloodlines,currentSector,currentBiome,currentWeather,capturePvpCreateScope,installPvpRecovery,setPvpBattleId,setPvpRole,setPvpBattleContext,setPvpSeedSession,setRaidBattleKind,setScreen:next=>setScreen(next==='worldMap'?'firstPact':next)})}/>}
                 {/* The Coliseum proper: the same arena, opened as a PAID bout. */}
                 {!activeTriggeredEvent && screen === "petColiseum" && character && <PetShowdown bout="arena" character={character} updateCharacter={setCharacter} setScreen={setScreen} sharedImages={sharedImages} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} pendingWanderer={pendingPetBattleOpponent?.wanderer ? pendingPetBattleOpponent : null} onPendingWandererStarted={() => setPendingPetBattleOpponent(null)} onVersionedCharacter={commitVersionedCharacter} />}

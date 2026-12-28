@@ -34,11 +34,12 @@ function FestivalDestination({ children }: { children: ReactNode }) {
     }, []);
     return children;
 }
-export function SunscarFestival({ character, onVersionedCharacter, setCreatorItems, setScreen, ...catalogs }: CaravanCombatCatalogs & {
+export function SunscarFestival({ character, onVersionedCharacter, setCreatorItems, setScreen, fromFirstPact, ...catalogs }: CaravanCombatCatalogs & {
+    fromFirstPact?:boolean;
     character: Character; onVersionedCharacter: VersionedCharacterCommit; setCreatorItems: Dispatch<SetStateAction<GameItem[]>>;
     setScreen: (screen: Screen) => void;
 }) {
-    const [mode, setMode] = useState<'hub' | 'rally' | 'caravan' | 'exchange'>(() => peekExchangeReturnContext(character.name) ? 'exchange' : 'hub');
+    const [mode, setMode] = useState<'hub' | 'rally' | 'caravan' | 'exchange'>(() => fromFirstPact || peekExchangeReturnContext(character.name) ? 'exchange' : 'hub');
     const hubPosition = useRef<{ document: number; center: number; selector: string } | null>(null);
     function openDestination(destination: 'rally' | 'caravan' | 'exchange') {
         hubPosition.current = {
@@ -90,7 +91,8 @@ export function SunscarFestival({ character, onVersionedCharacter, setCreatorIte
             setBrokerLog(res.reward.label + '. ' + describeReward(res.reward) + '.');
         } finally { bmBusyRef.current = false; setBmBusy(false); }
     }
-    if (mode === 'exchange') return <FestivalDestination key="exchange"><SunscarExchange key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} setCreatorItems={setCreatorItems} onNavigate={setScreen} onBack={() => setMode('hub')}/></FestivalDestination>;
+    if (mode === 'exchange') return <FestivalDestination key="exchange"><SunscarExchange key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} setCreatorItems={setCreatorItems} onNavigate={setScreen}
+        fromFirstPact={fromFirstPact} onBack={() => fromFirstPact?setScreen('firstPact'):setMode('hub')}/></FestivalDestination>;
     if (mode === 'rally' || mode === 'caravan') return <Suspense fallback={<div className="sunscar-mode sunscar-loading" role="status">Opening the festival grounds…</div>}><FestivalDestination key={mode}>{mode === 'rally'
         ? <PetRally key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} onBack={() => setMode('hub')}/>
         : <CaravanRun {...catalogs} key={character.name} character={character} onVersionedCharacter={onVersionedCharacter} onBack={() => setMode('hub')}/>}</FestivalDestination></Suspense>;

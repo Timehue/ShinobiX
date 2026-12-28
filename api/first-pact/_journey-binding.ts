@@ -2,13 +2,15 @@ import {randomBytes, randomInt} from 'node:crypto';
 import {withKvLock} from '../_lock.js';
 import {wildEncounterLimitReached} from '../pet/_encounter-quota.js';
 import {kv} from '../_storage.js';
-import {firstPactStateKey, FIRST_PACT_STATE_TTL_SECONDS} from './_state.js';
+import {firstPactStateKey, FIRST_PACT_STATE_TTL_SECONDS, readFirstPactProgress} from './_state.js';
 import {JourneyError} from './_journey-party.js';
 import type {FirstPactProgress} from '../../shared/first-pact-contract.js';
 import {meadowSlot, canApproachWild, WILD_ARRIVAL_GRACE_MS} from '../../shared/first-pact-meadows.js';
+import {groveWildLevel, wildSlotLevel} from '../../shared/first-pact-wild-levels.js';
 import {PET_CATALOG} from '../pet/_catalog.js';
 import {GROVE_AREA, GROVE_CLEARING, groveDay} from '../../shared/first-pact-grove.js';
 import {rollOwnedPetTrait} from '../pet/_owned-pet.js';
+import {PET_CHROMATIC_VARIANT_ID} from '../pet/_breeding.js';
 import {petEncounterActiveKey, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS} from '../pet/_encounter-pointer.js';
 import {readActivePetEncounter} from '../pet/_active-encounter.js';
 import {isIncapacitated} from '../_elapsed-state.js';
@@ -26,7 +28,9 @@ export async function openMeadowBinding(player:string, area:unknown, rawSlot:unk
 }
 
 async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revision:unknown,now:number) {
-    const key=firstPactStateKey(player),stored=await kv.get<FirstPactProgress>(key),j=stored?.journey;
+    // The raw row is only what the write compares against. An older save's tile means nothing until it is read
+    // through the save move, and a change between the two reads fails that comparison.
+    const key=firstPactStateKey(player),stored=await kv.get<unknown>(key),current=await readFirstPactProgress(player,now),j=current.journey;
     if(!j || area!==j.position.area || typeof rawSlot!=='number')throw new JourneyError('This trail is no longer here.');
     const saveKey='save:'+player;
     const save=await kv.get<{character:Record<string,unknown>}>(saveKey);
@@ -38,8 +42,8 @@ async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revisi
     const visit=j.wildVisit??{enteredAt:0,slots:{}};
     const prior=grove?j.groveVisitor?.token:visit.slots[rawSlot];
     if(prior){
-        const binding=await pendingMeadowBinding(player,stored);
-        if(binding?.token===prior)return {progress:stored,binding};
+        const binding=await pendingMeadowBinding(player,current);
+        if(binding?.token===prior)return {progress:current,binding};
         throw new JourneyError('That animal has already left the field.');
     }
     const day=groveDay(now);
@@ -54,10 +58,18 @@ async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revisi
     if(await wildEncounterLimitReached(player,day))throw new JourneyError('Daily wild-pet search limit reached. Searches reset at midnight UTC.',429);
     const template=PET_CATALOG[grove?j.groveVisitor!.template:animal!.template];
     if(!template || animal&&template.rarity!==animal.rarity || template.wildSpawnable===false)throw new JourneyError('That species is unavailable.');
+    const elder=!grove&&!!visit.elders?.includes(rawSlot),color=!grove&&!!visit.colors?.includes(rawSlot);
     const token=randomBytes(20).toString('hex'),requestId='pactwild_'+token;
-    const pet:Record<string,unknown>={...template,id:template.id+'-'+now,trait:rollOwnedPetTrait(template.rarity,randomInt)};
-    const proof={playerName:player,token,pet,requestId,sector:0,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot,journeyHabitat:habitat};
-    const progress={...stored,journey:{...j,revision:j.revision+1,...(grove&&{groveVisitor:{...j.groveVisitor!,token}}),
+    const pet:Record<string,unknown>={...template,templateId:template.id,id:template.id+'-'+now,trait:rollOwnedPetTrait(template.rarity,randomInt),
+        ...(elder&&{elder}),...(color&&{paletteVariantId:PET_CHROMATIC_VARIANT_ID})};
+    // Sealed here, so changing the lead or retrying the fight meets the same animal.
+    const journeyLevel=grove?groveWildLevel(j.groveVisitor!.template):wildSlotLevel(j.position.area,rawSlot,visit);
+    const proof={playerName:player,token,pet,requestId,sector:0,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot,journeyHabitat:habitat,journeyLevel};
+    const species=String(template.id);
+    const priorSightings=j.sightings?.[species]??{name:String(template.name),seen:0,bound:0,defeated:0,first:{area:j.position.area,at:now}};
+    const sightings={...j.sightings,[species]:{...priorSightings,seen:priorSightings.seen+1,
+        ...(elder&&{elders:(priorSightings.elders??0)+1}),...(color&&{colors:(priorSightings.colors??0)+1})}};
+    const progress={...current,journey:{...j,sightings,revision:j.revision+1,...(grove&&{groveVisitor:{...j.groveVisitor!,token}}),
         wildVisit:{...visit,slots:{...visit.slots,[rawSlot]:token}}}};
     const ex=PET_ENCOUNTER_POINTER_TTL_SECONDS;
     if(await readActivePetEncounter(player))throw new JourneyError('Finish your current encounter or try approaching again.');

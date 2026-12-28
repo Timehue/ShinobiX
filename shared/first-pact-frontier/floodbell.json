@@ -1,0 +1,4002 @@
+{
+ "district": 0,
+ "areas": [
+  {
+   "id": "floodbell-road",
+   "name": "Slipway Road",
+   "look": "wood",
+   "size": [80,28],
+   "blurb": "The harbour road from Home Bank to Lowbank, over the slipway bridge and past the bell stair.",
+   "road": {
+    "ends": [
+     "to-home-bank",
+     "to-floodbell-town"
+    ],
+    "sites": {
+     "to-home-bank": {
+      "tile": [0,14]
+     },
+     "to-floodbell-town": {
+      "tile": [79,14]
+     },
+     "to-ropewalk": {
+      "tile": [52,25]
+     },
+     "stop-0": {
+      "tile": [4,13],
+      "paint": [4,12]
+     },
+     "stop-1": {
+      "tile": [23,18],
+      "paint": [23,17],
+      "forage": [24,17]
+     },
+     "stop-2": {
+      "tile": [39,12],
+      "paint": [39,13],
+      "watch": [-1,0]
+     },
+     "stop-3": {
+      "tile": [44,17],
+      "paint": [43,17]
+     },
+     "stop-4": {
+      "tile": [70,19],
+      "paint": [70,20]
+     },
+     "stop-5": {
+      "tile": [75,13],
+      "paint": [75,12]
+     },
+     "spur-0": {
+      "tile": [56,22],
+      "paint": [56,21],
+      "watch": [0,1]
+     },
+     "spur-1": {
+      "tile": [70,3],
+      "paint": [70,2]
+     },
+     "field-note": {
+      "tile": [34,4],
+      "paint": [35,4]
+     },
+     "twine": {
+      "tile": [50,23],
+      "paint": [50,22]
+     }
+    }
+   },
+   "rows": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~~~GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGggggggggGGGGGGG~~~~~GGGGGGGGGGGGGGGGGGGGGGGGGGGgGGgGGGGGG",
+    "GGGGGggggggggggeeeeeeeeeeeeeegggggGGGG~~~~~GGGGGGGggGGGGGggggGGGGGGGGbbbbbGGGGGG",
+    "GGGGgggeeeeeeeeeeeeeeeegggeeeeeeegggGG~~~~GGGGGGgggggggggggggggGGGGGGbbbbbGGGGGG",
+    "GGGGGggggggeeeeegggggggggggggeeeeegGGG~~~~GGGGgggggggggggggggegGGGGGGbbbGGGGGGGG",
+    "GGGGGGGGGGGGgeeGGGGGGGGGGGGGGGggeeGGG~~~~~GGGGeegggggggggggggeegGGGGGbbbGGGGGGGG",
+    "GGGGGGGGGGGGeeeGGGGGGGGGGGGGGGGgggGGG~~~~~GGGgeeggggggggggGGGgeeGGGGGbbbbbGGGGGG",
+    "GGGGGGGGGGGeeeGGGGGGGGGGGGGGGGggeegGG~~~~~GGGeegGGGGGGGGGGGGGeeeGGGGGbbbbbGGGGGG",
+    "GGGGGGGGGGGeeGGGGGGGGGGGGGGGGGggeegGG~~~~~GGGeegGGGGGGGGGGGGGeegGGGGGGGbbbGGGGGG",
+    "GGGGGGGGGGGeeGGGGGGGgggeeeegggggeeggG~~~~~GGgeegGGGGGGGGGGGGGgeeGGGGGGGbbbGGGGGG",
+    "GGGGGGGGGGGeeeGGgggeeeeegggeeeeeeeggG~~~~~GGgeeGGGGGGggggggGGGeegGGGGGGbbbGGGGGG",
+    "GGGgggGGGGGGeeggeegggGGGGGGGgggeeeeeebbbbbbeeeeeegeggeeeeeeggggeeggggggeeeggGGGG",
+    "eeeegggggggeegeeegGGGGGGGGGGGGGGeeeeebbbbbbeeeeeegeeeggggggeeeeeeeeeeeeeeeeeeeee",
+    "eeeeeeeeeeeeeeeeegGGGGGGGGGGGGGgeeggG~~~~~~geeggGGgggGGGGGGgggggeeeeeeeeeeeeeeee",
+    "eeggeeeeeeeeeeeeeeeGGGGGGGGGGGGeeeGGG~~~~~~geegGGGGGGGGGGGGGGGGGeegeggeggggeeeee",
+    "GGgggGGGGGGGgeegeeeegGGGGGGGGGgeegGGG~~~~~~geegGGGGGGGGGGGGGGGGGeegGGgeggggggggG",
+    "GGGGGGGGGGGGeegGGgeeegggggGGggeeeGGG~~~~~~~ggeeGGGGGGGGGGGGGGGGgeegGGgegggggGGGG",
+    "GGGGGGGGGGGGgeeGGGgeeggggggggggeGGGG~~~~~~~GGeeGGGGGGGGGGGGGGGGeegGGGgeggggGGGGG",
+    "GGGGGGGGGGGGGeegGGGgggggggggggggGGGG~~~~~~~GGeeGGGGGGGGGGGGGGGGeeGGGGGegggggGGGG",
+    "GGGGGGGGGGGGGeegGGGGgggggggggggGGGG~~~~~~~~GeeeGGGGGGGGGGGGGGGGeegGGGGggggggGG~~",
+    "GGGGGGGGGGGGGGeegGGGGggggggggGGGGGG~~~~~~~~~geegGGGGGGGgggGGggeeegGGG~~~~~~~~~~~",
+    "GGGGGGGGGGGGGGeeGGGGGGGgggGGGGGGGGG~~~~~~~~~GeeeeGgGgeeeeeeeeeeeggG~~~~~~~~~~~~~",
+    "GGGGGGGGGGGGGGeeGGGGGGGGGGGGGGGGG~~~~~~~~~~~Ggeeeeeeeeeeeeeeeeeeeegg~~~~~~~~~~~~",
+    "GGGGGGGGGGGGGGeeGGGGGGGGGGGGGGGG~~~~~~~~~~~~GGggeeeeeg~~~~gggggggggggg~~ggggg~~~",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~~~~~~~~~~~~~~~~gggGe~~~~~~GG~~~~~~~~~~~~ggggg~~",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGG~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "marks": [
+    "",
+    "",
+    "",
+    "                                                  gg     ggg",
+    "                                                  ggggggggggg",
+    "                                                 ggggggggggg",
+    "                                                 gggggggggggg",
+    "                               sss                 ggggggg",
+    "",
+    "",
+    "",
+    "                  w",
+    "                  w                              w",
+    "                                                 w",
+    "",
+    "",
+    "                                                                        gg",
+    "                            gg                                          ggg",
+    "                      ggggggggg                                        gggg",
+    "                    gggggggggggg                                       gggg",
+    "                     ggggggggg",
+    "                      ggggggg",
+    "                       ggg",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "carve": [
+    [
+     "foot",
+     24,
+     17,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "kit:gate",
+     0,
+     12,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     79,
+     12,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     53,
+     25,
+     1.6,
+     1.8
+    ],
+    [
+     "kit:gate",
+     14,
+     25,
+     1.6,
+     1.8
+    ]
+   ],
+   "trainers": [
+    {
+     "id": "linnet",
+     "name": "Linnet",
+     "at": [8,13],
+     "face": [8,14],
+     "watch": "s",
+     "level": 0,
+     "size": 1,
+     "elements": [
+      "Wind"
+     ],
+     "lead": "standard-35",
+     "figure": "mira-volt",
+     "intro": "“You’ve got a companion with you! So have I. Mine’s small, but she’s quick. Shall we?”",
+     "win": "“She flew the wrong way round you. I’ll have to teach her left and right.”",
+     "loss": "“We did it! Don’t look so glum. Net mender’s got a stool if you want to sit down.”"
+    },
+    {
+     "id": "bastin",
+     "name": "Bastin",
+     "at": [26,5],
+     "face": [26,4],
+     "watch": "n",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Earth",
+      "Wind"
+     ],
+     "lead": "standard-46",
+     "figure": "mapless-ojii",
+     "intro": "“Most people push through the reeds. You came up here for the view, like me. Let’s have a bout with it.”",
+     "win": "“Well, that’s spoiled my view. The drop at the end brings you out by the bridge.”",
+     "loss": "“Sit down and look at the water for a bit. It always does me good.”"
+    },
+    {
+     "id": "maud",
+     "name": "Maud",
+     "at": [67,12],
+     "face": [67,13],
+     "watch": "s",
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Fire",
+      "Earth"
+     ],
+     "lead": "standard-0",
+     "figure": "merchant",
+     "intro": "“I walk this road twice a day with fish on my back. Today I’d like to win something. Come on.”",
+     "win": "“That’s my luck used up. At least the fish are still fresh.”",
+     "loss": "“There! I’ll be telling that one at the market.”"
+    },
+    {
+     "id": "rafe",
+     "name": "Rafe",
+     "at": [76,16],
+     "face": [76,15],
+     "watch": "n",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Water",
+      "Wind"
+     ],
+     "lead": "standard-4",
+     "figure": "angler",
+     "intro": "“Lowbank’s just past me. I like to see what sort of person is coming in. Send out your first.”",
+     "win": "“Go on in. The healer’s house is up the street if anyone needs a bandage.”",
+     "loss": "“Go back and catch your breath. The town isn’t going anywhere.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "basket",
+     "art": "find-things#10",
+     "name": "Forgotten lunch basket",
+     "at": [4,4],
+     "face": [5,4],
+     "gives": "meal",
+     "text": "A lunch basket hangs from the last chalk post. The bread is still soft, and the note says “Take it. I ate at home.”"
+    },
+    {
+     "id": "pail",
+     "art": "find-things#13",
+     "name": "Bait pail",
+     "at": [69,24],
+     "face": [68,24],
+     "gives": "meal",
+     "text": "A clean bait pail stands at the end of the low bank. Somebody has left two rice balls in it, wrapped in a leaf."
+    },
+    {
+     "id": "float",
+     "art": "find-things#4",
+     "name": "Paper charm on a net float",
+     "at": [77,25],
+     "face": [76,25],
+     "gives": "charm",
+     "text": "A net float has washed up on the sandbar. A paper charm is tied under it, and the ink has not run."
+    }
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [3,16],
+     "face": [3,15],
+     "text": "SLIPWAY ROAD. East over the bridge to Lowbank. The field gate on the south side goes down to the Backwater."
+    },
+    {
+     "id": "fork-board",
+     "at": [10,13],
+     "face": [10,14],
+     "text": "Up to the chalk ridge, the long dry way. Straight on through the tall reeds, the short way. Wild companions feed in the reeds."
+    },
+    {
+     "id": "notch-post",
+     "at": [73,2],
+     "face": [73,3],
+     "text": "A deep notch is cut in this post, higher than your head. The board under it says “Leave when the water reaches this.”"
+    },
+    {
+     "id": "east-board",
+     "at": [77,16],
+     "face": [77,15],
+     "text": "LOWBANK is just ahead. Slipway Road runs west to Home Bank."
+    }
+   ]
+  },
+  {
+   "id": "the-backwater",
+   "name": "The Backwater",
+   "look": "marsh",
+   "size": [
+    28,
+    66
+   ],
+   "blurb": "Road 2. Reed banks and plank walks south of the Slipway Road, where the tall reeds hide what lives in them.",
+   "rows": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~ggeggggggggggggg~~~~~~~~~~",
+    "~~ggegggggggggggggggggg~~~~~",
+    "~~ggeggggggggggggggggggg~~~~",
+    "~~ggeegggggggggggggggggg~~~~",
+    "~~ggeegggggeeeeeeggggggg~~~~",
+    "~~gggeegeeeeeeeeeeeggggg~~~~",
+    "~~~ggeeeeeegggggggeegggg~~~~",
+    "~~~ggggggggggggggggeeggg~~~~",
+    "~~~~~gg~~gggggggggggeegg~~~~",
+    "~~~~~~~~~~~gggg~~gggeegg~~~~",
+    "~~~~~~~~~~~~~~~~~~ggeegg~~~~",
+    "~~~~~~~~~~~~~~~~~~~geegg~~~~",
+    "~~~~~~~~~~~~~~~~~~~~ee~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~bb~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~bbbbb~~~",
+    "~~~~~~~~~~~~~~~~~~bbbbbbb~~~",
+    "~~~~~~~~~~~~~~~~~~bbbbbbb~~~",
+    "~~~~~~~~~~~~~~~~~~bb~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~bb~~~~~~~~",
+    "~~~~~~~~~~~gggggggeeg~~~~~~~",
+    "~~~~~ggg~gggggggggeegg~~~~~~",
+    "~~~~~gggggggggggggeegg~~~~~~",
+    "~~~~gggggggggggggeeggg~~~~~~",
+    "~~~~ggggeeeeeeeeeeeggg~~~~~~",
+    "~~~ggggeeeeeeeeeegggg~~~~~~~",
+    "~~~gggeegggggggggggg~~~~~~~~",
+    "~~ggggeeggggggggggg~~~~~~~~~",
+    "~~ggggeegggggggggg~~~~~~~~~~",
+    "~~ggggeegg~~~~gg~~~~~~~~~~~~",
+    "~~ggggeeg~~~~~~~~~~~~~~~~~~~",
+    "~~ggggeeg~~~~~~~~~~~~~~~~~~~",
+    "~~ggggeeg~~~ggggg~~~~~~~~~~~",
+    "~~~gggee~~~gggggg~~~~~~~~~~~",
+    "~~~gggeg~~~ggggggg~~~~~~~~~~",
+    "~~~ggeeg~~~ggggggg~~~~~~~~~~",
+    "~~~ggeeg~~~gggggg~~~~~~~~~~~",
+    "~~~ggegg~~~~ggggg~~~~~~~~~~~",
+    "~~~geeg~~~~~~gg~~~~~~~~~~~~~",
+    "~~~~bb~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~bb~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~bb~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~bb~~~~~~gggg~~~~~~~~~~~~",
+    "~~~geeg~~~ggggggg~~~gg~~~~~~",
+    "~~ggeegggggggggggggggg~~~~~~",
+    "~~gggeeeeegggggggggggg~~~~~~",
+    "~~gggeeeeeeeeeeeeeeegg~~~~~~",
+    "~~~gggggggggggggggeeeggee~~~",
+    "~~~~gggggggggggggggeeeeee~~~",
+    "~~~~~~~~ggggggggggggeeggg~~~",
+    "~~~~~~~~~gggggggggggeegg~~~~",
+    "~~~~~~~~~~ggggggggggeegg~~~~",
+    "~~~~~~~~~~~gggg~~~ggeegg~~~~",
+    "~~~~~~~~~~~ggg~~~~ggeegg~~~~",
+    "~~~~~~~~~~~ggg~~~~~geegg~~~~",
+    "~~~~~~~~~~~~~~~~~~~geeg~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~bb~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~bb~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~bb~~~~~~",
+    "~~~~~~~~~~~~~~~~~gggeegg~~~~",
+    "~~~~~~~~~~~~~~~~~ggggeggg~~~",
+    "~~~~~~~~~~~~~~~~~ggggegg~~~~",
+    "~~~~~~~~~~~~~~~~~~gggegg~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "carve": [
+    [
+     "grass",
+     9,
+     2,
+     9,
+     1
+    ],
+    [
+     "grass",
+     9,
+     3,
+     10,
+     1
+    ],
+    [
+     "grass",
+     9,
+     4,
+     9,
+     1
+    ],
+    [
+     "grass",
+     10,
+     5,
+     3,
+     1
+    ],
+    [
+     "grass",
+     15,
+     5,
+     1,
+     1
+    ],
+    [
+     "grass",
+     11,
+     27,
+     7,
+     1
+    ],
+    [
+     "grass",
+     10,
+     28,
+     8,
+     1
+    ],
+    [
+     "grass",
+     10,
+     29,
+     8,
+     1
+    ],
+    [
+     "grass",
+     14,
+     30,
+     2,
+     1
+    ],
+    [
+     "grass",
+     11,
+     48,
+     3,
+     1
+    ],
+    [
+     "grass",
+     15,
+     48,
+     2,
+     1
+    ],
+    [
+     "grass",
+     10,
+     49,
+     8,
+     1
+    ],
+    [
+     "grass",
+     9,
+     50,
+     9,
+     1
+    ],
+    [
+     "grass",
+     9,
+     51,
+     9,
+     1
+    ],
+    [
+     "grass",
+     10,
+     52,
+     7,
+     1
+    ],
+    [
+     "grass",
+     11,
+     37,
+     6,
+     1
+    ],
+    [
+     "grass",
+     12,
+     38,
+     5,
+     1
+    ],
+    [
+     "grass",
+     13,
+     39,
+     2,
+     1
+    ],
+    [
+     "grass",
+     11,
+     54,
+     3,
+     1
+    ],
+    [
+     "grass",
+     11,
+     55,
+     3,
+     1
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       7
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       8
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       9
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       10
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       11
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       14,
+       21
+      ]
+     ],
+     "e"
+    ],
+    [
+     "ledge",
+     [
+      [
+       14,
+       22
+      ]
+     ],
+     "e"
+    ],
+    [
+     "ledge",
+     [
+      [
+       15,
+       23
+      ]
+     ],
+     "e"
+    ],
+    [
+     "ledge",
+     [
+      [
+       15,
+       24
+      ]
+     ],
+     "e"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       43
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       44
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       45
+      ]
+     ],
+     "w"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       46
+      ]
+     ],
+     "w"
+    ],
+    [
+     "foot",
+     7,
+     5,
+     2,
+     1
+    ],
+    [
+     "foot",
+     1,
+     30,
+     3,
+     4
+    ],
+    [
+     "foot",
+     4,
+     32,
+     2,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "kit:gate",
+     4,
+     1,
+     1.6,
+     1.8
+    ],
+    [
+     "hatchery-shed",
+     2,
+     33,
+     4,
+     4
+    ],
+    [
+     "net",
+     5,
+     33,
+     2.2,
+     1.7
+    ],
+    [
+     "hatchery-alder",
+     1,
+     40,
+     3.6,
+     4.4
+    ],
+    [
+     "kit:cave",
+     24,
+     47,
+     2.7,
+     2.7
+    ],
+    [
+     "slipway-reeds",
+     23,
+     65,
+     1.6,
+     1.4
+    ],
+    [
+     "hatchery-willow",
+     26,
+     64,
+     4.2,
+     4.8
+    ]
+   ],
+   "people": [
+    {
+     "id": "cutter",
+     "name": "Reed cutter",
+     "at": [
+      6,
+      7
+     ],
+     "figure": "mapless-ojii",
+     "text": "“The mud banks drop one way. Go round by the reeds heading out, and jump down them coming home.”",
+     "after": "“Water’s down a hand since the bell. I can see my own planks again.”"
+    },
+    {
+     "id": "smoker",
+     "name": "Eel smoker",
+     "at": [
+      3,
+      34
+     ],
+     "figure": "elder-sova",
+     "refuge": true,
+     "text": "“There’s a dry mat under the rack. Put your bowl down and sit a while.”"
+    },
+    {
+     "id": "boy",
+     "name": "Lad with a jar",
+     "at": [5,36],
+     "figure": "toma-reed",
+     "text": "“I had a frog in here. He’s gone back in. I think he liked the jar, though.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "odo",
+     "name": "Odo",
+     "at": [
+      22,
+      13
+     ],
+     "level": 1,
+     "size": 2,
+     "elements": [
+      "Water"
+     ],
+     "figure": "angler",
+     "intro": "“Eels bite and so do mine. Let’s see what yours does about it.”",
+     "win": "“Fair enough. Mine’s gone to sulk under the planks.”",
+     "loss": "“Dry your feet and come back. I’m here till the light goes.”",
+     "face": [
+      21,
+      13
+     ],
+     "watch": "w"
+    },
+    {
+     "id": "wren",
+     "name": "Wren",
+     "at": [
+      23,
+      17
+     ],
+     "face": [
+      22,
+      17
+     ],
+     "watch": "w",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Wind",
+      "Water"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“You’re on my plank. Nobody crosses my plank without a bout.”",
+     "win": "“All right, it’s your plank too. Mind the third board.”",
+     "loss": "“Still my plank!”"
+    },
+    {
+     "id": "pell",
+     "name": "Pell",
+     "at": [
+      8,
+      25
+     ],
+     "face": [
+      9,
+      25
+     ],
+     "watch": "e",
+     "level": 2,
+     "size": 2,
+     "elements": [
+      "Earth"
+     ],
+     "figure": "pilgrim",
+     "intro": "“The path is mine and the reeds are theirs. You picked the path.”",
+     "win": "“Then the path is yours as well. I’ll keep to the bank.”",
+     "loss": "“Try the reeds next time. They’re kinder than I am.”"
+    },
+    {
+     "id": "marrow",
+     "name": "Marrow",
+     "at": [
+      17,
+      47
+     ],
+     "face": [
+      16,
+      47
+     ],
+     "watch": "w",
+     "level": 3,
+     "size": 2,
+     "elements": [
+      "Water",
+      "Wind"
+     ],
+     "figure": "patrol",
+     "intro": "“Stilt Row pays me to look at who comes down this path. Let me look at you.”",
+     "win": "“You’ll do. Tell them at the Row that Marrow passed you.”",
+     "loss": "“Not on my watch. Go back and come again.”"
+    },
+    {
+     "id": "hesk",
+     "name": "Hesk",
+     "at": [
+      22,
+      55
+     ],
+     "face": [
+      21,
+      55
+     ],
+     "level": 4,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Water"
+     ],
+     "figure": "tracker",
+     "needs": {
+      "cleared": [
+       "the-backwater-odo"
+      ]
+     },
+     "intro": "“Odo says you’ve got hands. I’ll be the judge of that.”",
+     "win": "“He was right. Don’t tell him I said so.”",
+     "loss": "“Not yet. Go and walk the planks a few more times.”",
+     "watch": "w"
+    }
+   ],
+   "finds": [
+    {
+     "id": "eel", "art": "find-things#10",
+     "name": "Smoked eel on a string",
+     "at": [
+      15,
+      34
+     ],
+     "gives": "meal",
+     "text": "Somebody has hung a smoked eel from a reed pole and tied a ribbon on it. The ribbon says “for whoever gets this far.”"
+    },
+    {
+     "id": "jar", "art": "find-things#3",
+     "name": "Glass jar",
+     "at": [
+      12,
+      55
+     ],
+     "needs": {
+      "started": [
+       "backwater-jar"
+      ]
+     },
+     "text": "A glass jar lies on its side in the sedge. A small frog is sitting in it."
+    },
+    {
+     "id": "crutch", "art": "find-things#9",
+     "name": "Hazel crutch",
+     "at": [
+      24,
+      18
+     ],
+     "needs": {
+      "started": [
+       "stilt-crutch"
+      ]
+     },
+     "text": "A hazel crutch is wedged between two planks on the islet. The arm rest is bound with eel skin."
+    },
+    {
+     "id": "sluice", "art": "find-things#8",
+     "name": "Jammed sluice board",
+     "at": [
+      24,
+      6
+     ],
+     "face": [
+      23,
+      6
+     ],
+     "needs": {
+      "started": [
+       "backwater-sluice"
+      ]
+     },
+     "text": "A sluice board sits crooked in its slot. Silt has packed in behind it as hard as brick."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Mud Toad",
+     "Brook Newt",
+     "Black Cat",
+     "Marsh Eel"
+    ],
+    "rare": [
+     "Mossback Toad",
+     "Frost Seal"
+    ],
+    "meadows": [
+     [
+      13,
+      4
+     ],
+     [
+      13,
+      27
+     ],
+     [
+      13,
+      49
+     ]
+    ]
+   },
+   "signs": [
+    {
+     "id": "north-board",
+     "at": [
+      6,
+      4
+     ],
+     "text": "ROAD 2 · THE BACKWATER. South by the plank walks to Stilt Row. Wild companions feed in the tall reeds. The footpath goes round them."
+    },
+    {
+     "id": "south-board",
+     "at": [
+      19,
+      60
+     ],
+     "text": "Stilt Row lies south of this board. The cellar steps to Bellfoot Sump are on the east bank behind you."
+    }
+   ]
+  },
+  {
+   "id": "stilt-row",
+   "name": "Stilt Row",
+   "look": "fen",
+   "size": [
+    30,
+    40
+   ],
+   "blurb": "A hamlet on stilts, built out from the bank over still water. Four houses, a stall and a quay.",
+   "carve": [
+    [
+     "rect",
+     0,
+     0,
+     30,
+     8
+    ],
+    [
+     "foot",
+     0,
+     0,
+     30,
+     8
+    ],
+    [
+     "rect",
+     8,
+     8,
+     14,
+     1
+    ],
+    [
+     "rect",
+     8,
+     9,
+     15,
+     1
+    ],
+    [
+     "rect",
+     10,
+     10,
+     10,
+     1
+    ],
+    [
+     "trail",
+     [
+      [
+       9,
+       8
+      ],
+      [
+       12,
+       9
+      ],
+      [
+       15,
+       9
+      ]
+     ]
+    ],
+    [
+     "trail",
+     [
+      [
+       15,
+       8
+      ],
+      [
+       15,
+       10
+      ]
+     ]
+    ],
+    [
+     "boards",
+     [
+      [
+       15,
+       11
+      ],
+      [
+       15,
+       34
+      ]
+     ],
+     1
+    ],
+    [
+     "boards",
+     [
+      [
+       5,
+       18
+      ],
+      [
+       13,
+       18
+      ]
+     ],
+     1
+    ],
+    [
+     "boards",
+     [
+      [
+       17,
+       16
+      ],
+      [
+       25,
+       16
+      ]
+     ],
+     1
+    ],
+    [
+     "boards",
+     [
+      [
+       5,
+       27
+      ],
+      [
+       13,
+       27
+      ]
+     ],
+     1
+    ],
+    [
+     "boards",
+     [
+      [
+       17,
+       24
+      ],
+      [
+       24,
+       24
+      ]
+     ],
+     0
+    ],
+    [
+     "boards",
+     [
+      [
+       17,
+       25
+      ],
+      [
+       24,
+       25
+      ]
+     ],
+     0
+    ],
+    [
+     "boards",
+     [
+      [
+       6,
+       34
+      ],
+      [
+       25,
+       34
+      ]
+     ],
+     1
+    ],
+    [
+     "foot",
+     4,
+     17,
+     1,
+     2
+    ],
+    [
+     "foot",
+     18,
+     15,
+     1,
+     1
+    ],
+    [
+     "foot",
+     26,
+     15,
+     1,
+     1
+    ],
+    [
+     "foot",
+     4,
+     26,
+     1,
+     2
+    ],
+    [
+     "foot",
+     24,
+     24,
+     1,
+     1
+    ],
+    [
+     "foot",
+     11,
+     33,
+     2,
+     1
+    ],
+    [
+     "foot",
+     26,
+     33,
+     1,
+     1
+    ], ["foot",24,16,2,1]
+   ],
+   "props": [
+    [
+     "hatchery-alder",
+     7,
+     3,
+     3.6,
+     4.4
+    ],
+    [
+     "hatchery-alder",
+     11,
+     3,
+     3.6,
+     4.4
+    ],
+    [
+     "hatchery-willow",
+     25,
+     4,
+     4.2,
+     4.8
+    ],
+    [
+     "kit:cave",
+     9,
+     7,
+     2.7,
+     2.7
+    ],
+    [
+     "kit:bush",
+     13,
+     7,
+     1.6,
+     1.4
+    ],
+    [
+     "hatchery-shed",
+     6,
+     16,
+     6,
+     5.2
+    ],
+    [
+     "net",
+     4,
+     17,
+     2.2,
+     1.7
+    ],
+    [
+     "healer",
+     23,
+     14,
+     6,
+     6
+    ],
+    [
+     "town-errands#6",
+     18,
+     15,
+     1.7,
+     1.7
+    ],
+    [
+     "rope-shed",
+     7,
+     25,
+     7,
+     4.3
+    ],
+    [
+     "capstan",
+     4,
+     26,
+     1.6,
+     1.4
+    ],
+    [
+     "home",
+     22,
+     23,
+     6,
+     6
+    ],
+    [
+     "market",
+     8,
+     31,
+     5,
+     4
+    ],
+    [
+     "lantern",
+     26,
+     33,
+     1,
+     1.6
+    ],
+    [
+     "ferry-boat",
+     20,
+     37.7,
+     5,
+     3
+    ]
+   ],
+   "signs": [
+    {
+     "id": "row-board",
+     "at": [
+      13,
+      9
+     ],
+     "text": "STILT ROW. Healer on the east walk. Eel stall on the quay. Mind the gap at the third plank.",
+     "face": [
+      14,
+      9
+     ]
+    },
+    {
+     "id": "quay-board",
+     "at": [
+      22,
+      33
+     ],
+     "text": "TIDELINE BOATS. No boat leaves this quay until the flood bell rings clean again.",
+     "face": [
+      22,
+      34
+     ]
+    }
+   ],
+   "people": [
+    {
+     "id": "stall",
+     "name": "Eel seller",
+     "at": [
+      8,
+      32
+     ],
+     "figure": "merchant",
+     "stock": [
+      "potion-rejuvenation",
+      "consum-second-wind"
+     ],
+     "text": "“Smoked this morning, sold by noon. Road supplies as well, if you’re walking on.”",
+     "after": "“The eels came back with the bell. I’ve had to build a second rack.”",
+     "face": [
+      8,
+      33
+     ]
+    },
+    {
+     "id": "net-girl",
+     "name": "Net carrier",
+     "at": [
+      11,
+      17
+     ],
+     "figure": "toma-reed",
+     "text": "“Every plank here has a name. That one is Old Complaint. Step on it and you’ll hear why.”",
+     "face": [
+      11,
+      18
+     ]
+    },
+    {
+     "id": "watchman",
+     "name": "Quay watchman",
+     "at": [
+      23,
+      35
+     ],
+     "figure": "patrol",
+     "text": "“The Tideline boats are tied up till the water behaves. Ask me again when the shrine is ringing.”",
+     "after": "“Water’s behaving. The boats are not ready yet, but the boatmen are talking about it.”",
+     "face": [
+      23,
+      34
+     ]
+    },
+    {
+     "id": "grandmother",
+     "name": "Woman with a pipe",
+     "at": [
+      19,
+      15
+     ],
+     "figure": "herbalist",
+     "text": "“I watched them drive the first pole. I was six. It took four men and it still leans.”",
+     "face": [
+      19,
+      16
+     ]
+    },
+    {
+     "id": "pole-man",
+     "name": "Pole sounder",
+     "at": [
+      14,
+      22
+     ],
+     "figure": "angler",
+     "text": "“I knock on each pole once a day. A sound one rings. A rotten one answers like wet bread.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "fen",
+     "name": "Fen",
+     "at": [
+      18,
+      33
+     ],
+     "face": [
+      18,
+      34
+     ],
+     "level": 9,
+     "size": 6,
+     "tier": "champion",
+     "elements": [
+      "Water",
+      "Wind",
+      "Water",
+      "Earth",
+      "Lightning",
+      "Water"
+     ],
+     "figure": "courier",
+     "needs": {
+      "cleared": [
+       "sitting-4"
+      ],
+      "champion": true
+     },
+     "intro": "“You came! I’ve been practising with everyone who gets off the ferry. This is a proper match, all six, and I get to tie the knot if I win.”",
+     "win": "“Again. One day I’ll get you. Come here and hold the rope a minute.”",
+     "loss": "“I won? I won! Mum! Don’t go anywhere, I have to tie a knot!”",
+     "winScene": "fen-knot"
+    }
+   ]
+  },
+  {
+   "id": "stilt-net-house",
+   "name": "The Net House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A one-room house on the west walk where every wall is hung with net.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "foot",
+     2,
+     3,
+     2,
+     2
+    ],
+    [
+     "foot",
+     6,
+     3,
+     5,
+     3
+    ],
+    [
+     "foot",
+     2,
+     6,
+     1,
+     1
+    ],
+    [
+     "foot",
+     10,
+     8,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "net",
+     8,
+     4,
+     2.2,
+     1.7
+    ],
+    [
+     "slipway-casks",
+     2,
+     6,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "mender",
+     "name": "Net mender",
+     "at": [
+      5,
+      5
+     ],
+     "figure": "pilgrim",
+     "text": "“Sit where you like, but not on the net. It took me a winter and it is not finished.”",
+     "face": [
+      5,
+      6
+     ]
+    }
+   ],
+   "finds": [
+    {
+     "id": "floats", "art": "find-things#13",
+     "name": "Bundle of cork floats",
+     "at": [
+      4,
+      8
+     ],
+     "gives": "charm",
+     "text": "A string of cork floats hangs by the door. One of them has a paper charm pushed into a split in the cork.",
+     "face": [
+      4,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stilt-healer",
+   "name": "The Stilt Healer",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The healer’s room on the east walk. It smells of camphor and wet dog.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     10,
+     3
+    ],
+    [
+     "rect",
+     2,
+     6,
+     9,
+     3
+    ],
+    [
+     "foot",
+     2,
+     3,
+     3,
+     1
+    ],
+    [
+     "foot",
+     6,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     8,
+     3,
+     4,
+     3
+    ],
+    [
+     "foot",
+     2,
+     5,
+     1,
+     1
+    ],
+    [
+     "foot",
+     10,
+     7,
+     1,
+     2
+    ]
+   ],
+   "props": [
+    [
+     "cabinet",
+     3,
+     3,
+     1.5,
+     1.9
+    ],
+    [
+     "hearth",
+     6,
+     3,
+     1.7,
+     1.7
+    ],
+    [
+     "bed",
+     9,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "bed",
+     11,
+     4,
+     2,
+     1.6
+    ],
+    [
+     "vat",
+     10,
+     7,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "healer",
+     "name": "Stilt healer",
+     "at": [
+      3,
+      5
+     ],
+     "figure": "medic",
+     "refuge": true,
+     "text": "“Put them down on the mat, all of them. Nobody leaves this room limping.”",
+     "face": [
+      3,
+      6
+     ]
+    },
+    {
+     "id": "patient",
+     "name": "Man with a bound foot",
+     "at": [
+      9,
+      5
+     ],
+     "figure": "rival-miner",
+     "text": "“I stepped off Old Complaint in the dark. The plank is fine. I am the one who broke.”",
+     "face": [
+      9,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stilt-boat-shed",
+   "name": "The Boat Shed",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "A workshop on the west walk with half a boat on the trestles.",
+   "carve": [
+    [
+     "rect",
+     1,
+     3,
+     11,
+     6
+    ],
+    [
+     "foot",
+     1,
+     3,
+     9,
+     3
+    ],
+    [
+     "foot",
+     10,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     11,
+     6,
+     1,
+     2
+    ],
+    [
+     "foot",
+     1,
+     8,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "ferry-boat",
+     5,
+     4.6,
+     4.2,
+     2.5
+    ],
+    [
+     "rack",
+     10,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "desk",
+     11,
+     6,
+     1.9,
+     1.5
+    ],
+    [
+     "vat",
+     1,
+     8,
+     1.6,
+     1.4
+    ]
+   ],
+   "people": [
+    {
+     "id": "wright",
+     "name": "Boat wright",
+     "at": [
+      8,
+      6
+     ],
+     "figure": "tracker",
+     "text": "“She wants one pin through the keel and she’ll float. I had a box of them. I have a box.”",
+     "face": [
+      8,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stilt-elder-house",
+   "name": "The Elder’s House",
+   "look": "house",
+   "size": [
+    13,
+    11
+   ],
+   "indoors": true,
+   "blurb": "The oldest house on the Row. The floor slopes toward the water and nobody mentions it.",
+   "carve": [
+    [
+     "rect",
+     2,
+     3,
+     9,
+     6
+    ],
+    [
+     "foot",
+     2,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     9,
+     3,
+     2,
+     1
+    ],
+    [
+     "foot",
+     6,
+     5,
+     2,
+     1
+    ],
+    [
+     "foot",
+     10,
+     8,
+     1,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "bed",
+     3,
+     3,
+     2,
+     1.6
+    ],
+    [
+     "desk",
+     10,
+     3,
+     1.9,
+     1.5
+    ],
+    [
+     "hearth",
+     6,
+     5,
+     1.7,
+     1.7
+    ]
+   ],
+   "people": [
+    {
+     "id": "elder",
+     "name": "Row elder",
+     "at": [
+      8,
+      5
+     ],
+     "figure": "elder-mori",
+     "text": "“There were stores under the old works before the water took them. Dry goods. Lamp oil. I think of that oil most nights.”",
+     "face": [
+      8,
+      6
+     ]
+    },
+    {
+     "id": "grandson",
+     "name": "Elder’s grandson",
+     "at": [
+      5,
+      5
+     ],
+     "figure": "angler",
+     "text": "“He tells everyone about the oil. Nobody has been down to the stores since the cellar flooded.”",
+     "face": [
+      5,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bellfoot-sump",
+   "name": "Bellfoot Sump",
+   "look": "cave",
+   "size": [
+    38,
+    24
+   ],
+   "blurb": "The drowned cellar of the old bell works. The river comes up through the casting floor at every flood.",
+   "rows": [
+    "######################################",
+    "######################################",
+    "######################################",
+    "######################################",
+    "#########################rrrr#########",
+    "################rrrrrrrrrrrrrrrrrr####",
+    "##########rrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "#########rrrrrrrrrrrrrrrrrrrrrrrrrrr##",
+    "#########rrrrrrr###############rrrrr##",
+    "#########rrr#####################rrr##",
+    "#########rrr#####################rrr##",
+    "###############rr####~~~rr##rrrr#rrr##",
+    "########rrrr##rrr~~~~~~~~r##rrrr#rrr##",
+    "##rrrrrrrrrrr#rrr~~~~~~~~r#rrrrrrrrr##",
+    "##rrrrrrrrrrrrrrr~~~~~~~rrrrrrrrrrrr##",
+    "##rrrrrrrrrrrrrrrrr~~~~~rrrrrrrrrrrr##",
+    "##rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr###",
+    "###rrrrrrr#####rrrrrrrrrrr####rrr#####",
+    "####rrrr##########rrrr#rrr############",
+    "####rrrr###############rr#############",
+    "######################################",
+    "######################################",
+    "######################################",
+    "######################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       9,
+       11
+      ],
+      [
+       11,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "foot",
+     18,
+     7,
+     2,
+     1
+    ],
+    [
+     "foot",
+     20,
+     18,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     3.5,
+     12,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/war-sluice-v1.webp",
+     19,
+     11,
+     3,
+     3.2
+    ],
+    [
+     "cart",
+     20.5,
+     18,
+     2.4,
+     1.5
+    ],
+    [
+     "/underground/cavern-prop-descend-v1.webp",
+     29.5,
+     10,
+     2.1,
+     2.1
+    ]
+   ],
+   "people": [
+    {
+     "id": "founder",
+     "name": "Bell founder",
+     "at": [
+      16,
+      12
+     ],
+     "figure": "rival-miner",
+     "text": "“They cast the flood bell in this room. The mould is still under the water, if you want to look.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "ilsa",
+     "name": "Ilsa",
+     "at": [
+      28,
+      14
+     ],
+     "watch": "w",
+     "level": 5,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Water"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“Lamp’s low and I’m bored. Send yours out.”",
+     "win": "“That woke me up. Mind the wet step on your way.”",
+     "loss": "“Come back when the lamp’s been filled.”"
+    },
+    {
+     "id": "brand",
+     "name": "Brand",
+     "at": [
+      22,
+      5
+     ],
+     "watch": "s",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Fire"
+     ],
+     "figure": "coast-sovereign-smith",
+     "intro": "“I sweep this gallery. You’re tracking the wet in. Settle it like founders did.”",
+     "win": "“Tracks and all, you’re through. Mind the drop at the west end.”",
+     "loss": "“Wipe your feet and try me again.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "charm", "art": "find-things#2",
+     "name": "Paper charm in a tin",
+     "at": [
+      31,
+      10
+     ],
+     "gives": "charm",
+     "text": "A biscuit tin sits on the offering shelf. Inside is a folded paper charm, dry as the day it was made."
+    },
+    {
+     "id": "ladle", "art": "find-things#8",
+     "name": "Founder’s ladle",
+     "at": [
+      31,
+      4
+     ],
+     "gives": "meal",
+     "text": "A long iron ladle hangs on the gallery wall. Somebody keeps a tin of pilot bread in the bowl of it."
+    },
+    {
+     "id": "pins", "art": "find-things#0",
+     "name": "Box of keel pins",
+     "at": [
+      19,
+      18
+     ],
+     "needs": {
+      "started": [
+       "stilt-keel-pin"
+      ]
+     },
+     "text": "A wooden box sits on the tail of the founders’ cart. It is full of bronze pins as long as your hand.",
+     "face": [
+      19,
+      17
+     ]
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Shadow Bat",
+     "Brook Newt",
+     "Temple Gecko"
+    ],
+    "rare": [
+     "Duskwings Bat",
+     "Shrine Salamander"
+    ],
+    "meadows": [
+     [
+      24,
+      18
+     ],
+     [
+      27,
+      4
+     ],
+     [
+      6,
+      18
+     ]
+    ]
+   },
+   "signs": [
+    {
+     "id": "chalk",
+     "at": [
+      7,
+      13
+     ],
+     "face": [
+      7,
+      14
+     ],
+     "art": "waypost",
+     "text": "Chalked on the post: CASTING FLOOR AHEAD. STAIR TO THE PIT IS DOWN. GALLERY IS THE QUICK WAY OUT."
+    }
+   ]
+  },
+  {
+   "id": "bellfoot-pit",
+   "name": "The Bell Pit",
+   "look": "cave",
+   "size": [
+    30,
+    26
+   ],
+   "indoors": true,
+   "blurb": "The pit under the casting floor, where the first flood bell was poured and something large has slept since.",
+   "rows": [
+    "##############################",
+    "##############################",
+    "##############################",
+    "#############rrrrr############",
+    "#############rrrrr############",
+    "#############rrrr#############",
+    "##############rrr#############",
+    "##############rrr#############",
+    "##############rrr#############",
+    "#############rrrrr############",
+    "############rrrrrrrrrrr#######",
+    "#####rrrrrrrrrrrrrrrrrrrr#####",
+    "#####rrrrrrrr~~~~rrrrrrrrr####",
+    "#####rrrrrr~~~~~~~~rrrrrr#####",
+    "#####rrrrr~~~~~~~~~~rrrrr#####",
+    "###rrrrrrr~~~~~~~~~~rrrrrr####",
+    "###rrrrrrrr~~~~~~~~rrrrrr#####",
+    "###rrrrrrrrr~~~~~~rrrrrrr#####",
+    "######rrrrrrrrrrrrrrrrrr######",
+    "#######rrrrrrrrrrrrrrrrr######",
+    "########rrrrrrrrrrr##rrrrr####",
+    "#####################rrrrrr###",
+    "#####################rrrrrr###",
+    "######################rrrr####",
+    "##############################",
+    "##############################"
+   ],
+   "carve": [
+    [
+     "foot",
+     13,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     17,
+     3,
+     1,
+     1
+    ],
+    [
+     "foot",
+     3,
+     15,
+     2,
+     1
+    ],
+    [
+     "foot",
+     9,
+     11,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     15,
+     2,
+     2.4,
+     2.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     13,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     17,
+     3,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/war-bell-v1.webp",
+     15,
+     15,
+     5,
+     4.6
+    ],
+    [
+     "/underground/fortress-supplies-v1.webp",
+     4,
+     15,
+     1.9,
+     1.2
+    ]
+   ],
+   "people": [],
+   "trainers": [
+    {
+     "id": "corrin",
+     "name": "Corrin",
+     "at": [
+      16,
+      8
+     ],
+     "face": [
+      15,
+      8
+     ],
+     "watch": "w",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Earth",
+      "Water"
+     ],
+     "figure": "underground-wayfarer",
+     "intro": "“Nobody comes down the founders’ stair by accident. Show me why you did.”",
+     "win": "“Good enough for the pit. Walk soft past the south alcove.”",
+     "loss": "“Back up the stair with you.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "tin", "art": "find-things#0",
+     "name": "Sealed bread tin",
+     "at": [
+      3,
+      15
+     ],
+     "gives": "meal",
+     "text": "A bread tin sits on a dry shelf with wax round the lid. The founders’ mark is stamped in the wax."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Shadow Bat",
+     "Brook Newt",
+     "Temple Gecko",
+     "Marsh Eel"
+    ],
+    "rare": [
+     "Duskwings Bat",
+     "Shrine Salamander"
+    ],
+    "meadows": [
+     [
+      7,
+      13
+     ],
+     [
+      23,
+      12
+     ],
+     [
+      24,
+      22
+     ]
+    ],
+    "sanctum": {
+     "legendary": [
+      "Moon Serpent",
+      "Crystal Bear",
+      "Azure Kirin",
+      "Titan Golem",
+      "Granite Gargoyle"
+     ]
+    }
+   }
+  },
+  {
+   "id": "tideline",
+   "name": "The Tideline",
+   "look": "shore",
+   "size": [
+    66,
+    24
+   ],
+   "blurb": "Road 3. The strand east of Stilt Row, walked at low water between the dune grass and the sea.",
+   "rows": [
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~eeeeeeeee~~~~~~~~",
+    "~~~~~~~~~~~~eeeeeee~~eee~~~~~~~~~~~~~~~~~~~~~~~~eeeeeeeeeee~~~~~~~",
+    "~~~~~~~~~~eeeeeeeeeeeeeeee~~~~~~~eee~~~~~~~~~~~eeeggggggggge~~~~~~",
+    "~~~~~~~~~eeeeeeeeeeeeeeeeee~~~~~eeeee~~~~~~~~~~eeeeeeeeeeegg~~~~~~",
+    "~~~~~~~~eeeeeeeeeeeeeeeeeeee~~~eeeeee~~~~~~~~~eeeeeeeeeeeeeg~~~~~~",
+    "~~~~eeeeeggggggggggggggeeeeeeeeeeeeee~~~~eeeeeeeeeeeeeeeeeggee~~~~",
+    "~~eeeeeggggggegggggggggggggggeeeeeeee~~~~eeeeeeeeeeeeeeeeeggeess~~",
+    "~~eeeeggeeeeeeeeeeeeeeeeeeeeggggggggg~~~~gggggeeeeeeeeeeegggggss~~",
+    "~~eeeggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~eeeegggggggggggggeeee~~~~",
+    "~~eeegeeeeeeeeeeeeeeeeeeeeeeeeeeeeee~~~~~eeeeeeeegggggeeeeeee~~~~~",
+    "~~eeggeeeeeeeeeeeeeeeeeeeeeee~~eee~~~~~~~eeeeeeeeeeeeeeeeeeee~~~~~",
+    "~~eeggeeeeeeeeeeeeeeeeeeeeee~~~~~~~~~~~~~~eeeeeeeeeeeeeeeeee~~~~~~",
+    "~~~~bb~~eeeeeeeeeeeeeeeeeeee~~~~~~~~~~~~~~~eeeeeeeeeeeeeeee~~~~~~~",
+    "~~~~bb~~~~~~~eeeeeeee~~~~~~~~~~~~~~~~~~~~~~~~~eeeeeeeeeee~~~~~~~~~",
+    "~~~~bb~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   ],
+   "carve": [
+    [
+     "grass",
+     13,
+     4,
+     6,
+     1
+    ],
+    [
+     "grass",
+     21,
+     4,
+     3,
+     1
+    ],
+    [
+     "grass",
+     11,
+     5,
+     14,
+     1
+    ],
+    [
+     "grass",
+     11,
+     6,
+     14,
+     1
+    ],
+    [
+     "grass",
+     49,
+     3,
+     8,
+     1
+    ],
+    [
+     "grass",
+     49,
+     4,
+     8,
+     1
+    ],
+    [
+     "grass",
+     42,
+     12,
+     3,
+     1
+    ],
+    [
+     "grass",
+     42,
+     13,
+     3,
+     1
+    ],
+    [
+     "ledge",
+     [
+      [
+       10,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       11,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       12,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       13,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       14,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       15,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       16,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       17,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       18,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       19,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       20,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       21,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       22,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       23,
+       11
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       24,
+       12
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       25,
+       12
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       26,
+       13
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       27,
+       14
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       47,
+       7
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       48,
+       8
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       49,
+       8
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       50,
+       8
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       51,
+       8
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       52,
+       8
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       53,
+       7
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       54,
+       7
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       55,
+       7
+      ]
+     ],
+     "s"
+    ],
+    [
+     "ledge",
+     [
+      [
+       56,
+       6
+      ]
+     ],
+     "s"
+    ],
+    [
+     "fence",
+     [
+      [
+       12,
+       7
+      ],
+      [
+       13,
+       7
+      ],
+      [
+       14,
+       7
+      ],
+      [
+       15,
+       7
+      ]
+     ]
+    ],
+    [
+     "fence",
+     [
+      [
+       18,
+       7
+      ],
+      [
+       19,
+       7
+      ],
+      [
+       20,
+       7
+      ],
+      [
+       21,
+       7
+      ],
+      [
+       22,
+       7
+      ]
+     ]
+    ],
+    [
+     "foot",
+     2,
+     11,
+     2,
+     1
+    ],
+    [
+     "foot",
+     33,
+     5,
+     3,
+     2
+    ],
+    [
+     "foot",
+     52,
+     13,
+     1,
+     1
+    ],
+    [
+     "foot",
+     47,
+     14,
+     8,
+     1
+    ],
+    [
+     "foot",
+     46,
+     15,
+     9,
+     1
+    ],
+    [
+     "foot",
+     46,
+     16,
+     9,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "ferry-boat",
+     2,
+     17,
+     4,
+     2.6
+    ],
+    [
+     "capstan",
+     3,
+     11,
+     1.6,
+     1.4
+    ],
+    [
+     "sail",
+     34.5,
+     6,
+     2.4,
+     2.6
+    ],
+    [
+     "hatchery-stones",
+     38,
+     7,
+     1.6,
+     1.1
+    ],
+    [
+     "kit:boulder",
+     40,
+     12,
+     1.1,
+     1.1
+    ],
+    [
+     "ferry-boat",
+     51.5,
+     16,
+     6,
+     4
+    ],
+    [
+     "windsocks",
+     62,
+     8,
+     1.6,
+     2.4
+    ]
+   ],
+   "signs": [
+    {
+     "id": "west-board",
+     "at": [
+      6,
+      10
+     ],
+     "text": "ROAD 3 · THE TIDELINE. East along the strand to the causeway. The rip runs hard at the half-way sands."
+    },
+    {
+     "id": "east-board",
+     "at": [
+      61,
+      9
+     ],
+     "text": "WRACK FLATS · SALTWAKE SHORE. The causeway is under water this season. Come back when the chain is up."
+    }
+   ],
+   "people": [
+    {
+     "id": "boatman",
+     "name": "Tideline boatman",
+     "at": [
+      5,
+      13
+     ],
+     "figure": "angler",
+     "text": "“I’ll hold her here till you’re done. Walk east with the fence on your left. The strand under the bank is the way back.”"
+    },
+    {
+     "id": "comber",
+     "name": "Beachcomber",
+     "at": [
+      35,
+      7
+     ],
+     "figure": "wandering-sage",
+     "refuge": true,
+     "text": "“That sail keeps the wind off. Sit under it and I’ll watch the tide for you.”"
+    },
+    {
+     "id": "salvor",
+     "name": "Wreck salvor",
+     "at": [
+      51,
+      13
+     ],
+     "face": [
+      50,
+      13
+     ],
+     "figure": "coast-sovereign-smith",
+     "text": "“She went on the bar in the flood. I’m taking the copper off her before the sand does.”"
+    }
+   ],
+   "trainers": [
+    {
+     "id": "isko",
+     "name": "Isko",
+     "at": [
+      26,
+      9
+     ],
+     "face": [
+      25,
+      9
+     ],
+     "watch": "w",
+     "level": 6,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Earth"
+     ],
+     "figure": "coast-wild-tracker",
+     "intro": "“You walked the path instead of the grass. That means you want a bout.”",
+     "win": "“Next time I’ll hide in the grass myself.”",
+     "loss": "“The grass is slower and it doesn’t hit as hard. Think on that.”"
+    },
+    {
+     "id": "sable",
+     "name": "Sable",
+     "at": [
+      29,
+      8
+     ],
+     "face": [
+      29,
+      9
+     ],
+     "watch": "s",
+     "level": 7,
+     "size": 3,
+     "elements": [
+      "Water",
+      "Water",
+      "Wind"
+     ],
+     "figure": "captain-yura",
+     "intro": "“Nobody reaches the rip without passing me. That is what I am for.”",
+     "win": "“Pass. The beachcomber will tell you about the rip.”",
+     "loss": "“Then the rip would have had you anyway.”"
+    },
+    {
+     "id": "dorn",
+     "name": "Dorn",
+     "at": [
+      48,
+      13
+     ],
+     "face": [
+      47,
+      13
+     ],
+     "watch": "w",
+     "level": 8,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Lightning"
+     ],
+     "figure": "iron-pilgrim-daigo",
+     "intro": "“Wet to the knees and still walking. Good. Let’s see the rest of you.”",
+     "win": "“Strong legs, strong team. The dune path is up at the far end.”",
+     "loss": "“Dry off and come back.”"
+    },
+    {
+     "id": "nettle",
+     "name": "Nettle",
+     "at": [
+      57,
+      5
+     ],
+     "face": [
+      56,
+      5
+     ],
+     "watch": "w",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Fire"
+     ],
+     "figure": "kite-harrow",
+     "intro": "“This dune is mine till the kites come home. You can have it if you can take it.”",
+     "win": "“It’s yours, then. There’s a thing in the grass at the west end worth the walk.”",
+     "loss": "“Mine till the kites come home!”"
+    },
+    {
+     "id": "orsa",
+     "name": "Orsa",
+     "at": [
+      60,
+      11
+     ],
+     "face": [
+      60,
+      10
+     ],
+     "watch": "n",
+     "level": 10,
+     "size": 4,
+     "elements": [
+      "Water",
+      "Earth",
+      "Wind",
+      "Water"
+     ],
+     "figure": "blade-keeper-hana",
+     "needs": {
+      "cleared": [
+       "tideline-sable"
+      ]
+     },
+     "intro": "“I keep the causeway head for Saltwake. Nobody stands here who hasn’t earned the view.”",
+     "win": "“You’ve earned it. Look your fill. The chain comes up when the shrine says so.”",
+     "loss": "“The view will keep. Come again.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "float", "art": "find-things#13",
+     "name": "Glass float",
+     "at": [
+      16,
+      14
+     ],
+     "gives": "charm",
+     "text": "A green glass float sits in the sand below the mud bank. A paper charm has been rolled up and pushed inside it."
+    },
+    {
+     "id": "chest", "art": "find-things#0",
+     "name": "Purser’s tin",
+     "at": [
+      49,
+      4
+     ],
+     "gives": "meal",
+     "text": "A purser’s tin lies in the dune grass, dented but shut. It holds ship’s biscuit wrapped in oilcloth."
+    },
+    {
+     "id": "crab-pot", "art": "find-things#10",
+     "name": "Crab pot",
+     "at": [
+      44,
+      14
+     ],
+     "gives": "meal",
+     "text": "A crab pot has washed up with its catch still in it. Somebody has tied a label to it: “finders eat.”"
+    },
+    {
+     "id": "copper", "art": "find-things#3",
+     "name": "Sanded-in copper",
+     "at": [
+      55,
+      14
+     ],
+     "needs": {
+      "started": [
+       "tideline-copper"
+      ]
+     },
+     "text": "The wreck’s copper sheathing runs down into the sand. A hand’s breadth of it shows, green at the edge."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Sand Snake",
+     "Dune Armadillo",
+     "Marsh Eel",
+     "Brook Newt"
+    ],
+    "rare": [
+     "Coral Serval",
+     "Dune Viper"
+    ],
+    "meadows": [
+     [
+      17,
+      6
+     ],
+     [
+      53,
+      4
+     ],
+     [
+      43,
+      13
+     ]
+    ],
+    "terrain": "meadow"
+   }
+  },
+  {
+   "id": "drowned-stores",
+   "name": "The Drowned Stores",
+   "look": "ruin",
+   "size": [
+    32,
+    28
+   ],
+   "indoors": true,
+   "blurb": "The store cellars of the old bell works, shut since the flood. Somebody has been living in them.",
+   "rows": [
+    "################################",
+    "################################",
+    "################ss##############",
+    "###sssss########ss##############",
+    "###sssssssssssssssssssssss######",
+    "###sssssssssssssssssssssss######",
+    "###sssssssssssssssssssssss######",
+    "####sss########sssssssssss######",
+    "####sss########sssssssssss######",
+    "####sss###############ss########",
+    "####sss##~~~~~~#######ss########",
+    "####sss##~~~~~~~~~~~~~ss~~######",
+    "####sss##~~~~~~~~~~~~~bb~~~#####",
+    "####sss##~~~~~~~~~~~~~bb~~######",
+    "##sssss#############~~bb~~######",
+    "##sssss#############~~bb~#######",
+    "####sss#############ssssss######",
+    "####ssssssssssssssssssssss######",
+    "####ssssssssssssssssssssss######",
+    "####sssssssssssssssssss#########",
+    "####sssssssssssssssssss#########",
+    "#######ssssssssssssssss#########",
+    "########sss########sssssss~#####",
+    "########sss########ssssss~~#####",
+    "########sss########sssss~~~#####",
+    "################################",
+    "################################",
+    "################################"
+   ],
+   "carve": [
+    [
+     "ledge",
+     [
+      [
+       4,
+       10
+      ],
+      [
+       6,
+       10
+      ]
+     ],
+     "s"
+    ],
+    [
+     "grass",
+     16,
+     2,
+     2,
+     2
+    ],
+    [
+     "grass",
+     2,
+     14,
+     2,
+     2
+    ],
+    [
+     "grass",
+     8,
+     23,
+     2,
+     2
+    ],
+    [
+     "foot",
+     20,
+     6,
+     1,
+     1
+    ],
+    [
+     "foot",
+     24,
+     6,
+     2,
+     1
+    ],
+    [
+     "foot",
+     22,
+     4,
+     4,
+     1
+    ],
+    [
+     "foot",
+     25,
+     17,
+     1,
+     2
+    ],
+    [
+     "foot",
+     10,
+     23,
+     1,
+     2
+    ],
+    [
+     "foot",
+     18,
+     17,
+     2,
+     1
+    ]
+   ],
+   "props": [
+    [
+     "/underground/cavern-prop-exit-v1.webp",
+     3.7,
+     2,
+     2.4,
+     2.8
+    ],
+    [
+     "slipway-casks",
+     22,
+     4,
+     1.7,
+     1.5
+    ],
+    [
+     "/underground/cavern-lantern-v1.webp",
+     25,
+     4,
+     1.2,
+     1.8
+    ],
+    [
+     "/underground/fortress-supplies-v1.webp",
+     25,
+     17,
+     1.6,
+     1.6
+    ],
+    [
+     "mail",
+     19,
+     17,
+     1.6,
+     1.2
+    ]
+   ],
+   "signs": [
+    {
+     "id": "tally",
+     "at": [
+      10,
+      3
+     ],
+     "face": [
+      10,
+      4
+     ],
+     "art": "frontier-marks#5",
+     "text": "A tally board, freshly chalked: KEPT THIS FLOOD · NINE. RETURNED · NONE. Under it, a glove is nailed up with one finger cut away."
+    }
+   ],
+   "people": [
+    {
+     "id": "heron",
+     "name": "Grey heron in a wicker cage",
+     "at": [
+      17,
+      16
+     ],
+     "face": [
+      17,
+      17
+     ],
+     "figure": "beast:standard-33",
+     "needs": {
+      "started": [
+       "stilt-kept-heron"
+      ]
+     },
+     "gone": {
+      "done": [
+       "stilt-kept-heron"
+      ]
+     },
+     "text": "A woman in a cut glove sits by a wicker cage. The heron inside does not turn its head when you say its name."
+    }
+   ],
+   "trainers": [
+    {
+     "id": "lookout",
+     "name": "Gloved lookout",
+     "at": [
+      12,
+      4
+     ],
+     "face": [
+      12,
+      5
+     ],
+     "watch": "s",
+     "level": 9,
+     "size": 3,
+     "elements": [
+      "Wind",
+      "Water",
+      "Earth"
+     ],
+     "figure": "hunter-shirakawa",
+     "intro": "“You did not sign. Then nothing of yours is in our keeping, and you have no business down here.”",
+     "win": "“Go on, then. Count them yourself.”",
+     "loss": "“Up the ladder. We keep what we are given.”"
+    },
+    {
+     "id": "porter",
+     "name": "Gloved porter",
+     "at": [
+      24,
+      18
+     ],
+     "face": [
+      23,
+      18
+     ],
+     "watch": "w",
+     "level": 10,
+     "size": 3,
+     "elements": [
+      "Earth",
+      "Earth",
+      "Water"
+     ],
+     "figure": "bounty-hunter",
+     "intro": "“They signed in the flood, every one of them. We only carried what they handed over.”",
+     "win": "“Ask the Keeper about the heron. I only carry.”",
+     "loss": "“Carried out. That’s you.”"
+    },
+    {
+     "id": "keeper",
+     "name": "Keeper Ansa",
+     "at": [
+      18,
+      18
+     ],
+     "face": [
+      17,
+      18
+     ],
+     "watch": "w",
+     "level": 12,
+     "size": 4,
+     "tier": "champion",
+     "elements": [
+      "Water",
+      "Wind",
+      "Earth",
+      "Water"
+     ],
+     "figure": "duel-broker-kesshi",
+     "needs": {
+      "cleared": [
+       "drowned-stores-porter"
+      ]
+     },
+     "intro": "“A man signed his heron to us while the water was at his door. It is safe. It will never be parted from a keeper again. Is that not what he asked?”",
+     "win": "“It looked up. It looked up at you. Take the cage. Tell the Hand in the hills what you saw.”",
+     "loss": "“It did not look up. Leave it in keeping.”"
+    }
+   ],
+   "finds": [
+    {
+     "id": "plums", "art": "find-things#3",
+     "name": "Jar of pickled plums",
+     "at": [
+      23,
+      4
+     ],
+     "face": [
+      23,
+      5
+     ],
+     "gives": "meal",
+     "text": "One jar on the top shelf stayed above the flood line. The wax is whole and the plums are fine."
+    },
+    {
+     "id": "oil", "art": "find-things#3",
+     "name": "Crock of lamp oil",
+     "at": [
+      23,
+      21
+     ],
+     "face": [
+      23,
+      22
+     ],
+     "needs": {
+      "started": [
+       "stilt-lamp-oil"
+      ]
+     },
+     "text": "A stone crock stands on a dry step with its bung still tarred. It is heavy, and it sloshes."
+    },
+    {
+     "id": "glove", "art": "find-things#5",
+     "name": "Cut glove",
+     "at": [
+      4,
+      8
+     ],
+     "face": [
+      5,
+      8
+     ],
+     "gives": "charm",
+     "text": "A glove with one finger cut away lies on the west stair. A paper charm is folded inside the palm, unsigned."
+    }
+   ],
+   "wild": {
+    "standard": [
+     "Shadow Bat",
+     "Temple Gecko",
+     "Black Cat"
+    ],
+    "rare": [
+     "Shrine Salamander",
+     "Duskwings Bat"
+    ],
+    "meadows": [
+     [
+      16,
+      3
+     ],
+     [
+      3,
+      14
+     ],
+     [
+      9,
+      23
+     ]
+    ]
+   },
+   "arrivalScene": "gloved-stores"
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "floodbell-road",
+    14,
+    24
+   ],
+   "b": [
+    "the-backwater",
+    4,
+    2
+   ],
+   "out": "Go through the field gate into the Backwater",
+   "back": "Climb back up to the Slipway Road"
+  },
+  {
+   "a": [
+    "the-backwater",
+    7,
+    36
+   ],
+   "b": [
+    "the-backwater",
+    11,
+    36
+   ],
+   "out": "Cross the weed channel",
+   "back": "Cross the weed channel",
+   "obstacle": {
+    "element": "Wind",
+    "name": "Weed-choked channel",
+    "text": "Duckweed lies a hand thick over the channel. You can’t tell plank from water.",
+    "opened": "The weed tears down the middle and blows to either side. A short boardwalk stands in the gap, wet and sound."
+   }
+  },
+  {
+   "a": [
+    "the-backwater",
+    24,
+    48
+   ],
+   "b": [
+    "bellfoot-sump",
+    3,
+    13
+   ],
+   "out": "Go in under the bank and down into the Sump",
+   "back": "Climb out to the Backwater"
+  },
+  {
+   "a": [
+    "the-backwater",
+    21,
+    63
+   ],
+   "b": [
+    "stilt-row",
+    15,
+    8
+   ],
+   "out": "Walk down into Stilt Row",
+   "back": "Take Road 2 north through the Backwater"
+  },
+  {
+   "a": [
+    "stilt-row",
+    6,
+    17
+   ],
+   "b": [
+    "stilt-net-house",
+    6,
+    8
+   ],
+   "out": "Go into the Net House",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "stilt-row",
+    23,
+    15
+   ],
+   "b": [
+    "stilt-healer",
+    6,
+    8
+   ],
+   "out": "Go into the healer’s room",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "stilt-row",
+    7,
+    26
+   ],
+   "b": [
+    "stilt-boat-shed",
+    6,
+    8
+   ],
+   "out": "Go into the Boat Shed",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "stilt-row",
+    22,
+    24
+   ],
+   "b": [
+    "stilt-elder-house",
+    6,
+    8
+   ],
+   "out": "Go into the Elder’s House",
+   "back": "Go back out onto the Row"
+  },
+  {
+   "a": [
+    "bellfoot-sump",
+    29,
+    11
+   ],
+   "b": [
+    "bellfoot-pit",
+    15,
+    3
+   ],
+   "out": "Go down the founders’ stair",
+   "back": "Climb the stair to the Sump",
+   "obstacle": {
+    "element": "Earth",
+    "name": "Fallen stair head",
+    "text": "The roof has come down across the stair head. Wet clay and broken brick fill it to the lintel.",
+    "opened": "The clay slumps and the brick rolls clear. Worn steps go down into the dark, and cold air comes up them."
+   }
+  },
+  {
+   "a": [
+    "stilt-row",
+    20,
+    35
+   ],
+   "b": [
+    "tideline",
+    4,
+    15
+   ],
+   "out": "Take the boat out to the Tideline",
+   "back": "Take the boat back to Stilt Row",
+   "needs": {
+    "done": [
+     "stilt-keel-pin"
+    ],
+    "seal": 0
+   },
+   "lock": "The Tideline boat is on the trestles in the Boat Shed, and the quay is shut until the flood bell rings clean."
+  },
+  {
+   "a": [
+    "tideline",
+    36,
+    10
+   ],
+   "b": [
+    "tideline",
+    41,
+    10
+   ],
+   "out": "Cross the rip",
+   "back": "Cross the rip",
+   "obstacle": {
+    "element": "Water",
+    "name": "The rip",
+    "text": "The tide runs through the gap like a millrace. A stone thrown in is gone before it sinks.",
+    "opened": "The pull slackens and turns. A sandbar shows across the gap, wet and firm."
+   }
+  },
+  {
+   "a": [
+    "stilt-row",
+    9,
+    8
+   ],
+   "b": [
+    "drowned-stores",
+    3,
+    3
+   ],
+   "out": "Go in by the iron door in the bank",
+   "back": "Climb the stair to the bank",
+   "needs": {
+    "started": [
+     "stilt-lamp-oil"
+    ]
+   },
+   "lock": "An iron door is set in the bank under the alders. It is bolted, and nobody has asked for it to be opened."
+  },
+  {
+   "a": [
+    "tideline",
+    63,
+    10
+   ],
+   "b": [
+    "wrack-flats",
+    2,
+    9
+   ],
+   "out": "Take the causeway east onto Wrack Flats",
+   "back": "Take the causeway west onto the Tideline",
+   "needs": {
+    "seal": 3
+   },
+   "lock": "The causeway gate is barred from the far side. The salt makers open it for travelers who carry the Embervault seal."
+  },
+  {
+   "a": [
+    "floodbell-road",
+    74,
+    20
+   ],
+   "b": [
+    "floodbell-road",
+    74,
+    24
+   ],
+   "out": "Cross the race to the sandbar",
+   "back": "Cross the race to the meadow",
+   "obstacle": {
+    "element": "Water",
+    "name": "The mill race",
+    "text": "The river pours round this corner too fast to wade. You can see a sandbar on the far side.",
+    "opened": "The current turns aside and slows. A line of flat stones comes up, all the way to the sandbar."
+   }
+  }
+ ],
+ "requests": [
+  {
+   "id": "backwater-jar",
+   "name": "The Frog Jar",
+   "giver": [
+    "the-backwater",
+    "boy"
+   ],
+   "offer": "“He took the jar with him, I think. It rolled off the south bank. Could you look? I’m not allowed past the alder.”",
+   "log": "A lad in the Backwater lost his jar off the south reed bed.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "the-backwater",
+      "jar"
+     ],
+     "hint": "Look in the sedge pocket off the south side of the last reed bed.",
+     "text": "You lift the jar level. The frog stays where he is and looks at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-backwater",
+      "boy"
+     ],
+     "hint": "Carry the jar back to the boy.",
+     "text": "“He came back! He did like it.” The boy holds the jar against his chest with both arms."
+    }
+   ],
+   "thanks": "“I’m keeping the lid off. He can go when he wants.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "stilt-keel-pin",
+   "name": "One Pin Short",
+   "giver": [
+    "stilt-boat-shed",
+    "wright"
+   ],
+   "offer": "“The founders kept keel pins by the cart in the Sump. If the flood left them, one would do. I’d go, but the boat won’t hold herself up.”",
+   "log": "The boat wright on Stilt Row needs a keel pin from Bellfoot Sump.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "bellfoot-sump",
+      "pins"
+     ],
+     "hint": "Look by the founders’ cart in Bellfoot Sump, east of the cellar steps.",
+     "text": "You take the whole box. The pins knock together like a bag of small bells."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "stilt-boat-shed",
+      "wright"
+     ],
+     "hint": "Carry the pins back to the Boat Shed.",
+     "text": "“A whole box. I asked for one pin and you’ve built me a fleet.” The wright is already reaching for the mallet."
+    }
+   ],
+   "thanks": "“She’s in the water. Ask the watchman on the quay when the shrine’s ringing.”",
+   "reward": {
+    "meals": 2,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "stilt-lamp-oil",
+   "name": "Oil for the Row",
+   "giver": [
+    "stilt-elder-house",
+    "elder"
+   ],
+   "offer": "“There is an iron door in the bank, by the road. I have the key and no knees. If there is one crock left dry in there, the Row would have light this winter.”",
+   "log": "The Row elder wants lamp oil from the Drowned Stores in the bank.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "drowned-stores",
+      "oil"
+     ],
+     "hint": "Go in by the iron door in the bank, west of the road. The wet store is the far room.",
+     "text": "You get both arms round the crock. Whoever is living down here has not touched it."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "stilt-elder-house",
+      "elder"
+     ],
+     "hint": "Carry the crock up to the Elder’s House.",
+     "text": "“Dry. Tarred. Full.” The elder puts a hand flat on the crock and keeps it there. “And who did you meet down there?”"
+    }
+   ],
+   "thanks": "“Every lamp on the Row is lit. You can see us from the Slipway now.”",
+   "reward": {
+    "charms": 2,
+    "xp": 0.5,
+    "keepsake": "A Stilt Row lamp wick"
+   }
+  },
+  {
+   "id": "stilt-kept-heron",
+   "name": "In Keeping",
+   "giver": [
+    "stilt-row",
+    "pole-man"
+   ],
+   "offer": "“The water was at my door and a woman in a cut glove said she’d keep my heron safe. I signed. I’d sign anything that night. He was called Tap.”",
+   "log": "The pole sounder signed his heron Tap away to gloved strangers during the flood.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "drowned-stores",
+      "keeper"
+     ],
+     "hint": "The gloved people are living in the Drowned Stores. Their keeper has the heron.",
+     "text": "The heron turns its head, slowly, and looks at you."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "drowned-stores",
+      "heron"
+     ],
+     "hint": "Take the cage from beside the keeper.",
+     "text": "You lift the cage. The heron knocks twice on the wicker with its beak, the way a man knocks on a pole."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "stilt-row",
+      "pole-man"
+     ],
+     "hint": "Carry Tap home to the pole sounder on Stilt Row.",
+     "text": "“Tap.” The heron steps out onto the plank and stands on one leg beside him, as if it had only been gone an hour."
+    }
+   ],
+   "thanks": "“He knocks the poles with me now. He’s better at it.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.75,
+    "keepsake": "A grey heron feather"
+   }
+  },
+  {
+   "id": "stilt-old-complaint",
+   "name": "Old Complaint",
+   "giver": [
+    "stilt-row",
+    "net-girl"
+   ],
+   "offer": "“Old Complaint has lost a peg and it’s getting worse. The net mender whittles them. Would you ask? She won’t open the door to me since I dropped her floats.”",
+   "log": "The noisy plank on Stilt Row needs a peg from the net mender.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "stilt-net-house",
+      "mender"
+     ],
+     "hint": "Ask the net mender in the Net House for a peg.",
+     "text": "“For Old Complaint? Here. Oak, not pine. And tell that girl my floats are still a float short.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "stilt-row",
+      "net-girl"
+     ],
+     "hint": "Take the peg back to the net carrier on the west walk.",
+     "text": "She knocks the peg in with her heel. The plank says nothing at all. “Oh. I think I’ll miss it.”"
+    }
+   ],
+   "thanks": "“It’s so quiet on the west walk now. I keep looking down.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "stilt-crutch",
+   "name": "A Leg to Stand On",
+   "giver": [
+    "stilt-healer",
+    "patient"
+   ],
+   "offer": "“My crutch is out on Wren’s islet. I was leaning on it to watch her bout and then I was running from her. Don’t ask.”",
+   "log": "A patient on Stilt Row left his crutch on the plank islet in the Backwater.",
+   "steps": [
+    {
+     "kind": "find",
+     "at": [
+      "the-backwater",
+      "crutch"
+     ],
+     "hint": "Look on the islet beside the long plank in the Backwater, where Wren stands.",
+     "text": "You work the crutch loose. It is lighter than it looks and smells of smoke."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "stilt-healer",
+      "patient"
+     ],
+     "hint": "Bring the crutch to the man in the healer’s room.",
+     "text": "“That’s her. Eel-skin grip.” He stands up, sits down again, and laughs. “Slowly, the healer says.”"
+    }
+   ],
+   "thanks": "“I can get as far as the quay now. Next week, the plank.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "stilt-supper",
+   "name": "Supper’s On",
+   "giver": [
+    "stilt-row",
+    "grandmother"
+   ],
+   "offer": "“My son cuts reed at the top of the Backwater and forgets what hour it is. Tell him there’s eel pie and it will not wait for him.”",
+   "log": "The woman with the pipe wants her son the reed cutter told about supper.",
+   "steps": [
+    {
+     "kind": "talk",
+     "at": [
+      "the-backwater",
+      "cutter"
+     ],
+     "hint": "The reed cutter works by the north signboard in the Backwater.",
+     "text": "“Eel pie? Tonight?” He looks at the sun as if it had lied to him. “Tell her I’m coming. Tell her to hide it from the watchman.”"
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "stilt-row",
+      "grandmother"
+     ],
+     "hint": "Tell the woman with the pipe that he is on his way.",
+     "text": "“Coming, is he? Then you’ll take a slice for the road, before he gets here and there’s none.”"
+    }
+   ],
+   "thanks": "“He was late. He is always late. There was pie left, mind.”",
+   "reward": {
+    "meals": 2
+   }
+  },
+  {
+   "id": "tideline-copper",
+   "name": "Green Copper",
+   "giver": [
+    "tideline",
+    "salvor"
+   ],
+   "offer": "“The best of her copper is a foot under wet sand, and every tide puts it deeper. Something that digs could have it up in a breath.”",
+   "log": "The wreck salvor on the Tideline needs the sand lifted off the copper.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Earth",
+     "at": [
+      "tideline",
+      "copper"
+     ],
+     "hint": "The copper shows just east of the wreck. An Earth companion can lift the sand.",
+     "text": "The sand heaves and slides away. A whole sheet of copper lies bare, with the nail holes still sharp."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "tideline",
+      "salvor"
+     ],
+     "hint": "Tell the salvor the copper is clear.",
+     "text": "“All of it? In one go?” The salvor is already dragging the sledge over. “I owe that digger of yours a fish.”"
+    }
+   ],
+   "thanks": "“She’s nearly bare now. I’ll leave her ribs for the gulls.”",
+   "reward": {
+    "charms": 1,
+    "xp": 0.5
+   }
+  },
+  {
+   "id": "tideline-tow-rope",
+   "name": "Sable’s Rope",
+   "giver": [
+    "tideline",
+    "boatman"
+   ],
+   "offer": "“Sable borrowed my tow rope in the spring. She says she’ll hand it to the next one who beats her and to nobody else. I’m a boatman. You do it.”",
+   "log": "The Tideline boatman wants his tow rope back from Sable.",
+   "steps": [
+    {
+     "kind": "win",
+     "at": [
+      "tideline",
+      "sable"
+     ],
+     "hint": "Sable guards the neck before the rip on the Tideline.",
+     "text": "Sable unhooks a coil of rope from her belt and holds it out without a word."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "tideline",
+      "boatman"
+     ],
+     "hint": "Take the rope back to the boatman at the landing.",
+     "text": "“She gave it up? She must have liked you.” He runs the rope through his hands, counting the splices."
+    }
+   ],
+   "thanks": "“Good rope. I’d forgotten how good.”",
+   "reward": {
+    "meals": 1,
+    "xp": 0.25
+   }
+  },
+  {
+   "id": "backwater-sluice",
+   "name": "The Stuck Board",
+   "giver": [
+    "the-backwater",
+    "cutter"
+   ],
+   "offer": "“The east sluice has jammed and the top reed bed is drowning. I’ve kicked it. I’ve sworn at it. It wants water shoved through it the hard way.”",
+   "log": "The reed cutter’s east sluice in the Backwater is jammed with silt.",
+   "steps": [
+    {
+     "kind": "art",
+     "element": "Water",
+     "at": [
+      "the-backwater",
+      "sluice"
+     ],
+     "hint": "The sluice is on the east bank of the first reach. A Water companion can force it.",
+     "text": "The channel backs up, then bursts through. The board lifts clean out and floats away spinning."
+    },
+    {
+     "kind": "talk",
+     "at": [
+      "the-backwater",
+      "cutter"
+     ],
+     "hint": "Tell the reed cutter the sluice is running.",
+     "text": "“I heard it go from here.” He wipes his hands on his coat. “That bed will be dry enough to cut by the new moon.”"
+    }
+   ],
+   "thanks": "“Top bed’s draining. You’ll see the difference next time you’re by.”",
+   "reward": {
+    "meals": 1,
+    "charms": 1,
+    "xp": 0.25
+   }
+  }
+ ]
+}

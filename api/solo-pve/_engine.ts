@@ -337,7 +337,12 @@ function jutsuVfx(session: SoloPveSession, side: SoloPveSide, action: SoloPveAct
     if (action.type === 'basicAttack') return [{ key: 'impact', target: action.target??otherSide(side), anchor: 'target' }];
     if (action.type === 'basicHeal') return [{ key: 'heal', target: side, anchor: 'caster' }];
     if (action.type === 'clear' || action.type === 'cleanse') return [{ key: 'cleanse', target: action.type === 'cleanse' ? side : otherSide(side), anchor: 'target' }];
-    if (action.type === 'weapon') return [{ key: 'weapon', target: otherSide(side), anchor: 'target' }];
+    if (action.type === 'weapon') {
+        const item = equippedItem(fighter(session, side), action.itemId);
+        const key = normalizeSlot(item?.slot) === 'thrown' ? 'throwable'
+            : isForgedNamedWeaponId(item?.id) ? 'namedWeapon' : 'weapon';
+        return [{ key, target: otherSide(side), anchor: 'target' }];
+    }
     if (action.type === 'item') return [{ key: 'item', target: side, anchor: 'caster' }];
     if (action.type === 'summon') return [{ key: 'summon', target: side, anchor: 'caster' }];
     if (action.type !== 'jutsu') return [];

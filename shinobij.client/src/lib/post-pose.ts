@@ -193,7 +193,9 @@ export function postPose({ action, phase: t, side }: Beat, seconds: number, seed
             p.item = action;
             p.reveal = pulse(t, .18, .31, .7, .83);
             p.stroke = swing * reach;
-            arm(p.right, 23, action === 'fan' ? -118 + 14 * swing : 63);
+            if (action === 'fan') arm(p.right, 23, -118 + 14 * swing);
+            // Keep the elbow close so the hanging lantern can swing past a broad sleeve.
+            else arm(p.right, 8, 52);
             p.gaze += .74 * lead;
             break;
     }

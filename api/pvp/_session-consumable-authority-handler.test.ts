@@ -83,7 +83,9 @@ test('road duels carry personal rewards and hospital recovery across world secto
     const {newJourney}=await import('../../shared/first-pact-journey.js');
     const {pvpSessionMayGrantProgress,pvpSessionMayScoreWar,sealedWorldRaidAttacker}=await import('./session.js');
     const {applyPvpVitalsToCharacter}=await import('./_vitals-settlement.js');
-    const road={...newJourney(),scene:null,position:{area:'floodbell-road',x:2,y:48}};
+    const {journeyArea}=await import('../../shared/first-pact-journey-world.js');
+    const [x,y]=journeyArea('floodbell-road')!.sites.find(site=>site.kind==='door')!.tile;
+    const road={...newJourney(),scene:null,position:{area:'floodbell-road',x,y}};
     for(const [suffix,otherSector] of [['one',99],['two',15]] as const){
         const first='roadfirst'+suffix,second='roadsecond'+suffix;
         const id='pvp-11111111-1234-4123-8123-1234567890'+(otherSector===99?'71':'72');

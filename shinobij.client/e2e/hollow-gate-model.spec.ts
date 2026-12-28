@@ -4,12 +4,16 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { expectPaintedNpc } from './helpers/painted-npc';
 
 const content = resolve(process.env.SECTOR_MODEL_TEST_CONTENT ?? '../.ci-evidence/sector-models');
 async function openNpc(page: Page, role: string, reduced = false, mode?: '2d' | 'missing') {
     const errors: string[] = [], requests = new Set<string>();
     page.on('pageerror', error => errors.push(error.message));
-    page.on('response', response => { if (response.ok()) requests.add(new URL(response.url()).pathname); });
+    page.on('response', response => {
+        const { pathname, search } = new URL(response.url());
+        if (response.ok()) requests.add(pathname + search);
+    });
     if (mode === '2d') await page.addInitScript(() => localStorage.setItem('worldAvatarMode.v1', '2d'));
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.route('**/api/world/sector-layout', route => route.fulfill({ json: {
@@ -19,9 +23,8 @@ async function openNpc(page: Page, role: string, reduced = false, mode?: '2d' | 
         const file = new URL(route.request().url()).pathname.slice('/fixture-art/'.length);
         if (mode === 'missing' && file.startsWith('hollow-hound/')) return route.abort();
         if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-f0-9]{64}\.(json|gz|264|webp)$/.test(file)) return route.abort();
-        // A missing-art test can run without the separate player gait package.
-        // Send an actual failed request to the renderer in that environment.
-        if (mode === 'missing' && !existsSync(resolve(content, file))) return route.abort();
+        // The NPCs are bundled. A player may be using a separately staged outfit.
+        if (!existsSync(resolve(content, file))) return route.abort();
         return route.fulfill({ body: await readFile(resolve(content, file)) });
     });
     await page.goto('/e2e/fixtures/hollow-gate-consumable.html?' + new URLSearchParams({ modelNpc: role }));
@@ -38,9 +41,7 @@ for (const [role, name, kind] of [
     const actor = page.getByRole('button', { name: new RegExp('^' + name + ',') });
     const sprite = actor.locator('.sector-model-figure');
     await expect(actor).toHaveClass(/has-sector-model/);
-    await expect(sprite).toHaveAttribute('data-sheet', /[a-f0-9]{64}\.264$/);
-    const pin = JSON.parse(await readFile(resolve('src/data/sector-models', kind + '.json'), 'utf8'));
-    expect(requests.has('/fixture-art/' + kind + '/' + pin.manifestSha256 + '.json')).toBe(true);
+    const revision = await expectPaintedNpc(sprite, kind, requests);
     if (role !== 'keeper') {
         await sprite.evaluate(element => {
             const observations: Array<{ frame?: string; gait?: string; facing?: string }> = [];
@@ -68,7 +69,7 @@ for (const [role, name, kind] of [
     });
     expect(geometry.height).toBeGreaterThan(20);
     expect(geometry.sprite.top).toBeLessThan(geometry.actor.bottom);
-    await writeFile(info.outputPath('shrine-actor.json'), JSON.stringify({ role, kind, revision: pin.manifestSha256, geometry }));
+    await writeFile(info.outputPath('shrine-actor.json'), JSON.stringify({ role, kind, revision, geometry }));
     await page.screenshot({ path: info.outputPath('shrine-npc.png') });
     await actor.focus(); await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => document.body.dataset.npcPicked)).toBe('25');

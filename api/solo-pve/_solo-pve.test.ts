@@ -880,6 +880,8 @@ describe('solo-PvE engine', () => {
             });
             const result = applySoloPveAction(session, { type: 'weapon', itemId: id });
             assert.equal(result.applied, true, `the swing should be accepted (reason: ${result.reason})`);
+            assert.equal(result.session.events.find(e => e.action === 'weapon')?.vfx[0]?.key,
+                id === 'named-weapon-0f07ac79-66d2-4f4f-a4b4-3c9b6eb74527' ? 'namedWeapon' : 'weapon');
             return result.session.player.shield - session.player.shield;
         };
         assert.equal(shieldAfterSwing('named-weapon-0f07ac79-66d2-4f4f-a4b4-3c9b6eb74527'), 450);
@@ -907,6 +909,8 @@ describe('solo-PvE engine', () => {
         const result = applySoloPveAction(session, { type: 'weapon', itemId: 'plain-throw' });
         assert.equal(result.applied, true, String(result.reason ?? 'thrown attack was rejected'));
         assert.equal(result.session.itemCharges['plain-throw'], 0);
+        assert.deepEqual(result.session.events.find(e => e.action === 'weapon')?.vfx[0],
+            { key: 'throwable', target: 'enemy', anchor: 'target' });
     });
 
     it('weapon cooldown blocks a same-turn reswing and is stored under a weapon:-namespaced key', () => {
