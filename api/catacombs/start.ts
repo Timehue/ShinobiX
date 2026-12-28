@@ -18,6 +18,13 @@ import { catacombsRunsPerDay } from './_clan-pass.js';
 import { CATACOMBS_CLOSED_ERROR, catacombsClosed } from './_switch.js';
 import { catacombsRunView, createCatacombsRun, loadCatacombsRun, releaseCatacombsDay, reserveCatacombsDay } from './_run.js';
 
+/**
+ * The isolated in-memory QA server (playwright.live.config.ts) may pin every run's seed, so the live
+ * spec walks a floor it knows. Anywhere else a run always draws a fresh seed.
+ */
+const qaCatacombsSeed = (): string | undefined => process.env.NODE_ENV === 'test' && process.env.SHINOBIX_QA_MEMORY_KV === '1'
+    ? process.env.SHINOBIX_QA_CATACOMBS_SEED || undefined : undefined;
+
 const deps = catacombsPartyDeps();
 
 /**
@@ -109,7 +116,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     else spent.push(member.displayName);
                 }
                 if (!spent.length) {
-                    run = await createCatacombsRun({ runId: launch.runId, partyId, members: runMembers, bosses: catacombsBossesFor, clan, pass: runsPerDay > CATACOMBS_RUNS_PER_DAY });
+                    run = await createCatacombsRun({ runId: launch.runId, partyId, members: runMembers, seed: qaCatacombsSeed(), bosses: catacombsBossesFor, clan, pass: runsPerDay > CATACOMBS_RUNS_PER_DAY });
                 }
             } catch (error) {
                 // The run row is what makes the run exist. Without it nothing was started.
