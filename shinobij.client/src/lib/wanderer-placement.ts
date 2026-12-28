@@ -1,6 +1,7 @@
 import { isWalkableTile, nearestWalkableTile } from "../../../shared/sector-walk-mask";
 import { lifeStandingTiles } from "../../../shared/sector-life-standing";
 import { lifeForegroundTiles } from "../../../shared/sector-life-path";
+import { worldCanvasHiddenTile } from "../../../shared/world-canvas-hidden";
 import { loiterRouteClearsTiles } from "./wanderer-loiter";
 import type { Wanderer } from "./wanderers";
 
@@ -74,7 +75,7 @@ export function clearOfSectorResidents(id: string, sector: number, preferred: nu
     // 0: the whole walk keeps a free tile between it and a resident. 1: it never
     // steps onto one and the home tile is not beside one. 2: home is not on one.
     const rank = (home: number) => {
-        if (!walkable(home)) return 4;
+        if (!walkable(home) || worldCanvasHiddenTile(sector, home)) return 4;
         if (foreground.length && !loiterRouteClearsTiles(id, home, walkable, foreground)) return 4;
         if (loiterRouteClearsTiles(id, home, walkable, besideStanding)) return 0;
         return loiterRouteClearsTiles(id, home, walkable, standing) && gap(home) >= 2 ? 1 : gap(home) >= 1 ? 2 : 3;

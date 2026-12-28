@@ -1,5 +1,6 @@
 import { nearestWalkableTile, sectorWalkMask, tileNeighbors, walkableInMask } from './sector-walk-mask';
 import { lifeStandingTiles } from './sector-life-standing';
+import { worldCanvasShadedTile } from './world-canvas-hidden';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts';
 import { sectorArtKey } from './sector-geo';
 /** Shared, reciprocal overworld road topology used by client and server. */
@@ -312,7 +313,10 @@ export function travelArrivalTile(origin: number, destination: number, obstacles
  * it. Pure and shared: the server seals this tile and the client draws it.
  */
 export function arrivalStandTile(sector: number, tile: number, obstaclesEnabled = true): number {
-    const start = nearestWalkableTile(sector, tile, obstaclesEnabled), taken = lifeStandingTiles(sector);
+    const start = nearestWalkableTile(sector, tile, obstaclesEnabled), residents = lifeStandingTiles(sector);
+    // A tile the world painting's houses, trees or walls hide is not somewhere to arrive either:
+    // the player would appear behind a roof. Residents still count as neighbours below.
+    const taken = obstaclesEnabled ? [...residents, ...Array.from({ length: 144 }, (_, t) => t).filter(t => worldCanvasShadedTile(sector, t))] : residents;
     if (!taken.includes(start)) return start;
     const mask = sectorWalkMask(sector, obstaclesEnabled), steps = new Map([[start, 0]]), queue = [start];
     const depth = (t: number) => Math.min(t % 12, 11 - t % 12, Math.floor(t / 12), 11 - Math.floor(t / 12));
@@ -321,7 +325,7 @@ export function arrivalStandTile(sector: number, tile: number, obstaclesEnabled 
         const step = steps.get(at)!;
         if (!taken.includes(at) && depth(at) > 0) {
             const value = step * 10 + Math.abs(depth(at) - depth(start)) * 3
-                + taken.filter((t) => Math.max(Math.abs(t % 12 - at % 12), Math.abs(Math.floor(t / 12) - Math.floor(at / 12))) <= 1).length;
+                + residents.filter((t) => Math.max(Math.abs(t % 12 - at % 12), Math.abs(Math.floor(t / 12) - Math.floor(at / 12))) <= 1).length;
             if (value < score) { best = at; score = value; }
         }
         for (const next of tileNeighbors(at)) if (walkableInMask(mask, next) && !steps.has(next)) { steps.set(next, step + 1); queue.push(next); }

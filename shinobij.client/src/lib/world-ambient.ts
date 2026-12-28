@@ -465,6 +465,7 @@ export function createWorldAmbient(host: WorldAmbientHost) {
         const cutouts = worldCanvasCutouts(), rows = new Map<number, TreeRow>();
         for (let i = 0; i < cutouts.length; i++) {
             const [l, t, w, h, , fy] = cutouts[i] as readonly number[];
+            if (!(w > 0 && h > 0)) continue;
             const key = Math.floor(fy / WORLD_CANVAS_ROW_TILES);
             let row = rows.get(key);
             if (!row) rows.set(key, row = { members: [], bounds: [Infinity, Infinity, -Infinity, -Infinity] });

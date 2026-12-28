@@ -46,10 +46,16 @@ function canvasPiece(cut: (number | string)[], index: number, folder: string): S
         x: fx, y: fy, width: w, height: h, anchorX: (fx - l) / w, anchorY: (fy - t) / h };
 }
 
+/** A retired cut-out keeps its row with zero size, so every later index (and its file name, cache
+ *  key and ambient tree index) stays put. It has no file and is never drawn. */
+function retired(cut: readonly (number | string)[]) {
+    return !((cut[2] as number) > 0 && (cut[3] as number) > 0);
+}
+
 export function worldCanvasPieces(): Scenery[] {
     if (!data) return [];
     const folder = data.cutoutFolder;
-    return data.cutouts.map((cut, index) => canvasPiece(cut, index, folder));
+    return data.cutouts.flatMap((cut, index) => retired(cut) ? [] : [canvasPiece(cut, index, folder)]);
 }
 
 /** The raw cut-out rows, [left, top, width, height, footX, footY, version] in world tiles, for an
@@ -61,7 +67,7 @@ export function worldCanvasCutouts(): readonly (readonly (number | string)[])[] 
 /** One cut-out as scenery, by its index in canvas.json. */
 export function worldCanvasPiece(index: number): Scenery | undefined {
     const cut = data?.cutouts[index];
-    return cut && data ? canvasPiece(cut, index, data.cutoutFolder) : undefined;
+    return cut && data && !retired(cut) ? canvasPiece(cut, index, data.cutoutFolder) : undefined;
 }
 
 /** Rows of cut-outs by foot: each row is its own layer, so a draw looks only at the rows its view
@@ -80,6 +86,7 @@ export function worldCanvasScenery(getArt: DistrictArt) {
     type Row = { members: number[]; bounds: [number, number, number, number]; draw?: ReturnType<typeof createSceneryLayer>['draw'] };
     const rows = new Map<number, Row>();
     cutouts.forEach((cut, index) => {
+        if (retired(cut)) return;
         const [l, t, w, h, , fy] = cut as number[];
         const key = Math.floor(fy / WORLD_CANVAS_ROW_TILES);
         let row = rows.get(key);

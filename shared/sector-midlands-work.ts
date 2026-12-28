@@ -2,6 +2,7 @@ import type {LifeActor} from './sector-life.js';
 import {lifeActivityAt,type LifePhase} from './sector-life-motion.js';
 import {sectorWalkMask,pathInMask} from './sector-walk-mask.js';
 import {WORLD_DAY_MS,WORLD_HOUR_MS} from './world-clock.js';
+import {worldCanvasShadedTile} from './world-canvas-hidden.js';
 
 export const MIDLANDS_FIELD={sector:42,work:[127,115] as const,meeting:[89,90] as const,south:137,paintings:['midlands-herb-tea-stop-v2','midlands-herb-chronicle-table-v2']} as const;
 // Actual tea table, staff point, mats and barrel; the clear vertical public road
@@ -31,7 +32,8 @@ type Frame=readonly[number,number];
 const cache=new Map<string,{homes:number[];paths:number[][];meetingAt:number;workAt:number;period:number;frames:Frame[][];phases:LifePhase[][]}>();
 function routes(posts:readonly[number,number],crew:Crew){
     const key=posts.join(':');const cached=cache.get(key);if(cached)return cached;
-    const paths=posts.map((post,i)=>path(post,MIDLANDS_FIELD.meeting[i]).slice(1)),homes=paths.map(route=>route[0]);
+    // The home post is the first step in from the road mouth that the painting's trees and walls do not cover.
+    const paths=posts.map((post,i)=>{const route=path(post,MIDLANDS_FIELD.meeting[i]);let first=1;while(first<route.length-1&&worldCanvasShadedTile(42,route[first]))first++;return route.slice(first);}),homes=paths.map(route=>route[0]);
     const meetingAt=60_000+Math.max(...paths.map(route=>(route.length-1)*3000)),workAt=meetingAt+30_000;
     const frames:Frame[][]=[],phases:LifePhase[][]=[],ends:number[]=[];
     for(let i=0;i<2;i++){

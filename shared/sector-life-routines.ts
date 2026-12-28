@@ -1,4 +1,5 @@
 import { walkPath,pathInMask,type WalkMask,nearestWalkableTile,sectorWalkMask } from './sector-walk-mask.js';
+import { worldCanvasShadedTile } from './world-canvas-hidden.js';
 import { isWorldNight } from './world-phase.js';
 import { WORLD_DAY_MS,WORLD_HOUR_MS } from './world-clock.js';
 import type { LifeActor } from './sector-life.js';
@@ -31,7 +32,7 @@ function crewPath(sector:number,from:number,to:number){
 function crewRoute(sector:number,posts:readonly[number,number],occupied:readonly number[]) {
     const key=[sector,...posts,...occupied].join(':'),cached=routeCache.get(key);if(cached)return cached;
     const crew=LIFE_ROAD_CREWS[sector],taken=new Set([...occupied,...posts]),meetings:number[]=[];
-    const free=Array.from({length:144},(_,t)=>t).filter(t=>!taken.has(t)&&crewPath(sector,posts[0],t)&&(!crew.pavedOnly||sectorWalkMask(sector)?.[Math.floor(t/12)]?.[t%12]==='='));
+    const free=Array.from({length:144},(_,t)=>t).filter(t=>!taken.has(t)&&!worldCanvasShadedTile(sector,t)&&crewPath(sector,posts[0],t)&&(!crew.pavedOnly||sectorWalkMask(sector)?.[Math.floor(t/12)]?.[t%12]==='='));
     const adjacent=(a:number,b:number)=>Math.abs(a%12-b%12)+Math.abs(Math.floor(a/12)-Math.floor(b/12))===1;
     const sideBySide=(a:number,b:number)=>Math.floor(a/12)===Math.floor(b/12)&&Math.abs(a%12-b%12)===1;
     crew.meeting.forEach((tile,index)=>{
@@ -48,7 +49,9 @@ function crewRoute(sector:number,posts:readonly[number,number],occupied:readonly
     // The resident already uses the road mouth. Put each additional worker one
     // step inward, so the two roles don't stand on top of one another at work.
     const paths=posts.map((post,index)=>{
-        const path=crewPath(sector,post,meetings[index])!;return path.length>2?path.slice(1):path;
+        const path=crewPath(sector,post,meetings[index])!;if(path.length<=2)return path;
+        // ...and further in while that step stands behind the painting's trees or walls.
+        let first=1;while(first<path.length-1&&worldCanvasShadedTile(sector,path[first]))first++;return path.slice(first);
     });
     const drills=crew.training?.every((tile,i)=>free.includes(tile)&&sectorWalkMask(sector)?.[Math.floor(tile/12)]?.[tile%12]==='.'&&walkPath(sector,paths[i].at(-1)!,tile)?.length===2)?crew.training:undefined;
     const travel=Math.max(...paths.map(path=>(path.length-1)*3000)),meetingAt=60_000+travel,trainingAt=meetingAt+30_000,leavingAt=trainingAt+(drills?24_000:0),period=leavingAt+travel+60_000;

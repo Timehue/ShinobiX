@@ -5,6 +5,7 @@ import { isPlayableWildSector, sectorArtKey } from './sector-geo.js';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts.js';
 import { SECTOR_ROAD_PAIRS, sectorExits } from './sector-links.js';
 import { nearestWalkableTile, isWalkableTile } from './sector-walk-mask.js';
+import { worldCanvasShadedTile } from './world-canvas-hidden.js';
 import { lifeWalkPath as walkPath } from './sector-life-path.js';
 import { isWorldNight } from './world-phase.js';
 import { lifeRegionFor, lifeResidentName, LIFE_TRAVELERS, LIFE_EVENTS, type LifeArt, type LifeEventKind } from './sector-life-content.js';
@@ -42,7 +43,7 @@ export const lifeWindowEnds = (now: number) => (lifeWindowAt(now) + 1) * LIFE_WI
 export const lifeEnabledSector = (sector: number) => isPlayableWildSector(sector);
 /** Work/rest points authored beside the admitted painted dressing, not arbitrary map centers. */
 export const LIFE_WORK_SITES: Readonly<Record<number,{camp:number;work:number;approaches?:readonly[number,number]}>> = {
-    2:{camp:113,work:100},15:{camp:115,work:116},31:{camp:114,work:102},42:{camp:112,work:99,approaches:[65,125]},
+    2:{camp:113,work:100},15:{camp:115,work:116},31:{camp:114,work:101},42:{camp:112,work:99,approaches:[65,125]},
 };
 
 /** Keep every staged action in the same connected walk component as the camp. */
@@ -50,8 +51,13 @@ const anchorCache = new Map<number, [number, number, number]>();
 export function lifeAnchors(sector: number): [number, number, number] {
     const cached = anchorCache.get(sector); if (cached) return cached;
     const layout = SECTOR_FLOOR_LAYOUTS[sectorArtKey(sector)];
-    const home = nearestWalkableTile(sector, LIFE_WORK_SITES[sector]?.camp ?? layout?.sites.shrine?.approach ?? layout?.village?.approach ?? layout?.sites.cairn?.approach ?? layout?.sites.stronghold?.approach ?? 78);
-    const reachable = Array.from({ length: 144 }, (_, tile) => tile).filter(tile => isWalkableTile(sector, tile) && walkPath(sector, home, tile));
+    const camp = nearestWalkableTile(sector, LIFE_WORK_SITES[sector]?.camp ?? layout?.sites.shrine?.approach ?? layout?.village?.approach ?? layout?.sites.cairn?.approach ?? layout?.sites.stronghold?.approach ?? 78);
+    // A resident is never posted where the painting's houses, trees or walls hide them from the road.
+    const seen = (tile: number) => !worldCanvasShadedTile(sector, tile);
+    const around = Array.from({ length: 144 }, (_, tile) => tile).filter(tile => isWalkableTile(sector, tile) && walkPath(sector, camp, tile));
+    const gapTo = (a: number, b: number) => Math.abs(a % 12 - b % 12) + Math.abs(Math.floor(a / 12) - Math.floor(b / 12));
+    const home = seen(camp) ? camp : around.filter(seen).sort((a, b) => gapTo(a, camp) - gapTo(b, camp) || a - b)[0] ?? camp;
+    const reachable = around.filter(tile => seen(tile) && walkPath(sector, home, tile));
     const choose = (target: number, excluded: number[]) => reachable.filter(t => !excluded.includes(t)).sort((a,b) =>
         (Math.abs(a % 12 - target % 12) + Math.abs(Math.floor(a / 12) - Math.floor(target / 12))) -
         (Math.abs(b % 12 - target % 12) + Math.abs(Math.floor(b / 12) - Math.floor(target / 12))))[0] ?? home;
@@ -68,7 +74,7 @@ export function lifeRestTile(sector: number, index: number): number {
     const key=`${sector}:${index}`; if(restTileCache.has(key))return restTileCache.get(key)!;
     const home=lifeAnchors(sector)[2];
     const nearby=Array.from({length:144},(_,tile)=>({tile,path:walkPath(sector,home,tile)}))
-        .filter(entry=>entry.path&&entry.path.length<=(shrineStandingSpots(sector).length?8:sector===CHRONICLE_STOP_SECTOR?6:4)&&entry.tile!==LIFE_WORK_SITES[sector]?.work&&!(sector===DOCK_SHIPMENT_SECTOR&&(Object.values(DOCK_SHIPMENT_SITES) as number[]).includes(entry.tile))&&!(sector===TEA_COURIER_SECTOR&&([TEA_COURIER_SEAT,...TEA_TABLE_CLEARANCE] as readonly number[]).includes(entry.tile))&&!(sector===CHRONICLE_STOP_SECTOR&&(CHRONICLE_STOP_RESERVED as readonly number[]).includes(entry.tile))&&!(sector===42&&MIDLANDS_CROP_TILES.includes(entry.tile))&&!(sector===52&&FESTIVAL_CLEARANCE.includes(entry.tile))&&!anglerReservedTiles(sector).includes(entry.tile)&&clearOfShrinePosts(sector,entry.tile)).sort((a,b)=>a.path!.length-b.path!.length||a.tile-b.tile);
+        .filter(entry=>entry.path&&entry.path.length<=(shrineStandingSpots(sector).length?8:sector===CHRONICLE_STOP_SECTOR?6:4)&&entry.tile!==LIFE_WORK_SITES[sector]?.work&&!(sector===DOCK_SHIPMENT_SECTOR&&(Object.values(DOCK_SHIPMENT_SITES) as number[]).includes(entry.tile))&&!(sector===TEA_COURIER_SECTOR&&([TEA_COURIER_SEAT,...TEA_TABLE_CLEARANCE] as readonly number[]).includes(entry.tile))&&!(sector===CHRONICLE_STOP_SECTOR&&(CHRONICLE_STOP_RESERVED as readonly number[]).includes(entry.tile))&&!(sector===42&&MIDLANDS_CROP_TILES.includes(entry.tile))&&!(sector===52&&FESTIVAL_CLEARANCE.includes(entry.tile))&&!anglerReservedTiles(sector).includes(entry.tile)&&clearOfShrinePosts(sector,entry.tile)&&!worldCanvasShadedTile(sector,entry.tile)).sort((a,b)=>a.path!.length-b.path!.length||a.tile-b.tile);
     const tile=frontierRestSpot(sector,nearby[index % nearby.length]?.tile ?? home);restTileCache.set(key,tile);return tile;
 }
 export const lifeCourierRoute=(sector:number)=>courierRoute(sector,lifeRestTile(sector,6),[LIFE_WORK_SITES[sector]?.work??lifeAnchors(sector)[0],...Array.from({length:6},(_,i)=>lifeRestTile(sector,i+1)),...shrineStandingSpots(sector),...anglerReservedTiles(sector)]);
@@ -81,7 +87,7 @@ export function lifeHuntSites(sector:number) {
     const sites=Object.values(SECTOR_FLOOR_LAYOUTS[sectorArtKey(sector)]?.sites??{}).filter(Boolean).map(site=>site!.approach);
     const distance=(a:number,b:number)=>Math.abs(a%12-b%12)+Math.abs(Math.floor(a/12)-Math.floor(b/12));
     const candidates=Array.from({length:144},(_,tile)=>({tile,path:walkPath(sector,home,tile)}))
-        .filter(({tile,path})=>path&&path.length<=11&&!(sector===42&&[...MIDLANDS_CROP_TILES,115,127].includes(tile))&&!reserved.some(other=>distance(tile,other)<2)&&sites.every(site=>distance(tile,site)>=3));
+        .filter(({tile,path})=>path&&path.length<=11&&!worldCanvasShadedTile(sector,tile)&&!(sector===42&&[...MIDLANDS_CROP_TILES,115,127].includes(tile))&&!reserved.some(other=>distance(tile,other)<2)&&sites.every(site=>distance(tile,site)>=3));
     const pairs=candidates.flatMap(a=>candidates.filter(b=>b.tile>a.tile&&Math.floor(a.tile/12)===Math.floor(b.tile/12)&&distance(a.tile,b.tile)>=2&&distance(a.tile,b.tile)<=3&&walkPath(sector,a.tile,b.tile)!.length<=5)
         .map(b=>({a,b,score:a.path!.length+b.path!.length+(3-distance(a.tile,b.tile))*3}))).sort((a,b)=>a.score-b.score);
     const pair=pairs[0],result=pair?{scout:pair.a.path!.length<pair.b.path!.length?pair.a.tile:pair.b.tile,tracker:pair.a.path!.length<pair.b.path!.length?pair.b.tile:pair.a.tile}:{scout:home,tracker:lifeRestTile(sector,6)};
@@ -150,7 +156,7 @@ export function lifeSceneView(sector: number, state: LifeEventState, now: number
         const resume=!!LIFE_WORK_SITES[sector]||view.kind==='tracks'&&!['Waiting out the weather','Resting at the stop'].includes(actors[0].activity);
         const helper=!!playerName&&state.contributors.some(name=>name.toLowerCase()===playerName.toLowerCase());
         actors[0]={...actors[0],activity:resume?actors[0].activity:'Resting after the work',atRest:actors[0].atRest||!resume,motion:resume?actors[0].motion:undefined,line:helper?LIFE_EVENTS[view.kind].replies[2]:actors[0].line};
-        const rest=sector===42?110:lifeRestTile(sector,5);
+        const rest=sector===42?111:lifeRestTile(sector,5);
         actors.push({id:`visitor:${sector}`,name:'Passing traveler',art:'caretaker',tile:rest,restTile:rest,workTile:lifeAnchors(sector)[1],activity:'Resting at the stop',atRest:true,line:"I'm stopping here for a rest before I carry on.",phases:[{at:state.updatedAt,activity:'Resting at the stop',line:"I'm stopping here for a rest before I carry on.",workTile:rest,approach:{activity:'Walking to the roadside stop',line:"I'm heading to a spot beside the road for a rest."}}]});
     }
     let description=view.kind==='tracks'&&view.phase==='aftermath'&&actors[0]?.atRest
@@ -228,7 +234,7 @@ export function lifeActorsAt(sector: number, now: number, weather: string, met: 
     // away. A visitor's arrival must not change a crew's route or handover clock.
     const exits=sectorExits(sector).filter(exit=>walkPath(sector,camp,exit.tile)).slice(0,2);
     const hunting=region.event==='tracks'&&!LIFE_WORK_SITES[sector]?Object.values(lifeHuntSites(sector)):[];
-    const crew=exits.length<2?[]:roadCrewActors(sector,now,weather,[exits[0].tile,exits[1].tile],[rest,...Array.from({length:6},(_,i)=>lifeRestTile(sector,i+1)),...hunting,...shrineStandingSpots(sector),...(sector===DOCK_SHIPMENT_SECTOR?Object.values(DOCK_SHIPMENT_SITES):[]),sector===42?110:-1]);
+    const crew=exits.length<2?[]:roadCrewActors(sector,now,weather,[exits[0].tile,exits[1].tile],[rest,...Array.from({length:6},(_,i)=>lifeRestTile(sector,i+1)),...hunting,...shrineStandingSpots(sector),...(sector===DOCK_SHIPMENT_SECTOR?Object.values(DOCK_SHIPMENT_SITES):[]),sector===42?111:-1]);
     return [...actors.map(actor=>actor.traveler?actor:sector===52?festivalStallActor(actor,now,weather):foragerWork({...actor,motion:residentMotion(sector,actor)},sector,now,weather)),...crew];
 }
 
