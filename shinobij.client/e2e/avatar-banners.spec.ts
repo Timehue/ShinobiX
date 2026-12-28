@@ -144,9 +144,15 @@ test("free honors stay separate from the paid editor on rejection, approval, rel
         return route.fulfill({ json: { ok: true, character, _saveVersion: version, cost: 0 } });
     });
     await page.getByRole("button", { name: "Titles & banners" }).press("Enter");
+    // Titles & banners opens Profile on the banner collection, which takes focus
+    // one frame after it mounts. Wait for that before using the keyboard here:
+    // otherwise Safari can move focus between Playwright's focus and its Enter,
+    // so the Enter closes the banners and the Title Manager never opens.
+    await expect(page.locator(".banner-collection > summary")).toBeFocused();
     const manager = page.locator(".profile-title-panel");
     const summary = manager.locator("summary");
     await summary.press("Enter");
+    await expect(manager).toHaveAttribute("open", "");
     await summary.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await expectProfileHeading(page, ".profile-title-panel > summary");
     const editor = manager.getByRole("textbox", { name: "Custom title" });
