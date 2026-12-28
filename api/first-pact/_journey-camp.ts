@@ -3,6 +3,7 @@ import { waitingMarks } from '../../shared/first-pact-records.js';
 import { campCipher, campStock, earnedHonors } from '../../shared/first-pact-camp.js';
 import { earnedJourneyLevel, JOURNEY_ROADS, type JourneyProgress } from '../../shared/first-pact-journey.js';
 import { applyJourneyExperience, earnJourneyExperience, journeyNextXp, journeyTrainingLimit } from '../../shared/first-pact-experience.js';
+import { healCompanion, journeyHealthShare, JOURNEY_HEALTH_FULL } from '../../shared/first-pact-health.js';
 import { scoreKunaiFishing, KUNAI_LIMIT_MS } from '../../shared/kunai-fishing.js';
 import { buildJourneyMember, JourneyError, journeyOptions, roadEquipment } from './_journey-party.js';
 import { sealShowdownPet, showdownPetView } from '../_pet-showdown/engine.js';
@@ -80,10 +81,12 @@ export function campAction(j:JourneyProgress,character:Record<string,unknown>,bo
         if((teach?stock.charms:stock.meals)<1)throw new JourneyError('Prepare the recipe first.');
         const cap=journeyTrainingLimit(earnedJourneyLevel(j),!!j.finalists);
         const gain=earnJourneyExperience(member,cap,journeyNextXp(member.level)/(teach?1:2),0);
-        if(!gain)throw new JourneyError('At the training limit. Your supplies are safe.');
+        // A meal also restores the one who eats it, so a hurt companion can eat at the limit.
+        const hurt=!teach && journeyHealthShare(j,member.key)<JOURNEY_HEALTH_FULL;
+        if(!gain&&!hurt)throw new JourneyError('At the training limit. Your supplies are safe.');
         if(teach)camp.taught=(camp.taught??0)+1;
         else camp.fed=(camp.fed??0)+1;
-        return {...j,camp,members:applyJourneyExperience(j.members,[gain])};
+        return {...(hurt?healCompanion(j,member.key):j),camp,members:applyJourneyExperience(j.members,gain?[gain]:[])};
     }else throw new JourneyError('Check your camp supplies.');
     return {...j,camp};
 }

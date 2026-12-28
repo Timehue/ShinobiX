@@ -5,6 +5,7 @@ import { journeyLevelNews } from './_journey-battle.js';
 import { earnedJourneyLevel, type JourneyProgress, type JourneyTrainingNews, type JourneyWildTraining } from '../../shared/first-pact-journey.js';
 import { applyJourneyExperience, journeyTrainingLimit, wildJourneyExperience, type JourneyExperience } from '../../shared/first-pact-experience.js';
 import { groveWildLevel, wildSlotLevel } from '../../shared/first-pact-wild-levels.js';
+import { journeyHealthBegun, journeyHealthShare, sealJourneyHealth, settleJourneyHealth, startAtJourneyHealth, type JourneyVitals } from '../../shared/first-pact-health.js';
 import { GROVE_AREA } from '../../shared/first-pact-grove.js';
 import type { Pet } from '../_pet-sim/pet-types.js';
 
@@ -29,6 +30,8 @@ export type WildTrainingProof = {
     wildLevel?: number;
     limit?: number;
     rare?: boolean;
+    /** The health each companion arrived with, by member key. Only a fight that has it settles health. */
+    health?: Record<string, number>;
 };
 
 /** The level sealed when the animal was approached. Encounters opened before
@@ -80,6 +83,7 @@ export async function journeyWildChallenger(player: string, character: Record<st
     const proof: WildTrainingProof = {
         area: j.position.area, revision: j.revision, slot, species: String(wild.templateId ?? wild.id),
         party, wildLevel, limit, rare, training: { name: lead.pet.name },
+        ...(journeyHealthBegun(j) && { health: sealJourneyHealth(j, party.map(row => row.key)) }),
     };
     proof.training = { ...wildPartyTraining(proof, []), wildLevel: Math.min(wildLevel, limit) };
     return { pet: lead.pet, pets: team.map(row => row.pet), loan: !lead.choice.owned, wildLevel, proof };
@@ -105,11 +109,23 @@ export function wildPartyTraining(proof: WildTrainingProof, entered: readonly st
     return { ...lead, wildLevel: proof.training.wildLevel, ...(rows.length > 1 && { team: rows }) };
 }
 
+/** The browser knows an owned companion by its plain id. The journey knows it by its key. */
+const memberKey = (proof: WildTrainingProof) => (id: string) => proof.party?.find(row => row.id === id)?.key ?? id;
+const vitalsByKey = (proof: WildTrainingProof, pets: readonly JourneyVitals[]) =>
+    pets.map(({ id, hp, maxHp }) => ({ id: memberKey(proof)(id), hp, maxHp }));
+/** Set the battle's companions to the health sealed for them. */
+export function startWildHealth(pets: JourneyVitals[], proof: WildTrainingProof) {
+    if (proof.health) startAtJourneyHealth(pets, proof.health, memberKey(proof));
+}
+/** The journey still stands where the fight was sealed, so nothing has settled it yet. */
+const unsettled = (j: JourneyProgress, token: string, proof: WildTrainingProof) => j.revision === proof.revision
+    && j.position.area === proof.area && j.wildVisit?.slots[proof.slot] === token && j.lastWild?.token !== token;
+
 /** Consume only a win sealed for this exact slot and revision. Re-reading a
  * finished battle or losing an acknowledgement must never train a pet twice. */
-export function recordWildVictory(j: JourneyProgress, token: string, proof: WildTrainingProof, bound: boolean): JourneyProgress {
-    if (j.revision !== proof.revision || j.position.area !== proof.area || j.wildVisit?.slots[proof.slot] !== token
-        || j.lastWild?.token === token) return j;
+export function recordWildVictory(j: JourneyProgress, token: string, proof: WildTrainingProof, bound: boolean,
+    pets: readonly JourneyVitals[] = []): JourneyProgress {
+    if (!unsettled(j, token, proof)) return j;
     const { gain, team } = proof.training;
     const gains = team ? team.flatMap(row => row.gain ?? []) : gain ? [gain] : [];
     const species = proof.species;
@@ -122,15 +138,42 @@ export function recordWildVictory(j: JourneyProgress, token: string, proof: Wild
     const recruit = bound && proof.recruit;
     const welcome = recruit && !members.some(member => member.key === recruit)
         ? [...members, { key: recruit, level: proof.training.wildLevel ?? 1 }] : members;
-    return {
+    return settleJourneyHealth({
         ...j, revision: j.revision + 1, members: welcome,
         sightings: { ...j.sightings, [species]: record },
         lastWild: { token, ...proof.training, ...(recruit && { recruit }) },
-    };
+    }, proof.health, vitalsByKey(proof, pets));
 }
 
-export async function settleWildVictory(player: string, token: string, proof: WildTrainingProof, bound: boolean) {
+/** The animal slipped away, everyone fell, or the traveler walked off. Only health is written,
+ * and the party stays where it is. A fight that hurt nobody leaves the journey untouched. */
+export function recordWildRetreat(j: JourneyProgress, token: string, proof: WildTrainingProof,
+    pets: readonly JourneyVitals[]): JourneyProgress {
+    if (!proof.health || !unsettled(j, token, proof)) return j;
+    const next = settleJourneyHealth(j, proof.health, vitalsByKey(proof, pets));
+    const same = j.members.every(({ key }) => journeyHealthShare(next, key) === journeyHealthShare(j, key));
+    return same ? j : { ...next, revision: j.revision + 1 };
+}
+
+/** What settling reads from a saved wild battle. */
+export type FinishedWildBattle = {
+    finished?: boolean; outcome?: string | null; participationIds?: string[]; player?: JourneyVitals[];
+    wild?: { lastAttempt?: { success?: boolean }; journeyProof?: WildTrainingProof };
+};
+
+/** Settle a finished road battle once, however it ended. Whoever releases the discovery
+ * calls this first, because the journey may move on as soon as the discovery is gone.
+ * Returns the training that a win paid. */
+export async function settleWildBattle(player: string, token: string, battle: FinishedWildBattle) {
+    const sealed = battle.wild?.journeyProof, pets = battle.player ?? [];
+    if (!battle.finished || !sealed) return undefined;
+    if (battle.outcome !== 'win') {
+        if (sealed.health) await updateFirstPactProgress(player, progress => progress.journey
+            ? { ...progress, journey: recordWildRetreat(progress.journey, token, sealed, pets) } : progress);
+        return undefined;
+    }
+    const proof = { ...sealed, training: wildPartyTraining(sealed, battle.participationIds ?? []) };
     const saved = await updateFirstPactProgress(player, progress => progress.journey
-        ? { ...progress, journey: recordWildVictory(progress.journey, token, proof, bound) } : progress);
+        ? { ...progress, journey: recordWildVictory(progress.journey, token, proof, !!battle.wild?.lastAttempt?.success, pets) } : progress);
     return saved.journey?.lastWild?.token === token ? proof.training : undefined;
 }

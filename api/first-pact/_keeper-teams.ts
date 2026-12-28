@@ -44,7 +44,7 @@ export const KEEPER_TEAMS: Record<string, KeeperTeam> = {
         extra: [{ id: 'rare-46', level: -1 }, { id: 'rare-47', level: -1 }],
         rest: [{ id: 'rare-20', level: 0 }, { id: 'legendary-28', level: 2, trait: 'Guardian', gear: 'pvp-aegis-pendant' }],
     },
-    'saltwake-keeper': { story: [.262, .648, .772, .834, .831, .822], hard: [.235, .579, .675, .727, .715, .698],
+    'saltwake-keeper': { story: [.262, .661, .787, .851, .848, .838], hard: [.235, .579, .675, .727, .715, .698],
         leads: [{ id: 'rare-1', level: -1 }, { id: 'rare-30', level: -1 }],
         extra: [{ id: 'rare-8', level: -1 }, { id: 'rare-32', level: -1 }],
         rest: [{ id: 'rare-44', level: 0 }, { id: 'legendary-20', level: 2, trait: 'Guardian', gear: 'pvp-bloodthirster-fang' }],

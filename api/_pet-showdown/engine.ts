@@ -62,6 +62,7 @@ import {
     SHOWDOWN_SUPER_POWER_MULT,
     SHOWDOWN_SUPER_SPLASH_SCALE,
     SHOWDOWN_SYNERGY_MULT,
+    JOURNEY_CRIT_MULT,
     SHOWDOWN_PARTNER_BULWARK_TAKEN_MULT,
     SHOWDOWN_PARTNER_HUNT_MARK_MULT,
     SHOWDOWN_PARTNER_SANCTUARY_MULT,
@@ -280,6 +281,20 @@ export interface ShowdownSession {
     /** The animal left that way. `outcome` stays 'loss' because the contract has
      *  no third value; nothing is won, lost or paid. */
     slippedAway?: true;
+    /** Sealed at start by First Pact fights only (api/first-pact/_journey-crit.ts):
+     *  the player's companions can land critical hits. `rng` is its own dice, so
+     *  the ordinary sequence never moves, and it must never reach the client.
+     *  Absent everywhere else, which resolve as before. */
+    journeyCrit?: {
+        rng: number;
+        /** By the player's pet id. */
+        chance: Record<string, number>;
+        /** The extra damage of a critical hit never knocks out the wild animal. */
+        spareWild?: true;
+        /** The last round a critical hit landed on the wild animal. Nothing can
+         *  knock it out for the rest of that round, so a seal can still be thrown. */
+        sparedRound?: number;
+    };
     /** Live PvP only: both teams fell in the same tick. `outcome` stays
      *  'loss' (the contract has no draw); the Pet Arena room reads this flag
      *  and records a draw. Never set outside `pvp`. */
@@ -304,7 +319,7 @@ export interface ShowdownSession {
 // Exported so ai.ts draws from the SAME implementation — a second copy of a
 // determinism-critical PRNG is a silent-desync foot-gun.
 
-export function nextRand(session: ShowdownSession): number {
+export function nextRand(session: { rng: number }): number {
     let t = (session.rng += 0x6d2b79f5) | 0;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -1752,6 +1767,12 @@ function soakThroughShields(pet: ShowdownPet, damage: number): number {
     return remaining;
 }
 
+/** Whether `damage` would knock the pet out once its absorb pools have soaked it. */
+function wouldFall(pet: ShowdownPet, damage: number): boolean {
+    const pool = pet.statuses.reduce((sum, s) => s.kind === 'shield' || s.kind === 'barrier' || s.kind === 'absorb' ? sum + s.magnitude : sum, 0);
+    return Math.round(Math.max(0, damage - pool)) >= pet.hp;
+}
+
 function applyDamage(
     session: ShowdownSession,
     target: ShowdownPet,
@@ -1774,6 +1795,11 @@ function applyDamage(
     }
     // The Academy ambush's tutorial fight: the player's side holds at 1 HP.
     if (session.playerCannotFall === true && dealt >= target.hp && session.player.includes(target)) {
+        dealt = Math.max(0, target.hp - 1);
+    }
+    // First Pact wild fights: an animal that took a critical hit this round holds
+    // at 1 HP, against that hit and against any burn, wound or self-hit after it.
+    if (session.journeyCrit?.sparedRound === session.round && dealt >= target.hp && session.enemy.includes(target)) {
         dealt = Math.max(0, target.hp - 1);
     }
     target.hp = Math.max(0, target.hp - dealt);
@@ -2182,8 +2208,35 @@ function executeMove(
         const synergy = !!move.synergyElement && livingOf(session, actorSide)
             .some((ally) => ally !== actor && ally.element === move.synergyElement);
         const synergyMult = synergy ? tableMult(TRAIT_FX.synergyMult, traitOf(actor), SHOWDOWN_SYNERGY_MULT) : 1;
-        const procs: string[] = [];
-        let dmg = rawDamage(session, actor, target, Math.round(power * (progression && superCast ? signatureHitScale : powerScale)), synergyMult, procs, move, superCast);
+        let procs: string[] = [];
+        const hitPower = Math.round(power * (progression && superCast ? signatureHitScale : powerScale));
+        // First Pact critical hits. Guard, Protect and a dodge all stop them.
+        const crit = session.journeyCrit;
+        const critChance = crit && actorSide === 'player' && !superCast && !splash && !guarded && hitPower > 0
+            ? tableMult(crit.chance, actor.id, 0) : 0;
+        const critical = !!crit && critChance > 0 && nextRand(crit) < critChance;
+        const diceBefore = session.rng, statusesBefore = target.statuses;
+        let dmg = rawDamage(session, actor, target, hitPower, critical ? synergyMult * JOURNEY_CRIT_MULT : synergyMult, procs, move, superCast);
+        if (critical) {
+            let landed = true;
+            if (crit.spareWild && wouldFall(target, dmg)) {
+                // Work out the same hit without the critical. rawDamage spends a
+                // die and the target's Mark, so both go back first.
+                session.rng = diceBefore;
+                target.statuses = statusesBefore;
+                const plainProcs: string[] = [];
+                const plain = rawDamage(session, actor, target, hitPower, synergyMult, plainProcs, move, superCast);
+                if (wouldFall(target, plain)) {
+                    dmg = plain;
+                    procs = plainProcs;
+                    landed = false;
+                }
+            }
+            if (landed) {
+                procs.push('Critical');
+                if (crit.spareWild) crit.sparedRound = session.round;
+            }
+        }
         if (progression && superCast) dmg = Math.round(dmg * (splash ? .35 : 1) * teamBudget);
         // MITIGATE charge: one softened blow. Applied to the finished roll (so
         // it discounts guard, element and every proc alike) and spent whether
@@ -2641,8 +2694,9 @@ export function resolveShowdownRound(
         if (hasStatus(pet, 'confuse') && command.kind !== 'guard' && command.kind !== 'rest' && nextRand(session) < 0.5) {
             const selfDmg = Math.max(1, Math.round((effAttack(pet) * 0.55 * (0.95 + nextRand(session) * 0.1))));
             const reactions: ShowdownEvent[] = [];
-            const { ko } = applyDamage(session, pet, selfDmg, true, reactions);
-            events.push({ t: 'confused', actorId: pet.id, actorSide: side, selfDamage: selfDmg, ko });
+            const { dealt, ko } = applyDamage(session, pet, selfDmg, true, reactions);
+            // A spared wild animal takes less than was rolled. Other fights keep the figure they always sent.
+            events.push({ t: 'confused', actorId: pet.id, actorSide: side, selfDamage: session.journeyCrit?.sparedRound === session.round ? dealt : selfDmg, ko });
             for (const reaction of reactions) events.push(reaction);
         } else if (command.kind === 'guard') {
             pet.guarding = true;
@@ -2917,6 +2971,8 @@ export function showdownPetView(pet: ShowdownPet): ShowdownPetView {
 }
 
 export function showdownStateView(session: ShowdownSession): ShowdownStateView {
+    // Only the chance is public. The critical dice stay on the server.
+    const crit = session.journeyCrit;
     return {
         ...(session.rulesetVersion === 'progression-v3' ? { rulesetVersion: session.rulesetVersion, commandFeedback: session.commandFeedback ?? [] } : {}),
         ...(session.partnerRules ? { partnerRules: true } : {}),
@@ -2931,8 +2987,9 @@ export function showdownStateView(session: ShowdownSession): ShowdownStateView {
         outcome: session.outcome,
         ...(showdownNeedsReserve(session) ? { awaitingReserve: true as const } : {}),
         ...(session.slippedAway ? { slippedAway: true as const } : {}),
-        player: session.player.map(showdownPetView),
-        enemy: session.enemy.map(showdownPetView),
+        player: session.player.map((pet) => crit
+            ? { ...showdownPetView(pet), critChance: tableMult(crit.chance, pet.id, 0) } : showdownPetView(pet)),
+        enemy: session.enemy.map((pet) => showdownPetView(pet)),
         enemyTeamName: session.enemyTeamName,
         // The standing board state both sides are fighting over — the HUD chip
         // and the arena's visual climate read from this.

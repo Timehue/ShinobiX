@@ -15,6 +15,7 @@ import sittings from './first-pact-sittings.json';
 import { HABITATS } from './first-pact-wildlife.js';
 import { FRONTIER_ENCOUNTERS, RECUT_ROADS, frontierMeets, type FrontierElement, type FrontierState } from './first-pact-frontier.js';
 import { applyJourneyExperience, earnJourneyExperience, journeyLevelXp, journeyMemberXp, journeyNextXp, journeyTrainingLimit, type JourneyExperience } from './first-pact-experience.js';
+import { friendlyJourneyBout, healJourney, restoresJourneyHealth, settleJourneyHealth, type JourneyVitals } from './first-pact-health.js';
 
 export const JOURNEY_ROADS = roads;
 export function fieldNoteProgress(j: JourneyProgress, area: string) {
@@ -159,7 +160,16 @@ export function journeyEncounter(id: string) { return byId.get(id); }
 export type JourneyPoint = { area: string; x: number; y: number };
 export const JOURNEY_BED: JourneyPoint = { area: 'home', x: 3, y: 4 };
 export type JourneyMember = { key: string; level: number; xp?: number; roadWins?: number; allocation?: Record<string, number>;
-    useGear?:boolean; useTrait?:boolean };
+    useGear?:boolean; useTrait?:boolean;
+    /** Set when points were first spent, or taken back, after agility began to give critical hits. */
+    pointRules?: 2 };
+export function journeyPointsSpent(member: JourneyMember | undefined): number {
+    return Object.values(member?.allocation ?? {}).reduce((sum, points) => sum + points, 0);
+}
+/** Points saved before critical hits existed may be taken back once. */
+export function canResetJourneyPoints(member: JourneyMember | undefined): boolean {
+    return member?.pointRules !== 2 && journeyPointsSpent(member) > 0;
+}
 export function journeyBond({roadWins = 0}: JourneyMember) {
     if (roadWins >= 20) return { title: 'Sworn', bonus: 15, next: 0 };
     if (roadWins >= 10) return { title: 'Devoted', bonus: 10, next: 20 };
@@ -202,7 +212,9 @@ export type JourneySighting = { name:string; seen:number; bound:number; defeated
     first?:{area:string;at:number}; elders?:number; colors?:number };
 export type JourneyFight = { sessionId: string; encounter: string; party: string[]; partyNames?:Record<string,string>; arts?:Record<string,JourneyTrainingNews>; activeArts?:Record<string,JourneyTrainingNews>; replay?: 'hard'|'unbroken'|'weekly';
     /** The week a weekly sitting was drawn for. A bout that runs past Sunday still counts for it. */
-    week?:number };
+    week?:number;
+    /** The health each companion entered with, in thousandths. Only a fight that carries health between fights has it. */
+    health?:Record<string,number> };
 export type JourneyTrainingReceipt = {
     petId:string; from:number; to:number; points:number;
     statGains?:Record<'hp'|'attack'|'defense'|'speed',number>;
@@ -260,6 +272,8 @@ export type JourneyProgress = {
     /** Fen's team. `element` is sealed once. `firstBout` starts on journeys begun after his first bout was added. */
     rival?: { element?: FieldElement; firstBout?: 'due' | 'faced' };
     revision: number; position: JourneyPoint; refuge: JourneyPoint; party: string[]; members: JourneyMember[];
+    /** Hurt companions only, by member key, in whole thousandths from 1 to 999. See first-pact-health.ts. */
+    health?: Record<string,number>;
     cleared: string[]; notes: string[]; scenes: string[]; scene: { id: string; page: number } | null;
     round: number; fight: JourneyFight | null; lastResult: JourneyResult | null;
     finalists: string[] | null; finalProof?: string; finalistNames?:Record<string,string>; closed: boolean; travelCreditAt: number; seenJobs: string[];
@@ -437,12 +451,24 @@ export function winningJourneyLevels(j: JourneyProgress, encounter: JourneyEncou
         .filter(row => row.to > row.from).map(({ key, from, to }) => ({ key, from, to }));
 }
 
+/** `pets` is how the party stood at the end, for the health it carries on. */
+export type JourneyPerformance = Pick<CourtLeg,'rounds'|'fallen'> & { pets?: readonly JourneyVitals[] };
 export function recordJourneyResult(j: JourneyProgress, sessionId: string, won: boolean, moment?:WickMoment, participants: readonly string[] = [],
-    performance?:Pick<CourtLeg,'rounds'|'fallen'>, now = Date.now()): JourneyProgress {
+    performance?:JourneyPerformance, now = Date.now()): JourneyProgress {
     const fight = j.fight;
     if (!fight || fight.sessionId !== sessionId) return j;
     const encounter = journeyEncounter(fight.encounter);
     if (!encounter) throw new Error('Unknown sealed encounter.');
+    const next = journeyResult(j,fight,encounter,won,moment,participants,performance,now);
+    // A replay is fought at full health and never writes to the record. Losing one on the road still
+    // sends the party back to its refuge, and the refuge restores everyone, as it always does.
+    if (!won && (fight.replay ? !j.lobbyReturn : !friendlyJourneyBout(encounter))) return healJourney(next);
+    if (fight.replay || friendlyJourneyBout(encounter)) return next;
+    return restoresJourneyHealth(encounter) ? healJourney(next) : settleJourneyHealth(next,fight.health,performance?.pets);
+}
+function journeyResult(j: JourneyProgress, fight: JourneyFight, encounter: JourneyEncounter, won: boolean, moment: WickMoment|undefined,
+    participants: readonly string[], performance: JourneyPerformance|undefined, now: number): JourneyProgress {
+    const { sessionId } = fight;
     if(fight.replay==='weekly'){
         const week=fight.week ?? weeklySitting(now).week, old=j.weekly, rounds=performance?.rounds ?? 0, fallen=performance?.fallen ?? 0;
         const same=old?.week===week;
@@ -507,7 +533,8 @@ export function recordJourneyResult(j: JourneyProgress, sessionId: string, won: 
         finalists: finale ? [...fight.party] : j.finalists,
         ...(finale ? { finalProof:sessionId,finalistNames:fight.partyNames,
             ...(!j.hall?.some(row=>row.kind==='champion') && {hall:hallEntry(j,{kind:'champion',at:now,
-                team:fight.party.map(key=>fight.partyNames?.[key]??'Companion'),...performance})}) } : {}),
+                team:fight.party.map(key=>fight.partyNames?.[key]??'Companion'),
+                ...(performance && {rounds:performance.rounds,fallen:performance.fallen})})}) } : {}),
         lastResult: { sessionId, encounter: encounter.id, won, levels, ...(experience.length && {experience}),
             ...(memory && {keeperMemory:true}),
             ...(encounter.id==='fen-first' && j.rival?.firstBout==='faced' && {rematch:true}),

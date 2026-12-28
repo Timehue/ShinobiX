@@ -100,6 +100,7 @@
     border-block: var(--pact-rule); padding-block: 10px; margin: 12px 0 8px; text-align: center;
     dt { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 14px; font-weight: 650; color: var(--pact-faded); }
     dd { font: 650 23px/1.15 var(--pact-body); margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+    dd[data-hurt] { font-size: 16px; color: var(--pact-red); }
 }
 .journey-companion-profile .pact-points { margin-top: 5px; font-size: 14px; }
 .pact-points strong, .journey-companion-arts p strong { color: var(--pact-red); }
@@ -284,7 +285,7 @@
     }
     .pact-xp { margin-block: 4px; }
     .journey-companion-stats { margin: 6px 0; padding: 8px 0; }
-    .journey-companion-stats dd { font-size: 20px; }
+    .journey-companion-stats dd:not([data-hurt]) { font-size: 20px; }
     .journey-companion-profile h4 { margin-top: 10px; }
     .pact-party-links { margin-top: 7px; }
     .pact-invite .journey-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -407,6 +408,8 @@
     &:focus { background: #fff1ce; }
 }
 .journey-sheet.journey-growth > p { font-size: 14px; color: var(--pact-faded); }
+.pact-training-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 6px; }
+.journey-sheet .pact-training-reset p { flex: 1 1 220px; margin: 0; font-size: 14px; line-height: 1.25; }
 .pact-training-save {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 3px;
     position: sticky; bottom: 0; padding: 5px 0; border-top: var(--pact-rule); background: var(--pact-washi);

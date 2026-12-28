@@ -3,7 +3,7 @@ import { campAction } from './_journey-camp.js';
 import { TOWN_ERRANDS } from '../../shared/first-pact-town-errands.js';
 import { fenFirstDue, JOURNEY_ROADS, journeyEncounter, journeyHasSeal, journeyMayFight, journeyRoadNote, newJourney, type JourneyProgress } from '../../shared/first-pact-journey.js';
 import { COURT_LOBBY, courierRide, journeyArea, journeyDistance, journeySiteDistance, journeyStepAllowed, journeyWindowScene, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, waitingJourneyEncounter, walkableJourneyTile, type JourneySite, type Tile } from '../../shared/first-pact-journey-world.js';
-import { allocateJourneyGrowth, beginWithStarter, choosePlayerJourneyParty, JourneyError, journeyOptions, withRivalElement } from './_journey-party.js';
+import { allocateJourneyGrowth, beginWithStarter, choosePlayerJourneyParty, JourneyError, journeyOptions, resetJourneyGrowth, withRivalElement } from './_journey-party.js';
 import { journeyStorageKeys, withStoredCompanions } from './_journey-storage.js';
 import { arriveInWildArea, updateFirstPactProgress, readFirstPactProgress } from './_state.js';
 import {roadMeadows} from '../../shared/first-pact-meadows.js';
@@ -12,7 +12,8 @@ import {pendingMeadowBinding} from './_journey-binding.js';
 import { kv } from '../_storage.js';
 import { isIncapacitated } from '../_elapsed-state.js';
 import { dischargedJourneySession } from '../../shared/first-pact-recovery.js';
-import { recordJourneyResult, fieldNoteRewards, fieldArt, type FieldElement } from '../../shared/first-pact-journey.js';
+import { healJourney } from '../../shared/first-pact-health.js';
+import { type JourneyPerformance, recordJourneyResult, fieldNoteRewards, fieldArt, type FieldElement } from '../../shared/first-pact-journey.js';
 import { applyJourneyExperience } from '../../shared/first-pact-experience.js';
 import { PET_CATALOG } from '../pet/_catalog.js';
 import type { ShowdownSession } from '../_pet-showdown/engine.js';
@@ -133,7 +134,8 @@ function interact(j: JourneyProgress, body:Record<string,unknown>, character:Rec
         if(target.kind==='city') next=play(next,'tournament-arrival');
         return next;
     }
-    if(site.kind==='refuge')return {...j,refuge:{area:a.id,x:site.tile[0],y:site.tile[1]}};
+    // A bed restores everyone, for nothing and as often as they like.
+    if(site.kind==='refuge')return healJourney({...j,refuge:{area:a.id,x:site.tile[0],y:site.tile[1]}});
     if(site.kind==='animal'){
         if(j.wildlife?.[a.id])return j;
         const key=body.companion===undefined?j.party[0]:body.companion;
@@ -182,8 +184,12 @@ function interact(j: JourneyProgress, body:Record<string,unknown>, character:Rec
 export function repairJourneyPlace(j: JourneyProgress): JourneyProgress {
     if(journeyArea(j.position.area))return j;
     const position=journeyArea(j.refuge.area)?{...j.refuge}:{...newJourney().position};
-    return {...j,revision:j.revision+1,position,
-        ...(journeyArea(j.refuge.area)?{}:{refuge:{...position}})};
+    return healJourney({...j,revision:j.revision+1,position,
+        ...(journeyArea(j.refuge.area)?{}:{refuge:{...position}})});
+}
+/** How a finished battle is written to the journey. An expired battle has nothing to report. */
+export function journeyPerformance(session?: ShowdownSession | null): JourneyPerformance | undefined {
+    return session?.player && {rounds:session.round,fallen:session.player.filter(pet=>pet.hp<=0).length,pets:session.player};
 }
 export async function recoverJourney(playerName: string) {
     let progress = await readFirstPactProgress(playerName);
@@ -201,7 +207,7 @@ export async function recoverJourney(playerName: string) {
     if (!session && fight.encounter==='fen-first') return updateFirstPactProgress(playerName,p =>
         p.journey?.fight?.sessionId===fight.sessionId ? {...p,journey:{...p.journey,revision:p.journey.revision+1,fight:null}} : p);
     return updateFirstPactProgress(playerName,p => p.journey ? {...p,journey:recordJourneyResult(p.journey,fight.sessionId,session?.outcome==='win',session?.keeperMoment??session?.wickMoment,session?.participationIds,
-        session?.player && {rounds:session.round,fallen:session.player.filter(pet=>pet.hp<=0).length})} : p);
+        journeyPerformance(session))} : p);
 }
 export async function actJourney(playerName: string, character: Record<string,unknown>, body: Record<string,unknown>, now=Date.now()){
     const action=String(body.action);
@@ -225,7 +231,7 @@ export async function actJourney(playerName: string, character: Record<string,un
         return updateFirstPactProgress(playerName,latest=>{
             const j=latest.journey;
             if(!j||j.returnedFromHospital===id||j.revision!==dischargeRevision)return latest;
-            return {...latest,journey:{...j,revision:j.revision+1,position:{...j.refuge},returnedFromHospital:id}};
+            return {...latest,journey:healJourney({...j,revision:j.revision+1,position:{...j.refuge},returnedFromHospital:id})};
         });
     }
     if (action==='journey-drill') return startJourneyDrill(playerName,body.revision,body.site);
@@ -336,7 +342,7 @@ export async function actJourney(playerName: string, character: Record<string,un
                 if(typeof traded==='string')throw new JourneyError(traded);
                 next=traded;
             }
-            else if(action==='journey-refuge')next={...j,position:{...j.refuge}};
+            else if(action==='journey-refuge')next=healJourney({...j,position:{...j.refuge}});
             else if(action==='journey-courier'){
                 const ride=courierRide(j,body.town);
                 if(typeof ride==='string')throw new JourneyError(ride);
@@ -346,7 +352,11 @@ export async function actJourney(playerName: string, character: Record<string,un
                 const site=nearbyJourneySite(j,body.site);
                 if(site.kind!=='refuge' && site.kind!=='party')throw new JourneyError('Change companions at home or a healer house.');
                 if(!j.scenes.includes('doorstep'))throw new JourneyError('Talk to Mara at the slipway first.');
-                next=action==='journey-party'?await choosePlayerJourneyParty(playerName,j,body.party,traveler):allocateJourneyGrowth(j,body.key,body.allocation,traveler);
+                next=action==='journey-party'?await choosePlayerJourneyParty(playerName,j,body.party,traveler)
+                    :body.reset===true?resetJourneyGrowth(j,body.key,traveler):allocateJourneyGrowth(j,body.key,body.allocation,traveler);
+                // Only here, where the party stands at the bowls or a healer house. A companion
+                // welcomed on the road goes through the same choice and restores nobody.
+                next=healJourney(next);
                 const a=journeyArea(j.position.area)!;
                 if(a.kind==='rest')next={...next,refuge:{area:a.id,x:4,y:5}};
             }else throw new JourneyError('Unknown journey action.',400);

@@ -1,6 +1,7 @@
 import {
-    emptyPetGrowthAllocation, petGrowthPointsEarned, type GrowthAttribute,
+    emptyPetGrowthAllocation, petGrowthPointsEarned, petSpecializationGrowth, type GrowthAttribute,
 } from '../../lib/pet-balance';
+import { JOURNEY_CRIT_CAP, journeyCritFromGrowth } from '../../../../shared/pet-showdown-contract';
 import type { JourneyMember, JourneyProgress } from '../../../../shared/first-pact-journey';
 import { wildLevelForecast } from '../../../../shared/first-pact-experience';
 import { freshWildTracks } from './journey-directions';
@@ -34,6 +35,13 @@ const stats: GrowthAttribute[] = ['vitality', 'power', 'guard', 'agility'];
 export function journeyPointsLeft(member: JourneyMember | undefined) {
     if (!member) return 0;
     return petGrowthPointsEarned(member.level) - stats.reduce((sum, key) => sum + (member.allocation?.[key] ?? 0), 0);
+}
+
+/** What the Agility points on screen are worth. The bench says what a critical hit does and where there are none. */
+export function agilityCritText(points: number) {
+    const chance = journeyCritFromGrowth(petSpecializationGrowth(points));
+    return Number((chance * 100).toFixed(2)) + '% chance of a critical hit'
+        + (chance >= JOURNEY_CRIT_CAP ? ', the most possible.' : '.');
 }
 
 /** Build a draft from the last save each time. Fill the lowest weighted stat

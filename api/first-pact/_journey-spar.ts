@@ -6,6 +6,7 @@ import { arriveInWildArea, firstPactStateKey, readFirstPactProgress } from './_s
 import { normalizeFirstPactProgress, type FirstPactProgress } from '../../shared/first-pact-contract.js';
 import { journeyChallengeLocation, journeyOccupied } from './_journey-presence.js';
 import { JOURNEY_PARTY_SIZE, validJourneyPartySize } from '../../shared/first-pact-journey.js';
+import { healJourney } from '../../shared/first-pact-health.js';
 import { JourneyError, journeyTeam } from './_journey-party.js';
 import { storedCompanionAsserts, withStoredCompanions } from './_journey-storage.js';
 import { sealArenaTeam } from '../_pet-tactics/arena-showdown.js';
@@ -93,9 +94,11 @@ export async function recoverJourneySpar(name:string,progress:FirstPactProgress)
             const streak=outcome==='win'?previous.streak+1:0;
             const bout={rival:j.spar.rival,outcome,area:j.position.area} as const;
             // An expired room returns both travelers safely without logging a draw.
-            const next={...j,revision:j.revision+1,spar:undefined,position,sparResult:{room:spar.room,rival:j.spar.rival,outcome},
+            const bouted={...j,revision:j.revision+1,spar:undefined,position,sparResult:{room:spar.room,rival:j.spar.rival,outcome},
                 ...(result && {sparRecord:{...previous,[outcome]:previous[outcome]+1,streak,best:Math.max(previous.best,streak),
                     recent:[bout,...previous.recent].slice(0,8)}})} satisfies typeof j;
+            // A spar costs the companions nothing. The loser wakes at the refuge, restored.
+            const next=outcome==='loss'?healJourney(bouted):bouted;
             ops.push({op:'cas',key:stateKey,expected:stored,value:{...p,journey:position.area===j.position.area?next:arriveInWildArea(j,next,Date.now())},ex:life});
         }
         if(ops.length)await commit(ops);

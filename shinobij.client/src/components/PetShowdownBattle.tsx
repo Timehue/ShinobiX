@@ -80,7 +80,7 @@ import { startBattleMusic, stopBattleMusic, setBattleMusicIntensity } from "../l
 import { playPetSfx, primePetSfx, petHaptic } from "../lib/pet-sfx";
 import { appendCapped, petDuelImpactStrength } from "../lib/pet-duel-presentation";
 import { companionsWhoFought, companionToReplace, entranceHoldMs, promptablePets } from "../lib/showdown-turn";
-import { showdownMatchupElement } from "../lib/showdown-hud";
+import { showdownCritChance, showdownMatchupElement } from "../lib/showdown-hud";
 import { showdownMoveAvailability } from "../lib/showdown-move-availability";
 import { showdownActionTargetId, showdownContactEffectKind } from "../lib/showdown-contact-vfx";
 import { prefersReducedMotion } from "../lib/device-tier";
@@ -1939,7 +1939,8 @@ interface MenuRowSpec {
 
 /** Builds the inspector readout for one technique. Every number here is a
  *  server-sent field on the move view — nothing is recomputed client-side. */
-function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaNow: number, readiness: number, partnerNote?: string): InspectorSpec {
+function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaNow: number, readiness: number, partnerNote?: string, critChance = 0): InspectorSpec {
+    const critical = showdownCritChance(move, critChance);
     const deficit = Math.max(0, move.cost - staminaNow);
     const holding = move.hold > readiness;
     const pace = move.priority > 1 ? "Fast" : move.priority < 1 ? "Slow" : "Even";
@@ -1964,6 +1965,8 @@ function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaN
             { k: "STA", v: move.signature ? "meter" : String(move.cost) },
             { k: "PACE", v: pace },
             { k: "HOLD", v: move.hold > 0 ? `R${move.hold + 1}` : "ready" },
+            // Heals, wards, boosts and signatures never land a critical hit.
+            ...(critical > 0 ? [{ k: "CRIT", v: `${Math.round(critical * 100)}%` }] : []),
             ...(move.unlockLevel != null ? [{ k: "LEVEL", v: String(move.unlockLevel) }] : []),
             ...(move.reuseRounds ? [{ k: "REUSE", v: `${move.reuseRounds} rounds` }] : []),
         ],
@@ -2065,7 +2068,7 @@ function buildMenuRows({
             tone: "attack",
             disabled: gate.blocked,
             action: { t: "move", moveIndex: entry.index, super: false },
-            detail: { ...moveInspector(entry.move, element, staminaNow, commander.readiness, partnerNote),
+            detail: { ...moveInspector(entry.move, element, staminaNow, commander.readiness, partnerNote, commander.critChance),
                 ...(gate.reason ? { warn: gate.reason } : {}) },
         };
     });
@@ -3535,9 +3538,13 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
                 }
                 // Name the trait/gear that bent the number — these used to
                 // mutate damage with nothing on screen to attribute it to.
-                const firedProcs = [...new Set(event.targets.flatMap((t) => t.procs ?? []))].filter(proc => proc !== "STAB" && !proc.startsWith("Partner: "));
+                const firedProcs = [...new Set(event.targets.flatMap((t) => t.procs ?? []))].filter(proc => proc !== "STAB" && proc !== "Critical" && !proc.startsWith("Partner: "));
                 if (firedProcs.length && event.actorSide === "player") {
                     later(() => addPopup(event.actorId, firedProcs[0], "proc"), 180);
+                }
+                // A critical hit is named over the pet it struck.
+                for (const hit of event.targets) {
+                    if (hit.procs?.includes("Critical")) later(() => addPopup(hit.id, "Critical", "proc"), 180);
                 }
                 // Partner bonds read on BOTH sides, so a player learns the
                 // pairing from the rival as well. Bulwark protects the target,
@@ -3932,7 +3939,7 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
         : null);
     const matchupElement = phase === "command" ? showdownMatchupElement(inspectedMove, commanderElement) : undefined;
     const inspectorSpec: InspectorSpec | null = pendingMoveView && commander
-        ? moveInspector(pendingMoveView, commanderElement, staminaNow, commander.readiness, partnerNote)
+        ? moveInspector(pendingMoveView, commanderElement, staminaNow, commander.readiness, partnerNote, commander.critChance)
         : pickingSwitch
             ? { title: "Switch", element: commanderElement, category: "Rotation", description: "Choose a reserve to join the fight." }
             : menuRows[focusIndex]?.detail ?? null;

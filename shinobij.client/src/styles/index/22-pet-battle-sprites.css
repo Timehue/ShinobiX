@@ -704,22 +704,6 @@
     overflow-y: auto;
 }
 
-.modal-close-btn {
-    position: absolute;
-    top: 10px;
-    right: 12px;
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    font-size: 1rem;
-    cursor: pointer;
-    line-height: 1;
-}
-
-    @media (hover: hover) {
-        .modal-close-btn:hover { color: var(--slate-200); }
-    }
-
 .weapon-info-modal {
     max-width: 320px;
     width: 90%;
