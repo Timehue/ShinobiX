@@ -385,7 +385,26 @@ const petMoveTakeGrowthBytes = 11_351_624 + 256 * 1024;
 // public/sector-starters, two sheets, a standing still and two manifests each. The tree read
 // 405,045 B over with them. Credit exactly the 2,948,350 B delivered.
 const paintedStarterArtBytes = 2_948_350;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes;
+// 2026-12-24 (owner: "yeah the assest size check doesnt matter we can raise it if the walk test
+// passes"): the one continuous world painting in public/world-canvas, 2,014 ground sheets and
+// 12,446 walk-behind cut-outs. The walk test passed on a slowed low-budget phone (median 41 fps).
+// The built tree read exactly this much over with it; credit that and no slack.
+// 2026-12-26: the half-sector gate villages and 447 road/seam repaints (2,075 sheets, 12,581
+// cut-outs) read 1,031,367 B over; credited exactly, still no slack.
+// 2026-12-26 later: the four remade walled gate villages and 32 more road/seam repaints
+// (12,586 cut-outs) read 173,421 B over; credited exactly, still no slack.
+// 2026-12-27: Codex repaint rounds 2 and 3 (59 seams, road joins and placeholder clean-ups,
+// 12,578 cut-outs) read 1,694,094 B over; credited exactly, still no slack.
+// 2026-12-27: sweep 9 (24 repairs, 13 woodcutting trunks). The local build read 38,140 B
+// under, but CI's Production Image reads 89,111 B above a local build, which would leave
+// it 50,971 B over; credited exactly.
+// 2026-12-27 merge of main: main's own new general art (First Pact pieces and story
+// scenes) used the room this credit had been measured against, and the merged tree read
+// 1,409,438 B over. Credit that plus the same 89,111 B CI reads above a local build.
+// A second merge of main the same day brought 566,333 B more of main's own general art, which
+// also used up the CI margin, so the 89,111 B CI reads above a local build is credited again.
+const worldCanvasArtBytes = 204_662_249 + 1_409_438 + 89_111 + 566_333 + 89_111;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes + worldCanvasArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

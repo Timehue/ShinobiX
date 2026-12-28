@@ -1927,6 +1927,16 @@ const DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES = 70 * 1024;
 // local build, so the step is 70 KiB. Set COMPACT_ENABLED false and revert this
 // line to drop it.
 const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
+// 2026-12-27 ONE-WORLD CANVAS (PR #280): the world painting's sheet loader and cut-out
+// depth sorting (lib/world-canvas.ts) and the lighting, water and wind layer the owner
+// asked for ("build the lighting water and wind layer", lib/world-ambient.ts). Main's CI
+// read 10,796,668 B; this branch's local build read 10,812,147 B, 11,944 B over. All of
+// it loads with the world map only; the startup graph is unchanged at 1.23 MB. The
+// production image reads about 2.5 KB above a local build, so the step is 16 KiB.
+// Revert to drop it.
+// 2026-12-27: main's later merges used the room, and the production image read 535 B over
+// (11,282,018 vs 11,281,483 B), so the step is 20 KiB, again with ~2.5 KB for the image.
+const WORLD_CANVAS_JS_CSS_FAIL_BYTES = 20 * 1024;
 // 2026-12-23 FIRST PACT: the six-companion party, experience and bond, the field
 // menu, supplies, camps, the sprite battle, the training record and the court
 // records. A local build read 10,907,783 B against 10,800,203 B, 107,580 B over.
@@ -1970,7 +1980,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES
     + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES
     + FIRST_PACT_JS_CSS_FAIL_BYTES + FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES + FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES
-    + FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES + FIRST_PACT_HEALING_JS_CSS_FAIL_BYTES);
+    + FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES + FIRST_PACT_HEALING_JS_CSS_FAIL_BYTES + WORLD_CANVAS_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }
