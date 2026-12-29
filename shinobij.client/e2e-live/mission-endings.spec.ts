@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, type APIRequestContext, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { test } from './helpers/reconnecting-request';
-import { ADMIN, missionPlayer, rest, savedCharacter, travelTo, winFight, wonFight, type MissionPlayer } from './helpers/mission-player';
+import { ADMIN, STURDY, missionPlayer, rest, savedCharacter, travelTo, winFight, wonFight, type MissionPlayer } from './helpers/mission-player';
 import { openWorld } from './helpers/world-actor';
 import { walkToLandmark } from './walk-to-landmark';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo';
@@ -41,7 +41,7 @@ test('the wandering master is beaten on the road and again after his table, and 
     const sent = await admin({ action: 'start', who: 'rokuro', sector: WILD, moveMs: 24 * 60 * 60_000 });
     expect(sent.status(), await sent.text()).toBe(200);
     try {
-        const player = await missionPlayer(request, context, { prefix: 'endm', village: VILLAGE, sector: WILD });
+        const player = await missionPlayer(request, context, { prefix: 'endm', village: VILLAGE, sector: WILD, extra: STURDY });
         const read = async () => ((await (await request.get(`/api/world/wandering-master?playerName=${player.name}`, { headers: player.headers })).json()) as { master: MasterView }).master;
         const sheet = page.locator('.sector-life-dialog[data-master-dialog]');
         await openWorld(page);

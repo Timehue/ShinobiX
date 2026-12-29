@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { test } from './helpers/reconnecting-request';
-import { ADMIN, missionPlayer, rest, savedCharacter, travelTo, winFight } from './helpers/mission-player';
+import { ADMIN, STURDY, missionPlayer, rest, savedCharacter, travelTo, winFight } from './helpers/mission-player';
 import { openWorld } from './helpers/world-actor';
 import { walkToLandmark } from './walk-to-landmark';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo';
@@ -30,7 +30,7 @@ const shots = (page: Page, testInfo: TestInfo, mode: string) => {
 test('the weekly operation: the ledger, the lieutenant, and the captain broken with his writ', async ({ context, page, request }, testInfo) => {
     test.setTimeout(1_500_000);
     const shot = shots(page, testInfo, 'weekly');
-    const player = await missionPlayer(request, context, { prefix: 'endw', village: VILLAGE, sector: GATE });
+    const player = await missionPlayer(request, context, { prefix: 'endw', village: VILLAGE, sector: GATE, extra: STURDY });
     const get = async <T,>(mode: string) => (await (await request.get(`/api/world/${mode}?playerName=${player.name}`, { headers: player.headers })).json()) as T;
     const act = async (mode: string, action: string, input: Record<string, unknown> = {}) => {
         const reply = await request.post(`/api/world/${mode}`, { headers: player.headers, data: { playerName: player.name, action, ...input } });

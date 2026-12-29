@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, type APIRequestContext, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { test } from './helpers/reconnecting-request';
 import { openWorld, seedWorldActor } from './helpers/world-actor';
-import { missionPlayer, savedCharacter } from './helpers/mission-player';
+import { STURDY, missionPlayer, savedCharacter } from './helpers/mission-player';
 import { beatTheRiftBoss } from './helpers/rift-walk';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo';
 import { merchantDistance } from '../../shared/merchant-run';
@@ -104,12 +104,7 @@ test('a player takes a rift at the mouth of a surge and goes down into it under 
     }
 });
 
-/**
- * This journey is about what a kept condition pays, not about how hard the boss
- * is, so its player has health far past the level (10,000 is the most a player
- * can have). It says nothing about the boss's balance.
- */
-const RIFT_DIVER = { level: 12, extra: { hp: 10_000, maxHp: 10_000 } };
+const RIFT_DIVER = { level: 12, extra: STURDY };
 
 /** One dive by a player of its own. False when a fight down there was fairly lost, which ends the run. */
 async function closeARift(request: APIRequestContext, context: BrowserContext, testInfo: TestInfo): Promise<boolean> {
@@ -149,6 +144,8 @@ async function closeARift(request: APIRequestContext, context: BrowserContext, t
     expect(over.paid!.ryo).toBeGreaterThan(0);
     await expect.poll(async () => Number((await savedCharacter(request, player)).character.ryo), { timeout: 30_000, intervals: [1_500] })
         .toBeGreaterThanOrEqual(player.ryo + paid.ryo + paid.conditionBonusRyo + over.paid!.ryo);
+    // The rift's story ends with a scene of its own, which opens over the page and stays until it is read or skipped.
+    await page.addLocatorHandler(page.getByRole('dialog', { name: /visual novel scene$/ }), (scene) => scene.getByRole('button', { name: 'Skip', exact: true }).click());
     await page.goto('/#/missions', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('#mission-tab-wandering').click();
     await expect(page.locator('[data-surge-card="shut"]')).toBeVisible({ timeout: 45_000 });

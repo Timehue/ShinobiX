@@ -31,6 +31,13 @@ function rill(level: number): Json {
 /** What belongs to a player's place in the world, not to how they fight: the test's own player keeps theirs. */
 const NOT_COMBAT = /story|quest|village|clan|hospital|cooldown|claim|guide|trial|^name$|academy|mission|starter|wanderer|receipt|tutorial|onboard|profession|companion|expedition|^pets$|activePet|anbu|squad|kage|daily|weekly|event/i;
 
+/**
+ * For a journey about what a win pays, not about how hard the fight is: health
+ * far past the level (10,000 is the most a player can have). A test that uses
+ * it says nothing about the balance of the fight.
+ */
+export const STURDY: Json = { hp: 10_000, maxHp: 10_000 };
+
 export type MissionPlayer = { name: string; slug: string; headers: Record<string, string>; ryo: number };
 
 /** A prepared player: the test player's place in the world, with Rill's stats, gear, bloodline and jutsu. */
@@ -88,6 +95,7 @@ export async function rest(request: APIRequestContext, player: MissionPlayer) {
     });
 }
 
+type FightState = { round?: number; player: { hp: number; maxHp: number }; enemy: { hp: number; maxHp: number } };
 const axial = (pos: number) => { const x = pos % 12, y = Math.floor(pos / 12); return { q: x, r: y - (x - (x & 1)) / 2 }; };
 const apart = (a: number, b: number) => { const p = axial(a), t = axial(b); return (Math.abs(p.q - t.q) + Math.abs(p.q + p.r - t.q - t.r) + Math.abs(p.r - t.r)) / 2; };
 
@@ -110,9 +118,11 @@ export async function winFight(page: Page, shot?: (label: string) => Promise<unk
         const answer = page.waitForResponse((response) => response.url().includes('/api/solo-pve/action') && response.request().method() === 'POST', { timeout: 30_000 });
         answer.catch(() => undefined);
         await target.click({ timeout: 5_000 });
-        return ((await (await answer).json()) as { applied?: boolean }).applied !== false;
+        const body = await (await answer).json() as { applied?: boolean; session?: FightState };
+        if (body.session?.player) state = body.session;
+        return body.applied !== false;
     };
-    let shown = false;
+    let shown = false, state: FightState | undefined;
     for (let step = 0; step < 220; step += 1) {
         await expect.poll(async () => await result.isVisible() || await wait.isEnabled({ timeout: 500 }).catch(() => false), { timeout: 60_000 }).toBe(true);
         if (await result.isVisible()) break;
@@ -153,6 +163,7 @@ export async function winFight(page: Page, shot?: (label: string) => Promise<unk
         }
         if (!done && !await result.isVisible() && await wait.isEnabled({ timeout: 500 }).catch(() => false)) await press(wait).catch(() => false);
     }
+    if (state) console.log(`[fight] round ${state.round}: the player has ${state.player.hp} of ${state.player.maxHp} HP, the foe ${state.enemy.hp} of ${state.enemy.maxHp}`);
     if (!await result.isVisible()) throw new Error('220 presses did not end the fight.');
     if (await result.getAttribute('aria-label') === 'Hollow Gate combat result') await expect(result.getByRole('heading', { level: 2 })).toHaveText('Victory', { timeout: 60_000 });
     else await expect(result).toHaveAttribute('aria-label', 'Fight won', { timeout: 60_000 });
