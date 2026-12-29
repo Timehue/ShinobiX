@@ -26,9 +26,10 @@ export async function beatTheRiftBoss(page: Page, { manifest, floorFeatures, wan
         await expect(augments).toBeVisible({ timeout: 1_500 });
     }).toPass({ timeout: 90_000 });
     // Three of six are offered at random. Greedy Pact makes every foe 30% stronger and Treasure Sense helps in
-    // no fight, so at least one of these four is always there.
+    // no fight, so at least one of these four is always there. Warded Step comes last: it leaves
+    // the boss its full health, and with it this player lost three times by 95 HP.
     const picks = await augments.getByRole('button').allTextContents();
-    const pick = ['Keen Edge', 'Warded Step', 'Chain Reaction', "Berserker's Gamble"].find((name) => picks.some((label) => label.includes(name)));
+    const pick = ['Keen Edge', 'Chain Reaction', "Berserker's Gamble", 'Warded Step'].find((name) => picks.some((label) => label.includes(name)));
     expect(pick, `one of the fighting augments is offered: ${picks.join(', ')}`).toBeTruthy();
     await augments.getByRole('button', { name: pick! }).click();
     await expect(augments).toHaveCount(0, { timeout: 30_000 });
