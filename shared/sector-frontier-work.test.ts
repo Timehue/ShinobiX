@@ -21,7 +21,7 @@ test('the two sparse scenes reuse original people, original task locations and e
         assert(view.actors.length<=5);assert(view.actors.every(a=>!site.clearance.includes(a.restTile)&&!site.clearance.includes(a.workTile)));
         for(let i=0;i<7;i++)assert(!site.clearance.includes(lifeRestTile(sector,i)));
         assert(frontierWorkPath(sector,site.inspection,site.road));
-        const courier=lifeCourierRoute(sector);assert.equal(courier.stop,sector===55?65:67);assert.equal(courier.meet,sector===55?53:55);assert.equal(courier.search,sector===55?23:28);assert.equal(courier.stranded,sector===55?20:5);
+        const courier=lifeCourierRoute(sector);assert.equal(courier.stop,sector===55?65:91);assert.equal(courier.meet,sector===55?64:103);assert.equal(courier.search,sector===55?39:28);assert.equal(courier.stranded,sector===55?25:18);
     }
 });
 
@@ -38,7 +38,7 @@ test('road and gear checks use connected protected ground, and the cached round 
     for(const sector of sectors){
         const site=FRONTIER_SITES[sector],plan=frontierWorkPlan(sector)!,actor=resident(sector),start=actor.motion!.start;
         assert(!actor.motion!.repeat);assert(!actor.hideAt);assert(plan.endAt<FRONTIER_ROUND_MS);
-        if(sector===60){const gear=plan.frames.findIndex(([at,tile])=>at===plan.gearAt&&tile===site.inspection);assert.equal(plan.frames[gear-1][1],79,'the final leftward approach faces the carrying gear');}
+        if(sector===60){const gear=plan.frames.findIndex(([at,tile])=>at===plan.gearAt&&tile===site.inspection);assert.equal(plan.frames[gear-1][1],90,'the final approach steps up from below, since 79 is now the orchard wall');}
         for(const [i,frame]of actor.motion!.frames.entries()){
             assert(isWalkableTile(sector,frame[1]));assert(!site.clearance.includes(frame[1]));
             if(i){assert(frame[0]>actor.motion!.frames[i-1][0]);const old=actor.motion!.frames[i-1][1];assert(old===frame[1]||walkPath(sector,old,frame[1])?.length===2);}

@@ -204,7 +204,7 @@ export function worldBossPatrol(
         ...(entry ? [worldBossTileToward(ground, entry.tile)] : []),
         home,
         worldBossTileToward(ground, across),
-        worldBossTileToward(ground, across, tile => connected.has(tile) && distance(tile, end) >= MIN_PATROL_TILES),
+        worldBossTileToward(ground, across, tile => (connected.has(tile) || [tile - GRID, tile + GRID, colOf(tile) > 0 ? tile - 1 : -1, colOf(tile) < GRID - 1 ? tile + 1 : -1].some(next => next >= 0 && next < GRID * GRID && connected.has(next))) && distance(tile, end) >= MIN_PATROL_TILES),
     ];
     const starts = [...candidates.filter(ground.clearOfExits), ...candidates.filter(start => !ground.clearOfExits(start))];
     let waypoints: number[] = [end];

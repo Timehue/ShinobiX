@@ -181,7 +181,7 @@ export const RESOURCE_NODES:readonly ResourceNode[]=historicalNodes.filter(node=
 // harvest-51/52 (2026-11-11): Northroad Saddle (59) and Ashbrook Hills (60)
 // became Midlands ground, so each gained the central meadow every Midlands
 // sector has.
-const HARVEST_PLACEMENTS = '012ya1022ua1032va1043aa1051ma1062ka1072va1081la1093aa40a2sa40b2va40c39a40d2ua40e2ua40f1va40g2pa40h2ya70i3ia70j31a70k27c70l2fa70m34a70n22c70o2pa70p2fa7102hc1112ta1122ua1132ra11431a11532a1162ga11735a1182ra1192ta11a2sa11b2ta11c2sa11d3ua11e3ua11f2ua11g2ia11h2pa11j36a71k2va71l38a71p2ua11q19a11r3ta11s1ta71n18a11o2xa1';
+const HARVEST_PLACEMENTS = '012za1022ua10327b1043aa1051ma1062ka1072va1081la1093aa40a2sa40b2va40c39a40d25c40e2xa40f1va40g2pa40h3ic70i3ia70j2cb70k1yb70l2fa70m34a70n22c70o2pa70p22c7102hc1112ta1122ua1132ra11431a11532a1162ga11735a1182ra1192ta11a2sa11b24c11c2sa11d3ua11e3ua11f33b11g2ia11h2pa11j36a71k2va71l38a71p2ja11q0xc11r3ta11s1ta71n18a11o2xa1';
 export const HARVEST_NODES: readonly ResourceNode[] = Array.from({ length: HARVEST_PLACEMENTS.length / 6 }, (_, index) => {
     const row = HARVEST_PLACEMENTS.slice(index * 6, index * 6 + 6), sector = parseInt(row.slice(0, 2), 36), approach = parseInt(row.slice(2, 4), 36);
     const target = approach + { a: -12, b: 12, c: 1 }[row[4] as 'a' | 'b' | 'c'], difficulty = Number(row[5]) as ResourceNodeLevel;
@@ -199,7 +199,7 @@ const TIMBER_PLACEMENTS: readonly [number, number, number, ResourceNodeLevel, st
     // Deepwood; Moongrotto's moor and Moonshadow's walls left too few, so two trees stand in Jade River.
     [9, 143, 142, 1, 'Gatewatch Maple'], [10, 76, 75, 4, 'Ashen Leaf Gold Maple'],
     [10, 130, 118, 1, 'Deepwood Oak'], [10, 135, 123, 7, 'Cliffside Elder Oak'],
-    [11, 49, 37, 1, 'Blossom Grove Cherry'], [11, 84, 85, 4, 'Roadside Camphor'],
+    [11, 36, 37, 1, 'Blossom Grove Cherry'], [11, 84, 85, 4, 'Roadside Camphor'],
     [12, 18, 19, 4, 'Canopy Heights Cedar'], [12, 53, 41, 1, 'Shrine Road Cedar'],
     [13, 88, 87, 1, 'Headland Oak'], [13, 81, 69, 7, 'Headland Elder Oak'],
     [14, 109, 97, 4, 'Gorgeview Pine'],

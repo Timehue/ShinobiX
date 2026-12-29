@@ -4,8 +4,9 @@ import {lifeActivityAt,type LifePhase} from './sector-life-motion.js';
 import {isWorldNight} from './world-phase.js';
 
 /** Leafy thicket on open ground below the southwest corner of the walled village
- * (2026-12 repaint: the village now fills the old northwest fern edge). */
-export const FORAGER_SITE=Object.freeze({sector:9,door:102,patches:[120,132] as const,period:300_000,stepMs:3000,inspectMs:26_000});
+ * (2026-12 repaint: the village now fills the old northwest fern edge; 2026-12-28 the south wall is solid,
+ * so the second patch edge moved from 132 to 122). */
+export const FORAGER_SITE=Object.freeze({sector:9,door:102,patches:[120,122] as const,period:300_000,stepMs:3000,inspectMs:26_000});
 export const FORAGER_LINES={
     outgoing:"I'm going to check the leaves in the thicket below the village wall.",
     inspect:"This one's good. That one I don't recognize, so it stays where it is.",
