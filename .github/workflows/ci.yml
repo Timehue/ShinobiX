@@ -1840,7 +1840,7 @@ jobs:
   # a world event stands once per server, so its journeys cannot share one with
   # another project, and the fights are real turns on the fight screen.
   e2e_missions_matrix:
-    name: CI / e2e-missions / ${{ matrix.group }}-${{ matrix.view }}
+    name: CI / e2e-missions / ${{ matrix.shard }}
     needs: release_artifact
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -1848,14 +1848,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [assignments, events, endings]
-        view: [desktop, mobile]
         include:
-          - group: assignments
+          - shard: assignments-desktop
+            view: desktop
             specs: smuggler-run.spec.ts manhunt.spec.ts infiltration.spec.ts bandit-holdout.spec.ts weekly-operation.spec.ts operation-endings.spec.ts
-          - group: events
+          - shard: assignments-mobile
+            view: mobile
+            specs: smuggler-run.spec.ts manhunt.spec.ts infiltration.spec.ts bandit-holdout.spec.ts weekly-operation.spec.ts operation-endings.spec.ts
+          - shard: events-desktop
+            view: desktop
             specs: rift-surge.spec.ts merchant-run.spec.ts sealed-messenger.spec.ts beast-migration.spec.ts wandering-master.spec.ts event-calendar.spec.ts
-          - group: endings
+          - shard: events-mobile
+            view: mobile
+            specs: rift-surge.spec.ts merchant-run.spec.ts sealed-messenger.spec.ts beast-migration.spec.ts wandering-master.spec.ts event-calendar.spec.ts
+          - shard: endings-desktop
+            view: desktop
+            specs: mission-endings.spec.ts
+          - shard: endings-mobile
+            view: mobile
             specs: mission-endings.spec.ts
     steps:
       - uses: actions/checkout@v7
@@ -1875,7 +1885,7 @@ jobs:
       - name: Initialize mission journey evidence
         run: |
           mkdir -p .ci-evidence/e2e-missions
-          printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\ngroup=%s-%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${{ matrix.group }}" "${{ matrix.view }}" > .ci-evidence/e2e-missions/provenance.txt
+          printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nshard=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${{ matrix.shard }}" > .ci-evidence/e2e-missions/provenance.txt
       - name: Require successful release artifact
         if: ${{ needs.release_artifact.result != 'success' }}
         run: |
@@ -1914,7 +1924,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           include-hidden-files: true
-          name: evidence-e2e-missions-${{ matrix.group }}-${{ matrix.view }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: evidence-e2e-missions-${{ matrix.shard }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             .ci-evidence/
             shinobij.client/test-results/missions-ci/

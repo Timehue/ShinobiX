@@ -38,6 +38,8 @@ export async function missionPlayer(request: APIRequestContext, context: Browser
     const name = uniquePlayerName(stamp => `${input.prefix}${stamp}`);
     const registered = await registerPlayer(request, name, 'MissionEnding!1234');
     expect(registered.status(), await registered.text()).toBe(200);
+    // Playwright waits for ever by default. A press that can't land says so within a minute, not at the end of the test.
+    context.setDefaultTimeout(60_000);
     const token = String((await registered.json()).token), headers = { 'x-player-name': name, 'x-player-token': token };
     const save = uiAuditSave() as unknown as Json & { character: Json };
     const fighter = structuredClone(rill(input.level ?? 20)) as Json & { character: Json };
@@ -114,6 +116,7 @@ export async function winFight(page: Page, shot?: (label: string) => Promise<unk
     for (let step = 0; step < 220; step += 1) {
         await expect.poll(async () => await result.isVisible() || await wait.isEnabled({ timeout: 500 }).catch(() => false), { timeout: 60_000 }).toBe(true);
         if (await result.isVisible()) break;
+        if (step > 0 && step % 50 === 0) console.log(`[fight] ${step} presses and still fighting`);
         if (!shown) { shown = true; await shot?.('fight'); }
         let done = false;
         if (tool) {
@@ -150,6 +153,7 @@ export async function winFight(page: Page, shot?: (label: string) => Promise<unk
         }
         if (!done && !await result.isVisible() && await wait.isEnabled({ timeout: 500 }).catch(() => false)) await press(wait).catch(() => false);
     }
+    if (!await result.isVisible()) throw new Error('220 presses did not end the fight.');
     if (await result.getAttribute('aria-label') === 'Hollow Gate combat result') await expect(result.getByRole('heading', { level: 2 })).toHaveText('Victory', { timeout: 60_000 });
     else await expect(result).toHaveAttribute('aria-label', 'Fight won', { timeout: 60_000 });
     const leave = result.getByRole('button', { name: 'Continue', exact: true });

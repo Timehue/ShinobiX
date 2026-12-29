@@ -33,6 +33,7 @@ export async function beatTheRiftBoss(page: Page, { manifest, floorFeatures, wan
     await augments.getByRole('button', { name: pick! }).click();
     await expect(augments).toHaveCount(0, { timeout: 30_000 });
     await shot('1-first-floor');
+    console.log(`[rift] on the first floor with ${pick}`);
 
     let at = manifest.spawn.y * width + manifest.spawn.x, people = wanderers ?? [], last = -1;
     const beside = (tile: number) => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).flatMap(([dx, dy]) => {
@@ -68,7 +69,9 @@ export async function beatTheRiftBoss(page: Page, { manifest, floorFeatures, wan
         const fight = page.locator('.mission-arena-fight'), alone = page.getByRole('button', { name: 'Fight as shinobi', exact: true });
         await expect(fight.or(alone).first()).toBeVisible({ timeout: 90_000 });
         if (await alone.isVisible()) await alone.click();
-        if (!await wonFight(page, boss ? (label) => shot(`2-${label}`) : undefined)) return false;
+        const began = Date.now(), won = await wonFight(page, boss ? (label) => shot(`2-${label}`) : undefined);
+        console.log(`[rift] step ${step + 1}: ${boss ? 'the boss' : reply.ambush!.kind} ${won ? 'was beaten' : 'beat the player'} after ${Math.round((Date.now() - began) / 1000)} s`);
+        if (!won) return false;
         if (boss) { await expect(page.getByRole('button', { name: 'Leave the Rift', exact: true })).toBeVisible({ timeout: 60_000 }); await shot('3-boss-beaten'); return true; }
         await expect(shrine).toBeVisible({ timeout: 60_000 });
     }

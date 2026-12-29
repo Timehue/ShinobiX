@@ -676,9 +676,11 @@ test('every mission and world event journey runs once on each viewport in requir
     const aggregate = workflow.split('\n  e2e_missions:\n')[1]?.split('\n  avatar_recognition:\n')[0];
     assert.ok(matrix && aggregate);
     assert.match(matrix, /fail-fast: false/);
-    assert.match(matrix, /group: \[assignments, events, endings\]/);
-    assert.match(matrix, /view: \[desktop, mobile\]/);
-    const listed = [...matrix.matchAll(/^\s+specs: (.+)$/gm)].flatMap((match) => match[1].split(' '));
+    const entries = [...matrix.matchAll(/^ {10}- shard: (\S+)-(desktop|mobile)\n {12}view: (\S+)\n {12}specs: (.+)$/gm)];
+    const on = (view) => entries.filter((entry) => entry[2] === view).map((entry) => { assert.equal(entry[3], view); return `${entry[1]}: ${entry[4]}`; });
+    assert.equal(entries.length, matrix.match(/- shard: /g).length);
+    assert.deepEqual(on('mobile'), on('desktop'), 'a phone plays the same groups as a desktop');
+    const listed = entries.filter((entry) => entry[2] === 'desktop').flatMap((entry) => entry[4].split(' '));
     assert.equal(new Set(listed).size, listed.length, 'no journey runs in two groups');
     // A play-through built on the mission player, or one of these older ones, belongs in the job.
     const dir = new URL('../shinobij.client/e2e-live/', import.meta.url);

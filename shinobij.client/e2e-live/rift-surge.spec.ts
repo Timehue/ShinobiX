@@ -23,6 +23,8 @@ import { sectorFloorLayout } from '../src/lib/sector-floor-layout';
 
 const ADMIN = { 'x-admin-password': 'live-express-e2e-admin' };
 const EVIDENCE = '../.ci-evidence/rift-surge';
+// A dive is a few hundred presses, and one traced on GitHub took the job's evidence past 250 MB.
+test.use({ trace: 'off' });
 const GATE = VILLAGE_OUTSKIRTS['Ashen Leaf Village']!;
 const SECTOR = [...SURGE_SECTORS].sort((a, b) => merchantDistance(GATE, a) - merchantDistance(GATE, b) || a - b)[0]!;
 const sheet = (page: Page) => page.locator('.sector-life-dialog[data-surge-dialog]');
@@ -127,6 +129,7 @@ async function closeARift(request: APIRequestContext, context: BrowserContext, t
     await expect(sheet(page)).toBeHidden({ timeout: 30_000 });
     const sealing = page.waitForResponse((reply) => reply.url().includes('/api/hollow-gate/floor-seal') && reply.request().method() === 'POST', { timeout: 240_000 });
     sealing.catch(() => undefined);
+    console.log(`[rift] taken: ${rifts[0]!.bossName}`);
     await goDown(page, rifts[0]!.bossName, async () => undefined);
     if (!await beatTheRiftBoss(page, await (await sealing).json(), shot)) return false;
 
@@ -154,7 +157,7 @@ async function closeARift(request: APIRequestContext, context: BrowserContext, t
 }
 
 test('a player beats a rift boss under its condition, is paid the bonus, and shuts the mouth', async ({ browser, request }, testInfo) => {
-    test.setTimeout(1_200_000);
+    test.setTimeout(900_000);
     mkdirSync(EVIDENCE, { recursive: true });
     const admin = (data: Record<string, unknown>) => request.post('/api/admin/rift-surge', { headers: ADMIN, data });
     await admin({ action: 'stop' });
@@ -165,9 +168,14 @@ test('a player beats a rift boss under its condition, is paid the bonus, and shu
         // The fights are real and can be lost. Another player tries again, three times at most.
         for (let attempt = 1; attempt <= 3; attempt += 1) {
             const context = await browser.newContext({ baseURL, viewport, isMobile, hasTouch, reducedMotion: 'reduce' });
-            try { if (await closeARift(request, context, testInfo)) return; } finally { await context.close(); }
+            try { if (await closeARift(request, context, testInfo)) return; } catch (error) {
+                // Say what went wrong and what was on the screen here, before anything below can fail as well.
+                console.log(`[rift] attempt ${attempt} broke: ${error instanceof Error ? error.message : String(error)}`);
+                for (const page of context.pages()) console.log((await page.locator('body').ariaSnapshot({ timeout: 10_000 }).catch(() => 'the page is gone')).slice(0, 6_000));
+                throw error;
+            } finally { await context.close(); }
             console.log(`[rift] attempt ${attempt} lost a fight`);
         }
         throw new Error('Three players in a row lost in the rift.');
-    } finally { await admin({ action: 'stop' }); }
+    } finally { await admin({ action: 'stop' }).catch(() => undefined); }
 });

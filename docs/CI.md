@@ -50,6 +50,14 @@ same commit as the workflow.
 | `CI / e2e-warfront` | `e2e_warfront` | 5 min | Fail-closed aggregate requiring both Warfront browser shards (`e2e_warfront_matrix`) to succeed. |
 | `CI / e2e-village-stores` | `e2e_village_stores` | 5 min | Requires all three gameplay shards; fifteen live Express player-journey steps retain separate real servers and all existing cases. |
 | `CI / e2e-compact` | `e2e_compact` | 5 min | Fail-closed aggregate requiring both Compact projects (`e2e_compact_matrix`): the story campaign, hideout entry and extraction, fight resume and recovery, and the weekly review on the real Express handlers. |
+| `CI / e2e-missions` | `e2e_missions` | 5 min | Fail-closed aggregate requiring all six mission shards (`e2e_missions_matrix`): the Field assignments, the weekly operation, the merchant run and the five world events, played to their endings on a desktop and a phone. |
+
+The `e2e_missions_matrix` checks are `CI / e2e-missions / assignments-desktop`,
+`CI / e2e-missions / assignments-mobile`, `CI / e2e-missions / events-desktop`,
+`CI / e2e-missions / events-mobile`, `CI / e2e-missions / endings-desktop` and
+`CI / e2e-missions / endings-mobile`. Each has a 35-minute ceiling and its own
+server, because a world event stands once per server. The fights are real, so a
+journey that can fairly lose one starts over with another player.
 
 The pet shape-review gate compares each pet's asset, LOD, atlas and renderer
 hashes, clips and views with its review receipt, and runs in `CI / client-quality`
@@ -85,14 +93,6 @@ delivery and reconnect, ruin evidence, tea recovery and saved receipts, all six
 shrine registers, canonical workshop crafting, distinct festival duties and
 contact/watch work. Separate servers retain the real registration allowance.
 The compatibility `test_build` aggregate requires both shards to succeed.
-
-Mission journeys run as six `e2e_missions_matrix` jobs, named
-`CI / e2e-missions / <group>-<view>`: the assignments, events and endings groups
-on desktop and on a phone, each with a 35-minute ceiling and its own server. They
-play the Field assignments, the weekly operation, the merchant run and the five
-world events to their endings and check what was paid. The fights are real, so a
-journey that can fairly lose one starts over with another player.
-`CI / e2e-missions` and `test_build` require all six.
 
 The root suite runs as the `server_contracts_matrix` job, with the emitted names
 `CI / server-contracts / 1` through `CI / server-contracts / 3`, each with a
