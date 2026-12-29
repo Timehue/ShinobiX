@@ -1835,6 +1835,106 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The mission board's Field and Weekly work and the world events, played to
+  # their endings on the real Express handlers. One runner per project and group:
+  # a world event stands once per server, so its journeys cannot share one with
+  # another project, and the fights are real turns on the fight screen.
+  e2e_missions_matrix:
+    name: CI / e2e-missions / ${{ matrix.group }}-${{ matrix.view }}
+    needs: release_artifact
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [assignments, events, endings]
+        view: [desktop, mobile]
+        include:
+          - group: assignments
+            specs: smuggler-run.spec.ts manhunt.spec.ts infiltration.spec.ts bandit-holdout.spec.ts weekly-operation.spec.ts operation-endings.spec.ts
+          - group: events
+            specs: rift-surge.spec.ts merchant-run.spec.ts sealed-messenger.spec.ts beast-migration.spec.ts wandering-master.spec.ts event-calendar.spec.ts
+          - group: endings
+            specs: mission-endings.spec.ts
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Match the other live journeys: reviewed evidence is not a runtime input.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/screenshots/
+            !/docs/evidence/
+            !/docs/audits/
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: shinobij.client/package-lock.json
+      - name: Initialize mission journey evidence
+        run: |
+          mkdir -p .ci-evidence/e2e-missions
+          printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\ngroup=%s-%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${{ matrix.group }}" "${{ matrix.view }}" > .ci-evidence/e2e-missions/provenance.txt
+      - name: Require successful release artifact
+        if: ${{ needs.release_artifact.result != 'success' }}
+        run: |
+          echo "release-artifact=${{ needs.release_artifact.result }}" | tee .ci-evidence/e2e-missions/upstream-results.log
+          exit 1
+      - name: Install production server dependencies
+        run: npm ci --omit=dev 2>&1 | tee .ci-evidence/e2e-missions/root-install.log
+      - name: Install client dependencies
+        run: npm ci --prefix shinobij.client 2>&1 | tee .ci-evidence/e2e-missions/client-install.log
+      - name: Download joined release artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: release-dist-${{ github.sha }}-${{ github.run_id }}
+          path: .ci-artifacts/release
+      - name: Verify and extract exact release artifact
+        run: |
+          cd .ci-artifacts/release
+          sha256sum -c release-dist.tgz.sha256
+          grep -Fx "sha=$GITHUB_SHA" provenance.txt
+          grep -Fx "run_id=$GITHUB_RUN_ID" provenance.txt
+          artifact_attempt="$(sed -n 's/^run_attempt=//p' provenance.txt)"
+          [[ "$artifact_attempt" =~ ^[1-9][0-9]*$ ]]
+          (( artifact_attempt <= GITHUB_RUN_ATTEMPT ))
+          cd ../..
+          tar -xzf .ci-artifacts/release/release-dist.tgz
+      - name: Install mission journey browser
+        uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: chromium
+          log: .ci-evidence/e2e-missions/browser-install.log
+      - name: Play the missions and world events on the real server
+        run: npm run test:e2e:live --prefix shinobij.client -- ${{ matrix.specs }} --project=chromium-${{ matrix.view }}-live --workers=1 --retries=0 --forbid-only --output=test-results/missions-ci 2>&1 | tee .ci-evidence/e2e-missions/playwright.log
+      - name: Retain mission journey evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          include-hidden-files: true
+          name: evidence-e2e-missions-${{ matrix.group }}-${{ matrix.view }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .ci-evidence/
+            shinobij.client/test-results/missions-ci/
+          if-no-files-found: warn
+          retention-days: 14
+
+  e2e_missions:
+    name: CI / e2e-missions
+    needs: e2e_missions_matrix
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every mission journey
+        env:
+          MISSION_JOURNEYS: ${{ needs.e2e_missions_matrix.result }}
+        run: |
+          printf 'mission-journeys=%s\n' "$MISSION_JOURNEYS"
+          test "$MISSION_JOURNEYS" = success
+
   avatar_recognition:
     name: CI / avatar-recognition
     runs-on: ubuntu-latest
@@ -1917,6 +2017,7 @@ jobs:
       - e2e_village_stores
       - e2e_compact
       - e2e_sector_buildings
+      - e2e_missions
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1937,6 +2038,7 @@ jobs:
           E2E_VILLAGE_STORES: ${{ needs.e2e_village_stores.result }}
           E2E_COMPACT: ${{ needs.e2e_compact.result }}
           E2E_SECTOR_BUILDINGS: ${{ needs.e2e_sector_buildings.result }}
+          E2E_MISSIONS: ${{ needs.e2e_missions.result }}
         run: |
           mkdir -p .ci-evidence/test-build
           printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > .ci-evidence/test-build/provenance.txt
@@ -1956,6 +2058,7 @@ jobs:
             "e2e-village-stores=$E2E_VILLAGE_STORES" \
             "e2e-compact=$E2E_COMPACT" \
             "e2e-sector-buildings=$E2E_SECTOR_BUILDINGS" \
+            "e2e-missions=$E2E_MISSIONS" \
             | tee .ci-evidence/test-build/results.log
           test "$SERVER_CONTRACTS" = success
           test "$SERVER_BUILD_SECURITY" = success
@@ -1972,6 +2075,7 @@ jobs:
           test "$E2E_VILLAGE_STORES" = success
           test "$E2E_COMPACT" = success
           test "$E2E_SECTOR_BUILDINGS" = success
+          test "$E2E_MISSIONS" = success
       - name: Retain compatibility aggregate evidence
         if: always()
         continue-on-error: true

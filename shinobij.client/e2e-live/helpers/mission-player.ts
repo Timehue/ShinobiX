@@ -11,6 +11,18 @@ import { sectorBiomeOf } from '../../../shared/sector-geo';
 export const ADMIN = { 'x-admin-password': 'live-express-e2e-admin' };
 type Json = Record<string, unknown>;
 
+/** Write a save as the admin, waiting out the server's own limit on saves in a burst. */
+async function seedSave(request: APIRequestContext, name: string, data: Json | (() => Promise<Json>)) {
+    for (let attempt = 0; ; attempt += 1) {
+        const reply = await request.post(`/api/save/${name}?signal=1`, { headers: ADMIN, data: typeof data === 'function' ? await data() : data });
+        // The open page may have saved between the read and this write. Read again and write onto that.
+        if (reply.status() === 409 && typeof data === 'function' && attempt < 5) continue;
+        if (reply.status() !== 429 || attempt >= 5) { expect(reply.status(), await reply.text()).toBe(200); return; }
+        const wait = Number((await reply.json().catch(() => ({}))).retryAfterMs) || 3_000;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(20_000, wait) + 200));
+    }
+}
+
 const rillSaves: Record<number, Json> = {};
 /** The owner's own character, scaled to a level (scripts/maxed-fighter-fixture.ts). It reads server code, so it runs apart. */
 function rill(level: number): Json {
@@ -35,8 +47,7 @@ export async function missionPlayer(request: APIRequestContext, context: Browser
         wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)), ...input.extra };
     save.triggeredEvents = (save.triggeredEvents as string[]).map(event => event.replace('stormveil-village', input.village.toLowerCase().replace(/\s+/g, '-')));
     save.worldGeoV = 2; save.currentSector = input.sector; save.currentTile = input.tile ?? 66; save.currentBiome = sectorBiomeOf(input.sector);
-    const seeded = await request.post(`/api/save/${name}?signal=1`, { headers: ADMIN, data: save });
-    expect(seeded.status(), await seeded.text()).toBe(200);
+    await seedSave(request, name, save);
     await request.post(`/api/save/${name}?ack=1`, { headers });
     const canonical = await (await request.get(`/api/save/${name}`, { headers })).json();
     await context.addInitScript(({ name, token, canonical, patch }) => {
@@ -68,10 +79,11 @@ export async function travelTo(request: APIRequestContext, page: Page, player: M
 
 /** Wounds are kept from fight to fight. Rest them off before the next travelTo, as a player heals up before going on. */
 export async function rest(request: APIRequestContext, player: MissionPlayer) {
-    const save = await savedCharacter(request, player) as unknown as Json & { character: Json };
-    const { maxHp, maxChakra, maxStamina } = save.character;
-    const healed = await request.post(`/api/save/${player.name}?signal=1`, { headers: ADMIN, data: { ...save, character: { ...save.character, hp: maxHp, chakra: maxChakra, stamina: maxStamina } } });
-    expect(healed.status(), await healed.text()).toBe(200);
+    await seedSave(request, player.name, async () => {
+        const save = await savedCharacter(request, player) as unknown as Json & { character: Json };
+        const { maxHp, maxChakra, maxStamina } = save.character;
+        return { ...save, character: { ...save.character, hp: maxHp, chakra: maxChakra, stamina: maxStamina } };
+    });
 }
 
 const axial = (pos: number) => { const x = pos % 12, y = Math.floor(pos / 12); return { q: x, r: y - (x - (x & 1)) / 2 }; };
@@ -85,7 +97,8 @@ const apart = (a: number, b: number) => { const p = axial(a), t = axial(b); retu
  */
 export async function winFight(page: Page, shot?: (label: string) => Promise<unknown>, tool?: RegExp) {
     const fight = page.locator('.mission-arena-fight');
-    const result = page.getByRole('dialog', { name: /^Fight (won|lost|ended|drawn)$/ });
+    // A fight inside the Hollow Gate has a result card of its own.
+    const result = page.getByRole('dialog', { name: /^(Fight (won|lost|ended|drawn)|Hollow Gate combat result)$/ });
     await expect(fight).toBeVisible({ timeout: 60_000 });
     const command = (name: RegExp) => fight.locator('.shinobi-command-bar').getByRole('button', { name });
     const wait = command(/^Wait\b/);
@@ -137,10 +150,20 @@ export async function winFight(page: Page, shot?: (label: string) => Promise<unk
         }
         if (!done && !await result.isVisible() && await wait.isEnabled({ timeout: 500 }).catch(() => false)) await press(wait).catch(() => false);
     }
-    await expect(result).toHaveAttribute('aria-label', 'Fight won', { timeout: 60_000 });
+    if (await result.getAttribute('aria-label') === 'Hollow Gate combat result') await expect(result.getByRole('heading', { level: 2 })).toHaveText('Victory', { timeout: 60_000 });
+    else await expect(result).toHaveAttribute('aria-label', 'Fight won', { timeout: 60_000 });
     const leave = result.getByRole('button', { name: 'Continue', exact: true });
     await expect(leave).toBeEnabled({ timeout: 60_000 });
     await shot?.('fight-won');
     await leave.click();
     await expect(fight).toHaveCount(0, { timeout: 60_000 });
+}
+
+/** winFight, but false when the fight was fairly lost or drawn. Anything else that goes wrong is still an error. */
+export async function wonFight(page: Page, shot?: (label: string) => Promise<unknown>): Promise<boolean> {
+    try { await winFight(page, shot); return true; } catch (error) {
+        if (await page.getByRole('dialog', { name: /^Fight (lost|drawn)$/ }).isVisible()) return false;
+        if (await page.getByRole('dialog', { name: 'Hollow Gate combat result' }).getByRole('heading', { name: 'Run ended' }).isVisible()) return false;
+        throw error;
+    }
 }

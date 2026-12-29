@@ -86,6 +86,14 @@ shrine registers, canonical workshop crafting, distinct festival duties and
 contact/watch work. Separate servers retain the real registration allowance.
 The compatibility `test_build` aggregate requires both shards to succeed.
 
+Mission journeys run as six `e2e_missions_matrix` jobs, named
+`CI / e2e-missions / <group>-<view>`: the assignments, events and endings groups
+on desktop and on a phone, each with a 35-minute ceiling and its own server. They
+play the Field assignments, the weekly operation, the merchant run and the five
+world events to their endings and check what was paid. The fights are real, so a
+journey that can fairly lose one starts over with another player.
+`CI / e2e-missions` and `test_build` require all six.
+
 The root suite runs as the `server_contracts_matrix` job, with the emitted names
 `CI / server-contracts / 1` through `CI / server-contracts / 3`, each with a
 29-minute ceiling. Each shard runs `npm run test:ci`, the same runner as

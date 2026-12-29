@@ -12,9 +12,15 @@
 // EVERY NUMBER BELOW IS A PLACEHOLDER that needs the owner's ruling.
 /** Extra Ryō for a condition kept, as a share of the rift report's own Ryō. */
 export const RIFT_CONDITION_BONUS = 0.3;
-/** Steps allowed for the swift condition: this many for the first floor, and this many more for each floor below it. */
-export const RIFT_SWIFT_FIRST_FLOOR_STEPS = 16;
-export const RIFT_SWIFT_FLOOR_STEPS = 14;
+/**
+ * Steps allowed for the swift condition: this many for the first floor, and
+ * this many more for each floor below it. A floor's shortest walk to its boss
+ * or stairs is 35 steps at the median and 58 at the ninetieth percentile, so
+ * this leaves room to look for the way, but not to search every room.
+ * shinobij.client/src/lib/rift-swift.test.ts holds it to real floors.
+ */
+export const RIFT_SWIFT_FIRST_FLOOR_STEPS = 70;
+export const RIFT_SWIFT_FLOOR_STEPS = 50;
 
 export type RiftConditionId = 'swift' | 'bare' | 'unbroken';
 export const RIFT_CONDITIONS: ReadonlyArray<{ id: RiftConditionId; name: string; rule: string }> = [

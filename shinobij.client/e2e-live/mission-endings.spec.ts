@@ -1,13 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { expect, type APIRequestContext, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { test } from './helpers/reconnecting-request';
-import { ADMIN, missionPlayer, rest, savedCharacter, travelTo, winFight, type MissionPlayer } from './helpers/mission-player';
+import { ADMIN, missionPlayer, rest, savedCharacter, travelTo, winFight, wonFight, type MissionPlayer } from './helpers/mission-player';
 import { openWorld } from './helpers/world-actor';
 import { walkToLandmark } from './walk-to-landmark';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo';
 import { merchantDistance } from '../../shared/merchant-run';
 import { MASTER_SECTORS, type MasterView } from '../../shared/wandering-master';
-import type { HoldoutView } from '../../shared/bandit-holdout';
+import { HOLDOUT_BOSS_DEFEATS_NEEDED, type HoldoutView } from '../../shared/bandit-holdout';
 import type { SmugglerRunView } from '../../shared/smuggler-run';
 
 /*
@@ -74,43 +74,92 @@ test('the wandering master is beaten on the road and again after his table, and 
     } finally { await admin({ action: 'stop' }); }
 });
 
-test('a holdout untouched by sabotage is assaulted from the gate to the chief', async ({ context, page, request }, testInfo) => {
-    test.setTimeout(1_500_000);
-    const shot = shots(page, testInfo, 'holdout');
+type Assaulter = { page: Page; player: MissionPlayer; context: BrowserContext };
+const holdoutSeenBy = async (request: APIRequestContext, player: MissionPlayer) =>
+    ((await (await request.get(`/api/world/bandit-holdout?playerName=${player.name}`, { headers: player.headers })).json()) as { holdout: HoldoutView }).holdout;
+
+/** One player's assault on an untouched holdout, from the gate to the chief. False when a fight was fairly lost. */
+async function assaultTheHoldout(request: APIRequestContext, { page, player }: Assaulter, shot?: (label: string) => Promise<unknown>): Promise<boolean> {
+    const sheet = page.locator('.sector-life-dialog[data-holdout-dialog]');
+    await walkToLandmark(page, WILD);
+    const stockade = page.getByRole('button', { name: 'Bandit Stockade', exact: true });
+    await expect(stockade).toBeVisible({ timeout: 60_000 });
+    await stockade.click({ timeout: 45_000 });
+    page.on('response', (reply) => {
+        if (reply.url().includes('/api/world/bandit-holdout') && !reply.ok()) void reply.text().then((text) => console.log(`[holdout] ${player.name}: ${reply.status()} ${text}`), () => undefined);
+    });
+    // The server can refuse for a moment, when a slow page has let the player's place on the map go stale. Press again.
+    await expect(async () => {
+        const assault = sheet.locator('[data-holdout-assault]');
+        if (await assault.isVisible()) await assault.click({ timeout: 2_000 });
+        await expect(sheet.locator('[data-holdout-assault-state]')).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 120_000 });
+    const total = (await holdoutSeenBy(request, player)).plan.stages.length;
+    expect(total).toBe(5);
+    for (let index = 0; index < total; index += 1) {
+        if (index > 0) {
+            await expect(sheet.locator('[data-holdout-assault-state]')).toContainText(`fight ${index + 1} of ${total}`, { timeout: 60_000 });
+            await rest(request, player);
+            await travelTo(request, page, player, WILD);
+            await walkToLandmark(page, WILD);
+            await stockade.click({ timeout: 45_000 });
+        }
+        await expect(sheet.locator('[data-holdout-assault-state]')).toContainText(`fight ${index + 1} of ${total}`, { timeout: 60_000 });
+        await sheet.locator('[data-holdout-fight]').click({ timeout: 45_000 });
+        if (!await wonFight(page, shot && (index === 0 || index === total - 1) ? (label) => shot(`${index + 1}-${label}`) : undefined)) return false;
+    }
+    await expect.poll(async () => (await holdoutSeenBy(request, player)).me.stages, { timeout: 60_000, intervals: [1_500] }).toBe(total);
+    return true;
+}
+
+test('three players assault an untouched holdout, the chief falls for the last time, and all three are paid', async ({ browser, request }, testInfo) => {
+    test.setTimeout(1_800_000);
     const admin = (data: Record<string, unknown>) => request.post('/api/admin/bandit-holdout', { headers: ADMIN, data });
     await admin({ action: 'stop' });
     const raised = await admin({ action: 'start', sector: WILD });
     expect(raised.status(), await raised.text()).toBe(200);
+    const { baseURL, viewport, isMobile, hasTouch } = testInfo.project.use;
+    const opened: BrowserContext[] = [];
     try {
-        const player = await missionPlayer(request, context, { prefix: 'endh', village: VILLAGE, sector: WILD });
-        const read = async () => ((await (await request.get(`/api/world/bandit-holdout?playerName=${player.name}`, { headers: player.headers })).json()) as { holdout: HoldoutView }).holdout;
-        const sheet = page.locator('.sector-life-dialog[data-holdout-dialog]');
-        await openWorld(page);
-        await walkToLandmark(page, WILD);
-        const stockade = page.getByRole('button', { name: 'Bandit Stockade', exact: true });
-        await expect(stockade).toBeVisible({ timeout: 60_000 });
-        await stockade.click();
-        await sheet.locator('[data-holdout-assault]').click();
-        const total = (await read()).plan.stages.length;
-        expect(total).toBe(5);
-        for (let index = 0; index < total; index += 1) {
-            await expect(sheet.locator('[data-holdout-assault-state]')).toContainText(`fight ${index + 1} of ${total}`, { timeout: 60_000 });
-            if (index > 0) {
-                await rest(request, player);
-                await travelTo(request, page, player, WILD);
-                await walkToLandmark(page, WILD);
-                await stockade.click();
-            }
-            await sheet.locator('[data-holdout-fight]').click();
-            await winFight(page, index === 0 || index === total - 1 ? (label) => shot(`${index + 1}-${label}`) : undefined);
+        const join = async (): Promise<Assaulter> => {
+            const context = await browser.newContext({ baseURL, viewport, isMobile, hasTouch, reducedMotion: 'reduce' });
+            opened.push(context);
+            const player = await missionPlayer(request, context, { prefix: 'endh', village: VILLAGE, sector: WILD });
+            const page = await context.newPage();
+            // One at a time: three first loads at once can outlast the game's twelve seconds for restoring a session.
+            await openWorld(page);
+            return { context, player, page };
+        };
+        const victors: Assaulter[] = [];
+        // They come at it together, as players would. The fights are real: a player who loses one is replaced, three times at most.
+        for (let round = 1; victors.length < HOLDOUT_BOSS_DEFEATS_NEEDED; round += 1) {
+            expect(round, 'too many assaults lost').toBeLessThanOrEqual(4);
+            const party: Assaulter[] = [];
+            while (party.length < HOLDOUT_BOSS_DEFEATS_NEEDED - victors.length) party.push(await join());
+            const won = await Promise.all(party.map((one, index) => assaultTheHoldout(request, one, round === 1 && index === 0 ? shots(one.page, testInfo, 'holdout') : undefined)));
+            for (const [index, one] of party.entries()) if (won[index]) victors.push(one); else console.log(`[holdout] round ${round}: ${one.player.name} lost a fight`);
+            const seen = await holdoutSeenBy(request, victors[0]?.player ?? party[0]!.player);
+            expect(seen.bossDefeats).toBe(victors.length);
+            expect(seen.status).toBe(victors.length < HOLDOUT_BOSS_DEFEATS_NEEDED ? 'standing' : 'fallen');
         }
-        await expect(sheet).toHaveAttribute('data-holdout-dialog', 'standing', { timeout: 60_000 });
-        await shot('6-chief-beaten');
-        const after = await read();
-        expect(after.bossDefeats).toBe(1);
-        expect(after.me.stages).toBe(total);
-        expect(after.me.ryoIfFallen).toBeGreaterThan(0);
-    } finally { await admin({ action: 'stop' }); }
+        for (const [index, { page, player }] of victors.entries()) {
+            // It lies in ruins on every player's board, and each is paid for their own part.
+            await expect(page.getByRole('button', { name: 'Fallen Stockade', exact: true })).toBeVisible({ timeout: 90_000 });
+            const { paid, me } = await holdoutSeenBy(request, player);
+            expect(me.stages).toBe(5);
+            expect(paid!.items.length).toBeGreaterThan(0);
+            await paidInto(request, player, paid!.ryo);
+            if (index > 0) continue;
+            await shots(page, testInfo, 'holdout')('6-fallen');
+            await page.goto('/#/missions', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.locator('#mission-tab-wandering').click();
+            await expect(page.locator('[data-holdout-card="fallen"]')).toBeVisible({ timeout: 45_000 });
+            await shots(page, testInfo, 'holdout')('7-paid');
+        }
+    } finally {
+        await admin({ action: 'stop' });
+        for (const context of opened) await context.close();
+    }
 });
 
 /** One whole run by a player of its own. False when a fight for the road was fairly lost or drawn, which costs the load. */
@@ -136,10 +185,7 @@ async function smugglerRun(request: APIRequestContext, context: BrowserContext, 
         }
         if (run.status === 'crossing') {
             await sheet.getByRole('button', { name: /^Fight for the road/ }).click();
-            try { await winFight(page, fights === 0 ? (label) => shot(`1-${label}`) : undefined); } catch (error) {
-                if (await page.getByRole('dialog', { name: /^Fight (lost|drawn)$/ }).isVisible()) return false;
-                throw error;
-            }
+            if (!await wonFight(page, fights === 0 ? (label) => shot(`1-${label}`) : undefined)) return false;
             fights += 1;
             await expect.poll(async () => (await read()).status, { timeout: 60_000, intervals: [1_500] }).not.toBe('crossing');
             run = await read();

@@ -42,6 +42,7 @@ test('split CI exposes stable required check names with bounded jobs', () => {
         'CI / e2e-warfront',
         'CI / e2e-village-stores',
         'CI / e2e-compact',
+        'CI / e2e-missions',
         'CI / test-build',
     ];
     for (const name of requiredNames) {
@@ -668,4 +669,27 @@ test('required live Express CI gates outskirts raid launch and recovery on both 
  assert.match(step,/--output=test-results\/village-outskirts-ci/);
  assert.match(step,/tee \.ci-evidence\/e2e-village-stores\/village-outskirts.log/);
  assert.doesNotMatch(step,/--grep|continue-on-error/);
+});
+
+test('every mission and world event journey runs once on each viewport in required CI', () => {
+    const matrix = workflow.split('  e2e_missions_matrix:\n')[1]?.split('\n  e2e_missions:\n')[0];
+    const aggregate = workflow.split('\n  e2e_missions:\n')[1]?.split('\n  avatar_recognition:\n')[0];
+    assert.ok(matrix && aggregate);
+    assert.match(matrix, /fail-fast: false/);
+    assert.match(matrix, /group: \[assignments, events, endings\]/);
+    assert.match(matrix, /view: \[desktop, mobile\]/);
+    const listed = [...matrix.matchAll(/^\s+specs: (.+)$/gm)].flatMap((match) => match[1].split(' '));
+    assert.equal(new Set(listed).size, listed.length, 'no journey runs in two groups');
+    // A play-through built on the mission player, or one of these older ones, belongs in the job.
+    const dir = new URL('../shinobij.client/e2e-live/', import.meta.url);
+    const wanted = readdirSync(dir).filter((file) => file.endsWith('.spec.ts') && (/helpers\/mission-player'/.test(readFileSync(new URL(file, dir), 'utf8'))
+        || /^(smuggler-run|manhunt|infiltration|bandit-holdout|weekly-operation|rift-surge|merchant-run|sealed-messenger|beast-migration|wandering-master|event-calendar)\.spec\.ts$/.test(file)));
+    assert.deepEqual([...listed].sort(), wanted.sort());
+    const step = matrix.split('      - name: ').find((block) => block.includes('run: npm run test:e2e:live'));
+    for (const part of ['${{ matrix.specs }}', '--project=chromium-${{ matrix.view }}-live', '--workers=1', '--retries=0', '--forbid-only']) assert.ok(step.includes(part), part);
+    assert.doesNotMatch(step, /continue-on-error|--grep|--shard|--max-failures/);
+    assert.ok(aggregate.includes('if: ${{ always() }}') && aggregate.includes('test "$MISSION_JOURNEYS" = success'));
+    const final = workflow.split('\n  test_build:\n')[1];
+    assert.match(final, /- e2e_missions\n/);
+    assert.ok(final.includes('test "$E2E_MISSIONS" = success'));
 });
