@@ -106,10 +106,8 @@ import { sameJsonValue } from "../lib/pvp-session-runtime";
 import { preloadScreen } from "../lib/screen-preload";
 import { weeklyBossFigure } from "../lib/weekly-boss-art";
 import { useWeeklyBossMap } from "../lib/use-weekly-boss-map";
-import { merchantCartRide } from "../lib/use-merchant-run";
-import { useCarriedRide } from "../lib/use-carried-ride";
+import { useEventRides } from "../lib/use-event-rides";
 import { useWorldEventMarks } from "../lib/use-world-event-marks";
-import { useMessengerEscortRide } from "../lib/use-sealed-messenger";
 import type { WorldAiFightContext, WorldAiFightRequest } from "../../../shared/world-ai-fight";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import { ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
@@ -956,10 +954,8 @@ function WorldMapContent({
 
     const { view: worldBossView, event: worldBossEvent, sector: worldBossSector, queueOpen: worldBossQueueOpen, closeQueue: closeWorldBossQueue, standeeIn: worldBossStandeeIn } = useWorldBossMap(globalViewOpen, currentSector, isTraveling);
     const { merchantRun, eventMarks } = useWorldEventMarks(character.name);
-    // The merchant's cart carries its riders: when it moves on, a rider still where it left goes with it.
     const rideHeld = isTraveling || combatActive || Boolean(character.hospitalized);
-    useCarriedRide(merchantRun, merchantCartRide(merchantRun, currentSector), rideHeld, isCombatActive, travelToSector);
-    useMessengerEscortRide(character.name, currentSector, rideHeld, isCombatActive, travelToSector);
+    useEventRides(character.name, merchantRun, currentSector, rideHeld, isCombatActive, travelToSector);
     const { sector: clanBossSector, name: clanBossName, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
     const mercWanderers = useMemo(() => {
         if (!villageWarViewOpen || !isVillageWarMapEnabled() || mercRoster.sector !== selectedSector) return [];
