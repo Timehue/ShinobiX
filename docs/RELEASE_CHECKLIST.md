@@ -84,7 +84,7 @@ have current evidence.
 
 - [ ] request ID visible on error responses
 - [ ] logs searchable by request ID
-- [ ] Sentry enabled if desired; `sendDefaultPii: false` verified
+- [ ] Sentry enabled if desired; restrictive `dataCollection` verified
 - [ ] save snapshot cron enabled on one primary only
 - [ ] restore drill documented and recently rehearsed
 - [ ] isolated restore/readback rehearsed against the current Supabase/base-store topology after the cPanel-overlay retirement

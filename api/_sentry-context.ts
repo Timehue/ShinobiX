@@ -1,5 +1,27 @@
+import type { NodeOptions } from '@sentry/node';
 import type { Request } from 'express';
 import { invokeSafeCapture } from '../shared/observability-sanitize.js';
+
+/**
+ * SDK 11 collects user, request and database data unless each category is turned
+ * off, so leaving this out would widen what error reports hold. Reports need the
+ * stack and its source lines, never player or request data. `sanitizeSentryEvent`
+ * still scrubs whatever is left.
+ */
+export const serverSentryDataCollection = {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: { request: false, response: false },
+    httpBodies: [],
+    urlQueryParams: false,
+    genAI: { inputs: false, outputs: false },
+    mcp: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false },
+    stackFrameVariables: false,
+    frameContextLines: 7,
+} satisfies NonNullable<NodeOptions['dataCollection']>;
 
 type RequestWithId = Request & { id?: string };
 
