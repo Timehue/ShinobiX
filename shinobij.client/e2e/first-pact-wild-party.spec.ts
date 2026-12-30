@@ -69,12 +69,12 @@ function onDevice(device: Device, info: TestInfo) {
 }
 
 /** A road party in front of a wild Snow Rabbit. The fight is open already unless it is `fresh`. */
-async function inTheGrass(page: Page, { size = 4, fresh = false, stacks: packed = [], ...options }:
-    Omit<Partial<WildOptions>, 'seals'> & { size?: number; fresh?: boolean; stacks?: Stack[] } = {}) {
+async function inTheGrass(page: Page, { size = 4, fresh = false, stacks: packed = [], health, ...options }:
+    Omit<Partial<WildOptions>, 'seals'> & { size?: number; fresh?: boolean; stacks?: Stack[]; health?: JourneyProgress['health'] } = {}) {
     const pets = PACK.slice(0, size).map((id, i) => createOwnedPet(id, { origin: 'wild', instanceId: 'pack-' + i }));
     pets.forEach((pet, i) => { pet.id = 'pack-' + i; });
     const keys = pets.map(pet => 'owned:' + pet.id), members = keys.map(key => ({ key, level: 6 }));
-    const journey: JourneyProgress = { ...newJourney(), scene: null, scenes: ['wake', 'doorstep'], party: keys, members,
+    const journey: JourneyProgress = { ...newJourney(), scene: null, scenes: ['wake', 'doorstep'], party: keys, members, ...(health && { health }),
         rival: { firstBout: 'faced' }, cleared: ['floodbell-handler'],
         wildVisit: { enteredAt: 1, slots: {}, templates: ['standard-1', 'rare-1', 'standard-0', 'standard-3', 'standard-4'], rareSlots: [1] } };
     // The territorial one comes for whoever stands in its grass.
@@ -461,6 +461,100 @@ test('an animal that comes for the traveler goes under the ink and straight to i
     await ready(page);
     await expect(page.locator('.wild-binding-toggle')).toBeVisible();
     expect(fight.requests.filter(r => r.action === 'start')).toHaveLength(1);
+});
+
+test('a hurt lead is named on the strip and gives way before a wild fight', async ({ page }, info) => {
+    test.skip(!FIELDS.includes(info.project.name), 'Desktop and phone fights');
+    test.setTimeout(120_000);
+    await page.setViewportSize(PHONE);
+    await paintedFights(page);
+    const { fight, names } = await inTheGrass(page, { fresh: true, size: 3, health: { 'owned:pack-0': 400 } });
+    await waitForRoad(page);
+    const strip = page.getByRole('button', { name: 'Your companions · ' + names[0] + ' 40% health', exact: true });
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('img[data-hurt="40"]')).toHaveCount(1);
+    await strip.screenshot({ path: info.outputPath('hurt-strip.png') });
+    // The animal walks over by itself. The page waits here because the lead has changed.
+    const chooser = page.locator('.wild-binding-intro select');
+    await expect(chooser).toBeVisible({ timeout: 45_000 });
+    await expect(chooser).toHaveValue('pack-1');
+    await expect(chooser.locator('option').first()).toContainText('40% health');
+    await expect(page.getByText(names[0] + ' is hurt, so ' + names[1] + ' goes first. You can choose someone else.')).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath('hurt-lead.png') });
+    expect(fight.requests).toEqual([]);
+    // The player has the last word.
+    await chooser.selectOption('pack-0');
+    const face = page.getByRole('button', { name: 'Face the wild pet' });
+    await face.scrollIntoViewIfNeeded();
+    await face.click();
+    await expect.poll(() => fight.requests.find(r => r.action === 'start')?.petId).toBe('pack-0');
+});
+
+test('the move card gives the chance of a critical hit, and the hit is named', async ({ page }, info) => {
+    test.skip(!FIELDS.includes(info.project.name), 'Desktop and phone fights');
+    test.setTimeout(120_000);
+    if (info.project.name !== 'chromium-desktop') await page.setViewportSize(PHONE);
+    await paintedFights(page);
+    // Left without an order the rabbit guards, and a guard stops critical hits.
+    const { fight } = await inTheGrass(page, { size: 3, prepare: session => { session.journeyCrit = { rng: 1, chance: { 'pack-0': 1 } }; },
+        enemyOrders: session => [{ kind: 'rest', petId: session.enemy[0].id }] });
+    await ready(page);
+    const card = page.locator('.showdown-inspector'), crit = card.locator('.showdown-inspector-stats span').filter({ hasText: 'CRIT' });
+    const attack = order(page, /^Tackle/), details = card.getByRole('button', { name: 'Details' });
+    await attack.focus();
+    if (await details.isVisible()) await details.click();
+    await expect(crit).toHaveText('CRIT100%');
+    await expect(crit).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath('crit-card.png') });
+    await attack.click();
+    const called = page.getByText('Critical', { exact: true }).first();
+    await expect(called).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: info.outputPath('crit-hit.png') });
+    expect(fight.orders()).toHaveLength(1);
+});
+
+test('the strip and the party sheet show how hurt a companion is', async ({ page }, info) => {
+    test.skip(!FIELDS.includes(info.project.name), 'Desktop and phone sheets');
+    test.setTimeout(120_000);
+    if (info.project.name !== 'chromium-desktop') await page.setViewportSize(PHONE);
+    const pets = PACK.slice(0, 3).map((id, i) => createOwnedPet(id, { origin: 'wild', instanceId: 'pack-' + i }));
+    pets.forEach((pet, i) => { pet.id = 'pack-' + i; });
+    const party = pets.map(pet => 'owned:' + pet.id);
+    const base: JourneyProgress = { ...newJourney(), scene: null, scenes: ['wake', 'doorstep'], party, rival: { firstBout: 'faced' }, cleared: ['floodbell-handler'],
+        members: party.map(key => ({ key, level: 6 })), health: { [party[0]]: 400, [party[2]]: 750 } };
+    const bowls = journeyArea('home-bank')!.sites.find(site => site.kind === 'party')!;
+    await openJourney(page, { journey: { ...base, position: standBy(base, 'home-bank', bowls.id) }, character: { pets, activePetId: pets[0].id } });
+    await waitForRoad(page);
+    const strip = page.getByRole('button', { name: /^Your companions/ });
+    await expect(strip.locator('img[data-hurt="40"]')).toHaveCount(1);
+    await expect(strip.locator('img[data-hurt="75"]')).toHaveCount(1);
+    await expect.poll(() => strip.locator('img').evaluateAll(all => all.every(img => (img as HTMLImageElement).naturalWidth > 0)), { timeout: 30_000 }).toBe(true);
+    await page.screenshot({ path: info.outputPath('health-strip.png') });
+    await strip.click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByText('A bed restores everyone. A trail meal restores the companion who eats it.')).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath('health-sheet.png') });
+});
+
+test('a reload before the fight has begun brings the choice back', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium-desktop', 'One browser is enough for the request order');
+    test.setTimeout(120_000);
+    await paintedFights(page);
+    let begun = false;
+    const { fight, names } = await inTheGrass(page, { size: 3, health: { 'owned:pack-0': 400 }, answer: body => {
+        if (body.action === 'start') begun = true;
+        return body.action === 'state' && !begun ? { status: 404, json: { error: 'No wild battle found.' } } : undefined;
+    } });
+    const chooser = page.locator('.wild-binding-intro select');
+    await expect(chooser).toBeVisible({ timeout: 45_000 });
+    await expect(chooser).toHaveValue('pack-1');
+    await expect(page.getByText(names[0] + ' is hurt, so ' + names[1] + ' goes first. You can choose someone else.')).toBeVisible();
+    expect(fight.requests.filter(r => r.action === 'start')).toEqual([]);
+    await page.getByRole('button', { name: 'Face the wild pet' }).click();
+    await expect.poll(() => fight.requests.find(r => r.action === 'start')?.petId).toBe('pack-1');
 });
 
 // Thirty companions are asleep in the Sanctuary. Every fifth one is a defender.

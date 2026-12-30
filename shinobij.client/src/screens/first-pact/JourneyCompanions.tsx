@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { JOURNEY_PARTY_SIZE, JOURNEY_ROADS, earnedJourneyLevel, journeyBond, keeperMemory, type JourneyChoice, type JourneyCompanionRecord, type JourneyProgress, type JourneyMember } from '../../../../shared/first-pact-journey';
 import { journeyLevelXp, journeyMemberXp, journeyTrainingLimit, journeyNextXp } from '../../../../shared/first-pact-experience';
+import { journeyHealthShare, journeyStartingHp } from '../../../../shared/first-pact-health';
 import { SHOWDOWN_ELEMENT_BEATS } from '../../../../shared/pet-showdown-contract';
 
 import { JourneyExperienceBar, WildTrainingPreview } from './JourneyExperience';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import { journeyArea } from '../../../../shared/first-pact-journey-world';
+import { healthNote, hurtPercent } from './journey-health';
 import { journeyPointsLeft, trainingTrail } from './journey-training-plan';
 import { PetModelBoundary } from '../../components/PetModelBoundary';
 import { PET_SCENIC_PORTRAITS } from '../../lib/pet-portrait-assets.generated';
@@ -191,10 +193,10 @@ export function JourneyCompanions({journey,choices,pets,art=pets,portrait,load,b
             {journey.party.map(id=>{
                 const thumbnail=portrait(option(id));
                 const level=journey.members.find(member=>member.key===id)?.level??1;
-                const position=slot(id)+' · Lv '+level;
+                const health=healthNote(hurtPercent(journey,id)),position=slot(id)+' · Lv '+level;
                 return <button key={id} type="button" disabled={busy} aria-pressed={id===key} data-pact-start={id===key||undefined}
-                    aria-label={name(id)} aria-description={position} onClick={()=>{select(id);setChanging(false);setReceipt('');}}>
-                    {thumbnail&&<img src={thumbnail} alt="" width="52" height="52"/>}<span>{name(id)}<small>{position}</small></span>
+                    aria-label={name(id)+health} aria-description={position} onClick={()=>{select(id);setChanging(false);setReceipt('');}}>
+                    {thumbnail&&<img src={thumbnail} alt="" width="52" height="52"/>}<span>{name(id)}<small>{position}{health.replace('% ', '%\u00a0')}</small></span>
                 </button>;
             })}
         </div>
@@ -242,13 +244,14 @@ export function JourneyCompanions({journey,choices,pets,art=pets,portrait,load,b
                 :!record?<p>{option(key)?.disabled??'This companion is away. Visit the bowls to change your party.'}</p>
                 :<>
                     <dl className="journey-companion-stats">
-                        {([['HP',record.hp,'healer'],['Attack',record.attack,'attack'],
+                        {([['HP',hurtPercent(journey,key)===undefined?record.hp:journeyStartingHp(journeyHealthShare(journey,key),record.hp)+' / '+record.hp,'healer'],['Attack',record.attack,'attack'],
                             ['Defense',record.defense,'guard'],['Speed',record.speed,'speed']] as const)
                             .map(([label,value,icon])=><div key={label}>
                                 <dt><img src={'/ui/icon-96/'+icon+'.webp'} width="22" height="22" alt=""/>{label}</dt>
-                                <dd>{value}</dd>
+                                <dd data-hurt={typeof value==='string'||undefined}>{value}</dd>
                             </div>)}
                     </dl>
+                    {hurtPercent(journey,key)!==undefined&&<p>A bed restores everyone. A trail meal restores the companion who eats it.</p>}
                     {points>0&&<p className="pact-points"><strong>{points} Growth {points===1?'Point':'Points'}</strong> to spend at a refuge.</p>}
                     {member && level<limit && !journey.lobbyReturn &&
                         <TrainingTip key={key} journey={journey} member={member} element={element} limit={limit} train={train}/>}

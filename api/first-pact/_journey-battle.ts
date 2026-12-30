@@ -6,6 +6,7 @@ import { firstPactStateKey, readFirstPactProgress, updateFirstPactProgress } fro
 import { firstPactMirrorRoster } from '../../shared/first-pact-contract.js';
 import { JOURNEY_REPLAYS, journeyBattleFormat, journeyEncounter, journeyMayFight, journeyOpponentCount, recordJourneyResult, weeklySitting, winningJourneyLevels, type FieldElement, type JourneyArtGain, type JourneyEncounter, type JourneyFight, type JourneyProgress, type JourneyTier, type JourneyTrainingNews, type WickMoment } from '../../shared/first-pact-journey.js';
 import { PET_ABILITY_MILESTONES } from '../../shared/pet-ability-progression.js';
+import { sealJourneyHealth, startAtJourneyHealth, usesJourneyHealth } from '../../shared/first-pact-health.js';
 import { siteEncounter } from '../../shared/first-pact-journey-world.js';
 import { HABITATS } from '../../shared/first-pact-wildlife.js';
 import { FEN_FIRST_SLOT, fenFirstForm, fenTeam } from '../../shared/first-pact-rival.js';
@@ -18,10 +19,11 @@ import { SHOWDOWN_GUARD_COST, SHOWDOWN_METER_MAX, SHOWDOWN_PRIORITY_HEAVY, type 
 import { buildJourneyMember, courtTeam, JourneyError, journeyOptions, journeyTeam, roadEquipment, withRivalElement } from './_journey-party.js';
 import { journeyStorageKeys, storedCompanionAsserts, withStoredCompanions } from './_journey-storage.js';
 import { keeperTeam } from './_keeper-teams.js';
+import { sealJourneyCrit } from './_journey-crit.js';
 import { PET_CATALOG } from '../pet/_catalog.js';
 import { JOURNEY_PARTY_SIZE } from '../../shared/first-pact-journey.js';
 import type { JourneyCompanionRecord } from '../../shared/first-pact-journey.js';
-import { nearbyJourneySite } from './_journey-world.js';
+import { journeyPerformance, nearbyJourneySite } from './_journey-world.js';
 import {readActivePetEncounter} from '../pet/_active-encounter.js';
 import {petEncounterActiveKey,petEncounterRequestKey,petEncounterPointerIsResolved} from '../pet/_encounter-pointer.js';
 
@@ -129,7 +131,10 @@ function journeyOpponents(encounter:JourneyEncounter, entrants:Pet[], seed:numbe
     return built.pets;
 }
 
-export function createJourneyShowdown(encounter:JourneyEncounter, team:Pet[], playerName:string, sessionId:string, seed:number, replay?:JourneyFight['replay'], clears=0, element?:string, rivalElement?:FieldElement) {
+/** `critSeed` turns on critical hits for the player's companions. The caller draws it,
+ * so a fight built without one stays repeatable. Replays never have them: their
+ * difficulty was tuned without. */
+export function createJourneyShowdown(encounter:JourneyEncounter, team:Pet[], playerName:string, sessionId:string, seed:number, replay?:JourneyFight['replay'], clears=0, element?:string, rivalElement?:FieldElement, critSeed?:number) {
     const habitat=encounter.habitat;
     const entrants=habitat?team.slice(0,1):team;
     const host=habitat?team.find(p=>p.id==='loan:habitat-'+habitat):undefined;
@@ -144,6 +149,7 @@ export function createJourneyShowdown(encounter:JourneyEncounter, team:Pet[], pl
     // A fast partner can end the fight before the other lead takes its turn.
     session.participationIds = session.player.filter(p => !p.benched).map(p => p.id);
     session.journeyEncounterId=encounter.id;
+    if(critSeed!==undefined && !replay)sealJourneyCrit(session,entrants,critSeed);
     return session;
 }
 
@@ -236,9 +242,11 @@ export async function beginJourneyFight(playerName: string, body: Record<string,
         const road=settling?withRivalElement(j,traveler):j;
         const team=replay?courtTeam(j,body.petIds,traveler):journeyTeam(j,body.petIds,traveler);
         const sessionId=randomUUID().replaceAll('-','');
-        const session=createJourneyShowdown(encounter,team,playerName,sessionId,weekly?weekly.week:randomInt(1,0x7fffffff),replay,j.unbrokenClears,weekly?.element,road.rival?.element);
+        const session=createJourneyShowdown(encounter,team,playerName,sessionId,weekly?weekly.week:randomInt(1,0x7fffffff),replay,j.unbrokenClears,weekly?.element,road.rival?.element,randomInt(1,0x7fffffff));
         const party=session.player.map(p=>p.id);
         const entrants=team.filter(p=>party.includes(p.id));
+        const health=usesJourneyHealth(j,encounter,replay)?sealJourneyHealth(j,party):undefined;
+        if(health)startAtJourneyHealth(session.player,health);
         // Both kits are sealed at admission. The engine records which pets
         // actually entered combat, including reserves called in mid-bout.
         const fight:JourneyFight={sessionId,encounter:encounter.id,party,
@@ -246,6 +254,7 @@ export async function beginJourneyFight(playerName: string, body: Record<string,
             ...(replay?{replay,...(weekly && {week:weekly.week})}:{
             arts:journeyTrainingNews(j,encounter,entrants),
             activeArts:journeyTrainingNews(j,encounter,entrants,true),
+            ...(health && {health}),
         })};
         const next={...progress,journey:{...road,revision:j.revision+1,fight}};
         if(!kv.compareSetMany)throw new JourneyError('Battle admission is temporarily unavailable.',503);
@@ -258,7 +267,7 @@ export async function beginJourneyFight(playerName: string, body: Record<string,
 export function settleJourneyFight(playerName:string,session:ShowdownSession){
     if(!session.finished || !session.outcome)throw new JourneyError('The fight is still in progress.');
     return updateFirstPactProgress(playerName,p=>p.journey?{...p,journey:recordJourneyResult(p.journey,session.sessionId,session.outcome==='win',session.keeperMoment??session.wickMoment,session.participationIds,
-        session.player && {rounds:session.round,fallen:session.player.filter(pet=>pet.hp<=0).length})}:p);
+        journeyPerformance(session))}:p);
 }
 function ready(p:ShowdownPet,move:ShowdownPet['moves'][number],round:number){
     return p.level>=(move.unlockLevel??1) && p.readiness>=move.hold && (move.availableAtRound??0)<=round+1 && p.stamina>=move.cost;

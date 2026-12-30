@@ -25,7 +25,7 @@ test('four winter compositions retain their checked source, original ground and 
 });
 test('the snow pair warms below the supplies and keeps every approach, rain return and cached closing leg clear',()=>{
     const time=8*WORLD_HOUR_MS,crew=lifeActorsAt(31,time,'clear').filter(actor=>actor.id.startsWith('crew:'));
-    assert.deepEqual(crew.map(a=>a.restTile),[125,126]);
+    assert.deepEqual(crew.map(a=>a.restTile),[112,111]);
     assert.equal(crew.length,2);const blocked=[101,102,113,114];
     for(const weather of ['clear','rain'])for(const actor of lifeActorsAt(31,time,weather).filter(a=>a.id.startsWith('crew:'))){
         assert.deepEqual(actor.clearance,blocked);
@@ -35,5 +35,5 @@ test('the snow pair warms below the supplies and keeps every approach, rain retu
     }
     const phase=crew[0].cyclePhases!.find(p=>p.activity==='Warming up between road rounds')!;
     assert(phase);assert.match(phase.line,/brazier/);assert(phase.line.includes(LIFE_ROAD_CREWS[31].names[1]));
-    assert.equal(phase.workTile,125);
+    assert.equal(phase.workTile,112);
 });

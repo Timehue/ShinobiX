@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { campCipher, campStock, earnedHonors, roadHonors } from '../../../../shared/first-pact-camp';
 import { FIELD_ARTS, JOURNEY_ROADS, earnedJourneyLevel, type JourneyChoice, type JourneyProgress, type FieldElement } from '../../../../shared/first-pact-journey';
 import { journeyTrainingLimit } from '../../../../shared/first-pact-experience';
+import { healthNote, hurtPercent, mealNews } from './journey-health';
 import { openItinerary } from './journey-directions';
 import { CourtRecords } from './CourtRecords';
 import { journeyArea } from '../../../../shared/first-pact-journey-world';
@@ -27,6 +28,7 @@ export function JourneyCampBook({journey:j,choices,busy,mark,run,close,visit,can
     const limit=journeyTrainingLimit(earnedJourneyLevel(j),!!j.finalists);
     const cast=camp.catch;
     const ready=choices.filter(o=>!o.disabled && j.members.some(m=>m.key===o.key));
+    const hurt=ready.filter(o=>j.party.includes(o.key)&&hurtPercent(j,o.key)!==undefined);
     async function submit(task:string,message:string,extra:Record<string,unknown>={}){
         setNotice('');
         const next=await run({task,...extra});
@@ -77,14 +79,16 @@ export function JourneyCampBook({journey:j,choices,busy,mark,run,close,visit,can
             <button disabled={busy||stock.fish<1} onClick={()=>void submit('cook','One grilled meal ready.')}>Grill a meal <small>1 fish</small></button>
             <button disabled={busy||stock.paper<1} onClick={()=>void submit('fold','One training charm ready.')}>Fold a training charm <small>1 rubbing</small></button>
         </div>
-        <p>Meals give a traveler half a level’s XP. Charms give a resting companion one level’s XP. Training stops at Lv {limit}.</p>
+        <p>A meal restores a traveler’s health and gives half a level’s XP. Charms give a resting companion one level’s XP. Training stops at Lv {limit}.</p>
+        {stock.meals<1&&hurt.length>0&&<p>Hurt travelers: {hurt.map(o=>o.name+' '+hurtPercent(j,o.key)+'% health').join(', ')}.</p>}
         {stock.charms>0&&!ready.some(o=>!j.party.includes(o.key))&&<p>Let a companion rest at the bowls to train them here.</p>}
         <div className="pact-lines">{ready.map(o=>{
             const member=j.members.find(m=>m.key===o.key)!;
-            const active=j.party.includes(o.key);
+            const active=j.party.includes(o.key),percent=active?hurtPercent(j,o.key):undefined;
             if(!(active?stock.meals:stock.charms))return null;
-            return <button key={o.key} disabled={busy||member.level>=limit} onClick={()=>void submit(active?'feed':'teach',o.name+' finished training.',{key:o.key})}>
-                {active?'Feed':'Train'} {o.name}<small>Lv {member.level} · {member.xp??0}/{member.level*100} XP</small></button>;
+            return <button key={o.key} disabled={busy||member.level>=limit&&percent===undefined}
+                onClick={()=>void submit(active?'feed':'teach',mealNews(o.name,percent!==undefined,member.level>=limit),{key:o.key})}>
+                {active?'Feed':'Train'} {o.name}<small>Lv {member.level} · {member.xp??0}/{member.level*100} XP{healthNote(percent)}</small></button>;
         })}</div>
         {visit && <details className="pact-sightings">
             <summary>Home, Pet Yard, nursery &amp; trading</summary>

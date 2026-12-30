@@ -1,4 +1,5 @@
 import { JOURNEY_ROADS, JOURNEY_ROUNDS, WICK_HOLLOW_COPY, fenBoutDue, fenFirstOpen, fenShrineText, fenWaitsText, journeyEncounter, journeyHasSeal, nameFenAce, type JourneyEncounter, type JourneyPoint, type JourneyProgress } from './first-pact-journey.js';
+import { healJourney } from './first-pact-health.js';
 import { TOWN_ERRANDS, TOWN_WORKERS } from './first-pact-town-errands.js';
 import { ROAD_WALKS } from './first-pact-road-walks.js';
 import { journeyDrill } from './first-pact-drills.js';
@@ -695,5 +696,6 @@ export function courierRide(j: JourneyProgress, to: unknown): JourneyProgress | 
     const stop = courierStops(j).find(a => a.id === to);
     if (!stop) return 'No courier runs there until you have walked that road yourself.';
     const at = { area: stop.id, x: 4, y: 5 };
-    return { ...j, position: at, refuge: at };
+    // The ride ends in the healer's own room.
+    return healJourney({ ...j, position: at, refuge: at });
 }

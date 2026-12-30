@@ -366,12 +366,13 @@ test('a delayed cold heartbeat cannot restore an old town snapshot over a newer 
     const { paused, release } = pauseColdSaveRead(t);
     const beat = request(heartbeat, 'POST', { name: PLAYER, sector: 0, tile: 1 });
     await paused;
-    presence.onlineStore.upsert({ name: PLAYER, sector: 12, tile: 44, character: null });
+    // Tile 45: 44 is under a painted object in sector 12 now, and the heartbeat grounds it.
+    presence.onlineStore.upsert({ name: PLAYER, sector: 12, tile: 45, character: null });
     release();
     const out = await beat;
     assert.equal(out.status, 200);
     assert.equal(out.body?.sector, 12);
-    assert.equal(presence.onlineStore.get(PLAYER)?.tile, 44);
+    assert.equal(presence.onlineStore.get(PLAYER)?.tile, 45);
 });
 
 test('boot snapshot expiry rebuilds a camp from durable position, never the display sector', async () => {

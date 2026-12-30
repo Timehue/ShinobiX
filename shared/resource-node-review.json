@@ -13,8 +13,8 @@
     {
       "id": "world-boss-crystal-1",
       "sector": 1,
-      "approach": 58,
-      "target": 59,
+      "approach": 131,
+      "target": 143,
       "difficulty": 4,
       "ceiling": 2,
       "family": "gather-stormglass-shard"
@@ -320,8 +320,8 @@
     {
       "id": "world-boss-crystal-9",
       "sector": 9,
-      "approach": 72,
-      "target": 84,
+      "approach": 139,
+      "target": 138,
       "difficulty": 4,
       "ceiling": 2,
       "family": "gather-stormglass-shard"
@@ -329,8 +329,8 @@
     {
       "id": "world-boss-crystal-9-2",
       "sector": 9,
-      "approach": 10,
-      "target": 11,
+      "approach": 133,
+      "target": 134,
       "difficulty": 4,
       "ceiling": 2,
       "family": "gather-stormglass-shard"
@@ -536,8 +536,8 @@
     {
       "id": "world-boss-crystal-17",
       "sector": 17,
-      "approach": 72,
-      "target": 84,
+      "approach": 118,
+      "target": 130,
       "difficulty": 4,
       "ceiling": 2,
       "family": "gather-stormglass-shard"
@@ -545,8 +545,8 @@
     {
       "id": "world-boss-crystal-17-2",
       "sector": 17,
-      "approach": 22,
-      "target": 23,
+      "approach": 122,
+      "target": 121,
       "difficulty": 4,
       "ceiling": 2,
       "family": "gather-stormglass-shard"
@@ -843,8 +843,8 @@
     {
       "id": "world-boss-crystal-26-2",
       "sector": 26,
-      "approach": 1,
-      "target": 0,
+      "approach": 109,
+      "target": 121,
       "difficulty": 4,
       "ceiling": 2,
       "family": "gather-stormglass-shard"

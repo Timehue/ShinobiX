@@ -779,7 +779,9 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
                 assert.equal(view(lost).outcome, 'loss');
                 assert.equal(view(lost).slippedAway, undefined);
             }
-            assert.deepEqual(await road.journey(), before);
+            // Half of what each one lost comes back. Nothing else moves, and the party stays on the road.
+            const health = end === 'run' ? { 'owned:ash': 500 } : { 'owned:ash': 500, 'owned:birch': 500 };
+            assert.deepEqual(await road.journey(), { ...before, health, revision: before.revision + 1 });
             assert.equal(await kv.get('pet-encounter-active:' + player), null);
         }
     });
@@ -803,12 +805,120 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
             assert.deepEqual([state.finished, state.slippedAway, state.awaitingReserve], [true, true, undefined]);
             assert.equal(eventsOf(last).some(event => event.t === 'dot' && event.kind === 'attrition'), false);
             assert.equal(wildOf(last).training, undefined);
-            assert.deepEqual(await road.journey(), before);
+            const { health, revision, ...rest } = await road.journey(), { revision: sealed, ...untouched } = before;
+            assert.deepEqual(rest, untouched);
+            assert.ok(revision <= sealed + 1);
+            assert.ok(Object.keys(health ?? {}).every(key => key === 'owned:ash'), 'only the companion that fought can be hurt');
+            if (fallsToo) assert.equal(health?.['owned:ash'], 500);
             assert.equal((await road.capture('toolatenow00001')).status, 409);
             assert.equal(await road.seals(), 4);
             assert.equal(await kv.get('pet-encounter-active:' + player), null, 'the road is free again');
             assert.equal(view(await post(wildHandler, { action: 'state', token: road.token })).slippedAway, true);
         }
+    });
+
+    const HURT = { 'owned:ash': 333, 'owned:birch': 700 };
+    const healthOf = async (road: Road) => (await road.journey()).health;
+
+    it('starts a road fight from the stored health and shows it to the player', async () => {
+        const road = await onTheRoad({ journey: { health: HURT } });
+        const team = view(await road.start('ash')).player, { player: pets, wild } = await road.session();
+        assert.deepEqual(wild.journeyProof!.health, { 'owned:ash': 333, 'owned:birch': 700, 'owned:cedar': 1000 });
+        assert.deepEqual(team.map(pet => pet.hp), pets.map(pet => pet.hp));
+        assert.deepEqual(pets.map(pet => pet.hp), pets.map((pet, i) => Math.round(pet.maxHp * [.333, .7, 1][i])));
+        assert.ok((await road.session()).journeyCrit, 'critical hits are sealed in the same fight');
+    });
+
+    it('opening and leaving a wild fight heals nobody and writes nothing', async () => {
+        const road = await onTheRoad({ journey: { health: HURT } }), before = await road.journey();
+        await road.start('ash');
+        assert.equal((await post(wildHandler, { action: 'forfeit', token: road.token })).status, 200);
+        assert.deepEqual(await road.journey(), before);
+        assert.equal(await kv.get('pet-encounter-active:' + player), null);
+    });
+
+    it('settles health once for a win, however often the finished fight is asked about', async () => {
+        const road = await onTheRoad({ journey: { health: HURT } });
+        await road.start('ash');
+        await road.change(session => { session.player[0].hp = 1; session.player[0].statuses = []; });
+        await finishAnimal(road);
+        const won = await road.journey(), { player: [ash] } = await road.session();
+        // Half of what is missing would be more than ash walked in with, so 333 is the ceiling.
+        assert.ok(ash.hp < ash.maxHp * .333);
+        assert.deepEqual(won.health, HURT);
+        assert.equal(won.members[0].xp, 300);
+        await Promise.all([post(wildHandler, { action: 'state', token: road.token }), road.start('ash'), post(declineHandler, { token: road.token })]);
+        assert.deepEqual(await road.journey(), won);
+    });
+
+    it('a catch keeps the party hurt and the new companion joins at full health', async () => {
+        const { actJourney } = await import('../first-pact/_journey-world.js');
+        const road = await onTheRoad({ character: { redeemedPetEncounters: [] }, journey: { health: { 'owned:birch': 700 } } });
+        await road.start('ash');
+        const { round } = view(await fellActive(road));
+        await road.turn(round, [{ kind: 'switch', petId: 'ash', benchPetId: 'birch' }]);
+        assert.equal(((await road.capture('hurtpartycatch1')).body.capture as Json).success, true);
+        const won = await road.journey(), { recruit } = won.lastWild!;
+        assert.equal(won.health?.['owned:ash'], 500);
+        assert.equal(won.health?.[recruit!], undefined);
+        const { character } = (await kv.get<{ character: Json }>('save:' + player))!;
+        const joined = (await actJourney(player, character, { action: 'journey-recruit', revision: won.revision, recruit })).journey!;
+        assert.ok(joined.party.includes(recruit!));
+        assert.deepEqual(joined.health, won.health, 'welcoming a companion on the road restores nobody');
+    });
+
+    it('leaving a trail settles a battle that ended before its discovery closed', async () => {
+        const { updateFirstPactProgress } = await import('../first-pact/_state.js');
+        for (const end of ['win', 'loss', 'slip'] as const) {
+            const road = await onTheRoad(), before = await road.journey();
+            await road.start('ash');
+            // The battle row is finished, and the server stopped before it settled anything.
+            await road.change(session => {
+                session.finished = true;
+                session.outcome = end === 'win' ? 'win' : 'loss';
+                session.player[0].hp = 0;
+                session.player[0].ko = true;
+                if (end === 'slip') session.slippedAway = true;
+            });
+            // A journey write that fails keeps the discovery, so the next try still settles it.
+            const realCas = kv.compareSet;
+            kv.compareSet = (async () => { throw new Error('simulated storage failure'); }) as typeof kv.compareSet;
+            try { assert.equal((await post(declineHandler, { token: road.token })).status, 500, end); } finally { kv.compareSet = realCas; }
+            assert.ok(await kv.get('pet-encounter-active:' + player));
+            assert.deepEqual(await road.journey(), before);
+
+            assert.equal((await post(declineHandler, { token: road.token })).status, 200);
+            const after = await road.journey();
+            assert.deepEqual(after.health, { 'owned:ash': 500 }, end);
+            assert.equal(after.members[0].xp, end === 'win' ? 300 : undefined);
+            assert.equal(after.revision, before.revision + 1);
+            assert.equal(await kv.get('pet-encounter-active:' + player), null);
+            assert.equal((await post(declineHandler, { token: road.token })).body.replayed, true);
+            await post(wildHandler, { action: 'state', token: road.token });
+            assert.deepEqual(await road.journey(), after);
+
+            // The journey moves on. Reading the old battle again must not hurt anyone twice.
+            await updateFirstPactProgress(player, p => ({ ...p, journey: { ...p.journey!, revision: p.journey!.revision + 1, health: undefined } }));
+            await post(wildHandler, { action: 'state', token: road.token });
+            assert.equal(await healthOf(road), undefined);
+        }
+    });
+
+    it('a road fight already open at release, or one before Tovin, leaves health alone', async () => {
+        const open = await onTheRoad(), before = await open.journey();
+        await open.start('ash');
+        await open.change(session => { delete session.wild.journeyProof!.health; });
+        await fellActive(open);
+        assert.equal((await post(wildHandler, { action: 'forfeit', token: open.token })).status, 200);
+        assert.deepEqual(await open.journey(), before);
+
+        const early = await onTheRoad({ cleared: [] });
+        await early.start('ash');
+        assert.equal((await early.session()).wild.journeyProof!.health, undefined);
+        await early.change(session => { session.player[0].hp = 1; session.player[0].statuses = []; });
+        await finishAnimal(early);
+        assert.equal((await early.session()).finished, true);
+        assert.equal(await healthOf(early), undefined);
     });
 
     it('a stored reserve enters, earns, and never appears in the save', async () => {
@@ -1046,6 +1156,77 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
             assert.equal((reply.body.wild as Json).hpPercent, shown);
             assert.equal((reply.body.state as { enemy: { hp: number }[] }).enemy[0].hp, hp);
         }
+    });
+
+    it('seals critical hits on a road fight only, and never sends their dice', async () => {
+        const road = await onTheRoad();
+        const j = await road.journey();
+        await kv.set('first-pact:' + player, { ...(await kv.get<Json>('first-pact:' + player)), journey: { ...j,
+            members: j.members.map((member, i) => i ? member : { ...member, allocation: { vitality: 0, power: 0, guard: 0, agility: 12 } }) } });
+        const started = await road.start('birch');
+        const { rng, ...sealed } = (await road.session()).journeyCrit!;
+        assert.deepEqual(sealed, { chance: { ash: .12, birch: 0, cedar: 0 }, spareWild: true });
+        assert.deepEqual(view(started).player.map(pet => [pet.id, pet.critChance]), [['birch', 0], ['ash', .12], ['cedar', 0]]);
+        assert.equal(view(started).enemy[0].critChance, undefined);
+        for (const reply of [started, await road.start('ash'), await road.turn(0, [{ kind: 'switch', petId: 'birch', benchPetId: 'ash' }])]) {
+            const text = JSON.stringify(reply.body);
+            assert.equal(text.includes(String(rng)) || text.includes('journeyCrit'), false);
+        }
+        assert.equal((await road.session()).journeyCrit!.rng, rng, 'a reload and a switch roll nothing');
+    });
+
+    it('leaves the ordinary wild fight without critical hits', async () => {
+        const started = await post(wildHandler, { action: 'start', petId: 'owned-fox-001' });
+        const session = (await kv.get<ShowdownSession>('pet:wild-binding:' + player + ':' + token))!;
+        assert.equal('journeyCrit' in session, false);
+        assert.equal('critChance' in view(started).player[0], false);
+    });
+
+    it('an animal spared from a critical hit is still standing after its burn, and a seal can be thrown', async () => {
+        const road = await onTheRoad();
+        await road.start('ash');
+        await road.change(session => {
+            const [lead] = session.player, [animal] = session.enemy;
+            lead.moves[0] = { ...lead.moves[0], kind: 'burn', power: 220, cost: 0, hold: 0 };
+            session.journeyCrit!.chance.ash = 1;
+            animal.maxHp = 2000;
+            animal.winded = true;
+            animal.statuses = [{ kind: 'wound', rounds: 5, magnitude: 50, bornRound: 0 }];
+        });
+        // Find what an ordinary hit does. The real turn has its own dice, which move a hit by up to 8% each way,
+        // so leave the animal above the best ordinary roll and below the worst critical one.
+        const { resolveShowdownRound } = await import('../_pet-showdown/engine.js');
+        const order = { kind: 'move' as const, petId: 'ash', moveIndex: 0, targetId: '' };
+        const { journeyCrit: _seal, ...plain } = structuredClone(await road.session());
+        plain.enemy[0].hp = 2000;
+        const action = resolveShowdownRound(plain, [{ ...order, targetId: plain.enemy[0].id }], []).find(event => event.t === 'action');
+        assert.ok(action?.t === 'action');
+        await road.change(session => { session.enemy[0].hp = Math.round(action.targets[0].damage * 1.25); });
+
+        const hit = await road.turn(0, [order]);
+        assert.ok(eventsOf(hit).some(event => event.t === 'action' && event.targets.some(target => target.procs?.includes('Critical'))), JSON.stringify(hit.body.events));
+        assert.deepEqual([view(hit).enemy[0].hp, view(hit).finished], [1, false]);
+        const seal = (hit.body.wild as { seals: Array<{ id: string; chance: number; available: boolean }> }).seals.find(row => row.id === 'beast-seal-reinforced')!;
+        assert.ok(seal.available && seal.chance > 40, JSON.stringify(seal));
+        const thrown = await road.capture('sparedanimal0001');
+        assert.equal(thrown.status, 200, JSON.stringify(thrown.body));
+        assert.equal((thrown.body.capture as Json).chance, seal.chance);
+    });
+
+    it('a standing animal at a sliver of health is never priced at zero, on the road or off it', async () => {
+        await post(wildHandler, { action: 'start', petId: 'owned-fox-001' });
+        const key = 'pet:wild-binding:' + player + ':' + token, session = (await kv.get<RoadSession & { wild: { tutorial: boolean } }>(key))!;
+        session.wild.tutorial = false;
+        session.enemy[0].maxHp = 900;
+        const chanceAt = async (hp: number) => {
+            session.enemy[0].hp = hp;
+            await kv.set(key, session);
+            const reply = await post(wildHandler, { action: 'start', petId: 'owned-fox-001' });
+            return (reply.body.wild as { seals: Array<{ chance: number }> }).seals[4].chance;
+        };
+        assert.equal(await chanceAt(0), 0);
+        assert.ok(await chanceAt(1) >= 90);
+        assert.equal(await chanceAt(1), await chanceAt(9));
     });
 
     it('lets a seal be thrown at full HP at low odds, spends it, and raises the next seal after a failure', async () => {

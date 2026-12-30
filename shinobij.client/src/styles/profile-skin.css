@@ -386,8 +386,7 @@
 
 /* -------- Jutsu management — equipped row + collection grid -------- */
 .profile-page-card .equipped-jutsu-grid,
-.profile-page-card .jutsu-list,
-.profile-page-card .jutsu-combat-grid {
+.profile-page-card .jutsu-list {
     display: grid !important;
     grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)) !important;
     gap: 8px !important;

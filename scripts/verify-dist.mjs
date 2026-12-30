@@ -20,6 +20,7 @@ import { findCollapsedPrefixes } from './lib/css-prefix-collapse.mjs';
 import { assertNoRetiredPetUi } from './lib/retired-pet-ui.mjs';
 import { compactGlbDelivery } from '../shinobij.client/scripts/compact-glb-delivery.mjs';
 import { measureSectorSpriteDelivery, SECTOR_SPRITE_DELIVERY_LIMIT } from './lib/sector-sprite-delivery-budget.mjs';
+import { MAX_VILLAGE_WALK_CODE, villageWalkCodeBytes } from './lib/village-walk-budget.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const serverJs = join(root, 'dist', 'server.js');
@@ -385,7 +386,28 @@ const petMoveTakeGrowthBytes = 11_351_624 + 256 * 1024;
 // public/sector-starters, two sheets, a standing still and two manifests each. The tree read
 // 405,045 B over with them. Credit exactly the 2,948,350 B delivered.
 const paintedStarterArtBytes = 2_948_350;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes;
+// 2026-12-24 (owner: "yeah the assest size check doesnt matter we can raise it if the walk test
+// passes"): the one continuous world painting in public/world-canvas, 2,014 ground sheets and
+// 12,446 walk-behind cut-outs. The walk test passed on a slowed low-budget phone (median 41 fps).
+// The built tree read exactly this much over with it; credit that and no slack.
+// 2026-12-26: the half-sector gate villages and 447 road/seam repaints (2,075 sheets, 12,581
+// cut-outs) read 1,031,367 B over; credited exactly, still no slack.
+// 2026-12-26 later: the four remade walled gate villages and 32 more road/seam repaints
+// (12,586 cut-outs) read 173,421 B over; credited exactly, still no slack.
+// 2026-12-27: Codex repaint rounds 2 and 3 (59 seams, road joins and placeholder clean-ups,
+// 12,578 cut-outs) read 1,694,094 B over; credited exactly, still no slack.
+// 2026-12-27: sweep 9 (24 repairs, 13 woodcutting trunks). The local build read 38,140 B
+// under, but CI's Production Image reads 89,111 B above a local build, which would leave
+// it 50,971 B over; credited exactly.
+// 2026-12-27 merge of main: main's own new general art (First Pact pieces and story
+// scenes) used the room this credit had been measured against, and the merged tree read
+// 1,409,438 B over. Credit that plus the same 89,111 B CI reads above a local build.
+// A second merge of main the same day brought 566,333 B more of main's own general art, which
+// also used up the CI margin, so the 89,111 B CI reads above a local build is credited again.
+// 2026-12-28: 1,056 more walk-behind cut-outs for the painted houses, walls, towers, fences and
+// trees the 3D layout never had, less 212 retired outlines that covered bare ground (2,460,099 B).
+const worldCanvasArtBytes = 204_662_249 + 1_409_438 + 89_111 + 566_333 + 89_111 + 2_460_099;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + chronicleMotionRigGrowthBytes + petMoveTakeGrowthBytes + paintedStarterArtBytes + maxCompactArtBytes + maxWoodcuttingArtBytes + maxSchematicArtBytes + worldCanvasArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;
@@ -481,7 +503,11 @@ const maxCaptureArtBytes = 5_388_726;
 // Only the delivered rooms and figures count toward the production limit.
 const { files: RELIC_ART_FILES, delivered: maxRelicDeliveryBytes } = projectedRooms(
     'elemental-relic-dungeons.json', maxRelicArtBytes, 3_369_070, [['relic-wardens.json', 5, 297_606]]);
-const maxClientArtifactBytes = combatMotionBytes + paintedNpcBytes + maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxFirstPactPlateBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
+// Five on-demand town maps, interiors, props, manifests and license plus
+// the display font. Allow 4 KiB for encoder and line-ending differences.
+const maxVillageWalkArtBytes = 26_546_800 + 15_220 + 4 * 1024;
+const maxClientArtifactBytes = combatMotionBytes + paintedNpcBytes + maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxFirstPactPlateBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT
+    + maxVillageWalkArtBytes + MAX_VILLAGE_WALK_CODE;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;
 
 function fail(msg) {
@@ -944,7 +970,17 @@ const firstPactPlateBytes = clientFiles
 if (firstPactPlateBytes > maxFirstPactPlateBytes) {
     fail(`First Pact place paintings total ${firstPactPlateBytes} B; limit ${maxFirstPactPlateBytes} B`);
 }
-const otherClientBytes = clientArtifactBytes - deliveredMotionBytes - deliveredNpcBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - relicArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes - firstPactPlateBytes;
+const villageFont = clientManifest['../prototypes/frostfang/cinzel-latin-700-normal.woff2']?.file;
+const villageWalkArtBytes = clientRelativeFiles
+    .filter(file => file === villageFont || /^village-walk\/(?:[a-f0-9]{20}\.(?:webp|json)|Cinzel-OFL\.txt)$/.test(file))
+    .reduce((total, file) => total + statSync(join(clientDist, file)).size, 0);
+if (villageWalkArtBytes > maxVillageWalkArtBytes) {
+    fail(`Walkable village art totals ${villageWalkArtBytes} B, limit ${maxVillageWalkArtBytes} B`);
+}
+const villageWalkCode = villageWalkCodeBytes(clientDist, clientManifest);
+console.log(`[verify:dist] Walkable villages: ${villageWalkArtBytes} B artwork, ${villageWalkCode} B code.`);
+const otherClientBytes = clientArtifactBytes - deliveredMotionBytes - deliveredNpcBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - relicArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes - firstPactPlateBytes
+    - villageWalkArtBytes - villageWalkCode;
 if (otherClientBytes > maxOtherClientBytes) {
     fail(`general client assets total ${otherClientBytes} B (${(otherClientBytes / 1024 / 1024).toFixed(3)} MiB); ceiling is ${maxOtherClientBytes} B; over by ${otherClientBytes - maxOtherClientBytes} B`);
 }

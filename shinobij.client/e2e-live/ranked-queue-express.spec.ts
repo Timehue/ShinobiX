@@ -50,6 +50,7 @@ async function openRanked(context: BrowserContext, account: Awaited<ReturnType<t
         localStorage.setItem('shinobix:activeTokenPersist', token);
         localStorage.setItem(`ninjav-save-preview-v1:${name.toLowerCase()}`, JSON.stringify(canonical));
         localStorage.setItem('shinobix:storage-notice-ack', '1');
+        localStorage.setItem('villageView.v1', 'menu');
         localStorage.setItem('patchNotes.lastSeenVersion.v1', patchVersion);
         localStorage.setItem('dailyBriefing.seen.v1', new Date().toISOString().slice(0, 10));
         localStorage.setItem('ranked-journey-installed', name);

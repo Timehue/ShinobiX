@@ -512,6 +512,7 @@ async function installPersistedAdaptiveSession(page: Page, accountName = "Adapti
         localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify({ [key]: { token: "adaptive-e2e-token" } }));
         localStorage.setItem("shinobix:activePlayerPersist", name);
         localStorage.setItem("shinobix:activeTokenPersist", "adaptive-e2e-token");
+        localStorage.setItem("villageView.v1", "menu");
         if (acknowledgeNotice) localStorage.setItem("shinobix:storage-notice-ack", "1");
         else localStorage.removeItem("shinobix:storage-notice-ack");
         localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");

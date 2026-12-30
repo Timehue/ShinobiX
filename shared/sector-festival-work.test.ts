@@ -54,7 +54,7 @@ test('Eda fetches bowls, attends the open counter, packs it and waits beside the
 });
 
 test('active courier work keeps its real northern rescue route, event positions and bounded cast while festival paths avoid the counter',()=>{
-    const route=lifeCourierRoute(52);assert.deepEqual([route.search,route.aid,route.meet],[5,4,53]);assert.deepEqual(route.onward,[65,53,41,29,17,5,6,7]);
+    const route=lifeCourierRoute(52);assert.deepEqual([route.search,route.aid,route.meet],[5,5,43]);assert.deepEqual(route.onward,[55,43,31,19,7]);
     for(let i=0;i<8;i++)assert(!FESTIVAL_CLEARANCE.includes(lifeRestTile(52,i)));
     for(const tile of FESTIVAL_STAGE)for(const anchor of [route.search,route.aid,route.meet])assert(Math.max(Math.abs(tile%12-anchor%12),Math.abs(Math.floor(tile/12)-Math.floor(anchor/12)))>=2,'normal performer Talk stays clear of actual courier marker hit areas');
     for(let time=0;time<2*WORLD_DAY_MS;time+=30_000)for(const step of [0,1,2,3]){

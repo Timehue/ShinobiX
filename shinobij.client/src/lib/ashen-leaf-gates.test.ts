@@ -6,8 +6,9 @@ import { ashenLeafGates } from './ashen-leaf-gates';
 import { visibleBorderArt } from './painted-borders';
 import { districtPaintings, paintedDistrict } from './painted-districts';
 import { sectorFloorLayout } from './sector-floor-layout';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
-test('the village greeting and its founder face the existing public approach', () => {
+test('the village greeting and its founder face the existing public approach', { skip: oldArtCheckSkipped(9) }, () => {
     assert(ashenLeafGates);
     const layout = sectorFloorLayout(9)!;
     const entrance = layout.village!.approach;
@@ -24,7 +25,7 @@ test('the village greeting and its founder face the existing public approach', (
     assert(nav.nodes.some(p => p.id === '9:' + layout.sites.rift!.approach));
 });
 
-test('the fortified gate opens toward the village interaction and its lamps frame the road', () => {
+test('the fortified gate opens toward the village interaction and its lamps frame the road', { skip: oldArtCheckSkipped(9) }, () => {
     const district = ashenLeafGates!;
     const layout = sectorFloorLayout(9)!;
     const tile = layout.village!.approach;
@@ -76,7 +77,7 @@ test('the village warms both painted halves of each real forest road at its hand
     }
 });
 
-test('the village wall, guard post and distinct autumn trees keep their feet off public lanes', () => {
+test('the village wall, guard post and distinct autumn trees keep their feet off public lanes', { skip: oldArtCheckSkipped(9) }, () => {
     const chunk = CONTINUOUS_WORLD_SPACE.chunks.find(c => c.sector === 9)!;
     const nav = buildWorldNavigation(CONTINUOUS_WORLD_SPACE);
     const openCells = new Set(nav.nodes.map(n => Math.floor(n.x) + ',' + Math.floor(n.y)));

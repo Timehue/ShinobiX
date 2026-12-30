@@ -173,6 +173,16 @@ export const SHOWDOWN_SUPER_SPLASH_SCALE = 0.72;
  *  target-driven: the engine reads the actor's field, never the target. */
 export const SHOWDOWN_SYNERGY_MULT = 1.1;
 
+/** First Pact critical hits. A companion's chance is its full specialization
+ *  curve for the Agility points spent on it, and nothing else. */
+export const JOURNEY_CRIT_CAP = 0.5;
+export const JOURNEY_CRIT_MULT = 2;
+/** `growth` is the full (not halved) specialization value of the Agility points:
+ *  `specializationGrowth` on the server, `petSpecializationGrowth` in the browser. */
+export function journeyCritFromGrowth(growth: number): number {
+    return Number.isFinite(growth) ? Math.round(Math.max(0, Math.min(JOURNEY_CRIT_CAP, growth)) * 10_000) / 10_000 : 0;
+}
+
 /** Role partner bonuses (owner ruling 2026-10-26). They apply only to sessions
  *  sealed with `partnerRules` (live fights from that date on), and only while
  *  both partners are alive and fielded. Each rewards building a PAIR without
@@ -543,6 +553,10 @@ export interface ShowdownPetView {
     /** Rounds this pet has been in the battle (holds count down everywhere,
      *  field or bench — the reference rule). */
     readiness: number;
+    /** Chance, 0 to 0.5, that an ordinary damaging move lands a critical hit.
+     *  Sent only for the player's companions in a First Pact fight that has
+     *  critical hits. Fixed for the whole fight. */
+    critChance?: number;
 }
 
 export interface ShowdownStateView {
