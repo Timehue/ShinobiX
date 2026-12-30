@@ -175,7 +175,9 @@ test('travelArrivalTile is the ONE definition both trees arrive by', () => {
     for (const sector of [1, 9, 17, 26, 67]) {
         const arrival = travelArrivalTile(0, sector);
         assert.ok(arrival !== null && !lifeStandingTiles(sector).includes(arrival));
-        assert.equal(walkPath(sector, 102, arrival)?.length, 2, `leave village ${sector} beside its gate`);
+        // Moonshadow's counter tile 102 and its neighbours 101/103 sit under the painted
+        // gatehouse, so the first clear ground is one step further, at 113.
+        assert.equal(walkPath(sector, 102, arrival)?.length, sector === 17 ? 3 : 2, `leave village ${sector} beside its gate`);
     }
 });
 
@@ -206,7 +208,8 @@ test('no arrival puts the player inside a resident NPC', () => {
         const from = nearestWalkableTile(sector, raw);
         if (tile !== from) {
             assert.ok(!edge(tile), `${label}: moved onto the board edge (${tile})`);
-            assert.equal(walkPath(sector, from, tile)?.length, 2, `${label}: moved more than one step`);
+            // One step off a resident, or up to two to reach ground the world painting does not cover.
+            assert.ok([2, 3].includes(walkPath(sector, from, tile)?.length ?? 0), `${label}: moved more than two steps`);
         }
     };
     for (const sector of WILD_SECTOR_IDS) {
@@ -215,6 +218,6 @@ test('no arrival puts the player inside a resident NPC', () => {
         check(sector, 78, arrivalStandTile(sector, 78), `centre of ${sector}`);
     }
     // Pinned: the Midlands gate road and the village fallback both used to stack.
-    assert.equal(travelArrivalTile(47, 46), 49, 'Gate Watch Jiro holds 46\'s west mouth');
+    assert.equal(travelArrivalTile(47, 46), 50, 'Gate Watch Jiro holds 46\'s west mouth, and 49/61/62 are under the painting');
     assert.equal(travelArrivalTile(0, 37), 77, 'Field Hand Aki camps on 37\'s centre');
 });

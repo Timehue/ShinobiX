@@ -48,7 +48,7 @@ test('Rift and augment HP apply once, named bosses retain their original HP, and
     ];
     for (const { chosenAugmentId, elite, boss } of controls) {
         assert.equal(encounter(100, 2, 'elite', { chosenAugmentId }).enemy.maxHp, elite);
-        assert.equal(encounter(100, 5, 'boss', { chosenAugmentId, variantId: 'rift-hollow-stalker', bossName: 'Named Warden' }).enemy.maxHp, boss);
+        assert.equal(encounter(100, 5, 'boss', { chosenAugmentId, bossName: 'Named Warden' }).enemy.maxHp, boss);
     }
     // Greedy Pact deliberately retains its disclosed +30% enemy-power risk.
     for (const role of ['bandit', 'night-ninja', 'patrol'] as const) {

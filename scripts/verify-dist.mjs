@@ -403,7 +403,9 @@ const paintedStarterArtBytes = 2_948_350;
 // 1,409,438 B over. Credit that plus the same 89,111 B CI reads above a local build.
 // A second merge of main the same day brought 566,333 B more of main's own general art, which
 // also used up the CI margin, so the 89,111 B CI reads above a local build is credited again.
-const worldCanvasArtBytes = 204_662_249 + 1_409_438 + 89_111 + 566_333 + 89_111;
+// 2026-12-28: 1,056 more walk-behind cut-outs for the painted houses, walls, towers, fences and
+// trees the 3D layout never had, less 212 retired outlines that covered bare ground (2,460,099 B).
+const worldCanvasArtBytes = 204_662_249 + 1_409_438 + 89_111 + 566_333 + 89_111 + 2_460_099;
 // 2026-12-28 (owner, on this work's size limits: "Trim and then raise"): the mission and world
 // event art. All 82 general files (2,128,472 B) are loaded by the game, so none was left to trim.
 // The world canvas credit above has no slack, and the merged local build read 2,135,240 B over.

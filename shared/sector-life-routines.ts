@@ -1,4 +1,5 @@
 import { walkPath,pathInMask,type WalkMask,nearestWalkableTile,sectorWalkMask } from './sector-walk-mask.js';
+import { worldCanvasShadedTile } from './world-canvas-hidden.js';
 import { isWorldNight } from './world-phase.js';
 import { WORLD_DAY_MS,WORLD_HOUR_MS } from './world-clock.js';
 import type { LifeActor } from './sector-life.js';
@@ -12,7 +13,7 @@ export const LIFE_TRAINING_LINES={practice:"We step forward and back together, t
 export const LIFE_ROAD_CREWS:Readonly<Record<number,{names:readonly[string,string];roles:readonly[LifeActor['art'],LifeActor['art']];jobs:readonly[string,string];lines:readonly[string,string];meeting:readonly[number,number];handover?:{activity:string;lines:readonly[string,string]};clearance?:readonly number[];training?:readonly[number,number];night?:boolean;pavedOnly?:boolean}>>={
     2:{names:['Dock Runner Yori','Dock Runner Hana'],roles:['courier','courier'],jobs:['Watching the incoming dock road','Checking the outgoing dock road'],lines:["People ask me where the docks are. I point at the water. It's a good job.","Yori gets the people coming in. I get the ones who've just remembered they left something behind."],meeting:[54,42],pavedOnly:true},
     // The eastern bend leaves the courier’s post and the lower maple clear.
-    9:{names:['Scout Riku','Pathfinder Aya'],roles:['forager','forager'],jobs:['Watching the forest approach','Checking the outward path'],lines:["I watch this side and Aya takes the other path. Apparently I hum.","Riku says the humming isn't that loud. I can hear it from the other path."],meeting:[106,107],training:[118,119]},
+    9:{names:['Scout Riku','Pathfinder Aya'],roles:['forager','forager'],jobs:['Watching the forest approach','Checking the outward path'],lines:["I watch this side and Aya takes the other path. Apparently I hum.","Riku says the humming isn't that loud. I can hear it from the other path."],meeting:[96,97],training:[108,109]},
     24:{names:['Keeper Yui','Keeper Sho'],roles:['caretaker','caretaker'],jobs:['Walking the evening round','Watching the other crossing'],lines:["Sho and I take a crossing each at night. Sho says mine's the easy one, whichever one I've got.","Yui says I walk too loudly for a night round. I say it keeps me company."],meeting:[77,78],night:true},
     31:{names:['Trail Watch Emi','Trail Watch Ryo'],roles:['guard','guard'],jobs:['Watching the snow approach','Checking the outward snow path'],lines:["I come back to the brazier between road checks.","We meet by the brazier between rounds. That was Emi's idea, and it's the best one we've had."],meeting:[125,126],clearance:[101,102,113,114],handover:{activity:'Warming up between road rounds',lines:["I'm warming up by the brazier and comparing the snow paths with Trail Watch Ryo.","I'm warming up by the brazier and comparing the snow paths with Trail Watch Emi."]}},
     42:{names:['Field Runner Chiyo','Road Courier Kota'],roles:['forager','courier'],jobs:['Watching the field road','Checking the eastern road'],lines:["I tend the ground beside the road between crossing checks.","I do the southern road, then the eastern road, and then Chiyo tells me about soil. That's my day."],meeting:[124,125]},
@@ -31,7 +32,7 @@ function crewPath(sector:number,from:number,to:number){
 function crewRoute(sector:number,posts:readonly[number,number],occupied:readonly number[]) {
     const key=[sector,...posts,...occupied].join(':'),cached=routeCache.get(key);if(cached)return cached;
     const crew=LIFE_ROAD_CREWS[sector],taken=new Set([...occupied,...posts]),meetings:number[]=[];
-    const free=Array.from({length:144},(_,t)=>t).filter(t=>!taken.has(t)&&crewPath(sector,posts[0],t)&&(!crew.pavedOnly||sectorWalkMask(sector)?.[Math.floor(t/12)]?.[t%12]==='='));
+    const free=Array.from({length:144},(_,t)=>t).filter(t=>!taken.has(t)&&!worldCanvasShadedTile(sector,t)&&crewPath(sector,posts[0],t)&&(!crew.pavedOnly||sectorWalkMask(sector)?.[Math.floor(t/12)]?.[t%12]==='='));
     const adjacent=(a:number,b:number)=>Math.abs(a%12-b%12)+Math.abs(Math.floor(a/12)-Math.floor(b/12))===1;
     const sideBySide=(a:number,b:number)=>Math.floor(a/12)===Math.floor(b/12)&&Math.abs(a%12-b%12)===1;
     crew.meeting.forEach((tile,index)=>{
@@ -48,7 +49,14 @@ function crewRoute(sector:number,posts:readonly[number,number],occupied:readonly
     // The resident already uses the road mouth. Put each additional worker one
     // step inward, so the two roles don't stand on top of one another at work.
     const paths=posts.map((post,index)=>{
-        const path=crewPath(sector,post,meetings[index])!;return path.length>2?path.slice(1):path;
+        const path=crewPath(sector,post,meetings[index])!;if(path.length<=2)return path;
+        // ...and further in while that step stands behind the painting's trees or walls.
+        let first=1;while(first<path.length-1&&worldCanvasShadedTile(sector,path[first]))first++;
+        if(first<path.length-1)return path.slice(first);
+        // The whole road in is covered: post at the nearest clear tile that still walks to the meeting.
+        const span=(a:number,b:number)=>Math.abs(a%12-b%12)+Math.abs(Math.floor(a/12)-Math.floor(b/12));
+        const alt=free.filter(t=>!taken.has(t)).map(t=>crewPath(sector,t,meetings[index])).filter((p):p is number[]=>!!p&&p.length>2).sort((a,b)=>span(a[0],post)-span(b[0],post))[0];
+        return alt??path;
     });
     const drills=crew.training?.every((tile,i)=>free.includes(tile)&&sectorWalkMask(sector)?.[Math.floor(tile/12)]?.[tile%12]==='.'&&walkPath(sector,paths[i].at(-1)!,tile)?.length===2)?crew.training:undefined;
     const travel=Math.max(...paths.map(path=>(path.length-1)*3000)),meetingAt=60_000+travel,trainingAt=meetingAt+30_000,leavingAt=trainingAt+(drills?24_000:0),period=leavingAt+travel+60_000;

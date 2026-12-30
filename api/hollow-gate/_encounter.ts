@@ -3,7 +3,7 @@ import { maxChakraForLevel, maxStaminaForLevel } from '../_xp-engine.js';
 import type { AdminCombatContent } from '../_admin-content.js';
 import { buildSoloPveAiEncounter, type SoloPveAiProfile } from '../solo-pve/_ai-encounter.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
-import { questRift, riftCast, riftFoe } from '../../shared/rift-guardians.js';
+import { questRift, riftCast, riftFoe, type RiftId } from '../../shared/rift-guardians.js';
 import { deepFoe } from '../../shared/deep-shrine.js';
 import { prisonName, prisonArt } from '../../shared/drowned-prison.js';
 import { HOLLOW_GATE_DEPTH, hollowGateHoundName } from '../../shared/hollow-gate-contract.js';
@@ -46,9 +46,44 @@ function augmentEffects(run: HollowGateRunToken) {
     }
 }
 
-function bossScaling(floor: number, maxFloor: number): { levelOffset: number; hpMult: number } {
+type BossScaling = { levelOffset: number; hpMult: number; statMult: number };
+
+function bossScaling(floor: number, maxFloor: number): BossScaling {
     const progress = maxFloor <= 1 ? 1 : Math.min(1, Math.max(0, (floor - 1) / (maxFloor - 1)));
-    return { levelOffset: Math.round(-5 + 20 * progress), hpMult: 1 + 0.4 * progress };
+    return { levelOffset: Math.round(-5 + 20 * progress), hpMult: 1 + 0.4 * progress, statMult: 1.18 };
+}
+
+/**
+ * The boss of a wandering Rift, by the player's level. It used to take the
+ * floor-5 Alpha's full strength whatever the rift's depth: 15 levels above the
+ * player with 1.4 times the HP. That often put it past the next rank's stat and
+ * jutsu caps, and prepared players won 4 of 1,120 simulated fights. The bosses
+ * were authored to be one winnable fight (shinobij.client/src/lib/combat-ai.ts), so
+ * this one leads by five levels at most and never reaches the caps that levels
+ * 30, 50 and 80 raise before the player does.
+ *
+ * Tuned so a prepared player wins about half the time: run
+ * scripts/rift-boss-balance-sim.ts after any change here. The Hollow Gate's own
+ * bosses, the rest of a rift's foes and every combat formula are untouched.
+ */
+const RIFT_BOSS_BY_LEVEL: ReadonlyArray<BossScaling & { from: number }> = [
+    { from: 100, levelOffset: 0, hpMult: 1, statMult: 0.9 },
+    { from: 80, levelOffset: 0, hpMult: 1, statMult: 0.95 },
+    { from: 60, levelOffset: 0, hpMult: 1, statMult: 0.9 },
+    { from: 50, levelOffset: 0, hpMult: 1, statMult: 0.95 },
+    { from: 40, levelOffset: 0, hpMult: 1.1, statMult: 1 },
+    { from: 30, levelOffset: 5, hpMult: 1.15, statMult: 0.98 },
+    { from: 20, levelOffset: 0, hpMult: 1.8, statMult: 1.18 },
+    { from: 1, levelOffset: 5, hpMult: 2, statMult: 1.18 },
+];
+
+/** The kits are not equally strong. These bosses fight with weaker ones than the rest, so their stats make it up. */
+const RIFT_BOSS_KIT: Partial<Record<RiftId, number>> = { 'rift-beast-warren': 1.06, 'rift-mirror-shard': 1.1, 'rift-gate-heir': 1.1 };
+
+function riftBossScaling(rift: RiftId, playerLevel: number): BossScaling {
+    const level = Math.max(1, Math.floor(Number(playerLevel) || 1));
+    const scale = RIFT_BOSS_BY_LEVEL.find(({ from }) => level >= from)!;
+    return { ...scale, statMult: scale.statMult * (RIFT_BOSS_KIT[rift] ?? 1) };
 }
 
 export function buildHollowGateProfile(params: {
@@ -65,7 +100,8 @@ export function buildHollowGateProfile(params: {
     const deep = boss && binding.floor > HOLLOW_GATE_DEPTH;
     // Within the first block a boss scales against its own depth (never a
     // deeper cap the run has since opened), so the floor-5 Alpha is unchanged.
-    const scale = deep ? bossScaling(1, 1) : bossScaling(binding.floor, Math.min(run.floorDepth, HOLLOW_GATE_DEPTH));
+    const bossRift = boss ? questRift(run.variantId) : undefined;
+    const scale = bossRift ? riftBossScaling(bossRift, params.playerLevel) : deep ? bossScaling(1, 1) : bossScaling(binding.floor, Math.min(run.floorDepth, HOLLOW_GATE_DEPTH));
     const deepBoss = deep ? hollowGateDeepBossBonus(binding.floor) : { hpMult: 1, statMult: 1 };
     // Iron Hide, the weekly affix: every foe has more HP.
     const affixHpMult = 1 + Math.max(0, hollowGateAffixById(run.weeklyAffixId)?.enemyHpPct ?? 0) / 100;
@@ -75,12 +111,12 @@ export function buildHollowGateProfile(params: {
     const gentle = String(run.variantId ?? '').startsWith('rift-') && !boss ? 0.9 : 1;
     const kindHpMult = elite ? 1.3 : ambush ? 1.08 : beast ? 1.15 : 1;
     const kindStatMult = elite ? 1.1 : ambush ? 1.04 : beast ? 1.06 : 1;
-    const statMult = (boss ? 1.18 * deepBoss.statMult : 1 + depth * 0.035) * kindStatMult * augment.enemyStatMult * gentle;
+    const statMult = (boss ? scale.statMult * deepBoss.statMult : 1 + depth * 0.035) * kindStatMult * augment.enemyStatMult * gentle;
     const stats = Object.fromEntries(Object.entries(aiStatsForLevel(level)).map(([key, value]) => [key, Math.max(1, Math.round(value * statMult))]));
     const baseHp = aiHpForLevel(level, boss ? 0.18 : elite ? 0.1 : 0.04);
     // New shrine mobs keep their attacks, defenses and depth/augment rules,
     // with less HP attrition. Stored sessions resume before this factory runs.
-    // Bosses (including named Rift bosses) retain their original HP exactly.
+    // Bosses take none of this: their HP is set by their own scaling above.
     const mobHpMult = boss ? 1 : elite ? 0.60 : 0.65;
     const hp = Math.max(1, Math.floor(baseHp * (boss ? scale.hpMult * deepBoss.hpMult : 1 + depth * 0.06) * affixHpMult * kindHpMult * augment.enemyHpMult * gentle * (1 - augment.enemyHpShavePct) * mobHpMult));
     const loadoutId = boss ? 'boss' : elite || wanderer?.role === 'bandit' ? 'bruiser'

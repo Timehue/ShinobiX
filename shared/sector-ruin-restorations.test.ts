@@ -5,6 +5,7 @@ import { RUIN_RESTORATION_BOUNDS } from './sector-ruin-restoration-bounds.js';
 import { SECTOR_BUILDINGS, sectorBuilding } from './sector-buildings.js';
 import { sectorPlace } from './sector-geo.js';
 import { sectorWalkMask } from './sector-walk-mask.js';
+import { WORLD_CANVAS_MASK_SECTORS } from './world-canvas-masks.js';
 
 test('the client draw boxes match the baked layout exactly',()=>{
     assert.deepEqual(Object.keys(RUIN_RESTORATION_BOUNDS).sort(),RUIN_RESTORATIONS.map(spec=>spec.buildingId).sort());
@@ -35,7 +36,8 @@ test('restored buildings stand only on solid tiles and cleared ground never cove
             }
         }
         const [gx0,gy0,gx1,gy1]=spec.ground;
-        for(let y=gy0;y<gy1;y+=8)for(let x=gx0;x<gx1;x+=8)assert.equal(mask[Math.floor(y/RUIN_TILE_PX)][Math.floor(x/RUIN_TILE_PX)],'.',`${spec.buildingId} ground patch samples plain walkable ground`);
+        // The ground patch is old per-sector art; world-painting sectors take their mask from the new painting.
+        if(!WORLD_CANVAS_MASK_SECTORS.has(sectorBuilding(spec.buildingId)!.sector))for(let y=gy0;y<gy1;y+=8)for(let x=gx0;x<gx1;x+=8)assert.equal(mask[Math.floor(y/RUIN_TILE_PX)][Math.floor(x/RUIN_TILE_PX)],'.',`${spec.buildingId} ground patch samples plain walkable ground`);
         const box=restorationArtBounds(spec);
         assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=1024&&box.y+box.height<=1024,spec.buildingId);
     }

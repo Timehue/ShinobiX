@@ -85,7 +85,7 @@ test('the existing site and counter registries own interaction geometry; every r
         }
     }
     assert.deepEqual(buildingsInSector(52).map(({id, approach, footprint}) => [id, approach, footprint]), [
-        ['festival-welcome', 40, [13,14,15,25,26]],
+        ['festival-welcome', 40, [2,13,14,15,25,26]],
         ['festival-lantern-house', 113, [111,112,123]],
         ['festival-steps-house', 88, [85,86,97,98]],
         ['festival-tea-counter', 104, [93,105]],

@@ -7,7 +7,7 @@ import {isWorldNight} from './world-phase.js';
 /** Full-sector paintings: the pack sits under the lower pines, and the carrying
  * gear rests against the ruin. Existing road jobs and task locations stay put. */
 export const FRONTIER_SITES:Readonly<Record<number,{painting:string;inspection:number;stop:number;road:number;clearance:readonly number[]}>>={
-    55:{painting:'hollow-road-gear-v1',inspection:89,stop:78,road:59,clearance:[88,100,101]},
+    55:{painting:'hollow-road-gear-v1',inspection:90,stop:78,road:59,clearance:[88,100,101]},
     60:{painting:'lavafront-road-gear-v1',inspection:78,stop:78,road:48,clearance:[77]},
 };
 export const FRONTIER_ROUND_MS=300_000;
@@ -55,7 +55,7 @@ export function frontierWorkPlan(sector:number){
     phases.push({at,...road});walk(site.road);
     phases.push({at,activity:'Checking the road approach',line:sector===55?FRONTIER_LINES.hollowRoad:FRONTIER_LINES.lavaRoad,workTile:site.road,approach:road});hold(20_000);
     const approach={activity:'Walking to the inspection point',line:FRONTIER_LINES.gearApproach};
-    phases.push({at,...approach});if(sector===60)walk(79);walk(site.inspection);const gearAt=at;
+    phases.push({at,...approach});if(sector===60)walk(91);walk(site.inspection);const gearAt=at;
     phases.push({at,activity:sector===55?'Inspecting the pack by the pines':'Inspecting the gear by the ruin',line:sector===55?FRONTIER_LINES.pack:FRONTIER_LINES.frame,working:true,workTile:site.inspection,approach});hold(28_000);
     phases.push({at,...returning});walk(site.stop);
     phases.push({at,activity:'Waiting at the road stop',line:FRONTIER_LINES.rest,workTile:site.stop,approach:returning});

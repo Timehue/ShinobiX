@@ -46,7 +46,8 @@ for (const direction of ['north', 'east', 'south', 'west'] as const) test(`the c
 
 test('the Shrinefall cliff stops northward movement and the road still leads to Far Glacier Shelf', async ({ page }, info) => {
     test.setTimeout(120_000);
-    await boot(page, 31, 20, 'Frostfang Village');
+    // Tile 54 stands right under the cliff's tree line (tile 42 above it blocks).
+    await boot(page, 31, 54, 'Frostfang Village');
     const canvas = page.locator('.continuous-world-map > canvas[data-world-sector]');
     await expect(canvas).toHaveAttribute('data-world-sector', '31');
     await expect.poll(async () => Number(await canvas.getAttribute('data-decoded-maps'))).toBeGreaterThan(0);
