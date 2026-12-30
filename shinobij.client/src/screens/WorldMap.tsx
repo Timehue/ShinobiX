@@ -201,6 +201,7 @@ import { builtinFetchMissions, builtinHuntMissions, missionRaidProgressKey, miss
 import { takeFieldMissionNavigationIntent } from "../lib/field-mission-navigation";
 import { makeId, playerSlug, sameSector } from "../lib/utils";
 import { setSectorReopen, takeSectorReopen, takeSectorTravelIntent, consumeReloadIntoSector } from "../lib/sector-return";
+import { getVillageView } from "../lib/village-view";
 import { isRecentlyStruckDown } from "../lib/sleeper-kill";
 import { useLiveSectorRoster, getLocalSectorTile, setLocalSectorTile, getLiveSectorRoster, useSectorRosterState, getSectorRosterState } from "../lib/presence-store";
 import { isSectorLivePeersEnabled } from "../components/sector-peers-flag";
@@ -2646,6 +2647,9 @@ function WorldMapContent({
         if (location.type === "boat") return docks.length > 1 ? setSelectedLandmark(location) : docks.length ? sail(docks[0].sector) : setTravelToast(mooredBoatToast());
         if (location.type === "village") {
             const home = location.name === character.village;
+            // The player already chose Enter at their own gate. Let the normal
+            // Village shortcut handle travel and admission without a second prompt.
+            if (home && atGate && getVillageView() === "walk") return setScreen("village");
             const outskirts = villageOutskirtsSector(location.name);
             if (!home && sameSector(getWorldPosition().sector, outskirts)) {
                 setSelectedSector(outskirts);

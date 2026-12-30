@@ -1,5 +1,7 @@
-import { useSyncExternalStore, type CSSProperties } from "react";
-import { villageMapPreview } from "../lib/facility-thumbs";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import { VillageScene } from "../components/VillageScene";
+import { getVillageView } from "../lib/village-view";
+import { VILLAGE_TO_KEY, villageMapPreview } from "../lib/facility-thumbs";
 import type { Biome, Screen, WeatherType } from "../types/core";
 import { villagePageImage } from "../lib/village-page-image";
 import type { Character } from "../types/character";
@@ -43,6 +45,8 @@ const VILLAGE_AMBIENCE: Record<string, { biome: Biome; weather?: WeatherType }> 
 export function Village({ character, setScreen }: { character: Character; setScreen: (screen: Screen) => void }) {
     const compact = useSyncExternalStore(subscribeToMap, () => !!phoneMap?.matches, () => false);
     const characterVillage = character.village;
+    const [view, setView] = useState(getVillageView);
+    const place = VILLAGE_TO_KEY[characterVillage];
     const preview = villageMapPreview(characterVillage);
     const tile = (location: FacilityEntry) => (
         <VillageFacilityTile key={location.screen} id={location.id} village={characterVillage}
@@ -55,7 +59,15 @@ export function Village({ character, setScreen }: { character: Character; setScr
         <div className="stormveil-village-screen">
             <CircuitNotice village={characterVillage} playerName={character.name} onOpen={() => setScreen('dojoCircuit')} />
 
-            <div
+            {view === 'walk' && place ? <>
+                <div className="village-walk-guide">
+                    <JourneyGuide key={character.name} character={character} setScreen={setScreen} />
+                </div>
+                <VillageScene key={place} place={place} character={character} setScreen={setScreen}
+                    fallback={() => setView('menu')} destinations={VILLAGE_FACILITIES.map(site => ({
+                        id: site.id, name: site.name, action: () => setScreen(site.screen),
+                    }))} />
+            </> : <div
                 className="stormveil-map"
                 style={{
                     "--map-original": `url(${villagePageImage(characterVillage)})`,
@@ -70,7 +82,7 @@ export function Village({ character, setScreen }: { character: Character; setScr
                     {compact ? phoneFacilities.map(tile) : VILLAGE_FACILITIES.map(tile)}
                     <VillageSafetySeal village={characterVillage} />
                 </nav>
-            </div>
+            </div>}
         </div>
     );
 }

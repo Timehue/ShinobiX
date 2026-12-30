@@ -78,6 +78,7 @@ async function installAuthenticatedApi(page: Page, characterOverrides: Record<st
             if (key?.startsWith("ninjav-save-conflict-v1:")) localStorage.removeItem(key);
         }
         localStorage.setItem("shinobix:storage-notice-ack", "1");
+        localStorage.setItem("villageView.v1", "menu");
     });
 
     await page.route("**/api/**", async (route) => {

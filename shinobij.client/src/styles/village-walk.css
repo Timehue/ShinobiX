@@ -1,0 +1,38 @@
+.village-walk-frame {
+    position: relative;
+    width: 100%;
+    isolation: isolate;
+    height: clamp(380px, 100dvh - 38px - var(--academy-guide-clearance, 0px), 1200px);
+    background: #0c1522;
+    border: 1px solid #98734a;
+    overflow: hidden;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+.village-walk-surface, .village-walk-load { position: absolute; inset: 0; }
+.village-walk-load { background: #0c1522; display: grid; place-content: center; justify-items: center; gap: 16px; color: #ffdf9c; }
+.village-walk-load button { min-height: 44px; }
+.village-walk-guide > .journey-guide { position: relative; inset: auto; margin: 0 auto 8px; }
+/* The street supplies its own backdrop. Keep the dispatch available below
+   the map and preserve war alerts and the next goal above it. */
+.central-hub:has(> .village-walk-frame) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 !important;
+    background: none !important;
+}
+.central-hub:has(> .village-walk-frame) > .central-log { order: 1; margin: 12px 0 0; }
+@media (max-width: 979px) {
+    /* Match the adaptive shell, including the two-row portrait HUD. */
+    .village-walk-frame {
+        height: clamp(335px,
+            100dvh - var(--mobile-aaa-hud-height, 96px) - env(safe-area-inset-top, 0px)
+            - var(--sp-3, 12px) - var(--storage-notice-height, 0px)
+            - var(--academy-guide-clearance, calc(var(--mobile-aaa-nav-height, 72px) + env(safe-area-inset-bottom, 0px) + var(--sp-5, 20px))),
+            940px);
+    }
+    .stormveil-village-screen > .village-walk-frame {
+        flex: 1 0 335px;
+    }
+}

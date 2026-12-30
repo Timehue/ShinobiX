@@ -170,6 +170,7 @@ async function installArenaApi(page: Page, options: {
     practiceSnapshot?: SoloPveSession;
     practiceReply?: (previous: SoloPveSession, next: SoloPveSession) => SoloPveSession;
 } = {}) {
+    await page.addInitScript(() => localStorage.setItem("villageView.v1", "menu"));
     let save: SavePayload | null = null;
     let saveVersion = 0;
     let activeSession: SoloPveSession | null = null;
