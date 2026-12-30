@@ -142,9 +142,10 @@ test('shop tools equip, survive reload, spend durability, and connect to refinin
     save.character = { ...save.character, name, level: 85, ryo: 100_000, fateShards: 200, elderFocus: undefined,
         villageUpgrades: {}, clanUpgradeLevels: {}, clanDoctrine: undefined,
         equippedJutsuIds: [], jutsuMastery: [], equipment: {}, inventory: [], tileCards: [], gatheringToolUses: {},
-        itemStacks: [{ itemId: 'gather-iron-sand-fine', count: 13 }, { itemId: 'gather-iron-sand-superior', count: 2 },
+        itemStacks: [{ itemId: 'gather-iron-sand-fine', count: 34 }, { itemId: 'gather-iron-sand-superior', count: 2 },
             { itemId: 'gather-iron-sand-pristine', count: 2 }, { itemId: 'hunt-torn-hide', count: 100 },
-            { itemId: 'gather-heartwood-bark', count: 3 }, { itemId: 'gather-binding-fiber', count: 6 }],
+            { itemId: 'gather-heartwood-bark', count: 3 }, { itemId: 'gather-binding-fiber', count: 24 },
+            { itemId: 'gather-timber-fine', count: 36 }, { itemId: 'schematic-rare-weapon', count: 1 }],
         resourceGathering: { ...readResourceGathering(null), fishingXp: 3200, miningXp: 3200 },
         wandererCooldowns: quietRoadCooldowns(Array.from({ length: 65 }, (_, i) => i + 1)) };
     const seeded = await request.post(`/api/save/${name}?signal=1`, { headers: { 'x-admin-password': 'live-express-e2e-admin' }, data: save });
@@ -186,7 +187,7 @@ test('shop tools equip, survive reload, spend durability, and connect to refinin
         await expect(popup).toContainText('125 gathering attempts');
         await healthy(); await page.screenshot({ path: info.outputPath(`${tool.id}-shop.png`), fullPage: true });
         const purchased = page.waitForResponse(response => response.url().endsWith('/shop/purchase') && response.request().postDataJSON().itemId === tool.id);
-        await popup.getByRole('button', { name: 'Buy for 11250 ryo', exact: true }).click();
+        await popup.getByRole('button', { name: 'Buy for 11,250 ryo', exact: true }).click();
         expect((await purchased).status()).toBe(200);
         await expect(popup).toHaveCount(0);
     }
@@ -279,24 +280,26 @@ test('shop tools equip, survive reload, spend durability, and connect to refinin
     const crafter = page.getByRole('dialog', { name: 'Crafter', exact: true });
     await expect(crafter).toBeVisible();
     await crafter.getByRole('button', { name: 'Weapons', exact: true }).click();
-    const recipe = crafter.locator('.cf-card').filter({ has: page.getByText('Ashen Leaf Saber', { exact: true }) });
-    await expect(recipe.locator('.cf-check-row[data-ingredient="Fine Iron Sand or better"] .cf-check-count')).toContainText('15/15 +2');
-    await recipe.getByRole('button', { name: 'Forge', exact: true }).click();
-    const picker = page.getByRole('dialog', { name: 'Choose crafting materials', exact: true });
-    await picker.getByRole('spinbutton', { name: 'Fine Iron Sand quantity', exact: true }).fill('13');
-    await picker.getByRole('spinbutton', { name: 'Superior Iron Sand quantity', exact: true }).fill('2');
+    // Rare weapons are built from a schematic. The lowest grade that qualifies is spent first.
+    const rare = crafter.getByTestId('schematic-card-rare');
+    await expect(rare.locator('.cf-check-row[data-ingredient="Fine Iron Sand or better"] .cf-check-count')).toContainText('36/36 +2');
     const beforeForgeRyo = (await readSave()).ryo;
-    const forgeResponse = page.waitForResponse(response => response.url().endsWith('/craft/forge') && response.request().postDataJSON().recipeId === 'ashen-leaf-saber');
-    await picker.getByRole('button', { name: 'Confirm craft', exact: true }).click();
+    const buildResponse = page.waitForResponse(response => response.url().endsWith('/craft/schematic'));
+    await rare.getByRole('button', { name: 'Build', exact: true }).click();
+    const reply = await buildResponse;
+    expect(reply.status(), await reply.text()).toBe(200);
+    const { item: weapon, character: afterBuild } = await reply.json() as { item: { id: string; name: string; weaponEffect: string }; character: { ryo: number } };
     // Achievement sync may reward this first forge immediately after settlement.
-    expect((await (await forgeResponse).json()).character.ryo).toBe(beforeForgeRyo - 24_000); // the rare gear fee, shared/craft-fees.ts
-    await expect.poll(async () => (await readSave()).inventory.includes('ashen-leaf-saber')).toBe(true);
-    await picker.getByRole('button', { name: 'Back to Crafter', exact: true }).click();
+    expect(afterBuild.ryo).toBe(beforeForgeRyo - 24_000); // the rare build fee, shared/schematic-recipes.ts
+    expect(weapon.id).toMatch(/^forged-rare-weapon-[a-f0-9]{32}$/); expect(weapon.weaponEffect).toBeTruthy();
+    await expect(crafter.getByTestId('schematic-result')).toContainText(weapon.name);
+    await expect.poll(async () => (await readSave()).inventory.includes(weapon.id)).toBe(true);
     current = await readSave();
     const quantity = (id: string) => current.itemStacks.find((stack: { itemId: string }) => stack.itemId === id)?.count ?? 0;
     expect(quantity('gather-iron-sand-fine')).toBe(0); expect(quantity('gather-iron-sand-superior')).toBe(0);
     expect(quantity('gather-iron-sand-pristine')).toBe(2); expect(quantity('hunt-torn-hide')).toBe(100);
     expect(quantity('gather-heartwood-bark')).toBe(0); expect(quantity('gather-binding-fiber')).toBe(0);
+    expect(quantity('gather-timber-fine')).toBe(0); expect(quantity('schematic-rare-weapon')).toBe(0);
     await healthy(); await page.screenshot({ path: info.outputPath('graded-weapon-forge.png'), fullPage: true });
     await navigate('hunting');
     await page.getByRole('tab', { name: 'Mining', exact: true }).click();
@@ -309,7 +312,7 @@ test('shop tools equip, survive reload, spend durability, and connect to refinin
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Mining · Level 10' })).toBeVisible();
     current = await readSave(); expect(current.equipment).toMatchObject({ pickaxe: 'tool-golden-pickaxe', fishingPole: 'tool-golden-fishing-pole' });
-    expect(current.inventory).toContain('ashen-leaf-saber'); expect(quantity('gather-iron-sand')).toBe(4);
+    expect(current.inventory).toContain(weapon.id); expect(quantity('gather-iron-sand')).toBe(4);
     expect(errors).toEqual([]);
 });
 
@@ -370,7 +373,7 @@ test('a tool purchase overtaken by a later save keeps the tool and closes its po
     await page.getByRole('button', { name: /Basic Pickaxe/ }).click();
     const popup = page.getByRole('dialog', { name: 'Basic Pickaxe item details' });
     const purchased = page.waitForResponse(response => response.url().endsWith('/shop/purchase'));
-    await popup.getByRole('button', { name: 'Buy for 11250 ryo', exact: true }).click();
+    await popup.getByRole('button', { name: 'Buy for 11,250 ryo', exact: true }).click();
     expect((await purchased).status()).toBe(200);
     expect(order).toEqual(['sync-held', 'sync', 'purchase']);
     await expect(popup).toHaveCount(0);

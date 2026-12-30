@@ -1,5 +1,6 @@
 import plans from './first-pact-site-tiles.json';
 import type { JourneySite } from './first-pact-journey-world.js';
+import { frontierPlan } from './first-pact-frontier.js';
 
 // Lowercase surfaces carry feet. Uppercase surfaces carry solid furniture.
 // Water, masonry, cliff faces, snow banks and empty space stop movement.
@@ -11,7 +12,7 @@ type SitePlan={rows:string[]; props:SiteFixture[]; onWin?:[number,number,string]
 const authored=plans as unknown as Record<string,SitePlan|undefined>;
 const openPlans=new Map<string,SitePlan>();
 export function journeySitePlan(id:string,restored:boolean){
-    const base=authored[id];
+    const base:SitePlan|undefined=authored[id]??frontierPlan(id);
     if(!restored||!base?.onWin)return base;
     let open=openPlans.get(id);
     if(!open){

@@ -63,10 +63,16 @@ const ok = (reply: { status: number; body?: Record<string, any> }) => {
     return reply.body!;
 };
 
-/** Host a room, bring the others in by its code, and ready everyone. Returns the room as it stands. */
+/** A room is invite-only: the host invites the player by name, and the player then joins. Returns the room as it stands. */
+async function bringIn(name: string, view: { id: string; version: number; inviteCode: string }) {
+    ok(await room({ action: 'invite', partyId: view.id, expectedVersion: view.version, target: name }, host));
+    return ok(await room({ action: 'join', inviteCode: view.inviteCode }, name)).party;
+}
+
+/** Host a room, invite the others and bring them in, and ready everyone. Returns the room as it stands. */
 async function formRoom(members: string[]) {
     let view = ok(await room({ action: 'create' }, host)).party;
-    for (const name of members) ok(await room({ action: 'join', inviteCode: view.inviteCode }, name));
+    for (const name of members) view = await bringIn(name, view);
     for (const name of [host, ...members]) {
         view = ok(await look(name)).party;
         ok(await room({ action: 'ready', partyId: view.id, expectedVersion: view.version }, name));
@@ -169,6 +175,23 @@ test('every member must pass the expedition\'s gates, and the coast door keeps o
     assert.equal((await room({ action: 'join', inviteCode: view.inviteCode }, low)).body?.errorCode, 'coast-gate');
 });
 
+test('a ready room is invite-only: the room code alone lets nobody in, and an invited player joins', async () => {
+    const outsider = `${host}-o`;
+    const mate = `${host}-m`;
+    await seed(host);
+    await seed(outsider);
+    await seed(mate);
+    const created = ok(await room({ action: 'create' }, host)).party;
+    // A player who passes the coast door and holds the code, but was never invited.
+    const refused = await room({ action: 'join', inviteCode: created.inviteCode }, outsider);
+    assert.deepEqual([refused.status, refused.body?.errorCode], [403, 'invite-required'], JSON.stringify(refused.body));
+    assert.equal(ok(await look(outsider)).party, null);
+    assert.deepEqual(ok(await look(host)).party.members.map((member: { slug: string }) => member.slug), [host]);
+    // The invited player gets in with the same request.
+    const joined = await bringIn(mate, created);
+    assert.deepEqual(joined.members.map((member: { slug: string }) => member.slug), [host, mate]);
+});
+
 test('the Rally Standard is the Broken Banner action: planted once, it lets the faction in without an invitation until the room is full', async () => {
     await seed(host, { coastPledge: { faction: 'banner', at: 1 } });
     const created = ok(await room({ action: 'create' }, host)).party;
@@ -177,7 +200,7 @@ test('the Rally Standard is the Broken Banner action: planted once, it lets the 
 
     const planter = `${host}-b`;
     await bannerman(planter);
-    ok(await room({ action: 'join', inviteCode: created.inviteCode }, planter));
+    await bringIn(planter, created);
     const planted = ok(await room({ action: 'rally', partyId: created.id }, planter));
     assert.deepEqual(planted.party.rally, { byName: planter, faction: 'banner' });
     // Planting again changes nothing.

@@ -1,0 +1,60 @@
+{
+  "generated": "2026-12-24",
+  "tool": "Higgsfield website, image model Seedream 4.5, Unlimited mode (no credits), 2K, 1:1, PNG",
+  "renders": [
+    {
+      "id": "basic-scrolls",
+      "source": "hf_20261224_165731_e30134ad-8f06-4905-b30c-1ce92a538be1.png",
+      "size": "2048x2048 on flat pink",
+      "prompt": "Game item icon sheet on a flat pure magenta (#FF00FF) chroma-key background, 2x2 grid with wide magenta gaps. Each cell: the same weaponsmith's blueprint scroll, rolled at top and bottom on dark wooden rods, open in the middle to show an inked katana diagram with measurement marks, tied with a silk ribbon and tassel, same pose and size. Ribbon and rod caps: top left sapphire blue, top right violet purple, bottom left gold, bottom right crimson red. Inked comic style, bold dark outlines, flat cel shading. No shadows, no text.",
+      "finish": "cutout-cells.py 2x2 --icon 320, WebP q88",
+      "outputs": [
+        "public/items/schematic-rare-v1.webp",
+        "public/items/schematic-epic-v1.webp",
+        "public/items/schematic-legendary-v1.webp",
+        "public/items/schematic-mythic-v1.webp"
+      ]
+    },
+    {
+      "id": "inscribed-scrolls",
+      "source": "hf_20261224_171650_5dbe04ea-44b7-43ba-b8dc-7b9100ef5431.png",
+      "size": "2048x2048 on flat pink",
+      "prompt": "Game item icon sheet on a flat pure magenta (#FF00FF) chroma-key background, 2x2 grid with wide magenta gaps. Each cell: the same weaponsmith's blueprint scroll, rolled at top and bottom on dark wooden rods with gold caps, open in the middle to show an inked katana diagram, tied with a silk ribbon and tassel, and one round gold wax seal with a rune pressed on the ribbon knot, same pose and size. Four separate seals. Ribbon: top left sapphire blue, top right violet purple, bottom left gold, bottom right crimson red. Inked comic style, bold dark outlines, flat cel shading. No text.",
+      "finish": "cutout-cells.py 2x2 --icon 320, WebP q88",
+      "note": "Two earlier renders of this sheet were not used: one cropped the scrolls at the cell edges, one drew a single seal across all four cells.",
+      "outputs": [
+        "public/items/schematic-rare-inscribed-v1.webp",
+        "public/items/schematic-epic-inscribed-v1.webp",
+        "public/items/schematic-legendary-inscribed-v1.webp",
+        "public/items/schematic-mythic-inscribed-v1.webp"
+      ]
+    },
+    {
+      "id": "armor-and-seal",
+      "source": "hf_20261224_165717_192c36ea-c010-4f44-94ba-583c650216c2.png",
+      "size": "2048x2048 on flat pink",
+      "prompt": "Game item icon sheet on a flat pure magenta (#FF00FF) chroma-key background, 2x2 grid with wide magenta gaps. Top left: a pair of dark plum cloth ninja gloves with copper trim, red cord and wave embroidery. Top right: a pair of blued-steel plated war boots with silver flower rivets and dark tassel cords. Bottom left: a pair of blued-steel plated gauntlets, same rivets and cords. Bottom right: a carved jade seal stamp with red tassel. Inked comic style, bold dark outlines, flat cel shading. No shadows, no text.",
+      "finish": "cutout-cells.py 2x2 --icon 320, WebP q88",
+      "outputs": [
+        "public/items/shop-rare-gloves-v1.webp",
+        "public/items/shop-epic-war-sabatons-v1.webp",
+        "public/items/shop-epic-war-gauntlets-v1.webp",
+        "public/items/schematic-stat-seal-v1.webp"
+      ]
+    },
+    {
+      "id": "armor-scrolls",
+      "source": "hf_20261225_003021_e5f4ea27-29c6-4d5b-9346-aebe3fd91862.png",
+      "size": "2496x1664 on flat pink",
+      "prompt": "Game item icon sheet on flat pure magenta (#FF00FF), grid of 3 columns by 2 rows, wide magenta gaps. Each cell: a blueprint scroll on dark wooden rods, open to show an inked diagram of a samurai chest armor (cuirass) with measurement marks, tied below it with a silk ribbon and tassel. Same pose and size. Ribbons left to right: sapphire blue, violet purple, gold. Bottom row the same scrolls, each with one round gold wax seal on the knot. Inked comic style, bold dark outlines, flat cel shading. No text.",
+      "finish": "cells re-spaced on the backdrop colour, then cutout-cells.py 2x2 --icon 320, WebP q88",
+      "note": "The two pale bottom-left scrolls are not used: only legendary armor has an Inscribed schematic.",
+      "outputs": [
+        "public/items/schematic-rare-armor-v1.webp",
+        "public/items/schematic-epic-armor-v1.webp",
+        "public/items/schematic-legendary-armor-v1.webp",
+        "public/items/schematic-legendary-armor-inscribed-v1.webp"
+      ]
+    }
+  ]
+}

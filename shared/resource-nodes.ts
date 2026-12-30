@@ -3,13 +3,15 @@ import { SECTOR_PLACES } from './sector-geo';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts';
 import { WORLD_LAYOUT_VERSION } from './continuous-world-layout';
 import { RESOURCE_REFILL_MS, type ResourceActivity, type ResourceFamily, type ResourceGrade } from './resource-gathering';
-import { RESOURCE_MEADOW_TILES, RESOURCE_ROCK_TILES } from './resource-node-terrain';
+import { RESOURCE_MEADOW_TILES, RESOURCE_ROCK_TILES, RESOURCE_TREE_TILES } from './resource-node-terrain';
 import { RESOURCE_CRYSTAL_SITES } from './resource-crystal-sites';
 import { harvestTraceFor, type HarvestCommonId, type HarvestTraceId } from './harvesting';
+import { TIMBER_FAMILY, WOODCUTTING_TRACE_ID } from './woodcutting';
 
 export type ResourceNodeLevel = 1 | 4 | 7;
 /** What a node pays: a graded fishing/mining family, or a plain harvest id. */
 export type GatherFamily = ResourceFamily | HarvestCommonId;
+/** Heartwood Bark is both a harvest trace and the woodcutting one, so HarvestTraceId covers it. */
 export type GatherTrace = ResourceFamily | HarvestTraceId;
 export type ResourceNode = {
     id: string; name: string; activity: ResourceActivity; sector: number; approach: number; target: number;
@@ -119,6 +121,14 @@ const placements: readonly [number, ResourceActivity, number, number, 1 | 4 | 7,
     [72, 'mining', 85, 84, 7, 'Magma heart'],
     [73, 'mining', 109, 108, 7, 'Magma heart'],
     [74, 'mining', 85, 86, 4, 'Ember seam'],
+    // 2026-12-26: each gate village now fills about half its sector (owner 2026-12-25),
+    // which covered the seams of resource-25, 34, 42, 53 and 92. Those IDs are retired;
+    // these replacements (resource-100..104) stand on painted outskirt rocks.
+    [1, 'mining', 117, 116, 1, 'Roadside iron seam'],
+    [9, 'mining', 109, 110, 1, 'Rootbound iron seam'],
+    [17, 'mining', 135, 136, 1, 'Gloom iron seam'],
+    [26, 'mining', 135, 136, 4, 'Rime crystal seam'],
+    [67, 'mining', 117, 118, 4, 'Ember seam'],
 ];
 /** A seam or shoal id is a durable save key with a fixed reward rule. When a
  * sector changes biome (59 and 60 became Midlands ground on 2026-11-11), its
@@ -129,6 +139,9 @@ function levelRewards(sector: number, activity: ResourceActivity, difficulty: Re
     const place = activity === 'harvesting' ? live : { ...live, biome: PLACED_BIOME[sector] ?? live.biome };
     // Harvest ids are ungraded: no ceiling, and only forest/shadow carry a trace.
     if (activity === 'harvesting') return { ceiling: 0, trace: harvestTraceFor(place.biome, difficulty) };
+    // Timber is graded like ore. Any tree above level 1 may shed Heartwood Bark, in every biome.
+    if (activity === 'woodcutting') return { ceiling: (difficulty === 1 ? 1 : difficulty === 4 ? 2 : 3) as ResourceGrade,
+        trace: difficulty === 1 ? undefined : WOODCUTTING_TRACE_ID };
     return { ceiling: (difficulty === 1 ? 1 : difficulty === 4 ? 2 : 3) as ResourceGrade,
         trace: activity !== 'mining' || difficulty === 1 ? undefined : place.biome === 'snow' ? 'gather-rime-crystal'
             : place.biome === 'volcano' ? 'gather-ember-ore' : place.biome === 'central' ? 'gather-stormglass-shard' : undefined };
@@ -149,7 +162,7 @@ const historicalNodes: readonly ResourceNode[] =placements.map(([sector, activit
 
 /** Retired locations remain resolvable for already admitted attempts and old
  * receipts. Do not splice placements: resource IDs are durable save keys. */
-export const RETIRED_RESOURCE_NODE_IDS:readonly string[]=['resource-19','resource-23','resource-24','resource-76','resource-78','resource-85','resource-88'];
+export const RETIRED_RESOURCE_NODE_IDS:readonly string[]=['resource-19','resource-23','resource-24','resource-76','resource-78','resource-85','resource-88','resource-25','resource-34','resource-42','resource-53','resource-92'];
 export const RESOURCE_NODES:readonly ResourceNode[]=historicalNodes.filter(node=>!RETIRED_RESOURCE_NODE_IDS.includes(node.id));
 
 /** Kama Reaping meadows (docs/harvesting-minigame-plan.md §5). APPEND ONLY: a
@@ -168,7 +181,7 @@ export const RESOURCE_NODES:readonly ResourceNode[]=historicalNodes.filter(node=
 // harvest-51/52 (2026-11-11): Northroad Saddle (59) and Ashbrook Hills (60)
 // became Midlands ground, so each gained the central meadow every Midlands
 // sector has.
-const HARVEST_PLACEMENTS = '012ya1022ua1032va1043aa1051ma1062ka1072va1081la1093aa40a2sa40b2va40c39a40d2ua40e2ua40f1va40g2pa40h2ya70i3ia70j31a70k27c70l2fa70m34a70n22c70o2pa70p2fa7102hc1112ta1122ua1132ra11431a11532a1162ga11735a1182ra1192ta11a2sa11b2ta11c2sa11d3ua11e3ua11f2ua11g2ia11h2pa11j36a71k2va71l38a71p2ua11q19a11r3ta11s1ta71n18a11o2xa1';
+const HARVEST_PLACEMENTS = '012za1022ua10327b1043aa1051ma1062ka1072va1081la1093aa40a2sa40b2va40c39a40d25c40e2xa40f1va40g2pa40h3ic70i3ia70j2cb70k1yb70l2fa70m34a70n22c70o2pa70p22c7102hc1112ta1122ua1132ra11431a11532a1162ga11735a1182ra1192ta11a2sa11b24c11c2sa11d3ua11e3ua11f33b11g2ia11h2pa11j36a71k2va71l38a71p2ja11q0xc11r3ta11s1ta71n18a11o2xa1';
 export const HARVEST_NODES: readonly ResourceNode[] = Array.from({ length: HARVEST_PLACEMENTS.length / 6 }, (_, index) => {
     const row = HARVEST_PLACEMENTS.slice(index * 6, index * 6 + 6), sector = parseInt(row.slice(0, 2), 36), approach = parseInt(row.slice(2, 4), 36);
     const target = approach + { a: -12, b: 12, c: 1 }[row[4] as 'a' | 'b' | 'c'], difficulty = Number(row[5]) as ResourceNodeLevel;
@@ -176,6 +189,27 @@ export const HARVEST_NODES: readonly ResourceNode[] = Array.from({ length: HARVE
     return { id: `harvest-${index + 1}`, name: harvestName(sector, family), sector, activity: 'harvesting', approach, target, difficulty,
         ...levelRewards(sector, 'harvesting', difficulty), family, layoutVersion: WORLD_LAYOUT_VERSION };
 });
+/** Skysplit trees (docs/plans/gear-schematics-plan.md A6). APPEND ONLY: a node's
+ * id is `timber-<index + 1>`, a durable save key in its own namespace. Each row
+ * is sector, approach tile, target tile (the tree), base level, name. The target
+ * must be a reviewed cell in RESOURCE_TREE_TILES. */
+const TIMBER_PLACEMENTS: readonly [number, number, number, ResourceNodeLevel, string][] = [
+    // Re-placed 2026-12-27 on painted trunks of the one-world painting (the trunk tile stays solid in the
+    // walk mask). Ashen Leaf's walls left one outskirt tree, so its gold maple stands just north in the
+    // Deepwood; Moongrotto's moor and Moonshadow's walls left too few, so two trees stand in Jade River.
+    [9, 143, 142, 1, 'Gatewatch Maple'], [10, 76, 75, 4, 'Ashen Leaf Gold Maple'],
+    [10, 130, 118, 1, 'Deepwood Oak'], [10, 135, 123, 7, 'Cliffside Elder Oak'],
+    [11, 36, 37, 1, 'Blossom Grove Cherry'], [11, 84, 85, 4, 'Roadside Camphor'],
+    [12, 18, 19, 4, 'Canopy Heights Cedar'], [12, 53, 41, 1, 'Shrine Road Cedar'],
+    [13, 88, 87, 1, 'Headland Oak'], [13, 81, 69, 7, 'Headland Elder Oak'],
+    [14, 109, 97, 4, 'Gorgeview Pine'],
+    [15, 45, 33, 1, 'Heartwood Camphor'], [15, 37, 25, 7, 'Heartwood Elder Camphor'],
+    [17, 25, 24, 1, 'Moonshadow Pear'], [18, 130, 118, 4, 'Moonshadow Cherry'],
+    [23, 21, 20, 1, 'Moongrotto Yew'], [18, 10, 11, 7, 'Moongrotto Elder Yew'],
+];
+export const TIMBER_NODES: readonly ResourceNode[] = TIMBER_PLACEMENTS.map(([sector, approach, target, difficulty, name], index) => ({
+    id: `timber-${index + 1}`, name, sector, activity: 'woodcutting', approach, target, difficulty,
+    ...levelRewards(sector, 'woodcutting', difficulty), family: TIMBER_FAMILY, layoutVersion: WORLD_LAYOUT_VERSION }));
 export const WORLD_BOSS_CRYSTAL_NODES:readonly ResourceNode[]=RESOURCE_CRYSTAL_SITES.map(([sector,slot,approach,target])=>({
     id:slot===1?`world-boss-crystal-${sector}`:`world-boss-crystal-${sector}-${slot}`,
     name:'Hollow Shard Vein',activity:'mining',sector,approach,target,difficulty:4,ceiling:2,
@@ -232,7 +266,7 @@ export function harvestNodeAt(node: ResourceNode, at: number): ResourceNode {
 
 export function resourceNode(id: unknown): ResourceNode | undefined {
     return COAST_RESOURCE_NODES.find(node => node.id === id) ?? historicalNodes.find(node => node.id === id) ?? HARVEST_NODES.find(node => node.id === id)
-        ?? WORLD_BOSS_CRYSTAL_NODES.find(node => node.id === id);
+        ?? TIMBER_NODES.find(node => node.id === id) ?? WORLD_BOSS_CRYSTAL_NODES.find(node => node.id === id);
 }
 
 /** A cycle deals exactly half of an activity's sites level 1 and splits the rest
@@ -240,7 +274,7 @@ export function resourceNode(id: unknown): ResourceNode | undefined {
  * on a new deal. Untouched sites redeal too: a level 7 site nobody can work would
  * otherwise never empty, and the world would drift away from level 1. */
 function dealLevels(activity: ResourceActivity, cycle: number): ReadonlyMap<string, ResourceNodeLevel> {
-    const sites = (activity === 'harvesting' ? HARVEST_NODES : RESOURCE_NODES).filter(node => node.activity === activity).map(node => node.id);
+    const sites = (activity === 'harvesting' ? HARVEST_NODES : activity === 'woodcutting' ? TIMBER_NODES : RESOURCE_NODES).filter(node => node.activity === activity).map(node => node.id);
     let seed = hashText(`${activity}:${cycle}`);
     const draw = () => mixDraw(seed = (seed + 0x6D2B79F5) | 0);
     for (let i = sites.length - 1; i > 0; i--) {
@@ -274,5 +308,7 @@ export function validResourceNodeTerrain(node: ResourceNode): boolean {
     if (node.activity === 'harvesting') return cell(node.target) === '.' && node.approach !== node.target
         && !floor.hydrology?.waterTiles.includes(node.target) && !floor.hydrology?.bridgeTiles.includes(node.target)
         && Boolean(RESOURCE_MEADOW_TILES[node.sector]?.includes(node.target));
+    // A tree is a blocked cell the woodcutter stands beside, and only a reviewed one.
+    if (node.activity === 'woodcutting') return ['#', 'T'].includes(cell(node.target)) && node.approach !== node.target && Boolean(RESOURCE_TREE_TILES[node.sector]?.includes(node.target));
     return cell(node.target) === '#'&&Boolean(RESOURCE_ROCK_TILES[node.sector]?.includes(node.target));
 }

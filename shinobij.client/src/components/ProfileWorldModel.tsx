@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { isPlayerModel, type PlayerModel } from '../lib/player-model';
 import { readPlayerSaveSnapshot } from '../lib/save-api';
 import { visiblePoll } from '../lib/poll';
@@ -7,14 +7,16 @@ import { useSectorModelArtBase, useWorldModelCreationAvailable } from '../lib/se
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import { Modal } from './ui/Modal';
 import { ProfileModelPreview } from './ProfileModelPreview';
+import { ProfileCombatPreview } from './ProfileCombatPreview';
 import { ProfileModelCreation } from './ProfileModelCreation';
 // A check the server finishes once the player closes the window, or how the last one ended.
 import { checkText } from '../lib/model-check-text';
 import { isPendingModelJob, isEndedModelJob, modelJobStages, modelMonthPattern as monthPattern,
     type PendingModelJob, type EndedModelJob } from '../../../shared/avatar-model-job';
 import { readPlayerModelSlots } from '../../../shared/player-model-ref';
+import { isModelWeapon, MODEL_MEDALLIONS, type ModelWeapon } from '../../../shared/model-medallions';
 
-type Owned = PlayerModel & { month: string };
+type Owned = PlayerModel & { month: string; combatWeapon?: ModelWeapon };
 const retryMessage = 'Could not check model progress. Retrying…';
 function monthLabel(month: string) {
     return new Date(month + '-01T00:00:00Z').toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -46,6 +48,15 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
     const [message, setMessage] = useState('');
     const request = useRef<AbortController | null>(null);
     const opener = useRef<HTMLButtonElement>(null);
+    const browsing = useRef(false);
+    const showReady = useCallback((model: Owned, receipt: boolean) => {
+        setView(current => current && 'library');
+        setCheck('');
+        setEnded(null);
+        if (!browsing.current) select(model.assetId);
+        setMessage((receipt ? 'Your new world model' : 'This month’s model') + ' is ready to preview and equip.' +
+            (receipt && isModelWeapon(model.combatWeapon) ? ' Spent one ' + MODEL_MEDALLIONS[model.combatWeapon].name + ' Medallion.' : ''));
+    }, []);
     useEffect(() => () => { request.current?.abort(); }, []);
     const jobId = pending?.id;
     const jobMonth = pending?.month;
@@ -72,11 +83,12 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                     setPending(job);
                     setMessage(current => current === retryMessage ? '' : current);
                 } else if (job.state === 'ready' && isPlayerModel(job.model)) {
-                    const owned = { ...job.model, month: job.month };
+                    const weapon: ModelWeapon | undefined = isModelWeapon(job.combatWeapon) ? job.combatWeapon : undefined;
+                    const owned = { ...job.model, month: job.month, combatWeapon: weapon };
                     setModels(current => [owned, ...current.filter(m => m.assetId !== owned.assetId)]);
                     setPending(null);
                     rememberModelRequest(character.name, null);
-                    setMessage('Your new world model is ready to preview and equip.');
+                    showReady(owned, true);
                     return;
                 } else if (isEndedModelJob(job)) {
                     setPending(null);
@@ -92,13 +104,13 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
             stop();
             controller.abort();
         };
-    }, [open, jobId, jobMonth, character.name]);
+    }, [open, jobId, jobMonth, character.name, showReady]);
     // While the server finishes a check, refresh until the model starts (or the check ends).
     useEffect(() => {
         if (!open || check !== 'checking') return;
         return visiblePoll(() => change('list'), 15_000, 0.1);
     }, [open, check]); // eslint-disable-line react-hooks/exhaustive-deps
-    async function change(action: 'list' | 'older' | 'equip') {
+    async function change(action: 'list' | 'older' | 'equip', opening?: 'create' | 'library') {
         if (request.current) return;
         const controller = new AbortController();
         request.current = controller;
@@ -137,6 +149,16 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
                     setCheck(Object.hasOwn(checkText, page.check) ? page.check : '');
                     setEnded(page.ended ?? null);
                     rememberModelRequest(character.name, page.pending?.id ?? page.ended?.id ?? null);
+                    // A request can finish while the player is away. Preview it
+                    // without replacing their equipped model or chosen slot.
+                    if (page.pending) setView(current => current && 'library');
+                    else if (!page.ended && !page.check) {
+                        const ready = recent && page.recentAssetId &&
+                            page.models.find((m: Owned) => m.assetId === page.recentAssetId);
+                        if (ready) showReady(ready, true);
+                        else if ((opening === 'create' || check === 'checking') && !page.creationAvailable &&
+                            page.models[0]?.month === new Date().toISOString().slice(0, 7)) showReady(page.models[0], false);
+                    }
                 }
                 if (action === 'list' || page.pending) setPending(page.pending ?? null);
                 setModels(current => action === 'older' ? [...current, ...page.models.filter((m: Owned) =>
@@ -152,6 +174,7 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
     }
     function openPanel(next: 'create' | 'library', button: HTMLButtonElement) {
         opener.current = button;
+        browsing.current = false;
         setView(next);
         if (request.current) return;
         setSlot(canUploadAvatar && equipped && slots[1]?.assetId === equipped ? 2 : 1);
@@ -162,7 +185,7 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
         setEnded(null);
         setCreationAvailable(false);
         setCheck('');
-        void change('list');
+        void change('list', next);
     }
 
     const makeModel = enabled && creationEnabled && canUploadAvatar &&
@@ -178,42 +201,47 @@ export function ProfileWorldModel({ character, canUploadAvatar, onVersionedChara
         </div>;
     return <>
         {children(makeModel, equipModel)}
-        <Modal open={open} size="sm" title={view === 'create' ? 'Make Model' : 'World model'}
+        <Modal open={open} size={view === 'create' ? 'md' : 'sm'} title={view === 'create' ? 'Make Model' : 'World model'}
             onClose={() => setView(null)} returnFocusRef={opener}>
           {open && <div className="profile-model-controls">
-            {pending && <small role="status">{monthLabel(pending.month)} model · {modelJobStages[pending.state]}</small>}
+            {pending && <small role="status">{monthLabel(pending.month)} model · {modelJobStages[pending.state]}
+                {pending.combatWeapon && ' · ' + MODEL_MEDALLIONS[pending.combatWeapon].name}</small>}
+            {pending && <p>You can keep playing. Open <strong>Equip Model</strong> to check back.
+                {pending.combatWeapon && ' We’ll use your medallion when the model is ready.'}</p>}
             {ended && <small role="status">{modelRequestOutcome(ended)}</small>}
             {check && !pending && <small role="status">{checkText[check]}</small>}
-            {view === 'create' && creationAvailable && !pending && check !== 'checking' && <ProfileModelCreation name={character.name} onCreated={id => {
-                rememberModelRequest(character.name, id);
+            {view === 'create' && creationAvailable && !pending && check !== 'checking' && <ProfileModelCreation name={character.name} backpack={character} onCreated={id => {
+                if (id) rememberModelRequest(character.name, id);
                 setCreationAvailable(false);
                 setEnded(null);
                 setView('library');
-                void change('list');
+                void change('list', 'create');
             }} />}
             {view === 'create' && !creationAvailable && !pending && !busy && !message &&
                 <p>Model creation is currently unavailable for this account.</p>}
             {view === 'library' && <>
             {canUploadAvatar && <div className="profile-model-slots" role="group" aria-label="Saved model slots">
                 {([1, 2] as const).map(number => <button key={number} type="button" aria-pressed={slot === number}
-                    disabled={busy} onClick={() => { setSlot(number); select(slots[number - 1]?.assetId ?? ''); }}>
+                    disabled={busy} onClick={() => { browsing.current = true; setSlot(number); select(slots[number - 1]?.assetId ?? ''); }}>
                     Slot {number}{slots[number - 1] ? ' · saved' : ''}
                 </button>)}
             </div>}
             <label>World character
-                <select value={selected} disabled={busy} onChange={event => select(event.target.value)}>
+                <select value={selected} disabled={busy} onChange={event => { browsing.current = true; select(event.target.value); }}>
                     <option value="">Default character</option>
                     {equipped && !models.some(m => m.assetId === equipped) && !accessibleSlots.some(m => m?.assetId === equipped) &&
                         <option value={equipped}>Current custom model</option>}
                     {accessibleSlots.map((model, index) => model && !models.some(m => m.assetId === model.assetId) &&
                         <option key={model.assetId} value={model.assetId}>Saved in Slot {index + 1}</option>)}
-                    {models.map(m => <option key={m.assetId} value={m.assetId}>{monthLabel(m.month)}</option>)}
+                    {models.map(m => <option key={m.assetId} value={m.assetId}>{monthLabel(m.month)}
+                        {isModelWeapon(m.combatWeapon) ? ' · ' + MODEL_MEDALLIONS[m.combatWeapon].name : ''}</option>)}
                 </select>
             </label>
             {before && <button type="button" disabled={busy} onClick={() => void change('older')}>Load older models</button>}
             {enabled && (!selected || selectedModel) &&
                 <ProfileModelPreview key={selected} artBase={enabled} avatar={character.avatarImage || ''}
                     starterWorldModel={character.starterWorldModel} model={selected ? selectedModel : undefined} self />}
+            {enabled && selected && selectedModel && <ProfileCombatPreview key={'combat-' + selected} model={selectedModel} />}
             <button type="button" disabled={busy || selected === equipped && (!selected || slots[slot - 1]?.assetId === selected)}
                 onClick={() => void change('equip')}>Equip</button>
             </>}

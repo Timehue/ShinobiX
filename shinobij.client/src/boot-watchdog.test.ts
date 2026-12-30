@@ -49,7 +49,7 @@ class FakeElement {
 }
 
 function createHarness(
-    { domReady = true, online = true }: { domReady?: boolean; online?: boolean } = {},
+    { domReady = true, online = true, entry }: { domReady?: boolean; online?: boolean; entry?: FakeElement } = {},
     script = watchdogSource,
 ) {
     const elements = new Map([
@@ -89,6 +89,7 @@ function createHarness(
         removeEventListener: (name: string, listener: Listener) => removeListener(windowListeners, name, listener),
     } as Record<string, unknown>
     const document = {
+        querySelector: (selector: string) => selector.includes('rel="stylesheet"') ? entry ?? null : null,
         getElementById: (id: string) => markupAvailable ? elements.get(id) ?? null : null,
         addEventListener: (name: string, listener: Listener) => addListener(documentListeners, name, listener),
         removeEventListener: (name: string, listener: Listener) => removeListener(documentListeners, name, listener),
@@ -242,6 +243,95 @@ test('React entry synchronously clears the watchdog only after accepting its fir
     const readyIndex = mainSource.indexOf('__shinobiBootReady?.()')
     assert.ok(renderIndex >= 0)
     assert.ok(readyIndex > renderIndex)
+})
+
+function entryStylesheet() {
+    const replacement = Object.assign(new FakeElement('link'), { sheet: null as object | null })
+    const copies: FakeElement[] = []
+    const style = Object.assign(new FakeElement('link'), {
+        rel: 'stylesheet', href: 'https://shinobijourney.com/assets/index-12345678.css',
+        sheet: null as object | null,
+        cloneNode: () => replacement,
+        before: (copy: FakeElement) => { copies.push(copy) },
+    })
+    return { style, copies, replacement }
+}
+
+test('the entry mounts synchronously without a release link or with an available sheet', () => {
+    const { style } = entryStylesheet()
+    style.sheet = { cssRules: [{}] }
+    for (const entry of [undefined, style]) {
+        const harness = createHarness({ entry })
+        let renders = 0
+        const mount = harness.window.__shinobiMountWhenStyled as (start: () => void) => void
+        mount(() => { renders++ })
+        assert.equal(renders, 1)
+        ;(harness.window.__shinobiBootReady as () => void)()
+        assert.equal(harness.window.__shinobiMountWhenStyled, undefined)
+        assert.equal(harness.pendingTimers(), 0)
+    }
+})
+
+test('a slow core stylesheet finishes without a duplicate fetch or an unstyled render', () => {
+    const { style, copies } = entryStylesheet()
+    const harness = createHarness({ entry: style })
+    let renders = 0
+    const mount = harness.window.__shinobiMountWhenStyled as (start: () => void) => void
+    mount(() => { renders++ })
+    assert.equal(renders, 0)
+    style.sheet = { cssRules: [{}] }
+    style.dispatch('load')
+    assert.equal(renders, 1)
+    assert.equal(copies.length, 0)
+})
+
+test('an interrupted shell stylesheet retries in its original position before rendering', () => {
+    const { style, copies, replacement } = entryStylesheet()
+    style.sheet = { cssRules: [] }
+    const harness = createHarness({ entry: style, domReady: false }, minifyRuntimeSource(watchdogSource))
+    harness.dispatchWindow('error', { target: style })
+    let renders = 0
+    const mount = harness.window.__shinobiMountWhenStyled as (start: () => void) => void
+    mount(() => { renders++ })
+    assert.equal(copies.length, 1)
+    assert.equal(copies[0], replacement)
+    assert.equal(style.disabled, true)
+    assert.equal(renders, 0)
+    assert.equal(replacement.attributes.get('href'), '/assets/index-12345678.css?retry=1')
+    replacement.sheet = { cssRules: [{}] }
+    replacement.dispatch('load')
+    assert.equal(renders, 1)
+    assert.equal(harness.reloads(), 0)
+})
+
+test('empty responses cannot mount the game or loop through another retry', () => {
+    const { style, copies, replacement } = entryStylesheet()
+    const harness = createHarness({ entry: style })
+    const mount = harness.window.__shinobiMountWhenStyled as (start: () => void) => void
+    mount(() => assert.fail('An empty stylesheet mounted the game'))
+    style.sheet = { cssRules: [] }
+    style.dispatch('load')
+    harness.dispatchWindow('load', {})
+    replacement.sheet = { cssRules: [] }
+    replacement.dispatch('load')
+    assert.equal(copies.length, 1)
+    assert.equal(harness.elements.get('boot-reload')?.focused, true)
+})
+
+test('a second interruption leaves an explicit reload action and no retry loop', () => {
+    const { style, copies, replacement } = entryStylesheet()
+    const harness = createHarness({ entry: style })
+    const mount = harness.window.__shinobiMountWhenStyled as (start: () => void) => void
+    mount(() => assert.fail('Unstyled game mounted'))
+    style.dispatch('error')
+    replacement.dispatch('error')
+    assert.equal(copies.length, 1)
+    assert.equal(harness.elements.get('boot-recovery')?.hidden, false)
+    assert.equal(harness.elements.get('boot-reload')?.focused, true)
+    assert.equal(harness.pendingTimers(), 0)
+    assert.equal(harness.reloads(), 0)
+    harness.elements.get('boot-reload')?.dispatch('click')
+    assert.equal(harness.reloads(), 1)
 })
 
 test('production-minified watchdog still recovers from a failed app chunk and clears on ready', () => {

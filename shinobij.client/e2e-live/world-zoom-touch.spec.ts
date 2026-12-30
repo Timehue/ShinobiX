@@ -117,11 +117,18 @@ test('scroll and pinch zoom between a closer view and a little more than a secto
             return null;
         });
         expect(bare, 'bare terrain to drag on').not.toBeNull();
-        const before = await worldPoint(page);
-        await touch('touchStart', [bare!]);
-        await touch('touchMove', [{ x: bare!.x - 40, y: bare!.y }]);
-        await expect.poll(async () => before.x - (await worldPoint(page)).x).toBeGreaterThan(.08);
-        await touch('touchEnd', []);
+        // Whichever way is open: the painted ground decides what stands beside the player.
+        let steered = false;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+            const before = await worldPoint(page);
+            await touch('touchStart', [bare!]);
+            await touch('touchMove', [{ x: bare!.x + dx * 40, y: bare!.y + dy * 40 }]);
+            steered = await expect.poll(async () => { const at = await worldPoint(page); return (at.x - before.x) * dx + (at.y - before.y) * dy; }, { timeout: 4_000 })
+                .toBeGreaterThan(.08).then(() => true, () => false);
+            await touch('touchEnd', []);
+            if (steered) break;
+        }
+        expect(steered, 'a drag steers the player').toBe(true);
         await page.waitForTimeout(1500);
         const dragStop = await worldPoint(page);
         await page.waitForTimeout(600);

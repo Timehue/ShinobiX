@@ -526,7 +526,8 @@
 .mission-hall .mh-stats {
     display: flex; gap: 6px; flex-wrap: wrap;
 }
-.mission-hall .mh-stat-label { color: rgba(196,162,90,0.65) !important; }
+.mission-hall .mh-stat-label { color: #d0b17b !important; }
+.mission-hall .mh-stat-max { color: var(--sj-text-secondary); }
 .mission-hall .mh-stat-value { color: var(--bsv2-gold-bright) !important; font-variant-numeric: tabular-nums; }
 .mission-hall .mh-fetch-progress-wrap,
 .mission-hall .mh-fetch-progress-label {

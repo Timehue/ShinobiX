@@ -77,6 +77,7 @@ async function signIn(page: Page, account: Account) {
         localStorage.setItem('shinobix:activeTokenPersist', token);
         localStorage.setItem(`ninjav-save-preview-v1:${name.toLowerCase()}`, JSON.stringify(canonical));
         localStorage.setItem('shinobix:storage-notice-ack', '1');
+        localStorage.setItem('villageView.v1', 'menu');
         localStorage.setItem('patchNotes.lastSeenVersion.v1', patchVersion);
         localStorage.setItem('dailyBriefing.seen.v1', new Date().toISOString().slice(0, 10));
         localStorage.setItem('live-mmo-installed', name);
@@ -180,10 +181,11 @@ test('Weekly co-op practice seats two signed-in players and survives a reload', 
     try {
         const [room, team] = await Promise.all([openRoom(page, host), openRoom(peer, ally)]);
         await room.getByRole('button', { name: 'Create room' }).click();
-        const code = await room.locator('.weekly-practice-code').innerText();
-        await team.getByRole('textbox', { name: 'Join code' }).fill(code);
-        await team.getByRole('button', { name: 'Join', exact: true }).click();
-        await expect(room).toContainText(ally.name, { timeout: 20_000 });
+        await room.getByRole('textbox', { name: 'Invite a player' }).fill(ally.name);
+        await room.getByRole('button', { name: 'Send invite' }).click();
+        await expect(team).toContainText(host.name, { timeout: 20_000 });
+        await team.getByRole('button', { name: 'Accept', exact: true }).click();
+        await expect(room.getByRole('listitem').filter({ hasText: ally.name })).toBeVisible({ timeout: 20_000 });
         await room.getByRole('button', { name: 'Ready up' }).click();
         await expect(team.getByText('Ready', { exact: true })).toBeVisible({ timeout: 20_000 });
         await team.getByRole('button', { name: 'Ready up' }).click();

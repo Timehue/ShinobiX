@@ -75,7 +75,10 @@ export type CrossKeySettlementOptions<S extends Record<string, unknown>> = {
     saveSource: (source: S) => Promise<void>;
     loadRecipient: () => Promise<{ record: Record<string, unknown>; character: Record<string, unknown> } | null>;
     validateRecipient: (recipient: { record: Record<string, unknown>; character: Record<string, unknown> }) => void | Promise<void>;
-    creditRecipient: (character: Record<string, unknown>) => { character: Record<string, unknown>; result: Record<string, unknown> };
+    /** `recordPatch` holds save fields outside the character, such as a gifted piece's definition. */
+    creditRecipient: (character: Record<string, unknown>, record: Record<string, unknown>) => {
+        character: Record<string, unknown>; result: Record<string, unknown>; recordPatch?: Record<string, unknown>;
+    };
     /**
      * The keys creditRecipient's result has. A replay returns only these from
      * the recipient's receipt: one stored before 2026-10 can also hold keys
@@ -233,7 +236,7 @@ export async function settleCrossKeyTransfer<S extends Record<string, unknown>>(
                 // A source receipt proves the mutable authorization checks ran
                 // before the debit. On recovery, finish that already-authorized
                 // intent even if membership changed after the process boundary.
-                const credited = options.creditRecipient(recipient.character);
+                const credited = options.creditRecipient(recipient.character, recipient.record);
                 const existingReceipts = Array.isArray(recipient.character.serverSettlementReceipts)
                     ? recipient.character.serverSettlementReceipts as ServerSettlementReceipt[]
                     : [];
@@ -247,7 +250,7 @@ export async function settleCrossKeyTransfer<S extends Record<string, unknown>>(
                 // cursor rather than fencing it to now.
                 const written = options.saveRecipient
                     ? await options.saveRecipient(recipient.record, withReceipt)
-                    : (await writeVersionedPlayerSave(options.recipientKey, recipient.record, withReceipt, {}, {
+                    : (await writeVersionedPlayerSave(options.recipientKey, recipient.record, withReceipt, credited.recordPatch ?? {}, {
                         regenAt: carriedRegenCursor(settled.character, withReceipt, settled.regen),
                     })).record;
                 mutationObserved = true;

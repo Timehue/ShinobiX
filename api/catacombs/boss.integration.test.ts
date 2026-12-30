@@ -48,11 +48,19 @@ async function call(handler: Handler, player: string, body: Record<string, unkno
     return output;
 }
 
+/** A party is invite-only: the leader invites the player by name, and the player then joins. */
+async function bringIn(leader: string, name: string, room: { id: string; version: number; inviteCode: string }) {
+    const invited = await call(party, leader, { action: 'invite', partyId: room.id, expectedVersion: room.version, target: name });
+    assert.equal(invited.status, 200, JSON.stringify(invited.body));
+    const joined = await call(party, name, { action: 'join', inviteCode: room.inviteCode });
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    return joined.body!.party;
+}
 /** A started run for these players, led by the first. */
 async function startedRun(names: string[]) {
     for (const name of names) await seed(name);
     let room = (await call(party, names[0]!, { action: 'create' })).body!.party;
-    for (const name of names.slice(1)) room = (await call(party, name, { action: 'join', inviteCode: room.inviteCode })).body!.party;
+    for (const name of names.slice(1)) room = await bringIn(names[0]!, name, room);
     for (const name of names) room = (await call(party, name, { action: 'ready', partyId: room.id, expectedVersion: room.version })).body!.party;
     const started = await call(start, names[0]!, { partyId: room.id, expectedVersion: room.version });
     assert.equal(started.status, 200, JSON.stringify(started.body));

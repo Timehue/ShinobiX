@@ -138,6 +138,10 @@ async function certifyRun(accounts: Account[]) {
     let party = created.body.party;
     report.partyId = party.id;
     for (const account of accounts.slice(1)) {
+        // The room is invite-only: the host invites each player by name before they join.
+        const invited = await mutation(accounts[0]!, { action: 'invite', partyId: party.id, expectedVersion: party.version, target: account.name });
+        requireCheck(`host invites ${account.name}`, invited.status === 200 && !!invited.body.party, { status: invited.status });
+        party = invited.body.party;
         const joined = await mutation(account, { action: 'join', inviteCode: party.inviteCode, expectedVersion: party.version });
         requireCheck(`${account.name} joins the shared room`, joined.status === 200 && !!joined.body.party, { status: joined.status });
         party = joined.body.party;

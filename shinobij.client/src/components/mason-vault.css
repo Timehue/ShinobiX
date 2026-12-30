@@ -9,23 +9,24 @@
 .dungeon-map .hg-board .mason-grooves:disabled { pointer-events:none; opacity:.85; }
 .mason-grooves:focus-visible { outline:2px solid #ffd986; }
 .mason-seal { display:block; width:100%; height:100%; }
-.mason-seal[data-held=true] .mason-stamp { transform:translate(64px,8px); }
+.mason-seal[data-held=true] .mason-stamp { transform:translateX(64px); }
 .mason-panel .mason-grid {
-    display:grid; grid-template:repeat(5,1fr)/repeat(5,1fr); aspect-ratio:1; width:min(94%,346px);
-    margin:auto; border:3px solid #36281a; outline:1px solid #bb9558; box-sizing:border-box;
-    background:linear-gradient(#35251552,#23181163),url(/underground/earth-vault-v1.webp) center/155%;
+    border:3px solid #36281a; outline:1px solid #bb9558;
+    background:linear-gradient(#35251552,#23181163),url(/underground/earth-vault-v1.webp) center/111%;
 }
 .mason-panel .mason-grid button {
-    position:relative; padding:0; display:block; width:100%; min-width:0; height:100%; min-height:0;
     border:1px solid #332215; background:#61442547; border-radius:2px; box-shadow:inset 0 2px #e5c08366,inset 0 -4px #35251477;
-    opacity:1; filter:none; overflow:hidden; touch-action:manipulation;
+    overflow:hidden;
 }
-.mason-panel .mason-grid svg { display:block; width:100%; height:100%; }
+.mason-panel .mason-grid button > svg { display:block; width:100%; height:100%; }
 .mason-panel .mason-grid button[data-open=true] {
-    cursor:pointer; outline:2px solid #ffda88; outline-offset:-3px; background:#d8ae593d;
+    outline:2px solid #ffda88; outline-offset:-3px; background:#d8ae593d;
 }
-.mason-panel .mason-grid button[data-held=true] { box-shadow:inset 0 0 10px 3px #abdcbc; }
-.mason-panel .mason-grid:focus-visible { outline:2px solid #ffdf9c; outline-offset:2px; }
+.mason-panel .mason-grid button[data-held=true] { box-shadow:inset 0 0 10px 3px #63ffd1; }
+.mason-push {
+    position:absolute; top:2px; right:2px; width:1em; color:#201914; background:#ffda88;
+    font:bold clamp(16px,4.5vw,20px)/1 sans-serif; border-radius:50%; text-align:center;
+}
 .dungeon-map .hg-board .kiln-marker.mason-marker { background:radial-gradient(ellipse at 50% 81%,#251708b8,transparent 65%); }
 .dungeon-map .hg-board [data-ramp] {
     background:repeating-linear-gradient(0deg,#cb924f33 0 27%,#20150cd6 29% 33%);

@@ -63,7 +63,7 @@ function ClanWar2v2BattleView({ character, setScreen, sharedImages, onVersionedC
 
     if (error || missingDuel) {
         return (
-            <div className="clan-war-2v2-gate" role="alert" style={{ maxWidth: 640, margin: "2rem auto", padding: "0 1rem" }}>
+            <div className="card duel-briefing clan-war-2v2-gate" role="alert">
                 <h2><GameArtIcon kind="attack" size={20} /> Clan War 2v2</h2>
                 <p>{error ?? "No Clan War duel is selected."}</p>
                 {!missingDuel && <button type="button" onClick={() => { setError(null); setLoadAttempt(n => n + 1); }}>Retry loading battle</button>}
@@ -74,7 +74,7 @@ function ClanWar2v2BattleView({ character, setScreen, sharedImages, onVersionedC
 
     if (!match) {
         return (
-            <div className="clan-war-2v2-gate" role="status" style={{ maxWidth: 640, margin: "2rem auto", padding: "0 1rem" }}>
+            <div className="card duel-briefing clan-war-2v2-gate" role="status">
                 <h2><GameArtIcon kind="attack" size={20} /> Clan War 2v2</h2>
                 <p>Assembling both pairs on the battlefield…</p>
             </div>

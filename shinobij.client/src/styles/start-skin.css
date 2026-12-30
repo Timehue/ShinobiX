@@ -12,41 +12,50 @@
     gap: 18px;
 }
 
-/* --------- Title block --------- */
-
-.start-title-block {
+/* The save can open any route. Reuse the initial wordmark until the
+   destination is known so its own landscape is the first one requested. */
+.session-restore {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: center;
+    /* The startup main is content-sized until the destination mounts. */
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 12px;
     text-align: center;
-    margin: 8px auto 14px;
-    position: relative;
+    color: var(--sj-text-primary);
+    background: radial-gradient(ellipse at 50% 46%, #37251b, #161211 50%, #0e0d0d 80%);
 }
 
-.start-title {
-    font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    font-size: clamp(28px, 6.5vw, 72px);
-    line-height: 1;
-    margin: 0;
-    background: linear-gradient(180deg, #fef3c7 0%, var(--sj-gold-bright) 45%, #b45309 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    text-shadow: 0 1px 0 rgba(0,0,0,0.4);
-    filter: drop-shadow(0 4px 18px rgba(230, 196, 119, 0.25));
+.session-restore h1 {
+    margin: 0 0 16px;
 }
 
-.start-title-mark {
-    color: var(--sj-gold-bright);
-    margin: 0 0.25em;
-    filter: drop-shadow(0 0 8px rgba(230, 196, 119, 0.6));
+.session-restore img {
+    display: block;
+    width: min(13.5rem, 68vw, 56svh);
+    height: auto;
+    margin: auto;
 }
 
-.start-subtitle {
+.session-restore [role="status"] {
+    width: min(100%, 25rem);
+    padding-top: 16px;
+    border-top: 1px solid #b08a50;
+    overflow-wrap: anywhere;
+}
+
+.session-restore strong {
+    color: #f7d594;
+    font: 1.15rem/1.35 var(--font-display);
+}
+
+.session-restore p {
     margin: 6px 0 0;
-    color: #b8a36a;
-    letter-spacing: 0.35em;
-    font-size: 14px;
-    text-transform: uppercase;
+    font-size: .94rem;
+    color: #e3d7c3;
 }
 
 .start-card {
@@ -561,11 +570,6 @@
         padding: 8px 8px 20px;
         gap: 12px;
     }
-    .start-title {
-        letter-spacing: 0.05em;
-        font-size: clamp(24px, 7.2vw, 44px);
-    }
-    .start-subtitle { letter-spacing: 0.28em; font-size: 12px; }
     .start-leaderboard {
         padding: 18px 14px 22px !important;
     }

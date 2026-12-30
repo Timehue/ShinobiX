@@ -122,6 +122,7 @@ export function SectorOwnershipOverlay({ sectorPoints, counterScalePins = false 
                     <WorldMapPin key={sector} active={counterScalePins} x={p.x} y={p.y} layer={0}>
                     <div
                         key={sector}
+                        data-sector={sector}
                         className={"vw-sector-claim" + (isContested ? " contested" : "") + (lite ? " lite" : "")}
                         style={{ left: `${p.x}%`, top: `${p.y}%`, "--vw-accent": villageAccent(village) } as CSSProperties}
                         title={`${village} territory, Sector ${sector}${contested.has(sector) ? " (under siege)" : ""}`}

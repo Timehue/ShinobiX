@@ -68,6 +68,30 @@ test('packed URL registries preserve all paths, Unicode and frozen lookup contra
     assert(Object.isFrozen(result.catalog));
 });
 
+test('portrait delivery preserves all versioned paths with both generated table formats', async () => {
+    const file = '/src/lib/pet-portrait-assets.generated.ts';
+    const source = readFileSync(new URL('..' + file, import.meta.url), 'utf8');
+    const catalog = progressionCatalogDelivery();
+    const full = 'export const PET_SCENIC_PORTRAITS = {moss: "/pet-portraits/shinobi-v1/moss.webp?v=1"};';
+    const compact = `const revisions = {moss: "1"};
+        export const PET_SCENIC_PORTRAITS = Object.fromEntries(Object.entries(revisions)
+            .map(([id, rev]) => [id, "/pet-portraits/shinobi-v1/" + id + ".webp?v=" + rev]));`;
+    for (const input of [source, full, compact]) {
+        const original = (await moduleFrom(input)).PET_SCENIC_PORTRAITS;
+        const packed = catalog.transform(input, file).code;
+        assert.ok(packed.includes(PACKED_DATA_IMPORT));
+        assert.deepEqual((await moduleFrom(packed)).PET_SCENIC_PORTRAITS, original);
+        if (input === source) {
+            assert.equal(Object.keys(original).length, 161);
+            for (const [id, url] of Object.entries(original)) {
+                assert.ok(url.startsWith('/pet-portraits/shinobi-v1/' + id + '.webp?v='));
+                assert.match(url, /\?v=[0-9a-f]{12}$/);
+            }
+        }
+    }
+    assert.throws(() => catalog.transform('const revisions = getRevisions();', file), /Non-literal/);
+});
+
 test('delivered companion skins retain each model repair revision', async () => {
     const source = readFileSync(new URL('../src/generated/pet-skin-repair-revisions.ts', import.meta.url), 'utf8');
     const original = await moduleFrom(source);

@@ -1,7 +1,7 @@
 // node --import tsx scripts/bake-post-gestures.mjs
 // Cut the game's painted front poses into registered parts. Keeping everything
 // on the source pixel grid preserves the embroidery and the grounded silhouette.
-// The client moves the parts, so a new action never needs 98 new sprite sheets.
+// The client moves the parts, so a new action never needs a new sprite sheet per character.
 import { NPC_VILLAGE_ROSTER } from '../shared/npc-village-roster.ts';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
@@ -13,71 +13,47 @@ const input = new URL('v1/', root);
 const output = new URL('gestures/', root);
 const index = new URL('../../src/data/post-joints.json', root);
 const clamp = x => Math.max(0, Math.min(1, x));
+// Shoulder, elbow and cuff in hundredths of the cropped standing height.
+// The new costumes use one painted gait and share its vertical landmarks.
 const fit = {
-    // Shoulder, elbow and cuff heights in hundredths. Long sleeves, plate
-    // and high belts need different joints even on people of the same height.
-    'iron-pilgrim-daigo': [31, 45, 64],
-    'ashbound-slag': [27, 42, 61],
-    'ashenleaf-defender': [33, 45, 61],
-    'elder-mori': [30, 46, 66],
-    'elder-vanta': [29, 45, 65],
-    'chronicle-scribe': [31, 46, 66],
-    'coast-sovereign-smith': [30, 45, 66],
-    'coast-sovereign-artificer': [29, 45, 64],
-    'coast-veil-gambler': [30, 45, 66],
-    'coast-wild-beastkeeper': [32, 46, 64],
-    'coast-wild-tracker': [30, 47, 63],
-    'pet-mentor-tomoe': [31, 45, 63],
-    'coast-nameless-exile': [30, 45, 63],
-    'cinderhold-nyra': [30, 46, 66],
-    'cinderhold-hayate': [30, 45, 63],
-    'cinderhold-sayo': [29, 44, 62],
-    'cinderhold-kairo': [30, 45, 63],
-    'cinderhold-seiran': [32, 47, 66],
-    'cinderhold-jiro': [30, 44, 61],
-    'cinderhold-riven': [31, 45, 64],
-    'cinderhold-renji': [29, 44, 62],
-    'cinderhold-roy': [29, 43, 61],
-    'cinderhold-reika': [31, 46, 65],
-    'cinderhold-veyl': [30, 45, 62],
-    'courier': [28, 42, 62],
-    'medic': [31, 46, 66],
-    'merchant': [29, 45, 65],
-    'tracker': [30, 45, 63],
-    'angler': [30, 46, 65],
-    'wandering-sage': [32, 47, 65],
-    'rival-miner': [31, 46, 66],
-    'storm-caller-ryn': [28, 43, 61],
-    'mapless-ojii': [30, 44, 64],
-    'blade-keeper-hana': [28, 43, 62],
-    'captain-yura': [31, 47, 65],
-    'sage': [30, 45, 64],
-    'duel-broker-kesshi': [29, 45, 64],
+    'starter-one': [29, 44, 64],
+    'starter-two': [29, 44, 64],
 };
 
-// Painted eye level for unobstructed faces. Leave helmets, masks and heavy
-// hoods alone. Centre adjustment is for portraits that face slightly off-axis.
+// Eye line and optional centre adjustment for faces with visible eyes.
+// The metal masks and faces hidden under a brim have no blink layer.
 const eyes = {
-    'pet-mentor-tomoe': [17], 'cinderhold-jiro': [17], 'courier': [13, 1],
-    'chronicle-scribe': [18], 'medic': [18], 'elder-vanta': [14], 'elder-sova': [17],
-    'coast-sovereign-smith': [15], 'coast-sovereign-artificer': [14], 'captain-yura': [17],
-    'cinderhold-suiren': [15], 'cinderhold-daigo': [10], 'cinderhold-ayame': [17],
-    'cinderhold-nyra': [14], 'cinderhold-raku': [14], 'cinderhold-reika': [17],
-    'cinderhold-akari': [15], 'cinderhold-kaien': [14], 'cinderhold-mizuki': [17],
-    'cinderhold-kairo': [15, 1], 'cinderhold-riven': [14], 'underground-medic': [17],
-    'mapless-ojii': [16], 'lantern-warden-mei': [19], 'toma-reed': [14],
+    merchant: [17, 1], patrol: [18, 1], medic: [19, 1], courier: [16, 2], pilgrim: [16],
+    'rival-miner': [14], 'world-bandit': [16], 'ambush-bandit-2': [16],
+    'ambush-bandit-3': [16], 'bandit-captain-goro': [13], 'scarred-nemesis': [15],
+    'house-kuroban': [17], 'underground-medic': [16], 'underground-wayfarer': [13, 1],
+    'coast-banner-sentry': [12, 1], 'coast-wild-beastkeeper': [16],
+    'coast-sovereign-smith': [13], 'coast-sovereign-artificer': [14], 'chronicle-scribe': [16],
+    'pet-mentor-tomoe': [18], 'blade-keeper-hana': [18], 'iron-pilgrim-daigo': [16],
+    'lantern-warden-mei': [18], 'mapless-ojii': [16], 'veil-mother-suzu': [16],
+    'elder-mori': [13], 'elder-sova': [17], 'elder-vanta': [18], 'captain-yura': [19],
+    'storm-caller-ryn': [12], 'kite-harrow': [19], 'toma-reed': [19, 1], 'ashbound-cinder': [17],
+    'ashbound-slag': [13], 'cinderhold-akari': [19], 'cinderhold-alisia': [15],
+    'cinderhold-ayame': [18], 'cinderhold-daigo': [10], 'cinderhold-isamu': [17],
+    'cinderhold-jiro': [16], 'cinderhold-kaien': [14], 'cinderhold-kairo': [15],
+    'cinderhold-kat': [17], 'cinderhold-kohaku': [18], 'cinderhold-lumen': [16],
+    'cinderhold-nyra': [15, 2], 'cinderhold-reika': [16], 'cinderhold-renji': [16],
+    'cinderhold-riven': [15], 'cinderhold-roy': [16], 'cinderhold-sayo': [14],
+    'cinderhold-seiran': [14], 'cinderhold-shion': [17], 'cinderhold-tavi': [16],
+    'cinderhold-vesper': [12], 'cinderhold-veyl': [14],
 };
 const scarves = {
-    // x/y of the root and the end of the wind-blown cloth or locks.
-    courier: [-.07, .12, .2], 'cinderhold-hayate': [.083, .21, .282],
-    'cinderhold-nyra': [-.078, .135, .274], 'cinderhold-kairo': [-.09, .14, .235],
+    // Root and end of the wind-blown ribbons.
+    courier: [-.095, .13, .26], merchant: [.095, .13, .25],
+    'world-bandit': [.089, .147, .238], 'cinderhold-hayate': [-.105, .21, .282],
+    'cinderhold-nyra': [-.085, .14, .238],
 };
 
-function cut(data, w, h, name) {
+function cut(data, w, h, name, closeUp = false) {
     const atlas = Buffer.alloc((h + 2) * (h + 2) * 9 * 4);
     const mid = Math.floor(w / 2), left = Math.floor(h / 2) - mid;
-    const [shoulder, elbow, cuff] = (fit[name] ?? [29, 44, 64]).map(y => Math.round(y * h / 100));
-    const scarf = scarves[name];
+    const [shoulder, elbow, cuff] = (closeUp ? [31, 45, 65] : fit[name] ?? [34, 47, 65]).map(y => Math.round(y * h / 100));
+    const scarf = !closeUp && scarves[name];
     const arm = side => {
         const widths = [-.065, -.03, 0, .034, .068].map(delta => {
             const y = Math.round(elbow + h * delta);
@@ -86,8 +62,8 @@ function cut(data, w, h, name) {
             }
             return 0;
         });
-        const edge = Math.min(.233 * h, widths.sort((a, b) => a - b)[2]);
-        const radius = Math.max(2, Math.round(Math.min(.042 * h, edge * .218)));
+        const edge = Math.min((fit[name] ? .233 : .29) * h, widths.sort((a, b) => a - b)[2]);
+        const radius = Math.max(2, Math.round(closeUp ? .054 * h : Math.min(.042 * h, edge * .218)));
         const axis = Math.round(edge - radius);
         return { axis, radius, inner: axis - radius, first: side < 0 ? 3 : 5 };
     };
@@ -104,22 +80,39 @@ function cut(data, w, h, name) {
             const pixel = (y * w + x) * 4;
             if (!data[pixel + 3]) continue;
             const side = x < mid ? -1 : 1, d = Math.abs(x - mid);
+            if (closeUp && name === 'gambler') {
+                // Rest the hands on the lap. The mask and shoulders can move
+                // independently without lifting the folded legs off the seat.
+                const neck = Math.round(h * .345 - Math.min(d * .29, .045 * h));
+                const lap = Math.round(h * .69);
+                if (y >= lap - 8) put(0, x, y, pixel);
+                if (y > neck - 12 && y < lap + 4) put(1, x, y, pixel, clamp((lap + 4 - y) / 6));
+                if (y < neck + 5) put(2, x, y, pixel, clamp((neck + 5 - y) / 5));
+                continue;
+            }
             const { axis, radius, inner, first } = arms[Number(side > 0)];
             const hem = clamp((y - elbow) / (cuff - elbow));
             const sleeve = clamp((d - inner + 1) / 1.4) * clamp((y - shoulder + radius) / radius)
                 * clamp((cuff - y) / 1.5) * clamp(axis + radius + 2 - d);
-            const seam = (y * w + mid + side * Math.floor(inner - 1)) * 4;
             const lining = clamp(inner + 1.8 + radius * 1.1 * hem * hem - d);
-            const cape = name === 'ashenleaf-defender' && side > 0 && d > axis + radius;
-            // One pixel of overlap at the rotating joints. The lining behind
-            // a lifted sleeve is sampled from the adjacent coat, below the sash.
+            // One pixel of overlap at the rotating joints.
             const hinge = clamp(radius + .8 - Math.hypot(y - elbow, d - axis));
             const wrist = clamp(radius + 1 - Math.hypot(y - cuff + radius, d - axis));
             const arm = y > cuff - radius ? sleeve * wrist : sleeve;
             put(first, x, y, pixel, arm * (y <= elbow ? 1 : hinge));
             put(first + 1, x, y, pixel, arm * (y >= elbow ? 1 : hinge));
-            const armBand = y >= shoulder && y < cuff + 1 && d >= inner && !cape;
-            const fill = armBand ? seam : pixel;
+            const armBand = y >= shoulder && y < cuff + 1 && d >= inner;
+            let fill = pixel;
+            if (armBand && lining) {
+                // Continue the diagonal coat fold underneath a raised wrist.
+                // Where the hem is narrower, turn the adjacent cloth inward.
+                const below = Math.round(cuff + 1 + (cuff - y) * .18);
+                const reach = Math.round(d + (below - y) * .52);
+                const sample = (below * w + mid + side * reach) * 4;
+                const inside = Math.max(0, 2 * inner - d - 1);
+                fill = hem > .38 && reach < mid && data[sample + 3] > 192
+                    ? sample : (y * w + mid + side * inside) * 4;
+            }
             const opacity = armBand ? lining : 1;
             const shade = armBand ? .65 + .13 * hem : 1;
             const collar = Math.round(h * .263 - Math.min(d * .55, .054 * h));
@@ -130,10 +123,10 @@ function cut(data, w, h, name) {
             }
             if (y < collar + 2) {
                 put(2, x, y, pixel, clamp((collar + 2 - y) / 2));
-                const [eyeY, eyeX = 0] = eyes[name] ?? [-100];
+                const [eyeY, eyeX = 0] = closeUp ? [name === 'merchant' ? 18 : 19] : eyes[name] ?? [-100];
                 const lid = Math.abs(d - side * eyeX - .032 * h) < .017 * h
-                    && Math.abs(y - Math.round(eyeY * h / 100)) <= 1;
-                put(7, x, y, lid ? pixel + 8 * w : pixel, clamp((collar + 2 - y) / 2), lid ? .86 : 1);
+                    && Math.abs(y - Math.round(eyeY * h / 100)) <= (closeUp ? 3 : 1);
+                put(7, x, y, lid ? pixel + (closeUp ? 24 : 8) * w : pixel, clamp((collar + 2 - y) / 2), lid ? .86 : 1);
             }
             if (y < collar - 2) continue;
             const hip = Math.round(.505 * h);
@@ -163,4 +156,20 @@ for (const file of files) {
 // Preserve resident temperament without bringing each character's entire
 // combat kit into the map bundle. The Coast assigns its own offices.
 const residents = Object.fromEntries(NPC_VILLAGE_ROSTER.map(person => [person.id, person.personality]));
-await writeFile(index, JSON.stringify({ revision: digest.digest('hex').slice(0, 12), joints, residents }) + '\n');
+// These three actors fill much more of the screen than an outdoor figure.
+// Keep the room painting's pixels and give it an independent cache key.
+const rooms = {};
+const room = new URL('../coast-map/residents/', root);
+const roomSheets = new URL('room-gestures/', root);
+await mkdir(roomSheets, { recursive: true });
+for (const name of ['merchant', 'tracker', 'gambler']) {
+    const file = name + (name === 'gambler' ? '-seated-v1.webp' : '-room-v1.webp');
+    const { data, info: { width, height } } = await sharp(await readFile(new URL(file, room)))
+        .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const rig = cut(data, width, height, name, true);
+    const sheet = await sharp(rig.atlas, { raw: { width: 3 * (height + 2), height: 3 * (height + 2), channels: 4 } })
+        .webp({ lossless: true, effort: 4 }).toBuffer();
+    rooms[name] = { revision: createHash('sha256').update(sheet).digest('hex').slice(0, 12), joints: rig.joints };
+    await writeFile(new URL(name + '.webp', roomSheets), sheet);
+}
+await writeFile(index, JSON.stringify({ revision: digest.digest('hex').slice(0, 12), joints, residents, rooms }) + '\n');

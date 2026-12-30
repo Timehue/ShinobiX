@@ -3,6 +3,15 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { STARTER_PETS } from '../src/data/starter-pets';
+import { previewRootFor, smokeE2ePort } from '../e2e-ports';
+
+// Gate the chunk from the preview this test is using. A concurrent build can
+// replace dist while Playwright continues serving its immutable snapshot.
+function clanHallChunk() {
+    const root = previewRootFor(smokeE2ePort());
+    const manifest = JSON.parse(readFileSync(new URL(`../${root}/.vite/manifest.json`, import.meta.url), 'utf8'));
+    return manifest['src/screens/ClanHall.tsx'].file as string;
+}
 
 test('a restored clan shinobi duel does not reopen from a stale accepted challenge on exit', async ({ page }) => {
     const save = uiAuditSave();
@@ -46,6 +55,16 @@ test('a restored clan shinobi duel does not reopen from a stale accepted challen
     await page.goto('/#/pvpBattle');
     const leave = page.getByRole('button', { name: 'Return to Clan War', exact: true });
     await expect(leave).toBeEnabled();
+    await expect(page.locator('.hex-grid-layer')).toHaveJSProperty('inert', true);
+    await expect(page.locator('.combat-hud-turn-badge')).toHaveText(['Finished', 'Finished']);
+    await expect(page.getByText('Your Turn', { exact: true })).toHaveCount(0);
+    await expect(page.locator('.battle-tabbar')).toBeHidden();
+    const logButton = page.locator('.pvp-result-card').getByRole('button', { name: 'Battle log', exact: true });
+    await expect(logButton).toBeEnabled();
+    await logButton.click();
+    await expect(page.locator('.pvp-result-card')).toHaveCount(0);
+    await page.getByRole('button', { name: 'View battle result' }).click();
+    await expect(leave).toBeEnabled();
     const listed = page.waitForResponse('**/api/clan/war/list');
     releaseList();
     await listed;
@@ -76,10 +95,9 @@ test('the next clan 2v2 match clears the previous load failure while the return 
     combat.turnQueue = actors.map(actor => actor.id);
     combat.activeAp = 5;
     const match = { matchId: 'next-duo-match', combat, rules: { consumables: 'enabled' } };
-    const manifest = JSON.parse(readFileSync(new URL('../dist/.vite/manifest.json', import.meta.url), 'utf8'));
     let releaseHub!: () => void;
     const hubGate = new Promise<void>(resolve => { releaseHub = resolve; });
-    await page.route(`**/${manifest['src/screens/ClanHall.tsx'].file}`, async route => { await hubGate; await route.continue(); });
+    await page.route(`**/${clanHallChunk()}`, async route => { await hubGate; await route.continue(); });
     let releaseWars!: () => void;
     const warGate = new Promise<void>(resolve => { releaseWars = resolve; });
     await page.route('**/api/clan/war/list', async route => {
@@ -110,6 +128,7 @@ test('the next clan 2v2 match clears the previous load failure while the return 
         await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('clanWarChallenge.v1') ?? '{}').challengeId)).toBe('next-duo');
         releaseHub();
         await expect(page.locator('.tower-team-pvp-fight')).toBeVisible();
+        await expect(page.locator('.mobile-bottom-nav, .mobile-top-hud, .left-profile-card, .right-menu-panel')).toHaveCount(0);
         await expect(page.locator('#tower-roster-actor-next-fighter-2')).toContainText('New Rival One');
         await expect(page.getByText('Previous match unavailable', { exact: true })).toHaveCount(0);
     } finally { releaseHub(); releaseWars(); }
@@ -124,10 +143,9 @@ test('the next clan card match replaces the previous table while the return hub 
         sessionStorage.setItem('navigation.v1:auditninja', JSON.stringify({ screen: 'tilecardsDuel', trail: ['clan'] }));
         localStorage.setItem('navigation.v1:auditninja:screen', 'tilecardsDuel');
     });
-    const manifest = JSON.parse(readFileSync(new URL('../dist/.vite/manifest.json', import.meta.url), 'utf8'));
     let releaseHub!: () => void;
     const hubGate = new Promise<void>(resolve => { releaseHub = resolve; });
-    await page.route(`**/${manifest['src/screens/ClanHall.tsx'].file}`, async route => { await hubGate; await route.continue(); });
+    await page.route(`**/${clanHallChunk()}`, async route => { await hubGate; await route.continue(); });
     let releaseWars!: () => void;
     const warGate = new Promise<void>(resolve => { releaseWars = resolve; });
     await page.route('**/api/clan/war/list', async route => {
@@ -153,6 +171,9 @@ test('the next clan card match replaces the previous table while the return hub 
     try {
         await expectUiAuditBoot(page, runtime, 'tilecardsDuel');
         await expect(page.getByRole('heading', { name: 'Preparing the table' })).toBeVisible();
+        const table = page.locator('.chronicle-shell');
+        const waitingBox = await table.boundingBox();
+        expect(waitingBox).not.toBeNull();
         const listed = page.waitForResponse('**/api/clan/war/list');
         releaseWars();
         await listed;
@@ -160,6 +181,10 @@ test('the next clan card match replaces the previous table while the return hub 
         await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('clanWarChallenge.v1') ?? '{}').challengeId)).toBe('next-cards');
         releaseHub();
         await expect(page.getByText('Next Rival', { exact: true }).first()).toBeVisible();
+        const activeBox = await table.boundingBox();
+        expect(activeBox).not.toBeNull();
+        expect(Math.abs(activeBox!.x - waitingBox!.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(activeBox!.width - waitingBox!.width)).toBeLessThanOrEqual(1);
         expect(nextJoins).toBe(1);
     } finally { releaseHub(); releaseWars(); }
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sectorPlayerRoster, projectSectorPlayers, sectorPlayerKey } from './sector-player-roster';
+import { noteServerTime, resetServerClock } from './server-clock';
 import type { PlayerRecord } from '../types/character';
 import { NPC_VILLAGE_ROSTER } from '../../../shared/npc-village-roster';
 
@@ -65,4 +66,17 @@ test('contest labels and admission belong to the controller; bystanders keep nor
     assert.equal(rows[0].attackLabel.kind,'combat'); assert.equal(rows[0].actionDisabled,false);
     assert.equal(rows[1].attackLabel.kind,'contest'); assert.equal(rows[1].disabledReason,'Contest unavailable');
     assert.equal(projectSectorPlayers(roster([player('Enemy')]),{...options,blockedReason:'Checking service'})[0].disabledReason,'Checking service');
+});
+test('the Attack label follows the war deadline even when a device clock is wrong', () => {
+    const local = Date.now();
+    const entry = { id: 'clock-test', sector: 22, winCondition: 'pet' as const,
+        attackerVillage: options.village, defenderVillage: 'Ashen Leaf Village', endsAt: local - 60_000 };
+    const action = () => projectSectorPlayers(roster([player('Enemy')]), { ...options, contest: entry })[0]!.attackLabel;
+    try {
+        noteServerTime(local - 180_000, local, local);
+        assert.equal(action().kind, 'contest');
+        entry.endsAt = local + 60_000;
+        noteServerTime(local + 180_000, local, local);
+        assert.equal(action().kind, 'combat');
+    } finally { resetServerClock(); }
 });

@@ -386,8 +386,7 @@
 
 /* -------- Jutsu management — equipped row + collection grid -------- */
 .profile-page-card .equipped-jutsu-grid,
-.profile-page-card .jutsu-list,
-.profile-page-card .jutsu-combat-grid {
+.profile-page-card .jutsu-list {
     display: grid !important;
     grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)) !important;
     gap: 8px !important;
@@ -509,8 +508,8 @@
     font: 400 12px "Source Sans 3", sans-serif !important;
 }
 .profile-title-counter {
-    color: rgba(196,162,90,0.65) !important;
-    font: 400 10px "Source Sans 3", sans-serif !important;
+    color: var(--sj-text-secondary) !important;
+    font: 600 12px var(--font-body) !important;
 }
 
 /* =========================================================================
@@ -567,9 +566,13 @@
 /* .pmtab-active intentionally has no rule here — veiled-steel.css owns the
    selected-tab material (spirit tint). */
 
-/* Make sure tabs are visible on desktop too */
-@media (min-width: 0px) {
-    .profile-page-card .profile-mobile-tabs { display: grid !important; }
+/* Legacy adds a sixth tab. Give every section a column and protect long labels. */
+@media (min-width: 981px) {
+    .screen-profile .profile-page-card .profile-mobile-tabs {
+        grid-template-columns: none !important;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(max-content, 1fr);
+    }
 }
 
 /* Profile overview panel — proper grid so avatar + info row out cleanly */
@@ -814,6 +817,82 @@
 .profile-model-slots button[aria-pressed="true"] { border-color: var(--sj-gold-bright); }
 /* Make Model, Check portrait / Retry, Cancel, Load older, Preview walk, Equip and the model picker: 44px touch floor. */
 .profile-model-controls :is(button, select) { min-height: 44px; }
+.model-maker { display: grid; gap: 10px; min-width: 0; }
+.model-maker p { line-height: 1.42; margin: 0; }
+.model-picture { display: flex; gap: 12px; align-items: center; }
+.model-picture > span { flex: 0 0 58px; display: grid; place-items: center; border: 1px solid #705741; border-radius: 6px; overflow: hidden; }
+.model-picture img { width: 58px; height: 58px; object-fit: contain; }
+.model-weapon-choice {
+    container-type: inline-size;
+    min-width: 0;
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+.model-weapon-choice legend { color: var(--sj-gold-bright); padding: 0 0 8px; font-weight: 700; }
+.model-weapon-choice > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.model-weapon-choice button span { font-size: 13px; line-height: 1.15; font-weight: 500; white-space: normal; }
+.model-weapon-choice button span::first-letter { text-transform: uppercase; }
+.model-weapon-choice button {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 7px 1px;
+    color: #f6e9ce;
+    font-size: 14px;
+    background: linear-gradient(#292425, #171617);
+    border: 1px solid #705741;
+    border-radius: 7px;
+}
+.model-weapon-choice button[aria-pressed="true"] {
+    border-color: #efc477;
+    background: radial-gradient(ellipse at 50% 15%, #694b2a, #33271d);
+    box-shadow: inset 0 0 0 1px #efc477;
+}
+.model-weapon-choice button:focus-visible { outline: 2px solid #fff4ce; outline-offset: 2px; }
+.model-weapon-choice button:disabled { opacity: 1; cursor: default; }
+.model-weapon-choice button:disabled img { opacity: .56; filter: saturate(.5); }
+.model-weapon-choice small { color: #e0cdb0; font-size: 13px; font-weight: 500; }
+.model-weapon-choice img { width: 48px; height: 48px; object-fit: contain; }
+.model-weapon-choice button:first-child { grid-column: 1 / -1; display: flex; gap: 9px; align-items: center; justify-content: center; }
+.model-weapon-choice button:first-child img { border-radius: 50%; width: 30px; height: 30px; }
+.model-weapon-choice strong { white-space: normal; line-height: 1.2; }
+.model-weapon-examples summary { color: var(--sj-gold-bright); padding: 10px 0; min-height: 44px; cursor: pointer; }
+.model-weapon-examples img { display: block; width: 100%; height: auto; border-radius: 6px; }
+@container (min-width: 468px) {
+    .model-weapon-choice button:not(:first-child) { grid-template-columns: 44px 1fr; align-items: center; justify-items: start; padding: 8px 6px; text-align: left; }
+    .model-weapon-choice button:not(:first-child) img { grid-row: span 3; width: 42px; height: 42px; }
+}
+.model-combat-preview {
+    padding: 8px;
+    text-align: center;
+    border: 1px solid #705741;
+    border-radius: 7px;
+    background: radial-gradient(ellipse at 50% 70%, #45372c, #1d1a1a 72%);
+}
+.model-combat-stage { position: relative; width: min(100%, 336px); padding-top: 44px; overflow: hidden; margin: auto; }
+.model-combat-stage [role="img"] {
+    position: relative; left: 50%; width: 98px; height: 116px; margin-bottom: 8px;
+    translate: -50% 0; display: grid; place-content: end center;
+}
+.model-combat-stage [data-battlefield-sheet] { left: max(76px, 33%); }
+.model-combat-stage [role="img"] > * { grid-area: 1 / 1; width: 160px; height: 160px; max-width: none; }
+.model-combat-stage .battlefield-strokes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.model-combat-preview img { transform: scaleX(-1); }
+.model-combat-preview [role="img"] canvas { visibility: hidden; }
+.model-combat-preview [data-battlefield-sheet] img { visibility: hidden; }
+.model-combat-preview [data-battlefield-sheet] canvas { visibility: visible; }
+.model-combat-preview .profile-model-slots { position: relative; z-index: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.model-combat-preview .profile-model-slots button { min-height: 44px; padding-inline: 2px; }
+.model-combat-stage [role="img"]:not([data-battlefield-sheet]) + div { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .model-combat-preview .profile-model-slots { display: none; }
+}
+@container (max-width: 265px) {
+    .model-combat-preview .profile-model-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .model-weapon-choice > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .model-weapon-choice img { width: 36px; height: 36px; }
+}
 .profile-model-stage {
     position: relative; height: 104px; overflow: hidden; border-radius: 5px;
     background: var(--sj-surface);
@@ -1407,7 +1486,7 @@
     box-shadow: 0 0 10px rgba(78,168,255,0.18);
 }
 .inventory-page .inventory-category-bar button.is-empty:not(.active) {
-    opacity: 0.5;                  /* a category with nothing in it still shows, dimmed */
+    opacity: 0.76;                 /* Retain contrast on unavailable categories. */
 }
 .inventory-page .inventory-category-bar .cat-icon {
     font-size: 13px;
@@ -3409,6 +3488,14 @@
     border-color: rgba(74,222,128,0.4);
     background: rgba(74,222,128,0.08);
 }
+.user-hub-screen .user-hub-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: clamp(6px, 1vw, 12px);
+    min-height: 48px;
+}
 .user-hub-screen .user-hub-row {
     display: flex;
     align-items: center;
@@ -3532,8 +3619,69 @@
     text-transform: uppercase;
     transition: border-color 120ms, background 120ms;
 }
-.user-hub-screen .user-hub-row:focus-visible,
+.user-hub-screen .user-hub-open:focus-visible,
 .user-hub-screen .back-btn:focus-visible {
     outline: 2px solid var(--bsv2-gold-bright);
     outline-offset: 2px;
+}
+
+/* Public identity shares the compact village painting with the profile rail. */
+.app-shell .profile-page-header.public-profile-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 8px 0 12px;
+    padding: 0 0 8px;
+}
+.public-profile-heading p { margin: 0; }
+.public-profile-heading button { flex: none; }
+
+:root .app-shell .profile-page-card .public-shinobi-card {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: clamp(12px, 2.5vw, 24px);
+    align-items: center;
+    background:
+        linear-gradient(105deg, #100d0999, #100d09e6 34%, #100d09d9 72%, #100d096b),
+        var(--banner-scene) center 58% / cover !important;
+    border-block-color: var(--sj-border-strong) !important;
+}
+
+.public-shinobi-card .user-view-avatar {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    flex: none;
+    width: clamp(68px, 20vw, 110px);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 2px solid var(--sj-border-strong);
+    border-radius: 12px;
+    background: var(--sj-surface-low);
+    color: var(--sj-gold-bright);
+    font: 700 1.75rem var(--font-display);
+}
+.user-view-avatar .small-portrait { width: 100%; height: 100%; object-fit: contain; }
+.public-shinobi-card > .avatar-banner { margin: clamp(10px, 3.2vw, 18px); }
+.public-shinobi-info { overflow-wrap: anywhere; }
+:root .app-shell #public-shinobi-name {
+    margin: 0;
+    padding: 0;
+    color: var(--sj-text-primary) !important;
+    font-size: clamp(1.3rem, 2.3vw, 1.75rem) !important;
+    letter-spacing: .04em;
+    border: none;
+}
+.public-shinobi-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr));
+    gap: 6px;
+    margin-block: 12px;
+}
+.public-shinobi-stats > div {
+    padding: 10px 12px;
+    border-inline-start: 2px solid var(--sj-border-strong);
+    background: var(--sj-surface);
+    overflow-wrap: anywhere;
 }

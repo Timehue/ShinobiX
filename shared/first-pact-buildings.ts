@@ -11,6 +11,8 @@ export type JourneyBuilding = {art:keyof typeof sizes; x:number; y:number; width
 
 export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
     const result:JourneyBuilding[]=[];
+    // A plan drawn tile by tile paints its own houses.
+    if(a.frontier)return result;
     function add(art:keyof typeof sizes,x:number,y:number,height:number=sizes[art][1],width:number=sizes[art][0]){
         result.push({art,x,y,width,height});
     }
@@ -40,12 +42,6 @@ export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
                 add('shrine',site.tile[0],site.tile[1]-.95);result[result.length-1].entrance=site;
             }
         }
-    }else if(a.kind==='road'){
-        if(a.id==='lanternwood-road')add('wick-mouth',38,18.9);
-        const [x,y]=a.sites.find(s=>s.id==='stop-3')!.tile;
-        // Leave the road bends and the scout's uphill branch clear of the walls.
-        add((['workshop','home','workshop','workshop','market','home'] as const)[a.district],
-            x-[2,5,5,5,9,2][a.district],y-3);
     }else switch(a.id){
         case 'home-bank':
             // The painted doorway stands three tiles north of the door's step. A tap on it opens the house.
@@ -79,10 +75,9 @@ export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
         if(hut)hut.entrance=shelter;
     }
     if(kitchen&&!kitchen.passage){
-        const art=a.kind==='road'?'home':'siv-house';
-        const [width,height]=sizes[art];
+        const [width,height]=sizes['siv-house'];
         // The doorway is about 36% across both facades. Line its center up with the walkable sill.
-        result.push({art,width,height,x:kitchen.tile[0]+width*.14,y:kitchen.tile[1]-.9,entrance:kitchen});
+        result.push({art:'siv-house',width,height,x:kitchen.tile[0]+width*.14,y:kitchen.tile[1]-.9,entrance:kitchen});
     }
     return result;
 }

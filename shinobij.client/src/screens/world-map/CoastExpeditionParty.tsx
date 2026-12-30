@@ -18,7 +18,6 @@ type Props = {
 };
 
 export default function CoastExpeditionParty({ me, state, busy, trial, act }: Props) {
-    const [code, setCode] = useState("");
     const [target, setTarget] = useState("");
     const { party, invitations, rallies, entry } = state;
     const bannerPledged = entry.pledge === entry.rallyFaction;
@@ -28,11 +27,7 @@ export default function CoastExpeditionParty({ me, state, busy, trial, act }: Pr
             <h4><GameArtIcon kind="clanRoster" size={26} /> Go with a party</h4>
             <p>The host sets out with one or two allies. {trial ? 'Trials leave everyone’s daily run intact.' : 'Each member uses one daily run.'}</p>
             <button type="button" disabled={busy} onClick={() => act("create")}>Form a party</button>
-            <form className="coast-record-form" onSubmit={(event) => { event.preventDefault(); if (code.trim()) act("join", { inviteCode: code.trim().toUpperCase() }); }}>
-                <label htmlFor="coast-exp-join">Join code (8 characters)
-                    <input id="coast-exp-join" spellCheck={false} autoCapitalize="characters" value={code} maxLength={8} autoComplete="off" onChange={(event) => setCode(event.target.value)} /></label>
-                <button type="submit" disabled={busy || code.trim().length !== 8}>Join</button>
-            </form>
+            {!invitations.length && <p className="hint">Invitations from other players appear here.</p>}
             {invitations.map((invite) => <div key={invite.partyId}>
                 <p>{invite.hostDisplayName} invites you ({invite.memberCount} in the party).</p>
                 <div className="coast-record-actions">
@@ -67,7 +62,6 @@ export default function CoastExpeditionParty({ me, state, busy, trial, act }: Pr
                     <button type="button" disabled={busy} onClick={() => act("revoke-invite", { ...versioned, target: slug })}>Cancel invite</button></div>}
             </li>)}
         </ul>
-        <p className="hint cr-code">Join code <strong>{party.inviteCode}</strong></p>
         {host && room && <form className="coast-record-form" onSubmit={(event) => { event.preventDefault(); if (target.trim()) { act("invite", { ...versioned, target: target.trim() }); setTarget(""); } }}>
             <label htmlFor="coast-exp-invite">Invite a player
                 <input id="coast-exp-invite" value={target} maxLength={40} autoComplete="off" onChange={(event) => setTarget(event.target.value)} /></label>

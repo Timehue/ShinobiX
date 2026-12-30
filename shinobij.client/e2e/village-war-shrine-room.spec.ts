@@ -4,13 +4,15 @@ import { installUiAuditRuntime, expectUiAuditBoot, uiAuditSave } from './helpers
 import { expectViewportSafe } from './helpers/adaptive-assertions';
 import { visiblePageSize } from './helpers/visible-page-size';
 import { paintedFloorSource, worldFloorSource } from '../src/lib/world-floor-warm';
+import { WORLD_CANVAS_MASK_SECTORS } from '../../shared/world-canvas-masks';
 
 // Fixed, not Date.now(): a roaming Legacy Emissary ignores wanderer cooldowns, and no sector has one at any hour of 2026-10-10 (01:00 UTC is world noon).
 const WAR_SCENARIO_EPOCH = Date.UTC(2026, 9, 10, 1);
 
 for (const version of [2, 3] as const) for (const capped of [false, true]) test(`v${version}: travelers enter, move and leave the golden shrine with ${capped ? "capped" : "zero"} scored bouts; control stays open until closing`, async ({ page }, testInfo) => {
     test.setTimeout(90_000);
-    const ground = paintedFloorSource(40) ?? worldFloorSource(40);
+    // Sector 40 is drawn from the one world painting, so its old district floor no longer loads.
+    const ground = (!WORLD_CANVAS_MASK_SECTORS.has(40) && paintedFloorSource(40)) || worldFloorSource(40);
     const fallback = ground.replace(/\.avif(?=\?|$)/, '.avif.webp');
     const floorFiles = new Set<string>();
     page.on('request', request => {
@@ -42,12 +44,21 @@ for (const version of [2, 3] as const) for (const capped of [false, true]) test(
     await page.route('**/api/world-state', route => route.fulfill({ json: { territories: [], standings: [], wars: [{
         id: warId, villages: [village, enemy], startedAt: startsAt, updatedAt: startsAt, campaignVersion: version,
         campaignEndsAt: endsAt, warGroundSector: 40, hp: { [village]: 5000, [enemy]: 5000 }, warPoints: { [village]: 250, [enemy]: 100 } }] } }));
-    let holdStep: Promise<void> | null = null, refuseSteps = false;
+    let holdStep: { tile: number; wait: Promise<void> } | null = null;
+    let refuseSteps = false;
+    function pauseStep(at: number) {
+        let release!: () => void;
+        holdStep = { tile: at, wait: new Promise<void>(resolve => { release = resolve; }) };
+        return () => { holdStep = null; release(); };
+    }
     await page.route('**/api/village/war-campaign', async route => {
         const body = route.request().postDataJSON();
         actions.push(body);
         if (body.action === 'shrine-step' && refuseSteps) return route.fulfill({ status: 409, json: { error: 'The shrine window has closed.' } });
-        if (body.action === 'shrine-step') { if (holdStep) await holdStep; tile = body.tile; }
+        if (body.action === 'shrine-step') {
+            if (holdStep && holdStep.tile === body.tile) await holdStep.wait;
+            tile = body.tile;
+        }
         const players = [{ name: 'auditninja', displayName: 'AuditNinja', village, tile, inBattle: false },
             ...(rivalInside ? [{ name: 'moonshinobi', displayName: 'MoonShinobi', village: enemy, tile: 65, inBattle: false, starterWorldModel: 'starter-two' }] : [])];
         return route.fulfill({ json: { campaign, defense: null, run: null,
@@ -86,6 +97,9 @@ for (const version of [2, 3] as const) for (const capped of [false, true]) test(
     expect(headingBounds!.y).toBeLessThan(leaveBounds!.y + leaveBounds!.height);
     const entryBounds = await room.boundingBox(), floorBounds = await room.locator('.war-shrine-floor-art').boundingBox();
     expect(floorBounds!.y - entryBounds!.y).toBeLessThanOrEqual(140);
+    const fight = room.getByRole('button', { name: 'Fight MoonShinobi', exact: true });
+    await expect(fight).toBeInViewport({ ratio: 0.99 });
+    expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await testInfo.attach('golden-shrine-viewport', { body: await page.screenshot({ path: testInfo.outputPath('golden-shrine-viewport.png') }), contentType: 'image/png' });
     // The countdown reads as a clock, matching the control times beside it.
     await expect(room.getByText(/^The shrine window closes in (\d+h \d+m|\d+m \d+s)\.$/)).toBeVisible();
@@ -99,15 +113,14 @@ for (const version of [2, 3] as const) for (const capped of [false, true]) test(
     const self = room.locator('.war-shrine-player', { hasText: 'You' });
     const rowOf = () => self.evaluate(element => (element as HTMLElement).style.top);
     const before = await rowOf();
-    let release!: () => void;
-    holdStep = new Promise<void>(resolve => { release = resolve; });
+    const release = pauseStep(102);
     await page.keyboard.press('ArrowUp');
     await expect.poll(rowOf, { timeout: 2_000 }).not.toBe(before);
     expect(tile, 'the server has not answered the step yet').toBe(114);
     // Every action that would be dropped behind the step in flight waits for it.
     await expect(room.getByRole('button', { name: 'Leave shrine', exact: true })).toBeDisabled();
     await expect(room.getByRole('button', { name: 'Fight MoonShinobi', exact: true })).toBeDisabled();
-    release(); holdStep = null;
+    release();
     await expect(room.getByRole('button', { name: 'Fight MoonShinobi', exact: true })).toBeEnabled();
     await expect.poll(() => tile).toBe(102);
     await expect.poll(async () => parseFloat(await rowOf())).toBeCloseTo(((Math.floor(102 / 12) + .5) / 12) * 100, 2);
@@ -126,13 +139,22 @@ for (const version of [2, 3] as const) for (const capped of [false, true]) test(
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(400);
     expect(tile, 'an arrow on the Leave button does not walk the player').toBe(onLeave);
+    // Release the key while the second step is in flight. A step already
+    // sent may finish, but no third step should start after its reply.
+    const finishRight = pauseStep(104);
+    const beforeHold = actions.length;
     await page.keyboard.down('d');
-    await expect.poll(() => tile, { timeout: 5_000 }).toBeGreaterThanOrEqual(104);
-    await page.keyboard.up('d');
-    await expect.poll(() => tile, { timeout: 3_000 }).toBeLessThanOrEqual(106);
-    const heldTo = tile;
+    try {
+        await expect.poll(() => actions.slice(beforeHold).filter(a => a.action === 'shrine-step').map(a => a.tile),
+            { timeout: 5_000 }).toEqual([103, 104]);
+        expect(tile).toBe(103);
+        await page.keyboard.up('d');
+    } finally { finishRight(); }
+    await expect.poll(() => tile, { timeout: 3_000 }).toBe(104);
+    await expect(room.getByRole('button', { name: 'Leave shrine', exact: true })).toBeEnabled();
     await page.waitForTimeout(600);
-    expect(tile, 'letting go of the key stops the walk').toBe(heldTo);
+    expect(tile, 'letting go of the key stops the walk').toBe(104);
+    expect(actions.slice(beforeHold).filter(a => a.action === 'shrine-step')).toHaveLength(2);
     // A step the server refuses (the window just closed) ends the walk without an error banner.
     refuseSteps = true;
     const refusedFrom = tile, refusedBefore = actions.filter(a => a.action === 'shrine-step').length;
@@ -143,6 +165,22 @@ for (const version of [2, 3] as const) for (const capped of [false, true]) test(
     await expect.poll(async () => parseFloat(await rowOf())).toBeCloseTo(((Math.floor(refusedFrom / 12) + .5) / 12) * 100, 2);
     refuseSteps = false;
     await expect.poll(() => actions.filter(a => a.action === 'shrine-enter').length).toBe(1);
+    const movesBeforeTap = actions.length, startTile = tile;
+    await room.getByRole('button', { name: 'Walk to shrine tile 6, 6', exact: true }).click();
+    await expect.poll(() => tile).toBe(65);
+    await expect(room.getByRole('button', { name: 'Leave shrine', exact: true })).toBeEnabled();
+    let from = startTile;
+    for (const step of actions.slice(movesBeforeTap).filter(item => item.action === 'shrine-step')) {
+        const next = Number(step.tile);
+        expect(Math.abs(from % 12 - next % 12) + Math.abs(Math.floor(next / 12) - Math.floor(from / 12))).toBe(1);
+        from = next;
+    }
+    expect(from).toBe(65);
+    expect(worldSteps).toBe(outsideSteps);
+    const names = await room.locator('.war-shrine-player > small').evaluateAll(labels =>
+        labels.map(label => label.getBoundingClientRect()).sort((a, b) => a.left - b.left));
+    expect(names).toHaveLength(2);
+    expect(names[0].right).toBeLessThan(names[1].left);
     // The underlying continuous-world camera intentionally pans its fixed tile
     // stage past the viewport; the native modal makes that background inert.
     await expectViewportSafe(page, { logicalStages: ['.continuous-world-map'] });

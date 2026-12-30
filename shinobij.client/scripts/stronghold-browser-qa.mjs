@@ -152,7 +152,7 @@ try {
             const state = fixture({ sector: 99 });
             const page = await prepare(browser, { width: 390, height: 844 }, state, '?host=1&sector=99&holdAttack=1');
             await ready(page); await page.locator('.stronghold-peer').click();
-            await page.getByRole('button', { name: 'Attack player', exact: true }).click();
+            await page.getByRole('button', { name: 'Attack', exact: true }).click();
             assert(await page.getByRole('button', { name: 'Connecting…' }).isDisabled());
             if (dismiss === 'escape') await page.keyboard.press('Escape');
             else await page.getByRole('button', { name: dismiss === 'close' ? 'Close dialog' : 'Cancel', exact: true }).click();

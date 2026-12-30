@@ -408,6 +408,10 @@ def register(name, raw, guide, *, paired=False):
         centers = stride_centers(group, profile, planted, rear=name.startswith("n-"))
         boxes = [bounds(cell) for cell in target[start:start + len(group)]]
         heights = [(b[3] - b[1]) * size / 128 for b in boxes]
+        if name == "vanguard" and start == 4:
+            # The last two figures bend and kneel. Fitting them to the
+            # standing practice guide would enlarge the head on impact.
+            heights = [152, 152, 130, 112]
         scales = [height / frame.height for frame, height in zip(group, heights)]
         shared = median(scales)
         if any(not .65 < ratio / shared < 1.48 for ratio in scales):

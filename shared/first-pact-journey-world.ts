@@ -1,4 +1,5 @@
-import { JOURNEY_ROADS, JOURNEY_ROUNDS, WICK_HOLLOW_COPY, journeyHasSeal, type JourneyPoint, type JourneyProgress } from './first-pact-journey.js';
+import { JOURNEY_ROADS, JOURNEY_ROUNDS, WICK_HOLLOW_COPY, fenBoutDue, fenFirstOpen, fenShrineText, fenWaitsText, journeyEncounter, journeyHasSeal, nameFenAce, type JourneyEncounter, type JourneyPoint, type JourneyProgress } from './first-pact-journey.js';
+import { healJourney } from './first-pact-health.js';
 import { TOWN_ERRANDS, TOWN_WORKERS } from './first-pact-town-errands.js';
 import { ROAD_WALKS } from './first-pact-road-walks.js';
 import { journeyDrill } from './first-pact-drills.js';
@@ -6,10 +7,10 @@ import { hollowTile, hollowWalkable, WICK_HOLLOW_ROWS } from './wick-hollow.js';
 import { journeySitePlan, siteFloor } from './first-pact-site-tiles.js';
 import { insideJourneyBuilding, placeJourneyBuildings, type JourneyBuilding } from './first-pact-buildings.js';
 
-import {roadMeadows} from './first-pact-meadows.js';
 import {GROVE_AREA, GROVE_CLEARING} from './first-pact-grove.js';
 import { HABITATS } from './first-pact-wildlife.js';
 import scenery from './first-pact-scenery.json';
+import { FRONTIER, FRONTIER_AREAS, type RoadSpot, frontierLinkId, frontierMeets, frontierPlan, type FrontierNeed, type FrontierObstacle } from './first-pact-frontier.js';
 
 export type Tile = readonly [number, number];
 type SceneFurniture = {
@@ -33,15 +34,21 @@ export type JourneySite = {
     passage?: keyof NonNullable<JourneyProgress['passages']>; workSide?: boolean; requiresScene?: string;
     /** A later visit can have its own first conversation. Replays keep the one the player saw. */
     laterScene?: [after: string, scene: string]; returnLine?: [after: string, text: string];
+    /** Frontier sites. `key` is the area and site id, used for finds and opened ways. */
+    key?: string; needs?: FrontierNeed; gone?: FrontierNeed; stock?: string[]; find?: 'meal' | 'charm' | 'thing';
+    obstacle?: FrontierObstacle;
 };
 export type JourneyArea = {
     id: string; name: string; district: number; width: number; height: number;
     kind: 'home' | 'bank' | 'road' | 'town' | 'rest' | 'shrine' | 'city' | 'visit' | 'wayside'; trails: Trail[]; sites: JourneySite[];
     arrivalScene?: string; buildings: JourneyBuilding[];
+    /** A byway, cave or hamlet built from the frontier data. */
+    frontier?: boolean;
+    /** Ledges: a tile index and the one step that enters and leaves it. */
+    oneWay?: Map<number, Tile>;
 };
 const areas = new Map<string, JourneyArea>();
 const point = (area: string, [x, y]: Tile): JourneyPoint => ({ area, x, y });
-const tileList = (vertices: number[][]): Tile[] => vertices.map(([x, y]) => [x, y]);
 const trail = (tiles: readonly Tile[], radius = 1, seal?: number): Trail => ({ tiles, radius, seal });
 function area(id: string, name: string, kind: JourneyArea['kind'], district: number, width: number, height: number, trails: Trail[]) {
     const value: JourneyArea = { id, name, kind, district, width, height, trails, sites: [], buildings: [] };
@@ -101,13 +108,13 @@ const towns: { healer: Tile; shrine: Tile; market: Tile; exit: Tile }[] = [
     {healer:[40,28],shrine:[78,44],market:[56,54],exit:[95,18]},
     {healer:[30,44],shrine:[72,18],market:[53,32],exit:[95,36]},
 ];
+// A main road's stops and doors are named here. standRoadStops puts them on the road's own plan.
+const UNPLACED: Tile = [0,0];
 const sealNames = ['Bell','Wick','Sluice','Lamp','Chain','Pass'];
 const roads: JourneyArea[] = [], settlements: JourneyArea[] = [];
 for (const [i, data] of JOURNEY_ROADS.entries()) {
-    const vertices = tileList(data.main), main = traceJourneyTrail(vertices), layout = towns[i];
-    // Keep the packet's bow and open sea in frame at the eastern landing.
-    const way = area(data.id + '-road',data.road,'road',i,data.id==='saltwake'?164:160,96,[trail(vertices,2), ...data.paths.map(p =>
-        trail(tileList(p.tiles),1,p.afterSeal ? i : undefined))]);
+    const layout = towns[i], cut = FRONTIER_AREAS.get(data.id + '-road')!;
+    const way = area(cut.id,data.road,'road',i,cut.size[0],cut.size[1],[]);
     const town = area(data.id + '-town',data.town,'town',i,i === 0 ? 112 : 96,i === 0 ? 80 : i === 4 ? 72 : i === 2 ? 68 : 64,[
         trail([[0,40],[layout.shrine[0],40],[layout.shrine[0],layout.shrine[1]]],2),
         trail([layout.healer,[layout.healer[0],40]],2),
@@ -117,33 +124,27 @@ for (const [i, data] of JOURNEY_ROADS.entries()) {
     ]);
     const refuge = area(data.id+'-rest',data.town+' healer house','rest',i,13,9,[]);
     const shrine = area(data.id+'-shrine',data.id[0].toUpperCase()+data.id.slice(1),'shrine',i,i===0?20:18,18,[]);
-    pair(way,main[main.length-1],town,[0,40],'Enter '+town.name,'Take '+way.name);
+    pair(way,UNPLACED,town,[0,40],'Enter '+town.name,'Take '+way.name);
     const [porch,threshold]=pair(town,layout.healer,refuge,[4,7],'Healer house','Return to '+town.name);
     porch.style='shelter-door';
     threshold.style='house-door';
     pair(town,layout.shrine,shrine,[8,16],'Enter '+shrine.name,'Return to '+town.name);
-    const fractions=[.05,.22,.40,.58,.76,.94];
     data.stops.forEach((stop,n) => {
-        const choke: Tile | undefined = i===0 ? [64,32] : i===1 ? [59,38] : undefined;
-        const tile: Tile = n===2 && choke ? choke : main[Math.round((main.length-1)*fractions[n])];
-        way.sites.push({id:'stop-'+n,name:n===2?data.handlers[0].name:stop.name,tile,kind:n===2?'battle':n===1?'animal':stop.fixture?'sign':'person',
-            style:stop.fixture?'fixture':undefined,
-            text:stop.text,after:n===2?data.handlers[0].win:stop.after,encounter:n===2?data.id+'-handler':undefined,forced:n===2,watch:n===2?[-1,0]:undefined,
-            forage:n===1?HABITATS[data.id].roadForage:undefined});
+        const fixture = 'fixture' in stop && stop.fixture;
+        way.sites.push({id:'stop-'+n,name:n===2?data.handlers[0].name:stop.name,tile:UNPLACED,kind:n===2?'battle':n===1?'animal':fixture?'sign':'person',
+            style:fixture?'fixture':undefined,
+            text:stop.text,after:n===2?data.handlers[0].win:stop.after,encounter:n===2?data.id+'-handler':undefined,forced:n===2});
     });
-    const spurs = i === 0 ? [1,2] : [0,1];
-    spurs.forEach((spur,n) => {
-        const p = data.paths[spur], tiles = traceJourneyTrail(tileList(p.tiles)), handler = data.handlers[n+1];
-        // A watch records the handler's feet, then the direction along their side of the trail.
-        const watch = handler.watch;
-        const tile: Tile = watch ? [watch[0],watch[1]] : i===0 ? [138,24] : tiles[Math.floor(tiles.length/2)];
-        way.sites.push({ id:'spur-'+n,kind:'battle',tile, name:handler.name,
-            text:handler.intro,encounter:data.id+(n===0?'-spur-a':'-spur-b'),seal:p.afterSeal?i:undefined,
-            watch:watch ? [watch[2],watch[3]] : undefined });
-    });
-    const noteTile = i===0 ? [24,26] as Tile : tileList(data.paths[0].tiles)[1];
-    way.sites.push({id:'field-note',name:data.fieldNote,kind:'note',tile:noteTile,text:data.fieldObservation,after:data.returnObservation});
-    addVisitStops(way);
+    for (const n of [0,1]) {
+        const handler = data.handlers[n+1];
+        way.sites.push({ id:'spur-'+n,kind:'battle',tile:UNPLACED, name:handler.name,
+            text:nameFenAce(handler.intro,i),encounter:data.id+(n===0?'-spur-a':'-spur-b'),
+            seal:data.paths[i===0?n+1:n].afterSeal?i:undefined });
+    }
+    // Fen's required bouts. He looks up the trail that comes down from the road handler.
+    if(cut.road!.sites['fen-road'])way.sites.push({id:'fen-road',kind:'battle',name:'Fen',tile:UNPLACED,
+        text:nameFenAce(data.handlers[2].intro,i),encounter:data.id+'-spur-b'});
+    way.sites.push({id:'field-note',name:data.fieldNote,kind:'note',tile:UNPLACED,text:data.fieldObservation,after:data.returnObservation});
     const worker=TOWN_WORKERS[data.id];
     town.sites.push({id:'witness',name:data.witness,kind:'person',tile:layout.market,text:data.witnessBefore,after:data.witnessAfter},
         {id:'worker',name:worker.name,kind:'person',tile:worker.approach,paint:worker.paint,approach:worker.approach,
@@ -163,7 +164,7 @@ for (const [i, data] of JOURNEY_ROADS.entries()) {
     addPracticeSite(town,[layout.healer[0]+2,layout.healer[1]],i===0?1:i);
     roads.push(way); settlements.push(town);
 }
-pair(bank,[95,32],roads[0],[0,48],'Slipway Road','Home Bank');
+pair(bank,[95,32],roads[0],UNPLACED,'Slipway Road','Home Bank');
 const kitchen = area('siv-kitchen','Siv’s kitchen','visit',1,14,10,[]);
 kitchen.arrivalScene = 'siv-kitchen';
 const pearYard=area('siv-yard','Siv’s pear yard','wayside',1,64,32,[
@@ -180,16 +181,15 @@ for(const end of lampLane){
 }
 addVisitStops(pearYard);
 const hollow = area('wick-hollow','Wick Hollow','visit',1,39,WICK_HOLLOW_ROWS.length,[]);
-roads[1].trails.push(trail([[38,22],[38,20]],0));
-door(roads[1],[38,21],hollow,[1,15],'Enter Wick Hollow');
+door(roads[1],UNPLACED,hollow,[1,15],'Enter Wick Hollow');
 addVisitStops(hollow);
-pair(roads[1],[111,22],kitchen,[1,8],'Knock at Siv’s back door','Take the lamp trail',1);
+pair(roads[1],UNPLACED,kitchen,[1,8],'Knock at Siv’s back door','Take the lamp trail',1);
 pair(settlements[1],[43,44],kitchen,[12,8],'Open Siv’s kitchen door','Step out into Wickbridge',1);
 addVisitStops(kitchen);
 
 const quarry = area('west-shaft','West shaft','visit',3,26,18,[]);
 quarry.arrivalScene = 'west-shaft';
-pair(roads[3],[125,63],quarry,[23,2],'Enter the west shaft','Climb out onto Echo Cut',3);
+pair(roads[3],UNPLACED,quarry,[23,2],'Enter the west shaft','Climb out onto Echo Cut',3);
 pair(settlements[3],[77,50],quarry,[2,16],'Take the quarry steps','Return to the lunch shed',3,
     'A rope runs between the posts. Dav shakes his head. “They’re still down there. Leave this way clear.”');
 addVisitStops(quarry);
@@ -241,8 +241,7 @@ addVisitStops(steps);
 
 for (const road of roads) {
     const walk = ROAD_WALKS[JOURNEY_ROADS[road.district].id];
-    road.trails.push(trail(walk.fork));
-    road.sites.push(walk.cue);
+    road.sites.push({...walk.cue,tile:UNPLACED});
     const stop = area(walk.id,walk.name,journeySitePlan(walk.id,false)?'visit':'wayside',road.district,walk.width,walk.height,
         walk.paths.map(path=>trail(path)));
     const habitat=HABITATS[JOURNEY_ROADS[road.district].id];
@@ -258,7 +257,7 @@ for (const road of roads) {
     animal.forage=habitat.forage;
     animal.encounter=JOURNEY_ROADS[road.district].id+'-habitat';
     stop.arrivalScene = walk.id;
-    pair(road,walk.threshold,stop,walk.entrance,walk.name,'Return to '+road.name);
+    pair(road,UNPLACED,stop,walk.entrance,walk.name,'Return to '+road.name);
     if (walk.onward) {
         const {area:destination,tile,arrival,out,back} = walk.onward;
         pair(stop,tile,areas.get(destination)!,arrival,out,back,road.district);
@@ -281,15 +280,13 @@ orchard.trails.push(trail([[7,24],[3,24]],1));
 kiln.trails.push(trail([[11,24],[5,24]],1));
 for(let i=0;i<settlements.length;i++){
     const next=roads[i+1]??city;
-    const first=next===city?[0,48] as Tile:tileList(JOURNEY_ROADS[i+1].main)[0];
-    pair(settlements[i],towns[i].exit,next,first,i===0?'Cross to Lamp Walk':'Continue to '+next.name,
+    pair(settlements[i],towns[i].exit,next,next===city?[0,48]:UNPLACED,i===0?'Cross to Lamp Walk':'Continue to '+next.name,
         i===0?'Ferry to Lowbank':'Back to '+settlements[i].name,i);
 }
 // The return routes land at the same signed access point when traveled in either direction.
 settlements[0].trails.push(trail([[68,54],[68,59]],1));
 for(const [district,tile] of [[2,[40,54]],[4,[68,60]]] as const){
-    const spur=JOURNEY_ROADS[district].paths[2].tiles;
-    const ends=pair(settlements[0],tile,roads[district],tileList(spur).at(-1)!,district===2?'Mill towpath':'Coastal packet','Return to Lowbank',district);
+    const ends=pair(settlements[0],tile,roads[district],UNPLACED,district===2?'Mill towpath':'Coastal packet','Return to Lowbank',district);
     if(district===4){
         for(const site of ends)site.style='packet-berth';
         ends[0].text='The deckhand shifts a sack of rice off the bench. “Chain Coast next. Sit up here and you’ll see the herons.”';
@@ -317,6 +314,59 @@ for (const [i, road] of JOURNEY_ROADS.entries()) {
         });
     });
 }
+// Byways, caves and hamlets. Each one hangs off a road, a town or another
+// frontier area through the links in its district file.
+/** Put a main road's story stops and doors on its plan, and bring every door that leads here to the same sill. */
+function standRoadStops(road: JourneyArea, spots: Record<string, RoadSpot>) {
+    const tile = (at: number[]): Tile => [at[0], at[1]];
+    for (const site of road.sites) {
+        const spot = spots[site.id];
+        if (!spot || site.key) continue;
+        site.tile = tile(spot.tile);
+        site.paint = spot.paint && tile(spot.paint);
+        site.approach = spot.paint && tile(spot.tile);
+        site.watch = spot.watch && tile(spot.watch);
+        site.forage = spot.forage && tile(spot.forage);
+        if (spot.paint && site.kind !== 'door') fieldScenery[road.id]!.beds.push(tile(spot.paint));
+        if (!site.target) continue;
+        for (const back of areas.get(site.target.area)!.sites)
+            if (back.target?.area === road.id) back.target = point(road.id, site.tile);
+    }
+}
+/** Areas whose plan could not be built. The frontier test fails on any; the game simply leaves them out. */
+export const frontierFaults: { district: number; fault: string }[] = [];
+for (const file of FRONTIER) {
+    for (const data of file.areas) {
+        let plan: NonNullable<ReturnType<typeof frontierPlan>>;
+        try { plan = frontierPlan(data.id)!; }
+        catch (fault) { frontierFaults.push({ district: file.district, fault: String((fault as Error).message) });continue; }
+        const made = data.road ? areas.get(data.id)! : area(data.id, data.name, 'visit', file.district, plan.rows[0].length, plan.rows.length, []);
+        made.frontier = true;
+        const drops: Record<string, Tile> = { s: [0, 1], e: [1, 0], w: [-1, 0] };
+        for (const [y, row] of plan.marks.entries()) for (let x = 0; x < row.length; x++) {
+            if (drops[row[x]]) (made.oneWay ??= new Map()).set(y * made.width + x, drops[row[x]]);
+        }
+        made.arrivalScene = data.arrivalScene;
+        for (const stop of plan.stops) made.sites.push({ ...stop, key: data.id + '/' + stop.id });
+        fieldScenery[data.id] = { sites: {}, beds: plan.beds, props: [], ...(data.plate ? { groundInset: data.plate } : {}) };
+        if (data.road) standRoadStops(made, data.road.sites);
+    }
+}
+for (const file of FRONTIER) for (const link of file.links) {
+    const [from, to] = [areas.get(link.a[0]), areas.get(link.b[0])];
+    if (!from || !to) continue; // The frontier test names the broken link.
+    const key = frontierLinkId(link);
+    const way = (host: JourneyArea, tile: Tile, other: JourneyArea, arrival: Tile, name: string) => {
+        let id = 'to-' + other.id;
+        while (host.sites.some(site => site.id === id)) id += '-2';
+        host.sites.push({ id, name, tile, kind: 'door', target: point(other.id, arrival), key,
+            needs: link.needs, obstacle: link.obstacle, text: link.lock });
+    };
+    way(from, [link.a[1], link.a[2]], to, [link.b[1], link.b[2]], link.out);
+    way(to, [link.b[1], link.b[2]], from, [link.a[1], link.a[2]], link.back);
+    // A frontier area paints its own gates. In an older town or road the map builds the opening:
+    // stone steps, a cave mouth, or a gap in a rail fence with its signboard (see JourneyMap).
+}
 for(const a of areas.values()){
     fieldScenery[a.id]?.alignments?.forEach((tiles,i)=>{a.trails[i]={...a.trails[i],tiles};});
     a.buildings=placeJourneyBuildings(a);
@@ -326,7 +376,7 @@ for(const a of areas.values()){
             const [x,y,ax,ay]=placement;
             site.paint=[x,y];
             site.approach=[ax,ay];
-            if(site.kind==='refuge'||site.style==='practice-post'||site.style==='fixture'||a.kind==='road'&&site.kind==='animal')site.tile=site.approach;
+            if(site.kind==='refuge'||site.style==='practice-post')site.tile=site.approach;
         }
     }
 }
@@ -348,9 +398,27 @@ export function fieldCompanionHome(key: string) {
 }
 export function journeyAreas() { return areas.values(); }
 export function siteEncounter(site: JourneySite, j: JourneyProgress) {
+    if(site.id==='fen' && j.position.area==='home-bank' && fenFirstOpen(j))return 'fen-first';
     return site.id==='rail' ? JOURNEY_ROUNDS[j.round]?.id : site.encounter;
 }
+/** Fen is in one place at a time: on the main road while his bout is due, at the lookout otherwise. */
+function fenElsewhere(site: JourneySite, j: JourneyProgress) {
+    const road=site.encounter?.endsWith('-spur-b') ? site.encounter.slice(0,-'-spur-b'.length) : '';
+    const due=fenBoutDue(j,road);
+    return site.id==='fen-road' ? !due || !j.cleared.includes(road+'-handler') : due;
+}
+/** The road whose shrine door stays shut until Fen has had his bout. Inside, the first acolyte's
+ * lane would hold a player whose fight is refused. */
+function fenShutsDoor(site: JourneySite, j: JourneyProgress) {
+    if(site.kind!=='door' || !site.target?.area.endsWith('-shrine'))return;
+    const road=site.target.area.slice(0,-'-shrine'.length);
+    return fenBoutDue(j,road) ? road : undefined;
+}
 export function visibleJourneySite(site: JourneySite,j: JourneyProgress) {
+    if(fenElsewhere(site,j))return false;
+    if(site.gone&&frontierMeets(j,site.gone,JOURNEY_ROADS))return false;
+    if(site.find&&site.key&&j.frontier?.finds?.includes(site.key))return false;
+    if(site.needs&&site.kind!=='door'&&!frontierMeets(j,site.needs,JOURNEY_ROADS))return false;
     if(site.requiresScene&&!j.scenes.includes(site.requiresScene))return false;
     if(site.beforeRestoration)return true;
     if(site.style==='practice-post')return true;
@@ -368,7 +436,13 @@ export function journeyWindowScene(site: JourneySite, j: JourneyProgress) {
     if (later && site.scene && !j.scenes.includes(site.scene) && j.scenes.includes(later[0])) return later[1];
     return site.scene;
 }
+export function frontierWayOpen(site: JourneySite,j: JourneyProgress) {
+    return !site.obstacle||!!site.key&&!!j.frontier?.opened?.includes(site.key);
+}
 export function siteAvailable(site: JourneySite,j: JourneyProgress) {
+    if(fenElsewhere(site,j)||fenShutsDoor(site,j))return false;
+    if(site.gone&&frontierMeets(j,site.gone,JOURNEY_ROADS))return false;
+    if(!frontierMeets(j,site.needs,JOURNEY_ROADS)||!frontierWayOpen(site,j))return false;
     if(site.style==='grove-keeper')return !!j.finalists?.length;
     if(site.style==='cellar-hatch')return !!j.orchardCellarOpen;
     if(site.style==='cellar-stairs')return j.cleared.includes('wick-hollow-guardian');
@@ -394,6 +468,8 @@ export function openSill(a: JourneyArea, site: JourneySite): Tile | undefined {
  * wall behind them. A boat, a lift and a keeper at a gate still wait to be asked.
  */
 function wallDoor(site: JourneySite) {
+    // A way a field art opened is crossed on foot, whatever it is called.
+    if (site.kind === 'door' && site.target && site.obstacle) return true;
     return site.kind === 'door' && !!site.target && site.style !== 'grove-keeper' && site.style !== 'packet-berth'
         && !/ferry|cross to lamp|coastal packet|boat|skiff|lift/i.test(site.name);
 }
@@ -424,7 +500,21 @@ export function entersWalkingExit(area: JourneyArea, site: JourneySite, from: Ti
     }
     return journeyDistance(threshold,to) === 0;
 }
+/** Fen only comes out once the road's handler is beaten. Until then his spot is empty, so name the handler. */
+function fenAfterHandler(j: JourneyProgress, road: string) {
+    const handler=road+'-handler';
+    if(!j.cleared.includes(handler))return 'Win against '+journeyEncounter(handler)!.name+' on the road first. Fen will be waiting for you after that.';
+}
 export function siteLockText(site: JourneySite, j: JourneyProgress) {
+    const shut=fenShutsDoor(site,j);
+    if(shut)return fenAfterHandler(j,shut)??fenShrineText(shut);
+    if(fenElsewhere(site,j)){
+        if(site.id==='fen-road')return 'That spot is empty.';
+        const road=site.encounter!.slice(0,-'-spur-b'.length);
+        return 'Nobody is at the lookout today. '+(fenAfterHandler(j,road)??fenWaitsText(road));
+    }
+    if(site.obstacle&&frontierMeets(j,site.needs,JOURNEY_ROADS)&&!frontierWayOpen(site,j))return site.obstacle.text;
+    if(site.needs&&!frontierMeets(j,site.needs,JOURNEY_ROADS))return site.text??'The way is shut for now.';
     if(site.style==='grove-keeper')return 'The keeper rests a hand on the latch. “This is where the animals come to rest. Come see me when you’ve beaten the Avatar in the final bout.”';
     if(site.style==='packet-berth')return 'The landing board says “Lowbank to Chain Coast.” Someone has chalked a line through the sailing time. The pilot is still holding ships at Salt Quay.';
     if(site.style==='cellar-hatch')return WICK_HOLLOW_COPY.hatch;
@@ -441,8 +531,19 @@ export function siteLockText(site: JourneySite, j: JourneyProgress) {
     return site.seal===undefined?'': 'Requires the '+sealNames[site.seal]+' seal.';
 }
 export function journeyDistance(a: Tile,b: Tile){return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);}
+/** The way a ledge drops, if this tile is one. */
+export function journeyLedge(a: JourneyArea,[x,y]: Tile){return a.oneWay?.get(y*a.width+x);}
+/** A ledge is stepped onto, and off, only the way it drops. */
+export function journeyStepAllowed(a: JourneyArea,from: Tile,to: Tile){
+    if(!a.oneWay)return true;
+    const dx=to[0]-from[0],dy=to[1]-from[1],into=journeyLedge(a,to),out=journeyLedge(a,from);
+    return (!into||into[0]===dx&&into[1]===dy)&&(!out||out[0]===dx&&out[1]===dy);
+}
 export function journeyEncounterTiles(area: JourneyArea,j: JourneyProgress,site: JourneySite): Tile[] {
     if((!site.forced&&!site.watch)||!site.encounter||j.cleared.includes(site.encounter)||!siteAvailable(site,j))return [];
+    // A frontier trainer only stops a traveler who is allowed to fight them.
+    if(area.frontier&&journeyEncounter(site.encounter)?.kind==='trail'&&(!journeyHasSeal(j,area.district-1)&&area.district>0
+        ||!frontierMeets(j,{cleared:journeyEncounter(site.encounter)?.after},JOURNEY_ROADS)))return [];
     if(!site.watch||(!j.party.length&&area.kind!=='shrine'))return site.forced?[site.tile]:[];
     const tiles=[site.tile], [x,y]=site.tile, [dx,dy]=site.watch;
     const ground=journeyWalkMask(area,journeyHasSeal(j,area.district));
@@ -458,6 +559,12 @@ export function journeyEncounterTiles(area: JourneyArea,j: JourneyProgress,site:
 export function waitingJourneyEncounter(area: JourneyArea, j: JourneyProgress, at: Tile) {
     return area.sites.find(s=>(s.forced||s.watch)&&journeyDistance(s.tile,at)<=4&&
         journeyEncounterTiles(area,j,s).some(([x,y])=>at[0]===x&&at[1]===y));
+}
+/** A trainer who caught the traveler in a lane. The fight opens with the saved party order. */
+export function journeyAmbush(area: JourneyArea, j: JourneyProgress, site: JourneySite): JourneyEncounter | undefined {
+    const e=site.encounter && j.party.length ? journeyEncounter(site.encounter) : undefined;
+    if(!e || !['road','spur','acolyte','trail'].includes(e.kind) || e.kind==='trail'&&e.tier==='champion')return;
+    return waitingJourneyEncounter(area,j,[j.position.x,j.position.y])?.id===site.id ? e : undefined;
 }
 // Taps walk to the authored approach. Keyboard interaction also works when
 // a traveler reaches the same object from the other side of its footing.
@@ -480,16 +587,6 @@ export function inMillrace(x:number,y:number) {
     const bank = millraceWestBank(y);
     return x>=bank && x<bank+5;
 }
-// The headrace runs beneath the two road bridges, two footbridges on the
-// hatchery detour and the restored towpath. Each span lands on both banks.
-export function millraceRoadSurface(x:number,y:number,restored:boolean) {
-    const eastBend=Math.min(6,Math.max(0,Math.floor((x-119)/2)));
-    const north=Math.round(36+Math.cos((x-36)/13))-eastBend;
-    if(y<north||y>=north+4)return;
-    const road=Math.abs(x-36)<=2||Math.abs(x-74)<=2;
-    const footbridge=Math.abs(x-100)<=1||Math.abs(x-116)<=1||restored&&Math.abs(x-138)<=1;
-    return road||footbridge?'deck':'water';
-}
 export function journeyWalkMask(a: JourneyArea, restored: boolean) {
     const key=a.id+(restored?'#open':'#closed');
     const cached=masks.get(key);
@@ -508,8 +605,7 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
         masks.set(key,mask);
         return mask;
     }
-    // Terraces, market squares and river meadows have room to circle a landmark.
-    // Keep open ground clear of the approach to each mandatory crossing.
+    // Terraces and market squares have room to circle a landmark.
     function clearing(x: number, y: number, rx: number, ry: number) {
         for(let dy=-ry;dy<=ry;dy++)for(let dx=-rx;dx<=rx;dx++){
             const tx=x+dx,ty=y+dy;
@@ -517,14 +613,7 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
             mask[ty*a.width+tx]=1;
         }
     }
-    if(a.kind==='road'){
-        for(const [x,y] of roadMeadows(a.id)) clearing(x,y,6,6);
-        const route=traceJourneyTrail(a.trails[0].tiles);
-        for(const [n,rx,ry] of [[.09,9,5],[.24,7,5],[.62,10,6],[.86,8,5]]){
-            const [x,y]=route[Math.round((route.length-1)*n)];
-            clearing(x,y,rx,ry);
-        }
-    }else if(a.kind==='wayside'){
+    if(a.kind==='wayside'){
         // Widen the actual walking mask where people work, so visitors can cross
         // the yard, circle the racks or stand alongside the signal keeper.
         switch(a.id){
@@ -556,15 +645,6 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
             }
         }
     }
-    if(a.id==='saltwake-road'){
-        // The four tiles beyond the town threshold are scenery.
-        for(let y=0;y<a.height;y++)mask.fill(0,y*a.width+160,(y+1)*a.width);
-    }
-    if(a.id==='reedglass-road'){
-        for(let y=29;y<=40;y++)for(let x=0;x<a.width;x++){
-            if(millraceRoadSurface(x,y,restored)==='water')mask[y*a.width+x]=0;
-        }
-    }
     // The main street and the market have bridges. Between them the water
     // remains open, even where the healer's broad yard meets the bank.
     if(a.id==='reedglass-town'){
@@ -572,13 +652,6 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
             if(y===39||y===40||y===52||y===53)continue;
             if(inMillrace(x,y))mask[y*a.width+x]=0;
         }
-    }
-    // Narrow each mandatory crossing to its exact trigger tile.
-    for(const site of a.sites.filter(s=>s.forced)){
-        const [x,y]=site.tile;
-        const line=a.trails[0].tiles;
-        const vertical=a.kind==='shrine'||line.some(([sx,sy],i)=>i>0&&sx===x&&line[i-1][0]===x&&y>=Math.min(sy,line[i-1][1])&&y<=Math.max(sy,line[i-1][1]));
-        for(let off=-2;off<=2;off++)if(off)mask[(y+(vertical?0:off))*a.width+x+(vertical?off:0)]=0;
     }
     for(const b of a.buildings){
         for(let y=Math.floor(b.y-b.height/2);y<=b.y;y++)for(let x=Math.ceil(b.x-b.width/2);x<b.x+b.width/2;x++){
@@ -610,4 +683,19 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
 }
 export function walkableJourneyTile(a: JourneyArea,restored: boolean,[x,y]: Tile){
     return Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<a.width&&y<a.height&&journeyWalkMask(a,restored)[y*a.width+x]===1;
+}
+
+/** Healer houses a courier carries the traveler between: the home town and every town whose road they have finished. */
+export function courierStops(j: JourneyProgress): JourneyArea[] {
+    return Array.from(areas.values()).filter(a => a.kind === 'rest' && !a.frontier && (a.district === 0 || journeyHasSeal(j, a.district - 1)));
+}
+/** The traveler after a courier ride, or the reason the courier will not take them. */
+export function courierRide(j: JourneyProgress, to: unknown): JourneyProgress | string {
+    if (journeyArea(j.position.area)?.kind !== 'rest') return 'The courier takes passengers from a healer house.';
+    if (to === j.position.area) return 'You are already at this healer house.';
+    const stop = courierStops(j).find(a => a.id === to);
+    if (!stop) return 'No courier runs there until you have walked that road yourself.';
+    const at = { area: stop.id, x: 4, y: 5 };
+    // The ride ends in the healer's own room.
+    return healJourney({ ...j, position: at, refuge: at });
 }

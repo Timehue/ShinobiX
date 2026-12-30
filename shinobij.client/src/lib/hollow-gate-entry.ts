@@ -182,7 +182,7 @@ export async function enterHollowGateShrineFlow(params: HollowGateEntryParams) {
         : await startHollowGateServerRun(character.name, hollowGateRunMaxFloor({ variant }), variant?.id);
     if (interrupted()) { preserveStartedRun(serverStart); return; }
     if (serverStart?.reason === 'party-unavailable' || serverStart?.reason === 'start-conflict') {
-        alert('The party changed or the code is unavailable. Check that the host is on floor one with an open seat. No key was spent.');
+        alert('The party changed or the invitation expired. Check that the host is on floor one with an open seat. No key was spent.');
         return;
     }
     if (serverStart?.reason === "daily-cap") {

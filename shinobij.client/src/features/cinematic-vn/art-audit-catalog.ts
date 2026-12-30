@@ -16,6 +16,7 @@ import type { Character } from "../../types/character";
 import type { CreatorEvent } from "../../types/vn";
 import { storyFieldScenes } from "../../data/story-field-scenes";
 import { storyReckonings } from "../../data/story-reckonings";
+import { STORY_TOOK_THE_SEAT } from "../../lib/story-field-content-contract";
 import { seedStoryFieldContentForTests } from "../../lib/story-field-content-loader";
 import { storyFieldPointEvent, storyFieldAftermathEvent } from "../../lib/story-field-work";
 import { storyReckoningIntroEvent, storyReckoningPayoffEvent } from "../../lib/story-reckonings";
@@ -80,6 +81,7 @@ export async function artAuditCatalog(): Promise<ArtAuditEntry[]> {
     seedStoryFieldContentForTests({ schemaVersion: 1, scenes: storyFieldScenes, reckonings: storyReckonings });
     for (const quest of storyReckonings) {
         add("src/data/story-reckonings.ts", storyReckoningIntroEvent(quest, "central"));
+        if (quest.intro.some((page) => page.requireTrait === STORY_TOOK_THE_SEAT)) add("src/data/story-reckonings.ts", storyReckoningIntroEvent(quest, "central", { storyTraits: [STORY_TOOK_THE_SEAT] } as Character), { traits: [STORY_TOOK_THE_SEAT] }, ":seat");
         const gates = [...new Set(quest.payoff.flatMap((page) => [page.requireTrait, page.forbidTrait]).filter(Boolean))] as string[];
         // Include each distinct trait-filtered payoff, never an impossible merged page set.
         for (let bits = 0; bits < 2 ** gates.length; bits++) {

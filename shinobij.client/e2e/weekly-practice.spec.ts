@@ -19,8 +19,8 @@ test("weekly practice shows phase tells, supports a ready check and keeps solo a
             if (input.action === "leave") created = false;
             if (input.action === "ready") ready = true;
         }
-        await route.fulfill({ json: { me: "rose", spawnId, party: created ? {
-            id: "test-party", version: 3, host: "rose", code: "MISTABCD", status: "forming",
+        await route.fulfill({ json: { me: "rose", spawnId, invitations: [], party: created ? {
+            id: "test-party", version: 3, host: "rose", invited: [], status: "forming",
             members: [{ slug: "rose", displayName: "Rose", ready }, { slug: "leaf", displayName: "Leaf", ready: true }],
         } : null } });
     });
@@ -31,7 +31,8 @@ test("weekly practice shows phase tells, supports a ready check and keeps solo a
     await expect(panel).toContainText("Round 14");
     await panel.getByRole("button", { name: /Open co-op/ }).click();
     await panel.getByRole("button", { name: "Create room" }).click();
-    await expect(panel).toContainText("MISTABCD");
+    await expect(panel.getByRole("textbox", { name: "Invite a player" })).toBeVisible();
+    await expect(panel.getByText("Practice squad · 2/3")).toBeVisible();
     const start = panel.getByRole("button", { name: "Start practice" });
     await expect(start).toBeDisabled();
     await panel.getByRole("button", { name: "Ready up" }).click();

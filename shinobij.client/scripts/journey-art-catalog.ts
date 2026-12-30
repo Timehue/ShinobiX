@@ -6,9 +6,10 @@ import {packedDataExpression,PACKED_DATA_IMPORT} from './packed-world-data.mjs';
 
 const registry='virtual:journey-art-catalog';
 // Retired scenery and regional studies stay in source until a location earns its place.
+// The four regional ground sheets and the cave tiles earned theirs: they paint the byways.
 const retired=new Set(['atlas','travelers','landmarks','maple','floodbell-market','hawk-perch',
     'home-bank','slipway','slipway-house','room','tournament-lobby','siv-kitchen','west-shaft','rescue-skiff',
-    'letter-steps','gull-rock','rag-mill','sheet-loft','cart-yard','shepherd-steps','fry-pools','signal-notch','signal-notch-cut','wick-tiles','skiff-gunwale']);
+    'letter-steps','gull-rock','rag-mill','sheet-loft','cart-yard','shepherd-steps','fry-pools','signal-notch','signal-notch-cut','skiff-gunwale']);
 
 export function journeyArtCatalog(client:string):Plugin{
     const directory=join(client,'src/assets/first-pact/journey');
@@ -77,6 +78,6 @@ export function journeyArtCatalog(client:string):Plugin{
         return readdirSync(directory,{withFileTypes:true})
             .filter(file=>file.isFile()&&file.name.endsWith('.webp'))
             .map(file=>file.name.slice(0,-5))
-            .filter(name=>!name.startsWith('wild-')&&!retired.has(name)&&!name.startsWith('atlas.')&&!/^(estuary|orchard|quarry|pass)-(court|ground|joinery)$/.test(name)).sort();
+            .filter(name=>!name.startsWith('wild-')&&!retired.has(name)&&!name.startsWith('atlas.')&&!/^(estuary|orchard|quarry|pass)-(court|joinery)$/.test(name)).sort();
     }
 }

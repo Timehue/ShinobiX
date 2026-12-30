@@ -4,7 +4,7 @@ import type {ClanWarQueueActionInput,ClanShrineRoomView,CwWar,CwChallenge} from 
 
 export async function cwQueueAction(body:ClanWarQueueActionInput,viewer:number):Promise<{ok:boolean;error?:string;war?:CwWar;serverNow?:number;shrinePlayers?:string[];room?:ClanShrineRoomView}> {
     try {
-        const response = await fetch('/api/clan/war/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const response = await fetch('/api/clan/war/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12_000)});
         const data=await response.json().catch(()=>({}));
         if (!response.ok) return {ok:false,error:data.error??'The queue could not update. Try again.'};
         if (!viewerCache.current(viewer)) return {ok:false,error:'The signed-in player changed. Reopen the clan page.'};

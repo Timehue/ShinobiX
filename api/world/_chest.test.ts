@@ -119,7 +119,9 @@ describe('ancient chest settlement', () => {
         const rareFirst = rollAncientChestLoot(1, sequence(0.9, 0.6, 0, 0.9));
         const rareLast = rollAncientChestLoot(1, sequence(0.9, 0.6, 0.999, 0.9));
         assert.equal(rareFirst?.itemId, 'chakra-ring');
-        assert.equal(rareLast?.itemId, 'blue-thread-dagger');
+        // A finished rare weapon or armor piece is a rare schematic now (owner ruling 2026-12-23).
+        assert.equal(rareLast?.itemId, 'schematic-rare-weapon');
+        assert.equal(rollAncientChestLoot(1, sequence(0.9, 0.6, 4.5 / 14, 0.9))?.itemId, 'schematic-rare-armor');
     });
 
     it('commits balances and ownership without duplicating unique drops', () => {
@@ -217,11 +219,12 @@ describe('ancient chest duplicates pay instead of vanishing', () => {
                 if (loot?.itemId) ids.add(loot.itemId);
             }
         }
-        assert.ok(ids.size >= 26, `${ids.size} gear ids swept`);
+        // 12 common pieces, the ring, three rare consumables and the two rare schematics.
+        assert.equal(ids.size, 18, `${ids.size} gear ids swept`);
         for (const id of ids) {
             const value = chestDuplicateGearValue({ inventory: [id] }, id);
             if (id === 'chakra-ring') { assert.equal(value, 0, 'a relic keeps the relic rule'); continue; }
-            if (isStackedChestGear(id)) { assert.equal(value, 0, `${id} stacks, so it is granted, never converted`); continue; }
+            if (isStackedChestGear(id) || id.startsWith('schematic-')) { assert.equal(value, 0, `${id} stacks, so it is granted, never converted`); continue; }
             assert.equal(value, soldFor(id), `${id} pays its sale value`);
             // Exempt from "has a value": an item the shop will not buy, and a craft made
             // only of gathered materials, which the crafted-goods cap prices at 0

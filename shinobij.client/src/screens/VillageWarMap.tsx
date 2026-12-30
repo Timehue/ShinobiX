@@ -1,3 +1,4 @@
+import { GameLettering } from '../components/GameLettering';
 import { WarPreparationPanel } from '../features/villageWar/WarPreparationPanel';
 import { isSeatedVillageElder } from '../lib/village-elder-focus';
 /* eslint-disable react-hooks/set-state-in-effect */
@@ -28,6 +29,7 @@ import {
     type WinCondition,
 } from "../lib/village-war-map";
 import { contestBackKey } from "../lib/sector-war-engagement";
+import { useSectorGarrisonAttack } from "../lib/use-sector-garrison-attack";
 import { isVillageHush } from "../lib/world-state";
 import { revealedIntelForSector } from "../lib/village-intel";
 import { DEPOT_CONVERSION_POINTS_PER_WR, GARRISON_RATIONS_PER_DAY, expectedDeclareCost, intelTierLabel, structureMaterialsCost } from "../lib/village-stores";
@@ -112,6 +114,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
     const isElder = isSeatedVillageElder(character);
 
     const myVillage = (character.village ?? "").trim();
+    const garrisonAttack = useSectorGarrisonAttack(character.name, myVillage, "villageWarMap", setScreen);
     // Shared ticking clock — reading it in render is pure (react-hooks/purity),
     // and the war countdowns tick in sync with every other timer in the app.
     const nowTick = useSharedNow();
@@ -281,8 +284,8 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
 
     return (
         <div className="vwm-screen">
-            <div className="vwm-header">
-                <h1><img src={WAR_CREST} alt="" style={{ height: 28, width: 28, verticalAlign: "middle", marginRight: 8, borderRadius: 6 }} />Sector War Map</h1>
+            <div className="vwm-header menu-painting">
+                <h1><img src={WAR_CREST} alt="" style={{ height: 28, width: 28, verticalAlign: "middle", marginRight: 8, borderRadius: 6 }} /><GameLettering text="Sector War Map" /></h1>
                 <button className="vwm-back" onClick={onBack}>← Back</button>
             </div>
 
@@ -320,7 +323,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                 <p className="hint">The Kage sets each sector's terrain. When it matches the fight, the <b>defender</b> gets <b>+10%</b>. Combat boosts a jutsu type and Pet boosts an element. <b>Central</b> is neutral; <b>Card</b> is always fought on random neutral locations.</p>
             </div>
 
-            {loading && <p className="hint">Loading the war map…</p>}
+            {loading && <p className="hint" role="status">Loading the war map…</p>}
             {disabled && <p className="hint">Sector War is not active yet.</p>}
             {error.text && (
                 <p className="vwm-error" role="alert">
@@ -483,6 +486,13 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                             {contest && contest.winCondition === "pet" && (myVillage === contest.attackerVillage || myVillage === contest.defenderVillage) && (
                                                 <button className="vwm-declare" disabled={!!busy} onClick={() => launchPetBattle(contest.id)}><GameArtIcon kind="petTamer" size={17} /> Pet battle</button>
                                             )}
+                                            {contest && contest.winCondition !== "combat" && contest.garrisonReady && contest.attackerVillage === myVillage && (
+                                                <button className="vwm-declare" disabled={!!busy || garrisonAttack.busy}
+                                                    title={contest.winCondition === "pet" ? "Attack with your active pet team" : "Attack with your Chronicle deck"}
+                                                    onClick={() => void garrisonAttack.attack(contest)}>
+                                                    <GameArtIcon kind="guard" size={17} /> Attack garrison
+                                                </button>
+                                            )}
                                             {contest?.siege && <small>Infiltration {contest.siege.count}/{contest.siege.target} · {contest.siege.until > Date.now()
                                                 ? `Anbu exposed until ${new Date(contest.siege.until).toLocaleTimeString()}` : 'Complete orders inside the stronghold'}</small>}
                                             {contest && contest.winCondition === "combat" && contest.attackerVillage === myVillage && garrisonAssaultable(contest) && (
@@ -498,6 +508,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                             {(mine || (v.village === myVillage && isElder)) && (
                                                 <div className="vwm-config">
                                                     {mine && <select
+                                                        aria-label={`Win condition for sector ${sec.sector}`}
                                                         value={sec.winCondition}
                                                         disabled={!!busy}
                                                         onChange={(e) => act(`wc-${sec.sector}`, () => setSectorWinCondition(character.name, myVillage, sec.sector, e.target.value as WinCondition))}
@@ -507,6 +518,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                                         <option value="pet">Pet</option>
                                                     </select>}
                                                     <select
+                                                        aria-label={`Terrain for sector ${sec.sector}`}
                                                         value={sec.terrain}
                                                         disabled={!!busy}
                                                         onChange={(e) => act(`tr-${sec.sector}`, () => setSectorTerrain(character.name, myVillage, sec.sector, e.target.value))}

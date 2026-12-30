@@ -75,17 +75,14 @@ function stocked(id:string, quantity=1) {
             : gearCraftIngredients(ITEM_CATALOG[id]).map(ingredient=>({itemId:ingredient.ids[0],count:ingredient.count*quantity}))),
     ]};
 }
-for(const id of ['elderbranch-katana','black-lotus-dagger','frostfang-oathblade','embercoil-scythe','tempest-fang-blade']) test(`legendary ${id}: exact costs, quantities and level 65`,()=>{
+// Owner ruling 2026-12-23: the fixed legendary recipes are retired. The gear is
+// built from a schematic (api/craft/_schematic.test.ts proves that spend).
+for(const id of ['elderbranch-katana','black-lotus-dagger','frostfang-oathblade','embercoil-scythe','tempest-fang-blade']) test(`legendary ${id}: the retired recipe is refused with every old material held`,()=>{
+    assert.ok(GEAR_CRAFT_RYO.legendary>0);
     for(const q of [1,2]){
         const original=stocked(id,q);const before=structuredClone(original);
-        const result=applyForge(original,'weapon',id,q)!;assert.ok(result);
-        assert.equal(result.ryo,1_000_000-GEAR_CRAFT_RYO.legendary*q);assert.equal(craftPointTotal(result),0);assert.equal(countOwned(result,id),q);
-        for(const {itemId} of original.itemStacks)assert.equal(countOwned(result,itemId),0);
-        assert.deepEqual(original,before);assert.equal(applyForge({...original,level:64},'weapon',id,q),null);
-        for(const {itemId:material} of original.itemStacks){
-            const short={...original,itemStacks:original.itemStacks.map(s=>s.itemId===material?{...s,count:s.count-1}:s)};
-            assert.equal(applyForge(short,'weapon',id,q),null);assert.deepEqual(original,before);
-        }
+        assert.ok(original.itemStacks.length>0);
+        assert.equal(applyForge(original,'weapon',id,q),null);assert.deepEqual(original,before);
     }
 });
 test('shuriken uses exact iron sand, preserves food, charges its ryo fee and keeps the 50 carry cap',()=>{

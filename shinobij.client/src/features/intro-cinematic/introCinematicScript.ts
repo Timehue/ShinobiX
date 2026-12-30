@@ -64,10 +64,10 @@ export type CinematicLine = {
 export const PRE_GIFT_LINES: CinematicLine[] = [
     { speaker: "narrator", villageScene: true, text: "You awoke on a strange road." },
     { speaker: "narrator", shot: "pull", rumble: true, text: "You could see lanterns at a village gate when the road split open and pulled you under." },
-    { speaker: "narrator", shot: "waking", text: "You come to beside a waterfall shrine, soaked. A white fox spirit is sitting there, watching you." },
+    { speaker: "narrator", shot: "waking", text: "You came to beside a waterfall shrine, soaked. A white fox spirit was sitting there, watching you." },
     { speaker: "fox", label: "???", bloodlineFlare: true, text: "Easy. Your {bloodline} chakra is still flickering. You fought it the whole way down." },
     { speaker: "fox", text: `I am ${FOX_NAME}. I keep this shrine, and I watch the old road beneath it.` },
-    { speaker: "fox", shot: "gate", vision: true, text: "Under that road is a machine called the Hollow Gate. The Sunken Court built it long ago. It reads the people who pass over it." },
+    { speaker: "fox", shot: "gate", vision: true, text: "Under that road is a machine called the Hollow Gate. The Sunken Court built it long ago, before its city fell. It reads the people who pass over it." },
     { speaker: "fox", shot: "taken", vision: true, text: "I have watched what it takes. One man forgot his own name. One woman gave up her dream. One father walked past his children. They all walked on smiling." },
     { speaker: "fox", shot: "blank", vision: true, rumble: true, text: "When it read you, its record went blank. It tried again and again, and it still could not name you. I used that delay to pull you free." },
     { speaker: "fox", shot: "hold", text: "It will try again, and it takes quietly. Your memories, your dream, or your people. Tell me which one you will not let it have." },
@@ -135,7 +135,7 @@ export const COMPANION_VILLAGE_FLAVOR: Record<string, string> = {
     "Stormveil Village": "I can hear the arena bell from here. Also three people arguing about odds and one person selling soup. Loud place.",
     "Ashen Leaf Village": "That cedar wall must be the Branch Register. Everyone keeps lowering their voice when they walk past it.",
     "Frostfang Village": "Gate lanterns, rope lines, roll callers. They plan for storms here the way other villages plan supper.",
-    "Moonshadow Village": "Two names on half the doors and no names on the rest. I am going to need you to explain the local rules slowly.",
+    "Moonshadow Village": "Two names on half the doors and no names on the rest. One of us had better learn the local rules fast.",
 };
 
 export function buildCompanionIntroLines(village: string, petName: string, vow: AcademyVow = "unbound"): CinematicLine[] {

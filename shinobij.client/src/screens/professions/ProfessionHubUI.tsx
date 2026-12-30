@@ -15,5 +15,10 @@ export function ProfessionDestination({ image, title, description, onClick, disa
 }
 
 export function ProfessionMetric({ label, value, detail }: { label: string; value: ReactNode; detail: string }) {
-    return <div className="ph-metric"><dt>{label}</dt><dd>{value}</dd><span>{detail}</span></div>;
+    return (
+        <div className="ph-metric">
+            <dl><dt>{label}</dt><dd>{value}</dd></dl>
+            <p className="ph-metric-detail">{detail}</p>
+        </div>
+    );
 }

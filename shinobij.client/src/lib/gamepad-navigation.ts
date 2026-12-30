@@ -2,6 +2,7 @@ import { playerGaitTilesPerSecond } from '../../../shared/sector-gait-rates';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 type ControllerState = {
+    start?: boolean;
     confirm: boolean;
     cancel: boolean;
     direction: Direction | null;
@@ -32,7 +33,7 @@ function isTextEntry(element: Element | null): boolean {
     return element instanceof HTMLElement && (
         element.isContentEditable
         || element.matches('textarea, [role="textbox"], input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"], input[type="number"]')
-    );
+    ) && element.dataset.gamepadStepper !== 'true';
 }
 
 function setNativeControlValue(element: HTMLInputElement | HTMLSelectElement, value: string): void {
@@ -100,6 +101,9 @@ function isVisibleOnScreen(element: HTMLElement): boolean {
 function isNavigable(element: HTMLElement): boolean {
     if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
     for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) {
+        // A shut fold still measures what is inside it, but nothing in there can take focus.
+        const fold = ancestor.parentElement;
+        if (fold instanceof HTMLDetailsElement && !fold.open && ancestor.tagName !== 'SUMMARY') return false;
         const style = getComputedStyle(ancestor);
         if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse'
             || Number(style.opacity) === 0) return false;
@@ -111,9 +115,12 @@ function isNavigable(element: HTMLElement): boolean {
 function activeModal(): HTMLElement | null {
     // Modal portals are normally appended after the app root. Prefer the last
     // visible modal so nested dialogs keep navigation in the topmost layer.
-    return [...document.querySelectorAll<HTMLElement>('dialog:modal, [aria-modal="true"]')]
-        .filter(isVisibleOnScreen)
-        .at(-1) ?? null;
+    const open = [...document.querySelectorAll<HTMLElement>('dialog:modal, [aria-modal="true"], [data-gamepad-panel="open"]')]
+        .filter(isVisibleOnScreen);
+    // The browser draws an open native dialog above everything else and makes
+    // the rest of the page inert, wherever the two sit in the document.
+    const native = open.filter(element => element.matches('dialog:modal')).at(-1);
+    return (native ? open.filter(element => native.contains(element)) : open).at(-1) ?? null;
 }
 
 function navigationCandidates(modal = activeModal()): HTMLElement[] {
@@ -170,7 +177,7 @@ function isPressed(gamepad: Gamepad, index: number): boolean {
 }
 
 function keyForMovement(mode: string | undefined, direction: Direction | null): { code: string; key: string } | null {
-    if (mode === 'sector') {
+    if (mode === 'sector' || mode === 'journey') {
         switch (direction) {
             case 'up': return { code: 'KeyW', key: 'w' };
             case 'left': return { code: 'KeyA', key: 'a' };
@@ -186,7 +193,7 @@ function keyForMovement(mode: string | undefined, direction: Direction | null): 
     return null;
 }
 
-function moveFocus(direction: Direction): void {
+export function moveFocus(direction: Direction): void {
     const candidates = navigationCandidates();
     if (!candidates.length) return;
 
@@ -323,7 +330,9 @@ export function installGamepadNavigation(): () => void {
             const confirm = isPressed(gamepad, 0);
             if (confirm && !previous.confirm && !isTextEntry(document.activeElement)) {
                 const target = document.activeElement;
-                if (mode === 'visual-novel' && target instanceof HTMLElement && modal?.contains(target)
+                if (mode === 'journey') {
+                    tapKey('KeyE', 'e');
+                } else if (mode === 'visual-novel' && target instanceof HTMLElement && modal?.contains(target)
                     && !target.matches(ACTIONABLE)) {
                     // The focused novel stage already owns the canonical
                     // Enter behavior: reveal the current line or advance it.
@@ -350,8 +359,9 @@ export function installGamepadNavigation(): () => void {
                 : isPressed(gamepad, 15) ? 'right'
                     : isPressed(gamepad, 12) ? 'up'
                         : isPressed(gamepad, 13) ? 'down' : null;
-            const direction = padDirection ?? (mode === 'sector' || mode === 'rally' ? null : stickDirection);
-            const movement = !isTextEntry(document.activeElement) ? keyForMovement(mode, stickDirection) : null;
+            const onRoad = mode === 'journey';
+            const direction = onRoad ? null : padDirection ?? (mode === 'sector' || mode === 'rally' ? null : stickDirection);
+            const movement = !isTextEntry(document.activeElement) ? keyForMovement(mode, onRoad ? padDirection ?? stickDirection : stickDirection) : null;
             const movementChanged = movement?.code !== previous.movement?.code;
             if (previous.movement && movementChanged) {
                 dispatchKey(previous.movement.code, previous.movement.key, 'keyup');
@@ -371,15 +381,22 @@ export function installGamepadNavigation(): () => void {
                 lastNavigationAt = now;
             }
 
-            const attack = mode === 'rally' && isPressed(gamepad, 2);
-            const technique = mode === 'rally' && isPressed(gamepad, 3);
-            const jump = mode === 'rally' && isPressed(gamepad, 7);
-            const burst = mode === 'rally' && isPressed(gamepad, 6);
-            if (attack && !previous.attack) tapKey('KeyQ', 'q');
-            if (technique && !previous.technique) tapKey('KeyE', 'e');
-            if (jump && !previous.jump) tapKey('Space', ' ');
+            const start = isPressed(gamepad, 9);
+            if (onRoad && start && !previous.start) tapKey('KeyM', 'm');
+            const bagTarget = isPressed(gamepad, 2) && !mode
+                ? document.querySelector<HTMLButtonElement>('[data-journey-seals]') : null;
+            const attack = (mode === 'rally' || onRoad || !!bagTarget) && isPressed(gamepad, 2);
+            const technique = (mode === 'rally' || onRoad) && isPressed(gamepad, 3);
+            const jump = (mode === 'rally' || onRoad) && isPressed(gamepad, 7);
+            const burst = (mode === 'rally' || onRoad) && isPressed(gamepad, 6);
+            if (attack && !previous.attack) {
+                if (bagTarget) bagTarget.click();
+                else tapKey(onRoad ? 'KeyB' : 'KeyQ', onRoad ? 'b' : 'q');
+            }
+            if (technique && !previous.technique) tapKey(onRoad ? 'KeyP' : 'KeyE', onRoad ? 'p' : 'e');
+            if (jump && !previous.jump) tapKey(onRoad ? 'KeyR' : 'Space', onRoad ? 'r' : ' ');
             if (burst !== previous.burst) dispatchKey('ShiftLeft', 'Shift', burst ? 'keydown' : 'keyup');
-            lastPressed.set(gamepad.index, { confirm, cancel, direction, stickDirection, movement, attack, technique, jump, burst });
+            lastPressed.set(gamepad.index, { confirm, cancel, direction, stickDirection, movement, attack, technique, jump, burst, start });
         }
 
         if (!anyConnected) {

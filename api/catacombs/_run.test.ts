@@ -44,6 +44,10 @@ import {
     type CatacombsMemberRow,
     type CatacombsRun,
 } from './_run.js';
+
+// Party rooms use their own memory store below; player blocks are read from the global one.
+process.env.NODE_ENV = 'test';
+process.env.SHINOBIX_QA_MEMORY_KV = '1';
 import { loadLiveCatacombsRun, settleCatacombsRun, sweepCatacombsRuns } from './_settle.js';
 
 const RUN_ID = `tower-${'a'.repeat(32)}`;

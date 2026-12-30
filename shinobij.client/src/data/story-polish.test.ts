@@ -8,7 +8,7 @@ test("Dren's letter quotation and Kael's repetition agree on voluntary rescue", 
     const yura = pages.find(p => p.title === 'She Answers His Roll')!;
     const kael = pages.find(p => p.title === 'The Door, Answered')!;
     const quoted = yura.dialogue.find(line => line.startsWith('His letter says:'))!;
-    const sentence = quoted.slice("His letter says: 'Tell Yura: ".length, -1);
+    const sentence = quoted.slice("His letter says: 'Yura, ".length, -1);
     assert.equal(sentence[0].toUpperCase() + sentence.slice(1), kael.dialogue[1]);
     assert.match(sentence, /name on the roll doesn't mean someone will come back for you/);
     assert.match(yura.dialogue.join(' '), /came back for me without a mark or an order/);

@@ -2864,8 +2864,12 @@ function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerA
             return [{ key: 'move', anchor: 'tile', tiles: [action.tile] }];
         case 'attack':
             return foe ? [{ key: ko ? 'ko' : 'impact', target: foe, anchor: 'target' }] : [];
-        case 'weapon':
-            return foe ? [{ key: ko ? 'ko' : 'weapon', target: foe, anchor: 'target' }] : [];
+        case 'weapon': {
+            const item = equippedItem(actor, action.itemId);
+            const key = normalizeSlot(item?.slot) === 'thrown' ? 'throwable'
+                : isForgedNamedWeaponId(item?.id) ? 'namedWeapon' : 'weapon';
+            return foe ? [{ key: ko ? 'ko' : key, target: foe, anchor: 'target' }] : [];
+        }
         case 'heal':
             return foe && foe !== actor.id ? [{ key: 'heal', target: foe, anchor: 'target' }] : [{ key: 'heal', target: actor.id, anchor: 'caster' }];
         case 'cleanse':
@@ -3244,7 +3248,7 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
         const weaponJutsu: JutsuLike = {
             id: 'weapon', name: item.name ?? 'Weapon', type: 'Bukijutsu',
             pveWeaponElement: item.weaponElement,
-            isUtility: false, weaponSwing: true, namedWeaponSwing: isForgedNamedWeaponId(item.id), catalogWeaponFlat: catalogWeaponFlatTags(item.id), effectPower: Number(item.weaponEp ?? 15), ap: wCost, range: wRange,
+            isUtility: false, weaponSwing: true, namedWeaponSwing: isForgedNamedWeaponId(item.id), catalogWeaponFlat: catalogWeaponFlatTags(item.id, item), effectPower: Number(item.weaponEp ?? 15), ap: wCost, range: wRange,
             // Elemental-weapon gate (parity with PvP): the swing rides the wielder's
             // bloodline damage multiplier only when the weapon's element is one the
             // wielder has awakened. No element → no boost.

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blossomGrove } from './blossom-grove';
 import { sectorFloorLayout } from './sector-floor-layout';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
-test('the grove has a single whole Stag visited from the path and one keeper at the existing Stronghold', () => {
+test('the grove has a single whole Stag visited from the path and one keeper at the existing Stronghold', { skip: oldArtCheckSkipped(11) }, () => {
     const layout = sectorFloorLayout(blossomGrove.sector)!;
     const grove = blossomGrove.scenery;
     const statues = grove.filter(piece => piece.source.includes('stag-'));

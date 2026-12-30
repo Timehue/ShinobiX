@@ -9,6 +9,7 @@ import { gorgeviewPlateau } from './gorgeview-plateau';
 import { paintedDistrict } from './painted-districts';
 import { sectorFloorLayout } from './sector-floor-layout';
 import { visitForestRim } from './world-tree-rim';
+import { oldArtCheckSkipped } from '../../../shared/world-canvas-masks';
 
 const layout = sectorFloorLayout(14)!;
 
@@ -26,7 +27,7 @@ test('distant pines across the gorge belong to the painted valley, with native f
     assert.equal(renderer.replacesNativeRim!(130.5, 96.5), false, 'the northern forest stays at normal scale');
 });
 
-test('both Kirin fragments rest on the summit and the fortified watch post faces its approach', async () => {
+test('both Kirin fragments rest on the summit and the fortified watch post faces its approach', { skip: oldArtCheckSkipped(14) }, async () => {
     const pieces = gorgeviewPlateau.scenery;
     const fragments = pieces.filter(p => p.source.includes('/split-kirin-'));
     const watch = pieces.find(p => p.source.includes('/stone-watch-post-'))!;

@@ -25,7 +25,7 @@ const catalogArt = new Map(getAllItems([]).filter(item => item.image).map(item =
 
 export function SunscarExchangeEntrance({ onOpen }: { onOpen: () => void }) {
     return <section className="sunscar-exchange-entrance sunscar-poster">
-        <div className="sunscar-poster-art"><img src={exchangeArt} alt="" /></div>
+        <div className="sunscar-poster-art"><img src="/ui/menu-v1/exchange.webp" alt="" loading="lazy" decoding="async" /></div>
         <div className="sx-entrance-copy sunscar-poster-copy"><span className="sx-eyebrow">THE CARAVAN’S TRADING HALL</span>
             <h2>Sunscar Exchange</h2>
             <p>Find your next legend. Give another traveler theirs.</p>
@@ -37,7 +37,7 @@ export function SunscarExchangeEntrance({ onOpen }: { onOpen: () => void }) {
 }
 
 function AssetPortrait({ asset }: { asset: ExchangeAsset }) {
-    const fallback = catalogArt.get(asset.id) ?? (asset.category === 'weapons' ? weaponArt : asset.category === 'armor' ? armorArt : undefined);
+    const fallback = catalogArt.get(asset.id) ?? catalogArt.get(asset.lookId ?? '') ?? (asset.category === 'weapons' ? weaponArt : asset.category === 'armor' ? armorArt : undefined);
     const image = asset.image && /^(https?:\/\/|\/|data:image\/)/.test(asset.image) ? asset.image : fallback;
     const [failedSource, setFailedSource] = useState<string | null>(null);
     const companion = asset.kind === 'pet' ? { id: asset.id, templateId: asset.templateId, name: asset.name, rarity: asset.rarity,
@@ -58,14 +58,14 @@ function AssetDetails({ asset }: { asset: ExchangeAsset }) {
 type Props = { character: Character; onVersionedCharacter: VersionedCharacterCommit; setCreatorItems: Dispatch<SetStateAction<GameItem[]>>; onBack: () => void; onNavigate: (screen: Screen) => void };
 type Tab = 'browse' | 'sell' | 'listings' | 'activity';
 type ReadinessView = { kind: 'idle' | 'checking' | 'error'; message?: string } | { kind: 'result'; value: ExchangePurchaseReadiness };
-export function SunscarExchange({ character, onVersionedCharacter, setCreatorItems, onBack, onNavigate }: Props) {
+export function SunscarExchange({ character, onVersionedCharacter, setCreatorItems, onBack, onNavigate, fromFirstPact }: Props & {fromFirstPact?:boolean}) {
     const [returnContext] = useState(() => peekExchangeReturnContext(character.name));
     const [snapshot, setSnapshot] = useState<ExchangeSnapshot | null>(null);
     const [tab, setTab] = useState<Tab>('browse');
-    const [category, setCategory] = useState<ExchangeCategory>(returnContext?.market.category ?? 'all');
+    const [category, setCategory] = useState<ExchangeCategory>(returnContext?.market.category ?? (fromFirstPact?'pets':'all'));
     const [search, setSearch] = useState(returnContext?.market.search ?? '');
     const [rarity, setRarity] = useState(returnContext?.market.rarity ?? 'all');
-    const [currencyFilter, setCurrencyFilter] = useState<ExchangeCurrency | 'all'>(returnContext?.market.currency ?? 'all');
+    const [currencyFilter, setCurrencyFilter] = useState<ExchangeCurrency | 'all'>(returnContext?.market.currency ?? (fromFirstPact?'ryo':'all'));
     const [sort, setSort] = useState(returnContext?.market.sort ?? 'newest');
     const [affordable, setAffordable] = useState(returnContext?.market.affordable ?? false);
     const [page, setPage] = useState(returnContext?.market.page ?? 1);
@@ -201,7 +201,9 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
         const requestedKey = marketWantedRef.current;
         // Buying or cancelling delivers goods the Exchange announces itself, so the
         // gear pop-up stays quiet for that item.
-        if ((action.action === 'buy' || action.action === 'cancel') && selected?.asset.kind === 'item') expectGearDropReveal(selected.asset.id);
+        if ((action.action === 'buy' || action.action === 'cancel') && selected?.asset.kind === 'item') {
+            for (let copy = 0; copy < selected.quantity; copy += 1) expectGearDropReveal(selected.asset.id);
+        }
         try {
             const data = await requestExchange(character.name, action, signal, marketQuery);
             if (signal?.aborted) return;
@@ -394,7 +396,7 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
 
     return <div className="sx-hall sx-refined">
         <header className="sx-hero" style={{ backgroundImage: `linear-gradient(90deg, #090f16ef, #090f1660 60%, #090f1610), linear-gradient(0deg, var(--sj-background), transparent 70%), url(${exchangeArt})` }}>
-            <button className="sx-back" onClick={onBack}>← Sunscar Festival</button>
+            <button className="sx-back" onClick={onBack}>← {fromFirstPact?'First Pact':'Sunscar Festival'}</button>
             <div className="sx-hero-copy"><span className="sx-eyebrow">SUNSCAR / THE TRADING QUARTER</span><h1>Sunscar <em>Exchange</em></h1><p>A new chapter for every treasure.</p></div>
             <div className="sx-hero-footer"><span>Player marketplace</span><span>Free to list · {EXCHANGE_FEE_PERCENT}% fee on sales</span></div>
             <div className="sx-wallet" aria-label="Your balances"><span>YOUR PURSE</span><div><strong>{money(balance)} <small>ryo</small></strong><strong className="sx-shard-balance">{money(shardBalance)} <small>Fate Shards</small></strong></div></div>

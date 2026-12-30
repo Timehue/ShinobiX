@@ -4,10 +4,10 @@ import type { SectorScar } from './sector-scars.js';
 import {DOCK_SHIPMENT_SCENARIO,DOCK_SHIPMENT_LINES} from './sector-dock-shipment.js';
 
 export const LIFE_TRAVELER_CONTEXT = {
-    tetsu:{weather:"I'm keeping the letters covered until this passes.",night:"I'm checking the next bundle before I leave."},
-    nao:{weather:"I'm waiting here while the view of the road is poor.",night:"I'm resting here before I continue the shrine round."},
-    gen:{weather:"I've stopped here to keep out of the worst of this weather.",night:"I'm done cooking for tonight. I'll carry on after a rest."},
-    sumi:{weather:"I'm keeping my notes covered until this passes.",night:"I'll check new accounts in the morning. I don't want to miss any details in the dark."},
+    tetsu:{weather:"I'm keeping the letters covered until this passes.",night:"Every letter in this bag is marked urgent. They can be urgent while I catch my breath."},
+    nao:{weather:"I've walked the shrine round in weather like this before. My boots still haven't forgiven me.",night:"I'm done talking to shrines for tonight. They never say so, but I think they like the quiet."},
+    gen:{weather:"I won't cook in this. I've only got the one good pot, and I like to know what's in it.",night:"The cooking's done for tonight. I ate last, so I got the burnt bit."},
+    sumi:{weather:"I'm keeping my notes covered in this. Nobody thanks a scribe for a smudge where their name should be.",night:"No more accounts tonight. People get a lot braver in their own stories after dark."},
 } as const;
 export const LIFE_EVENT_NEWS:Record<LifeEventKind,string>={
     shrine:'The shrine lamps have been tended.',

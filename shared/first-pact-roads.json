@@ -16,97 +16,17 @@
       288,
       335
     ],
-    "main": [
-      [
-        0,
-        48
-      ],
-      [
-        36,
-        48
-      ],
-      [
-        36,
-        32
-      ],
-      [
-        72,
-        32
-      ],
-      [
-        72,
-        54
-      ],
-      [
-        122,
-        54
-      ],
-      [
-        122,
-        48
-      ],
-      [
-        159,
-        48
-      ]
-    ],
     "paths": [
       {
         "name": "Chalk ridge",
-        "tiles": [
-          [
-            24,
-            48
-          ],
-          [
-            24,
-            26
-          ],
-          [
-            36,
-            26
-          ],
-          [
-            36,
-            32
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Kes at the low bank",
-        "tiles": [
-          [
-            80,
-            54
-          ],
-          [
-            80,
-            68
-          ],
-          [
-            122,
-            68
-          ],
-          [
-            122,
-            54
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Fen on the point",
-        "tiles": [
-          [
-            138,
-            48
-          ],
-          [
-            138,
-            24
-          ]
-        ],
         "afterSeal": true
       }
     ],
@@ -114,7 +34,7 @@
       {
         "name": "Net mender",
         "text": "The net mender hangs three wet sleeves on the fence. “If you pass my bundle of reeds, see who’s chewing the knot. I’ve tied it twice.”",
-        "after": "The net mender folds the last dry sleeve. “Fen’s been up to the chalk post again. Take the north path before the bridge. She’s left you a message.”"
+        "after": "The net mender folds the last dry sleeve. “Fen’s been up to the chalk post again. Take the north path before the bridge. He’s left you a message.”"
       },
       {
         "name": "Reeds and rabbit",
@@ -155,22 +75,24 @@
       {
         "name": "Tovin",
         "site": "Slipway bridge",
+        "format": "1v1",
+        "size": 2,
         "leads": [
           "defender",
           "tracker"
         ],
-        "lesson": "one guards while one attacks",
-        "intro": "Before you climb those steps, show me which two stand out front.",
-        "retry": "Keep the gloves. See my tracker beside the post? When the big one braces, he’s still free to bite.",
-        "practice": "There’s room by the rail. Want to try a different pair?",
+        "lesson": "he braces, then he bites",
+        "intro": "One at a time on this bridge. Who’s coming out first?",
+        "retry": "Keep the gloves. When the big one braces, wait. Hit him once he comes at you.",
+        "practice": "There’s room by the rail. Want to give someone else a turn?",
         "restoredPractice": "Hear that? Just the tide under us. We’ve got time for a bout before Fen brings the ferry back.",
-        "win": "You saw which one was still free to bite.",
+        "win": "You waited for him to drop his guard. Watch for that up at the shrine.",
         "loss": "Take my dry gloves. I’ll be here when you get back."
       },
       {
         "name": "Kes",
-        "watch": [94,67,-1,0],
         "site": "Low path",
+        "size": 2,
         "leads": [
           "tracker",
           "sage"
@@ -183,37 +105,44 @@
       {
         "name": "Fen",
         "site": "Sounding point",
+        "format": "1v1",
+        "size": 2,
+        "level": 12,
         "leads": [
           "defender",
           "assassin"
         ],
-        "lesson": "see the exposed partner",
-        "intro": "Will you let me try with my pair this time?",
+        "lesson": "he saves his first partner for last",
+        "intro": "Mum let me bring the gull today. One against one again?",
         "win": "You won! Want to see the nest at the Ropewalk?",
         "loss": "I felt that one through the line."
       },
       {
         "name": "Ona",
         "site": "Lower stair",
+        "format": "1v1",
+        "size": 2,
         "leads": [
           "defender",
           "tracker"
         ],
         "lesson": "read the glove",
         "intro": "Watch my partner when I raise my hand.",
-        "win": "You kept your eyes on both of them.",
+        "win": "You never took your eyes off my hand.",
         "loss": "I’ll stand at this step until you’re ready."
       },
       {
         "name": "Tev",
         "site": "Upper stair",
+        "format": "1v1",
+        "size": 2,
         "leads": [
           "defender",
           "assassin"
         ],
         "lesson": "guard drops on the next attack",
         "intro": "My sister holds her guard. I let mine go.",
-        "win": "You caught me stepping out.",
+        "win": "You caught me stepping out. Eda keeps Water companions and sends two out at once. The cormorant always comes last.",
         "loss": "Take that second beat a little slower next time."
       }
     ]
@@ -231,7 +160,7 @@
       "fight": {
         "intro": "The turtle plants its feet across the stone. Three more heads break the surface behind it.",
         "win": "The Ironback slides off. Three little heads follow it past the south stones. Daylight shows under a wooden hatch.",
-        "loss": "Your four are back at the refuge. The Ironback still holds the middle stone."
+        "loss": "Your companions are back at the refuge. The Ironback still holds the middle stone."
       }
     },
     "healer": {"name":"Pell","foot":[4,4],"bowls":[6,5],"welcome":"Mind the lamp by the bed. Leave your bowl with me and I’ll keep a place for you.","saved":"I’ll leave the little lamp lit for you.","returning":"There’s oil in the lamp. I put the wick down so you could sleep."},
@@ -249,105 +178,17 @@
       235,
       174
     ],
-    "main": [
-      [
-        1,
-        10
-      ],
-      [
-        19,
-        10
-      ],
-      [
-        19,
-        38
-      ],
-      [
-        62,
-        38
-      ],
-      [
-        62,
-        55
-      ],
-      [
-        108,
-        55
-      ],
-      [
-        108,
-        37
-      ],
-      [
-        159,
-        37
-      ]
-    ],
     "paths": [
       {
         "name": "Hollow stump",
-        "tiles": [
-          [
-            31,
-            38
-          ],
-          [
-            31,
-            22
-          ],
-          [
-            55,
-            22
-          ],
-          [
-            55,
-            38
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "High bridge",
-        "tiles": [
-          [
-            80,
-            55
-          ],
-          [
-            80,
-            70
-          ],
-          [
-            104,
-            70
-          ],
-          [
-            104,
-            55
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Siv’s home trail",
-        "tiles": [
-          [
-            111,
-            37
-          ],
-          [
-            111,
-            22
-          ],
-          [
-            141,
-            22
-          ],
-          [
-            141,
-            37
-          ]
-        ],
         "afterSeal": true
       }
     ],
@@ -397,17 +238,19 @@
       {
         "name": "Otta",
         "site": "Lit path",
+        "format": "1v1",
+        "size": 3,
         "leads": [
           "tracker",
           "assassin"
         ],
-        "lesson": "both focus one lead",
-        "intro": "Mind the oil cans. My pup and my mole both go for the same lead. Which two are you sending?",
-        "retry": "I moved the cans. See where the pup’s looking? The mole will go for that one too.",
+        "lesson": "call back the marked one",
+        "intro": "Mind the oil cans. My pup marks one of yours, and then he goes straight for it. Who’s up first?",
+        "retry": "I moved the cans. If the pup marks yours, call it back and send in another.",
         "practice": "Give me a minute to put the oil down. All right. Who’s up front today?",
         "restoredPractice": "Siv left me a bun on her sill. First warm lunch I’ve had on this run. I’ll put it down while we practice.",
         "win": "Give me a hand with this can? The handle broke on the way up.",
-        "loss": "They both had a go at your front pair. Try calling one back when you see them line up."
+        "loss": "He kept after the one he marked. Try calling it back next time."
       },
       {
         "name": "Wick cutter",
@@ -422,21 +265,25 @@
         "loss": "You’ve still got a fresh pair in the back."
       },
       {
-        "name": "Apple grower",
-        "watch": [103,64,0,1],
+        "name": "Fen",
         "site": "High bridge",
+        "format": "1v1",
+        "size": 3,
         "leads": [
           "assassin",
           "tracker"
         ],
         "lesson": "switch the target",
-        "intro": "Give me a moment to put this basket down.",
+        "intro": "Mum sent me up with apples for the lamp house. Hold this basket while I call my partner.",
+        "rematch": "I called too early at the point. Give me a second to put this basket down.",
         "win": "Still got my apples! Seen the hawk in Moth Orchard?",
         "loss": "Sit here and have one before you go."
       },
       {
         "name": "Lamp trimmer",
         "site": "Oil shelf",
+        "format": "1v1",
+        "size": 3,
         "leads": [
           "tracker",
           "defender"
@@ -455,7 +302,7 @@
         ],
         "lesson": "follow the mark",
         "intro": "Mine have worked nights together for years.",
-        "win": "You split them up quicker than I can call them.",
+        "win": "You split them up quicker than I can call them. Leth likes Fire. Keep somebody fresh for the phoenix.",
         "loss": "Watch the little one’s ears next time."
       }
     ]
@@ -477,109 +324,17 @@
       540,
       255
     ],
-    "main": [
-      [
-        0,
-        47
-      ],
-      [
-        36,
-        47
-      ],
-      [
-        36,
-        32
-      ],
-      [
-        74,
-        32
-      ],
-      [
-        74,
-        51
-      ],
-      [
-        120,
-        51
-      ],
-      [
-        120,
-        42
-      ],
-      [
-        124,
-        42
-      ],
-      [
-        124,
-        40
-      ],
-      [
-        159,
-        40
-      ]
-    ],
     "paths": [
       {
         "name": "Seed loft",
-        "tiles": [
-          [
-            26,
-            47
-          ],
-          [
-            26,
-            63
-          ],
-          [
-            35,
-            63
-          ],
-          [
-            35,
-            47
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Barge steps",
-        "tiles": [
-          [
-            85,
-            51
-          ],
-          [
-            85,
-            68
-          ],
-          [
-            114,
-            68
-          ],
-          [
-            114,
-            51
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Old towpath",
-        "tiles": [
-          [
-            138,
-            40
-          ],
-          [
-            138,
-            18
-          ],
-          [
-            159,
-            18
-          ]
-        ],
         "afterSeal": true
       }
     ],
@@ -628,13 +383,15 @@
       {
         "name": "Brin",
         "site": "Footbridge",
+        "format": "1v1",
+        "size": 3,
         "leads": [
           "defender",
           "tracker"
         ],
         "lesson": "orderly rotation",
-        "intro": "I give each pair a turn on the wheel. Watch who relieves my pangolin.",
-        "retry": "Come round this side of the wheel. You can see my back pair from here. One of them’s about to come in.",
+        "intro": "Everyone here gets a turn on the wheel. Watch who relieves my pangolin.",
+        "retry": "Come round this side of the wheel. You can see who’s waiting from here. One of them’s about to come in.",
         "practice": "There’s room on the bridge. Got anyone new for me to meet?",
         "restoredPractice": "The paper’s drying upstairs. I’ve got ink on me from holding a corner. Come on, there’s room by the wheel.",
         "win": "That’s my shift done. If you see Ilen, tell him I’ll take the morning turn.",
@@ -643,6 +400,8 @@
       {
         "name": "Seed sorter",
         "site": "Loft",
+        "format": "1v1",
+        "size": 4,
         "leads": [
           "sage",
           "assassin"
@@ -653,41 +412,48 @@
         "loss": "You can catch your breath by the open window."
       },
       {
-        "name": "Barge hand",
-        "watch": [100,69,-1,0],
+        "name": "Fen",
         "site": "Towrope",
+        "format": "1v1",
+        "size": 3,
+        "level": 4,
         "leads": [
           "defender",
           "sage"
         ],
-        "lesson": "endure a long exchange",
-        "intro": "We’ve got a few minutes before the boat comes.",
+        "lesson": "his first partner has grown",
+        "intro": "I took a shift on the grain barge. Look how big my {ace} got on all that fish! Have a bout with us before the boat comes round.",
+        "rematch": "We’ve run the towpath every morning since that bridge. Look at my {ace} now! Are you ready?",
         "win": "There’s my boat. Seen the fry under the turtle at the Fry Pools?",
         "loss": "I’ll snug this line and wait for you."
       },
       {
         "name": "Wheel tender",
         "site": "Near bank",
+        "format": "1v1",
+        "size": 3,
         "leads": [
           "tracker",
           "sage"
         ],
         "lesson": "change the active pair",
-        "intro": "I’ll call in my back pair so you can see them.",
+        "intro": "I’ll call in my next one so you can see the change.",
         "win": "You saw who came on.",
-        "loss": "You can change which pair starts. Try different leads next time."
+        "loss": "You can choose who starts. Try somebody else next time."
       },
       {
         "name": "Lock hand",
         "site": "Far bank",
+        "format": "1v1",
+        "size": 4,
         "leads": [
           "defender",
           "tracker"
         ],
-        "lesson": "show a pull when legal",
-        "intro": "Pick two you won’t mind bringing forward.",
-        "win": "You had an answer on the bench.",
-        "loss": "Mine brought your tired one back out."
+        "lesson": "he keeps changing the one in front",
+        "intro": "Mind who you leave on the bench. I’ll be changing mine all morning.",
+        "win": "You had an answer on the bench. You’ll want one for Renn too. That Raiju is Lightning, and it comes out first.",
+        "loss": "I kept a fresh one in front the whole time. Rest yours before it gets that tired."
       }
     ]
   },
@@ -708,105 +474,17 @@
       527,
       146
     ],
-    "main": [
-      [
-        0,
-        31
-      ],
-      [
-        38,
-        31
-      ],
-      [
-        38,
-        55
-      ],
-      [
-        74,
-        55
-      ],
-      [
-        74,
-        34
-      ],
-      [
-        110,
-        34
-      ],
-      [
-        110,
-        47
-      ],
-      [
-        159,
-        47
-      ]
-    ],
     "paths": [
       {
         "name": "Drum platform",
-        "tiles": [
-          [
-            17,
-            31
-          ],
-          [
-            17,
-            17
-          ],
-          [
-            32,
-            17
-          ],
-          [
-            32,
-            31
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Chalk ledge",
-        "tiles": [
-          [
-            86,
-            34
-          ],
-          [
-            86,
-            16
-          ],
-          [
-            107,
-            16
-          ],
-          [
-            107,
-            34
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Second shaft",
-        "tiles": [
-          [
-            125,
-            47
-          ],
-          [
-            125,
-            63
-          ],
-          [
-            148,
-            63
-          ],
-          [
-            148,
-            47
-          ]
-        ],
         "afterSeal": true
       }
     ],
@@ -880,15 +558,17 @@
         "loss": "Saw you watching my tracker. Keep an eye on the other one, too."
       },
       {
-        "name": "Chalk carrier",
-        "watch": [97,15,-1,0],
+        "name": "Fen",
         "site": "Ledge",
+        "format": "1v1",
+        "size": 4,
         "leads": [
           "sage",
           "defender"
         ],
         "lesson": "guard a partner",
-        "intro": "I’ve finished my load. Fancy a match?",
+        "intro": "See those two chalk circles? I drew them far enough apart that nobody goes over the edge.",
+        "rematch": "You got past my frog on the towpath. I’ve brought a crow with me today.",
         "win": "Warm up at the Tile Kiln. Mind the fox by the racks.",
         "loss": "Take the steps down. That slope’s loose."
       },
@@ -913,7 +593,7 @@
         ],
         "lesson": "punish recovery",
         "intro": "She’ll need a breath after the big hit.",
-        "win": "You went in while she was catching it.",
+        "win": "You went in while she was catching it. Oss trusts Earth companions. The gargoyle is the hard one to shift.",
         "loss": "Save something for the turn after she hits."
       }
     ]
@@ -935,101 +615,17 @@
       853,
       426
     ],
-    "main": [
-      [
-        0,
-        54
-      ],
-      [
-        40,
-        54
-      ],
-      [
-        40,
-        36
-      ],
-      [
-        78,
-        36
-      ],
-      [
-        78,
-        58
-      ],
-      [
-        124,
-        58
-      ],
-      [
-        124,
-        49
-      ],
-      [
-        159,
-        49
-      ]
-    ],
     "paths": [
       {
         "name": "Outer breakwater",
-        "tiles": [
-          [
-            24,
-            54
-          ],
-          [
-            24,
-            70
-          ],
-          [
-            36,
-            70
-          ],
-          [
-            36,
-            54
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Market steps",
-        "tiles": [
-          [
-            88,
-            58
-          ],
-          [
-            88,
-            40
-          ],
-          [
-            113,
-            40
-          ],
-          [
-            113,
-            58
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Packet landing",
-        "tiles": [
-          [
-            138,
-            49
-          ],
-          [
-            138,
-            73
-          ],
-          [
-            154,
-            73
-          ]
-        ],
         "afterSeal": false
       }
     ],
@@ -1084,8 +680,8 @@
           "sage"
         ],
         "lesson": "split pressure",
-        "intro": "My beetle takes the near one. My rat gets the far one. Got both of yours ready?",
-        "retry": "There’s my rat, behind the post again. She’ll go for your far companion while the beetle keeps the near one busy.",
+        "intro": "My beetle takes one of yours. My rat gets the other. Got both ready?",
+        "retry": "There’s my rat, behind the post again. The moment my beetle ties up one of yours, she’ll go for the other.",
         "practice": "We’ve got time before the next boat. Fancy another go?",
         "restoredPractice": "See the socks on the skiff rail? Neri says they’ll be dry by the time we’re done.",
         "win": "That’s enough, you two. Here, take the dry side of the boardwalk.",
@@ -1104,17 +700,20 @@
         "loss": "That wind takes it out of a tired pair."
       },
       {
-        "name": "Rigger",
-        "watch": [112,47,0,1],
+        "name": "Fen",
         "site": "Market steps",
+        "format": "1v1",
+        "size": 4,
+        "level": 4,
         "leads": [
           "sage",
           "tracker"
         ],
-        "lesson": "recognize a charged move",
-        "intro": "See that flag start to lift?",
+        "lesson": "four partners, one at a time",
+        "intro": "The crew lets me call the turns now. I’ve got four partners with me today. Come on, one against one.",
+        "rematch": "I used to shout orders till the whole cliff echoed. Now I only have to whistle.",
         "win": "Quiet feet at the Salt Pans. The heron’s fishing.",
-        "loss": "Keep an eye on that flag as the match goes on. When it lifts, a charged move is coming."
+        "loss": "I always save my first partner for last. Keep somebody fresh for that."
       },
       {
         "name": "Chain hand",
@@ -1137,7 +736,7 @@
         ],
         "lesson": "time the withdrawal",
         "intro": "I’ll give you a whole turn to see it.",
-        "win": "Good. You still had one standing.",
+        "win": "Good. You still had one standing. Valeh keeps Water companions, and nothing on this dock moves that kraken.",
         "loss": "Bring the tired one in before the flag drops."
       }
     ]
@@ -1159,105 +758,17 @@
       805,
       146
     ],
-    "main": [
-      [
-        0,
-        61
-      ],
-      [
-        34,
-        61
-      ],
-      [
-        34,
-        40
-      ],
-      [
-        70,
-        40
-      ],
-      [
-        70,
-        24
-      ],
-      [
-        115,
-        24
-      ],
-      [
-        115,
-        47
-      ],
-      [
-        159,
-        47
-      ]
-    ],
     "paths": [
       {
         "name": "Lower shelter",
-        "tiles": [
-          [
-            12,
-            61
-          ],
-          [
-            12,
-            76
-          ],
-          [
-            30,
-            76
-          ],
-          [
-            30,
-            61
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "High lookout",
-        "tiles": [
-          [
-            82,
-            24
-          ],
-          [
-            82,
-            11
-          ],
-          [
-            104,
-            11
-          ],
-          [
-            104,
-            24
-          ]
-        ],
         "afterSeal": false
       },
       {
         "name": "Pass approach",
-        "tiles": [
-          [
-            133,
-            47
-          ],
-          [
-            133,
-            32
-          ],
-          [
-            155,
-            32
-          ],
-          [
-            155,
-            47
-          ]
-        ],
         "afterSeal": true
       }
     ],
@@ -1331,15 +842,17 @@
         "loss": "There’s a hot cup for you down the road."
       },
       {
-        "name": "Lookout",
-        "watch": [93,10,1,0],
+        "name": "Fen",
         "site": "Summit",
+        "format": "1v1",
+        "size": 4,
         "leads": [
           "tracker",
           "assassin"
         ],
-        "lesson": "cover a marked partner",
-        "intro": "You can see both pairs from this rock.",
+        "lesson": "his full team",
+        "intro": "I can see the ferry from here. Mum said if we made the summit she’d enter the crew in the Court.",
+        "rematch": "You beat me at the market, so I’ve trained all four of them. This is our last practice before the Court!",
         "win": "See that flag? Signal Notch. A rabbit shelters just below it.",
         "loss": "Take another look from up here."
       },
@@ -1364,7 +877,7 @@
         ],
         "lesson": "anticipate the reserve hit",
         "intro": "Watch the one coming in behind me.",
-        "win": "You saved enough for the last turn.",
+        "win": "You saved enough for the last turn. Do the same with Corre. It’s nearly all Wind up there, and the roc hits hardest.",
         "loss": "We can run that change again whenever you’re ready."
       }
     ]

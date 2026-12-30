@@ -77,20 +77,35 @@ function* navigationSteps(space: ContinuousWorldSpace): Generator<void, WorldNav
  * an overpass or an unlinked border: every rule that shaped those four steps holds.
  */
 function* diagonalSteps(nodes: Map<string, WorldNode>): Generator<void, void> {
-    const cells = new Map<string, WorldNode>(), key = (x: number, y: number) => x + ',' + y;
+    // Keep the original insertion order for path tie-breaks. Index row and
+    // column numerically so checking a square needs no temporary strings.
+    const rows = new Map<number, Map<number, WorldNode>>(), cells: WorldNode[] = [];
+    let work = 0;
     for (const node of nodes.values()) {
-        const x = Math.floor(node.x), y = Math.floor(node.y);
-        if (!node.road && node.x - x === .5 && node.y - y === .5) cells.set(key(x, y), node);
+        const { x, y } = node;
+        if (!node.road && x - Math.floor(x) === .5 && y - Math.floor(y) === .5) {
+            let row = rows.get(y);
+            if (!row) {
+                row = new Map();
+                rows.set(y, row);
+            }
+            if (!row.has(x)) cells.push(node);
+            row.set(x, node);
+        }
+        if (++work % 2048 === 0) yield;
     }
     yield;
-    const step = (a: WorldNode, b: WorldNode | undefined) => b !== undefined && a.neighbors.includes(b.id);
-    let work = 0;
-    for (const a of cells.values()) {
-        const x = Math.floor(a.x), y = Math.floor(a.y), across = cells.get(key(x + 1, y));
-        for (const dy of [1, -1]) {
-            const b = cells.get(key(x + 1, y + dy)), below = cells.get(key(x, y + dy));
-            if (b && step(a, across) && step(across!, b) && step(a, below) && step(below!, b) && !step(a, b)) {
-                a.neighbors.push(b.id); b.neighbors.push(a.id);
+    for (const { x, y } of cells) {
+        const here = rows.get(y)!;
+        const a = here.get(x)!, across = here.get(x + 1);
+        if (across && a.neighbors.includes(across.id)) {
+            for (const dy of [1, -1]) {
+                const row = rows.get(y + dy);
+                const b = row?.get(x + 1), below = row?.get(x);
+                if (b && below && across.neighbors.includes(b.id) && a.neighbors.includes(below.id)
+                    && below.neighbors.includes(b.id) && !a.neighbors.includes(b.id)) {
+                    a.neighbors.push(b.id); b.neighbors.push(a.id);
+                }
             }
         }
         if (++work % 2048 === 0) yield;

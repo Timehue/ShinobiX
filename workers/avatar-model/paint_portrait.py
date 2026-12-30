@@ -1,5 +1,6 @@
 """Private image-edit adapter for admitted costume jobs. The caller owns the spending ledger."""
 import base64
+import gallery_style
 import binascii
 from hashlib import sha256
 from http.client import HTTPSConnection
@@ -129,7 +130,8 @@ def layout_png(template):
 def edit_request(upload, source_hash, template, correction, previous=None, *, sector_guide=SECTOR_GUIDE,
                  head_turnaround=True, closeup=False, armored_raccoon=False, upright_animal=False,
                  palette_prompt=False, torso_fit=False, tail_fit=False, reference_identity=False, attempt=2,
-                 bare_animal=False, stocky=False, stocky_feet=False, stocky_torso=False, neutral_light=True):
+                 bare_animal=False, stocky=False, stocky_feet=False, stocky_torso=False, neutral_light=True,
+                 gallery=False):
     from avatar_worker.portrait import prepare_portrait
 
     with upload.open("rb") as source:
@@ -175,6 +177,9 @@ def edit_request(upload, source_hash, template, correction, previous=None, *, se
         prompt += SECTOR_MATERIALS
         if reference_identity:
             prompt += REFERENCE_IDENTITY
+    if gallery:
+        images.append(image_input(gallery_style.reference()))
+        prompt += gallery_style.direction(len(images))
     if correction:
         if previous is None:
             raise ValueError("missing-first-painting")
@@ -248,6 +253,12 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
         # Resume using the same inputs billed on the first edit, including jobs
         # created before the sector reference was added.
         sector_guide = first["binding"].get("sectorGuide") if first else SECTOR_GUIDE
+        gallery = (first["binding"].get("gallery") if first else
+                   None if stocky_body or bare_animal or armored_raccoon or upright_animal else gallery_style.GALLERY)
+        if gallery:
+            if gallery != gallery_style.GALLERY:
+                raise ValueError("gallery-style-binding")
+            binding["gallery"] = gallery
         if sector_guide is not None:
             binding["sectorGuide"] = sector_guide
         head_turnaround = first["binding"].get("headTurnaround", False) if first else True
@@ -292,6 +303,7 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
                     or sha256(previous).hexdigest() != earlier["painting"]):
                 raise ValueError("image-edit-correction-binding")
         request = edit_request(upload,digest,template,correction,previous,sector_guide=sector_guide,
+                               **({"gallery": True} if gallery else {}),
                                head_turnaround=head_turnaround, neutral_light=neutral_light, **({"closeup": True} if closeup else {}),
                                **({"armored_raccoon": True} if armored_raccoon else {}),
                                **({"upright_animal": True} if upright_animal else {}),

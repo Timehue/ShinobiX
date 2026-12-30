@@ -16,10 +16,10 @@
 .catacombs-lobby { display:grid; padding:20px 4% 24px; gap:16px; line-height:1.45; overflow-wrap:anywhere; }
 .catacombs-lead { margin:0; color:var(--exp-paper); }
 .catacombs-facts, .catacombs-members, .catacombs-party { list-style:none; margin:0; padding:0; }
-.catacombs-facts, .catacombs-command, .catacombs-entry, .catacombs-code, .catacombs-row {
+.catacombs-facts, .catacombs-command, .catacombs-entry, .catacombs-party, .catacombs-row {
     display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px;
 }
-.catacombs-facts, .catacombs-code, .catacombs-row {
+.catacombs-facts, .catacombs-party, .catacombs-row {
     background:linear-gradient(90deg,#09090c55,#090a0d22); border-block:1px solid #a9946d30; padding:12px;
 }
 .catacombs-facts { color:var(--exp-dim); font-size:14px; }
@@ -37,23 +37,31 @@
 .catacombs-bounty strong { font:400 28px/1.25 Marcellus,serif; color:var(--exp-accent); }
 .catacombs-checkout { flex:1 1 210px; justify-content:flex-end; }
 .catacombs-checkout:has(input) { flex-basis:100%; }
+.catacombs-inscribe { flex:1 0 100%; display:grid; gap:10px; }
 .catacombs-actions, .catacombs-inline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .catacombs-depart { border-top:1px solid var(--exp-edge); padding-top:14px; }
 .catacombs-depart button:last-child { margin-left:auto; }
 .catacombs-invites { max-height:152px; overflow-y:auto; padding:4px; }
-.catacombs-entry .catacombs-inline { max-width:420px; }
-.catacombs-inline input, .catacombs-inline select {
+.catacombs-inline input:not([type=radio]), .catacombs-inline select {
     flex:1 1 132px; height:44px; min-width:0; max-width:100%; padding:0 12px;
     background:#111113; border:1px solid #786855; color:var(--exp-paper); border-radius:3px; font-size:16px;
 }
-.catacombs-code { background:#202e2d80; border-color:#8dbfaf47; }
-.catacombs-code b { letter-spacing:.14em; margin-left:8px; font-size:18px; user-select:all; color:#afebd8; }
+.catacombs-party { background:#202e2d80; border-color:#8dbfaf47; }
 .catacombs-muted { color:var(--exp-dim); font-size:14px; margin:0; }
 .catacombs-ready { color:#abd6bd; font-size:14px; }
 .catacombs-ready::before { content:''; display:inline-block; width:6px; height:6px; rotate:45deg; margin:0 7px 2px 0; background:currentColor; }
 .catacombs-note { margin:0; padding:9px 14px; border-left:3px solid var(--exp-script); background:#34281f; color:var(--exp-paper); line-height:1.4; font-size:14px; }
 .catacombs-note strong { color:var(--exp-script); }
 .catacombs-run:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+/* The entrance and its shop use the game's painted strokes: gold for the main action, ink for the rest. */
+.expedition-ui.catacombs-hall.catacombs-hall button {
+    min-height:48px; padding:8px 22px; border:0 solid transparent; border-image:var(--ink-stroke); border-radius:0;
+    background:none; box-shadow:none; color:#f4efe4; font:400 16px/1.2 var(--font-display); text-shadow:none;
+}
+.expedition-ui.catacombs-hall.catacombs-hall button:enabled:not(.secondary, .danger-button, .expedition-exit) { border-image:var(--gold-stroke); background:#c9a964 content-box; color:#17120e; }
+.expedition-ui.catacombs-hall.catacombs-hall button.danger-button { color:#ffc1ae; }
+.expedition-ui.catacombs-hall.catacombs-hall button:disabled { color:#b9b2a8; }
+.catacombs-row > button { min-width:132px; }
 .catacombs-hud { container-type:inline-size; background:#171719; color:var(--exp-paper); }
 .catacombs-hud .expedition-bar { justify-content:space-between; gap:10px 24px; }
 .catacombs-stats { text-align:right; min-width:70px; color:var(--exp-dim); font-size:13px; line-height:1.2; font-variant-numeric:tabular-nums; }
@@ -115,7 +123,7 @@
     .catacombs-checkout { justify-content:flex-start; }
     .catacombs-facts { display:grid; }
     .catacombs-entry { display:grid; grid-template-columns:minmax(0,1fr); }
-    .catacombs-inline label { flex:1 0 100%; }
+    .catacombs-inline label:not(.schematic-choice label) { flex:1 0 100%; }
     .catacombs-shelf-art { width:46px; height:46px; }
     .catacombs-hud .expedition-bar { gap:7px 6px; }
     .catacombs-hud .expedition-heading { flex-basis:170px; }
@@ -143,12 +151,20 @@
 .catacombs-inscriptions p { margin:0 0 8px; line-height:1.4; }
 .catacombs-inscriptions button { margin:0 5px 8px 0; min-height:44px; }
 .catacombs-inscriptions button[aria-pressed=true] { color:#c1fff1; border-color:#90cebd; }
-.catacombs-tablets { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-tablets,.catacombs-order { display:grid; max-width:340px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:10px; }
+.catacombs-order button { position:relative; margin:0; min-width:0; padding:3px; color:#fff0ce; font:600 14px/1.2 "Source Sans 3",sans-serif; background:#2d241a; border:1px solid #887154; border-radius:4px; }
+.catacombs-order button:disabled { opacity:1; cursor:default; }
+.catacombs-order button[aria-pressed=true] { background:#1b4b44; outline:2px solid #a3e7dc; }
+.catacombs-order small { position:absolute; left:1px; top:1px; padding:1px 4px; background:#241b0f; color:#ffe3a5; border-radius:50%; }
+.catacombs-inscriptions [data-fits=true] { color:#9ce7cd; }
+.catacombs-inscriptions [data-fits=false] { color:#ffb39c; }
 .catacombs-tablets button { display:grid; justify-items:center; gap:3px; margin:0; padding:5px 0; background:#111a21; color:#ddf4ee; border:1px solid #658274; border-radius:5px; font-size:12px; }
-.catacombs-tablets i { width:44px; height:44px; background:url('/underground/catacombs-tablets-v1.webp') 0 0 / 200% 200%; }
-.catacombs-tablets [data-sign=Bell] { background-position:100% 0; }
-.catacombs-tablets [data-sign=Cedar] { background-position:0 100%; }
-.catacombs-tablets [data-sign=Rain] { background-position:100% 100%; }
+.catacombs-inscriptions :where(i)[data-sign] { display:block; width:44px; height:44px; margin:auto; background:url(/underground/trials/tablets-v1.webp) 0 0 / 200% 200%; }
+.catacombs-tablets button:disabled i { background-image:url(/underground/catacombs-tablets-v1.webp); }
+.catacombs-inscriptions [data-sign=Bell] { background-position:100% 0; }
+.catacombs-inscriptions [data-sign=Cedar] { background-position:0 100%; }
+.catacombs-inscriptions [data-sign=Rain] { background-position:100% 100%; }
+.catacombs-order i { display:block; height:44px; }
 .catacombs-run [data-angled] .hg-avatar[data-flank=left] { translate:-74% -22%; }
 .catacombs-run [data-angled] .hg-avatar[data-flank=right] { translate:74% -22%; }
 .catacombs-run .hg-cave-waypoint[data-stair] { left:50%; transform:translateX(-50%); }

@@ -1,10 +1,7 @@
-import { VIEWPORT_BREAKPOINTS } from "./viewport-contract";
+export { WORLD_MAP_MOBILE_QUERY } from "./world-map-zoom-preference";
 
 /** Camera presets only: the painted atlas and gameplay coordinates are unchanged. */
 export const WORLD_MAP_ASPECT_RATIO = 1672 / 941;
-
-// Match the mobile game shell; touch input alone must not replace a desktop map.
-export const WORLD_MAP_MOBILE_QUERY = `(max-width: ${VIEWPORT_BREAKPOINTS.md - 1}px)`;
 
 export const WORLD_MAP_REGIONS = [
     { id: "ashen", label: "Ashen Leaf", position: "Top left", column: 0, row: 0 },

@@ -11,7 +11,7 @@ const FREEPLAY_CARD_CONFIG: CardClashDuelConfig = {
     backScreen: "shinobiTiles",
     backLabel: "Back to Card Hall",
     emptyTitle: "No active Chronicle showdown",
-    emptyNote: "The match context was lost. Return to the Card Hall to queue again.",
+    emptyNote: "Return to the Card Hall to find an opponent and start a new match.",
     emptyBackLabel: "Back to Card Hall",
     awaitingNote: "Waiting for your opponent to join the showdown.",
     // 90 s join window (api/card-clash/_freeplay-join-window.ts): a countdown

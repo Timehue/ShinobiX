@@ -1,0 +1,610 @@
+/* A road challenge starts with a timed choice of leads. */
+.journey-screen .pet-tactics.pta-muster {
+    --brass: var(--pact-red);
+    --muted: var(--pact-faded);
+    --cream: var(--pact-ink);
+    --rule: var(--pact-line);
+    --tactics-gold: var(--brass);
+    --tactics-muted: var(--muted);
+    font-family: var(--pact-body);
+    background: var(--pact-washi);
+    padding-block: clamp(10px,3dvh,34px);
+
+    h1 { font-family: var(--pact-brush); color: var(--cream); text-shadow: none; margin: 4px 0; }
+    :focus-visible { outline-color: var(--pact-red) !important; }
+    .muster-clock {
+        --cream: var(--pact-paper); --brass: var(--pact-gold); background: var(--pact-ink);
+        small { color: var(--brass); font-size: 9px; }
+        &.is-urgent { background: var(--pact-red); }
+    }
+    .muster-intro p, .muster-card-copy small, .muster-stats, .muster-element { color: var(--muted); }
+    .muster-card { background: transparent; border: 0; box-shadow: none; }
+    .muster-art { clip-path: var(--pact-edge); }
+    @media (min-width: 541px) {
+        .muster-art { aspect-ratio: 1; }
+        .muster-card-copy small, .muster-rivals li small, .muster-stats { font-size: 12px; }
+    }
+    .muster-card[aria-pressed=true] {
+        --cream: var(--pact-gold); --muted: var(--pact-paper);
+        border-image: var(--pact-stroke);
+        .muster-rank { color: var(--muted); background: var(--brass); }
+    }
+    @media (hover: hover) {
+        .muster-card:enabled:hover .muster-art { filter: brightness(1.16); }
+    }
+    .muster-rivals li { border-color: var(--rule); }
+    .muster-rivals li img { border-radius: 50%; }
+    .muster-orders { position: sticky; bottom: 0; z-index: 2; background: var(--pact-washi); background-size: cover; }
+    .muster-selection strong { min-width: 0; overflow-wrap: anywhere; }
+    .muster-concede { color: var(--brass); background: transparent; box-shadow: none; }
+    .muster-lock { background: transparent; border: 0; border-image: var(--pact-stroke); color: var(--pact-paper); }
+    @media (hover: hover) {
+        .muster-lock:enabled:hover { border-image: var(--pact-leaf); color: var(--cream); }
+    }
+    @media (max-width: 540px) {
+        .muster-lineup { padding-top: 8px; gap: 8px; }
+        .muster-card-copy { padding-block: 3px; }
+        .muster-intro { padding-bottom: 7px; }
+    }
+}
+
+/* Orders render in a portal. Limit these rules to the active crossing. */
+body:has(.journey-combat) > .pet-native-hud {
+    --sj-surface: #29231e;
+    --sj-surface-low: #1b1815;
+    --sj-surface-high: #433220;
+    --sj-border-strong: #b99b61;
+    --pet-battle-ink: #fff1d0;
+    --pet-battle-muted: #e4d0ad;
+    --pet-battle-gold: #ffdc93;
+    --pet-battle-surface: #1d1814;
+    font-family: var(--pact-body);
+
+    .showdown-topbar { padding: max(10px,env(safe-area-inset-top)) 16px 0; }
+    .showdown-topbar-right {
+        gap: 6px; padding: 0; display: flex; align-items: center; flex-direction: row;
+        justify-content: end; flex-wrap: wrap;
+        .showdown-round { font-size: 14px; font-weight: 700; }
+        & :is(.showdown-vs,.showdown-round) { color: #fff3d6; text-shadow: 1px 1px 3px #17100b,0 1px 3px #17100b; }
+        /* Keep native quality selection over an icon so it never covers the combatants. */
+        > label {
+            position: relative; width: 42px; height: 42px; display: grid !important; margin: 0;
+            border: 1px solid #ad8858 !important; border-radius: 50% !important;
+            background: #e4c88e url('/ui/icon-96/upgrades.webp') center/26px no-repeat !important;
+        }
+        > label > span[aria-hidden] { display: none; }
+        > label:focus-within { outline: 2px solid #ffda83; outline-offset: 2px; }
+        select {
+            position: absolute; inset: 0; width: 100% !important; max-width: 100%; min-width: 0; height: 100%; opacity: 0;
+        }
+        .showdown-chip {
+            border: 1px solid #ae8c52; border-radius: 50% !important; color: var(--pact-paper) !important;
+            width: 42px; height: 42px; padding: 4px; background: #1e1812e6 !important;
+        }
+        .showdown-chip.on { background: #dcb269 !important; color: #271609 !important; }
+        .showdown-chip.danger { background: #64261c !important; }
+    }
+    .journey-battle-tell {
+        position: absolute; z-index: 6; bottom: calc(var(--showdown-command-height,0px) + 5px);
+        left: 50%; transform: translateX(-50%); pointer-events: none; width: max-content; max-width: 90%;
+        text-align: center; text-wrap: balance; color: #fff1cd; font: 650 16px/1.28 var(--pact-body);
+        padding: 10px 32px; border-image: var(--pact-stroke); filter: drop-shadow(0 2px 2px #1d0c0470);
+    }
+
+    /* Portrait, health, energy and signature charge stay together while orders change. */
+    .showdown-team-panel {
+        .showdown-plate {
+            --tie: #b29f69;
+            isolation: isolate; padding: 7px 15px 7px 11px; gap: 8px; min-width: 0; min-height: 0;
+            border: 0; color: var(--pact-ink); border-radius: 0; box-shadow: none;
+        }
+        &.enemy .showdown-plate {
+            --tie: #ee7558;
+            width: clamp(208px,18.7vw,274px); color: #fff3d8;
+            background: transparent !important;
+            border-image: var(--pact-stroke); filter: drop-shadow(0 2px 2px #170d0544);
+        }
+        &.player .showdown-plate {
+            width: 100%; background: transparent !important;
+            border-bottom: var(--pact-rule);
+        }
+        &.player .showdown-plate.commanding {
+            --tie: #ffd16f;
+            background: linear-gradient(90deg,#ce9c503b,#b5793514 90%,transparent) !important;
+            box-shadow: inset 3px 0 #9b3624;
+        }
+    }
+    .showdown-plate.player {
+        & :is(.showdown-plate-name,.sd-num) {
+            color: var(--pact-ink); text-shadow: none; -webkit-text-stroke: 0;
+        }
+        & :is(.showdown-plate-lv,.sd-num i,.showdown-charge-tag) { color: #725027; }
+        .showdown-plate-bar.hp { --meter: #39805b; }
+        &.hp-mid .showdown-plate-bar.hp { --meter: #af6c13; }
+        &.hp-low .showdown-plate-bar.hp { --meter: #b53523; }
+        .showdown-plate-bar.en { --meter: #457998; }
+        .showdown-plate-key { color: var(--meter) !important; }
+        .showdown-plate-track { background: #b6aa90 !important; }
+        .showdown-plate-meter { background: #b6aa90; }
+        .showdown-plate-meter > span { background: #98662d; }
+    }
+    .showdown-team-panel {
+        .showdown-plate:is(.hovered,:focus-visible) {
+            outline: 2px solid #f4b850; outline-offset: -2px;
+        }
+        @media (hover: hover) {
+            .showdown-plate.targetable:hover { filter: brightness(1.23); }
+        }
+        .showdown-plate-portrait {
+            position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px;
+            border-radius: 50%; background: #1e1b17; border: 2px solid var(--tie); padding: 1px;
+        }
+    }
+    .showdown-plate-portrait img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .showdown-plate.commanding .showdown-plate-portrait { box-shadow: 0 0 0 2px #a8472e; }
+    .showdown-plate.commanding .showdown-plate-portrait::after {
+        content: ""; position: absolute; bottom: -3px; left: 50%; width: 10px; height: 10px;
+        background: #ffd273; border: 1px solid #603416; transform: translateX(-50%) rotate(45deg);
+    }
+    .showdown-plate-body { gap: 2px; min-width: 0; }
+    .showdown-plate-name { color: #fff2d3; font: 700 15px/1.15 var(--pact-body); }
+    .showdown-plate-lv, .sd-num i { font-size: 11px; color: #edd4a6; }
+    .showdown-plate-key { display: inline-grid; place-items: center; flex: 0 0 11px; }
+    .showdown-plate-key svg { width: 11px; height: 11px; color: inherit; }
+    .showdown-plate-bar.hp { --meter: #92dda8; color: var(--meter); }
+    .showdown-plate.hp-mid .showdown-plate-bar.hp { --meter: #ffc263; }
+    .showdown-plate.hp-low .showdown-plate-bar.hp { --meter: #ff8068; }
+    .showdown-plate-bar.en { --meter: #92cef6; color: var(--meter); }
+    .showdown-plate-track { height: 7px; border-radius: 0; transform: none; clip-path: polygon(0 0,100% 0,calc(100% - 4px) 100%,0 100%); }
+    .showdown-plate-bar .showdown-plate-track .fill { background: var(--meter) !important; }
+    .showdown-plate-track[aria-valuenow]:not([aria-valuenow="0"]) .fill { min-width: 2px; }
+    .showdown-plate-bar .showdown-plate-track .chip { background: #f4d4bd !important; }
+    .showdown-plate-meter { background: #574835; height: 3px; margin-top: 2px; }
+    .showdown-plate-meter > span { background: #e8b659; }
+    .showdown-plate .sd-num { color: #fff1d7; font: 650 12px/1.1 var(--pact-body); font-variant-numeric: tabular-nums; }
+    .showdown-plate-tags { flex-wrap: wrap; overflow: visible; gap: 2px 4px; }
+    .showdown-charge-tag { font: 700 10px/1.2 var(--pact-body); color: #ffcf78; }
+    .journey-threat-tag { font-size: 11px; border: 0; padding: 1px 5px; background: #79271b; color: #fff4da; }
+    .showdown-reserve-pips { margin: 2px 0; }
+    .showdown-reserve-pips > * { border-color: #6d4d29; background: #ab7030; }
+    .enemy .showdown-reserve-pips > i:not(.down) { background: #ffd172; box-shadow: 0 0 0 1px #4b2b13, 1px 1px 3px #21160d; }
+
+    /* During playback the party leaves the order deck and sits over the arena. */
+    .showdown-playerbar .showdown-team-panel.player .showdown-plate {
+        background: var(--pact-washi) !important;
+        box-shadow: inset 3px 0 var(--pact-red), 0 2px 4px #21120666;
+    }
+    .pet-native-console {
+        --pet-battle-ink: var(--pact-ink);
+        --pet-battle-muted: var(--pact-faded);
+        --pet-battle-gold: var(--pact-red);
+        --tactics-ink: var(--pact-ink);
+        --tactics-muted: var(--pact-faded);
+        --tactics-gold: var(--pact-red);
+        --tactics-line: var(--pact-line);
+        background: var(--pact-washi);
+        border-top: 4px solid #2c2017;
+        box-shadow: inset 0 2px #d7b768, inset 0 4px #87281e, 0 -3px 6px #170e0852;
+        color: var(--pact-ink);
+        padding: 12px clamp(14px,2.5vw,36px) max(8px,env(safe-area-inset-bottom));
+        scrollbar-width: thin; scrollbar-color: #9a6d35 #edd8b6;
+        scroll-padding-block: 8px;
+    }
+    .pta-orders-heading {
+        align-items: center; margin-bottom: 8px; padding: 0 0 6px;
+        border-bottom: var(--pact-rule); gap: 9px;
+    }
+    .pta-orders-heading .pta-kicker {
+        display: block; color: var(--pact-red) !important;
+        font: 800 14px/1.2 var(--pact-body); letter-spacing: .11em;
+    }
+    .pet-native-prompt { color: var(--pact-faded); font: 600 15px/1.1 var(--pact-body); text-align: right; }
+    .pet-native-prompt b { display: inline; font: 600 20px/1.15 var(--pact-font); color: var(--pact-ink); }
+    .pet-native-layout { grid-template-columns: clamp(222px,20vw,266px) minmax(0,1fr) clamp(238px,21vw,292px); }
+    .pet-native-team .showdown-team-panel { gap: 5px; }
+    .pet-native-team .showdown-team-panel .showdown-plate { padding-block: 6px; min-height: 86px; }
+    .pet-native-stat-details {
+        margin: 3px 0; background: transparent; border: 0; color: var(--pact-faded); padding: 0;
+        summary { flex-wrap: wrap; gap: 3px 9px; justify-content: space-between; }
+    }
+    .pact-win-xp {
+        flex: 1 1 116px; display: grid; gap: 4px; color: var(--pact-green);
+        font: 650 13px/1.07 var(--pact-body); font-variant-numeric: tabular-nums;
+        b { font-weight: 750; }
+    }
+    .pact-win-track {
+        display: flex; height: 6px; transform: skew(-18deg); background: #baa883;
+        i { background: var(--pact-green); }
+        i + i { background: repeating-linear-gradient(115deg,#437b66 0 3px,#92b988 3px 5px); }
+    }
+    .pet-native-stat-details summary, .pet-native-review summary { color: var(--pact-red); font-weight: 700; font-size: 14px; padding: 5px; }
+    .pet-native-stat-details p { color: var(--pact-ink); font-size: 14px; }
+    .pet-native-console :is(button,details,.showdown-menu-label,.showdown-menu-note,.pet-native-review) { font-family: var(--pact-body); }
+    .pet-native-console .showdown-tech-grid { margin: 0; padding: 0; gap: 5px 9px; }
+    /* The global arena theme sets important backgrounds on these buttons. */
+    .showdown-menu :is(.showdown-tech-pill,.showdown-stance-chip), .showdown-undo {
+        background: transparent !important; border: 0; color: var(--pact-ink) !important;
+        border-radius: 0; padding: 6px 13px; min-height: 54px; box-shadow: none;
+        border-bottom: var(--pact-rule) !important; opacity: 1;
+    }
+    .showdown-menu .showdown-tech-pill { column-gap: 9px; min-width: 0; text-align: left; }
+    .pact-art-label b { font-weight: 750; }
+    .showdown-tech-pill .showdown-menu-note { display: inline-flex; gap: 3px; align-items: center; }
+    .showdown-tech-pill .showdown-menu-note svg { color: currentColor; }
+    .showdown-menu {
+        .showdown-tech-pill.signature { grid-column: 1/-1; }
+        .showdown-tech-pill .showdown-menu-icon { width: 34px; height: 34px; }
+        .showdown-menu-icon > * { max-width: 100%; max-height: 100%; }
+        .showdown-menu-label, .showdown-menu-note {
+            color: inherit !important; overflow-wrap: anywhere; line-height: 1.15; font-weight: 700;
+        }
+        .showdown-menu-label { font-size: 16px; }
+        .showdown-menu-note { color: var(--pact-red) !important; font-size: 16px; }
+        .showdown-menu-label small { margin-top: 3px; color: var(--pact-faded); font-size: 12px; font-weight: 550; }
+        .showdown-stance-chips { gap: 5px; margin-top: 5px; }
+        .showdown-stance-chip {
+            min-height: 45px; border-top: var(--pact-rule); color: var(--pact-ink) !important;
+            background: #91653013 !important;
+        }
+        .showdown-stance-chip .showdown-menu-label { font-size: 15px; }
+        .showdown-stance-chip .showdown-menu-note { font-size: 13px; color: var(--pact-red) !important; }
+        button.is-disabled { opacity: .67; }
+        button.focused {
+            border-image: var(--pact-stroke); color: #fff1c4 !important; opacity: 1;
+        }
+        .showdown-tech-pill.focused .showdown-menu-label small { color: #eddbb8; }
+        .showdown-tech-pill.focused .showdown-menu-note { color: #ffd071 !important; }
+        .showdown-stance-chip.focused { background: transparent !important; }
+        .showdown-stance-chip.focused .showdown-menu-note { color: #ffde9d !important; }
+    }
+    .showdown-menu button:focus-visible, .showdown-undo:focus-visible { outline: 2px solid #ab311c !important; outline-offset: -1px; }
+    .showdown-menu button.focused:focus-visible { outline: 1px solid #a43522 !important; }
+    .showdown-menu.targeting .showdown-stance-chip { background: none !important; border: 0; color: var(--pact-red) !important; }
+    .showdown-menu.targeting .showdown-stance-chip .showdown-menu-icon { color: var(--pact-red); }
+    .showdown-undo { font-weight: 750; min-height: 42px; color: var(--pact-red) !important; }
+    .pet-native-detail .showdown-inspector { background: none; border: 0; border-left: var(--pact-rule); padding: 4px 0 4px 18px; }
+    .showdown-inspector .showdown-inspector-title {
+        font: 600 22px/1.1 var(--pact-font); color: var(--pact-ink); text-shadow: none;
+        white-space: normal; overflow-wrap: anywhere;
+    }
+    .showdown-inspector-cat {
+        font-size: 11px; letter-spacing: .06em; color: var(--pact-red);
+        max-width: 100%; overflow-wrap: anywhere; white-space: normal; line-height: 1.2;
+    }
+    .showdown-inspector-desc, .pet-native-review { font-size: 14px; line-height: 1.36; }
+    .showdown-inspector-desc { color: var(--pact-ink); }
+    .showdown-inspector-target { font: 750 14px/1.3 var(--pact-body); color: #225847; }
+    .showdown-inspector-warn { color: #9b2f1f; font-size: 14px; }
+    .showdown-inspector-stats {
+        > span {
+            display: inline-flex; flex-direction: row; flex: none; align-items: baseline; gap: 4px;
+            background: transparent; border: 0; border-left: var(--pact-rule);
+            padding: 2px 8px; color: var(--pact-ink);
+        }
+        > span:first-child { border-left: 0; padding-left: 0; }
+        i { color: var(--pact-faded); font: 700 11px/1.15 var(--pact-body); }
+        b { flex: none; color: var(--pact-ink); font-size: 13px; }
+    }
+    .pet-native-review { margin-top: 5px; padding-top: 5px; border-color: var(--pact-line); }
+    .pet-native-review b { color: var(--pact-red); }
+
+    /* Keep the target and its HP next to the active technique. */
+    .showdown-menu.targeting {
+        display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px;
+        .showdown-stance-chips { display: block; margin: 0; }
+        .showdown-stance-chip { display: flex; width: auto; gap: 7px; padding: 6px 17px; }
+    }
+    .showdown-targeting-ask { padding: 0; }
+    .showdown-targeting-title { color: var(--pact-ink); font: 400 38px/1 var(--pact-brush); text-shadow: none; }
+    .pet-native-targets {
+        grid-column: 1/-1; position: static; padding: 0; align-self: start; gap: 8px; background: none;
+        button {
+            position: relative; gap: 12px; padding: 14px 18px; min-height: 94px;
+            background: transparent; border: 0; border-image: var(--pact-stroke); color: #fff2ce; box-shadow: none;
+        }
+        img { width: 60px; height: 60px; object-fit: cover; border-radius: 50%; border: 1px solid #d8a95c; }
+        span { flex: 1; min-width: 0; }
+        strong { font: 700 17px/1.14 var(--pact-body); color: inherit; overflow-wrap: anywhere; }
+        small { color: inherit; font: 650 13px/1.12 var(--pact-body); }
+        .pact-reserve-xp { color: #ffdb8c; font-weight: 750; }
+        button:focus .pact-reserve-xp { color: #154232; }
+    }
+    .pact-target-hp { display: block; height: 6px; margin: 6px 0; background: #100902; transform: skew(-18deg); }
+    .pact-target-hp i { display: block; min-width: 2px; height: 100%; background: #7bc499; }
+    @media (hover: hover) {
+        .pet-native-targets button:hover:not(:focus) { filter: brightness(1.23); }
+    }
+    .pet-native-targets button:focus {
+        border-image: var(--pact-leaf); color: #22140a;
+        img { border: 2px solid var(--pact-red); }
+        .pact-target-hp i { background: #255948; }
+    }
+    /* Who opened the fight: face, name, line and call-outs. Without `entrance` the card keeps its old shape. */
+    .showdown-journey-entry[data-entrance] {
+        display: grid; grid-template: minmax(0,1fr) / auto minmax(0,1fr) auto; align-items: end; gap: 10px 20px;
+        max-height: 60%; padding: 16px clamp(16px,4vw,52px) max(16px,env(safe-area-inset-bottom));
+        color: var(--pact-ink); background: var(--pact-washi); border-top: 4px solid #2c2017;
+        box-shadow: inset 0 2px #d7b768, inset 0 4px #87281e, 0 -3px 6px #170e0852;
+        /* The words scroll before the button is ever pushed off the screen. */
+        .pact-entry-words { grid-column: 2; min-height: 0; max-height: 100%; padding-right: 8px; overflow-y: auto; overscroll-behavior: contain; }
+        h2 { color: var(--pact-ink); font: 400 clamp(32px,4vw,48px)/1 var(--pact-brush); overflow-wrap: anywhere; }
+        p { margin: 6px 0 0; color: var(--pact-ink); font: 500 17px/1.35 var(--pact-body); overflow-wrap: anywhere; }
+        .pact-entry-call { color: var(--pact-red); font-weight: 700; }
+        button {
+            grid-column: 3; min-height: 48px; padding: 8px 28px; border: 0; border-radius: 0; border-image: var(--pact-leaf);
+            background: none; color: #25170e; font: 750 17px/1.2 var(--pact-body);
+        }
+        button:focus-visible { outline: 2px solid var(--pact-red); outline-offset: 2px; }
+    }
+    .pact-entry-face {
+        display: block; width: auto; height: 150px; max-width: 34vw; object-fit: cover; object-position: top; align-self: end;
+        &[data-figure] { height: 128px; object-fit: contain; }
+    }
+    .showdown-result .pact-entry-face { flex: none; margin-inline: auto; filter: drop-shadow(0 2px 3px #0d0805); }
+    .showdown-result {
+        background: #130d09b3; overflow-y: auto; justify-content: safe center;
+        .showdown-result-title {
+            max-width: 100%; font: 400 clamp(38px,7vw,82px)/.96 var(--pact-brush);
+            text-transform: none; letter-spacing: 0; text-align: center; text-wrap: balance;
+            padding: 10px clamp(14px,4vw,48px); background: none; border: none; border-image: var(--pact-stroke);
+        }
+        .showdown-result-note { color: #f8e3bd; font-size: 17px; }
+        .showdown-recap {
+            padding: 0; border: 0; background: none; box-shadow: none;
+            gap: 0; min-width: 0; width: min(480px,94%);
+        }
+        .showdown-recap-row {
+            background: none; border: none; border-image: var(--pact-stroke); border-image-width: 0 16px;
+            padding: 6px 18px; color: #fff2cd; font: 700 15px/1.2 var(--pact-body);
+            img { width: 33px; height: 33px; border: 1px solid #c8a267; border-radius: 50%; object-fit: cover; }
+        }
+        .showdown-recap-stat { font-size: 14px; color: #ffe3ac; }
+    }
+    .showdown-result-buttons button {
+        border: 0; border-radius: 0; min-height: 44px; padding: 11px 25px; font: 750 16px/1.25 var(--pact-body);
+        border-image: var(--pact-leaf); background: none !important; color: #281709 !important; text-shadow: none;
+        &.danger { border-image: var(--pact-stroke); color: #ffb099 !important; }
+        &:focus-visible { outline: 2px solid #f7d289 !important; outline-offset: 3px; }
+    }
+}
+
+@media(max-width:1080px) {
+    body:has(.journey-combat) > .pet-native-hud {
+        .pet-native-layout { grid-template-columns: 201px minmax(0,1fr) 213px; gap: 11px; }
+        .showdown-team-panel .showdown-plate { padding-inline: 8px 12px; gap: 6px; }
+        .showdown-team-panel .showdown-plate-portrait { width: 44px; height: 44px; }
+        .showdown-plate-name { font-size: 13px; }
+        .showdown-plate-tags :is(.showdown-guard-tag,.journey-threat-tag) { padding-inline: 3px; gap: 2px; }
+        .showdown-plate-tags :is(.showdown-guard-tag,.journey-threat-tag) + .showdown-charge-tag svg { display: none; }
+        .pet-native-detail .showdown-inspector-head { flex-wrap: wrap; }
+        .showdown-menu {
+            .showdown-tech-pill { padding: 5px 9px; gap: 5px; }
+            .showdown-menu-label, .showdown-menu-note { font-size: 14px; }
+            .showdown-menu-label small { font-size: 11px; }
+            .showdown-tech-pill .showdown-menu-icon { width: 25px; height: 25px; }
+            .showdown-stance-chip { padding-inline: 9px; }
+        }
+        .pet-native-targets {
+            button { gap: 7px; padding: 10px; }
+            img { width: 40px; height: 40px; }
+            strong { font-size: 15px; }
+        }
+    }
+}
+@media(max-width:800px) {
+    body:has(.journey-combat) > .pet-native-hud {
+        .pet-native-layout { grid-template-columns: minmax(0,1fr); gap: 6px; }
+        .pet-native-console { max-height: 56dvh; padding: 10px 12px max(7px,env(safe-area-inset-bottom)); }
+        .showdown-topbar { padding: max(7px,env(safe-area-inset-top)) 8px 0; gap: 5px; }
+        /* Leave the middle of the road clear for tapping either rival. */
+        @media (orientation: portrait) {
+            &:is([data-pact-sprites],[data-journey-encounter]) .showdown-topbar-right {
+                justify-content: flex-start;
+                > label { margin-right: 0; }
+                .danger { margin-left: auto; }
+            }
+        }
+        .showdown-topbar-right {
+            align-self: stretch; gap: 4px; min-height: 40px;
+            > label { margin-right: auto; }
+            > label, .showdown-chip { width: 40px; height: 40px; }
+        }
+        /* At tablet widths a pair of reserve marks shares the row with both names. */
+        .showdown-team-panel.enemy { gap: 4px; max-width: 100%; }
+        .showdown-team-panel.enemy .showdown-plate {
+            flex: 0 1 calc((100vw - 21px)/2); width: calc((100vw - 21px)/2);
+            border-image-width: 0 14px;
+        }
+        .showdown-team-panel .showdown-plate .showdown-plate-portrait { width: 40px; height: 40px; }
+        .showdown-team-panel .showdown-plate { padding: 6px 9px; gap: 5px; }
+        .showdown-plate-name { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+        .showdown-plate-lv, .sd-num i { font-size: 10px; }
+        .showdown-plate .sd-num { font-size: 11px; }
+        .showdown-plate-bar { gap: 4px; }
+        .showdown-plate-track { height: 6px; }
+        .showdown-team-panel .showdown-plate-key { display: grid !important; }
+        .journey-threat-tag, .showdown-charge-tag { font-size: 9px; }
+        .journey-battle-tell {
+            bottom: calc(var(--showdown-command-height,0px) + 3px); max-width: 98%;
+            font-size: 14px; padding: 5px 14px; line-height: 1.18; border-image-width: 0 14px;
+        }
+        .pta-orders-heading { margin-bottom: 5px; padding-bottom: 5px; gap: 6px; }
+        .pta-orders-heading .pta-kicker { font-size: 12px; letter-spacing: .04em; white-space: nowrap; }
+        .pet-native-prompt { font-size: 13px; }
+        .pet-native-prompt b { font: 750 15px/1.15 var(--pact-body); }
+        .pet-native-team {
+            display: contents;
+            .showdown-team-panel { display: flex; gap: 4px; padding: 0; }
+            /* The Switch command already counts the reserves on a phone. */
+            @media (max-width:650px) { .showdown-reserve-pips { display: none; } }
+            .showdown-team-panel .showdown-plate { flex: 0 1 calc(50% - 2px); width: calc(50% - 2px); min-height: 74px; border-image-width: 0 13px; }
+        }
+        .pet-native-stat-details { order: 1; }
+        .pet-native-detail {
+            .showdown-inspector { padding: 8px 0; border: 0; border-top: var(--pact-rule); }
+            .showdown-inspector-head { flex-direction: row; align-items: center; gap: 5px; }
+            .showdown-inspector-mark { display: none; }
+            .showdown-inspector-cat { width: auto; }
+            .showdown-inspector-stats { gap: 3px; }
+            .showdown-inspector-title { font-size: 20px; }
+            .showdown-inspector-desc { font-size: 15px; line-height: 1.3; }
+        }
+        .pet-native-review { font-size: 13px; }
+        .showdown-menu.targeting {
+            gap: 3px;
+            .showdown-stance-chip { min-height: 44px; padding-inline: 16px; }
+            .showdown-menu-icon { width: 17px; height: 17px; }
+        }
+        .showdown-targeting-title { font-size: 31px; }
+        .pet-native-targets {
+            gap: 5px;
+            button, button:focus {
+                min-height: 77px; padding: 9px; border-image-width: 0 13px; gap: 6px;
+            }
+            strong { font-size: 14px; }
+            small { font-size: 12px; }
+        }
+    }
+}
+@media(max-width:600px) and (orientation:portrait), (max-height:450px) and (orientation:landscape) {
+    body:has(.journey-combat) > .pet-native-hud {
+        .showdown-menu:has(.showdown-tech-pill) {
+            display: grid; grid-template-columns: minmax(0,1fr) 70px; gap: 6px; align-items: start;
+        }
+        .pet-native-console {
+            .showdown-tech-grid { gap: 5px; }
+            .showdown-menu .showdown-tech-pill {
+                display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-content: center; align-items: center;
+                min-height: 57px; padding: 6px 9px; gap: 3px 5px; border-image-width: 0 12px;
+            }
+            .showdown-tech-pill .showdown-menu-icon {
+                width: 21px; height: 21px; grid-template: minmax(0,1fr) / minmax(0,1fr);
+            }
+            .showdown-tech-pill .showdown-menu-note { grid-area: 2/3; justify-self: end; font-size: 13px; }
+            .showdown-tech-pill .showdown-menu-label { font-size: 14px; line-height: 1.12; }
+        }
+        .showdown-menu .showdown-tech-pill:not(.signature) .pact-art-label { display: contents; }
+        .pact-art-label b { grid-area: 1/2/2/4; }
+        .showdown-menu .showdown-tech-pill .showdown-menu-label small { grid-area: 2/1/3/3; font-size: 12px; margin: 0; }
+        .pet-native-console .showdown-menu .showdown-tech-pill.signature { display: flex; min-height: 46px; gap: 6px; }
+        .showdown-tech-pill.signature .showdown-menu-label { flex: 1; }
+        .showdown-menu {
+            .showdown-stance-chips { grid-template-columns: 1fr; margin-top: 0; gap: 5px; }
+            &:not(.targeting) .showdown-stance-chip {
+                min-height: 52px; flex-wrap: wrap; align-content: center; gap: 2px 4px; padding: 3px 4px;
+                border-image-width: 0 9px;
+            }
+            &:not(.targeting) .showdown-stance-chip .showdown-menu-label { order: 1; flex-basis: 100%; text-align: center; }
+            .showdown-stance-chip .showdown-menu-label { font-size: 13px; }
+            .showdown-stance-chip .showdown-menu-note { font-size: 12px; }
+        }
+    }
+    body:has(.journey-encounter) > .pet-native-hud .pet-native-console {
+        .pet-native-team {
+            &:has(.pet-native-stat-details) { display: flex; flex-flow: row wrap; align-items: center; gap: 8px; }
+            > .showdown-team-panel { flex: 1.7 1 0; min-width: 0; }
+            > .pet-native-stat-details { flex: 1 1 0; min-width: 96px; }
+            > .pet-native-stat-details[open] { flex-basis: 100%; }
+            .showdown-team-panel .showdown-plate { flex: 0 0 100%; width: 100%; }
+        }
+        .pet-native-stat-details { margin: 0; }
+        .pet-native-stat-details summary { justify-content: center; text-align: center; padding: 3px; gap: 5px; }
+        .pact-win-xp { flex-basis: 100%; }
+    }
+}
+@media(max-width:420px) and (max-height:720px) and (orientation:portrait) {
+    body:has(.journey-combat) > .pet-native-hud {
+        .pet-native-console { padding-inline: 8px; padding-top: 8px; }
+        .showdown-plate-body { gap: 1px; }
+        .showdown-team-panel .showdown-plate .showdown-plate-portrait { width: 35px; height: 35px; }
+        .showdown-plate-name { font-size: 11.5px; }
+        .showdown-team-panel .showdown-plate { padding: 5px 8px; }
+        @media (max-width:346px) {
+            .showdown-team-panel .showdown-plate { padding: 4px 6px; gap: 3px; }
+            .showdown-team-panel .showdown-plate .showdown-plate-portrait { width: 30px; height: 30px; }
+        }
+        .journey-battle-tell { font-size: 13px; }
+        .pet-native-team .showdown-team-panel .showdown-plate { min-height: 65px; padding-block: 4px; }
+        .pet-native-console {
+            .showdown-menu .showdown-tech-pill { padding: 4px 8px; gap: 2px 4px; min-height: 52px; }
+            .showdown-tech-pill .showdown-menu-icon { width: 19px; height: 19px; }
+            .showdown-tech-pill .showdown-menu-label { font-size: 14px; }
+        }
+        .showdown-menu .showdown-tech-pill .showdown-menu-label small { font-size: 11.5px; }
+        .showdown-menu .showdown-stance-chip .showdown-menu-label { font-size: 13px; }
+        .pet-native-targets button img { width: 37px; height: 37px; }
+    }
+}
+@media(max-height:550px) and (orientation:landscape) {
+    body:has(.journey-combat) > .pet-native-hud {
+        .pet-native-console { max-height: max(184px,55dvh); padding: 7px 9px; }
+        .pet-native-layout { grid-template-columns: minmax(158px,.73fr) minmax(0,1.5fr) minmax(150px,.74fr); gap: 7px; }
+        .pet-native-team {
+            display: block;
+            .showdown-team-panel { display: grid; }
+            .showdown-team-panel .showdown-plate { width: 100%; min-height: 65px; }
+        }
+        .showdown-topbar { flex-direction: row; padding: 4px 7px; }
+        .showdown-topbar-right { align-self: start; width: auto; }
+        .showdown-topbar-right .showdown-vs { display: none; }
+        .showdown-team-panel.enemy .showdown-plate { flex: none; width: min(19.5vw,173px); }
+        .showdown-menu .showdown-tech-pill, .showdown-menu .showdown-stance-chip { min-height: 44px; padding: 3px 6px; }
+        .showdown-menu .showdown-menu-label { font-size: 13px; }
+        .pet-native-console .showdown-menu-label small { font-size: 10px; }
+        .pet-native-targets button { min-height: 65px; }
+        .showdown-team-panel .showdown-plate .showdown-plate-portrait { width: 34px; height: 34px; }
+        .showdown-plate-name { font-size: 11px; }
+        .showdown-plate-body { gap: 1px; }
+        .journey-battle-tell { font-size: 12px; padding-block: 5px; }
+        .pta-orders-heading { margin-bottom: 4px; padding-bottom: 3px; }
+        .pet-native-prompt b { font: 750 14px/1.15 var(--pact-body); }
+        .pet-native-detail .showdown-inspector-head { align-items: start; flex-direction: column; }
+        .pet-native-detail .showdown-inspector-cat { max-width: 100%; padding: 0; }
+        @media(max-height:450px) {
+            .pet-native-console .showdown-menu .showdown-tech-pill {
+                min-height: 44px; padding: 3px 7px; gap: 2px 4px;
+                .showdown-menu-label { font-size: 13px; }
+            }
+            .showdown-menu:not(.targeting) .showdown-stance-chip { min-height: 44px; }
+            .pet-native-console .showdown-tech-grid, .showdown-menu .showdown-stance-chips { gap: 3px; }
+        }
+        @media(max-width:800px) {
+            .showdown-team-panel.enemy .showdown-plate { padding: 3px 8px; }
+            .showdown-team-panel.enemy .showdown-plate-portrait { display: none; }
+            .pet-native-team .showdown-team-panel .showdown-plate { padding-block: 3px; }
+        }
+        @media(max-width:759px) {
+            .pet-native-layout { grid-template-columns: 158px minmax(0,1fr); }
+            .pet-native-team { grid-row: 1/3; }
+            .pet-native-detail { grid-column: 2; }
+            .pet-native-detail .showdown-inspector-head { flex-direction: row; align-items: center; }
+        }
+    }
+}
+@media(max-width:480px), (max-height:490px) {
+    body:has(.journey-combat) > .pet-native-hud {
+        .pact-entry-face { height: 104px; &[data-figure] { height: 96px; } }
+        .showdown-journey-entry[data-entrance] h2 { font-size: 30px; }
+    }
+}
+/* The card covers the foot of the arena. Raise the picture until the near companion stands clear of it. */
+@media(min-width:801px) and (min-height:491px) {
+    body:has(.journey-combat) > .pet-native-hud {
+        .showdown-scene-viewport { transition: translate .35s ease-out; }
+        &:has(.pact-entrance) .showdown-scene-viewport { translate: 0 -10%; }
+    }
+}
+/* A phone on its side: the longest introduction and both call-outs still fit without scrolling. */
+@media(max-height:400px) and (orientation:landscape) {
+    body:has(.journey-combat) > .pet-native-hud .showdown-journey-entry[data-entrance] {
+        max-height: 68%; padding-block: 8px max(10px,env(safe-area-inset-bottom));
+        h2 { font-size: 26px; }
+        p { margin-top: 3px; font-size: 16px; line-height: 1.25; }
+    }
+}
+@media(max-width:480px) {
+    body:has(.journey-combat) > .pet-native-hud .showdown-journey-entry[data-entrance] {
+        grid-template: minmax(0,1fr) auto / auto minmax(0,1fr); gap: 10px 14px; padding: 12px 14px max(12px,env(safe-area-inset-bottom));
+        button { grid-column: 1/-1; }
+    }
+}

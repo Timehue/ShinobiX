@@ -50,6 +50,28 @@ test('interrupting a start uses its authored contact and preserves travel across
     assert.ok(Math.abs(first.travel+stopped.travel-.45)<1e-9);
 });
 
+test('a portrait paints the starting contact once even when a mobile frame spans multiple steps', () => {
+    const portrait = {
+        'start-run':{count:1, period:.05, speed:675, times:[0], target:'run', exitFrame:1},
+        run:{count:8, period:.4, speed:675},
+    };
+    const start = {page:'start-run', time:0};
+    const first = fitSectorStride(portrait,start,'run',.05,100,1,0,0);
+    assert.equal(first.page,'start-run');
+    assert.ok(Math.abs(first.distance-.05*675)<.00001);
+    const held = fitSectorStride(portrait,first,'run',.04,100,1,0,0);
+    assert.equal(held.page,'start-run');
+    assert.equal(held.distance,0);
+    const next = fitSectorStride(portrait,held,'run',.03,100,1,0,held.time);
+    assert.equal(next.page,'run');
+    assert.equal(next.cell,1);
+    assert.ok(Math.abs(next.distance-.03*675)<.00001);
+    const limited = fitSectorStride(portrait,start,'run',.05,2,1,0,0);
+    assert.equal(limited.distance,2);
+    assert.ok(Math.abs(limited.time*675-2)<.0001);
+    assert.equal(fitSectorStride(portrait,start,'run',.016,100,1,0,0).time,.016);
+});
+
 test('a slow display tick shows the first part of the stop and preserves its ground distance', () => {
     const first = fitSectorStride(bank,{page:'run',time:.48},null,.4,12,1,0,.48);
     assert.equal(first.page,'stop-right');

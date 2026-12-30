@@ -22,6 +22,10 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
     stage = request["stage"]
     if stage not in ("A", "B", "C", "finish", "paint", "recognize"):
         raise ValueError("invalid-stage")
+    from browser_motion import COMBAT_WEAPONS
+    weapon = request.get("combatWeapon")
+    if "combatWeapon" in request and (stage not in ("A", "finish") or weapon not in COMBAT_WEAPONS):
+        raise ValueError("invalid-combat-weapon")
     asset, master = request["assetId"], request["masterSha256"]
     if not re.fullmatch("[a-f0-9]{32}", asset) or not re.fullmatch("[a-f0-9]{64}", master):
         raise ValueError("invalid-job-binding")
@@ -85,6 +89,10 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
                 if stage != "A" or not 0 < len(raw) <= 3*1024**2 or sha256(raw).hexdigest() != fit["sourceSha256"]:
                     raise ValueError("invalid-figure-portrait")
                 options["portrait"] = raw
+            if weapon:
+                if "portrait" not in options:
+                    raise ValueError("missing-weapon-portrait")
+                options["combat_weapon"] = weapon
         if not ledger.put(key, "submitting", skip_if_exists=True):
             return {"status": "unknown"}
         call_id = function.spawn(*args, **options).object_id
@@ -130,9 +138,15 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
                 raise ValueError("invalid-lost-style-binding")
             return {"status":"lost-style", "callId":call_id, "lostStyle":lost}
         from browser_motion import worker_delivery_objects
-        worker_delivery_objects(result, asset, request["sourceSha256"])
-        return {"status": "complete", "callId": call_id, "model": result["model"]}
+        objects = worker_delivery_objects(result, asset, request["sourceSha256"])
+        header = json.loads(objects[result["model"]["version"] + ".json"])
+        if header.get("combatWeapon") != weapon:
+            return {"status": "invalid-art", "callId": call_id}
+        return {"status": "complete", "callId": call_id, "model": result["model"],
+                **({"combatWeapon": weapon} if weapon else {})}
     receipt = result["receipt"]
+    if receipt.get("combatWeapon") != weapon:
+        return {"status": "invalid-art", "callId": call_id}
     if (receipt["style"] != stage or receipt["master"] != master or receipt["portrait"] != request["sourceSha256"]
             or sha256(result["archive"]).hexdigest() != receipt["archive"]
             or not re.fullmatch("[a-f0-9]{64}", receipt["movement"])
@@ -143,7 +157,8 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
         checked_style_battle_sprite(stage, receipt.get("battleSpriteSha256"), result.get("battleSprite"))
     except ValueError as error:
         return {"status": "failed", "callId": call_id, "detail": failure_detail(error)}
-    return {"status": "complete", "callId": call_id, "movement": receipt["movement"]}
+    return {"status": "complete", "callId": call_id, "movement": receipt["movement"],
+            **({"combatWeapon": weapon} if weapon else {})}
 
 
 def publish(request, lookup, destination):

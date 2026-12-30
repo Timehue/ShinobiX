@@ -83,6 +83,28 @@ class StageDispatchTest(unittest.TestCase):
         self.assertEqual(self.tick(), {"status": "pending", "callId": "fc-stageA"})
         self.assertEqual(self.function.spawn.call_args.kwargs, {"portrait": portrait})
 
+    def test_weapon_is_fixed_before_submit_and_must_match_the_returned_art(self):
+        portrait = b"fixed portrait"
+        master = json.dumps({"fit": {"sourceSha256": sha256(portrait).hexdigest(),
+                                     "sheetSha256": sha256(b"fitted sheet").hexdigest()}}).encode()
+        self.request.update(sourceSha256=sha256(portrait).hexdigest(), masterSha256=sha256(master).hexdigest(),
+                            descriptor=base64.b64encode(master).decode(), portrait=base64.b64encode(portrait).decode())
+        for value in ("unarmed", "blade", {}, None):
+            self.request["combatWeapon"] = value
+            with self.assertRaisesRegex(ValueError, "invalid-combat-weapon"):
+                self.tick()
+        self.function.spawn.assert_not_called()
+        self.request["combatWeapon"] = "spear"
+        self.assertEqual(self.tick()["status"], "pending")
+        self.assertEqual(self.function.spawn.call_args.kwargs, {"combat_weapon": "spear", "portrait": portrait})
+        receipt = {"style": "A", "master": self.request["masterSha256"], "portrait": self.request["sourceSha256"],
+                   "archive": sha256(b"motion").hexdigest(), "movement": "2" * 64}
+        self.lookup.return_value.get.return_value = {"archive": b"motion", "receipt": receipt}
+        self.assertEqual(self.tick()["status"], "invalid-art")
+        receipt["combatWeapon"] = "axe"
+        self.assertEqual(self.tick()["status"], "invalid-art")
+        self.function.spawn.assert_called_once()
+
     def test_a_whole_figure_portrait_must_be_the_jobs_and_style_a(self):
         self.request["portrait"] = base64.b64encode(b"someone else").decode()
         with self.assertRaisesRegex(ValueError, "invalid-figure-portrait"):

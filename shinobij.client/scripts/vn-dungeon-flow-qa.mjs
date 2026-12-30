@@ -35,7 +35,7 @@ try {
     const first = await text();
     // Same-burst input may advance only once.
     await page.getByRole('button', { name: 'Next', exact: true }).evaluate(button => { button.click(); button.click(); });
-    await page.waitForFunction(() => document.querySelector('.cvn-dialogue-text').textContent.includes('first seal is mine'));
+    await page.waitForFunction(() => document.querySelector('.cvn-dialogue-text').textContent.includes('first seal is a fight'));
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page.waitForFunction(first => document.querySelector('.cvn-dialogue-text').textContent === first, first);
     reports.push('Back and same-burst Next preserve line order');

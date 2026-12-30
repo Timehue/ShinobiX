@@ -27,6 +27,8 @@ import { settleRaidAiToken } from './_generic-ai-fight-authority.js';
 import { applyAiFightSecondaryRewards } from './_ai-fight-secondary.js';
 import { recordExamAiDefeat } from '../exams/_pass.js';
 import { GEAR_DROP_CHANCE_BP, rollGearDrop } from '../_gear-drops.js';
+import { liveSchematicRoll, rollSchematicDrops } from '../_schematic-drops.js';
+import { grantItemIds } from '../../shared/stacked-materials.js';
 import { compareWriteSoloPveSession, readSoloPveSession } from '../solo-pve/_store.js';
 import { isSoloPveSession } from '../solo-pve/_session.js';
 import { applySoloPveUsageCosts, withSoloPveSettlementReceipt } from '../solo-pve/_settlement.js';
@@ -218,6 +220,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // The upgrade gear piece this settle granted, for the result card. Reset
         // on every attempt, and unset on a replay (the pop-up still announces it).
         let grantedGearDropId = null as string | null;
+        let grantedSchematics: string[] = [];
         // The fight's HP lands ONCE across this settle and the generic
         // pve-outcome path (the lapse reconciler, /api/pve/fight-outcome), which
         // writes it from the same session. Both used to, so a late second write
@@ -226,6 +229,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let bodyWritten = false;
         const result = await mutatePlayerSave(playerName, async ({ character, record }) => {
             grantedGearDropId = null;
+            grantedSchematics = [];
             bodyWritten = false;
             const redeemed = Array.isArray(character.redeemedAiFightRewards)
                 ? (character.redeemedAiFightRewards as unknown[]).filter((entry): entry is { token: string; xp: number; ryo: number; capped: boolean; dailyCount: number; statPoints?: number } =>
@@ -430,13 +434,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ? rollGearDrop(paid, bossFight ? GEAR_DROP_CHANCE_BP.boss : GEAR_DROP_CHANCE_BP.normalFight)
                 : null;
             grantedGearDropId = gearDropId && (tokenData.battleKind ?? 'practice') !== 'practice' ? gearDropId : null;
-            const rewarded = applyAiFightSecondaryRewards(
+            // Schematic roll: the same gate as the step drop, and never from a practice fight.
+            // The sealed opponent's level caps the tier, so weak opponents cannot be farmed for high tiers.
+            grantedSchematics = dailyCount <= AI_FIGHT_HARD_CAP_PER_DAY && !reward.capped && (bossFight || !noDrop) && (tokenData.battleKind ?? 'practice') !== 'practice'
+                ? rollSchematicDrops(paid.level, bossFight ? 'boss' : 'normalFight', liveSchematicRoll, { contentLevel: tokenData.opponentLevel })
+                : [];
+            const secondary = applyAiFightSecondaryRewards(
                 paid,
                 tokenData,
                 dailyCount <= AI_FIGHT_HARD_CAP_PER_DAY,
                 randomInt(100) < 15,
                 gearDropId,
             );
+            const rewarded = grantedSchematics.length ? grantItemIds(secondary, grantedSchematics) : secondary;
             // The surviving HP rides in the SAME mutation as the payout, so a win
             // can never bank the reward while losing the damage it cost (or the
             // other way round). The player actor comes only from the mandatory
@@ -778,6 +788,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             dailyCount,
             fetchMissionsCredited,
             ...(grantedGearDropId ? { gearDrop: { itemId: grantedGearDropId } } : {}),
+            ...(grantedSchematics.length ? { schematicDrops: grantedSchematics } : {}),
             ...(raidProgression ? { raidProgression: {
                 fetchMissionsCredited: raidProgression.fetchMissionsCredited,
                 missionsCompleted: raidProgression.missionsCompleted,

@@ -6,6 +6,7 @@ import { roadNemesisPresentIn } from "../../../shared/road-nemesis";
 import { ordinaryWandererEncounter, WANDERER_RIFT_INDEX, WANDERER_TRADE_INDEX, type Wanderer } from "../../../shared/wanderer-roster";
 import { anglerTip, extraRoadWanderers, roadFightAftermath, roadNemesisWanderer, wandererForcesChoice, withPatrolStance, withOrdinaryPvePreview } from "./road-cast";
 import { ordinaryPvePortrait } from "./ordinary-pve-presentation";
+import { wandererAvatar } from "./wanderer-art";
 
 const BUCKET = 5000;
 const NOW = BUCKET * 6 * 60 * 60 * 1000 + 1_000;
@@ -34,6 +35,7 @@ test("ordinary road previews keep the roster appearance and honor named portrait
     assert.ok(encounter);
     assert.deepEqual(preview, { ...miner, level: encounter.level });
     assert.equal(ordinaryPvePortrait(encounter), "/portraits/pve/rivalMiner.webp");
+    assert.equal(wandererAvatar("rivalMiner"), ordinaryPvePortrait(encounter));
 
     const tsukika: Wanderer = { ...patrol, name: "Tsukika the Quiet Blade", archetype: "nightblade", verb: "attack", avatarKey: "nightblade" };
     assert.equal(withOrdinaryPvePreview(tsukika, 35, 12).avatarImage, "/portraits/pve/tsukika.webp");

@@ -358,7 +358,6 @@ async function expectLoadedSave(page: Page, api: AuthenticatedApiFixture, name =
 async function createAccount(page: Page) {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();
@@ -513,6 +512,7 @@ async function installPersistedAdaptiveSession(page: Page, accountName = "Adapti
         localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify({ [key]: { token: "adaptive-e2e-token" } }));
         localStorage.setItem("shinobix:activePlayerPersist", name);
         localStorage.setItem("shinobix:activeTokenPersist", "adaptive-e2e-token");
+        localStorage.setItem("villageView.v1", "menu");
         if (acknowledgeNotice) localStorage.setItem("shinobix:storage-notice-ack", "1");
         else localStorage.removeItem("shinobix:storage-notice-ack");
         localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
@@ -606,9 +606,11 @@ test("shell breakpoints expose exactly one complete navigation system", async ({
             if (entry.mobile) {
                 await expect(mobileNav).toBeVisible();
                 await expect(leftRail).toBeHidden();
-                await expect(rightRail).toBeHidden();
+                await expect(leftRail.locator(".left-profile-avatar")).toHaveCount(0);
+                await expect(rightRail).toHaveCount(0);
             } else {
-                await expect(mobileNav).toBeHidden();
+                await expect(mobileNav).toHaveCount(0);
+                await expect(page.locator(".mobile-top-hud, .mobile-menu-overlay")).toHaveCount(0);
                 await expect(leftRail).toBeVisible();
                 await expect(rightRail).toBeVisible();
                 await expectNoLargeOverlap(leftRail, page.locator(".center-game"));
@@ -617,8 +619,21 @@ test("shell breakpoints expose exactly one complete navigation system", async ({
             await expectViewportSafe(page, {
                 horizontalScrollers: [".table-scroll", ".ui-tabs", ".admin-tabs"],
             });
+            if (entry.width === 979) {
+                await mobileNav.locator(".menu-btn").click();
+                await expect(page.locator(".mobile-menu-close")).toBeFocused();
+            }
         });
     }
+
+    // The phone menu and its focus trap must be gone after moving to desktop.
+    await page.setViewportSize({ width: 979, height: 768 });
+    const menu = page.locator(".mobile-bottom-nav .menu-btn");
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await menu.click();
+    await expect(page.locator(".mobile-menu-close")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
 });
 
 test("village shell remains usable across the required visual matrix", async ({ page }, testInfo) => {
@@ -789,7 +804,6 @@ test("representative empty, loading, validation, long-content, and entitlement s
 
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();
@@ -972,7 +986,6 @@ test("capture adaptive shell and representative route evidence", async ({ page }
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByTestId("start-create").click();
-    await page.getByRole("button", { name: "Choose village" }).click();
     await page.locator(".cc-village-card").first().click();
     await page.getByRole("button", { name: "Choose bloodline" }).click();
     await page.locator(".cc-bloodline-card").first().click();

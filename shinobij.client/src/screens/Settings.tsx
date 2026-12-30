@@ -7,6 +7,7 @@ import { RecoveryCodeCard } from '../components/RecoveryCodeCard';
 import { GoogleLinkCard } from '../components/GoogleLinkCard';
 import { SignOutOtherDevicesCard } from '../components/SignOutOtherDevicesCard';
 import { AccountDeletionCard } from '../components/AccountDeletionCard';
+import { getVillageView, setVillageView } from '../lib/village-view';
 import { getReaderMode, setReaderMode, type ReaderMode } from '../lib/reader-preference';
 import { getAudioVolume, isAudioMuted, setAudioMuted, setAudioVolume, subscribeAudioMute } from '../lib/pet-music';
 import { primeGameAudio } from '../lib/game-audio';
@@ -25,6 +26,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
     character: Character; onVersionedCharacter: VersionedCharacterCommit; onDelete: () => Promise<void>;
 }) {
     const [reader, setReader] = useState(getReaderMode);
+    const [villageView, changeVillageView] = useState(getVillageView);
     const [muted, setMuted] = useState(isAudioMuted);
     const [volume, setVolume] = useState(getAudioVolume);
     const [homeSound, setHomeSound] = useState(() => residencePreference('sound'));
@@ -39,7 +41,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
     const changeBrightness = (level: number) => { setBrightness(level); setDisplayBrightness(level); };
     useEffect(() => subscribeAudioMute(() => { setMuted(isAudioMuted()); setVolume(getAudioVolume()); }), []);
     return <div className="settings-page card">
-        <header><p className="settings-eyebrow">YOUR PREFERENCES</p><h1><GameLettering text="Settings" /></h1><p>Make yourself at home. Manage sound, brightness, motion, story presentation, combat hotkeys, and your account.</p></header>
+        <header className="menu-painting"><p className="settings-eyebrow">YOUR PREFERENCES</p><h1><GameLettering text="Settings" /></h1><p>Adjust sound, display, story playback, combat controls and your account.</p></header>
         <section className="settings-section" aria-labelledby="presentation-heading">
             <h2 id="presentation-heading">Story presentation</h2>
             <label htmlFor="settings-reader">Visual novel reader</label>
@@ -75,6 +77,17 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
             <p className="hint">Makes the whole game lighter or darker. Saved on this device.</p>
             <label className="settings-check"><input type="checkbox" checked={calm} onChange={e => { setCalm(e.target.checked); setReduceMotion(e.target.checked); }} />Reduce motion and effects</label>
             <p className="hint">Calms animation, camera movement and visual effects, like your device's Reduce Motion setting. Some effects change the next time the game loads.</p>
+            <label htmlFor="settings-village-view">Village view</label>
+            <select id="settings-village-view" data-gamepad-horizontal-select="true" value={villageView}
+                aria-describedby="village-view-hint" onChange={event => {
+                    const view = event.target.value === 'walk' ? 'walk' : 'menu';
+                    setVillageView(view);
+                    changeVillageView(view);
+                }}>
+                <option value="walk">Walkable village (default)</option>
+                <option value="menu">Classic menu</option>
+            </select>
+            <p id="village-view-hint" className="hint">Choose a destination from the menu or walk to its building. Applies to all four villages and Central on this device.</p>
             {menuScaleAvailable() && <>
                 <label htmlFor="settings-menu-size">Menu size</label>
                 <select id="settings-menu-size" data-gamepad-horizontal-select="true" value={fullMenus ? 'full' : 'compact'}

@@ -332,6 +332,7 @@ async function installPetHomeApi(page: Page) {
         localStorage.setItem("shinobix:activePlayerPersist", "PetHomeVisualQA");
         localStorage.setItem("shinobix:activeTokenPersist", "qa-session-token");
         localStorage.setItem("shinobix:storage-notice-ack", "1");
+        localStorage.setItem("villageView.v1", "menu");
     }, { capabilities: CAPABILITIES_REPLY, imageManifest: EMPTY_IMAGE_MANIFEST, generic: GENERIC_REPLY, shellBootPaths: SHELL_BOOT_PATHS });
 
     await page.route("**/api/**", async (route) => {
@@ -1135,6 +1136,11 @@ test("refined companion and Sunscar pages", async ({ page }, testInfo) => {
     async function fit(name: string, selector: string) {
         await page.locator(selector).scrollIntoViewIfNeeded();
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+        // Exercise native lazy loading before checking the entire poster wall.
+        for (const poster of await page.locator(`${selector} img[loading="lazy"]:visible`).all()) {
+            await poster.scrollIntoViewIfNeeded();
+        }
+        await page.locator(selector).scrollIntoViewIfNeeded();
         await expect.poll(() => page.locator(`${selector} img`).evaluateAll(images => (images as HTMLImageElement[]).filter(image => !image.complete || !image.naturalWidth).map(image => image.src))).toEqual([]);
         await page.locator(`${selector} img`).evaluateAll(images => Promise.all((images as HTMLImageElement[]).map(image => image.decode())));
         await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true, animations: "disabled" });

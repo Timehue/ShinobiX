@@ -53,7 +53,7 @@ import {
     type IntroFilm, type IntroFilmShot, type IntroFilmShotArt, type IntroStageView,
 } from "./introShots";
 import { startVnScore, stopVnScore } from "../../lib/vn-cinematic-score";
-import { isAudioMuted, isAudioMutedWithAcademyDefault, setAcademySoundDefault, setAudioMuted, subscribeAudioMute } from "../../lib/pet-music";
+import { getAudioVolume, isAudioMuted, isAudioMutedWithAcademyDefault, setAcademySoundDefault, setAudioMuted, setAudioVolume, subscribeAudioMute } from "../../lib/pet-music";
 import { syncPlaybackAudioSession } from "../../lib/academy-sound-default";
 import "./intro-cinematic.css";
 
@@ -317,7 +317,8 @@ export function IntroCinematic({
     useLayoutEffect(() => {
         if (!replay) setAcademySoundDefault(true);
     }, [replay]);
-    useEffect(() => subscribeAudioMute(() => setMuted(isAudioMuted())), []);
+    const [volume, setVolume] = useState(getAudioVolume);
+    useEffect(() => subscribeAudioMute(() => { setMuted(isAudioMuted()); setVolume(getAudioVolume()); }), []);
 
     // The owner's song plays once (2026-12-07: "use this song for it"), then
     // the village's own theme takes over ("when it finishes the song have it go
@@ -334,12 +335,24 @@ export function IntroCinematic({
 
     const toggleSound = () => {
         const next = !isAudioMuted();
+        // Turning sound back on after the slider was dragged to zero would
+        // still be silent, so bring the level back up to something audible.
+        if (!next && getAudioVolume() === 0) setAudioVolume(0.6);
         setAudioMuted(next);
         syncPlaybackAudioSession();
         if (!next && !companionMode) {
             if (!inFilm) startIntroAmbience();
             playScore();
         }
+    };
+
+    // The slider sets the same master volume as Settings. Dragging it to zero
+    // mutes; dragging it up from muted turns sound on.
+    const changeVolume = (value: number) => {
+        setAudioVolume(value);
+        const nowMuted = isAudioMuted();
+        if (value === 0 && !nowMuted) setAudioMuted(true);
+        else if (value > 0 && nowMuted) toggleSound();
     };
 
     // Shrine ambience bed for the summon beat (honours the global master mute).
@@ -687,7 +700,13 @@ export function IntroCinematic({
                         className={`icx-line ${line.speaker === "narrator" ? "is-narrator" : ""}`}
                         aria-hidden="true"
                     >
+                        {/* The untyped rest is laid out but invisible, so the
+                            centred line never re-wraps or shifts as it types:
+                            each letter appears where it will finally sit. */}
                         {fullText.slice(0, typedCount)}
+                        {typedCount < fullText.length && (
+                            <span className="icx-line-rest">{fullText.slice(typedCount)}</span>
+                        )}
                     </p>
                     <span className="ui-sr-only">{fullText}</span>
                     {typingDone && !companionMode && phase.stage === "pre" && phase.idx === 0 && (
@@ -712,6 +731,7 @@ export function IntroCinematic({
             {/* The only other sound switch is in Settings, behind this overlay.
                 A streamer asked "is there sound?" and never found it. */}
             {phase.kind !== "whiteout" && (
+                <div className="icx-sound-wrap" onClick={(e) => e.stopPropagation()}>
                 <button
                     type="button"
                     className={`icx-sound ${muted ? "is-muted" : ""}`}
@@ -725,6 +745,17 @@ export function IntroCinematic({
                 </svg>
                     <span className="icx-sound-label">{muted ? "Sound off" : "Sound on"}</span>
                 </button>
+                <input
+                    type="range"
+                    className="icx-volume"
+                    min="0"
+                    max="100"
+                    step="1"
+                    aria-label="Volume"
+                    value={muted ? 0 : Math.round(volume * 100)}
+                    onChange={(e) => changeVolume(Number(e.target.value) / 100)}
+                />
+                </div>
             )}
 
             {phase.kind === "vow" && (

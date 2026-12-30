@@ -25,7 +25,7 @@ class CostumePromptTest(unittest.TestCase):
         asset = "2" * 32
 
         def request(_portrait, _source, _template, correction, _previous, *, sector_guide, head_turnaround,
-                    torso_fit=False, reference_identity=False, neutral_light=False):
+                    torso_fit=False, reference_identity=False, neutral_light=False, gallery=False):
             return {"guide": sector_guide, "prompt": paint_portrait.PROMPT + (
                 paint_portrait.HEAD_TURNAROUND if head_turnaround else "") + (
                         paint_portrait.MODEL_LIGHT if neutral_light else ""), "correction": correction}
@@ -60,6 +60,8 @@ class CostumePromptTest(unittest.TestCase):
                     first_binding = json.loads((folder/"edit-1/completed.json").read_bytes())["binding"]
                     self.assertEqual(first_binding.get("headTurnaround", False), enabled)
                     self.assertEqual(first_binding.get("neutralLight", False), enabled)
+                    self.assertEqual(first_binding.get("gallery"), paint_portrait.gallery_style.GALLERY if enabled else None)
+                    self.assertEqual([call.kwargs.get("gallery", False) for call in build.call_args_list], [enabled] * 3)
                     self.assertEqual([call.kwargs["neutral_light"] for call in build.call_args_list], [enabled] * 3)
 
 
@@ -78,7 +80,7 @@ class RepairTest(unittest.TestCase):
 
     @staticmethod
     def request(_portrait, _source, _template, correction, previous, *, sector_guide, head_turnaround,
-                torso_fit=False, reference_identity=False, attempt=2, neutral_light=True):
+                torso_fit=False, reference_identity=False, attempt=2, neutral_light=True, gallery=False):
         return {"correction": correction, "previous": sha256(previous).hexdigest() if previous else None,
                 "torsoFit": torso_fit, "attempt": attempt}
 
@@ -128,7 +130,7 @@ class PaletteTest(unittest.TestCase):
 
     @staticmethod
     def request(_portrait, _source, _template, correction, _previous, *, sector_guide, head_turnaround,
-                palette_prompt=False, torso_fit=False, reference_identity=False, neutral_light=True):
+                palette_prompt=False, torso_fit=False, reference_identity=False, neutral_light=True, gallery=False):
         return {"guide": sector_guide, "correction": correction, "palette": palette_prompt}
 
     def test_new_jobs_name_the_palette_and_correct_the_painting(self):
@@ -264,6 +266,10 @@ class PaletteTest(unittest.TestCase):
             bare = paint_portrait.edit_request(upload, "1" * 64, template, None, sector_guide=None,
                                                reference_identity=True)["prompt"]
             previous = paint_portrait.edit_request(upload, "1" * 64, template, None, neutral_light=False)["prompt"]
+            repair = paint_portrait.edit_request(upload, "1" * 64, template, "Sleeve", guide.getvalue(), gallery=True)
+            self.assertIn("Image 4 shows four unrelated characters", repair["prompt"])
+            self.assertIn("Image 5 is the rejected first sheet", repair["prompt"])
+            self.assertEqual(repair["images"][3], paint_portrait.image_input(paint_portrait.gallery_style.reference()))
         self.assertNotIn(paint_portrait.MODEL_LIGHT, previous)
         self.assertIn("No yellow color cast", bare)
         self.assertEqual(prompts[False], previous.replace(paint_portrait.HEAD_TURNAROUND,

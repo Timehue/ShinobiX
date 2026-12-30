@@ -23,6 +23,7 @@ import { PVE_SPECIALIST_FIELDS, type PveSpecialistField } from '../../shared/rel
 import { ITEM_CATALOG, BUILTIN_BLOODLINE_IDS, type CatalogItem } from './_item-catalog.js';
 import { budgetItemBonuses } from '../_item-budget.js';
 import { isStepItemId } from '../../shared/gear-steps.js';
+import { mintedArmorReduction } from '../../shared/schematic-roll.js';
 import { namedGearFitsEquipSlot } from '../../shared/named-gear-rules.js';
 
 // Armor damage-reduction per quality tier — mirrors armorQualityTiers in
@@ -130,7 +131,9 @@ function sumArmorReduction(equipment: unknown, getItem: (id: string) => ItemLike
             // A gear step drop carries an exact reduction. Only the built in catalog
             // may set it, so a forged custom item cannot claim one.
             const stepReduction = isStepItemId(id) ? ITEM_CATALOG[id]?.armorReduction : undefined;
-            total += typeof stepReduction === 'number' ? stepReduction : armorReductionForQuality(item.armorQuality);
+            // A schematic-built piece rolls its own reduction, held to its tier's range.
+            const exact = stepReduction ?? mintedArmorReduction(id, item.armorReduction);
+            total += typeof exact === 'number' ? exact : armorReductionForQuality(item.armorQuality);
         }
     }
     return total;

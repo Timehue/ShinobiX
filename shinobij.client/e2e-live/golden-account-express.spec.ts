@@ -12,7 +12,10 @@ async function expectHealthyViewport(page: Page) {
     const brokenVisibleImages = await page.locator('img:visible').evaluateAll((images) => images
         .filter((image) => {
             const element = image as HTMLImageElement;
-            return element.complete && element.naturalWidth === 0;
+            // The landing page gives a below-the-fold image its source only as it
+            // nears the viewport, so one with no source yet has not failed to load.
+            const requested = element.hasAttribute('src') || element.hasAttribute('srcset');
+            return requested && element.complete && element.naturalWidth === 0;
         })
         .map((image) => (image as HTMLImageElement).currentSrc || (image as HTMLImageElement).src));
     // The image guard (src/lib/imageErrorGuard.ts) hides an image it gave up on,
@@ -29,7 +32,6 @@ async function createCharacter(page: Page) {
     await expectHealthyViewport(page);
 
     await page.getByTestId('start-create').click();
-    await page.getByRole('button', { name: 'Choose village' }).click();
     await page.locator('.cc-village-card').first().click();
     await page.getByRole('button', { name: 'Choose bloodline' }).click();
     await page.locator('.cc-bloodline-card').first().click();

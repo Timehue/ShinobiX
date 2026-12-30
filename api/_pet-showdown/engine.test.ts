@@ -578,6 +578,21 @@ test('the turn-cap judge decides a standing fight on the reference model ladder'
     assert.equal(end?.judgeReason, 'pets');
 });
 
+test('a journey trainer seals six, and every other fight keeps its cap of five', () => {
+    const seal = (journeyPartySize: 6 | undefined, rewardEligible: boolean) => {
+        const team = (side: string) => Array.from({ length: 7 }, (_, i) => makePet(side + i));
+        return createShowdownSession({ sessionId: 'six', playerName: 'Tester', format: '2v2', tier: 'warrior', seed: 6,
+            playerPets: team('p'), enemyPets: team('e'), enemyTeamName: 'Foes', journeyPartySize, rewardEligible });
+    };
+    const journey = seal(6, false);
+    assert.deepEqual(journey.enemy.map((p) => [p.id, p.benched]),
+        [['e0', false], ['e1', false], ['e2', true], ['e3', true], ['e4', true], ['e5', true]]);
+    assert.equal(journey.player.length, 6);
+    for (const usual of [seal(undefined, false), seal(undefined, true), seal(6, true)]) {
+        assert.deepEqual([usual.player.length, usual.enemy.length], [5, 5]);
+    }
+});
+
 test('the state view carries NO turn-order projection (owner ruling)', () => {
     // Who acts first is learned by watching a round. A projection on the wire
     // is exactly the spoiler the ruling removed — pin its absence so it cannot

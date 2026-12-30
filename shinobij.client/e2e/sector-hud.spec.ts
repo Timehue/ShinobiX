@@ -335,7 +335,7 @@ for (const [width,height] of [[360,560],[412,800],[390,664],[844,390],[568,320]]
     for (const control of await page.locator('.sector-hud button').all()) await expectUncoveredControl(page,control);
     expect(await page.locator('.sector-hud').evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
     await page.getByRole('button',{name:'Claim 288 ryo'}).click();
-    await page.getByRole('button',{name:'Fight garrison'}).click();
+    await page.getByRole('button',{name:'Attack garrison'}).click();
     await page.getByRole('button',{name:'Raid controlled sector'}).click();
     expect(await page.evaluate(()=>window.sectorFixture.events)).toEqual(['claim','garrison','raid-sector']);
     await page.screenshot({path:info.outputPath(`lavafront-${width}x${height}.png`)});
@@ -376,9 +376,11 @@ for (const [width, height] of [[320,568],[360,800],[390,844],[430,932],[667,375]
         await page.locator('.sector-image-map img').evaluateAll(images=>Promise.all(images.map(image=>(image as HTMLImageElement).decode().catch(()=>{}))));
         const closedMap = await page.locator('.sector-image-map').boundingBox();
         const closedHud = await page.locator('.sector-hud').boundingBox();
-        if (width >= 980) {
-            const nav = await page.locator('.mobile-bottom-nav').boundingBox();
-            expect((nav?.height ? nav.y : height) - (closedHud!.y + closedHud!.height)).toBeLessThanOrEqual(14);
+        await expect(page.locator('.mobile-bottom-nav')).toHaveCount(compact ? 1 : 0);
+        if (!compact) {
+            const gap = height - (closedHud!.y + closedHud!.height);
+            expect(gap).toBeGreaterThanOrEqual(-1);
+            expect(gap).toBeLessThanOrEqual(14);
             await expect(page.getByRole('list', {name: 'Sector players'})).toBeVisible();
         }
         await expect(page.locator('.sector-hud-art')).toHaveCount(0);
@@ -400,8 +402,7 @@ for (const [width, height] of [[320,568],[360,800],[390,844],[430,932],[667,375]
         const stage = await page.locator('.sector-image-map').boundingBox();
         expect(stage!.width).toBeCloseTo(closedMap!.width, 0);
         const hud = await page.locator('.sector-hud').boundingBox();
-        const nav = await page.locator('.mobile-bottom-nav').boundingBox();
-        if (!compact) expect(stage!.y + stage!.height).toBeLessThanOrEqual(nav?.height ? nav.y : height);
+        if (!compact) expect(stage!.y + stage!.height).toBeLessThanOrEqual(height);
         if (width >= 980 || (width >= 560 && height <= 450)) {
             expect(hud!.x).toBeGreaterThanOrEqual(stage!.x + stage!.width);
             if (width >= 980 && await page.locator('.continuous-world-map').count()) {
@@ -630,7 +631,9 @@ test('real sector contest attack is a card duel with that player, retaining the 
     });
     await expect(page.getByRole('button',{name:'Contested · Card Battle'})).toBeVisible();
     await page.screenshot({path:`${evidence}/contest.png`});
-    await page.getByRole('button',{name:'Card Battle Shinobi001'}).click();
+    const attack = page.getByRole('button',{name:'Attack Shinobi001'});
+    await expect(attack).toHaveAttribute('title', 'Card battle');
+    await attack.click();
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen','sectorCard');
     expect(normalAttacks).toBe(0);
     expect(engages).toEqual([{action:'engage',playerName:'AuditNinja',sectorWarId:'fixture-card-war',target:'Shinobi001'}]);
@@ -642,7 +645,9 @@ test('a refused card duel says why on that player\'s row and leaves the sector u
         await cardWar(page);
         await page.route('**/api/village/sector-card',route=>route.fulfill({status:409,json:{error:'That shinobi just lost a battle and is recovering. You can challenge them in 2 min.'}}));
     });
-    await page.getByRole('button',{name:'Card Battle Shinobi001'}).click();
+    const attack = page.getByRole('button',{name:'Attack Shinobi001'});
+    await expect(attack).toHaveAttribute('title', 'Card battle');
+    await attack.click();
     await expect(page.getByText('That shinobi just lost a battle and is recovering. You can challenge them in 2 min.',{exact:true})).toBeVisible();
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen','worldMap');
     await expect(page.locator('.sector-image-map')).toBeVisible();
@@ -674,7 +679,7 @@ test('sector info, hunt and depleted exploration preserve their callbacks',async
     await page.getByRole('button',{name:'Sector info · Claim ready'}).click();
     await expect(page.getByText('River Guard',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Claim 288 ryo'}).click();
-    await page.getByRole('button',{name:'Fight garrison'}).click();
+    await page.getByRole('button',{name:'Attack garrison'}).click();
     await page.getByRole('button',{name:'Raid controlled sector'}).click();
     await page.screenshot({path:`${evidence}/details-fixture.png`});
     await page.getByRole('button',{name:'Close Sector Info'}).click();
@@ -1035,8 +1040,8 @@ for (const [width,height] of [[1366,768],[390,844]]) test(`sector chat listens a
     expect(server.posts).toEqual([{sector:22,text:'Holding the east torii.'}]);
     await expect(page.locator('.sector-chat-line.is-own')).toHaveCount(1);
     const hud = await page.locator('.sector-hud').boundingBox();
-    const nav = await page.locator('.mobile-bottom-nav').boundingBox();
-    if (width >= 980) expect(hud!.y + hud!.height).toBeLessThanOrEqual((nav?.height ? nav.y : height) + 1);
+    await expect(page.locator('.mobile-bottom-nav')).toHaveCount(width < 980 ? 1 : 0);
+    if (width >= 980) expect(hud!.y + hud!.height).toBeLessThanOrEqual(height + 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const log = page.locator('.sector-chat-log');
     expect(await log.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);

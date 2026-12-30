@@ -1,11 +1,26 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
+import type { Character } from "../types/character";
 import { collapseGearDrops, gainedGearDrops, MAX_DROP_CARDS, stepCounts } from "./gear-drop-watch";
 
 describe("gear drop watch", () => {
     it("counts only gear step items, in the bag and equipped", () => {
         const counts = stepCounts(["cloth-hood", "cloth-hood-s1", "cloth-hood-s1", "potion-rejuvenation"], { head: "iron-kabuto-s2", hand: "training-katana" });
         assert.deepEqual([...counts], [["cloth-hood-s1", 2], ["iron-kabuto-s2", 1]]);
+    });
+
+    it("counts schematics and Stat Seals from their stacks, and no other stack", () => {
+        // The save's own shape: Character.itemStacks is an array of rows.
+        const stacks: NonNullable<Character["itemStacks"]> = [
+            { itemId: "schematic-rare-weapon", count: 2 }, { itemId: "schematic-legendary-armor-reflect", count: 1 },
+            { itemId: "schematic-stat-seal", count: 3 }, { itemId: "hunt-titan-bone", count: 9 }, { itemId: "schematic-epic-armor", count: 0 },
+        ];
+        const counts = stepCounts(["cloth-hood-s1"], {}, stacks);
+        assert.deepEqual([...counts], [["cloth-hood-s1", 1], ["schematic-rare-weapon", 2], ["schematic-legendary-armor-reflect", 1], ["schematic-stat-seal", 3]]);
+        // A second copy of a held schematic is one new card.
+        const more = stepCounts(["cloth-hood-s1"], {}, [{ itemId: "schematic-rare-weapon", count: 3 }, ...stacks.slice(1)]);
+        assert.deepEqual(gainedGearDrops(counts, more, 4), [{ key: 4, itemId: "schematic-rare-weapon" }]);
+        assert.equal(stepCounts([], {}, [null, "schematic-rare-weapon", {}]).size, 0);
     });
 
     it("tolerates a missing bag or equipment", () => {

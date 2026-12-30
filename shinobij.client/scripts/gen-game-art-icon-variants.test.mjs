@@ -51,6 +51,9 @@ test('every GameArtIcon kind has a small delivery copy within the 96 px box', ()
 
 test('GameArtIcon serves the small copy up to 48 px and the full art above it', () => {
     assert.match(component, /const SMALL_ICON_MAX_PX = 48;/);
+    // The glyph adapter supplies an em width. It still renders at inline text size.
+    assert.match(component, /const size = requested === "1em" \? 20 : requested;/);
+    assert.match(component, /width: size, height: size/);
     assert.match(component, /typeof size === "number" && size <= SMALL_ICON_MAX_PX \? `\/ui\/icon-96\/\$\{kind\}\.webp` : ART\[kind\]/);
     assert.match(component, /src=\{gameArtIconSrc\(kind, size\)\}/);
 });

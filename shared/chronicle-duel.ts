@@ -590,14 +590,6 @@ const ELEMENT_PROFILE: Record<
   Earth: { attack: -100, defense: 200 },
 };
 
-const ELEMENT_LORE: Readonly<Record<ChronicleElement, string>> = {
-  Fire: "its fire chakra blazes through every strike",
-  Water: "its water chakra turns defense into relentless motion",
-  Earth: "its earth chakra anchors an unbreakable stance",
-  Wind: "its wind chakra makes every movement razor-fast",
-  Lightning: "its lightning chakra erupts before rivals can react",
-};
-
 function stableElementIndex(key: string, modulo: number): number {
   let hash = 0;
   for (const character of key)
@@ -631,18 +623,6 @@ function finishSentence(value: string): string {
   return /[.!?]$/.test(normalized) ? normalized : `${normalized}.`;
 }
 
-const MECHANICAL_SOURCE_DESCRIPTION = /\b(?:card|starter|beginner|coverage|attack|attacker|defender|stats?|power|pressure|control|combo|flip(?:per|s)?|lane|support-style|top|bottom|left|right|corner|row|direction|vertical|all-direction|rare|epic)\b/i;
-
-function monsterLoreFromSource(
-  source: TileCard,
-  element: ChronicleElement,
-): string {
-  const fieldRecord = MECHANICAL_SOURCE_DESCRIPTION.test(source.description)
-    ? `Chronicle scribes first recorded ${source.name} in the field.`
-    : finishSentence(source.description);
-  return `${fieldRecord} Witnesses say ${ELEMENT_LORE[element]}.`;
-}
-
 /** Per-card exact stat overrides — hand-tuned numbers that bypass the tier +
  * element formula for specific signature cards. Keyed by tile-card id. */
 const MONSTER_STAT_OVERRIDES: Readonly<
@@ -672,9 +652,7 @@ function monsterFromSource(source: TileCard): ChronicleMonsterCard {
     id: source.id,
     name: source.name,
     ...(source.image ? { image: source.image } : {}),
-    lore: isTrainingDummy
-      ? "An academy practice construct built to absorb a new shinobi's first committed strike."
-      : monsterLoreFromSource(source, element),
+    lore: finishSentence(source.description),
     element,
     rarity: source.rarity,
     cardClass: "monster",
@@ -822,21 +800,46 @@ const STORY_KAGE_ART: Readonly<Record<string, string>> = {
     "/portraits/kage-sable-nocturne-hollow.webp",
 };
 
-/** In-fiction flavor for story-boss cards, banded like the stat profile. Kept
- * diegetic on purpose (no level/chapter meta — the scribes don't know what a
- * "chapter" is): the Chronicle records the world, so the lore talks about the
- * village and the Hollow, never about the game. */
-function storyLoreFor(source: ChronicleStorySource): string {
-  if (source.levelReq >= 100)
-    return `What became of ${source.village}'s own Kage when the Hollow finished with them. The survivors tell it quietly, and never twice the same.`;
-  if (source.levelReq >= 65)
-    return `A name from ${source.village}'s darkest season. The shinobi who finally faced them rarely talk about it sober.`;
-  if (source.levelReq >= 25)
-    return `Pressed from field reports out of ${source.village}. No two witnesses agreed, so the scribes printed the worst version.`;
-  if (source.levelReq <= 4)
-    return `Every legend starts as somebody's first real fight. ${source.village} still talks about this one.`;
-  return `One of ${source.village}'s harder lessons, taken down by a scribe who watched from a prudent rooftop.`;
-}
+/** One line for each story boss, keyed by its AI profile. It speaks about the
+ * boss and the world, never about levels or chapters. */
+const STORY_BOSS_LORE: Readonly<Record<string, string>> = {
+  "story-ai-stormveil-village-4": "First blade on the Stormveil sand, quick as the squall line and twice as eager.",
+  "story-ai-stormveil-village-15": "The gates of Stormveil have a lock, a bar and a captain, and only the captain matters.",
+  "story-ai-stormveil-village-25": "The tower's spy, sealed in living lightning, counts every face in the rain by the light of the flashes.",
+  "story-ai-stormveil-village-35": "Four hundred years it has guarded the heart of the Engine, with a single question carved on its slate.",
+  "story-ai-stormveil-village-50": "One sword, one seal and a single storm. Where the steel falls, the lightning follows it down.",
+  "story-ai-stormveil-village-65": "The tower sends them when it wants silence. They arrive together, like weather.",
+  "story-ai-stormveil-village-75": "Kesa Volt's daughter, who can read a cable by its hum and bring the whole arena down with one cut.",
+  "story-ai-stormveil-village-85": "The storm hollowed out the general and left the armor standing guard, both hands folded on its warhammer.",
+  "story-ai-stormveil-village-100": "For thirty years he held the storm above his village. In the end it looked out through his eyes.",
+  "story-ai-ashen-leaf-village-4": "It grew from the ashes of the village's record keepers, and it wakes when an unproven hand touches the grove.",
+  "story-ai-ashen-leaf-village-15": "The roots heard the oath and climbed the staff to bind the hand that swore it.",
+  "story-ai-ashen-leaf-village-25": "It remembers every name ever carved in cedar, and it guards the ones that were cut away.",
+  "story-ai-ashen-leaf-village-35": "Cast from the ashes of the first fire, and still burning at the same post.",
+  "story-ai-ashen-leaf-village-50": "Stillness deep as old roots, broken by a single strike that splits stone.",
+  "story-ai-ashen-leaf-village-65": "Gray coats between the trees. What the Register has marked, they bring home.",
+  "story-ai-ashen-leaf-village-75": "The grief of the founders, given claws and chained beneath the kiln.",
+  "story-ai-ashen-leaf-village-85": "Last champion of the old roots, wearing a forest's worth of years as armor.",
+  "story-ai-ashen-leaf-village-100": "She took the First Flame into her own hands, and it has been burning her ever since.",
+  "story-ai-frostfang-village-4": "Two hundred pounds of teeth and white breath, and no pen in Frostfang has held it for long.",
+  "story-ai-frostfang-village-15": "His boots march and his mouth speaks, but every step and every word belongs to the Count.",
+  "story-ai-frostfang-village-25": "Ice older than the village, shaped into a guardian and sealed with a single word.",
+  "story-ai-frostfang-village-35": "One raised hand, and the blizzard falls into formation.",
+  "story-ai-frostfang-village-50": "Two halves of one glacier, grinding toward each other with the enemy between.",
+  "story-ai-frostfang-village-65": "White cloaks against white snow, sent to make the Count come out even.",
+  "story-ai-frostfang-village-75": "No oath is broken quietly in Frostfang. This is who hears it.",
+  "story-ai-frostfang-village-85": "The vault's last wall, standing so long that the frost has grown into the armor.",
+  "story-ai-frostfang-village-100": "He kept the Count until the Count kept him.",
+  "story-ai-moonshadow-village-4": "A shadow still learning its trade, with one knife you see and three you don't.",
+  "story-ai-moonshadow-village-15": "Every debt in the night market has a due date, and it walks on silent feet.",
+  "story-ai-moonshadow-village-25": "Behind the porcelain smile stands the last word of every auction.",
+  "story-ai-moonshadow-village-35": "Signed in ink, sealed in blood, and bound to hunt until the page burns.",
+  "story-ai-moonshadow-village-50": "It steps out of your own reflection, half a second late and already smiling.",
+  "story-ai-moonshadow-village-65": "When the Veiled Hands close an account, this is the hand that closes it.",
+  "story-ai-moonshadow-village-75": "Every shadow in the village is a thread, and the hunter feels each one tremble.",
+  "story-ai-moonshadow-village-85": "Master of a thousand masks, and feared most in the hour the last one comes off.",
+  "story-ai-moonshadow-village-100": "Sovereign of the black Mirror, whose own shadow left her side to serve it.",
+};
 
 function monsterFromStory(source: ChronicleStorySource): ChronicleMonsterCard {
   const profile =
@@ -885,7 +888,7 @@ function monsterFromStory(source: ChronicleStorySource): ChronicleMonsterCard {
     ...(STORY_KAGE_ART[source.bossName]
       ? { image: STORY_KAGE_ART[source.bossName] }
       : {}),
-    lore: storyLoreFor(source),
+    lore: STORY_BOSS_LORE[source.aiProfileId],
     element: STORY_ELEMENT_BY_VILLAGE[source.village] ?? "Earth",
     rarity: profile.rarity as ChronicleRarity,
     cardClass: "monster",

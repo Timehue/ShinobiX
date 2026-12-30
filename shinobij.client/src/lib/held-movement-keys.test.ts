@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { MOVEMENT_KEYS, onShrineFloor, shrineKeyStep, shrineTileToward } from "./held-movement-keys";
+import { MOVEMENT_KEYS, onShrineFloor, shrineApproachStep, shrineKeyStep, shrineTileToward } from "./held-movement-keys";
 import { KEY_DIRECTIONS } from "../features/hollowGate/use-hollow-gate-walk";
 
 const src = join(import.meta.dirname, "..");
@@ -114,6 +114,25 @@ test("Hollow Gate walks a held key on its own timer, not on the OS key repeat", 
     assert.match(hollowGate, /window\.addEventListener\("keyup", handleKeyUp\);/);
     assert.match(hollowGate, /if \(!document\.hasFocus\(\) \|\| blockedRef\.current \|\| targetRef\.current != null\) return stopHold\(\);/,
         "an overlay, an unfocused window or a click-walk ends the hold (no second driver)");
+});
+
+test("both courtyard entrances support a tap to any playable tile with adjacent, bounded steps", () => {
+    for (let start = 0; start < 144; start++) for (let end = 0; end < 144; end++) {
+        if (!onShrineFloor(start) || !onShrineFloor(end)) {
+            assert.equal(shrineApproachStep(start, end), -1);
+            continue;
+        }
+        let tile = start;
+        const distance = Math.abs(start % 12 - end % 12) + Math.abs(Math.floor(start / 12) - Math.floor(end / 12));
+        for (let i = 0; i < distance; i++) {
+            const next = shrineApproachStep(tile, end);
+            assert.ok(onShrineFloor(next));
+            assert.ok([1, 12].includes(Math.abs(next - tile)));
+            tile = next;
+        }
+        assert.equal(tile, end);
+        assert.equal(shrineApproachStep(tile, end), -1);
+    }
 });
 
 test("the stronghold and both golden shrines walk a held key on their own cadence", () => {

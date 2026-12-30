@@ -846,33 +846,6 @@
     },
     {
       "system": "shop",
-      "id": "ashen-dragon-katana",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "mythic hand"
-    },
-    {
-      "system": "shop",
-      "id": "ashen-leaf-saber",
-      "currency": "ryo",
-      "amount": 19200,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare hand"
-    },
-    {
-      "system": "shop",
-      "id": "ashglass-katana",
-      "currency": "ryo",
-      "amount": 42000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic hand"
-    },
-    {
-      "system": "shop",
       "id": "beast-seal-ancient",
       "currency": "fateShards",
       "amount": 15,
@@ -897,87 +870,6 @@
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
       "notes": "common item"
-    },
-    {
-      "system": "shop",
-      "id": "black-lotus-dagger",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "blue-thread-dagger",
-      "currency": "ryo",
-      "amount": 16800,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare hand"
-    },
-    {
-      "system": "shop",
-      "id": "bulwark-chest",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary body"
-    },
-    {
-      "system": "shop",
-      "id": "bulwark-crown",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary head"
-    },
-    {
-      "system": "shop",
-      "id": "bulwark-feet",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary feet"
-    },
-    {
-      "system": "shop",
-      "id": "bulwark-gloves",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "bulwark-legs",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary legs"
-    },
-    {
-      "system": "shop",
-      "id": "bulwark-waist",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary waist"
-    },
-    {
-      "system": "shop",
-      "id": "chain-obi",
-      "currency": "ryo",
-      "amount": 24000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare waist"
     },
     {
       "system": "shop",
@@ -1188,123 +1080,6 @@
     },
     {
       "system": "shop",
-      "id": "crimson-chest",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary body"
-    },
-    {
-      "system": "shop",
-      "id": "crimson-crown",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary head"
-    },
-    {
-      "system": "shop",
-      "id": "crimson-feet",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary feet"
-    },
-    {
-      "system": "shop",
-      "id": "crimson-gloves",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "crimson-legs",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary legs"
-    },
-    {
-      "system": "shop",
-      "id": "crimson-waist",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary waist"
-    },
-    {
-      "system": "shop",
-      "id": "eclipse-fang-dagger",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "mythic hand"
-    },
-    {
-      "system": "shop",
-      "id": "elderbranch-katana",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "embercoil-scythe",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "epic-war-cuirass",
-      "currency": "ryo",
-      "amount": 54750,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic body"
-    },
-    {
-      "system": "shop",
-      "id": "epic-war-greaves",
-      "currency": "ryo",
-      "amount": 49500,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic legs"
-    },
-    {
-      "system": "shop",
-      "id": "epic-war-helm",
-      "currency": "ryo",
-      "amount": 45000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic head"
-    },
-    {
-      "system": "shop",
-      "id": "epic-war-obi",
-      "currency": "ryo",
-      "amount": 46500,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic waist"
-    },
-    {
-      "system": "shop",
       "id": "evo-stone-ascension",
       "currency": "fateShards",
       "amount": 400,
@@ -1323,111 +1098,12 @@
     },
     {
       "system": "shop",
-      "id": "frostbite-cleaver",
-      "currency": "ryo",
-      "amount": 39200,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic hand"
-    },
-    {
-      "system": "shop",
-      "id": "frostfang-oathblade",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "glacier-king-cleaver",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "mythic hand"
-    },
-    {
-      "system": "shop",
       "id": "golden-apple",
       "currency": "fateShards",
       "amount": 40,
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
       "notes": "legendary item"
-    },
-    {
-      "system": "shop",
-      "id": "iron-fang-knuckles",
-      "currency": "ryo",
-      "amount": 20400,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare hand"
-    },
-    {
-      "system": "shop",
-      "id": "iron-kabuto",
-      "currency": "ryo",
-      "amount": 30000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare head"
-    },
-    {
-      "system": "shop",
-      "id": "ironwall-chest",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary body"
-    },
-    {
-      "system": "shop",
-      "id": "ironwall-crown",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary head"
-    },
-    {
-      "system": "shop",
-      "id": "ironwall-feet",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary feet"
-    },
-    {
-      "system": "shop",
-      "id": "ironwall-gloves",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "ironwall-legs",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary legs"
-    },
-    {
-      "system": "shop",
-      "id": "ironwall-waist",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary waist"
     },
     {
       "system": "shop",
@@ -1473,132 +1149,6 @@
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
       "notes": "uncommon head"
-    },
-    {
-      "system": "shop",
-      "id": "legendary-chest",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary body"
-    },
-    {
-      "system": "shop",
-      "id": "legendary-crown",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary head"
-    },
-    {
-      "system": "shop",
-      "id": "legendary-feet",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary feet"
-    },
-    {
-      "system": "shop",
-      "id": "legendary-gloves",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "legendary-legs",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary legs"
-    },
-    {
-      "system": "shop",
-      "id": "legendary-waist",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary waist"
-    },
-    {
-      "system": "shop",
-      "id": "mirror-chest",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary body"
-    },
-    {
-      "system": "shop",
-      "id": "mirror-crown",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary head"
-    },
-    {
-      "system": "shop",
-      "id": "mirror-feet",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary feet"
-    },
-    {
-      "system": "shop",
-      "id": "mirror-gloves",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
-    },
-    {
-      "system": "shop",
-      "id": "mirror-legs",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary legs"
-    },
-    {
-      "system": "shop",
-      "id": "mirror-waist",
-      "currency": "fateShards",
-      "amount": 150,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary waist"
-    },
-    {
-      "system": "shop",
-      "id": "mistfang-tanto",
-      "currency": "ryo",
-      "amount": 18000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare hand"
-    },
-    {
-      "system": "shop",
-      "id": "moonshadow-needleblade",
-      "currency": "ryo",
-      "amount": 36000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic hand"
     },
     {
       "system": "shop",
@@ -1818,48 +1368,12 @@
     },
     {
       "system": "shop",
-      "id": "rare-chest-plate",
-      "currency": "ryo",
-      "amount": 37500,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare body"
-    },
-    {
-      "system": "shop",
-      "id": "rare-greaves",
-      "currency": "ryo",
-      "amount": 27000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare legs"
-    },
-    {
-      "system": "shop",
-      "id": "rare-tabi",
-      "currency": "ryo",
-      "amount": 22500,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare feet"
-    },
-    {
-      "system": "shop",
       "id": "reinforced-vest",
       "currency": "ryo",
       "amount": 24750,
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
       "notes": "uncommon body"
-    },
-    {
-      "system": "shop",
-      "id": "riverbone-spear",
-      "currency": "ryo",
-      "amount": 17200,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "rare hand"
     },
     {
       "system": "shop",
@@ -1881,48 +1395,66 @@
     },
     {
       "system": "shop",
-      "id": "sennin-chest",
-      "currency": "fateShards",
-      "amount": 150,
+      "id": "schematic-epic-armor",
+      "currency": "ryo",
+      "amount": 25000,
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary body"
+      "notes": "epic item"
     },
     {
       "system": "shop",
-      "id": "sennin-crown",
-      "currency": "fateShards",
-      "amount": 150,
+      "id": "schematic-epic-weapon",
+      "currency": "ryo",
+      "amount": 25000,
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary head"
+      "notes": "epic item"
     },
     {
       "system": "shop",
-      "id": "sennin-feet",
+      "id": "schematic-legendary-armor",
       "currency": "fateShards",
-      "amount": 150,
+      "amount": 50,
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary feet"
+      "notes": "legendary item"
     },
     {
       "system": "shop",
-      "id": "sennin-legs",
+      "id": "schematic-legendary-weapon",
       "currency": "fateShards",
-      "amount": 150,
+      "amount": 50,
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary legs"
+      "notes": "legendary item"
     },
     {
       "system": "shop",
-      "id": "sennin-waist",
+      "id": "schematic-mythic-weapon",
       "currency": "fateShards",
-      "amount": 150,
+      "amount": 60,
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary waist"
+      "notes": "mythic item"
+    },
+    {
+      "system": "shop",
+      "id": "schematic-rare-armor",
+      "currency": "ryo",
+      "amount": 12000,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "rare item"
+    },
+    {
+      "system": "shop",
+      "id": "schematic-rare-weapon",
+      "currency": "ryo",
+      "amount": 12000,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "rare item"
     },
     {
       "system": "shop",
@@ -1941,33 +1473,6 @@
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
       "notes": "common body"
-    },
-    {
-      "system": "shop",
-      "id": "spirit-leech-wakizashi",
-      "currency": "ryo",
-      "amount": 34000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic hand"
-    },
-    {
-      "system": "shop",
-      "id": "stormcoil-kusarigama",
-      "currency": "ryo",
-      "amount": 38000,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "epic hand"
-    },
-    {
-      "system": "shop",
-      "id": "tempest-fang-blade",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "legendary hand"
     },
     {
       "system": "shop",
@@ -1998,6 +1503,15 @@
     },
     {
       "system": "shop",
+      "id": "tool-basic-felling-axe",
+      "currency": "ryo",
+      "amount": 11250,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "common axe"
+    },
+    {
+      "system": "shop",
       "id": "tool-basic-fishing-pole",
       "currency": "ryo",
       "amount": 11250,
@@ -2022,6 +1536,15 @@
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
       "notes": "common pickaxe"
+    },
+    {
+      "system": "shop",
+      "id": "tool-golden-felling-axe",
+      "currency": "fateShards",
+      "amount": 50,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "legendary axe"
     },
     {
       "system": "shop",
@@ -2067,24 +1590,6 @@
       "cadence": "per unit",
       "authority": "api/pvp/_item-catalog.ts",
       "notes": "legendary item"
-    },
-    {
-      "system": "shop",
-      "id": "void-leech-nodachi",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "mythic hand"
-    },
-    {
-      "system": "shop",
-      "id": "worldsplitter-katana",
-      "currency": "fateShards",
-      "amount": 100,
-      "cadence": "per unit",
-      "authority": "api/pvp/_item-catalog.ts",
-      "notes": "mythic hand"
     },
     {
       "system": "bloodline-forge",
@@ -2238,6 +1743,42 @@
       "cadence": "per gear craft",
       "authority": "shared/craft-fees.ts",
       "notes": "Charged on top of the recipe materials."
+    },
+    {
+      "system": "craft",
+      "id": "schematic-rare",
+      "currency": "ryo",
+      "amount": 24000,
+      "cadence": "per schematic build",
+      "authority": "shared/schematic-recipes.ts",
+      "notes": "Charged on top of the schematic and its materials."
+    },
+    {
+      "system": "craft",
+      "id": "schematic-epic",
+      "currency": "ryo",
+      "amount": 56000,
+      "cadence": "per schematic build",
+      "authority": "shared/schematic-recipes.ts",
+      "notes": "Charged on top of the schematic and its materials."
+    },
+    {
+      "system": "craft",
+      "id": "schematic-legendary",
+      "currency": "ryo",
+      "amount": 140000,
+      "cadence": "per schematic build",
+      "authority": "shared/schematic-recipes.ts",
+      "notes": "Charged on top of the schematic and its materials."
+    },
+    {
+      "system": "craft",
+      "id": "schematic-mythic",
+      "currency": "ryo",
+      "amount": 220000,
+      "cadence": "per schematic build",
+      "authority": "shared/schematic-recipes.ts",
+      "notes": "Charged on top of the schematic and its materials."
     },
     {
       "system": "craft",
@@ -2809,33 +2350,6 @@
       "currency": "ryo"
     },
     {
-      "id": "ashen-dragon-katana",
-      "name": "Ashen Dragon Katana",
-      "rarity": "mythic",
-      "slot": "hand",
-      "levelReq": 55,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
-      "id": "ashen-leaf-saber",
-      "name": "Ashen Leaf Saber",
-      "rarity": "rare",
-      "slot": "hand",
-      "levelReq": 10,
-      "baseCost": 19200,
-      "currency": "ryo"
-    },
-    {
-      "id": "ashglass-katana",
-      "name": "Ashglass Katana",
-      "rarity": "epic",
-      "slot": "hand",
-      "levelReq": 25,
-      "baseCost": 42000,
-      "currency": "ryo"
-    },
-    {
       "id": "beast-seal-ancient",
       "name": "Ancient Beast Seal",
       "rarity": "legendary",
@@ -2860,87 +2374,6 @@
       "slot": "item",
       "levelReq": 1,
       "baseCost": 1200,
-      "currency": "ryo"
-    },
-    {
-      "id": "black-lotus-dagger",
-      "name": "Black Lotus Dagger",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
-      "id": "blue-thread-dagger",
-      "name": "Blue Thread Dagger",
-      "rarity": "rare",
-      "slot": "hand",
-      "levelReq": 10,
-      "baseCost": 16800,
-      "currency": "ryo"
-    },
-    {
-      "id": "bulwark-chest",
-      "name": "Eternal Bulwark's Mantle",
-      "rarity": "legendary",
-      "slot": "body",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "bulwark-crown",
-      "name": "Eternal Bulwark's Crown",
-      "rarity": "legendary",
-      "slot": "head",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "bulwark-feet",
-      "name": "Eternal Bulwark's Sabatons",
-      "rarity": "legendary",
-      "slot": "feet",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "bulwark-gloves",
-      "name": "Eternal Bulwark's Gauntlets",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "bulwark-legs",
-      "name": "Eternal Bulwark's Greaves",
-      "rarity": "legendary",
-      "slot": "legs",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "bulwark-waist",
-      "name": "Eternal Bulwark's Obi",
-      "rarity": "legendary",
-      "slot": "waist",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "chain-obi",
-      "name": "Chain Obi",
-      "rarity": "rare",
-      "slot": "waist",
-      "levelReq": 20,
-      "baseCost": 24000,
       "currency": "ryo"
     },
     {
@@ -3151,123 +2584,6 @@
       "currency": "ryo"
     },
     {
-      "id": "crimson-chest",
-      "name": "Crimson Tide Mantle",
-      "rarity": "legendary",
-      "slot": "body",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "crimson-crown",
-      "name": "Crimson Tide Crown",
-      "rarity": "legendary",
-      "slot": "head",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "crimson-feet",
-      "name": "Crimson Tide Sabatons",
-      "rarity": "legendary",
-      "slot": "feet",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "crimson-gloves",
-      "name": "Crimson Tide Gauntlets",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "crimson-legs",
-      "name": "Crimson Tide Greaves",
-      "rarity": "legendary",
-      "slot": "legs",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "crimson-waist",
-      "name": "Crimson Tide Obi",
-      "rarity": "legendary",
-      "slot": "waist",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "eclipse-fang-dagger",
-      "name": "Eclipse Fang Dagger",
-      "rarity": "mythic",
-      "slot": "hand",
-      "levelReq": 55,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
-      "id": "elderbranch-katana",
-      "name": "Elderbranch Katana",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
-      "id": "embercoil-scythe",
-      "name": "Embercoil Scythe",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
-      "id": "epic-war-cuirass",
-      "name": "Tempered War Cuirass",
-      "rarity": "epic",
-      "slot": "body",
-      "levelReq": 25,
-      "baseCost": 54750,
-      "currency": "ryo"
-    },
-    {
-      "id": "epic-war-greaves",
-      "name": "Tempered War Greaves",
-      "rarity": "epic",
-      "slot": "legs",
-      "levelReq": 25,
-      "baseCost": 49500,
-      "currency": "ryo"
-    },
-    {
-      "id": "epic-war-helm",
-      "name": "Tempered War Helm",
-      "rarity": "epic",
-      "slot": "head",
-      "levelReq": 25,
-      "baseCost": 45000,
-      "currency": "ryo"
-    },
-    {
-      "id": "epic-war-obi",
-      "name": "Tempered War Obi",
-      "rarity": "epic",
-      "slot": "waist",
-      "levelReq": 25,
-      "baseCost": 46500,
-      "currency": "ryo"
-    },
-    {
       "id": "evo-stone-ascension",
       "name": "Ascension Stone",
       "rarity": "mythic",
@@ -3286,111 +2602,12 @@
       "currency": "fateShards"
     },
     {
-      "id": "frostbite-cleaver",
-      "name": "Frostbite Cleaver",
-      "rarity": "epic",
-      "slot": "hand",
-      "levelReq": 25,
-      "baseCost": 39200,
-      "currency": "ryo"
-    },
-    {
-      "id": "frostfang-oathblade",
-      "name": "Frostfang Oathblade",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
-      "id": "glacier-king-cleaver",
-      "name": "Glacier King Cleaver",
-      "rarity": "mythic",
-      "slot": "hand",
-      "levelReq": 55,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
       "id": "golden-apple",
       "name": "Golden Apple",
       "rarity": "legendary",
       "slot": "item",
       "levelReq": 1,
       "baseCost": 40,
-      "currency": "fateShards"
-    },
-    {
-      "id": "iron-fang-knuckles",
-      "name": "Iron Fang Knuckles",
-      "rarity": "rare",
-      "slot": "hand",
-      "levelReq": 10,
-      "baseCost": 20400,
-      "currency": "ryo"
-    },
-    {
-      "id": "iron-kabuto",
-      "name": "Iron Kabuto",
-      "rarity": "rare",
-      "slot": "head",
-      "levelReq": 20,
-      "baseCost": 30000,
-      "currency": "ryo"
-    },
-    {
-      "id": "ironwall-chest",
-      "name": "Ironwall Mantle",
-      "rarity": "legendary",
-      "slot": "body",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "ironwall-crown",
-      "name": "Ironwall Crown",
-      "rarity": "legendary",
-      "slot": "head",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "ironwall-feet",
-      "name": "Ironwall Sabatons",
-      "rarity": "legendary",
-      "slot": "feet",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "ironwall-gloves",
-      "name": "Ironwall Gauntlets",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "ironwall-legs",
-      "name": "Ironwall Greaves",
-      "rarity": "legendary",
-      "slot": "legs",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "ironwall-waist",
-      "name": "Ironwall Obi",
-      "rarity": "legendary",
-      "slot": "waist",
-      "levelReq": 40,
-      "baseCost": 150,
       "currency": "fateShards"
     },
     {
@@ -3436,132 +2653,6 @@
       "slot": "head",
       "levelReq": 5,
       "baseCost": 20250,
-      "currency": "ryo"
-    },
-    {
-      "id": "legendary-chest",
-      "name": "Void Sovereign's Mantle",
-      "rarity": "legendary",
-      "slot": "body",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "legendary-crown",
-      "name": "Void Sovereign's Crown",
-      "rarity": "legendary",
-      "slot": "head",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "legendary-feet",
-      "name": "Void Sovereign's Sabatons",
-      "rarity": "legendary",
-      "slot": "feet",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "legendary-gloves",
-      "name": "Void Sovereign's Gauntlets",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "legendary-legs",
-      "name": "Void Sovereign's Greaves",
-      "rarity": "legendary",
-      "slot": "legs",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "legendary-waist",
-      "name": "Void Sovereign's Obi",
-      "rarity": "legendary",
-      "slot": "waist",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "mirror-chest",
-      "name": "Mirror Soul Mantle",
-      "rarity": "legendary",
-      "slot": "body",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "mirror-crown",
-      "name": "Mirror Soul Crown",
-      "rarity": "legendary",
-      "slot": "head",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "mirror-feet",
-      "name": "Mirror Soul Sabatons",
-      "rarity": "legendary",
-      "slot": "feet",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "mirror-gloves",
-      "name": "Mirror Soul Gauntlets",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "mirror-legs",
-      "name": "Mirror Soul Greaves",
-      "rarity": "legendary",
-      "slot": "legs",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "mirror-waist",
-      "name": "Mirror Soul Obi",
-      "rarity": "legendary",
-      "slot": "waist",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
-    },
-    {
-      "id": "mistfang-tanto",
-      "name": "Mistfang Tanto",
-      "rarity": "rare",
-      "slot": "hand",
-      "levelReq": 10,
-      "baseCost": 18000,
-      "currency": "ryo"
-    },
-    {
-      "id": "moonshadow-needleblade",
-      "name": "Moonshadow Needleblade",
-      "rarity": "epic",
-      "slot": "hand",
-      "levelReq": 25,
-      "baseCost": 36000,
       "currency": "ryo"
     },
     {
@@ -3781,48 +2872,12 @@
       "currency": "fateShards"
     },
     {
-      "id": "rare-chest-plate",
-      "name": "Rare Chest Plate",
-      "rarity": "rare",
-      "slot": "body",
-      "levelReq": 20,
-      "baseCost": 37500,
-      "currency": "ryo"
-    },
-    {
-      "id": "rare-greaves",
-      "name": "Rare Greaves",
-      "rarity": "rare",
-      "slot": "legs",
-      "levelReq": 20,
-      "baseCost": 27000,
-      "currency": "ryo"
-    },
-    {
-      "id": "rare-tabi",
-      "name": "Rare Tabi",
-      "rarity": "rare",
-      "slot": "feet",
-      "levelReq": 20,
-      "baseCost": 22500,
-      "currency": "ryo"
-    },
-    {
       "id": "reinforced-vest",
       "name": "Reinforced Vest",
       "rarity": "uncommon",
       "slot": "body",
       "levelReq": 5,
       "baseCost": 24750,
-      "currency": "ryo"
-    },
-    {
-      "id": "riverbone-spear",
-      "name": "Riverbone Spear",
-      "rarity": "rare",
-      "slot": "hand",
-      "levelReq": 10,
-      "baseCost": 17200,
       "currency": "ryo"
     },
     {
@@ -3844,49 +2899,67 @@
       "currency": "ryo"
     },
     {
-      "id": "sennin-chest",
-      "name": "Sennin God's Mantle",
+      "id": "schematic-epic-armor",
+      "name": "Epic Armor Schematic",
+      "rarity": "epic",
+      "slot": "item",
+      "levelReq": 50,
+      "baseCost": 25000,
+      "currency": "ryo"
+    },
+    {
+      "id": "schematic-epic-weapon",
+      "name": "Epic Weapon Schematic",
+      "rarity": "epic",
+      "slot": "item",
+      "levelReq": 50,
+      "baseCost": 25000,
+      "currency": "ryo"
+    },
+    {
+      "id": "schematic-legendary-armor",
+      "name": "Legendary Armor Schematic",
       "rarity": "legendary",
-      "slot": "body",
-      "levelReq": 40,
-      "baseCost": 150,
+      "slot": "item",
+      "levelReq": 65,
+      "baseCost": 50,
       "currency": "fateShards"
     },
     {
-      "id": "sennin-crown",
-      "name": "Sennin God's Crown",
+      "id": "schematic-legendary-weapon",
+      "name": "Legendary Weapon Schematic",
       "rarity": "legendary",
-      "slot": "head",
-      "levelReq": 40,
-      "baseCost": 150,
+      "slot": "item",
+      "levelReq": 65,
+      "baseCost": 50,
       "currency": "fateShards"
     },
     {
-      "id": "sennin-feet",
-      "name": "Sennin God's Sandals",
-      "rarity": "legendary",
-      "slot": "feet",
-      "levelReq": 40,
-      "baseCost": 150,
+      "id": "schematic-mythic-weapon",
+      "name": "Mythic Weapon Schematic",
+      "rarity": "mythic",
+      "slot": "item",
+      "levelReq": 80,
+      "baseCost": 60,
       "currency": "fateShards"
     },
     {
-      "id": "sennin-legs",
-      "name": "Sennin God's Greaves",
-      "rarity": "legendary",
-      "slot": "legs",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
+      "id": "schematic-rare-armor",
+      "name": "Rare Armor Schematic",
+      "rarity": "rare",
+      "slot": "item",
+      "levelReq": 30,
+      "baseCost": 12000,
+      "currency": "ryo"
     },
     {
-      "id": "sennin-waist",
-      "name": "Sennin God's Obi",
-      "rarity": "legendary",
-      "slot": "waist",
-      "levelReq": 40,
-      "baseCost": 150,
-      "currency": "fateShards"
+      "id": "schematic-rare-weapon",
+      "name": "Rare Weapon Schematic",
+      "rarity": "rare",
+      "slot": "item",
+      "levelReq": 30,
+      "baseCost": 12000,
+      "currency": "ryo"
     },
     {
       "id": "shinobi-boots",
@@ -3905,33 +2978,6 @@
       "levelReq": 1,
       "baseCost": 4500,
       "currency": "ryo"
-    },
-    {
-      "id": "spirit-leech-wakizashi",
-      "name": "Spirit Leech Wakizashi",
-      "rarity": "epic",
-      "slot": "hand",
-      "levelReq": 25,
-      "baseCost": 34000,
-      "currency": "ryo"
-    },
-    {
-      "id": "stormcoil-kusarigama",
-      "name": "Stormcoil Kusarigama",
-      "rarity": "epic",
-      "slot": "hand",
-      "levelReq": 25,
-      "baseCost": 38000,
-      "currency": "ryo"
-    },
-    {
-      "id": "tempest-fang-blade",
-      "name": "Tempest Fang Blade",
-      "rarity": "legendary",
-      "slot": "hand",
-      "levelReq": 40,
-      "baseCost": 100,
-      "currency": "fateShards"
     },
     {
       "id": "thrown-senbon",
@@ -3961,6 +3007,15 @@
       "currency": "ryo"
     },
     {
+      "id": "tool-basic-felling-axe",
+      "name": "Basic Felling Axe",
+      "rarity": "common",
+      "slot": "axe",
+      "levelReq": 1,
+      "baseCost": 11250,
+      "currency": "ryo"
+    },
+    {
       "id": "tool-basic-fishing-pole",
       "name": "Basic Fishing Kunai",
       "rarity": "common",
@@ -3986,6 +3041,15 @@
       "levelReq": 1,
       "baseCost": 11250,
       "currency": "ryo"
+    },
+    {
+      "id": "tool-golden-felling-axe",
+      "name": "Golden Felling Axe",
+      "rarity": "legendary",
+      "slot": "axe",
+      "levelReq": 1,
+      "baseCost": 50,
+      "currency": "fateShards"
     },
     {
       "id": "tool-golden-fishing-pole",
@@ -4030,24 +3094,6 @@
       "slot": "item",
       "levelReq": 100,
       "baseCost": 250,
-      "currency": "fateShards"
-    },
-    {
-      "id": "void-leech-nodachi",
-      "name": "Void Leech Nodachi",
-      "rarity": "mythic",
-      "slot": "hand",
-      "levelReq": 55,
-      "baseCost": 100,
-      "currency": "fateShards"
-    },
-    {
-      "id": "worldsplitter-katana",
-      "name": "Worldsplitter Katana",
-      "rarity": "mythic",
-      "slot": "hand",
-      "levelReq": 55,
-      "baseCost": 100,
       "currency": "fateShards"
     }
   ],

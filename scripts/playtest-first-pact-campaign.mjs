@@ -3,9 +3,11 @@
  * and settles every defeat, including the four-round tournament reset.
  */
 import assert from 'node:assert/strict';
-import { JOURNEY_LOANS, JOURNEY_REPLAYS, JOURNEY_ROADS, JOURNEY_ROUNDS, earnedJourneyLevel, journeyEncounter, journeyMayFight, newJourney, recordJourneyResult } from '../shared/first-pact-journey.ts';
+import { JOURNEY_LOANS, JOURNEY_REPLAYS, JOURNEY_ROADS, JOURNEY_ROUNDS, earnedJourneyLevel, fenBoutDue, journeyEncounter, journeyMayFight, newJourney, recordJourneyResult } from '../shared/first-pact-journey.ts';
+import { healJourney, journeyHealthShare, sealJourneyHealth, startAtJourneyHealth, usesJourneyHealth } from '../shared/first-pact-health.ts';
 import { HABITATS } from '../shared/first-pact-wildlife.ts';
-import { chooseJourneyParty, courtTeam, journeyOptions, journeyTeam, allocateJourneyGrowth } from '../api/first-pact/_journey-party.ts';
+import { journeyPerformance } from '../api/first-pact/_journey-world.ts';
+import { chooseJourneyParty, courtTeam, journeyOptions, journeyTeam, allocateJourneyGrowth, withRivalElement } from '../api/first-pact/_journey-party.ts';
 import { applyJourneyCourtBudget, createJourneyShowdown, resolveJourneyRound } from '../api/first-pact/_journey-battle.ts';
 import { createFirstPactProgress, expectedFirstPactStandingCourtRound, firstPactMirrorRoster, firstPactRosterOf, settleFirstPactStandingCourtRound } from '../shared/first-pact-contract.ts';
 import { settleJourneyTraining } from '../api/first-pact/_journey-training.ts';
@@ -14,18 +16,25 @@ import { createShowdownSession, resolveShowdownRound } from '../api/_pet-showdow
 import { createOwnedPet } from '../api/pet/_owned-pet.ts';
 import { gainServerPetXp } from '../api/pet/_progress.ts';
 
+// Trainers who watch the only way along each road, before and after its handler.
+const WAYSIDE={floodbell:[['linnet'],['maud','rafe']],lanternwood:[['wilm'],['corby','tace']],reedglass:[['hale'],['dunstan','merle']],
+    embervault:[['kip'],['stig','alda','bartle']],saltwake:[['moll'],['petra','swain','idony']],skyweir:[['osric','signe'],['runa','ketil']]};
+
 function routeFor(name) {
     const route=JOURNEY_ROADS.flatMap((road,i)=>{
-        const stops=['handler','acolyte-a','acolyte-b','keeper'].map(suffix=>journeyEncounter(road.id+'-'+suffix));
+        // Fen stands on two of the roads until he is beaten.
+        const waits=fenBoutDue(newJourney(),road.id);
+        const [before,after]=WAYSIDE[road.id].map(names=>names.map(trainer=>'road-'+trainer));
+        const stops=[...before,'handler',...after,...(waits?['spur-b']:[]),'acolyte-a','acolyte-b','keeper'].map(suffix=>journeyEncounter(road.id+'-'+suffix));
         if(name==='detours'){
             if(i===1)stops.push(journeyEncounter('wick-hollow-guardian'));
-            stops.push(...['spur-a','spur-b','habitat'].map(suffix=>journeyEncounter(road.id+'-'+suffix)));
+            stops.push(...['spur-a',...(waits?[]:['spur-b']),'habitat'].map(suffix=>journeyEncounter(road.id+'-'+suffix)));
         }
         if(name==='newcomer' && i===2)stops.push(journeyEncounter('reedglass-handler'));
-        if(name==='field-partners')stops.splice(1,0,journeyEncounter(road.id+'-habitat'),journeyEncounter(road.id+'-handler'));
+        if(name==='field-partners')stops.splice(before.length+1,0,journeyEncounter(road.id+'-habitat'),journeyEncounter(road.id+'-handler'));
         return stops;
     });
-    return [...route,...JOURNEY_ROUNDS];
+    return [journeyEncounter('fen-first'),...route,...JOURNEY_ROUNDS];
 }
 const runs = 16;
 const pairs = [[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
@@ -84,19 +93,23 @@ function playParty(name, count) {
     const original = owned;
     assert.equal(owned.length, Math.min(4,count));
     const route=routeFor(name),tournamentStart=route.findIndex(e=>e.kind==='round');
-    assert.equal(route.length,name==='detours'?47:name==='newcomer'?29:name==='field-partners'?40:28);
+    assert.equal(route.length,name==='detours'?69:name==='newcomer'?53:name==='field-partners'?64:52);
     const ledger = route.map(()=>({minLead:Infinity,maxLead:0,wins:0,losses:0}));
     const recruitActions = new Map();
     for (let run=1; run<=runs; run++) {
         let party=original;
-        let journey = chooseJourneyParty(newJourney(),party,choices);
+        let journey = withRivalElement(chooseJourneyParty({...newJourney(),scenes:['wake','doorstep']},party,choices),character);
+        const fen=journey.rival.element;
         const defeats = new Map();
-        let index = 0;
+        let index = 0, restedAt;
         for (let attempt=1; index<route.length && attempt<=250; attempt++) {
             const e = route[index];
             const practice=name==='newcomer' && e.id==='reedglass-handler' && journey.cleared.includes('reedglass-keeper');
             if(practice && party===original){
                 const recruit=choices.find(p=>p.owned&&!original.includes(p.key)).key;
+                // Reedglass ends at 46, and the bout with Fen there can add one more.
+                restedAt=journey.members.find(p=>p.key===original[3]).level;
+                assert.ok(restedAt===46 || restedAt===47);
                 party=[...original.slice(0,3),recruit];
                 journey=chooseJourneyParty(journey,party,choices);
                 assert.equal(journey.members.find(p=>p.key===recruit).level,1);
@@ -123,7 +136,13 @@ function playParty(name, count) {
             const formation=name==='field-partners' && e.habitat
                 ? [party[visitor],...party.filter(key=>key!==party[visitor])]
                 : formationAfter(party,losses);
-            const fight = createJourneyShowdown(e,journeyTeam(journey,formation,character),'playtest',id,seed);
+            const fight = createJourneyShowdown(e,journeyTeam(journey,formation,character),'playtest',id,seed,
+                undefined,0,undefined,journey.rival.element,50021+run*4001+attempt*211);
+            const entrants=e.habitat?formation.slice(0,1):formation;
+            // Walk back to a bed when the party is worn down, as a careful traveler would.
+            if(entrants.reduce((sum,key)=>sum+journeyHealthShare(journey,key),0)<700*entrants.length)journey=healJourney(journey);
+            const health=usesJourneyHealth(journey,e)?sealJourneyHealth(journey,entrants):undefined;
+            if(health)startAtJourneyHealth(fight.player,health);
             // Count one first shrine fight per new recruit. Settling a team
             // victory alone cannot show whether the recruit helped in battle.
             const firstShrineTest=name==='field-partners' && e.id.endsWith('-acolyte-a') && !losses;
@@ -139,8 +158,19 @@ function playParty(name, count) {
             row.minLead=Math.min(row.minLead,fight.player[0].level);
             row.maxLead=Math.max(row.maxLead,fight.player[0].level);
             row[won?'wins':'losses']++;
-            const entrants=e.habitat?formation.slice(0,1):formation;
-            journey = recordJourneyResult({...journey,fight:{sessionId:id,encounter:e.id,party:entrants}},id,won);
+            const before = journey.members;
+            journey = recordJourneyResult({...journey,fight:{sessionId:id,encounter:e.id,party:entrants,health}},id,won,
+                undefined, fight.participationIds, journeyPerformance(fight));
+            const rewards = journey.lastResult.experience ?? [];
+            if (!won) assert.deepEqual(journey.members,before);
+            for (const gain of rewards) {
+                assert.ok(entrants.includes(gain.key));
+                if (gain.bonus) assert.ok(fight.participationIds.includes(gain.key));
+                const member = journey.members.find(m=>m.key===gain.key);
+                assert.equal(member.level,gain.to);
+                assert.equal(member.xp??0,gain.after);
+            }
+            if (won && e.id==='floodbell-handler') assert.ok(rewards.some(g=>g.bonus>0));
             if(won && e.habitat)assert.ok(journey.lastResult.levels.every(row=>row.key===entrants[0]));
             if(won && name==='field-partners'){
                 if(e.habitat){
@@ -153,7 +183,16 @@ function playParty(name, count) {
                         {key:party[0],from:1,to:earnedJourneyLevel(journey)});
                 }
             }
-            if(won && practice)assert.deepEqual(journey.lastResult.levels,[{key:party[3],from:1,to:46}]);
+            if (won && practice) {
+                // The recruit catches up. Returning companions can cross a level
+                // in this same match, but only a fighter earns more practice XP.
+                assert.deepEqual(journey.lastResult.levels.find(g=>g.key===party[3]),{key:party[3],from:1,to:46});
+                for (const key of party.slice(0,3)) {
+                    const reward=rewards.find(g=>g.key===key);
+                    if (fight.participationIds.includes(key)) assert.ok(reward && reward.bonus===reward.gained && reward.gained>0);
+                    else assert.equal(reward,undefined);
+                }
+            }
             if (won) index++;
             else {
                 defeats.set(e.id,(defeats.get(e.id)??0)+1);
@@ -162,9 +201,10 @@ function playParty(name, count) {
         }
         if (index<route.length) console.table(ledger);
         assert.equal(index,route.length,name+' run '+run+' stopped at '+route[index]?.id);
+        assert.equal(journey.rival.element,fen,'a new party must not change Fen’s companion');
         assert.deepEqual([...journey.finalists].sort(),[...party].sort());
         assert.deepEqual(journey.members.filter(m=>party.includes(m.key)).map(m=>m.level),party.map(()=>100));
-        if(name==='newcomer')assert.equal(journey.members.find(m=>m.key===original[3]).level,46);
+        if(name==='newcomer')assert.equal(journey.members.find(m=>m.key===original[3]).level,restedAt);
         verifyTraining(character,journey);
     }
     console.log(name+' · '+original.map(key=>choices.find(c=>c.key===key).name).join(', '));

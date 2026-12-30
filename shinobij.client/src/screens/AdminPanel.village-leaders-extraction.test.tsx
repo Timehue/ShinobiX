@@ -120,6 +120,11 @@ describe("AdminPanel Village Leaders extraction", () => {
         assert.equal(markup.match(/<h3>Village Leaders<\/h3>/g)?.length, 1);
         assert.equal(markup.match(/class="leader-admin-card"/g)?.length, 16);
         assert.equal(markup.match(/type="file" accept="image\/\*"/g)?.length, 16);
+        const labels = [...markup.matchAll(/<input type="file" accept="image\/\*" aria-label="([^"]+)"/g)]
+            .map(match => match[1]);
+        assert.equal(new Set(labels).size, 16);
+        assert.equal(labels.filter(label => label.includes(" Kage portrait for ")).length, 4);
+        assert.equal(labels.filter(label => label.includes(" elder portrait for ")).length, 12);
         assert.equal(markup.match(/class="leader-image-placeholder">No Image<\/div>/g)?.length, 15);
         assert.equal(markup.match(/✨ Generate/g)?.length, 4);
         assert.match(markup, /alt="Kage Raiko Veyr"/);

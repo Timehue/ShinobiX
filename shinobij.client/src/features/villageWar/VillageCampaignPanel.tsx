@@ -1,60 +1,77 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Character, VersionedCharacterCommit } from '../../types/character';
 import type { CampaignView, CampaignObjective, CampaignFieldMissionView } from '../../../../shared/village-war-campaign';
+import { GameArtIcon } from '../../components/GameArtIcon';
 import { WarFieldOrders } from './WarFieldOrders';
 import { ShrineControlTimes } from './ShrineControlTimes';
 import { ShrineSchedule } from './ShrineSchedule';
 import { shrineRules } from '../../../../shared/village-war-campaign';
-import { campaignRequest, currentVillageCampaign, type CampaignBattle } from '../../lib/village-war-campaign';
+import { campaignRequest, currentVillageCampaign, type CampaignBattle, type CampaignResponse } from '../../lib/village-war-campaign';
 import { visiblePoll } from '../../lib/poll';
+import { serverNow } from '../../lib/server-clock';
 import './village-campaign.css';
 const Battle = lazy(() => import('./VillageCampaignBattle'));
 const duration = (ms: number) => `${Math.max(0, Math.floor(ms / 3_600_000))}h ${Math.max(0, Math.floor(ms / 60_000) % 60)}m`;
+function useCampaignPanel(character: Character, initialWarId?: string) {
+    const [warId, setWarId] = useState(initialWarId ?? '');
+    const [campaign, setCampaign] = useState<CampaignView | null>(null);
+    const [mission, setMission] = useState<CampaignFieldMissionView | null>(null);
+    const [defense, setDefense] = useState<CampaignResponse['defense']>(null);
+    const [run, setRun] = useState<CampaignBattle | null>(null);
+    const [battle, setBattle] = useState<CampaignBattle | null>(null);
+    const [error, setError] = useState('');
+    const [connection, setConnection] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [now, setNow] = useState(() => serverNow());
+    const revision = useRef(0);
+    const sending = useRef(false);
+    const refresh = useCallback(async () => {
+        const request = ++revision.current;
+        try {
+            let id = initialWarId || '';
+            const found = id ? { warId: id, response: await campaignRequest(character.name, id, 'view') }
+                : await currentVillageCampaign(character.name, character.village);
+            if (request !== revision.current) return;
+            setConnection('');
+            if (!found) { setCampaign(null); setWarId(''); setDefense(null); setRun(null); return; }
+            id = found.warId; setWarId(id); setCampaign(found.response.campaign ?? null);
+            setMission(found.response.mission ?? null);
+            setDefense(found.response.defense); setRun(found.response.run ?? null);
+            setNow(serverNow());
+        } catch { if (request === revision.current) setConnection('Could not refresh the village war. Reconnecting…'); }
+    }, [character.name, character.village, initialWarId]);
+    useEffect(() => visiblePoll(() => sending.current ? undefined : refresh(), 10_000, 0.1, { immediate: true }), [refresh]);
+    const command = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
+        if (sending.current) return;
+        sending.current = true;
+        revision.current++;
+        setBusy(true); setError('');
+        try {
+            const response = await campaignRequest(character.name, warId, action, extra);
+            if (response.runId) setBattle(response);
+        } catch (reason) { setError(reason instanceof Error ? reason.message : 'War action failed.'); }
+        finally {
+            // A lost response can still mean a committed defense or battle.
+            await refresh();
+            sending.current = false;
+            setBusy(false);
+        }
+    }, [character.name, warId, refresh]);
+    return { warId, campaign, mission, defense, run, battle, setBattle, error, connection, busy, now, refresh, command };
+}
+
 export function VillageCampaignPanel({ character, warId: initialWarId, sharedImages = {}, onVersionedCharacter,
     defenseOnly = false, sector, onExit }: {
     character: Character; warId?: string; sharedImages?: Record<string, string>; onVersionedCharacter: VersionedCharacterCommit;
     defenseOnly?: boolean; sector?: number; onExit?: () => void;
 }) {
-    const [warId, setWarId] = useState(initialWarId ?? '');
-    const [campaign, setCampaign] = useState<CampaignView | null>(null);
-    const [mission, setMission] = useState<CampaignFieldMissionView | null>(null);
-    const [defense, setDefense] = useState('');
-    const [run, setRun] = useState<CampaignBattle | null>(null);
-    const [battle, setBattle] = useState<CampaignBattle | null>(null);
-    const [error, setError] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [now, setNow] = useState(() => Date.now());
-    const refresh = useCallback(async () => {
-        try {
-            let id = initialWarId || '';
-            const found = id ? { warId: id, response: await campaignRequest(character.name, id, 'view') }
-                : await currentVillageCampaign(character.name, character.village);
-            if (!found) { setCampaign(null); setWarId(''); setDefense(''); setRun(null); return; }
-            id = found.warId; setWarId(id); setCampaign(found.response.campaign ?? null);
-            setMission(found.response.mission ?? null);
-            setDefense(found.response.defense?.objectiveId ?? ''); setRun(found.response.run ?? null);
-            setNow(Date.now());
-        } catch (reason) { setError(reason instanceof Error ? reason.message : 'War unavailable.'); }
-    }, [character.name, character.village, initialWarId]);
-    useEffect(() => visiblePoll(refresh, 10_000, 0.1, { immediate: true }), [refresh]);
-    useEffect(() => {
-        if (!defense || !warId) return;
-        return visiblePoll(() => campaignRequest(character.name, warId, 'defend', { objectiveId: defense }).catch(() => undefined), 60_000);
-    }, [character.name, warId, defense]);
-    async function command(action: string, extra: Record<string, unknown> = {}) {
-        if (busy) return;
-        setBusy(true); setError('');
-        try {
-            const response = await campaignRequest(character.name, warId, action, extra);
-            if (response.runId) setBattle(response);
-            await refresh();
-        } catch (reason) { setError(reason instanceof Error ? reason.message : 'War action failed.'); }
-        finally { setBusy(false); }
-    }
+    const { warId, campaign, mission, defense, run, battle, setBattle, error, connection, busy, now, refresh, command }
+        = useCampaignPanel(character, initialWarId);
     if (battle) return <Suspense fallback={<p>Loading the battle…</p>}><Battle key={battle.runId} character={character}
         warId={warId} run={battle} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter}
         onBack={() => { setBattle(null); void refresh(); }} /></Suspense>;
-    if (!campaign) return defenseOnly ? null : <p>{error || (warId ? 'Loading village war objectives…' : 'No active village campaign. Field orders become available during a village war.')}</p>;
+    if (!campaign) return defenseOnly && !connection ? null : <div className="summary-box"><p>{connection || error || (warId ? 'Loading village war objectives…' : 'No active village campaign. Field orders become available during a village war.')}</p>
+        {onExit && <button type="button" onClick={onExit}>Leave stronghold</button>}</div>;
     const live = now >= campaign.startsAt && now < campaign.endsAt;
     const ended = now >= campaign.endsAt;
     const currentShrine = campaign.shrine.find(o => now < o.closesAt);
@@ -83,40 +100,69 @@ export function VillageCampaignPanel({ character, warId: initialWarId, sharedIma
                 </div>
             </div>
         </article>;
+        const queued = defense?.objectiveId === objective.id;
+        const inside = sector === objective.sector;
         return <article className='village-campaign-objective' key={objective.id}>
             <img className='village-campaign-art' src={`/ui/village-war/stronghold-${objective.mode}-v1.webp`}
                 width={640} height={360} alt='' loading='lazy' decoding='async' />
-            <span className='village-campaign-mode'>{objective.mode === 'combat' ? 'Shinobi PvP' : objective.mode === 'pet' ? 'Pet battles only' : 'Card battles only'}</span>
-            <h4>{objective.village ? `${own ? 'Our' : 'Enemy'} stronghold · Sector ${objective.sector}` : `War Shrine · Sector ${objective.sector}`}</h4>
-            <p>{closed ? 'Scoring complete' : locked ? `Locked · opens in ${duration(objective.opensAt - now)}` : `Open · closes in ${duration(objective.closesAt - now)}`}</p>
-            <p>{objective.bouts}/{objective.limit} scored live battles</p>
-            {objective.village && own && <button disabled={busy || ended || closed || !live}
-                onClick={() => void command(defense === objective.id ? 'dequeue' : 'defend', { objectiveId: objective.id })}>
-                {defense === objective.id ? 'Leave defense queue' : 'Queue to defend'}</button>}
-            {!defenseOnly && !own && objective.village && sector === objective.sector && <button disabled={busy || closed || locked || !live}
-                onClick={() => void command('start', { objectiveId: objective.id })}>{objective.village ? 'Attack the Anbu defense' : 'Contest the shrine'}</button>}
-            {objective.village && !own && <small>Travel to Sector {objective.sector} and enter its stronghold. A queued player takes the defense; otherwise its Anbu stands in.</small>}
+            <div className='village-campaign-post-details'>
+                <span className='village-campaign-mode'>
+                    {inside && <GameArtIcon kind={objective.mode === 'pet' ? 'petTamer' : objective.mode === 'card' ? 'cardHall' : 'attack'} size={34} />}
+                    {objective.mode === 'combat' ? 'Shinobi PvP' : objective.mode === 'pet' ? 'Pet battles only' : 'Card battles only'}</span>
+                <h4>{own ? 'Our' : 'Enemy'} stronghold · Sector {objective.sector}</h4>
+                <p>{closed ? 'Scoring complete' : locked ? `Locked · opens in ${duration(objective.opensAt - now)}` : `Open · closes in ${duration(objective.closesAt - now)}`}</p>
+                <p>{objective.bouts}/{objective.limit} scored live battles</p>
+                {own && <button disabled={busy || ended || closed || locked || !live}
+                    onClick={() => void command(queued ? 'dequeue' : 'defend', { objectiveId: objective.id, seenAt: queued ? defense?.seenAt : undefined })}>
+                    {queued ? 'Leave defense queue' : 'Queue to defend'}</button>}
+                {!defenseOnly && !own && inside && <button type="button" className="facility-primary-action"
+                    disabled={busy || closed || locked || !live || (!!run && run.status !== 'done')}
+                    onClick={() => void command('start', { objectiveId: objective.id })}>{busy ? 'Starting…' : 'Attack'}</button>}
+                {!own && <small>{!inside && `Travel to Sector ${objective.sector} and enter its stronghold. `}
+                    A queued defender answers first. If no one is available, the village’s Anbu or Kage defends.</small>}
+            </div>
         </article>;
+    }
+    const feedback = <>
+        {connection && <p role="status" className="village-campaign-error">{connection}</p>}
+        {error && <p role='alert' className='village-campaign-error'>{error}</p>}
+        {run && <div className='village-campaign-resume'><span>{run.status === 'done' ? 'Previous battle' : 'Battle assigned'} · {run.mode}</span>
+            {run.status === 'prepared' && run.defending ? <span>Waiting for dispatch…</span> :
+                <button type="button" disabled={busy} onClick={() => {
+                    if (run.status === 'prepared' || (run.status === 'active' && run.mode === 'combat' && !run.npc)) {
+                        void command('start', { runId: run.runId });
+                    } else setBattle(run);
+                }}>{run.status === 'done' ? 'View battle' : run.status === 'prepared' ? 'Retry battle' : 'Enter battle'}</button>}</div>}
+    </>;
+    if (sector !== undefined) {
+        const post = campaign.strongholds.find(o => o.sector === sector);
+        return <section className="village-campaign village-campaign-post" aria-label="Village war campaign">
+            <div className="village-campaign-post-body">
+                <header><h3>Village War</h3>{onExit && <button type="button" disabled={busy} onClick={onExit}>Leave stronghold</button>}</header>
+                {feedback}
+                {post ? objectiveCard(post) : <p role="status">This stronghold is no longer available.</p>}
+                <footer>{Object.entries(campaign.scores).map(([village, score]) =>
+                    <div key={village}><span>{village}</span><b>{score.total.toLocaleString()} War Points</b></div>)}</footer>
+            </div>
+        </section>;
     }
     return <section className='village-campaign' aria-label='Village war campaign'>
         <h3>{defenseOnly ? 'Village War Defense' : 'Five-day Village War'}</h3>
-        {defenseOnly && <p>Choose a battle type below. Your queue lasts up to 24 hours; you must stay online and available to be dispatched.</p>}
+        {defenseOnly && <p>Choose a post to defend for up to 24 hours. Stay online and available. The battle opens automatically when you are assigned.</p>}
         <p>{ended ? 'War finished. Final results are being settled.' : live ? `War ends in ${duration(campaign.endsAt - now)}` : `War starts in ${duration(campaign.startsAt - now)}`}</p>
-        {error && <p role='alert' className='village-campaign-error'>{error}</p>}
-        {run && <div className='village-campaign-resume'><span>{run.status === 'done' ? 'Previous battle' : 'Battle assigned'} · {run.mode}</span>
-            <button onClick={() => setBattle(run)}>{run.status === 'done' ? 'View battle' : 'Enter battle'}</button></div>}
+        {feedback}
         {!defenseOnly && <>
             <div className='village-campaign-scores'>{Object.entries(campaign.scores).map(([village, score]) => <article key={village}>
                 <strong>{village}</strong><b>{score.total.toLocaleString()} War Points</b><small>{score.pvp} PvP + {score.pve} PvE ({score.rawPve} earned)</small>
             </article>)}</div>
             <p>Enemy player victories anywhere in the world count. Spars and ranked matches are excluded. PvE can provide up to 20% of your total score.</p>
         </>}
-        {sector === undefined && currentShrine && <><h4>The central War Shrine</h4>{objectiveCard(currentShrine)}
+        {currentShrine && <><h4>The central War Shrine</h4>{objectiveCard(currentShrine)}
             {!defenseOnly && <p>Five daily windows · First {currentShrine.limit} wins award {rules.winPoints} {campaign.version === 3 ? 'extra points' : 'points'} each · Combat continues until closing · {rules.controlBonus.toLocaleString()} points for the village with the most uncontested time.</p>}</>}
-        {sector === undefined && !defenseOnly && <ShrineSchedule windows={campaign.shrine} />}
+        {!defenseOnly && <ShrineSchedule windows={campaign.shrine} />}
         <h4>{defenseOnly ? 'Choose a stronghold to defend' : 'Sector strongholds'}</h4>
-        <div className='village-campaign-grid'>{campaign.strongholds.filter(o => (sector === undefined || o.sector === sector) && (!defenseOnly || o.village === character.village)).map(objectiveCard)}</div>
-        {!defenseOnly && sector === undefined && <>
+        <div className='village-campaign-grid'>{campaign.strongholds.filter(o => !defenseOnly || o.village === character.village).map(objectiveCard)}</div>
+        {!defenseOnly && <>
             <WarFieldOrders campaign={campaign} mission={mission} name={character.name} busy={busy} live={live} command={command} />
         </>}
         {onExit && <button onClick={onExit}>Leave stronghold</button>}

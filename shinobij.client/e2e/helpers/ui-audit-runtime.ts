@@ -115,7 +115,8 @@ export function uiAuditSave(): UiAuditSave {
     };
 }
 
-export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave = uiAuditSave(), showBriefing = false, accountName = 'AuditNinja') {
+export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave = uiAuditSave(), showBriefing = false,
+    accountName = 'AuditNinja', initialVillageView: 'menu' | 'walk' | null = 'menu') {
     // Production-image builds compile public, invalid service fixtures. Keep
     // local UI audits fully mocked even when checking that exact artifact.
     const fixtureHosts = new Set(['abcdefghijklmnopqrst.supabase.co', 'o123456.ingest.us.sentry.io', 'us.i.posthog.com']);
@@ -130,7 +131,12 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
     let lastCommit: SaveCommit | null = null;
     let runEndsAt = 0, runReadyAt = 0;
 
-    await page.addInitScript(({ showBriefing, accountName }) => {
+    await page.addInitScript(({ showBriefing, accountName, initialVillageView }) => {
+        // The established audit player uses the menu tiles. A fresh device
+        // passes null. Keep any changes the player makes between visits.
+        if (initialVillageView && localStorage.getItem('villageView.v1') === null) {
+            localStorage.setItem('villageView.v1', initialVillageView);
+        }
         localStorage.setItem("ninjav-admin-build-v1", JSON.stringify({ currentAccountName: accountName }));
         localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify(Object.fromEntries([[accountName.toLowerCase(), { token: "ui-audit-token" }]])));
         localStorage.setItem("shinobix:activePlayerPersist", accountName);
@@ -139,7 +145,7 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
         localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
         if (showBriefing) localStorage.removeItem("dailyBriefing.seen.v1");
         else localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
-    }, { showBriefing, accountName });
+    }, { showBriefing, accountName, initialVillageView });
 
     await page.route("**/api/**", async (route) => {
         const request = route.request();

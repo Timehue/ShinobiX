@@ -37,6 +37,7 @@ import { mutatePlayerSave, type PlayerCharacter, type PlayerSaveMutation, type P
 import { CATACOMBS_SHOP_ITEMS, catacombsShopItem, type CatacombsShopItem } from '../../shared/catacombs-shop-catalog.js';
 import { NAMED_ITEM_LEVEL_REQ } from '../../shared/item-level-gate.js';
 import { grantItemIds, heldUnits, isStackedMaterialId, ITEM_STACK_KEY_CAP, ITEM_STACK_MAX } from '../../shared/stacked-materials.js';
+import { parseSchematicItemId } from '../../shared/schematic-roll.js';
 import { catacombsDepsOf, type CatacombsDeps } from './_run.js';
 
 /** A count row outlives its month by two weeks, then the store drops it. */
@@ -117,6 +118,8 @@ function grantMaterials(character: PlayerCharacter, itemId: string, count: numbe
     // Hunt materials are counted stacks with their own fold; a unit that does not fit a stack
     // stays in the bag, where the inventory check below refuses it.
     if (isStackedMaterialId(itemId) || !entry.stackable) {
+        // A full stack would leave the unit in the bag as a loose copy; refuse instead, before anything is charged.
+        if (isStackedMaterialId(itemId) && heldUnits(character, itemId) + count > ITEM_STACK_MAX) return refusal(409, 'stack-full', 'You cannot hold any more of that.');
         return { ok: true, reveal, character: grantItemIds(character, Array.from({ length: count }, () => itemId)) };
     }
     // Gathered materials are stacks too, granted the way gathering grants them. The save
@@ -176,11 +179,18 @@ async function registerNamedItem(item: Record<string, unknown>): Promise<boolean
     }
 }
 
+/** The legendary schematic the buyer picked, or null when the pick is not one this shelf sells. */
+function inscribedChoice(choice: unknown): string | null {
+    const parsed = parseSchematicItemId(choice);
+    return parsed && parsed.tier === 'legendary' && parsed.effect && ITEM_CATALOG[String(choice)] ? String(choice) : null;
+}
+
 /** What a receipt recorded, checked against the shelf it names. Null when it does not describe that shelf. */
 function storedReveal(value: Record<string, unknown>, item: CatacombsShopItem, creatorItems: unknown): CatacombsShopReveal | null {
     const raw = value.reveal as Record<string, unknown> | undefined;
-    if (value.itemId !== item.id || !raw || typeof raw !== 'object' || raw.kind !== item.reward.kind) return null;
-    if (item.reward.kind === 'items') {
+    const revealKind = item.reward.kind === 'inscribedSchematic' ? 'items' : item.reward.kind;
+    if (value.itemId !== item.id || !raw || typeof raw !== 'object' || raw.kind !== revealKind) return null;
+    if (item.reward.kind === 'items' || item.reward.kind === 'inscribedSchematic') {
         return typeof raw.itemId === 'string' && Number.isSafeInteger(raw.count) ? { kind: 'items', itemId: raw.itemId, count: Number(raw.count) } : null;
     }
     if (item.reward.kind === 'cardPack') {
@@ -206,6 +216,8 @@ export type CatacombsShopOrder = {
     requestId: string;
     /** Named rolls only: the piece's authored name and line, and the armor slot. */
     name?: unknown; flavorText?: unknown; slot?: unknown;
+    /** The Inscribed shelf only: the item id of the schematic the buyer picked. */
+    choice?: unknown;
 };
 
 /** Buy one of a shelf. Safe to repeat with the same `requestId`. */
@@ -255,10 +267,17 @@ export async function buyCatacombsShopItem(order: CatacombsShopOrder, deps: Cata
             if (item.reward.kind === 'namedRoll' && !order.admin && Math.max(1, whole(character.level)) < NAMED_ITEM_LEVEL_REQ) {
                 return stop(refusal(403, 'level-locked', `Named rolls unlock at level ${NAMED_ITEM_LEVEL_REQ}.`));
             }
+            // A schematic shelf opens at the level its gear is built at. The level is the save's.
+            if (item.levelReq && !order.admin && Math.max(1, whole(character.level)) < item.levelReq) {
+                return stop(refusal(403, 'level-locked', `${item.name} unlocks at level ${item.levelReq}.`));
+            }
+            const picked = item.reward.kind === 'inscribedSchematic' ? inscribedChoice(order.choice) : null;
+            if (item.reward.kind === 'inscribedSchematic' && !picked) return stop(refusal(400, 'choice-required', 'Pick the effect the schematic should carry.'));
             const shards = whole(character.hollowShards);
             if (shards < item.cost) return stop(refusal(409, 'insufficient-shards', `You need ${item.cost.toLocaleString('en-US')} Hollow Shards.`));
             const paid = { ...character, hollowShards: shards - item.cost };
             const granted = item.reward.kind === 'items' ? grantMaterials(paid, item.reward.itemId, item.reward.count)
+                : item.reward.kind === 'inscribedSchematic' ? grantMaterials(paid, picked!, 1)
                 : item.reward.kind === 'cardPack' ? grantCardPack(paid, item.reward.pack, !!order.admin)
                 : grantNamedRoll({ character: paid, record, gear: item.reward.gear, slot: order.slot, name, flavorText, forgeToken: `catacombsshop${digest}` });
             if (!granted.ok) return stop(granted);

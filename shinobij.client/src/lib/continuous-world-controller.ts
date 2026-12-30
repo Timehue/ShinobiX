@@ -4,7 +4,9 @@ import { createWorldWalker } from '../../../shared/continuous-world-navigation';
 import type { WorldPoint } from '../../../shared/continuous-world-space';
 import { createFishingCameraLimit } from './world-fishing-camera';
 import { trailCameraBounds } from './world-trail-camera';
+import { easeLean, recordLean, type LeanView } from './world-camera-ease';
 import { cameraLean, createContinuousWorldRenderer, worldTilePx, type LeanBox } from './continuous-world-renderer';
+import { loadWorldCanvas } from './world-canvas';
 import { clampWorldZoom, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
 import { loadContinuousWorld, worldAdoptRequest, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
 import { bindContinuousWorldControl } from './continuous-world-control';
@@ -19,6 +21,10 @@ import { MOVEMENT_KEYS, heldDirection } from './held-direction';
 import type { WorldRunWindow } from '../../../shared/world-run';
 
 type Host = { space?: import('../../../shared/continuous-world-space').VersionedWorldSpace; canvas: HTMLCanvasElement; chunk: HTMLDivElement; marker: HTMLDivElement;
+    /** An empty wrapper around the chunk that carries the camera's translate. Moving the chunk itself
+     *  restyles every tile and resident in it (measured ~20x the cost on a slowed phone); moving a
+     *  wrapper with no rules of its own does not. Without one the chunk is moved, as before. */
+    mover?: HTMLDivElement | null;
     groundStride?: GroundStride;
     clipPace?: (gait: 'walk' | 'run') => number | undefined;
     sprintStyle?: () => import('../../../shared/player-model-ref').SprintStyle;
@@ -34,6 +40,12 @@ type Host = { space?: import('../../../shared/continuous-world-space').Versioned
     /** Where the player is expected to stand (the arrival tile). The ground there is painted while the
      *  server's position is still on its way; the server's answer then places the player as before. */
     provisional?: { sector: number; tile: number };
+    /** Ambient overlays of the mainland canvas (lib/world-ambient): water and leaves under the
+     *  day/night veil, lamps above it. Absent on the Coast. */
+    ambientMotion?: HTMLCanvasElement | null;
+    ambientLights?: HTMLCanvasElement | null;
+    /** The sector's weather now, for the strength of the wind in the trees. */
+    weather?: () => string | undefined;
     onAuthority: (sector: number, tile: number) => void; onStatus: (status: string) => void; signal: AbortSignal };
 /** The server walks a newer world graph than this tab loaded; only a reload can follow it. */
 export const STALE_WORLD_STATUS = 'The world map was updated. Reload to keep exploring.';
@@ -44,23 +56,36 @@ export async function mountContinuousWorld(host: Host) {
     // One round trip: the server adopts its own cursor for this player and answers with it.
     const asked = worldAdoptRequest(host.signal);
     asked.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
-    const world = await loadContinuousWorld(host.space);
+    // The mainland canvas (lib/world-canvas.ts) loads beside the layout; without it the sector paintings show.
+    const [world] = await Promise.all([loadContinuousWorld(host.space), loadWorldCanvas()]);
     host.signal.throwIfAborted();
     const renderer = createContinuousWorldRenderer(host.canvas, world.space, world.navigation, host);
     /** Lays the DOM layers (figure, landmarks, residents) over a drawn view. */
+    // An inline style write restyles the element even when the value is the same, and the chunk holds
+    // every tile button, landmark and resident: writing it each frame restyled all of them each frame
+    // (most of a slow phone's frame in a busy sector). Only a changed value is written.
+    const written = new WeakMap<HTMLElement, Map<string, string>>();
+    const setStyle = (el: HTMLElement, property: string, value: string) => {
+        let seen = written.get(el);
+        if (!seen) written.set(el, seen = new Map());
+        if (seen.get(property) === value) return;
+        seen.set(property, value);
+        el.style.setProperty(property, value);
+    };
     const place = (view: ReturnType<typeof renderer.draw>, at: WorldPoint, moving = false, gait?: 'walk' | 'run') => {
         const size = view.tilePx * 12;
         host.onFigure?.(at.x * view.tilePx, at.y * view.tilePx, size, moving, gait);
-        chunk.style.width = chunk.style.height = `${size}px`;
-        chunk.style.setProperty('--world-tile-px', `${view.tilePx}px`);
-        chunk.style.transform = `translate3d(${view.x}px,${view.y}px,0)`;
+        setStyle(chunk, 'width', `${size}px`);
+        setStyle(chunk, 'height', `${size}px`);
+        setStyle(chunk, '--world-tile-px', `${view.tilePx}px`);
+        setStyle(host.mover ?? chunk, 'transform', `translate3d(${view.x}px,${view.y}px,0)`);
         if (host.space) {
             const feet = (at.y - view.chunk.y) / 12;
-            marker.style.left = (at.x - view.chunk.x) * view.tilePx + 'px';
-            marker.style.top = feet * size + 'px';
-            marker.style.zIndex = chunk.hasAttribute('data-foot-sort') ? String(worldFootOrder(feet)) : '';
+            setStyle(marker, 'left', (at.x - view.chunk.x) * view.tilePx + 'px');
+            setStyle(marker, 'top', feet * size + 'px');
+            setStyle(marker, 'z-index', chunk.hasAttribute('data-foot-sort') ? String(worldFootOrder(feet)) : '');
         }
-        marker.style.setProperty('--world-tile-px', `${view.tilePx}px`);
+        setStyle(marker, '--world-tile-px', `${view.tilePx}px`);
         renderer.foreground(view, at);
     };
     // The arrival tile's ground is on screen while the server's position is on its way (one
@@ -129,6 +154,19 @@ export async function mountContinuousWorld(host: Host) {
     // A phone shows about 7 tiles. The camera leans so that the spot the player is about to use,
     // whoever is talking (with their bubble), the landmark at hand and the nearest resident fit beside them.
     let lean = [0, 0], leanGoal = lean, leanAt = 0, tilePx = 30, aimedFrom = { x: NaN, y: NaN }, aimedAcross = 0, aimUntil = 0, walked = false;
+    // A press holds a standing player's view still until its click has landed, so what is under the
+    // finger stays there. It lapses by itself: a lift outside the map never reaches this controller.
+    let pressedUntil = 0;
+    // The arrival preview was drawn unleaned, so that is the first view a tap can have been aimed at.
+    let views: LeanView[] = expected ? [{ at: 0, lean: [0, 0] }] : [];
+    // The view a tap was aimed at, the landmark or resident it was aimed at if the view has moved off
+    // it since, and the one its click presses.
+    let seen = lean, aimed: HTMLElement | null = null, pressing: HTMLElement | null = null;
+    const aimedTarget = (x: number, y: number) => {
+        const dx = (seen[0] - shift[0]) * tilePx, dy = (seen[1] - shift[1]) * tilePx;
+        const target = Math.hypot(dx, dy) < 4 ? null : document.elementFromPoint(x + dx, y + dy)?.closest<HTMLElement>('button:not(:disabled),[role=button]');
+        return target && chunk.contains(target) ? target : null;
+    };
     // Where the camera actually is, off the player: only the lean, so at every zoom the player stays in the middle.
     let shift = [0, 0];
     const leanTargets = (across: number, down: number) => {
@@ -353,13 +391,23 @@ export async function mountContinuousWorld(host: Host) {
     const onWorld = (target: EventTarget | null) => target === host.canvas || chunk.contains(target as Node) || marker.contains(target as Node);
     // A pinch that ends on a landmark button must not also press it.
     let swallowClicksUntil = 0;
-    const click = (event: MouseEvent) => { if (performance.now() < swallowClicksUntil) { event.preventDefault(); event.stopPropagation(); } };
+    const click = (event: MouseEvent) => {
+        // Only the click of that same tap: a long press sends none, and the next one may be on the HUD.
+        const target = event.target === host.canvas && performance.now() < pressedUntil ? pressing : null;
+        pressing = null;
+        if (!target && performance.now() >= swallowClicksUntil) return;
+        event.preventDefault(); event.stopPropagation();
+        // Pressed here rather than on the lift, or this same click would land on what it opened.
+        if (target?.isConnected) target.click();
+    };
     const pointerdown = (event: PointerEvent) => {
         if (!onWorld(event.target)) return;
         // A new gesture's first finger starts clean. A finger whose landmark was re-rendered
         // mid-press loses its capture and can lift outside the map, so its pointerup never
         // reaches here; left in `touches`, it would turn the next tap into a pinch.
         if (event.isPrimary) { touches.clear(); pinch = null; pinchSpent = false; }
+        pressedUntil = performance.now() + 1000;
+        aimed = pressing = null;
         touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (touches.size >= 2) {
             // A second finger: whatever the first was doing becomes a pinch.
@@ -373,11 +421,13 @@ export async function mountContinuousWorld(host: Host) {
         if (event.target !== host.canvas) { drag = null; return; }
         host.canvas.setPointerCapture(event.pointerId);
         drag = { x: event.clientX, y: event.clientY, moved: false };
+        seen = views[0]?.lean ?? shift;
+        aimed = event.button === 0 ? aimedTarget(event.clientX, event.clientY) : null;
         if (event.pointerType !== 'mouse') {
             hold = { x: event.clientX, y: event.clientY, active: false, timer: setTimeout(() => {
                 // A drag, a second finger or a lift has already cleared this timer.
-                if (hold && !host.blocked()) { hold.active = true; aimHold(); }
-            }, 280) };
+                if (hold && !host.blocked()) { aimed = null; hold.active = true; aimHold(); }
+            }, aimed ? 500 : 280) }; // a slow tap on a landmark that just moved is still a tap
         }
     };
     const pointermove = (event: PointerEvent) => {
@@ -397,6 +447,7 @@ export async function mountContinuousWorld(host: Host) {
     /** Clears a lifted finger's gesture; true when the lift ended a pinch or a hold rather than a tap or drag. */
     function liftFinger(pointerId: number) {
         touches.delete(pointerId);
+        pressedUntil = performance.now() + 300;
         // A pinch (always pinchSpent too) ends below two fingers; the last finger off frees the next tap.
         const ended = pinchSpent || !!hold?.active;
         if (pinchSpent) {
@@ -418,11 +469,16 @@ export async function mountContinuousWorld(host: Host) {
     const pointerup = (event: PointerEvent) => {
         if (!touches.has(event.pointerId) || liftFinger(event.pointerId) || !drag) return;
         if (!drag.moved && !host.blocked()) {
+            if (aimed) { pressing = aimed; drag = null; return; }
             const rect = host.canvas.getBoundingClientRect();
-            const point = { x: walker.position.x + shift[0] + (event.clientX - rect.left - rect.width / 2) / tilePx,
-                y: walker.position.y + shift[1] + (event.clientY - rect.top - rect.height / 2) / tilePx };
-            const chunk = renderer.chunks.get(sector)!, col = Math.floor(point.x - chunk.x), row = Math.floor(point.y - chunk.y);
-            if (col >= 0 && col < 12 && row >= 0 && row < 12 && host.onTapTile?.(row * 12 + col, point.x - chunk.x, point.y - chunk.y)) { drag = null; held = null; return; }
+            const under = (view: number[]) => ({ x: walker.position.x + view[0] + (event.clientX - rect.left - rect.width / 2) / tilePx,
+                y: walker.position.y + view[1] + (event.clientY - rect.top - rect.height / 2) / tilePx });
+            const chunk = renderer.chunks.get(sector)!, point = under(shift);
+            // A painted building too is the one that was under the finger when the tap was aimed.
+            for (const at of [under(seen), point]) {
+                const col = Math.floor(at.x - chunk.x), row = Math.floor(at.y - chunk.y);
+                if (col >= 0 && col < 12 && row >= 0 && row < 12 && host.onTapTile?.(row * 12 + col, at.x - chunk.x, at.y - chunk.y)) { drag = null; held = null; return; }
+            }
             const index = tapIndex ??= createTapIndex(world.nodes.values());
             const ahead = event.pointerType === 'touch' && viewWidth / tilePx < 12
                 ? throughArch(walker.position, walker.node.road, point, crossings, index) : undefined;
@@ -555,28 +611,29 @@ export async function mountContinuousWorld(host: Host) {
         if (zoom !== storedStep && !pinch) { if (storedStep >= 0) storeWorldZoom(zoom); storedStep = zoom; }
         tilePx = worldTilePx(viewWidth, viewHeight, zoom) || 30;
         const across = viewWidth / tilePx;
+        let placed = false;
         // A whole-sector view stays centred unless a coast roof name needs the extra room.
         if (across >= 12 && !host.space) lean = leanGoal = [0, 0];
         else if (now >= leanAt) {
             // The camera aims while the player moves and for a moment after they arrive or stop.
             // Then it holds still, so residents can pace and chat without moving the view.
             leanAt = now + 250; const at = walker.position;
-            if (!(Math.hypot(at.x - aimedFrom.x, at.y - aimedFrom.y) < .05) || across !== aimedAcross) { aimedFrom = { x: at.x, y: at.y }; aimedAcross = across; aimUntil = now + 1500; }
+            if (!(Math.hypot(at.x - aimedFrom.x, at.y - aimedFrom.y) < .05) || across !== aimedAcross) { placed = true; aimedFrom = { x: at.x, y: at.y }; aimedAcross = across; aimUntil = now + 1500; }
             if (now < aimUntil) {
                 const goal = leanTargets(across, viewHeight / tilePx);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
                 if ((!walked && host.space) || Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
             }
             leanGoal = limitFishingLean(leanGoal, sector, at, viewWidth, viewHeight, tilePx);
-            // Open already framed on arrival; ease while walking.
-            if (!walked) lean = leanGoal;
         }
         if (walker.travelled > before) walked = true;
-        // Ease toward the goal, and settle exactly so an idle camera stops redrawing.
-        const ease = (from: number[], goal: number[], rate: number) => from.map((v, i) => Math.abs(goal[i] - v) < .01 ? goal[i] : v + (goal[i] - v) * Math.min(1, dt * rate));
-        lean = ease(lean, leanGoal, 4);
+        const moving = walker.moving || !!held;
+        lean = easeLean(lean, leanGoal, dt, { walked, moving, placed, pressed: now < pressedUntil && !moving });
+        if (walker.travelled > before) views = [];
+        recordLean(views, now, lean);
         shift = lean;
         const view = renderer.draw({ x: walker.position.x + shift[0], y: walker.position.y + shift[1] }, sector, zoom);
+        ambient?.frame(now, view);
         if (hold?.active && now >= holdAimAt) { holdAimAt = now + 120; aimHold(); }
         place(view, walker.position, walker.travelled > before, figureGait);
         const at = walker.position, col = at.x - view.chunk.x - .5, row = at.y - view.chunk.y - .5;
@@ -593,9 +650,20 @@ export async function mountContinuousWorld(host: Host) {
         }
         frame = requestAnimationFrame(tick);
     }
+    // Lamps, water and leaves over the mainland painting, in their own chunk, driven by this tick.
+    // Without ambient.json (or on any failure) nothing is drawn and the world is as before.
+    let ambient: { frame(now: number, view: import('./world-ambient').AmbientView): void; dispose(): void } | null = null;
+    const { ambientMotion, ambientLights } = host;
+    if (!host.space && ambientMotion && ambientLights) {
+        import('./world-ambient').then(({ createWorldAmbient }) => {
+            if (disposed || host.signal.aborted) return;
+            ambient = createWorldAmbient({ motion: ambientMotion, lights: ambientLights, terrain: host.canvas, scene, weather: host.weather });
+        }).catch(() => {});
+    }
     frame = requestAnimationFrame(tick);
     return { go, externalSector(nextSector: number) { requestedSector = nextSector; pendingDestination = null; void resync(); }, dispose() {
         disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose(); viewResize?.disconnect();
+        ambient?.dispose(); ambient = null;
         document.removeEventListener('visibilitychange', resetFrameSample);
         scene?.classList.remove('world-light-effects');
         window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur);

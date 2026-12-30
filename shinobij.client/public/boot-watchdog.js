@@ -38,6 +38,7 @@
     var finished = false;
     var pendingReason = '';
     var reloadBound = false;
+    var failedStyles = [];
     var timerId;
 
     // ── Landing hero preload (see the note in index.html) ────────────────────
@@ -201,7 +202,69 @@
     }
 
     function onResourceError(event) {
+        var target = event && event.target;
+        if (target && String(target.tagName).toLowerCase() === 'link' && target.rel === 'stylesheet' &&
+            sameOriginUrl(target.href)) {
+            // A stylesheet can fail before the deferred entry module runs.
+            failedStyles.push(target);
+        }
         if (isCriticalAssetFailure(event)) showRecovery('asset');
+    }
+
+    // Keep the accessible, inline splash until the release shell can be drawn.
+    // Development injects its styles from JS. Lazy screens own their own recovery.
+    function mountWhenStyled(mount) {
+        var style = document.querySelector('link[rel="stylesheet"][href^="/assets/index-"][href$=".css"]');
+        if (!style || style.disabled || !sameOriginUrl(style.href)) {
+            mount();
+            return;
+        }
+
+        // A failed request can leave a sheet object with no rules. The release
+        // stylesheet always contains the shell and is served from this origin.
+        function ready(link) {
+            try {
+                return Boolean(link.sheet && link.sheet.cssRules.length);
+            } catch (_error) {
+                return false;
+            }
+        }
+
+        var settled = false;
+        function finish(failed) {
+            if (settled) return;
+            settled = true;
+            window.removeEventListener('load', check);
+            if (!failed && ready(style)) {
+                mount();
+                return;
+            }
+            // Preserve the cascade position, origin and integrity settings.
+            var retry = style.cloneNode(false);
+            // Avoid reusing an empty response or a failed resource from the document cache.
+            retry.setAttribute('href', sameOriginUrl(style.href).pathname + '?retry=1');
+            retry.addEventListener('load', function () {
+                if (ready(retry)) mount();
+                else showRecovery('asset');
+            }, { once: true });
+            retry.addEventListener('error', function () { showRecovery('asset'); }, { once: true });
+            // Keep the failed URL discoverable by the lazy module loader.
+            // Removing it makes the loader request the original CSS a third time.
+            style.disabled = true;
+            style.before(retry);
+        }
+        function check() {
+            finish(failedStyles.indexOf(style) !== -1);
+        }
+
+        if (failedStyles.indexOf(style) !== -1 || ready(style) || document.readyState === 'complete') {
+            check();
+        } else {
+            style.addEventListener('load', check, { once: true });
+            style.addEventListener('error', function () { finish(true); }, { once: true });
+            // A cached empty sheet can finish before the module attaches.
+            window.addEventListener('load', check, { once: true });
+        }
     }
 
     function reloadLatestGame() {
@@ -227,13 +290,16 @@
         window.removeEventListener('offline', updateNetworkStatus);
         document.removeEventListener('DOMContentLoaded', bindMarkup);
         try {
+            delete window.__shinobiMountWhenStyled;
             delete window.__shinobiBootReady;
         } catch (_error) {
+            window.__shinobiMountWhenStyled = undefined;
             window.__shinobiBootReady = undefined;
         }
     }
 
     preloadLandingHero();
+    window.__shinobiMountWhenStyled = mountWhenStyled;
     window.__shinobiBootReady = finishBoot;
     window.addEventListener('error', onResourceError, true);
     window.addEventListener('online', updateNetworkStatus);

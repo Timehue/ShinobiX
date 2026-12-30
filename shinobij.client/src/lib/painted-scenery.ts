@@ -75,6 +75,19 @@ export function createSceneryLayer(chunk: WorldChunk, pieces: readonly Scenery[]
     return {draw, displayedWork: (piece:Scenery) => decodedWorkPainting(piece,displayed.get(piece) ?? '')};
 }
 
+/** A piece whose drawing follows the game: a shrine's support, a restored house, a work counter. */
+export function statefulPiece(piece: Scenery) {
+    return !!(piece.workState || piece.restoration || piece.workPainting);
+}
+
+/** The stateful pieces of a district painting, standing over the one mainland painting that
+ *  replaces its ground. It owns no ground, so the painting stays the floor everywhere. */
+export function canvasStatefulScenery(chunk: WorldChunk, painting: { scenery: readonly Scenery[] }, getArt: DistrictArt) {
+    const layer = createSceneryLayer(chunk, painting.scenery.filter(statefulPiece), getArt);
+    return {groundBounds: [] as PaintBounds[], contains: () => false, blendAt: () => 0, ground: () => {},
+        objects: layer.draw, displayedWork: layer.displayedWork};
+}
+
 /** Draw-only layers keep the same interface as the actor foreground painter. */
 export function sceneryLayer(chunk: WorldChunk, pieces: readonly Scenery[], getArt: DistrictArt) {
     return createSceneryLayer(chunk,pieces,getArt).draw;

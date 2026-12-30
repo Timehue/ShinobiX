@@ -1,6 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRosterHintScheduler } from './roster-rev-hint';
+import { createRosterHintScheduler, onRosterRev, publishRosterRev } from './roster-rev-hint';
+
+test('roster listeners survive new connections and stop receiving hints after sign-out', () => {
+    const received: string[] = [];
+    const off = onRosterRev(rev => received.push(rev));
+    try {
+        publishRosterRev('a.2');
+        const second = onRosterRev(rev => received.push('next ' + rev));
+        try {
+            publishRosterRev('a.3');
+            off();
+            publishRosterRev('a.4');
+        } finally { second(); }
+    } finally { off(); }
+    publishRosterRev('a.5');
+    assert.deepEqual(received, ['a.2', 'a.3', 'next a.3', 'next a.4']);
+});
 
 function harness(random = 0.5) {
     let t = 0, held: string | null = 'a.1', polls = 0;

@@ -4,21 +4,23 @@ import AxeBuilder from '@axe-core/playwright';
 import { createRequire } from 'node:module';
 import { uiAuditSave } from './helpers/ui-audit-runtime';
 import { kunaiFish, kunaiFlightMs, kunaiSeed } from '../../shared/kunai-fishing';
-import { HARVEST_NODES, resourceNode, RESOURCE_NODES } from '../../shared/resource-nodes';
+import { HARVEST_NODES, resourceNode, RESOURCE_NODES, TIMBER_NODES } from '../../shared/resource-nodes';
 import { readResourceGathering } from '../../shared/resource-gathering';
+import { SKYSPLIT_BILLET_GEN, SKYSPLIT_LAUNCH_ARM_MS, SKYSPLIT_READY_MS, SKYSPLIT_SWIPE_GAP_MS, scoreSkysplit, skysplitLevel, skysplitLaunchError, skysplitOffLevel, skysplitSeed, type SkysplitEvent } from '../../shared/skysplit';
 import { FRACTURE_TEMPLATES } from '../../shared/fracture-chain';
 import type { OnlinePlayer } from '../../api/_realtime/types';
 import type { ResourceSeal } from '../../api/world/_resource-gathering';
 import { expectVisibleTouchTarget } from './helpers/visible-target';
 const { mintResourceSeal, admitResourceAttempt, resolveResourceAttempt, equipGatheringTool } = createRequire(import.meta.url)('../../dist/api/world/_resource-gathering.js') as typeof import('../../api/world/_resource-gathering');
 
-async function install(page: Page, nodeId = 'resource-13', uses = 0, miningXp = 3200, fishingXp = 3200, fixture: { template?: number; successDraw?: number; kama?: boolean } = {}) {
+async function install(page: Page, nodeId = 'resource-13', uses = 0, miningXp = 3200, fishingXp = 3200, fixture: { template?: number; successDraw?: number; kama?: boolean; axe?: boolean } = {}) {
     const node = resourceNode(nodeId)!;
     let character: Record<string, unknown> = { ...uiAuditSave().character, name: 'GatherQA',
         inventory: ['tool-basic-pickaxe', 'tool-basic-fishing-pole'],
-        equipment: { pickaxe: 'tool-golden-pickaxe', fishingPole: 'tool-golden-fishing-pole', ...(fixture.kama ? { kama: 'tool-golden-harvest-kama' } : {}) },
+        equipment: { pickaxe: 'tool-golden-pickaxe', fishingPole: 'tool-golden-fishing-pole', ...(fixture.kama ? { kama: 'tool-golden-harvest-kama' } : {}),
+            ...(fixture.axe ? { axe: 'tool-golden-felling-axe' } : {}) },
         gatheringToolUses: { 'tool-basic-pickaxe': uses, 'tool-basic-fishing-pole': 0 },
-        resourceGathering: { ...readResourceGathering(null), miningXp, fishingXp } };
+        resourceGathering: { ...readResourceGathering(null), miningXp, fishingXp, ...(fixture.axe ? { woodcuttingXp: 3200 } : {}) } };
     let version = 1, settlements = 0, loseAck = false, staleAck = false;
     const seals = new Map<string, ResourceSeal>();
     const player = { sector: node.sector, tile: node.approach, movementSeq: 0, resourceEpoch: 0 } as OnlinePlayer;
@@ -30,7 +32,7 @@ async function install(page: Page, nodeId = 'resource-13', uses = 0, miningXp = 
             const state = readResourceGathering(character.resourceGathering);
             // Meadows report a fixed bloom (the node's own plant, growing) so a
             // half-hour turn during the run never hides the one under test.
-            const nodes = Object.fromEntries([...RESOURCE_NODES, ...HARVEST_NODES].filter(candidate => candidate.sector === node.sector).map(candidate => [candidate.id, {
+            const nodes = Object.fromEntries([...RESOURCE_NODES, ...HARVEST_NODES, ...TIMBER_NODES].filter(candidate => candidate.sector === node.sector).map(candidate => [candidate.id, {
                 remaining: Math.max(0, 3 - (state.nodes[candidate.id]?.attempts ?? 0)),
                 refillAt: state.nodes[candidate.id]?.refillAt ?? 0,
                 ...(candidate.activity === 'harvesting' ? { family: candidate.family } : {}),
@@ -288,6 +290,89 @@ test('a blooming meadow shows its painted patch, plays Kama Reaping and settles 
     expect(receipt.activity).toBe('harvesting');
     expect(receipt.harvestCuts).toBeTruthy();
     await page.screenshot({ path: info.outputPath('meadow-harvest-result.png') });
+});
+
+test('a marked tree plays Skysplit: one throw, cuts while the grain is level, one server settlement', async ({ page }, info) => {
+    const runtime = await install(page, 'timber-1', 0, 3200, 3200, { axe: true });
+    await page.goto('/e2e/fixtures/resource-gathering.html?node=timber-1');
+    const marker = page.getByRole('button', { name: /^Gatewatch Maple, woodcutting/ });
+    await expect(marker).toBeVisible();
+    await expect.poll(() => marker.locator('img').evaluate(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0)).toBe(true);
+    await page.screenshot({ path: info.outputPath('tree-on-map.png'), fullPage: true });
+
+    await marker.click();
+    const dialog = page.getByRole('dialog', { name: 'Gatewatch Maple', exact: true });
+    await expect(dialog.getByText('Timber stand · Skysplit')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Ready axe · 1 attempt' }).click();
+    const field = dialog.getByRole('application', { name: /^Skysplit/ });
+    await expect(field).toBeVisible();
+    const box = (await field.boundingBox())!;
+    expect(Math.abs(box.width / box.height - 1.5)).toBeLessThan(.03);
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath('skysplit-ring.png') });
+    await expect(dialog.getByRole('button', { name: 'Throw the log' })).toBeVisible();
+    // The keyboard path, timed from the shared scorer: Space throws on the
+    // mark, then cuts each time the chosen piece's grain comes level. The key
+    // is fired inside the page at the planned moment, so machine load cannot
+    // push a cut out of its window.
+    const active = readResourceGathering(runtime.character().resourceGathering).active!;
+    const seed = skysplitSeed(active), level = skysplitLevel(active.wood?.level);
+    const press = (at: number) => page.evaluate(({ at, startedAt }) => new Promise<void>(done => {
+        const canvas = document.querySelector('.skysplit-field canvas')!;
+        const tick = () => { if (Date.now() - startedAt < at) { setTimeout(tick, 4); return; } canvas.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); done(); };
+        tick();
+    }), { at, startedAt: active.startedAt });
+    const committed = () => page.evaluate(id => JSON.parse(sessionStorage.getItem(`outpost-skysplit:${id}`) || '[]') as SkysplitEvent[], active.id);
+    let mark = Math.max(Date.now() - active.startedAt + 200, SKYSPLIT_READY_MS + SKYSPLIT_LAUNCH_ARM_MS + 20);
+    while (skysplitLaunchError(seed, mark) > 30) mark += 4;
+    await press(mark);
+    await expect.poll(async () => (await committed()).length).toBe(1);
+    for (let cut = 0; cut < 7; cut++) {
+        const events = await committed(), state = scoreSkysplit(seed, level, events, Number.POSITIVE_INFINITY, true)!;
+        const from = Math.max(Date.now() - active.startedAt + 150, events.at(-1)!.at + SKYSPLIT_SWIPE_GAP_MS + 20);
+        const piece = state.pieces.find(candidate => candidate.state === 'whole' && candidate.gen < SKYSPLIT_BILLET_GEN);
+        if (!piece) break;
+        let at = from;
+        while (at < state.launch!.landAt - 100 && skysplitOffLevel(piece, state.launch!, at) > 2) at += 4;
+        if (at >= state.launch!.landAt - 100) break;
+        await press(at);
+        await expect.poll(async () => (await committed()).length).toBe(events.length + 1);
+        if (cut === 0) await page.screenshot({ path: info.outputPath('skysplit-first-cut.png') });
+    }
+    const report = dialog.getByRole('region', { name: 'Woodcutting result' });
+    await expect(report).toBeVisible({ timeout: 15_000 });
+    await expect(report.getByRole('heading', { name: 'Cedar Timber', exact: true })).toBeVisible();
+    await expect(report.getByText('Cedar wood', { exact: true })).toBeVisible();
+    expect(runtime.settlements()).toBe(1);
+    const receipt = readResourceGathering(runtime.character().resourceGathering).receipts.at(-1)!;
+    expect(receipt.activity).toBe('woodcutting');
+    expect(receipt.woodCuts).toBeTruthy();
+    expect(receipt.woodCuts!.splits).toBeGreaterThanOrEqual(2);
+    expect(receipt.woodCuts!.splinters).toBe(0);
+    await page.screenshot({ path: info.outputPath('skysplit-result.png') });
+});
+
+test('the Outpost Felling tab shows the timber grades, the stands and the axe slot', async ({ page }, info) => {
+    await install(page, 'resource-13', 0, 3200, 3200, { axe: true });
+    await page.goto('/e2e/fixtures/resource-gathering.html?screen=outpost');
+    await page.getByRole('tab', { name: 'Felling', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Woodcutting · Level 10' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Timber appraisal' })).toBeVisible();
+    const appraisal = page.getByRole('region', { name: 'Catch and material quality' });
+    await expect(appraisal.locator('.outpost-grade')).toHaveCount(4);
+    // Timber is graded by its wood, not by the Common-to-Pristine words.
+    await expect(appraisal.locator('.outpost-grade')).toContainText(['Pine', 'Cedar', 'Ironwood', 'Elderwood']);
+    await expect(appraisal).not.toContainText(/Common|Fine|Superior|Pristine/);
+    // Each wood has its own painted icon.
+    expect(await appraisal.locator('.outpost-grade img').evaluateAll(images => images.map(image => (image as HTMLImageElement).getAttribute('src'))))
+        .toEqual(['/items/gather-timber-v1.webp', '/items/gather-timber-fine-v1.webp', '/items/gather-timber-superior-v1.webp', '/items/gather-timber-pristine-v1.webp']);
+    await expect(page.getByRole('region', { name: 'Gathering equipment' }).getByRole('heading', { name: 'Felling Axe' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Timber stand directory' })).toContainText('Gatewatch Maple');
+    await noOverflow(page);
+    const audit = await new AxeBuilder({ page }).include('.shinobi-outpost').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(audit.violations).toEqual([]);
+    await expect.poll(() => page.locator('.outpost-grade img').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    await page.screenshot({ path: info.outputPath('outpost-felling.png') });
 });
 
 test('the Outpost Harvesting tab shows the payout, live meadows and the kama slot', async ({ page }, info) => {

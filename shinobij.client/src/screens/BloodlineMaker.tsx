@@ -1,4 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
+import { GameLettering } from "../components/GameLettering";
 import "../styles/jutsu-frames.css";
 import { useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import bloodlineForgeHero from "../assets/facilities/bloodline-forge-hero.webp";
@@ -422,10 +423,10 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
         return (
                 <div className="jutsu-card maker-card" key={jutsu.id}>
                     <h3 className="bloodline-technique-name">{jutsu.name}</h3>
-                    <label>Name</label><input value={jutsu.name} onChange={(e) => updateJutsu(jutsuIndex, { name: e.target.value })} />
+                    <label htmlFor={`technique-name-${jutsuIndex}`}>Name</label><input id={`technique-name-${jutsuIndex}`} value={jutsu.name} onChange={(e) => updateJutsu(jutsuIndex, { name: e.target.value })} />
                     <label>Battle Description</label><textarea rows={2} value={jutsu.battleDescription} onChange={(e) => updateJutsu(jutsuIndex, { battleDescription: e.target.value, description: e.target.value })} />
                     <small>Use %user for the caster, %target for the target, and %tag1 or %tag2 for each effect's current percentage (includes %). Percentages update with mastery.</small>
-                    <label>Jutsu Image</label><input className="bloodline-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) readImageFile(file, (image) => updateJutsu(jutsuIndex, { image }), 100); }} />
+                    <label htmlFor={`technique-image-${jutsuIndex}`}>Jutsu Image</label><input id={`technique-image-${jutsuIndex}`} className="bloodline-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) readImageFile(file, (image) => updateJutsu(jutsuIndex, { image }), 100); }} />
                     <AiImagePrompt label="Jutsu Image" suggestedPrompt={`${jutsu.name}, ${specialElement || jutsu.element} ${jutsu.ap === 40 ? "Any" : bloodlineOffense} bloodline technique`} onImage={async (image) => updateJutsu(jutsuIndex, { image: await compressDataUrl(image, 512, 0.82) })} />
                     {jutsu.image && <div className="admin-jutsu-preview jutsu-art-frame"><img src={jutsu.image} alt={jutsu.name} /></div>}
                     <div className="bloodline-technique-foundation" aria-label="Technique foundation">
@@ -508,7 +509,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                             <div className="summary-box bloodline-damage-section">
                                 <h4>Damage</h4>
                                 <label>Effect Power (Lv.50 max · Lv.1 ˜ value - 9.8)</label>
-                                <select value={damageMode} onChange={(e) => handleDamageMode(e.target.value)}>
+                                <select aria-label="Effect power" value={damageMode} onChange={(e) => handleDamageMode(e.target.value)}>
                                     <option value="standard">40 — Standard · Lv.1 ˜ 30.2</option>
                                     <option value="nuke" disabled={strongUsedElsewhere}>50 — Nuke · Lv.1 ˜ 40.2{strongUsedElsewhere ? " [already used]" : " (+1 pt)"}</option>
                                     <option value="pierce" disabled={pierceUsedElsewhere}>Pierce: true damage, up to 900{pierceUsedElsewhere ? " [already used]" : " (+1 pt)"}</option>
@@ -520,7 +521,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                     {hasFixedEffectPower(jutsu) && <div className="summary-box bloodline-damage-section">Prevent / stun / movement effect always applies. 60 AP jutsu also deal standard damage; 40 AP deal none.</div>}
                     <label>Range</label>
                     {jutsu.target !== "SELF" ? (
-                        <select value={jutsu.range} onChange={(e) => updateJutsu(jutsuIndex, { range: Number(e.target.value) })}>
+                        <select aria-label="Jutsu range" value={jutsu.range} onChange={(e) => updateJutsu(jutsuIndex, { range: Number(e.target.value) })}>
                             {jutsu.method === "AOE_SPIRAL" ? <>
                                 <option value={3}>Range 3</option>
                                 <option value={4}>Range 4 (+0.5 points)</option>
@@ -602,7 +603,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                 </div>
                 <div className="bloodline-awakening-hero-copy">
                     <span className="bloodline-awakening-kicker"><i aria-hidden="true" /> Ancestral archive · {awakeningStatus}</span>
-                    <h2>Bloodline Awakening</h2>
+                    <h2><GameLettering text="Bloodline Awakening" /></h2>
                     <p>Design a bloodline and its techniques, then seal it and equip it to your shinobi.</p>
                 </div>
                 <div className="bloodline-awakening-hero-stats" aria-label="Awakening summary">
@@ -651,21 +652,21 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
             {stepKind === "details" && (
                 <div className="bloodline-wizard-panel">
                     <div className="bloodline-awakening-section-heading"><span>01</span><div><small>Identity seal</small><h3>Bloodline Details</h3></div></div>
-                    <label>Name</label><input value={bloodlineName} onChange={(e) => setBloodlineName(e.target.value)} />
-                    <label>Bloodline Text / Lore</label><textarea rows={3} value={bloodlineLore} onChange={(e) => setBloodlineLore(e.target.value)} placeholder="Describe what this bloodline is, where it comes from, or what makes it special." />
-                    <label>Special Element</label><input value={specialElement} onChange={(e) => setBloodlineSpecialElement(e.target.value)} placeholder="Example: Crystal, Lava, Storm, Shadow Flame" />
+                    <label htmlFor="bloodline-name">Name</label><input value={bloodlineName} id="bloodline-name" onChange={(e) => setBloodlineName(e.target.value)} />
+                    <label htmlFor="bloodline-lore">Bloodline Text / Lore</label><textarea rows={3} id="bloodline-lore" value={bloodlineLore} onChange={(e) => setBloodlineLore(e.target.value)} placeholder="Describe what this bloodline is, where it comes from, or what makes it special." />
+                    <label htmlFor="bloodline-element">Special Element</label><input value={specialElement} id="bloodline-element" onChange={(e) => setBloodlineSpecialElement(e.target.value)} placeholder="Example: Crystal, Lava, Storm, Shadow Flame" />
                     <div className="bloodline-chip-row">
                         {elementSuggestions.map((el) => (
                             <button type="button" key={el} className="bloodline-chip" onClick={() => setBloodlineSpecialElement(el)}>{el}</button>
                         ))}
                     </div>
-                    <label>Weather Element</label>
-                    <select value={weatherElement} onChange={(e) => setWeatherElement(e.target.value as JutsuElement)}>
+                    <label htmlFor="bloodline-weather">Weather Element</label>
+                    <select id="bloodline-weather" value={weatherElement} onChange={(e) => setWeatherElement(e.target.value as JutsuElement)}>
                         {jutsuElements.map((el) => <option key={el} value={el}>{el}</option>)}
                     </select>
                     <small className="tag-effect-help">How this bloodline reacts to battlefield weather. Pick one of the five elements to gain damage when the weather favors it (and lose a little when it opposes it), or <strong>None</strong> for a flavor-only element with no weather buff or debuff.</small>
-                    <label>Offense Choice</label>
-                    <select value={bloodlineOffense} onChange={(e) => setBloodlineOffenseChoice(e.target.value as JutsuType)}>{specialties.map((s) => <option key={s}>{s}</option>)}</select>
+                    <label htmlFor="bloodline-offense">Offense Choice</label>
+                    <select id="bloodline-offense" value={bloodlineOffense} onChange={(e) => setBloodlineOffenseChoice(e.target.value as JutsuType)}>{specialties.map((s) => <option key={s}>{s}</option>)}</select>
                     <small className="tag-effect-help">Applies to 60 AP damage jutsu. 40 AP utility jutsu are element-only (Any), so their buffs and debuffs affect all offenses.</small>
                     <div className="bloodline-template-section">
                         <label>Quick Start (optional)</label>
@@ -680,13 +681,13 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                         </div>
                         {templateMsg && <div className="bloodline-template-msg">{templateMsg}</div>}
                     </div>
-                    <label>Bloodline Image</label><input className="bloodline-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) readImageFile(file, setBloodlineImage, 25); }} />
+                    <label htmlFor="bloodline-image">Bloodline Image</label><input className="bloodline-image-file" id="bloodline-image" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) readImageFile(file, setBloodlineImage, 25); }} />
                     <AiImagePrompt label="Bloodline Image" suggestedPrompt={`${bloodlineName}, ${specialElement || "chakra"} bloodline symbol`} onImage={async (image) => setBloodlineImage(await compactImage(image))} />
                     {bloodlineImage && <div className="admin-event-list-preview"><img src={bloodlineImage} alt={bloodlineName} /></div>}
                     <label>Rank</label>
                     {lockedRank
                         ? <div className="bloodline-rank-locked">{rank} <span className="rank-lock-badge"><GameArtIcon kind="key" size={14} /> Locked</span></div>
-                        : <select value={rank} onChange={(e) => changeRank(e.target.value as Rank)}><option>B Rank</option><option>A Rank</option><option>S Rank</option></select>
+                        : <select aria-label="Bloodline rank" value={rank} onChange={(e) => changeRank(e.target.value as Rank)}><option>B Rank</option><option>A Rank</option><option>S Rank</option></select>
                     }
                     <div className="summary-box"><p>Total Points: {totalPoints} / {recommendedMax}</p>{specialElement.trim() && <p>Special Element: {specialElement.trim()}</p>}</div>
                 </div>

@@ -233,4 +233,22 @@ describe('village treasury transfer settlement', () => {
             true,
         );
     });
+
+    it('gives the recipient the definition of a gifted forged piece', { concurrency: false }, async () => {
+        // The treasury holds only the id. Without the definition the recipient
+        // sees a nameless piece they cannot equip or sell.
+        const built = 'forged-epic-armor-0123456789abcdef0123456789abcdef', named = 'named-weapon-123456781234123412341234567890ab';
+        const lost = 'forged-rare-weapon-ffffffffffffffffffffffffffffffff';
+        for (const id of [built, named]) await kv.set(`forged-item:${id}`, { id, name: `Piece ${id.slice(0, 6)}`, slot: 'body' });
+        await kv.set(VILLAGE_KEY, { treasury: { ryo: 100, items: [built, named, lost].map(itemId => ({ itemId, count: 1 })) } });
+        await kv.set(RECIPIENT_KEY, { _saveVersion: 1, creatorItems: [{ id: 'kept-item', name: 'Kept' }, { id: built, name: 'Stale copy' }], character: { name: 'Recipient', village: 'Leaf', ryo: 10, inventory: [] } });
+        for (const itemId of [built, named, lost]) {
+            const sent = await post({ village: 'Leaf', recipientName: 'Recipient', itemId });
+            assert.equal(sent.statusCode, 200, JSON.stringify(sent.body));
+        }
+        const saved = await kv.get<{ creatorItems?: Array<{ id: string; name: string }>; character?: { inventory?: string[] } }>(RECIPIENT_KEY);
+        assert.deepEqual(saved?.character?.inventory, [built, named, lost], 'a piece with no registry copy still arrives');
+        assert.deepEqual(saved?.creatorItems?.map(item => [item.id, item.name]), [['kept-item', 'Kept'], [built, 'Piece forged'], [named, 'Piece named-']]);
+        assert.deepEqual((await kv.get<{ treasury?: { items?: unknown[] } }>(VILLAGE_KEY))?.treasury?.items, []);
+    });
 });

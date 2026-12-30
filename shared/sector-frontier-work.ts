@@ -7,23 +7,23 @@ import {isWorldNight} from './world-phase.js';
 /** Full-sector paintings: the pack sits under the lower pines, and the carrying
  * gear rests against the ruin. Existing road jobs and task locations stay put. */
 export const FRONTIER_SITES:Readonly<Record<number,{painting:string;inspection:number;stop:number;road:number;clearance:readonly number[]}>>={
-    55:{painting:'hollow-road-gear-v1',inspection:89,stop:78,road:59,clearance:[88,100,101]},
+    55:{painting:'hollow-road-gear-v1',inspection:90,stop:78,road:59,clearance:[88,100,101]},
     60:{painting:'lavafront-road-gear-v1',inspection:78,stop:78,road:48,clearance:[77]},
 };
 export const FRONTIER_ROUND_MS=300_000;
 export const FRONTIER_LINES={
     roadApproach:"I'm going to check the road approach.",
     hollowRoad:"I'm watching this approach to the temple road. Stay where you can see your footing.",
-    lavaRoad:"I'm checking the ash road for loose rock. Keep to the clear ground.",
+    lavaRoad:"There's loose rock under this ash. Keep to the clear ground.",
     gearApproach:"I'm heading over to check the ground beside the road.",
-    pack:"I'm checking the pack under this pine. Leave it here.",
-    frame:"I'm checking the carrying gear beside this ruin. Leave room to get past it.",
+    pack:"That pack under the pine stays where it is, please.",
+    frame:"Mind the carrying gear by the ruin. Leave room to get past it.",
     returning:"I'm heading back to the road stop.",
     rest:"I'm waiting at this stop before my next road check.",
     helperThanks:"Thank you for helping with the road task. I'll rest here before the next round.",
-    weather:"I'll wait at this stop until I can see the road clearly.",
+    weather:"I'll wait at this stop. Nobody pays me enough to walk that road in this.",
     night:"I'm keeping to this stop. I need a clearer view before I check the ground.",
-    fallback:"I'm checking the ground here before I go back to the road.",
+    fallback:"I'll have a look at the ground here, then it's back to the road.",
     courier:["A courier has not reached this stop. Follow the boot prints beside the road.","Follow the boot prints to the courier. I'll stay at this stop.","I'll stay here while you check on the courier."],
     signal:["I need the two road approaches checked. Start with the first marked approach.","Check the onward approach, then report back to me here.","Report what you saw on the two approaches. I'll stay at this stop."],
 } as const;
@@ -55,7 +55,7 @@ export function frontierWorkPlan(sector:number){
     phases.push({at,...road});walk(site.road);
     phases.push({at,activity:'Checking the road approach',line:sector===55?FRONTIER_LINES.hollowRoad:FRONTIER_LINES.lavaRoad,workTile:site.road,approach:road});hold(20_000);
     const approach={activity:'Walking to the inspection point',line:FRONTIER_LINES.gearApproach};
-    phases.push({at,...approach});if(sector===60)walk(79);walk(site.inspection);const gearAt=at;
+    phases.push({at,...approach});if(sector===60)walk(91);walk(site.inspection);const gearAt=at;
     phases.push({at,activity:sector===55?'Inspecting the pack by the pines':'Inspecting the gear by the ruin',line:sector===55?FRONTIER_LINES.pack:FRONTIER_LINES.frame,working:true,workTile:site.inspection,approach});hold(28_000);
     phases.push({at,...returning});walk(site.stop);
     phases.push({at,activity:'Waiting at the road stop',line:FRONTIER_LINES.rest,workTile:site.stop,approach:returning});

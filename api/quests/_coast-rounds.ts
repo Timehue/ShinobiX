@@ -92,7 +92,7 @@ const KEEPER_LINES: Readonly<Record<RoundsRegion['key'], readonly (readonly [off
             'The fields are walked and the relay is clear from end to end. I’ve sent word up the line, and I signed it with your name and mine.'],
     ],
     briarwood: [
-        ['You’ve crossed this forest in a hurry three times. Walk it once slowly. I won’t tell you what to look for.',
+        ['You hurry. I hear you go past this tree every time. Walk the forest once slowly. I won’t tell you what to look for.',
             'You were gone long enough to have seen something. Good. Don’t tell me what it was. Keep it.'],
         ['The shrine and this tree are bound with thorn and weighted with old iron, and both are wearing thin. Bring me cane and links. They only hold as long as somebody keeps mending them.',
             'That will hold another winter.'],
@@ -144,7 +144,7 @@ const LEG_LINES: Readonly<Record<RoundsRegion['key'], readonly (readonly [string
             'The last is the High Sill. A torn ward hangs in the cleft rock, and the patrol stands under it as if it were theirs. It was torn before they came.'],
         ['Start at Saltstair Slip. Urabe can see the garrison stair from the bench and keeps a count of who goes up and who comes down. Ask what the count is this week.',
             'Go in through the garrison’s outer gate. Your mark is still on it. I entered that mark myself, and I’d like the people inside to see who made it.',
-            'Then walk out to the Clan Landing Plot. Four cornerstones, the record says, and nothing raised on them yet. See that nobody from the garrison has gone that way.'],
+            'Then walk out to the Clan Landing Plot. Four cornerstones, the record says, and if anybody has raised something on them I’d like to hear it from you first. See that nobody from the garrison has gone that way.'],
     ],
     brackwater: [
         ['The Brine Steps. My couriers call them three cuts in the limestone and say the lowest never dries. Count the cuts. Couriers round everything to three.',
