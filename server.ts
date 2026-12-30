@@ -69,7 +69,7 @@ import { isAllowedOrigin, isMalformedJsonBodyError, MALFORMED_JSON_BODY_ERROR } 
 import { classifyBodyLimit, DEFAULT_JSON_LIMIT, isOversizedBodyError } from './api/_body-limits.js';
 import { publicErrorPayload, securityHeaders } from './api/_http-security.js';
 import { evaluateLaunchControl, presenceStateJobsDisabled } from './api/_launch-controls.js';
-import { captureExpressException } from './api/_sentry-context.js';
+import { captureExpressException, serverSentryDataCollection } from './api/_sentry-context.js';
 import { sanitizeSentryEvent } from './shared/observability-sanitize.js';
 import { worldStandingFigureUrl } from './shared/world-standing-figure.js';
 import { LEGACY_ITEM_ART } from './shared/legacy-item-art.js';
@@ -105,7 +105,9 @@ if (process.env.SENTRY_DSN) {
                 process.env.SOURCE_VERSION,
             ].map((value) => String(value ?? '').trim()).find((value) => /^[0-9a-f]{7,64}$/i.test(value)),
             tracesSampleRate: 0,
-            sendDefaultPii: false,
+            dataCollection: serverSentryDataCollection,
+            // SDK 11 adds a stack to plain messages, which would regroup the SLO alert.
+            attachStacktrace: false,
             beforeSend: (event) => sanitizeSentryEvent(event),
             // Sentry's default uncaughtException integration captures, flushes
             // and calls process.exit on its own, which skipped gracefulShutdown
