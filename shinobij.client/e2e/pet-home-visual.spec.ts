@@ -332,6 +332,7 @@ async function installPetHomeApi(page: Page) {
         localStorage.setItem("shinobix:activePlayerPersist", "PetHomeVisualQA");
         localStorage.setItem("shinobix:activeTokenPersist", "qa-session-token");
         localStorage.setItem("shinobix:storage-notice-ack", "1");
+        localStorage.setItem("villageView.v1", "menu");
     }, { capabilities: CAPABILITIES_REPLY, imageManifest: EMPTY_IMAGE_MANIFEST, generic: GENERIC_REPLY, shellBootPaths: SHELL_BOOT_PATHS });
 
     await page.route("**/api/**", async (route) => {

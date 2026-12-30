@@ -1,3 +1,5 @@
+import { VillageScene } from "../components/VillageScene";
+import { getVillageView } from "../lib/village-view";
 import { jutsuArtSrc } from "../lib/jutsu-art";
 import { GameLettering } from "../components/GameLettering";
 import { BannerRewards } from "../components/BannerRewards";
@@ -710,6 +712,8 @@ export function CentralHub({
             : weeklyBoss.status === "escaped"
                 ? "Returns next week"
                 : "Approaching";
+    const [villageView, changeView] = useState(getVillageView);
+    const walking = villageView === 'walk';
     const centralDistricts = [
         {
             id: "city",
@@ -719,6 +723,7 @@ export function CentralHub({
             tone: "azure",
             options: [
                 {
+                    id: "arena-district",
                     name: "Arena District",
                     kicker: "Compete",
                     badge: "Ranked & clan",
@@ -728,6 +733,7 @@ export function CentralHub({
                     action: () => setScreen("arenaDistrict"),
                 },
                 {
+                    id: "council-hall",
                     name: "Shinobi Council Hall",
                     kicker: "Govern",
                     badge: "War command",
@@ -736,6 +742,7 @@ export function CentralHub({
                     action: () => setScreen("shinobiCouncil"),
                 },
                 {
+                    id: "grand-marketplace",
                     name: "Grand Marketplace",
                     kicker: "Trade",
                     badge: "Elite stock",
@@ -744,6 +751,7 @@ export function CentralHub({
                     action: () => setScreen("grandMarketplace"),
                 },
                 {
+                    id: "shinobi-outpost",
                     name: "Shinobi Outpost",
                     kicker: "Track",
                     badge: "Contracts",
@@ -761,6 +769,7 @@ export function CentralHub({
             tone: "gold",
             options: [
                 {
+                    id: "hall-of-legends",
                     name: "Hall of Legends",
                     kicker: "Compare",
                     badge: "Leaderboards",
@@ -770,6 +779,7 @@ export function CentralHub({
                     action: () => setScreen("hallOfLegends"),
                 },
                 {
+                    id: "ancient-archives",
                     name: "Ancient Archives",
                     kicker: "Study",
                     badge: "Bloodline codex",
@@ -778,6 +788,7 @@ export function CentralHub({
                     action: () => setShowArchives(true),
                 },
                 {
+                    id: "awakening-stone",
                     name: "Awakening Stone",
                     kicker: "Awaken",
                     badge: hasFreeRoll ? "Free awakening ready" : awakenedElements.length ? awakenedElements.join(" · ") : "Elemental path",
@@ -795,6 +806,7 @@ export function CentralHub({
                     featured: hasFreeRoll,
                 },
                 {
+                    id: "crafter",
                     name: "Crafter",
                     kicker: "Forge",
                     badge: "Weapons & supplies",
@@ -812,6 +824,7 @@ export function CentralHub({
             tone: "crimson",
             options: [
                 {
+                    id: "pet-colosseum",
                     name: "Pet Colosseum",
                     kicker: "Command",
                     badge: "Companion trials",
@@ -820,6 +833,7 @@ export function CentralHub({
                     action: () => setScreen("petArena"),
                 },
                 {
+                    id: "relic-dungeons",
                     name: "Relic Dungeons",
                     kicker: "Explore",
                     badge: `${dungeonKeyCount} ${dungeonKeyCount === 1 ? "key" : "keys"}`,
@@ -829,6 +843,7 @@ export function CentralHub({
                     action: () => { setRelayCode(''); setShowDungeonPanel(true); },
                 },
                 {
+                    id: "world-boss-clearing",
                     name: "World Bosses",
                     kicker: "Rally",
                     badge: weeklyBossBadge,
@@ -839,6 +854,7 @@ export function CentralHub({
                     featured: weeklyBoss.status === "active",
                 },
                 {
+                    id: "celestial-tower",
                     name: "Celestial Tower",
                     kicker: "Ascend",
                     badge: "Tower climbs",
@@ -870,6 +886,7 @@ export function CentralHub({
             {/* Drifting golden motes + god-ray sweep + time-of-day wash + a few
                 doves/fireflies over the citadel backdrop (all sit behind the cards
                 via z-index in central-skin.css). */}
+            {!walking && <>
             <SceneAmbience biome="central" />
             <DayNightSky intensity={0.32} />
             <SceneCritters biome="central" density={0.7} />
@@ -907,6 +924,7 @@ export function CentralHub({
                     </div>
                 </aside>
             </header>
+            </>}
 
             <NextGoalPin
                 character={character}
@@ -979,7 +997,12 @@ export function CentralHub({
                 );
             })()}
 
-            <div className="central-directory" aria-label="Central destinations">
+            {walking ? <VillageScene place="central" character={character}
+                setScreen={setScreen} fallback={() => changeView('menu')}
+                destinations={centralDistricts.flatMap(district => [...district.options])}
+                paused={!!(showArchives || awakeningOpen || showCrafter || showDungeonPanel || showCelestialPanel
+                    || bloodlineCinematic || awakeningCinematic)} />
+                : <div className="central-directory" aria-label="Central destinations">
                 {centralDistricts.map((district, districtIndex) => (
                     <section
                         className="central-district"
@@ -1033,7 +1056,7 @@ export function CentralHub({
                         </div>
                     </section>
                 ))}
-            </div>
+            </div>}
 
             {showDungeonPanel && (
                 <Modal open={showDungeonPanel} onClose={() => setShowDungeonPanel(false)} bare ariaLabel="Relic Dungeons" size="lg" className="central-dialog-shell central-dialog-shell--relic">

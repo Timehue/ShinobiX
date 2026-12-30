@@ -8,6 +8,7 @@ import { sectorModelPins } from './scripts/sector-model-pins.ts';
 import { journeyArtCatalog } from './scripts/journey-art-catalog.ts';
 import { incrementalPreloads } from './scripts/journey-preload.ts';
 import { jutsuFxFrames } from './scripts/jutsu-fx-frames.ts';
+import { villageWalkArt } from './scripts/village-walk-art.mjs';
 import { paintedDistrictData } from './scripts/painted-district-data.mjs';
 import { worldArtWebp } from './scripts/world-art-webp.mjs';
 import { packedWorldData } from './scripts/packed-world-data.mjs';
@@ -692,6 +693,7 @@ export default defineConfig({
         compactScriptJson(),
         incrementalPreloads(),
         paintedDistrictData(),
+        villageWalkArt(CLIENT_ROOT),
         worldArtWebp(CLIENT_ROOT),
         // Compact alternatives for the combat tray on browsers without AVIF.
         worldArtWebp(CLIENT_ROOT, 'jutsu/ink', 128),

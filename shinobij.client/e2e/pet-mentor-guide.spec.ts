@@ -194,6 +194,7 @@ async function installApi(page: Page, currentSector = 0, completedLessonIds: str
         localStorage.setItem("shinobix:activePlayerPersist", "PetMentorQA");
         localStorage.setItem("shinobix:activeTokenPersist", "qa-session-token");
         localStorage.setItem("shinobix:storage-notice-ack", "1");
+        localStorage.setItem("villageView.v1", "menu");
         localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
         localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
     });
