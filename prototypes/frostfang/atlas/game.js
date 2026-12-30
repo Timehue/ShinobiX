@@ -180,10 +180,10 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
     notice.hidden=!line
     hideAt=performance.now()+ms
   }
-  function setTool(id,label){
+  function setTool(id,label,action=label){
     const button=$('.'+id)
-    button.title=label
-    button.setAttribute('aria-label',label)
+    button.title=action
+    button.setAttribute('aria-label',action)
     button.lastElementChild.textContent=label
   }
   function overview(wide){
@@ -302,7 +302,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
     suspend()
   }
   setTool('places','Destinations')
-  setTool('world','World Map')
+  setTool('world','World Map','Enter World Map')
   setTool('settings','Settings')
   $('.map').onclick=()=>overview(!scene.wide)
   $('.places').onclick=showDirectory
