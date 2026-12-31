@@ -25,5 +25,6 @@ export function riftEventConfig(rift: HollowRift): HollowGateEventConfig {
         keyCost: 0,          // quest-granted, free entry
         requiresUnlock: false,
         active: true,
+        rift: true,
     };
 }

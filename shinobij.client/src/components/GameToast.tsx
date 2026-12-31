@@ -20,6 +20,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useCombatCover } from "../lib/combat-cover";
 
 /** "objective": a clan objective reward line (lib/clan-objective-toast.ts). */
 export type GameToastKind = "success" | "info" | "objective";
@@ -30,9 +31,11 @@ export type GameToastOptions = {
      * Omit it and the duration scales with message length — see readingTime.
      */
     duration?: number;
+    /** About the ground the player stands on: hidden while a fight covers it. */
+    board?: boolean;
 };
 
-type Toast = { id: number; message: string; kind: GameToastKind; duration: number };
+type Toast = { id: number; message: string; kind: GameToastKind; duration: number; board?: boolean };
 
 const BASE_DURATION = 3000;
 const MIN_DURATION = 1200;
@@ -69,6 +72,7 @@ export function gameToast(message: string, opts?: GameToastOptions): void {
         message: text,
         kind: opts?.kind ?? "success",
         duration: Math.max(MIN_DURATION, opts?.duration ?? readingTime(text)),
+        board: opts?.board,
     };
     if (activeListener) activeListener(toast);
     else {
@@ -81,6 +85,7 @@ export function gameToast(message: string, opts?: GameToastOptions): void {
 
 export function GameToastHost() {
     const [toasts, setToasts] = useState<Toast[]>([]);
+    const fighting = useCombatCover();
     // Timers are per-toast so a later toast never cuts an earlier one short.
     const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
@@ -125,7 +130,8 @@ export function GameToastHost() {
         }
     }, [toasts]);
 
-    if (toasts.length === 0) return null;
+    const shown = fighting ? toasts.filter((t) => !t.board) : toasts;
+    if (shown.length === 0) return null;
 
     return createPortal(
         // polite, not assertive: these are confirmations, so they must not
@@ -136,7 +142,7 @@ export function GameToastHost() {
         // transient overlay that can swallow a tap is a worse bug than a toast
         // the player has to wait out.
         <div className="game-toast-stack" role="status" aria-live="polite">
-            {toasts.map((t) => (
+            {shown.map((t) => (
                 <div key={t.id} className={`game-toast game-toast-${t.kind}`}>
                     {t.message}
                 </div>

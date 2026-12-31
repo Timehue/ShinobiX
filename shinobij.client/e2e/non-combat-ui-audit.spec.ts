@@ -957,6 +957,10 @@ test("Mission Hall Field board follows D-to-S progression and is alphabetized wi
     await expect(fieldTab).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#mission-tab-panel")).toHaveAttribute("aria-labelledby", "mission-tab-field");
 
+    // The short missions are folded under the assignments and open with one press.
+    const quickWork = page.locator(".mh-field-quick");
+    await expect(quickWork.locator("summary")).toBeVisible();
+    if (!(await quickWork.evaluate((element) => (element as HTMLDetailsElement).open))) await quickWork.locator("summary").click();
     const fieldCards = page.locator(".mh-field-card");
     await expect(fieldCards.first()).toBeVisible();
     expect(await fieldCards.count()).toBeGreaterThan(0);

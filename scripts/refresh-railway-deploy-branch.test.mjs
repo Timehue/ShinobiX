@@ -14,6 +14,11 @@ test('the lean tree and container retain the same art receipts for build verific
     const kept = [...ignore.matchAll(/^!(shinobij\.client\/art-source\/[^\r\n]+\.json)\r?$/gm)].map(m => m[1]);
     assert.ok(kept.length);
     assert.deepEqual(included.sort(), kept.sort());
+    // The build fails without any art record it reads, so each one must ship.
+    const verify = readFileSync(new URL('./verify-dist.mjs', import.meta.url), 'utf8');
+    const read = [...verify.matchAll(/paintedFigures\('([^']+\.json)'/g)].map(m => `shinobij.client/art-source/${m[1]}`);
+    assert.ok(read.length);
+    for (const file of read) assert.ok(kept.includes(file), `${file} is read by the build but left out of the image`);
 });
 
 test('lean deployment publishes the same source tree without fetching promised blobs', (t) => {
@@ -315,6 +320,7 @@ function publishLean(t, { mainMovedOn, decideAfter = false }) {
         'shinobij.client/art-source/coast-reserves.json',
         'shinobij.client/art-source/coast-champions.json',
         'shinobij.client/art-source/expedition-walk.json',
+        'shinobij.client/art-source/mission-events.json',
         'shinobij.client/art-source/elemental-relic-dungeons.json',
     ];
     const dropped = [

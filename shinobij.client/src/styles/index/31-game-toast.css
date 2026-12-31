@@ -45,6 +45,7 @@
     word-break: break-word;
     animation: game-toast-in 180ms ease-out;
     border-left-color: #d1a758;
+    background: #26221d;
 }
 
 .game-toast-success { border-left-color: var(--gold-400, var(--sj-gold-bright)); }
@@ -56,7 +57,6 @@
     padding-left: 58px;
     border-color: rgba(230, 196, 119, 0.8);
     border-left-color: var(--gold-400, var(--sj-gold-bright));
-    background: #26221d;
 }
 .game-toast-objective::before {
     content: "";

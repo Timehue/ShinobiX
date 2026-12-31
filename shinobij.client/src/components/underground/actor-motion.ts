@@ -7,7 +7,7 @@ export const runningClips = new Set(['starter-one', 'starter-two']);
 const defenders = ['moonshadow-defender', 'stormveil-defender', 'ashenleaf-defender', 'frostfang-defender'];
 const walkers = [
     'underground-medic', 'underground-wayfarer', 'war-courier', ...runningClips,
-    'underground-bandit', 'underground-night-ninja', 'underground-patrol', 'hollow-warden',
+    'underground-bandit', 'underground-night-ninja', 'underground-patrol', 'hollow-warden', 'cellar-sentry',
 ];
 export const twoViews = new Set([...defenders, ...walkers]);
 export const strideClips = new Set([...walkers, ...coastCrews, 'bell-wraith', 'hollow-hound']);
@@ -50,6 +50,13 @@ export function attention(from: number, target: number, width: number) {
     if (target < 0 || from === target) return {};
     const delta = project(target % width - from % width, Math.floor(target / width) - Math.floor(from / width));
     return { lookRight: delta.x > 0, lookAway: delta.y < -Math.abs(delta.x) * .5 };
+}
+
+/** The resting view for a board direction. The same split stride() makes, so
+ * a figure that stops keeps the view it walked in. */
+export function looking(dx: number, dy: number) {
+    const { x, y } = project(dx, dy);
+    return { lookRight: x > 0, lookAway: y < 0 };
 }
 
 /** A guard keeps its last bearing until it notices a nearby traveler.

@@ -1930,6 +1930,22 @@ const DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES = 70 * 1024;
 // local build, so the step is 70 KiB. Set COMPACT_ENABLED false and revert this
 // line to drop it.
 const COMPACT_JS_CSS_FAIL_BYTES = 70 * 1024;
+// 2026-12-24 MISSION VARIETY: the four Field assignments, the six world events and the
+// weekly Operation. A local build read 10,835,405 B, 35,202 B over. The world repaint's
+// art index was still shipping written out (86 KB): packing it with the other world data,
+// plus three Compact tables and the coast cast, cut 46,757 B, to 10,788,648 B. The owner
+// said "Trim and then raise" (MISSION_VARIETY). The production image has read up to about
+// 7 KB above a local build, so the step is 4 KiB, for margin only. Revert to drop it.
+// 2026-12-25: the merchant's rolling cart, and couriers and a herd that walk the roads, add
+// 8 KiB more after packing five more lazy tables. Their art and traced roads are data files.
+// 2026-12-26: with main's schematics, woodcutting and story rewrite merged in, a local build
+// read 10,864,334 B. Packing the story directions, figure joints, story gates and boss lore cut
+// 14,323 B, to 10,850,011 B. The jutsu text (16 KB) loads at startup, so it stays written out.
+// Same ruling, "Trim and then raise": 44 KiB more, about 7.5 KB of it margin.
+// 2026-12-27: with the missions' painted art wired in, and main's NPC actions and weapon
+// medallions merged, a local build read 10,923,295 B. Packing the caravan events and the
+// Echoes opponents cut 25,531 B, to 10,897,764 B. Same ruling: 48 KiB more, about 9 KB margin.
+const MISSION_VARIETY_JS_CSS_FAIL_BYTES = 4 * 1024 + 8 * 1024 + 44 * 1024 + 48 * 1024;
 // 2026-12-27 ONE-WORLD CANVAS (PR #280): the world painting's sheet loader and cut-out
 // depth sorting (lib/world-canvas.ts) and the lighting, water and wind layer the owner
 // asked for ("build the lighting water and wind layer", lib/world-ambient.ts). Main's CI
@@ -1986,6 +2002,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
     + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES + UNDERGROUND_COAST_JS_CSS_FAIL_BYTES
     + DEPENDENCY_MINOR_UPDATES_JS_CSS_FAIL_BYTES + COMPACT_JS_CSS_FAIL_BYTES
+    + MISSION_VARIETY_JS_CSS_FAIL_BYTES
     + FIRST_PACT_JS_CSS_FAIL_BYTES + FIRST_PACT_FRONTIER_JS_CSS_FAIL_BYTES + FIRST_PACT_RECORDS_JS_CSS_FAIL_BYTES
     + FIRST_PACT_MERGE_JS_CSS_FAIL_BYTES + FIRST_PACT_HEALING_JS_CSS_FAIL_BYTES + WORLD_CANVAS_JS_CSS_FAIL_BYTES
     + villageViewAllowance);

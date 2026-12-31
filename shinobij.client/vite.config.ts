@@ -136,6 +136,19 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/questbook.ts', ['QUEST_BOSSES', 'QUEST_BOOK']],
     ['/src/components/ChroniclePackGallery.tsx', ['BASIC_PACKS']],
     ['/src/components/ScreenHint.tsx', ['HINTS']],
+    // 2026-12-24 mission variety trim: the Compact's lazy tables and the coast cast.
+    ['/shared/compact-world.ts', ['WORLD_LEADS']],
+    ['/shared/compact-hideouts.ts', ['COMPACT_HIDEOUTS']],
+    ['/shared/compact-case.ts', ['COMPACT_LEADS']],
+    ['/src/components/underground/coast-cast.ts', ['units']],
+    // 2026-12-25 travelling merchant trim.
+    ['/src/lib/post-actions.ts', ['duties']],
+    ['/src/lib/chronicle-techniques.ts', ['families']],
+    ['/src/lib/chronicle-choreography.ts', ['signatures']],
+    ['/src/lib/chronicle-effects.ts', ['chronicleGestures']],
+    ['/src/data/admin-icons.ts', ['adminIconOptions']],
+    // 2026-12-26, after main's schematics and story rewrite came in: more lazy tables.
+    ['/src/generated/story-content/manifest.ts', ['STORY_TRIGGER_GATES']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
@@ -145,6 +158,8 @@ import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
+import { CARAVAN_EVENTS } from '../shared/sunscar/caravan-events.ts';
+import { ECHOES_OPPONENTS } from './src/data/echoes-of-war.ts';
 import {
     MAJOR_STORY_DIRECTIONS, SIDE_STORY_ENVIRONMENTS, STORYWIDE_ACTORS, STORYWIDE_ACTOR_VARIANTS,
     STORYWIDE_CHARACTER_GENDERS, STORYWIDE_CLIMAX_ENVIRONMENTS, STORYWIDE_ENVIRONMENTS, STORYWIDE_ENVIRONMENT_VARIANTS,
@@ -753,6 +768,9 @@ export default defineConfig({
                         packStaticCatalog(code, name, value), source), map: null };
                 }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
+                // 2026-12-27 mission art trim: two lazy screens' text tables, built by small helpers.
+                if (file.endsWith('/shared/sunscar/caravan-events.ts')) return { code: packStaticCatalog(source, 'CARAVAN_EVENTS', CARAVAN_EVENTS), map: null };
+                if (file.endsWith('/src/data/echoes-of-war.ts')) return { code: packStaticCatalog(source, 'ECHOES_OPPONENTS', ECHOES_OPPONENTS), map: null };
                 if (file.endsWith('/src/lib/vn-storywide-direction.ts')) {
                     // Portrait variants and scene directions reference other tables. Pack their
                     // resolved values while keeping the original pose selectors in the client.

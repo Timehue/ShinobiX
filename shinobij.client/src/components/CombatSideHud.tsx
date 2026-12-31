@@ -191,7 +191,8 @@ export function CombatSideHud({
             tabIndex={0}
         >
             <div className="combat-hud-header">
-                <h3>{name}</h3>
+                {/* A long title takes two smaller lines inside the same one-line box (battle-skin.css). */}
+                {name.length > 9 && name.includes(" ") ? <h3 className="combat-name-long"><span>{name}</span></h3> : <h3>{name}</h3>}
                 {village && <span className="combat-hud-village">{village}</span>}
                 <span className={`combat-hud-turn-badge${isActive ? " turn-badge-active" : " turn-badge-waiting"}`}>
                     {finished ? "Finished" : isActive ? "Acting" : "Waiting"}

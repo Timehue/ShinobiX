@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loiterPositionAt } from "./wanderer-loiter";
+import { isPlaceFigure, loiterPositionAt } from "./wanderer-loiter";
 import { sectorWandererHomeTile } from "./wanderer-placement";
 import { isWalkableTile, nearestWalkableTile } from "../../../shared/sector-walk-mask";
 import { WILD_SECTOR_IDS } from "../../../shared/sector-geo";
@@ -65,4 +65,13 @@ describe("passive wanderer loitering", () => {
         const b = loiterPositionAt("story-two", 64, 1_000_000);
         assert.notDeepEqual({ col: a.col, row: a.row }, { col: b.col, row: b.row });
     });
+});
+
+it("a place never strolls: with nowhere to walk it stays on its tile", () => {
+    for (const figure of ["bandit-holdout", "bandit-holdout-ruin", "rift-mouth-narrow", "storehouse-hatch", "weekly-camp", "relay-post", "road-waymarker"]) assert.equal(isPlaceFigure(figure), true, figure);
+    for (const figure of ["weekly-captain", "manhunt-deserter", "smuggler-buyer", undefined]) assert.equal(isPlaceFigure(figure), false, String(figure));
+    for (let time = 0; time < 60_000; time += 250) {
+        const pose = loiterPositionAt("bandit-holdout-x", 78, time, () => false);
+        assert.deepEqual([pose.col, pose.row, pose.walking], [6, 6, false]);
+    }
 });

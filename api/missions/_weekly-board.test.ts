@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     weeklyMissionById, RESOURCE_XP_WEEKLY_START_WEEK, weekIndex, weekKey, weekEndsAt, pickWeeklyBoard, pickWeeklyBoardForPlayer, computeProgress, snapshotCounters, resolveWeeklyBoardForRecord,
-    WEEKLY_CATALOG, WEEKLY_CLAIMABLE_CATALOG, WEEKLY_BOARD_SIZE, WEEK_EPOCH_MS, WEEK_MS, WEEKLY_COUNTERS, HARVESTING_WEEKLY_START_WEEK,
+    WEEKLY_CATALOG, WEEKLY_CLAIMABLE_CATALOG, WEEKLY_BOARD_SIZE, WEEK_EPOCH_MS, WEEK_MS, WEEKLY_COUNTERS, HARVESTING_WEEKLY_START_WEEK, HALVED_WEEKLY_START_WEEK,
 } from './_weekly-board.js';
 import { canPlayerReceiveMission } from './_eligibility.js';
 import { RESOURCE_ATTEMPT_MS, RESOURCE_SUCCESS_XP, RESOURCE_FAILURE_XP, resourceSkillLevel, resourceSuccessRate } from '../../shared/resource-gathering.js';
@@ -94,6 +94,24 @@ test('harvesting joins the weekly rotation like fishing and mining, from a week 
     assert.ok(dealt.has('wk-harvesting-250') && dealt.has('wk-harvesting-375'));
 });
 
+test('the weekly goals halve, count and pay, from a week no board has started', () => {
+    assert.equal(weekKey(Date.parse('2026-12-28T00:00:00Z')), `w${HALVED_WEEKLY_START_WEEK}`);
+    const before = pickWeeklyBoard(`w${HALVED_WEEKLY_START_WEEK - 1}`, 50);
+    assert.ok(before.length >= 10);
+    for (const full of [...before, weeklyMissionById(`w${HALVED_WEEKLY_START_WEEK - 1}`, 'wk-safe-missions-15')!]) {
+        const half = weeklyMissionById(`w${HALVED_WEEKLY_START_WEEK}`, full.id)!;
+        assert.equal(half.target, Math.ceil(full.target / 2), full.id);
+        assert.ok(half.desc.includes(` ${half.target} `), `${full.id} states its own target: ${half.desc}`);
+        assert.equal(half.reward.ryo, full.reward.ryo! / 2);
+        for (const currency of ['fateShards', 'boneCharms'] as const) {
+            const was = full.reward[currency];
+            assert.equal(half.reward[currency], was === undefined ? undefined : Math.max(1, Math.floor(was / 2)));
+        }
+    }
+    const captain = weeklyMissionById(`w${HALVED_WEEKLY_START_WEEK - 1}`, 'wk-missions-25')!;
+    assert.deepEqual([captain.target, captain.reward], [80, { ryo: 8000, fateShards: 2 }], 'the running week keeps its goals');
+});
+
 test('expanded boards keep four eligible slots and favor distinct activities', () => {
     for (let week = 148; week < 348; week++) {
         for (const level of [1, 10, 11, 20, 100]) {
@@ -163,7 +181,7 @@ test('weekly goals fit moderate sessions alongside normal progression', () => {
     const resources = WEEKLY_CATALOG.filter((m) => m.counter === 'fishingXp' || m.counter === 'miningXp');
     for (const mission of resources) {
         const attempts = expectedCommonNodeAttempts(mission.target);
-        assert.ok(attempts >= 60 && attempts <= 110, `${mission.name} fits roughly 10–15 common-node attempts per day`);
+        assert.ok(attempts >= 25 && attempts <= 60, `${mission.name} fits roughly 5–8 common-node attempts per day: ${attempts.toFixed(1)}`);
     }
     const fishing = Math.max(...resources.filter((m) => m.counter === 'fishingXp').map((m) => m.target));
     const mining = Math.max(...resources.filter((m) => m.counter === 'miningXp').map((m) => m.target));
@@ -173,7 +191,7 @@ test('weekly goals fit moderate sessions alongside normal progression', () => {
     assert.ok(totalAttempts < 210, `both hardest resource goals need under 210 attempts per week: about ${totalAttempts.toFixed(1)}`);
     assert.ok(totalAttempts * RESOURCE_ATTEMPT_MS / 7 < 45 * 60_000, 'both hardest goals fit under 45 minutes of gathering per day');
     for (const mission of WEEKLY_CLAIMABLE_CATALOG.filter((m) => m.counter === 'totalMissionsCompleted')) {
-        assert.ok(mission.target >= 45 && mission.target <= 80, 'mission goals fit several ordinary sessions without requiring full daily clears');
+        assert.ok(mission.target >= 23 && mission.target <= 40, 'mission goals fit several ordinary sessions without requiring full daily clears');
     }
 });
 

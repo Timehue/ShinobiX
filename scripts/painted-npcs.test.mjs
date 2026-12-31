@@ -7,7 +7,7 @@ import { standingPose } from './painted-npcs/standing.mjs';
 import { movementSheet } from './painted-npcs/export.mjs';
 import { worldStandingFigureUrl } from '../shared/world-standing-figure.ts';
 import residents from '../shared/cinderhold-world-models.json' with { type: 'json' };
-import creatures from '../shared/world-gesture-exclusions.json' with { type: 'json' };
+import excluded from '../shared/world-gesture-exclusions.json' with { type: 'json' };
 import versions from '../shinobij.client/src/data/painted-npcs.json' with { type: 'json' };
 import sources from '../shinobij.client/art/painted-npcs/sources.json' with { type: 'json' };
 import { npcIdleBytes, npcRevision } from '../shinobij.client/src/lib/painted-npc.ts';
@@ -20,6 +20,7 @@ import { residentSpots } from '../shinobij.client/src/screens/world-map/stair-ho
 const client = new URL('../shinobij.client/', import.meta.url);
 const world = new URL('public/world-figures/', client);
 const ids = Object.keys(versions).sort();
+const creatures = sources.creatureRest.ids;
 const files = (dir, suffix) => readdir(dir).then(list =>
     list.filter(name => name.endsWith(suffix)).map(name => name.slice(0, -suffix.length)).sort());
 
@@ -92,11 +93,13 @@ test('close-up gestures retain the room painting at the boots and cushion', asyn
 test('every map NPC, including reserved residents, has its own painting in both motion tiers', async () => {
     const models = await files(new URL('src/data/sector-models/', client), '.json');
     const people = models.filter(id => id !== 'starter-one' && id !== 'starter-two');
-    assert.deepEqual(ids, [...people, ...residents.map(({id}) => 'cinderhold-' + id)].sort());
+    assert.deepEqual(ids, [...people, ...residents.map(({id}) => 'cinderhold-' + id),
+        ...Object.keys(sources.eventReferences)].sort());
     assert.equal(new Set(Object.values(versions)).size, ids.length);
     for (const folder of ['idle', 'motion', 'motion-1x'])
         assert.deepEqual(await files(new URL('painted/' + folder + '/', world), '.webp'), ids);
     const art = new URL('art/painted-npcs/', client);
+    assert.deepEqual(ids.filter(id => excluded.includes(id)), [...creatures].sort());
     assert.deepEqual(await files(new URL('turns/', art), '.webp'), ids.filter(id => !creatures.includes(id)));
     assert.deepEqual(await files(new URL('creatures/', art), '.webp'), [...creatures].sort());
     assert.deepEqual(await files(new URL('rest/', art), '.webp'), creatures.filter(id => id !== 'bell-wraith').sort());
@@ -111,8 +114,15 @@ test('the artist sheets cover each costume once and match its portrait binding',
     assert.deepEqual([...turns, ...sources.creatureRest.ids].sort(), ids);
     assert.deepEqual(sources.creaturePoses.map(row => row.id).sort(), [...creatures].sort());
     assert.deepEqual(sources.creatureIdles.map(row => row.id).sort(), creatures.filter(id => id !== 'bell-wraith').sort());
-    assert.deepEqual(Object.keys(sources.portraitSha256).sort(), ids);
+    assert.deepEqual([...Object.keys(sources.portraitSha256), ...Object.keys(sources.eventReferences)].sort(), ids);
     for (const id of ids) {
+        if (Object.hasOwn(sources.eventReferences, id)) {
+            const sheet = await readFile(new URL('art/painted-npcs/turns/' + id + '.webp', client));
+            const { width, height, hasAlpha } = await sharp(sheet).metadata();
+            assert.deepEqual([width, height, hasAlpha], [1000, 216, true], id);
+            assert.equal(createHash('sha256').update(sheet).digest('hex'), sources.eventReferences[id].turnSha256, id);
+            continue;
+        }
         const pin = residents.find(row => 'cinderhold-' + row.id === id) ??
             JSON.parse(await readFile(new URL('src/data/sector-models/' + id + '.json', client)));
         assert.equal(sources.portraitSha256[id], pin.portraitSha256, id);

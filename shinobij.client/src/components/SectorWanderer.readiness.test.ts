@@ -51,7 +51,7 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
         safeSectorTile: (_sector: number, tile: number) => tile,
         isWalkableTile: () => true, sectorObstaclesOn: () => true,
         useSectorServiceRoutine: () => undefined,
-        lifeActorPosition: () => ({ col: 4, row: 5 }), loiterPositionAt: () => ({ col: 4, row: 5, facing: 1 }),
+        lifeActorPosition: () => ({ col: 4, row: 5 }), isPlaceFigure: () => false, loiterPositionAt: () => ({ col: 4, row: 5, facing: 1 }),
         serverNow: () => now, useSectorModelPins: () => ({ portraitModels: new Map() }),
         postRhythm, PET_MENTOR_WANDERER_ID, useNpcLook: (_id: string, _name: string, kind: string) => kind,
         useWorldModelArtBase: () => undefined, usePlayerGaits: () => true, wandererAvatar: () => 'actor.webp',

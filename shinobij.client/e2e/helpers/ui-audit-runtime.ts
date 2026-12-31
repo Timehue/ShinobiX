@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from "@playwright/test";
+import { LATEST_PATCH_NOTE } from "../../src/data/patch-notes";
 import { PUBLIC_CAPABILITY_IDS } from "../../../shared/public-capabilities";
 import { worldPositionModel } from "../../../shared/continuous-world-layout";
 import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
@@ -131,7 +132,7 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
     let lastCommit: SaveCommit | null = null;
     let runEndsAt = 0, runReadyAt = 0;
 
-    await page.addInitScript(({ showBriefing, accountName, initialVillageView }) => {
+    await page.addInitScript(({ showBriefing, accountName, patch, initialVillageView }) => {
         // The established audit player uses the menu tiles. A fresh device
         // passes null. Keep any changes the player makes between visits.
         if (initialVillageView && localStorage.getItem('villageView.v1') === null) {
@@ -142,10 +143,10 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
         localStorage.setItem("shinobix:activePlayerPersist", accountName);
         localStorage.setItem("shinobix:activeTokenPersist", "ui-audit-token");
         localStorage.setItem("shinobix:storage-notice-ack", "1");
-        localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", patch);
         if (showBriefing) localStorage.removeItem("dailyBriefing.seen.v1");
         else localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
-    }, { showBriefing, accountName, initialVillageView });
+    }, { showBriefing, accountName, patch: LATEST_PATCH_NOTE?.version ?? "", initialVillageView });
 
     await page.route("**/api/**", async (route) => {
         const request = route.request();

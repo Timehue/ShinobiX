@@ -158,7 +158,7 @@ export function useHollowGateShrineWarmup(onShrine: boolean): void {
 }
 
 /** The run fields one step changes: the optimistic move and the server's answer to it. */
-const HOLLOW_GATE_STEP_FIELDS: ReadonlySet<string> = new Set(["playerX", "playerY", "tiles", "torch", "threat", "wardSteps", "wanderers"]);
+const HOLLOW_GATE_STEP_FIELDS: ReadonlySet<string> = new Set(["playerX", "playerY", "tiles", "torch", "threat", "wardSteps", "stepVersion", "wanderers"]);
 
 /** True when `next` differs from `previous` only in what a step changes. */
 export function hollowGateStepOnlyChange(
