@@ -7,7 +7,7 @@ import { API_CONNECTION_RETRIES, test } from './helpers/reconnecting-request';
 import { missionPlayer } from './helpers/mission-player';
 import { openWorld } from './helpers/world-actor';
 import { VILLAGE_OUTSKIRTS } from '../../shared/sector-geo';
-import { merchantNextRun } from '../../shared/merchant-run';
+import { merchantDueRuns, merchantNextRun } from '../../shared/merchant-run';
 import { WORLD_EVENT_DAYS, worldEventStarts, type WorldEventKind, type WorldEventStart } from '../../shared/world-event-calendar';
 
 /*
@@ -52,7 +52,10 @@ async function at(start: number, work: (request: APIRequestContext, baseURL: str
 test('the merchant and the day\'s event are out when their hour comes, and the World tab shows them', async ({ browser }, testInfo) => {
     test.setTimeout(600_000);
     mkdirSync(EVIDENCE, { recursive: true });
-    const next = merchantNextRun(Date.now());
+    // The day's first merchant. A server that wakes after both have been due sends the first one out first,
+    // so between the two hours the next run is not the one it would start.
+    const soonest = merchantNextRun(Date.now());
+    const next = merchantDueRuns(soonest.at).length > 1 ? merchantNextRun(soonest.at) : soonest;
     const start = next.at + 5 * MINUTE;
     await at(start, async (request, baseURL) => {
         const context = await browser.newContext({ ...testInfo.project.use, baseURL });
