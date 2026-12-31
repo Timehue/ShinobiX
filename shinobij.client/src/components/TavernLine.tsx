@@ -59,6 +59,7 @@ export const TavernLine = memo(function TavernLine({
                         {profile ? (
                             <button type="button" className="tavern-author" onClick={() => profile(author)}>{name}</button>
                         ) : <span className="tavern-author">{name}</span>}
+                        {!system && <PlayerTitle title={title} styleId={styleId} icon={icon} />}
                         {kage && <span className="tavern-kage" title={`${kage} Kage`}><GiCrown aria-hidden="true" /> Kage</span>}
                         {rank && !system && <span className="tavern-rank">{rank}</span>}
                         {/* Only a message stamped by the server can show a Legacy stage. */}
@@ -80,7 +81,6 @@ export const TavernLine = memo(function TavernLine({
                             <ReportControl targetType="message" targetName={author} targetId={String(ts)} context="village-chat" />
                         )}
                     </div>
-                    {!system && <PlayerTitle className="tavern-custom-title" title={title} styleId={styleId} icon={icon} />}
                 </div>
                 {replyTo && (
                     <div className="tavern-quote">
