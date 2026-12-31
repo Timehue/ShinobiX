@@ -3488,14 +3488,18 @@
     border-color: rgba(74,222,128,0.4);
     background: rgba(74,222,128,0.08);
 }
+/* Name and last seen share the first line, so the title and the rank line below
+   get the card's full width. The outer 1fr rows center the text on the portrait. */
 .user-hub-screen .user-hub-open {
     flex: 1;
     min-width: 0;
-    display: flex;
+    display: grid;
+    grid-template: 1fr auto auto auto 1fr / auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: clamp(6px, 1vw, 12px);
+    column-gap: 12px;
     min-height: 48px;
 }
+.user-hub-screen .user-hub-open > :first-child { grid-area: 1 / 1 / -1 / 2; }
 .user-hub-screen .user-hub-row {
     display: flex;
     align-items: center;
@@ -3547,18 +3551,11 @@
     object-fit: contain;
     border-radius: 11px;
 }
-.user-hub-screen .user-hub-meta {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-.user-hub-screen .user-hub-name {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    flex-wrap: wrap;
-    min-width: 0;
-}
+.user-hub-screen :is(.user-hub-meta, .user-hub-name) { display: contents; }
+.user-hub-screen .user-hub-name .player-title { grid-area: 3 / 2 / auto / -1; justify-self: start; margin-block: 3px; }
 .user-hub-screen .user-hub-name strong {
+    grid-area: 2 / 2;
+    min-width: 0;
     font: 600 13px var(--font-display);
     letter-spacing: 0.08em;
     color: #e8d496;
@@ -3578,12 +3575,12 @@
 .user-hub-screen .user-hub-sub {
     font: 400 11px "Source Sans 3", sans-serif;
     color: #c8cfdc;
+    grid-area: 4 / 2 / auto / -1;
     margin-top: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
 }
 .user-hub-screen .user-hub-status {
+    grid-area: 2 / 3;
     display: flex;
     align-items: center;
     gap: 6px;

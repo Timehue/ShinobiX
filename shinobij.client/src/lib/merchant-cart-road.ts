@@ -4,7 +4,7 @@ import { CASTLE_SECTORS, sectorArtKey } from '../../../shared/sector-geo';
 import { SECTOR_FLOOR_LAYOUTS } from '../../../shared/sector-floor-layouts';
 
 /** The middle of every painted road, traced from the world art by art-source/merchant-cart-v1/trace_roads.py. */
-const ROADS = 'roads-fc35a96497.json';
+const ROADS = 'roads-aff7eb44df.json';
 /** Sector, then "tile-tile" of the two exits, then column and row in hundredths of a tile. */
 export type Traced = Record<string, Record<string, number[]>>;
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceHome, type HomeAction } from './_home.js';
 import { snapshotCounters } from '../missions/_weekly-board.js';
-import { homeTrainingBusy, type HomeProgress, type HomeSkill } from '../../shared/residence.js';
+import { homeTrainingBusy, latestHome, type HomeProgress, type HomeSkill } from '../../shared/residence.js';
 
 const epoch = Date.parse('2026-12-14T01:00:00Z');
 const jutsu = 'starter-nin-earth-1';
@@ -55,6 +55,21 @@ test('fixed hourly rates, profession choice and no Vanguard rank perk or mastery
     assert.equal(end.home().active, null);
     assert.ok(!end.start('vanguard'));
 });
+test('a save refresh from before the last check-in cannot replace the running practice', () => {
+    const home = (patch: Partial<HomeProgress>): HomeProgress => ({ day: '2026-12-30', elapsed: 0, earned: 0, rows: [], active: null, guide: 0, gathered: {}, ...patch });
+    const running = home({ elapsed: 60_000, active: { skill: 'fishing', id: '', owner: 'a', cursor: 1, hidden: false, paused: false } });
+    assert.equal(latestHome(home({}), running), running);
+    assert.equal(latestHome(undefined, running), running);
+    const saved = home({ elapsed: 120_000 });
+    assert.equal(latestHome(saved, undefined), saved);
+    const stopped = home({ elapsed: 90_000 });
+    assert.equal(latestHome(home({ elapsed: 60_000 }), stopped), stopped);
+    // Practice on another device, or a new day, is newer than this tab's last reply.
+    assert.equal(latestHome(saved, stopped), saved);
+    const tomorrow = home({ day: '2026-12-31' });
+    assert.equal(latestHome(tomorrow, stopped), tomorrow);
+});
+
 test('Hunter guide has a separate cosmetic track and survives the daily reset', () => {
     const p = player({ hunterRank: 2 });
     p.start('hunter', '', true);

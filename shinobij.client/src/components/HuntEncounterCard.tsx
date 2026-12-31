@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { GameArtIcon } from "./GameArtIcon";
 import type { HuntChoice, HuntOpening, HuntSign } from "../lib/hunt-encounter";
+import type { CreatorAi } from "../types/creator-ai";
+import type { CreatorMission } from "../types/missions";
 import "./HuntEncounterCard.css";
 
 /**
@@ -18,6 +20,10 @@ import "./HuntEncounterCard.css";
 export type HuntEncounterView =
     | { kind: "track"; sign: HuntSign }
     | { kind: "confront"; opening: HuntOpening };
+export type ActiveHuntTrail = { mission: CreatorMission; sector: number; progress: number; requiredTracks: number };
+export type HuntToast = { id: number; kicker: string; text: string };
+/** The open hunt encounter card: which trail, which beast, and what it's showing. */
+export type HuntEncounterState = { trail: ActiveHuntTrail; ai: CreatorAi; sector: number; view: HuntEncounterView };
 
 export function HuntEncounterCard({
     view,

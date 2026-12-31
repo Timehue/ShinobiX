@@ -483,6 +483,25 @@ test("Card Hall AI showdown stays wired and comfortably sized across the device 
   await log.press("Enter");
   await expect(page.locator(".chronicle-log")).toHaveJSProperty("open", false);
 
+  for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    const elementHelp = page.getByRole("button", { name: "How elements work" });
+    const elements = page.getByRole("dialog", { name: "How elements work" });
+    await elementHelp.click();
+    await expect(elements).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(elements).toHaveCount(0);
+    // Safari never focuses a button on a mouse click, so only a keyboard open
+    // has a place to return focus to.
+    await elementHelp.focus();
+    await elementHelp.press("Enter");
+    await expect(elements).toContainText("the element wheel is on");
+    await expectViewportSafe(page, { horizontalScrollers: [".chronicle-hand"], overlays: [".chronicle-card-detail-panel"] });
+    await page.keyboard.press("Escape");
+    await expect(elements).toHaveCount(0);
+    await expect(elementHelp).toBeFocused();
+  }
+
   const firstCard = page.locator(".chronicle-hand .chronicle-card").first();
   await firstCard.click();
   await expect(firstCard).toHaveAttribute("aria-pressed", "true");

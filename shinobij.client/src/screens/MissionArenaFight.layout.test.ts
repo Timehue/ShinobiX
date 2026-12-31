@@ -280,6 +280,16 @@ test("mission jutsu cards expose the same accessible detail dialog as PvP", () =
     );
 });
 
+// The Tower dialog also serves the Catacombs, raids and 2v2. It once listed the
+// stats without the tags, so a 0-power support jutsu looked like it did nothing.
+test("every combat jutsu dialog lists the jutsu's tags at the fighter's mastery", () => {
+    for (const source of [pvpSource, missionSource, towerSource]) {
+        assert.match(source, /<div className="combat-jutsu-effects-list">\s*<JutsuEffectCards\s[^>]*masteryLevel=/);
+    }
+    assert.match(towerSource, /getJutsuMastery\(myActor\.character as Character/,
+        "the Tower must use the sealed fighter's mastery, not the live save's");
+});
+
 // The Bloodline Maker writes its battle line into `description` too, and the
 // server keeps it, so a player-authored jutsu can carry `%target` there. Printed
 // raw, the token showed up verbatim in every combat inspect dialog. All three

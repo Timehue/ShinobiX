@@ -5957,6 +5957,51 @@ body:has(.chronicle-shell.chronicle-shell--duel-active) > .screen-hint-banner.sc
 .chronicle-response-choice b { display: block; font: 750 13px/1.4 system-ui, sans-serif; }
 .chronicle-response-choice small { display: block; margin-top: 4px; color: #fff1d9; font: 12px/1.5 system-ui, sans-serif; }
 .chronicle-log-detail { display: block; color: #d0d9e1; padding-top: 4px; font-size: 11px; line-height: 1.45; }
+/* The ? sits over reserved padding so the strip keeps its height and grid. */
+.chronicle-playmat .chronicle-field-zone { position: relative; padding-right: 48px; }
+.chronicle-field-zone .chronicle-element-help {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 48px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+.chronicle-element-help > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #9faab4;
+  border-radius: 50%;
+  background: var(--sj-surface);
+  color: #f1d7a7;
+  font: 700 14px/1 system-ui, sans-serif;
+}
+@media (hover: hover) { .chronicle-element-help:hover > span { border-color: #f1d7a7; } }
+.chronicle-element-modal { color: #f4efe4; }
+.chronicle-element-modal p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.chronicle-element-modal .chronicle-element-now { margin: 0; padding: 10px 12px; border-left: 3px solid #87c5de; background: var(--sj-surface); }
+.chronicle-element-modal h3 { margin: 16px 0 8px; color: #fff0d1; font-size: 16px; }
+.chronicle-element-modal ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.chronicle-element-modal li {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.2fr;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--sj-surface);
+  font-size: 14px;
+}
+.chronicle-element-modal li.active { outline: 1px solid #80ba8e; }
+.chronicle-element-name { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .chronicle-recap-modal { color: #f4efe4; }
 .chronicle-recap-entry { padding: 16px; margin: 12px 0; border: 1px solid #8995aa55; border-left: 3px solid #87c5de; background: var(--sj-surface); border-radius: 6px; }
 .chronicle-recap-entry.snare { border-left-color: #eda6ff; }

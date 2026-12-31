@@ -127,6 +127,8 @@ import { StoryFieldScene } from "../components/StoryFieldScene";
 import { StoryFieldJournal } from "../components/StoryFieldJournal";
 import { StoryFieldRouteBoundary } from "../components/StoryFieldRouteBoundary";
 import { ScreenLoadingFallback } from "../components/ScreenLoadingFallback";
+import { setLocalWorldPosition } from "../lib/world-seam-peers";
+import type { WorldPosition } from "../../../shared/world-position";
 import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
 import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
 import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
@@ -198,7 +200,7 @@ import { biomeLabel, weatherEffects } from "../data/world";
 import { builtinFetchMissions, builtinHuntMissions, missionRaidProgressKey, missionRaidRequirement, nextFieldMissionObjective } from "../data/missions";
 import { takeFieldMissionNavigationIntent } from "../lib/field-mission-navigation";
 import { makeId, playerSlug, sameSector } from "../lib/utils";
-import { setSectorReopen, takeSectorReopen, takeSectorTravelIntent, consumeReloadIntoSector } from "../lib/sector-return";
+import { setSectorReopen, takeSectorReopen, hasSectorTravelIntent, takeSectorTravelIntent, consumeReloadIntoSector } from "../lib/sector-return";
 import { getVillageView } from "../lib/village-view";
 import { isRecentlyStruckDown } from "../lib/sleeper-kill";
 import { useLiveSectorRoster, getLocalSectorTile, setLocalSectorTile, getLiveSectorRoster, useSectorRosterState, getSectorRosterState } from "../lib/presence-store";
@@ -271,7 +273,7 @@ import { SageOfferModal } from "../components/SageOfferModal";
 import { huntReadyForFight, huntRequiredTracks, huntTrailSector } from "../lib/hunt-trail";
 import { huntOpeningFor, huntPackMember, huntSignFor, type HuntChoice } from "../lib/hunt-encounter";
 import { postWorldHunt, type WorldHuntTrailView } from "../lib/world-hunt-api";
-import { HuntEncounterCard, type HuntEncounterView } from "../components/HuntEncounterCard";
+import { HuntEncounterCard, type ActiveHuntTrail, type HuntEncounterState, type HuntToast } from "../components/HuntEncounterCard";
 import { useEncounterState } from "../lib/use-encounter-state";
 import { beastPortrait } from "../data/hunter-art";
 
@@ -292,19 +294,6 @@ import { useSectorTraces } from "../lib/use-sector-traces";
 // map jump that has no direction to preserve, and the initial standing tile.
 const SECTOR_CENTRE_TILE = 78;
 const WANDERER_GONE = "They have already moved on. Search another sector.";
-
-
-// Contract Hunter derivation lives in shared/contract-hunter.ts (the server
-// settles the fight from the SAME function). Thin alias kept for the existing
-// fight-launch call site below.
-function bountyHunterLevel(playerLevel: number, amount: number): number {
-    return contractHunterLevel(playerLevel, amount);
-}
-
-type ActiveHuntTrail = { mission: CreatorMission; sector: number; progress: number; requiredTracks: number };
-type HuntToast = { id: number; kicker: string; text: string };
-/** The open hunt encounter card: which trail, which beast, and what it's showing. */
-type HuntEncounterState = { trail: ActiveHuntTrail; ai: CreatorAi; sector: number; view: HuntEncounterView };
 
 function WorldMapContent({
     setCurrentBiome,
@@ -464,6 +453,8 @@ function WorldMapContent({
     // Once-per-session region-name splash + the hovered walking-route target.
     const [regionSplash, setRegionSplash] = useState<{ label: string; tint: string; stamp: number } | null>(null);
     const [routeHoverSector, setRouteHoverSector] = useState<number | null>(null);
+    // Opened to make one trip (walking out of a gate): the atlas would only flash by before the reply.
+    const [openingTrip, setOpeningTrip] = useState(() => hasSectorTravelIntent(character.name));
     const [selectedVillageTerritory, setSelectedVillageTerritory] = useState<typeof locations[number] | null>(null);
     // Restore the walked tile across battles and expose the latest position to
     // delayed quest, travel and combat responses.
@@ -1531,7 +1522,7 @@ function WorldMapContent({
             return;
         }
         const amount = w.bountyAmount ?? gate.bounty?.amount ?? selfBounty?.amount ?? 0;
-        const lvl = bountyHunterLevel(character.level, amount);
+        const lvl = contractHunterLevel(character.level, amount); // the server settles the fight from the same function
         const ai = makeBuiltinAi(`bounty-ai-${w.id}`, w.name, "BH", lvl, "Bounty Board", [], Math.min(18, 8 + Math.floor(amount / 100_000)), undefined, "boss");
         ai.image = wandererAvatar("bountyHunter");
         const admission = mutationAvailability();
@@ -2735,7 +2726,7 @@ function WorldMapContent({
                     body: JSON.stringify({ destinationSector: sector, ...request }),
                     signal: AbortSignal.timeout(12_000),
                 });
-                const data = await response.json().catch(() => null) as { arrivalAt?: number; travelMs?: number; arrivalTile?: number; error?: string } | null;
+                const data = await response.json().catch(() => null) as { arrivalAt?: number; travelMs?: number; arrivalTile?: number; worldPosition?: WorldPosition; error?: string } | null;
                 if (!presentation.isCurrent()) return;
                 if (!response.ok || !data?.arrivalAt) {
                     setTravelToast({
@@ -2754,6 +2745,7 @@ function WorldMapContent({
                     // Instant edge crossing: no mask at all — the board's
                     // directional slide-in is the whole transition.
                     setSelectedVillageTerritory(null);
+                    setLocalWorldPosition(data.worldPosition);
                     arrive(data.arrivalTile);
                     return;
                 }
@@ -2782,6 +2774,7 @@ function WorldMapContent({
                 });
             } finally {
                 if (presentation.isCurrent() && !arrivalScheduled) travelRequestInFlight.current = false;
+                setOpeningTrip(false);
             }
         })();
     }
@@ -2844,7 +2837,11 @@ function WorldMapContent({
             const reopen = takeSectorReopen();
             const reload = consumeReloadIntoSector();
             const destination = takeSectorTravelIntent(character.name);
-            if (destination !== null) { travelToSector(destination); return; }
+            if (destination !== null) {
+                travelToSector(destination);
+                if (!travelRequestInFlight.current) setOpeningTrip(false);
+                return;
+            }
             const intent = takeFieldMissionNavigationIntent(character.name);
             if (intent && acceptedMissionIds.includes(intent.missionId)) {
                 const mission = builtinFetchMissions.find((entry) => entry.id === intent.missionId);
@@ -4926,6 +4923,7 @@ function WorldMapContent({
         );
     }
 
+    if (openingTrip) return <ScreenLoadingFallback screen="worldMap" />;
     if (selectedLandmark?.type === "boat") return <Suspense fallback={null}><CoastCrossing docks={docks} sail={sail} leave={() => setSelectedLandmark(null)} /></Suspense>;
     if (selectedLandmark) {
         const villageImage =

@@ -3,6 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../styles/battle-skin.css", import.meta.url), "utf8");
+const inkCss = readFileSync(new URL("../styles/ink-combat.css", import.meta.url), "utf8");
+const baseJutsuCss = readFileSync(new URL("../styles/index/16-pvp-fx-combat-jutsu-ui.css", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const missionCss = readFileSync(new URL("../styles/mission-arena-fight.css", import.meta.url), "utf8");
 const arenaLobby = readFileSync(new URL("../screens/Arena.tsx", import.meta.url), "utf8");
 const arenaDistrictLobby = readFileSync(new URL("../features/arena/components/ArenaDistrictLobby.tsx", import.meta.url), "utf8");
@@ -38,6 +40,19 @@ test("combat modes share the authoritative shell and HUD primitives while retain
     assert.match(css, /--combat-board-aspect: 1\.6214/);
     assert.match(css, /width: min\(100cqw, calc\(100cqh \* var\(--combat-board-aspect\)\)\)/);
     assert.match(css, /height: min\(100cqh, calc\(100cqw \/ var\(--combat-board-aspect\)\)\)/);
+});
+
+test("a jutsu on cooldown stays gray in every combat mode", () => {
+    for (const source of [solo, pvp, tacticalPve]) {
+        assert.match(source, /combat-jutsu-button[^\n]*jutsu-on-cooldown/);
+    }
+    // The ink skin clears the shared disabled filter, so it must restore the
+    // cooldown gray afterwards or a spent card looks ready.
+    const cleared = inkCss.indexOf(".combat-layout .combat-jutsu-button:is(:disabled, .jutsu-on-cooldown)");
+    const gray = inkCss.search(/\.combat-layout \.combat-jutsu-button\.jutsu-on-cooldown \{\s*filter: grayscale\(1\)[^;]*!important/);
+    assert.ok(cleared > 0 && gray > cleared);
+    // The tactical board has no .combat-layout and uses the base rule.
+    assert.match(baseJutsuCss, /\n\.combat-jutsu-button\.jutsu-on-cooldown \{[^}]*filter: grayscale\(1\)[^;]*!important/);
 });
 
 test("mode-only chat and pet controls stay owned by their battle screens", () => {

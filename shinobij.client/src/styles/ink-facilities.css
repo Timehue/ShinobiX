@@ -446,9 +446,6 @@
   :root .app-shell:not(.screen-start) .village-war-heading { --menu-art: url("/ui/menu-v1/towers-512.webp"); }
   :root .app-shell:not(.screen-start) .user-hub-header.menu-painting { gap: 10px; }
   :root .app-shell:not(.screen-start) .user-hub-screen .user-hub-row { gap: 6px; padding: 8px; }
-  :root .app-shell:not(.screen-start) .user-hub-row .user-hub-open { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
-  :root .app-shell:not(.screen-start) .user-hub-open .user-hub-status { grid-column: 2; justify-content: start; }
-  :root .app-shell:not(.screen-start) .user-hub-open .user-hub-name { gap: 3px; }
   :root .app-shell:not(.screen-start) .user-hub-open .user-hub-sub { line-height: 1.3; }
 }
 

@@ -36,6 +36,7 @@ import { figureFlip } from "../lib/chronicle-figure-facing";
 import { chronicleFigureSources, isLeviathan } from "../lib/chronicle-figure-art";
 import { prefersLiteCombatFx } from "../lib/device-tier";
 import { ChronicleCardInspector } from "./ChronicleCardInspector";
+import { ChronicleElementHelp } from "./ChronicleElementHelp";
 import { Modal } from "./ui/Modal";
 import { chronicleBattleLine, chronicleBeats, chronicleEventCopy } from "../lib/chronicle-presentation";
 import { ChronicleResolutionDirector } from "./ChronicleResolutionDirector";
@@ -1262,6 +1263,7 @@ export function ChronicleDuelBoard({
                     : "Neutral Field • +200 elemental advantage wheel"}
                 </div>
               )}
+              <ChronicleElementHelp activeFieldId={state.activeField?.fieldId} />
             </div>
             <div className="chronicle-battle-message">
               <span className="eyebrow">{lastEffect ? "LAST EFFECT" : "LATEST ACTION"}</span>
