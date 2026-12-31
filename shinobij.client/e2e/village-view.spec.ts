@@ -70,5 +70,7 @@ test('Village view persists across the village and Central and uses the real men
     await option.selectOption('walk');
     await boot('village');
     await expect(destinations).toBeVisible({ timeout: 30_000 });
+    await scene.getByRole('button', { name: 'Enter World Map', exact: true }).click();
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap', { timeout: 15_000 });
     expect(errors).toEqual([]);
 });

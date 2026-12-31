@@ -6300,6 +6300,10 @@
             "line": 41
           },
           {
+            "source": "shinobij.client/src/styles/village-walk.css",
+            "line": 26
+          },
+          {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
             "line": 61
           }
