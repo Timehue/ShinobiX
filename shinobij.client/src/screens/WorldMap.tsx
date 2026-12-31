@@ -273,7 +273,7 @@ import { SageOfferModal } from "../components/SageOfferModal";
 import { huntReadyForFight, huntRequiredTracks, huntTrailSector } from "../lib/hunt-trail";
 import { huntOpeningFor, huntPackMember, huntSignFor, type HuntChoice } from "../lib/hunt-encounter";
 import { postWorldHunt, type WorldHuntTrailView } from "../lib/world-hunt-api";
-import { HuntEncounterCard, type HuntEncounterView } from "../components/HuntEncounterCard";
+import { HuntEncounterCard, type ActiveHuntTrail, type HuntEncounterState, type HuntToast } from "../components/HuntEncounterCard";
 import { useEncounterState } from "../lib/use-encounter-state";
 import { beastPortrait } from "../data/hunter-art";
 
@@ -294,19 +294,6 @@ import { useSectorTraces } from "../lib/use-sector-traces";
 // map jump that has no direction to preserve, and the initial standing tile.
 const SECTOR_CENTRE_TILE = 78;
 const WANDERER_GONE = "They have already moved on. Search another sector.";
-
-
-// Contract Hunter derivation lives in shared/contract-hunter.ts (the server
-// settles the fight from the SAME function). Thin alias kept for the existing
-// fight-launch call site below.
-function bountyHunterLevel(playerLevel: number, amount: number): number {
-    return contractHunterLevel(playerLevel, amount);
-}
-
-type ActiveHuntTrail = { mission: CreatorMission; sector: number; progress: number; requiredTracks: number };
-type HuntToast = { id: number; kicker: string; text: string };
-/** The open hunt encounter card: which trail, which beast, and what it's showing. */
-type HuntEncounterState = { trail: ActiveHuntTrail; ai: CreatorAi; sector: number; view: HuntEncounterView };
 
 function WorldMapContent({
     setCurrentBiome,
@@ -1535,7 +1522,7 @@ function WorldMapContent({
             return;
         }
         const amount = w.bountyAmount ?? gate.bounty?.amount ?? selfBounty?.amount ?? 0;
-        const lvl = bountyHunterLevel(character.level, amount);
+        const lvl = contractHunterLevel(character.level, amount); // the server settles the fight from the same function
         const ai = makeBuiltinAi(`bounty-ai-${w.id}`, w.name, "BH", lvl, "Bounty Board", [], Math.min(18, 8 + Math.floor(amount / 100_000)), undefined, "boss");
         ai.image = wandererAvatar("bountyHunter");
         const admission = mutationAvailability();

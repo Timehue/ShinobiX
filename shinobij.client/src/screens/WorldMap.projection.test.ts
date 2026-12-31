@@ -139,8 +139,10 @@ test("WorldMap and its selected-sector leaves keep the projection line-budget ra
         // Scout Network polling and dot projection now belong to their feature hook.
         // The Academy bear ambush adds one import and one hook call; its logic
         // lives in lib/use-academy-bear-on-map.ts. Exact achieved count.
-        lineCount(worldMapSource) <= 5262,
-        `WorldMap.tsx grew past 5,262 lines; retired overview layers must stay retired.`,
+        // 5,260 (-2): walking out of a village gate added its opening-trip wait; the
+        // hunt card's state types moved to HuntEncounterCard.tsx to pay for it.
+        lineCount(worldMapSource) <= 5260,
+        `WorldMap.tsx grew past 5,260 lines; retired overview layers must stay retired.`,
     );
     assert.ok(
         lineCount(canvasSource) <= 220,

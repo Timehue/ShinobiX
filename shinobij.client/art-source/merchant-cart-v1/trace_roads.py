@@ -13,14 +13,14 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 root, exits, out = Path(sys.argv[1]), json.load(open(sys.argv[2])), Path(sys.argv[3]); proof = Path(sys.argv[4]) if len(sys.argv) > 4 else None
 P, M, N = 24, 1, 12; S = (N + 2 * M) * P
-world = root / "shinobij.client/public/world-canvas"; cv = json.load(open(world / "canvas.json")); have = {tuple(x[:2]) for x in cv["sheets"]}; T = cv["tileSize"]
+world = root / "shinobij.client/public/world-canvas"; cv = json.load(open(world / "canvas.json")); have = {tuple(x[:2]): "s-" + "".join(f"v{v}-" for v in x[2:]) + f"{x[0]}-{x[1]}.webp" for x in cv["sheets"]}; T = cv["tileSize"]
 chunks = {c["sector"]: c for c in json.load(open(root / "shared/continuous-world-layout.json"))["chunks"]}
 layouts = json.load(open(root / "shared/sector-floor-layout-data.json"))["layouts"]
 def ground(x, y):
     im = Image.new("RGB", (S, S)); x -= M; y -= M
     for sx in range(x // T * T, x + N + 2 * M, T):
         for sy in range(y // T * T, y + N + 2 * M, T):
-            if (sx, sy) in have: im.paste(Image.open(world / f"s-{sx}-{sy}.webp").convert("RGB").resize((T * P, T * P), Image.LANCZOS), ((sx - x) * P, (sy - y) * P))
+            if (sx, sy) in have: im.paste(Image.open(world / have[(sx, sy)]).convert("RGB").resize((T * P, T * P), Image.LANCZOS), ((sx - x) * P, (sy - y) * P))
     return im
 def search(cost, a, ends):
     best = np.full(cost.shape, np.inf); prev = {}; best[a] = 0; q = [(0, a)]
@@ -54,10 +54,10 @@ BY_HAND = {
     17: {
         "5-48": [(5.35, -2.44), (3.5, -2.27), (1.61, -1.85), (0.81, -0.82), (0.76, 1.18), (0.26, 2.66), (-0.04, 3.92)],
         "5-60": [(5.35, -2.44), (3.5, -2.27), (1.61, -1.85), (0.81, -0.82), (0.76, 1.18), (0.26, 2.66), (-0.04, 3.92), (-0.46, 5.39)],
-        "5-102": [(5.35, -2.44), (7.29, -2.35), (10.03, -2.35), (10.7, -1.55), (10.7, 3.92), (10.7, 7.29), (10.24, 8.59), (7.29, 8.85), (5.82, 8.45)],
+        "5-102": [(5.35, -2.44), (7.29, -2.35), (10.03, -2.35), (10.7, -1.55), (10.7, 3.92), (10.7, 7.29), (10.24, 8.59), (7.29, 8.85), (6.15, 8.45)],
         "48-60": [(-0.16, 3.92), (-0.21, 6.87), (-0.04, 7.54), (0.15, 6.87), (0.01, 5.92), (-0.46, 5.39)],
-        "48-102": [(-0.04, 3.92), (-0.04, 6.03), (-0.04, 7.71), (0.45, 8.66), (1.82, 8.89), (4.34, 8.85), (5.82, 8.45)],
-        "60-102": [(-0.46, 5.39), (-0.04, 6.03), (-0.04, 7.71), (0.45, 8.66), (1.82, 8.89), (4.34, 8.85), (5.82, 8.45)],
+        "48-102": [(-0.04, 3.92), (-0.04, 6.03), (-0.04, 7.71), (0.45, 8.66), (1.82, 8.89), (4.34, 8.85), (6.15, 8.45)],
+        "60-102": [(-0.46, 5.39), (-0.04, 6.03), (-0.04, 7.71), (0.45, 8.66), (1.82, 8.89), (4.34, 8.85), (6.15, 8.45)],
     },
     26: {
         "48-60": [(-1.05, 4.45), (-1.13, 5.61), (-1.13, 7.61), (-0.94, 8.17), (-0.75, 7.61), (-0.75, 5.82), (-0.71, 4.76)],
