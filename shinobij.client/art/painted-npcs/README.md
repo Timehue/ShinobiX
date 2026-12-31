@@ -1,6 +1,8 @@
 # World NPC artwork
 
-The 72 world appearances and 30 Cinderhold residents use a shared painted movement style. The appearance key follows the costume. Dialogue, challenges and post duties still belong to the actor wearing it.
+The 72 original world appearances, 14 mission and event appearances and 30 Cinderhold residents use a shared painted movement style. The appearance key follows the costume. Dialogue, challenges and post duties still belong to the actor wearing it.
+
+The [mission and event paintings](../mission-events/README.md) have their own combat batch, place registrations and delivery receipt. Their turn sheets live here. `sources.json` records the turn and likeness digests in `eventReferences`. The two hired guards and the buyer have new designs, so only their turn digests are present.
 
 ## Paintings
 
@@ -56,7 +58,7 @@ node scripts/painted-npcs/expedition.mjs
 node --import tsx --import ./scripts/test-asset-hooks.mjs --test shinobij.client/src/components/underground/actor-motion.test.ts
 ```
 
-The rooms use a southwest strip and an uphill northwest strip. The 14 matching appearances reuse the detailed field art. Humanoid idle frames follow the near arm as the actor shifts weight. The four walk cells sample alternating steps from the eight-frame walk, and both starters keep the full run. The script updates the two art receipts and the cache key for each outfit. Check the exact shared walk size against the delivery receipt in `scripts/verify-dist.mjs`.
+The rooms use a southwest strip and an uphill northwest strip. The 15 matching appearances reuse the detailed field art. Humanoid idle frames follow the near arm as the actor shifts weight. The four walk cells sample alternating steps from the eight-frame walk, and both starters keep the full run. The script updates the two art receipts and the cache key for each outfit. Check the exact shared walk size against the delivery receipt in `scripts/verify-dist.mjs`.
 
 The five built-in weekly figures use cells 8 through 11 from their combat pages. Their stride follows ground distance. A custom figure keeps its own artwork. From the client directory, exercise the chase and both motion preferences with `npm run test:e2e -- -c playwright.weekly-model.config.ts`.
 

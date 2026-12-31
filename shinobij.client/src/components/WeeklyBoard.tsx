@@ -93,12 +93,12 @@ export function WeeklyBoard({ character, updateCharacter }: { character: Charact
     // Mission Hall no longer re-renders this board each second.
     return (
         <section className="mh-section">
-            <h3 className="mh-section-title"><GameArtIcon kind="mission" size={25} /> Weekly Board</h3>
-            <p className="hint">Four rotating goals matched to your level and available activities. Resets every Monday{board ? <SharedClockLeaf>{() => timeLeftLabel(board.endsAt)}</SharedClockLeaf> : ""}. Progress counts from when you first open the board each week.</p>
+            <h3 className="mh-section-title"><GameArtIcon kind="mission" size={25} /> Weekly extras</h3>
+            <p className="hint">Four small goals to finish beside the Operation, matched to your level. They change every Monday{board ? <SharedClockLeaf>{() => timeLeftLabel(board.endsAt)}</SharedClockLeaf> : ""}. Progress counts from when you first open the board each week.</p>
             {loading
-                ? <p className="hint">Loading weekly board…</p>
+                ? <p className="hint">Loading the weekly extras…</p>
                 : !board || board.missions.length === 0
-                    ? <p className="hint">No weekly missions available right now.</p>
+                    ? <p className="hint">No weekly extras right now.</p>
                     : (
                         <div className="mh-fetch-grid">
                             {board.missions.map((m) => {

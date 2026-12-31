@@ -3,6 +3,7 @@ import { JourneySpriteView } from '../screens/first-pact/use-journey-options';
 import { createPortal } from 'react-dom';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { Pet } from '../types/pet';
+import type { Biome } from '../types/core';
 import { type ShowdownStateView, type ShowdownTurnResponse } from '../../../shared/pet-showdown-contract';
 import { PetShowdownBattle } from './PetShowdownBattle';
 import { CapturedPetActor } from './CapturedPetActor';
@@ -42,11 +43,12 @@ const fielded = (side: ShowdownStateView['player']) => side.find((fighter) => !f
 
 export const WildPetBinding = withPetSceneRecall(WildPetBindingView, ['onResolved']);
 function WildPetBindingView({
-    character, token, pet, sharedImages, onVersionedCharacter, onResolved, journey,
+    character, token, pet, land, sharedImages, onVersionedCharacter, onResolved, journey,
 }: {
     character: Character;
     token: string;
     pet: Pet;
+    land?: Biome;
     sharedImages: Record<string, string>;
     onVersionedCharacter: VersionedCharacterCommit;
     onResolved: (outcome: Outcome, destination?: 'roster' | 'sanctuary' | null) => void;
@@ -560,6 +562,7 @@ function WildPetBindingView({
     return <>
         <PetShowdownBattle
             initialState={battle}
+            land={land}
             wildBinding={bindingCinematic}
             onRenderMode={setArenaAvailable}
             onCommandReady={commandReady}

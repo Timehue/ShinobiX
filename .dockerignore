@@ -53,6 +53,7 @@ shinobij.client/art-source/pet-portrait-refresh/*
 !shinobij.client/art-source/coast-reserves.json
 !shinobij.client/art-source/coast-champions.json
 !shinobij.client/art-source/expedition-walk.json
+!shinobij.client/art-source/mission-events.json
 # ...and the Elemental Relic Dungeon art against this one.
 !shinobij.client/art-source/elemental-relic-dungeons.json
 shinobij.client/playwright*.ts

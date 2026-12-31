@@ -203,6 +203,9 @@ const STAGES = {
 type StageKey = keyof typeof STAGES;
 const STAGE_KEYS = Object.keys(STAGES) as StageKey[];
 
+/** The stage painted most like each land, for a fight that happens out in the world. */
+const LAND_STAGE: Record<Biome, StageKey> = { forest: "grove", snow: "frost", volcano: "volcano", shadow: "storm", central: "coliseum" };
+
 function stageForSession(sessionId: string): StageKey {
     let hash = 0;
     for (let i = 0; i < sessionId.length; i++) hash = (hash * 31 + sessionId.charCodeAt(i)) | 0;
@@ -2390,13 +2393,15 @@ function EntranceFace({ entrance }: { entrance: ShowdownEntrance }) {
 }
 
 export const PetShowdownBattle = withPetSceneRecall(PetShowdownBattleView, ['onExit', 'onRematch', 'onForfeit']);
-function PetShowdownBattleView({ initialState, resumed = false, journeySpar = false, artOrder, winPreview, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, victoryDetail, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, recordedReplay = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline, entrance, exitCopy = FORFEIT_COPY }: {
+function PetShowdownBattleView({ initialState, land, resumed = false, journeySpar = false, artOrder, winPreview, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, victoryDetail, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, recordedReplay = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline, entrance, exitCopy = FORFEIT_COPY }: {
     eventLabel?: string;
     resumed?: boolean;
     journeySpar?: boolean;
     artOrder?: Record<string,string[]>;
     winPreview?: (petId: string, reserve: boolean) => ReactNode;
     initialState: ShowdownStateView;
+    /** The land a wild pet was met in. It picks the stage; arena fights leave it out. */
+    land?: Biome;
     /** The player's real roster Pets (for 3D model + art resolution). */
     playerPets: Pet[];
     sharedImages: Record<string, string>;
@@ -2683,7 +2688,7 @@ function PetShowdownBattleView({ initialState, resumed = false, journeySpar = fa
     const opposite = (ids: string[]) => ranks ? ids.slice().reverse() : ids;
 
     const place = journeyWildBattlePlace(initialState.journeyWildPlace) ?? journeyBattlePlace(initialState.journeyEncounterId);
-    const stage = useMemo(() => place?.weather ?? stageForSession(initialState.sessionId), [place, initialState.sessionId]);
+    const stage = useMemo(() => place?.weather ?? (land ? LAND_STAGE[land] : stageForSession(initialState.sessionId)), [place, land, initialState.sessionId]);
 
     // ── Fullscreen overlay + body scroll lock + music ───────────────────────
     useFullScaleViewport();

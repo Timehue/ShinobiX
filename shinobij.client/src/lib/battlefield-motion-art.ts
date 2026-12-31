@@ -51,7 +51,7 @@ export function battleMotionArt(src: string, visual?: string, imports?: Readonly
         else if (visual && (path.startsWith("/src/assets/") || path.startsWith("/hollow-gate/"))) {
             id = worldActor(visual, base);
         }
-        id ??= base;
+        id ??= base === "wanderer-patrol-v1" ? "patrol" : base;
     }
     if (!id || !Object.hasOwn(pages, id)) return;
     return { id, url: "/combat-motion/" + id + ".webp?v=" + pages[id as keyof typeof pages] };

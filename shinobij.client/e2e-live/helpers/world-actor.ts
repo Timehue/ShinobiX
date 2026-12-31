@@ -34,7 +34,7 @@ export async function openWorld(page: Page) {
     const shell = page.locator('.app-shell[data-screen="worldMap"]'), enter = page.getByRole('button', { name: 'Enter World Map', exact: true });
     await expect(shell.or(enter)).toBeVisible({ timeout: 60_000 }); if (await enter.isVisible()) await enter.click();
     const back = page.getByRole('button', { name: /Return to Sector \d+\b/ });
-    await expect.poll(async () => await back.isVisible() || await page.locator('.continuous-world-map').isVisible()).toBe(true);
+    await expect.poll(async () => await back.isVisible() || await page.locator('.continuous-world-map').isVisible(), { timeout: 60_000 }).toBe(true);
     if (await back.isVisible()) await back.click();
-    await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
 }

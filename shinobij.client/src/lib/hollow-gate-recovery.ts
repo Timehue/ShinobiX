@@ -58,6 +58,8 @@ export type HollowGateResumeState = {
     variantId?: string;
     variantLabel?: string;
     riftDistortionId?: string;
+    riftConditionId?: string;
+    stepVersion?: number;
     weeklyAffixId?: string;
     floorWidth?: number;
     floorHeight?: number;
@@ -245,6 +247,7 @@ export function rebuildHollowGateRun(
         detourTileIndex: state.manifest?.detour?.tileIndex,
         detourExtraSteps: state.manifest?.detour?.extraSteps,
         riftDistortionId: state.riftDistortionId,
+        ...(state.riftConditionId ? { riftConditionId: state.riftConditionId, stepVersion: state.stepVersion } : {}),
         riftSignalTileIndex: state.manifest?.riftSignal?.tileIndex,
         serverSeed: state.seed,
         augmentOffers: state.augmentOffers,

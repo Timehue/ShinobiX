@@ -99,7 +99,7 @@ export function openHollowGateDescent(ctx: HollowGateTileCtx, flavor: string, ov
                     const entryCurrencies = m && entry ? { ...entry, fateShards: (entry.fateShards ?? 0) + m.fateShards, hollowShards: (entry.hollowShards ?? 0) + m.hollowShards } : entry;
                     ctx.setHollowGateRun({ ...next, keys: run.keys, torch: Math.min(10, run.torch + torchGain),
                         entryCurrencies, runToken: run.runToken, serverSeed: run.serverSeed,
-                        riftDistortionId: run.riftDistortionId, augmentOffers: run.augmentOffers, chosenAugment: run.chosenAugment,
+                        riftDistortionId: run.riftDistortionId, ...(run.riftConditionId ? { riftConditionId: run.riftConditionId, stepVersion: run.stepVersion } : {}), augmentOffers: run.augmentOffers, chosenAugment: run.chosenAugment,
                         secondWindArmed: run.secondWindArmed, earnedXp: run.earnedXp, earnedFragments: run.earnedFragments, earnedVeils: run.earnedVeils,
                         detourTileIndex: sealed.detour?.tileIndex, detourExtraSteps: sealed.detour?.extraSteps,
                         riftSignalTileIndex: sealed.riftSignal?.tileIndex, wanderers: sealed.wanderers,

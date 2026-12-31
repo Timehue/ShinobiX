@@ -2,6 +2,7 @@ import { returnToWorldAtlas } from "./helpers/sector-navigation";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { LATEST_PATCH_NOTE } from "../src/data/patch-notes";
 import {
     PUBLIC_CAPABILITY_IDS,
     type PublicCapabilities,
@@ -506,7 +507,7 @@ function mobileStorageSaveFixture(): SavePayload {
 }
 
 async function installPersistedAdaptiveSession(page: Page, accountName = "AdaptiveNinja", acknowledgeStorageNotice = true) {
-    await page.addInitScript(({ name, acknowledgeNotice }) => {
+    await page.addInitScript(({ name, acknowledgeNotice, patch }) => {
         const key = name.trim().toLowerCase();
         localStorage.setItem("ninjav-admin-build-v1", JSON.stringify({ currentAccountName: name }));
         localStorage.setItem("ninjav-player-accounts-v1", JSON.stringify({ [key]: { token: "adaptive-e2e-token" } }));
@@ -515,9 +516,9 @@ async function installPersistedAdaptiveSession(page: Page, accountName = "Adapti
         localStorage.setItem("villageView.v1", "menu");
         if (acknowledgeNotice) localStorage.setItem("shinobix:storage-notice-ack", "1");
         else localStorage.removeItem("shinobix:storage-notice-ack");
-        localStorage.setItem("patchNotes.lastSeenVersion.v1", "2026.07.28-stat-leveling");
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", patch);
         localStorage.setItem("dailyBriefing.seen.v1", new Date().toISOString().slice(0, 10));
-    }, { name: accountName, acknowledgeNotice: acknowledgeStorageNotice });
+    }, { name: accountName, acknowledgeNotice: acknowledgeStorageNotice, patch: LATEST_PATCH_NOTE?.version ?? "" });
 }
 
 async function bootPersistedAdaptiveScreen(page: Page, api: AuthenticatedApiFixture, screen: string) {

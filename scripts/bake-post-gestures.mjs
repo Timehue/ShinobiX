@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import excluded from '../shared/world-gesture-exclusions.json' with { type: 'json' };
+import sources from '../shinobij.client/art/painted-npcs/sources.json' with { type: 'json' };
 
 const root = new URL('../shinobij.client/public/world-figures/', import.meta.url);
 const input = new URL('v1/', root);
@@ -23,6 +24,12 @@ const fit = {
 // Eye line and optional centre adjustment for faces with visible eyes.
 // The metal masks and faces hidden under a brim have no blink layer.
 const eyes = {
+    'messenger-courier': [17], 'messenger-courier-2': [12], 'messenger-courier-3': [15],
+    'messenger-informant': [17, 1], 'road-lookout': [14], 'manhunt-deserter': [13],
+    'smuggler-buyer': [15],
+    'wandering-master': [18], 'wandering-master-rokuro': [15], 'wandering-master-toma': [10],
+    'weekly-captain': [15],
+    'cellar-sentry': [11], 'caravan-guard': [16], 'messenger-guard': [14],
     merchant: [17, 1], patrol: [18, 1], medic: [19, 1], courier: [16, 2], pilgrim: [16],
     'rival-miner': [14], 'world-bandit': [16], 'ambush-bandit-2': [16],
     'ambush-bandit-3': [16], 'bandit-captain-goro': [13], 'scarred-nemesis': [15],
@@ -52,7 +59,9 @@ const scarves = {
 function cut(data, w, h, name, closeUp = false) {
     const atlas = Buffer.alloc((h + 2) * (h + 2) * 9 * 4);
     const mid = Math.floor(w / 2), left = Math.floor(h / 2) - mid;
-    const [shoulder, elbow, cuff] = (closeUp ? [31, 45, 65] : fit[name] ?? [34, 47, 65]).map(y => Math.round(y * h / 100));
+    const event = Object.hasOwn(sources.eventReferences, name);
+    const [shoulder, elbow, cuff] = (closeUp ? [31, 45, 65] : event ? [32, 46, 65] : fit[name] ?? [34, 47, 65])
+        .map(y => Math.round(y * h / 100));
     const scarf = !closeUp && scarves[name];
     const arm = side => {
         const widths = [-.065, -.03, 0, .034, .068].map(delta => {
@@ -63,7 +72,7 @@ function cut(data, w, h, name, closeUp = false) {
             return 0;
         });
         const edge = Math.min((fit[name] ? .233 : .29) * h, widths.sort((a, b) => a - b)[2]);
-        const radius = Math.max(2, Math.round(closeUp ? .054 * h : Math.min(.042 * h, edge * .218)));
+        const radius = Math.max(2, Math.round(closeUp ? .054 * h : event ? .049 * h : Math.min(.042 * h, edge * .218)));
         const axis = Math.round(edge - radius);
         return { axis, radius, inner: axis - radius, first: side < 0 ? 3 : 5 };
     };
@@ -78,8 +87,22 @@ function cut(data, w, h, name, closeUp = false) {
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
             const pixel = (y * w + x) * 4;
-            if (!data[pixel + 3]) continue;
             const side = x < mid ? -1 : 1, d = Math.abs(x - mid);
+            const { axis, radius, inner, first } = arms[Number(side > 0)];
+            // A short cape hides the top of the sleeve in the standing art.
+            // Continue its painted cloth round the hinge under the yoke, so
+            // the full shoulder is present even with the arm turned upward.
+            const cap = event ? clamp(radius * .77 + .6 - Math.hypot(y - shoulder, d - axis)) : 0;
+            if (cap) {
+                // Keep the original cape hem over the joint. Only sample the
+                // next fold where the original sleeve turns out of view.
+                const below = Math.round(shoulder + radius + (y - shoulder) * .6);
+                const offset = 2 * axis - Math.max(d, axis);
+                const cloth = data[pixel + 3] > 202 ? pixel : (below * w + mid + side * offset) * 4;
+                put(first, x, y, cloth, cap);
+                put(1, x, y, cloth, cap, .86);
+            }
+            if (!data[pixel + 3]) continue;
             if (closeUp && name === 'gambler') {
                 // Rest the hands on the lap. The mask and shoulders can move
                 // independently without lifting the folded legs off the seat.
@@ -90,7 +113,6 @@ function cut(data, w, h, name, closeUp = false) {
                 if (y < neck + 5) put(2, x, y, pixel, clamp((neck + 5 - y) / 5));
                 continue;
             }
-            const { axis, radius, inner, first } = arms[Number(side > 0)];
             const hem = clamp((y - elbow) / (cuff - elbow));
             const sleeve = clamp((d - inner + 1) / 1.4) * clamp((y - shoulder + radius) / radius)
                 * clamp((cuff - y) / 1.5) * clamp(axis + radius + 2 - d);
@@ -99,7 +121,7 @@ function cut(data, w, h, name, closeUp = false) {
             const hinge = clamp(radius + .8 - Math.hypot(y - elbow, d - axis));
             const wrist = clamp(radius + 1 - Math.hypot(y - cuff + radius, d - axis));
             const arm = y > cuff - radius ? sleeve * wrist : sleeve;
-            put(first, x, y, pixel, arm * (y <= elbow ? 1 : hinge));
+            if (arm * data[pixel + 3] >= 255 * cap) put(first, x, y, pixel, arm * (y <= elbow ? 1 : hinge));
             put(first + 1, x, y, pixel, arm * (y >= elbow ? 1 : hinge));
             const armBand = y >= shoulder && y < cuff + 1 && d >= inner;
             let fill = pixel;
@@ -130,7 +152,8 @@ function cut(data, w, h, name, closeUp = false) {
             }
             if (y < collar - 2) continue;
             const hip = Math.round(.505 * h);
-            if (y < hip + 3) put(1, x, y, fill, opacity * clamp((hip + 3 - y) / 3), shade);
+            if (y < hip + 3 && opacity * data[fill + 3] >= 255 * cap)
+                put(1, x, y, fill, opacity * clamp((hip + 3 - y) / 3), shade);
             if (y >= hip - 2) put(0, x, y, fill, opacity, shade);
         }
     }

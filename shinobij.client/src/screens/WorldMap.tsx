@@ -106,6 +106,8 @@ import { sameJsonValue } from "../lib/pvp-session-runtime";
 import { preloadScreen } from "../lib/screen-preload";
 import { weeklyBossFigure } from "../lib/weekly-boss-art";
 import { useWeeklyBossMap } from "../lib/use-weekly-boss-map";
+import { useEventRides } from "../lib/use-event-rides";
+import { useWorldEventMarks } from "../lib/use-world-event-marks";
 import type { WorldAiFightContext, WorldAiFightRequest } from "../../../shared/world-ai-fight";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import { ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
@@ -189,7 +191,7 @@ import { drainPendingWorldRewardOperations, type WorldRecoveryResult } from "../
 import { ambushRewardFailureMessage } from "../lib/ambush-reward-feedback";
 import { petScenicPortraitImage as petCardImage } from "../lib/pet-scenic-portrait";
 import { roadBeastReadyPets, withRoadBeastIdentity } from "../lib/road-beast";
-import { buildPetEncounterVn } from "../lib/pet-encounter-vn";
+import { buildPetEncounterVn, petEncounterAt } from "../lib/pet-encounter-vn";
 import { canonicalNarrativeEvent } from "../lib/canonical-narrative";
 import { defaultAncientChestVn, defaultPetEncounterVn } from "../data/default-vn-events";
 import { biomeForWorldSector, sectorRegionName, villageOutskirtsSectorNumber, weatherForBiome } from "../data/sectors";
@@ -955,6 +957,9 @@ function WorldMapContent({
     }
 
     const { view: worldBossView, event: worldBossEvent, sector: worldBossSector, queueOpen: worldBossQueueOpen, closeQueue: closeWorldBossQueue, standeeIn: worldBossStandeeIn } = useWorldBossMap(globalViewOpen, currentSector, isTraveling);
+    const { merchantRun, eventMarks } = useWorldEventMarks(character.name);
+    const rideHeld = isTraveling || combatActive || Boolean(character.hospitalized);
+    useEventRides(character.name, merchantRun, currentSector, rideHeld, isCombatActive, travelToSector);
     const { sector: clanBossSector, name: clanBossName, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
     const mercWanderers = useMemo(() => {
         if (!villageWarViewOpen || !isVillageWarMapEnabled() || mercRoster.sector !== selectedSector) return [];
@@ -1483,6 +1488,14 @@ function WorldMapContent({
             return;
         }
         setWandererDialog({ w, msg: wildPetEncounterFailureMessage(found) });
+    }
+    /** A beast stalked in the migration is met like any wild pet (components/SectorBeastMigration.tsx). */
+    function openStalkedBeast(token: string, pet: Pet) {
+        petEncounterTrailId.current = "";
+        petEncounterToken.current = token;
+        petEncounterExploreOperationId.current = "";
+        setActivePetEncounter(pet);
+        setPetVnDone(false); setPetVnPage(0); setPetVnLine(0);
     }
     async function startBountyHunterFight(w: Wanderer) {
         if (selectedSector == null) return;
@@ -3925,7 +3938,7 @@ function WorldMapContent({
     }
     if (activePetEncounter && !petVnDone) {
         const petActorImage = petCardImage(activePetEncounter, sharedImages);
-        const cinematicPetEvent = buildPetEncounterVn(canonicalNarrativeEvent(defaultPetEncounterVn, petEncounterVn, ['pet-encounter']), activePetEncounter, petActorImage);
+        const cinematicPetEvent = petEncounterAt(buildPetEncounterVn(canonicalNarrativeEvent(defaultPetEncounterVn, petEncounterVn, ['pet-encounter']), activePetEncounter, petActorImage), petVnPage, petVnLine);
         return (
             <TriggeredVisualNovel
                 event={cinematicPetEvent}
@@ -3946,7 +3959,7 @@ function WorldMapContent({
         return <Suspense fallback={<p role="status">Preparing encounter…</p>}><WildPetBinding
             character={character}
             token={petEncounterToken.current}
-            pet={activePetEncounter}
+            pet={activePetEncounter} land={biomeForWorldSector(selectedSector ?? currentSector)}
             sharedImages={sharedImages}
             onVersionedCharacter={onVersionedCharacter}
             onResolved={() => {
@@ -4539,7 +4552,7 @@ function WorldMapContent({
                         playerTile={sectorPlayerPos}
                         playerName={character.name}
                         gatheringCharacter={character}
-                        onGatheringCommit={onVersionedCharacter} onContestResource={handleSelectedSectorPlayerAttack}
+                        onGatheringCommit={onVersionedCharacter} onContestResource={handleSelectedSectorPlayerAttack} onWildEncounter={openStalkedBeast}
                         worldBossCrystals={{ active: worldBossView?.event?.active ?? false, eventId: worldBossView?.event?.eventId, minedNodeIds: worldBossView?.event?.minedCrystalNodeIds ?? [], bossSector: worldBossSector ?? undefined }}
                         playerAvatarImage={resolveOwnAvatar(character, sharedImages)}
                         starterWorldModel={character.starterWorldModel}
@@ -5123,6 +5136,7 @@ function WorldMapContent({
                         )}
                         {weeklyHere && <span className="atlas-boss-flag" aria-hidden="true"><img src={weeklyImage} alt="" /></span>}
                         {clanHere && <span className="atlas-clan-flag" aria-hidden="true"><GameArtIcon kind="clanBoss" size={18} /></span>}
+                        {eventMarks.has(sector.id) && <span className="atlas-hunt-flag" data-event-flag title={eventMarks.get(sector.id)!.text}><GameArtIcon kind={eventMarks.get(sector.id)!.icon} size={18} title={eventMarks.get(sector.id)!.text} /></span>}
                         {huntTrail && (
                             <span
                                 className="atlas-hunt-flag"

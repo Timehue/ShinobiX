@@ -98,16 +98,37 @@ const RESOURCE_XP_CATALOG: WeeklyMission[] = ORIGINAL_RESOURCE_WEEKLY_CATALOG.ma
 // 2026-11-16 at 00:00 UTC, a week that has not started, so no board already
 // handed out changes. If this ships after that Monday, move the week forward.
 export const HARVESTING_WEEKLY_START_WEEK = 150;
-export const WEEKLY_CATALOG: WeeklyMission[] = [
+const FULL_WEEKLY_CATALOG: WeeklyMission[] = [
     ...RESOURCE_XP_CATALOG.slice(0, 4),
     { id: 'wk-harvesting-250', name: 'Meadow Gleaner', desc: 'Earn 250 harvesting skill XP at wild meadows.', counter: 'harvestingXp', target: 250, reward: { ryo: 2500, boneCharms: 1 }, eligibility: safeEligibility },
     { id: 'wk-harvesting-375', name: 'Keen Kama', desc: 'Earn 375 harvesting skill XP at wild meadows.', counter: 'harvestingXp', target: 375, reward: { ryo: 5500, fateShards: 1 }, eligibility: safeEligibility },
     ...RESOURCE_XP_CATALOG.slice(4),
 ];
 
-export const WEEKLY_FALLBACK_CATALOG: WeeklyMission[] = LEGACY_FALLBACK_CATALOG.map((mission) => ({
+const FULL_FALLBACK_CATALOG: WeeklyMission[] = LEGACY_FALLBACK_CATALOG.map((mission) => ({
     ...mission, ...WEEKLY_REBALANCE[mission.id],
 }));
+
+// The weekly Operation is the week's main job, so these goals became extras
+// beside it: half the count for half the pay (owner ruling 2026-12-25). It
+// begins on 2026-12-28 at 00:00 UTC, a week that has not started, so no board
+// already handed out changes. A single shard or charm cannot be halved and stays.
+export const HALVED_WEEKLY_START_WEEK = 156;
+const halfReward = (value: number) => Math.max(1, Math.floor(value / 2));
+function halved(mission: WeeklyMission): WeeklyMission {
+    const target = Math.ceil(mission.target / 2);
+    const { ryo, fateShards, boneCharms } = mission.reward;
+    return {
+        ...mission, target, desc: mission.desc.replace(String(mission.target), String(target)),
+        reward: {
+            ...(ryo ? { ryo: halfReward(ryo) } : {}),
+            ...(fateShards ? { fateShards: halfReward(fateShards) } : {}),
+            ...(boneCharms ? { boneCharms: halfReward(boneCharms) } : {}),
+        },
+    };
+}
+export const WEEKLY_CATALOG: WeeklyMission[] = FULL_WEEKLY_CATALOG.map(halved);
+export const WEEKLY_FALLBACK_CATALOG: WeeklyMission[] = FULL_FALLBACK_CATALOG.map(halved);
 
 export const WEEKLY_CLAIMABLE_CATALOG: WeeklyMission[] = [
     ...WEEKLY_CATALOG,
@@ -131,8 +152,9 @@ function catalogForWeek(wkKey: string, includeFallbacks = false): WeeklyMission[
     const week = /^w(\d+)$/.exec(wkKey);
     const resourceXpRebalanced = !week || Number(week[1]) >= RESOURCE_XP_WEEKLY_START_WEEK;
     const harvesting = !week || Number(week[1]) >= HARVESTING_WEEKLY_START_WEEK;
-    const catalog = expanded ? (harvesting ? WEEKLY_CATALOG : resourceXpRebalanced ? RESOURCE_XP_CATALOG : ORIGINAL_RESOURCE_WEEKLY_CATALOG) : LEGACY_WEEKLY_CATALOG;
-    const fallbacks = expanded ? WEEKLY_FALLBACK_CATALOG : LEGACY_FALLBACK_CATALOG;
+    const half = !week || Number(week[1]) >= HALVED_WEEKLY_START_WEEK;
+    const catalog = expanded ? (half ? WEEKLY_CATALOG : harvesting ? FULL_WEEKLY_CATALOG : resourceXpRebalanced ? RESOURCE_XP_CATALOG : ORIGINAL_RESOURCE_WEEKLY_CATALOG) : LEGACY_WEEKLY_CATALOG;
+    const fallbacks = expanded ? (half ? WEEKLY_FALLBACK_CATALOG : FULL_FALLBACK_CATALOG) : LEGACY_FALLBACK_CATALOG;
     return includeFallbacks ? [...catalog, ...fallbacks] : catalog;
 }
 

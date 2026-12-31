@@ -1,3 +1,4 @@
+import { riftConditionBonusRyo } from '../../shared/rift-conditions.js';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
@@ -17,10 +18,16 @@ import {
     type RiftQuestSeal,
 } from './_rift-quest.js';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo.js';
+import { surgeForAccept, surgeRiftReported } from '../world/_rift-surge.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
+import { recordEconomyTxn } from '../_economy.js';
 
 /*
- * /api/sector/rift-quest — POST { action: 'accept' | 'complete' | 'abandon', playerName, riftId? }
+ * /api/sector/rift-quest — POST { action: 'accept' | 'complete' | 'abandon', playerName, riftId?, surge? }
+ *
+ * An accept with surge: true takes the rift at the open mouth of a rift surge
+ * (api/world/_rift-surge.ts) instead of the giver's sector. It skips the giver's
+ * cooldown and starts none; the level, one-at-a-time and daily rules all hold.
  *
  * Server-authoritative wandering-AI RIFT quest (a scaled event Hollow Gate). The
  * target sector and acceptance identity are sealed at accept. Hollow Gate start
@@ -81,6 +88,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         // ── ACCEPT: gate-check the real save, seal the foe-kill baseline ──────
         if (action === 'accept' && def) {
+            const surge = body.surge === true ? await surgeForAccept(playerName) : null;
+            if (surge && !surge.ok) return res.status(200).json({ ok: false, reason: surge.reason });
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char }) => {
                 const answer = (reply: Record<string, unknown>) => ({ ok: true as const, write: false, character: char, value: { body: reply } });
                 // Busy if a seal exists in EITHER store — the durable one still marks
@@ -89,7 +98,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return answer({ ok: false, reason: 'busy' });
                 }
                 if (num(char.level) < def.levelReq) return answer({ ok: false, reason: 'level' });
-                if (Date.now() < num(char.riftCooldownUntil)) return answer({ ok: false, reason: 'cooldown' });
+                if (!surge && Date.now() < num(char.riftCooldownUntil)) return answer({ ok: false, reason: 'cooldown' });
                 // The claim cap is checked here too. The 6 h cooldown allows a
                 // fourth rift in one UTC day, and its boss reward then sat
                 // unclaimable until midnight while re-entry was refused.
@@ -97,9 +106,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return answer({ ok: false, reason: 'daily-cap' });
                 }
 
-                const targetSector = riftTargetSector(playerName, def.id);
+                const targetSector = surge ? surge.sector : riftTargetSector(playerName, def.id);
                 const baseline = num(char.hollowGateWardenKills);
-                const sealed: Sealed = { id: def.id, targetSector, baseline, at: Date.now(), geoV: WORLD_GEO_VERSION };
+                const sealed: Sealed = { id: def.id, targetSector, baseline, at: Date.now(), geoV: WORLD_GEO_VERSION, ...(surge ? { surge: { id: surge.id, points: surge.pointsFor(def.id, num(char.level)) } } : {}) };
                 const activeRiftQuest = { id: def.id, targetSector, stage: 'travel' as const, baseline, bossName: def.bossName };
                 return {
                     ok: true,
@@ -107,7 +116,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // Durable seal on the save record (server-owned; SERVER_LEDGER_TOPLEVEL_FIELDS)
                     // so an in-flight rift survives the KV TTL and the Postgres cutover.
                     recordPatch: { activeRiftQuestSeal: sealed },
-                    value: { body: { ok: true, activeRiftQuest }, echo: true },
+                    value: { body: { ok: true, activeRiftQuest }, echo: true, withCharacter: !!surge },
                     // The KV copy follows the durable seal, best-effort. Written
                     // first, a failed save write left a phantom seal answering
                     // "busy" to every new rift until it expired a week later.
@@ -121,6 +130,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // ── COMPLETE: verify the boss kill, pay, stamp cooldown ──────────────
         if (action === 'complete' && def) {
             const today = utcDateKey();
+            const report = { run: '' };
             const committed = await mutatePlayerSave<Reply>(playerName, async ({ record: rec, character: char, saveKey }) => {
                 const answer = (reply: Record<string, unknown>) => ({ ok: true as const, write: false, character: char, value: { body: reply } });
                 // Durable seal first, KV fallback — a legit rift accepted before the KV
@@ -164,6 +174,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (num(await kv.get<number>(countKey)) >= RIFT_DAILY_CAP) {
                     return answer({ ok: false, reason: 'daily-cap' });
                 }
+                // A rift taken at a surge is counted there first. The run counts once, so a
+                // claim that fails below and is sent again adds nothing.
+                const surgeCounted = sealed.surge ? await surgeRiftReported(playerName, sealed.surge, { run: bossReceipt!.runToken, conditionKept: bossReceipt!.conditionMet === true }) : false;
                 // Burn the single-use seal only now that it is verified, before payout.
                 // The KV del is the single-use guard ONLY when the KV seal is the source
                 // of truth; when we're paying from the durable seal, the seal-clear in
@@ -185,10 +198,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 };
 
                 const ryo = riftQuestRyo(num(char.level) || 1, def.weight);
-                const totalRyo = num(char.ryo) + ryo;
+                // A breach condition kept on the run pays on top; `ryo` stays the report's own pay.
+                const conditionBonusRyo = bossReceipt!.conditionId && bossReceipt!.conditionMet ? riftConditionBonusRyo(ryo) : 0;
+                const totalRyo = num(char.ryo) + ryo + conditionBonusRyo;
                 const totalFateShards = num(char.fateShards) + def.fateShards;
                 const totalBoneCharms = num(char.boneCharms) + def.boneCharms;
-                const cooldownUntil = Date.now() + RIFT_COOLDOWN_MS;
+                // A rift closed at a surge starts no wait; one already running is left as it is.
+                const cooldownUntil = sealed.surge ? num(char.riftCooldownUntil) : Date.now() + RIFT_COOLDOWN_MS;
 
                 const priorFirstClears = char.riftFirstClears && typeof char.riftFirstClears === 'object' && !Array.isArray(char.riftFirstClears)
                     ? char.riftFirstClears as Record<string, unknown>
@@ -214,6 +230,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     riftQuestBossReceipt: null,
                     riftFirstClears,
                 };
+                report.run = bossReceipt!.combatRunId;
                 return {
                     ok: true,
                     character: updated,
@@ -229,6 +246,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             firstClear,
                             firstClearAt,
                             completedRiftId: def.id,
+                            ...(sealed.surge ? { surgeCounted } : {}),
+                            ...(bossReceipt!.conditionId ? { conditionId: bossReceipt!.conditionId, conditionMet: bossReceipt!.conditionMet === true, conditionBonusRyo } : {}),
                         },
                         echo: true,
                         withCharacter: true,
@@ -249,6 +268,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 };
             });
             const out = replyFor(committed);
+            if (committed.ok && report.run && committed.value.body.ok) {
+                const paid = committed.value.body as { ryo: number; conditionBonusRyo?: number; totalRyo: number; fateShards: number; totalFateShards: number; boneCharms: number; totalBoneCharms: number };
+                const ryo = paid.ryo + (paid.conditionBonusRyo ?? 0);
+                if (ryo > 0) void recordEconomyTxn({ txnId: `rift:${report.run}`, player: playerName, currency: 'ryo', delta: ryo, source: 'rift.report', balanceAfter: paid.totalRyo }, { list: false });
+                if (paid.fateShards > 0) void recordEconomyTxn({ txnId: `rift:${report.run}:fs`, player: playerName, currency: 'fateShards', delta: paid.fateShards, source: 'rift.report', balanceAfter: paid.totalFateShards }, { list: false });
+                if (paid.boneCharms > 0) void recordEconomyTxn({ txnId: `rift:${report.run}:bc`, player: playerName, currency: 'boneCharms', delta: paid.boneCharms, source: 'rift.report', balanceAfter: paid.totalBoneCharms }, { list: false });
+            }
             return res.status(out.status).json(out.body);
         }
 

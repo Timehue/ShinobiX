@@ -1,0 +1,59 @@
+[
+  {
+    "ids": [
+      "messenger-courier",
+      "messenger-courier-2",
+      "messenger-courier-3"
+    ],
+    "source": "runners-combat-0.webp",
+    "extra": {
+      "source": "runners-combat-1.webp"
+    }
+  },
+  {
+    "ids": [
+      "messenger-informant",
+      "road-lookout",
+      "manhunt-deserter",
+      "smuggler-buyer"
+    ],
+    "source": "field-combat-0.webp",
+    "extra": {
+      "source": "field-combat-1.webp"
+    }
+  },
+  {
+    "ids": [
+      "wandering-master",
+      "wandering-master-rokuro",
+      "wandering-master-toma",
+      "weekly-captain"
+    ],
+    "source": "masters-combat-0.webp",
+    "extra": {
+      "source": "masters-combat-1.webp"
+    }
+  },
+  {
+    "ids": [
+      "cellar-sentry",
+      "caravan-guard",
+      "messenger-guard"
+    ],
+    "source": "protectors-combat-0.webp",
+    "extra": {
+      "source": "protectors-combat-1.webp"
+    }
+  },
+  {
+    "ids": [
+      "holdout-chief-stockade-guard",
+      "holdout-chief-breach-hammer",
+      "holdout-chief-powder-fury"
+    ],
+    "source": "chief-combat-0.webp",
+    "extra": {
+      "source": "chief-combat-1.webp"
+    }
+  }
+]

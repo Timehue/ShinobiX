@@ -426,6 +426,11 @@ export function buildSoloPveAiEncounter(params: {
     const enemy = buildEnemy(profile, params.admin, banded, planner, !scriptedTeaching,
         !OWN_DIFFICULTY_CURVE_KINDS.has(String(params.encounter?.kind ?? '')),
         { rosterKit: params.rosterKit, signatureOnly: params.encounter?.kind === 'compact-rival' });
+    // A foe who was hurt before this fight began (the Wandering Master, a cornered deserter, a hungry
+    // holdout). A player-body NPC's health comes from its level, never from `profile.hp`, so the share
+    // is taken here, off the finished body. Only the server-authored modes that name it are affected.
+    const opening = Number(profile.openingHpShare);
+    if (opening > 0 && opening < 1) enemy.hp = enemy.maxHp = Math.max(1, Math.floor(enemy.maxHp * opening));
     const continuous = params.continuousVitals === true;
     // The continuity and spar flags ride on the ENCOUNTER, so settlement can
     // read them back out of a stored session without a schema change or a
