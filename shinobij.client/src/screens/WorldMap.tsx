@@ -125,6 +125,8 @@ import { StoryFieldScene } from "../components/StoryFieldScene";
 import { StoryFieldJournal } from "../components/StoryFieldJournal";
 import { StoryFieldRouteBoundary } from "../components/StoryFieldRouteBoundary";
 import { ScreenLoadingFallback } from "../components/ScreenLoadingFallback";
+import { setLocalWorldPosition } from "../lib/world-seam-peers";
+import type { WorldPosition } from "../../../shared/world-position";
 import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
 import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
 import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
@@ -196,7 +198,7 @@ import { biomeLabel, weatherEffects } from "../data/world";
 import { builtinFetchMissions, builtinHuntMissions, missionRaidProgressKey, missionRaidRequirement, nextFieldMissionObjective } from "../data/missions";
 import { takeFieldMissionNavigationIntent } from "../lib/field-mission-navigation";
 import { makeId, playerSlug, sameSector } from "../lib/utils";
-import { setSectorReopen, takeSectorReopen, takeSectorTravelIntent, consumeReloadIntoSector } from "../lib/sector-return";
+import { setSectorReopen, takeSectorReopen, hasSectorTravelIntent, takeSectorTravelIntent, consumeReloadIntoSector } from "../lib/sector-return";
 import { getVillageView } from "../lib/village-view";
 import { isRecentlyStruckDown } from "../lib/sleeper-kill";
 import { useLiveSectorRoster, getLocalSectorTile, setLocalSectorTile, getLiveSectorRoster, useSectorRosterState, getSectorRosterState } from "../lib/presence-store";
@@ -462,6 +464,8 @@ function WorldMapContent({
     // Once-per-session region-name splash + the hovered walking-route target.
     const [regionSplash, setRegionSplash] = useState<{ label: string; tint: string; stamp: number } | null>(null);
     const [routeHoverSector, setRouteHoverSector] = useState<number | null>(null);
+    // Opened to make one trip (walking out of a gate): the atlas would only flash by before the reply.
+    const [openingTrip, setOpeningTrip] = useState(() => hasSectorTravelIntent(character.name));
     const [selectedVillageTerritory, setSelectedVillageTerritory] = useState<typeof locations[number] | null>(null);
     // Restore the walked tile across battles and expose the latest position to
     // delayed quest, travel and combat responses.
@@ -2722,7 +2726,7 @@ function WorldMapContent({
                     body: JSON.stringify({ destinationSector: sector, ...request }),
                     signal: AbortSignal.timeout(12_000),
                 });
-                const data = await response.json().catch(() => null) as { arrivalAt?: number; travelMs?: number; arrivalTile?: number; error?: string } | null;
+                const data = await response.json().catch(() => null) as { arrivalAt?: number; travelMs?: number; arrivalTile?: number; worldPosition?: WorldPosition; error?: string } | null;
                 if (!presentation.isCurrent()) return;
                 if (!response.ok || !data?.arrivalAt) {
                     setTravelToast({
@@ -2741,6 +2745,7 @@ function WorldMapContent({
                     // Instant edge crossing: no mask at all — the board's
                     // directional slide-in is the whole transition.
                     setSelectedVillageTerritory(null);
+                    setLocalWorldPosition(data.worldPosition);
                     arrive(data.arrivalTile);
                     return;
                 }
@@ -2769,6 +2774,7 @@ function WorldMapContent({
                 });
             } finally {
                 if (presentation.isCurrent() && !arrivalScheduled) travelRequestInFlight.current = false;
+                setOpeningTrip(false);
             }
         })();
     }
@@ -2831,7 +2837,11 @@ function WorldMapContent({
             const reopen = takeSectorReopen();
             const reload = consumeReloadIntoSector();
             const destination = takeSectorTravelIntent(character.name);
-            if (destination !== null) { travelToSector(destination); return; }
+            if (destination !== null) {
+                travelToSector(destination);
+                if (!travelRequestInFlight.current) setOpeningTrip(false);
+                return;
+            }
             const intent = takeFieldMissionNavigationIntent(character.name);
             if (intent && acceptedMissionIds.includes(intent.missionId)) {
                 const mission = builtinFetchMissions.find((entry) => entry.id === intent.missionId);
@@ -4913,6 +4923,7 @@ function WorldMapContent({
         );
     }
 
+    if (openingTrip) return <ScreenLoadingFallback screen="worldMap" />;
     if (selectedLandmark?.type === "boat") return <Suspense fallback={null}><CoastCrossing docks={docks} sail={sail} leave={() => setSelectedLandmark(null)} /></Suspense>;
     if (selectedLandmark) {
         const villageImage =

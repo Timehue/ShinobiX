@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { indexBorderSheets } from '../../../shared/coast-border-index';
 import { loadWorldCanvas, worldCanvasScenery, WORLD_CANVAS_ROW_TILES } from './world-canvas';
 
 // Cut-outs as [left, top, width, height, footX, footY, version], listed out of foot order and spread
@@ -11,6 +13,25 @@ const cutouts = [
     [10, 8, 2, 4, 11, 12, 'd'],
     [10, 200, 2, 3, 11, 203, 'far'],
 ];
+
+test('every ground sheet and cut-out named in canvas.json is on disk, repainted sheets under their new name', async () => {
+    const root = new URL('../../public/', import.meta.url);
+    const canvas = JSON.parse(readFileSync(new URL('world-canvas/canvas.json', root), 'utf8'));
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify(canvas))) as typeof fetch;
+    try {
+        // A fresh copy of the module: the loader keeps the first canvas it reads.
+        const fresh: typeof import('./world-canvas') = await import('./world-canvas' + '?installed');
+        await fresh.loadWorldCanvas();
+        const index = indexBorderSheets(fresh.worldCanvasBands());
+        const images = canvas.sheets.map(([x, y]: number[]) => index.at(x! + .5, y! + .5)?.image);
+        assert.deepEqual(images.filter((image?: string) => !image || !existsSync(new URL(image, root))), []);
+        assert.equal(index.at(340.5, 309.5)?.image, 'world-canvas/s-v2-336-304.webp', "Moonshadow's rejoined gate");
+        assert.deepEqual(fresh.worldCanvasPieces().map(piece => piece.source.split('?')[0]!.slice(1)).filter(file => !existsSync(new URL(file, root))), []);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
 
 test('world canvas cut-outs draw in foot order across rows and skip rows outside the view', async () => {
     const realFetch = globalThis.fetch;

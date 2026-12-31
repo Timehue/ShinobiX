@@ -1,4 +1,4 @@
-import { nearestWalkableTile, sectorWalkMask, tileNeighbors, walkableInMask } from './sector-walk-mask';
+import { isWalkableTile, nearestWalkableTile, sectorWalkMask, tileNeighbors, walkableInMask } from './sector-walk-mask';
 import { lifeStandingTiles } from './sector-life-standing';
 import { worldCanvasHiddenTile, worldCanvasShadedTile } from './world-canvas-hidden';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts';
@@ -287,17 +287,32 @@ export function arrivalTileFromOrigin(origin: number, destination: number): numb
  * no `homeSector`, or an unknown sector — and callers fall back to the centre.
  *
  * Sector 0 is the inside of the traveller's own village. `homeSector` is that
- * village's outskirts: stepping out into it lands at the gate, and a trip to
+ * village's outskirts: stepping out into it lands on the road below the gate, and a trip to
  * anywhere else arrives from that side, like a trip that began in the outskirts.
  */
 export function travelArrivalTile(origin: number, destination: number, obstaclesEnabled = true, homeSector?: number): number | null {
     const village = obstaclesEnabled ? SECTOR_FLOOR_LAYOUTS[sectorArtKey(destination)]?.village : undefined;
     if (origin === 0 && homeSector !== undefined && homeSector !== destination) origin = homeSector;
-    if (origin === 0 && village) return arrivalStandTile(destination, village.approach);
+    if (origin === 0 && village) return gateRoadTile(destination, village.approach);
     const road = sectorExits(origin).find((exit) => exit.destinationSector === destination);
     const tile = road ? road.destinationTile : arrivalTileFromOrigin(origin, destination);
     if (tile === null && !sectorWalkMask(destination, obstaclesEnabled)) return null;
     return arrivalStandTile(destination, tile ?? 78, obstaclesEnabled);
+}
+
+/**
+ * Where a player walking out of a village appears: the first clear tile straight
+ * down the road from the painted gate. A guide rests on the gate tile itself, and
+ * the usual step off a resident goes sideways, which left the player beside the
+ * gate instead of in front of it.
+ */
+function gateRoadTile(sector: number, gate: number): number {
+    const residents = lifeStandingTiles(sector);
+    for (const tile of [gate, gate + 12, gate + 24]) {
+        if (isWalkableTile(sector, tile) && !residents.includes(tile)
+            && !worldCanvasHiddenTile(sector, tile) && !worldCanvasShadedTile(sector, tile)) return tile;
+    }
+    return arrivalStandTile(sector, gate);
 }
 
 /**

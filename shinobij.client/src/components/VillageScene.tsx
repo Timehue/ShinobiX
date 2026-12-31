@@ -4,6 +4,7 @@ import type { Character } from '../types/character';
 import type { VillageThumbKey } from '../lib/facility-thumbs';
 import { villageOutskirtsSectorNumber } from '../data/sectors';
 import { setSectorTravelIntent } from '../lib/sector-return';
+import { preloadScreen } from '../lib/screen-preload';
 import { prefersReducedMotion, isLowEndMobile } from '../lib/device-tier';
 import { setVillageView } from '../lib/village-view';
 import type { WalkController } from '../../../prototypes/frostfang/atlas/game.js';
@@ -54,7 +55,13 @@ export function VillageScene(props: Props) {
             if (signal.aborted) return;
             const names = Object.fromEntries(current.current.destinations.map(item => [item.id, item.name]));
             const scene = await mountGameVillage(element, current.current.character, {
-                place, names, signal, open, reduced: prefersReducedMotion(), lite: isLowEndMobile(),
+                place, names, signal, open,
+                // The gate opens straight onto the world, so its map loads on the walk there.
+                nearGate: () => {
+                    preloadScreen('worldMap');
+                    void import('../lib/continuous-world-client').then(world => world.loadContinuousWorld()).catch(() => {});
+                },
+                reduced: prefersReducedMotion(), lite: isLowEndMobile(),
             });
             if (signal.aborted) return;
             controller.current = scene;

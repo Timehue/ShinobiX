@@ -70,7 +70,7 @@ const template=`
   </div>`
 
 const directions=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright']
-export async function mountVillage(element,{place:key,player:name,figure,signal,open,names,reduced:lowMotion,lite}){
+export async function mountVillage(element,{place:key,player:name,figure,signal,open,nearGate,names,reduced:lowMotion,lite}){
   const layout=places[key],external=outskirts(key),{doors,gate}=layout
   if(!catalog[key]||doors.some(d=>!names[d.id]))throw Error('Incomplete village directory')
   const response=await fetch(catalog[key],{signal})
@@ -363,6 +363,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
         const lastMark=scene.marks.at(-1)
         if(!lowMotion&&(!lastMark||distance(player,lastMark)>10))scene.marks.push({x:player.x,y:player.y,time,face:player.face})
       }
+      if(nearGate&&distance(player,gate)<340){nearGate();nearGate=undefined}
       if(player.y>=gate.y-5)return cross()
       if(!target||travel<length||distance(player,target)>=.5)return
       scene.path.shift()
