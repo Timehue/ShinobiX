@@ -18,8 +18,11 @@ export async function walkToLandmark(page: Page, sector: number, home = landmark
     await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
     const place = `tile row ${Math.floor(beside / 12) + 1} column ${beside % 12 + 1}`;
     const standing = page.getByRole('button', { name: `Current ${place}`, exact: true });
-    if (await standing.count()) return;
-    await page.getByRole('button', { name: `Move to ${place}`, exact: true }).press('Enter');
+    // Where the player stands can still settle after the map stops loading, and the tile stood on has no Move button.
+    await expect(async () => {
+        if (await standing.count()) return;
+        await page.getByRole('button', { name: `Move to ${place}`, exact: true }).press('Enter', { timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(standing).toBeAttached({ timeout: 30_000 });
     // The figure walks there, and the view follows it.
     await page.waitForTimeout(4_000);
