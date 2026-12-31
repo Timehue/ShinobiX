@@ -22,6 +22,14 @@ export function homeProgress(saved: HomeProgress | undefined, now: number): Home
     return { day: homeDay(now), elapsed: 0, earned: 0, rows: [], active: null,
         guide: saved?.guide ?? 0, gathered: saved?.gathered ?? {} };
 }
+/** Idle check-ins live beside the save (api/village/_home-visit.ts), so a save
+ * refresh can carry an older Home than the last check-in reply. Keep the newer. */
+export function latestHome(saved: HomeProgress | undefined, reply: HomeProgress | undefined): HomeProgress | undefined {
+    if (!saved || !reply) return reply ?? saved;
+    if (reply.active) return reply;
+    if (saved.day !== reply.day) return saved.day > reply.day ? saved : reply;
+    return saved.elapsed > reply.elapsed ? saved : reply;
+}
 export const sameTarget = (a: HomeTarget, b: HomeTarget) => a.skill === b.skill && a.id === b.id;
 export const homeRate = (hidden: boolean) => BASE_RESIDENCE.xpPerHour * (hidden ? BASE_RESIDENCE.backgroundPercent : 100);
 export const homeRemaining = (progress: HomeProgress) => Math.max(0, BASE_RESIDENCE.minutes * 60_000 - progress.elapsed);

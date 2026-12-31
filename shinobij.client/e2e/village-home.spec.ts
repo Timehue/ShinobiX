@@ -255,6 +255,47 @@ test('Home stations, journal and social rooms share one practice until leaving',
     await expect.poll(() => actions.at(-1)).toBe('stop');
 });
 
+test('a save refresh does not end practice in any Home room', async ({ page }) => {
+    const save = uiAuditSave();
+    save.character!.level = 12;
+    const runtime = await installUiAuditRuntime(page, save);
+    runtime.commitServerCharacter(save.character!, 20);
+    // Like the live server, keep an idle visit beside the save, not in it.
+    let visit: unknown;
+    let saveReads = 0;
+    const actions: string[] = [];
+    page.on('request', request => {
+        if (visit && request.method() === 'GET' && /\/api\/save\/auditninja/i.test(request.url())) saveReads++;
+    });
+    await page.route('**/api/village/home', async route => {
+        const body = route.request().postDataJSON();
+        actions.push(body.action);
+        const stored = runtime.serverSave();
+        const character = { ...stored.character!, ...(visit ? { residence: visit } : {}) };
+        const result = advanceHome(character, stored, { ...body, owner: body.visit, target: { skill: body.skill, id: body.id } }, Date.now());
+        if (!result.ok) return route.fulfill({ status: result.status, json: result });
+        visit = result.character.residence;
+        // Another save update overtook this reply, so the client reads the save again.
+        return route.fulfill({ json: { ...result.value, character: result.character, _saveVersion: runtime.currentVersion() - 1, serverNow: Date.now() } });
+    });
+    await expectUiAuditBoot(page, runtime, 'village');
+    await page.getByRole('button', { name: 'Enter Home', exact: true }).click();
+    const home = page.getByRole('region', { name: 'Village Home' });
+    await home.getByRole('button', { name: 'Koi pond', exact: true }).click();
+    await home.getByRole('button', { name: 'Start practice', exact: true }).click();
+    await expect.poll(() => saveReads).toBeGreaterThan(0);
+    const rooms = home.getByRole('navigation', { name: 'Home rooms' });
+    for (const room of ['Chat', 'Spectate', 'Journal', 'Home']) {
+        await rooms.getByRole('button', { name: room, exact: true }).click();
+        await page.waitForTimeout(400);
+        await expect(home.locator('.rh-status')).toContainText('Practicing', { timeout: 1000 });
+        await expect(home.locator('.rh-status')).toContainText('Fishing', { timeout: 1000 });
+    }
+    expect(actions).toEqual(['start']);
+    await home.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(home.locator('.rh-status')).toContainText('At rest');
+});
+
 test('Home reads and sends the two Tavern rooms and clan feed without crossing drafts', async ({ page }, info) => {
     test.setTimeout(90_000);
     const save = uiAuditSave();
