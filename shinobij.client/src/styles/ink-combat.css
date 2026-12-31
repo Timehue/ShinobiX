@@ -194,7 +194,7 @@
       min-height: clamp(82px, 50cqh - 235px, 98px) !important;
     }
   }
-  .combat-layout .combat-jutsu-card-wrap .combat-jutsu-cd-badge {
+  :is(.combat-layout, .tower-tactical-combat) .combat-jutsu-card-wrap .combat-jutsu-cd-badge {
     min-width: 18px !important;
     border: 1px solid #ce896b !important;
     background: #812e22 !important;
@@ -207,6 +207,10 @@
   }
   .combat-layout .combat-jutsu-button:disabled .combat-jutsu-thumb {
     filter: saturate(.55) brightness(.84) !important;
+  }
+  /* A spent card goes gray, unlike one that only waits for the turn. */
+  .combat-layout .combat-jutsu-button.jutsu-on-cooldown {
+    filter: grayscale(1) brightness(.72) !important;
   }
   .combat-targeting-hint[data-idle] {
     background: transparent !important;
@@ -226,7 +230,7 @@
     grid-template-rows: minmax(0, 1fr);
   }
   /* The AP line already labels the cooldown. */
-  .combat-layout .combat-jutsu-cd-badge .combat-cd-prefix {
+  :is(.combat-layout, .tower-tactical-combat) .combat-jutsu-cd-badge .combat-cd-prefix {
     display: none !important;
   }
   @container shinobi-combat (min-width: 440px) and (max-height: 500px) {

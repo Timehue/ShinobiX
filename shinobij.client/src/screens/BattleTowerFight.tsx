@@ -51,8 +51,9 @@ import type { StoryFightTheme } from "../lib/story-fight-theme";
 import { towerStoryFieldReport } from "../lib/tower-story-catalog";
 import { playStoryChapterSting, playStoryFinalPhaseSting, playStoryVictorySting, primeStorySfx } from "../lib/story-sfx";
 import { pvpAffectsOpponent, tagMatchesName } from "../lib/tags";
-import { jutsuDetailDescription } from "../lib/jutsu-effects";
-import { getJutsuMastery } from "../lib/jutsu-scaling";
+import { jutsuDetailDescription, jutsuTargetingLabel } from "../lib/jutsu-effects";
+import { getJutsuMastery, scaleJutsuByLevel } from "../lib/jutsu-scaling";
+import type { Jutsu } from "../types/combat";
 import {
     activeCombatDisplayStatuses,
     activeBarrierTilesForDisplay,
@@ -72,6 +73,7 @@ import { TowerActorDetails, TowerActorEffects } from "../components/TowerActorDe
 import { TowerCombatantHud } from "../components/TowerCombatantHud";
 import { CombatDetailPortal } from "../components/CombatDetailPortal";
 import { CombatJutsuMeta } from "../components/CombatJutsuMeta";
+import { JutsuEffectCards } from "../components/JutsuEffectCards";
 import {
     GiBootPrints, GiCrossedSwords, GiHealing, GiMagicSwirl, GiPawPrint, GiShield,
     GiRun, GiSandsOfTime, GiWaterDrop,
@@ -1714,7 +1716,13 @@ export function BattleTowerFight({
     const inspectedLoadoutJutsu = inspectedLoadout?.kind === "jutsu"
         ? myJutsu.find(jutsu => jutsu.id === inspectedLoadout.id) ?? null
         : null;
-    const inspectedLoadoutDescription = inspectedLoadoutJutsu && myActor ? jutsuDetailDescription(inspectedLoadoutJutsu, getJutsuMastery(myActor.character as Character, inspectedLoadoutJutsu.id ?? "").level) : "";
+    // The sealed fighter carries the mastery the server casts with.
+    const inspectedMastery = inspectedLoadoutJutsu && myActor ? getJutsuMastery(myActor.character as Character, inspectedLoadoutJutsu.id ?? "").level : 0;
+    const inspectedLoadoutDescription = inspectedLoadoutJutsu ? jutsuDetailDescription(inspectedLoadoutJutsu, inspectedMastery) : "";
+    const inspectedJutsuDetail = inspectedLoadoutJutsu ? { ...inspectedLoadoutJutsu, tags: inspectedLoadoutJutsu.tags ?? [] } as Jutsu : null;
+    const inspectedEffectPower = inspectedJutsuDetail && Number(inspectedJutsuDetail.effectPower) > 0
+        ? scaleJutsuByLevel(inspectedJutsuDetail, inspectedMastery).scaledEffectPower : 0;
+    const inspectedTargeting = inspectedJutsuDetail ? jutsuTargetingLabel(inspectedJutsuDetail) : null;
     const inspectedLoadoutWeapon = inspectedLoadout?.kind === "weapon"
         ? actionWeapons.find(entry => entry.item.id === inspectedLoadout.id) ?? null
         : null;
@@ -2658,13 +2666,18 @@ export function BattleTowerFight({
                                             <span><strong>Element:</strong> {inspectedLoadoutJutsu.element ?? "None"}</span>
                                             <span><strong>AP:</strong> {adjustedActionAp(Number(inspectedLoadoutJutsu.ap ?? 40))}</span>
                                             <span><strong>Range:</strong> {inspectedLoadoutJutsu.range ?? 1}</span>
-                                            <span><strong>Effect Power:</strong> {inspectedLoadoutJutsu.effectPower ?? 0}</span>
+                                            <span><strong>Effect Power:</strong> {inspectedEffectPower}</span>
                                             <span><strong>Cooldown:</strong> {inspectedLoadoutJutsu.cooldown ?? 0}</span>
                                             <span><strong>Chakra Cost:</strong> {inspectedLoadoutJutsu.chakraCost ?? 0}</span>
                                             <span><strong>Stamina Cost:</strong> {inspectedLoadoutJutsu.staminaCost ?? 0}</span>
                                         </div>
-                                        <p className="combat-jutsu-detail-desc"><strong>Target:</strong> {inspectedLoadoutJutsu.method ?? "Single"} · {inspectedLoadoutJutsu.target ?? "Enemy"}</p>
+                                        {inspectedTargeting && <p className="combat-jutsu-detail-desc"><strong>{inspectedTargeting.short}:</strong> {inspectedTargeting.detail}</p>}
                                         {inspectedLoadoutDescription && <p className="combat-jutsu-detail-desc">{inspectedLoadoutDescription}</p>}
+                                        {inspectedJutsuDetail && (
+                                            <div className="combat-jutsu-effects-list">
+                                                <JutsuEffectCards jutsu={inspectedJutsuDetail} scaledEffectPower={inspectedEffectPower} masteryLevel={inspectedMastery} />
+                                            </div>
+                                        )}
                                     </CombatDetailPortal>
                                 )}
                                 {inspectedLoadoutWeapon && (
