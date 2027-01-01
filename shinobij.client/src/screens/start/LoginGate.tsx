@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useGateError } from "../../lib/use-gate-error";
 import { rememberedShinobi } from "../../lib/player-accounts";
 import { loadPublicCapabilities } from "../../lib/live-capabilities";
 import { useLiveCapabilities } from "../../lib/live-capabilities-context";
@@ -14,11 +15,9 @@ const LOGIN_ART = "/landing/login-shinobi-ink.webp?v=20261211";
 /*
  * The gate: the screen a returning player actually meets.
  *
- * The old version was a name field and a password field, which asked every
- * visitor to remember a credential before the game would show them anything.
- * The order here is deliberately the reverse — the shinobi this browser already
- * knows come first, then the two doors that need nothing typed at all, and the
- * password form last, because by then it is the least likely thing you need.
+ * Offer remembered characters and quick ways to begin. If the player
+ * asks to use a password or returns with an expired session, put the
+ * relevant fields first so they stay visible on a phone.
  */
 
 /** Google's mark, drawn inline: the CSP blocks their hosted button script. */
@@ -89,10 +88,11 @@ export function LoginGate({
     const [loginPassword, setLoginPassword] = useState("");
     const [showLoginPw, setShowLoginPw] = useState(false);
     const [status, setStatus] = useState("");
-    const [error, setError] = useState("");
+    const { error, setError, alertProps, invalidField } = useGateError<"name" | "password">();
     // A pre-filled name means a session restore failed, so open straight on the
     // form that can fix it rather than hiding it behind a disclosure.
-    const [showPasswordForm, setShowPasswordForm] = useState(Boolean(initialName));
+    const [passwordView, setPasswordView] = useState<"closed" | "expired" | "selected">(initialName ? "expired" : "closed");
+    const showPasswordForm = passwordView !== "closed";
     const [recovering, setRecovering] = useState(false);
     // Which doors are actually open, from the live capability store: the
     // buttons follow every refresh, so a first check that failed (a deploy
@@ -133,9 +133,9 @@ export function LoginGate({
     }
 
     async function submitLogin() {
-        setError("");
-        if (loginName.trim().length < 2) { setError("Enter your shinobi name."); return; }
-        if (!loginPassword) { setError("Enter your password."); return; }
+        setError(undefined);
+        if (loginName.trim().length < 2) return setError({ field: "name", message: "Enter your shinobi name." });
+        if (!loginPassword) return setError({ field: "password", message: "Enter your password." });
         if (isAdminTwo(loginName)) { onAdmin(loginPassword); return; }
 
         setStatus("Entering…");
@@ -147,12 +147,12 @@ export function LoginGate({
     }
 
     async function beginGoogle() {
-        setError("");
+        setError(undefined);
         setStatus("Opening Google…");
         const failure = await startGoogleSignIn("login");
         // On success the browser is already navigating away, so only a failure
         // ever gets back here.
-        if (failure) { setError(failure); setStatus(""); }
+        if (failure) { setError({ message: failure }); setStatus(""); }
     }
 
     if (recovering) {
@@ -161,7 +161,10 @@ export function LoginGate({
                 <AccountRecoveryForm
                     initialName={loginName.trim() || initialName}
                     helpUrl={DISCORD_INVITE_URL}
-                    onCancel={() => setRecovering(false)}
+                    onCancel={() => {
+                        setPasswordView("selected");
+                        setRecovering(false);
+                    }}
                     onRecovered={(name, password) => {
                         setRecovering(false);
                         return onLogin(name, password);
@@ -179,16 +182,73 @@ export function LoginGate({
                         <img className="art-backdrop-feather" src={LOGIN_ART} alt="" aria-hidden="true" />
                     </span>
                     <div className="landing-login-art-copy">
-                        <p className="landing-kicker">Village gates</p>
                         <h2 className="start-card-title landing-login-art-title">Enter the village</h2>
                     </div>
                 </div>
             </div>
 
             {notice && <p className="start-hint landing-auth-notice">{notice}</p>}
-            {error && <p className="start-hint gate-error" role="alert">{error}</p>}
+            {error && <p {...alertProps}>{error.message}</p>}
 
             <div className="landing-auth-body">
+                {showPasswordForm && (
+                    <div className="gate-password-form" onChange={() => error && setError(undefined)}>
+                        <div className="start-field">
+                            <label className="start-field-label" htmlFor="gate-name">
+                                <span className="start-field-icon"><IconUser /></span>
+                                Name
+                            </label>
+                            <input
+                                id="gate-name"
+                                className="start-input"
+                                {...invalidField("name")}
+                                value={loginName}
+                                onChange={(e) => setLoginName(e.target.value)}
+                                placeholder="Enter existing shinobi name"
+                                autoComplete="username"
+                                autoFocus={passwordView === "selected"}
+                            />
+                        </div>
+
+                        <div className="start-field">
+                            <label className="start-field-label" htmlFor="gate-password">
+                                <span className="start-field-icon"><IconLock /></span>
+                                Password
+                            </label>
+                            <span className="start-input-wrap">
+                                <input
+                                    id="gate-password"
+                                    className="start-input has-toggle"
+                                    {...invalidField("password")}
+                                    type={showLoginPw ? "text" : "password"}
+                                    value={loginPassword}
+                                    onChange={(e) => setLoginPassword(e.target.value)}
+                                    onKeyDown={(e) => e.key === "Enter" && void submitLogin()}
+                                    placeholder="Enter your password"
+                                    autoComplete="current-password"
+                                />
+                                <button
+                                    type="button"
+                                    className="start-eye-btn"
+                                    onClick={() => setShowLoginPw((s) => !s)}
+                                    aria-label={showLoginPw ? "Hide password" : "Show password"}
+                                    aria-pressed={showLoginPw}
+                                >
+                                    {showLoginPw ? <IconEyeOff /> : <IconEyeOpen />}
+                                </button>
+                            </span>
+                        </div>
+
+                        <button
+                            className="start-primary-btn landing-login-primary"
+                            onClick={() => void submitLogin()}
+                            disabled={Boolean(status)}
+                        >
+                            {status || "Enter village"}
+                        </button>
+                    </div>
+                )}
+
                 {remembered.length > 0 && (
                     <div className="gate-remembered">
                         <p className="gate-section-label">Continue as</p>
@@ -202,7 +262,7 @@ export function LoginGate({
                                 // name gives no clue what pressing it does.
                                 aria-label={`Continue as ${accountName || name}${guest ? " (guest character)" : ""}`}
                                 disabled={Boolean(status)}
-                                onClick={() => { setError(""); void onContinueAs(name); }}
+                                onClick={() => { setError(undefined); void onContinueAs(name); }}
                             >
                                 {/* The player's initial, not a shared icon. Three
                                     identical crests read as an unfinished list;
@@ -236,7 +296,7 @@ export function LoginGate({
                             <button
                                 type="button"
                                 className="gate-guest-btn"
-                                onClick={() => { setError(""); onPlayAsGuest(); }}
+                                onClick={() => { setError(undefined); onPlayAsGuest(); }}
                                 disabled={Boolean(status)}
                             >
                                 Play as a guest
@@ -246,72 +306,20 @@ export function LoginGate({
                                 play reads it as the game breaking; the same
                                 rule, known up front, reads as a fair trade. */}
                             <p className="hint gate-guest-note">
-                                Jump straight in. The tavern and messages stay closed until you add
-                                a Google account or a password, which you can do any time from Settings.
+                                Guests unlock the tavern and messages by linking Google or adding a password in Settings.
                             </p>
                         </>)}
                     </div>
                 )}
 
-                {!showPasswordForm ? (
+                {!showPasswordForm && (
                     <button
                         type="button"
                         className="landing-auth-secondary gate-password-toggle"
-                        onClick={() => setShowPasswordForm(true)}
+                        onClick={() => setPasswordView("selected")}
                     >
                         Use a name and password
                     </button>
-                ) : (
-                    <div className="gate-password-form">
-                        <label className="start-field">
-                            <span className="start-field-label">
-                                <span className="start-field-icon"><IconUser /></span>
-                                Name
-                            </span>
-                            <input
-                                className="start-input"
-                                value={loginName}
-                                onChange={(e) => setLoginName(e.target.value)}
-                                placeholder="Enter existing shinobi name"
-                                autoComplete="username"
-                            />
-                        </label>
-
-                        <label className="start-field">
-                            <span className="start-field-label">
-                                <span className="start-field-icon"><IconLock /></span>
-                                Password
-                            </span>
-                            <span className="start-input-wrap">
-                                <input
-                                    className="start-input has-toggle"
-                                    type={showLoginPw ? "text" : "password"}
-                                    value={loginPassword}
-                                    onChange={(e) => setLoginPassword(e.target.value)}
-                                    onKeyDown={(e) => e.key === "Enter" && void submitLogin()}
-                                    placeholder="Enter your password"
-                                    autoComplete="current-password"
-                                />
-                                <button
-                                    type="button"
-                                    className="start-eye-btn"
-                                    onClick={() => setShowLoginPw((s) => !s)}
-                                    aria-label={showLoginPw ? "Hide password" : "Show password"}
-                                    aria-pressed={showLoginPw}
-                                >
-                                    {showLoginPw ? <IconEyeOff /> : <IconEyeOpen />}
-                                </button>
-                            </span>
-                        </label>
-
-                        <button
-                            className="start-primary-btn landing-login-primary"
-                            onClick={() => void submitLogin()}
-                            disabled={Boolean(status)}
-                        >
-                            {status || "Enter village"}
-                        </button>
-                    </div>
                 )}
 
                 <button type="button" className="landing-auth-secondary" onClick={onCreateAccount}>
@@ -326,7 +334,7 @@ export function LoginGate({
                 <button
                     type="button"
                     className="landing-auth-secondary gate-recovery-toggle"
-                    onClick={() => { setError(""); setRecovering(true); }}
+                    onClick={() => { setError(undefined); setRecovering(true); }}
                 >
                     Forgotten your password?
                 </button>

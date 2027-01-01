@@ -45,8 +45,8 @@ test('clan boss party action remains a full-size touch target', () => {
 test('onboarding overlay and next-goal controls meet the phone touch target', () => {
     assert.match(introCss, /\.icx-skip\s*\{[^}]*min-width:\s*44px/s);
     assert.match(introCss, /\.icx-skip\s*\{[^}]*min-height:\s*44px/s);
-    assert.match(nextGoalSource, /minWidth:\s*compactButton \? 20 : 44/);
-    assert.match(nextGoalSource, /minHeight:\s*compactButton \? 20 : 44/);
+    assert.match(nextGoalSource, /minWidth:\s*compactButton \? 28 : 44/);
+    assert.match(nextGoalSource, /minHeight:\s*compactButton \? 28 : 44/);
 });
 
 test('visual novel skip stays visible in the header with a phone-size target', () => {

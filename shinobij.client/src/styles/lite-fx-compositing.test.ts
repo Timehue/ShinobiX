@@ -136,12 +136,29 @@ test("every selector lite-fx compensates still exists in the stylesheets", () =>
     assert.deepEqual(orphaned, [], "lite-fx compensates selectors that no longer exist");
 });
 
-test("compensated backgrounds are opaque enough to replace a blur", () => {
-    // The whole point is that the tint carries legibility once the live blur is
-    // gone. A compensation below ~0.4 alpha would not.
-    const alphas = [...liteFx.matchAll(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)\s*!important/g)]
-        .map((m) => parseFloat(m[1]));
-    assert.ok(alphas.length >= 6, `expected compensation backgrounds, found ${alphas.length}`);
-    const tooThin = alphas.filter((a) => a < 0.4);
-    assert.deepEqual(tooThin, [], "a compensation tint below 0.4 alpha cannot stand in for the blur");
+test("each reduced-effects surface keeps its backing when blur is disabled", () => {
+    // Several surfaces share one background. Check each selector, so grouping
+    // two rules or removing a retired caption cannot mask an unprotected panel.
+    const minimum = new Map<string, number>([
+        [".creator-card", 0.88], [".admin-subpanel", 0.88], [".inventory-card", 0.88],
+        [".profile-card", 0.88], [".cinematic-card", 0.88], [".technique-filter-panel", 0.88],
+        [".technique-selected-panel", 0.88], [".admin-panel-heading", 0.88], [".ai-preset-card", 0.88],
+        [".landing-cta--ghost", 0.74], [".landing-login-highlights span", 0.78],
+        [".chronicle-card__header", 0.42],
+    ]);
+    const checked = new Set<string>();
+    const css = liteFx.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [, group, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        // The final color is the backing underneath any decorative gradient.
+        const tint = body.match(/\bbackground\s*:[^;]*rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)\s*!important/);
+        for (const selector of group.split(",")) {
+            const target = selector.trim().match(/^html\.lite-fx\s+(\.[^*]+)$/)?.[1];
+            if (!target) continue;
+            assert.ok(tint, "Missing reduced-effects background for " + target);
+            const alpha = Number(tint[1]);
+            assert.ok(alpha >= (minimum.get(target) ?? 0.4) && alpha <= 1, "Invalid backing opacity for " + target);
+            checked.add(target);
+        }
+    }
+    for (const target of minimum.keys()) assert.ok(checked.has(target), "Missing surface " + target);
 });

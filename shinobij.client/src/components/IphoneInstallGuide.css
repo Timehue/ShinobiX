@@ -24,6 +24,6 @@
 .iphone-install-guide-body p { margin: 12px 0; font-size: 16px; line-height: 1.6; }
 .iphone-install-guide-body ol { margin: 16px 0; padding-left: 24px; }
 .iphone-install-guide-body li { padding-left: 4px; margin: 14px 0; font-size: 16px; line-height: 1.6; }
-.iphone-install-guide-body a { color: var(--sj-spirit-bright); text-decoration: underline; text-underline-offset: 3px; }
+.iphone-install-guide-body a { display: inline-flex; align-items: center; min-height: 48px; color: var(--sj-spirit-bright); text-decoration: underline; text-underline-offset: 3px; }
 .iphone-install-guide-body .iphone-install-guide-note { color: var(--sj-text-secondary); font-size: 14px; }
 .landing-hero-copy > .iphone-install-guide { max-width: 34rem; }

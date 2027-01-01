@@ -101,7 +101,7 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
 
     return (
         <div className="card vwm-mercs">
-            <h3>Mercenaries</h3>
+            <h2>Mercenaries</h2>
             {MERC_RULES_LINES.map((line) => <p key={line} className="hint">{line}</p>)}
             {treasuryRule && (
                 <p className="hint">

@@ -1,18 +1,20 @@
-Source Sans 3 is distributed with Shinobi Journey under the SIL Open Font
-License 1.1.
+SJ Sans and the original Source Sans 3 Latin subset are distributed with
+Shinobi Journey under the SIL Open Font License 1.1.
 
-    Font:      Source Sans 3 (latin subset, variable weight 400-700)
-    File:      source-sans-3-v20-latin-wght-400-700.woff2
+    Original:  Source Sans 3, version 3.052, variable weight 200-900
+    File:      source-sans-3-v20-latin-wght-400-900.woff2
     Copyright: Copyright 2010-2020 Adobe (http://www.adobe.com/), with
                Reserved Font Name 'Source'
+               © 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
     Source:    https://fonts.google.com/specimen/Source+Sans+3
-    Used for:  body text on the public landing page
-               (src/styles/landing-home.css).
 
-It is self-hosted rather than loaded from Google's font CDN so that no
-visitor's browser contacts a third party on page load (the CSP's
-font-src 'self' also requires this). The full licence text follows, as
-the licence requires it to accompany the font.
+    Modified:  SJ Sans, made for Shinobi Journey
+    Files:     sj-sans-text.woff2 (400-600) and sj-sans-strong.woff2 (600-900)
+    Changes:   Trimmed the weight range in each file and renamed the family.
+               Default outlines are Regular and SemiBold respectively.
+
+The original and both modified files are self-hosted. The full licence
+text follows.
 
 --------------------------------------------------------------------------------
 

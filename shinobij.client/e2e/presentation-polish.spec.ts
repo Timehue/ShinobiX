@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { expectViewportSafe } from './helpers/adaptive-assertions';
-import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
+import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 
 const scrollers = [
     '.table-scroll', '.ui-tabs', '.profile-mobile-tabs', '.hol-tabs', '.council-tabs',
@@ -78,6 +78,49 @@ for (const screen of [
 ]) test(`${screen} secondary screen fits desktop and mobile`, async ({ page }, info) => {
     await boot(page, screen);
     await capture(page, info, screen);
+    if (screen === 'battleTowers') {
+        const ladder = page.locator('.spire-ladder');
+        await ladder.scrollIntoViewIfNeeded();
+        const labels = ladder.locator('.spire-rung-boss, .spire-rung-mech');
+        await expect(labels.first()).toBeVisible();
+        expect(await labels.evaluateAll(nodes => nodes
+            .filter(node => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1)
+            .map(node => node.textContent))).toEqual([]);
+        if (info.project.use.hasTouch) {
+            const steps = page.locator('.spire-stepper button');
+            await expect(steps).toHaveCount(2);
+            expect(await steps.evaluateAll(buttons => buttons.every(button => {
+                const { width, height } = button.getBoundingClientRect();
+                return Math.min(width, height) >= 48;
+            }))).toBe(true);
+        }
+        await capture(page, info, 'spire-ladder');
+    }
+});
+
+for (const [screen, selector, index] of [
+    ['inventory', '.backpack-item', 2],
+    ['petArena', '.pet-arena-destination', 1],
+] as const) test(`${screen} keyboard focus reveals the whole card above the phone menu`, async ({ page, browserName }) => {
+    // Firefox's default project uses a desktop window. A 320px window leaves
+    // just the top of the next card visible when its predecessor is centered.
+    if (browserName === 'firefox') await page.setViewportSize({ width: 320, height: 568 });
+    test.skip((page.viewportSize()?.width ?? 0) > 390, 'small portrait layouts');
+    await page.addInitScript(() => localStorage.setItem('menuSize.v1', 'full'));
+    await boot(page, screen);
+    const cards = page.locator(selector);
+    const previous = cards.nth(index - 1);
+    const next = cards.nth(index);
+    await previous.focus();
+    await previous.evaluate(card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+    // Viewport intersection alone misses the fixed status and navigation bars.
+    await expect.poll(() => next.evaluate(card => {
+        const r = card.getBoundingClientRect();
+        return [r.top + 4, r.top + r.height / 2, r.bottom - 4].every(y =>
+            card.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    })).toBe(true);
 });
 
 test('Central district artwork leaves readable space for destination copy', async ({ page }, info) => {
@@ -182,8 +225,13 @@ test('all six creator stages and account validation fit the viewport', async ({ 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('start-create').click();
     await expect(page.locator('.cc-flow')).toBeVisible();
+    const viewport = page.viewportSize();
     for (let step = 0; step < 6; step++) {
         await capture(page, info, `creator-${step}`);
+        if (step === 2 && viewport && viewport.width >= 981 && viewport.height >= 768) {
+            const preview = page.getByRole('complementary', { name: 'Selected shinobi preview' });
+            await expect(preview.locator('dd').last()).toBeInViewport({ ratio: 1 });
+        }
         if (step < 5) await page.locator('.cc-actions .cc-primary').click();
     }
     // Show the validation state without creating a real account.
@@ -230,4 +278,40 @@ test('populated battle history and action details fit the viewport', async ({ pa
     await lastAction.click();
     await expect(lastAction).toHaveClass(/bt-node-selected/);
     await capture(page, info, 'battle-record-details');
+});
+
+test('Warfront recovery leaves the lobby and the phone menu usable', async ({ page }, info) => {
+    if (info.project.name === 'chromium-phone-landscape') {
+        await page.setViewportSize({ width: 568, height: 320 });
+    }
+    const runtime = await installUiAuditRuntime(page);
+    await page.addInitScript(() => localStorage.setItem('lastScreen.v1', 'petArena'));
+    let probes = 0;
+    await page.route('**/api/pet/warfront-start', route => {
+        if (!route.request().postDataJSON()?.resumeOnly) return route.fallback();
+        // Simulate an invalid stored battle followed by an authoritative empty response.
+        return ++probes === 1 ? route.fulfill({ json: {} }) : route.fulfill({ status: 204 });
+    });
+    await expectUiAuditBoot(page, runtime, 'petArena');
+    const notice = page.getByRole('alert').filter({ hasText: 'Warfront needs attention' });
+    const retry = notice.getByRole('button', { name: 'Retry battle setup' });
+    await expect(retry).toBeVisible();
+    await expect(notice).toBeInViewport();
+    await expect(notice).not.toHaveCSS('position', 'fixed');
+    await expect.poll(() => retry.evaluate(button => {
+        const r = button.getBoundingClientRect();
+        return [r.top + 4, r.bottom - 4].every(y =>
+            button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    })).toBe(true);
+    await capture(page, info, 'warfront-recovery');
+    if ((page.viewportSize()?.width ?? 0) < 980) {
+        await page.locator('.mobile-nav-btn.menu-btn').click();
+        await page.locator('.mobile-menu-close').click();
+    }
+    await page.locator('.pet-arena-destination.is-paid').click({ trial: true });
+    const recovered = page.waitForResponse(r => r.url().endsWith('/api/pet/warfront-start') && r.status() === 204);
+    await retry.click();
+    await recovered;
+    await expect(notice).toHaveCount(0);
+    expect(probes).toBe(2);
 });

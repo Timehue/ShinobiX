@@ -207,6 +207,24 @@ test('road camp opens the fishing pond and returns to the menu',async({page},inf
     await expect(page.getByRole('button',{name:/^Camp/})).toBeFocused();
 });
 
+test('the Tower command stays visible when returning to a short travel menu', async ({page}, info) => {
+    test.skip(info.project.name !== 'chromium-compact', 'Full-size text on a small phone');
+    await page.addInitScript(() => localStorage.setItem('menuSize.v1', 'full'));
+    await page.setViewportSize({width:320,height:568});
+    await onRoad(page);
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+    const menu = page.getByRole('dialog', { name: 'Menu', exact: true });
+    const tower = menu.getByRole('button', { name: 'Tower', exact: true });
+    await expect(tower).toBeInViewport({ratio:0.99});
+    expect(await tower.evaluate(b => b.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
+    // Leave too little room for the whole sheet, then test the return path.
+    await page.setViewportSize({width:320,height:470});
+    await tower.tap();
+    await page.getByRole('button', {name:'Back to menu'}).tap();
+    await expect(tower).toBeFocused();
+    await expect(tower).toBeInViewport({ratio:0.99});
+});
+
 test('field commands stop movement and a bulk order survives a lost receipt without a second debit', async ({page, isMobile}, info) => {
     const { runtime, walked, orders } = await onRoad(page);
     await expect(page.locator('.journey-field > canvas')).toHaveAttribute('data-wild-count', /[1-5]/);

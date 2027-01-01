@@ -39,7 +39,7 @@ export function BattleTabBar({
             >
                 <span className="battle-tab-label">Battle log</span>
                 {unread > 0 && (
-                    <span className="battle-tab-badge" aria-label={`${unread} new log entries`}>
+                    <span className="battle-tab-badge" role="img" aria-label={`${unread} new log entries`}>
                         {unread > 99 ? "99+" : unread}
                     </span>
                 )}

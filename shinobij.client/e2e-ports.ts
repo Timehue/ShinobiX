@@ -53,3 +53,7 @@ export const resourceE2ePort = () => resolvePort('RESOURCE_E2E_PORT', 4181, 2417
 export const iphoneE2ePort = () => resolvePort('IPHONE_E2E_PORT', 4184, 25180, 'iPhone audit');
 
 export const previewRootFor = (port: string) => `.playwright-dist-${port.replace(/[^a-z0-9_-]/gi, '_')}`;
+
+// On Windows a local snapshot of 15,000+ files can spend more than five
+// minutes hashing, copying and verifying the build before Vite binds.
+export const previewStartupTimeout = process.platform === 'win32' && !process.env.CI ? 900_000 : 300_000;

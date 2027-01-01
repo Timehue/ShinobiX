@@ -16,7 +16,7 @@
     z-index: 1000000;
     left: 50%;
     transform: translateX(-50%);
-    bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    bottom: max(18px, calc(var(--mobile-aaa-nav-height, 0px) + var(--storage-notice-height, 0px) + env(safe-area-inset-bottom, 0px) + 8px));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -44,6 +44,8 @@
     white-space: pre-wrap;
     word-break: break-word;
     animation: game-toast-in 180ms ease-out;
+    background: var(--sj-surface, #211e1b);
+    color: var(--sj-text-primary, #f4efe4);
     border-left-color: #d1a758;
     background: #26221d;
 }

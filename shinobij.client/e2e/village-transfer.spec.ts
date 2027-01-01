@@ -4,7 +4,9 @@ import { visiblePageSize } from './helpers/visible-page-size';
 async function setup(page: Page, query = '', failFirstTransfer = false) {
     const purchases: Record<string, unknown>[] = [];
     const transfers: Record<string, unknown>[] = [];
-    await page.route('**/api/**', async route => {
+    // Reloads also send a performance beacon. Only scroll operations carry these payloads.
+    await page.route('**/api/perf-beacon', route => route.fulfill({ status: 204 }));
+    await page.route(/\/api\/(?:shop\/purchase|village\/transfer)$/, async route => {
         const body = route.request().postDataJSON();
         const current = JSON.parse((await page.getByTestId('transfer-state').textContent())!);
         if (route.request().url().endsWith('/shop/purchase')) {

@@ -15,7 +15,7 @@ import { gameToast } from "../components/GameToast";
 import { LogbookCareerRecord } from "../components/LogbookCareerRecord";
 import { DAILY_MISSION_LIMIT, FIELD_MISSION_STAT_POINTS } from "../constants/game";
 import { missionStatPointText } from "../lib/progression-dials";
-import { builtinFetchMissions, fieldMissionNextAction, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement } from "../data/missions";
+import { builtinFetchMissions, fieldMissionNextAction, fieldMissionNotice, fieldMissionSteps, mergeBuiltinMissions, missionRaidProgressKey, missionRaidRequirement } from "../data/missions";
 import { rewardSummary, statPointNote } from "../lib/currency";
 import { boostAmount, getMissionRewardBonus } from "../lib/village-upgrades";
 import { clampNumber, currentDateKey } from "../lib/utils";
@@ -224,8 +224,7 @@ export function Logbook({
         const progress = missionProgress[mission.id] ?? 0;
         const raidReq = missionRaidRequirement(mission);
         const raidProgress = missionProgress[missionRaidProgressKey(mission.id)] ?? 0;
-        if (progress < mission.exploreCount) return alert(`Explore Sector ${mission.targetSector} ${mission.exploreCount - progress} more time(s).`);
-        if (raidProgress < raidReq) return alert(`Raid one of the other three villages ${raidReq - raidProgress} more time(s).`);
+        if (progress < mission.exploreCount || raidProgress < raidReq) return alert(fieldMissionSteps(mission, progress, raidProgress));
         if (!hasDailyMissionSlot(character)) return alert(`Daily mission limit reached (${DAILY_MISSION_LIMIT}/${DAILY_MISSION_LIMIT}). Resets at midnight UTC.`);
         const result = await postClaimMission(character.name, "field", mission.id);
         if (result === null) return alert("Could not reach the server. Try again.");
@@ -254,7 +253,7 @@ export function Logbook({
                     [mission.id]: Math.min(mission.exploreCount, Math.max(0, exploreCount)),
                     [missionRaidProgressKey(mission.id)]: Math.min(raidReq, Math.max(0, raidCount)),
                 }));
-                return alert(`The Mission Hall corrected this contract to ${exploreCount}/${mission.exploreCount} sweeps${raidReq > 0 ? ` and ${raidCount}/${raidReq} village raids` : ""}. Explore Sector ${mission.targetSector} if needed${raidReq > 0 ? ", then raid one of the other three villages for any remaining raid count" : ""} before claiming again.`);
+                return alert(fieldMissionNotice(mission, result.serverProgress));
             }
             return alert(claimReasonMessage(result.reason, result));
         }
@@ -286,8 +285,7 @@ export function Logbook({
                 return alert("That contract was already claimed today. The Mission Hall refreshed your ledger instead of accepting it again.");
             }
             if (!result.state) return alert("The Mission Hall did not issue an active run. Reopen the board before attempting this contract.");
-            const raidReq = missionRaidRequirement(mission);
-            alert(`${mission.name} accepted. Explore Sector ${mission.targetSector} ${mission.exploreCount} times${raidReq > 0 ? ` and raid a guard at any of the other three villages ${raidReq} time(s)` : ""}, then claim the reward.`);
+            alert(fieldMissionNotice(mission));
         } finally {
             setFieldTrailPending(null);
         }

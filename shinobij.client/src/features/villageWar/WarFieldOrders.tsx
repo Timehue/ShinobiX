@@ -5,7 +5,7 @@ const labels = { supply: 'Supply', sabotage: 'Sabotage', espionage: 'Espionage' 
 export function FieldMissionSummary({ mission }: { mission: CampaignFieldMissionView }) {
     const active = mission.status === 'active';
     const target = mission.kind === 'supply' && !mission.pickedUp ? mission.pickupSector : mission.sectors.find(s => !mission.completedSectors.includes(s));
-    return <div className='war-field-mission' aria-label='Your field order'>
+    return <div className='war-field-mission' role="group" aria-label='Your field order'>
         <strong>{labels[mission.kind]} · {active ? 'In progress' : mission.status}</strong>
         {active && <>
             <p>{mission.kind === 'espionage' ? mission.insideStronghold ? 'Defeat the stronghold sentry or an enemy player inside to recover intelligence.' : `Enter the enemy stronghold in Sector ${target} and defeat its sentry or an enemy player inside.`

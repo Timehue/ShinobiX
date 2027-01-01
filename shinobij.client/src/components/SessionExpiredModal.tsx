@@ -58,6 +58,7 @@ export function SessionExpiredModal({ password, error, busy, onPasswordChange, o
                     <strong>Progress is saved once you continue.</strong>
                 </p>
                 <input
+                    aria-label="Password"
                     type="password"
                     value={password}
                     onChange={(e) => onPasswordChange(e.target.value)}

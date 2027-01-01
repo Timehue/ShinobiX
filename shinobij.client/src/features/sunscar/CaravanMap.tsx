@@ -32,7 +32,7 @@ export const CaravanMap = memo(function CaravanMap({ run, selected, onSelect }: 
     }, [run.map, visited]);
     return <section className="caravan-chart" aria-label="Expedition route map">
         <div className="caravan-map-tools"><span>Scout scroll · {Math.round(zoom * 100)}%</span><div><button onClick={() => setZoomStep(z => Math.max(0, z - 1))} aria-label="Zoom map out" disabled={zoomStep === 0}>−</button><button onClick={center}>Your caravan</button><button onClick={() => setZoomStep(z => Math.min(4, z + 1))} aria-label="Zoom map in" disabled={zoomStep === 4}>+</button></div></div>
-        <div className="caravan-map-scroll" ref={scroll} tabIndex={0} aria-label="Scroll to explore the route. Select a visible stop to inspect it.">
+        <div className="caravan-map-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Scroll to explore the route. Select a visible stop to inspect it.">
             <div className="caravan-map-paper" style={{ width: width * zoom, height: height * zoom }}>
                 <svg viewBox={`0 0 640 ${height}`} preserveAspectRatio="none" className="caravan-map-art" aria-hidden="true">
                     <defs><pattern id="sunscar-contours" width="160" height="120" patternUnits="userSpaceOnUse"><path d="M-40 80Q25 0 80 50T200 35M-40 90Q25 10 80 60T200 45M-40 100Q25 20 80 70T200 55" fill="none" stroke="#59605a" strokeWidth="1" opacity=".13" /></pattern><linearGradient id="sunscar-map-dusk" x2="0" y2="1"><stop stopColor="#dfd4b8"/><stop offset=".55" stopColor="#c2b49a"/><stop offset="1" stopColor="#aebbaa"/></linearGradient></defs>

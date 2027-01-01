@@ -1,15 +1,10 @@
 /*
  * Healer injured/KO'd-villager list + heal flow.
  *
- * Extracted verbatim from screens/Hospital.tsx so the same list (and the
- * server-authoritative heal action) can be reused on the Healer profession
- * hub (screens/professions/HealerHub.tsx). Behaviour is unchanged: it shows
- * same-village admitted players to ANY caller (heal button only for Healers),
- * plus a Rank-10 world-wide injured list, and posts heals to /api/player/heal.
- *
- * Self-contained: owns its healed/healMsg/world-wide-fetch state and only
- * reaches out via `updateCharacter` to mirror the Healer's post-heal
- * chakra/XP/rank. Renders nothing of its own chrome — drop it inside a card.
+ * The Hospital and Healer headquarters share this list and treatment action.
+ * All professions can see admissions. Eligible Healers also see injured
+ * villagers outside the ward. The list shows the server's result even after
+ * a treated patient leaves.
  */
 /* eslint-disable react-hooks/set-state-in-effect */
 import { displayPlayerName } from "../../../shared/player-name";
@@ -34,6 +29,36 @@ const WARD_POLL_MS = 10_000;
 // (passive regen / healed-but-not-discharged) — nothing to heal there.
 const HP_INJURED_THRESHOLD = 0.99;
 
+type InjuredVillager = { name: string; level: number; hp: number; maxHp: number; hospitalized: boolean };
+type Patient = WardPatient | InjuredVillager;
+type HealNotice = { text: string; success: boolean; name: string; admitted: boolean; index: number };
+
+function visibleInWard(el: Element, edge?: "top" | "bottom") {
+    const r = el.getBoundingClientRect();
+    const y = edge === "top" ? r.top + 2 : edge === "bottom" ? r.bottom - 2 : r.top + r.height / 2;
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, y));
+}
+
+// If the player stayed with the action, keep Tab in the same part of the list.
+function focusReceipt(el: HTMLParagraphElement | null) {
+    if (el && document.activeElement === document.body && visibleInWard(el)) {
+        el.focus({ preventScroll: true });
+    }
+}
+
+// The error appears below the button and can fall behind the phone dock.
+// Keep both in view unless the player has moved to another patient.
+function revealRefusal(el: HTMLSpanElement | null) {
+    const row = el?.parentElement;
+    const button = row?.querySelector("button");
+    if (!el || !row || !button) return;
+    if (document.activeElement !== document.body && document.activeElement !== button) return;
+    // A tap near the top can land while the dock still covers the center.
+    if ((visibleInWard(button) || visibleInWard(button, "top")) && !visibleInWard(el, "bottom")) {
+        row.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+}
+
 export function HealerInjuredList({
     character,
     updateCharacter,
@@ -53,10 +78,10 @@ export function HealerInjuredList({
     // honours it for both the listing and the heal itself.
     const hasWorldwideVision = isHealer && (healerRank >= 10 || masteryHasCapstone(character, "village-lifeline"));
 
-    const [healMsg, setHealMsg] = useState<Record<string, string>>({});
+    const [notices, setNotices] = useState<Record<string, HealNotice>>({});
     const [healed, setHealed] = useState<Set<string>>(new Set());
     const [healing, setHealing] = useState<Set<string>>(new Set());
-    const [worldwideInjured, setWorldwideInjured] = useState<Array<{ name: string; level: number; hp: number; maxHp: number; hospitalized: boolean }>>([]);
+    const [worldwideInjured, setWorldwideInjured] = useState<InjuredVillager[]>([]);
     // null until the ward has answered once; the roster fills in until then.
     const [wardPatients, setWardPatients] = useState<WardPatient[] | null>(null);
     // When this Healer treated each patient (server clock). A ward row stays
@@ -101,10 +126,12 @@ export function HealerInjuredList({
         return () => { cancelled = true; stop(); };
     }, [hasWorldwideVision, character.name]);
 
-    async function healPlayer(targetName: string) {
+    async function healPlayer(targetName: string, admitted: boolean, index: number) {
         if (healing.has(targetName)) return;
         setHealing(s => new Set(s).add(targetName));
-        setHealMsg(m => ({ ...m, [targetName]: "Healing…" }));
+        function report(text: string, success = false) {
+            setNotices(previous => ({ ...previous, [targetName]: { text, success, name: targetName, admitted, index } }));
+        }
         const requestId = pendingRequestIds.current[targetName]
             ?? `heal_${crypto.randomUUID().replaceAll('-', '')}`;
         pendingRequestIds.current[targetName] = requestId;
@@ -126,12 +153,12 @@ export function HealerInjuredList({
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 if (res.status < 500) delete pendingRequestIds.current[targetName];
-                setHealMsg(m => ({ ...m, [targetName]: `Error: ${data.error ?? 'The ward could not complete that heal. Refresh the ward and try again.'}` }));
+                report(data.error ?? "The ward could not complete that heal. Refresh the ward and try again.");
                 return;
             }
             delete pendingRequestIds.current[targetName];
             if (!onServerVersion(data._saveVersion)) {
-                setHealMsg(m => ({ ...m, [targetName]: "Error: A newer save is already active. Reopen the ward to refresh." }));
+                report("A newer save is already active. Reopen the ward to refresh.");
                 return;
             }
             const xpGained = Number(data.xpGained ?? 0);
@@ -166,17 +193,17 @@ export function HealerInjuredList({
             }) : prev);
             const rankedUp = finalRank > prevRank;
             const totalXp = xpGained + missionXp;
-            let msg = `Success: Healed ${targetName}. +${totalXp} profession XP`;
+            let msg = `Healed ${displayPlayerName(targetName)}. +${totalXp} profession XP`;
             if (raidAssist) msg += ` · Raid Assist +50%`;
             msg += ".";
             if (missionsCompleted.length > 0) msg += " Mission complete.";
             if (rankedUp) msg += ` Healer Rank ${finalRank}.`;
-            setHealMsg(m => ({ ...m, [targetName]: msg }));
+            report(msg, true);
             // Hide the row locally until next roster refresh confirms.
             setHealed(s => new Set(s).add(targetName));
             setTreatedAt(t => ({ ...t, [targetName.toLowerCase()]: serverNow() }));
         } catch {
-            setHealMsg(m => ({ ...m, [targetName]: "Error: Your heal could not be confirmed. Refresh the ward to check the patient's HP before trying again." }));
+            report("Your heal could not be confirmed. Refresh the ward to check the patient's HP before trying again.");
         } finally {
             setHealing(s => { const next = new Set(s); next.delete(targetName); return next; });
         }
@@ -200,38 +227,81 @@ export function HealerInjuredList({
         return treated === undefined || (p.admittedAt > 0 && p.admittedAt > treated);
     });
 
+    const worldwide = worldwideInjured.filter(p => !healed.has(p.name));
+
+    function patientRow(p: Patient, index: number) {
+        const admitted = "admittedAt" in p;
+        const nameId = `healer-${admitted ? "ward" : "world"}-${index}`;
+        const pending = healing.has(p.name);
+        const notice = notices[p.name];
+        const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100)));
+        return (
+            <div key={p.name} className="summary-box healer-patient-row" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+                <div style={{ flex: 1, overflowWrap: "anywhere" }}>
+                    <strong id={nameId}>{displayPlayerName(p.name)}</strong>
+                    <span className="hint" style={{ marginLeft: 6 }}>Lv {p.level}{admitted && ` · ${character.village}`}</span>
+                    {admitted ? (
+                        <span style={{ marginLeft: 8, color: "var(--red-400)", fontSize: "0.8rem" }}>
+                            HP {p.hp}/{p.maxHp}
+                        </span>
+                    ) : <>
+                        {p.hospitalized && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginLeft: 8, color: "var(--gold)", fontSize: "0.75rem" }}><GameArtIcon kind="healer" size={14} /> Admitted</span>}
+                        <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                            <div style={{ flex: 1, maxWidth: 200, height: 6, background: "rgba(148,163,184,0.2)", borderRadius: 3, overflow: "hidden" }}>
+                                <div style={{ width: `${hpPct}%`, height: "100%", background: hpPct < 30 ? "var(--red-400)" : hpPct < 60 ? "var(--gold)" : "var(--sj-success)" }} />
+                            </div>
+                            <span style={{ color: hpPct < 30 ? "var(--red-400)" : "var(--text-dim)", fontSize: "0.78rem" }}>
+                                {p.hp}/{p.maxHp}
+                            </span>
+                        </div>
+                    </>}
+                </div>
+                {isHealer ? (
+                    <button type="button" aria-describedby={nameId} aria-busy={pending} disabled={pending}
+                        onClick={() => void healPlayer(p.name, admitted, index)}
+                        style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a", minHeight: 48, opacity: 1 }}>
+                        {pending ? "Healing…" : headquarters ? "Heal ally" : <><GameArtIcon kind="healer" size={17} /> Heal</>}
+                    </button>
+                ) : (
+                    <span className="hint" style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>Healers only</span>
+                )}
+                {!pending && notice && !notice.success && (
+                    <span className="hint" role="alert" ref={revealRefusal} style={{ width: "100%", overflowWrap: "anywhere" }}>
+                        <GameArtIcon kind="warning" size={15} /> {notice.text}
+                    </span>
+                )}
+            </div>
+        );
+    }
+
+    // Keep a receipt in the place of its patient, even when the next poll
+    // drops that patient from the ward. A new admission takes precedence.
+    function patientRows(patients: Patient[], admitted: boolean) {
+        const rows: (Patient | HealNotice)[] = [...patients];
+        for (const notice of Object.values(notices)) {
+            if (notice.success && notice.admitted === admitted && !healing.has(notice.name)
+                && !patients.some(p => p.name === notice.name)) {
+                rows.splice(notice.index, 0, notice);
+            }
+        }
+        return rows.map((entry, index) => "success" in entry ? (
+            <p key={entry.name} role="status" tabIndex={-1} ref={focusReceipt}
+                className={headquarters ? "ph-heal-receipt" : "hospital-healer-badge"} style={{ overflowWrap: "anywhere" }}>
+                <GameArtIcon kind="healer" size={16} /> {entry.text}
+            </p>
+        ) : patientRow(entry, index));
+    }
+
+    const admittedRows = patientRows(hospitalizedPlayers, true);
+    const worldwideRows = patientRows(worldwide, false);
+
     return (
         <>
-            {headquarters && hospitalizedPlayers.length === 0 && <div className="ph-empty ph-ward-empty" role="status"><span className="ph-eyebrow">Ward status</span><strong>No admitted allies need treatment.</strong><p>The ward is quiet. Wounded allies will appear here when they are admitted.</p></div>}
-            {headquarters && Object.entries(healMsg).filter(([name]) => healed.has(name)).map(([name, message]) => <p className="ph-heal-receipt" role="status" key={name}><GameArtIcon kind="healer" size={16} /> {message.replace(/^(Success|Error):\s*/, "")}</p>)}
-            {hospitalizedPlayers.length > 0 && (
+            {headquarters && admittedRows.length === 0 && <div className="ph-empty ph-ward-empty" role="status"><span className="ph-eyebrow">Ward status</span><strong>No admitted allies need treatment.</strong><p>The ward is quiet. Wounded allies will appear here when they are admitted.</p></div>}
+            {admittedRows.length > 0 && (
                 <section className="healer-patient-list" aria-labelledby="healer-admitted-heading" style={{ marginTop: "1.5rem" }}>
                     <h4 id="healer-admitted-heading" style={{ marginBottom: "0.5rem" }}>{headquarters ? "Admitted allies" : <><GameArtIcon kind="healer" size={20} /> Admitted Players</>}{isHealer ? ` in ${character.village}` : ""}</h4>
-                    {hospitalizedPlayers.map(p => (
-                        <div key={p.name} className="summary-box healer-patient-row" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
-                            <div style={{ flex: 1 }}>
-                                <strong>{displayPlayerName(p.name)}</strong>
-                                <span className="hint" style={{ marginLeft: 6 }}>Lv {p.level} · {character.village}</span>
-                                <span style={{ marginLeft: 8, color: "var(--red-400)", fontSize: "0.8rem" }}>
-                                    HP {p.hp}/{p.maxHp}
-                                </span>
-                            </div>
-                            {isHealer ? (
-                                <button onClick={() => healPlayer(p.name)} disabled={healing.has(p.name)} style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}>
-                                    {healing.has(p.name) ? "Healing…" : headquarters ? "Heal ally" : <><GameArtIcon kind="healer" size={17} /> Heal</>}
-                                </button>
-                            ) : (
-                                <span className="hint" style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>
-                                    Healers only
-                                </span>
-                            )}
-                            {healMsg[p.name] && (
-                                <span className="hint" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: healMsg[p.name].startsWith("Success:") ? "var(--sj-gold-bright)" : "var(--red-400)" }}>
-                                    <GameArtIcon kind={healMsg[p.name].startsWith("Success:") ? "healer" : "warning"} size={15} /> {healMsg[p.name].replace(/^(Success|Error):\s*/, "")}
-                                </span>
-                            )}
-                        </div>
-                    ))}
+                    {admittedRows}
                 </section>
             )}
             {hasWorldwideVision && (
@@ -242,38 +312,9 @@ export function HealerInjuredList({
                     <p className="hint" style={{ marginTop: 0 }}>
                         Same-village shinobi anywhere in the world with HP below max. Sorted lowest HP first.
                     </p>
-                    {worldwideInjured.filter(p => !healed.has(p.name)).length === 0 ? (
+                    {worldwideRows.length === 0 ? (
                         <p className="hint">All villagers are at full health.</p>
-                    ) : (
-                        worldwideInjured.filter(p => !healed.has(p.name)).map(p => {
-                            const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100)));
-                            return (
-                                <div key={p.name} className="summary-box healer-patient-row" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
-                                    <div style={{ flex: 1 }}>
-                                        <strong>{displayPlayerName(p.name)}</strong>
-                                        <span className="hint" style={{ marginLeft: 6 }}>Lv {p.level}</span>
-                                        {p.hospitalized && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginLeft: 8, color: "var(--gold)", fontSize: "0.75rem" }}><GameArtIcon kind="healer" size={14} /> Admitted</span>}
-                                        <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
-                                            <div style={{ flex: 1, maxWidth: 200, height: 6, background: "rgba(148,163,184,0.2)", borderRadius: 3, overflow: "hidden" }}>
-                                                <div style={{ width: `${hpPct}%`, height: "100%", background: hpPct < 30 ? "var(--red-400)" : hpPct < 60 ? "var(--gold)" : "var(--sj-success)" }} />
-                                            </div>
-                                            <span style={{ color: hpPct < 30 ? "var(--red-400)" : "var(--text-dim)", fontSize: "0.78rem" }}>
-                                                {p.hp}/{p.maxHp}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <button onClick={() => healPlayer(p.name)} disabled={healing.has(p.name)} style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}>
-                                        {healing.has(p.name) ? "Healing…" : headquarters ? "Heal ally" : <><GameArtIcon kind="healer" size={17} /> Heal</>}
-                                    </button>
-                                    {healMsg[p.name] && (
-                                        <span className="hint" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: healMsg[p.name].startsWith("Success:") ? "var(--sj-gold-bright)" : "var(--red-400)" }}>
-                                            <GameArtIcon kind={healMsg[p.name].startsWith("Success:") ? "healer" : "warning"} size={15} /> {healMsg[p.name].replace(/^(Success|Error):\s*/, "")}
-                                        </span>
-                                    )}
-                                </div>
-                            );
-                        })
-                    )}
+                    ) : worldwideRows}
                 </section>
             )}
         </>

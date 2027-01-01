@@ -24,7 +24,7 @@ function Inspector({ pet, sharedImages, careCue, onSaveLoadout, ...actions }: Pe
     const artwork = <PetArtwork pet={pet} sharedImages={sharedImages} alt={petDisplayName(pet)} loading="eager" />;
     return <div className="pet-yard-inspector">
         <div className="pet-yard-inspector-identity"><span>Level {pet.level}</span><span>{pet.rarity}</span><span>{pet.element === 'None' ? 'Neutral' : pet.element}</span><span>Bond {petCurrentHappiness(pet)}%</span></div>
-        <div className="pet-yard-inspector-stage" aria-label={`${petDisplayName(pet)} 3D preview`}>
+        <div className="pet-yard-inspector-stage" role="group" aria-label={`${petDisplayName(pet)} 3D preview`}>
             <div className="pet-yard-inspector-stage-labels" aria-hidden="true"><span>{failed ? 'Companion artwork' : paused ? 'Paused' : 'Live preview'}</span>
                 {!failed && (appearance !== 'current' || collarId !== currentCollar) && <span>Appearance preview</span>}
             </div>

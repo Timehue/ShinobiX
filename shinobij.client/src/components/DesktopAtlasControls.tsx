@@ -41,11 +41,25 @@ export function DesktopAtlasControls({ currentSector, academyTarget }: {
             frame.addEventListener("keydown", restore);
             return () => frame.removeEventListener("keydown", restore);
         }
-        const locate = () => pan(bar, "arrival");
+        // A partially visible pin can keep native Tab navigation from panning
+        // far enough. Move only the chart, and leave pointer presses in place.
+        const revealPin = () => {
+            const pin = document.activeElement;
+            if (!pin?.matches("button:focus-visible") || !pane.contains(pin)) return false;
+            const edge = pane.getBoundingClientRect();
+            const box = pin.getBoundingClientRect();
+            if (box.left < edge.left + 4 || box.right > edge.right - 4) {
+                pane.scrollBy({ left: box.left - edge.left + (box.width - pane.clientWidth) / 2, behavior: "instant" });
+            }
+            return true;
+        };
+        const locate = () => { if (!revealPin()) pan(bar, "arrival"); };
+        pane.addEventListener("focusin", revealPin);
         locate();
         const resize = new ResizeObserver(locate);
         resize.observe(pane);
         return () => {
+            pane.removeEventListener("focusin", revealPin);
             resize.disconnect();
             pane.scrollLeft = 0;
         };

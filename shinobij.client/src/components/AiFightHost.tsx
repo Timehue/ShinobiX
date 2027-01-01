@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BattleResultDialog } from "./BattleResultDialog";
 import { createPortal } from 'react-dom';
 import type { Character, BattleHistoryEntry } from "../types/character";
 import type { SoloPveSession } from "../lib/solo-pve-api";
@@ -542,24 +543,21 @@ export function AiFightHost({
         // This host lives outside the arena. Escape the app's stacking context
         // and keep Return above ambient road notifications on compact screens.
         return createPortal(
-            <div className="battle-ended-overlay" role="alert" aria-live="assertive" style={{ position: 'fixed', zIndex: 4000 }}>
-                <div className="card battle-ended-card">
-                    <h2>Fight unavailable</h2>
-                    <p>{activeStartFailure.message}</p>
-                    <button onClick={() => {
-                        const retry = activeStartFailure.request;
-                        setStartFailure((current) => current?.requestId === activeStartFailure.requestId ? null : current);
-                        window.setTimeout(() => {
-                            if (requestIsCurrent(aiFightPlayerKey(activeStartFailure.originatingPlayerName), activeStartFailure.requestId)) requestAiFight(retry);
-                        }, 0);
-                    }}>Retry</button>
-                    <button onClick={() => {
-                        const screen = activeStartFailure.request.returnScreen;
-                        pendingCloseRef.current = { playerKey: aiFightPlayerKey(activeStartFailure.originatingPlayerName), requestId: activeStartFailure.requestId, returnScreen: screen };
-                        setStartFailure((current) => current?.requestId === activeStartFailure.requestId ? null : current);
-                    }}>Return</button>
-                </div>
-            </div>,
+            <BattleResultDialog startFailure title="Fight unavailable">
+                <p>{activeStartFailure.message}</p>
+                <button onClick={() => {
+                    const retry = activeStartFailure.request;
+                    setStartFailure((current) => current?.requestId === activeStartFailure.requestId ? null : current);
+                    window.setTimeout(() => {
+                        if (requestIsCurrent(aiFightPlayerKey(activeStartFailure.originatingPlayerName), activeStartFailure.requestId)) requestAiFight(retry);
+                    }, 0);
+                }}>Retry</button>
+                <button onClick={() => {
+                    const screen = activeStartFailure.request.returnScreen;
+                    pendingCloseRef.current = { playerKey: aiFightPlayerKey(activeStartFailure.originatingPlayerName), requestId: activeStartFailure.requestId, returnScreen: screen };
+                    setStartFailure((current) => current?.requestId === activeStartFailure.requestId ? null : current);
+                }}>Return</button>
+            </BattleResultDialog>,
             document.body,
         );
     }

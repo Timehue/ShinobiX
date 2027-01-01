@@ -265,6 +265,23 @@ for (const device of ['keyboard', 'controller'] as const) {
     });
 }
 
+test('opening orders from the focused battle dialog hands focus to a command without choosing it', async ({ page }, info) => {
+    onArrivals(info.project.name);
+    test.setTimeout(120_000);
+    await paintedFights(page);
+    const { lane, fight } = await nearTovin(page);
+    await takeStep(page, lane.direction, info.project.use.isMobile);
+    const give = card(page).getByRole('button', { name: 'Give orders' });
+    await expect(give).toBeFocused({ timeout: 60_000 });
+    const dialog = page.getByTestId('pet-showdown-root');
+    await dialog.focus();
+    await expect(dialog).toBeFocused();
+    // Leave the entrance to finish on its own while the dialog holds focus.
+    await expect(orders(page)).toHaveCount(1, { timeout: 45_000 });
+    await expect(orders(page)).toBeInViewport();
+    expect(fight.requests.filter(request => request.action === 'turn')).toHaveLength(0);
+});
+
 test('with Reduce Motion nothing sweeps or dims, and every line is still there', async ({ page }, info) => {
     onArrivals(info.project.name);
     test.setTimeout(120_000);

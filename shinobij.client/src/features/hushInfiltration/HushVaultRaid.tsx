@@ -1,5 +1,6 @@
 /* Sector stronghold: shared exploration, movement patrols, and the final Anbu raid. */
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BattleResultDialog } from "../../components/BattleResultDialog";
 import { StrongholdExplore } from "./StrongholdExplore";
 import { useEmbeddedCombat } from '../../lib/use-embedded-combat';
 import { strongholdRequest } from "./stronghold-api";
@@ -319,26 +320,19 @@ function HushVaultRaidLegacy({
                 settleFn={fight.patrol ? settlePatrol : settleInfiltration}
                 settleOnAnyDone
                 renderResult={({ settleState, retry }) => (
-                    <div className="battle-ended-overlay">
-                        <div className="card battle-ended-card">
-                            {settleState === "failed" ? (
-                                <>
-                                    <h2>Report Failed</h2>
-                                    <p>The fight finished, but its outcome could not be synchronized. Retry to finish reporting it.</p>
-                                    <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                                        <button className="start-primary-btn" onClick={retry}>Retry</button>
-                                        <button disabled={starting} onClick={leaveResolvedRaid}>{starting ? 'Leaving…' : 'Leave'}</button>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <h2>{fight.patrol ? 'Patrol resolved' : 'Raid resolved'}</h2>
-                                    <p>Saving the outcome…</p>
-                                </>
-                            )}
-                            {error && <p role="alert">{error}</p>}
-                        </div>
-                    </div>
+                    <BattleResultDialog step={settleState}
+                        title={settleState === "failed" ? "Report Failed" : (fight.patrol ? 'Patrol resolved' : 'Raid resolved')}>
+                        {settleState === "failed" ? (
+                            <>
+                                <p role="status">The fight finished, but its outcome could not be synchronized. Retry to finish reporting it.</p>
+                                <button onClick={retry}>Retry</button>
+                                <button disabled={starting} onClick={leaveResolvedRaid}>{starting ? 'Leaving…' : 'Leave'}</button>
+                            </>
+                        ) : (
+                            <p role="status">Saving the outcome…</p>
+                        )}
+                        {error && <p role="alert">{error}</p>}
+                    </BattleResultDialog>
                 )}
             />
             </Suspense>

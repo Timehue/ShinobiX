@@ -45,7 +45,7 @@ export type GameArtIconKind = "vitality" | "attack" | "guard" | "speed" | "missi
     | "townHall" | "bank" | "training" | "upgrades" | "hospital" | "worldMap" | "storyHall"
     | "petHome" | "community" | "blacksmith" | "logbook" | "premiumShop"
     | "auraStone" | "reward" | "potion" | "gate" | "map" | "supply" | "event"
-    | "mining" | "fishing" | "harvesting"
+    | "mining" | "fishing" | "harvesting" | "woodcutting"
     | "clanMentor" | "clanRoster" | "clanBoss" | "clanBoost" | "clanExchange" | "clanNotices" | "clanChat";
 
 const ART: Record<GameArtIconKind, string> = {
@@ -63,6 +63,7 @@ const ART: Record<GameArtIconKind, string> = {
     mining: "/ui/game-icons/mining.webp",
     fishing: "/ui/game-icons/fishing.webp",
     harvesting: "/ui/game-icons/harvesting.webp",
+    woodcutting: "/items/tool-basic-felling-axe-v1.webp",
     roleDefender, roleTracker, roleAssassin, roleSage,
     elementFire, elementWater, elementWind, elementEarth, elementLightning,
     biomeForest, biomeSnow, biomeVolcano, biomeCentral, biomeShadow,

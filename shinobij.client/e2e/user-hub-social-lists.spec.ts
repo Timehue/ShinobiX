@@ -45,7 +45,7 @@ test("User Hub exposes manageable Friends and Blocked lists", async ({ page }) =
     await blockedName.fill("RivalNinja");
     await expect(blockPlayer).toBeEnabled();
 
-    await expectViewportSafe(page, { horizontalScrollers: [".user-hub-tabs"] });
+    await expectViewportSafe(page);
 });
 
 test("titles keep whole words and the rank line gets the card's full width", async ({ page }, info) => {

@@ -4346,6 +4346,12 @@ function WorldMapContent({
             ]} />;
     }
 
+    const roadNote = whisper && (
+        <SageWhisper key={whisper.text} {...whisper} atlas={wmZoom.active}
+            sector={!!selectedSector && selectedSector !== FESTIVAL_SECTOR}
+            onClose={() => setWhisper(null)} />
+    );
+
     if (selectedSector && selectedSector !== FESTIVAL_SECTOR) {
         const biome = biomeForSector(selectedSector);
         const sectorWeather = weatherForSector(selectedSector, biome);
@@ -4390,7 +4396,8 @@ function WorldMapContent({
         // vista fallback (with its per-sector art) was retired. A territory with
         // its own custom backdrop still gets the <SectorScene> stack below.
         const sectorMapSrc = territory.backgroundImage && !sectorWalkMask(selectedSector) ? undefined : sectorMapUrl(ambienceBiomeForSector(selectedSector), selectedSector);
-        const sectorOwnerLabel = territory.ownerClan ? `${territory.ownerClan} (${territory.ownerVillage})` : "Unclaimed";
+        const sectorOwnerLabel = !territory.ownerClan ? "Unclaimed"
+            : territory.ownerVillage ? `${territory.ownerClan} (${territory.ownerVillage})` : territory.ownerClan;
         // Clan territory is inert until a clan claims the sector. Collapse its five-row
         // card until it is owned, mid-capture, guarded, cooling down, or a live war
         // ground; untouched sectors would otherwise show rows of zeroes.
@@ -4581,6 +4588,7 @@ function WorldMapContent({
                         sectorContest={sectorWarContest} onOpenSectorContest={() => handleOpenSectorContest(false)}
                         sectorGarrisonReady={!garrisonAttack.busy && sectorContestGarrisonReady(sectorWarContest, serverNow())} onFightSectorGarrison={() => handleOpenSectorContest(true)}
                         rosterState={rosterState} playerAction={playerAction} onPlayerAction={playerAction.run} chatName={character.name} quest={questLines("sector")}
+                        roadNote={roadNote}
                         contacts={close => <>
                             {directions(close)}
                             {heldEpic && <button type="button" onClick={() => {
@@ -4772,13 +4780,6 @@ function WorldMapContent({
                                 />
                             )}
                             {huntEncounterCard}
-                            {whisper && (
-                                <SageWhisper
-                                    text={whisper.text}
-                                    {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
-                                    onClose={() => setWhisper(null)}
-                                />
-                            )}
                             {sectorIsCurrent && topics.length > 0 && !encounterDialog && <Modal open title={topics[0].w.name} size="md" onClose={() => setSpeakingTo(null)}>
                                 <NearbyContacts contacts={topics} engage={w => { setSpeakingTo(null); handleWandererEngage(w); }} />
                             </Modal>}
@@ -4972,15 +4973,7 @@ function WorldMapContent({
                     onClick={() => currentSector === FESTIVAL_SECTOR ? setScreen("sunscarFestival") : isWildSector(currentSector) ? setSelectedSector(currentSector) : setScreen("village")}
                     label={currentSector === FESTIVAL_SECTOR ? "← Sunscar Festival" : isWildSector(currentSector) ? "← Return to Sector " + currentSector : "← Village"}
                 />
-                {whisper && (
-                    <SageWhisper
-                        key={whisper.text}
-                        atlas={wmZoom.active}
-                        text={whisper.text}
-                        {...(whisper.kicker ? { kicker: whisper.kicker } : {})}
-                        onClose={() => setWhisper(null)}
-                    />
-                )}
+                {roadNote}
                 {directions()}
             </div>
             {hollowGateMenu && (

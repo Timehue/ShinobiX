@@ -1002,6 +1002,10 @@ test("capture adaptive shell and representative route evidence", async ({ page }
     await expect(page.locator(".app-shell")).not.toHaveAttribute("data-screen", "start");
     const introDialogue = page.locator(".icx-dialogue");
     await expect(introDialogue).toBeVisible({ timeout: 10_000 });
+    const opening = page.getByRole("dialog", { name: "Shinobi Journey opening cinematic" });
+    await expect(opening).toBeVisible();
+    await expect(opening.getByRole("dialog")).toHaveCount(0);
+    await expect(introDialogue).toHaveAttribute("aria-live", "polite");
     await expect(introDialogue.locator(".ui-sr-only")).not.toHaveText("");
     await expect(introDialogue.locator(".icx-advance")).toBeVisible({ timeout: 10_000 });
     await expect(introDialogue.locator(".icx-tap-hint")).toBeVisible();
@@ -1476,7 +1480,9 @@ test("world-map coordinate overlays stay aligned across device scale factors", a
     const expectedDpr = Number(testInfo.project.use.deviceScaleFactor ?? 1);
     expect(await page.evaluate(() => window.devicePixelRatio)).toBe(expectedDpr);
     const viewport = page.locator(".world-map-scroll");
-    const map = page.locator(".generated-world-map");
+    const camera = viewport.locator(".wm-camera");
+    const cameraTransform = () => camera.evaluate((node) => getComputedStyle(node).transform);
+    const map = camera.locator(".generated-world-map");
     const sector = page.getByRole("button", { name: /Travel to Harbor Gates \(Sector 1\)/ });
     await expect(viewport).toBeVisible();
     await expect(map).toBeVisible();
@@ -1508,9 +1514,10 @@ test("world-map coordinate overlays stay aligned across device scale factors", a
     const stormveil = page.getByRole("button", { name: "Stormveil", exact: true });
     await stormveil.focus();
     await stormveil.press("Enter");
-    await expect.poll(() => map.evaluate((node) => getComputedStyle(node).transform)).not.toBe("none");
+    await expect(stormveil).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(cameraTransform).not.toBe("none");
     await assertMarkerHit();
-    const beforePan = await map.evaluate((node) => getComputedStyle(node).transform);
+    const beforePan = await cameraTransform();
     const box = await viewport.boundingBox();
     if (box) {
         await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.55);
@@ -1518,10 +1525,10 @@ test("world-map coordinate overlays stay aligned across device scale factors", a
         await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45, { steps: 4 });
         await page.mouse.up();
     }
-    await expect.poll(() => map.evaluate((node) => getComputedStyle(node).transform)).not.toBe(beforePan);
+    await expect.poll(cameraTransform).not.toBe(beforePan);
     await assertMarkerHit();
     const beforeWheel = await Promise.all([
-        map.evaluate((node) => getComputedStyle(node).transform),
+        cameraTransform(),
         page.evaluate(() => ({ x: window.scrollX, y: window.scrollY, top: document.scrollingElement?.scrollTop ?? 0 })),
     ]);
     const wheelBox = await viewport.boundingBox();
@@ -1529,14 +1536,14 @@ test("world-map coordinate overlays stay aligned across device scale factors", a
         await page.mouse.move(wheelBox.x + wheelBox.width / 2, wheelBox.y + wheelBox.height / 2);
         await page.mouse.wheel(0, -240);
     }
-    await expect.poll(() => map.evaluate((node) => getComputedStyle(node).transform)).not.toBe(beforeWheel[0]);
+    await expect.poll(cameraTransform).not.toBe(beforeWheel[0]);
     expect(await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY, top: document.scrollingElement?.scrollTop ?? 0 }))).toEqual(beforeWheel[1]);
     const beforeWheelOut = await Promise.all([
-        map.evaluate((node) => getComputedStyle(node).transform),
+        cameraTransform(),
         page.evaluate(() => ({ x: window.scrollX, y: window.scrollY, top: document.scrollingElement?.scrollTop ?? 0 })),
     ]);
     if (wheelBox) await page.mouse.wheel(0, 240);
-    await expect.poll(() => map.evaluate((node) => getComputedStyle(node).transform)).not.toBe(beforeWheelOut[0]);
+    await expect.poll(cameraTransform).not.toBe(beforeWheelOut[0]);
     expect(await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY, top: document.scrollingElement?.scrollTop ?? 0 }))).toEqual(beforeWheelOut[1]);
     expect(wheelConsoleErrors).toEqual([]);
     await expectViewportSafe(page, { logicalStages: [".world-map-scroll"] });

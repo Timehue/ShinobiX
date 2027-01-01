@@ -29,9 +29,8 @@ export function PetGraphicsQualityControl({ value, onChange, compact = false }: 
                 background: "var(--sj-surface-low)",
                 color: "var(--sj-text-secondary)",
                 boxShadow: "none",
-                font: `800 ${compact ? 9 : 10}px/1 'Source Sans 3',system-ui,sans-serif`,
-                letterSpacing: ".06em",
-                textTransform: "uppercase",
+                font: "700 12px/1 'SJ Sans',system-ui,sans-serif",
+                letterSpacing: ".02em",
                 pointerEvents: "auto",
             }}
         >

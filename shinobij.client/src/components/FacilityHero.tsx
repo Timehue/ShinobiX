@@ -16,6 +16,7 @@ export function FacilityHero({
     title,
     description,
     metrics,
+    tip,
     onBack,
     backLabel, compact = false,
 }: {
@@ -24,9 +25,11 @@ export function FacilityHero({
     title: string;
     description: string;
     metrics: FacilityHeroMetric[];
+    tip?: ReactNode;
     onBack?: () => void;
     compact?: boolean; backLabel?: string;
 }) {
+    const back = onBack && <BackToVillageButton onClick={onBack} label={backLabel} />;
     const presentation = FACILITY_PRESENTATION[facility];
     const style = {
         "--facility-art": `url(${presentation.hero})`,
@@ -39,7 +42,7 @@ export function FacilityHero({
             style={style}
         >
             <div className="facility-hero-main">
-                {onBack && <BackToVillageButton onClick={onBack} label={backLabel} />}
+                {tip ? <div className="facility-hero-actions">{back}{tip}</div> : back}
                 <div className="facility-hero-copy">
                     <p className="facility-hero-kicker">{eyebrow}</p>
                     <h2><GameLettering text={title} /></h2>

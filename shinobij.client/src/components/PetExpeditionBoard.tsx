@@ -122,14 +122,14 @@ export function PetExpeditionBoard({
                     <h3 id="pet-expedition-board-title">Expedition Board</h3>
                     <p>Choose a route for {selectedPet ? petDisplayName(selectedPet) : "your companion"}. Set the risk, pack provisions, and send them into the wild.</p>
                 </div>
-                <div className="pet-expedition-caps" aria-label="Daily expedition limits">
+                <div className="pet-expedition-caps" role="group" aria-label="Daily expedition limits">
                     <span><small>Started today</small><strong>{starts}/{dailyCap}</strong></span>
                     <span><small>Collected today</small><strong>{claims}/{dailyCap}</strong></span>
                     <span><small>UTC reset</small><strong>{formatPetTimer(Math.max(0, nextUtcReset(now) - now))}</strong></span>
                 </div>
             </header>
 
-            {badges.length > 0 && <div className="pet-expedition-badges" aria-label="Active expedition bonuses">
+            {badges.length > 0 && <div className="pet-expedition-badges" role="group" aria-label="Active expedition bonuses">
                 {badges.map((badge) => <span key={badge}>{badge}</span>)}
             </div>}
 

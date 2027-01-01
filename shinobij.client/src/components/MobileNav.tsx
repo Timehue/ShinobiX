@@ -11,7 +11,7 @@
 
 import { AvatarBannerFrame } from "./AvatarBannerFrame";
 import { SmallPortrait } from "./SmallPortrait";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { levelProgress } from "../lib/character-progress";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
 import type { Character } from "../types/character";
@@ -65,6 +65,8 @@ export const MobileNav = memo(function MobileNav({
     const [open, setOpen] = useState(false);
     // The "You" sheet — the desktop left-rail profile card, surfaced on mobile.
     const [youOpen, setYouOpen] = useState(false);
+    const youTriggerRef = useRef<HTMLButtonElement>(null);
+    const closeProfile = useCallback(() => setYouOpen(false), []);
     const navLockUntilRef = useRef(0);
     const lastNavTargetRef = useRef<Screen | null>(null);
     const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -128,7 +130,7 @@ export const MobileNav = memo(function MobileNav({
             )}
 
             <nav className="mobile-bottom-nav" aria-label="Primary game navigation">
-                <button className="mobile-nav-btn" data-tabletop-command="you" aria-expanded={youOpen} onClick={() => setYouOpen(true)}>
+                <button ref={youTriggerRef} className="mobile-nav-btn" data-tabletop-command="you" aria-haspopup="dialog" aria-expanded={youOpen} onClick={() => setYouOpen(true)}>
                     <span className="mnb-icon"><GiHealthNormal size={24} /></span>
                     You
                 </button>
@@ -144,7 +146,7 @@ export const MobileNav = memo(function MobileNav({
                     <span className="mnb-icon"><GiKnapsack size={24} /></span>
                     Items
                 </button>
-                <button ref={menuTriggerRef} className="mobile-nav-btn menu-btn" data-tabletop-command="menu" aria-expanded={open} aria-controls="mobile-shinobi-menu" onClick={() => setOpen(true)}>
+                <button ref={menuTriggerRef} className="mobile-nav-btn menu-btn" data-tabletop-command="menu" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? "mobile-shinobi-menu" : undefined} onClick={() => setOpen(true)}>
                     <span className="mnb-icon"><GiHamburgerMenu size={24} /></span>
                     Menu
                     <MailUnreadDot />
@@ -153,7 +155,8 @@ export const MobileNav = memo(function MobileNav({
 
             <MobileProfileSheet
                 open={youOpen}
-                onClose={() => setYouOpen(false)}
+                onClose={closeProfile}
+                triggerRef={youTriggerRef}
                 character={character}
                 updateCharacter={updateCharacter}
                 currentSector={currentSector}

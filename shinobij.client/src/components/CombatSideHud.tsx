@@ -299,7 +299,7 @@ export function PendingEffectsStrip({ statuses }: { statuses: readonly (CombatDi
     const grouped = groupStatuses(statuses);
     if (grouped.length === 0) return null;
     return (
-        <div className="combat-pending-effects" aria-label="Effects activating next round">
+        <div className="combat-pending-effects" role="group" aria-label="Effects activating next round">
             <strong>Next round</strong>
             <div>
                 {grouped.map((status) => (
@@ -382,7 +382,7 @@ export function MobileEffectsStrip({
     const shown = entries.slice(0, max);
     const overflow = entries.length - shown.length;
     return (
-        <div className="combat-mobile-effects" aria-label="Active effects">
+        <div className="combat-mobile-effects" role="group" aria-label="Active effects">
             {shown.map(({ g, tone }, i) => {
                 const value = statusValueText(g);
                 return (

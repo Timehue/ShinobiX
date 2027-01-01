@@ -4,6 +4,9 @@
 
 .civic-facility-screen {
     --facility-accent: #d8b468;
+    /* The two desktop rails can leave a smaller work area than a tablet has. */
+    container: civic / inline-size;
+    width: 100%;
     display: grid;
     gap: 14px;
     max-width: 1180px;
@@ -65,6 +68,21 @@
     flex-direction: column;
     justify-content: space-between;
     min-width: 0;
+}
+
+.facility-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 26px;
+}
+.facility-hero-actions:empty { display: none; }
+.facility-hero-actions .screen-hint-docked { margin: 0 !important; }
+.facility-hero-actions .screen-hint-battle-trigger { min-height: 48px !important; min-width: 48px !important; }
+.app-shell:not(.screen-start) .facility-hero .facility-hero-actions .back-button {
+    min-height: 48px;
+    margin: 0;
 }
 
 .app-shell:not(.screen-start) .facility-hero .back-button {
@@ -138,7 +156,7 @@
 
 .facility-hero-metrics dt {
     color: #8ea2b6;
-    font-size: 0.63rem;
+    font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -147,12 +165,10 @@
 .facility-hero-metrics dd {
     max-width: 100%;
     margin: 0;
-    overflow: hidden;
     color: #f7e1a7;
     font-size: 0.9rem;
     font-weight: 900;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .facility-hero-metrics [data-tone="good"] dd { color: #9fe4ba; }
@@ -334,6 +350,7 @@
 }
 
 .bank-balance-rail {
+    container: balances / inline-size;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--sp-3);
@@ -343,8 +360,25 @@
 .bank-balance-rail > div { display: grid; gap: 3px; }
 .bank-balance-rail > div:last-child { text-align: right; }
 .bank-balance-rail span { color: #788ca0; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
-.bank-balance-rail strong { overflow: hidden; color: #f7dfa0; font-size: clamp(1.2rem, 2.5vw, 1.65rem); text-overflow: ellipsis; }
+.bank-balance-rail strong {
+    color: #f7dfa0;
+    font-size: clamp(15px, 6cqi, 1.65rem);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
 .bank-balance-arrow { color: #73879a !important; font-size: 1.2rem !important; }
+
+@container balances (max-width: 270px) {
+    .bank-balance-rail > div {
+        grid-column: 1 / -1;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 8px;
+        align-items: center;
+    }
+    .bank-balance-rail > div:last-child { text-align: left; }
+    .bank-balance-rail strong { font-size: 17px; text-align: right; }
+    .bank-balance-arrow { display: none; }
+}
 
 .facility-amount-chips {
     display: flex;
@@ -389,7 +423,7 @@
 .bank-interest-copy { display: flex; align-items: center; gap: 10px; min-width: 0; color: #e5bd68; }
 .bank-interest-copy > div { display: grid; gap: 2px; min-width: 0; }
 .bank-interest-copy span { color: #8195a8; font-size: 0.65rem; font-weight: 900; text-transform: uppercase; }
-.bank-interest-copy strong { overflow: hidden; color: #e8eef3; font-size: 0.86rem; text-overflow: ellipsis; white-space: nowrap; }
+.bank-interest-copy strong { color: #e8eef3; font-size: 0.86rem; overflow-wrap: anywhere; }
 .bank-interest-copy small { color: #90a2b3; font-size: 0.7rem; }
 
 .app-shell:not(.screen-start) .bank-interest-callout button {
@@ -573,7 +607,7 @@
     border-radius: 999px;
     background: rgba(54, 29, 14, 0.8);
     color: #f3be85;
-    font-size: 0.62rem;
+    font-size: 11px;
     font-weight: 900;
     text-transform: uppercase;
 }
@@ -674,7 +708,7 @@
     align-self: center;
     background: #130e0bc9;
     border: 1px solid var(--sj-border-soft);
-    border-image: none !important;
+    border-image-source: none !important;
     padding: 5px 12px !important;
 }
 :root .app-shell.screen-tavern .civic-tavern-screen .facility-hero-metrics > div {
@@ -736,7 +770,7 @@
 .town-hall-screen.civic-facility-screen { max-width: 1240px; }
 .town-hall-screen .facility-hero { --facility-accent: #e6b85c; }
 
-@media (max-width: 920px) {
+@container civic (max-width: 855px) {
     .facility-content-grid,
     .bank-workspace,
     .hospital-workspace { grid-template-columns: minmax(0, 1fr); }
@@ -748,7 +782,9 @@
 
 @media (max-width: 720px) {
     .civic-facility-screen { gap: 10px; }
+}
 
+@container civic (max-width: 660px) {
     .facility-hero,
     .facility-hero--compact {
         min-height: 350px;
@@ -765,17 +801,9 @@
             linear-gradient(90deg, rgba(3, 7, 13, 0.48), transparent 80%);
     }
 
-    .facility-hero-main { flex: 0 0 auto; align-self: auto; }
-
-    .app-shell:not(.screen-start) .facility-hero .back-button {
-        position: absolute;
-        top: 14px;
-        left: 14px;
-        z-index: 2;
-        margin: 0;
-    }
-
-    .facility-hero-copy h2 { font-size: clamp(2.25rem, 12vw, 3.4rem); }
+    .facility-hero-main { flex: 0 0 auto; align-self: auto; justify-content: flex-end; }
+    .facility-hero-actions { margin-bottom: 18px; }
+    .facility-hero-copy h2 { font-size: clamp(2.25rem, 11cqi, 3.4rem); }
 
     .facility-hero-metrics {
         display: grid;
@@ -787,7 +815,7 @@
 
     .facility-hero-metrics > div { min-width: 0; padding: 9px; }
     .facility-hero-metrics > div + div { border-top: 0; border-left: 1px solid rgba(255, 255, 255, 0.08); }
-    .facility-hero-metrics dd { font-size: 0.76rem; }
+    .facility-hero-metrics dd { font-size: 13px; }
 
     .hospital-release-grid,
     .cafeteria-vitals,
@@ -799,7 +827,7 @@
     .facility-section-heading > p { text-align: left; }
 }
 
-@media (max-width: 520px) {
+@container civic (max-width: 490px) {
     .facility-panel { padding: 14px; }
     .facility-field-row,
     .bank-transfer-actions { grid-template-columns: minmax(0, 1fr); }
@@ -811,10 +839,18 @@
 }
 
 
-@media (max-width: 430px) {
+@container civic (max-width: 410px) {
     .facility-hero { min-height: 365px; }
-    .facility-hero-metrics dt { font-size: 0.55rem; }
-    .facility-hero-metrics dd { font-size: 0.68rem; }
+    .facility-hero-metrics { grid-template-columns: minmax(0, 1fr); }
+    .facility-hero-metrics > div {
+        grid-template-columns: 1fr minmax(0, 1.2fr);
+        align-items: center;
+        gap: 6px;
+        padding-block: 6px;
+    }
+    .facility-hero-metrics > div + div { border-top: 1px solid rgba(255, 255, 255, 0.08); border-left: 0; }
+    .facility-hero-metrics dt { letter-spacing: 0.04em; }
+    .facility-hero-metrics dd { text-align: right; }
     .facility-hero-copy > p:last-child { font-size: 0.85rem; }
 }
 

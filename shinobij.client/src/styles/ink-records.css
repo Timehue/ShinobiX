@@ -42,9 +42,12 @@
   .app-shell .screen-profile .sic-stat-grid { border: 12px solid transparent !important; padding: 6px 12px !important; gap: 0 14px !important; }
   .app-shell .screen-logbook .logbook-board-overview {
     border: 12px solid transparent !important;
+    background: #dac8a4 content-box !important;
     border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px !important;
     padding: 6px 12px !important;
-    gap: 0 14px !important;
+    & :is(summary, p, span, strong, h3, h4, small) { color: #17120e !important; }
+    & summary { min-height: 48px; padding: 14px 6px; font-weight: 700; }
+    & summary:focus-visible { outline: 2px solid #582116 !important; outline-offset: -3px !important; }
   }
   .app-shell .sic-stat-grid .sic-stat {
     border: none;
@@ -55,7 +58,6 @@
     & > span:first-child { color: var(--sj-gold-bright); font-weight: 700 !important; }
     & strong { font: 400 18px/1.15 var(--font-display) !important; }
   }
-  .app-shell .screen-logbook .logbook-board-overview :is(p, span, strong, h3, h4, small) { color: #17120e; }
   .app-shell .screen-profile :is(.sic-subtitle, .sic-summary) { color: #f4efe4 !important; }
   .app-shell .screen-profile .sic-name-row h2 { font-size: clamp(22px, 2vw, 32px) !important; }
   .app-shell .inventory-page .inventory-character-layout {
@@ -72,7 +74,6 @@
   @media (hover: hover) {
     .app-shell .inventory-page .character-equip-slot:hover { border-color: #d1a758 !important; background: #433429 !important; }
   }
-  .app-shell .inventory-page .equip-slot-label { font-size: 10px !important; letter-spacing: .01em !important; }
   .app-shell .inventory-page .backpack-item-action { background: transparent !important; border-image: var(--ink-stroke) !important; color: #f4efe4 !important; }
   .app-shell .backpack-item :is(.backpack-item-copy, .backpack-item-type, .backpack-item-summary) { background: transparent !important; }
   .app-shell :is(.town-upgrade-card, .town-store-row, .clan-guard-row, .town-focus-summary, .town-elder-state,

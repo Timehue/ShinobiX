@@ -168,7 +168,14 @@ test("free honors stay separate from the paid editor on rejection, approval, rel
     await expect(reward).toHaveAttribute("aria-pressed", "true");
     await expect(editor).toHaveValue("");
     await expect(manager.locator(".profile-title-counter")).toHaveText("0/15");
-    await expect(manager.getByRole("button", { name: /Set title/ })).toBeDisabled();
+    const setTitle = manager.getByRole("button", { name: /Set title/ });
+    await expect(setTitle).toBeDisabled();
+    await expect(setTitle).toHaveAccessibleName(/Set title 10 Fate Shards/i);
+    await expect(setTitle).toContainText("10 Fate Shards");
+    await expect(setTitle).toHaveCSS("opacity", "1");
+    await expect(setTitle).toHaveCSS("cursor", "not-allowed");
+    expect(await setTitle.evaluate(button => button.offsetHeight >= 44
+        && button.scrollWidth <= button.clientWidth + 1 && button.scrollHeight <= button.clientHeight + 1)).toBe(true);
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(summary).toContainText(longTitle);
     await summary.press("Enter");

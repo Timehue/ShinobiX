@@ -18,7 +18,7 @@
 .sector-building-work-chip span{display:block;text-transform:uppercase;letter-spacing:.12em;font-size:9px;color:var(--sj-gold-bright)}
 /* Keep the road book in the control flow beneath the playfield, so it never
    covers fishing nodes, actors or painted building entrances. */
-main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{visibility:hidden;pointer-events:none}
+section.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{visibility:hidden;pointer-events:none}
 .building-counter-modal{--building-ink:var(--sj-background);--building-paper:var(--sj-text-primary);--building-gold:var(--sj-gold);--building-muted:var(--sj-text-secondary);background:#211e1b;border:1px solid var(--building-gold);color:#f4efe4;max-width:780px}
 .building-counter-modal .ui-modal-title{color:var(--sj-gold-bright)}
 .building-counter{font-size:14px;line-height:1.55;color:var(--building-paper);overflow-wrap:anywhere}

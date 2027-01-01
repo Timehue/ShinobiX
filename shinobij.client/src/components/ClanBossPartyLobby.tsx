@@ -85,7 +85,7 @@ export function ClanBossPartyLobby({
                 {party.members.map((member) => (
                     <div className="operation-member" role="listitem" key={member.slug}>
                         <div className="operation-member-identity">
-                            <span className={`operation-presence is-${member.connection}`} aria-label={member.connection}>{member.connection === "online" ? "●" : "○"}</span>
+                            <span className={`operation-presence is-${member.connection}`} role="img" aria-label={member.connection}>{member.connection === "online" ? "●" : "○"}</span>
                             <div><strong>{member.displayName}</strong><small>{member.slug === party.leaderSlug ? "Leader" : "Member"}{member.snapshot?.profession ? ` · ${member.snapshot.profession}` : ""}{member.snapshot?.level ? ` · Lv ${member.snapshot.level}` : ""}</small></div>
                         </div>
                         <span className={`operation-ready is-${member.ready ? "ready" : "not-ready"}`}>{member.ready ? "Ready" : "Not ready"}</span>
@@ -102,7 +102,7 @@ export function ClanBossPartyLobby({
             {party.invitedSlugs.length > 0 ? <p className="operation-invited">Awaiting response: {party.invitedSlugs.join(", ")}</p> : null}
 
             {isLeader && party.members.length < 4 && party.status === "forming" && availableInvites.length > 0 ? (
-                <div className="operation-invite-grid" aria-label="Invite clanmates">
+                <div className="operation-invite-grid" role="group" aria-label="Invite clanmates">
                     {availableInvites.map((name) => <button type="button" key={name} onClick={() => onAction("invite", { target: name })}>Invite {name}</button>)}
                 </div>
             ) : null}

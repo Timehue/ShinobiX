@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { createRequire } from 'node:module';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { startGauntletRun } from '../src/lib/pet-gauntlet';
+import { CHRONICLE_FIXED_FALLBACK_DECK } from '../../shared/chronicle-duel';
 
 const load = createRequire(import.meta.url);
 const { createShowdownSession, showdownStateView }: typeof import('../../api/_pet-showdown/engine') = load('../../dist/api/_pet-showdown/engine.js');
@@ -55,7 +56,44 @@ test('failed pet recovery retains the fight; concession retries wait for confirm
     await page.getByRole('button', { name: 'Retry battle recovery' }).click();
     await expect(page.getByTestId('pet-showdown-root')).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('region', { name: 'Battle commands' })).toBeVisible();
-    await page.getByRole('button', { name: 'Forfeit the battle', exact: true }).click();
+    const battle = page.getByTestId('pet-showdown-root');
+    // The fallback has to fit between two independently sized regions.
+    await expect.poll(() => battle.evaluate(root => {
+        const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+        const message = box('[data-testid="pet-showdown-render-fallback"] p');
+        return message.top >= box('.showdown-topbar').bottom - 1
+            && message.bottom <= box('.pet-native-console').top + 1;
+    })).toBe(true);
+    for (const name of ['Your companions', 'Opposing companions']) {
+        const roster = battle.getByRole('group', { name, exact: true });
+        await expect.poll(() => roster.evaluate(row => {
+            const first = row.querySelector('.showdown-plate')!.getBoundingClientRect();
+            const clipped = row.scrollWidth > row.clientWidth + 1;
+            return first.left + row.scrollLeft >= row.getBoundingClientRect().left - 1
+                && row.tabIndex === (clipped ? 0 : -1);
+        })).toBe(true);
+    }
+    const flag = page.getByRole('button', { name: 'Forfeit the battle', exact: true });
+    const toolbar = page.locator('.showdown-topbar-right');
+    for (const control of [flag, toolbar.getByRole('button', { name: /^(Fast|Normal) playback$/ }), toolbar.getByRole('combobox')]) {
+        await expect(control).toBeVisible();
+        const rect = await control.boundingBox();
+        expect(rect!.width).toBeGreaterThanOrEqual(48);
+        expect(rect!.height).toBeGreaterThanOrEqual(48);
+        await expect(control).toBeInViewport({ ratio: 0.95 });
+    }
+    await flag.click();
+    const dialog = page.getByRole('alertdialog', { name: 'Forfeit the battle?' });
+    const stay = dialog.getByRole('button', { name: 'Keep fighting' });
+    await expect(stay).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Yes, concede' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(stay).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    expect(concessions).toBe(0);
+    await flag.click();
     await page.getByRole('button', { name: 'Yes, concede' }).click();
     await expect(page.getByRole('alertdialog')).toContainText('concession could not be confirmed');
     await expect(page.getByRole('region', { name: 'Battle commands' })).toHaveCount(0);
@@ -220,3 +258,68 @@ test('a lost paid Gauntlet entry reply recovers the same run even after its fee 
     expect(runtime.serverSave().character?.ryo).toBe(0);
     await page.screenshot({ path: info.outputPath('paid-entry-recovered-without-second-fee.png') });
 });
+
+for (const award of [false, true]) {
+    test(`a pet duel replay closes its ${award ? 'progress and card' : 'progress-only'} result without a second settlement`, async ({ page }, info) => {
+        test.skip(!['chromium-desktop', 'chromium-mobile'].includes(info.project.name), 'one desktop and one phone for receipt layout');
+        test.setTimeout(90_000);
+        const pet = { id: 'ember-day', name: 'Ember', templateId: 'standard-0', rarity: 'standard', level: 30,
+            hp: 800, attack: 120, defense: 90, speed: 60, element: 'Fire', role: 'tracker', jutsus: [] };
+        const enemy = { ...pet, id: 'gale', name: 'Gale', element: 'Wind' };
+        const save = uiAuditSave();
+        const character = { ...save.character, name: 'Kaori', pets: [pet], activePetId: pet.id };
+        const runtime = await installUiAuditRuntime(page, { ...save, character }, false, character.name);
+        // Supply the pending matchup with the local save response, after
+        // the landing screen clears resume state from earlier logins.
+        await page.route(/\/api\/save\/kaori(?:\?.*)?$/i, async route => {
+            await page.evaluate(({ pet, enemy }) => {
+                const opponent = { owner: 'Miraa', pet: enemy, selfPet: pet, pvpChallengeId: 'local-bout', battleSeed: 123 };
+                localStorage.setItem('pendingPetPvp.v1', JSON.stringify({ opponent, savedAt: Date.now() }));
+            }, { pet, enemy });
+            await route.fallback();
+        }, { times: 1 });
+        const session = createShowdownSession({
+            sessionId: 'creek', playerName: character.name, format: '1v1', tier: 'warrior', seed: 65,
+            playerPets: [pet], enemyPets: [enemy], enemyTeamName: 'Miraa', rewardEligible: true,
+        });
+        const initialState = showdownStateView(session);
+        const showdownScript = { initialState, events: [{ t: 'end', outcome: 'win' }], finalState: { ...initialState, finished: true, outcome: 'win' } };
+        await page.route('**/api/pet/battle-start', route => json(route, {
+            token: 'local-bout', seed: 65, reportKey: 'arena-morning', showdownScript, outcome: 'win', winnerName: character.name,
+        }));
+        const entry = { petId: pet.id, petName: pet.name, cardId: CHRONICLE_FIXED_FALLBACK_DECK[0], element: pet.element, wins: award ? 10 : 4 };
+        let reports = 0;
+        await page.route('**/api/pet/battle-result', route => {
+            reports++;
+            return json(route, {
+                ok: true, _saveVersion: runtime.currentVersion(), character,
+                chronicleCards: award ? [entry.cardId] : [], witnessedPets: award ? [entry] : [],
+                livingWitnessProgress: [{ ...entry, threshold: 10, sourceReceipt: 'arena-morning', deedRecorded: award, cardPressed: award }],
+            });
+        });
+        await page.route('**/api/pet/warfront-start', route => route.fulfill({ status: 204 }));
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        const dialog = page.getByRole('dialog', { name: 'Pet Colosseum result' });
+        // The replay loads with the arena. Wait for it to yield input before
+        // checking the receipt, including when the arena chunk is cold.
+        const replay = page.getByTestId('pet-showdown-root');
+        await expect(replay).toHaveJSProperty('inert', true, { timeout: 45_000 });
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toBeFocused();
+        await expect(dialog.getByRole('progressbar')).toHaveAttribute('value', String(entry.wins));
+        const proceed = dialog.getByRole('button', { name: 'Continue', exact: true });
+        await expect(proceed).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Open Card Hall' })).toHaveCount(award ? 1 : 0);
+        await proceed.focus();
+        await page.keyboard.press('Tab');
+        await expect(award ? dialog.getByRole('button', { name: 'Open Card Hall' }) : proceed).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(proceed).toBeFocused();
+        await proceed.click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'petArena');
+        await expect(replay).toHaveJSProperty('inert', false);
+        await expect(replay.getByRole('button', { name: 'Watch again' })).toBeVisible({ timeout: 25_000 });
+        expect(reports).toBe(1);
+    });
+}

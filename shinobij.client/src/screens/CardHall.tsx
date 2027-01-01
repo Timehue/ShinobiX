@@ -554,7 +554,7 @@ function CardHallInner({
   }
 
   return (
-    <main
+    <section
       className={`chronicle-shell ${duel && !resolutionReady ? "chronicle-shell--duel-active" : ""}${keeperDuel && tab === "play" && pathOpen && !duel ? " chronicle-shell--hosting-duel" : ""}`}
     >
       <header className="chronicle-header">
@@ -816,7 +816,7 @@ function CardHallInner({
       ) : null}
       {tab === "rules" ? <Rules /> : null}
       {showTutorial ? <CardClashTutorial onClose={closeTutorial} /> : null}
-    </main>
+    </section>
   );
 }
 
@@ -1166,7 +1166,7 @@ function FreePlayQueue({
         {outgoingChallenge ? <p role="status">Challenge sent to {outgoingChallenge.toName}. Waiting for their answer…</p> : null}
         {challengeError ? <div className="chronicle-error" role="alert">{challengeError}</div> : null}
         {incomingChallenges.length > 0 ? (
-          <div className="chronicle-spar-inbox" aria-label="Incoming spar challenges">
+          <div className="chronicle-spar-inbox" role="group" aria-label="Incoming spar challenges">
             <h4>Incoming Challenges</h4>
             {incomingChallenges.map(challenge => (
               <div className="chronicle-spar-invite" key={challenge.id}>

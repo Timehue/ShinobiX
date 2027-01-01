@@ -106,7 +106,11 @@ export function JourneyGuide({
                 <strong>Phase {current.phase.index}: {current.phase.title}.</strong>{" "}
                 {current.phase.summary}
             </p>
-            <div className="journey-guide-progress" aria-label={`${doneCount} of ${steps.length} training steps complete`}>
+            <div className="journey-guide-progress"
+                role="progressbar" aria-label="Training steps complete"
+                aria-valuenow={doneCount} aria-valuemax={steps.length}
+                aria-valuetext={`${doneCount} of ${steps.length}`}
+            >
                 <span>{doneCount}/{steps.length} complete</span>
                 <div>
                     <i style={{ width: `${Math.round((doneCount / steps.length) * 100)}%` }} />

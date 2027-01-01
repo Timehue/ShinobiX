@@ -388,6 +388,7 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
                         </div>
                         <div className="sector-traces-compose">
                             <textarea
+                                aria-label="Note for travelers"
                                 value={draft}
                                 maxLength={SIGN_TEXT_MAX}
                                 placeholder={sectorIsCurrent ? "Carve a note for travelers who pass this way…" : "Travel here to leave a sign."}

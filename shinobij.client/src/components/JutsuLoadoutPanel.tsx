@@ -364,7 +364,7 @@ export function JutsuLoadoutPanel({
     return (
         <section className="profile-build-panel jutsu-workbench">
             <div className="jutsu-workbench-layout">
-                <main className="jutsu-workbench-main">
+                <div className="jutsu-workbench-main">
                     <header className="jutsu-workbench-header">
                         <div className="jutsu-workbench-heading">
                             <h2><GameLettering text="Jutsu Loadout" /></h2>
@@ -458,7 +458,7 @@ export function JutsuLoadoutPanel({
                         </div>
                     </div>
 
-                    <div className="jutsu-loadout-grid" aria-label="Equipped jutsu loadout">
+                    <div className="jutsu-loadout-grid" role="group" aria-label="Equipped jutsu loadout">
                         {Array.from({ length: LOADOUT_CAP_SUB }, (_, slotIndex) => {
                             const jutsu = equippedJutsus[slotIndex];
                             const locked = slotIndex >= unlockedSlots;
@@ -504,7 +504,7 @@ export function JutsuLoadoutPanel({
                                             <button type="button" className="jutsu-slot-remove" aria-label={`Unequip ${jutsu.name}`} onClick={() => onUnequip(jutsu.id)}>×</button>
                                         </>
                                     ) : (
-                                        <span className="jutsu-open-slot" aria-label={`Open jutsu slot ${slotIndex + 1}`}>+</span>
+                                        <span className="jutsu-open-slot" role="img" aria-label={`Open jutsu slot ${slotIndex + 1}`}>+</span>
                                     )}
                                 </div>
                             );
@@ -605,7 +605,7 @@ export function JutsuLoadoutPanel({
                     </footer>
                     </section>
                     )}
-                </main>
+                </div>
 
                 <aside className="jutsu-workbench-sidebar">
                     <section className="jutsu-sidebar-section jutsu-details-section">

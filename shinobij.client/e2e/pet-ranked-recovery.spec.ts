@@ -53,6 +53,27 @@ for (const mode of ['active', 'completed', 'without-webgl2'] as const) {
                 }).observe(document, { subtree: true, childList: true, characterData: true });
             });
         }
+        // The new banner can disappear before the result is shown. Observe the entire
+        // replay, including the interval while the renderer is still loading.
+        if (completed) await page.addInitScript(() => {
+            const notices = new Set<Element>();
+            const report = { count: 0, backdrop: '', overlapsNav: false, transparent: false };
+            Object.defineProperty(window, '__rankedPresentation', { value: report });
+            new MutationObserver(() => {
+                const stage = document.querySelector('.showdown-scene-viewport');
+                if (stage && !report.backdrop) report.backdrop = getComputedStyle(stage).backgroundImage;
+                for (const toast of document.querySelectorAll('.game-toast')) {
+                    if (!toast.textContent?.includes('Wild Standard')) continue;
+                    notices.add(toast);
+                    const nav = document.querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+                    if (nav?.height && toast.getBoundingClientRect().bottom > nav.top) report.overlapsNav = true;
+                    if (getComputedStyle(toast).backgroundColor === 'rgba(0, 0, 0, 0)') report.transparent = true;
+                }
+                report.count = notices.size;
+            }).observe(document, { subtree: true, childList: true, characterData: true });
+        });
+        const presentation = () => page.evaluate(() =>
+            (window as unknown as { __rankedPresentation: { count: number; backdrop: string; overlapsNav: boolean; transparent: boolean } }).__rankedPresentation);
         const opponent = completed ? 'zulurival' : 'aardvarkrival';
         const pet = (id: string, templateId: string) => ({ id, name: `${id} fighter`, templateId, rarity: 'standard', level: 40, hp: 900, attack: 120, defense: 70, speed: 80, element: 'Fire', role: 'assassin', jutsus: [] });
         const myTeam = [pet('viewer', 'standard-1'), ...[2, 3, 4].map(index => pet(`viewer-${index}`, `standard-${index}`))];
@@ -157,6 +178,11 @@ for (const mode of ['active', 'completed', 'without-webgl2'] as const) {
             expect(modelRequests).toEqual([]);
         }
         expect(settlementRequests).toBe(completed ? 0 : 2);
+        if (completed) {
+            const report = await presentation();
+            expect(report.count, 'The reward must wait until the replay closes').toBe(0);
+            expect(report.backdrop, 'The replay has its stage art from the first frame').toMatch(/url\(/);
+        }
         await page.getByRole('button', { name: 'Leave the Showdown', exact: true }).click();
         if (!completed) {
             await expect(panel.getByRole('alert')).toContainText('retry leaving');
@@ -166,6 +192,10 @@ for (const mode of ['active', 'completed', 'without-webgl2'] as const) {
         // sits beside the retained-result box rather than inside it.
         const findMatch = page.getByRole('button', { name: 'Find ranked match', exact: true });
         await expect(findMatch).toBeDisabled();
+        if (completed) {
+            await expect.poll(presentation, { message: 'New banner announced once and clear of lobby navigation' })
+                .toMatchObject({ count: 1, overlapsNav: false, transparent: false });
+        }
         const carried = page.locator('.pta-roster-pet');
         await expect(carried).toHaveCount(myTeam.length);
         for (let index = 0; index < myTeam.length; index++) await carried.nth(index).click();

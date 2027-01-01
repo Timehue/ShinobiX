@@ -20,6 +20,7 @@ export function PvpBattleChatForm({ visible, disabled, sending, spectator, onSen
             void onSend(value).then(ok => { if (ok) setValue(draft => draft.trim() === sent ? "" : draft); });
         }}>
             <input
+                aria-label="Battle chat message"
                 type="text"
                 value={value}
                 onChange={e => setValue(e.target.value)}

@@ -24,7 +24,7 @@ function discountLabel(percent: number): string {
 }
 
 export
-function Hospital({ town, character: committedCharacter, updateCharacter, setScreen, playerRoster, onServerVersion, onVersionedCharacter }: { town?: boolean; character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; setScreen: (s: Screen, authoritativeCharacter?: Character) => void; playerRoster: PlayerRecord[]; onServerVersion: (version: unknown) => boolean; onVersionedCharacter: VersionedCharacterCommit }) {
+function Hospital({ town, character: committedCharacter, updateCharacter, setScreen, playerRoster, onServerVersion, onVersionedCharacter, tip }: { tip?: React.ReactNode; town?: boolean; character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; setScreen: (s: Screen, authoritativeCharacter?: Character) => void; playerRoster: PlayerRecord[]; onServerVersion: (version: unknown) => boolean; onVersionedCharacter: VersionedCharacterCommit }) {
     const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
     const isHealer = character.profession === "healer";
     const healerRank = isHealer ? (character.professionRank ?? 1) : 0;
@@ -203,6 +203,7 @@ function Hospital({ town, character: committedCharacter, updateCharacter, setScr
         return (
             <div className="card civic-facility-screen hospital-screen hospital-screen--admitted">
                 <FacilityHero
+                    tip={tip}
                     facility="hospital"
                     eyebrow={`${character.village} · Emergency Ward`}
                     title="Village Hospital"
@@ -266,7 +267,7 @@ function Hospital({ town, character: committedCharacter, updateCharacter, setScr
                                         {busy ? "Checking out…" : "Check out free"}
                                     </button>
                                 ) : (
-                                    <div className="hospital-countdown" aria-label={remaining == null ? "Checking when you can leave" : `${remaining} seconds until free checkout`}>
+                                    <div className="hospital-countdown" role="timer" aria-label={remaining == null ? "Checking when you can leave" : `${remaining} seconds until free checkout`}>
                                         <span style={{ width: `${remaining == null ? 0 : Math.max(0, Math.min(100, (1 - remaining / 60) * 100))}%` }} />
                                     </div>
                                 )}
@@ -287,6 +288,7 @@ function Hospital({ town, character: committedCharacter, updateCharacter, setScr
     return (
         <div className="card civic-facility-screen hospital-screen">
             <FacilityHero
+                tip={tip}
                 facility="hospital"
                 eyebrow={`${town ? character.clan : character.village} · Medical Quarter`}
                 title={town ? "Clan Town Hospital" : "Village Hospital"}

@@ -33,7 +33,11 @@ export function TowerActorDetails({ actor, round, avatar, triggerId, onClose, ac
                 <button type="button" data-combat-detail-close aria-label="Close fighter details" onClick={onClose}>×</button>
             </div>
             <p className="tower-fighter-state">{actor.hp <= 0 ? "Defeated" : active ? "Acting now" : "Waiting for their turn"}{barrier ? " · Barrier active" : ""}</p>
-            <div className="tower-fighter-health" data-side={actor.side} aria-label={`Health: ${Math.max(0, actor.hp)} of ${actor.maxHp}`}>
+            <div className="tower-fighter-health" data-side={actor.side}
+                role="meter" aria-label="Health"
+                aria-valuenow={Math.max(0, actor.hp)} aria-valuemax={actor.maxHp}
+                aria-valuetext={`${Math.max(0, actor.hp)} of ${actor.maxHp}`}
+            >
                 <div><span>Health</span><strong>{Math.max(0, actor.hp)} / {actor.maxHp}</strong></div>
                 <div className="tower-fighter-health-track"><span style={{ width: `${healthPercent}%` }} /></div>
             </div>

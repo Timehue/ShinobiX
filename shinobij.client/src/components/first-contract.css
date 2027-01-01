@@ -1,7 +1,7 @@
 .fc-ribbon, .fc-journal, .fc-route {
     box-sizing: border-box;
     color: #eee6d7;
-    font-family: var(--font-body, "Source Sans 3", sans-serif);
+    font-family: var(--font-body, "SJ Sans", sans-serif);
 }
 
 .fc-ribbon {
@@ -38,7 +38,7 @@
     border: 0;
     background: none;
     color: #efca8e;
-    font: 650 12px var(--font-body, "Source Sans 3", sans-serif);
+    font: 650 12px var(--font-body, "SJ Sans", sans-serif);
     text-align: left;
     cursor: pointer;
 }
@@ -211,7 +211,7 @@
 }
 
 .fc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 12px; }
-.fc-primary, .fc-secondary { min-height: 46px; padding: 12px 18px; font: 700 13px var(--font-body, "Source Sans 3", sans-serif); cursor: pointer; box-shadow: none; text-shadow: none; }
+.fc-primary, .fc-secondary { min-height: 46px; padding: 12px 18px; font: 700 13px var(--font-body, "SJ Sans", sans-serif); cursor: pointer; box-shadow: none; text-shadow: none; }
 .fc-primary { border: 0; background: transparent; color: #17120e; border-image: var(--sj-gold-brush) / 0 24px; }
 .fc-secondary { border: 0; background: transparent; color: #f4efe4; border-image: var(--sj-ink-brush) / 0 24px; }
 .fc-actions button:disabled { opacity: .5; cursor: wait; }
@@ -223,7 +223,7 @@
 .fc-basics li { padding: 5px 0; }
 .fc-journal .fc-error { padding: 10px; border: 1px solid #ed887a66; border-radius: 4px; color: #ffb3a6; }
 .fc-journal blockquote { margin: 20px 0; color: #edca8f; font: 22px var(--font-display); }
-.fc-journal cite { display: block; margin-top: 9px; color: #cfc9c0; font: 11px var(--font-body, "Source Sans 3", sans-serif); }
+.fc-journal cite { display: block; margin-top: 9px; color: #cfc9c0; font: 11px var(--font-body, "SJ Sans", sans-serif); }
 .fc-journal .fc-success { color: #c3e2cf; }
 .fc-success span { margin-right: 8px; color: #9accab; }
 .fc-rail { min-height: 44px; margin-top: 8px; padding: 10px; border: 1px solid #c7a36066; background: #211e1b; color: #efca8e; font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }

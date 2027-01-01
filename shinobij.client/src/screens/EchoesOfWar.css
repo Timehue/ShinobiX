@@ -56,8 +56,7 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background:
-        linear-gradient(to top, rgba(10, 9, 6, 0.94) 0%, rgba(10, 9, 6, 0.55) 42%, rgba(10, 9, 6, 0.18) 100%);
+    background: linear-gradient(#0a09062e, #0a0906c4 3.25rem, #0a0906ae 62%, #0a0906f0);
 }
 .echoes-hero-inner {
     display: flex;

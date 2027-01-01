@@ -49,7 +49,7 @@
   overflow: visible;
 }
 
-.map-instance .instance-frame > main.tile-scene {
+.map-instance .instance-frame > section.tile-scene {
   grid-area: scene;
   display: grid;
   grid-template-rows: auto auto;
@@ -61,7 +61,7 @@
   overflow: visible;
 }
 
-.map-instance .instance-frame > main.tile-scene > :where(.pixel-map, .walkable-sector-map, .sector-image-map) {
+.map-instance .instance-frame > section.tile-scene > :where(.pixel-map, .walkable-sector-map, .sector-image-map) {
   inline-size: min(100%, calc(100dvh - 96px));
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -75,7 +75,7 @@
   overflow: hidden;
 }
 
-.map-instance .instance-frame > main.tile-scene > .pixel-map {
+.map-instance .instance-frame > section.tile-scene > .pixel-map {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-rows: repeat(12, minmax(0, 1fr));
@@ -95,7 +95,7 @@
     padding: var(--sp-1);
   }
 
-  .map-instance .instance-frame > main.tile-scene {
+  .map-instance .instance-frame > section.tile-scene {
     flex: 0 0 auto;
     inline-size: 100%;
   }
@@ -110,7 +110,7 @@
      screen. The max() floor keeps a short landscape window from collapsing the
      board to nothing, and on phones the width is smaller than the cap anyway,
      so their layout is untouched. */
-  .map-instance .instance-frame > main.tile-scene > :where(.pixel-map, .walkable-sector-map, .sector-image-map) {
+  .map-instance .instance-frame > section.tile-scene > :where(.pixel-map, .walkable-sector-map, .sector-image-map) {
     inline-size: min(100%, max(240px, calc(100dvh - 300px)));
   }
 

@@ -39,8 +39,8 @@ test("both field-mission screens and explore progress use the same server run", 
         assert.match(source, /fieldTrailScopeRef\.current !== requestScope/);
         const acceptStart = Math.max(source.indexOf("async function acceptFetchMission"), source.indexOf("async function acceptMission"));
         const claimedToday = source.indexOf('result.reason === "already-claimed-today"', acceptStart);
-        const acceptedToast = source.indexOf("accepted. Explore Sector", claimedToday);
-        assert.ok(claimedToday >= 0 && acceptedToast > claimedToday,
+        const acceptedToast = source.indexOf("alert(fieldMissionNotice(mission))", acceptStart);
+        assert.ok(acceptStart >= 0 && claimedToday > acceptStart && acceptedToast > claimedToday,
             "a cleaned claimed-today response must return before any accepted presentation");
         assert.match(source.slice(claimedToday, acceptedToast), /return alert/);
     }

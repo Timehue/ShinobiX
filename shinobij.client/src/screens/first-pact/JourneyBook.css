@@ -291,6 +291,16 @@
     .pact-menu nav button { min-height: 44px; }
 }
 @media(max-height:610px) and (max-width:539px) {
+    /* Keep the ninth field command above the paper edge without shrinking the targets. */
+    .pact-menu { gap: 6px; }
+    .pact-card { row-gap: 5px; }
+    .pact-card header { min-height: 54px; padding-block: 6px; }
+    .pact-card header h2 { margin-top: 1px; }
+    .pact-goal { padding-top: 5px; }
+    .pact-goal p { margin-bottom: 0; }
+    .pact-menu nav { row-gap: 2px; }
+    .journey-sheet .pact-menu nav button { padding-inline: 11px 5px; gap: 4px; }
+    .pact-menu nav img { width: 24px; height: 24px; }
     .pact-pack .pact-heading {
         min-height: 52px; padding-block: 4px; margin-bottom: 4px;
         h2 { font-size: 27px; padding-bottom: 1px; }

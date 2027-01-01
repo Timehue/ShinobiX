@@ -7,7 +7,8 @@ Roboto
   Copyright 2011 Google Inc.
   Apache License 2.0 - /fonts/roboto-LICENSE.txt
 
-Source Sans 3 (latin subset, variable weight 400-900)
+SJ Sans (modified body and emphasis ranges) and Source Sans 3 (original Latin subset)
+  © 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
   Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
   SIL Open Font License 1.1 - /fonts/source-sans-3-LICENSE.txt
 

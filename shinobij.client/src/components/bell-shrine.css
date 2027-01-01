@@ -41,7 +41,7 @@
 .tide-pool [data-goal=true][data-sail=true] svg { filter:drop-shadow(0 0 4px #ffc44c); }
 .tide-ford b,.tide-bell b {
     position:absolute; bottom:1px; z-index:1; color:#ffedc5; background:#091217ed;
-    font:bold clamp(12px,3.5vw,14px)/1.14 'Source Sans 3',sans-serif;
+    font:bold clamp(12px,3.5vw,14px)/1.14 'SJ Sans',sans-serif;
 }
 .tide-ford b { left:50%; transform:translateX(-50%); padding-inline:4px; border-radius:3px; white-space:nowrap; }
 [data-closed=true] .tide-ford b::before { content:'× '; color:#ff9c7b; }

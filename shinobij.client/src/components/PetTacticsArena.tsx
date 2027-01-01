@@ -342,6 +342,15 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
             <button type="button" disabled={busy} onClick={() => void run('concede', { waitingOnly: true })}>Close room</button>
         </div> : view?.phase === 'preview' ? <Preview view={view} seconds={seconds} images={sharedImages} busy={busy} onLock={leads => void run('leads', { leads })} onConcede={() => void run('concede')} />
             : journeyRoom ? <button type="button" onClick={onExit}>Return to the road</button> : <>
+                {!ranked && <div className="pta-inbox">
+                    <span className="pta-kicker" role="status">
+                        {!squadReady && invitations.length > 0 ? 'Choose four to accept' : 'Incoming challenges'}
+                    </span>
+                    <IncomingInvitations invitations={invitations} busy={busy} canAccept={squadReady}
+                        accept={id => void run('join', { inviteId: id, roomId: invitations.find(item => item.id === id)?.room, petIds: squad })}
+                        decline={id => void decline(id)} />
+                    {inviteError && <p role="alert">{inviteError}</p>}
+                </div>}
                 <div className="pta-rules"><span>Your own companions</span><span>Real level, gear and trait</span><span>2 active + 2 on the bench</span><span>45s simultaneous orders</span></div>
                 <div className="pta-builder-layout"><div>
                     <h2>Choose four companions <small>{squad.length}/4 selected</small></h2>
@@ -350,21 +359,19 @@ export function PetTacticsArena({ playerName, inviteTarget = '', character, shar
                         const index = squad.indexOf(pet.id);
                         return <button type="button" key={pet.id} aria-pressed={index >= 0} disabled={!!unavailable || (index < 0 && squad.length >= 4)}
                             className={`pta-roster-pet element-${pet.element}`} onClick={() => setPicked(index >= 0 ? squad.filter(id => id !== pet.id) : [...squad, pet.id])}>
-                            <img src={petCardImage(pet, sharedImages)} alt="" loading="lazy" /><span><strong>{pet.nickname || pet.name}</strong><small>{unavailable ?? `Lv ${pet.level} · ${pet.rarity} · ${pet.element}`}</small></span>{index >= 0 && <b aria-label={SQUAD_SLOTS[index]}>{index + 1}</b>}
+                            <img src={petCardImage(pet, sharedImages)} alt="" loading="lazy" /><span><strong>{pet.nickname || pet.name}</strong><small>{unavailable ?? `Lv ${pet.level} · ${pet.rarity} · ${pet.element}`}</small></span>{index >= 0 && <b role="img" aria-label={SQUAD_SLOTS[index]}>{index + 1}</b>}
                         </button>;
                     })}</div>
-                    {squadPartners.length > 0 && <p role="note"><strong>Partners when fielded together:</strong> {squadPartners.join(' ')}</p>}
                     <p role="status">{squad.length ? squad.map((id, index) => `${SQUAD_SLOTS[index]}: ${roster.find(entry => entry.pet.id === id)?.pet.nickname || roster.find(entry => entry.pet.id === id)?.pet.name}`).join(' · ') : 'Pick in order: your first two lead, the next two wait on the bench. You choose the opening pair again once you see the other squad.'}</p>
+                    {squadPartners.length > 0 && <details className="pta-partners">
+                        <summary>Partner bonuses ({squadPartners.length})</summary>
+                        <ul>{squadPartners.map((line, index) => <li key={index}>{line}</li>)}</ul>
+                    </details>}
                 </div><aside className="pta-admission"><span className="pta-kicker">{ranked ? 'Pet Colosseum ranked queue' : 'Challenge room'}</span><h2>Bring your best</h2>
                     <p>Your companions fight as they are: their level, rarity, gear, battle item and trait, with the moves you chose for them in the Coliseum.</p>
                     {ranked ? <><p>Matched by Pet Elo. Player-controlled 2v2 with two on the bench. Pet Elo changes only after the committed battle ends.</p>{!rankedEligible && <p role="alert">Reach the ranked level requirement before joining.</p>}<button className="pta-primary" type="button" disabled={busy || !squadReady || !rankedEligible} onClick={() => void run('queue', { petIds: squad })}>Find ranked match</button></> : <>
                         <InvitePlayers target={target} change={setTarget} busy={busy} pending={[]} full={false} canSend={squadReady}
                             send={name => void run('create', { petIds: squad, target: name })} />
-                        <div className="pta-divider">Incoming challenges</div>
-                        {inviteError && <p role="alert">{inviteError}</p>}
-                        <IncomingInvitations invitations={invitations} busy={busy} canAccept={squadReady}
-                            accept={id => void run('join', { inviteId: id, roomId: invitations.find(item => item.id === id)?.room, petIds: squad })}
-                            decline={id => void decline(id)} />
                     </>}
                     <details><summary>How to create an advantage</summary><p>Read the other squad before you choose your opening pair. Switch a benched companion in to change an elemental matchup, Guard to blunt a big hit, and Rest to recover stamina. Save a signature for the right opening.</p><p>{ranked ? 'Ranked changes Pet Elo for both players. Battle items fire their charges but are not used up, and no ryo changes hands.' : 'Sparring is unrated. Battle items fire their charges but are not used up, and no ryo changes hands.'}</p></details>
                 </aside></div>
@@ -508,7 +515,7 @@ function CommandDeck({ view, seconds, busy, images, onLock }: { view: TacticsVie
                     onClick={() => { setActorId(p.id); commandScroll.current?.scrollTo({ top: 0 }); }}>
                     <img src={portrait(p.speciesId, images)} alt="" /><span><strong>{p.name}</strong><small>{orderName(picked, p, view.own)}</small>
                         {([['HP', p.hp, p.maxHp], ['Energy', p.stamina, 100]] as const).map(([label, value, max]) => <span className="pta-vital" key={label}><small>{label}<b>{value}/{max}</b></small><progress aria-label={`${p.name} ${label}`} value={value} max={max} /></span>)}
-                    </span><b aria-label={picked ? 'Order chosen' : 'Order needed'}>{picked ? '✓' : p.slot! + 1}</b>
+                    </span><b role="img" aria-label={picked ? 'Order chosen' : 'Order needed'}>{picked ? '✓' : p.slot! + 1}</b>
                 </button>; })}
             </nav>
             <section className={`pta-action-panel element-${pet.element}`} aria-label={`Orders for ${pet.name}`}>

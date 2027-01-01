@@ -7,7 +7,7 @@
 .stronghold-shell * { box-sizing: border-box; }
 .stronghold-shell button, .stronghold-dialog button {
     min-height:44px; min-width:44px; border-radius:3px; padding:8px 12px; border:1px solid #716050;
-    color:#f1e8da; background:#1c1b1be8; font:600 14px/1.25 'Source Sans 3',sans-serif;
+    color:#f1e8da; background:#1c1b1be8; font:600 14px/1.25 'SJ Sans',sans-serif;
     cursor:pointer; touch-action:manipulation;
 }
 .stronghold-shell button:disabled { opacity:.55; cursor:default; }
@@ -116,7 +116,7 @@
     box-sizing:border-box; width:min(520px,100vw - 20px);
     max-height:calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     margin:auto; padding:0; border:1px solid var(--exp-edge); background:var(--exp-panel),var(--exp-ink);
-    box-shadow:0 16px 50px #0009; overflow:auto; overscroll-behavior:contain; font:15px/1.48 'Source Sans 3',sans-serif;
+    box-shadow:0 16px 50px #0009; overflow:auto; overscroll-behavior:contain; font:15px/1.48 'SJ Sans',sans-serif;
     scroll-padding-top:78px;
 }
 .stronghold-dialog::backdrop { background:#0a090bc9; }

@@ -4,7 +4,7 @@ import { FacilityHero } from "../components/FacilityHero";
 import { GameIcon, ShinobiCurrencyIcon } from "../components/icons/GameIcon";
 import { useBankController, type BankControllerProps } from "../lib/use-bank-controller";
 
-export function Bank({ onBack, ...props }: BankControllerProps & { onBack: () => void }) {
+export function Bank({ onBack, tip, ...props }: BankControllerProps & { onBack: () => void; tip?: React.ReactNode }) {
     const { character } = props;
     const { amount, setAmount, amountError, setAmountError, amountInput, bankBusy, moveRyo,
         recipientError, setRecipientError, sendAmountError, setSendAmountError, recipientInput, sendAmountInput,
@@ -13,6 +13,7 @@ export function Bank({ onBack, ...props }: BankControllerProps & { onBack: () =>
     return (
         <div className="card civic-facility-screen bank-screen">
             <FacilityHero
+                tip={tip}
                 facility="bank"
                 eyebrow={`${character.village} · Treasury District`}
                 title="Bank"
@@ -67,7 +68,7 @@ export function Bank({ onBack, ...props }: BankControllerProps & { onBack: () =>
                         </div>
                     </label>
                     {amountError && <p id="bank-transfer-error" className="facility-inline-warning" role="alert">{amountError}</p>}
-                    <div className="facility-amount-chips" aria-label="Quick amount choices">
+                    <div className="facility-amount-chips" role="group" aria-label="Quick amount choices">
                         <button type="button" disabled={bankBusy} onClick={() => { setAmount(Math.floor(character.ryo / 2)); setAmountError(null); }}>Half wallet</button>
                         <button type="button" disabled={bankBusy} onClick={() => { setAmount(character.ryo); setAmountError(null); }}>Max wallet</button>
                         <button type="button" disabled={bankBusy} onClick={() => { setAmount(character.bankRyo); setAmountError(null); }}>Max vault</button>

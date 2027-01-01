@@ -19,7 +19,7 @@ export function RallyControls({ input, disabled, technique, techniqueUsed, techn
         window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', release);
         return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', release); };
     }, [disabled, input, techniqueUsed]);
-    return <div className="rally-controls" aria-label="Race controls" data-gamepad-mode="rally">
+    return <div className="rally-controls" role="group" aria-label="Race controls" data-gamepad-mode="rally">
         <div className="rally-steering">
             <button type="button" aria-label="Steer left, left stick, A or Left Arrow" disabled={disabled} onPointerDown={e => { e.preventDefault(); input('left'); }} onClick={e => { if (e.detail === 0) input('left'); }}>←<small>Stick / A / ←</small></button>
             <button type="button" aria-label="Steer right, left stick, D or Right Arrow" disabled={disabled} onPointerDown={e => { e.preventDefault(); input('right'); }} onClick={e => { if (e.detail === 0) input('right'); }}>→<small>Stick / D / →</small></button>

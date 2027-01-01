@@ -101,6 +101,17 @@
     color: #100b04;
 }
 
+.pet-duel-receipt .pet-chronicle-ceremony__actions button {
+    flex: 1;
+    min-height: 48px;
+}
+
+/* The full-screen receipt already scrolls within the safe area. */
+.pet-duel-receipt .pet-chronicle-ceremony {
+    max-height: none;
+    overflow: visible;
+}
+
 @media (max-width: 560px) {
     .pet-chronicle-ceremony { grid-template-columns: 1fr; max-height: 48dvh; overflow-y: auto; }
     .pet-chronicle-ceremony__cards { justify-content: center; }

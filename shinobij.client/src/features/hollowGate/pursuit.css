@@ -7,7 +7,7 @@
     margin: 6px 0;
     background: #171514;
     border-block: 1px solid #665434;
-    font: 15px/1.35 "Source Sans 3", sans-serif;
+    font: 15px/1.35 "SJ Sans", sans-serif;
     color: #e3dacb;
 }
 .hg-watch strong { font: 17px/1.3 Marcellus, serif; color: #e7c380; }
@@ -30,7 +30,7 @@
 .hg-watch details > span { display: block; }
 .hg-forecast {
     display:flex; gap:3px; padding:0; margin:2px 0 8px; max-width:400px;
-    list-style:none; font:600 13px/1.4 'Source Sans 3',sans-serif;
+    list-style:none; font:600 13px/1.4 'SJ Sans',sans-serif;
 }
 .hg-forecast::before { content:"Next"; align-self:center; margin-right:3px; }
 .hg-forecast li {
@@ -139,7 +139,7 @@
     color: #ffde96;
     background: #130f0cde;
     border-block: 1px solid #d8984b;
-    font: 600 11px/1.15 "Source Sans 3", sans-serif;
+    font: 600 11px/1.15 "SJ Sans", sans-serif;
 }
 .hg-board[data-angled] .hg-cell > .hg-flood-wheel[data-spent=true] { filter: grayscale(1); opacity: .67; }
 /* A keyboard destination retains focus when it becomes the player's cell. */
