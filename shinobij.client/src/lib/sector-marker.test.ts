@@ -69,6 +69,9 @@ test("painted models, still pictures and the cart shrink together on the world m
     }
     assert.match(read("../screens/world-map/CoastWorld.css"),
         new RegExp("\\.continuous-world-chunk > \\.coast-patrol > \\.sector-avatar-sprite \\{ scale: " + String(WORLD_FIGURE_SCALE).slice(1).replace(".", "\\.")));
+    assert.match(read("../screens/world-map/CoastWorld.css"),
+        new RegExp("\\.continuous-world-chunk > \\.coast-patrol \\{ --stairs-figure-height: " + WORLD_FIGURE_SCALE * 100 + "%"),
+        "a gesture at a coast post keeps the size of the person making it");
     for (const file of ["ContinuousWorldSector.tsx", "ContinuousWorldPeers.tsx", "SectorWanderer.tsx", "SectorWeeklyBossActor.tsx"]) {
         const sizes = [...read(file).matchAll(/\.(?:place|snap)\(([^;]*);|\.place\(([^\n]*)/gu)].map(m => m[0]);
         assert.ok(sizes.length > 0, `${file} places a model`);
