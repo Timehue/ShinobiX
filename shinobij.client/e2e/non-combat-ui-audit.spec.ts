@@ -1453,6 +1453,7 @@ test("Mission Hall shows a distinct opponent and a readable level requirement on
     }
     await expectLocked(page.locator(".mh-combat-card").filter({ hasText: "C-Rank Patrol" }));
     await page.locator('button[data-tab="field"]').click();
+    await page.locator('.mh-field-quick > summary').click();
     await expectLocked(page.locator(".mh-field-card").filter({ hasText: "C Rank Border Scout Run" }));
 });
 

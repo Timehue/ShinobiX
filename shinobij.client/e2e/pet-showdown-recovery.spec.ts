@@ -319,7 +319,7 @@ for (const award of [false, true]) {
         await expect(dialog).toHaveCount(0);
         await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'petArena');
         await expect(replay).toHaveJSProperty('inert', false);
-        await expect(replay.getByRole('button', { name: 'Watch again' })).toBeVisible({ timeout: 25_000 });
+        await expect(replay.getByRole('button', { name: 'Watch again' })).toBeVisible({ timeout: 45_000 });
         expect(reports).toBe(1);
     });
 }

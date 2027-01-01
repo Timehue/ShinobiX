@@ -1,3 +1,4 @@
+import { LATEST_PATCH_NOTE } from "../src/data/patch-notes";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createFirstPactProgress, type FirstPactProgress } from "../../shared/first-pact-contract";
 import { newJourney } from "../../shared/first-pact-journey";
@@ -77,10 +78,11 @@ test("staff decisions keep Cancel first and retain the selected target and reaso
     const account = "Admin 1";
     const save = uiAuditSave();
     await installUiAuditRuntime(page, save);
-    await page.addInitScript(() => {
+    await page.addInitScript((version) => {
         localStorage.clear();
+        localStorage.setItem("patchNotes.lastSeenVersion.v1", version);
         localStorage.setItem("shinobix:storage-notice-ack", "1");
-    });
+    }, LATEST_PATCH_NOTE?.version ?? "");
     await page.route("**/api/admin-auth", route => route.fulfill({ json: { success: true, account, role: "full", token: null } }));
     let version = 1;
     await page.route(/\/api\/save\/admin[^/]*$/i, route => route.fulfill({ json: route.request().method() === "GET"
