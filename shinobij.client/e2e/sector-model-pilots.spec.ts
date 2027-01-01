@@ -22,6 +22,7 @@ import { storyReckonings } from "../src/data/story-reckonings";
 import { villageOutskirtsSectorNumber } from "../src/data/sectors";
 import { defaultVnPortrait } from "../src/lib/vn";
 import { prefersStandardSectorSprites } from "../src/lib/sector-model-tier";
+import { WORLD_FIGURE_SCALE } from "../src/lib/sector-marker";
 import type { PackedMotion } from "../src/lib/sector-pose-delivery";
 
 type PilotManifest = PackedMotion & {styles1x?: PackedMotion["styles"]};
@@ -1373,7 +1374,7 @@ test.describe("equipped player upload", () => {
                 const t=clip.times[i]/clip.period;
                 return clip.travel.at(-1)-clip.travel[i]+(clip.correction?.[0]??0)*(1-t*t*(3-2*t));
             };
-            const observed=(path.end-x)*mapWidth/12;
+            const observed=(path.end-x)*mapWidth/12/WORLD_FIGURE_SCALE;
             expect(observed).toBeLessThanOrEqual(remaining(cell)+.05);
             expect(observed).toBeGreaterThanOrEqual(remaining(Math.min(cell+1,clip.count-1))-.05);
         }
@@ -1950,7 +1951,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                 expect(glide).toBeGreaterThanOrEqual(0);
                 // Portrait/reduced-motion braking uses the compact fallback. A fitted
                 // sprite reaches its next authored contact before settling into idle.
-                const releaseLimit=!fitted || reduced ? (running ? 8.034 : 3.224) : authoredReleaseLimit(running ? "run" : "walk") * 1080 / mapWidth;
+                const releaseLimit=!fitted || reduced ? (running ? 8.034 : 3.224) : authoredReleaseLimit(running ? "run" : "walk") * 1080 / mapWidth * WORLD_FIGURE_SCALE;
                 expect(glide).toBeLessThanOrEqual(releaseLimit + .1);
                 if(fitted && !reduced) {
                     await expect(layer).toHaveAttribute("data-starter-release-path",/.+/);
@@ -1963,7 +1964,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                             const t=clip.times[i]/clip.period;
                             return clip.travel.at(-1)-clip.travel[i]+clip.correction[0]*(1-t*t*(3-2*t));
                         };
-                        const observed=(path.end-x)*mapWidth/12;
+                        const observed=(path.end-x)*mapWidth/12/WORLD_FIGURE_SCALE;
                         expect(observed).toBeLessThanOrEqual(remaining(cell)+.05);
                         expect(observed).toBeGreaterThanOrEqual(remaining(Math.min(cell+1,clip.count-1))-.05);
                     }
@@ -2022,7 +2023,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                     await expect(page.locator('[data-world-self]')).not.toHaveClass(/is-walking/);
                     await expect(canvas).toHaveAttribute("data-touch-release-path",/.+/);
                     const stopped = Number(await canvas.getAttribute("data-world-x"));
-                    const distance = (at-stopped)*westBank.mapWidth/12;
+                    const distance = (at-stopped)*westBank.mapWidth/12/WORLD_FIGURE_SCALE;
                     const path=JSON.parse((await canvas.getAttribute("data-touch-release-path"))!) as {samples:[string,number,number][];end:number};
                     await info.attach(ending+'-authored-release',{body:JSON.stringify({phase,distance,...path}),contentType:'application/json'});
                     expect(distance).toBeGreaterThanOrEqual(0);
@@ -2034,7 +2035,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                             const t=clip.times![i]/clip.period;
                             return clip.travel!.at(-1)!-clip.travel![i]-(clip.correction?.[0]??0)*(1-t*t*(3-2*t));
                         };
-                        const observed=(x-path.end)*westBank.mapWidth/12;
+                        const observed=(x-path.end)*westBank.mapWidth/12/WORLD_FIGURE_SCALE;
                         expect(observed).toBeLessThanOrEqual(remaining(cell)+.05);
                         expect(observed).toBeGreaterThanOrEqual(remaining(Math.min(cell+1,clip.count-1))-.05);
                     }

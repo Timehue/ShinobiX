@@ -3,7 +3,7 @@ import type { MerchantRunView } from '../../../shared/merchant-run';
 import { CART_SPEED, cartDistance, pointOnRoad } from '../../../shared/merchant-road';
 import { cartRoad, tracedRoads, type Traced } from '../lib/merchant-cart-road';
 import { CART_SHEET, CART_STRIDE, cartFacing, drawMerchantCart, drawRobbedCart, ROBBED_CART, type CartFacing } from '../lib/merchant-cart-art';
-import { cellCentre, sectorGridSpacing } from '../lib/sector-marker';
+import { cellCentre, sectorGridSpacing, WORLD_FIGURE_SCALE } from '../lib/sector-marker';
 import { inNpcLayer, layerNpcByDepth, npcBoard, useSectorNpcLayer } from '../lib/sector-npc-layer';
 import { isCoveredByCombat, subscribeCombatCover } from '../lib/combat-cover';
 import { WorldCrossing } from '../lib/world-player-position';
@@ -21,7 +21,7 @@ function cartSheet(name: string): Promise<HTMLImageElement> {
 }
 
 /** Sheet pixels to a tile: the driver comes out the size of the other people on the road. */
-const PER_TILE = 290, WIDE = 860, HIGH = 760, GROUND = 520;
+const PER_TILE = 290 / WORLD_FIGURE_SCALE, WIDE = 860, HIGH = 760, GROUND = 520;
 
 /**
  * The merchant's horse and cart, rolling along the painted road. Where he is
@@ -64,7 +64,7 @@ export function MerchantCart({ run, at, sector, onEngage }: {
             view.width = Math.round(WIDE * scale);
             view.height = Math.round(HIGH * scale);
             Object.assign(view.style, { width: `${WIDE * tile / PER_TILE}px`, height: `${HIGH * tile / PER_TILE}px` });
-            Object.assign(fig.style, { width: `${tile * 2}px`, height: `${tile * 1.2}px` });
+            Object.assign(fig.style, { width: `${tile * 2 * WORLD_FIGURE_SCALE}px`, height: `${tile * 1.2 * WORLD_FIGURE_SCALE}px` });
             drawn = '';
         });
         observer.observe(board);

@@ -5,6 +5,12 @@ import type { SprintStyle } from "./player-model";
 
 export type SectorModel = { mapWidth: number; standingMapWidth?: number; placement?: "continuous"; banks: SpriteView[]; packed?: PackedMotion };
 
+/** A figure's height as a share of the map width. Name tags sit on it.
+ * Portrait-built players are the painted height of the starters and villagers, yet their manifest still
+ * carries the older rigged height (.068). Only painted rests time each frame, which tells the two apart. */
+export const sectorModelHeight = (model: SectorModel, bank?: SpriteView) =>
+    model.placement || bank?.idle?.times ? 1/12 : .068;
+
 /** Resolve one role's complete transition graph before the stride controller indexes its exits. */
 export function selectSectorGaits(bank: SpriteView, style: SprintStyle, player: boolean): SpriteView {
     if (!bank["player-walk"] || !bank["player-run"]) {

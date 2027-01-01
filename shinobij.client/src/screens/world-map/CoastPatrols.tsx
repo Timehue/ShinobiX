@@ -11,6 +11,7 @@ import { WorldStandingFigure } from "../../components/WorldStandingFigure";
 import { SectorModelFigure } from "../../components/SectorModelFigure";
 import { restoreLandscapePose, roomModelDetail } from "./room-model-detail";
 import { ROOM_MODEL_SCALE, useCoastFigure } from "./CoastModelScale";
+import { WORLD_FIGURE_SCALE } from "../../lib/sector-marker";
 import { requestAiFight } from "../../lib/ai-fight-request";
 import { NpcQuestMarker } from "../../components/NpcQuestMarker";
 import type { NpcMarker } from "../../lib/npc-quest-marker";
@@ -29,7 +30,7 @@ const portraits: Record<string, string> = { "ambush-bandit-3": bandit, "ember-fo
  * a keeper or boss the player's quests put there (`coast.figures` in the quest
  * list, api/quests/_coast-presence.ts). What choosing it does is the caller's.
  */
-export function CoastFigure({ tile, feet, seatedArt, playerTile, mask, round, patrol = false, scale = 1, model: preferred, label, disabled, pick, image, speakingTile, marker, prop, duty, worker = false }: { worker?: boolean; playerTile?: number; duty?: CoastDuty; round?: number[]; prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
+export function CoastFigure({ tile, feet, seatedArt, playerTile, mask, round, patrol = false, scale = WORLD_FIGURE_SCALE, model: preferred, label, disabled, pick, image, speakingTile, marker, prop, duty, worker = false }: { worker?: boolean; playerTile?: number; duty?: CoastDuty; round?: number[]; prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
     const model = useNpcLook(preferred + "/" + tile + "/" + label, label, preferred, seatedArt || preferred.startsWith("cinderhold-") ? 0 : marker ? 1 : patrol ? 4 : 2);
     const rhythm = postRhythm(label);
     const crossing = useContext(WorldCrossing);

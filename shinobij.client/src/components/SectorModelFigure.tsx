@@ -9,7 +9,7 @@ import { terrainStarter, type TerrainStarter } from "../lib/terrain-starter";
 import { advanceSectorStride, fitSectorStride, roadArrivalRelease, sectorClipGait, sectorStartEntry, type GroundStride } from "../../../shared/sector-model-motion";
 import type { DecodePriority, SheetImage, SpriteClip, SpriteView } from "../lib/sector-pose-delivery";
 import { sectorFetchPriority } from "../lib/sector-model-object";
-import { loadSectorModel as loadModel, sectorModelFolder, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
+import { loadSectorModel as loadModel, sectorModelFolder, sectorModelHeight, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
 import { peerStandingKind } from "../lib/peer-standing-kind";
 import { npcCell, npcRevision, paintedNpcKind, paintedNpcModel } from "../lib/painted-npc";
 import { nearestSectorGait, playerGaitPace, playerGaitTilesPerSecond } from "../../../shared/sector-gait-rates";
@@ -732,7 +732,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 const scaleChanged = scale !== lastScale;
                 const cellChanged = w !== lastCellWidth || h !== lastCellHeight;
                 if (scaleChanged) {
-                    figure.style.setProperty("--sector-model-height", pos.width * (anchored ? 1/12 : .068) + "px");
+                    figure.style.setProperty("--sector-model-height", pos.width * sectorModelHeight(model, model.banks[view]) + "px");
                     if (idleAtPost) figure.style.setProperty("--post-scale", String(pos.width / (model.standingMapWidth ?? model.mapWidth)));
                 }
                 if (scaleChanged || cellChanged) {
