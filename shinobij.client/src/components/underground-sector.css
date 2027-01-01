@@ -268,7 +268,7 @@
     .hg-stage .hg-resource-risk { font-size:11px; }
     .underground-depths { margin-bottom:5px; }
     .hg-stage .underground-depths li { height: 4px; padding: 0; }
-    .hg-stage .underground-depths li[aria-current="step"] { border: 0; border-image: none; background: var(--hg-floor-accent, #ebcb8b); }
+    .hg-stage .underground-depths li[aria-current="step"] { border: 0; border-image-source: none; background: var(--hg-floor-accent, #ebcb8b); }
     .hg-stage .underground-depths__number { display: none; }
     .underground-world .hg-controls { flex-wrap: nowrap; gap: 6px !important; padding: 6px; }
     .underground-world .hg-dpad { gap: 2px; }

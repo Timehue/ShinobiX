@@ -68,7 +68,7 @@ export function CraftingSequence({ recipe, materials, confirmed, onClose }: {
         </div>
         {!revealed && <ol className="craft-work-stages" aria-label="Crafting stages">{stages.map((stage, index) =>
             <li key={stage} className={finished || index < step ? 'done' : index === step ? 'current' : ''}><span>{finished || index < step ? '✓' : index + 1}</span>{stage}</li>)}</ol>}
-        <div className="craft-bench-materials" aria-label="Selected crafting materials">
+        <div className="craft-bench-materials" role="group" aria-label="Selected crafting materials">
             <span>{revealed ? 'Materials used' : 'On the bench'}</span>
             <div>{consumed.slice(0, 4).map(([id, count]) => <span key={id} className="craft-bench-material" title={`${count} ${craftMaterialName(id)}`}>
                 {recipe.materialImages?.[id] ? <img src={recipe.materialImages[id]} alt={craftMaterialName(id)} /> : <span>{craftMaterialName(id)}</span>}<b>×{count}</b>

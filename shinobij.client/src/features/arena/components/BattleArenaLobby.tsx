@@ -38,15 +38,11 @@ type BattleArenaLobbyProps = {
 };
 
 export function BattleArenaLobby({
-    character,
-    updateCharacter,
-    playerRoster,
+    character, updateCharacter, playerRoster,
     activeTab,
     aiLevel,
-    sparSearch,
-    sparOpponents,
-    incomingSpars,
-    incomingPetSpars,
+    sparSearch, sparOpponents,
+    incomingSpars, incomingPetSpars,
     availablePetCount,
     onBack,
     onTabChange,
@@ -58,8 +54,7 @@ export function BattleArenaLobby({
     onAcceptChallenge,
     onDeclineChallenge,
     onAcceptPetChallenge,
-    onOpenPetArena,
-    onOpenCardHall,
+    onOpenPetArena, onOpenCardHall,
     sharedImages,
 }: BattleArenaLobbyProps) {
     return (
@@ -85,21 +80,24 @@ export function BattleArenaLobby({
                         <h3><GiCrossedSwords style={ARENA_ICON} />Combat Spar — Fight AI</h3>
                         <p className="hint">Pick an AI level (1–{MAX_LEVEL}) and start a practice battle. This stays separate from ranked, clan war, and tournament play.</p>
                         <label htmlFor="spar-ai-level">AI Level</label>
-                        <input id="spar-ai-level"
-                            type="number"
-                            min={1}
-                            max={MAX_LEVEL}
-                            value={aiLevel}
-                            onChange={(event) => onAiLevelChange(Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(event.target.value)))))}
-                        />
-                        <button className="arena-begin" onClick={onBeginAiBattle}>Start AI battle</button>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, width: "min(100%, 284px)" }}>
+                            <input id="spar-ai-level"
+                                style={{ width: 96, minHeight: 48 }}
+                                type="number"
+                                min={1}
+                                max={MAX_LEVEL}
+                                value={aiLevel}
+                                onChange={(event) => onAiLevelChange(Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(event.target.value)))))}
+                            />
+                            <button className="arena-begin" style={{ flexGrow: 1 }} onClick={onBeginAiBattle}>Start AI battle</button>
+                        </div>
                     </section>
 
                     <section className="summary-box">
                         <h3><GiBoxingGlove style={ARENA_ICON} />Challenge a Player</h3>
                         <p className="hint">Search a player, then send a casual combat spar or a 1v1 pet battle. They get a pop-up to Accept or Decline.</p>
-                        <label>Search Player Name</label>
-                        <input value={sparSearch} onChange={(event) => onSparSearchChange(event.target.value)} placeholder="Type a player name to challenge..." />
+                        <label htmlFor="spar-player">Search Player Name</label>
+                        <input id="spar-player" value={sparSearch} onChange={(event) => onSparSearchChange(event.target.value)} placeholder="Type a player name to challenge..." />
                         {sparSearch.trim() && (
                             <div className="jutsu-list">
                                 {sparOpponents.length === 0 ? (

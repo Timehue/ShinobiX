@@ -383,7 +383,7 @@ test("selected-sector canvas preserves stage and stacking order", () => {
     assert.match(canvasSource, /const GRID_SIZE = 12;/u);
     assert.match(canvasSource, /const TILE_COUNT = GRID_SIZE \* GRID_SIZE;/u);
     assertOrdered(canvasSource, [
-        '<main className="tile-scene sector-stage-panel">',
+        '<section className="tile-scene sector-stage-panel">',
         "<RegionSplash",
         "<SectorMap",
         "<SceneAmbience",

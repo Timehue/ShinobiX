@@ -1,5 +1,34 @@
 /* Shared by solo, raid and competitive fights. Keep the existing grid,
    targeting states, resource widths, timer and action hit boxes intact. */
+/* Preserve room for the save status and the way out on short displays. */
+.battle-ended-card[role="dialog"] {
+    box-sizing: border-box;
+    max-width: min(420px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    padding: 24px 18px;
+    gap: 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.battle-ended-card[role="dialog"] > :is(h2, p, button) {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.battle-ended-card[role="dialog"] > button {
+    font-size: 15px;
+    padding-inline: 14px !important;
+}
+
+@media (max-height: 480px) {
+    .battle-ended-card[role="dialog"] {
+        max-width: min(540px, calc(100% - 20px));
+        gap: 8px;
+        padding-block: 14px;
+    }
+}
+
 /* Combat and the log viewer can be mounted in separate body portals. */
 :root:has(:is(#combat, .combat-instance, .battle-log-screen, .combat-log-modal-backdrop,
               .battle-ended-card, .story-fight-complete, .underground-depths, .hollow-gate-shrine)) {
@@ -111,7 +140,9 @@
   /* Put a solid color behind the lettering if a painted stroke is late.
      Clipping to the content box preserves the hand-painted outer edges. */
   :is(.combat-layout, .tower-tactical-combat) .battle-tab.battle-tab-active:enabled,
-  .story-fight-complete-card button:last-child, .battle-ended-card button:last-child {
+  .story-fight-complete-card button:last-child,
+  .battle-ended-card:not([role="dialog"]) button:last-child,
+  .battle-ended-card[role="dialog"] > button:first-of-type:enabled {
     background: #e4c386 content-box !important;
     border-image: var(--gold-stroke) !important;
     color: #17120e !important;
@@ -447,8 +478,13 @@
     border-radius: 0;
     text-shadow: none;
   }
+  .spire-rung.selected {
+    border-color: var(--sj-gold-bright);
+    background: var(--sj-surface-high);
+    box-shadow: inset 0 0 0 1px var(--sj-gold-bright);
+  }
   @media (hover: hover) {
-    :is(.tower-route-option, .tower-ready-room-path, .spire-rung):hover {
+    :is(.tower-route-option, .tower-ready-room-path, .spire-rung):hover:not(:disabled) {
       border-color: #d1a758 !important;
       background: #342b21 !important;
     }
@@ -461,6 +497,33 @@
     margin-inline: auto;
     height: 48px;
   }
+  @media (max-width: 979px), (any-pointer: coarse) {
+    .arena-lobby :is(button, input[type="text"], input[type="search"], input:not([type])),
+    :is(.screen-arena, .screen-battleArena) .village-back-button,
+    .pet-settlement-notice button,
+    .chronicle-table-closed .chronicle-table-briefing > button,
+    .screen-battleTowers :is(.tower-floor-empty, .tower-floor-load-error) button,
+    .screen-battleTowers .tower-lobby-back,
+    .screen-endlessTower :is(.ui-btn, .back-btn) {
+      min-height: 48px !important;
+    }
+    .spire-stepper button {
+      min-width: 48px;
+      min-height: 48px;
+    }
+  }
+  .tower-lobby-nav { display: flex; gap: 4px; margin-bottom: 10px; }
+  .tower-lobby-nav button, .back-btn.tower-return {
+    min-height: 48px;
+    min-width: 0;
+    padding: 4px 8px;
+    font-size: 14px;
+    white-space: normal;
+  }
+  .tower-lobby-nav button { flex: 1; }
+  .tower-lobby-nav .back-btn { flex: 1.4; }
+  .back-btn.tower-return { position: absolute; top: 12px; left: 12px; }
+  .spire-title { margin: 0; }
   .tower-lobby-hero {
     background: #171514 url("/ui/menu-v1/towers-896.webp") center / cover;
     border-color: #846c41;
@@ -584,6 +647,9 @@
 }
 :root .app-shell .expedition-sheet.pet-battle-lobby[data-encounter="seal"] > .expedition-heading {
   --encounter-scene: url("/ui/village-war/stronghold-pet-v1.webp");
+}
+:root .app-shell .expedition-sheet[data-encounter] :is(.expedition-pick select, .expedition-actions button) {
+  min-height: 48px;
 }
 
 /* Keep the smaller descriptions legible on the warm selected and hover fills. */

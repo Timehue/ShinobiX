@@ -65,7 +65,7 @@
 }
 
     @media (hover: hover) {
-        .pet-slot-card:hover:not(.pet-empty) {
+        .pet-slot-card:hover {
             border-color: var(--gold-400);
             transform: translateY(-2px);
         }
@@ -78,11 +78,6 @@
 
     .pet-slot-card.pet-active {
         border-color: #93ac89;
-    }
-
-    .pet-slot-card.pet-empty {
-        cursor: default;
-        opacity: 0.45;
     }
 
 .rarity-standard {
@@ -127,15 +122,6 @@
         font-size: 0.75rem;
         text-transform: uppercase;
     }
-
-.pet-trait-tag {
-    font-size: 0.6rem;
-    padding: 2px 7px;
-    border-radius: 10px;
-    background: rgba(52,211,153,.2);
-    color: #a7c49c;
-    font-weight: 700;
-}
 
 .pet-active-tag {
     font-size: 0.6rem;

@@ -1,31 +1,31 @@
-# Visual regression pilot
+# Visual regression checks
 
-The pilot protects four high-value, deterministic release surfaces: the desktop and mobile landing heroes, the desktop character-creator entry, and the authenticated Central Hub shell. It intentionally does not snapshot combat canvases, generated content, or long pages with lazy-loaded media.
+The suite covers the landing hero, village cards, gameplay gallery, story, companion art, final invitation, footer, character creator and signed-in Central Hub. It captures individual sections to keep scrolling and sticky navigation from splitting a painting. The same suite exercises keyboard navigation, account entry, paused registration, legal links, resource cleanup and the wide-screen composition.
 
 ## Canonical environment
 
-- Windows, Chromium, 1366×768 unless the test sets the 390×844 mobile viewport.
-- Full motion (`prefers-reduced-motion: no-preference`) and dark color scheme. Reduced motion is deliberately NOT emulated here: in this app it switches to the lite presentation (opaque panels, no WebGL backdrops), so baselines would stop showing what players see. CSS animation is frozen by `animations: 'disabled'` instead. Most other e2e suites do emulate it (warfront does not); see the comments in `shinobij.client/playwright.config.ts` and `playwright.visual.config.ts`.
-- A fixed wall clock, disabled CSS animation/transition timing, hidden carets, and loaded web fonts.
-- Canvas and video regions are masked because GPU output is not pixel-stable.
-- API data is a small deterministic fixture; this suite is visual-only. Real Express authority is covered by `e2e-live`.
+- Run on Windows with the project's Chromium version. The default viewport is 1366 × 768. The suite also checks 600 × 900, 390 × 844, 768 × 1024, short landscape windows and panoramic screens.
+- Use dark mode and the full presentation. The game selects a lighter rendering path when the browser requests reduced motion. Dedicated interaction tests switch that preference and check that motion stops.
+- Keep the fixture clock fixed. Load fonts and illustrations, hide carets, freeze CSS animations and hide canvas and video during screenshot comparisons. Check the mist canvas with the separate lifecycle test. Its one visible animation loop must stop offscreen, with reduced motion and on leaving the page.
+- These fixtures supply local API responses. The live server checks run in `e2e-live`.
 
-## Commands
+## Reviewing a change
 
-Build the client first, then run:
+Build from the repository root with `npm run build`. In `shinobij.client`, run the following with Playwright browsers installed.
 
 ```powershell
 npm run test:e2e:visual
 npm run test:e2e:visual:size
 ```
 
-Baseline updates are reviewable and explicit:
+Inspect the expected, actual and difference images in `test-results/visual`. Verify the intended artwork and text, check that controls are visible and review the neighboring breakpoints. Investigate missing images, clipping, unexpected fonts and unstable captures before changing a reference image.
+
+For a deliberate change, update only the relevant tests. This example limits the update to Central.
 
 ```powershell
-npm run test:e2e:visual:update
+npm run test:e2e:visual:update -- -g "authenticated Central Hub shell"
+npm run test:e2e:visual
 npm run test:e2e:visual:size
 ```
 
-Never use the update command merely to make a failure green. Inspect the diff images under `test-results/visual`, confirm the product change is intended, then review the PNG change like source code. The baseline budget allows at most eight PNGs and 3 MiB total.
-
-The GitHub workflow is manual (`workflow_dispatch`) and runs on `windows-latest`, the canonical snapshot platform. It is separate from default pull-request CI so browser/font rendering differences cannot become an accidental merge gate.
+Review the PNG changes in the diff. The [baseline size check](../../shinobij.client/scripts/check-visual-baselines.mjs) allows at most 20 PNGs totaling 12 MiB. Keep comparison artifacts outside the snapshots folder. The Windows workflow runs on demand through `workflow_dispatch` and is separate from pull request CI.

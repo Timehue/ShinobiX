@@ -168,7 +168,7 @@ export default function KamaReaping({ attempt, busy, resolve }: {
                     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); moveSelection(event.key === 'ArrowLeft' ? -1 : 1); }
                     else if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) { event.preventDefault(); strike(null); }
                 }} />
-            {!relaxed && <div className="kama-strokes" aria-label={`${KAMA_STROKES - strokes.length} of ${KAMA_STROKES} kama strokes remaining`}>
+            {!relaxed && <div className="kama-strokes" role="img" aria-label={`${KAMA_STROKES - strokes.length} of ${KAMA_STROKES} kama strokes remaining`}>
                 <span>Strokes</span>{Array.from({ length: KAMA_STROKES }, (_, n) => <i key={n} className={n < KAMA_STROKES - strokes.length ? 'ready' : ''} aria-hidden="true">◆</i>)}
                 <time>{Math.max(0, Math.ceil((KAMA_READY_MS + KAMA_LIMIT_MS - elapsed) / 1000))}s</time></div>}
             {gustSoon && !over && <div className="kama-gust" aria-hidden="true">Gust</div>}

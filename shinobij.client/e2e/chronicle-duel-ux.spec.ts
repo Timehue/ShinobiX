@@ -311,6 +311,40 @@ function expectContained(rect: Rect, viewport: { width: number; height: number }
   expect(rect.bottom, `${label} ends below the viewport`).toBeLessThanOrEqual(viewport.height + 1);
 }
 
+async function checkMatchOptions(page: Page) {
+  const trigger = page.getByRole("button", { name: "Match options", exact: true });
+  const popup = page.locator("#chronicle-match-options");
+  const assist = popup.getByRole("button", { name: /Smart Phase Assist/ });
+  const forfeit = popup.getByRole("button", { name: "Forfeit", exact: true });
+  await trigger.click();
+  await expect(assist).toBeFocused();
+  // The console scrolls separately on wide phones. A visible rectangle can
+  // still be clipped there or covered by the fixed command bar.
+  await expect.poll(() => popup.evaluate((menu) => {
+    const box = menu.getBoundingClientRect();
+    const dock = document.querySelector(".chronicle-command-dock")!.getBoundingClientRect();
+    return box.top >= 0 && box.left >= 0 && box.right <= innerWidth && box.bottom <= dock.top &&
+      [...menu.parentElement!.querySelectorAll("button")].every((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return width >= 48 && height >= 48 &&
+          button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      });
+  })).toBe(true);
+  const initial = await assist.getAttribute("aria-pressed");
+  await assist.click();
+  await expect(assist).toHaveAttribute("aria-pressed", initial === "true" ? "false" : "true");
+  await assist.click();
+  await forfeit.click();
+  await expect(popup.getByRole("button", { name: "Confirm forfeit?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popup).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(forfeit).toBeVisible();
+  await trigger.click();
+  await expect(popup).toBeHidden();
+}
+
 test("Card Hall AI showdown stays wired and comfortably sized across the device matrix", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -464,11 +498,17 @@ test("Card Hall AI showdown stays wired and comfortably sized across the device 
       ).toBeGreaterThanOrEqual(compact ? 44 : 60);
       expect(layout.firstAction.height).toBeGreaterThanOrEqual(compact ? 44 : 30);
       expect(layout.logToggle.height, "the whole log label is interactive").toBeGreaterThanOrEqual(compact ? 44 : 24);
-      expect(layout.roomAction.height).toBeGreaterThanOrEqual(compact ? 44 : 22);
+      expect(layout.roomAction.height).toBeGreaterThanOrEqual(compact ? 48 : 22);
       expect(layout.hand.height).toBeGreaterThan(layout.firstHandCard.height * 0.8);
       expect(layout.dock.left).toBeLessThanOrEqual(layout.firstAction.left + 1);
     }).toPass({ timeout: 10_000 });
   }
+
+  for (const [width, height] of [[1024, 720], [844, 390], [738, 320], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await checkMatchOptions(page);
+  }
+  expect(moveBodies).toHaveLength(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const log = page.locator(".chronicle-log summary");

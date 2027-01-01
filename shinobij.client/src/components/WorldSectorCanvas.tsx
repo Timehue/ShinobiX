@@ -114,7 +114,7 @@ export function WorldSectorCanvas(props: WorldSectorCanvasProps) { const {
         }
     }
     return (
-        <main className="tile-scene sector-stage-panel">
+        <section className="tile-scene sector-stage-panel">
             {!suspended && hudLayer}
 
             <div data-ground-floor={sectorWalkMask(sector) ? "true" : undefined} className={`pixel-map walkable-sector-map sector-image-map${enterDirection ? ` sector-enter-${enterDirection}` : ""}`}>
@@ -209,6 +209,6 @@ export function WorldSectorCanvas(props: WorldSectorCanvasProps) { const {
                 {encounterLayer}
                 </SectorNpcLayerHost>
             </div>
-        </main>
+        </section>
     );
 }

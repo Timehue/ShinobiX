@@ -104,8 +104,8 @@ export function NextGoalPin({
                 flex: "0 0 auto",
                 fontSize: size,
                 lineHeight: 1,
-                minWidth: compactButton ? 20 : 44,
-                minHeight: compactButton ? 20 : 44,
+                minWidth: compactButton ? 28 : 44,
+                minHeight: compactButton ? 28 : 44,
                 padding: 0,
             }}
         >
@@ -125,7 +125,7 @@ export function NextGoalPin({
                     alignSelf: "stretch", overflow: "hidden", position: "relative",
                 }}
             >
-                <div className="next-goal-pin-compact__heading" style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: 5, paddingRight: 24, minWidth: 0, fontSize: 9.5, fontWeight: 700, letterSpacing: 0.3, color: "var(--sj-gold-bright)", textTransform: "uppercase" }}>
+                <div className="next-goal-pin-compact__heading">
                     <GameIcon name="target" size={11} />
                     <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>Academy handoff</span>
                     {closeBtn(12, true)}
@@ -225,7 +225,7 @@ export function NextGoalPin({
                     overflow: "hidden", position: "relative",
                 }}
             >
-                <div className="next-goal-pin-compact__heading" style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: 5, paddingRight: 24, minWidth: 0, width: "100%", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", fontSize: 9.5, fontWeight: 700, letterSpacing: 0.3, color: "#e6c477", textTransform: "uppercase" }}>
+                <div className="next-goal-pin-compact__heading">
                     <GameIcon name="target" size={11} />
                     <span style={{ display: "block", minWidth: 0, maxWidth: "100%", lineHeight: 1.25, overflowWrap: "anywhere", wordBreak: "break-word" }}>
                         Next goal · {objective.title}
@@ -241,7 +241,7 @@ export function NextGoalPin({
                         <button
                             type="button"
                             onClick={() => go(req.goScreen as Screen, req.intent)}
-                            style={{ justifySelf: "start", maxWidth: "100%", cursor: "pointer", background: "none", color: "#e6c477", fontWeight: 700, fontSize: 11, border: "none", padding: 0, whiteSpace: "normal", textAlign: "left", overflowWrap: "anywhere" }}
+                            style={{ justifySelf: "start", maxWidth: "100%", cursor: "pointer", background: "none", color: "var(--sj-gold-bright)", fontWeight: 700, fontSize: 13, border: "none", padding: 0, whiteSpace: "normal", textAlign: "left", overflowWrap: "anywhere" }}
                         >
                             {req.goLabel ?? "Go"} →
                         </button>

@@ -42,7 +42,7 @@ export function PetCollectionGallery({ character, sharedImages }: { character: C
                 <div><span className="pet-home-kicker">Living archive</span><h2 id="pet-collection-title">Companion Collection</h2></div>
                 <strong>{pets.length} / {character.pets.length}</strong>
             </div>
-            <div className="pet-collection-filters" aria-label="Filter companion collection">
+            <div className="pet-collection-filters" role="group" aria-label="Filter companion collection">
                 <label className="pet-search"><span>Search</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, nickname, trait…" /></label>
                 <label><span>Element</span><select value={element} onChange={(event) => setElement(event.target.value)}><option value="all">All</option>{["Fire", "Water", "Wind", "Lightning", "Earth"].map((value) => <option key={value}>{value}</option>)}</select></label>
                 <label><span>Rarity</span><select value={rarity} onChange={(event) => setRarity(event.target.value)}><option value="all">All</option>{Object.keys(RARITY_ORDER).map((value) => <option key={value}>{value}</option>)}</select></label>

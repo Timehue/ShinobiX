@@ -106,7 +106,7 @@ export function JourneySupplies({ character, shop, order, openShop, openBag, sea
                     }} onClick={event => inspect(row.item.id, event.detail === 0)}>
                     <img src={row.item.image} width="42" height="42" alt="" />
                     <span><strong>{row.item.name}</strong><small>{shop ? money(row.unit) : row.seal ? 'Binding' : row.item.slot === 'potion' ? 'Recovery' : row.item.id.startsWith('consum-') ? 'Pet battle' : 'Pet food'}</small></span>
-                    <b aria-label={row.count + ' in bag'}>×{row.count}</b>
+                    <b>×{row.count}<span className="ui-sr-only"> in bag</span></b>
                 </button>)}
                 {!rows.length && <p>No Beast Seals or supplies yet. Pick up a seal before you meet a wild companion.</p>}
                 {!sealsOnly && <button className="pact-shop-link" type="button" onClick={shop ? openBag : openShop}>
@@ -114,7 +114,7 @@ export function JourneySupplies({ character, shop, order, openShop, openBag, sea
                     {shop ? 'Check bag' : 'Visit road shop'} <b aria-hidden="true">›</b>
                 </button>}
             </div>
-            {line && <div className="pact-item" aria-label="Item details">
+            {line && <div className="pact-item" role="group" aria-label="Item details">
                 <div className="pact-item-top">
                     <img src={line.item.image} alt="" width="74" height="74"/>
                     <div><h3>{line.item.name}</h3>

@@ -41,11 +41,13 @@ for (const evidence of ['receipts', 'permanent ledger'] as const) {
             await expect(badge).toHaveClass(/unlocked/);
             await expect.poll(() => badge.locator(`img[src="/badges/${id}.webp?v=${ACHIEVEMENT_ART_REVISION}"]`).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(256);
             await badge.click();
-            const detail = page.locator('.achievement-detail-card');
+            const detail = page.getByRole('dialog', { name, exact: true });
             await expect(detail.getByRole('heading', { name, exact: true })).toBeVisible();
+            await expect(detail.getByRole('button', { name: 'Close' })).toBeFocused();
             await expect.poll(() => detail.locator(`img[src="/badges/${id}.webp?v=${ACHIEVEMENT_ART_REVISION}"]`).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(256);
             await page.keyboard.press('Escape');
             await expect(detail).toHaveCount(0);
+            await expect(badge).toBeFocused();
         }
         await page.screenshot({ path: testInfo.outputPath('public-career-achievements.png') });
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -95,11 +97,17 @@ test('career context points to the existing achievement gallery with working bad
     await expect(badge).toHaveClass(/unlocked/);
     await page.screenshot({ path: testInfo.outputPath('career-gallery.png') });
     await badge.click();
-    const detail = page.locator('.achievement-detail-card');
+    const detail = page.getByRole('dialog', { name: 'Field Proven', exact: true });
     await expect(detail.getByText('Recognition of your career milestone.', { exact: true })).toBeVisible();
     await expect.poll(() => detail.locator(`img[src="/badges/exam-genin.webp?v=${ACHIEVEMENT_ART_REVISION}"]`).evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(256);
     await page.screenshot({ path: testInfo.outputPath('career-achievement.png') });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    const close = detail.getByRole('button', { name: 'Close' });
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(badge).toBeFocused();
 });
 
 test('passing advancement celebrates the earned milestone with keyboard dismissal', async ({ page }, testInfo) => {

@@ -53,10 +53,6 @@ html[data-vp="xl"] .card .tile-icon {
     font-size: 13px !important;
 }
 
-html[data-vp="xl"] .location-button small {
-    display: none !important;
-}
-
 /* ── Battle HUD portal: player HUD overlays left sidebar on xl ── */
 
 /* By default, the portaled sidebar HUD is hidden; the in-grid one shows */

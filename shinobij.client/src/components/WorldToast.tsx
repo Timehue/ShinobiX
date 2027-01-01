@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useNoticeTimeout } from "./useNoticeTimeout";
 import { createPortal } from "react-dom";
 import "./WorldToast.css";
 
@@ -10,15 +11,10 @@ export function WorldToast({ text, kicker = "World update", icon, onClose }: {
     icon?: ReactNode;
     onClose: () => void;
 }) {
-    const close = useRef(onClose);
-    useLayoutEffect(() => { close.current = onClose; }, [onClose]);
-    useEffect(() => {
-        const timeout = setTimeout(() => close.current(), AUTO_DISMISS_MS);
-        return () => clearTimeout(timeout);
-    }, [text, kicker]);
+    const pause = useNoticeTimeout(text, kicker, AUTO_DISMISS_MS, onClose);
 
     return createPortal(
-        <div role="status" className="world-toast" aria-live="polite">
+        <div role="status" className="world-toast" aria-live="polite" {...pause}>
             {icon && <div aria-hidden="true">{icon}</div>}
             <div>
                 <div>{kicker}</div>

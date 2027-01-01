@@ -372,7 +372,7 @@ export function CardClashDuelScreen({
 
   if (!stash)
     return (
-      <main className="chronicle-shell chronicle-table-closed">
+      <section className="chronicle-shell chronicle-table-closed">
         <section className="chronicle-panel chronicle-table-briefing">
           <span className="chronicle-briefing-title">{config.title}</span>
           <h2>{config.emptyTitle}</h2>
@@ -381,7 +381,7 @@ export function CardClashDuelScreen({
             {config.emptyBackLabel}
           </button>
         </section>
-      </main>
+      </section>
     );
 
   const mySide = view?.viewerSide;
@@ -403,7 +403,7 @@ export function CardClashDuelScreen({
   );
 
   return (
-    <main
+    <section
       className={`chronicle-shell ${view && !resolutionReady ? "chronicle-shell--duel-active" : ""}`}
     >
       <header className="chronicle-header">
@@ -460,7 +460,7 @@ export function CardClashDuelScreen({
           />
         </>
       )}
-    </main>
+    </section>
   );
 }
 

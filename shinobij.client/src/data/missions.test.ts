@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { builtinFetchMissions, builtinHuntMissions, fieldMissionNextAction, fieldMissionRaidNeeded, nextFieldMissionObjective, sortFieldMissions } from "./missions";
+import { builtinFetchMissions, builtinHuntMissions, fieldMissionNextAction, fieldMissionNotice, fieldMissionSteps, fieldMissionRaidNeeded, nextFieldMissionObjective, sortFieldMissions } from "./missions";
 import type { CreatorMission, MissionRank } from "../types/missions";
 
 function mission(id: string, rank: MissionRank, name = id): CreatorMission {
@@ -63,6 +63,23 @@ test("field mission suggests the next objective while allowing either progress o
     });
     assert.equal(fieldMissionNextAction(contract, 3, 1, 18).label, "Claim reward");
     assert.equal(fieldMissionNextAction(contract, 0, 1, 18).objective, "explore");
+});
+
+test("a field contract names the sector, guard location and place to claim", () => {
+    const contract = { ...mission("trail", "D Rank", "Supply Trail"), targetSector: 18, exploreCount: 3, raidCount: 1 };
+    assert.equal(fieldMissionNotice(contract),
+        "Supply Trail accepted. Explore 3 times in Sector 18. Raid another village's guard from the outskirts once. Claim your reward at the Mission Hall.");
+    assert.equal(fieldMissionSteps(mission("sweep", "D Rank"), 0, 0), "Explore once in Sector 1.");
+});
+
+test("a corrected field receipt only asks for tasks that are still open", () => {
+    const contract = { ...mission("trail", "C Rank"), targetSector: 32, exploreCount: 5, raidCount: 2 };
+    assert.equal(fieldMissionNotice(contract, { exploreCount: 5, raidCount: 1 }),
+        "The Mission Hall recorded 5/5 sweeps and 1/2 guard raids. Raid another village's guard from the outskirts once more.");
+    assert.equal(fieldMissionSteps(contract, 4, 2), "Explore once more in Sector 32.");
+    assert.equal(fieldMissionSteps(contract, 1, 2), "Explore 4 more times in Sector 32.");
+    assert.equal(fieldMissionSteps(contract, 6, 3), "");
+    assert.doesNotMatch(fieldMissionNotice(mission("sweep", "D Rank"), { exploreCount: 0, raidCount: 0 }), /raid/i);
 });
 
 test("every built-in field mission points to its own World Map sector", () => {

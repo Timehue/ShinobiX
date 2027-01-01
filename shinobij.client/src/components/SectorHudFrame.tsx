@@ -47,7 +47,7 @@ export function SectorHudFrame({ sector, present, chatName, claimable, questHere
         {compact && <p className="sector-hud-scroll-cue">Scroll down for sector details <span aria-hidden="true">↓</span></p>}
         <div className="sector-hud-top">
             <SectorHudIdentity sector={sector} present={present} {...identity} />
-            <div className="sector-hud-controls" aria-label="Sector actions">
+            <div className="sector-hud-controls" role="group" aria-label="Sector actions">
                 {explore}
                 <button type="button" ref={triggerRef} className={`sector-hud-info${open ? ' is-open' : ''}`}
                     aria-label={`Sector info${claimable ? ' · Claim ready' : ''}`}

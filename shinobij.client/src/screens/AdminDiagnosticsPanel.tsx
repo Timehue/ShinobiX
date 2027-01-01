@@ -4,6 +4,7 @@ import { starterJutsus } from "../data/jutsu";
 import { starterItems } from "../data/starter-items";
 import { shinobiTileCards } from "../data/tile-cards";
 import { AdminClanObjectiveTools } from "../components/AdminClanObjectiveTools";
+import { usePanelConfirm } from "../components/GameAlert";
 import {
     PUBLIC_CAPABILITY_IDS,
     type PublicCapabilityId,
@@ -206,9 +207,13 @@ function fmtTime(ts: number): string {
     try { return new Date(ts).toLocaleString(); } catch { return String(ts); }
 }
 
-const box: React.CSSProperties = { background: "#1a1a22", border: "1px solid #333", borderRadius: 8, padding: 12, marginTop: 12 };
-const pill: React.CSSProperties = { display: "inline-block", background: "#2a2a36", borderRadius: 6, padding: "2px 8px", margin: "2px 4px 2px 0", fontSize: "0.8rem" };
+const box: React.CSSProperties = { background: "var(--sj-surface-low)", border: "1px solid var(--sj-border-soft)", borderRadius: 8, padding: 12, marginTop: 12 };
+const pill: React.CSSProperties = { display: "inline-block", background: "var(--sj-surface-high)", borderRadius: 6, padding: "2px 8px", margin: "2px 4px 2px 0", fontSize: "0.8rem" };
 const mono: React.CSSProperties = { fontFamily: "monospace", fontSize: "0.82rem" };
+const mutedText = { color: "var(--sj-text-muted)" };
+const fieldHint = { color: "var(--sj-text-secondary)", fontSize: "0.875rem" };
+const panelNote = { ...mutedText, fontSize: "0.78rem", margin: "4px 0" };
+const rowStyle = { marginTop: 6 };
 
 export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw: string; fullAdmin?: boolean }) {
     const [section, setSection] = useState<DiagnosticsSection>("capabilities");
@@ -437,6 +442,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
     // Clan Boss operation health and narrowly scoped pre-start recovery.
     const [operations, setOperations] = useState<ClanBossOperationsSnapshot | null>(null);
+    const ask = usePanelConfirm(section === "operations" && operations);
     const [operationsStatus, setOperationsStatus] = useState("");
     const [operationsCursor, setOperationsCursor] = useState<string | null>(null);
     const [recoveryReason, setRecoveryReason] = useState("session-missing");
@@ -459,7 +465,9 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
     useEffect(() => { if (section === "operations") void loadOperations(); }, [section, loadOperations]);
 
     const recoverOperation = useCallback(async (party: ClanBossOperationRow) => {
-        if (!adminPw || !window.confirm(`Disband ${party.partyId} at version ${party.version}? This cannot recover an active combat session.`)) return;
+        if (!adminPw || !await ask(`Disband ${party.partyId} at version ${party.version}? This cannot recover an active combat session.`, {
+            title: "Clan Boss", confirmLabel: "Disband party",
+        })) return;
         setRecoveringPartyId(party.partyId);
         setOperationsStatus(`Recovering ${party.partyId}...`);
         try {
@@ -483,7 +491,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
         } finally {
             setRecoveringPartyId("");
         }
-    }, [adminPw, loadOperations, recoveryReason]);
+    }, [adminPw, ask, loadOperations, recoveryReason]);
 
     // Public player index health.
     const [indexHealth, setIndexHealth] = useState<PlayerIndexHealth | null>(null);
@@ -518,7 +526,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
     return (
         <div>
             <h3>🛠️ Diagnostics</h3>
-            <p style={{ color: "#9aa", fontSize: "0.85rem", marginTop: 0 }}>
+            <p style={{ ...fieldHint, marginTop: 0 }}>
                 Read-only operations tools — public capabilities, assets, battle receipts, audit log, economy, beta telemetry, combat balance, and player index health.
             </p>
             <div className="admin-diagnostics-tabs" role="tablist" aria-label="Diagnostics sections">
@@ -552,7 +560,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                     <button type="button" onClick={() => void loadCapabilities()}>Refresh capability projection</button>
                     {capabilityStatus && <span style={{ marginLeft: 8, color: "#f88" }}>{capabilityStatus}</span>}
                     {!capabilityResponse && !capabilityStatus && (
-                        <p style={{ color: "#9aa" }}>Opening this section reads a no-store server projection of current public capability truth.</p>
+                        <p style={mutedText}>Opening this section reads a no-store server projection of current public capability truth.</p>
                     )}
                     {capabilityResponse && (
                         <>
@@ -576,7 +584,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                             </div>
                             <div style={{ ...box, overflowX: "auto" }}>
                                 <strong>Executable runtime-mode admission matrix</strong>
-                                <p style={{ color: "#9aa", fontSize: "0.78rem", margin: "4px 0" }}>
+                                <p style={panelNote}>
                                     Effective state is projected server-side from the executable registry and the same canonical public capability source.
                                 </p>
                                 <table style={{ width: "100%", marginTop: 8, borderCollapse: "collapse", ...mono }}>
@@ -606,7 +614,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                         <>
                             <div style={box}>
                                 <strong>Registry: {report.total} assets</strong>
-                                <div style={{ marginTop: 6 }}>
+                                <div style={rowStyle}>
                                     {Object.entries(report.byCategory).sort().map(([cat, n]) => (
                                         <span key={cat} style={pill}>{cat}: {n}</span>
                                     ))}
@@ -615,11 +623,11 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
                             <div style={box}>
                                 <strong>Missing images (built-in catalogs)</strong>
-                                <p style={{ color: "#9aa", fontSize: "0.78rem", margin: "4px 0" }}>
+                                <p style={panelNote}>
                                     Catalog entries with no stored image. Player-created creator content isn't cross-referenced here.
                                 </p>
                                 {missingImages.map((m) => (
-                                    <div key={m.cat} style={{ marginTop: 6 }}>
+                                    <div key={m.cat} style={rowStyle}>
                                         <div>{m.label}: {m.missing.length === 0 ? "✅ all present" : `⚠ ${m.missing.length} missing`}</div>
                                         {m.missing.length > 0 && (
                                             <div style={{ ...mono, color: "#caa", maxHeight: 120, overflow: "auto" }}>
@@ -634,7 +642,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                 <strong>Duplicate assets: {report.duplicates.length}</strong>
                                 {report.duplicates.map((d) => (
                                     <div key={d.contentHash} style={{ ...mono, marginTop: 6 }}>
-                                        <span style={{ color: "#9aa" }}>{d.contentHash.slice(0, 12)}…</span>{" "}
+                                        <span style={mutedText}>{d.contentHash.slice(0, 12)}…</span>{" "}
                                         {d.ids.map((id) => <span key={id} style={pill}>{id}</span>)}
                                     </div>
                                 ))}
@@ -649,12 +657,12 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
                             <div style={box}>
                                 <strong>Stored images without registry metadata: {missingMeta.length}</strong>
-                                <p style={{ color: "#9aa", fontSize: "0.78rem", margin: "4px 0" }}>
+                                <p style={panelNote}>
                                     These existed before the registry shipped. Run <code>scripts/backfill-asset-meta.mjs</code> to populate.
                                 </p>
                                 <div style={{ ...mono, maxHeight: 120, overflow: "auto" }}>
                                     {missingMeta.slice(0, 200).map((id) => <span key={id} style={pill}>{id}</span>)}
-                                    {missingMeta.length > 200 && <span style={{ color: "#9aa" }}>… +{missingMeta.length - 200} more</span>}
+                                    {missingMeta.length > 200 && <span style={mutedText}>… +{missingMeta.length - 200} more</span>}
                                 </div>
                             </div>
                         </>
@@ -666,6 +674,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                 <div>
                     <div className="admin-receipt-lookup">
                         <input
+                            aria-label="Battle ID"
                             value={battleId}
                             onChange={(e) => setBattleId(e.target.value)}
                             placeholder="battleId (UUID)"
@@ -684,26 +693,26 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                 {receipt.ranked && <span style={pill}>ranked {receipt.rankedKind}</span>}
                                 {receipt.fleedBy && <span style={pill}>fled: {receipt.fleedBy}</span>}
                             </div>
-                            <div style={{ marginTop: 4, color: "#9aa", fontSize: "0.8rem" }}>
+                            <div style={{ marginTop: 4, ...mutedText, fontSize: "0.8rem" }}>
                                 {fmtTime(receipt.startedAt)} → {fmtTime(receipt.endedAt)}
                             </div>
-                            <div style={{ marginTop: 6 }}>
+                            <div style={rowStyle}>
                                 <span style={pill}>{receipt.p1.name}: {receipt.p1.hp}/{receipt.p1.maxHp} HP</span>
                                 <span style={pill}>{receipt.p2.name}: {receipt.p2.hp}/{receipt.p2.maxHp} HP</span>
                             </div>
                             {receipt.settlement && (
-                                <div style={{ marginTop: 6 }}>
+                                <div style={rowStyle}>
                                     <strong>Settlement</strong>{" "}
                                     {receipt.settlement.ratingDelta !== undefined && <span style={pill}>Δrating: {receipt.settlement.ratingDelta}</span>}
                                     {receipt.settlement.winnerRyo !== undefined && <span style={pill}>ryo: {receipt.settlement.winnerRyo}</span>}
                                     {receipt.settlement.winnerXp !== undefined && <span style={pill}>xp: {receipt.settlement.winnerXp}</span>}
                                     {receipt.settlement.note && <span style={pill}>{receipt.settlement.note}</span>}
-                                    <span style={{ color: "#9aa", fontSize: "0.78rem", marginLeft: 6 }}>{fmtTime(receipt.settlement.settledAt ?? 0)}</span>
+                                    <span style={{ ...mutedText, fontSize: "0.78rem", marginLeft: 6 }}>{fmtTime(receipt.settlement.settledAt ?? 0)}</span>
                                 </div>
                             )}
                             <div style={{ marginTop: 8 }}>
                                 <strong>Combat log</strong>
-                                <div style={{ ...mono, background: "#0e0e14", borderRadius: 6, padding: 8, marginTop: 4, maxHeight: 240, overflow: "auto" }}>
+                                <div style={{ ...mono, background: "var(--sj-background)", borderRadius: 6, padding: 8, marginTop: 4, maxHeight: 240, overflow: "auto" }}>
                                     {receipt.log.map((line, i) => <div key={i}>{line}</div>)}
                                 </div>
                             </div>
@@ -715,8 +724,8 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
             {section === "audit" && (
                 <div>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                        <label>Domain:</label>
-                        <select value={auditDomain} onChange={(e) => setAuditDomain(e.target.value as AuditDomain)}>
+                        <label htmlFor="audit-domain">Domain:</label>
+                        <select id="audit-domain" value={auditDomain} onChange={(e) => setAuditDomain(e.target.value as AuditDomain)}>
                             <option value="content">content</option>
                             <option value="reward">reward</option>
                             <option value="sector">sector</option>
@@ -729,10 +738,10 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                         {auditStatus && <span style={{ color: "#f88" }}>{auditStatus}</span>}
                     </div>
                     <div style={box}>
-                        {auditEntries.length === 0 && <span style={{ color: "#9aa" }}>No entries.</span>}
+                        {auditEntries.length === 0 && <span style={mutedText}>No entries.</span>}
                         {auditEntries.map((e, i) => (
                             <div key={i} style={{ borderBottom: "1px solid #2a2a36", padding: "4px 0", ...mono }}>
-                                <span style={{ color: "#9aa" }}>{fmtTime(e.ts)}</span>{" "}
+                                <span style={mutedText}>{fmtTime(e.ts)}</span>{" "}
                                 <span style={{ color: "#8cf" }}>{e.actor}</span>{" "}
                                 <strong>{e.action}</strong>{" "}
                                 {e.entityType && <span>{e.entityType}:{e.entityId}</span>}
@@ -751,7 +760,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                         <>
                             <div style={box}>
                                 <strong>Supply per currency (created − destroyed)</strong>
-                                {Object.keys(econ.aggregates).length === 0 && <span style={{ color: "#9aa" }}> — no transactions logged yet.</span>}
+                                {Object.keys(econ.aggregates).length === 0 && <span style={mutedText}> — no transactions logged yet.</span>}
                                 {Object.entries(econ.aggregates).map(([cur, a]) => (
                                     <div key={cur} style={{ marginTop: 4 }}>
                                         <strong style={{ textTransform: "capitalize" }}>{cur}</strong>{" "}
@@ -763,7 +772,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                             </div>
                             <div style={{ ...box, borderColor: econ.economyTx.stuck.length > 0 ? "#a63" : "#333" }}>
                                 <strong>Transaction outbox</strong>
-                                <span style={{ color: "#9aa", marginLeft: 6 }}>
+                                <span style={{ ...mutedText, marginLeft: 6 }}>
                                     {econ.economyTx.stuck.length === 0
                                         ? "clear"
                                         : `${econ.economyTx.stuck.length} needs attention`}
@@ -779,13 +788,13 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                                         <span style={pill}>{tx.state}</span>
                                                         <span style={pill}>{tx.kind}</span>
                                                         <span style={pill}>{tx.amount.toLocaleString()} {tx.resource}</span>
-                                                        <span style={{ color: "#9aa" }}>{fmtTime(tx.updatedAt)}</span>
+                                                        <span style={mutedText}>{fmtTime(tx.updatedAt)}</span>
                                                     </div>
                                                     <div style={{ marginTop: 4 }}>
                                                         <span style={{ color: "#8cf" }}>{tx.id}</span>
                                                         {tx.error && <span style={{ color: "#f99", marginLeft: 8 }}>{tx.error}</span>}
                                                     </div>
-                                                    <div style={{ marginTop: 4, color: "#9aa" }}>
+                                                    <div style={{ marginTop: 4, ...mutedText }}>
                                                         <span>debit: {tx.debitKey || "n/a"}</span>{" "}
                                                         <span>credit: {tx.creditKey || "n/a"}</span>
                                                     </div>
@@ -793,7 +802,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                                         <button
                                                             onClick={() => void reconcileEconomyTx(tx.id)}
                                                             disabled={!adminPw || reconcilingTxId === tx.id}
-                                                            style={{ marginTop: 6 }}
+                                                            style={rowStyle}
                                                         >
                                                             {reconcilingTxId === tx.id ? "Reconciling..." : "Reconcile"}
                                                         </button>
@@ -807,7 +816,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                             {econ.currencyLedger.rows.length > 0 && (
                                 <div style={{ ...box, borderColor: econ.currencyLedger.blockers > 0 ? "#a33" : "#333" }}>
                                     <strong>Currency ledger</strong>
-                                    <span style={{ color: econ.currencyLedger.blockers > 0 ? "#f88" : "#9aa", marginLeft: 6 }}>
+                                    <span style={{ color: econ.currencyLedger.blockers > 0 ? "#f88" : mutedText.color, marginLeft: 6 }}>
                                         {econ.currencyLedger.blockers > 0
                                             ? `${econ.currencyLedger.blockers} blocking the fail-closed step`
                                             : "nothing blocking the fail-closed step"}
@@ -817,7 +826,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                         {econ.currencyLedger.rows.map((row) => (
                                             <div key={row.event} style={{ padding: "2px 0" }}>
                                                 <span style={{ ...pill, color: row.blocksFailClosed && row.total > 0 ? "#f88" : undefined }}>{row.total.toLocaleString()}</span>
-                                                <span style={{ color: "#9aa" }}>today {row.today.toLocaleString()}</span>{" "}
+                                                <span style={mutedText}>today {row.today.toLocaleString()}</span>{" "}
                                                 <span>{row.label}</span>
                                             </div>
                                         ))}
@@ -835,7 +844,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                 <div style={{ maxHeight: 280, overflow: "auto", marginTop: 4 }}>
                                     {econ.recent.map((t, i) => (
                                         <div key={i} style={{ borderBottom: "1px solid #2a2a36", padding: "3px 0", ...mono }}>
-                                            <span style={{ color: "#9aa" }}>{fmtTime(t.ts)}</span>{" "}
+                                            <span style={mutedText}>{fmtTime(t.ts)}</span>{" "}
                                             <span style={{ color: "#8cf" }}>{t.player}</span>{" "}
                                             <span style={{ color: t.delta >= 0 ? "#7d7" : "#e88" }}>{t.delta >= 0 ? "+" : ""}{t.delta.toLocaleString()} {t.currency}</span>{" "}
                                             <span style={{ color: "#caa" }}>{t.source}</span>
@@ -854,7 +863,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                 <div>
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                         <button onClick={() => void loadBetaMetrics()} disabled={!adminPw}>Refresh</button>
-                        <label style={{ color: "#9aa", fontSize: "0.85rem" }}>
+                        <label style={fieldHint}>
                             Window
                             <select value={betaDays} onChange={(e) => setBetaDays(Number(e.target.value))} style={{ marginLeft: 6 }}>
                                 {[7, 14, 30, 60].map((days) => <option key={days} value={days}>{days} days</option>)}
@@ -867,7 +876,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                         <>
                             <div style={box}>
                                 <strong>Beta funnel ({betaMetrics.days} days)</strong>
-                                <div style={{ marginTop: 6 }}>
+                                <div style={rowStyle}>
                                     <span style={pill}>accounts: {betaCount("account.registered").toLocaleString()}</span>
                                     <span style={pill}>academy trial: {betaCount("academy.trial.claimed").toLocaleString()}</span>
                                     <span style={pill}>academy checklist: {betaCount("academy.checklist.claimed").toLocaleString()}</span>
@@ -876,15 +885,15 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                     <span style={pill}>pvp: {betaCount("pvp.settled").toLocaleString()}</span>
                                     <span style={pill}>bank interest: {betaCount("bank.interest.claimed").toLocaleString()}</span>
                                 </div>
-                                <div style={{ marginTop: 6, color: "#9aa", fontSize: "0.8rem" }}>
+                                <div style={{ marginTop: 6, ...mutedText, fontSize: "0.8rem" }}>
                                     Generated {fmtTime(betaMetrics.generatedAt)}
                                 </div>
                             </div>
 
                             <div style={box}>
                                 <strong>Level bands</strong>
-                                {betaTopEntries(betaMetrics.totals.levelBands).length === 0 && <span style={{ color: "#9aa" }}> - no level data yet.</span>}
-                                <div style={{ marginTop: 6 }}>
+                                {betaTopEntries(betaMetrics.totals.levelBands).length === 0 && <span style={mutedText}> - no level data yet.</span>}
+                                <div style={rowStyle}>
                                     {betaTopEntries(betaMetrics.totals.levelBands).map(([band, n]) => (
                                         <span key={band} style={pill}>{band}: {n.toLocaleString()}</span>
                                     ))}
@@ -893,8 +902,8 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
                             <div style={box}>
                                 <strong>Reward totals</strong>
-                                {betaTopEntries(betaMetrics.totals.rewardTotals).length === 0 && <span style={{ color: "#9aa" }}> - no rewards logged yet.</span>}
-                                <div style={{ marginTop: 6 }}>
+                                {betaTopEntries(betaMetrics.totals.rewardTotals).length === 0 && <span style={mutedText}> - no rewards logged yet.</span>}
+                                <div style={rowStyle}>
                                     {betaTopEntries(betaMetrics.totals.rewardTotals).map(([name, n]) => (
                                         <span key={name} style={pill}>{name}: {n.toLocaleString()}</span>
                                     ))}
@@ -903,8 +912,8 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
                             <div style={box}>
                                 <strong>Sources</strong>
-                                {betaTopEntries(betaMetrics.totals.sources).length === 0 && <span style={{ color: "#9aa" }}> - no source data yet.</span>}
-                                <div style={{ marginTop: 6 }}>
+                                {betaTopEntries(betaMetrics.totals.sources).length === 0 && <span style={mutedText}> - no source data yet.</span>}
+                                <div style={rowStyle}>
                                     {betaTopEntries(betaMetrics.totals.sources).map(([name, n]) => (
                                         <span key={name} style={pill}>{name}: {n.toLocaleString()}</span>
                                     ))}
@@ -918,7 +927,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                                         const totalEvents = Object.values(day.events).reduce((sum, value) => sum + value, 0);
                                         return (
                                             <div key={day.date} style={{ borderBottom: "1px solid #2a2a36", padding: "5px 0", ...mono }}>
-                                                <span style={{ color: "#9aa" }}>{day.date}</span>{" "}
+                                                <span style={mutedText}>{day.date}</span>{" "}
                                                 <span style={pill}>{totalEvents.toLocaleString()} events</span>
                                                 {betaTopEntries(day.events, 6).map(([name, n]) => (
                                                     <span key={name} style={pill}>{name}: {n.toLocaleString()}</span>
@@ -985,7 +994,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                 <div>
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                         <button onClick={() => void loadIndexHealth(indexScan)} disabled={!adminPw}>Refresh</button>
-                        <label style={{ color: "#9aa", fontSize: "0.85rem" }}>
+                        <label style={fieldHint}>
                             <input
                                 type="checkbox"
                                 checked={indexScan}
@@ -1001,14 +1010,14 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                         <>
                             <div style={box}>
                                 <strong>Public player index v{indexHealth.version}</strong>
-                                <div style={{ marginTop: 6 }}>
+                                <div style={rowStyle}>
                                     <span style={pill}>registry rows: {indexHealth.totalRegistryEntries.toLocaleString()}</span>
                                     <span style={pill}>public rows: {indexHealth.publicRegistryEntries.toLocaleString()}</span>
                                     <span style={pill}>valid: {indexHealth.validEntries.toLocaleString()}</span>
                                     <span style={pill}>stale: {indexHealth.staleEntries.toLocaleString()}</span>
                                     <span style={pill}>malformed: {indexHealth.malformedEntries.toLocaleString()}</span>
                                 </div>
-                                <div style={{ marginTop: 6 }}>
+                                <div style={rowStyle}>
                                     <span style={pill}>backfilled this check: {indexBackfilled.toLocaleString()}</span>
                                     <span style={pill}>stale before backfill: {indexStaleBeforeBackfill.toLocaleString()}</span>
                                     <span style={pill}>old version: {indexHealth.oldVersionEntries.toLocaleString()}</span>
@@ -1018,7 +1027,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
                             <div style={box}>
                                 <strong>Non-public registry rows</strong>
-                                <div style={{ marginTop: 6 }}>
+                                <div style={rowStyle}>
                                     <span style={pill}>non-public: {indexHealth.nonPublicEntries.toLocaleString()}</span>
                                     <span style={pill}>admin: {indexHealth.adminEntries.toLocaleString()}</span>
                                     <span style={pill}>clan records: {indexHealth.clanEntries.toLocaleString()}</span>
@@ -1033,7 +1042,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
 
                             <div style={box}>
                                 <strong>Freshness</strong>
-                                <div style={{ marginTop: 6 }}>
+                                <div style={rowStyle}>
                                     <span style={pill}>oldest seen: {fmtTime(indexHealth.oldestLastSeen)}</span>
                                     <span style={pill}>newest seen: {fmtTime(indexHealth.newestLastSeen)}</span>
                                     <span style={pill}>generated: {fmtTime(indexHealth.generatedAt)}</span>
@@ -1043,7 +1052,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                             {indexHealth.scannedSaves && (
                                 <div style={box}>
                                     <strong>Save key comparison</strong>
-                                    <div style={{ marginTop: 6 }}>
+                                    <div style={rowStyle}>
                                         <span style={pill}>save keys: {(indexHealth.saveKeyCount ?? 0).toLocaleString()}</span>
                                         <span style={pill}>missing registry: {(indexHealth.missingRegistryCount ?? 0).toLocaleString()}</span>
                                         <span style={pill}>orphan registry: {(indexHealth.orphanRegistryCount ?? 0).toLocaleString()}</span>

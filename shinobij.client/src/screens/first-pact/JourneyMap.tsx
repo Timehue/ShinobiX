@@ -1,5 +1,6 @@
 import { worldStandingFigureUrl } from '../../../../shared/world-standing-figure';
 import {journeyDisplayProfile} from './journey-display-profile';
+import {setWorldArtSource} from '../../lib/world-art-image';
 import {clearJourneyPlates,drawJourneyPlate} from './journey-plates';
 import {frontierPlates,paintedRooms,paintedSigns,platePropLive,roadPlates} from './journey-room-paint';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
@@ -54,7 +55,9 @@ const fieldNotes=[
 const roadNotes:Record<number,{x:number;rise:number}|undefined>={2:{x:0,rise:-.9},4:{x:-.6,rise:.3}};
 function artwork(key:string){
     if(!images.has(key)){
-        const img=new Image(); img.src=journeyArt[key]??key; images.set(key,img);
+        const img=new Image();
+        setWorldArtSource(img,journeyArt[key]??key);
+        images.set(key,img);
     }
     const img=images.get(key)!;
     return img.complete && img.naturalWidth ? img : null;
@@ -80,6 +83,9 @@ type View={area:string;left:number;top:number;size:number;stepX:number};
 type FigureBounds = {left:number; right:number; top:number; bottom:number; wild?:number; peer?:string; site?:JourneySite; self?:boolean; companion?:boolean};
 type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=250;
+// The kitchen speakers stand six tiles apart. Keep both figures inside the
+// frame from the center aisle, with a little space for tapping on either side.
+const kitchenSpan=(wide:boolean)=>wide?8.5:7.8;
 type Stride=JourneyProgress['position'] & {from:Tile;start:number;duration:number;pace:number;release?:()=>void};
 
 function stridePhase(stride:Stride,now:number){
@@ -526,11 +532,18 @@ export default function JourneyMap(props:Props){
             const roadPlate=roadPlates[a.id],roadArt=roadPlate&&(w<600?roadPlate.small:roadPlate.art),roadScene=roadArt?artwork(roadArt):null;
             const roadPainted=!!roadArt&&paintingHolds(roadArt);
             const baseStep=road&&!compactRoom?(w<600?36:Math.min(72,Math.max(48,w/20)))*(live.current.settings.wide?.76:1):room?Math.max(roomSize*(live.current.settings.wide?1:1.4),cover&&inset?w/inset[3]:0,cover&&inset?h/inset[4]:0,pad?w/(a.width+2*pad):0,pad?h/(a.height+2*pad):0):grove?Math.max(fieldSize,w/a.width,h/(a.height*.77)):fieldSize;
-            const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):(fieldKit||!room&&roadPlates[a.id])&&a.kind==='wayside'?Math.max(baseStep,w/a.width,h/(a.height*.77)):baseStep;
+            // In landscape the movement pad and action buttons flank the aisle.
+            // Leave those corners free and use the extra margin of the painting.
+            const kitchen=a.id==='siv-kitchen',shortRoom=kitchen&&h<440;
+            const roomSpan=shortRoom?Math.max(40,(w-(live.current.settings.wide?336:312))/6):baseStep;
+            const roomStep=kitchen?Math.min(baseStep,roomSpan,w/kitchenSpan(live.current.settings.wide)):baseStep;
+            const stepX=paintedRoom?Math.max(roomStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):(fieldKit||!room&&roadPlates[a.id])&&a.kind==='wayside'?Math.max(baseStep,w/a.width,h/(a.height*.77)):baseStep;
             const size=paintedRoom?stepX*.76:fittedField||wharf||grove||roadPlate&&!room?stepX*.77:stepX;
             // Outdoors the painting runs on past the last tile. The view follows it there, so nobody on the top row
             // loses their head to the header, and a corner clears the walking pad.
-            const beyond=scenePainted&&road?.look!=='house'?scenePlate:undefined;
+            // Tile ground has its own margin. Keep the same framing if the
+            // painting fails, or the walking pad can cover a roadside note.
+            const beyond=road?.look!=='house'?scenePlate:undefined;
             const spare=(margin:number)=>Math.max(0,Math.min(3,margin));
             const camera=(position:number,tiles:number,extent:number,step:number,before=0,after=0)=>{
                 const span=extent/step;
@@ -551,8 +564,16 @@ export default function JourneyMap(props:Props){
             if(beyond&&w<600)aimX-=Math.max(0,Math.min(1,(focusY+.5-h/size/2-aimY)/2,aimX+spare(-beyond.left)));
             const follow=room||motion.matches||teleport||resized||previousScale!==size?1:1-Math.exp(-dt/55);
             cameraX+=(aimX-cameraX)*follow;cameraY+=(aimY-cameraY)*follow;previousScale=size;
-            const left=paintedRoom?Math.max(roomLeft,Math.min(roomLeft+roomWidth-w/stepX,compactRoom?cameraX:p.x+.5-w/stepX/2)):wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;
-            const baseTop=paintedRoom?Math.max(paintedRoom.top,Math.min(paintedRoom.top+paintedRoom.height-h/size,p.y+.5-h/size*(compactRoom?.77:.59))):wharf?Math.max(-4,Math.min(21-h/size,cameraY)):cameraY;
+            // In a split window the six tiles may no longer fit between the
+            // thumb controls. Keep a tap margin on the left and move the
+            // actors above the controls, clear of the zoom button as well.
+            const roomCenter=shortRoom?Math.min(w/2+6,Math.max(3*stepX+40,w-3*stepX-140)):w/2;
+            const roomX=compactRoom&&!kitchen?cameraX:p.x+.5-roomCenter/stepX;
+            const left=paintedRoom?Math.max(roomLeft,Math.min(roomLeft+roomWidth-w/stepX,roomX)):wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;
+            const roomFeet=kitchen
+                ?Math.min(h*.77, Math.max(h*.59,h-166), w<540?h-134:h)
+                :h*(compactRoom?.77:.59);
+            const baseTop=paintedRoom?Math.max(paintedRoom.top,Math.min(paintedRoom.top+paintedRoom.height-h/size,p.y+.5-roomFeet/size)):wharf?Math.max(-4,Math.min(21-h/size,cameraY)):cameraY;
             // The talk box covers the foot of the view. Raise the ground until both people stand clear of it.
             const speaker=live.current.speaker,box=speaker&&document.querySelector('.journey-say[open] .pact-say-paper');
             let wanted=0;
@@ -1517,7 +1538,10 @@ export default function JourneyMap(props:Props){
     const banner=!clearing?callout:turned===clearing.start||stillMotion()?clearing.site.obstacle?.opened:
         (clearing.name??wildSpeciesName(clearing.species)??'Your companion')+' uses '+FRONTIER_ART[clearing.element]+'.';
     const nearTracks=props.tracks&&canApproachWild(props.tracks,j.position.x,j.position.y);
-    return <div className="journey-field" data-gamepad-mode={props.locked?undefined:'journey'}>
+    // On a tall phone, give surplus height to the controls. The painting,
+    // residents and pointer coordinates all use the same unscaled canvas.
+    const kitchen=a.id==='siv-kitchen'?paintedRooms[a.id]:undefined;
+    return <div className="journey-field" data-kitchen={kitchen?true:undefined} data-gamepad-mode={props.locked?undefined:'journey'}>
         {modelBase&&<div hidden aria-hidden="true">{gaits&&[props.self,...(props.peers??[])].map(person=><span data-traveler={person.name} key={person.name+':'+(person.playerModel?.version??person.starterWorldModel??'')}>
             <JourneyModel actor={person.name} register={registerModel} kind={starterModel('',person.starterWorldModel)}
                 equipped={isPlayerModel(person.playerModel)?person.playerModel:undefined} accountName={person.name}
@@ -1533,6 +1557,7 @@ export default function JourneyMap(props:Props){
             });
         })}</div>}
         <canvas ref={canvas} tabIndex={0} aria-label={a.name+'. Use arrows or WASD to walk. E interacts.'} aria-description={props.mark?.description}
+            style={kitchen?{aspectRatio:kitchenSpan(wide)/(kitchen.height*.76)}:undefined}
             onPointerLeave={()=>{selectedWild.current=undefined;}}
             onTouchEnd={event=>{
                 // A press opens its card before the finger lifts. Without this,
@@ -1607,7 +1632,7 @@ export default function JourneyMap(props:Props){
             <span className="pact-keyboard-hint">Arrows / WASD · Move &emsp; Shift · {running?'Walk':'Run'} &emsp; Z / E · Interact &emsp; M · Menu</span>
             <span className="pact-controller-hint">A · Interact &emsp; X · Bag &emsp; Y · Party &emsp; Start · Menu</span>
         </span>}
-        <div className="journey-pad" aria-label="Walking controls" data-direction={steering??undefined}
+        <div className="journey-pad" role="group" aria-label="Walking controls" data-direction={steering??undefined}
             onPointerMove={event=>{
                 if(event.pointerId!==padPointer.current||live.current.locked)return;
                 const rect=event.currentTarget.getBoundingClientRect();

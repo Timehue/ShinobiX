@@ -5,6 +5,8 @@
     --ink-stroke: var(--sj-ink-brush) / 0 26px;
     --gold-stroke: var(--sj-gold-brush) / 0 26px;
   }
+  .app-shell:not(.screen-start) :is(.pet-home-back, .pet-arena-return, .pet-yard-return) small { color: #d0b17b !important; }
+  .app-shell .pet-home-kicker { color: #dfc590 !important; }
   .pet-collection-filters,
   .pet-arena-readiness > div, .pet-arena-season,
   .pet-pick-panel, .pet-arena-card, .pet-settlement-notice, .showdown-screen.pet-battle-lobby,
@@ -49,6 +51,7 @@
     text-shadow: none !important;
   }
   .showdown-plate.enemy, .showdown-chip.danger { border-color: #a8402f !important; }
+  .showdown-topbar-right .showdown-chip.icon.on,
   .showdown-plate.commanding,
   .showdown-roster-card.picked, .showdown-choice.active, .showdown-tech-pill.focused,
   .showdown-stance-chip.focused {
@@ -93,7 +96,7 @@
     text-shadow: none;
   }
   .chronicle-header button, .chronicle-tabs button,
-  .pet-arena-guide-button, .chronicle-actions button, .pta-primary, .showdown-cta {
+  .pet-arena-guide-button, .chronicle-actions button, .pta-primary, .showdown-cta:not(.danger) {
     background: transparent !important;
     border-color: transparent !important;
     border-image: var(--ink-stroke) !important;
@@ -103,7 +106,7 @@
     text-shadow: none;
   }
   .chronicle-tabs button[aria-pressed="true"], .chronicle-actions button:enabled:last-of-type,
-  .pta-primary, .showdown-cta {
+  .pta-primary, .showdown-cta:not(.danger) {
     background: #dabc7b content-box !important;
     border-image: var(--gold-stroke) !important;
     color: #17120e !important;

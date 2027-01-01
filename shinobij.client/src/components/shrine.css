@@ -20,13 +20,13 @@
     .shrine-doors button.shrine-route:hover { color:var(--exp-script); border-color:currentColor; }
 }
 .shrine-route::after { content:"›"; margin-left:auto; font-size:28px; text-shadow:0 1px 4px #000; }
-.shrine-route small, .shrine-blessings small { display:block; margin-top:4px; font:14px/1.34 'Source Sans 3',sans-serif; color:#d8d3c8; }
+.shrine-route small, .shrine-blessings small { display:block; margin-top:4px; font:14px/1.34 'SJ Sans',sans-serif; color:#d8d3c8; }
 .shrine-admission, .shrine-doors footer { justify-content:space-between; border-top:1px solid var(--exp-edge); }
 .shrine-doors footer { border:0; }
 .shrine-admission > span { font-size:14px; color:var(--exp-script); }
 .shrine-purse { background:var(--exp-panel); border-left:3px solid #6c9b92; }
 .shrine-blessings strong { color:var(--exp-script); font:400 17px/1.25 Marcellus,serif; }
-.shrine-blessings strong span { font:600 14px/1 'Source Sans 3',sans-serif; margin-left:4px; color:#9ecfc4; }
+.shrine-blessings strong span { font:600 14px/1 'SJ Sans',sans-serif; margin-left:4px; color:#9ecfc4; }
 .shrine-blessings [role=status] { color:#a4d9ba; }
 .shrine-blessings [data-error] { color:#ffb7a1; }
 .shrine-blessing { justify-content:space-between; border-bottom:1px solid var(--exp-edge); padding-inline:0; flex-wrap:wrap; }

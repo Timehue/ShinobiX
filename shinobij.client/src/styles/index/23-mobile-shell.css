@@ -89,14 +89,12 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   }
 
-  /* Back arrow — only shown when the parent passes onBack (i.e. there's
-     somewhere in history to pop to). 36×36 tap target sits at the far
-     left of the HUD, separated from the identity zone. */
+  /* Keep the back action separate from the character link. */
   .mthd-back {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
     border: 1px solid rgba(230, 196, 119, 0.4);
     background: rgba(2, 6, 23, 0.6);
@@ -315,7 +313,7 @@
   display: flex;
   width: fit-content;
   max-width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   align-items: center;
   gap: 6px;
   margin: 8px 0 4px;
@@ -324,7 +322,7 @@
   cursor: pointer;
 }
 .app-shell .profile-page-card .change-password-show input[type="checkbox"] {
-  /* The label supplies the 44px touch target; keep the native mark compact
+  /* The label supplies the 48px touch target. Keep the native mark compact
      despite the noncombat skin's blanket minimum size for inputs. */
   min-inline-size: 18px !important;
   min-block-size: 18px !important;
@@ -886,10 +884,9 @@
   width: 44px;
   height: 44px;
   min-height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--slate-700);
-  background: rgba(51, 65, 85, 0.5);
-  color: #e8eef8;
+  border: 0;
+  background: transparent;
+  color: var(--sj-text-primary);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;

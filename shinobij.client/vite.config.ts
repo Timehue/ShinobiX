@@ -153,7 +153,8 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { rawPetPool } from './src/data/pet-pool.ts';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
-import { compactJsxProps } from './scripts/compact-jsx-props.mjs';
+import { jsx as singleChild, jsxs as multipleChildren } from 'react/jsx-runtime';
+import { compactJsxProps, intrinsicBindings } from './scripts/compact-jsx-props.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
@@ -805,9 +806,20 @@ export default defineConfig({
             // across the map, boss rooms and other TSX screens. Keep the actual
             // React runtime and development transform unchanged.
             name: 'jsx-runtime-bindings',
+            transform(source, id) {
+                if (id.replaceAll('\\', '/').endsWith('/src/lib/jsx-runtime.ts')) {
+                    return { code: source + '\n' + intrinsicBindings(), map: null };
+                }
+            },
             apply: 'build',
             enforce: 'pre',
             resolveId(source, importer) {
+                // Only application TS imports use the bridge. Its own .mjs
+                // import and the React renderer still resolve the real package.
+                if (source === 'react' && importer && /\.tsx?$/.test(importer)
+                    && importer.replaceAll('\\', '/').startsWith(CLIENT_ROOT.replaceAll('\\', '/') + 'src/')) {
+                    return path.resolve(CLIENT_ROOT, 'src/lib/react-bindings.mjs');
+                }
                 if (source === 'react/jsx-runtime' && importer?.endsWith('.tsx') && !importer.includes('node_modules/')) {
                     return path.resolve(CLIENT_ROOT, 'src/lib/jsx-runtime.ts');
                 }
@@ -819,7 +831,9 @@ export default defineConfig({
             enforce: 'post',
             transform(source, id) {
                 if (!id.endsWith('.tsx') || id.includes('node_modules/')) return;
-                const code = compactJsxProps(source, id);
+                // React production uses one factory for both forms. When they
+                // differ, keep the original calls and only compact props.
+                const code = compactJsxProps(source, id, singleChild === multipleChildren);
                 if (code) return { code, map: null };
             },
         },
@@ -1772,6 +1786,7 @@ export default defineConfig({
                         return 'preload-helper';
                     }
                     if (normalizedId.includes('node_modules/react-dom/') || normalizedId.includes('node_modules/react/')
+                        || normalizedId.endsWith('/src/lib/react-bindings.mjs')
                         || normalizedId.endsWith('/src/lib/jsx-runtime.ts')) {
                         return 'react-vendor';
                     }

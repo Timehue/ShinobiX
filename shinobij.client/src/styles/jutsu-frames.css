@@ -141,7 +141,7 @@
         min-height: 44px !important;
         padding: 8px 5px 4px !important;
         color: #f4efe4 !important;
-        font: 600 12px/1.3 "Source Sans 3", sans-serif !important;
+        font: 600 12px/1.3 "SJ Sans", sans-serif !important;
         text-align: left !important;
     }
     .profile-page-card .jutsu-slot-number {
@@ -175,7 +175,7 @@
         background: rgba(16, 15, 14, 0.9) !important;
         color: #e1ce9e !important;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
-        font: 700 10px "Source Sans 3", sans-serif !important;
+        font: 700 10px "SJ Sans", sans-serif !important;
     }
     .profile-page-card .jutsu-collection-grid {
         grid-auto-rows: max-content !important;
@@ -299,7 +299,7 @@
     .technique-name {
         padding: 5px 4px !important;
         color: #f4efe4 !important;
-        font: 600 12px/1.3 "Source Sans 3", sans-serif !important;
+        font: 600 12px/1.3 "SJ Sans", sans-serif !important;
         text-align: left !important;
         text-transform: none !important;
         letter-spacing: 0 !important;

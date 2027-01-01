@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CourtRecords } from './CourtRecords';
+import { usePanelConfirm } from '../../components/GameAlert';
 import { expectedFirstPactStandingCourtRound, expectedFirstPactUnbrokenRound, FIRST_PACT_STANDING_COURT_LENGTH, FIRST_PACT_UNBROKEN_ROUNDS, type FirstPactProgress } from '../../../../shared/first-pact-contract';
 import { courtPartyKeys, JOURNEY_REPLAYS, journeyEncounter, weeklySitting } from '../../../../shared/first-pact-journey';
 import type { FirstPactExhibitionView } from '../../lib/first-pact-api';
@@ -32,6 +33,7 @@ export function JourneyDesk({progress,character,choices,portrait,exhibition:run,
     const formerRound=expectedFirstPactUnbrokenRound(progress);
     const [tab,setMode]=useState<'standing'|'exhibition'|'replay'|'weekly'|'chronicle'>('standing');
     const mode=tab==='chronicle'&&!formerRound?'replay':tab;
+    const ask = usePanelConfirm(!busy && mode === 'chronicle' && progress.replays.run);
     const [ordered,setOrdered]=useState<string[]|null>(null),[outgoing,out]=useState(''),[incoming,take]=useState('');
     const [week]=useState(()=>weeklySitting(Date.now()));
     const wonThisWeek=j.weekly?.week===week.week?j.weekly:undefined;
@@ -86,7 +88,11 @@ export function JourneyDesk({progress,character,choices,portrait,exhibition:run,
             {team(defaults)}
             {options.length<4&&<p>Return four available companions to your carried roster to enter.</p>}
             <button disabled={busy||selection.length!==4} onClick={()=>void fight(formerRound.id,selection,'chronicle')}>Resume Court round</button>
-            <button disabled={busy} onClick={()=>{if(window.confirm('Give up this Unbroken run? Its progress will be lost.'))void manage('replay-unbroken-abandon');}}>Give up this run</button>
+            <button type="button" disabled={busy} onClick={async () => {
+                if (await ask('Giving up ends this Unbroken run. You will lose its progress.', {
+                    title: 'Give up this run?', cancelLabel: 'Keep run', confirmLabel: 'Give up run',
+                })) void manage('replay-unbroken-abandon');
+            }}>Give up this run</button>
         </>}
         {mode==='standing'&&standing&&<><h3>Sitting {progress.standingCourt.round+1} of {FIRST_PACT_STANDING_COURT_LENGTH} · {standing.opponent}</h3>
             <p>Choose the order your companions will enter. A loss sends you back to the first sitting.</p>

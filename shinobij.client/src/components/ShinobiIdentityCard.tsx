@@ -71,7 +71,7 @@ export function ShinobiIdentityCard({
                     {avatarAction ? <div className="sic-avatar-action">{avatarAction}</div> : null}
                 </div>
                 <div className="sic-copy">
-                    <p className="sic-kicker">{heading}</p>
+                    <h2 className="sic-kicker">{heading}</h2>
                     <div className="sic-name-row">
                         <h3>{(character.accountName || character.name)}</h3>
                         <PlayerTitle title={character.customTitle} styleId={character.customTitleStyle} icon={character.customTitleIcon} />

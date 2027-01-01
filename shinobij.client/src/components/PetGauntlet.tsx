@@ -432,7 +432,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
 
             {/* Run status bar */}
             <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", padding: "8px 14px", background: "var(--sj-surface-low)", border: "1px solid var(--sj-border-soft)", borderRadius: 10, fontWeight: 800 }}>
-                <span aria-label={`${run.hearts} of ${GAUNTLET_START_HEARTS} hearts remaining`} style={{ display: "inline-flex", gap: 2 }}>
+                <span role="img" aria-label={`${run.hearts} of ${GAUNTLET_START_HEARTS} hearts remaining`} style={{ display: "inline-flex", gap: 2 }}>
                     {Array.from({ length: Math.max(0, run.hearts) }, (_, index) => <GameArtIcon key={`life-${index}`} kind="vitality" size={18} />)}
                     {Array.from({ length: Math.max(0, GAUNTLET_START_HEARTS - run.hearts) }, (_, index) => <span key={`lost-${index}`} style={{ opacity: 0.25, filter: "grayscale(1)" }}><GameArtIcon kind="vitality" size={18} /></span>)}
                 </span>
@@ -446,16 +446,16 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
 
             {over ? (
                 <div style={{ textAlign: "center", padding: "1.4rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "900 2rem 'Source Sans 3', sans-serif", color: run.status === "won" ? "var(--green-300)" : "var(--red-300)" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "900 2rem 'SJ Sans', sans-serif", color: run.status === "won" ? "var(--green-300)" : "var(--red-300)" }}>
                         {run.status === "won" ? <><GameArtIcon kind="crown" size={34} /> Gauntlet Cleared!</> : "Run Over"}
                     </div>
                     <p className="hint">{run.log[run.log.length - 1]}</p>
                     <p className="hint" style={{ margin: "2px 0 10px" }}>Cleared {run.roundsCleared} / {run.maxRounds} rounds.</p>
                     {reward ? (
                         <div style={{ display: "inline-flex", flexDirection: "column", gap: 4, padding: "10px 18px", margin: "0 auto 12px", borderRadius: 12, background: "rgba(120,53,15,0.3)", border: "1px solid rgba(230, 196, 119, 0.5)" }}>
-                            <span style={{ font: "800 1.1rem 'Source Sans 3', sans-serif", color: "var(--sj-gold-bright)" }}>{reward.ryo > 0 ? `+${reward.ryo.toLocaleString()} Ryo` : "No Ryo this run"}</span>
+                            <span style={{ font: "800 1.1rem 'SJ Sans', sans-serif", color: "var(--sj-gold-bright)" }}>{reward.ryo > 0 ? `+${reward.ryo.toLocaleString()} Ryo` : "No Ryo this run"}</span>
                             {(reward.fateShards > 0 || reward.boneCharms > 0) && (
-                                <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, font: "800 0.92rem 'Source Sans 3', sans-serif", color: "var(--sj-gold-bright)" }}>
+                                <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, font: "800 0.92rem 'SJ Sans', sans-serif", color: "var(--sj-gold-bright)" }}>
                                     {reward.fateShards > 0 && <><GameArtIcon kind="fateShard" size={22} /> +{reward.fateShards} Fate Shard{reward.fateShards === 1 ? "" : "s"}</>}
                                     {reward.fateShards > 0 && reward.boneCharms > 0 ? " · " : ""}
                                     {reward.boneCharms > 0 && <><GameArtIcon kind="boneCharm" size={22} /> +{reward.boneCharms} Bone Charm{reward.boneCharms === 1 ? "" : "s"}</>}

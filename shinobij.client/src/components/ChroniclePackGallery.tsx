@@ -139,7 +139,7 @@ export function ChroniclePackGallery({ character, cardsById, onVersionedCharacte
           <h2 id="chronicle-pack-gallery-title">Choose your next draw</h2>
           <p>Focus on one element, or take a chance on the full Basic card pool.</p>
         </div>
-        <div className="chronicle-pack-gallery__balances" aria-label="Pack balances">
+        <div className="chronicle-pack-gallery__balances" role="group" aria-label="Pack balances">
           <span><strong>{character.chroniclePoints ?? 0}</strong> Chronicle Points</span>
           <span><strong>{character.fateShards ?? 0}</strong> Fate Shards</span>
           <span><strong>{character.tileCards?.length ?? 0}</strong> owned cards</span>

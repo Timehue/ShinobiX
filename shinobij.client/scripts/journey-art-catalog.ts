@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {readdirSync,readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
+import {journeyMapWebp} from '../../api/_journey-map-webp.ts';
 import type {Plugin} from 'vite';
 import {packedDataExpression,PACKED_DATA_IMPORT} from './packed-world-data.mjs';
 
@@ -58,6 +59,12 @@ export function journeyArtCatalog(client:string):Plugin{
             }
         },
         name:'journey-art-catalog',
+        configureServer(server){
+            server.middlewares.use(journeyMapWebp(join(client,'public')));
+        },
+        configurePreviewServer(server){
+            server.middlewares.use(journeyMapWebp(resolve(server.config.root,server.config.build.outDir)));
+        },
         resolveId(id){if(id===registry)return '\0'+id;},
         load(id){
             if(id!=='\0'+registry)return;

@@ -424,12 +424,12 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                 <div className="jutsu-card maker-card" key={jutsu.id}>
                     <h3 className="bloodline-technique-name">{jutsu.name}</h3>
                     <label htmlFor={`technique-name-${jutsuIndex}`}>Name</label><input id={`technique-name-${jutsuIndex}`} value={jutsu.name} onChange={(e) => updateJutsu(jutsuIndex, { name: e.target.value })} />
-                    <label>Battle Description</label><textarea rows={2} value={jutsu.battleDescription} onChange={(e) => updateJutsu(jutsuIndex, { battleDescription: e.target.value, description: e.target.value })} />
+                    <label htmlFor={`technique-description-${jutsuIndex}`}>Battle Description</label><textarea id={`technique-description-${jutsuIndex}`} rows={2} value={jutsu.battleDescription} onChange={(e) => updateJutsu(jutsuIndex, { battleDescription: e.target.value, description: e.target.value })} />
                     <small>Use %user for the caster, %target for the target, and %tag1 or %tag2 for each effect's current percentage (includes %). Percentages update with mastery.</small>
                     <label htmlFor={`technique-image-${jutsuIndex}`}>Jutsu Image</label><input id={`technique-image-${jutsuIndex}`} className="bloodline-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) readImageFile(file, (image) => updateJutsu(jutsuIndex, { image }), 100); }} />
                     <AiImagePrompt label="Jutsu Image" suggestedPrompt={`${jutsu.name}, ${specialElement || jutsu.element} ${jutsu.ap === 40 ? "Any" : bloodlineOffense} bloodline technique`} onImage={async (image) => updateJutsu(jutsuIndex, { image: await compressDataUrl(image, 512, 0.82) })} />
                     {jutsu.image && <div className="admin-jutsu-preview jutsu-art-frame"><img src={jutsu.image} alt={jutsu.name} /></div>}
-                    <div className="bloodline-technique-foundation" aria-label="Technique foundation">
+                    <div className="bloodline-technique-foundation" role="group" aria-label="Technique foundation">
                         <span><small>Offense</small><strong>{jutsu.ap === 40 ? "Any · Utility" : bloodlineOffense}</strong></span>
                         <span><small>Element</small><strong>{specialElement.trim() || "Unbound"}</strong></span>
                     </div>
@@ -508,8 +508,8 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                         return (
                             <div className="summary-box bloodline-damage-section">
                                 <h4>Damage</h4>
-                                <label>Effect Power (Lv.50 max · Lv.1 ˜ value - 9.8)</label>
-                                <select aria-label="Effect power" value={damageMode} onChange={(e) => handleDamageMode(e.target.value)}>
+                                <label htmlFor={`technique-power-${jutsuIndex}`}>Effect Power (Lv.50 max · Lv.1 ˜ value - 9.8)</label>
+                                <select id={`technique-power-${jutsuIndex}`} aria-label="Effect power" value={damageMode} onChange={(e) => handleDamageMode(e.target.value)}>
                                     <option value="standard">40 — Standard · Lv.1 ˜ 30.2</option>
                                     <option value="nuke" disabled={strongUsedElsewhere}>50 — Nuke · Lv.1 ˜ 40.2{strongUsedElsewhere ? " [already used]" : " (+1 pt)"}</option>
                                     <option value="pierce" disabled={pierceUsedElsewhere}>Pierce: true damage, up to 900{pierceUsedElsewhere ? " [already used]" : " (+1 pt)"}</option>
@@ -606,7 +606,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                     <h2><GameLettering text="Bloodline Awakening" /></h2>
                     <p>Design a bloodline and its techniques, then seal it and equip it to your shinobi.</p>
                 </div>
-                <div className="bloodline-awakening-hero-stats" aria-label="Awakening summary">
+                <div className="bloodline-awakening-hero-stats" role="group" aria-label="Awakening summary">
                     <span><small>Ritual grade</small><strong>{rank}</strong></span>
                     <span><small>Chakra nature</small><strong>{specialElement.trim() || "Unbound"}</strong></span>
                     <span><small>Techniques</small><strong>{jutsuCount}</strong></span>
@@ -654,7 +654,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                     <div className="bloodline-awakening-section-heading"><span>01</span><div><small>Identity seal</small><h3>Bloodline Details</h3></div></div>
                     <label htmlFor="bloodline-name">Name</label><input value={bloodlineName} id="bloodline-name" onChange={(e) => setBloodlineName(e.target.value)} />
                     <label htmlFor="bloodline-lore">Bloodline Text / Lore</label><textarea rows={3} id="bloodline-lore" value={bloodlineLore} onChange={(e) => setBloodlineLore(e.target.value)} placeholder="Describe what this bloodline is, where it comes from, or what makes it special." />
-                    <label htmlFor="bloodline-element">Special Element</label><input value={specialElement} id="bloodline-element" onChange={(e) => setBloodlineSpecialElement(e.target.value)} placeholder="Example: Crystal, Lava, Storm, Shadow Flame" />
+                    <label htmlFor="bloodline-element">Special Element</label><input value={specialElement} id="bloodline-element" onChange={(e) => setBloodlineSpecialElement(e.target.value)} placeholder="For example, Crystal" />
                     <div className="bloodline-chip-row">
                         {elementSuggestions.map((el) => (
                             <button type="button" key={el} className="bloodline-chip" onClick={() => setBloodlineSpecialElement(el)}>{el}</button>

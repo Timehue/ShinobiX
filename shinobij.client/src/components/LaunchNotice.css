@@ -40,3 +40,9 @@
     text-underline-offset: 2px;
 }
 .launch-notice a:focus-visible { outline: 2px solid #f2cf7d; outline-offset: 2px; }
+
+@media (pointer: coarse), (max-width: 979px) {
+    /* Keep the same space above Hide Menu as the link grows. */
+    .launch-notice { margin-bottom: 5px; }
+    .launch-notice a { min-height: 48px; }
+}

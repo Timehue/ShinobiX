@@ -25,7 +25,7 @@
 .card:has(.stat-group-list) > p {
     text-align: center;
     color: rgba(232,212,150,0.85) !important;
-    font: 400 12px "Source Sans 3", sans-serif !important;
+    font: 400 12px "SJ Sans", sans-serif !important;
     margin: 0 0 18px 0;
 }
 .card:has(.stat-group-list) > p strong {
@@ -89,7 +89,7 @@
     margin: 0 !important;
 }
 .card:has(.stat-group-list) .stat-group-heading span {
-    font: 400 12px "Source Sans 3", sans-serif !important;
+    font: 400 12px "SJ Sans", sans-serif !important;
     letter-spacing: 0.04em !important;
     color: #d0b17b !important;
     text-transform: none !important;
@@ -143,7 +143,8 @@
     line-height: 1;
 }
 .card:has(.stat-group-list) .location-button small {
-    font: 500 11px "Source Sans 3", sans-serif !important;
+    font: 600 12px "SJ Sans", sans-serif !important;
+    opacity: 1 !important;
     text-transform: none !important;
     letter-spacing: 0.04em !important;
     color: #d0b17b !important;
@@ -156,7 +157,7 @@
     border-left: 4px solid #e8d496 !important;
     border-radius: 6px !important;
     color: #eef6ff !important;
-    font: 600 13px/1.45 "Source Sans 3", sans-serif !important;
+    font: 600 13px/1.45 "SJ Sans", sans-serif !important;
     margin: 12px 0 14px !important;
     padding: 12px 14px !important;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.05) !important;
@@ -196,7 +197,7 @@
 
 .training-guide-panel li {
     color: var(--slate-300);
-    font: 500 12px/1.4 "Source Sans 3", sans-serif;
+    font: 500 12px/1.4 "SJ Sans", sans-serif;
 }
 
 .training-guide-panel > p {
@@ -291,9 +292,9 @@
     padding: 8px 6px !important;
     gap: 4px !important;
     overflow-wrap: anywhere;
-    font-size: 10px !important;
+    font-size: 13px !important;
     line-height: 1.25;
-    letter-spacing: 0.08em !important;
+    letter-spacing: 0.02em !important;
     text-align: center !important;
 }
 
@@ -303,7 +304,8 @@
 }
 
 .training-timer-modal .training-timer-grid > .location-button small {
-    font-size: 9px !important;
+    font-size: 12px !important;
+    opacity: 1 !important;
     line-height: 1.25;
 }
 

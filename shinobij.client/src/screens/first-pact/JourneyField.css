@@ -73,6 +73,10 @@
         width: max-content; max-width: 88%; text-align: center; pointer-events: none;
     }
 }
+.journey-field[data-kitchen] {
+    background: #1e1b18 url("/landing/closing-ink.webp") center 64% / cover;
+    > canvas { height: auto; max-height: 100%; box-shadow: 0 2px #ac8952, 0 5px 9px #20120970; }
+}
 .journey-field-reply {
     color: var(--pact-paper); background: #211c18; font-weight: 650; text-align: center;
     border-top: 1px solid #e0b36b; margin: 0; padding: 8px 18px;
@@ -214,4 +218,5 @@
     .journey-header small, .journey-key-hint, .journey-talk strong { display: none; }
     .journey-header h1 { font-size: 24px; align-self: center; }
     .journey-field .pact-pace { bottom: 67px; }
+    .journey-pad { left: max(5px,env(safe-area-inset-left)); bottom: 5px; }
 }

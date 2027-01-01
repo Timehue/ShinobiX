@@ -282,11 +282,12 @@ export function CardClashDuel({
         ? `Keeper's Path · ${keeperRun.label}`
         : tileDifficulty === "hard" ? "Card battle · Hard" : tileDifficulty === "easy" ? "Card battle · Easy" : "Card battle · Medium";
 
-    return <main className={`chronicle-shell chronicle-encounter ${duel && !done ? "chronicle-shell--duel-active" : ""}`} style={sceneStyle}>
-        <header className="chronicle-header">
-            {/* Never disabled: this is the only exit, and the server owns the
-                match state — abandoning mid-request is always safe. */}
-            <button onClick={leaveShowdown}>Leave Showdown</button>
+    const playing = !!duel && !done;
+    return <section className={`chronicle-shell chronicle-encounter ${playing ? "chronicle-shell--duel-active" : ""}`} style={sceneStyle}>
+        <header className={playing ? "ui-sr-only" : "chronicle-header"}>
+            {/* The board has its own exit. Keep the encounter title available
+                to screen readers and the exit usable during an initial load. */}
+            {!playing && <button onClick={leaveShowdown}>Leave Showdown</button>}
             <h1>Shinobi Chronicle Showdown<small>{headerSmall}</small></h1>
         </header>
         {busy && !duel ? <section className="chronicle-panel"><h2>Preparing the table</h2><p>The server is validating the 40-card decks.</p></section> : null}
@@ -360,5 +361,5 @@ export function CardClashDuel({
             <section className="chronicle-panel" style={{ marginBottom: 12, textAlign: "center" }}><h2>{won ? "Seal Claimed" : hollowGateCardMatchId ? draw ? "Draw: Ambush Fades" : "Keeper Wins" : draw ? "Draw: Seal Holds" : "Seal Holds"}</h2><p>{won ? `You won the Chronicle Showdown.${sealPoints > 0 ? ` +${sealPoints} Chronicle Points.` : ""}` : hollowGateCardMatchId ? "The ambush fades after 33% max HP recoil, stopping at 1 HP." : draw ? "A draw is not enough to break the seal." : "The Chronicle Keeper won the showdown."}</p><button onClick={() => void resolve()} disabled={busy}>Continue</button></section>
         ) : null}
         {duel ? <ChronicleDuelBoard key={matchId || "duel"} state={duel} onResolutionReadyChange={setResolutionReady} cardsById={cardsById} playerAvatar={ownAvatar} opponentAvatar={opponentAvatar ?? chronicleDuelistAvatar(foeName)} busy={busy} aiActing={aiActing} error={error} onExit={leaveShowdown} exitLabel="Leave encounter" onAction={(intent) => void act(intent)} /> : null}
-    </main>;
+    </section>;
 }

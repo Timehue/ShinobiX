@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { compressDataUrl } from "../lib/shared-images";
 
 export function AiImagePrompt({
@@ -10,6 +10,7 @@ export function AiImagePrompt({
     suggestedPrompt: string;
     onImage: (image: string) => void;
 }) {
+    const promptId = useId();
     const [prompt, setPrompt] = useState(suggestedPrompt);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState("");
@@ -73,10 +74,11 @@ export function AiImagePrompt({
 
     return (
         <div className="ai-image-generator">
-            <label>{label} AI Prompt</label>
+            <label htmlFor={promptId}>{label} AI Prompt</label>
 
             <div className="ai-image-prompt-row">
                 <input
+                    id={promptId}
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder="Small prompt for generated art"
