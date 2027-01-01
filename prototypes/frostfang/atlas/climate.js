@@ -12,17 +12,10 @@ function path(c,pts,width,ink){
   c.lineCap='round';c.lineJoin='round';c.lineWidth=width;c.strokeStyle=ink;c.stroke()
 }
 
-export function winter(c,t,{visible,pool,oval,density},still,weather){
-  for(const [x,y] of coldLights){
+export function winter(c,t,{visible,pool,oval,density,images},still,weather){
+  // Freestanding lamps project their own light with the post.
+  if(!images.lanternPier)for(const [x,y] of coldLights){
     if(!visible(x,y,45))continue
-    if(weather){
-      // Stay inside the painted lantern glass. The iron cap, chain and
-      // icicles are part of the lantern's foreground contour.
-      const pulse=.77+.17*sin(t*3.12+x)+.06*sin(t*6+y)
-      pool(x,y,23,26,weather.night>.5?'#ff913774':'#ffab4348')
-      pool(x,y,4.7*pulse,8.8*pulse,'#ffecacbd')
-      continue
-    }
     pool(x,y,26,31,'#a6ecff5a')
     oval(x,y,5.6,9,'#72caee5e')
     pool(x,y,7+sin(t*3.12+x),12,'#f4fcffbe')
@@ -139,16 +132,27 @@ function sail(c,x,y,w,h,air,dark){
   path(c,[x-w*.5,y-.48,x+w*.5,y-.48],.5,'#e2b989')
 }
 
-function boat(c,t,{oval,pool},cx,cy,size,sign){
+function boat(c,t,{oval,pool,images},cx,cy,size,sign){
   const swell=1.68*sin(1.84*t+cx)
   c.save();c.translate(cx+sin(t*.63)*3,cy+swell);c.scale(size*sign,size)
-  oval(0,1,38,6,'#0a122aa3')
+  oval(0,1,35,3.5,'#0a122a8a')
   for(let i=0;i<8;i++){
     const len=sin(i*9+t*3)*4
     oval(-23+sin(t*2+i)*3,6+i*2,7+len,.8,'#f1a95370')
     oval(4+cos(t+i)*7,5+i*1.72,14+len,.69,'#91d8fa52')
   }
   c.rotate(.034*sin(2.04*t+cx))
+  if(images.coaster){
+    c.drawImage(images.coaster,-39,-67,78,69)
+    pool(-19,-15,14,10,'#ff9d5674')
+    for(const side of [-1,1]){
+      const tide=sin(3*t+side+cx)
+      oval(side*(29+tide*3),-1+tide*.6,7+tide*3,.54,'#addef793')
+      oval(side*(24-tide*4),1-tide,8-tide*4,.5,'#82c8e571')
+    }
+    c.restore()
+    return
+  }
   const wood='#442c28',brass='#dca768'
   path(c,[-35,-15,3,-66,35,-12],.78,'#32283a')
   path(c,[3,-9,3,-67],2.56,wood);path(c,[3.65,-10,3.65,-66],.67,brass)

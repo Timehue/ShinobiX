@@ -34,7 +34,7 @@ function walk(nav,from,to,label) {
 // These are landmarks someone can actually walk up to. Check the emitted
 // mask after packing as well as the approach on either side of the object.
 const fixtures={
-  frostfang:[[599,525],[366,517],[696,682],[280,538],[943,529],[1279,522]],
+  frostfang:[[599,525],[366,517],[696,682],[280,538],[943,529],[1279,522],[696,310],[825,310]],
   central:[[528,466],[528,706],[875,459],[940,735],[461,732]],
   'ashen-leaf':[[189,427],[268,452],[654,537],[721,556],[626,546],[1156,491]],
   stormveil:[[320,730],[183,444],[256,428],[745,698],[839,107],[599,266]],
@@ -78,6 +78,16 @@ function checkGround(map,nav,town){
   }
   for(const [x,y] of town.posts)
     assert.ok(!nav.open(x*scale,y*scale),key+' open lamp or pole '+[x,y])
+  if(key==='frostfang'){
+    for(const [name,n] of Object.entries({upright:14,bollard:8,lanternPier:4,stoneLamp:4}))
+      assert.equal(town.uprights.filter(item=>item.key===name).length,n,name)
+  }
+  for(const item of town.uprights){
+    const {center}=foundation(item)
+    assert.equal(center,item.root,key+' shifted upright')
+    const back=key==='central'?25:item.key==='stoneLamp'?12:item.key==='lanternPier'?6:2
+    assert.ok(!nav.open(center,item.y-back*scale),key+' open post or plinth '+[item.root,item.y])
+  }
   if(anvils[key]){
     const [x,y]=anvils[key].map(n=>n*scale)
     assert.ok(!nav.open(x,y)&&nav.open(x,y+12),key+' forge')

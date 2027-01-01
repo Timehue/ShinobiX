@@ -26,6 +26,8 @@ const roofLines={
 }
 export function foundation(item){
   const {x,y,w,h,key,id}=item
+  if(item.root!=null)return {center:item.root,back:item.radius*1.1+3,right:item.radius+2,
+    front:y+3,tree:false,hall:false,ring:false,foot:.15,eave:.48}
   const tree=crowns.has(key)
   const hall=!!id||homes.has(key)
   const ring=id==='battle-arena'||id==='arena-district'||id==='pet-colosseum'

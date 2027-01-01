@@ -21,7 +21,7 @@ export function project(item,eyeX,eyeY,breeze){
   const tall=base.hall||base.tree||item.arch
   const lift=tall?.039:.016
   item.h=altitude*(1+far*lift)
-  const dx=side*Math.min(17,altitude*(tall?.068:.032))
+  const dx=side*Math.min(17,altitude*(tall?.068:item.root!=null ? .016 : .032))
   item.ridge=dx+(base.tree?breeze*Math.min(3.1,altitude*.026):0)
   item.wall=base.hall&&!item.arch?dx*Math.min(.65,base.eave*1.24):
     base.tree?item.ridge*.18:dx*base.eave

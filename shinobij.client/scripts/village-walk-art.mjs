@@ -49,9 +49,9 @@ export function villageWalkArt(root){
 // Each sprite has a small 1-bit alpha map for taps and line of sight.
 // Keep the gate opening, the gaps under branches and empty roof corners.
 // Use the original crop so repeated houses share just one mask per town.
-async function silhouettes(layout,images,sources){
+async function silhouettes(items,images,sources){
   const masks={}
-  for(const {key,crop,slot} of layout.scenery()){
+  for(const {key,crop,slot} of items){
     const id=slot??key
     if(masks[id])continue
     const art=sharp(sources.get(images[key]))
@@ -110,7 +110,7 @@ async function buildArt(publish,demo,here,pub){
     const depth=enabled(key)
     const {town,floors}=streetPlans(key,layout,depth)
     if(depth){
-      town.masks=await silhouettes(layout,images,sources)
+      town.masks=await silhouettes([...layout.scenery(),...town.uprights],images,sources)
       compactWalk(town)
       for(const floor of Object.values(floors))compactWalk(floor)
     }

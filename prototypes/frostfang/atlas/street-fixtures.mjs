@@ -4,10 +4,25 @@
 import {crossings} from './moonshadow.js'
 
 export function fitStreet(nav,{key,scale}){
-  const covers=[],posts=[]
+  const covers=[],posts=[],uprights=[]
   function foot(x,y,rx,ry){
     const u=x*scale,v=y*scale,w=rx*scale+5,h=ry*scale+3.5
     nav.block(u-w,v-h,u+w,v+h,(a,b)=>((a-u)/w)**2+((b-v)/h)**2<=1)
+  }
+  // The sprite base and the obstacle share one position. Snow lanterns
+  // have an offset foot and the lions occupy the depth of a broad plinth.
+  // Width and depth radii, distance from the lower edge to the contact
+  // center, and fraction of the width that overhangs the upright.
+  const bases={
+    frostfang:[3,3,2,1/6],central:[36,23,25],moonshadow:[12,4,3],
+    stormveil:[7,4,3],'ashen-leaf':[7,4,3],
+    bollard:[5,4,3],lanternPier:[12,6,6,.195],stoneLamp:[13,11,12]
+  }
+  function raise(x,y,w,h,side=1,kind='upright'){
+    const [rx,ry,back,offset=0]=bases[kind==='upright'?key:kind]
+    foot(x,y-back,rx,ry)
+    uprights.push({key:kind,x:(x+side*offset*w)*scale,y:y*scale,w:w*scale,h:h*scale,
+      flip:side<0,root:x*scale,radius:rx*scale})
   }
   function wall(x,y,u,v){
     nav.block(x*scale-4,y*scale-3,u*scale+4,v*scale+3)
@@ -37,24 +52,19 @@ export function fitStreet(nav,{key,scale}){
       x+r*1.42,top+h*.24,x+r,top+h*.27,x+r,y-h*.44,x+r*.56,y-h*.32,x+r,y)
   }
   const draw={frostfang,central,'ashen-leaf':grove,stormveil,moonshadow,sunscar}[key]
-  draw({foot,wall,cover,beam,post,light,lamp})
-  return {covers,posts}
+  draw({foot,wall,cover,beam,post,light,lamp,raise})
+  return {covers,posts,uprights}
 }
 
-function frostfang({foot,wall,cover,beam,post,light,lamp}){
+function frostfang({wall,cover,beam,post,raise}){
   // Lantern posts along the two winding quays. The beam projects over
   // the path. Only the upright, never the hanging glass, stops movement.
-  for(const [x,y,side] of [
-    [179,522,1],[366,517,-1],[599,525,1],[943,529,-1],[1153,521,1],[1279,522,1],
-    [97,696,1],[252,657,-1],[348,664,-1],[504,684,1],[1008,684,-1],
-    [1188,657,-1],[1277,657,1],[1451,696,-1]
-  ]){
-    post(x,y,60,2.6,3)
-    beam(y,x-7*side,y-53,x+21*side,y-49,2.6)
-    const u=x+side*11
-    beam(y,u,y-50,u,y-40,1)
-    light(y,u,y-31,11,19)
-  }
+  for(const args of [
+    [179,522,28,60,1],[366,517,31,60,-1],[599,525,29,59,1],[943,529,30,61,-1],
+    [1153,521,30,60,1],[1279,522,29,53,1],[97,696,38,67,1],[252,657,28,57,-1],
+    [348,664,30,68,-1],[504,684,36,63,1],[1008,684,40,69,-1],[1188,657,27,57,-1],
+    [1277,657,28,58,1],[1451,696,36,65,-1]
+  ])raise(...args)
   // Use short sections following the coping. Do not seal the landings.
   function edge(points,north){
     for(let i=1;i<points.length;i++){
@@ -79,20 +89,13 @@ function frostfang({foot,wall,cover,beam,post,light,lamp}){
   edge([[843,672],[936,688],[1111,656],[1181,656]],false)
   edge([[1277,654],[1335,663],[1432,686]],false)
   for(const [x,y] of [[280,538],[335,538],[267,661],[326,661],[1182,538],[1236,538],[1204,661],[1260,661]])
-    lamp(x,y,44,5)
-  for(const [x,y,side] of [[708,535,-1],[819,535,1],[696,683,-1],[828,684,1]]){
-    post(x,y,91,8,13)
-    beam(y,x,y-49,x+35*side,y-52,3)
-    beam(y,x+26*side,y-62,x+26*side,y-43,2)
-    light(y,x+26*side,y-32,15,24)
-  }
+    raise(x,y,12,47,1,'bollard')
+  for(const [x,y,side] of [[708,535,-1],[819,535,1],[696,683,-1],[828,684,1]])
+    raise(x,y,47,95,side,'lanternPier')
   for(const [a,b] of [[280,267],[334,326],[708,695],[819,828],[1182,1204],[1236,1260]])
     beam(662,a,513,b,636,a>600&&a<900?5:3)
-  for(const [x,y] of [[696,322],[825,322]]){
-    foot(x,y-12,13,11)
-    cover(y,x-14,y,x-13,y-44,x-8,y-49,x-9,y-63,x-13,y-66,x,y-78,
-      x+13,y-66,x+9,y-63,x+8,y-49,x+13,y-44,x+14,y)
-  }
+  for(const x of [696,825])raise(x,322,31,79,1,'stoneLamp')
+  for(const x of [676,838])raise(x,978,32,82,1,'stoneLamp')
   cover(324,590,322,605,299,653,291,684,279,684,322)
   cover(324,837,279,866,291,914,298,934,322,837,322)
   post(114,936,122)
@@ -101,7 +104,7 @@ function frostfang({foot,wall,cover,beam,post,light,lamp}){
   cover(942,1396,850,1372,861,1348,910,1363,911,1385,894)
 }
 
-function central({foot,cover,beam,post,lamp}){
+function central({foot,cover,beam,post,lamp,raise}){
   for(const mirror of [false,true]){
     const x=u=>mirror?1402-u:u
     const side=(front,...points)=>cover(front,...points.map((v,i)=>i%2?v:x(v)))
@@ -113,17 +116,15 @@ function central({foot,cover,beam,post,lamp}){
     side(470,514,386,538,389,538,454,524,450,514,454)
     post(x(93),443,155,4,6)
     side(442,98,320,124,320,124,395,111,390,98,395)
-    side(727,493,729,494,691,485,685,496,650,505,650,512,634,513,618,532,608,
-      550,613,564,624,557,641,554,647,559,667,554,683,564,685,564,728)
-    foot(x(527),704,36,23)
+    raise(x(527),729,94,131,mirror?-1:1)
     side(745,450,745,455,706,451,700,452,683,444,681,458,671,461,661,465,672,
       478,681,469,683,469,700,466,706,472,745)
     foot(x(461),735,10,9)
   }
 }
 
-function grove({foot,cover,beam,lamp,light}){
-  for(const [x,y] of [[189,429],[268,453],[684,483],[626,547],[1156,492]])lamp(x,y,39,7)
+function grove({foot,cover,beam,raise,light}){
+  for(const [x,y] of [[189,429],[268,453],[684,483],[626,547],[1156,492]])raise(x,y,26,45)
   // Handrails wind over the arched decks. Gaps between rungs stay open.
   for(const [x,y,u,v,m,n] of [
     [168,469,210,433,182,427],[210,478,247,441,226,438],
@@ -151,12 +152,9 @@ function grove({foot,cover,beam,lamp,light}){
   for(const [x,y] of [[338,177],[376,185],[607,158],[641,191]])light(240,x,y,10,19)
 }
 
-function moonshadow({foot,cover,post,beam,light,lamp}){
-  for(const [x,y] of [[560,249],[747,246],[664,605],[859,605],[807,831],[1009,831]]){
-    foot(x,y-3,12,4)
-    cover(y,x-14,y,x-13,y-12,x-10,y-14,x-10,y-54,x-18,y-55,
-      x-6,y-66,x,y-82,x+5,y-67,x+17,y-55,x+10,y-54,x+10,y-14,x+13,y-12,x+14,y)
-  }
+function moonshadow({foot,cover,post,beam,light,lamp,raise}){
+  for(const [x,y] of [[560,249],[747,246],[664,605],[859,605],[807,831],[1009,831]])
+    raise(x,y,44,86)
   for(const [x,y,r] of crossings){
     const trim=[]
     for(let i=-8;i<=8;i++)trim.push(x+r*i/8,y+3+12*(i/8)**2)
@@ -177,12 +175,20 @@ function moonshadow({foot,cover,post,beam,light,lamp}){
   light(701,941,659,16,31)
 }
 
-function stormveil({foot,wall,cover,post,beam,lamp}){
-  for(const [x,y] of [[402,225],[443,243],[599,267],[692,250],[806,250],[989,278],[1221,252],
-    [1334,257],[1487,240],[302,347],[298,445],[414,460],[425,516],[440,372],[662,351],
-    [752,354],[1196,351],[1291,359],[746,700],[959,700],[591,590],[732,605],[968,600],
-    [1183,598],[1381,551],[241,523],[267,599],[481,874],[710,850],[971,852],[1186,868]])
-    lamp(x,y,y>=800?56:40,y>=800?10:7)
+function stormveil({foot,wall,cover,post,beam,lamp,raise}){
+  // Rope-bound timber lamps stand on the docks. The stone stair and
+  // barrel lanterns remain on their original masonry and casks.
+  for(const args of [
+    [402,225,17,39],[443,243,13,30],[599,267,17,37],[989,278,18,41],
+    [1487,240,18,36],[302,347,18,57],[298,445,18,54],[414,460,20,54],
+    [440,372,18,50],[591,590,18,41],[732,605,19,49],[968,600,18,47],
+    [1183,598,19,49],[1381,551,18,39],[241,523,18,35],[267,599,18,40]
+  ])raise(...args)
+  for(const [x,y] of [
+    [692,250],[806,250],[1221,252],[1334,257],[425,516],[662,351],
+    [752,354],[1196,351],[1291,359],[746,700],[959,700],[481,874],
+    [710,850],[971,852],[1186,868]
+  ])lamp(x,y,y>=800?56:40,y>=800?10:7)
   for(const [x,y] of [[234,293],[264,294],[283,315],[289,397],[322,373],[258,508],[282,497],
     [525,270],[675,253],[823,257],[909,269],[1092,272],[1174,264],[1351,267],[1429,262],
     [463,531],[517,561],[665,593],[992,601],[1087,593],[1254,583],[1315,564],[1426,525]])

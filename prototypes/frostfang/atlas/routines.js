@@ -117,7 +117,8 @@ export function residents(scene,nav,images,pace){
     'Mill smith · The wheel needs new iron tires before the rains.',{craft:'smith',fixed:true})
   if(key==='central'){
     const smith=people.find(p=>p.kind==='coast-sovereign-smith')
-    if(smith)Object.assign(smith,{craft:'smith',fixed:true,face:1})
+    if(smith)Object.assign(smith,{craft:'smith',fixed:true,face:1,
+      line:'Goro · Watch the colour of the steel. Bring your materials inside and I’ll show you the patterns.'})
   }
   // A gate runner starts in earshot of the arrival point, then rejoins
   // the neighborhood. Returning from a service never moves the hero.

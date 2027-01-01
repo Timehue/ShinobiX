@@ -93,7 +93,8 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
     landmark:key==='central'?assets.images['celestial-tower']:assets.crest,
     subtitle:layout.subtitle
   })
-  const things=layout.scenery(),town=navigation(things,layout,assets.town)
+  const streetArt=layout.scenery(),town=navigation(streetArt,layout,assets.town)
+  const things=assets.town.uprights?.length?streetArt.concat(assets.town.uprights):streetArt
   const memory=remember(name,key),enhanced=town.depth
   const prefs=enhanced?preferences(memory,layout,name):null
   const loading=new Map()

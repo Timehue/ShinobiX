@@ -166,6 +166,17 @@ export function architecture(scene,c,brush,images,trace){
   function lamps(item){
     if(scene.wide)return
     const {x,y,w,h,id,key,base}=item
+    if(item.root!=null){
+      if(layout.key==='central'||key==='bollard'||item.hiddenBy>.8)return
+      const snow=layout.key==='frostfang'&&key==='upright',pier=key==='lanternPier'
+      const f=key==='stoneLamp'?.69:snow?.47:.535
+      const dx=snow?.19:pier?.267:0
+      const swing=scene.lowMotion?1:1+.05*sin(sky.time*5.6+x)
+      const radius=w*(snow?.49:pier?.36:.72)*swing
+      pool(x+w*dx+(item.flip?-1:1)*item.ridge*f,y-h*f,radius,radius*1.15,
+        'rgba(255,148,41,'+(.19+sky.lamps*.3)*(1-item.hiddenBy)+')')
+      return
+    }
     if(!base.hall&&!item.arch)return
     c.save()
     const lit=sky.lamps

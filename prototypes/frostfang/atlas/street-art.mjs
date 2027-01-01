@@ -73,6 +73,12 @@ export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names,depth=
     const group=key==='central'?'central':'villages'
     if(catalog)deepStrictEqual(map.doors.map(d=>d.id).sort(),Object.keys(names[group]).sort(),key+' entrances differ from current menu')
     const images=towns[key]={}
+    const fixtures=join(here,'art/fixtures')
+    if(enabled(key)){
+      images.upright=await bitmap(join(fixtures,key+'.webp'))
+      const extras={frostfang:['lanternPier','bollard','stoneLamp'],stormveil:['coaster']}
+      for(const name of extras[key]??[])images[name]=await bitmap(join(fixtures,name+'.webp'))
+    }
     for(const id of streetWorkers(key,enabled(key)))
       images[id]=await bitmap(join(here,'art/work',id+'.webp'))
     if(catalog)images.ground=await bitmap(join(pub,'sector-map',outskirts(key).file))
@@ -102,7 +108,10 @@ export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names,depth=
     if(key==='frostfang') {
       crests[key]=await bitmap(join(demo,'wolf.webp'),180)
       for(const prop of ['fish-cart','kettle','sled'])images[prop]=await bitmap(join(here,'art/props',prop+'.webp'),166)
-      for(const [member,file] of Object.entries(north))images[member]=await bitmap(join(demo,file+'.webp'))
+      for(const [member,file] of Object.entries(north)){
+        const source=member==='terrain'&&enabled(key)?join(fixtures,'quay.webp'):join(demo,file+'.webp')
+        images[member]=await bitmap(source)
+      }
       for(const [district,props] of Object.entries(snow))for(const prop of props) {
         images[prop]=await bitmap(join(pub,'sector-map',district,prop+'.avif'))
       }
