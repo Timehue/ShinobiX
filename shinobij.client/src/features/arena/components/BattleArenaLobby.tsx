@@ -38,15 +38,11 @@ type BattleArenaLobbyProps = {
 };
 
 export function BattleArenaLobby({
-    character,
-    updateCharacter,
-    playerRoster,
+    character, updateCharacter, playerRoster,
     activeTab,
     aiLevel,
-    sparSearch,
-    sparOpponents,
-    incomingSpars,
-    incomingPetSpars,
+    sparSearch, sparOpponents,
+    incomingSpars, incomingPetSpars,
     availablePetCount,
     onBack,
     onTabChange,
@@ -58,8 +54,7 @@ export function BattleArenaLobby({
     onAcceptChallenge,
     onDeclineChallenge,
     onAcceptPetChallenge,
-    onOpenPetArena,
-    onOpenCardHall,
+    onOpenPetArena, onOpenCardHall,
     sharedImages,
 }: BattleArenaLobbyProps) {
     return (

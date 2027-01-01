@@ -117,6 +117,14 @@ test("the production CSS build ships the kill to Chromium and Firefox AND to Saf
     }
 });
 
+const minimum = new Map<string, number>([
+    [".creator-card", 0.88], [".admin-subpanel", 0.88], [".inventory-card", 0.88],
+    [".profile-card", 0.88], [".cinematic-card", 0.88], [".technique-filter-panel", 0.88],
+    [".technique-selected-panel", 0.88], [".admin-panel-heading", 0.88], [".ai-preset-card", 0.88],
+    [".landing-cta--ghost", 0.74],
+    [".chronicle-card__header", 0.42],
+]);
+
 test("every selector lite-fx compensates still exists in the stylesheets", () => {
     // Class selectors that appear in a `html.lite-fx ...` rule are compensations
     // for a real rule elsewhere. If the real one is gone or renamed, the
@@ -125,7 +133,7 @@ test("every selector lite-fx compensates still exists in the stylesheets", () =>
     const compensated = new Set(
         [...liteFx.matchAll(/^html\.lite-fx ([^,{\n*]+?)\s*[,{]\s*$/gm)].map((m) => m[1].trim()),
     );
-    assert.ok(compensated.size >= 12, `expected the compensation list, found ${compensated.size}`);
+    assert.deepEqual(compensated, new Set(minimum.keys()));
 
     const corpus = allCss(srcDir).map((f) => readFileSync(f, "utf8")).join("\n");
     const orphaned = [...compensated].filter((sel) => {
@@ -136,16 +144,16 @@ test("every selector lite-fx compensates still exists in the stylesheets", () =>
     assert.deepEqual(orphaned, [], "lite-fx compensates selectors that no longer exist");
 });
 
+test("login highlights stay unpainted without backdrop blur", () => {
+    const css = readFileSync(path.join(srcDir, "styles", "landing-skin.css"), "utf8");
+    const rule = css.match(/\.landing-login-screen \.landing-login-highlights span\s*\{([^}]*)\}/)?.[1] ?? "";
+    assert.match(rule, /background:\s*none;/);
+    assert.match(rule, /backdrop-filter:\s*none;/);
+});
+
 test("each reduced-effects surface keeps its backing when blur is disabled", () => {
     // Several surfaces share one background. Check each selector, so grouping
     // two rules or removing a retired caption cannot mask an unprotected panel.
-    const minimum = new Map<string, number>([
-        [".creator-card", 0.88], [".admin-subpanel", 0.88], [".inventory-card", 0.88],
-        [".profile-card", 0.88], [".cinematic-card", 0.88], [".technique-filter-panel", 0.88],
-        [".technique-selected-panel", 0.88], [".admin-panel-heading", 0.88], [".ai-preset-card", 0.88],
-        [".landing-cta--ghost", 0.74], [".landing-login-highlights span", 0.78],
-        [".chronicle-card__header", 0.42],
-    ]);
     const checked = new Set<string>();
     const css = liteFx.replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [, group, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
