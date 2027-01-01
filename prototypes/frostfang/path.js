@@ -79,7 +79,7 @@ export function navigation(things, layout, baked) {
         mask[i] = layout.inside(x,y)
       }
     }
-    if(depth)layFoundations(things,block)
+    if(depth)layFoundations(things,block,layout.key)
     else if(!outside) for(const s of things) {
       if(s.arch) continue
       const r = s.tree ? 8 : s.w*.435+4

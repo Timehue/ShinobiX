@@ -1,5 +1,5 @@
 import {winter} from './atlas/climate.js'
-import {performancePose,regalia} from './atlas/pageantry.js'
+import {performancePose} from './atlas/pageantry.js'
 import {drawAlerts} from './atlas/travel.js'
 import {drawCell,drawPlayer} from './atlas/actor-sheet.js'
 import {footfall} from './atlas/inside/footfall.js'
@@ -58,7 +58,7 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
       if(worldLayer){
         const compact=width<560
         const base=layout.openAir?Math.max(limit(height/578,.8,.93),minZoom):
-          compact?limit(Math.max(1.23,height/498),1.23,1.78):Math.max(z,1.19)
+          compact?limit(Math.max(1.31,height/469),1.31,1.86):Math.max(z*1.09,1.38)
         const landing=scene.entry?.progress??0
         const close=scene.lowMotion?1:1+.075*landing+(scene.speaker?.kind ? .038 : 0)
         z=Math.max(minZoom,base*scene.options.zoom*close)
@@ -110,16 +110,42 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
   }
   // Share unit gradients across roofs, lamps and shadows. A flickering
   // alpha belongs to this draw only and never grows the paint cache.
-  const glows=new Map()
+  const glows=new Map(),soft=new Map()
+  // Fog, embers and lit glass share a small premultiplied falloff per
+  // color. Stretching that tile avoids rebuilding hundreds of gradients.
+  function glow(color){
+    let stamp=soft.get(color)
+    if(!stamp){
+      if(soft.size>=96)return
+      stamp=document.createElement('canvas')
+      stamp.width=stamp.height=64
+      const ink=stamp.getContext('2d')
+      const gradient=ink.createRadialGradient(32,32,0,32,32,32)
+      gradient.addColorStop(0,color);gradient.addColorStop(1,'transparent')
+      ink.fillStyle=gradient
+      ink.fillRect(0,0,64,64)
+      soft.set(color,stamp)
+    }
+    return stamp
+  }
   function pool(x,y,rx,ry,color) {
     if(rx<=0||ry<=0)return
-    c.save()
-    c.translate(x,y);c.scale(rx,ry)
+    const alpha=c.globalAlpha
     if(color.startsWith('rgba(')){
       const end=color.lastIndexOf(',')
       c.globalAlpha*=limit(Number(color.slice(end+1,-1)),0,1)
       color='rgb('+color.slice(5,end)+')'
     }
+    if(worldLayer&&rx<185&&ry<185){
+      const stamp=glow(color)
+      if(stamp){
+        if(c.globalAlpha>.006)c.drawImage(stamp,x-rx,y-ry,rx*2,ry*2)
+        c.globalAlpha=alpha
+        return
+      }
+    }
+    c.save()
+    c.translate(x,y);c.scale(rx,ry)
     let fill=glows.get(color)
     if(!fill){
       fill=c.createRadialGradient(0,0,0,0,0,1)
@@ -129,6 +155,7 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
     c.fillStyle=fill
     c.fillRect(-1,-1,2,2)
     c.restore()
+    c.globalAlpha=alpha
   }
   function oval(x,y,rx,ry,color) {
     c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2)
@@ -249,7 +276,7 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
       const unit=w/(img.width+95)
       c.drawImage(img,0,0,224,img.height,x-w/2,y-h,224*unit,h)
       c.drawImage(img,129,0,img.width-129,img.height,x-w/2+224*unit,y-h,(img.width-129)*unit,h)
-    } else if(worldLayer)worldLayer.object?.(s)
+    } else if(worldLayer)worldLayer.object?.(s,t)
     else if(crop) c.drawImage(img,...crop,x-w/2,y-h,w,h)
     else if(arch && overlap && !scene.wide){
       // Keep both stone gateposts solid. Only fade the roof above the walkway.
@@ -261,7 +288,11 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
     } else c.drawImage(img,x-w/2,y-h,w,h)
     if(effects){
       c.save()
-      if(worldLayer)c.globalAlpha*=1-s.hiddenBy*.78
+      if(worldLayer){
+        c.globalAlpha*=1-s.hiddenBy*.78
+        const k=(s.flip?-1:1)*s.ridge/s.h
+        if(k)c.transform(1,0,-k,1,k*s.y,0)
+      }
       effects.prop(c,s,t)
       c.restore()
     }
@@ -309,9 +340,13 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
       contact.cast(x,y,7.6,1.95,.85)
     }
     if(me) {
+      c.save()
+      const covered=scene.underRoof??0
+      c.globalAlpha*=scene.behindPost?.06:1-.93*covered
       c.beginPath();c.ellipse(x,y,14,5.5,0,0,Math.PI*2)
       c.strokeStyle='#283544';c.lineWidth=1.9;c.stroke()
       c.strokeStyle=scene.badge?traditions[scene.book.p.badge].shade:'#ffdf89';c.lineWidth=scene.badge?1.7:1;c.stroke()
+      c.restore()
     }
     c.save()
     c.translate(x,y)
@@ -325,16 +360,15 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
       const sole=planted?(moving?contact.step(face,col,34):contact.boots(face,34)):dim*32.8/34
       const row=moving?face*2:0
       const t=scene.lowMotion?0:time*.001
-      if(court)regalia(c,p,t,true)
       if(musician||p.role==='net')performancePose(c,images,p,t)
       else if(p.kind==='royal-guard'){
         c.drawImage(img,-12.25,-38.5,24.5,38.5)
         if(!scene.lowMotion)pool(8,-35,3,4,'rgba(255,231,157,'+Math.max(0,Math.sin(time*.002+p.x))*.91+')')
-      }else if(ATLAS && (p.load || p.relay || p.activity || p.bag)) {
+      }else{
         if(p.role==='shopper')p.activity.time=t+p.x
-        drawPose(c,images,p)
-      }else drawCell(c,img,col*dim,row*dim,dim,dim,-17,-34*sole/dim,34,34)
-      if(court)regalia(c,p,t,false)
+        const working=ATLAS&&(court||p.load||p.relay||p.activity||p.vendor)
+        if(!working||!drawPose(c,images,p))drawCell(c,img,col*dim,row*dim,dim,dim,-17,-34*sole/dim,34,34)
+      }
       if(ATLAS && (p===scene.speaker || p===scene.meeting)){
         const pulse=scene.lowMotion?0:Math.sin(time*.004)
         pool(0,-39,12,10,'#ffd571a6')
@@ -540,7 +574,12 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
     sorted.push(...actors,...visible)
     sorted.sort(byFeet)
     for(const item of sorted) {
-      if(ATLAS && item.cargo)counter(c,images,item)
+      if(ATLAS && item.cargo){
+        c.save()
+        worldLayer?.clip?.(c,item.x,item.y)
+        counter(c,images,item)
+        c.restore()
+      }
       else if(item.key)object(item,time)
       else if(worldLayer)worldLayer.sprite(c,item,time,actor)
       else actor(item,time)
@@ -601,10 +640,10 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
   }
   function resident(point) {
     const radius=Math.max(13,17/z)
-    const cost=p=>Math.hypot(point.x-p.x,point.y-(p.y-15))
+    const cost=p=>Math.hypot(point.x-p.x-(p.yieldX??0),point.y-(p.y-15)-(p.yieldY??0))
     return scene.people.filter(p=>!p.hidden&&!p.animal&&!p.entry&&cost(p)<radius+2 &&
-      !scene.things.some(s=>s.y>p.y && point.y>s.y-s.h*.8 && point.y<s.y &&
-        Math.abs(point.x-s.x)<s.w*.39 && !s.arch&&!(s.hiddenBy>.5)))
+      !scene.things.some(s=>s.y>p.y && (worldLayer?.blocks?worldLayer.blocks(s,point):
+        point.y>s.y-s.h*.8 && point.y<s.y && Math.abs(point.x-s.x)<s.w*.39 && !s.arch)))
       .sort((a,b)=>cost(a)-cost(b))[0]
   }
   function hit(x,y){

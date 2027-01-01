@@ -26,7 +26,7 @@ export const rounds={
       'Tracker · I count the wheels at dawn and the crates at dusk.'),
   ],
   stormveil:[
-    delivery('angler','fish-basket',[[278,471],[259,543],[310,639],[297,746],[441,770],[601,776]],'coast-nameless-scribe',1,.80,
+    delivery('angler','fish-basket',[[271,471],[259,543],[310,639],[297,746],[441,770],[601,776]],'coast-nameless-scribe',1,.80,
       'Fisher · Two silverfish for the noodle cook. The red one goes to the winner.',
       'Cook · The crew comes in hungry when the tide turns.'),
     delivery('merchant','hotbox',[[657,758],[755,781],[843,711],[841,571],[729,556]],'stormveil-defender',-1,.28,
@@ -86,7 +86,7 @@ export const rounds={
     delivery('tracker','log-bundle',[[669,839],[711,801],[748,761],[746,699],[796,684]],'coast-wild-tracker',1,.14,
       'Sled driver · I stack the dry wood on top for the first fire.',
       'Wood keeper · Leave two logs for the bridge lanterns.'),
-    delivery('courier','gift',[[1002,501],[871,496],[779,473],[717,397],[740,321],[748,307]],'chronicle-scribe',-1,.52,
+    delivery('courier','gift',[[1002,501],[871,496],[779,473],[717,397],[705,359],[667,345]],'chronicle-scribe',-1,.52,
       'Courier · Maple sweets for the night watch up at Town Hall.',
       'Clerk · The wax is frozen. Warm it in your hands before you open it.'),
     delivery('pilgrim','fruit',[[1107,496],[1196,521],[1229,659],[1234,793],[1147,805]],'coast-nameless-scribe',-1,.68,
@@ -196,10 +196,8 @@ export function deliveryRoute(job,nav,scale,fixture) {
 
 // Only one or two villagers carry goods at once. Everyone walks back
 // empty-handed. The two stands stay in the world when the porter leaves.
-const smoother=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 const pickup=2.3,exchange=4.8
-const cloth={central:[3,'#8f3730'],stormveil:[4,'#305573'],'ashen-leaf':[5,'#50603b'],
-  moonshadow:[2,'#684574'],frostfang:[4,'#386372']}
+const cloth={central:1,stormveil:2,'ashen-leaf':3,moonshadow:4,frostfang:5}
 const order={
   central:[1,2,4,0,3],stormveil:[0,2,1,4,3],'ashen-leaf':[4,1,0,3,2],
   moonshadow:[4,1,2,3,0],frostfang:[0,1,3,2,4]
@@ -227,7 +225,7 @@ function round(map,nav,people,stands,job,index,offset,slow) {
   const first=path[0],last=path.at(-1)
   const side=Math.sign(receiver.x-last.x)
   const homeSide=fixture?.[2]??(Math.sign(first.x-path[1].x)||1)
-  const worker={kind:job.kind,bag:cargo==='dyed-silk',line:job.call,phase:0,face:2,x:first.x,y:first.y}
+  const worker={kind:job.kind,line:job.call,phase:0,face:2,x:first.x,y:first.y}
   const clerk={kind:job.recipient,line:job.answer,phase:0,face:2,...receiver}
   const supply={x:first.x+reach*homeSide,y:first.y,cargo}
   const counter={x:last.x+reach*side,y:last.y,cargo,cloth:cloth[map.key]}
@@ -253,24 +251,24 @@ function round(map,nav,people,stands,job,index,offset,slow) {
     worker.face=2
     const elapsed=time-arrive
     supply.stocked=time<.75||time>=home-1.6
-    counter.stocked=time>=arrive+3.32 && time<home-1.6
+    counter.stocked=elapsed>=1.66 && time<home-1.6
     if(time<pickup || time>=home){
       worker.x=first.x;worker.y=first.y;worker.flip=homeSide<0
       if(time>=home){
         worker.activity=wait
       }else if(time<.75){
-        worker.relay={cargo,offer:1,lower:smoother(time/.75),hold:smoother(time/.7)}
+        if(time>.38)worker.relay={frame:7}
+        else worker.activity=wait
       }else{
-        // Rise with the parcel before turning away from the stand.
-        worker.load={cargo,offer:1-smoother((time-1.24)/.61),lower:1-smoother((time-.75)/.5)}
+        // The crate and the bent, two-handed pose share a tray anchor.
+        worker.load={cargo,frame:time<1.09?6:time<1.43?5:undefined}
         // Turn through the other views instead of snapping straight
         // from the display to its mirror with the parcel in hand.
         if(time>1.85){
           const t=(time-1.85)/(pickup-1.85)
           const turn=1-Math.abs(2*t-1)
           worker.flip=t<.5?homeSide<0:homeSide>0
-          worker.face=2+(cargo==='log-bundle'?1:-1)*Math.round(2*turn)
-          worker.load.turning=turn
+          worker.face=2-Math.round(2*turn)
         }
       }
     }else if(time<arrive || time>=leave){
@@ -280,25 +278,16 @@ function round(map,nav,people,stands,job,index,offset,slow) {
       if(!returning)worker.load={cargo}
     }else{
       worker.x=last.x;worker.y=last.y;worker.flip=side<0
-      // Both parties hold the same object for a beat at the midpoint.
-      // Only one owns the image. Receiving fingers close before release.
-      if(elapsed<1.84){
-        worker.load={cargo,offer:smoother((elapsed-.34)/1.19)}
-        clerk.relay={cargo,offer:1,hold:smoother((elapsed-.82)/.71),receiving:true}
+      // The clerk gestures toward the counter. The tray stays in both
+      // hands until it touches the wood, then both people acknowledge it.
+      if(elapsed<1.66){
+        worker.load={cargo,frame:elapsed<.68?2:elapsed<1.03?5:6}
       }else{
-        const hold=1-smoother((elapsed-2.05)/.73)
-        worker.relay={cargo,offer:1,hold}
-        worker.nod=Math.sin(Math.PI*smoother((elapsed-3.27)/.98))
-        if(elapsed<3.32){
-          clerk.load={cargo,offer:1,lower:smoother((elapsed-2.24)/1.08),receiving:true}
-        }else{
-          const release=1-smoother((elapsed-3.44)/.81)
-          clerk.relay={cargo,offer:1,lower:release,hold:release,receiving:true}
-          clerk.nod=Math.sin(Math.PI*smoother((elapsed-4.12)/.65))
-        }
+        worker.relay={frame:elapsed<2.08?7:elapsed<2.65?1:elapsed<3.66?3:0}
       }
+      clerk.relay={frame:elapsed<.24?1:elapsed<1.1?2:elapsed<2.07?1:elapsed<2.93?3:0}
     }
-    if(!clerk.load&&!clerk.relay){
+    if(!clerk.relay){
       if(counter.stocked)clerk.activity=attend
       else if(time<arrive-2 && idle%9>3 || time>leave && idle%9>4)clerk.face=1
     }
@@ -311,7 +300,8 @@ function round(map,nav,people,stands,job,index,offset,slow) {
     begin(){time=0;draw()},
     advance(dt,listener,visible) {
       if(listener===worker||listener===clerk) {
-        worker.moving=false
+        // Preserve the supporting boot and tray height during a pause.
+        if(!worker.load)worker.moving=false
         return
       }
       banked+=dt

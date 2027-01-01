@@ -1,4 +1,6 @@
 import fairStyles from './sunscar.css?inline'
+import {foreground} from './foreground.js'
+import {separate} from './routines.js'
 import {exhibition,finish,startLine} from './sunscar-race.js'
 import {festival,greetings,racePoint} from './sunscar-grounds.js'
 export {festival,approachBooth,onCourse} from './sunscar-grounds.js'
@@ -106,6 +108,41 @@ const stands=[
 const fire=[390,520,650,773,899,1026,1156]
 const lamps=[[436,493],[565,507],[669,566],[901,562],[1143,439],[1298,440],[231,725],[359,727],
   [1153,726],[1320,735],[615,941],[850,939],[610,302],[923,301],[705,429],[842,430]]
+// Separate the four raised roofs from the market floor. The clip meets
+// the masonry along the eave, so a change of view cannot move a doorway.
+const roofs=[
+  [365,350,278,62,98,'M368 370L429 361 542 354 549 352Q553 375 576 386L527 397 462 403 402 406Z'],
+  [1044,296,284,117,113,'M1049 361Q1105 355 1146 315L1148 299 1151 316Q1203 343 1269 320L1271 314 1274 322Q1286 360 1319 386L1318 406 1274 402 1219 390 1169 402 1115 406 1067 392Z'],
+  [154,469,122,74,122,'M159 528Q169 506 208 495L213 478 219 496Q253 504 268 528L264 532Q216 545 159 531Z'],
+  [1228,542,102,78,136,'M1237 605Q1240 594 1266 587L1274 579 1271 568 1280 546 1289 568 1285 579 1293 588Q1318 595 1321 607Q1289 619 1237 605Z']
+]
+function pavilions(terrain){
+  const sx=terrain.width/1536,sy=terrain.height/1024
+  const tiles=roofs.map(([x,y,w,h,lift,outline])=>{
+    const tile=document.createElement('canvas')
+    tile.width=Math.ceil(w*sx);tile.height=Math.ceil(h*sy)
+    const ink=tile.getContext('2d')
+    ink.setTransform(tile.width/w,0,0,tile.height/h,-x*tile.width/w,-y*tile.height/h)
+    ink.clip(new Path2D(outline))
+    ink.drawImage(terrain,x*sx,y*sy,w*sx,h*sy,x,y,w,h)
+    return {tile,x:x+w*.5,y:y+h,w,h,lift:lift*.001}
+  })
+  return (c,brush,view,still)=>{
+    const eyeX=(view.width*.5-view.ox)/view.z/scale
+    const eyeY=(view.height*.5-view.oy)/view.z/scale
+    for(const {tile,x,y,w,h,lift} of tiles){
+      if(!brush.visible(x,y,w*.6+16))continue
+      const lean=still?0:max(-1,min(1,(x-eyeX)/315))*.047
+      const rise=still?0:max(-1,min(1,(eyeY-y)/366))*.034
+      c.save()
+      c.translate(x,y)
+      c.transform(1.024,0,-lean,1+lift+rise,0,0)
+      c.drawImage(tile,-w*.5,-h,w,h)
+      c.restore()
+    }
+  }
+}
+
 function course(c,brush,images,heat,time,light,still){
   // The higher seats and fire bowls are behind the runners on the near
   // straight. Keep their silhouettes separate from the contact shadows.
@@ -176,7 +213,7 @@ function water(c,brush,t,light){
   }
 }
 
-export function sunscarStreet(scene,images,{field,directory,open,overview}){
+export function sunscarStreet(scene,images,{field,directory,open,overview,town}){
   const {people,things,lowMotion,player}=scene
   const doors=new Map(things.map(door=>[door.id,{x:door.x,y:door.y}]))
   const heat=exhibition()
@@ -185,33 +222,47 @@ export function sunscarStreet(scene,images,{field,directory,open,overview}){
   const canvas=field.querySelector('canvas')
   canvas.setAttribute('aria-label','Sunscar Festival. Tap a building to visit or the track to watch Pet Rally. Arrow keys move, E enters, M shows the grounds and F opens destinations.')
   for(const p of people){
+    p.seed=(p.index*.618034+.37)%1
     p.booth=things[p.index]
     p.line=greetings[p.index-things.length]
   }
   scene.weather={wind:.45,night:0,day:1}
   let c,brush,time=0,travel=0,left=false
-  // Restore only the foreground silhouettes. A walker can pass behind
-  // the piers, balcony rail and fountain without disappearing under the plaza.
-  const cuts=[
-    [543,804,145,174,'M544 977V905L571 874V837L601 816V808H618L644 837V873H685V977Z'],
-    [781,807,136,175,'M782 978V872H819V835L849 809L888 836V884L907 902V978Z'],
-    [740,531,74,67,'M748 598V568L769 550L775 534L783 540L787 551L806 568V598Z'],
-    [608,279,121,59,'M610 322V301L621 281L628 304L672 316L726 318V337L647 331Z'],
-    [813,281,126,58,'M815 318L886 314L915 304L919 283L933 300V321L863 333L815 336Z']
-  ].map(([x,y,w,h,path])=>({x,y,w,h,path:new Path2D(path)}))
-  const prints=[]
+  const {clip}=foreground(scene,images)
+  const roofline=pavilions(images.terrain)
+  const prints=[],active=[]
   function update(dt){
     if(!lowMotion||scene.lookout?.race){
       time+=dt
       heat.advance(dt)
     }
     if(scene.lookout?.race)controls.update(heat,time)
+    else if(!lowMotion){
+      active.length=0
+      active.push(player)
+      for(const p of people){
+        separate(p,dt,active,scene,town)
+        p.sortY=p.y+(p.yieldY??0)
+        active.push(p)
+      }
+    }
     while(prints.length&&time-prints[0].time>2.1)prints.shift()
   }
-  function prepare(){
+  function prepare(dt,visible,actors,view){
     c.save()
     c.scale(scale,scale)
     c.drawImage(images.terrain,0,0,1536,1024)
+    if(!scene.wide)roofline(c,brush,view,lowMotion)
+    for(const [x,y,r,h] of scene.posts??[]){
+      if(!brush.visible(x,y,54))continue
+      brush.pool(x,y,2*r+4,6,'#39152580')
+      if(!scene.budget.light){
+        c.save()
+        c.translate(x,y);c.rotate(-.23)
+        brush.pool(-h*.134,0,h*.17,r*.81,'#49192754')
+        c.restore()
+      }
+    }
     if(brush.visible(765,148,620))course(c,brush,images,heat,time,scene.budget.light,lowMotion)
     if(!lowMotion)water(c,brush,time,scene.budget.light)
     c.restore()
@@ -233,11 +284,15 @@ export function sunscarStreet(scene,images,{field,directory,open,overview}){
     if(!lowMotion)prints.push({x:p.x,y:p.y,face:p.face,left,time})
   }
   function sprite(c,p,stamp,draw){
-    // A crowd member gives the player's silhouette priority on a narrow lane.
     c.save()
-    if(p!==player&&p.y>=player.y&&abs(p.x-player.x)<15&&p.y-player.y<27)c.globalAlpha=.42
+    const x=p.x+(p.yieldX??0),y=p.y+(p.yieldY??0)
     const size=.93+.15*clamp((p.y/scale-260)/575)
-    c.translate(p.x,p.y)
+    const veiled=clip(c,x,y,p===player&&!scene.wide?stamp:null,size)
+    if(p===player)scene.behindPost=veiled
+    const rise=(454-p.y/scale)/8
+    const tread=rise-Math.floor(rise)
+    const lift=rise>0&&rise<15?(tread*tread*(3-2*tread)-tread)*3.6:0
+    c.translate(x,y-lift)
     c.scale(size,size)
     c.translate(-p.x,-p.y)
     draw(p,stamp)
@@ -246,13 +301,6 @@ export function sunscarStreet(scene,images,{field,directory,open,overview}){
   function front(){
     c.save()
     c.scale(scale,scale)
-    for(const {x,y,w,h,path} of cuts){
-      if(!brush.visible(x+w/2,y+h/2,w))continue
-      c.save()
-      c.clip(path)
-      c.drawImage(images.terrain,x,y,w,h,x,y,w,h)
-      c.restore()
-    }
     for(const [x,y] of lamps)if(brush.visible(x,y,40)){
       const power=lowMotion?1:1+.07*sin(time*5+x)+.06*cos(time*9+y)
       brush.pool(x,y,23*power,30*power,'#ff9a1055')
@@ -261,9 +309,10 @@ export function sunscarStreet(scene,images,{field,directory,open,overview}){
   }
   function light(door){
     const lit=scene.near?.id===door.id||scene.goal===door.id
-    const glow=lowMotion?0:sin(time*3+door.x)*1.5
-    brush.pool(door.x,door.y+4,lit?58:32,lit?18:8,lit?'#ffda75ab':'#ffd06f4a')
-    for(const side of [-1,1])brush.pool(door.x+side*door.w*.19,door.y-door.h*.27,14+glow,20+glow,'#fff0a055')
+    if(door.id==='watch')return
+    const pulse=lowMotion?0:sin(time*3+door.x)*1.5
+    brush.pool(door.x,door.y+4,lit?58:32,lit?18:8,lit?'#ffcf69ae':'#ffd06f4a')
+    if(lit)brush.pool(door.x,door.y-14,26+pulse,35+pulse,'#ffbd466d')
   }
   function hit(p){
     return things.find(d=>abs(p.x-d.x)<d.w*.5&&p.y>d.y-d.h&&p.y<d.y+12)

@@ -1,8 +1,9 @@
 // Paint these details only in the visible part of the current environment.
 const tau=2*Math.PI
 const {sin,cos}=Math
-const coldLights=[[187,491],[357,484],[606,501],[681,512],[845,514],[936,499],
-  [1161,487],[1288,497],[250,627],[340,629],[671,640],[853,641],[1188,627],[1282,628]]
+const coldLights=[[188,491],[356,484],[607,498],[681,512],[845,514],[935,499],
+  [1161,487],[1288,497],[112,658],[242,630],[338,630],[519,654],[671,640],[853,641],
+  [995,647],[1188,627],[1282,628],[1440,663]]
 const chimneys=[[358,99],[468,69],[979,73],[1082,150],[627,104],
   [863,815],[454,716],[602,699],[1229,856],[1359,694],[293,867]]
 function path(c,pts,width,ink){
@@ -14,6 +15,14 @@ function path(c,pts,width,ink){
 export function winter(c,t,{visible,pool,oval,density},still,weather){
   for(const [x,y] of coldLights){
     if(!visible(x,y,45))continue
+    if(weather){
+      // Stay inside the painted lantern glass. The iron cap, chain and
+      // icicles are part of the lantern's foreground contour.
+      const pulse=.77+.17*sin(t*3.12+x)+.06*sin(t*6+y)
+      pool(x,y,23,26,weather.night>.5?'#ff913774':'#ffab4348')
+      pool(x,y,4.7*pulse,8.8*pulse,'#ffecacbd')
+      continue
+    }
     pool(x,y,26,31,'#a6ecff5a')
     oval(x,y,5.6,9,'#72caee5e')
     pool(x,y,7+sin(t*3.12+x),12,'#f4fcffbe')

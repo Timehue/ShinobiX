@@ -7,7 +7,7 @@ const stalls=[
   ['rally',482,515,339,212,'coast-wild-beastkeeper',548,523],
   ['caravan',1216,514,424,212,'caravan-guard',1153,524],
   ['exchange',301,801,363,266,'merchant',365,809],
-  ['broker',1231,804,370,232,'coast-veil-gambler',1154,826],
+  ['broker',1231,804,370,232,'coast-veil-gambler',1173,831],
   ['watch',770,297,279,83,'chronicle-scribe',660,301]
 ]
 const prompts={

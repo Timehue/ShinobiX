@@ -24,6 +24,14 @@ Walkable is the default in FrostFang, Stormveil, Ashen Leaf, Moonshadow, Central
 
 The scene has no resident network traffic. Time of day comes from the device clock. Weather, greetings and routines are presentation only. The objective reads current Academy, first contract and Logbook progress. The scene grants no travel permissions, rewards, ranks or currency.
 
+## Physical streets and working residents
+
+The walking grid is baked in world units. `atlas/foundations.js` measures plinths, trunks, gates and other footprints from the bottom of the art. `atlas/street-fixtures.mjs` places solids directly on the terrain in source pixels and separately records upright contours for the railing, rigging or lamp above each base. The bake scales them once. A path can pass beneath a lantern crossbar or behind a statue but cannot cross its pedestal. Place counters on dry, level ground and leave clear approaches on both sides of each bridge.
+
+`atlas/projection.js` projects walls and roofs from the street, keeping their lower edge fixed. A small alpha mask built from each original crop determines which part is solid to a tap. A speaker hidden by a roof gets a soft cutaway. `atlas/foreground.js` indexes terrain contours by location and clips only figures and tables behind them. When a roof, statue or lantern blocks the player, a gold outline follows the equipped character’s pose through the obstacle. Sunscar projects the tent peaks and domes separately from the thresholds. Reduced motion fixes the architectural projection and keeps the same collision and sight lines.
+
+The 77 transparent sheets in `atlas/art/work/` include complete smith poses, service staff, performers and delivery work. Keep the ten smith frames on a common boot line. Contact starts at 55% of the swing, including the steel, sparks and sound. A delivery uses one tray throughout pickup, travel and handoff. The desk edge in each room is the mask for the worker behind it. The street requests its own cast. Interior work sheets decode on approach and release with the room.
+
 ## Sunscar Festival
 
 The gate below Lantern Market returns to the World Map. Sunscar is a map point in Cactus Flats. Entering it does not issue an outskirts travel intent. At the fountain, the west branch leads to Kael’s race lodge, the east branch to Caravan Run and the central stairs to the grandstand. The Exchange and the Broker are on the lower market lane. Walking to a stall or selecting its attendant opens the same service as the corresponding Classic control. The four shortcuts below the street include current activity status. First Pact and pending Exchange returns still open the Exchange directly.
@@ -49,7 +57,7 @@ The three 756 × 756 WebP sheets in `atlas/art/sunscar/` were rendered offline f
 Targets are 60 FPS on desktop and recent phones, at least 30 FPS on slower phones, movement response below 50 ms and cached room entry below 300 ms. Treat these as release targets pending device measurements.
 
 - Automatic effects shed particles before lowering resolution. Light mode uses the Canvas path. A graphics failure can force Light for the remainder of the mount. A lost street surface gets an opportunity to restore before Retry and Classic become available.
-- The terrain and contact shadows share a WebGL 2 batch where available. The same ground drawing list works on Canvas. The on-demand walking code allowance is 184 KiB plus 112 KiB for the expanded renderer, interiors, audio and controls. Sunscar adds a separate on-demand allowance of 18 KiB of code and 1.25 MiB of street art. The startup limit is unchanged.
+- The terrain and contact shadows share a WebGL 2 batch where available. The same ground drawing list works on Canvas. The on-demand walking code allowance is 184 KiB plus 112 KiB for the expanded renderer, interiors, audio and controls. Sunscar adds a separate on-demand allowance of 18 KiB of code and 1.25 MiB of street art. The measured work sheets add 2,240,254 bytes across the full collection, with 64 KiB for the six locations’ silhouettes and terrain contours. The startup limit is unchanged.
 - Only the approached room and one recently used room may be held on the street. On supported devices a service return can reuse one set of public street images for up to 20 seconds, capped at an estimated 32 MiB of decoded pixels. A different location, hiding the page or expiry releases it. Player models, room canvases and character data are excluded.
 - If a room painting fails, Talk still opens the real service. A slow load offers the same choice after 2.6 seconds. Leaving cancels the pending approach.
 

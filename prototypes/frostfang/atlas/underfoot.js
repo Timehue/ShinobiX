@@ -1,5 +1,6 @@
 import {groundAt,puddles} from './surface.js'
 import {streetBatch} from './street-batch.js'
+import {gatePiers} from './foundations.js'
 
 // Small silhouettes share one page. The very same cuts are projected away
 // from the sun or inverted into wet stone. No pixel reads are required.
@@ -76,13 +77,43 @@ function groundSheet(things,images){
   return {page,swatches}
 }
 
+// The contact between timber and stone does not move with the weather.
+// Draw it once at terrain resolution. Keep sun casts, passing shadows,
+// wet reflections and tracks live on top of this plate.
+function bed(scene,terrain,atlas,shade){
+  const page=document.createElement('canvas')
+  page.width=terrain.width;page.height=terrain.height
+  const c=page.getContext('2d',{alpha:false})
+  c.drawImage(terrain,0,0)
+  const {width,height,scale,key}=scene.layout
+  c.scale(page.width/width,page.height/height)
+  const u=shade[0]*atlas.width,v=shade[1]*atlas.height
+  function contact(x,y,w,h,alpha){
+    c.globalAlpha=alpha
+    c.drawImage(atlas,u,v,60,60,x-w,y-h,w*2,h*2)
+  }
+  for(const item of scene.things){
+    const {y,base}=item
+    if(item.arch){
+      for(const [left,right] of gatePiers(item,key))
+        contact((left+right)/2,y-4,(right-left)*.82,item.h*.085,.91)
+    }else{
+      contact(base.center,y-base.back*.24,base.right*1.33,base.back*.61+3,.63)
+      contact(base.center,y-1.42,base.right*1.15,6,.8)
+    }
+  }
+  for(const [x,y,r] of scene.posts??[])contact(x*scale,y*scale,(r*1.6+2)*scale,(3+r*.3)*scale,.53)
+  return page
+}
+
 const duration={snow:7.4,mud:9,sand:5.1,grass:1.39,wood:.5,water:1.3,stone:.56,stairs:.46}
 const {sin,cos}=Math
 const clamp=n=>Math.max(0,Math.min(1,n))
 export function underfoot(scene,images,c,signal){
   const {layout,player,weather:wind}=scene
   const {page,swatches}=groundSheet(scene.things,images)
-  const batch=streetBatch(scene,c,images.terrain,page,signal)
+  const surface=bed(scene,images.terrain,page,swatches.shade)
+  const batch=streetBatch(scene,c,surface,page,signal)
   const {stamp}=batch
   const marks=Array.from({length:80},()=>({age:Infinity,life:0}))
   let write=0
@@ -178,8 +209,14 @@ export function underfoot(scene,images,c,signal){
         dot('sun',x+side*19,532*scale,20,91,.22)
       }
     }
+    if(!scene.wide&&!scene.budget.light)for(const [u,v,r,h] of scene.posts??[]){
+      const x=u*scale,y=v*scale
+      if(!near({x,y},60))continue
+      const dx=h*scale*lean*.65,dy=h*scale*.116
+      turn('shade',x+dx*.5,y+dy*.5,(r+.4)*scale,Math.hypot(dx,dy)*.68,-Math.atan2(dx,dy),cast)
+    }
     for(const item of visible){
-      const {x,y,w,h,base,flip,arch}=item
+      const {x,y,w,h,base,flip}=item
       const span=flip?-w:w
       const shadowX=h*(lean+(base.tree?.027*sin(drift+x):0))
       const length=h*(.109+.127*Math.abs(sun))
@@ -189,12 +226,6 @@ export function underfoot(scene,images,c,signal){
           const shine=capital?.17+lamps*.08:.11+wind.rain*.1
           stamp(base.mirror,x-span/2,y+h*.235,span,0,0,-h*.254,shine)
         }
-      }
-      if(arch){
-        for(const side of [-.20,.23])dot('shade',x+side*w,y-4,w*.17,h*.085,.91)
-      }else{
-        dot('shade',base.center,y-base.back*.24,base.right*1.33,base.back*.61+3,.63)
-        dot('shade',base.center,y-1.42,base.right*1.15,6,.8)
       }
       if(item.id||item.fire||item.key==='lamp'||item.key==='sun-lantern'){
         const color=layout.key==='moonshadow'?'silk':'ember'

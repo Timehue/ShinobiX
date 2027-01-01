@@ -1,10 +1,12 @@
 // Build-time walkable strips and routes for the street and its own gate.
 // Free movement and taps from new positions still use the local navigator.
 import {navigation} from '../path.js'
+import {fitStreet} from './street-fixtures.mjs'
+import {groundAt} from './surface.js'
 import {plan} from './inside/floor.js'
 import {outskirts} from './places.js'
 import {deliveryRoute,rounds} from './life.js'
-import {reach} from './poses.js'
+import {anvils,reach} from './poses.js'
 import {doorstep} from './architecture.js'
 
 // Fit a crate beside each porter and a table between the two sets of
@@ -22,7 +24,11 @@ function fitCounters(nav,map){
       from=to
     }
   }
+  const level={}
   function occupiesLane(x,y){
+    // A stand must be on level, dry ground with enough room for its clerk.
+    groundAt(map,{x,y},level)
+    if(level.bridge||level.step||level.surface==='water')return true
     if(map.key==='central'&&y/map.scale>401&&y/map.scale<874&&Math.abs(x/map.scale-701)<44)return true
     for(const [a,b,dx,dy,len] of aisles){
       const u=Math.min(1,Math.max(0,((x-a)*dx+(y-b)*dy)/len))
@@ -37,7 +43,7 @@ function fitCounters(nav,map){
       for(const s of [side,-side]){
         const center=u+s*reach
         if(!nav.clear({x:u,y:v},{x:u+s*reach*(exchange?2:1),y:v}))continue
-        if(occupiesLane(center,v)||reserved.some(p=>Math.abs(p.x-center)<17&&Math.abs(p.y-v)<12))continue
+        if(occupiesLane(center,v)||reserved.some(p=>Math.abs(p.x-center)<(exchange?23:19)&&Math.abs(p.y-v)<13))continue
         dir=s
         return true
       }
@@ -59,7 +65,12 @@ function fitCounters(nav,map){
 
 export function streetPlans(key,map,depth=false){
   const nav=navigation(map.scenery(),depth?{...map,depth}:map)
+  const fixtures=depth&&fitStreet(nav,map)
   if(depth){
+    if(anvils[key]){
+      const [x,y]=anvils[key].map(n=>n*map.scale)
+      nav.block(x-13,y-6,x+13,y+6,(a,b)=>((a-x)/13)**2+((b-y)/6)**2<=1)
+    }
     nav.connect(map.spawn)
     fitCounters(nav,map)
     nav.connect(map.spawn)
@@ -78,9 +89,17 @@ export function streetPlans(key,map,depth=false){
     }
     for(const door of map.doors)record.route(map.spawn,depth?doorstep(key,door):{x:door.x,y:door.y+17})
   })
+  if(depth)Object.assign(town,fixtures)
   const outside=navigation([],outskirts(key)).pack()
   // A room can be requested in the middle of a stride. Build its collision
   // strips here so entering a door never samples the entire floor at runtime.
   const floors=Object.fromEntries(map.doors.map(({id})=>[id,plan(key,id,undefined,depth).nav.pack()]))
   return {town,outside,floors}
+}
+
+export function festivalPlan(map){
+  const nav=navigation([],map)
+  const fixtures=fitStreet(nav,map)
+  nav.connect(map.spawn)
+  return {...nav.pack(),...fixtures}
 }

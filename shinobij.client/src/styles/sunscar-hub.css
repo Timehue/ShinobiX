@@ -88,7 +88,10 @@
     font: 700 14px var(--font-display), Georgia, serif;
     white-space: normal;
 }
-.sunscar-street > nav button:is(:hover, :focus-visible) { border-color: #ffcd80; background: #432827; }
+.sunscar-street > nav button:focus-visible { border-color: #ffcd80; background: #432827; }
+@media (hover: hover) {
+    .sunscar-street > nav button:hover { border-color: #ffcd80; background: #432827; }
+}
 .sunscar-street > nav small { display: block; font: 500 12px/1.4 system-ui; color: #edceb2; }
 .sunscar-mode.sunscar-hub-refined.sunscar-broker-visit { padding-block: 20px; }
 .sunscar-mode.sunscar-hub-refined.sunscar-broker-visit .sunscar-market-row {

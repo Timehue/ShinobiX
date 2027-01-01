@@ -4,6 +4,7 @@ import {underfoot} from './underfoot.js'
 import {weather} from './weather.js'
 import {landscape} from './landscape.js'
 import {groundAt} from './surface.js'
+import {foreground} from './foreground.js'
 
 const {abs,sin}=Math
 
@@ -12,6 +13,7 @@ const {abs,sin}=Math
 export function immerse(scene,images,signal){
   const {layout,player}=scene
   const doors=buildStreet(scene)
+  const {clip,trace}=foreground(scene,images)
   const cycle=weather(scene)
   scene.weather=cycle.state
   scene.seconds=0
@@ -21,7 +23,7 @@ export function immerse(scene,images,signal){
     abs(p.x-view.x)<view.w+r&&abs(p.y-view.y)<view.h+r
   let art,ground,air,windowView
   function attach(c,brush){
-    art=architecture(scene,c,brush,images)
+    art=architecture(scene,c,brush,images,trace)
     ground=underfoot(scene,images,c,signal)
     air=landscape(c,scene,brush,ground,images)
   }
@@ -30,7 +32,11 @@ export function immerse(scene,images,signal){
     view.x=(width*.5-ox)/z
     view.y=(height*.5-oy)/z
     view.w=width/(2*z);view.h=height/(2*z)
-    for(const item of visible)art.update(item,dt)
+    scene.underRoof=0
+    for(const item of visible){
+      art.update(item,dt,view)
+      scene.underRoof=Math.max(scene.underRoof,item.hero)
+    }
     ground.floor(dt,visible,actors,viewport,onScreen)
     air.back(viewport)
   }
@@ -79,7 +85,10 @@ export function immerse(scene,images,signal){
       c.rect(p.x-88,portal.y-portal.h-2,176,154)
       c.clip()
     }
-    c.translate(p.x+dx+(p.yieldX??0),p.y+dy-level.lift+(p.yieldY??0))
+    const x=p.x+dx+(p.yieldX??0),y=p.y+dy+(p.yieldY??0)
+    const veiled=clip(c,x,y,p===player&&!scene.wide?time:null,scale,level.lift)
+    if(p===player)scene.behindPost=veiled
+    c.translate(x,y-level.lift)
     if(!p.fixed&&!p.load&&!p.relay&&!p.animal)c.transform(1,0,-sway*.014,1,0,0)
     c.scale(scale,scale)
     c.translate(-p.x,-p.y)
@@ -88,7 +97,7 @@ export function immerse(scene,images,signal){
     c.restore()
     if(!scene.wide&&!passing)scene.residents?.mark(c,p,time*.001)
   }
-  function object(s){return art.paint(s,windowView)}
+  function object(s,time){return art.paint(s,windowView,time)}
   function light(s){
     art.lamps(s)
     if(s.portal)art.entrance(s,s.portal)
@@ -105,8 +114,8 @@ export function immerse(scene,images,signal){
     groundAt(layout,player,player.level??={})
     player.level.x=player.x;player.level.y=player.y
   }
-  return {attach,doors,update,prepare,sprite,object,light,onScreen,
+  return {attach,doors,update,prepare,sprite,object,light,onScreen,clip,
     walkway:()=>air.walkway(),front:visible=>air.front(visible,windowView),
-    sky:()=>air.sky(windowView),step:(p,d)=>ground.step(p,d),hit:p=>art.hit(p),
+    sky:()=>air.sky(windowView),step:(p,d)=>ground.step(p,d),hit:p=>art.hit(p),blocks:(s,p)=>art.blocks(s,p),
     fallback:()=>ground.batch.fallback(),get gpu(){return ground?.batch.accelerated}}
 }

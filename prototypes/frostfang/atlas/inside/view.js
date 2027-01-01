@@ -31,6 +31,8 @@ export function roomArt({pack,key,loadSprite,person,book,floor,id,illustration,s
   const foe=key==='central'?
     (id==='relic-dungeons'?'hollow-warden':id==='world-boss-clearing'?'hollow-hound':
       id==='pet-colosseum'?'raiju-storm-hound':'coast-banner-sentry'):'coast-banner-scout'
+  const strip=pack.work?.[id]
+  const sheet=strip&&!floor.tableFront?image(strip):null
   const residents=[person.kind,'workshop']
   if(neighbor&&!neighbor.pet)residents.push(crew[neighbor.index])
   if(!service&&arenas.includes(id))residents.push(foe)
@@ -45,7 +47,7 @@ export function roomArt({pack,key,loadSprite,person,book,floor,id,illustration,s
   // Keep a drawable bitmap for this approach only. A changed destination
   // may release it while decoding is still in flight.
   let released=false
-  const art={id,backdrop,practice,pet,foe,icons,failed:false,decoded:false,
+  const art={id,backdrop,practice,pet,foe,icons,sheet,failed:false,decoded:false,
     release(){
       released=true
       art.texture?.close()
@@ -62,6 +64,7 @@ export function roomArt({pack,key,loadSprite,person,book,floor,id,illustration,s
   }
   const ready=art.ready=Promise.all([
     floorTexture(),
+    sheet?.decode().catch(()=>{art.sheet=null}),
     ...[practice,pet].filter(Boolean).map(img=>img.decode()),
     ...residents.map(loadSprite)
   ])
@@ -78,7 +81,7 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
   const {hero}=walker
   const id=door.id,home=id==='village-home'
   const {backdrop,practice,pet,foe,ready}=art
-  const work=workbench({c,images,contact,person,id,staff,counter,hero,lowMotion,budget,sound:scene?.sound})
+  const work=workbench({c,key,images,contact,person,id,staff,counter,hero,lowMotion,budget,sound:scene?.sound,sheet:art.sheet})
   const crest=home?new Image():null
   let owner=''
   let scale=1,left=0,top=0,sec=0,flash=null,last=0
@@ -333,7 +336,7 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
       // before shifting a marker away from its painted object.
       const half=plateWidth*.5
       let hx=clamp(left+staff.x*scale,half+3,w-half-3)
-      let hy=Math.max(plateHeight+3,top+(staff.y-121)*scale)
+      let hy=Math.max(plateHeight+3,top+(staff.y-(id==='crafter'?137:128))*scale)
       const gx=clamp(left+relic.x*scale,24,w-24)
       let gy=clamp(top+relic.y*scale,24,h-25),lastX=-100
       for(const [el,point] of buttons){

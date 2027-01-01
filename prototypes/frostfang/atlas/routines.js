@@ -1,6 +1,7 @@
 import {distance,stride} from '../path.js'
 import {animals,facePoint} from './life.js'
 import {tradeArt} from './trades.js'
+import {anvils} from './poses.js'
 
 const {abs,sin,PI}=Math
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -52,6 +53,34 @@ export function residentLine(scene,p,wave=false){
   return p.line
 }
 
+export function separate(p,dt,active,scene,nav){
+  // Paired hand-offs have a single shared anchor. A passer-by yields
+  // instead. Keep feet on a clear patch of the same collision field.
+  if(p.entry||p.fixed||p.relay||p.role||p.vendor||p===scene.speaker||p===scene.meeting){
+    p.yieldX=p.yieldY=0
+    return
+  }
+  let offset=0,side=0
+  for(const other of active){
+    const dx=p.x-other.x,dy=p.y-other.y
+    if(abs(dx)>17||abs(dy)>14)continue
+    const dist=Math.hypot(dx,dy*1.22)
+    if(dist>16)continue
+    const force=16-dist
+    if(abs(dx)>=abs(dy)*.73)offset+=Math.sign(dx||p.seed-.5)*force
+    else side+=Math.sign(dy||1)*force*.74
+  }
+  const f=1-Math.exp(-dt*12)
+  const a=p.yieldX??0,b=p.yieldY??0
+  const u=a+(Math.max(-16,Math.min(16,offset))-a)*f
+  const v=b+(Math.max(-12,Math.min(12,side))-b)*f
+  if(abs(u)+abs(v)<.12){p.yieldX=p.yieldY=0;return}
+  const pos={x:p.x+u,y:p.y+v}
+  if(nav.clear(p,pos)){p.yieldX=u;p.yieldY=v}
+  else if(nav.clear(p,{x:p.x-u,y:p.y-v})){p.yieldX=-u;p.yieldY=-v}
+  else p.yieldX=p.yieldY=0
+}
+
 export function residents(scene,nav,images,pace){
   const {layout,people,player,world}=scene
   const {key,scale,doors}=layout
@@ -75,16 +104,16 @@ export function residents(scene,nav,images,pace){
   }
   const tutor=key==='central'?'Arena student':'Student'
   for(const sign of [-1,1]){
-    local(sign===1?'patrol':'pilgrim',[yard[0]+sign*11,yard[1]],
+    local(sign===1?'patrol':'pilgrim',[yard[0]+sign*13.5/scale,yard[1]],
       tutor+' · '+(sign===1?'Let your partner take the first step.':'The guard comes up as the forward foot lands.'),
       {craft:'drill',partner:sign===1,pair:yard[0]*.018,face:1,flip:sign>0,fixed:true})
   }
   if(key==='stormveil'){
-    for(const side of [-1,1])local(side===1?'courier':'pilgrim',[1117+side*11,512],
+    for(const side of [-1,1])local(side===1?'courier':'pilgrim',[1117+side*13.5/scale,512],
       'Challenger · In this wind I have to keep my weight low.',
       {craft:'drill',partner:side===1,pair:1.3,face:1,flip:side>0,fixed:true})
   }
-  if(key==='ashen-leaf')local('coast-sovereign-smith',[1109,623],
+  if(key==='ashen-leaf')local('coast-sovereign-smith',anvils[key],
     'Mill smith · The wheel needs new iron tires before the rains.',{craft:'smith',fixed:true})
   if(key==='central'){
     const smith=people.find(p=>p.kind==='coast-sovereign-smith')
@@ -124,7 +153,12 @@ export function residents(scene,nav,images,pace){
     p.breath=p.seed
     p.guard||=p.kind.includes('defender')||p.kind==='royal-guard'
     if(p.kind==='ember-fox')p.animal=true
-    if(!p.porter&&!p.vendor&&p.role!=='escort'&&p.role!=='herald'&&(!p.activity||p.role==='shopper')){
+    if(p.craft==='smith'){
+      // The anvil and smith occupy one fixed pose. Speak from the public
+      // side of the block without moving the smith out from behind it.
+      Object.assign(p,pos(anvils[key]))
+      p.approach=nav.nearest({x:p.x,y:p.y+12})
+    }else if(!p.porter&&!p.vendor&&p.role!=='escort'&&p.role!=='herald'&&(!p.activity||p.role==='shopper')){
       // Settle a static cast member before arming patrols, with room for
       // two boots at the nearest counter and clearance at each doorway.
       const q=nav.nearest(p,(x,y)=>!occupied.some(other=>abs(other.y-y)<8&&abs(other.x-x)<14)&&
@@ -198,33 +232,6 @@ export function residents(scene,nav,images,pace){
     p.leg=(p.leg+1)%p.patrol.length
   }
   const active=[]
-  function separate(p,dt){
-    // Paired hand-offs have a single shared anchor. A passer-by yields
-    // instead. Keep feet on a clear patch of the same collision field.
-    if(p.entry||p.fixed||p.relay||p.role||p.vendor||p===scene.speaker||p===scene.meeting){
-      p.yieldX=p.yieldY=0
-      return
-    }
-    let offset=0,side=0
-    for(const other of active){
-      const dx=p.x-other.x,dy=p.y-other.y
-      if(abs(dx)>17||abs(dy)>14)continue
-      const dist=Math.hypot(dx,dy*1.22)
-      if(dist>16)continue
-      const force=16-dist
-      if(abs(dx)>=abs(dy)*.73)offset+=Math.sign(dx||p.seed-.5)*force
-      else side+=Math.sign(dy||1)*force*.74
-    }
-    const f=1-Math.exp(-dt*12)
-    const a=p.yieldX??0,b=p.yieldY??0
-    const u=a+(Math.max(-16,Math.min(16,offset))-a)*f
-    const v=b+(Math.max(-12,Math.min(12,side))-b)*f
-    if(abs(u)+abs(v)<.12){p.yieldX=p.yieldY=0;return}
-    const pos={x:p.x+u,y:p.y+v}
-    if(nav.clear(p,pos)){p.yieldX=u;p.yieldY=v}
-    else if(nav.clear(p,{x:p.x-u,y:p.y-v})){p.yieldX=-u;p.yieldY=-v}
-    else p.yieldX=p.yieldY=0
-  }
   function update(dt,listener){
     if(!scene.lowMotion)for(const p of routes)if(p!==listener)patrol(p,dt)
     active.length=0
@@ -236,7 +243,7 @@ export function residents(scene,nav,images,pace){
         if(d<13)world.step(p,d)
       }
       p.prevX=p.x;p.prevY=p.y
-      if(!scene.lowMotion)separate(p,dt)
+      if(!scene.lowMotion)separate(p,dt,active,scene,nav)
       active.push(p)
       p.sortY=p.y+(p.yieldY??0)
       if(p.saluting){

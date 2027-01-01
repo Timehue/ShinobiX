@@ -516,7 +516,12 @@ const { files: RELIC_ART_FILES, delivered: maxRelicDeliveryBytes } = projectedRo
 // Sunscar adds one on-demand painting, three directional race sheets,
 // a marker and a compact street manifest. The other art caps stay fixed.
 const maxSunscarStreetBytes = 1_280 * 1024;
-const maxVillageWalkArtBytes = 26_546_800 + 15_220 + 4 * 1024 + maxSunscarStreetBytes;
+// 77 registered work sheets across the street and room catalogs, plus
+// per-town alpha masks, collision runs and foreground contours.
+const villageWorkArtBytes = 2_240_254;
+const villageDepthMapsBytes = 64 * 1024;
+const maxVillageWalkArtBytes = 26_546_800 + 15_220 + 4 * 1024 + maxSunscarStreetBytes
+    + villageWorkArtBytes + villageDepthMapsBytes;
 const maxClientArtifactBytes = combatMotionBytes + paintedNpcBytes + maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxFirstPactPlateBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT
     + maxVillageWalkArtBytes + MAX_VILLAGE_WALK_CODE;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;

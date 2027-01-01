@@ -2,12 +2,19 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {navigation,distance,stride} from '../prototypes/frostfang/path.js'
 import {doorstep} from '../prototypes/frostfang/atlas/architecture.js'
+import {foundation} from '../prototypes/frostfang/atlas/foundations.js'
+import {behind,opaque,project} from '../prototypes/frostfang/atlas/projection.js'
+import {groundAt} from '../prototypes/frostfang/atlas/surface.js'
+import {anvils,reach} from '../prototypes/frostfang/atlas/poses.js'
 import {places} from '../prototypes/frostfang/atlas/places.js'
-import {streetPlans} from '../prototypes/frostfang/atlas/routes.mjs'
+import {festivalPlan,streetPlans} from '../prototypes/frostfang/atlas/routes.mjs'
 import {plan,traveler} from '../prototypes/frostfang/atlas/inside/floor.js'
 import {festival,approachBooth,onCourse} from '../prototypes/frostfang/atlas/sunscar-grounds.js'
 import {exhibition,finish} from '../prototypes/frostfang/atlas/sunscar-race.js'
-import {bodyPose,poseArms} from '../prototypes/frostfang/atlas/poses.js'
+import {fileURLToPath} from 'node:url'
+import sharp from 'sharp'
+import {startRounds} from '../prototypes/frostfang/atlas/life.js'
+import {roomWorker,streetWorkers} from '../prototypes/frostfang/atlas/street-art.mjs'
 import {forgeStation} from '../prototypes/frostfang/atlas/trades.js'
 
 function walk(nav,from,to,label) {
@@ -24,10 +31,95 @@ function walk(nav,from,to,label) {
   assert.ok(distance(actor,to)<1,label+' unreachable')
 }
 
+// These are landmarks someone can actually walk up to. Check the emitted
+// mask after packing as well as the approach on either side of the object.
+const fixtures={
+  frostfang:[[599,525],[366,517],[696,682],[280,538],[943,529],[1279,522]],
+  central:[[528,466],[528,706],[875,459],[940,735],[461,732]],
+  'ashen-leaf':[[189,427],[268,452],[654,537],[721,556],[626,546],[1156,491]],
+  stormveil:[[320,730],[183,444],[256,428],[745,698],[839,107],[599,266]],
+  moonshadow:[[560,247],[859,603],[1009,829],[965,707],[800,309],[903,366]],
+  sunscar:[[251,855],[1141,824],[684,714],[902,710],[1064,629],[777,603],[943,919],
+    [1055,524],[1331,517],[1100,819],[1308,831],[440,820]]
+}
+const behindFixtures={
+  frostfang:[[581,503,615,503],[270,503,346,503],[694,490,829,490],[1265,508,1300,510]],
+  central:[[480,660,561,660],[841,659,918,659],[647,482,754,413]],
+  'ashen-leaf':[[219,414,163,491],[753,459,672,560],[1200,471,1276,555]],
+  stormveil:[[277,464,439,464],[306,311,443,270],[845,727,843,563]],
+  moonshadow:[[495,225,798,225],[606,584,917,584],[745,810,1061,810]],
+  sunscar:[[726,715,824,696],[763,459,769,305],[734,797,734,942]]
+}
+
+function checkGround(map,nav,town){
+  const {key,scale}=map
+  for(const [x,y] of fixtures[key]){
+    const u=x*scale,v=y*scale
+    assert.ok(!nav.open(u,v),key+' walkable post base '+[x,y])
+    // Simulate a long key press into this base, including a late frame.
+    const start=nav.nearest({x:u,y:v})
+    const actor={...start}
+    const d=Math.hypot(u-start.x,v-start.y)
+    stride(actor,nav,u-start.x,v-start.y,d,d+24)
+    const beyond=(actor.x-u)*(u-start.x)+(actor.y-v)*(v-start.y)
+    assert.ok(beyond<=0&&nav.open(actor.x,actor.y),key+' crossed fixture '+[x,y])
+  }
+  for(const [x,y,u,v] of behindFixtures[key]){
+    const a={x:x*scale,y:y*scale},b={x:u*scale,y:v*scale}
+    const from=nav.nearest(a),to=nav.nearest(b)
+    assert.ok(distance(from,a)<9&&distance(to,b)<9,key+' blocked approach '+[x,y])
+    let at=from,cost=0
+    for(const dest of nav.route(from,to)){
+      cost+=distance(at,dest)
+      at=dest
+    }
+    assert.ok(cost<distance(from,to)*1.3,key+' detour '+[x,y])
+    walk(nav,from,to,key+' crossing')
+  }
+  for(const [x,y] of town.posts)
+    assert.ok(!nav.open(x*scale,y*scale),key+' open lamp or pole '+[x,y])
+  if(anvils[key]){
+    const [x,y]=anvils[key].map(n=>n*scale)
+    assert.ok(!nav.open(x,y)&&nav.open(x,y+12),key+' forge')
+    walk(nav,map.spawn,{x,y:y+12},key+' smith')
+  }
+  for(const [front,...vertices] of town.covers){
+    assert.ok(Number.isFinite(front)&&vertices.length>=6&&vertices.length%2===0&&vertices.every(Number.isFinite))
+  }
+  for(const station of town.counters)for(const i of [0,3]){
+    const x=station[i]+station[i+2]*reach,y=station[i+1]
+    const ground=groundAt(map,{x,y})
+    assert.ok(!nav.open(x,y)&&!ground.bridge&&!ground.step&&ground.surface!=='water',key+' counter '+[x,y])
+  }
+  if(key==='sunscar')return
+  for(const item of map.scenery()){
+    const {center}=foundation(item)
+    if(item.arch)continue
+    assert.ok(!nav.open(center,item.y),key+' open footing '+item.key)
+  }
+  for(const view of map.views)assert.ok(nav.open(view.x*scale,view.y*scale),view.name+' lookout closed')
+}
+
+test('a roof can move in perspective without moving the sill or filling the gate opening',()=>{
+  const base={hall:true,eave:.4}
+  const item={x:180,y:310,w:160,altitude:156,base,mask:String.fromCharCode(...Array(128).fill(255))}
+  for(const x of [0,450]){
+    project(item,x,250,0)
+    assert.equal(item.y,310)
+    assert.equal(Math.sign(item.ridge),Math.sign(180-x))
+    assert.equal(behind(item,{x:180,y:311}),0)
+    assert.equal(behind(item,{x:180,y:246}),1)
+  }
+  item.mask='\0'.repeat(128)
+  assert.equal(opaque(item,180,205),false)
+  assert.equal(behind(item,{x:180,y:262}),0)
+})
+
 for(const [key,layout] of Object.entries(places)){
   test(key+' connects every door, service point and room exit to the gate',()=>{
     const {town,floors}=streetPlans(key,layout,true)
     const nav=navigation(layout.scenery(),layout,town)
+    checkGround(layout,nav,town)
     const gate=nav.nearest(layout.gate)
     assert.ok(distance(gate,layout.gate)<6)
     for(const door of layout.doors){
@@ -52,38 +144,80 @@ for(const [key,layout] of Object.entries(places)){
   })
 }
 
-test('the Central smith keeps the hammer and tongs in hand through a full strike and a greeting',()=>{
-  // Record the tool transforms from the drawing pass, independently of the arm solver.
-  const tools=[]
+const strip=name=>sharp(fileURLToPath(new URL('../prototypes/frostfang/atlas/art/work/'+name+'.webp',import.meta.url)))
+
+test('the smith, tools and anvil stay registered to the same strike and floor',async()=>{
+  const {data,info}=await strip('forge').ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  assert.deepEqual([info.width,info.height],[960,528])
+  const frameSet=new Set(),sheet={},hits=[]
   const canvas={
-    save(){},restore(){},scale(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},ellipse(){},fill(){},fillRect(){},
-    translate(x,y){this.origin=[x,y]},
-    rotate(angle){tools.push([...this.origin,angle])}
-  }
-  let hits=0
-  const forge=forgeStation(canvas,{budget:{density:0},sound:{forge(){hits++}}})
-  const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-  for(let step=0;step<240;step++){
-    const {face,dy,tilt,left,right,held}=forge(step/120,step>=120?1:0)
-    const body=bodyPose('coast-sovereign-smith',face,0,dy,tilt,false)
-    const {near,far}=poseArms(body,left,right)
-    tools.length=0
-    held()
-    assert.equal(tools.length,2)
-    for(const [arm,tool] of [[near,tools[1]],[far,tools[0]]]){
-      assert.ok(length(arm.shoulder,arm.elbow)<5.17,'upper sleeve')
-      assert.ok(length(arm.elbow,arm.hand)<5.17,'forearm')
-      assert.equal(length(arm.hand,tool),0,'grip follows the hand')
-      assert.equal(arm.angle,tool[2],'wrist turns with tool')
+    save(){},restore(){},translate(){},scale(){},
+    drawImage(source,x,y,w,h,dx,dy,dw,dh){
+      assert.equal(source,sheet)
+      assert.deepEqual([w,h],[192,264])
+      assert.ok(Math.abs(dx+dw/2)<.001&&Math.abs(dy+246*dh/h)<.001,'boot anchor')
+      frameSet.add(x/w+y/h*5)
+      // Both boots, stump and workpiece remain opaque across the swing.
+      for(const [u,v] of [[34,241],[145,241],[96,247],[107,168]])
+        assert.ok(data[((y+v)*info.width+x+u)*4+3]>180)
     }
   }
-  assert.equal(hits,2,'one impact per swing')
+  let phase=0
+  const forge=forgeStation(canvas,{budget:{density:0},sound:{forge(){hits.push(phase)}}},sheet,{cast(){}})
+  for(let step=0;step<240;step++){
+    phase=step/120
+    forge(phase)
+    forge(phase)
+  }
+  assert.equal(frameSet.size,10)
+  assert.deepEqual(hits,[.55,1.55])
+  forge(6.56)
+  assert.equal(hits.length,2,'resuming after a pause must not replay an old impact')
+})
+
+test('every working pose ships with its street or room',async()=>{
+  const ids=new Set()
+  for(const [key,layout] of Object.entries(places)){
+    const street=streetWorkers(key,true)
+    for(const id of street)ids.add(id)
+    for(const door of layout.doors){
+      if(door.id==='village-home')continue
+      const id=roomWorker(key,door.id)??'forge'
+      if(id==='forge')assert.ok(street.has(id))
+      ids.add(id)
+    }
+    const people=[],stands=[]
+    const {town}=streetPlans(key,layout,true)
+    const advance=startRounds(layout,navigation(layout.scenery(),layout,town),people,false,stands)
+    const porters=people.filter(p=>p.porter)
+    for(const p of people){
+      assert.ok(street.has('talk-'+p.kind)||street.has('floor-'+p.kind),p.kind)
+      if(p.porter)assert.ok(street.has('carry-'+p.kind))
+    }
+    // No empty beat or duplicate parcel on either side of the transaction.
+    const placed=new Set()
+    for(let step=0;step<2400;step++){
+      advance(.05)
+      for(const [i,p] of porters.entries()){
+        const count=Number(stands[i*2].stocked)+Number(!!p.load)+Number(stands[i*2+1].stocked)
+        assert.equal(count,1,key+' '+p.kind)
+        if(p.load?.frame===6&&p.y===stands[i*2+1].y&&Math.abs(p.x-stands[i*2+1].x)===9)placed.add(i)
+      }
+    }
+    assert.equal(placed.size,porters.length)
+  }
+  for(const id of ids){
+    const {width,height,hasAlpha}=await strip(id).metadata()
+    assert.ok(hasAlpha&&height>=98&&width%4===0,id)
+    if(id.startsWith('carry-'))assert.deepEqual([width,height],[432,172])
+    if(id.startsWith('desk-'))assert.deepEqual([width,height],[512,128])
+  }
 })
 
 test('the Sunscar terrace is reserved for the race and cannot cut off any visitor route',()=>{
-  const grid=navigation([],festival)
-  grid.connect(festival.spawn)
-  const nav=navigation([],festival,grid.pack())
+  const town=festivalPlan(festival)
+  const nav=navigation([],festival,town)
+  checkGround(festival,nav,town)
   const stops=[festival.gate,festival.spawn,...festival.doors.map(approachBooth)]
   for(const from of stops)for(const to of stops)walk(nav,from,to,'Sunscar')
   for(const [kind,x,y,,,patrol] of festival.locals){

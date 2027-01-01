@@ -4,70 +4,17 @@ import {tempest} from './tempest.js'
 import {grove} from './grove.js'
 import {dyeCanal} from './dye-canal.js'
 import {goldCourt} from './gold-court.js'
-import {crossings} from './moonshadow.js'
 
 const landscapes={frostfang:winterStreet,stormveil:tempest,'ashen-leaf':grove,moonshadow:dyeCanal,central:goldCourt}
 const tints={frostfang:'#123066',stormveil:'#071e43','ashen-leaf':'#18204d',moonshadow:'#150832',central:'#20123d'}
 const {sin,cos}=Math
 
-// Painted scenery that passes *in front* of the feet. Only the strip of
-// rail, lamp post or coping is brought forward, never its entire walkway.
-const rails={
-  frostfang:[
-    [[322,530],[332,531],[327,584],[328,640],[325,657],[319,656],[318,583]],
-    [[1231,530],[1240,531],[1257,590],[1260,644],[1253,652],[1247,597]],
-    [[265,617],[273,618],[272,660],[263,659]],
-    [[318,617],[328,616],[329,661],[319,661]],
-    [[690,587],[703,585],[710,681],[690,681]],
-    [[817,591],[832,586],[836,676],[818,676]],
-    [[685,247],[705,246],[706,296],[686,296]],
-    [[816,247],[835,247],[834,297],[816,297]]
-  ],
-  stormveil:[
-    [[297,470],[357,471],[411,469],[411,475],[356,477],[299,476]],
-    [[302,317],[352,310],[405,294],[436,277],[437,283],[406,300],[354,316],[303,323]],
-    [[738,645],[754,645],[754,694],[738,694]],
-    [[950,647],[966,647],[967,698],[950,698]]
-  ],
-  'ashen-leaf':[
-    [[650,522],[660,501],[678,481],[694,474],[710,471],[725,478],[724,489],[702,484],[681,493],[659,531]],
-    [[706,546],[721,513],[742,496],[769,477],[780,482],[777,497],[749,505],[728,519],[717,553]],
-    [[1176,495],[1190,488],[1217,490],[1240,502],[1264,531],[1262,542],[1244,521],[1212,502],[1184,508]]
-  ],
-  central:[
-    [[435,672],[461,649],[483,670],[469,681],[468,748],[453,748],[454,682]],
-    [[919,672],[940,649],[962,670],[946,681],[947,748],[932,748],[934,682]]
-  ],
-  moonshadow:crossings.map(([x,y,r])=>{
-    const points=[]
-    for(let i=-8;i<=8;i++)points.push([x+r*i/8,y+3+12*(i/8)**2])
-    for(let i=8;i>=-8;i--)points.push([x+r*i/8,y+13+12*(i/8)**2])
-    return points
-  })
-}
-const bounds=points=>{
-  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
-  const x=Math.min(...xs),y=Math.min(...ys)
-  return {points,x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y}
-}
 export function landscape(c,scene,brush,ground,images){
   const {layout,player,weather:w}=scene
   const {scale,key}=layout
   const width=layout.width/scale,height=layout.height/scale
-  const zones=rails[key].map(bounds)
   const details=landscapes[key](c,scene,brush,ground,images)
   const terrain=images.terrain
-  function restoreRails(){
-    const sx=terrain.width/width,sy=terrain.height/height
-    for(const {points,x,y,w,h} of zones){
-      if(!brush.visible(x+w/2,y+h/2,Math.max(w,h)*.6))continue
-      c.save();c.beginPath()
-      for(const [u,v] of points)c.lineTo(u,v)
-      c.closePath();c.clip()
-      c.drawImage(terrain,x*sx,y*sy,w*sx,h*sy,x,y,w,h)
-      c.restore()
-    }
-  }
   function back(view){
     if(scene.wide)return
     const t=scene.seconds
@@ -118,7 +65,6 @@ export function landscape(c,scene,brush,ground,images){
     c.save()
     c.scale(scale,scale)
     if(!scene.wide){
-      restoreRails()
       details.front?.()
     }
     c.restore()

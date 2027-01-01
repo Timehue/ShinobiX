@@ -115,7 +115,10 @@ export function frameBudget(session={}){
     if(mode==='rich')return Math.min(ratio,inside?2.5:2,Math.sqrt(3200000/area))
     const compact=Math.min(width,height)<=560
     const cap=(compact?phone:desktop)[level]
-    let pixels=budgets[level]
+    // A wide software-rendered street can miss every third refresh even
+    // after the particle reduction. Limit only the final desktop tier.
+    // Phones, interiors and an explicit Detailed choice keep their caps.
+    let pixels=!inside&&!compact&&level===3&&mode==='auto'?426000:budgets[level]
     if(!inside&&level<2){
       // Most of the cost of a moving street is raster work after the
       // callback. Keep headroom on dense displays from the first step.

@@ -172,7 +172,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
   const people=layout.locals.map(([kind,x,y,face,flip,patrol],index)=>({
     kind,x,y,face,flip,index,breath:index*.38197,phase:0,patrol:patrol&&[...patrol,[x,y]],leg:0,wait:index*.25,moving:false
   }))
-  const scene={layout,external,player,people,things,budget,lowMotion,profile,banks:assets.banks,options:prefs?.options,labels:true,wide:memory.wide,
+  const scene={layout,external,player,people,things,budget,lowMotion,profile,covers:assets.town.covers,posts:assets.town.posts,masks:assets.town.masks,banks:assets.banks,options:prefs?.options,labels:true,wide:memory.wide,
     outside:false,path:[],marks:[],visited:new Set(),stands:[],book:{p:{},town:{}},
     viewport:{innerWidth:field.clientWidth,innerHeight:field.clientHeight}}
   const arrivals=new Map(doors.map(door=>{
@@ -182,7 +182,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
   const landing=door=>arrivals.get(door.id)
   const atSill=door=>enhanced?distance(player,landing(door))<30&&town.clear(player,landing(door)):distance(player,door)<42
   if(enhanced){
-    scene.world=fair?fair.sunscarStreet(scene,images,{field,directory,overview,open,signal}):immerse(scene,images,signal)
+    scene.world=fair?fair.sunscarStreet(scene,images,{field,directory,overview,open,signal,town}):immerse(scene,images,signal)
     for(const door of doors)scene.world.doors.get(door.id).landing=landing(door)
   }
   let life,work,daily,parade
@@ -192,7 +192,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
     daily=neighborhood(layout,people,lowMotion,enhanced?town:null)
     parade=streetCompany(layout,people,lowMotion)
     for(const p of people){
-      if(p.role==='shopper')p.activity={type:'shop',time:p.index*.2}
+      if(p.role==='shopper')p.activity={type:'shop',time:p.x}
       p.line=greet(layout,p,p.index)
     }
   }
@@ -400,8 +400,9 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
   }
   function greetResident(person){
     if(person.booth)return approach(person.booth)
-    if(distance(player,person)<63&&town.clear(player,person))return talk(person)
-    route({x:person.x,y:person.y})
+    const to=person.approach??person
+    if(distance(player,person)<63&&town.clear(player,to))return talk(person)
+    route({x:to.x,y:to.y})
     scene.meeting=person
     person.moving=false
     // Stop just short of the listener, even when the route is one clear leg.
@@ -570,7 +571,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
     for(const p of people){
       if(p.hidden||p.animal||p.entry||!p.line||stationary&&p.moving)continue
       const d=distance(player,p)
-      if(d<radius&&town.clear(player,p)){best=p;radius=d}
+      if(d<radius&&town.clear(player,p.approach??p)){best=p;radius=d}
     }
     return best
   }
@@ -657,7 +658,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
     life?.refresh(time)
     scene.world?.update(dt,time)
     if(scene.meeting&&!scene.path.length){
-      if(distance(scene.meeting,player)<64&&town.clear(player,scene.meeting))talk(scene.meeting)
+      if(distance(scene.meeting,player)<64&&town.clear(player,scene.meeting.approach??scene.meeting))talk(scene.meeting)
       else stop()
     }
     if((!enhanced||fair)&&!lowMotion)patrol(dt)

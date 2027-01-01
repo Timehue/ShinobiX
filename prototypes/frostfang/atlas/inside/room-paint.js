@@ -33,7 +33,7 @@ function cabinet(c,wood,kind){
     return
   }
   c.scale(5,4)
-  desk(c,wood,false)
+  desk(c,wood)
   if(kind==='goods'){
     for(let i=0;i<3;i++)pile(c,-3,-11.6-i*1.09,6,['#a44135','#db9d55','#324c66'][i])
     pile(c,3.6,-12,4.8,'#4e725b')

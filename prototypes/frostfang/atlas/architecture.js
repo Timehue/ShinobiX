@@ -1,8 +1,9 @@
 import {foundation} from './foundations.js'
+import {behind,elevation,opaque,project,walls} from './projection.js'
 
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=n=>clamp(n)**2*(3-2*clamp(n))
-const {sin,abs}=Math
+const {sin}=Math
 // Center offset, sill, clear width, height and type in the original cut.
 // The open-air rings, stone and forge have no fabricated wooden door.
 const entrances={
@@ -50,16 +51,20 @@ export function doorstep(place,item){
 function threshold(place,item){
   const [offset,sill,width,height,type='wood']=cut(place,item)
   const {x,y,w,h}=item
-  return {id:item.id,x:x+offset*w,y:y-sill*h,w:w*width,h:h*height,type,
+  return {id:item.id,center:x+offset*w,sill,height,x:x+offset*w,y:y-sill*h,w:w*width,h:h*height,type,
     amount:0,passing:0,halo:0,base:y}
 }
 
 export function buildStreet(scene){
   const doors=new Map()
+  const masks=Object.fromEntries(Object.entries(scene.masks??{}).map(([name,data])=>[name,atob(data)]))
   // Some layouts reuse a frozen catalog across mounts. Fade and hinge state
   // always belong to this street alone.
   scene.things=scene.things.map(source=>{
-    const item={...source,base:foundation(source),hiddenBy:0}
+    const base=foundation(source)
+    const h=source.h*elevation(source,base)
+    const item={...source,base,h,altitude:h,mask:masks[source.slot??source.key],
+      hiddenBy:0,hero:0,listener:0,wall:0,ridge:0}
     if(source.id||source.arch){
       item.portal=threshold(scene.layout.key,item)
       doors.set(source.id??'gate',item.portal)
@@ -69,18 +74,20 @@ export function buildStreet(scene){
   return doors
 }
 
-export function architecture(scene,c,brush,images){
+export function architecture(scene,c,brush,images,trace){
   const {player,layout,weather:sky}=scene
   const {pool,oval}=brush
   const moon=layout.key==='moonshadow',storm=layout.key==='stormveil'
-  const candidate=(s,p)=>{
-    const dx=Math.abs(p.x-s.x),dy=s.y-p.y
-    if(dy<=0||dy>s.h+5||dx>s.w*.53+10)return 0
-    const taper=s.base.tree?.43:s.base.ring?.24:.32
-    const r=s.w*(.49-taper*ease((dy/s.h-.62)*2.55))
-    return ease((r+9-dx)/18)*ease((s.h+5-dy)/21)*ease((dy+2)/10)
+  const paint=walls(scene,c,images,trace)
+  function smooth(from,to,dt){
+    if(from===to||!dt)return to
+    const v=to+(from-to)*Math.exp(-dt*(to>from?24:10))
+    return v<.002?0:v
   }
-  function update(item,dt){
+  function update(item,dt,view){
+    const staticView=scene.wide||scene.lowMotion
+    const wind=staticView||!item.base.tree?0:sky.wind*(.54+.46*sin(sky.time*1.94+item.x*.4))
+    project(item,staticView?item.x:view.x,staticView?item.y:view.y,wind)
     const door=item.portal
     if(door){
       const distance=Math.hypot(player.x-door.x,player.y-item.y)
@@ -91,47 +98,14 @@ export function architecture(scene,c,brush,images){
       door.halo=scene.wide?0:Math.max(near,door.amount)
       door.passing=0
     }
-    const cover=scene.wide||item.fire?0:Math.max(candidate(item,player),
-      scene.speaker?candidate(item,scene.speaker)*.86:0)
-    item.hiddenBy+=(cover-item.hiddenBy)*(scene.lowMotion||scene.wide||!dt?1:1-Math.exp(-dt*(cover>0?24:10)))
-    if(!cover&&item.hiddenBy<.002)item.hiddenBy=0
-  }
-  function parts(s,img,view){
-    const {x,y,w,h,base}=s
-    const [sx,sy,sw,sh]=s.crop??[0,0,img.width,img.height]
-    const motion=scene.lowMotion||scene.wide?0:1
-    const center=(view.width*.5-view.ox)/view.z
-    const lean=motion*Math.min(3.8,Math.max(-3.8,(x-center)*.0062))
-    const crown=motion*sky.wind*(.54+.46*sin(sky.time*1.94+x*.4))*Math.min(h*.026,3.1)
-    const top=base.tree?crown+lean:base.hall||s.arch?lean:0
-    const wall=base.tree?top*.21:top*.32
-    const fade=scene.wide?0:s.hiddenBy
-    // Shear about each joint, keeping the bottom of the wall on its own
-    // footing. Adjacent strips meet at the same point at every zoom.
-    function band(lo,hi,bottom,above,opacity){
-      const from=y-hi*h,len=(hi-lo)*h,bend=(bottom-above)/len
-      const seam=lo===0?0:Math.min(h*.01,.51/(view.z*view.dpr))
-      c.save()
-      c.transform(1,0,bend,1,above-bend*from,0)
-      c.globalAlpha*=opacity
-      c.drawImage(img,sx,sy+sh*(1-hi),sw,sh*(hi-lo+seam/h),x-w/2,from,w,len+seam)
-      c.restore()
-    }
-    if(!fade&&Math.abs(top)<.08){
-      c.drawImage(img,sx,sy,sw,sh,x-w/2,y-h,w,h)
+    if(scene.wide||item.fire||item.h<21){
+      item.hiddenBy=item.hero=item.listener=0
       return
     }
-    const lip=base.foot,ridge=base.eave
-    band(0,lip,0,0,1-fade*(s.arch?0:.12))
-    band(lip,ridge,0,wall,1-fade*(s.arch?0:base.tree?.56:.69))
-    band(ridge,1,wall,top,1-fade*(base.tree?.78:.84))
-  }
-  function paint(s,view){
-    if(s.key==='flowers')return false
-    const img=images[s.key]
-    if(!img)return false
-    parts(s,img,view)
-    return true
+    const delta=staticView?0:dt
+    item.hero=smooth(item.hero,behind(item,player),delta)
+    item.listener=scene.speaker?smooth(item.listener,behind(item,scene.speaker)*.84,delta):0
+    item.hiddenBy=Math.max(item.hero,item.listener)
   }
   function entrance(s,door){
     const {x,y,w,h,type,amount,halo}=door
@@ -163,7 +137,7 @@ export function architecture(scene,c,brush,images){
       if(type!=='open'&&type!=='vault'){
         const art=images[s.key]
         const [sx,sy,sw,sh]=s.crop??[0,0,art.width,art.height]
-        const u=sx+sw*(.5+(x-s.x)/s.w)
+        const u=sx+sw*(.5+(door.center-s.x)/s.w)
         const v=sy+sh*(1+(y-h-s.y)/s.h)
         const width=sw*w*.5/s.w
         for(const dir of [-1,1]){
@@ -190,35 +164,40 @@ export function architecture(scene,c,brush,images){
     c.restore()
   }
   function lamps(item){
-    if(scene.wide||item.hiddenBy>.92)return
+    if(scene.wide)return
     const {x,y,w,h,id,key,base}=item
     if(!base.hall&&!item.arch)return
     c.save()
     const lit=sky.lamps
+    if(scene.budget.light&&lit<.25&&!id&&!item.arch){c.restore();return}
     const flicker=scene.lowMotion?0:sin(sky.time*3.51+x)*.047
-    c.globalAlpha*=(1-item.hiddenBy)*(.17+lit*.83+flicker)
+    c.globalAlpha*=(1-item.hiddenBy*.27)*(.17+lit*.83+flicker)
     const color=moon?'#f2b5ff':storm?'#ffc478':'#ffae41'
     if(!base.ring&&id!=='awakening-stone'&&id!=='relic-dungeons'&&id!=='crafter'){
       const side=id==='celestial-tower'?.173:item.arch?.23:.272
       for(const sign of [-1,1]){
         const u=x+sign*w*side,v=y-h*(item.arch?.36:id==='council-hall'?.27:.22)
         pool(u,v,w*.124,h*.133,color+'96')
-        pool(u,v,w*.051,h*.062,'#ffedba85')
+        if(!scene.budget.light)pool(u,v,w*.051,h*.062,'#ffedba85')
       }
     }
     if(id||key==='house')pool(x,y-h*.14,w*.2,h*.16,moon?'#bc9ef78f':'#ff8b4179')
     c.restore()
   }
-  // Tap the visible wall or roof. When it has parted over the hero, a
-  // tap through the clear area reaches the lane or a person behind it.
+  // Only the local cutaway admits taps through a wall. The rest of a
+  // shop remains clickable even when someone stands behind its chimney.
+  function blocks(s,p){
+    if(!opaque(s,p.x,p.y))return false
+    const revealed=actor=>((p.x-actor.x)/22)**2+((p.y-actor.y+17)/26)**2<1
+    if(s.hero>.4&&revealed(player))return false
+    if(s.listener>.4&&scene.speaker&&revealed(scene.speaker))return false
+    return true
+  }
   function hit(p){
     for(let i=scene.things.length-1;i>=0;i--){
       const s=scene.things[i]
-      if(!s.id)continue
-      const f=(s.y-p.y)/s.h
-      if(f<-.035||f>.948||s.hiddenBy>.48&&f>s.base.foot)continue
-      if(abs(p.x-s.x)<s.w*(.459-.22*ease((f-.64)*3.14)))return s
+      if(s.id&&blocks(s,p))return s
     }
   }
-  return {update,paint,entrance,lamps,hit}
+  return {update,paint,entrance,lamps,hit,blocks}
 }

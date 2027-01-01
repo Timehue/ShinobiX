@@ -18,8 +18,9 @@ export function winterStreet(c,scene,brush){
       if(!visible((l+r)*.5,596,(r-l)*.6))continue
       c.save()
       c.beginPath();c.rect(l-4,542,r-l+8,107);c.clip()
-      for(let j=0;j<4;j++){
-        const u=wrap(.024*t+j*.25+l*.021+w.drift*.023)
+      const banks=scene.budget.light?2:4
+      for(let j=0;j<banks;j++){
+        const u=wrap(.024*t+j/banks+l*.021+w.drift*.023)
         const a=sin(PI*u)*(.15+w.fog*.21)
         mist(c,brush,l+u*(r-l),583+18*cos(j+l)+9*sin(t*.41+j),84+18*j,21+4*j,
           l+j,t*.33,a,'#d2edff')

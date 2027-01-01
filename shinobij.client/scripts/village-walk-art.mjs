@@ -4,11 +4,10 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {join,relative,resolve} from 'node:path'
 import sharp from 'sharp'
-import {streetArt} from '../../prototypes/frostfang/atlas/street-art.mjs'
-import {streetPlans} from '../../prototypes/frostfang/atlas/routes.mjs'
+import {roomWorker,streetArt} from '../../prototypes/frostfang/atlas/street-art.mjs'
+import {festivalPlan,streetPlans} from '../../prototypes/frostfang/atlas/routes.mjs'
 import {places} from '../../prototypes/frostfang/atlas/places.js'
 import {festival} from '../../prototypes/frostfang/atlas/sunscar-grounds.js'
-import {navigation} from '../../prototypes/frostfang/path.js'
 
 const id='virtual:village-walk-art'
 const dir='village-walk/'
@@ -47,8 +46,29 @@ export function villageWalkArt(root){
   }
 }
 
+// Each sprite has a small 1-bit alpha map for taps and line of sight.
+// Keep the gate opening, the gaps under branches and empty roof corners.
+// Use the original crop so repeated houses share just one mask per town.
+async function silhouettes(layout,images,sources){
+  const masks={}
+  for(const {key,crop,slot} of layout.scenery()){
+    const id=slot??key
+    if(masks[id])continue
+    const art=sharp(sources.get(images[key]))
+    if(crop){
+      const [left,top,width,height]=crop
+      art.extract({left,top,width,height})
+    }
+    const alpha=await art.resize(32,32,{fit:'fill'}).ensureAlpha().extractChannel('alpha').raw().toBuffer()
+    const bytes=Buffer.alloc(128)
+    for(let i=0;i<1024;i++)if(alpha[i]>=82)bytes[i>>3]|=1<<(i&7)
+    masks[id]=bytes.toString('base64')
+  }
+  return masks
+}
+
 async function buildArt(publish,demo,here,pub){
-  const cache=new Map()
+  const cache=new Map(),sources=new Map()
   async function bitmap(path,width=0){
     // Use the same player and resident URLs as sector travel. Do not ship
     // another copy of either atlas or compete for the device image cache.
@@ -58,7 +78,9 @@ async function buildArt(publish,demo,here,pub){
     if(!cache.has(id)){
       const bytes=width?await sharp(path).resize({width,withoutEnlargement:true}).webp({quality:89}).toBuffer():
         path.endsWith('.avif')?await sharp(path).webp({quality:94}).toBuffer():await readFile(path)
-      cache.set(id,publish(bytes))
+      const url=publish(bytes)
+      cache.set(id,url)
+      sources.set(url,path)
     }
     return cache.get(id)
   }
@@ -72,17 +94,23 @@ async function buildArt(publish,demo,here,pub){
   for(const [key,layout] of Object.entries(places)){
     const images={...towns[key],player:cast.player,workshop:cast.workshop}
     for(const name of castLists[key])images[name]=cast[name]
-    const rooms={}
+    const rooms={},work={}
     for(const {id} of layout.doors){
       // The residence goes straight to the existing idle screen.
-      if(id!=='village-home')rooms[id]=await bitmap(join(here,'art/rooms',key,id+'.webp'))
+      if(id==='village-home')continue
+      rooms[id]=await bitmap(join(here,'art/rooms',key,id+'.webp'))
+      // Only the selected worker decodes on approach. The street smith
+      // uses the same forge as the workshop, already in the street pack.
+      const strip=roomWorker(key,id)
+      if(strip)work[id]=await bitmap(join(here,'art/work',strip+'.webp'))
     }
-    const pack={maps:{[key]:rooms},art:{['pet-'+key]:await bitmap(join(pub,'pet-poses',pets[key]+'-idle.webp'),190)}}
+    const pack={maps:{[key]:rooms},work,art:{['pet-'+key]:await bitmap(join(pub,'pet-poses',pets[key]+'-idle.webp'),190)}}
     // A release can retain the original walk and collision strips for
     // every town with a single build switch. Menu routing is identical.
     const depth=enabled(key)
     const {town,floors}=streetPlans(key,layout,depth)
     if(depth){
+      town.masks=await silhouettes(layout,images,sources)
       compactWalk(town)
       for(const floor of Object.values(floors))compactWalk(floor)
     }
@@ -102,9 +130,7 @@ async function buildArt(publish,demo,here,pub){
   for(const [id,name] of [['rare-24','rook'],['legendary-7','ribbon'],['standard-0','saffron']]){
     images[id]=await bitmap(join(fair,name+'.webp'))
   }
-  const nav=navigation([],festival)
-  nav.connect(festival.spawn)
-  const town=nav.pack()
+  const town=festivalPlan(festival)
   compactWalk(town)
   const crest=await bitmap(join(pub,'../src/assets/festival/sunscar-festival-marker-v1.webp'))
   result.sunscar=publish(JSON.stringify({images,crest,banks,town}),'json')

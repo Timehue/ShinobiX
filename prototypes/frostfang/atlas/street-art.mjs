@@ -5,7 +5,38 @@ import {join,basename} from 'node:path'
 import {deepStrictEqual} from 'node:assert'
 import {places,outskirts} from './places.js'
 import {castFor,rounds} from './life.js'
-import {insideCast} from './inside/cast.js'
+import {host,insideCast} from './inside/cast.js'
+import {hasCounter} from './inside/room-depth.js'
+import {neighbors} from './neighbors.js'
+
+export function roomWorker(key,id){
+  if(id==='village-home'||id==='crafter')return null
+  if(id==='awakening-stone')return 'stone'
+  return (hasCounter(id)?'desk-':'floor-')+host(key,id).kind
+}
+
+// Only the active residents of this street need their working poses.
+export function streetWorkers(key,depth){
+  const [sweeper,friends,sitter,shopper]=neighbors[key]
+  const list=new Set(['market','sweep-'+sweeper[3],'seat-'+sweeper[3],'seat-'+sitter[3]])
+  const response=kind=>list.add((kind==='moonshadow-defender'?'floor-':'talk-')+kind)
+  for(const {kind,recipient} of rounds[key]){
+    list.add('carry-'+kind)
+    response(kind)
+    response(recipient)
+  }
+  for(const kind of [friends[3],friends[5],shopper[3]])response(kind)
+  if(key==='moonshadow'){list.add('lute');list.add('drum')}
+  if(key==='stormveil')list.add('net')
+  if(key==='central'){list.add('forge');list.add('procession')}
+  if(depth){
+    if(key==='ashen-leaf')list.add('forge')
+    for(const id of ['drill-pilgrim','drill-patrol','welcome','salute'])list.add(id)
+    if(key==='stormveil')list.add('drill-courier')
+    else if(key!=='central')list.add('floor-'+key.replace('-','')+'-defender')
+  }
+  return list
+}
 
 export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names,depth=false}){
   const enabled=key=>typeof depth==='function'?depth(key):depth
@@ -42,6 +73,8 @@ export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names,depth=
     const group=key==='central'?'central':'villages'
     if(catalog)deepStrictEqual(map.doors.map(d=>d.id).sort(),Object.keys(names[group]).sort(),key+' entrances differ from current menu')
     const images=towns[key]={}
+    for(const id of streetWorkers(key,enabled(key)))
+      images[id]=await bitmap(join(here,'art/work',id+'.webp'))
     if(catalog)images.ground=await bitmap(join(pub,'sector-map',outskirts(key).file))
     // A room is tied to the same stable ID as its door. The original snow
     // village keeps the existing room illustrations from the facility catalog.

@@ -16,7 +16,7 @@ export const neighbors={
     [553,759,1,'pilgrim','Customer · Feel the knots on that net. The cord is still damp.']
   ],
   'ashen-leaf':[
-    [1151,612,-1,'tracker','Joiner · All these shavings came off one mill paddle.'],
+    [1082,611,1,'tracker','Joiner · All these shavings came off one mill paddle.'],
     [947,515,1,'merchant','Orchard keeper · You left half the apples under the tree.',
       'coast-wild-tracker','Woodcutter · The little fox gets a share too.'],
     [712,473,-1,'pilgrim','Traveler · I can hear the creek under the roots from here.'],
