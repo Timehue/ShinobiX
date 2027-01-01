@@ -2,7 +2,7 @@
 // the current canvas frame. Prepare the native-sized cells once, before
 // walking starts. Keep the original drawable on browsers without bitmap
 // cropping. The room and street use the same player cells.
-export function actorSheet(image,key){
+function* cells(image,key){
   if(typeof OffscreenCanvas!=='function'||!OffscreenCanvas.prototype.transferToImageBitmap)return image
   const player=key==='player'
   if(!player&&!key.endsWith('-walk'))return image
@@ -12,6 +12,7 @@ export function actorSheet(image,key){
   const stride=player?1:2
   if(image.naturalWidth!==cell*columns||image.naturalHeight!==10*cell)return image
   const frames=[]
+  let complete=false
   try{
     // Draw from the already decoded image. Asking the browser to crop a
     // large compressed file separately for every cell can repeat the decode.
@@ -23,12 +24,69 @@ export function actorSheet(image,key){
     for(let row=0;row<10;row+=stride)for(let col=0;col<columns;col++){
       c.drawImage(image,col*cell,row*cell,cell,cell,0,0,cell,cell)
       frames[row*columns+col]=surface.transferToImageBitmap()
+      yield
     }
+    complete=true
     return {frames,columns}
   }catch{
-    for(const frame of frames)frame?.close()
     return image
+  }finally{
+    if(!complete)for(const frame of frames)frame?.close()
   }
+}
+
+export function actorSheet(image,key){
+  const task=cells(image,key)
+  let result
+  do{result=task.next()}while(!result.done)
+  return result.value
+}
+
+// The whole sheet works from frame one. Crop its cells opportunistically
+// in short slices, then swap the entire sheet between draws. Never hold a
+// partially built atlas after unmounting or use a half-filled row.
+export function scheduleSheets(images,scene,signal){
+  if(scene.lowMotion||scene.budget.light||typeof OffscreenCanvas!=='function')return
+  const ids=['player',...Object.keys(images).filter(id=>id.endsWith('-walk')&&!images[id].frames)]
+  let task,cancel,index=0
+  function queue(){
+    if(signal.aborted||index>=ids.length)return
+    if(typeof requestIdleCallback==='function'){
+      const id=requestIdleCallback(slice)
+      cancel=()=>cancelIdleCallback(id)
+    }else{
+      const id=setTimeout(()=>slice(null),65)
+      cancel=()=>clearTimeout(id)
+    }
+  }
+  function slice(deadline){
+    cancel=null
+    if(signal.aborted)return
+    if(scene.budget.light){task?.return();return}
+    if(document.hidden){
+      document.addEventListener('visibilitychange',queue,{once:true,signal})
+      return
+    }
+    if(scene.indoor||scene.entry||scene.player.moving){
+      const id=setTimeout(queue,320)
+      cancel=()=>clearTimeout(id)
+      return
+    }
+    const stop=performance.now()+Math.min(2.25,deadline?deadline.timeRemaining()-.92:1.47)
+    while(index<ids.length&&performance.now()<stop){
+      const key=ids[index]
+      task??=cells(images[key],key)
+      const next=task.next()
+      if(next.done){
+        images[key]=next.value
+        task=null
+        index++
+      }
+    }
+    queue()
+  }
+  signal.addEventListener('abort',()=>{cancel?.();task?.return()},{once:true})
+  queue()
 }
 
 export function drawCell(c,sheet,x,y,w,h,dx,dy,dw,dh){

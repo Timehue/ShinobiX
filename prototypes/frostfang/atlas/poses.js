@@ -2,8 +2,10 @@
 // use the idle sheet's shoulders. Mirroring the entire pose supplies the
 // remaining three directions, including the grip and its load.
 const turn=[0,.72,1,.74,0]
-const near=[-4.1,-3.3,-.6,2.6,4.1]
-const far=[4.2,3.6,1.5,-1.6,-4.1]
+const near=[-4.24,-3.4,-.68,2.72,4.24]
+const far=[4.28,4.12,1.45,-1.72,-4.28]
+const temple=[-2.74,.23,2.18,4.6,5.08]
+export const waist=-11.3
 const mix=(a,b,t)=>a+(b-a)*t
 const between=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
 export const reach=9
@@ -29,15 +31,45 @@ export function contact(prop,u,v) {
   return [x+u*Math.cos(angle)-v*Math.sin(angle),y+u*Math.sin(angle)+v*Math.cos(angle)]
 }
 
-// Solve the two sleeve segments from shoulder and grip, with the elbow
-// bending down and away from the body. Foreshorten the projected arm
-// when it points towards the viewer.
-export function sleeve(shoulder,hand,bend,extension,grip) {
+// These sockets follow the same waist pivot and rotation as the painted
+// jacket. The smith and the armoured artificer have wider, higher shoulders.
+export function bodyPose(kind,face,dx,dy,tilt,seated){
+  const broad=kind==='coast-sovereign-smith'||kind==='coast-sovereign-artificer'
+  const cos=Math.cos(tilt),sin=Math.sin(tilt)
+  function socket(x,y){
+    x*=broad?1.18:1
+    y-=waist+(broad?1.14:0)
+    return [dx+x*cos-y*sin,dy+waist+x*sin+y*cos]
+  }
+  return {face,dx,dy,tilt,seated,bulk:broad?1.23:1,
+    nearShoulder:socket(near[face],-21.22),farShoulder:socket(far[face],-21.22-.43*turn[face])}
+}
+
+// Project a two-link arm. A folded arm reaches towards the camera, so the
+// bend stays down and out even when the grip passes over its own shoulder.
+// Project the preferred bend onto the plane perpendicular to that reach.
+export function sleeve(shoulder,hand,bend,extension,grip,bulk=1){
   const dx=hand[0]-shoulder[0],dy=hand[1]-shoulder[1]
-  const d=Math.max(.01,Math.hypot(dx,dy))
-  const rise=Math.sqrt(Math.max(0,extension**2-d*d*.25))*bend
-  const elbow=[shoulder[0]+dx*.5-rise*dy/d,shoulder[1]+dy*.5+rise*dx/d]
-  return {shoulder,elbow,hand,grip}
+  const span=dx*dx+dy*dy
+  const room=Math.max(0,4*extension*extension-span)
+  const depth2=Math.min(12.25,room*.54)
+  const along=(dy-bend*dx)/Math.max(.001,span+depth2)
+  const x=-bend-along*dx,y=1-along*dy
+  const scale=.5*Math.sqrt((room-depth2)/Math.max(.001,x*x+y*y+depth2*along*along))
+  const elbow=[shoulder[0]+dx*.5+x*scale,shoulder[1]+dy*.5+y*scale]
+  return {shoulder,elbow,hand,grip,bulk,angle:hand[3]}
+}
+
+export function poseArms(body,front,back,grip=front[2]??'grip',other=back[2]??'grip'){
+  const {nearShoulder,farShoulder,face,bulk}=body
+  const side=face>=3?-1:1
+  const length=4.95+(bulk-1)*.74
+  // Leave room beside a heavy apron for the forearms to fold back in.
+  const clearance=.53+2*(bulk-1)
+  body.near=sleeve(nearShoulder,front,side*(clearance+turn[face]*.25),length,grip,bulk)
+  const outside=body.cradle&&face===1?1.21:clearance-turn[face]*.28
+  body.far=sleeve(farShoulder,back,-side*outside,length,other,bulk)
+  return body
 }
 
 export function poseFor(p) {
@@ -58,11 +90,15 @@ export function poseFor(p) {
   const gesturing=speaking||choosing
   const emphasis=gesturing?Math.sin(Math.PI*(t%(speaking?7:8))/(speaking?3.15:4))**2:0
   const bend=sweep?.15+.062*stroke:seated?.13+.018*Math.sin(t*1.2):.06*emphasis
-  const tilt=bend+lean*.38+(p.nod??0)*.135+profile*(job?.cargo==='log-bundle'?.06:.017)*(p.moving?1:0)
+  const salute=p.saluting?Math.sin(Math.PI*p.saluting)**2:0
+  const tilt=bend+lean*.38+salute*.046+(p.nod??0)*.135+profile*(job?.cargo==='log-bundle'?.06:.017)*(p.moving?1:0)
   const dx=(p.moving?.32*Math.sin(walk):0)*(1-profile*.65)
-  const dy=seated?3.7+.13*Math.sin(t*1.85):.39*pulse+1.2*lean+(p.nod??0)*.3
-  const shoulder=x=>[x+dx+9.4*Math.sin(tilt),-20.7+dy+9.4*(1-Math.cos(tilt))+x*Math.sin(tilt)]
-  const a=shoulder(near[facing]),b=shoulder(far[facing])
+  // Bend at the knees as the load meets the counter. The smith starts
+  // higher than a porter and must squat further to reach the same shelf.
+  const tall=p.kind==='coast-sovereign-smith'||p.kind==='coast-sovereign-artificer'
+  const dy=seated?3.7+.13*Math.sin(t*1.85):.39*pulse+(tall?2.93:1.76)*lean+(p.nod??0)*.3
+  const body=bodyPose(p.kind,facing,dx,dy,tilt,seated)
+  const {nearShoulder:a,farShoulder:b}=body
   const loose=(s,sign)=>[s[0]+sign*(.7+profile*stride*2.45),s[1]+9-Math.abs(stride)*.48]
   const out=facing>=3?1:-1
   let front=loose(a,out),back=loose(b,-out)
@@ -107,7 +143,7 @@ export function poseFor(p) {
       prop.x-=handle*Math.sin(prop.angle)
       prop.y-=handle*(1-Math.cos(prop.angle))
       hand=contact(prop,-offer*.53,-handle)
-      second=contact(prop,-prop.w*.395,-.85)
+      second=contact(prop,-prop.w*.395,-prop.h*.27)
       dual=false
       grip='grip'
     }else if(log){
@@ -117,10 +153,13 @@ export function poseFor(p) {
       grip=offer<.55?'grip':'palm'
     }else{
       const silk=cargo==='dyed-silk'
-      hand=contact(prop,mix(silk?-.4:-prop.w*(.28+.13*pull),-prop.w*.34,offer),silk?mix(.84,1.66,offer):prop.h*.36)
-      second=contact(prop,mix(prop.w*(.31+.09*pull),-.48,offer),prop.h*.41)
+      // From behind, the visible sleeve reaches the right edge of the box.
+      hand=contact(prop,mix(silk?-.4:out*prop.w*(.28+.13*pull),-prop.w*.34,offer),silk?mix(.84,1.66,offer):prop.h*.36)
+      const edge=facing===1?.46:.31+.09*pull
+      second=contact(prop,mix(-out*prop.w*edge,-.48,offer),prop.h*.41)
       grip='palm'
       dual=!silk
+      body.cradle=dual&&facing<2
     }
     front=between(front,hand,hold)
     back=between(back,second,hold*(dual?1:offer))
@@ -135,6 +174,13 @@ export function poseFor(p) {
     front=between(top,toe,.378)
     back=between(top,toe,.212)
     grip=other='grip'
+  }else if(salute){
+    // Track the brow in the resident's current facing. Swing the palm
+    // around the sleeve on the way up, keeping the face clear.
+    const brow=contact({x:dx,y:waist+dy,angle:tilt},temple[facing],-25.66-waist)
+    front=between(front,brow,salute)
+    front[0]+=out*2.21*Math.sin(Math.PI*salute)
+    grip='palm'
   }else if(seated){
     front=[4.45,-8.82+dy-3.7];back=[6.9,-9.25]
   }else if(gesturing){
@@ -142,9 +188,16 @@ export function poseFor(p) {
     grip='palm'
   }
 
-  const sideBend=profile*.79+(1-profile)*.37
-  const right=front[0]<a[0]-1.9 && facing>=3
-  return {dx,dy,tilt,seated,strap,item,broom,
-    near:sleeve(a,front,right?-sideBend:sideBend,4.95,grip),
-    far:sleeve(b,back,facing===0?-.4:profile*.68,4.87,other)}
+  body.strap=strap
+  body.item=item
+  body.broom=broom
+  poseArms(body,front,back,grip,other)
+  if(broom){
+    const {top,toe}=broom
+    body.near.angle=body.far.angle=Math.atan2(top[0]-toe[0],toe[1]-top[1])
+  }else if(item){
+    body.near.angle=item.angle
+    if(other==='palm')body.far.angle=item.angle
+  }
+  return body
 }

@@ -27,6 +27,12 @@ const lowerSteps=[[560,848,61],[596,850,66],[674,851,78],[724,851,88]]
 const pierSteps=[[470,252,21],[506,244,14],[559,264,14],[587,282,17],[649,317,21]]
 const upperSpan=[[247,315,17],[298,312,10],[354,305,9],[405,289,9],[441,270,10],[475,219,14]]
 const lowerSpan=[[271,463,13],[304,465,10],[363,466,9],[418,464,9],[461,462,15]]
+export function harborStairs(x,y){
+  if(channel(y,x,westSteps)||channel(y,x,eastSteps))return 2
+  if(channel(y,x,lowerSteps)||channel(y,x,pierSteps))return 1
+  return 0
+}
+export const ropeBridge=(x,y)=>channel(x,y,upperSpan)||channel(x,y,lowerSpan)
 function deck(edge,x,y) {
   if(y<edge[0][0] || y>edge.at(-1)[0])return false
   const [left,right]=banks(edge,y)

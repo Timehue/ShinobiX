@@ -11,7 +11,7 @@ function path(c,pts,width,ink){
   c.lineCap='round';c.lineJoin='round';c.lineWidth=width;c.strokeStyle=ink;c.stroke()
 }
 
-export function winter(c,t,{visible,pool,oval,density},still){
+export function winter(c,t,{visible,pool,oval,density},still,weather){
   for(const [x,y] of coldLights){
     if(!visible(x,y,45))continue
     pool(x,y,26,31,'#a6ecff5a')
@@ -35,7 +35,7 @@ export function winter(c,t,{visible,pool,oval,density},still){
     for(let i=0;i<8*density;i++){
       const f=(t*.237+x*.426+i*.125)%1
       const w=3.1+12*f
-      pool(x+f*f*27+sin(t*1.6+f*7+x)*f*6,y-62*f,w,w*1.39,
+      pool(x+f*f*(weather?weather.wind*34:27)+sin(t*1.6+f*7+x)*f*6,y-62*f,w,w*1.39,
         'rgba(218,236,255,'+(.45*(1-f))+')')
     }
   }

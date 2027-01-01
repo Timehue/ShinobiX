@@ -78,19 +78,19 @@ export const insideCast=key=>[...new Set([...roomIds.filter(id=>(roomIds.indexOf
 // The bystander can explain an advantage of the room. These conversations
 // leave the main counter free and never commit the player to an activity.
 const visitors={
-  cafeteria:['Dockhand','The packed fish keeps for a long walk. Get herbs before you go.'],
+  cafeteria:['Dockhand','I always let the broth cool a little before the first bite. Learned that the hard way.'],
   shop:['Trader','Tap a piece of gear to inspect it. You can equip it from your pack after you buy it.'],
-  tavern:['Traveler','The innkeeper hears everything worth knowing. Ask for a story.'],
-  bank:['Courier','I pay in before leaving and collect at the next town. The ledgers travel faster than I do.'],
+  tavern:['Traveler','You hear more news at this counter than you do at the gate.'],
+  bank:['Courier','I leave my spare ryo with the teller before a long patrol.'],
   hospital:['Patient','I can walk again. Now for a hot bowl to get my strength back.'],
-  'mission-hall':['Scout','Look for the gold mark above the person who needs you next. I go by the journal when I lose my way.'],
+  'mission-hall':['Scout','The dispatcher pins each request on the board. Read the details before you head out.'],
   'town-hall':['Runner','The steward knows everyone on duty and can show you which door to knock on.'],
   'clan-hall':['Recruit','We signed our names on the same banner. I’ve taken first watch.'],
-  'card-hall':['Onlooker','Start with the corners. A missed pair stays face up until you turn another tile.'],
-  'grand-marketplace':['Apprentice','Take a schematic to the forge. The smith can turn one piece of ore into a blade with an epic pattern.'],
-  'world-boss-clearing':['Scout','The strongest opening is a guard. Let the beast tire itself out.'],
-  'council-hall':['Sentry','We move rations across the map before every exercise. Even one pack helps.'],
+  'card-hall':['Onlooker','Watch the dealer’s hands. I missed the first deal when I looked away.'],
+  'grand-marketplace':['Apprentice','I try to see the smith before I come here. Saves me a trip for supplies.'],
+  'world-boss-clearing':['Scout','We’ve put the latest sightings on the table. You can still see the mud on the reports.'],
+  'council-hall':['Sentry','The marshal knows these roads by heart. Every flag on that map has a story.'],
   'hall-of-legends':['Chronicler','The names on the wall change each time a challenger earns points.'],
-  'shinobi-outpost':['Tracker','You can buy a tool here. A good one will double the catch you take back.']
+  'shinobi-outpost':['Tracker','I check my tools before I leave the outpost. The long walk is a bad time for surprises.']
 }
 export const visitorFor=id=>visitors[id]

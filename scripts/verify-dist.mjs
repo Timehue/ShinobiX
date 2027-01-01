@@ -513,7 +513,10 @@ const { files: RELIC_ART_FILES, delivered: maxRelicDeliveryBytes } = projectedRo
     'elemental-relic-dungeons.json', maxRelicArtBytes, 3_369_070, [['relic-wardens.json', 5, 297_606]]);
 // Five on-demand town maps, interiors, props, manifests and license plus
 // the display font. Allow 4 KiB for encoder and line-ending differences.
-const maxVillageWalkArtBytes = 26_546_800 + 15_220 + 4 * 1024;
+// Sunscar adds one on-demand painting, three directional race sheets,
+// a marker and a compact street manifest. The other art caps stay fixed.
+const maxSunscarStreetBytes = 1_280 * 1024;
+const maxVillageWalkArtBytes = 26_546_800 + 15_220 + 4 * 1024 + maxSunscarStreetBytes;
 const maxClientArtifactBytes = combatMotionBytes + paintedNpcBytes + maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxFirstPactPlateBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicDeliveryBytes + SECTOR_SPRITE_DELIVERY_LIMIT
     + maxVillageWalkArtBytes + MAX_VILLAGE_WALK_CODE;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;

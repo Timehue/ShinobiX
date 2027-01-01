@@ -1,4 +1,6 @@
 import {artisan} from '../figure.js'
+import {forgeStation,paintAnvil} from '../trades.js'
+import {contact as onProp} from '../poses.js'
 import {dot,stroke} from '../tools.js'
 import {drawCell} from '../actor-sheet.js'
 
@@ -11,7 +13,7 @@ const tasks={
   tavern:'tea',bank:'coins',shop:'fold','grand-marketplace':'fold',crafter:'smith'
 }
 
-function desk(c,wood,forge){
+export function desk(c,wood,forge){
   dot(c,0,.4,9,1.6,'#160b0b62')
   for(const x of [-5,5]){
     c.drawImage(wood,80,0,75,55,x-1.1,-10.5,2.2,11)
@@ -24,14 +26,10 @@ function desk(c,wood,forge){
   c.drawImage(wood,0,0,76,54,-7.8,-13.3,15.6,3.4)
   stroke(c,[[-7.7,-10.25],[7.7,-10.25]],1,'#321b16')
   stroke(c,[[-7.7,-10.7],[7.7,-10.7]],.45,'#e4ac6c')
-  if(forge){
-    stroke(c,[[-5.2,-12.8],[5.5,-12.8]],2.1,'#292225')
-    stroke(c,[[-5.2,-13.6],[5.5,-13.6]],.42,'#87919a')
-    stroke(c,[[-3,-13.6],[3,-13.6]],.85,'#ec7528')
-  }
+  if(forge)paintAnvil(c,true)
 }
 
-function paper(c,card=false){
+export function paper(c,card=false){
   c.fillStyle='#5f3824';c.fillRect(-4.9,-13.6,9.95,2.7)
   c.fillStyle='#e5bc7f';c.fillRect(-4.9,-13.95,9.7,2.62)
   for(let x=-4;x<4;x+=1.19)stroke(c,[[x,-13.44],[x+.17,-12]],.19,'#664326')
@@ -40,7 +38,7 @@ function paper(c,card=false){
     dot(c,i*2.44,-13,.47,.56,'#f1c767')
   }
 }
-function bowl(c,x,y,w,broth){
+export function bowl(c,x,y,w,broth){
   dot(c,x,y+.76,w*1.05,w*.28,'#251526a1')
   dot(c,x,y-.22,w,w*.65,'#382430')
   dot(c,x,y-.52,w*.92,w*.46,'#a45a38')
@@ -50,7 +48,7 @@ function bowl(c,x,y,w,broth){
     dot(c,x+Math.sin(n*4)*w*.6,y-.86+Math.sin(n)*w*.15,w*.18,w*.071,n%2?'#f9e4a0':'#8fa748')
   }
 }
-function pile(c,x,y,w,color){
+export function pile(c,x,y,w,color){
   stroke(c,[[x-w*.5,y],[x+w*.5,y]],1.2,'#34201d')
   stroke(c,[[x-w*.5,y-.38],[x+w*.5,y-.38]],1.08,color)
   stroke(c,[[x-w*.46,y-.73],[x+w*.32,y-.73]],.18,'#ffdfa3')
@@ -58,10 +56,12 @@ function pile(c,x,y,w,color){
 
 // Most motions have a quiet portion. The room continues to accept input
 // throughout a gesture. Receipts change a gesture, never the game clock.
-export function workbench({c,images,contact,person,id,staff,counter,hero,lowMotion}){
+export function workbench({c,images,contact,person,id,staff,counter,hero,lowMotion,budget,sound}){
   const task=tasks[id],img=images.workshop
   const {x,y}=staff
   const line=counter?128:122
+  const forge=task==='smith'?forgeStation(c,{budget,sound},null,()=>desk(c,img,true)):null
+  const fixed=counter||!!forge||task==='stamp'||task==='deal'||task==='read'
   let started,seen=false,hello=-9,busy=-9,pending=false
   function draw(sec){
     started??=sec
@@ -75,12 +75,14 @@ export function workbench({c,images,contact,person,id,staff,counter,hero,lowMoti
     const t=lowMotion?.12:(working?serving+1:sec-started)
     const phase=t%4.6
     const beat=phase<2.72?Math.sin(phase*Math.PI/2.72)**2:0
-    const lean=.098*greeting+.046*beat
-    const turn=counter?Math.abs(dx)>76:near||greeting>.1
-    const face=turn?1:0
+    // Let the host acknowledge us without flipping an entire workbench
+    // or switching shoulder sockets halfway through a gesture.
+    const turn=!fixed&&(near||greeting>.1)
+    const face=(forge||turn)?1:0
     const mirror=turn&&dx<0
     const pause=lowMotion?0:Math.sin(t*2.26)
-    const params={face,tilt:lean,dy:.64*greeting+.08*pause,counter,
+    const lean=.098*greeting+.046*beat
+    let params={face,tilt:lean,dy:.64*greeting+.08*pause,counter,
       left:[-4.38,-12.28,'palm'],right:[4.66,-12.28,'palm']}
     c.save()
     c.translate(x,y)
@@ -88,24 +90,27 @@ export function workbench({c,images,contact,person,id,staff,counter,hero,lowMoti
     if(!counter)contact.boots(face,line)
     else contact.cast(0,-50,40,5,.57)
     c.scale(line/34,line/34)
-    if(task==='stamp'||task==='deal'||task==='smith'){
-      const hammer=task==='smith',cards=task==='deal'
+    if(forge){
+      // A service receipt can prompt a nod, never restart a moving hammer.
+      const cycle=lowMotion?0:(sec-started)/1.72
+      const nod=lowMotion||serving>.84?0:Math.sin(serving*Math.PI/.84)**2
+      params=forge(cycle,Math.max(greeting,nod))
+    }else if(task==='stamp'||task==='deal'){
+      const cards=task==='deal'
       const strike=Math.sin(Math.PI*Math.min(1,Math.max(0,(phase-.64)/1.28)))**2
-      const grip=[-2.68+1.09*strike,(hammer?-19:-17.9)+strike*(hammer?4.6:4.16)]
-      params.left=cards?[3.7-7.42*beat,-12.46-.81*beat,'palm']:grip
+      const grip=[-2.68+1.09*strike,-17.9+strike*4.16,'grip',0]
+      params.left=cards?[1.44-5.16*beat,-13.58+1.09*beat,'palm']:grip
       params.right=[4.54,-13.14,'palm']
       params.draw=()=>{
-        desk(c,img,hammer)
-        if(!hammer)paper(c,cards)
+        if(!counter)desk(c,img,false)
+        paper(c,cards)
+        if(!cards&&phase>1.26)dot(c,-1.59,-12.26,.95,.56,'#b53228')
+      }
+      params.held=()=>{
         if(cards){
           const [sx,sy]=params.left
           stroke(c,[[sx-.6,sy-.94],[sx+.2,sy+.32]],1.76,'#863935')
-        }else if(hammer){
-          stroke(c,[[grip[0]-1.9,grip[1]-.92],[1.21,grip[1]+.53]],.72,'#af7337')
-          stroke(c,[[1.25,grip[1]-.71],[1.1,grip[1]+.61]],1.91,'#666469')
-          if(strike>.9)for(let n=0;n<5;n++)dot(c,2+n*.77,-14.9-Math.abs(Math.sin(n+phase*4))*2,.19,.31,'#ffd776')
         }else{
-          if(phase>1.26)dot(c,-1.59,-12.26,.95,.56,'#b53228')
           stroke(c,[[grip[0],grip[1]-1.45],[grip[0],grip[1]+1.25]],1.19,'#8f3121')
           stroke(c,[[grip[0]-1,grip[1]+1.21],[grip[0]+1,grip[1]+1.21]],.8,'#502621')
           dot(c,grip[0],grip[1]-1.52,.76,.53,'#dfaa58')
@@ -114,18 +119,22 @@ export function workbench({c,images,contact,person,id,staff,counter,hero,lowMoti
     }else if(task==='ladle'||task==='tea'){
       const spoon=t*(working?6.2:2.74)
       const end=[-2+1.36*Math.cos(spoon),-13.83+.42*Math.sin(spoon)]
-      const grip=[end[0]-1.62,-17.89+.5*Math.cos(spoon)]
-      params.left=grip
+      const tilt=-.4+.12*Math.cos(spoon)
+      const ux=Math.sin(tilt),uy=-Math.cos(tilt)
+      params.left=[end[0]+4.42*ux,end[1]+4.42*uy,'grip',tilt]
       params.right=[2.27,-13.75,'palm']
       params.draw=()=>{
         bowl(c,-1.55,-12.95,4.24,task==='ladle')
-        stroke(c,[[grip[0]-.27,grip[1]-1.25],end],.72,'#5d2e1a')
-        stroke(c,[[grip[0]-.15,grip[1]-1.18],end],.26,'#e3b479')
-        dot(c,...end,1,.29,'#725236')
         if(!lowMotion)for(let i=0;i<4;i++){
           const r=(t*.65+i*.25)%1
           dot(c,-1.34+Math.sin(i*2+r*4)*1.4,-15-5*r,.31+r*.27,.78,'rgba(255,244,215,'+(.38*(1-r))+')')
         }
+      }
+      params.held=()=>{
+        const handle=[end[0]+5.91*ux,end[1]+5.91*uy]
+        stroke(c,[handle,end],.75,'#5d2e1a')
+        stroke(c,[handle,end],.29,'#e3b479')
+        dot(c,...end,1,.29,'#725236')
       }
     }else if(task==='fold'||task==='coins'){
       const coin=task==='coins'
@@ -143,10 +152,11 @@ export function workbench({c,images,contact,person,id,staff,counter,hero,lowMoti
         }
       }
     }else if(task==='read'){
-      const page=Math.sin(t*1.86)
-      params.left=[-4.6,-15.17,'palm'];params.right=[4.6,-15.21,'palm']
+      const page={x:0,y:-16,angle:.046*Math.sin(t*1.86)}
+      params.left=[...onProp(page,-4.6,.81),'grip',page.angle]
+      params.right=[...onProp(page,4.6,.81),'grip',page.angle]
       params.draw=()=>{
-        c.save();c.translate(0,-16);c.rotate(.046*page)
+        c.save();c.translate(page.x,page.y);c.rotate(page.angle)
         c.fillStyle='#f0ce91';c.fillRect(-4.55,-2,9.1,3.68)
         for(const a of [-4.6,4.6])stroke(c,[[a,-2.52],[a,1.74]],1.01,'#bf884b')
         for(let j=-3;j<4;j++)stroke(c,[[j,-1.5],[j,.78]],.24,'#744e32')

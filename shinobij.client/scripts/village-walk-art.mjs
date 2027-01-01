@@ -7,6 +7,8 @@ import sharp from 'sharp'
 import {streetArt} from '../../prototypes/frostfang/atlas/street-art.mjs'
 import {streetPlans} from '../../prototypes/frostfang/atlas/routes.mjs'
 import {places} from '../../prototypes/frostfang/atlas/places.js'
+import {festival} from '../../prototypes/frostfang/atlas/sunscar-grounds.js'
+import {navigation} from '../../prototypes/frostfang/path.js'
 
 const id='virtual:village-walk-art'
 const dir='village-walk/'
@@ -60,7 +62,10 @@ async function buildArt(publish,demo,here,pub){
     }
     return cache.get(id)
   }
-  const {crests,towns,cast,banks,castLists}=await streetArt({demo,here,pub,bitmap,sharp})
+  const selection=process.env.VILLAGE_IMMERSION?.trim().toLowerCase()||'1'
+  const locations=new Set(selection.split(',').map(name=>name.trim()))
+  const enabled=key=>selection==='1'||selection==='all'||locations.has(key)
+  const {crests,towns,cast,banks,castLists}=await streetArt({demo,here,pub,bitmap,sharp,depth:enabled})
   cast.workshop=publish(Buffer.from(cast.workshop.split(',')[1],'base64'))
   const pets={frostfang:'standard-21',stormveil:'generic-ai-pet-guardhound','ashen-leaf':'standard-0',moonshadow:'standard-2',central:'standard-5'}
   const result={}
@@ -73,8 +78,46 @@ async function buildArt(publish,demo,here,pub){
       if(id!=='village-home')rooms[id]=await bitmap(join(here,'art/rooms',key,id+'.webp'))
     }
     const pack={maps:{[key]:rooms},art:{['pet-'+key]:await bitmap(join(pub,'pet-poses',pets[key]+'-idle.webp'),190)}}
-    const {town,floors}=streetPlans(key,layout)
+    // A release can retain the original walk and collision strips for
+    // every town with a single build switch. Menu routing is identical.
+    const depth=enabled(key)
+    const {town,floors}=streetPlans(key,layout,depth)
+    if(depth){
+      compactWalk(town)
+      for(const floor of Object.values(floors))compactWalk(floor)
+    }
     result[key]=publish(JSON.stringify({images,crest:crests[key],banks,pack,town,floors}),'json')
   }
+  // The festival is an open-air stop with its own walking grid. It reuses
+  // the sector actors, carved sign frames and player rig. No room art or
+  // race models need to be fetched by the regular villages.
+  const fair=join(here,'art/sunscar')
+  const images={player:cast.player,terrain:await bitmap(join(fair,'grounds.webp')),
+    plate:towns.central.plate,regal:towns.central.regal}
+  for(const [name,,,,,path] of festival.locals){
+    const folder=join(pub,'world-figures/painted')
+    images[name]=await bitmap(join(folder,'idle',name+'.webp'))
+    if(path)images[name+'-walk']=await bitmap(join(folder,'motion-1x',name+'.webp'))
+  }
+  for(const [id,name] of [['rare-24','rook'],['legendary-7','ribbon'],['standard-0','saffron']]){
+    images[id]=await bitmap(join(fair,name+'.webp'))
+  }
+  const nav=navigation([],festival)
+  nav.connect(festival.spawn)
+  const town=nav.pack()
+  compactWalk(town)
+  const crest=await bitmap(join(pub,'../src/assets/festival/sunscar-festival-marker-v1.webp'))
+  result.sunscar=publish(JSON.stringify({images,crest,banks,town}),'json')
   return result
+}
+
+// Run gaps and widths are mostly one-byte quantities. Packing these keeps
+// every room in the one town manifest, even with curved collision edges.
+function compactWalk(grid){
+  const bytes=[]
+  for(let n of grid.runs){
+    while(n>=128){bytes.push(128|(n&127));n>>>=7}
+    bytes.push(n)
+  }
+  grid.runs=Buffer.from(bytes).toString('base64')
 }

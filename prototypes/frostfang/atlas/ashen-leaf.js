@@ -21,6 +21,7 @@ export const creek=[[105,444,23],[173,455,23],[224,459,25],[277,475,23],[334,508
 const west=[[412,218,13],[433,204,13],[461,188,13],[493,163,16]]
 const center=[[464,755,28],[486,742,27],[509,708,27],[541,689,29],[566,667,30]]
 const east=[[463,1196,19],[485,1208,17],[497,1233,17],[517,1255,14],[555,1277,18]]
+export const orchardBridge=(x,y)=>channel(y,x,west)||channel(y,x,center)||channel(y,x,east)
 export const ashenLeaf=plan({
   gazetteer:{key:'ashen-leaf',title:'Ashen Leaf Village',subtitle:'The Rootfire Grove',principal:'town-hall',
     exit:'Cedar Gate',outsideName:'Ashen Leaf Gates',color:'#ffe29b'},

@@ -7,7 +7,8 @@ import {places,outskirts} from './places.js'
 import {castFor,rounds} from './life.js'
 import {insideCast} from './inside/cast.js'
 
-export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names}){
+export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names,depth=false}){
+  const enabled=key=>typeof depth==='function'?depth(key):depth
   const starter=join(pub,'sector-starters/one')
   const sheets=(await readdir(starter)).filter(f=>f.endsWith('.json'))
   const models=await Promise.all(sheets.map(async file=>JSON.parse(await readFile(join(starter,file)))))
@@ -48,7 +49,7 @@ export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names}){
       const file=key==='frostfang' ? hero : join(here,'art',key,'room-'+id+'.webp')
       images['room-'+id]=await bitmap(file,key==='frostfang'?920:0)
     }
-    for(const [person,moves] of [...castFor(map),...insideCast(key).map(k=>[k,false])]) {
+    for(const [person,moves] of [...castFor(map,enabled(key)),...insideCast(key).map(k=>[k,false])]) {
       if(person==='royal-guard'){
         cast[person]??=await bitmap(join(here,'art/props/royal-guard.webp'),110)
         continue
@@ -88,7 +89,7 @@ export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names}){
     }
     if(catalog)console.log(key,Object.keys(images).length,'images,',map.doors.length,'doors')
   }
-  const castLists=Object.fromEntries(Object.entries(places).map(([id,map])=>[id,Array.from(new Set(castFor(map).flatMap(
+  const castLists=Object.fromEntries(Object.entries(places).map(([id,map])=>[id,Array.from(new Set(castFor(map,enabled(id)).flatMap(
     ([name,moves])=>moves?[name,name+'-walk']:[name]
   )))]))
   for(const [key,list] of Object.entries(castLists)){

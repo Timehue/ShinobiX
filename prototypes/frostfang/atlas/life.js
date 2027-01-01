@@ -97,12 +97,21 @@ export const rounds={
 
 // Use the same cast for the offline pack and the street. Only a walking
 // role needs a motion strip. Idle frames include all five facings.
-export function castFor(map) {
+export function castFor(map,depth=false) {
   const cast=map.locals.map(([name,,,,,path])=>[name,Boolean(path)])
   for(const {kind,recipient} of rounds[map.key])cast.push([kind,true],[recipient,false])
+  if(depth){
+    cast.push(['patrol',true],['courier',true],['pilgrim',true],['merchant',true])
+    if(map.key==='ashen-leaf'||map.key==='central')cast.push(['coast-sovereign-smith',false])
+    for(const animal of animals[map.key])cast.push([animal,true])
+  }
   return cast.concat(neighborhoodCast(map.key))
 }
 
+export const animals={
+  frostfang:['ember-fox'],stormveil:['raiju-storm-hound'],
+  'ashen-leaf':['ember-fox'],moonshadow:['hollow-hound'],central:['raiju-storm-hound','ember-fox']
+}
 const rumors={
   central:[
     'The lions face the road so the first sight of the capital is a pair of golden eyes.',
@@ -164,11 +173,11 @@ export function facePoint(person,x,y) {
 
 // Parameterize each round by distance so the walk stays at a steady speed
 // through corners and no one cuts through a wall on the return journey.
-export function deliveryRoute(job,nav,scale) {
+export function deliveryRoute(job,nav,scale,fixture) {
   const point=([x,y])=>({x:x*scale,y:y*scale})
-  const path=[{...point(job.route[0]),at:0}]
+  const path=[{...(fixture?{x:fixture[0],y:fixture[1]}:point(job.route[0])),at:0}]
   for(const waypoint of job.route.slice(1)){
-    const target=point(waypoint)
+    const target=fixture&&waypoint===job.route.at(-1)?{x:fixture[3],y:fixture[4]}:point(waypoint)
     for(const p of nav.route(path.at(-1),target)) {
       const last=path.at(-1)
       const d=Math.hypot(p.x-last.x,p.y-last.y)
@@ -177,7 +186,8 @@ export function deliveryRoute(job,nav,scale) {
   }
   const end=path.at(-1)
   // Put the clerk beyond the stop so the last pace stays clear.
-  const incoming=end.x-path.at(-2).x
+  if(fixture)return {path,receiver:{x:end.x+fixture[5]*reach*2,y:end.y}}
+  const incoming=end.x-(path.at(-2)?.x??end.x)
   const side=Math.abs(incoming)>9?Math.sign(incoming):job.side
   const receiver={x:end.x+side*reach*2,y:end.y}
   if(!nav.clear(end,receiver))receiver.x=end.x-side*reach*2
@@ -212,16 +222,19 @@ function travelAlong(worker,path,at,returning,slow){
 
 function round(map,nav,people,stands,job,index,offset,slow) {
   const {cargo}=job
-  const {path,receiver}=deliveryRoute(job,nav,map.scale)
+  const fixture=nav.counters?.[index]
+  const {path,receiver}=deliveryRoute(job,nav,map.scale,fixture)
   const first=path[0],last=path.at(-1)
   const side=Math.sign(receiver.x-last.x)
-  const homeSide=Math.sign(first.x-path[1].x)||1
+  const homeSide=fixture?.[2]??(Math.sign(first.x-path[1].x)||1)
   const worker={kind:job.kind,bag:cargo==='dyed-silk',line:job.call,phase:0,face:2,x:first.x,y:first.y}
   const clerk={kind:job.recipient,line:job.answer,phase:0,face:2,...receiver}
   const supply={x:first.x+reach*homeSide,y:first.y,cargo}
   const counter={x:last.x+reach*side,y:last.y,cargo,cloth:cloth[map.key]}
   stands.push(supply,counter)
   people.push(worker,clerk)
+  worker.porter=true
+  clerk.vendor=true
   const speed=24+index%3*2.5
   const travel=last.at/speed
   const arrive=pickup+travel,leave=arrive+exchange,home=leave+travel
@@ -291,17 +304,21 @@ function round(map,nav,people,stands,job,index,offset,slow) {
     }
   }
   draw()
+  let banked=0
   return {
     get busy(){return time<leave},
     get ready(){return time>=home+3.8},
     begin(){time=0;draw()},
-    advance(dt,listener) {
+    advance(dt,listener,visible) {
       if(listener===worker||listener===clerk) {
         worker.moving=false
         return
       }
-      time+=dt
-      idle+=dt
+      banked+=dt
+      if(visible&&banked<.22&&!visible(worker,115)&&!visible(clerk,95))return
+      time+=banked
+      idle+=banked
+      banked=0
       wait.time=idle
       attend.time=idle+4.4
       draw()
@@ -314,11 +331,11 @@ export function startRounds(map,nav,people,slow,stands=[]) {
   const roster=order[map.key]
   const cycles=rounds[map.key].map((job,i)=>round(map,nav,people,stands,job,i,roster.indexOf(i),slow))
   let next=1,delay=5.4
-  return (dt,listener,sky)=>{
+  return (dt,listener,sky,visible)=>{
     if(slow)return
     let active=0
     for(const cycle of cycles) {
-      cycle.advance(dt,listener)
+      cycle.advance(dt,listener,visible)
       if(cycle.busy)active++
     }
     delay-=dt

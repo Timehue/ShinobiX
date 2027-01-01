@@ -1,0 +1,37 @@
+.sunscar{--light:#ffdda1;--edge:#cc8856;--wash:#612a24;--ink:#191420}
+.sunscar header img{border-radius:50%;box-shadow:0 0 0 1px var(--edge)}
+.race-dock{position:absolute;inset:0;pointer-events:none}
+.race-dock button{pointer-events:auto;min-height:44px}
+.watch-heat,.race-board,.race-actions{position:absolute;left:50%;transform:translateX(-50%)}
+.watch-heat,.race-actions{bottom:12px;white-space:nowrap}
+.watch-heat{left:auto;right:12px;transform:none}
+.watch-heat::before{content:'';border:6px solid transparent;border-left:9px solid var(--gold);margin-right:-4px}
+.enter:not([hidden])~.race-dock .watch-heat{display:none}
+.race-actions{display:flex;gap:6px}
+button.race-play,button.race-play:hover,button.race-play:focus-visible{color:#2b1520;filter:none;background:linear-gradient(#ffebbb,#e7a352);box-shadow:0 2px 6px #1408148c}
+.race-board{
+  top:12px;padding:10px 14px 8px;width:min(348px,95%);color:#ffe7bc;overflow:hidden;
+  background:linear-gradient(115deg,#281821f7,#0f1523f7);border:1px solid var(--edge);
+  border-radius:6px;box-shadow:0 3px 12px #21102680;text-align:center
+}
+.race-title{display:flex;align-items:baseline;justify-content:center;gap:8px;font:700 17px Cinzel,Georgia,serif}
+.race-title span{font:700 10px system-ui;letter-spacing:.09em;text-transform:uppercase;color:#77d8d0}
+.race-standing{margin:4px auto 6px;color:#fff4d4;font:600 15px Georgia,serif}
+.race-board ol{display:flex;justify-content:space-around;gap:8px;padding:0;margin:0;list-style-position:inside;font-size:13px;font-weight:700}
+.race-board li::marker{color:#e7bd85}
+.race-board [data-racer="0"]{color:#ecb7df}
+.race-board [data-racer="1"]{color:#8acbff}
+.race-board [data-racer="2"]{color:#ffc388}
+.race-board progress{display:block;width:100%;height:5px;accent-color:#ffc964;margin-top:6px}
+@container (max-width:385px){
+  .watch-heat{font-size:12px;padding-inline:9px;right:6px;bottom:6px}
+  .race-actions button{padding-inline:8px;font-size:12px}
+  .race-board{padding-inline:6px}
+  .race-board ol{font-size:12px;gap:4px}
+}
+@container (max-height:450px){
+  .race-board{top:4px;padding-block:3px}
+  .race-title,.race-standing{display:inline;font-size:13px;margin-inline:4px}
+  .race-board progress{margin-top:3px}
+  .race-actions{bottom:5px}
+}

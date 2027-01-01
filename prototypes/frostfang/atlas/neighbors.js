@@ -50,18 +50,27 @@ const evening={
   moonshadow:'Hear that singing? I put my broom down for this verse.',
   central:'The paving stones are clean enough to count the stars in.'
 }
-export function neighborhood(map,people,slow) {
+export function neighborhood(map,people,slow,nav) {
   const [sweep,chat,rest,shop]=neighbors[map.key]
   function resident([x,y,dir,kind,line],type,time){
     const p={x:x*map.scale,y:y*map.scale,kind,line,flip:dir<0,face:2,phase:0,
       fixed:true,moving:false,activity:{type,time}}
+    if(nav){
+      const lateral=type==='shop'?26*map.scale*dir:type==='chat'&&time===1.6?19*dir:0
+      const anchored=nav.nearest(p,(u,v)=>{
+        if(people.some(a=>Math.abs(a.y-v)<9&&Math.abs(a.x-u)<15))return false
+        if(map.doors.some(d=>Math.abs(d.y+17-v)<12&&Math.abs(d.x-u)<15))return false
+        return !lateral||nav.clear({x:u,y:v},{x:u+lateral,y:v})
+      })
+      p.x=anchored.x;p.y=anchored.y
+    }
     people.push(p)
     return p
   }
   const sweepWorker=resident(sweep,'sweep',.84)
   const sitter=resident(rest,'rest',1.21)
   const friend=resident(chat,'chat',1.6)
-  const reply=resident([chat[0]+chat[2]*19/map.scale,chat[1],-chat[2],chat[5],chat[6]],'chat',5.1)
+  const reply=resident([(friend.x+chat[2]*19)/map.scale,friend.y/map.scale,-chat[2],chat[5],chat[6]],'chat',5.1)
   const shopper=resident(shop,'shop',1.4)
   const origin=shopper.x,dir=shop[2],length=26*map.scale
   let moment=1.4

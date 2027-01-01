@@ -1,4 +1,5 @@
 import {artisan} from './figure.js'
+import {contact} from './poses.js'
 import {dot,stroke} from './tools.js'
 
 // A processional lane, a pair of canal performers and a net mender use
@@ -122,7 +123,8 @@ export function regalia(c,p,t,behind){
 function lute(c,t){
   // A pear-shaped body rests against the lap. The neck and the left
   // fingertips use the same endpoints at every change of fingering.
-  c.save();c.translate(-2,-10.7);c.rotate(-.67)
+  const instrument={x:-2,y:-10.7,angle:-.67}
+  c.save();c.translate(instrument.x,instrument.y);c.rotate(instrument.angle)
   thread(c,.2,0,14,0,1.91,ink);thread(c,1,-.27,14,-.27,.9,'#d3a166')
   for(let n=0;n<3;n++){
     thread(c,11+.94*n,-1.41,11+.94*n,1.34,.5,gold)
@@ -134,33 +136,43 @@ function lute(c,t){
   for(let n=-1;n<=1;n++)thread(c,-2.94,n*.41,13,n*.29,.18,'#fff2b2')
   thread(c,-2.93,-1.2,-2.93,1.2,.6,'#644025')
   c.restore()
-  const hand=[-2.89,-11.2+.95*Math.sin(t*8.2)]
-  return {left:hand,right:[5.13+Math.sin(t*2.31),-16.34-.79*Math.sin(t*2.31)]}
+  const fret=8.97+1.08*Math.sin(t*2.31)
+  return {
+    left:[...contact(instrument,-.83,.83*Math.sin(t*8.2)),'palm',instrument.angle],
+    right:[...contact(instrument,fret,0),'grip',instrument.angle]
+  }
 }
 function drum(c,t){
-  const left=[-3.95,-12.4-Math.max(0,Math.sin(t*4.3))*3.2]
-  const right=[4.64,-12.6-Math.max(0,Math.sin(t*4.3+Math.PI))*3]
+  const swing=Math.sin(t*4.3)
+  function stick(side){
+    const lift=Math.max(0,-side*swing)
+    return [side*(4.45+.37*lift),-12.56-2.24*lift,'grip',side*(.8+.74*lift)]
+  }
+  const left=stick(-1),right=stick(1)
   for(const n of [-1,1])thread(c,3*n,-7,4.93*n,0,1,'#633321')
   c.fillStyle='#862928';c.fillRect(-5.1,-9.22,10.2,6)
   dot(c,0,-3.31,5.03,1.4,ink)
   dot(c,0,-9.45,5.26,2.18,'#492b24')
   dot(c,0,-9.7,5.01,1.96,'#ffdf9e')
   for(let n=-4;n<5;n+=2)dot(c,n,-6.84-.04*n*n,.37,.36,gold)
-  for(const [x,y] of [left,right]){
-    thread(c,x*1.25,y-.92,x*.33,y+2.75,.66,'#fbd58d')
-    dot(c,x*.33,y+2.75,.58,.61,'#d8ac78')
-  }
-  return {left,right}
+  return {left,right,held(){
+    for(const [x,y,,angle] of [left,right]){
+      const dx=-Math.sin(angle),dy=Math.cos(angle)
+      const tipX=x+4*dx,tipY=y+4*dy
+      thread(c,x-1.53*dx,y-1.53*dy,tipX,tipY,.68,'#fbd58d')
+      dot(c,tipX,tipY,.58,.61,'#d8ac78')
+    }
+  }}
 }
 function net(c,t){
   const left=[-4.15,-14.5+.74*Math.sin(3*t)]
   const right=[4.89,-14.8+.67*Math.cos(3*t)]
   for(let k=0;k<6;k++){
-    const x=-4.2+k*1.8,y=left[1]+(right[1]-left[1])*k/5
+    const x=left[0]+(right[0]-left[0])*k/5,y=left[1]+(right[1]-left[1])*k/5
     dot(c,x,y,.48,.51,gold)
     thread(c,x,y,x+2.1,-2.53,.24,'#dcc5a2')
     thread(c,x,y,x-1.58,-2.78,.28,'#a89475')
-    thread(c,-4.21,left[1]+2.21*k,4.93,right[1]+2.21*k,.32,'#dec89d')
+    thread(c,left[0],left[1]+2.21*k,right[0],right[1]+2.21*k,.32,'#dec89d')
   }
   return {left,right}
 }

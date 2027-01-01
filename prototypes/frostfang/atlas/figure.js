@@ -1,6 +1,6 @@
 import {drawCell} from './actor-sheet.js'
 import {gaitSole,idleSole} from './inside/footfall.js'
-import {poseFor,sleeve} from './poses.js'
+import {poseFor,bodyPose,poseArms,waist} from './poses.js'
 import {cargoArt,dot,satchel,strawBroom,stroke} from './tools.js'
 
 // The original gait supplies the legs. Above the belt the five idle views
@@ -8,7 +8,7 @@ import {cargoArt,dot,satchel,strawBroom,stroke} from './tools.js'
 // These masks follow the outside seam and preserve the hat, coat and pack.
 const jackets=[
   [[-5.7,-22],[-3.6,-19],[-3.25,-15],[-4.52,-10.7],[4.8,-10.7],[3.7,-15],[4,-19],[6.1,-22]],
-  [[-6.1,-21],[-4.4,-18],[-3.8,-15],[-5.8,-10.7],[4.3,-10.7],[4.25,-16],[4.5,-20],[5.42,-22]],
+  [[-5.3,-22],[-3.45,-18],[-3.3,-15],[-5.6,-10.7],[4,-10.7],[3.63,-16],[4.14,-20],[5.22,-22]],
   [[-8.1,-22],[-7.3,-13.6],[-4.45,-10.7],[4.4,-10.7],[4.6,-15],[6.5,-21]],
   [[-8,-22],[-7.4,-14],[-6,-10.7],[4.02,-10.7],[3.5,-15],[4,-19],[5.5,-22]],
   [[-5.8,-22],[-3.6,-19],[-3.37,-15],[-4.85,-10.7],[4.85,-10.7],[3.42,-15],[3.8,-19],[6,-22]]
@@ -20,14 +20,42 @@ function region(c,points){
   for(let i=1;i<points.length;i++)c.lineTo(...points[i])
   c.closePath();c.clip()
 }
+function alignCoat(c,pose){
+  c.translate(pose.dx,waist+pose.dy)
+  c.rotate(pose.tilt)
+  c.translate(0,-waist)
+}
 function torso(c,img,face,pose){
   c.save()
-  c.translate(pose.dx,-11.3+pose.dy)
-  c.rotate(pose.tilt)
-  c.translate(0,11.3)
-  region(c,[[-17,-33],[-17,-22],...jackets[face],[17,-22],[17,-33]])
+  alignCoat(c,pose)
+  // Follow the shoulder seam to the neckline, leaving the original collar
+  // and head intact but removing the silhouette of the hanging sleeves.
+  const cut=pose.bulk>1?-25.36:-23.56
+  const jacket=jackets[face]
+  region(c,[[-17,-33],[-17,cut],[jacket[0][0]-.68,cut],...jacket,
+    [jacket.at(-1)[0]+.65,cut],[17,cut],[17,-33]])
   c.drawImage(img,144*face,0,144,144,-17,-32.8,34,34)
   c.restore()
+}
+
+// Sleeves share the same two widths. Reuse their folds for everyone on
+// the street and keep the room canvas independent of the street canvas.
+const fabrics=new WeakMap()
+function fabric(c){
+  let saved=fabrics.get(c)
+  if(saved)return saved
+  const fold=c.createLinearGradient(-2.3,-14,1.9,-13)
+  fold.addColorStop(0,'#281d2045');fold.addColorStop(.34,'#eed5b00c')
+  fold.addColorStop(.77,'#271a1c65');fold.addColorStop(1,'#17142038')
+  function wrap(w){
+    const g=c.createLinearGradient(-w/2,0,w/2,0)
+    g.addColorStop(0,'#251721a0');g.addColorStop(.32,'#f8ce901a')
+    g.addColorStop(.61,'#c6b38508');g.addColorStop(1,'#1a172079')
+    return g
+  }
+  saved={fold,upper:wrap(3.54),lower:wrap(3.02)}
+  fabrics.set(c,saved)
+  return saved
 }
 
 // The resting forearm in the side view covers a strip of the tunic.
@@ -35,16 +63,13 @@ function torso(c,img,face,pose){
 function coat(c,img,face,pose){
   if(face===0||face===4)return
   c.save()
-  c.translate(pose.dx,-11.3+pose.dy);c.rotate(pose.tilt);c.translate(0,11.3)
+  alignCoat(c,pose)
   const x=face===1?-2.45:face===3?2.45:.2
   c.translate(x,0)
   region(c,[[-1.38,-19.8],[1.23,-19.08],[1.9,-15.43],[1.9,-11.1],[.98,-10.28],[-1.87,-10.86],[-2.3,-15.6]])
   const u=144/34
   c.drawImage(img,4*144+13.88*u,14.96*u,3.7*u,6.9*u,-2.54,-20.1,4.83,10.4)
-  const fold=c.createLinearGradient(-2.3,-14,1.9,-13)
-  fold.addColorStop(0,'#281d2045');fold.addColorStop(.34,'#eed5b00c')
-  fold.addColorStop(.77,'#271a1c65');fold.addColorStop(1,'#17142038')
-  c.fillStyle=fold;c.fillRect(-2.6,-20,5,10)
+  c.fillStyle=fabric(c).fold;c.fillRect(-2.6,-20,5,10)
   stroke(c,[[-2,-15.1],[.6,-15.27],[1.83,-15.48]],.84,'#35221b8c')
   stroke(c,[[-1.84,-15.38],[1.52,-15.66]],.24,'#c3955a73')
   c.restore()
@@ -85,6 +110,8 @@ function legs(c,images,p,pose) {
     region(c,[[-8,2],[-8,-8.1],[-4.5,-10.3],[-3.8,-15],[4.29,-15],[4.47,-10.5],[8.17,-8.47],[10,2]])
   region(c,[[-16,2],[-16,-8.8],[-8.6,-10.4],[-limit,-11.83],[-3.6,-14.67],[3.88,-14.67],
     [limit,knee?-13.25:-11.67],[7.3,knee?-11.6:-10],[8.6,-9.8],[16,-8],[16,2]])
+  // The original idle hands stop just above the hem, under the new cuffs.
+  if(!moving)region(c,[[-16,2],[-16,-11.48],[16,-11.48],[16,2]])
   const size=moving?96:144
   const col=moving?Math.floor(phase*8)%8:face
   const sole=moving?gaitSole(face,col):idleSole(face)
@@ -92,29 +119,40 @@ function legs(c,images,p,pose) {
   c.restore()
 }
 
-// Sample two strips from the figure's own front sleeve. Each segment is
-// rotated around its joint before the matching cuff and knuckles are drawn.
-function segment(c,img,a,b,upper,far){
-  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)
-  if(length<.24)return
-  const w=upper?3.02:2.58
+// Overlap the shoulder cap with the jacket and the forearm with the
+// elbow. Even a segment aimed straight at the viewer retains its volume.
+function segment(c,img,limb,upper,far){
+  const {shoulder,elbow,hand,bulk}=limb
+  const a=upper?shoulder:elbow,b=upper?elbow:hand
+  const dx=b[0]-a[0],dy=b[1]-a[1]
+  const length=Math.hypot(dx,dy)/bulk
+  const top=upper?1.77:1.51,bottom=upper?1.53:1.06
+  const end=upper?length:Math.max(.06,length-.47)
+  const height=top+end+(upper?bottom:.33)
   c.save()
   c.translate(...a);c.rotate(Math.atan2(-dx,dy))
-  stroke(c,[[0,.32],[0,length-.08]],w+.12,'#281e1ba6')
-  c.beginPath();c.roundRect(-w/2,-.95,w,length+1.88,w*.41);c.clip()
-  c.fillStyle='#554032';c.fillRect(-w/2,-.98,w,length+2)
-  const u=144/34
-  c.drawImage(img,(upper?20.1:20.83)*u,(upper?11.65:16.24)*u,w*u,4.34*u,
-    -w/2,-.96,w,length+2.12)
-  const wrap=c.createLinearGradient(-w/2,0,w/2,0)
-  wrap.addColorStop(0,'#251721a0');wrap.addColorStop(.32,'#f8ce901a')
-  wrap.addColorStop(.61,'#c6b38508');wrap.addColorStop(1,'#1a172079')
-  c.fillStyle=wrap;c.fillRect(-w/2,-1,w,length+2)
-  if(!upper){
-    stroke(c,[[-1.2,length-1.35],[0,length-1.12],[1.29,length-1.36]],.58,'#443126')
-    stroke(c,[[-.92,length-1.5],[0,length-1.34],[.92,length-1.51]],.27,'#c19b6a')
+  if(bulk!==1)c.scale(bulk,bulk)
+  c.beginPath()
+  c.arc(0,0,top,Math.PI,Math.PI*2)
+  c.lineTo(bottom,end)
+  if(upper)c.arc(0,end,bottom,0,Math.PI)
+  else c.quadraticCurveTo(0,end+.52,-bottom,end)
+  c.closePath()
+  c.fillStyle=bulk>1?'#6c4129':'#544334';c.fill()
+  c.clip()
+  // Sample the corresponding side of the front view, inside the seams.
+  const sx=bulk>1?(far?99:49):(far?94:53)
+  const sy=upper?(bulk>1?37:45):64
+  const sw=(upper?11:9)*bulk
+  c.drawImage(img,sx-sw*.5,sy,sw,(upper?65:80)-sy,-top,-top,2*top,height)
+  const material=fabric(c)
+  c.fillStyle=upper?material.upper:material.lower
+  c.fillRect(-top,-top,2*top,height)
+  if(!upper&&length>1.32){
+    stroke(c,[[-1.2,end-.8],[0,end-.6],[1.2,end-.8]],.61,'#412d24')
+    stroke(c,[[-1.12,end-.97],[0,end-.79],[1.12,end-.97]],.22,'#c19b6a')
   }
-  if(far){c.fillStyle='#18112438';c.fillRect(-w/2,-1,w,length+2)}
+  if(far){c.fillStyle='#18112432';c.fillRect(-top,-top,2*top,height)}
   c.restore()
 }
 
@@ -134,9 +172,10 @@ function handSheet(){
 }
 function fingers(c,arm,far) {
   const [x,y]=arm.hand,cupped=arm.grip==='palm',closed=arm.grip==='grip'
-  const rot=cupped?-.16:closed?.23:Math.atan2(y-arm.elbow[1],x-arm.elbow[0])
+  const rot=arm.angle??(cupped?-.16:closed?.23:Math.atan2(y-arm.elbow[1],x-arm.elbow[0]))
   hands??=handSheet()
   c.save();c.translate(x,y);c.rotate(rot)
+  if(arm.bulk!==1)c.scale(arm.bulk,arm.bulk)
   c.drawImage(hands,cupped?64:closed?128:0,far?64:0,64,64,-2,-2,4,4)
   c.restore()
 }
@@ -157,24 +196,21 @@ function hand(c,cupped,closed,far){
     stroke(c,[[u+.09,v*.41],[u+.16,v]],.14,'#482a2099')
     dot(c,u+.26,v*.33,.13,.22,far?'#d2a87862':'#edd1a06b')
   }
-  const tx=cupped?-.59:-.35,ty=cupped?-.57:-.68
-  dot(c,tx,ty+.12,.64,.35,'#5b3428c4',-.29)
-  dot(c,tx,ty,.53,.26,far?'#b7835d':'#d9a271',-.29)
+  const side=far?1:-1
+  const tx=side*(cupped?.59:.35),ty=cupped?-.57:-.68
+  dot(c,tx,ty+.12,.64,.35,'#5b3428c4',side*.29)
+  dot(c,tx,ty,.53,.26,far?'#b7835d':'#d9a271',side*.29)
 }
 
-function arm(c,img,limb,far=false) {
-  segment(c,img,limb.shoulder,limb.elbow,true,far)
-  segment(c,img,limb.elbow,limb.hand,false,far)
-  fingers(c,limb,far)
+function sleeves(c,img,arm,far=false){
+  segment(c,img,arm,true,far)
+  segment(c,img,arm,false,far)
 }
 
-// Residents at work and performers use the same shoulders and cuffs as the
-// porters. The hands are pinned to the tool, even during a turn or a bow.
-export function artisan(c,images,kind,{face=0,tilt=0,dy=0,counter=false,seated=false,left,right,draw,tool}){
-  const img=images[kind],pose={dx:0,dy,tilt,seated}
-  const limb=(x,point,bend)=>sleeve([
-    x+9.4*Math.sin(tilt),-20.7+dy+9.4*(1-Math.cos(tilt))+x*Math.sin(tilt)
-  ],point,bend,4.95,point[2]??'grip')
+// Draw the work surface first. The held part of a tool crosses the cuff
+// but passes under the curled fingers at the same grip used by the elbow.
+export function artisan(c,images,kind,{face=0,tilt=0,dy=0,counter=false,seated=false,left,right,draw,tool,held}){
+  const img=images[kind],pose=bodyPose(kind,face,0,dy,tilt,seated)
   if(!counter)legs(c,images,{kind,face,moving:false},pose)
   if(counter){c.save();c.beginPath();c.rect(-18,-35,36,21.8);c.clip()}
   torso(c,img,face,pose)
@@ -182,39 +218,48 @@ export function artisan(c,images,kind,{face=0,tilt=0,dy=0,counter=false,seated=f
   if(counter)c.restore()
   draw?.()
   const grips=tool?.()
-  arm(c,img,limb(face?3.6:4.2,grips?.right??right,-.61),true)
-  arm(c,img,limb(face?-3.3:-4.1,grips?.left??left,.66))
+  const {near,far}=poseArms(pose,grips?.left??left,grips?.right??right)
+  sleeves(c,img,far,true)
+  sleeves(c,img,near)
+  const inHand=grips?.held??held
+  inHand?.()
+  fingers(c,far,true)
+  fingers(c,near,false)
 }
 
-// Keep all layers of a working resident in the street's own draw list.
-// Copying a freshly painted secondary canvas here forces a synchronous
-// flush per resident. Hands, boots and cargo still share one exact pose.
+// Carry a parcel in front of the body in every direction. In a rear
+// view the box, hand and forearm pass behind the jacket together. The
+// visible upper sleeve shares the exact elbow of that hidden forearm.
 export function drawPose(c,images,p){
   const pose=poseFor(p)
   const {item,broom,near,far}=pose
   const img=images[p.kind]
-  const wrapped=item?.cargo==='log-bundle'
-  const behind=p.face>=3 && item && !wrapped && !item.handle && !pose.strap
-  // Draw fingers last on the near edge. The far forearm disappears behind
-  // the load, or behind the torso when the porter walks away from us.
-  arm(c,img,far,true)
-  if(behind)cargoArt(c,images,item,p.flip)
+  const high=item?.cargo==='log-bundle'
+  const behind=p.face>=3&&item&&!high&&!item.handle&&!pose.strap
+  const both=broom||p.face===0||pose.cradle
+  if(!both){
+    sleeves(c,img,far,true)
+    fingers(c,far,true)
+  }
+  if(behind){
+    cargoArt(c,images,item,p.flip)
+    segment(c,img,near,false,false)
+    fingers(c,near,false)
+  }
   legs(c,images,p,pose)
   torso(c,img,p.face,pose)
   coat(c,img,p.face,pose)
   if(pose.strap)satchel(c,pose)
-  if(broom) {
-    strawBroom(c,broom)
-    fingers(c,far,true)
-  }
+  // The far arm wraps round the edge of a crate. Shoulder loads sit
+  // above the sleeve, under the hand that steadies the binding.
+  if(both)segment(c,img,far,true,true)
+  if(high)segment(c,img,near,true,false)
   if(item&&!behind)cargoArt(c,images,item,p.flip)
-  if(p.face===0 && item && !item.handle&&!wrapped)fingers(c,far,true)
-  if(behind){
-    const elbow=[p.face===4?5.38:4.45,-16.3+pose.dy]
-    segment(c,img,near.shoulder,elbow,true,false)
-    if(p.face===3){
-      segment(c,img,elbow,[5.5,elbow[1]-.18],false,false)
-      fingers(c,near,false)
-    }
-  }else arm(c,img,near)
+  if(both)segment(c,img,far,false,true)
+  if(!high)segment(c,img,near,true,false)
+  if(behind)return
+  segment(c,img,near,false,false)
+  if(broom)strawBroom(c,broom)
+  if(both)fingers(c,far,true)
+  fingers(c,near,false)
 }

@@ -1,3 +1,4 @@
+import {roomPainting} from './room-paint.js'
 import {drawPlayer} from '../actor-sheet.js'
 import {workbench,seated} from './work.js'
 import {footfall} from './footfall.js'
@@ -11,6 +12,7 @@ const tau=Math.PI*2
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 function image(src){
   const pic=new Image()
+  pic.decoding='async'
   pic.src=src
   return pic
 }
@@ -21,7 +23,7 @@ function place(el,x,y){
 }
 // Start decoding the selected room during the last few steps of the
 // approach. This does not open a service or change the player's ledger.
-export function roomArt({pack,key,loadSprite,person,book,floor,id,illustration}){
+export function roomArt({pack,key,loadSprite,person,book,floor,id,illustration,service=false}){
   const home=id==='village-home',{neighbor}=floor
   const backdrop=image(home?pack.yards[key]:pack.maps[key][id])
   const practice=home?image(pack.art.practice):null
@@ -31,11 +33,11 @@ export function roomArt({pack,key,loadSprite,person,book,floor,id,illustration})
       id==='pet-colosseum'?'raiju-storm-hound':'coast-banner-sentry'):'coast-banner-scout'
   const residents=[person.kind,'workshop']
   if(neighbor&&!neighbor.pet)residents.push(crew[neighbor.index])
-  if(arenas.includes(id))residents.push(foe)
+  if(!service&&arenas.includes(id))residents.push(foe)
   // These are separate images in the dialogue. They need not block the
   // walkable room. Keep the decoded references only for this visit.
-  const details=home?[]:[pack.art[person.icon],pack.art.ryo]
-  if(!home&&matchMedia('(min-width:761px) and (min-height:601px) and (min-aspect-ratio:1/1)').matches)
+  const details=home||service?[]:[pack.art[person.icon],pack.art.ryo]
+  if(!home&&!service&&matchMedia('(min-width:761px) and (min-height:601px) and (min-aspect-ratio:1/1)').matches)
     details.push(illustration)
   const icons=details.filter(Boolean).map(image)
   for(const img of icons)img.decode().catch(()=>{})
@@ -67,7 +69,7 @@ export function roomArt({pack,key,loadSprite,person,book,floor,id,illustration})
   ready.then(()=>{art.decoded=true},()=>{art.failed=true})
   return art
 }
-export function roomView({stage,budget,crests,pack,key,images,art,person,book,floor,walker,door,lowMotion,banks}){
+export function roomView({stage,budget,crests,pack,key,images,art,person,book,floor,walker,door,lowMotion,banks,scene}){
   const canvas=stage.querySelector('canvas'),c=canvas.getContext('2d',{alpha:false})
   const contact=footfall(c)
   const plate=stage.querySelector('#inn-host'),glint=stage.querySelector('#inn-glint')
@@ -76,7 +78,7 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
   const {hero}=walker
   const id=door.id,home=id==='village-home'
   const {backdrop,practice,pet,foe,ready}=art
-  const work=workbench({c,images,contact,person,id,staff,counter,hero,lowMotion})
+  const work=workbench({c,images,contact,person,id,staff,counter,hero,lowMotion,budget,sound:scene?.sound})
   const crest=home?new Image():null
   let owner=''
   let scale=1,left=0,top=0,sec=0,flash=null,last=0
@@ -90,12 +92,23 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
   function pool(x,y,rx,ry,fill){
     c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);c.fill()
   }
+  const gradients=new Map()
   function glow(x,y,r,rgb,amount){
-    const g=c.createRadialGradient(x,y,0,x,y,r)
-    g.addColorStop(0,'rgba('+rgb+','+amount+')')
-    g.addColorStop(1,'rgba('+rgb+',0)')
-    c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
+    if(amount<=0)return
+    let g=gradients.get(rgb)
+    if(!g){
+      g=c.createRadialGradient(0,0,0,0,0,1)
+      g.addColorStop(0,'rgb('+rgb+')')
+      g.addColorStop(1,'rgba('+rgb+',0)')
+      gradients.set(rgb,g)
+    }
+    c.save()
+    c.translate(x,y);c.scale(r,r)
+    c.globalAlpha*=Math.min(1,amount)
+    c.fillStyle=g;c.fillRect(-1,-1,2,2)
+    c.restore()
   }
+  const decor=floor.room&&roomPainting(c,floor.room,images,hero,contact,glow,key==='moonshadow',lowMotion)
   function base(x,y,me=false){
     contact.cast(x+2,y-1,46,12,.6)
     contact.cast(x,y,24,6,.87)
@@ -143,7 +156,8 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
     const warm=cold?'244,142,243':'255,155,57'
     c.save()
     c.globalCompositeOperation='screen'
-    for(const x of [78,522]){
+    if(decor)decor.fixtures(sec,scene?.weather?.night??0)
+    else for(const x of [78,522]){
       glow(x,105,109,warm,.19+.035*Math.sin(sec*6+x))
     }
     const oven=id==='cafeteria'||id==='crafter'||id==='tavern'
@@ -252,11 +266,16 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
       c.fillStyle=color;c.fillRect(x-45,level+28,90*n/max,5)
     }
   }
+  const guest={y:hero.y,draw:()=>isSeated?seated(c,images.player,banks,floor.points['use-bowl']):player(hero.x,hero.y)}
+  const actors=[{y:staff.y,draw:work.draw},guest,...(decor?.objects??[])]
+  if(neighbor)actors.push({y:neighbor.y,draw:friend})
+  let isSeated=false,standingNear=false,focus=0
+  const byFeet=(a,b)=>a.y-b.y
   function draw(time,open,match=null,sitting=false){
     if(!backdrop.naturalWidth)return
     if(!size||measuredOpen!==open||windowWidth!==innerWidth||windowHeight!==innerHeight){
       windowWidth=innerWidth;windowHeight=innerHeight
-      size=stage.getBoundingClientRect()
+      size=scene?.world?{width:stage.clientWidth,height:stage.clientHeight}:stage.getBoundingClientRect()
       if(!open){
         plateWidth=plate.offsetWidth
         plateHeight=plate.offsetHeight
@@ -269,14 +288,22 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
     // Never throttle input, foot travel, resizing or combat feedback.
     if(open&&!flash&&!match&&canvas.width===Math.round(w*d)&&canvas.height===Math.round(h*d)
       &&time-last<(budget.light?78:32))return
+    const dt=last?clamp((time-last)/1000,0,.08):0
     last=time;sec=lowMotion?0:time/1000
     const wide=home?900:600
     if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
       canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
     }
-    scale=Math.max(w/wide,h/600)
-    left=clamp(w/2-(home?450:300+(hero.x-300)*.61)*scale,w-wide*scale,0)
-    top=clamp(h/2-(home?300:match?275:open?(staff.y+hero.y)*.5-51:hero.y*.56+105)*scale,h-600*scale,0)
+    const talking=decor&&walker.near('talk')
+    if(decor&&!lowMotion){
+      const target=talking||walker.goal==='talk'&&Math.abs(hero.y-staff.y)<205?1:0
+      focus+=(target-focus)*(1-Math.exp(-dt*7))
+    }
+    scale=Math.max(w/wide,h/600)*(1+.047*focus)
+    const cx=home?450:300+(hero.x-300)*.61
+    const cy=home?300:match?275:open?(staff.y+hero.y)*.5-51:hero.y*.56+105
+    left=clamp(w/2-(cx+focus*(staff.x-cx)*.25)*scale,w-wide*scale,0)
+    top=clamp(h/2-(cy-31*focus)*scale,h-600*scale,0)
     c.setTransform(d*scale,0,0,d*scale,d*left,d*top)
     c.imageSmoothingEnabled=true
     c.imageSmoothingQuality=budget.light?'low':'medium'
@@ -285,11 +312,20 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
     c.drawImage(art.texture??backdrop,0,0,600,600)
     atmosphere()
     if(match){faceoff(match);return}
+    if(decor){
+      decor.tracks(sec)
+      decor.cast(hero.x,hero.y)
+      if(!counter)decor.cast(staff.x,staff.y)
+      if(neighbor)decor.cast(neighbor.x,neighbor.y,neighbor.pet?.69:1)
+    }
     if(!open)path()
-    const actors=[{y:staff.y,draw:()=>work.draw(sec)},
-      {y:hero.y,draw:()=>sitting?seated(c,images.player,banks,floor.points['use-bowl']):player(hero.x,hero.y)}]
-    if(neighbor)actors.push({y:neighbor.y,draw:friend})
-    for(const a of actors.sort((a,b)=>a.y-b.y))a.draw()
+    guest.y=hero.y
+    isSeated=sitting
+    for(const a of actors.sort(byFeet))a.draw(sec)
+    if(decor&&standingNear!==talking){
+      standingNear=talking
+      plate.classList.toggle('within',standingNear)
+    }
     effect()
     if(!open){
       // Reserve the entire tap area, including the invisible padding.
@@ -301,6 +337,7 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
       const gx=clamp(left+relic.x*scale,24,w-24)
       let gy=clamp(top+relic.y*scale,24,h-25),lastX=-100
       for(const [el,point] of buttons){
+        if(decor)el.classList.toggle('within',walker.near(point.token)||walker.goal===point.token)
         let px=clamp(left+point.x*scale,lastX+48,w-23)
         const py=clamp(top+point.y*scale,23,h-73)
         if(Math.abs(hx-px)<half+25&&py>hy-plateHeight-25&&py<hy+33){
@@ -320,13 +357,17 @@ export function roomView({stage,budget,crests,pack,key,images,art,person,book,fl
   }
   function pointer(event){
     const r=canvas.getBoundingClientRect()
-    walker.hit((event.clientX-r.left-left)/scale,(event.clientY-r.top-top)/scale)
+    if(!r.width||!r.height)return
+    const x=(event.clientX-r.left)*(size?.width??r.width)/r.width
+    const y=(event.clientY-r.top)*(size?.height??r.height)/r.height
+    walker.hit((x-left)/scale,(y-top)/scale)
   }
-  return {draw,ready,pointer,work:work.serve,flash:color=>{flash={start:last,color}},
+  return {draw,ready,pointer,step:(type,left)=>decor?.step(type,left,sec),work:work.serve,flash:color=>{flash={start:last,color}},
     companion:()=>{if(pet)pet.src=pack.art['pet-'+(book.p.activePet||key)]},
     resize:invalidate,
-    destroy:()=>{
-      art.release()
+    destroy:(keepArt=false)=>{
+      if(!keepArt)art.release()
+      plate.classList.remove('within')
       window.removeEventListener('resize',invalidate)
       window.visualViewport?.removeEventListener('resize',invalidate)
     }}
