@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {navigation,distance,stride} from '../prototypes/frostfang/path.js'
 import {buildStreet,doorstep} from '../prototypes/frostfang/atlas/architecture.js'
 import {residents} from '../prototypes/frostfang/atlas/routines.js'
+import {drawCell,poseCache} from '../prototypes/frostfang/atlas/actor-sheet.js'
 import {foundation} from '../prototypes/frostfang/atlas/foundations.js'
 import {behind,opaque,project} from '../prototypes/frostfang/atlas/projection.js'
 import {groundAt} from '../prototypes/frostfang/atlas/surface.js'
@@ -139,6 +140,68 @@ function checkGround(map,nav,town){
   }
   for(const view of map.views)assert.ok(nav.open(view.x*scale,view.y*scale),view.name+' lookout closed')
 }
+
+test('only visible poses are cropped, bounded and released with their street',()=>{
+  const previous=globalThis.OffscreenCanvas
+  const life=new AbortController(),tiles=new Set(),frames=[]
+  const c={drawImage(...args){frames.push(args)}}
+  const hero={naturalWidth:2304,naturalHeight:1440}
+  const walker={naturalWidth:768,naturalHeight:960}
+  const outfit={naturalWidth:1024,naturalHeight:512}
+  let lost=false
+  try{
+    globalThis.OffscreenCanvas=class {
+      getContext(){
+        return {drawImage:(sheet,x,y,width,height)=>{
+          this.crop={sheet,x,y,width,height,close(){assert.ok(tiles.delete(this))}}
+        }}
+      }
+      transferToImageBitmap(){
+        if(lost)throw Error('Offscreen context lost')
+        tiles.add(this.crop)
+        return this.crop
+      }
+    }
+    const register=poseCache(life.signal,true)
+    register('player',hero)
+    register('patrol-walk',walker)
+    register('equipped',outfit)
+    assert.equal(tiles.size,0)
+    for(let i=0;i<2;i++)drawCell(c,walker,96,192,96,96,-17,-12,34,12,64)
+    assert.equal(tiles.size,1)
+    assert.equal(frames[0][0],frames[1][0])
+    assert.equal(frames[0][0].sheet,walker)
+    assert.deepEqual(frames[0].slice(1),[0,64,96,32,-17,-12,34,12])
+    drawCell(c,outfit,896,384,128,128,-12,-22,26,26)
+    assert.equal(frames.at(-1)[0].sheet,outfit)
+    for(let i=0;i<160;i++){
+      const x=i%16*144,y=Math.floor(i/16)*144
+      drawCell(c,hero,x,y,144,144,-17,-34,34,34)
+      const tile=frames.at(-1)[0]
+      assert.equal(tile.sheet,hero)
+      assert.equal(tile.x,x)
+      assert.equal(tile.y,y)
+      assert.ok(tiles.size<=52)
+    }
+    assert.equal(tiles.size,Math.floor(1024*1024/(144*144)))
+    life.abort()
+    assert.equal(tiles.size,0)
+    const next=new AbortController()
+    const again=poseCache(next.signal)
+    again('player',hero)
+    drawCell(c,hero,0,0,144,144,0,0,34,34)
+    assert.equal(tiles.size,1)
+    lost=true
+    drawCell(c,hero,144,0,144,144,0,0,34,34)
+    assert.equal(tiles.size,0)
+    assert.deepEqual(frames.at(-1),[hero,144,0,144,144,0,0,34,34])
+    next.abort()
+  }finally{
+    life.abort()
+    if(previous===undefined)delete globalThis.OffscreenCanvas
+    else globalThis.OffscreenCanvas=previous
+  }
+})
 
 test('a roof can move in perspective without moving the sill or filling the gate opening',()=>{
   const base={hall:true,eave:.4}

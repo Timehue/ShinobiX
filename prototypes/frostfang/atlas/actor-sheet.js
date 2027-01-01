@@ -1,7 +1,5 @@
-// A draw of one small region can keep the entire source texture alive for
-// the current canvas frame. Prepare the native-sized cells once, before
-// walking starts. Keep the original drawable on browsers without bitmap
-// cropping. The room and street use the same player cells.
+// The standalone walkthrough prepares every pose before play. The game
+// below uses the same cell coordinates with a bounded cache on first use.
 function* cells(image,key){
   if(typeof OffscreenCanvas!=='function'||!OffscreenCanvas.prototype.transferToImageBitmap)return image
   const player=key==='player'
@@ -42,58 +40,79 @@ export function actorSheet(image,key){
   return result.value
 }
 
-// The whole sheet works from frame one. Crop its cells opportunistically
-// in short slices, then swap the entire sheet between draws. Never hold a
-// partially built atlas after unmounting or use a half-filled row.
-export function scheduleSheets(images,scene,signal){
-  if(scene.lowMotion||scene.budget.light||typeof OffscreenCanvas!=='function')return
-  const ids=['player',...Object.keys(images).filter(id=>id.endsWith('-walk')&&!images[id].frames)]
-  let task,cancel,index=0
-  function queue(){
-    if(signal.aborted||index>=ids.length)return
-    if(typeof requestIdleCallback==='function'){
-      const id=requestIdleCallback(slice)
-      cancel=()=>cancelIdleCallback(id)
-    }else{
-      const id=setTimeout(()=>slice(null),65)
-      cancel=()=>clearTimeout(id)
-    }
+// A command that draws one pose can pin the entire sheet in the browser's
+// drawing buffer. Cut only visible poses. Each street owns its cells and
+// releases them when it unmounts, even when the source art is kept for a
+// return trip. The standalone walkthrough can still supply complete sheets.
+const crops=new WeakMap()
+
+export function poseCache(signal,lite=false){
+  if(typeof OffscreenCanvas!=='function'||!OffscreenCanvas.prototype.transferToImageBitmap)return ()=>{}
+  const sheets=new Map(),surfaces=new Map(),frames=new Map()
+  const limit=(lite?1:2)*1024*1024 // RGBA pixels, 4 or 8 MiB
+  let offset=0,pixels=0,closed=false
+  function clear(){
+    closed=true
+    for(const [sheet,entry] of sheets)if(crops.get(sheet)===entry)crops.delete(sheet)
+    for(const frame of frames.values())frame.close()
+    frames.clear()
+    surfaces.clear()
+    sheets.clear()
   }
-  function slice(deadline){
-    cancel=null
-    if(signal.aborted)return
-    if(scene.budget.light){task?.return();return}
-    if(document.hidden){
-      document.addEventListener('visibilitychange',queue,{once:true,signal})
-      return
-    }
-    if(scene.indoor||scene.entry||scene.player.moving){
-      const id=setTimeout(queue,320)
-      cancel=()=>clearTimeout(id)
-      return
-    }
-    const stop=performance.now()+Math.min(2.25,deadline?deadline.timeRemaining()-.92:1.47)
-    while(index<ids.length&&performance.now()<stop){
-      const key=ids[index]
-      task??=cells(images[key],key)
-      const next=task.next()
-      if(next.done){
-        images[key]=next.value
-        task=null
-        index++
+  signal.addEventListener('abort',clear,{once:true})
+  function tile(sheet,id,x,y,n){
+    const hit=frames.get(id)
+    if(hit)return hit
+    try{
+      let surface=surfaces.get(n)
+      if(!surface){
+        const canvas=new OffscreenCanvas(n,n)
+        const c=canvas.getContext('2d',{willReadFrequently:true})
+        if(!c){clear();return}
+        surface={canvas,c}
+        surfaces.set(n,surface)
       }
+      surface.c.drawImage(sheet,x,y,n,n,0,0,n,n)
+      const frame=surface.canvas.transferToImageBitmap()
+      frames.set(id,frame)
+      pixels+=n*n
+      while(pixels>limit){
+        const oldest=frames.keys().next().value,expired=frames.get(oldest)
+        pixels-=expired.width*expired.height
+        frames.delete(oldest)
+        expired.close()
+      }
+      return frame
+    }catch{
+      // A browser can lose its offscreen context independently of the
+      // street. Draw this very pose directly from the original instead.
+      clear()
     }
-    queue()
   }
-  signal.addEventListener('abort',()=>{cancel?.();task?.return()},{once:true})
-  queue()
+  return (key,sheet)=>{
+    if(closed||signal.aborted||sheet.frames||sheets.has(sheet))return
+    const player=key==='player',outfit=key==='equipped'
+    if(!player&&!outfit&&!key.endsWith('-walk'))return
+    const columns=player?16:8,rows=outfit?4:10
+    const n=sheet.naturalWidth/columns
+    if(!Number.isInteger(n)||n<32||n>256||sheet.naturalHeight!==n*rows)return
+    const base=offset
+    offset+=columns*rows
+    const entry={size:n,get(x,y){return tile(sheet,base+(y*columns+x)/n,x,y,n)}}
+    sheets.set(sheet,entry)
+    crops.set(sheet,entry)
+  }
 }
 
-export function drawCell(c,sheet,x,y,w,h,dx,dy,dw,dh){
-  if(sheet.frames){
-    const tile=sheet.frames[(y/h)*sheet.columns+x/w]
-    c.drawImage(tile,0,0,w,h,dx,dy,dw,dh)
-  }else c.drawImage(sheet,x,y,w,h,dx,dy,dw,dh)
+export function drawCell(c,sheet,x,y,w,h,dx,dy,dw,dh,cut=0){
+  let tile
+  if(sheet.frames)tile=sheet.frames[(y/h)*sheet.columns+x/w]
+  else{
+    const source=crops.get(sheet)
+    if(source&&source.size===w&&h===w)tile=source.get(x,y)
+  }
+  if(tile)c.drawImage(tile,0,cut,w,h-cut,dx,dy,dw,dh)
+  else c.drawImage(sheet,x,y+cut,w,h-cut,dx,dy,dw,dh)
 }
 
 // The anchor is always the player's feet. A lower resolution starter sheet
@@ -110,7 +129,7 @@ export function drawPlayer(c,images,banks,hero,size,seconds,lowMotion){
     const cell=images.equipped.naturalWidth/8,span=size*1.08
     c.save()
     if(face>0&&face<4)c.scale(-1,1)
-    c.drawImage(images.equipped,(col+(rear&&!run?4:0))*cell,row*cell,cell,cell,
+    drawCell(c,images.equipped,(col+(rear&&!run?4:0))*cell,row*cell,cell,cell,
       -span/2,-span*.96,span,span)
     c.restore()
     return

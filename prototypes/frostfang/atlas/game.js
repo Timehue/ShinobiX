@@ -5,7 +5,7 @@ import {places,outskirts} from './places.js'
 import {navigation,stride,distance} from '../path.js'
 import {renderer} from '../paint.js'
 import {frameBudget} from './pace.js'
-import {scheduleSheets} from './actor-sheet.js'
+import {poseCache} from './actor-sheet.js'
 import {streetSource} from './street-cache.js'
 import {immerse} from './immersion.js'
 import {doorstep} from './architecture.js'
@@ -98,6 +98,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
   const memory=remember(name,key),enhanced=town.depth
   const prefs=enhanced?preferences(memory,layout,name):null
   const loading=new Map()
+  const rememberPoses=poseCache(signal,lite||(navigator.deviceMemory??6)<=4)
   const sources={...assets.images,wolf:assets.crest}
   async function loadPlayer(){
     const appearance=await figure
@@ -106,14 +107,20 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
       assets.banks=appearance.banks
       sources.player=appearance.sheet
       appearance.outfit?.then(image=>{
-        if(image&&!signal.aborted)images.equipped=image
+        if(image&&!signal.aborted){
+          images.equipped=image
+          rememberPoses('equipped',image)
+        }
       }).catch(()=>{})
     }
     return loadSprite('player')
   }
   const textures=new Set(['terrain',...things.filter(s=>s.id||s.arch).map(s=>s.key)])
   function loadSprite(id){
-    if(images[id])return Promise.resolve()
+    if(images[id]){
+      rememberPoses(id,images[id])
+      return Promise.resolve()
+    }
     if(loading.has(id))return loading.get(id)
     const image=new Image()
     image.decoding='async'
@@ -130,6 +137,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
         }catch{ /* Fall back to the original image on low-memory devices. */ }
       }
       images[id]=image
+      rememberPoses(id,image)
     }).catch(error=>{
       loading.delete(id)
       if(!signal.aborted&&id==='player'&&sources.player!==fallbackPlayer){
@@ -812,7 +820,6 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
   street(0,performance.now())
   // Distant animals can rest until their own gait is available.
   for(const id of later)loadSprite(id).catch(()=>{})
-  scheduleSheets(images,scene,signal)
   keepForReturn(budget)
   schedule()
   return {pause(value){

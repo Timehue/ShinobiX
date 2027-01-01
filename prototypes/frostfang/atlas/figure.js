@@ -60,8 +60,7 @@ function carrying(c,images,p,parade){
   }else{
     const cut=moving?64:95
     const y=(cut-sole)*34/n,h=(n-cut)*34/n
-    if(boots.frames)c.drawImage(boots.frames[row*boots.columns+col],0,cut,n,n-cut,-17,y,34,h)
-    else c.drawImage(boots,col*n,row*n+cut,n,n-cut,-17,y,34,h)
+    drawCell(c,boots,col*n,row*n,n,n,-17,y,34,h,cut)
   }
   const lift=moving?.52*Math.sin(phase*2*Math.PI)**2:0
   if(parade){
