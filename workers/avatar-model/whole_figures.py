@@ -572,7 +572,7 @@ def check_body(painting_png, facing, kind, model=CHECK_MODEL, portrait_png=None,
 
 def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=(), head=False, view_choices=(),
                   outfit_choices=(), posture_choices=(), running=False, walking=False, weapon_choices=(),
-                  combat_choices=(), design_choices=()):
+                  combat_choices=(), design_choices=(), action_choices=()):
     """The answer of a complete response from the pinned model (painted_likeness.verdict)."""
     if (not isinstance(response, dict) or response.get("status") != "completed" or response.get("model") != model
             or response.get("error") is not None or response.get("incomplete_details") is not None
@@ -595,7 +595,8 @@ def check_verdict(response, model=CHECK_MODEL, *, profile=False, stride_choices=
         fields.add("head_aligned")
         if not isinstance(answer, dict) or type(answer.get("head_aligned")) is not bool:
             raise ValueError("figure-check-schema")
-    for field, choices in (("views", view_choices), ("walk_posture", posture_choices), ("weapon_design", design_choices)):
+    for field, choices in (("views", view_choices), ("walk_posture", posture_choices), ("weapon_design", design_choices),
+                           ("pose_actions", action_choices)):
         if not choices:
             continue
         fields.add(field)
@@ -653,6 +654,7 @@ def submit_check(body, api_key, model=CHECK_MODEL):
                          weapon_choices=properties.get("weapon_motion", {}).get("enum", ()),
                          combat_choices=properties.get("combat_motion", {}).get("enum", ()),
                          design_choices=properties.get("weapon_design", {}).get("properties", {}),
+                         action_choices=properties.get("pose_actions", {}).get("properties", {}),
                          head="head_aligned" in properties,
                          view_choices=properties.get("views", {}).get("properties", {}),
                          posture_choices=properties.get("walk_posture", {}).get("properties", {}),

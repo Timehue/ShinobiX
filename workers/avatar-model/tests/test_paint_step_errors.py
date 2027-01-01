@@ -100,7 +100,7 @@ class InstallImportTest(unittest.TestCase):
             self.assertEqual("/opt/sprite/paint/bin/python " + check in commands, enabled == "1")
             if enabled == "1":
                 self.assertTrue(packaged[check].is_file())
-            for name in ("portrait_archive.py", "portrait_frames.py", "portrait_painter.py", "gallery_style.py",
+            for name in ("portrait_archive.py", "portrait_frames.py", "portrait_painter.py", "portrait_details.py", "gallery_style.py",
                          "whole_figures.py", "paint_battle_sprite.py", "finish_sprite.py", "browser_motion.py"):
                 self.assertEqual(packaged["/opt/sprite/" + name], WORKER / name)
                 self.assertTrue((WORKER / name).is_file())

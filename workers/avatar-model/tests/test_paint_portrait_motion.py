@@ -1,7 +1,8 @@
 """An offline provider fixture exercises the portrait release with the real game encoder."""
 import base64
+from contextlib import redirect_stdout
 from gzip import decompress
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,11 @@ import portrait_painter as painter
 import whole_figures as figures
 
 
+# What the reviewer read on Rill's correct healing sheet.
+HEALING = {f"pose{i+1}": v for i, v in enumerate(
+    ["empty", "light", "light", "empty", "gauze", "gauze", "gauze", "empty"])}
+
+
 def accepted(body):
     content = body["input"][0]["content"]
     schema = body["text"]["format"]["schema"]
@@ -35,6 +41,8 @@ def accepted(body):
         result["weapon_design"] = dict(source="armor", motif="flame tongues", metal="rose copper", accent="ruby")
     if "combat_motion" in schema["required"]:
         result["combat_motion"] = "match"
+    if "pose_actions" in schema["required"]:
+        result["pose_actions"] = dict(HEALING)
     if "outfit" in schema["required"]:
         result["outfit"] = "match"
     if "views" in schema["required"]:
@@ -71,6 +79,15 @@ def approved_review(request, *, timeout):
         answer["weapon_motion"] = "match"
     return review_response(answer)
 
+
+def details_kept(body, key):
+    """The details reviewer's stand-in: one detail, painted in every pose."""
+    fields = body["text"]["format"]["schema"]["properties"]
+    answer = ({"weapon": False, "details": [{"what": "red scarf around the neck", "seen_from": "all around"}]}
+              if "details" in fields else {"hands": "bare hands with brown wrist wraps", "feet": ""} if "hands" in fields
+              else {"look": "", "item1": "shown", "item2": "shown", "weapon": False})
+    return dict(status="completed", model=painter.portrait_details.MODEL,
+                output=[dict(type="message", content=[dict(type="output_text", text=json.dumps(answer))])])
 
 class PortraitRelease(unittest.TestCase):
     def test_weapon_guides_register_all_eight_poses_with_the_matching_guard(self):
@@ -150,6 +167,9 @@ class PortraitRelease(unittest.TestCase):
 
     def test_combat_actions_require_two_matching_reviews_with_specific_repair_notes(self):
         for name, issues in painter.COMBAT_BEATS.items():
+            if name in painter.POSE_ACTIONS:
+                continue
+
             def review(votes):
                 def vote(body):
                     schema = body["text"]["format"]["schema"]
@@ -161,6 +181,37 @@ class PortraitRelease(unittest.TestCase):
                 self.assertIsNone(review(iter([fault, "match", "match"])))
                 self.assertEqual(review(iter(["match", fault, fault])), note)
             self.assertTrue(review(iter(["unknown", "unknown"])))
+
+    def test_healing_is_judged_from_what_each_pose_shows(self):
+        light, gauze, empty = "light", "gauze", "empty"
+        row, strip = [empty, light, light, light], [gauze, gauze, gauze, empty]
+        sheets = {
+            # Every reading of Rill's five correct healing sheets on 2026-12-31 was one of these.
+            "healer": ([[empty, light, light, empty, *strip], [*row, gauze, gauze, gauze, gauze],
+                        [empty, light, light, empty, gauze, gauze, empty, empty]],
+                       [[light, light, empty, empty] * 2, [light, gauze, gauze, empty] * 2, [*row, *row],
+                        [*strip, *strip], [*strip, *row], [empty] * 8]),
+        }
+        self.assertEqual(set(sheets), set(painter.POSE_ACTIONS))
+        for name, (right, wrong) in sheets.items():
+            note, = painter.COMBAT_BEATS[name].values()
+
+            def review(*votes):
+                votes = iter(votes)
+
+                def vote(body):
+                    schema = body["text"]["format"]["schema"]
+                    self.assertIn("pose_actions", schema["required"])
+                    # The reviewer never sees the fault's name, so it cannot answer with it.
+                    self.assertNotIn("combat_motion", schema["properties"])
+                    self.assertNotIn(note, body["instructions"])
+                    return dict(accepted(body), pose_actions={f"pose{i+1}": v for i, v in enumerate(next(votes))})
+                return painter.checks(name, self.images[name], self.images["base"], self.images["rest"], vote)
+            for shown in right:
+                self.assertIsNone(review(shown, shown), (name, shown))
+            for shown in wrong:
+                self.assertEqual(review(shown, shown), note, (name, shown))
+            self.assertIsNone(review(wrong[0], right[0], right[0]))
 
     def test_approved_portrait_drives_design_without_new_requests_or_free_text(self):
         winter = dict(source="hair and eyes", motif="ice facets", metal="frosted silver", accent="ice blue")
@@ -472,7 +523,10 @@ class PortraitRelease(unittest.TestCase):
             return calls
 
         self.assertEqual(run(21), [])
-        self.assertEqual(run(decision=False), ["base"])
+        said = StringIO()
+        with redirect_stdout(said):
+            self.assertEqual(run(decision=False), ["base"])
+        self.assertIn("portrait-flagged base 1", said.getvalue())
         self.assertEqual(run(refuse=True), ["base"])
         for hands in ([2] * 7 + [3], [1] * 7):
             # A sheet that keeps failing is repainted up to twice the usual tries while the allowance lasts,
@@ -730,7 +784,7 @@ class PortraitRelease(unittest.TestCase):
             if name == "base":
                 self.assertEqual(base64.b64decode(request["images"][3]["image_url"].split(",")[1]),
                                  painter.gallery_style.reference())
-                self.assertEqual(outfit, costume)
+                self.assertEqual(outfit, painter.leftward(costume))
             else:
                 self.assertNotEqual(outfit, costume)
             sent.append((name, operation, archive.digest(outfit)))
@@ -764,6 +818,7 @@ class PortraitRelease(unittest.TestCase):
               patch.object(figures, "submit_edit", side_effect=submit),
               patch.object(figures, "urlopen", new=approved_review),
               patch.object(figures, "ask_moderation", side_effect=lambda raw, _: moderated.append(len(raw)) is None),
+              patch.object(painter.portrait_details, "submit", side_effect=details_kept) as detailed,
               patch.object(painter.arm_lead, "ask", return_value="opposite") as led,
               patch.object(painter.arm_lead, "ask_poses", return_value=tuple(
                   tuple("ahead" if v >= 10 else "behind" if v <= -10 else "hip" for v in pose)
@@ -797,6 +852,8 @@ class PortraitRelease(unittest.TestCase):
             self.assertEqual(len({row[1] for row in sent}), 22)
             self.assertEqual(len({row[2] for row in sent[1:]}), 1)
             self.assertEqual(len(moderated), 22)
+            # Two lists, then a look at two poses in every row of the standing, walking and running sheets.
+            self.assertEqual(detailed.call_count, 2 + 4 * 11 + 6)
             orientation.assert_called_once()
             receipt = json.loads((root / "style.json").read_bytes())
             self.assertEqual(receipt["archive"], archive.digest((root / "style.zip").read_bytes()))
@@ -990,7 +1047,7 @@ class PortraitRelease(unittest.TestCase):
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_turnaround_anchors_rear_motion_and_side_walk_without_copying_a_rejected_row(self):
-        rest = frames.register("rest", self.images["rest"], self.guides["rest"])
+        rest = frames.register("rest", painter.arms_down(self.images["rest"], 3), self.guides["rest"])
         calls = []
 
         def paint(name, attempt, body, *, size):
@@ -1422,6 +1479,9 @@ class PortraitRelease(unittest.TestCase):
                 bad["views"] = {f"pose{i+1}": v for i, v in enumerate(bad["views"])}
             reason = painter.checks(name, self.images[name], self.images["base"], None,
                 lambda body: {**accepted(body), **bad})
+            if name == "base":  # Corrected on the same sheet, so the refusal names the figures.
+                self.assertEqual(reason.poses, (5, 6, 7, 8))
+                reason = reason.note
             self.assertIn(note, reason)
 
     def test_profile_review_schema_is_strict_and_only_applies_to_side_views(self):
