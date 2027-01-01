@@ -21,23 +21,46 @@ const entrances={
   crafter:[-.258,.038,.13,.165,'open'],
   'town-hall':[0,.132,.14,.16],
   'battle-arena':[0,.052,.157,.13,'open'],
-  cafeteria:[0,.091,.234,.19,'curtain'],
-  shop:[-.035,.086,.174,.18,'curtain'],
+  cafeteria:[0,.091,.234,.19,'open'],
+  shop:[-.035,.086,.174,.18,'open'],
   tavern:[0,.09,.173,.188],
   'jutsu-training':[0,.147,.131,.129],
   'story-hall':[0,.09,.19,.14],
   'stat-training':[0,.058,.161,.18,'open'],
-  hospital:[0,.096,.17,.166],bank:[0,.098,.148,.159],
-  home:[0,.059,.197,.187],'village-home':[0,.091,.147,.176],
+  hospital:[0,.096,.17,.166],bank:[0,.098,.148,.159,'vault'],
+  home:[0,.059,.197,.187,'open'],'village-home':[0,.091,.147,.176,'open'],
   'card-hall':[0,.084,.167,.154],'clan-hall':[0,.1,.152,.15],
   'mission-hall':[0,.112,.148,.16]
 }
 const archway=[0,.02,.168,.31,'open']
 const variations={
   'stormveil/battle-arena':[0,.126,.101,.078],
+  'stormveil/town-hall':[0,.20,.097,.083],
+  'stormveil/story-hall':[0,.204,.135,.117],
+  'stormveil/clan-hall':[.01,.165,.098,.075],
+  'stormveil/card-hall':[0,.145,.105,.095],
+  'stormveil/mission-hall':[0,.16,.129,.105],
+  'stormveil/hospital':[0,.143,.17,.153,'open'],
+  'stormveil/tavern':[0,.108,.173,.145,'open'],
   'moonshadow/shop':[-.044,.16,.111,.16,'open'],
+  'moonshadow/card-hall':[0,.13,.156,.11],
+  'moonshadow/mission-hall':[0,.112,.148,.16,'open'],
+  'moonshadow/hospital':[0,.127,.147,.11],
+  'moonshadow/tavern':[0,.14,.17,.144],
   'ashen-leaf/town-hall':[0,.13,.097,.098],
+  'ashen-leaf/story-hall':[0,.156,.16,.068],
+  'ashen-leaf/jutsu-training':[0,.146,.12,.052],
+  'ashen-leaf/clan-hall':[0,.124,.119,.064],
+  'ashen-leaf/card-hall':[0,.131,.149,.097],
+  'ashen-leaf/mission-hall':[0,.2,.148,.068],
+  'ashen-leaf/hospital':[0,.132,.164,.125],
+  'ashen-leaf/tavern':[0,.139,.163,.089],
   'frostfang/town-hall':[0,.12,.146,.131],
+  'frostfang/mission-hall':[-.101,.102,.128,.158],
+  'frostfang/card-hall':[0,.141,.15,.097],
+  'frostfang/clan-hall':[0,.151,.126,.184],
+  'frostfang/hospital':[0,.1,.14,.14],
+  'frostfang/tavern':[0,.093,.166,.154],
   'frostfang/battle-arena':[0,.018,.16,.141,'open']
 }
 
@@ -52,7 +75,7 @@ function threshold(place,item){
   const [offset,sill,width,height,type='wood']=cut(place,item)
   const {x,y,w,h}=item
   return {id:item.id,center:x+offset*w,sill,height,x:x+offset*w,y:y-sill*h,w:w*width,h:h*height,type,
-    amount:0,passing:0,halo:0,base:y}
+    panels:type==='wood'||type==='gold'||type==='arch',amount:0,passing:0,halo:0,base:y}
 }
 
 export function buildStreet(scene){
@@ -76,13 +99,18 @@ export function buildStreet(scene){
 
 export function architecture(scene,c,brush,images,trace){
   const {player,layout,weather:sky}=scene
-  const {pool,oval}=brush
+  const {pool}=brush
   const moon=layout.key==='moonshadow',storm=layout.key==='stormveil'
   const paint=walls(scene,c,images,trace)
   function smooth(from,to,dt){
     if(from===to||!dt)return to
     const v=to+(from-to)*Math.exp(-dt*(to>from?24:10))
     return v<.002?0:v
+  }
+  function roomBehind(door){
+    if(!door.panels)return
+    const art=scene.doorwayArt
+    if(art&&art.id===door.id&&art.decoded&&!art.failed)return art.texture??art.backdrop
   }
   function update(item,dt,view){
     const staticView=scene.wide||scene.lowMotion
@@ -92,8 +120,14 @@ export function architecture(scene,c,brush,images,trace){
     if(door){
       const distance=Math.hypot(player.x-door.x,player.y-item.y)
       const near=player.y>=item.y-4?ease((97-distance)/53):0
-      const open=scene.entry&&scene.entry.door.id===item.id?1:Math.max(door.passing,near*ease((58-distance)/35))
-      const target=scene.wide?0:open
+      const passing=scene.entry&&scene.entry.door.id===item.id?1:door.passing
+      // A resident can crack a door without fetching the room. Reveal
+      // the full interior only when the player has a decoded approach.
+      let target=0
+      if(!scene.wide&&door.panels){
+        const walkingUp=near*ease((58-distance)/35)
+        target=roomBehind(door)?Math.max(passing,walkingUp):passing*.48
+      }
       door.amount+=(target-door.amount)*(scene.lowMotion?1:1-Math.exp(-dt*17))
       door.halo=scene.wide?0:Math.max(near,door.amount)
       door.passing=0
@@ -107,60 +141,67 @@ export function architecture(scene,c,brush,images,trace){
     item.listener=scene.speaker?smooth(item.listener,behind(item,scene.speaker)*.84,delta):0
     item.hiddenBy=Math.max(item.hero,item.listener)
   }
+  // Reuse the decoded room for the duration of this approach. Opening
+  // a door never requests a second texture or retains a departed room.
+  function throughDoor(s,door,inside){
+    const {x,y,w,h,amount,type}=door
+    const reveal=ease(amount)
+    c.save()
+    c.translate(x,y)
+    c.beginPath()
+    const arch=type==='arch'?w*.45:0
+    c.roundRect(-w*.5,-h,w,h,[arch,arch,0,0])
+    c.clip()
+    if(inside){
+      const iw=inside.width,ih=inside.height
+      const sw=Math.min(iw*.55,ih*.68*w/h),sh=sw*h/w
+      const glance=clamp(.5+(player.x-x)/184)
+      const left=(iw-sw)*(.56-.12*glance)
+      c.drawImage(inside,left,ih*.11,sw,sh,-w*.5,-h,w,h)
+    }else{
+      c.fillStyle=moon?'#171029':'#251711'
+      c.fillRect(-w*.5,-h,w,h)
+    }
+    // Cool shadow just inside the lintel, with a line of lamplight on
+    // the sill. The two original panels turn inward on their own jambs.
+    if(!door.inner){
+      const g=door.inner=c.createLinearGradient(0,-h,0,0)
+      g.addColorStop(0,'#100b1ad4')
+      g.addColorStop(.23,'#160e224b')
+      g.addColorStop(.78,'#1a102533')
+      g.addColorStop(1,moon?'#e5b6ff59':'#ffc5726b')
+    }
+    c.fillStyle=door.inner
+    c.fillRect(-w*.5,-h,w,h)
+    const exterior=images[s.key]
+    const [sx,sy,swall,stall]=s.crop??[0,0,exterior.width,exterior.height]
+    const u=sx+swall*(.5+(door.center-s.x)/s.w)
+    const v=sy+stall*(1-door.sill-door.height)
+    const half=swall*w*.5/s.w
+    const panel=w*.5*(1-.85*reveal)
+    for(const sign of [-1,1]){
+      const edge=sign*w*.5
+      const start=sign<0?edge:edge-panel
+      c.drawImage(exterior,sign<0?u-half:u,v,half,stall*door.height,start,-h,panel,h)
+      c.fillStyle='rgba(18,9,16,'+.46*reveal+')'
+      c.fillRect(start,-h,panel,h)
+      c.fillStyle=moon?'#f0cbff94':'#ffcf83ad'
+      c.fillRect(edge-sign*panel,-h,sign*.5,h)
+    }
+    c.restore()
+  }
   function entrance(s,door){
     const {x,y,w,h,type,amount,halo}=door
-    const cool=moon||type==='vault'
-    const tint=cool?'#bfe4ff':storm?'#ffd995':'#ffba53'
     if(halo<.01||s.arch)return
-    const open=ease(amount)
+    const tint=moon||type==='vault'?'#d9c7ff':storm?'#ffd995':'#ffba53'
     c.save()
     c.globalAlpha*=halo
-    pool(x,y-h*.34,w*1.6,h*1.62,tint+'88')
-    if(open>.02&&type!=='shrine'){
-      c.save()
-      c.translate(x,y)
-      c.beginPath()
-      c.roundRect(-w*.49,-h,w*.98,h,[type==='arch'?w*.44:1.45,type==='arch'?w*.44:1.45,0,0])
-      c.clip()
-      c.globalAlpha*=open
-      if(!door.inner){
-        const g=door.inner=c.createLinearGradient(0,-h,0,0)
-        g.addColorStop(0,cool?'#071637':'#32160f')
-        g.addColorStop(.65,cool?'#196cad':'#ae5424')
-        g.addColorStop(1,cool?'#dfffff':'#ffe1a0')
-      }
-      c.fillStyle=door.inner;c.fillRect(-w/2,-h,w,h)
-      for(const side of [-1,1]){
-        oval(side*w*.26,-h*.58,1,1.83,cool?'#dfffff':'#ffefbf')
-        pool(side*w*.26,-h*.58,4,6,tint+'99')
-      }
-      if(type!=='open'&&type!=='vault'){
-        const art=images[s.key]
-        const [sx,sy,sw,sh]=s.crop??[0,0,art.width,art.height]
-        const u=sx+sw*(.5+(door.center-s.x)/s.w)
-        const v=sy+sh*(1+(y-h-s.y)/s.h)
-        const width=sw*w*.5/s.w
-        for(const dir of [-1,1]){
-          c.save()
-          const inset=.5*w*(1-.86*open)
-          c.translate(dir*w*.5,0)
-          if(type==='curtain')c.transform(1,0,-dir*.11*open,1,0,0)
-          c.drawImage(art,dir===1?u:u-width,v,width,sh*h/s.h,dir===1?-inset:0,-h,inset,h)
-          c.fillStyle=tint+'98'
-          c.fillRect(-dir*inset,-h,.66,h)
-          c.restore()
-        }
-      }
-      c.restore()
-    }
-    c.globalAlpha*=.68
-    const end=s.y+10+halo*24
-    const spill=c.createLinearGradient(x,y,x,end)
-    spill.addColorStop(0,tint+'c4');spill.addColorStop(1,tint+'00')
-    c.beginPath();c.moveTo(x-w*.43,y);c.lineTo(x+w*.43,y)
-    c.lineTo(x+w*1.21,end);c.lineTo(x-w*1.21,end);c.closePath()
-    c.fillStyle=spill;c.fill()
-    pool(x,s.y+5,w*1.7,11,tint+'bb')
+    // The noodle counter, market goods, shrines and open courts keep
+    // their painted fronts. Only hinged entrances reveal an interior.
+    if(amount>.005&&door.panels)throughDoor(s,door,roomBehind(door))
+    pool(x,y-h*.36,w*1.22,h*1.05,tint+'47')
+    pool(x,y,w*.84,h*.46,tint+'4c')
+    pool(x,s.y+3,w*1.4,12,tint+'63')
     c.restore()
   }
   function lamps(item){

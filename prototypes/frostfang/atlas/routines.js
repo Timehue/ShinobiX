@@ -142,10 +142,16 @@ export function residents(scene,nav,images,pace){
     const dir=i?-1:1
     const stop=world.doors.get(id).landing
     const home=nav.nearest({x:stop.x+dir*72,y:door.y+40})
+    // Leave space for the player at the counter. A customer stops to
+    // order here, then walks to an actual door before going indoors.
+    const counter=nav.nearest({x:stop.x+dir*18,y:stop.y-3},(x,y)=>nav.clear(stop,{x,y}))
+    const next=key==='central'?(i?'ancient-archives':'hall-of-legends'):(i?'card-hall':'story-hall')
+    const entrance=world.doors.get(next).landing
     const p=local(i?'merchant':'pilgrim',[home.x/scale,home.y/scale],
       'Customer · '+regulars[key][i],{speed:i?20:15})
-    p.patrol=[[stop.x,stop.y],[home.x,home.y]]
-    p.visit=door
+    p.patrol=[[counter.x,counter.y],[entrance.x,entrance.y]]
+    p.order=door
+    p.visit=doors.find(d=>d.id===next)
     p.wait=i?7.1:1.26
   }
   const occupied=[]
@@ -223,7 +229,11 @@ export function residents(scene,nav,images,pace){
       else if(!p.moving&&dt>.001){p.path=null;p.wait=.13;return}
       if(p.path.length)return
     }
-    if(p.visit&&p.leg===0&&distance(p,world.doors.get(p.visit.id).landing)<12){
+    if(p.order&&p.leg===0){
+      const shop=world.doors.get(p.order.id)
+      facePoint(p,shop.x,shop.y)
+      p.wait=3.4+p.seed*2.2
+    }else if(p.visit&&distance(p,world.doors.get(p.visit.id).landing)<12){
       p.entry={door:p.visit,progress:0}
     }else{
       p.wait=.91+p.seed*2.54+.71*sin(p.seed+scene.seconds)**2

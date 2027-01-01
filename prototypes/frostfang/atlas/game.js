@@ -173,7 +173,9 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
   const people=layout.locals.map(([kind,x,y,face,flip,patrol],index)=>({
     kind,x,y,face,flip,index,breath:index*.38197,phase:0,patrol:patrol&&[...patrol,[x,y]],leg:0,wait:index*.25,moving:false
   }))
+  let prepared
   const scene={layout,external,player,people,things,budget,lowMotion,profile,covers:assets.town.covers,posts:assets.town.posts,masks:assets.town.masks,banks:assets.banks,options:prefs?.options,labels:true,wide:memory.wide,
+    get doorwayArt(){return prepared?.art},
     outside:false,path:[],marks:[],visited:new Set(),stands:[],book:{p:{},town:{}},
     viewport:{innerWidth:field.clientWidth,innerHeight:field.clientHeight}}
   const arrivals=new Map(doors.map(door=>{
@@ -207,7 +209,7 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
   const paint=renderer(canvas,scene,images,{ATLAS:key,FALLS:key==='frostfang',CIRCULAR:false,
     LAYOUTS:true,FACILITIES:names,BANKS:assets.banks})
   const keys=new Set()
-  let goal,prepared,frame=0,last=0,hideAt=0,paused=false,visible=true,lastPaint=0,still=0
+  let goal,frame=0,last=0,hideAt=0,paused=false,visible=true,lastPaint=0,still=0
   let selected=null,warmId='',departed=false,atDoor=0
   const rooms=villageRooms({root,scene,assets,images,loadSprite,names,signal,open,
     visit(door){

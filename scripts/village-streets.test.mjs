@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {navigation,distance,stride} from '../prototypes/frostfang/path.js'
-import {doorstep} from '../prototypes/frostfang/atlas/architecture.js'
+import {buildStreet,doorstep} from '../prototypes/frostfang/atlas/architecture.js'
+import {residents} from '../prototypes/frostfang/atlas/routines.js'
 import {foundation} from '../prototypes/frostfang/atlas/foundations.js'
 import {behind,opaque,project} from '../prototypes/frostfang/atlas/projection.js'
 import {groundAt} from '../prototypes/frostfang/atlas/surface.js'
@@ -49,6 +50,35 @@ const behindFixtures={
   stormveil:[[277,464,439,464],[306,311,443,270],[845,727,843,563]],
   moonshadow:[[495,225,798,225],[606,584,917,584],[745,810,1061,810]],
   sunscar:[[726,715,824,696],[763,459,769,305],[734,797,734,942]]
+}
+
+function customers(layout,nav){
+  const scene={layout,things:layout.scenery(),people:[],player:{...layout.spawn},seconds:0,sky:{},weather:{}}
+  const doors=buildStreet(scene)
+  for(const door of layout.doors)doors.get(door.id).landing=nav.nearest(doorstep(layout.key,door))
+  scene.world={doors,onScreen:()=>true,step(){}}
+  const locals=residents(scene,nav,{},24)
+  const visitors=scene.people.filter(p=>p.order)
+  assert.equal(visitors.length,2)
+  const ordered=new Set(),entered=new Set(),returned=new Set()
+  for(let n=0;n<3400&&returned.size<visitors.length;n++){
+    scene.seconds+=.05
+    locals.update(.05)
+    for(const p of visitors){
+      assert.ok(nav.open(p.x,p.y),p.order.id+' customer crossed an obstacle')
+      if(!p.entry&&p.leg===1&&p.wait>0&&!p.moving&&!p.hidden){
+        const stall=doors.get(p.order.id)
+        assert.ok(!stall.panels&&distance(p,stall.landing)<31,p.order.id+' must keep its open counter')
+        ordered.add(p)
+      }
+      if(!p.entry)continue
+      const door=doors.get(p.entry.door.id)
+      assert.ok(ordered.has(p)&&door.panels&&distance(p,door.landing)<12,'customer needs a doorway')
+      if(!p.entry.out)entered.add(p)
+      else if(entered.has(p))returned.add(p)
+    }
+  }
+  assert.equal(returned.size,visitors.length,layout.key+' customer stalled')
 }
 
 function checkGround(map,nav,town){
@@ -130,6 +160,7 @@ for(const [key,layout] of Object.entries(places)){
     const {town,floors}=streetPlans(key,layout,true)
     const nav=navigation(layout.scenery(),layout,town)
     checkGround(layout,nav,town)
+    customers(layout,nav)
     const gate=nav.nearest(layout.gate)
     assert.ok(distance(gate,layout.gate)<6)
     for(const door of layout.doors){
