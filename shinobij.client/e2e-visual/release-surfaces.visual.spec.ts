@@ -598,6 +598,7 @@ test('authenticated Central Hub shell', async ({ page }) => {
     await page.addInitScript(() => {
         localStorage.setItem('ninjav-admin-build-v1', JSON.stringify({ currentAccountName: 'VisualNinja' }));
         localStorage.setItem('ninjav-player-accounts-v1', JSON.stringify({ visualninja: { token: 'visual-session-token' } }));
+        localStorage.setItem('villageView.v1', 'menu');
         localStorage.setItem('shinobix:activePlayerPersist', 'VisualNinja');
         localStorage.setItem('shinobix:activeTokenPersist', 'visual-session-token');
     });
@@ -609,6 +610,8 @@ test('authenticated Central Hub shell', async ({ page }) => {
     // words rather than the punctuation: this locator previously pinned a dash
     // that the DOM never contained, and the failure looked like a broken hub.
     await expect(page.getByRole('heading', { name: /Central\s+The Thousand Gates/ })).toBeVisible();
+    // Dismissing patch notes can leave the pointer over a district card.
+    await page.mouse.move(0, 0);
     await screenshot(page, 'central-hub-desktop.png');
 });
 
