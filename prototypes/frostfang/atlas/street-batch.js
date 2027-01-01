@@ -102,7 +102,10 @@ export function streetBatch(scene,c,terrain,atlas,signal){
   function destroy(){
     cancel?.()
     cancel=null
-    if(layer)layer.remove()
+    if(layer){
+      layer.removeEventListener('webglcontextlost',lost)
+      layer.remove()
+    }
     if(gl){
       gpu?.destroy()
       gl.getExtension('WEBGL_lose_context')?.loseContext()
@@ -114,11 +117,24 @@ export function streetBatch(scene,c,terrain,atlas,signal){
     destroy()
     scene.budget.fault()
   }
+  function lost(event){
+    event.preventDefault()
+    if(!signal.aborted&&event.currentTarget===layer&&gpu)fallback()
+  }
+  function fits(){
+    return layer.width===canvas.width&&layer.height===canvas.height
+  }
+  function busy(){
+    return dead||signal.aborted||scene.lowMotion||scene.budget.light||scene.wide||scene.player.moving||
+      scene.entry||scene.indoor||scene.path.length||scene.pinching||document.hidden||!canvas.width||!canvas.height
+  }
   function mount(){
-    if(dead||signal.aborted||scene.lowMotion||scene.budget.light||scene.wide||scene.player.moving||
-       scene.entry||scene.indoor||scene.path.length||scene.pinching||document.hidden)return
+    if(busy()||gpu&&fits())return
+    if(gpu)destroy()
     try{
       layer=document.createElement('canvas')
+      layer.width=canvas.width
+      layer.height=canvas.height
       layer.className='terrain-batch'
       layer.hidden=true
       layer.setAttribute('aria-hidden','true')
@@ -128,17 +144,24 @@ export function streetBatch(scene,c,terrain,atlas,signal){
         dead=true;destroy();return
       }
       gpu=pipeline(gl,terrain,atlas,instances)
-      layer.addEventListener('webglcontextlost',event=>{
-        event.preventDefault()
-        if(!signal.aborted&&gpu)fallback()
-      },{signal})
+      layer.addEventListener('webglcontextlost',lost)
       canvas.after(layer)
     }catch{fallback()}
   }
-  // Never compile shaders or allocate the terrain during the first stride.
+  // A resized live WebGL canvas can keep drawing into a surface that
+  // WebKit no longer displays. Keep the old size intact while the viewport
+  // settles. The same frame paints on Canvas until a matching layer is ready.
   function warm(){
-    if(dead||gpu||cancel||scene.lowMotion||scene.budget.light||scene.wide||scene.player.moving||
-       scene.entry||scene.indoor||scene.path.length||scene.pinching||signal.aborted)return
+    if(cancel||busy())return
+    if(!gpu)return idle()
+    const {width,height}=canvas
+    const handle=setTimeout(()=>{
+      cancel=null
+      if(width===canvas.width&&height===canvas.height&&!busy()&&!fits())idle()
+    },500)
+    cancel=()=>clearTimeout(handle)
+  }
+  function idle(){
     if(typeof requestIdleCallback==='function'){
       const handle=requestIdleCallback(deadline=>{
         cancel=null
@@ -166,10 +189,8 @@ export function streetBatch(scene,c,terrain,atlas,signal){
     stamp(full,0,0,scene.layout.width,0,0,scene.layout.height)
   }
   function flush(view){
-    if(gpu&&!scene.wide&&!scene.budget.light){
+    if(gpu&&fits()&&!scene.wide&&!scene.budget.light){
       try{
-        if(layer.width!==canvas.width)layer.width=canvas.width
-        if(layer.height!==canvas.height)layer.height=canvas.height
         if(gl.isContextLost()||!gl.drawingBufferWidth||!gl.drawingBufferHeight)throw Error('Street surface lost')
         gpu.paint(view,n)
         layer.hidden=false
@@ -180,7 +201,7 @@ export function streetBatch(scene,c,terrain,atlas,signal){
         return
       }catch{fallback()}
     }
-    if(layer)layer.hidden=true
+    if(layer&&!layer.hidden)layer.hidden=true
     c.drawImage(terrain,0,0,scene.layout.width,scene.layout.height)
     c.save()
     const {ox,oy,z,dpr}=view
