@@ -85,7 +85,9 @@ def details_kept(body, key):
     fields = body["text"]["format"]["schema"]["properties"]
     answer = ({"weapon": False, "details": [{"what": "red scarf around the neck", "seen_from": "all around"}]}
               if "details" in fields else {"hands": "bare hands with brown wrist wraps", "feet": ""} if "hands" in fields
-              else {"look": "", "item1": "shown", "item2": "shown", "weapon": False})
+              else {"item1": "yes", "headwear": "none"} if fields.get("headwear", {}).get("enum")
+              else {f"pose{i}": "treat" if i < 5 else "brush" for i in range(1, 9)} if "pose1" in fields
+              else {"look": "", "item1": "shown", "item2": "shown", "weapon": False, "headwear": False})
     return dict(status="completed", model=painter.portrait_details.MODEL,
                 output=[dict(type="message", content=[dict(type="output_text", text=json.dumps(answer))])])
 
@@ -749,7 +751,7 @@ class PortraitRelease(unittest.TestCase):
         descriptor = archive.encode({"templateSha256": "c" * 64, "fit": fit})
         movement, master_sha = "d" * 64, archive.digest(descriptor)
         sources = {archive.digest(frames.starter_guide(*name.split("-")) if name.endswith(("-walk", "-run"))
-                                  else painter.spaced_guide(raw)): name for name, raw in self.guides.items()}
+                                  else painter.spaced_guide(painter.with_props(name, raw))): name for name, raw in self.guides.items()}
         sources[archive.digest(painter.combat.stance_reference())] = "battle"
         sources[archive.digest(painter.weapon_reference("vanguard", None))] = "vanguard"
         for name in ("jutsu", "healer"):
@@ -792,14 +794,18 @@ class PortraitRelease(unittest.TestCase):
             if name == "battle":
                 self.assertIn("two continuous arm silhouettes", request["prompt"])
                 image = self.images[name]
-            elif name in ("vanguard", "jutsu", "healer"):
-                if name == "vanguard":
+            elif name in ("vanguard", "jutsu", "healer", "petTamer"):
+                if name == "petTamer":
+                    # A sheet painted with the treat and the brush still cuts into eight clean poses.
+                    self.assertIn(painter.TASKS[name], request["prompt"])
+                elif name == "vanguard":
                     self.assertEqual(pose, painter.weapon_reference("vanguard", None))
                     self.assertIn("closed-fist punch", request["prompt"])
                 else:
                     self.assertEqual(pose, painter.technique_reference(name))
                     self.assertIn(painter.TASKS[name], request["prompt"])
-                self.assertNotIn("chin level", request["prompt"])
+                if name != "petTamer":
+                    self.assertNotIn("chin level", request["prompt"])
                 with Image.open(BytesIO(pose)) as guide:
                     image = frames.png(guide.resize(size))
             else:
@@ -852,8 +858,9 @@ class PortraitRelease(unittest.TestCase):
             self.assertEqual(len({row[1] for row in sent}), 22)
             self.assertEqual(len({row[2] for row in sent[1:]}), 1)
             self.assertEqual(len(moderated), 22)
-            # Two lists, then a look at two poses in every row of the standing, walking and running sheets.
-            self.assertEqual(detailed.call_count, 2 + 4 * 11 + 6)
+            # Two lists and a second look at the first, a look at two poses in every row of the standing, walking and
+            # running sheets, and one question about the treat and the brush.
+            self.assertEqual(detailed.call_count, 3 + 4 * 11 + 6 + 1)
             orientation.assert_called_once()
             receipt = json.loads((root / "style.json").read_bytes())
             self.assertEqual(receipt["archive"], archive.digest((root / "style.zip").read_bytes()))

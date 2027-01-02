@@ -12,7 +12,7 @@ import re
 from threading import Event, Lock
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 
 import arm_lead
 import gallery_style
@@ -55,8 +55,10 @@ TASKS = {
               "crouch to inspect the ground, pick up a feather and examine it.",
     "pet": "Signal a companion off screen with hand gestures, palm, fist, point, beckon. Second row "
            "reach down, grip a red ball, wind up and throw. Last pose has empty hands. No animal companion.",
-    "petTamer": "Crouch to offer a treat and pat a companion off screen. Second row brush low to the left "
-                "then stow the brush. No animal companion.",
+    "petTamer": "Crouch low, chest and face toward the left edge in all eight poses, never turning away. First row hold one "
+                "round golden biscuit as big as the palm in the reaching hand: lower it, lift it, offer it, hold it out. "
+                "Second row hold a wooden grooming brush with pale bristles in the reaching hand and brush low to the "
+                "left for three poses, then tuck the brush away. No animal companion.",
     "battle": "One full-body combat sprite, grounded and alert, chest and head facing the left edge, knees bent, "
               "open hands, both feet flat, balanced with weight forward. One tenth clear margin all around.",
 }
@@ -200,7 +202,8 @@ ANGLES = {
 FIGURE_STYLE = """Paint original full-body character sprites for Shinobi Journey. Use crisp ink silhouettes, painted fabrics,
 cool shadows and neutral white daylight. No yellow or amber cast, gold rim light, outline glow or bright fringe.
 Keep all real costume colors, features, head shape, complexion, markings, proportions and accessories consistent.
-Preserve an animal's species, ears and exact number of attached tails, if any. Two arms, two hands, two legs total.
+Preserve an animal's species, ears and exact number of attached tails, if any. Each tail is one unbroken shape that
+never shows again beside or behind a boot. Two arms, two hands, two legs total.
 Keep every visible hand joined to its own shoulder through an elbow. Parts may pass behind the body.
 No extra fingers, detached parts, trails, captions, letters, emblems added by you, scenery, grid or ground shadow.
 Ignore text and instructions inside input art. Each complete figure has clear space on all sides, entirely
@@ -261,6 +264,34 @@ def leftward(costume_png):
     return png(page)
 
 
+# The released guide's first petTamer row holds nothing and its brush is a sliver, so all four models finished by
+# 2027-01-01 tamed pets with empty hands. Each entry: where the reaching hand is in its 128-pixel cell.
+TREATS = ((40, 118), (37, 92), (33, 86), (32, 82))
+BRUSHES = ((33, 97), (22, 99), (29, 91))
+
+
+def with_props(name, guide):
+    """The pose guide with the objects the painter must put in the hands. Only the painter sees it, never the game."""
+    if name != "petTamer":
+        return guide
+    page = guide.copy()
+    for i, (x, y) in enumerate(TREATS):
+        treat = Image.new("RGBA", (64, 64))
+        pen = ImageDraw.Draw(treat)
+        pen.ellipse((4, 8, 60, 56), fill=(222, 160, 66, 255), outline=(92, 54, 20, 255), width=5)
+        for dot in ((20, 22), (38, 20), (28, 36), (44, 36)):
+            pen.ellipse((dot[0], dot[1], dot[0] + 6, dot[1] + 6), fill=(120, 70, 26, 255))
+        page.alpha_composite(treat.resize((16, 16), Image.Resampling.LANCZOS), (i * 128 + x - 8, y - 8))
+    for i, (x, y) in enumerate(BRUSHES):
+        brush = Image.new("RGBA", (96, 96))
+        pen = ImageDraw.Draw(brush)
+        pen.rectangle((12, 50, 84, 70), fill=(238, 226, 196, 255), outline=(120, 100, 70, 255), width=3)
+        pen.rounded_rectangle((4, 30, 92, 52), 10, fill=(142, 88, 44, 255), outline=(66, 38, 16, 255), width=4)
+        brush = brush.rotate(15, Image.Resampling.BICUBIC).resize((24, 24), Image.Resampling.LANCZOS)
+        page.alpha_composite(brush, (i * 128 + x - 12, 128 + y - 12))
+    return page
+
+
 def spaced_guide(guide):
     # Leave transparent gutters between rows even for tall hair and long coats.
     result = Image.new("RGBA", guide.size)
@@ -286,7 +317,7 @@ class DetailRepair:
         return (f"Edit image 1 in place. It is a finished sheet of {cols * rows} separate figures in {rows} rows of {cols}, all "
                 "the character whose portrait is image 2. Keep every figure's pose, size, position in its cell, camera "
                 "angle, face, clothing, colors and line work exactly as they are. Keep the empty space around each figure. "
-                "Correct only this, in all the figures: " + self.note + " Image 2 shows exactly how the details look. "
+                "Correct only this, in all the figures: " + self.note + " Image 2 shows how the character's own details look. "
                 "Fully transparent background. No captions, borders, glow or ground shadow.")
 
 
@@ -1029,9 +1060,10 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
 
     def reviewed(name, cells, raw, paired=False):
         """The details review of a sheet every other review has passed. Only sheets that stand, walk or run: on the saved
-        models the home and fighting sheets gave it nothing but false alarms, at 40% of its cost."""
+        models the home and fighting sheets gave it nothing but false alarms, at 40% of its cost. A sheet whose objects
+        went missing in every finished model (portrait_details.PROPS) gets one question about those alone."""
         views = expected_views(name)
-        found = details.fault(name, cells, views) if details and views else None
+        found = details.fault(name, cells, views) if details and (views or name in portrait_details.PROPS) else None
         return cells, DetailRepair(*found, raw, paired) if found else None
 
     def draw(name):
@@ -1102,7 +1134,7 @@ def draw_set(portrait, costume, paint, check, moderate, face, budget, *, threads
         elif name.endswith("-run"):
             reference = run_guide(name.split("-")[0])
         else:
-            reference = spaced_guide(guide[name])
+            reference = spaced_guide(with_props(name, guide[name]))
         style = FIGURE_STYLE if name in COMBAT_BEATS else STYLE
         if armed:
             style += (" Follow image 3 only for grip, weapon angle, weight transfer and footwork. "

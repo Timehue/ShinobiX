@@ -1,4 +1,5 @@
 """A painted model keeps its portrait's own details and gains no weapon. Every provider answer here is a stand-in."""
+import base64
 import json
 import sys
 import unittest
@@ -73,6 +74,34 @@ class Lists(unittest.TestCase):
             self.assertEqual(found.look(figure(), view, True), lost, view)
         self.assertNotIn("hands", json.dumps(details.list_body(Image.new("RGB", (64, 64)))["text"]))
 
+    def test_a_listed_thing_the_second_look_cannot_find_never_reaches_the_painter(self):
+        crown = "small gold crown on top of head"
+        listing = {"weapon": False, "details": [{"what": GLASSES, "seen_from": "face"}, {"what": crown, "seen_from": "all around"}]}
+        sizes = []
+
+        def read(second):
+            def ask(body):
+                fields = body["text"]["format"]["schema"]["properties"]
+                if "hands" in fields:
+                    return {"hands": "bare furry hands on both arms", "feet": "tall black boots on both feet"}
+                url = body["input"][0]["content"][0]["image_url"]
+                sizes.append(Image.open(BytesIO(base64.b64decode(url.split(",")[1]))).size)
+                return second if "headwear" in fields else listing
+            page = frames.png(Image.new("RGBA", (640, 640)))
+            return quiet(details.read, frames.png(Image.new("RGB", (256, 256))), page, ask)
+        found, said = read({"item1": "yes", "item2": "no", "headwear": "none"})
+        self.assertEqual(found.items, (GLASSES, "bare furry hands on both arms", "tall black boots on both feet"))
+        self.assertTrue(found.bare)
+        self.assertNotIn("crown", found.direction())
+        self.assertIn("top of the head is bare", found.direction())
+        self.assertIn("portrait-details-doubted", said)
+        self.assertEqual(set(sizes), {(1024, 1024)})  # A small portrait is read enlarged.
+        for second in (None, {"item1": "yes", "item2": "yes", "headwear": "worn"}):
+            found, _ = read(second)
+            self.assertIn(crown, found.items)
+            self.assertFalse(found.bare)
+            self.assertNotIn("is bare", found.direction())
+
     def test_an_unreadable_list_leaves_the_build_as_it_was(self):
         for answer in (None, {}, {"weapon": "no", "details": []}, {"weapon": False, "details": [{"what": CRYSTALS}]},
                        {"weapon": False, "details": [{"what": CRYSTALS, "seen_from": "above"}]}):
@@ -90,7 +119,7 @@ class Lists(unittest.TestCase):
 class Poses(unittest.TestCase):
     """poses maps a pose's place in the sheet to what the reviewer calls wrong there."""
 
-    def fault(self, wrong, views, equipped=False, armed=False, unread=()):
+    def fault(self, wrong, views, equipped=False, armed=False, unread=(), bare=False):
         items = [(CRYSTALS, "all around"), (PLATE, "front of the body"), (GLASSES, "face")]
         asked = []
 
@@ -101,16 +130,18 @@ class Poses(unittest.TestCase):
             def ask(body):
                 fields = body["text"]["format"]["schema"]["properties"]
                 self.assertEqual("weapon" in fields, not (equipped or armed))
+                self.assertEqual("headwear" in fields, bare)
                 self.assertEqual(len(body["input"][0]["content"]), 3)
                 if number in unread:
                     return None
                 answer = {k: "missing" if k in wrong.get(number, ()) else "shown" for k in fields if k.startswith("item")}
-                return {**answer, "look": "", "weapon": "weapon" in wrong.get(number, ())}
+                return {**answer, "look": "", "weapon": "weapon" in wrong.get(number, ()),
+                        "headwear": "headwear" in wrong.get(number, ())}
             subject.ask = ask
             return real(subject, cell, view, sheet_equipped)
 
         cells = [figure() for _ in range(8)]
-        subject = details.Details(Image.new("RGB", (64, 64)), items, armed, None)
+        subject = details.Details(Image.new("RGB", (64, 64)), items, armed, None, bare=bare)
         with patch.object(details, "THREADS", 1), patch.object(subject, "look", look):
             found, said = quiet(subject.fault, "nw-run", cells, views, equipped)
         self.assertEqual(sorted(asked), [0, 2, 5, 7])
@@ -133,6 +164,48 @@ class Poses(unittest.TestCase):
         self.assertIn("Remove the sword", self.fault(wrong, SW)[0][0])
         self.assertIsNone(self.fault(wrong, [], equipped=True)[0])
         self.assertIsNone(self.fault(wrong, SW, armed=True)[0])
+
+    def test_an_invented_crown_goes_back_only_when_the_portrait_is_bare_headed(self):
+        wrong = {i: ["headwear"] for i in range(8)}
+        for views in (SW, W, NW, N):
+            (note, count), said = self.fault(wrong, views, bare=True)
+            self.assertIn("Remove what sits on top of the head", note)
+            self.assertEqual(count, 4)
+            self.assertIn("'headwear'", said)
+        self.assertIsNone(self.fault(wrong, SW)[0])
+        self.assertIsNone(self.fault({2: ["headwear"]}, SW, bare=True)[0])
+
+    def test_pet_taming_needs_a_treat_and_a_brush_in_the_hands(self):
+        def fault(shown):
+            bodies = []
+
+            def ask(body):
+                bodies.append(body)
+                return shown and {f"pose{i}": v for i, v in enumerate(shown, 1)}
+            subject = details.Details(Image.new("RGB", (64, 64)), (), True, ask)
+            found, _ = quiet(subject.fault, "petTamer", [figure() for _ in range(8)], [])
+            self.assertEqual(len(bodies), 1)
+            self.assertEqual(len(bodies[0]["input"][0]["content"]), 2)
+            return found
+        treat, brush, empty = "treat", "brush", "empty"
+        self.assertIsNone(fault([treat] * 4 + [brush] * 3 + [empty]))
+        self.assertIsNone(fault([empty, treat, treat, empty, brush, brush, empty, empty]))
+        self.assertIsNone(fault(None))  # An unreachable reviewer is no fault.
+        for shown, short in (([empty] * 8, 4), ([treat] * 4 + [empty] * 4, 2), ([brush] * 3 + [empty] + [treat] * 4, 4),
+                             ([empty, treat, empty, empty, brush, brush, brush, empty], 1)):
+            note, wrong = fault(shown)
+            self.assertIn("biscuit", note)
+            self.assertIn("brush", note)
+            self.assertEqual(wrong, short)
+
+    def test_the_pet_taming_guide_shows_what_the_hands_must_hold(self):
+        guide = painter.guides()
+        before = guide["petTamer"].copy()
+        shown = painter.with_props("petTamer", guide["petTamer"])
+        self.assertEqual(guide["petTamer"].tobytes(), before.tobytes())  # Registration still measures the released guide.
+        boxes = [(i % 4 * 128, i // 4 * 128, i % 4 * 128 + 128, i // 4 * 128 + 128) for i in range(8)]
+        self.assertEqual([shown.crop(box).tobytes() != before.crop(box).tobytes() for box in boxes], [True] * 7 + [False])
+        self.assertIs(painter.with_props("pet", guide["pet"]), guide["pet"])
 
     def test_a_view_that_cannot_show_a_detail_is_never_blamed_for_it(self):
         glasses, plate = ({i: [item] for i in range(8)} for item in ("item3", "item2"))
@@ -186,7 +259,7 @@ class Repairs(unittest.TestCase):
                 return " DETAILS-LIST" + (" equipped" if equipped else "")
 
             def fault(self, name, cells, views, equipped=False):
-                test.assertTrue(views)  # Home and fighting sheets are never sent to this review.
+                test.assertTrue(views or name == "petTamer")  # No other home or fighting sheet is sent to this review.
                 test.assertEqual(views, painter.expected_views(name))
                 test.assertFalse(equipped)
                 looks[name] = looks.get(name, 0) + 1
@@ -228,8 +301,9 @@ class Repairs(unittest.TestCase):
         self.assertEqual(calls[0][2]["images"][1], figures._data_url(painter.leftward(self.images["rest"])))
 
     def test_a_detail_alone_never_ends_a_job_or_spends_what_other_sheets_need(self):
-        sheets, reviewed = len(frames.SHEETS) + 1, sum(bool(painter.expected_views(n)) for n in frames.SHEETS)
-        self.assertEqual(reviewed, 12)
+        sheets = len(frames.SHEETS) + 1
+        reviewed = sum(bool(painter.expected_views(n)) or n in details.PROPS for n in frames.SHEETS)
+        self.assertEqual(reviewed, 13)
         for budget in (sheets, sheets + 3, 32):
             with self.subTest(budget=budget):
                 calls, _, said = self.run_set(lambda *_: 2, budget, threads=6)
