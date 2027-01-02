@@ -136,7 +136,7 @@ export const crossing=district({
     if(!banks.land(x,y))return false
     if(y>=530)return true
     if(x<285 && y<497)return x>222+Math.max(0,y-245)*.21
-    if(x>1200 && y>263 && y<511)return x<1209+Math.max(0,y-475)*1.65
+    if(x>1200 && y>263 && y<503)return x<1209+Math.max(0,y-475)*1.65
     return true
   },
   area(x,y){

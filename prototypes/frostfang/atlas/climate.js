@@ -1,8 +1,9 @@
 // Paint these details only in the visible part of the current environment.
 const tau=2*Math.PI
 const {sin,cos}=Math
-const coldLights=[[187,491],[357,484],[606,501],[681,512],[845,514],[936,499],
-  [1161,487],[1288,497],[250,627],[340,629],[671,640],[853,641],[1188,627],[1282,628]]
+const coldLights=[[188,491],[356,484],[607,498],[681,512],[845,514],[935,499],
+  [1161,487],[1288,497],[112,658],[242,630],[338,630],[519,654],[671,640],[853,641],
+  [995,647],[1188,627],[1282,628],[1440,663]]
 const chimneys=[[358,99],[468,69],[979,73],[1082,150],[627,104],
   [863,815],[454,716],[602,699],[1229,856],[1359,694],[293,867]]
 function path(c,pts,width,ink){
@@ -11,8 +12,9 @@ function path(c,pts,width,ink){
   c.lineCap='round';c.lineJoin='round';c.lineWidth=width;c.strokeStyle=ink;c.stroke()
 }
 
-export function winter(c,t,{visible,pool,oval,density},still){
-  for(const [x,y] of coldLights){
+export function winter(c,t,{visible,pool,oval,density},still,weather,street){
+  // The walkable quay has lights built into its parapet.
+  if(!street)for(const [x,y] of coldLights){
     if(!visible(x,y,45))continue
     pool(x,y,26,31,'#a6ecff5a')
     oval(x,y,5.6,9,'#72caee5e')
@@ -35,7 +37,7 @@ export function winter(c,t,{visible,pool,oval,density},still){
     for(let i=0;i<8*density;i++){
       const f=(t*.237+x*.426+i*.125)%1
       const w=3.1+12*f
-      pool(x+f*f*27+sin(t*1.6+f*7+x)*f*6,y-62*f,w,w*1.39,
+      pool(x+f*f*(weather?weather.wind*34:27)+sin(t*1.6+f*7+x)*f*6,y-62*f,w,w*1.39,
         'rgba(218,236,255,'+(.45*(1-f))+')')
     }
   }
@@ -67,6 +69,64 @@ export function orchardStall(c,images,s,t){
   for(const x of [-19,0,18])c.drawImage(images.fruit,x-11,-35+sin(x)*2,22,21)
 }
 
+// Perched pose and one wing cycle for the creek and rooftop sparrows.
+// The distant wing leads the near one. Fold the tips on the upstroke.
+const birds=new WeakMap()
+function sparrowStrip(){
+  const sheet=document.createElement('canvas')
+  sheet.width=13*64;sheet.height=64
+  const pen=sheet.getContext('2d')
+  const ink='#352329'
+  function fill(d,color){pen.fillStyle=color;pen.fill(new Path2D(d))}
+  function spot(x,y,r,color){
+    pen.fillStyle=color
+    pen.beginPath();pen.arc(x,y,r,0,tau);pen.fill()
+  }
+  function wing(d,far){
+    const beat=cos(d),sweep=sin(d)
+    const x=-4.6-1.27*sweep,y=-.7-6.32*beat
+    const elbow=-.69-2.9*beat-1.5*sweep
+    pen.save()
+    if(far)pen.transform(.74,0,.04,.86,1.98,-.58)
+    fill('M1 0 Q2 '+elbow+' -1 '+elbow+' L'+x+' '+y+
+      ' l.96 '+(1.54*beat)+' -1.53 -.23 Q-2 1.34 .3 .6Z',ink)
+    fill('M.9 -.4 Q1 '+elbow+' -1 '+(elbow+.25)+' L'+(x+.66)+' '+(y+.7*beat)+
+      ' Q-2 .35 .9 .38Z',far?'#765038':'#b67340')
+    if(!far)path(pen,[-.4,-.34,-1.31,elbow*.65,-2.21,elbow*.62],.35,'#eac58a')
+    pen.restore()
+  }
+  for(let frame=0;frame<=12;frame++){
+    const d=(frame-1)*tau/12
+    pen.setTransform(4,0,0,4,64*frame+32,32)
+    if(frame)wing(d+.36,true)
+    else{
+      path(pen,[-.88,.91,-.49,2.35,-1.2,2.48],.36,ink)
+      path(pen,[.55,1.36,.84,2.37,1.66,2.45],.34,ink)
+    }
+    fill('M-1 -1 L-7.3 .25 -6.51 .66 -7.01 1.44 -1 .7Z',ink)
+    fill('M-3.93 .43 Q-2 -2.2 1 -2.27 C3.5 -2.8 4 1.91 .51 1.96 Q-1.54 2 -3.93 .43','#54341f')
+    fill('M-2 .42 Q.5 .8 2.76 -1.54 Q3.26 3.96 -2 .42','#eac992')
+    spot(2.14,-1.72,1.83,ink)
+    fill('M.68 -2.47 Q1.52 -4.58 3.86 -2.53 L2.88 -2.62 Q1 -2.25 .68 -1.5','#b5703e')
+    fill('M1 -1.61 Q2.37 -.9 3.62 -1.31 Q2.76 -.17 1.36 -.53','#f3deae')
+    fill('M3.54 -2.05 L5.58 -1.53 3.62 -1.23Z','#d9963f')
+    spot(2.92,-2.12,.41,'#170f0b');spot(3,-2.26,.16,'#fff5cf')
+    if(frame)wing(d,false)
+    else{
+      fill('M-4.8 .75 Q-1.61 -2.56 .73 -1.25 Q1.44 1.18 -4.8 .75',ink)
+      fill('M-3.24 .1 Q-.26 -2.81 .51 -.73 L-.8 -.06Z','#aa6438')
+      path(pen,[-2,-.26,-1.4,.14,-.6,.08],.32,'#e9bd79')
+    }
+  }
+  return sheet
+}
+export function sparrow(c,phase,flying){
+  let sheet=birds.get(c)
+  if(!sheet){sheet=sparrowStrip();birds.set(c,sheet)}
+  const cell=flying?1+Math.floor(phase*12/tau)%12:0
+  c.drawImage(sheet,cell*64,0,64,64,-8,-8,16,16)
+}
+
 const flocks=[[1031,547,5],[466,505,4],[1326,556,3],[607,739,3]]
 export function orchard(c,t,brush){
   // Sparrows move in a short arc between perches along the creek.
@@ -77,15 +137,12 @@ export function orchard(c,t,brush){
       const sweep=Math.min(1,Math.max(0,(u-.15)*2)),back=Math.min(1,Math.max(0,(u-.67)*4))
       const lift=sin(sweep*Math.PI)+sin(back*Math.PI)
       const dx=44*(cos(Math.PI*sweep)+1-cos(Math.PI*back))+j*11,dy=cos(j*14)*8
-      const wing=lift>.01?sin(t*19+j)*5:.39
-      brush.oval(x+dx,y+dy,4.2,1.58,'#1b170c62')
-      c.save();c.translate(x+dx,y+dy-lift*(46+j*3)-2.17);c.scale(u>.66?1:-1,1)
-      brush.oval(0,0,3.76,2.08,'#5b3827')
-      brush.oval(2.4,-1.64,1.97,1.73,'#462d25')
-      brush.oval(2.6,-1.87,.6,.65,'#f8e9bf')
-      path(c,[3.6,-1.42,5.16,-1.28],.8,'#d69432')
-      path(c,[-2,.46,-6,-1.58],1.17,'#50341f')
-      path(c,[.26,-.75,-2.56,wing-1,-4.9,wing*1.16],1.91,'#c28a56')
+      c.save()
+      c.globalAlpha*=1-.74*lift
+      brush.oval(x+dx,y+dy,3.4,1.11,'#1b170c56')
+      c.restore()
+      c.save();c.translate(x+dx,y+dy-lift*(46+j*3)-2.46);c.scale(u>.66?1:-1,1)
+      sparrow(c,t*23+j,lift>.025)
       c.restore()
     }
   }
@@ -130,16 +187,27 @@ function sail(c,x,y,w,h,air,dark){
   path(c,[x-w*.5,y-.48,x+w*.5,y-.48],.5,'#e2b989')
 }
 
-function boat(c,t,{oval,pool},cx,cy,size,sign){
+function boat(c,t,{oval,pool,images},cx,cy,size,sign){
   const swell=1.68*sin(1.84*t+cx)
   c.save();c.translate(cx+sin(t*.63)*3,cy+swell);c.scale(size*sign,size)
-  oval(0,1,38,6,'#0a122aa3')
+  oval(0,1,35,3.5,'#0a122a8a')
   for(let i=0;i<8;i++){
     const len=sin(i*9+t*3)*4
     oval(-23+sin(t*2+i)*3,6+i*2,7+len,.8,'#f1a95370')
     oval(4+cos(t+i)*7,5+i*1.72,14+len,.69,'#91d8fa52')
   }
   c.rotate(.034*sin(2.04*t+cx))
+  if(images.coaster){
+    c.drawImage(images.coaster,-39,-67,78,69)
+    pool(-19,-15,14,10,'#ff9d5674')
+    for(const side of [-1,1]){
+      const tide=sin(3*t+side+cx)
+      oval(side*(29+tide*3),-1+tide*.6,7+tide*3,.54,'#addef793')
+      oval(side*(24-tide*4),1-tide,8-tide*4,.5,'#82c8e571')
+    }
+    c.restore()
+    return
+  }
   const wood='#442c28',brass='#dca768'
   path(c,[-35,-15,3,-66,35,-12],.78,'#32283a')
   path(c,[3,-9,3,-67],2.56,wood);path(c,[3.65,-10,3.65,-66],.67,brass)

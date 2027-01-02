@@ -9,7 +9,7 @@ export function plan(spec) {
   }))
   const ornaments=decor.map(([key,x,y,w,h,flip=false])=>({
     key,...pos(x,y),w:w*scale,h:h*scale,flip,
-    tree:['greenery','maple','pine','wisteria','lamp','banner','pylon','apple','cedars','standard','sun-lantern','royal-guard'].includes(key)
+    tree:['greenery','maple','pine','wisteria','lamp','banner','stormCoil','dockCoil','apple','cedars','standard','sun-lantern','royal-guard'].includes(key)
   }))
   const arch={key:'gate',...gate,w:opening[2]*scale,h:opening[3]*scale,arch:true}
   const scenery=()=>[...doors,...ornaments,arch].sort((a,b)=>a.y-b.y)

@@ -109,7 +109,7 @@ function tower(c,t,brush) {
 const reefs=[
   [40,171,.93,.36,41,83],[58,256,.99,-.1,33,96],[182,67,.86,.52,63,110],
   [341,240,.77,-.63,18,36],[28,533,.99,-.15,68,83],[114,620,.32,-.95,65,58],
-  [379,578,.66,-.75,39,55],[400,417,.94,-.34,26,65],[65,773,.87,-.48,40,71],
+  [379,578,.66,-.75,39,55],[65,773,.87,-.48,40,71],
   [108,864,.42,-.91,59,84],[374,951,.42,-.91,93,103],[551,988,.34,-.94,112,91],
   [1123,961,-.16,-.99,90,107],[1298,959,-.53,-.85,78,128],[1502,808,-.79,-.61,47,76]
 ]
@@ -212,7 +212,7 @@ function rigging(c,t,{pool,oval},lit) {
   c.globalCompositeOperation='lighter'
   for(const [x,y] of anchors) {
     const radius=12+3*wave(t*.73+x)
-    pool(x,y-60,radius,radius,lit?'#1cc0ffab':'#1999f97b')
+    pool(x,y-70,radius,radius,lit?'#1cc0ffab':'#1999f97b')
   }
   // Localized light around the Storm Engine and training coils only.
   for(const [x,y,r] of [[830,441,23],[766,438,9],[893,438,9],[1371,147,7]]) {
@@ -234,7 +234,7 @@ function brook(c,t,brush,active,visible) {
   for(let i=0;i<118*brush.density;i++){
     const [a,b,d,g]=flecks[i]
     const x=1419-fractional((t*rate*(.71+.61*d))/1311+a)*1311
-    if(x>163 && x<239 || x>648 && x<778 || x>1182 && x<1283)continue
+    if(x>165&&x<231||x>663&&x<757||x>1199&&x<1269)continue
     const [y]=banks(creek,x)
     if(!visible(x,y,21))continue
     const next=banks(creek,x+6)[0]
@@ -252,7 +252,7 @@ function brook(c,t,brush,active,visible) {
     } else if(i%4===1)sparkle(c,0,0,1+2*g,'#fffceb')
     c.restore()
   }
-  for(const [x,y] of [[280,478],[403,525],[585,508],[823,550],[1012,555],[1307,529],[1413,540]]) {
+  for(const [x,y] of [[280,478],[403,525],[585,508],[823,550],[1012,555],[1307,522],[1413,540]]) {
     glimmer(c,t*.81,x,y,10,3,.58,x)
   }
   pool(1415,539,19,13,'#e5ffff99')
@@ -323,8 +323,8 @@ function rootfire(c,t,{pool,oval},active) {
   c.globalAlpha=1
   if(active) {
     const u=wave(t*.45)
-    pool(693,260,17,14,'#ff9228bf')
-    sparkle(c,693,260,5+2*u,'#ffe17e')
+    pool(775,253,17,14,'#ff9228bf')
+    sparkle(c,775,253,5+2*u,'#ffe17e')
   }
   for(const [x,y,l] of [[339,174,93],[412,166,115],[570,155,105],[627,182,86]]){
     pool(x,y,13+wave(t*.3+x),10,'#f7a6336d')
@@ -392,9 +392,6 @@ function canal(c,t,brush,lit) {
     oval(x,y,3+b*11,1,'#8eb9efbc')
   }
   c.globalAlpha=1
-  for(const [x,y] of [[560,204],[750,207],[665,557],[858,556],[805,785],[1007,786]]) {
-    pool(x,y,25+wave(t*.63+x)*3,26,'#ff821859')
-  }
   if(lit) {
     const u=fractional(t/6)
     const x=715+Math.sin(t*.33)*14, y=399+127*u

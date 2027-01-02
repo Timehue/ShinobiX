@@ -70,3 +70,33 @@
     .sunscar-daily-ledger strong { font-size: 12px; }
 }
 @media(max-width:600px) { .sunscar-mode.sunscar-hub-refined { padding: 0 16px; } .sunscar-hub-refined .sunscar-new-hero { margin: 0 -16px; } }
+
+.sunscar-street { min-width: 0; }
+.sunscar-street > nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+    padding: 7px 0;
+    gap: 6px;
+}
+.sunscar-street > nav button {
+    min-height: 54px;
+    min-width: 0;
+    padding: 8px 4px;
+    color: #ffe6af;
+    background: linear-gradient(#322124, #171723);
+    border: 1px solid #956b4a;
+    font: 700 14px var(--font-display), Georgia, serif;
+    white-space: normal;
+}
+.sunscar-street > nav button:focus-visible { border-color: #ffcd80; background: #432827; }
+@media (hover: hover) {
+    .sunscar-street > nav button:hover { border-color: #ffcd80; background: #432827; }
+}
+.sunscar-street > nav small { display: block; font: 500 12px/1.4 system-ui; color: #edceb2; }
+.sunscar-mode.sunscar-hub-refined.sunscar-broker-visit { padding-block: 20px; }
+.sunscar-mode.sunscar-hub-refined.sunscar-broker-visit .sunscar-market-row {
+    max-width: 610px;
+    grid-template-columns: 100%;
+    margin-inline: auto;
+}
+.sunscar-broker-visit h1 { margin: 14px auto; max-width: 610px; color: #f9dc9c; }

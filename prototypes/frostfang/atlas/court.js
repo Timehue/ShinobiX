@@ -1,59 +1,31 @@
 const tau=Math.PI*2
 const wave=t=>Math.sin(t*tau)
 
-// A standard is fixed along the hoist. Wind bends a strip of silk in
-// depth, foreshortens its folds, then lifts the tips of the forked hem.
+// Keep the hoist fixed to the pole and sample complete strips of the
+// embroidered silk. Its fold and the gold thread travel together.
 function standard(c,t,s,brush) {
-  c.translate(s.x,s.y-s.h*.742)
+  const cloth=brush.images.courtSilk
+  if(!cloth)return
+  c.translate(s.x,s.y-s.h*.752)
   c.scale(s.h/90,s.h/90)
   t+=s.x*.004
-  const navy=s.y<640
-  const length=40+wave(t*.17)*2
-  const gust=.76+.22*wave(t*.23)
-  function cloth(u,v) {
-    const phase=u*6.8-t*3.54+v*.8
-    const depth=9*gust*u*Math.sin(phase)
-    return [u*length+1.5+u*2.7*Math.cos(phase)-depth*.28,
-      v*28+3.7*u+2.3*Math.sin(u*Math.PI)+depth*.49+u*u*wave(t*.61-v*.21)*2.1]
+  const gust=.68+.29*wave(t*.23)
+  const length=44+wave(t*.17)*2
+  const edge=cloth.height/2,row=s.y<640?edge:0
+  const slices=16
+  let x=.64,y=0
+  for(let n=1;n<=slices;n++){
+    const u=n/slices,phase=u*6.8-t*3.54
+    const end=.64+u*(length+gust*2.4*Math.cos(phase))
+    const tip=2.1*Math.sin(Math.PI*u)+u*(2.2+3.1*gust*Math.sin(phase))
+    const slope=(tip-y)/(end-x)
+    c.save()
+    c.transform(1,slope,0,1,x,y)
+    c.drawImage(cloth,cloth.width*(n-1)/slices,row,cloth.width/slices,edge,0,0,end-x+.29,30)
+    c.restore()
+    x=end
+    y=tip
   }
-  const panel=(a,b,d,e,tint)=>{
-    c.fillStyle=tint
-    c.beginPath()
-    c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.lineTo(...e)
-    c.closePath();c.fill()
-  }
-  // A matching base color keeps anti-aliased folds joined at low zoom.
-  c.beginPath()
-  for(let i=0;i<=18;i++)c.lineTo(...cloth(i/18,0))
-  c.lineTo(...cloth(.78,.5))
-  for(let i=18;i>=0;i--)c.lineTo(...cloth(i/18,1))
-  c.fillStyle=navy?'#102453':'#810e21'
-  c.fill()
-  const fill=navy?[16,47,105]:[154,15,27]
-  for(let i=0;i<15;i++){
-    const u=i/15,b=(i+1)/15,f=.78+.27*Math.sin(6.8*(u+.035)-t*3.54+.9)
-    const v=Math.max(0,(u-.78)/.44),w=Math.max(0,(b-.78)/.44)
-    const color='rgb('+fill.map(k=>Math.round(k*f+14*f)).join(',')+')'
-    panel(cloth(u,v),cloth(b,w),cloth(b,1-w),cloth(u,1-v),color)
-    for(const j of [0,1]){
-      const g=j?-.056:.056
-      panel(cloth(u,j),cloth(b,j),cloth(b,j+g),cloth(u,j+g),f>.84?'#ffda78':'#b6792c')
-    }
-  }
-  for(const v of [0,1]) {
-    const [x,y]=cloth(1,v)
-    brush.line(c,x,y,x+1.4,y+3.8,.86,'#5b1d18')
-    brush.oval(x+1.4,y+4.1,1.12,1.84,'#efb947')
-  }
-  const [x,y]=cloth(.393,.50)
-  c.translate(x,y);c.rotate(.08+.14*wave(t*.58))
-  c.fillStyle='#ffe493'
-  for(let j=0;j<12;j++){
-    c.rotate(tau/12)
-    c.beginPath();c.moveTo(-.79,5.7);c.lineTo(.79,5.7);c.lineTo(0,j%3===0?10:8.4);c.fill()
-  }
-  brush.oval(0,0,4.65,4.65,'#ffdf74')
-  brush.oval(-.5,-.5,2.97,2.97,'#ffeeb0')
 }
 
 function fountain(c,t,s,{pool,oval,flecks,glimmer,line,fractional}) {
@@ -73,14 +45,14 @@ function fountain(c,t,s,{pool,oval,flecks,glimmer,line,fractional}) {
     c.beginPath()
     c.moveTo(0,0)
     c.quadraticCurveTo(dx/2,-rise*2,dx,dy)
-    c.lineWidth=2.55;c.strokeStyle='#ffbf449f';c.stroke()
-    c.lineWidth=1.14;c.strokeStyle='#fff8cce8';c.stroke()
+    c.lineWidth=2.25;c.strokeStyle='#90efe871';c.stroke()
+    c.lineWidth=.83;c.strokeStyle='#fff7d6c4';c.stroke()
     for(let j=0;j<9;j++){
       const [a,b,d]=flecks[i*9+j]
       const f=fractional(a+t/duration)
       const x=dx*f+(b-.5)*4*f
       const y=dy*f*f-4*rise*(1-f)*f
-      oval(x,y,.49+d*.68,.84+d*.8,'#fff1c9ef')
+      oval(x,y,.31+d*.46,.52+d*.73,'#ecffffeb')
     }
     glimmer(c,t*1.88,dx,dy,7,2.8,.98,i*.43)
     pool(dx,dy,7,4,'#ffffffaa')
@@ -95,7 +67,7 @@ function fountain(c,t,s,{pool,oval,flecks,glimmer,line,fractional}) {
     const f=fractional(a+t*(.91+b*.56))
     const x=(d-.5)*15*f
     const y=-4*(30+b*6+wave(t*.39)*3)*f*(1-f)
-    line(c,x,y,x,y+2+2.5*Math.abs(2*f-1),.65+d,'#ffeaa5df')
+    line(c,x,y,x,y+1.4+1.7*Math.abs(2*f-1),.41+d*.66,'#f7ffffcc')
   }
 }
 

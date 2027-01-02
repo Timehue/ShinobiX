@@ -10,7 +10,39 @@
     box-sizing: border-box;
 }
 .village-walk-surface, .village-walk-load { position: absolute; inset: 0; }
-.village-walk-load { background: #0c1522; display: grid; place-content: center; justify-items: center; gap: 16px; color: #ffdf9c; }
+.village-walk-load {
+    isolation: isolate;
+    background: #0c1522;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 12px;
+    padding: 10px;
+    color: #ffdf9c;
+    text-align: center;
+    text-wrap: balance;
+}
+.village-arrival-scenery {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+    opacity: .38;
+}
+.village-walk-load::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, #090f1aeb, #0b111950 80%);
+    z-index: -1;
+}
+.village-arrival-seal { width: 86px; height: min(15dvh, 92px); object-fit: contain; }
+.village-walk-load[data-place="central"] .village-arrival-seal { width: 150px; height: min(23dvh, 178px); }
+.village-walk-load strong { font: 700 clamp(19px, 4vw, 28px)/1.2 Cinzel, Georgia, serif; }
+.village-walk-load small { color: #fff2da; letter-spacing: .16em; text-transform: uppercase; }
+.village-walk-load span { font-size: 14px; color: #e5f1ff; max-width: 34ch; }
 .village-walk-load button { min-height: 44px; }
 .village-walk-guide > .journey-guide { position: relative; inset: auto; margin: 0 auto 8px; }
 /* The street supplies its own backdrop. Keep the dispatch available below
