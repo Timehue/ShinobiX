@@ -71,32 +71,84 @@ function raceControls(field,scene,open,overview){
   return {watch,stopWatching,update}
 }
 
-// The sheets were rendered from the Rally pets’ gallop and idle clips.
-// Nine camera directions cover a half-turn. Mirror for the opposite bend.
-// Align contact shadows to the paws, including the higher far-side feet.
-function racer(c,brush,p,image,time,light){
-  const right=cos(p.heading),down=sin(p.heading)
-  const row=Math.round(Math.acos(max(-1,min(1,down)))*8/PI)
-  const col=p.running?Math.floor(p.phase*8):8
-  const cell=image.width/9
-  const dim=p.i===1?59:51
-  const feet=(p.i===1?70:74)+abs(row-4)*1.32
-  const {x,y}=p
-  if(p.running&&!light){
-    for(let i=0;i<5;i++){
-      const t=(time*3.2+i*.2+p.i*.21)%1
-      const trail=12+31*t
-      const side=5*sin(i*8.1+p.i)
-      brush.pool(x-trail*right+side*down,y-trail*down*.64-9*t-side*right,4+11*t,3+6*t,
-        'rgba(255,210,136,'+(.57*(1-t))+')')
+function spray(c,brush,p){
+  c.save()
+  for(const mark of p.kicks){
+    const t=mark.age/.37
+    if(t>=1)continue
+    const {x,y,dx,dy,power}=mark
+    const fade=(1-t)*power
+    c.globalAlpha=fade
+    brush.oval(x,y,2.4,1,'#78360c8a')
+    // A low puff drifts away from the fixed impression. Grains fall
+    // back to the sand along shorter arcs.
+    brush.pool(x-8*t*dx,y-3*t*dy-8*t,5+9*t,3+6*t,'#ffdda1dc')
+    for(let i=0;i<3;i++){
+      const d=t*(10+i*6),side=t*(i-1)*6
+      const lift=t*(1-t)*(20+i*5)*power
+      brush.oval(x-d*dx+side*dy,y-.36*(d*dy+side*dx)-lift,1.15,.82,i===1?'#aa591e':'#ffecb9')
     }
   }
-  brush.pool(x-4,y,22,6.1,'#481e11ac')
-  brush.oval(x,y,13,2.6,'#481d135a')
+  c.restore()
+}
+
+function footing(c,brush,p,right,down){
+  const {x,y,phase,stride}=p
+  if(p.i===1){
+    brush.pool(x,y,14,4.8,'#451c11b5')
+    if(!p.running)return
+    // Follow the hips and three bends in Ribbon’s travelling ground wave.
+    for(let i=0;i<4;i++){
+      const side=-sin(2*PI*(phase-i*.136))*(i===0?3:i===1?12:i===2?18:13)
+      const tail=5+i*8
+      brush.pool(x-tail*right+side*down,y-.36*(tail*down+side*right),9-i,3.2-i*.28,'#4315129e')
+    }
+    return
+  }
+  const air=p.running?max(0,-cos(4*PI*(phase-.07))):0
+  c.save()
+  c.globalAlpha*=1-.35*air
+  brush.pool(x-2,y,14+9*abs(right)+air*2,5+3*abs(down),'#41170bc9')
+  brush.oval(x,y,9+4*abs(right),2.8+1.2*abs(down),'#4d200d54')
+  if(p.running)for(let i=0;i<4;i++){
+    const near=i%2,front=i<2
+    const u=(phase+(front?0:.5)+(near?(p.i===0?.089:.071):0))%1
+    if(u>.22)continue
+    const forward=stride*((front?.11:-.14)+.11-u)
+    const side=(near?-1:1)*(right<0?-1:1)*stride*.046
+    brush.oval(x+forward*right+side*down,y+.36*(forward*down-side*right),3,1.17,'#491809af')
+  }
+  c.restore()
+}
+
+// High detail on the straight, 15-degree views around each turn. The
+// origin stays at ground level, even during both airborne parts of a stride.
+function racer(c,brush,p,image,light){
+  const right=cos(p.heading),down=sin(p.heading)
+  const row=Math.round(Math.acos(max(-1,min(1,down)))*12/PI)
+  const {x,y,size}=p
+  if(!light)spray(c,brush,p)
+  footing(c,brush,p,right,down)
+  const large=image.width/16
+  let cell=large,col,sy
+  // The mirrored serpent needs the opposite half of its lateral wave
+  // so the tail stays on the same side when the camera crosses the axis.
+  const phase=p.phase+(right<0&&p.i===1?.5:0)
+  if(row===6){
+    const index=p.running?Math.round(phase*24)%24:24+min(7,Math.floor(8*p.windup))
+    col=index%16
+    sy=index<16?0:large
+  }else{
+    const angle=row>6?row-1:row
+    cell=image.width/24
+    col=angle%2*12+Math.round(phase*12)%12
+    sy=large*2+Math.floor(angle/2)*cell
+  }
   c.save()
   c.translate(x,y)
   if(right<0)c.scale(-1,1)
-  c.drawImage(image,col*cell,row*cell,cell,cell,-dim*.5,-feet*dim/84,dim,dim)
+  const anchor=.5+p.pivot*sin(row*PI/12)
+  c.drawImage(image,col*cell,sy,cell,cell,-size*anchor,-size*.72,size,size)
   c.restore()
 }
 
@@ -165,7 +217,7 @@ function course(c,brush,images,heat,time,light,still){
   }
   c.restore()
   for(const p of heat.depth)if(p.y<174&&brush.visible(p.x,p.y,64)){
-    racer(c,brush,p,images[p.id],time,light)
+    racer(c,brush,p,images[p.id],light||still)
   }
   for(const x of fire)if(brush.visible(x,160,40)){
     c.save()
@@ -185,7 +237,7 @@ function course(c,brush,images,heat,time,light,still){
     brush.oval(x,155-f,2.4,3+f,'#fff4bada')
   }
   for(const p of heat.depth)if(p.y>=174&&brush.visible(p.x,p.y,64)){
-    racer(c,brush,p,images[p.id],time,light)
+    racer(c,brush,p,images[p.id],light||still)
   }
 }
 

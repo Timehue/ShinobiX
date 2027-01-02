@@ -3,21 +3,26 @@ import type { Character } from '../types/character';
 import { isPlayerModel, starterModel } from './player-model';
 import { terrainStarter } from './terrain-starter';
 import { loadSectorModel } from './sector-model-manifest';
-import { sectorPlayerGaitsOn, worldModelArtBase } from './sector-obstacles';
-import { courtModel } from './residence-model';
+import { prefetchSectorPresentation, sectorPlayerGaitsOn, worldModelArtBase } from './sector-presentation';
+import { villageOutfit } from './village-outfit';
 import { villageAudioBus } from './game-audio';
 import { villageProfile, villageScreen } from './village-guidance';
 import { preloadScreen } from './screen-preload';
 import { takeVillageEntrance } from './village-view';
 
-// Streets and interiors share one figure. As in Home, an equipped travel
-// sheet can arrive later without resetting the walk or delaying a visit.
-async function villageFigure(character: Character): Promise<VillageFigure | undefined> {
+async function equippedFigure(character: Character, signal: AbortSignal, lite: boolean) {
     const equipped = character.playerModel;
+    if (!isPlayerModel(equipped)) return;
+    // A direct visit can arrive before the shared world flags have resolved.
+    if (!worldModelArtBase() || !sectorPlayerGaitsOn()) await prefetchSectorPresentation();
     const base = worldModelArtBase();
-    const outfit = base && sectorPlayerGaitsOn() && isPlayerModel(equipped)
-        ? courtModel(base, equipped.assetId, equipped.version)('travel').then(page => page?.image).catch(() => undefined)
-        : undefined;
+    if (base && sectorPlayerGaitsOn() && !signal.aborted) return villageOutfit(base, equipped, signal, lite);
+}
+
+// Streets, interiors and foreground outlines switch together once the
+// equipped model is ready in every direction. Movement never waits for it.
+async function villageFigure(character: Character, signal: AbortSignal, lite: boolean): Promise<VillageFigure | undefined> {
+    const outfit = equippedFigure(character, signal, lite).catch(() => undefined);
     const starter = starterModel(character.avatarImage || '', character.starterWorldModel);
     const art = terrainStarter(starter, character.name);
     if (!art) return;
@@ -42,6 +47,6 @@ export function mountGameVillage(
             if (screen && !options.signal.aborted) preloadScreen(screen, c.storyVillage || c.village);
         },
         // An unavailable model must not prevent entry to a village.
-        figure: villageFigure(character).catch(() => undefined),
+        figure: villageFigure(character, options.signal, !!options.lite).catch(() => undefined),
     });
 }

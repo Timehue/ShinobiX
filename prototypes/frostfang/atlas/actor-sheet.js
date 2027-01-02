@@ -91,9 +91,9 @@ export function poseCache(signal,lite=false){
   }
   return (key,sheet)=>{
     if(closed||signal.aborted||sheet.frames||sheets.has(sheet))return
-    const player=key==='player',outfit=key==='equipped'
-    if(!player&&!outfit&&!key.endsWith('-walk'))return
-    const columns=player?16:8,rows=outfit?4:10
+    const player=key==='player'
+    if(!player&&!key.endsWith('-walk'))return
+    const columns=player?16:8,rows=10
     const n=sheet.naturalWidth/columns
     if(!Number.isInteger(n)||n<32||n>256||sheet.naturalHeight!==n*rows)return
     const base=offset
@@ -119,26 +119,17 @@ export function drawCell(c,sheet,x,y,w,h,dx,dy,dw,dh,cut=0){
 // uses smaller source cells but covers the same space on the street or floor.
 export function drawPlayer(c,images,banks,hero,size,seconds,lowMotion){
   const {face,moving,phase}=hero
-  if(images.equipped){
-    // Home travel sheet: four idle and walking poses per heading, then
-    // two full rows for the front and back views of a run.
-    const rear=face>=3&&face<=5,run=moving&&hero.run
-    const row=run?2+Number(rear):Number(moving)
-    const col=moving?Math.floor(phase*(run?8:4))%(run?8:4):
-      lowMotion?0:[0,1,2,3,2,1][Math.floor(seconds*5)%6]
-    const cell=images.equipped.naturalWidth/8,span=size*1.08
-    c.save()
-    if(face>0&&face<4)c.scale(-1,1)
-    drawCell(c,images.equipped,(col+(rear&&!run?4:0))*cell,row*cell,cell,cell,
-      -span/2,-span*.96,span,span)
-    c.restore()
-    return
-  }
-  const clip=banks[face][moving?(hero.run?'run':'walk'):'idle']
+  const outfit=images.equipped
+  const clip=(outfit?.banks??banks)[face][moving?(hero.run?'run':'walk'):'idle']
   const frame=moving?Math.floor(phase*clip.count)%clip.count:
     lowMotion||!clip.times?0:Math.max(0,clip.times.findLastIndex(t=>t<=seconds%clip.period))
-  const index=clip.firstCell+frame,[cw,ch]=clip.cell,[ax,ay]=clip.origins[frame]
-  const unit=size*144/(135*ch)
+  const [cw,ch]=clip.cell,[ax,ay]=clip.origins[frame]
+  if(outfit){
+    const {image}=clip,w=image.width/clip.count,unit=size/outfit.height
+    c.drawImage(image,frame*w,0,w,image.height,ax*unit,ay*unit,cw*unit,ch*unit)
+    return
+  }
+  const index=(clip.firstCell??0)+frame,unit=size*144/(135*ch)
   drawCell(c,images.player,(index%clip.cols)*cw,Math.floor(index/clip.cols)*ch,cw,ch,
     ax*unit,ay*unit,cw*unit,ch*unit)
 }

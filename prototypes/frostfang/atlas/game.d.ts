@@ -2,10 +2,24 @@ export interface WalkController {
     pause(paused: boolean): void;
 }
 
+export interface VillageStrip {
+    image: HTMLCanvasElement;
+    count: number;
+    cell: number[];
+    origins: number[][];
+    times?: number[];
+    period: number;
+}
+
+export interface VillageOutfit {
+    height: number;
+    banks: Record<'idle' | 'walk' | 'run', VillageStrip>[];
+}
+
 export interface VillageFigure {
     sheet: string;
     banks: readonly unknown[];
-    outfit?: Promise<HTMLImageElement | undefined>;
+    outfit?: Promise<VillageOutfit | undefined>;
 }
 
 export interface VillageProfile {

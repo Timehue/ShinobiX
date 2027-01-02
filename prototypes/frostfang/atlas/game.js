@@ -106,11 +106,8 @@ export async function mountVillage(element,{place:key,player:name,figure,signal,
     if(appearance){
       assets.banks=appearance.banks
       sources.player=appearance.sheet
-      appearance.outfit?.then(image=>{
-        if(image&&!signal.aborted){
-          images.equipped=image
-          rememberPoses('equipped',image)
-        }
+      appearance.outfit?.then(outfit=>{
+        if(outfit&&!signal.aborted)images.equipped=outfit
       }).catch(()=>{})
     }
     return loadSprite('player')

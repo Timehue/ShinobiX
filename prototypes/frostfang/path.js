@@ -13,7 +13,6 @@ export function stride(actor,nav,dx,dy,length,travel) {
   const n=Math.ceil(travel/1.8)
   const sx=dx/length*travel/n,sy=dy/length*travel/n
   const startX=actor.x,startY=actor.y
-  actor.face=(Math.round(Math.atan2(dx,dy)*4/Math.PI)+8)%8
   for(let i=0;i<n;i++){
     const x=actor.x+sx,y=actor.y+sy
     // Do not slip diagonally between two touching corners. Preserve motion
@@ -23,7 +22,12 @@ export function stride(actor,nav,dx,dy,length,travel) {
     else if(alongX&&sx)actor.x=x
     else if(alongY&&sy)actor.y=y
   }
-  return Math.hypot(actor.x-startX,actor.y-startY)
+  // A diagonal input can resolve to a straight slide along a wall. Face
+  // the actual step, or turn toward the control when completely blocked.
+  const mx=actor.x-startX,my=actor.y-startY
+  const angle=mx||my?Math.atan2(mx,my):Math.atan2(dx,dy)
+  actor.face=(Math.round(angle*4/Math.PI)+8)%8
+  return Math.hypot(mx,my)
 }
 
 const endpoints=(a,b)=>[a.x,a.y,b.x,b.y].join(',')

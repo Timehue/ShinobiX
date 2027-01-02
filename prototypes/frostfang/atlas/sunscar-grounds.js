@@ -24,7 +24,10 @@ const left=357,right=1182,straight=right-left
 const bend=Math.PI*92
 const lap=2*(bend+straight)
 export function racePoint(progress,lane,out={}){
-  const distance=((progress*lap+straight*.5)%lap+lap)%lap
+  const raw=progress*lap+straight*.5
+  const turns=Math.floor(raw/lap)
+  const distance=raw-turns*lap
+  let angle=turns*2*Math.PI
   const top=163-48*lane,bottom=186+56*lane
   const cy=(bottom+top)*.5,ry=(bottom-top)*.5
   const rx=24+120*lane
@@ -35,14 +38,21 @@ export function racePoint(progress,lane,out={}){
     out.x=right+rx*Math.sin(a)
     out.y=cy+ry*Math.cos(a)
     out.heading=-a
+    angle+=a
   }else if(distance<straight*2+bend){
     out.x=right-(distance-straight-bend);out.y=top;out.heading=-Math.PI
+    angle+=Math.PI
   }else{
     const a=(distance-straight*2-bend)/92
     out.x=left-rx*Math.sin(a)
     out.y=cy-ry*Math.cos(a)
     out.heading=Math.PI-a
+    angle+=Math.PI+a
   }
+  // Progress times every lane against the same finish line. Actual paw
+  // travel on a bend is its own radius times the swept angle, before
+  // perspective flattens the track. This stays continuous across laps.
+  out.travel=progress*lap+(rx-92)*angle
   return out
 }
 

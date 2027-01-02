@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {navigation,distance,stride} from '../prototypes/frostfang/path.js'
 import {buildStreet,doorstep} from '../prototypes/frostfang/atlas/architecture.js'
 import {residents} from '../prototypes/frostfang/atlas/routines.js'
-import {drawCell,poseCache} from '../prototypes/frostfang/atlas/actor-sheet.js'
+import {drawCell,drawPlayer,poseCache} from '../prototypes/frostfang/atlas/actor-sheet.js'
 import {foundation} from '../prototypes/frostfang/atlas/foundations.js'
 import {behind,opaque,project} from '../prototypes/frostfang/atlas/projection.js'
 import {groundAt} from '../prototypes/frostfang/atlas/surface.js'
@@ -141,13 +141,52 @@ function checkGround(map,nav,town){
   for(const view of map.views)assert.ok(nav.open(view.x*scale,view.y*scale),view.name+' lookout closed')
 }
 
+test('players face their actual direction in every gait, including a slide along a wall',()=>{
+  const headings=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]]
+  const banks=headings.map((_,face)=>Object.fromEntries(['idle','walk','run'].map((gait,i)=>{
+    const image={face,gait,width:90,height:60}
+    return [gait,{image,cell:[45,90],firstCell:face*9+i*3,cols:9,count:3,
+      origins:[[-20,-74],[-21,-77],[-22,-79]],times:[0,.3,.6],period:1}]
+  })))
+  const player={},equipped={banks,height:80}
+  const draws=[],pen={drawImage(...args){draws.push(args)}}
+  const road={open:()=>true},wall={open:x=>x===0}
+  for(const [face,[dx,dy]] of headings.entries()){
+    const hero={x:0,y:0,phase:.42}
+    stride(hero,road,dx,dy,Math.hypot(dx,dy),8)
+    assert.equal(hero.face,face)
+    for(const [i,gait] of ['idle','walk','run'].entries()){
+      hero.moving=i!==0
+      hero.run=i===2
+      for(const size of [34,108]){
+        drawPlayer(pen,{player,equipped},banks,hero,size,.39,false)
+        const [sheet,x,y,w,h,ax,ay,cw,ch]=draws.pop()
+        assert.equal(sheet,banks[face][gait].image)
+        assert.deepEqual([x,y,w,h],[30,0,30,60])
+        assert.ok(Math.abs(ax+21*size/80)<1e-6&&Math.abs(ay+77*size/80)<1e-6)
+        assert.equal(cw/ch,.5)
+        drawPlayer(pen,{player},banks,hero,size,.39,false)
+        const [fallback,sx,sy]=draws.pop()
+        assert.equal(fallback,player)
+        assert.deepEqual([sx,sy],[(i*3+1)*45,face*90])
+      }
+    }
+  }
+  const hero={x:0,y:0}
+  stride(hero,wall,1,-1,Math.SQRT2,6)
+  assert.ok(hero.y<0&&hero.x===0)
+  assert.equal(hero.face,4)
+  stride(hero,wall,1,0,1,6)
+  assert.equal(hero.face,2)
+})
+
 test('only visible poses are cropped, bounded and released with their street',()=>{
   const previous=globalThis.OffscreenCanvas
   const life=new AbortController(),tiles=new Set(),frames=[]
   const c={drawImage(...args){frames.push(args)}}
   const hero={naturalWidth:2304,naturalHeight:1440}
   const walker={naturalWidth:768,naturalHeight:960}
-  const outfit={naturalWidth:1024,naturalHeight:512}
+  const alternate={naturalWidth:1536,naturalHeight:960}
   let lost=false
   try{
     globalThis.OffscreenCanvas=class {
@@ -165,15 +204,15 @@ test('only visible poses are cropped, bounded and released with their street',()
     const register=poseCache(life.signal,true)
     register('player',hero)
     register('patrol-walk',walker)
-    register('equipped',outfit)
+    register('player',alternate)
     assert.equal(tiles.size,0)
     for(let i=0;i<2;i++)drawCell(c,walker,96,192,96,96,-17,-12,34,12,64)
     assert.equal(tiles.size,1)
     assert.equal(frames[0][0],frames[1][0])
     assert.equal(frames[0][0].sheet,walker)
     assert.deepEqual(frames[0].slice(1),[0,64,96,32,-17,-12,34,12])
-    drawCell(c,outfit,896,384,128,128,-12,-22,26,26)
-    assert.equal(frames.at(-1)[0].sheet,outfit)
+    drawCell(c,alternate,1440,864,96,96,-12,-22,26,26)
+    assert.equal(frames.at(-1)[0].sheet,alternate)
     for(let i=0;i<160;i++){
       const x=i%16*144,y=Math.floor(i/16)*144
       drawCell(c,hero,x,y,144,144,-17,-34,34,34)
@@ -344,4 +383,47 @@ test('the Sunscar terrace is reserved for the race and cannot cut off any visito
     if(first.finished)winners.add(first.id)
   }
   assert.ok(winners.size>1)
+})
+
+test('Sunscar footfalls follow lane distance through turns and stay in place on the sand',async()=>{
+  const slow=exhibition(),fast=exhibition()
+  const grid=slow.pack.map(p=>[p.x,p.phase])
+  for(const p of slow.pack){
+    const file=new URL('../prototypes/frostfang/atlas/art/sunscar/'+p.name.toLowerCase()+'.webp',import.meta.url)
+    const {width,height,hasAlpha}=await sharp(fileURLToPath(file)).metadata()
+    assert.ok(hasAlpha&&width%48===0&&height===width*3/8,p.name+' frame layout')
+  }
+  let marks=0
+  for(let i=0;i<25*30;i++){
+    const before=slow.pack.map(p=>({x:p.x,y:p.y,cycle:p.cycle,heading:p.heading,
+      kicks:p.kicks.map(({x,y,age})=>({x,y,age}))}))
+    slow.advance(1/30)
+    for(let n=0;n<4;n++)fast.advance(1/120)
+    for(const p of slow.pack){
+      const old=before[p.i],other=fast.pack[p.i]
+      assert.ok(Math.abs(p.cycle-other.cycle)<1e-8,p.name+' frame-rate drift')
+      assert.ok(Math.abs(p.x-other.x)<1e-7&&Math.abs(p.y-other.y)<1e-7)
+      const step=(p.cycle-old.cycle)*p.stride
+      if(p.heading===old.heading&&p.y===old.y){
+        assert.ok(Math.abs(step-Math.abs(p.x-old.x))<1e-7,p.name+' sliding on a straight')
+      }else{
+        // Undo perspective to measure the chord travelled on this bend.
+        const ratio=(24+120*p.lane)/(11.5+52*p.lane)
+        const chord=Math.hypot(p.x-old.x,(p.y-old.y)*ratio)
+        assert.ok(Math.abs(step-chord)<.012,p.name+' sliding in a bend')
+      }
+      for(const [k,mark] of p.kicks.entries()){
+        if(mark.age>=.37||mark.age<old.kicks[k].age)continue
+        assert.equal(mark.x,old.kicks[k].x)
+        assert.equal(mark.y,old.kicks[k].y)
+        marks++
+      }
+    }
+  }
+  assert.ok(marks>100)
+  for(const p of slow.pack){
+    assert.ok(!p.running&&!p.windup&&p.finished)
+    assert.ok(Math.abs(p.x-grid[p.i][0])<1e-6&&Math.abs(p.phase-grid[p.i][1])<1e-6)
+  }
+  assert.deepEqual(slow.order.map(p=>p.id),fast.order.map(p=>p.id))
 })
