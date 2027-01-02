@@ -224,7 +224,7 @@ function moonshadow({foot,cover,post,beam,light,lamp,barrier}){
     barrier([[a[side],a[0]],[b[side],b[0]]],8,4.5)
   }
   for(const span of crossings){
-    const {x,y,r,half,light:h}=span
+    const {x,y,r,half,rail,base:w,lights}=span
     const d=r-11
     const points=[]
     for(let i=-12;i<=12;i++){
@@ -235,11 +235,14 @@ function moonshadow({foot,cover,post,beam,light,lamp,barrier}){
       barrier(points.map(([u,v])=>[u,v+half*side]),0,5.25)
       for(const end of [-1,1]){
         const u=x+end*r,v=y+side*half
-        const w=h>42?12:h>38?10.5:9
+        // Follow the plinth, the narrower window and the flared roof.
+        const [cap,eave,sill]=lights[side<0?0:1]
+        const roof=v-eave,step=v-sill
         foot(u,v-3,w,6)
-        cover(v+3,u-w,v+3,u-w,v-10,u-w*.7,v-12,u-w*.7,v-h*.59,
-          u-w*1.1,v-h*.6,u,v-h,u+w*1.1,v-h*.6,u+w*.7,v-h*.59,
-          u+w*.7,v-12,u+w,v-10,u+w,v+3)
+        cover(v+3,u-w,v+3,u-w,step+2,u-w*.7,step,u-w*.7,roof,
+          u-w*1.1,roof,u-w*1.1,roof-2,u-3,roof-6,u-2,v-cap+1,u,v-cap,
+          u+2,v-cap+1,u+3,roof-6,u+w*1.1,roof-2,u+w*1.1,roof,
+          u+w*.7,roof,u+w*.7,step,u+w,step+2,u+w,v+3)
       }
     }
     // A thin handrail and sill, with gaps between the uprights. Cover
@@ -249,10 +252,10 @@ function moonshadow({foot,cover,post,beam,light,lamp,barrier}){
       const front=Math.max(l,n)+half+3
       const low=l+half,high=n+half
       beam(front,a,low-2,b,high-2,3.1)
-      beam(front,a,low-h*.38,b,high-h*.38,1.7)
-      if(i%4===0)beam(front,b,high-2,b,high-h*.38,1.7)
+      beam(front,a,low-rail,b,high-rail,1.7)
+      if(i%4===0)beam(front,b,high-2,b,high-rail,1.7)
     }
-    light(y+half,x,y+half-span.rise-h*.23,10,10)
+    light(y+half,x,y+half-span.rise-rail*.6,10,10)
   }
   for(const [x,y] of [[667,129],[775,292],[929,409],[619,317],[699,677],[808,903],[1001,903]])
     lamp(x,y,33,6)
@@ -331,15 +334,25 @@ function stormveil({foot,wall,cover,post,beam,lamp,barrier}){
     [752,354],[1196,351],[1291,359],[746,700],[959,700],[481,874],
     [710,850],[971,852],[1186,868]
   ])lamp(x,y,y>=800?56:40,y>=800?10:7)
-  for(const [x,y] of [[234,293],[290,392],[322,369],[287,480],
+  post(287,480,14,4,5)
+  for(const [x,y] of [[234,293],[290,392],[322,369],
     [525,270],[675,253],[823,257],[909,269],[1092,272],[1174,264],[1351,267],[1429,262],
     [463,531],[517,561],[665,593],[992,601],[1087,593],[1254,583],[1315,564],[1426,525]])
     post(x,y,24,4,5)
-  for(const [x,y] of [[460,106],[839,109],[1429,126],[230,781],[1427,716]]){
-    post(x,y,y<200?119:184,4,8)
-    const h=y<200?116:179
-    cover(y,x+4,y-h+7,x+65,y-h-10,x+38,y-h+47,x+3,y-h+75)
-  }
+  // Each pennant hangs at a different angle. The low western cloth
+  // sags below the stair. Its raised corner meets the last rail post.
+  post(460,106,119,4,8)
+  cover(106,464,0,530,0,518,17,501,40,480,58,464,67)
+  post(839,109,119,4,8)
+  cover(109,843,11,856,13,872,11,891,3,885,24,876,43,866,58,855,71,843,79)
+  post(1429,126,116,4,8)
+  cover(126,1433,26,1445,28,1455,26,1470,20,1482,16,1474,40,1462,64,1451,81,1433,96)
+  post(230,781,181,4,8)
+  cover(781,234,618,244,620,259,620,279,617,288,615,294,616,288,622,
+    285,637,278,654,267,671,251,687,234,700)
+  post(1427,716,145,4,8)
+  cover(716,1431,590,1443,591,1458,588,1469,582,1477,576,1474,599,
+    1470,618,1460,636,1446,651,1431,663)
   // Rigging on Beacon Pier: the working deck passes below the boom.
   wall(167,426,209,459)
   cover(459,167,456,176,405,188,400,193,425,208,424,210,459)
@@ -351,8 +364,11 @@ function stormveil({foot,wall,cover,post,beam,lamp,barrier}){
   cover(434,241,430,244,413,256,408,270,415,268,431,258,435)
   foot(216,457,12,6)
   cover(461,202,458,202,446,216,440,229,445,229,459,216,463)
-  post(320,731,72,3,6)
-  lamp(317,698,36,6)
+  // One mast carries the glass above the path to the fish stall. Only
+  // the shoe on the quay stops feet. The lantern has no second base.
+  post(320,731,66,3,6)
+  cover(731,314,684,311,681,311,665,308,665,314,661,317,656,
+    321,661,326,665,323,665,323,681,320,684)
   foot(290,745,12,8)
   cover(753,275,747,277,728,289,724,301,728,301,749,289,754)
   wall(326,699,398,714)

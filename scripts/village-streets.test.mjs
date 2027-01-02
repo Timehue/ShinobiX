@@ -5,6 +5,7 @@ import {buildStreet,doorstep} from '../prototypes/frostfang/atlas/architecture.j
 import {residents} from '../prototypes/frostfang/atlas/routines.js'
 import {drawCell,drawPlayer,poseCache} from '../prototypes/frostfang/atlas/actor-sheet.js'
 import {foundation} from '../prototypes/frostfang/atlas/foundations.js'
+import {contains} from '../prototypes/frostfang/atlas/foreground.js'
 import {behind,opaque,project} from '../prototypes/frostfang/atlas/projection.js'
 import {crossings,deckY,quays} from '../prototypes/frostfang/atlas/moonshadow.js'
 import {groundAt} from '../prototypes/frostfang/atlas/surface.js'
@@ -110,6 +111,28 @@ function checkLane(nav,key,scale,points){
   }
 }
 
+// A free route can still run under an unrelated foreground contour.
+// Sample the visible body on the center of each open flight and deck.
+function checkView(map,town,points){
+  const {key,scale}=map
+  for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[u,v]=points[i]
+    const n=Math.ceil(Math.hypot(x-u,y-v)*scale)
+    for(const [front,...p] of town.covers){
+      if(front<=Math.min(y,v))continue
+      const xs=p.filter((_,j)=>!(j%2))
+      if(Math.min(...xs)>Math.max(x,u)+4/scale||Math.max(...xs)<Math.min(x,u)-4/scale)continue
+      for(let j=0;j<=n;j++){
+        const a=x+(u-x)*j/n,b=y+(v-y)*j/n
+        if(b>=front)continue
+        for(const dx of [-3,0,3])for(let h=4;h<=30;h+=2){
+          if(contains(p,a+dx/scale,b-h/scale))assert.fail(key+' body clipped at '+[a,b]+' by '+p)
+        }
+      }
+    }
+  }
+}
+
 function checkGround(map,nav,town){
   const {key,scale}=map
   for(const [x,y] of fixtures[key]){
@@ -143,6 +166,7 @@ function checkGround(map,nav,town){
     for(const line of [...north,...south,...plaza,...highCourt])checkBorder(nav,scale,line)
   }
   if(key==='central'){
+    checkView(map,town,[[701,519],[701,395]])
     for(const lane of [
       [[701,956],[701,388]],[[627,507],[627,390]],[[775,507],[775,390]],
       [[452,660],[939,660]],[[448,818],[947,818]],[[490,391],[911,391]]
@@ -159,6 +183,10 @@ function checkGround(map,nav,town){
     assert.equal(surface(449),'stairs')
   }
   if(key==='stormveil'){
+    checkView(map,town,[[407,466],[250,466],[236,500],[237,518],[252,553],[291,607],[321,654]])
+    assert.ok(nav.open(317*scale,691*scale),'suspended lamp blocks the quay')
+    // Keep the blue cloth itself in front of the quay.
+    assert.ok(town.covers.some(([front,...p])=>front>681&&contains(p,254,641)))
     for(const line of [
       [[269,305],[313,303],[352,294],[381,285],[405,274],[433,257],[446,242],[462,216]],
       [[279,465],[372,467],[445,465]],
@@ -179,6 +207,7 @@ function checkGround(map,nav,town){
   }
   if(key==='ashen-leaf'){
     for(const [x,t,b,r] of [[198,426,475,24],[710,480,545,38],[1234,484,535,26]]){
+      checkView(map,town,[[x,t-8],[x,b+10]])
       for(const side of [-1,1]){
         checkBorder(nav,scale,[[x+side*r,t],[x+side*r,b]])
         const inner=x+side*(r-13)
@@ -196,6 +225,21 @@ function checkGround(map,nav,town){
       [[458,864],[458,997]]
     ])checkLane(nav,key,scale,line)
     for(const span of crossings){
+      // A boot may disappear behind the finial, never the air above it.
+      for(const side of [-1,1]){
+        const edge=span.y+side*span.half
+        const [height,roof,sill]=span.lights[side<0?0:1]
+        for(const x of [span.x-span.r,span.x+span.r]){
+          const covered=y=>town.covers.some(([front,...p])=>front>=edge&&contains(p,x,y))
+          assert.ok(covered(edge-(roof+sill)/2))
+          assert.ok(!covered(edge-height-2))
+        }
+      }
+      const center=Array.from({length:17},(_,i)=>{
+        const x=span.x+(i-8)*(span.r-17)/8
+        return [x,deckY(span,x)]
+      })
+      checkView(map,town,center)
       for(const side of [-1,1]){
         const rail=[],lane=[]
         for(let n=-8;n<=8;n++){
@@ -235,6 +279,7 @@ function checkGround(map,nav,town){
     assert.ok(!nav.open(x,y)&&!ground.bridge&&!ground.step&&ground.surface!=='water',key+' counter '+[x,y])
   }
   if(key==='sunscar'){
+    checkView(map,town,[[769,301],[769,478]])
     for(const lane of [
       [[769,301],[769,531]],[[745,465],[748,340]],[[790,343],[790,471]],
       [[688,568],[688,606]],[[699,568],[699,606]],
@@ -283,6 +328,7 @@ test('FrostFang keeps all three bridge decks clear from threshold to threshold',
     const south=rails.at(-1)[0],north=rails[0][0]
     const a=world(middle(span,north),north-13),b=world(middle(span,south),south+13)
     assert.ok(nav.clear(a,b),key+' center lane')
+    checkView(map,town,[[middle(span,north),north],[middle(span,south),south]])
     walk(nav,a,b,key+' south')
     walk(nav,b,a,key+' north')
     for(let y=north;y<=south;y++){

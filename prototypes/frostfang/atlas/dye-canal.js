@@ -4,8 +4,9 @@ import {clamp,glint,line,mist,seeds,wrap} from './weather-paint.js'
 const {sin,cos,PI}=Math
 const lamps=[[928,395],[775,276],[667,111],[618,295],[699,656],[942,656],
   [808,885],[1001,885],[222,58],[887,53],[1194,57]]
-for(const {x,y,r,half,light} of crossings)for(const side of [-1,1])for(const bank of [-1,1]){
-  lamps.push([x+side*r,y+bank*half-light*.41,18])
+for(const {x,y,r,half,lights} of crossings)for(const side of [-1,1])for(const bank of [-1,1]){
+  const [,eave,sill]=lights[bank<0?0:1]
+  lamps.push([x+side*r,y+bank*half-(eave+sill)/2,18])
 }
 const fog=[[218,556],[528,577],[810,575],[1086,544],[1287,550],[1228,785],[910,812],
   [687,818],[423,800],[175,783],[402,406],[1054,309],[1400,352],[486,259],[756,228]]

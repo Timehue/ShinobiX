@@ -85,7 +85,7 @@ export function foreground(scene,images){
   return {clip,trace}
 }
 
-function contains(vertices,x,y){
+export function contains(vertices,x,y){
   let inside=false
   for(let i=0,j=vertices.length-2;i<vertices.length;j=i,i+=2){
     const a=vertices[i+1],b=vertices[j+1]

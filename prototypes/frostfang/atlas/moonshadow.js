@@ -11,10 +11,12 @@ export const quays=[
   [728,773,984],[757,797,997],[775,805,1007],[837,805,1007],
   [862,812,1005],[891,806,999],[914,788,982],[930,764,974]
 ]
+// Heights above each stone footing. The two lamp rows are painted at
+// different depths. Each row gives the finial, roof edge and window sill.
 export const crossings=[
-  {x:656,y:225,r:97,half:27,rise:14,light:41},
-  {x:763.5,y:582,r:114.5,half:26,rise:13,light:35},
-  {x:906,y:806,r:101,half:31,rise:14,light:49}
+  {x:656,y:225,r:97,half:27,rise:14,rail:15.5,base:10.5,lights:[[41,25,9],[36,22,7]]},
+  {x:763.5,y:582,r:114.5,half:26,rise:13,rail:13,base:9,lights:[[33,21,10],[33,21,10]]},
+  {x:906,y:806,r:101,half:31,rise:14,rail:18.5,base:12,lights:[[43,24,6],[41,22,5]]}
 ]
 
 export function deckY(span,x){
