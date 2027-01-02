@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import sharp from 'sharp';
 import { client, digest, manifest } from '../../shinobij.client/scripts/painted-companions/manifest.mjs';
 
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -49,6 +48,8 @@ export function checkIllustration(entry, models) {
 // .ci-evidence/pet-export/illustrations. Check the complete set before writing.
 // A model export cannot publish to the portrait collection.
 export async function prepareIllustrations(current, roster) {
+    // Only the authoring step encodes images. Release verification runs without node_modules.
+    const { default: sharp } = await import('sharp');
     const preview = join(client, '../.ci-evidence/pet-export/illustrations');
     const book = read(join(preview, 'production.json'));
     const reviews = read(join(client, '../.ci-evidence/pet-pilot/card-notes.json'));
