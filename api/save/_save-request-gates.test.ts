@@ -2,9 +2,13 @@
 //
 // These checks were reshaped on 2027-01-02 so the ack, admin-save and delete
 // paths call small named helpers instead of branching on a request value right
-// next to a sign-in call. The reshaping must change nothing a caller can see:
+// next to a sign-in call. The reshaping changes nothing a caller can see:
 // every request that was refused is still refused with the same status and
 // message, and every request that was allowed still goes through.
+//
+// One rule was then tightened on purpose (owner-approved, same day): a clan
+// record's notice keys can be cleared only by that clan's members or an admin.
+// Before, any signed-in player could clear them for any clan.
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 
@@ -20,6 +24,8 @@ type Json = Record<string, unknown>;
 const OWNER = 'gateowner';
 const OTHER = 'gateother';
 const GOOGLE_ONLY = 'gategoogle';
+const CLAN = 'clan-gatehall';
+const CLAN_DISPLAY_NAME = 'Gate Hall';
 const OWNER_PASSWORD = 'correct horse battery staple';
 const REGISTRY_KEY = 'player:registry';
 // What the handler answers once the password check has passed and only the
@@ -81,7 +87,7 @@ async function signalsStillSet(name: string) {
 }
 
 async function clearAll() {
-    for (const name of [OWNER, OTHER, GOOGLE_ONLY]) {
+    for (const name of [OWNER, OTHER, GOOGLE_ONLY, CLAN]) {
         await kv.del(
             saveKey(name), authKey(name), resetSignalKey(name), adminLockKey(name),
             `save-delete-version:${name}`, `ledger:currency:${name}`, `first-pact:${name}`,
@@ -151,6 +157,44 @@ test('the owner acks their own save and both notice keys are cleared', async () 
     assert.equal(await kv.get(resetSignalKey(OWNER)), null);
     assert.equal(await kv.get(adminLockKey(OWNER)), null);
     assert.deepEqual(await kv.get(saveKey(OWNER)), ownerSave(), 'an ack never writes the save');
+});
+
+test('a player outside the clan cannot ack a clan record', async () => {
+    await setSignals(CLAN);
+    await kv.set(saveKey(OTHER), { ...ownerSave(), character: { name: OTHER, level: 3, ryo: 0, clan: 'Some Other Hall' } });
+
+    const rivalClan = await call('POST', { name: CLAN, ack: '1' }, tokenFor(OTHER));
+    assert.equal(rivalClan.statusCode, 403);
+    assert.equal(rivalClan.body?.error, 'Cannot ack another clan.');
+
+    await kv.set(saveKey(OTHER), { ...ownerSave(), character: { name: OTHER, level: 3, ryo: 0 } });
+    const clanless = await call('POST', { name: CLAN, ack: '1' }, tokenFor(OTHER));
+    assert.equal(clanless.statusCode, 403);
+
+    await kv.del(saveKey(OTHER));
+    const noSave = await call('POST', { name: CLAN, ack: '1' }, tokenFor(OTHER));
+    assert.equal(noSave.statusCode, 403);
+
+    const signedOut = await call('POST', { name: CLAN, ack: '1' });
+    assert.equal(signedOut.statusCode, 401);
+
+    assert.equal(await signalsStillSet(CLAN), true);
+});
+
+test('a clan member acks their own clan record, and so does the full admin', async () => {
+    await kv.set(saveKey(OWNER), { ...ownerSave(), character: { name: OWNER, level: 9, ryo: 120, clan: CLAN_DISPLAY_NAME } });
+
+    await setSignals(CLAN);
+    const member = await call('POST', { name: CLAN, ack: '1' }, tokenFor(OWNER));
+    assert.equal(member.statusCode, 200, JSON.stringify(member.body));
+    assert.equal(await kv.get(resetSignalKey(CLAN)), null);
+    assert.equal(await kv.get(adminLockKey(CLAN)), null);
+
+    await setSignals(CLAN);
+    const admin = await call('POST', { name: CLAN, ack: '1' }, fullAdmin());
+    assert.equal(admin.statusCode, 200, JSON.stringify(admin.body));
+    assert.equal(await kv.get(resetSignalKey(CLAN)), null);
+    assert.equal(await kv.get(adminLockKey(CLAN)), null);
 });
 
 // ── ?signal=1 (admin save) and the ordinary save ────────────────────────

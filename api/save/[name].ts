@@ -192,8 +192,8 @@ async function playerPasswordHeaderMatches(req: VercelRequest, name: string): Pr
 
 /**
  * `?ack=1`: clear this save's two short-lived notice keys. Only the player the
- * save belongs to, a member writing their clan record, or an admin allowed on
- * this target may do it. Returns the status and body for the handler to send.
+ * save belongs to, a member of the clan the record belongs to, or an admin
+ * allowed on this target may do it. Returns the status and body to send.
  */
 async function acknowledgeSaveSignals(
     req: VercelRequest,
@@ -207,6 +207,15 @@ async function acknowledgeSaveSignals(
     }
     if (!ackIdentity.admin && !isClanSave && ackIdentity.name !== name) {
         return { status: 403, body: { error: 'Cannot ack another player.' } };
+    }
+    if (!ackIdentity.admin && isClanSave) {
+        // A clan record's notice keys hold back member saves during an admin
+        // edit, so only that clan's own members may clear them: the same rule
+        // as the full clan read (the player's save names this clan).
+        const targetClanSlug = clanBareSlug(name.slice('clan-'.length));
+        if (!targetClanSlug || (await playerClanSlug(ackIdentity.name)) !== targetClanSlug) {
+            return { status: 403, body: { error: 'Cannot ack another clan.' } };
+        }
     }
     await Promise.all([
         kv.del(`reset-signal:${name.toLowerCase()}`),
