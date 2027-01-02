@@ -25,6 +25,7 @@ import {
     restoreBountyClaim,
     bountyExpiresAt,
     bountyExpired,
+    bountyPostedAt,
     BOUNTY_KEY,
     BOUNTY_AUDIT_PREFIX,
     type BountyBoard,
@@ -392,12 +393,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
                 let pending = findPendingBountyClaim(board, claimId);
                 if (!pending) {
-                    // A short delay before the first claim can still include a
-                    // new placement or top-up. Use the sealed end of the fight
-                    // whenever available. Reserved claims above keep their proof.
+                    // A bounty first posted after the fight ended is never this
+                    // fight's to collect. A top-up on a bounty that was already up
+                    // does not cancel a prompt claim, and the hunter takes the whole
+                    // pool (owner ruling, 2027-01-02). A delayed claim still needs an
+                    // unchanged head, because its old amount cannot be proven.
+                    // Reserved claims above keep their proof.
                     const head = findBounty(board, loserName);
-                    if (!head || bountyExpired(head, now) || (terminalAt > 0 && head.updatedAt > terminalAt)
-                        || (delayedClaim && (head.updatedAt <= 0 || terminalAt <= 0))) {
+                    const postedAfterFight = !!head && terminalAt > 0 && bountyPostedAt(head) > terminalAt;
+                    if (!head || bountyExpired(head, now) || postedAfterFight
+                        || (delayedClaim && (head.updatedAt <= 0 || terminalAt <= 0 || head.updatedAt > terminalAt))) {
                         return settleWithoutPayout({ ok: true, amount: 0 }, { ts: now, amount: 0 });
                     }
                     // A contributor cannot win back their own stake (I-14). The

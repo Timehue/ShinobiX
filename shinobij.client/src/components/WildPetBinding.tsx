@@ -585,7 +585,7 @@ function WildPetBindingView({
                     disabled={!battleReady || !available?.available || busy || battleEnded || captureStage !== 'idle' || (wild.tutorial && tutorialStep < 2)}
                     onClick={() => void attemptCapture()}>
                     {!needsChoice && <img src={`/items/${selectedSeal}.webp`} alt="" />}
-                    <span>{pending === 'capture' ? 'Activating seal…' : retryThrow ? (onRoad ? 'Retry same binding' : 'Retry same throw')
+                    <span>{pending === 'capture' ? 'Activating seal…' : retryThrow ? 'Retry same binding'
                         : available?.available ? `Bind with ${available.name}` : available?.count ? 'Cannot bind'
                             : needsChoice ? 'Choose a seal above' : bestChance > 0 ? 'Select another seal' : 'No seal available'}</span>
                 </button>

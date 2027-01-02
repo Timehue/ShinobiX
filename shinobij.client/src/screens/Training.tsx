@@ -1099,7 +1099,7 @@ export function JutsuTrainingHall({
                 <h2><GameLettering text="Jutsu Training Hall" /></h2>
                 <p>Study techniques with ryo through level 30, then with Honor Seals or ryo through level 40. Mastery from levels 41–50 is earned in battle.</p>
                 <div className="jutsu-hall-stats" role="group" aria-label="Training hall status">
-                    <span><small>Hall cap</small><strong>Lv {sealLessonCap(character)}</strong></span>
+                    <span><small>Hall cap</small><strong>Lv {ryoTrainCap}</strong></span>
                     <span><small>Available ryo</small><strong>{character.ryo.toLocaleString()}</strong></span>
                     <span><small>Elements</small><strong>{ownedElements.length ? ownedElements.join(" · ") : "None awakened"}</strong></span>
                     <span><small>Speed bonus</small><strong>+{jutsuTrainingBonus.toFixed(2)}%</strong></span>

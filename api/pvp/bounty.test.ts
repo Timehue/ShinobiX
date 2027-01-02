@@ -510,7 +510,9 @@ test('a pre-deadline reservation remains payable once after the contract expires
     }
 });
 
-test('a recent duel cannot take a pool increased after the win', async () => {
+// Owner ruling, 2027-01-02: a top-up after the knockout does not cancel the
+// hunter's claim. Only a bounty first posted after the duel is off limits.
+test('a recent duel still collects a bounty that was topped up after the win', async () => {
     const battleId = 'pvp-recent-top-up-claim-123456';
     const at = Date.now() - 20_000;
     const { creditBountyPlacement } = await import('./_bounty.js');
@@ -525,7 +527,7 @@ test('a recent duel cannot take a pool increased after the win', async () => {
     assert.equal(topUp.statusCode, 200);
     const claim = await call(HUNTER, { action: 'claim', battleId });
     assert.equal(claim.statusCode, 200);
-    assert.equal(claim.body?.amount, 0);
-    assert.equal((await kv.get<{ bounties: { amount: number }[] }>('pvp:bounties'))?.bounties[0]?.amount, 5_000);
-    assert.equal((await kv.get<{ character: { ryo: number } }>(`save:${HUNTER}`))?.character.ryo, 100);
+    assert.equal(claim.body?.amount, 5_000);
+    assert.deepEqual((await kv.get<{ bounties: unknown[] }>('pvp:bounties'))?.bounties, []);
+    assert.equal((await kv.get<{ character: { ryo: number } }>(`save:${HUNTER}`))?.character.ryo, 5_100);
 });

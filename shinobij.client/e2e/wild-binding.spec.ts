@@ -284,7 +284,7 @@ test('a lost seal reply keeps its original throw and a refused forfeit stays act
     await expect(page.getByText(/The throw is unconfirmed/)).toBeInViewport();
     await expect(page.getByRole('group', { name: 'Beast seals' }).getByRole('button').first()).toBeDisabled();
     await expect(page.getByText('5 IN PACK')).toBeVisible();
-    const retry = page.getByRole('button', { name: 'Retry same throw' });
+    const retry = page.getByRole('button', { name: 'Retry same binding' });
     await expect(retry).toBeFocused();
     await retry.click();
     await expect(page.getByText(/Wait a moment, then retry the same seal/)).toBeInViewport();
