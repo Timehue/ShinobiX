@@ -125,7 +125,7 @@ export function drawPlayer(c,images,banks,hero,size,seconds,lowMotion){
     lowMotion||!clip.times?0:Math.max(0,clip.times.findLastIndex(t=>t<=seconds%clip.period))
   const [cw,ch]=clip.cell,[ax,ay]=clip.origins[frame]
   if(outfit){
-    const {image}=clip,w=image.width/clip.count,unit=size/outfit.height
+    const {image}=clip,w=image.width/clip.count,unit=size*(clip.poseSize??1)/outfit.height
     c.drawImage(image,frame*w,0,w,image.height,ax*unit,ay*unit,cw*unit,ch*unit)
     return
   }

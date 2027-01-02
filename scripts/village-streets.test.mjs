@@ -354,6 +354,22 @@ test('players face their actual direction in every gait, including a slide along
   assert.equal(hero.face,2)
 })
 
+test('a portrait stride changes scale about the planted foot on the street and indoors',()=>{
+  const image={width:96,height:122}
+  const run={image,count:1,cell:[96,122],origins:[[-43,-119]],poseSize:1.1}
+  const equipped={banks:[{run}],height:135}
+  for(const size of [34,108]){
+    const pen={drawImage(source,sx,sy,sw,sh,x,y,w,h){
+      assert.equal(source,image)
+      assert.deepEqual([sx,sy,sw,sh],[0,0,96,122])
+      assert.ok(Math.abs(h-size*122*1.1/135)<1e-6)
+      assert.ok(Math.abs(x+43*w/96)<1e-6)
+      assert.ok(Math.abs(y+119*h/122)<1e-6)
+    }}
+    drawPlayer(pen,{equipped},[],{face:0,moving:true,run:true,phase:0},size,0,false)
+  }
+})
+
 test('only visible poses are cropped, bounded and released with their street',()=>{
   const previous=globalThis.OffscreenCanvas
   const life=new AbortController(),tiles=new Set(),frames=[]

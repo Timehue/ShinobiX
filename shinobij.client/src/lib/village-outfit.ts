@@ -1,13 +1,13 @@
 import type { VillageOutfit, VillageStrip } from '../../../prototypes/frostfang/atlas/game.js';
 import { getSprintStyle, type PlayerModel } from './player-model';
-import { loadSectorModel, sectorModelFolder, selectSectorGaits } from './sector-model-manifest';
+import { loadSectorModel, sectorModelFolder, sectorModelHeight, sectorPoseSize, selectSectorGaits } from './sector-model-manifest';
 import { prefersStandardSectorSprites } from './sector-model-tier';
 import type { SpriteClip } from './sector-pose-delivery';
 
 // Keep the fitted model's authored origin for every pose. The crop can be
 // wider on a side view or taller from behind. Neither changes the actor's
 // scale or the point where the supporting foot meets the floor.
-function strip(clip: SpriteClip, source: CanvasImageSource, samples: number, pixels: number): VillageStrip {
+function strip(clip: SpriteClip, source: CanvasImageSource, samples: number, pixels: number, poseSize: number): VillageStrip {
     const [w, h] = clip.cell;
     const count = Math.min(samples, clip.count);
     const scale = Math.min(1, Math.sqrt(pixels / (w * h)), 144 / Math.max(w, h));
@@ -27,7 +27,7 @@ function strip(clip: SpriteClip, source: CanvasImageSource, samples: number, pix
         if (clip.times) times.push(clip.times[frame]);
     }
     if (pen.isContextLost?.()) throw new Error('Player surface lost');
-    return { image, cell: clip.cell, count, origins, times: times.length ? times : undefined, period: clip.period };
+    return { image, cell: clip.cell, count, poseSize, origins, times: times.length ? times : undefined, period: clip.period };
 }
 
 // A quick visit to a service should not change the player's clothes on the
@@ -59,6 +59,9 @@ export async function villageOutfit(base: string, equipped: PlayerModel, signal:
         const directions = model.packed.styles[style];
         const views = await Promise.all(directions.map(async name =>
             selectSectorGaits(await delivery.loadFacing(folder, name, 0), style, true)));
+        // The shared packed manifest starts with no headings. Use our
+        // decoded views for the same planted-foot sizing as sector travel.
+        const fitted = { ...model, banks: views };
         // 8 directions x (4 + 24 + 18) samples. Keep the compact strips
         // below 4/8 MiB. Release each full sector page as soon as it is used.
         const pixels = light ? 2700 : 5400;
@@ -68,19 +71,20 @@ export async function villageOutfit(base: string, equipped: PlayerModel, signal:
             while (!failed && next < views.length) {
                 const face = next++;
                 const bank = views[face];
-                const read = async (clip: SpriteClip, samples: number) => {
+                const read = async (gait: 'idle' | 'walk' | 'run', samples: number) => {
+                    const clip = bank[gait];
                     signal.throwIfAborted();
                     if (failed || !clip?.page) throw new Error('Incomplete player movement');
                     const page = await delivery.loadPackedImage(folder, clip.page, 0, model.mapWidth);
                     try {
                         signal.throwIfAborted();
-                        return strip(clip, page.image, samples, pixels);
+                        return strip(clip, page.image, samples, pixels, sectorPoseSize(fitted, face, gait));
                     } finally { page.release(); }
                 };
                 banks[face] = {
-                    idle: await read(bank.idle, 4),
-                    walk: await read(bank.walk, 24),
-                    run: await read(bank.run, 18),
+                    idle: await read('idle', 4),
+                    walk: await read('walk', 24),
+                    run: await read('run', 18),
                 };
             }
         }
@@ -89,7 +93,7 @@ export async function villageOutfit(base: string, equipped: PlayerModel, signal:
         try { await Promise.all(Array.from({ length: light ? 2 : 4 }, prepare)); }
         catch { failed = true; return; }
         signal.throwIfAborted();
-        outfit = { banks, height: model.mapWidth * .068 };
+        outfit = { banks, height: model.mapWidth * sectorModelHeight(fitted, views[0]) };
     }
     const ready = outfit;
     signal.addEventListener('abort', () => {

@@ -6,6 +6,7 @@ export interface VillageStrip {
     image: HTMLCanvasElement;
     count: number;
     cell: number[];
+    poseSize?: number;
     origins: number[][];
     times?: number[];
     period: number;
