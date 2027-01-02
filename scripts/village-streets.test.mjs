@@ -441,6 +441,10 @@ test('only visible poses are cropped, bounded and released with their street',()
     register('player',hero)
     register('patrol-walk',walker)
     register('player',alternate)
+    const resident={naturalWidth:720,naturalHeight:144}
+    const fox={naturalWidth:576,naturalHeight:720}
+    register('courier',resident)
+    register('ember-fox',fox)
     assert.equal(tiles.size,0)
     for(let i=0;i<2;i++)drawCell(c,walker,96,192,96,96,-17,-12,34,12,64)
     assert.equal(tiles.size,1)
@@ -449,6 +453,24 @@ test('only visible poses are cropped, bounded and released with their street',()
     assert.deepEqual(frames[0].slice(1),[0,64,96,32,-17,-12,34,12])
     drawCell(c,alternate,1440,864,96,96,-12,-22,26,26)
     assert.equal(frames.at(-1)[0].sheet,alternate)
+    for(const [sheet,x,y] of [[resident,576,0],[fox,432,576],[fox,0,0]]){
+      drawCell(c,sheet,x,y,144,144,-17,-34,34,34)
+      const cell=frames.at(-1)[0]
+      assert.deepEqual([cell.sheet,cell.x,cell.y],[sheet,x,y])
+      drawCell(c,sheet,x,y,144,144,-17,-34,34,34)
+      assert.equal(frames.at(-1)[0],cell)
+    }
+    assert.equal(tiles.size,5)
+    const forge={naturalWidth:960,naturalHeight:528}
+    register('forge',forge)
+    drawCell(c,forge,768,264,192,264,-13.2,-33.825,26.4,36.3)
+    const strike=frames.at(-1)[0]
+    assert.equal(strike.sheet,forge)
+    assert.deepEqual([strike.x,strike.y,strike.width,strike.height],[768,264,192,264])
+    assert.deepEqual(frames.at(-1).slice(1),[0,0,192,264,-13.2,-33.825,26.4,36.3])
+    // An invalid source cell cannot alias the next sheet in the cache.
+    drawCell(c,resident,720,0,144,144,-17,-34,34,34)
+    assert.equal(frames.at(-1)[0],resident)
     for(let i=0;i<160;i++){
       const x=i%16*144,y=Math.floor(i/16)*144
       drawCell(c,hero,x,y,144,144,-17,-34,34,34)

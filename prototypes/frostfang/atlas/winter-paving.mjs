@@ -16,7 +16,9 @@ function bankAt(points,x){
 }
 
 export async function winterPaving(here,path,layout,fixtures){
-  const {area,material,mix,pool,ribbon,sample,sprite,webp}=await pavement(here,path,2)
+  // Match the harbor and capital. The 2x snow layer alone held 24 MiB
+  // in a frame, forcing a mid-stride flush when both banks were visible.
+  const {area,material,mix,pool,ribbon,sample,sprite,webp}=await pavement(here,path,1.75)
   const stone=await material('snowStone')
 
   // Run paving out past both abutments, with a broad, flush cross street
@@ -176,5 +178,5 @@ export async function winterPaving(here,path,layout,fixtures){
     pool(x,y,w*.65,6,shadow,.48)
     await sprite('winterGrass',x,y-h,w,h,0,.95)
   }
-  return webp(87,layout,fixtures)
+  return webp(89,layout,fixtures)
 }

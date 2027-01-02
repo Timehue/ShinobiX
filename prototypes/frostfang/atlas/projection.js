@@ -32,7 +32,7 @@ export function project(item,eyeX,eyeY,breeze){
     door.h=item.h*door.height
   }
 }
-function shift(item,f){
+export function shift(item,f){
   const eave=item.base.eave
   if(f<=eave)return item.wall*f/eave
   return item.wall+(item.ridge-item.wall)*(f-eave)/(1-eave)

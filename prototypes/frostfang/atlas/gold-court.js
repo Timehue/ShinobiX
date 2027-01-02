@@ -1,4 +1,5 @@
-import {clamp,flicker,glint,leaf,line,seeds,sparks,wrap} from './weather-paint.js'
+import {clamp,flicker,glint,leaf,line,seeds,wrap} from './weather-paint.js'
+import {shift} from './projection.js'
 const {sin,cos,PI}=Math
 const tau=PI*2
 
@@ -180,10 +181,13 @@ export function goldCourt(c,scene,brush){
       tournament(c,brush,s,t)
       glint(c,brush,x-6,y-h*.302,clamp(sin(t*1.16))*3.66)
     }else if(id==='crafter'){
-      const u=x-span*.009,v=y-h*.225
-      pool(u,v,52,42,'#fb4808a4');flicker(c,brush,u,v,t,1.7)
-      line(c,u-14,v+9,u+11,v+9,2.33,'#ffba30ab')
-      if(!scene.lowMotion)sparks(c,brush,u,v,wrap(t*.74)*2.52,15,w.wind)
+      // The fire and its stone arch are in the facade. Light the brick
+      // around the coals and leave the painted steel and flames visible.
+      const u=x-span*.012+shift(s,.24),v=y-h*.24
+      const heat=scene.lowMotion?1:1+.08*sin(t*6.5)+.05*sin(t*11)
+      c.globalCompositeOperation='lighter'
+      pool(u,v,span*.22,h*.19,'#ff5b121f')
+      pool(u,v,span*.104*heat,h*.109*heat,'#ff923453')
     }else if(id==='hall-of-legends'){
       pool(x,y-h*.73,span*.364,h*.358,'#ffbc4c70')
       cornice(c,brush,x,y-h*.542,span*.65,t)

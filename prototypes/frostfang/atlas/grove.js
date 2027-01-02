@@ -1,6 +1,10 @@
-import {clamp,flicker,leaf,line,seeds,sparks,wrap} from './weather-paint.js'
+import {clamp,flicker,glint,leaf,seeds,wrap} from './weather-paint.js'
+import {sparrow} from './climate.js'
+import {shift} from './projection.js'
 const {cos,sin,PI}=Math
 const shades=['#f6c535','#d96021','#f19c23','#a6381a','#f3b735','#e59621','#ffd167']
+// Roof silhouette a quarter of the way in from each end of the ridge.
+const perches={shop:[.861,.865],'story-hall':[.759,.802],tavern:[.742,.744],'mission-hall':[.831,.825]}
 const lanterns=[[338,175],[377,184],[607,160],[642,191],
   [672,477,14],[748,477,14],[672,540,14],[748,540,14],[675,889],[842,889]]
 
@@ -84,10 +88,15 @@ export function grove(c,scene,brush){
         leaf(c,u,v,1.72+r*4.23,r*6+t*.02+sin(t+i)*.28,shades[i%7])
       }
     }
-    if(s.key==='joiner'){
-      pool(x-8,y-22,44,41,'#ff691f89')
-      flicker(c,brush,x-11,y-20,w.time,1.02)
-      if(!scene.lowMotion)sparks(c,brush,x-16,y-17,wrap(t*.56)*2.4,17,w.wind)
+    if(s.key==='joiner'&&!scene.lowMotion){
+      // Track sunlight along the saw blade as the wall turns. The only
+      // flying sparks here come from the smith striking the steel outside.
+      const f=wrap(t*.13+.42)*8
+      if(f<1){
+        const height=.364+.052*f
+        glint(c,brush,x+span*(.115*f-.024)+shift(s,height),y-h*height,
+          sin(f*PI)*1.5*w.day,'#ffeebb')
+      }
     }
     if(s.id==='town-hall'||s.id==='clan-hall'){
       for(const side of [-1,1]){
@@ -96,18 +105,16 @@ export function grove(c,scene,brush){
         if(w.lamps>.15)flicker(c,brush,u,v,w.time,.67)
       }
     }
-    if(scene.lowMotion||!s.id||!['shop','story-hall','tavern','mission-hall'].includes(s.id))return
+    const perch=perches[s.id]
+    if(scene.lowMotion||!perch)return
     const phase=wrap(t/15+x*.16)
     const flight=clamp((phase-.59)*6.5),land=clamp((phase-.8)*5)
     const lift=sin(PI*flight)+sin(PI*land)
+    const f=.5*(cos(PI*land)-cos(PI*flight)),height=perch[1]+f*(perch[0]-perch[1])
     c.save()
-    c.translate(x+span*(.26-.54*(flight-land)),y-h*.796-26*lift)
-    if(flight>land)c.scale(-1,1)
-    oval(0,0,4,2.23,'#523722')
-    oval(2.7,-1.9,1.91,1.8,'#302330')
-    line(c,4,-2,6,-1.4,1.26,'#ffb54d')
-    line(c,-1,0,-7,-1,1.31,'#402325')
-    line(c,-1,-1,-4,-2+lift*6*sin(t*22),2.65,'#b16d31')
+    c.translate(x+span*(.25-.5*f)+shift(s,height),y-h*(height+.31*lift)-2.3)
+    if(phase>=.59&&phase<.8)c.scale(-1,1)
+    sparrow(c,t*22,lift>.025)
     c.restore()
   }
   function front(){

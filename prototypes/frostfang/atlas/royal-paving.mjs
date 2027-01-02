@@ -3,7 +3,9 @@ import {pavement,repeat,smooth} from './pavement.mjs'
 // The central seal and both approaches use the same axis. Sample from the
 // centre out so the inlay meets at the foot of each step and each pier.
 export async function royalPaving(here,file,layout,fixtures){
-  const {area,material,uv,pool,webp,ribbon,mix}=await pavement(here,file,1.75)
+  // Leave room for the full tower and both rows of halls in a wide
+  // street view. The gold facades keep their own full-size textures.
+  const {area,material,uv,pool,webp,ribbon,mix}=await pavement(here,file,1.6)
   const [rise,seal,wall]=await Promise.all(['sunStair','sunSeal','sunWall'].map(k=>material(k)))
   const shade=[62,30,30]
   const light=[249,185,95]
@@ -62,5 +64,5 @@ export async function royalPaving(here,file,layout,fixtures){
     pool(x(150),1007,68,39,shade,.31)
   }
   pool(701,1078,121,64,shade,.56)
-  return webp(86,layout,fixtures)
+  return webp(88,layout,fixtures)
 }

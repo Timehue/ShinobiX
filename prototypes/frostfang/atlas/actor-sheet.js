@@ -60,22 +60,23 @@ export function poseCache(signal,lite=false){
     sheets.clear()
   }
   signal.addEventListener('abort',clear,{once:true})
-  function tile(sheet,id,x,y,n){
+  function tile(sheet,id,x,y,w,h){
     const hit=frames.get(id)
     if(hit)return hit
     try{
-      let surface=surfaces.get(n)
+      const size=w+'x'+h
+      let surface=surfaces.get(size)
       if(!surface){
-        const canvas=new OffscreenCanvas(n,n)
+        const canvas=new OffscreenCanvas(w,h)
         const c=canvas.getContext('2d',{willReadFrequently:true})
         if(!c){clear();return}
         surface={canvas,c}
-        surfaces.set(n,surface)
+        surfaces.set(size,surface)
       }
-      surface.c.drawImage(sheet,x,y,n,n,0,0,n,n)
+      surface.c.drawImage(sheet,x,y,w,h,0,0,w,h)
       const frame=surface.canvas.transferToImageBitmap()
       frames.set(id,frame)
-      pixels+=n*n
+      pixels+=w*h
       while(pixels>limit){
         const oldest=frames.keys().next().value,expired=frames.get(oldest)
         pixels-=expired.width*expired.height
@@ -91,14 +92,28 @@ export function poseCache(signal,lite=false){
   }
   return (key,sheet)=>{
     if(closed||signal.aborted||sheet.frames||sheets.has(sheet))return
-    const player=key==='player'
-    if(!player&&!key.endsWith('-walk'))return
-    const columns=player?16:8,rows=10
-    const n=sheet.naturalWidth/columns
-    if(!Number.isInteger(n)||n<32||n>256||sheet.naturalHeight!==n*rows)return
+    const forge=key==='forge'
+    let columns=16,rows=10
+    if(forge){
+      // The forge includes the anvil and both tools in every pose.
+      columns=5
+      rows=2
+    }else if(key.endsWith('-walk'))columns=8
+    else if(key!=='player'){
+      // A standing resident uses one of five facings. Resting animals
+      // have four animation cells for each facing, arranged in rows.
+      columns=sheet.naturalWidth/144
+      rows=sheet.naturalHeight/144
+      if(!(columns===5&&rows===1||columns===4&&rows===5))return
+    }
+    const w=sheet.naturalWidth/columns,h=forge?264:w
+    if(!Number.isInteger(w)||w<32||w>256||sheet.naturalHeight!==h*rows)return
     const base=offset
     offset+=columns*rows
-    const entry={size:n,get(x,y){return tile(sheet,base+(y*columns+x)/n,x,y,n)}}
+    const entry={w,h,get(x,y){
+      if(x<0||y<0||x%w||y%h||x>=w*columns||y>=h*rows)return
+      return tile(sheet,base+y/h*columns+x/w,x,y,w,h)
+    }}
     sheets.set(sheet,entry)
     crops.set(sheet,entry)
   }
@@ -109,7 +124,7 @@ export function drawCell(c,sheet,x,y,w,h,dx,dy,dw,dh,cut=0){
   if(sheet.frames)tile=sheet.frames[(y/h)*sheet.columns+x/w]
   else{
     const source=crops.get(sheet)
-    if(source&&source.size===w&&h===w)tile=source.get(x,y)
+    if(source&&source.w===w&&source.h===h)tile=source.get(x,y)
   }
   if(tile)c.drawImage(tile,0,cut,w,h-cut,dx,dy,dw,dh)
   else c.drawImage(sheet,x,y+cut,w,h-cut,dx,dy,dw,dh)

@@ -22,7 +22,7 @@ export function forgeStation(c,{budget={density:1},sound},sheet,contact,smith){
     contact.cast(-7.28,-.33,3.42,.92,1)
     contact.cast(7.23,-.52,3.53,.94,1)
     contact.cast(.26,.94,5.72,1.32,.99)
-    c.drawImage(sheet,frame%5*192,frame<5?0:264,192,264,-13.2,-33.825,26.4,36.3)
+    drawCell(c,sheet,frame%5*192,frame<5?0:264,192,264,-13.2,-33.825,26.4,36.3)
     if(phase>=impact&&phase<.784){
       c.save()
       c.translate(.89,-10.56);c.scale(.48,.48)
