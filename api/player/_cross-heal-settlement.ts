@@ -160,12 +160,14 @@ export async function settleCrossPlayerHeal(options: {
             if (current.status === 'conflict') throw new CrossHealSettlementError(409, 'That heal request ID is already bound to another action.');
             const healer = sides[options.actorName]!.character;
             const target = sides[options.targetName]!.character;
-            const untouched = {
-                [options.actorName]: { write: false, character: healer },
-                [options.targetName]: { write: false, character: target },
-            };
+            // The save writer wants its sides keyed by player name. Build that map from
+            // pairs, so no property is ever written under a caller-supplied name.
+            const sidesByName = (healerSide: PlayerSavesSide, targetSide: PlayerSavesSide): Record<string, PlayerSavesSide> =>
+                Object.fromEntries([[options.actorName, healerSide], [options.targetName, targetSide]]);
+            const untouchedHealer: PlayerSavesSide = { write: false, character: healer };
+            const untouchedTarget: PlayerSavesSide = { write: false, character: target };
             if (current.record.state === 'completed' && current.record.result) {
-                return { ok: true, value: { replay: current.record.result as CrossHealResult }, sides: untouched };
+                return { ok: true, value: { replay: current.record.result as CrossHealResult }, sides: sidesByName(untouchedHealer, untouchedTarget) };
             }
 
             const healerReceipt = inspectSettlementReceipt(healer, transactionId, fingerprint);
@@ -188,7 +190,7 @@ export async function settleCrossPlayerHeal(options: {
 
             mutationObserved = healerReceipt.status === 'replay' || targetReceipt.status === 'replay';
             let coreResult: Omit<CrossHealResult, '_saveVersion'>;
-            let healerSide: PlayerSavesSide = untouched[options.actorName]!;
+            let healerSide: PlayerSavesSide = untouchedHealer;
             if (healerReceipt.status === 'fresh') {
                 if (!options.core) {
                     throw new CrossHealSettlementError(409, 'This heal has no recoverable source receipt.');
@@ -253,7 +255,7 @@ export async function settleCrossPlayerHeal(options: {
                 coreResult = ownReceiptValue(healerReceipt.receipt.value, ['xpGained', 'raidAssist', 'chakraCost', 'targetHospitalized', 'professionXp', 'professionRank']) as Omit<CrossHealResult, '_saveVersion'>;
             }
 
-            let targetSide: PlayerSavesSide = untouched[options.targetName]!;
+            let targetSide: PlayerSavesSide = untouchedTarget;
             if (targetReceipt.status === 'fresh') {
                 if (healerReceipt.status === 'replay') {
                     // Only the original treatment is owed. Never carry it into a
@@ -306,7 +308,7 @@ export async function settleCrossPlayerHeal(options: {
             return {
                 ok: true,
                 value: { core: coreResult, replayed: healerReceipt.status === 'replay' || targetReceipt.status === 'replay' },
-                sides: { [options.actorName]: healerSide, [options.targetName]: targetSide },
+                sides: sidesByName(healerSide, targetSide),
                 // Complete under both locks, with the healer's exact committed version.
                 afterCommit: async (saves) => {
                     await completeDurableSettlement(transactionId, {

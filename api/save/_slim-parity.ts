@@ -114,7 +114,8 @@ export async function firstSlimKeepsEveryFight(
     } catch (error) {
         // Not this save's fault (e.g. the admin catalog is briefly unavailable):
         // keep it full this time and try again on a later autosave.
-        console.warn(`[slim-save] ${saveKey} kept full: admin content unavailable`, error instanceof Error ? error.message : error);
+        // The key is an argument, not part of the format string, so a save name cannot shape the log line.
+        console.warn('[slim-save] %s kept full: admin content unavailable', saveKey, error instanceof Error ? error.message : error);
         return false;
     }
     try {
@@ -125,7 +126,7 @@ export async function firstSlimKeepsEveryFight(
         return false;
     } catch (error) {
         parityRefused.add(saveKey);
-        console.warn(`[slim-save] ${saveKey} kept full: parity check failed`, error instanceof Error ? error.message : error);
+        console.warn('[slim-save] %s kept full: parity check failed', saveKey, error instanceof Error ? error.message : error);
         return false;
     }
 }
