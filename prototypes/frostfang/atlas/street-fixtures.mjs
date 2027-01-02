@@ -2,6 +2,7 @@
 // navigation grid. A separate upright contour cuts the actor only on the
 // far side. Coordinates here stay in source pixels, including mirrored art.
 import {crossings} from './moonshadow.js'
+import {middle,spans} from './frost-bridges.js'
 
 export function fitStreet(nav,{key,scale}){
   const covers=[],posts=[],uprights=[]
@@ -14,9 +15,9 @@ export function fitStreet(nav,{key,scale}){
   // Width and depth radii, distance from the lower edge to the contact
   // center, and fraction of the width that overhangs the upright.
   const bases={
-    frostfang:[3,3,2,1/6],central:[36,23,25],moonshadow:[12,4,3],
+    frostfang:[8,4,5,.10],central:[36,23,25],moonshadow:[12,4,3],
     stormveil:[7,4,3],'ashen-leaf':[7,4,3],
-    bollard:[5,4,3],lanternPier:[12,6,6,.195],stoneLamp:[13,11,12]
+    stoneLamp:[13,11,12]
   }
   function raise(x,y,w,h,side=1,kind='upright'){
     const [rx,ry,back,offset=0]=bases[kind==='upright'?key:kind]
@@ -56,14 +57,52 @@ export function fitStreet(nav,{key,scale}){
   return {covers,posts,uprights}
 }
 
-function frostfang({wall,cover,beam,post,raise}){
+// Each rail follows the arch, including the skew of the narrow bridges.
+// Only its shoe and the timber fence occupy the road. An actor may pass
+// behind a finial or a hanging lamp, with open air below the bracket.
+function bridges({wall,foot,cover}){
+  for(const span of spans)for(const sign of [-1,1]){
+    const {rails}=span
+    const x=(y,d)=>middle(span,y)+sign*d
+    function panel(front,...pairs){
+      cover(front,...pairs.map((v,i)=>i%2?v:x(pairs[i+1],v)))
+    }
+    for(let i=1;i<rails.length;i++){
+      const [a,l,r]=rails[i-1],[b,m,n]=rails[i]
+      panel(b,l,a,r,a,n,b,m,b)
+      for(let y=a;y<b;y+=3){
+        const end=Math.min(y+3,b),t=((y+end)/2-a)/(b-a)
+        const inner=x(y,l+(m-l)*t),outer=x(y,r+(n-r)*t)
+        wall(Math.min(inner,outer),y,Math.max(inner,outer),end)
+      }
+    }
+    if(span.key==='cedarBridge'){
+      foot(x(525,26),525,6,4)
+      foot(x(659,30),659,7,5)
+      panel(526,20,526,20,517,22,516,26,515,30,516,32,518,32,526)
+      panel(664,23,664,23,649,26,646,32,646,36,649,37,664)
+      continue
+    }
+    for(const [d,y,r] of [[52,502,10],[68,675,13]])foot(x(y,d),y,r,6)
+    panel(508,41,508,41,497,44,493,44,474,45,465,48,459,52,456,58,460,
+      60,465,60,479,58,485,59,496,62,501,62,508)
+    panel(508,58,477,72,472,75,474,76,479,74,486,79,489,78,503,
+      73,508,68,504,67,491,72,485,72,479,64,480,58,487)
+    panel(682,55,682,55,663,58,658,58,611,59,597,63,592,68,588,
+      75,593,76,606,78,610,78,657,81,664,80,682)
+    panel(680,76,614,88,605,91,606,92,610,90,615,90,618,96,622,
+      94,638,89,643,82,637,82,623,88,617,87,611,81,616,76,624)
+  }
+}
+
+function frostfang({wall,foot,cover,post,raise}){
   // Lantern posts along the two winding quays. The beam projects over
   // the path. Only the upright, never the hanging glass, stops movement.
   for(const args of [
-    [179,522,28,60,1],[366,517,31,60,-1],[599,525,29,59,1],[943,529,30,61,-1],
-    [1153,521,30,60,1],[1279,522,29,53,1],[97,696,38,67,1],[252,657,28,57,-1],
-    [348,664,30,68,-1],[504,684,36,63,1],[1008,684,40,69,-1],[1188,657,27,57,-1],
-    [1277,657,28,58,1],[1451,696,36,65,-1]
+    [179,527,29,58,1],[366,522,31,62,-1],[599,531,29,58,1],[943,532,30,60,-1],
+    [1153,524,30,60,1],[1279,527,29,58,1],[97,696,32,64,1],[249,663,28,56,-1],
+    [348,665,30,60,1],[504,684,31,62,1],[1008,684,32,64,-1],[1179,661,29,58,-1],
+    [1286,661,28,56,1],[1451,696,32,64,-1]
   ])raise(...args)
   // Use short sections following the coping. Do not seal the landings.
   function edge(points,north){
@@ -88,12 +127,7 @@ function frostfang({wall,cover,beam,post,raise}){
   edge([[344,668],[419,658],[568,688],[661,667],[687,670]],false)
   edge([[843,672],[936,688],[1111,656],[1181,656]],false)
   edge([[1277,654],[1335,663],[1432,686]],false)
-  for(const [x,y] of [[280,538],[335,538],[267,661],[326,661],[1182,538],[1236,538],[1204,661],[1260,661]])
-    raise(x,y,12,47,1,'bollard')
-  for(const [x,y,side] of [[708,535,-1],[819,535,1],[696,683,-1],[828,684,1]])
-    raise(x,y,47,95,side,'lanternPier')
-  for(const [a,b] of [[280,267],[334,326],[708,695],[819,828],[1182,1204],[1236,1260]])
-    beam(662,a,513,b,636,a>600&&a<900?5:3)
+  bridges({foot,wall,cover})
   for(const x of [696,825])raise(x,322,31,79,1,'stoneLamp')
   for(const x of [676,838])raise(x,978,32,82,1,'stoneLamp')
   cover(324,590,322,605,299,653,291,684,279,684,322)

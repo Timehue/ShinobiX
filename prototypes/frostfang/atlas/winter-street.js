@@ -1,8 +1,9 @@
 import {clamp,flicker,glint,line,mist,seeds,wrap} from './weather-paint.js'
 
 const {sin,cos,PI}=Math
-const channels=[[66,256],[352,685],[841,1178],[1286,1512]]
-const lights=[[225,572],[385,590],[438,598],[611,598],[867,611],[953,581],[1156,588],[1356,573]]
+const channels=[[66,251],[352,674],[852,1164],[1280,1512]]
+const lanterns=[[690,496],[836,496],[674,631],[852,631]]
+const lights=[[225,572],[385,590],[438,598],[611,598],[953,581],[1139,588],[1356,573]]
 const windows=[[57,19],[238,42],[294,30],[451,35],[684,29],[948,37],[1026,29],[1148,35],[1328,26],[1454,40]]
 const drops=[.4,.6,.28,.13,.49,.37,.32,.19,.45,.27,.32,.25,.38,.29,.32,.36,.39,.23]
 
@@ -10,6 +11,20 @@ export function winterStreet(c,scene,brush){
   const {visible,pool,oval}=brush
   const {weather:w,layout,player}=scene
   let accumulation=.13
+  function shimmer(x,y,t,amount){
+    c.globalAlpha=amount
+    pool(x,y,16,33,'#f68b355e')
+    const offset=x%211
+    for(let i=0;i<(scene.budget.light?7:15);i++){
+      const [u,v,m,a]=seeds[offset+i]
+      const wave=t*(1.1+a)+v*24
+      const f=sin(wave)
+      const px=x+(v-.5)*14+2.4*f
+      const py=y+(u-.5)*40+1.2*cos(wave)
+      c.globalAlpha=amount*(.34+.26*f+.35*m)*sin(PI*u)
+      pool(px,py,1.8+6*a+f,1+1.3*m,i%3?'#ffc36b':'#ffedab')
+    }
+  }
   function river(){
     const t=scene.lowMotion?0:scene.seconds
     // The falls feed separate ribbons through the channels. The bare deck
@@ -29,21 +44,28 @@ export function winterStreet(c,scene,brush){
         const [a,b,v,d]=seeds[j+22]
         const u=wrap(a+t*(.047+d*.033)),x=l+u*(r-l),y=582+b*54+2*sin(t*1.6+j)
         c.globalAlpha=sin(PI*u)*.61
-        oval(x,y,1+v*6,.54,'#b4e8fc')
+        pool(x,y,2+v*6,.68,'#b4e8fc')
       }
       c.restore()
     }
-    for(const [x,y] of lights){
-      if(!visible(x,y,54))continue
+    if(visible(763,582,151)){
+      const lit=scene.visited?.has(layout.stops[1])||scene.book?.town.stage===3
       c.save()
-      c.globalAlpha=.43+w.lamps*.51
-      pool(x,y+19,18,42,'#f5933168')
-      for(let j=0;j<11;j++){
-        const f=sin(t*2.1+j*3.5+x)
-        oval(x+f*3,y+j*3.63,4.6+f*3.38,.95,j%3?'#ffc769b5':'#ff86289a')
+      // The glass lights the rail end below it. Its broken reflection
+      // follows the open channel outside the arch, never the walkway.
+      for(const [x,y] of lanterns){
+        const side=x<763?-1:1,near=y>550
+        const f=sin(t*3.2+x)*.05
+        c.globalAlpha=(lit?.91:.56)+w.lamps*.08+f
+        pool(x,y,23,26,'#ff9025b0')
+        pool(x-side*23,y+(near?41:11),34,14,'#ff9f3975')
+        shimmer(763+side*(near?99:91),near?623:580,t,.53+.41*w.lamps)
       }
       c.restore()
     }
+    c.save()
+    for(const [x,y] of lights)if(visible(x,y,54))shimmer(x,y+17,t,.44+.5*w.lamps)
+    c.restore()
     if(visible(1327,462,127)){
       pool(1333,463,88,37,'#53ffff38')
       for(let i=0;i<3;i++){
@@ -55,8 +77,8 @@ export function winterStreet(c,scene,brush){
     if(visible(688,600,146)){
       const near=clamp(1-Math.hypot(player.x/layout.scale-760,player.y/layout.scale-599)/153)
       if(near>0){
-        mist(c,brush,686,604,53,11,4,t*.53,near*.17,'#effbff')
-        mist(c,brush,823,576,48,15,12,t*.49,near*.21,'#c5f0ff')
+        mist(c,brush,664,604,38,11,4,t*.53,near*.17,'#effbff')
+        mist(c,brush,865,576,42,15,12,t*.49,near*.21,'#c5f0ff')
       }
     }
     for(const [x,y] of windows)if(visible(x,y,45))pool(x,y,37,28,'rgba(255,153,70,'+(.14+.5*w.lamps)+')')

@@ -203,7 +203,8 @@ export function renderer(canvas,scene,images,settings=standaloneSettings()) {
     }
     if(stops[0].posts) {
       c.globalCompositeOperation='lighter'
-      for(const stop of stops) {
+      // The raised crossings cast their light from the mounted glass.
+      if(!images.lanternBridge)for(const stop of stops) {
         if(ATLAS&&!inFrame(stop.x,stop.y,130))continue
         const lit=scene.visited.has(stop)||scene.book?.town.stage===3
         for(const [x,y] of stop.posts) {

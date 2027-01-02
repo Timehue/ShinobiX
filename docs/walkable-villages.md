@@ -15,7 +15,7 @@ Walkable is the default in FrostFang, Stormveil, Ashen Leaf, Moonshadow, Central
 
 | Location | Defining view | Local details |
 | --- | --- | --- |
-| FrostFang | Lantern Crossing | Icefall spray, river mist, drifting snow, roof powder, breath, warm spring steam and aurora |
+| FrostFang | Lantern Crossing | A red lantern bridge and two cedar footbridges, Icefall spray, river mist, drifting snow, roof powder, breath, warm spring steam and aurora |
 | Stormveil | First Thunder | Harbor steps, rope bridges, puddles, wind, eave runoff, sparring and thunder after lightning |
 | Ashen Leaf | The Rootfire Grove | Shifting canopy shade, a gust at the ancient tree, roosting birds, forge work and muddy banks |
 | Moonshadow | The Dye Canal | Bridge rails, moonlight on the canal, parting mist, bamboo, roof silhouettes and fireflies |
@@ -26,7 +26,9 @@ The scene has no resident network traffic. Time of day comes from the device clo
 
 ## Physical streets and working residents
 
-The walking grid is baked in world units. `atlas/foundations.js` measures plinths, trunks, gates and other footprints from the bottom of the art. `atlas/street-fixtures.mjs` places solids directly on the terrain in source pixels and separately records upright contours for the railing, rigging or lamp above each base. The bake scales them once. The riverside in FrostFang uses a clear bank with individual lanterns, bridge piers and bollards in `art/fixtures`. Set each foot in `fitStreet` so its shadow, column and solid base share one position. A path can pass beneath a lantern crossbar or behind a statue but cannot cross its pedestal. Place counters on dry, level ground and leave clear approaches on both sides of each bridge.
+The walking grid is baked in world units. `atlas/foundations.js` measures plinths, trunks, gates and other footprints from the bottom of the art. `atlas/street-fixtures.mjs` places solids directly on the terrain in source pixels and separately records upright contours for the railing, rigging or lamp above each base. The bake scales them once. Set each foot in `fitStreet` so its shadow, column and solid base share one position. A path can pass beneath a lantern crossbar or behind a statue but cannot cross its pedestal. Place counters on dry, level ground and leave clear approaches on both sides of each bridge.
+
+FrostFang's Lantern Bridge carries a pair of continuous red rails and four lanterns. Icefall and East Bridge share a cedar span with different centerlines. `atlas/frost-bridges.js` places the planks, railings, lamps and stone approaches in the same ground batch before boots and shadows are drawn. Change the span coordinates and rail profile together. The movement grid, footsteps and foreground masks use those measurements. The bridge test in `scripts/village-streets.test.mjs` checks both rails against the artwork, holds movement into them from the deck and checks for cargo in the approaches.
 
 `atlas/projection.js` projects walls and roofs from the street, keeping their lower edge fixed. A small alpha mask built from each original crop determines which part is solid to a tap. A speaker hidden by a roof gets a soft cutaway. Hinged entrances reveal the already decoded room during approach. A passing resident can open the panels partway without requesting that room. Customers stop at open counters, leave the player a spot, then walk to a separate building before heading inside. `atlas/foreground.js` indexes terrain contours by location and clips only figures and tables behind them. When a roof, statue or lantern blocks the player, a gold outline follows the equipped character’s pose through the obstacle. Sunscar projects the tent peaks and domes separately from the thresholds. Reduced motion fixes the architectural projection and keeps the same collision and sight lines.
 

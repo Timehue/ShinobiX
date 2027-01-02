@@ -10,7 +10,7 @@ const waterfront=[
   ['fish-cart',217,716,60,62],
   ['kettle',641,485,32,44],
   ['kettle',1037,799,28,39],
-  ['sled',869,697,68,55],
+  ['sled',620,708,65,53],
   ['sled',634,871,69,56,true]
 ]
 export const places={central,stormveil,'ashen-leaf':ashenLeaf,moonshadow,

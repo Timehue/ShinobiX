@@ -2,6 +2,7 @@ import {harborStairs,ropeBridge} from './stormveil.js'
 import {creek,orchardBridge} from './ashen-leaf.js'
 import {crossings} from './moonshadow.js'
 import {banks} from './layout.js'
+import {bridgeAt} from './frost-bridges.js'
 
 export const puddles=[
   [742,782,40,12],[893,737,28,9],[542,778,31,10],[833,552,43,9],
@@ -19,12 +20,12 @@ export function groundAt(map,p,out={}){
   const x=p.x/map.scale,y=p.y/map.scale
   let height=0,surface='stone',lift=0,step=0,bridge=0
   if(map.key==='frostfang'){
-    const crossing=y>524&&y<669
+    const crossing=bridgeAt(x,y)
     const stairs=x>711&&x<809&&y>=278&&y<336
-    if(crossing){
-      bridge=rise((y-596)/73)
+    if(crossing&&y>crossing.from&&y<crossing.to){
+      bridge=rise(2*(y-crossing.from)/(crossing.to-crossing.from)-1)
       surface='wood'
-      height=bridge*7
+      height=bridge*(crossing.key==='cedarBridge'?5:8)
     }else if(stairs){
       step=(336-y)/8.3
       height=smooth(step/7)*14

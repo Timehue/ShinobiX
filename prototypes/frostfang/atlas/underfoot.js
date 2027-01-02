@@ -1,6 +1,7 @@
 import {groundAt,puddles} from './surface.js'
 import {streetBatch} from './street-batch.js'
 import {gatePiers} from './foundations.js'
+import {bridgeTiles,gutter} from './frost-bridges.js'
 
 // Small silhouettes share one page. The very same cuts are projected away
 // from the sun or inverted into wet stone. No pixel reads are required.
@@ -8,7 +9,8 @@ function groundSheet(things,images){
   const page=document.createElement('canvas')
   const unique=new Set(things.map(item=>item.key+'-'+(item.slot??'')))
   page.width=1024
-  page.height=Math.ceil((15+unique.size*2)/16)*64
+  const top=Math.ceil((15+unique.size*2)/16)*64
+  page.height=top+(images.lanternBridge?images.lanternBridge.height+2*gutter:0)
   const c=page.getContext('2d'),tiles=new Map()
   function tile(name,paint){
     if(tiles.has(name))return tiles.get(name)
@@ -74,7 +76,7 @@ function groundSheet(things,images){
       c.fillStyle=tint;c.fillRect(0,0,60,60)
     })
   }
-  return {page,swatches}
+  return {page,swatches,bridges:images.lanternBridge?bridgeTiles(c,images,top):null}
 }
 
 // The contact between timber and stone does not move with the weather.
@@ -94,7 +96,11 @@ function bed(scene,terrain,atlas,shade){
   }
   for(const item of scene.things){
     const {y,base}=item
-    if(item.arch){
+    if(key==='frostfang'&&item.key==='upright'){
+      // The bottom of the irregular snow and the foot of the metal shoe
+      // sit above the transparent edge of the sprite.
+      contact(base.center,y-item.h*.072,item.w*.42,item.h*.086,.68)
+    }else if(item.arch){
       for(const [left,right] of gatePiers(item,key))
         contact((left+right)/2,y-4,(right-left)*.82,item.h*.085,.91)
     }else{
@@ -111,7 +117,7 @@ const {sin,cos}=Math
 const clamp=n=>Math.max(0,Math.min(1,n))
 export function underfoot(scene,images,c,signal){
   const {layout,player,weather:wind}=scene
-  const {page,swatches}=groundSheet(scene.things,images)
+  const {page,swatches,bridges}=groundSheet(scene.things,images)
   const surface=bed(scene,images.terrain,page,swatches.shade)
   const batch=streetBatch(scene,c,surface,page,signal)
   const {stamp}=batch
@@ -152,7 +158,7 @@ export function underfoot(scene,images,c,signal){
     mark.side=side;mark.me=me
     mark.amount=me?p.run?1.23:1:.65
     mark.age=0;mark.type=data.surface;mark.life=duration[data.surface]
-    if(me&&data.bridge)scene.bridgeBeat={x:p.x,y:p.y,t:scene.seconds}
+    if(me&&data.bridge&&!bridges)scene.bridgeBeat={x:p.x,y:p.y,t:scene.seconds}
   }
   function print(m,age){
     const {x,y,type,a,side,amount}=m
@@ -193,6 +199,14 @@ export function underfoot(scene,images,c,signal){
     const cast=(.29-.1*cloud)*day+.108*night
     const lean=sun*.52-.11
     batch.begin()
+    // The bridge receives the same casts, footprints and sunlight as the
+    // road, both on hardware and when drawing the street through Canvas.
+    if(bridges)for(const b of bridges){
+      if(!scene.wide&&((b.x+b.w+Math.max(0,b.dx))*scale*view.z+view.ox<0||
+        (b.x+Math.min(0,b.dx))*scale*view.z+view.ox>view.width||
+        b.y*scale*view.z+view.oy>view.height||(b.y+b.h)*scale*view.z+view.oy<0))continue
+      stamp(b.tile,b.x*scale,b.y*scale,b.w*scale,0,b.dx*scale,b.h*scale)
+    }
     if(storm)for(const [x,y,w,h] of puddles){
       dot('blue',x*scale,y*scale,w*scale,h*scale,.49)
       dot('aqua',x*scale,y*scale,w*scale*.89,h*scale*.67,.26+flash*.34)
@@ -226,6 +240,9 @@ export function underfoot(scene,images,c,signal){
           const shine=capital?.17+lamps*.08:.11+wind.rain*.1
           stamp(base.mirror,x-span/2,y+h*.235,span,0,0,-h*.254,shine)
         }
+      }
+      if(bridges&&item.key==='upright'){
+        dot('ember',x+span*.22,y-h*.095,w*.87,h*.21,.22+lamps*.34)
       }
       if(item.id||item.fire||item.key==='lamp'||item.key==='sun-lantern'){
         const color=layout.key==='moonshadow'?'silk':'ember'

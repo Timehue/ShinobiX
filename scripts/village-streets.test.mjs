@@ -7,6 +7,7 @@ import {drawCell,drawPlayer,poseCache} from '../prototypes/frostfang/atlas/actor
 import {foundation} from '../prototypes/frostfang/atlas/foundations.js'
 import {behind,opaque,project} from '../prototypes/frostfang/atlas/projection.js'
 import {groundAt} from '../prototypes/frostfang/atlas/surface.js'
+import {clearance,middle,spans} from '../prototypes/frostfang/atlas/frost-bridges.js'
 import {anvils,reach} from '../prototypes/frostfang/atlas/poses.js'
 import {places} from '../prototypes/frostfang/atlas/places.js'
 import {festivalPlan,streetPlans} from '../prototypes/frostfang/atlas/routes.mjs'
@@ -110,13 +111,13 @@ function checkGround(map,nav,town){
   for(const [x,y] of town.posts)
     assert.ok(!nav.open(x*scale,y*scale),key+' open lamp or pole '+[x,y])
   if(key==='frostfang'){
-    for(const [name,n] of Object.entries({upright:14,bollard:8,lanternPier:4,stoneLamp:4}))
+    for(const [name,n] of Object.entries({upright:14,stoneLamp:4}))
       assert.equal(town.uprights.filter(item=>item.key===name).length,n,name)
   }
   for(const item of town.uprights){
     const {center}=foundation(item)
     assert.equal(center,item.root,key+' shifted upright')
-    const back=key==='central'?25:item.key==='stoneLamp'?12:item.key==='lanternPier'?6:2
+    const back=key==='central'?25:item.key==='stoneLamp'?12:key==='frostfang'?5:2
     assert.ok(!nav.open(center,item.y-back*scale),key+' open post or plinth '+[item.root,item.y])
   }
   if(anvils[key]){
@@ -140,6 +141,55 @@ function checkGround(map,nav,town){
   }
   for(const view of map.views)assert.ok(nav.open(view.x*scale,view.y*scale),view.name+' lookout closed')
 }
+
+test('FrostFang keeps all three bridge decks clear from threshold to threshold',async()=>{
+  const map=places.frostfang,k=map.scale
+  const {town}=streetPlans(map.key,map,true)
+  const nav=navigation(map.scenery(),map,town)
+  const world=(x,y)=>({x:x*k,y:y*k})
+  const tile=new Map()
+  for(const key of ['cedarBridge','lanternBridge']){
+    const image=new URL('../prototypes/frostfang/atlas/art/fixtures/'+key+'.webp',import.meta.url)
+    tile.set(key,await sharp(fileURLToPath(image)).extractChannel('alpha').raw().toBuffer({resolveWithObject:true}))
+  }
+  assert.equal(spans.length,3)
+  for(const span of spans){
+    const {key,y:top,h,w,from,to,rails}=span
+    const {data,info}=tile.get(key)
+    const south=rails.at(-1)[0],north=rails[0][0]
+    const a=world(middle(span,north),north-13),b=world(middle(span,south),south+13)
+    assert.ok(nav.clear(a,b),key+' center lane')
+    walk(nav,a,b,key+' south')
+    walk(nav,b,a,key+' north')
+    for(let y=north;y<=south;y++){
+      const center=middle(span,y),p=world(center,y)
+      const r=clearance(span,y)
+      assert.ok(nav.open(p.x,p.y))
+      const level=groundAt(map,p)
+      assert.equal(level.surface==='wood',y>from&&y<to)
+      for(const sign of [-1,1]){
+        // Anchor both edges in the visible timber, including the angled
+        // outer spans. A boot must stop before it reaches that edge.
+        const x=center+(r+3)*sign
+        const pixel=Math.floor((y-top)/h*info.height)*info.width+Math.floor((.5+(x-center)/w)*info.width)
+        assert.ok(data[pixel]>200,key+' rail misses artwork '+[x,y])
+        assert.ok(!nav.open(x*k,y*k),key+' open rail '+[x,y])
+        assert.ok(nav.open((center+sign*(key==='cedarBridge'?9:29))*k,y*k),key+' pinched deck '+[center,y])
+        if(y>=534&&y<=659){
+          const actor={...p}
+          stride(actor,nav,sign,0,1,128)
+          const gap=r-Math.abs(actor.x/k-center)
+          assert.ok(gap>1&&gap<10,key+' boot stopped '+gap+' from rail at '+y)
+        }
+      }
+    }
+    for(const row of town.counters)for(const i of [0,3]){
+      const x=(row[i]+row[i+2]*reach)/k,y=row[i+1]/k
+      assert.ok(y<north-9||y>south+9||Math.abs(x-middle(span,y))>clearance(span,Math.min(south,Math.max(y,north)))+6,
+        key+' cargo in entrance')
+    }
+  }
+})
 
 test('players face their actual direction in every gait, including a slide along a wall',()=>{
   const headings=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]]

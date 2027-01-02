@@ -83,7 +83,7 @@ export const rounds={
     delivery('angler','fish-basket',[[243,725],[293,666],[305,523],[360,509],[512,496]],'pilgrim',1,.41,
       'Ice fisher · The trout hide where the falling water breaks the ice.',
       'Kitchen hand · Bring the silver ones here. The watch likes them salted.'),
-    delivery('tracker','log-bundle',[[669,839],[711,801],[748,761],[746,699],[796,684]],'coast-wild-tracker',1,.14,
+    delivery('tracker','log-bundle',[[669,839],[711,801],[748,761],[734,721],[684,705]],'coast-wild-tracker',1,.14,
       'Sled driver · I stack the dry wood on top for the first fire.',
       'Wood keeper · Leave two logs for the bridge lanterns.'),
     delivery('courier','gift',[[1002,501],[871,496],[779,473],[717,397],[705,359],[667,345]],'chronicle-scribe',-1,.52,

@@ -3,6 +3,7 @@
 import {navigation} from '../path.js'
 import {fitStreet} from './street-fixtures.mjs'
 import {groundAt} from './surface.js'
+import {bridgeAt} from './frost-bridges.js'
 import {plan} from './inside/floor.js'
 import {outskirts} from './places.js'
 import {deliveryRoute,rounds} from './life.js'
@@ -64,7 +65,14 @@ function fitCounters(nav,map){
 }
 
 export function streetPlans(key,map,depth=false){
-  const nav=navigation(map.scenery(),depth?{...map,depth}:map)
+  const grid=depth?{...map,depth}:map
+  if(depth&&key==='frostfang'){
+    // Use the whole deck between the curved rails, leaving space for a
+    // boot. The original quay still bounds the walking area on each bank.
+    grid.inside=(x,y)=>y>530*map.scale&&y<662*map.scale?
+      !!bridgeAt(x/map.scale,y/map.scale,6):map.inside(x,y)
+  }
+  const nav=navigation(map.scenery(),grid)
   const fixtures=depth&&fitStreet(nav,map)
   if(depth){
     if(anvils[key]){

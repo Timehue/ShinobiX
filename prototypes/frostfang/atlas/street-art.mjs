@@ -76,7 +76,7 @@ export async function streetArt({here,demo,pub,bitmap,sharp,catalog,names,depth=
     const fixtures=join(here,'art/fixtures')
     if(enabled(key)){
       images.upright=await bitmap(join(fixtures,key+'.webp'))
-      const extras={frostfang:['lanternPier','bollard','stoneLamp'],stormveil:['coaster']}
+      const extras={frostfang:['lanternBridge','cedarBridge','landing','stoneLamp'],stormveil:['coaster']}
       for(const name of extras[key]??[])images[name]=await bitmap(join(fixtures,name+'.webp'))
     }
     for(const id of streetWorkers(key,enabled(key)))

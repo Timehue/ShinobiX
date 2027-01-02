@@ -14,7 +14,7 @@ function path(c,pts,width,ink){
 
 export function winter(c,t,{visible,pool,oval,density,images},still,weather){
   // Freestanding lamps project their own light with the post.
-  if(!images.lanternPier)for(const [x,y] of coldLights){
+  if(!images.lanternBridge)for(const [x,y] of coldLights){
     if(!visible(x,y,45))continue
     pool(x,y,26,31,'#a6ecff5a')
     oval(x,y,5.6,9,'#72caee5e')
