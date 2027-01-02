@@ -105,8 +105,8 @@ export function figureAt(figures: readonly FigureBounds[], x: number, y: number)
     let nearest: FigureBounds|undefined, best = Infinity;
     for (let i=figures.length-1; i>=0; i--) {
         const f = figures[i];
-        // The trailing companion never covers what stands behind it.
-        if (f.companion) continue;
+        // The traveler and the trailing companion never cover what stands behind them.
+        if (f.self || f.companion) continue;
         if (inside(f,x,y)) return f;
         if (!f.touch || !inside(f.touch,x,y)) continue;
         const distance = Math.max(f.left-x,x-f.right,0)**2 + Math.max(f.top-y,y-f.bottom,0)**2;

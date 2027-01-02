@@ -151,7 +151,7 @@ test('a tight field keeps the focused interaction, with no overlapping substitut
     assert.deepEqual([...arrangeNameplates([other,site],[],100,24).keys()],['kitchen']);
 });
 
-test('a tall road gives up map width, and the trailing companion never covers a neighbor',()=>{
+test('a tall road gives up map width, and the traveler and companion never cover a neighbor',()=>{
     const short=minimapBounds(390,60,120,400),open=minimapBounds(390,60,40,900);
     assert.equal(short.bottom-short.top-6,80);
     assert.equal(short.right-short.left-6,40);
@@ -159,6 +159,9 @@ test('a tall road gives up map width, and the trailing companion never covers a 
     const area={left:50,right:90,top:20,bottom:60};
     assert.equal(figureAt([{...area,peer:'Mara'},{...area,companion:true}],70,40)?.peer,'Mara');
     assert.equal(figureAt([{...area,companion:true}],70,40),undefined);
+    // The Third Knock's boards stand on the wall behind the traveler, one tile up from the note.
+    const note=journeyArea('embervault-road')!.sites.find(s=>s.id==='field-note')!;
+    assert.equal(figureAt([{...area,site:note},{...area,top:0,self:true}],70,40)?.site,note);
 });
 
 test('the visible pet or NPC wins over a neighboring label’s tap margin',()=>{
