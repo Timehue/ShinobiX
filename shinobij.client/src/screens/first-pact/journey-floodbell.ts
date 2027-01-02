@@ -1,4 +1,5 @@
-import {fieldPetFrame,paintFieldPet} from '../../lib/field-pet-motion';
+import {companionFrame,fieldPetFrame,FIELD_PET_FRAMES,FIELD_PET_ROWS,paintFieldPet,petGait} from '../../lib/field-pet-motion';
+import {spriteInk} from './journey-sprite-ink';
 import {canApproachWild,grassPatch,tallGrass,inMeadow,meadowSlot,WILD_SLOTS} from '../../../../shared/first-pact-meadows';
 import { journeyPath } from '../../../../shared/first-pact-path';
 import { exitTracks } from './journey-exits';
@@ -237,8 +238,9 @@ export function floodbellFlock(){
 }
 export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,extent:number,angle:number,walk:boolean,now:number,id='',run=false){
     if(img.naturalHeight>img.naturalWidth){
-        paintFieldPet(c,img,id,x,y,extent,angle,walk?(run?'run':'walk'):'idle',now);
-        return;
+        const motion=walk?run?'run':'walk':'idle',side=extent/.93;
+        paintFieldPet(c,img,id,x,y,extent,angle,motion,now);
+        return spriteInk(img,x,y+side*.035,side,side,{row:companionFrame(id,now,motion,angle).row,mirror:false,grid:[FIELD_PET_FRAMES,FIELD_PET_ROWS]});
     }
     // Square sheets from the previous field set include a per-species step lift.
     const unit=img.naturalWidth/4;
@@ -246,8 +248,12 @@ export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:numbe
     const side=extent*unit/(unit-4), inset=2*side/unit;
     c.save();
     c.translate(x,y-extent*lift);
-    if(Math.sin(angle)>.01)c.scale(-1,1);
+    const mirror=Math.sin(angle)>.01;
+    if(mirror)c.scale(-1,1);
     c.drawImage(img,unit*column,unit*row,unit,unit,-side/2,-side+inset,side,side);
     c.restore();
+    const ink=spriteInk(img,x,y+inset,side,side,{row,mirror});
+    if(walk)ink.top-=extent*petGait(id).lift;
+    return ink;
 }
 

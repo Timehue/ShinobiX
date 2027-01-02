@@ -24,15 +24,18 @@ import { WICK_GUARDIAN_TEMPLATE, WICK_LAMPS, WICK_ROCK_LEDGES } from '../../../.
 import { SectorModelFigure, type SectorModelHandle } from '../../components/SectorModelFigure';
 import { isPlayerModel, starterModel, useSprintStyle } from '../../lib/player-model';
 import { usePlayerGaits, useWorldModelArtBase } from '../../lib/sector-obstacles';
-import { PAINTED_NPC_HEIGHT, paintedNpcKind } from '../../lib/painted-npc';
+import { PAINTED_NPC_HEIGHT, npcIdleUrl, paintedNpcKind } from '../../lib/painted-npc';
 import { TERRAIN_STARTER_HEIGHT, TERRAIN_STARTER_STILL, terrainStarter } from '../../lib/terrain-starter';
 import { sharedAvatarFor } from '../../lib/shared-avatar';
-import { journeyFigure, journeyStepMs, pennFigure } from './journey-figures';
+import { journeyFigure, journeyStepMs, paintFacingNpc, pennFigure } from './journey-figures';
 
 import { journeyArt,wildlifeDirectory } from './journey-art';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import { foragingAnimal, wildPose } from './journey-wild-motion';
-import { fieldApproach, fieldInteraction, heading, padHeading, walkToSite, type localAtlasMark } from './journey-directions';
+import { fieldApproach, fieldInteraction, padHeading, walkToSite, type localAtlasMark } from './journey-directions';
+import { doorTitle, fieldType, figureAt, paintNameplates, siteSubject, type FigureBounds, type JourneyCaption } from './journey-nameplates';
+import { inside, minimapBounds, type Bounds, type Offset } from './journey-label-layout';
+import { spriteInk } from './journey-sprite-ink';
 import { companionSize, journeyFollower } from './journey-follower';
 import type { FieldOptions } from './use-journey-options';
 import type { MenuPage } from './JourneyMenu';
@@ -53,13 +56,16 @@ const fieldNotes=[
 ];
 // Shifts, in tiles, that seat a road's note on its painting: against the loft wall, and back from the quay's edge.
 const roadNotes:Record<number,{x:number;rise:number}|undefined>={2:{x:0,rise:-.9},4:{x:-.6,rise:.3}};
-function artwork(key:string){
+function loadArtwork(key:string){
     if(!images.has(key)){
         const img=new Image();
         setWorldArtSource(img,journeyArt[key]??key);
         images.set(key,img);
     }
-    const img=images.get(key)!;
+    return images.get(key)!;
+}
+function artwork(key:string){
+    const img=loadArtwork(key);
     return img.complete && img.naturalWidth ? img : null;
 }
 /** Whether a painting is on screen or still on its way. A failed one hands the map back to the tile ground. */
@@ -80,7 +86,6 @@ import {playGameSfx} from '../../lib/game-audio';
 import {journeyStepGround} from './journey-figures';
 
 type View={area:string;left:number;top:number;size:number;stepX:number};
-type FigureBounds = {left:number; right:number; top:number; bottom:number; wild?:number; peer?:string; site?:JourneySite; self?:boolean; companion?:boolean};
 type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=250;
 // The kitchen speakers stand six tiles apart. Keep both figures inside the
@@ -156,7 +161,32 @@ export default function JourneyMap(props:Props){
         if(figure)models.current.set(key,figure);else models.current.delete(key);
     },[]);
     const paintedFigures=useRef<FigureBounds[]>([]);
-    const miniMap=useRef<FigureBounds | null>(null);
+    const controls=useRef<Bounds[]>([]);
+    const minimap=useRef<Bounds|undefined>(undefined);
+    // Measure only on layout changes. Reserve the buttons individually so the
+    // corners of the directional pad remain available on small phones.
+    useLayoutEffect(()=>{
+        const field=canvas.current!;
+        const parts=field.parentElement!.querySelectorAll<HTMLElement>(
+            '.journey-pad button,.journey-talk,.journey-scale,.journey-key-hint,.journey-field-reply,.pact-pace,.pact-route');
+        const read=()=>{
+            const origin=field.getBoundingClientRect();
+            if(!origin.width||!origin.height)return;
+            const sx=field.clientWidth/origin.width,sy=field.clientHeight/origin.height;
+            controls.current=Array.from(parts,node=>node.getBoundingClientRect())
+                .filter(r=>r.width&&r.height)
+                .map(r=>({left:(r.left-origin.left)*sx,right:(r.right-origin.left)*sx,
+                    top:(r.top-origin.top)*sy,bottom:(r.bottom-origin.top)*sy}));
+        };
+        read();
+        const observer=new ResizeObserver(read);
+        observer.observe(field);
+        parts.forEach(node=>observer.observe(node));
+        return ()=>observer.disconnect();
+    },[callout,props.clearing,props.settings.hints,props.mark]);
+    function overControls(x:number,y:number){
+        return (minimap.current && inside(minimap.current,x,y)) || controls.current.some(box=>inside(box,x,y));
+    }
     const offsets=useRef(new Map<string,number>());
     useEffect(()=>{
         // A shared doorstep has one collision tile. Give people standing there
@@ -404,6 +434,8 @@ export default function JourneyMap(props:Props){
     },[nearest,step,stopWalking,callout,props.locked,props.journey.position.area,followRoute,finishClearing]);
     useEffect(()=>{
         const el=canvas.current!,ctx=el.getContext('2d');if(!ctx)return;
+        const nameType=fieldType(el);
+        const labelOffsets=new Map<string,Offset>();
         const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
         let frame=0,last=0,spinnerStep=0,workStep=0,workTime=0;
         let animal=foragingAnimal();
@@ -437,6 +469,7 @@ export default function JourneyMap(props:Props){
         let previousPassages=live.current.journey.passages, passageStarted=-Infinity;
         let cameraX=0,cameraY=0,previousScale=0;
         let focusJourney:JourneyProgress|undefined,focusAt:JourneyProgress['position']|undefined,focusLook:Tile|undefined;
+        let activeSite:JourneySite|undefined;
         const groundPatches=new Map<string,HTMLCanvasElement>();
         const peerFeet=new Map<string,{x:number;y:number;goal:Tile;route:Tile[]}>();
         function paint(now:number){
@@ -562,7 +595,8 @@ export default function JourneyMap(props:Props){
             // On a phone the last rows of a road sit beside the walking pad. The view cannot drop any lower there,
             // so it slides up to one tile to the left and brings what stands next to the player out from under it.
             if(beyond&&w<600)aimX-=Math.max(0,Math.min(1,(focusY+.5-h/size/2-aimY)/2,aimX+spare(-beyond.left)));
-            const follow=room||motion.matches||teleport||resized||previousScale!==size?1:1-Math.exp(-dt/55);
+            const zoomChanged=previousScale!==size;
+            const follow=room||motion.matches||teleport||resized||zoomChanged?1:1-Math.exp(-dt/55);
             cameraX+=(aimX-cameraX)*follow;cameraY+=(aimY-cameraY)*follow;previousScale=size;
             // In a split window the six tiles may no longer fit between the
             // thumb controls. Keep a tap margin on the left and move the
@@ -592,7 +626,7 @@ export default function JourneyMap(props:Props){
             const lights=paintedRoom||fittedField||wharf||grove?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
-            const captions:{text:string;x:number;y:number;distance:number;site?:JourneySite;wild?:number}[]=[];
+            const captions:JourneyCaption[]=[];
             const mask=journeyWalkMask(a,restored);
             const ridge=plan&&(plan.rows[0].includes('*')||a.id==='west-shaft');
             const terrain=cave?null:artwork(room&&!ridge&&!aboard?'terrain':'field-ground');
@@ -606,13 +640,13 @@ export default function JourneyMap(props:Props){
             }
             function drawFigure(key:string,kind:string,x:number,y:number,xx:number,yy:number,moving:boolean,snap:boolean,portrait?:string,look?:Tile){
                 shade(xx,yy,figureHeight*.69,figureHeight*.23);
-                const model=models.current.get(key),starter=kind?terrainStarter(kind,key):undefined;
+                const model=models.current.get(key),npc=paintedNpcKind(kind),starter=kind?terrainStarter(kind,key):undefined;
                 if(model){
                     // The model sees ground travel in its own units. Zoom changes only the final paint.
                     // Painted starters and townspeople fill more of their frames than a custom model: bring them all to
                     // one height, and let the stride cover more ground units so the feet still hold the floor.
-                    const tall=starter?TERRAIN_STARTER_HEIGHT:paintedNpcKind(kind)?PAINTED_NPC_HEIGHT:54*1.18,unit=30*tall/(54*1.18);
-                    if(snap)model.snap(x*unit,y*unit,1080);
+                    const tall=starter?TERRAIN_STARTER_HEIGHT:npc?PAINTED_NPC_HEIGHT:54*1.18,unit=30*tall/(54*1.18);
+                    if(snap)model.snap(x*unit,y*unit,1080,look);
                     else model.place(x*unit,y*unit,1080,moving&&!motion.matches,key===self.name&&running?'run':'walk',true,look);
                     c.save();c.translate(xx,yy);
                     const magnification=figureHeight/tall;
@@ -621,14 +655,26 @@ export default function JourneyMap(props:Props){
                     c.restore();
                     if(painted)return;
                 }
+                if(npc&&look){
+                    const sheet=loadArtwork(npcIdleUrl(npc));
+                    // Only fall back to the front portrait if the directional sheet fails.
+                    if(!sheet.complete)return;
+                    if(sheet.naturalWidth){
+                        paintFacingNpc(c,npc,look,xx,yy,figureHeight,sheet);
+                        return;
+                    }
+                }
                 // A starter stands in the same painted outfit the overworld walks it in.
                 const standing=kind?artwork(starter?.standing??worldStandingFigureUrl(kind)):null;
                 if(standing&&starter){
                     const height=figureHeight/TERRAIN_STARTER_STILL,width=height*standing.naturalWidth/standing.naturalHeight;
-                    c.drawImage(standing,xx-width*starter.foot[0],yy-height*starter.foot[1],width,height);
+                    const [footX,footY]=starter.foot;
+                    c.drawImage(standing,xx-width*footX,yy-height*footY,width,height);
+                    return spriteInk(standing,xx+width*(.5-footX),yy+height*(1-footY),width,height);
                 }else if(standing){
                     const width=figureHeight*standing.naturalWidth/standing.naturalHeight;
                     c.drawImage(standing,xx-width/2,yy-figureHeight,width,figureHeight);
+                    return spriteInk(standing,xx,yy,width,figureHeight);
                 }else if(!kind){
                     // While a custom model loads, identify its owner with their portrait or initial.
                     const r=figureHeight*.28, cy=yy-r;
@@ -638,15 +684,16 @@ export default function JourneyMap(props:Props){
                     if(image)c.drawImage(image,xx-r,cy-r,2*r,2*r);
                     else{c.fillStyle='#f5e6bb';c.font='bold '+Math.round(r)+'px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(key.slice(0,1),xx,cy);}
                     c.restore();
+                    return {left:xx-r,right:xx+r,top:cy-r,bottom:yy};
                 }
             }
             function traveler(person:Appearance,x:number,y:number,anchor:number,moving:boolean,snap:boolean){
                 const xx=sx(x)+size*(offsets.current.get(person.name)??0),yy=sy(y)+size*anchor;
-                figures.push({left:xx-figureHeight*.27,right:xx+figureHeight*.27,top:yy-figureHeight,bottom:yy,
-                    peer:person.name===self.name?undefined:person.name,self:person.name===self.name});
                 const custom=isPlayerModel(person.playerModel);
                 const portrait=custom?((person===self&&self.avatarImage)||sharedAvatarFor(live.current.sharedImages,person.name)):undefined;
-                drawFigure(person.name,custom?'':starterModel('',person.starterWorldModel),x,y,xx,yy,moving,snap,portrait,person===self?selfLook.current:undefined);
+                const ink=drawFigure(person.name,custom?'':starterModel('',person.starterWorldModel),x,y,xx,yy,moving,snap,portrait,person===self?selfLook.current:undefined);
+                figures.push({left:xx-figureHeight*.27,right:xx+figureHeight*.27,top:yy-figureHeight,bottom:yy,ink,
+                    peer:person.name===self.name?undefined:person.name,self:person.name===self.name});
             }
             function prop(key:string,x:number,y:number,width:number,height:number,flip=false){
                 if(lights&&!key.endsWith('-bridge'))shade(x,y,width*.85,Math.max(height*.22,width*.22));
@@ -964,7 +1011,8 @@ export default function JourneyMap(props:Props){
                     // Keep the whole rack or lamp curb on its side of the footpath.
                     actorX+=Math.sign(x-s.approach[0])*Math.max(0,(observation.size*observation.width-1)/2);
                 }
-                const halt=meeting.current, watch=s.watch && j.party.length>0 && !j.cleared.includes(s.encounter!) ? s.watch : undefined;
+                const sightline=s.watch&&!j.cleared.includes(s.encounter!)?s.watch:undefined;
+                const halt=meeting.current, watch=j.party.length?sightline:undefined;
                 if(halt?.site===s && watch &&
                     halt.at[0]===p.x && halt.at[1]===p.y){
                     const walked=motion.matches?0:Math.min(halt.steps,Math.max(0,(now-halt.start-200)/220));
@@ -993,22 +1041,26 @@ export default function JourneyMap(props:Props){
                     npcMoving=!motion.matches&&workStep!==before;
                 }
                 const kitchenTable=a.id==='siv-kitchen' && s.kind==='job';
-                let towardTraveler:Tile|undefined=watch;
+                let towardTraveler:Tile|undefined=sightline;
                 if(s===live.current.speaker && journeyFigure(s) && (actorX!==p.x||actorY!==p.y)){
                     selfLook.current=[actorX-p.x,actorY-p.y];
                     towardTraveler=[p.x-actorX,p.y-actorY];
                 }
                 objects.push({depth:kitchenTable?y+.06:actorY-.1,draw:()=>{
                     const xx=sx(actorX),yy=sy(actorY)+size*(.35-(seat?.rise??0));
+                    let ink:Bounds|undefined;
                     function hit(halfWidth:number,height:number,center=xx){
-                        figures.push({left:center-halfWidth,right:center+halfWidth,top:yy-height,bottom:yy,site:s});
+                        figures.push({left:center-halfWidth,right:center+halfWidth,top:yy-height,bottom:yy,site:s,ink});
                     }
                     function post(){prop('waypost',xx,yy,size*.83,size*1.5);hit(size*.415,size*1.5);}
-                    let captionX=xx,caption=watch ? s.name+' · Watching '+heading([0,0],watch) : s.name;
+                    let captionX=xx,caption=s.name;
                     let captionY=yy-size*1.48;
                     const distance=Math.min(journeySiteDistance(s,[p.x,p.y]),journeyDistance([actorX,actorY],[p.x,p.y]));
                     if(s.kind==='door'){
                         const to=journeyArea(s.target!.area)!,opening=frontierOpening(a,s);
+                        caption=doorTitle(s.name,to.name);
+                        // A south exit sits in the floor, just beyond the approaching traveler's feet.
+                        if(room && y===a.height-2)captionY=yy-size*.5;
                         const look=room?wayLook(a.id,s):undefined,way=look&&wayBox(look);
                         if(look&&!frontierWayOpen(s,j))caption=s.obstacle!.name;
                         if(way){
@@ -1020,8 +1072,8 @@ export default function JourneyMap(props:Props){
                             figures.push({left:x-reach,right:x+reach,top:y-rise,bottom:y+rise,site:s});
                             captionX=x;captionY=y-rise-14;
                         }else if(s.style==='grove-keeper'){
-                            drawFigure(a.id+'/'+s.id,'patrol',actorX,actorY,xx,yy,false,changedArea,undefined,[p.x-actorX,p.y-actorY]);
-                            hit(figureHeight*.35,figureHeight);caption='Cedar House keeper';captionY=yy-figureHeight-10;
+                            ink=drawFigure(a.id+'/'+s.id,'patrol',actorX,actorY,xx,yy,false,changedArea,undefined,[p.x-actorX,p.y-actorY]);
+                            hit(figureHeight*.35,figureHeight);caption='Cedar House keeper';captionY=yy-figureHeight-8;
                         }else if(s.style==='packet-berth'){
                             const shut=!siteAvailable(s,j);
                             if(shut)caption='Packet landing';
@@ -1103,8 +1155,9 @@ export default function JourneyMap(props:Props){
                         const visit=j.groveVisitor;
                         if(visit&&!visit.token){
                             shade(xx,yy,figureHeight*.65,figureHeight*.2);
-                            const extent=paintGroveVisitor(c,visit.template,xx,yy,figureHeight,motion.matches?0:now,Math.atan2(p.x-x,p.y-y),fieldAtlas);
-                            hit(extent*.55,extent);caption=wildSpeciesName(visit.template)??s.name;captionY=yy-extent-10;
+                            const visitor=paintGroveVisitor(c,visit.template,xx,yy,figureHeight,motion.matches?0:now,Math.atan2(p.x-x,p.y-y),fieldAtlas);
+                            ink=visitor.ink;
+                            hit(visitor.size*.55,visitor.size);caption=wildSpeciesName(visit.template)??s.name;captionY=yy-visitor.size-10;
                         }else caption='Quiet clearing';
                     }else if(a.id==='siv-yard'&&s.id==='sill'){
                         hit(size*.8,size*2.5);captionY=yy-size*2.5;
@@ -1197,13 +1250,15 @@ export default function JourneyMap(props:Props){
                         const species=guardian?WICK_GUARDIAN_TEMPLATE:home!.template;
                         const image=fieldAtlas(fieldPetSheet(species));
                         const wading=guardian?swimming:field.material[Math.round(actorY)*a.width+Math.round(actorX)]==='water';
+                        const lift=wading?extent*(swimming ? .29 : .18):0;
                         if(wading){
                             c.save();c.beginPath();c.rect(xx-extent,yy-2*extent,2*extent,2*extent);c.clip();
-                            c.translate(0,extent*(swimming ? .29 : .18));
+                            c.translate(0,lift);
                         }
                         if(image){
                             shade(xx,yy,extent*.74,extent*.22);
-                            paintPet(c,image,xx,yy,extent,animalFacing,animalWalking&&!motion.matches,motion.matches?0:now,species);
+                            ink=paintPet(c,image,xx,yy,extent,animalFacing,animalWalking&&!motion.matches,motion.matches?0:now,species);
+                            if(wading){ink.top+=lift;ink.bottom=Math.min(yy,ink.bottom+lift);}
                         }else prop(guardian?'turtle':['hare','hawk','turtle','fox','heron','hare'][district],xx,yy,extent,extent);
                         if(wading)c.restore();
                         if(active)hit(extent*.65,extent);
@@ -1212,7 +1267,7 @@ export default function JourneyMap(props:Props){
                         // A story animal keeps still and turns to whoever is close.
                         const species=s.style.slice(6),extent=figureHeight*companionSize(species),sheet=fieldAtlas(fieldPetSheet(species));
                         shade(xx,yy,extent*.74,extent*.22);
-                        if(sheet)paintPet(c,sheet,xx,yy,extent,Math.atan2(p.x-x,p.y-y),false,motion.matches?0:now,species);
+                        if(sheet)ink=paintPet(c,sheet,xx,yy,extent,Math.atan2(p.x-x,p.y-y),false,motion.matches?0:now,species);
                         hit(extent*.6,extent);captionY=yy-extent-12;
                     }
                     else if(s.style==='cot'){
@@ -1237,10 +1292,11 @@ export default function JourneyMap(props:Props){
                         const kind=journeyFigure(s);
                         if(kind){
                             const pair=s.name==='Adra and Penn', reach=pair?size*.58:0;
-                            drawFigure(a.id+'/'+s.id,kind,actorX,actorY,xx-reach,yy,npcMoving,changedArea,undefined,towardTraveler);
+                            const body=drawFigure(a.id+'/'+s.id,kind,actorX,actorY,xx-reach,yy,npcMoving,changedArea,undefined,towardTraveler);
+                            if(!pair)ink=body;
                             if(pair)drawFigure(a.id+'/penn',pennFigure,x,y,xx+reach,yy,false,changedArea,undefined,towardTraveler);
                             hit(reach+figureHeight*.34,figureHeight);
-                            captionY=yy-figureHeight-15;
+                            captionY=yy-figureHeight-8;
                         }else if(!room)post();
                     }
                     if(!active)return;
@@ -1250,7 +1306,11 @@ export default function JourneyMap(props:Props){
                     // A room's way out, and a window or notice with no figure to tap, is named
                     // from as far as E reaches for it. Its label is then the touch target.
                     const bare=s.kind==='door'||!figures.some(f=>f.site===s);
-                    if(distance<(watch?7.1:room&&!bare?1.4:3.1) ||!room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor)captions.push({text:caption,x:captionX,y:captionY,distance,site:s});
+                    if(distance<(watch?7.1:room&&!bare?1.4:3.1) ||!room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor){
+                        const visitor=grove&&s.id==='visitor'&&j.groveVisitor&&!j.groveVisitor.token;
+                        const subject=visitor ? {role:'wildlife' as const} : siteSubject(s,j.cleared);
+                        captions.push({...subject,text:caption,x:captionX,y:captionY,distance,site:s});
+                    }
                 }});
             }
             nearbyWild.current=undefined;
@@ -1275,7 +1335,7 @@ export default function JourneyMap(props:Props){
                     const elder=j.wildVisit?.elders?.includes(pet.slot),color=j.wildVisit?.colors?.includes(pet.slot);
                     const extent=figureHeight*pet.scale*(elder?ELDER_SCALE:1);
                     if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
-                    const rare=pet.rarity==='rare',tracked=live.current.tracks?.slot===pet.slot;
+                    const tracked=live.current.tracks?.slot===pet.slot;
                     const plain=fieldAtlas(fieldPetSheet(pet.template));
                     if(!plain)continue;
                     const sheet=color?chromaticAtlas(pet.template,plain):plain;
@@ -1293,15 +1353,17 @@ export default function JourneyMap(props:Props){
                             c.lineWidth=1.75;c.strokeStyle='#ffdb79';c.stroke();
                         }
                         const feet=yy+(swimming?extent*(pet.wades?.12:.28):0);
-                        paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving&&!motion.matches,motion.matches?0:clock+pet.slot*184,pet.template,pet.alert);
+                        const ink=paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving&&!motion.matches,motion.matches?0:clock+pet.slot*184,pet.template,pet.alert);
+                        if(swimming)ink.bottom=Math.min(ink.bottom,yy);
                         const tuft=!swimming&&tuftAt(pet.x,pet.y),blade=Math.min(size*.92,extent*.4);
                         if(tuft)prop('kit:'+tuft,xx,yy+size*.16,blade,blade);
                         c.restore();
-                        figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
-                        if(pet.alert||selectedWild.current===pet.slot||tracked||(rare||elder||color)&&near<5)captions.push({
-                            text:wildTitle(pet.name,pet.slot,j.wildVisit)+drawLevel(pet.slot)+(rare?' · Rare':'')+(pet.alert?' · On guard':''),x:xx,y:yy-extent-12,distance:0,
-                            wild:tracked?pet.slot:undefined,
-                        });
+                        figures.push({wild:pet.slot,ink,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
+                        // Companions share the same focus and range rules. A followed track keeps its name in sight.
+                        if(tracked||(selectedWild.current??nearbyWild.current)===pet.slot){
+                            captions.push({role:'wildlife',wild:pet.slot,level:wildSlotLevel(a.id,pet.slot,j.wildVisit),
+                                text:wildTitle(pet.name,pet.slot,j.wildVisit),x:xx,y:yy-extent-8,distance:0});
+                        }
                     }});
                 }
                 if(el.dataset.wildCount!==String(visible))el.dataset.wildCount=String(visible);
@@ -1328,8 +1390,8 @@ export default function JourneyMap(props:Props){
                 peerFeet.set(peer.name,feet);
                 objects.push({depth:feet.y,draw:()=>{
                     traveler(peer,feet.x,feet.y,.35,moving,snapped);
-                    captions.push({text:peer.name+(peer.busy?' · Busy':''),x:sx(feet.x)+size*(offsets.current.get(peer.name)??0),
-                        y:sy(feet.y)+size*.35-figureHeight-15,distance:journeyDistance([p.x,p.y],[feet.x,feet.y])});
+                    captions.push({role:'traveler',text:peer.name,busy:peer.busy,x:sx(feet.x)+size*(offsets.current.get(peer.name)??0),
+                        y:sy(feet.y)+size*.35-figureHeight-8,distance:journeyDistance([p.x,p.y],[feet.x,feet.y])});
                 }});
             }
             const species=live.current.lead,helping=scene&&!motion.matches?scene:undefined;
@@ -1426,60 +1488,32 @@ export default function JourneyMap(props:Props){
                     c.restore();
                 }
             }
-            paintedFigures.current=figures;
             const tracks=live.current.tracks;
             const nearby=tracks && canApproachWild(tracks,j.position.x,j.position.y) ? tracks :
                 nearbyWild.current===undefined?undefined:meadowSlot(a.id,nearbyWild.current,j.wildVisit?.rareSlots,j.wildVisit?.templates);
-            const hint=nearby?(nearby.rarity==='standard'?'':nearby.rarity[0].toUpperCase()+nearby.rarity.slice(1)+' · ')+wildTitle(nearby.name,nearby.slot,j.wildVisit)+drawLevel(nearby.slot)+
+            const hint=nearby?wildTitle(nearby.name,nearby.slot,j.wildVisit)+drawLevel(nearby.slot)+
                 ((wildSlotLevel(a.id,nearby.slot,j.wildVisit)??0)-(j.members.find(m=>m.key===j.party[0])?.level??Infinity)>=5?' · Strong':''):'';
             if(hint!==previousWildHint){previousWildHint=hint;setWildHint(hint);}
             if(!live.current.locked&&(focusJourney!==j||focusAt!==target||focusLook!==selfLook.current||focusedWild!==nearby?.slot)){
                 focusJourney=j;focusAt=target;focusLook=selfLook.current;focusedWild=nearby?.slot;
                 const at:Tile=[target.x,target.y];
-                setFocusSite(fieldInteraction(a,j,at,focusLook)??(!nearby?fieldApproach(a,j,at):undefined));
+                activeSite=fieldInteraction(a,j,at,focusLook)??(!nearby?fieldApproach(a,j,at):undefined);
+                setFocusSite(activeSite);
             }
-            // Labels stay pinned to what they name. Dodging the walking traveler made a
-            // doorway's label leap above and below the player on every stride.
-            const occupied=figures.filter(f=>!f.self);
-            c.font='600 12px system-ui';c.textAlign='center';c.textBaseline='middle';
-            for(const caption of captions.sort((a,b)=>a.distance-b.distance)){
-                // The longest animal label is wider than a phone. It narrows to fit.
-                const width=Math.min(w-4,c.measureText(caption.text).width+16),room=width-8;
-                if(caption.x < -width/2 || caption.x>w+width/2 || caption.y < -figureHeight || caption.y>h+figureHeight)continue;
-                // A nearby post can fill every row above the speaker. Try the shoulder
-                // on either side while the label is still within a tile of its owner.
-                for(const offset of caption.distance<=1?[0,-size,size]:[0]){
-                    const x=Math.max(width/2+2,Math.min(w-width/2-2,caption.x+offset)),left=x-width/2,right=x+width/2;
-                    const overlaps=occupied.filter(r=>right+2>r.left&&left-2<r.right);
-                    const rows=[caption.y,...overlaps.flatMap(r=>[r.top-14,r.bottom+14])].sort((a,b)=>Math.abs(a-caption.y)-Math.abs(b-caption.y));
-                    const y=rows.find(y=>y>=12&&y<=h-12&&Math.abs(y-caption.y)<=figureHeight+24&&overlaps.every(r=>y+12<r.top||y-12>r.bottom));
-                    if(y===undefined)continue;
-                    // A label is drawn above what it names. A tap on the words selects that site.
-                    if(caption.site)figures.push({left,right,top:y-11,bottom:y+11,site:caption.site});
-                    if(caption.wild!==undefined){
-                        figures.push({left,right,top:y-12,bottom:y+12,wild:caption.wild});
-                        c.fillStyle='#11292bef';c.fillRect(left,y-11,width,22);
-                        c.lineWidth=1;c.strokeStyle='#ffcf72';c.strokeRect(left+.5,y-10.5,width-1,21);
-                        c.fillStyle='#ffe2a1';c.fillText(caption.text,x,y,room);
-                        occupied.push({left,right,top:y-11,bottom:y+11});break;
-                    }
-                    if(fieldKit||roadPlate||wharf){
-                        c.lineWidth=3;c.strokeStyle='#322b25';c.strokeText(caption.text,x,y,room);c.fillStyle='#fff0d4';c.fillText(caption.text,x,y,room);
-                        occupied.push({left,right,top:y-11,bottom:y+11});break;
-                    }
-                    c.fillStyle='#0a1020eb';c.fillRect(left,y-11,width,22);
-                    c.strokeStyle='#a98a52';c.strokeRect(left+.5,y-10.5,width-1,21);c.fillStyle='#f5e6bb';c.fillText(caption.text,x,y,room);
-                    occupied.push({left,right,top:y-11,bottom:y+11});break;
-                }
-            }
-            miniMap.current=null;
+            // A tall road keeps its shape and gives up width, so the map never hides what stands under it.
+            const insetMap=live.current.mark || !['home','rest','shrine'].includes(a.kind)
+                ? minimapBounds(w,a.width,a.height,h) : undefined;
+            minimap.current=insetMap;
+            if(resized||teleport||zoomChanged)labelOffsets.clear();
+            const reserved=insetMap?[...controls.current,insetMap]:controls.current;
+            paintNameplates(c,nameType,captions,figures,reserved,w,h,labelOffsets,
+                live.current.speaker??destination.current??meeting.current?.site??activeSite);
+            paintedFigures.current=figures;
             let mapEdge='';
-            if(live.current.mark || !['home','rest','shrine'].includes(a.kind)){
-                // A tall road keeps its shape and gives up width, so the map never hides what stands under it.
-                const mw=Math.min(w<600?94:134,h*(w<600?.2:.34)*a.width/a.height),mh=mw*a.height/a.width;
-                const ox=w-mw-12,oy=12,scale=mw/a.width;
+            if(insetMap){
+                const mw=insetMap.right-insetMap.left-6,mh=insetMap.bottom-insetMap.top-6;
+                const ox=insetMap.left+3,oy=insetMap.top+3,scale=mw/a.width;
                 mapEdge=Math.round(mw)+20+'px';
-                miniMap.current={left:ox-3,right:ox+mw+3,top:oy-3,bottom:oy+mh+3};
                 c.save();
                 c.fillStyle='#211a14e6';c.fillRect(ox-3,oy-3,mw+6,mh+6);
                 c.strokeStyle='#e1bf80';c.lineWidth=1;c.strokeRect(ox-2.5,oy-2.5,mw+5,mh+5);
@@ -1566,8 +1600,9 @@ export default function JourneyMap(props:Props){
             }}
             onPointerMove={e=>{
                 if(e.pointerType!=='mouse'||a.kind!=='road'&&!a.frontier)return;
-                const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
-                selectedWild.current=paintedFigures.current.findLast(f=>f.wild!==undefined&&x>=f.left&&x<=f.right&&y>=f.top&&y<=f.bottom)?.wild;
+                const field=e.currentTarget,r=field.getBoundingClientRect();
+                const x=(e.clientX-r.left)*field.clientWidth/r.width,y=(e.clientY-r.top)*field.clientHeight/r.height;
+                selectedWild.current=overControls(x,y)?undefined:figureAt(paintedFigures.current,x,y)?.wild;
             }} onPointerDown={e=>{
             if(props.locked)return;
             if(clearing){
@@ -1581,24 +1616,22 @@ export default function JourneyMap(props:Props){
             // from the conversation this press can open.
             e.preventDefault();
             e.currentTarget.focus({preventScroll:true});
+            const x=(e.clientX-box.left)*e.currentTarget.clientWidth/box.width;
+            const y=(e.clientY-box.top)*e.currentTarget.clientHeight/box.height;
             if(challenger?.watch){inspectNearbySite(challenger);return;}
-            const tile:Tile=[Math.floor((e.clientX-box.left)/v.stepX+v.left),Math.floor((e.clientY-box.top)/v.size+v.top)];
-            const x=e.clientX-box.left,y=e.clientY-box.top;
-            const mini=miniMap.current;
-            if(mini && x>=mini.left&&x<=mini.right&&y>=mini.top&&y<=mini.bottom){
-                stopWalking();props.onMenu('atlas');return;
-            }
-            const body=paintedFigures.current.findLast(f=>(f.peer||f.site)&&x>=f.left&&x<=f.right&&y>=f.top&&y<=f.bottom);
+            if(minimap.current&&inside(minimap.current,x,y)){stopWalking();props.onMenu('atlas');return;}
+            if(overControls(x,y))return;
+            const tile:Tile=[Math.floor(x/v.stepX+v.left),Math.floor(y/v.size+v.top)];
+            const body=figureAt(paintedFigures.current,x,y);
             const peer=body?.peer?props.peers?.find(p=>p.name===body.peer):!body&&props.peers?.find(p=>p.x===tile[0]&&p.y===tile[1]);
             if(peer){props.onPeer(peer);return;}
-            const site=body?.site??a.sites.find(s=>visibleJourneySite(s,j)&&journeyDistance(s.tile,tile)===0)
+            const site=body?.wild!==undefined?undefined:body?.site??a.sites.find(s=>visibleJourneySite(s,j)&&journeyDistance(s.tile,tile)===0)
                 ??a.sites.find(s=>{const sill=walkingExitTile(a,s);return sill&&siteAvailable(s,j)&&journeyDistance(sill,tile)===0;});
-            const wild=paintedFigures.current.findLast(f=>f.wild!==undefined&&x>=f.left&&x<=f.right&&y>=f.top&&y<=f.bottom);
-            selectedWild.current=wild?.wild;
-            if(!site&&wild?.wild!==undefined){
-                const pet=meadowSlot(a.id,wild.wild,j.wildVisit?.rareSlots,j.wildVisit?.templates);
+            selectedWild.current=body?.wild;
+            if(body?.wild!==undefined){
+                const pet=meadowSlot(a.id,body.wild,j.wildVisit?.rareSlots,j.wildVisit?.templates);
                 if(!pet)return;
-                if(canApproachWild(pet,j.position.x,j.position.y)){props.onWild(wild.wild);return;}
+                if(canApproachWild(pet,j.position.x,j.position.y)){props.onWild(body.wild);return;}
                 // Too far to approach: walk to the nearest spot in reach, and open the
                 // approach on arrival. This used to show a notice that never cleared,
                 // and a notice on screen switches off every walking control.

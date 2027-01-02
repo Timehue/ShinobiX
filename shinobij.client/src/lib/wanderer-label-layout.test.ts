@@ -97,3 +97,24 @@ test('the actual festival phone crowd keeps Ko near his own portrait below the s
     assert(Math.hypot(Math.max(owner.x-placed.x-placed.width,placed.x-owner.x-owner.width,0),Math.max(owner.y-placed.y-placed.height,placed.y-owner.y-owner.height,0))<=28);
     assert.deepEqual(placeWandererLabel(name,scene,occupied,shift,owner),shift,'the resolved name stays stable');
 });
+
+test('a group arriving beside the journal keeps its names close and clear at fractional zoom', () => {
+    const journal = { x: 272, y: 0, width: 96, height: 82 };
+    const peers = Array.from({ length: 16 }, (_, i) => ({
+        x: 76.25 + (i % 4) * 56.5, y: 40.125 + Math.floor(i / 4) * 61.25,
+        width: 20.5, height: 38.75,
+    }));
+    const occupied = [journal, ...peers];
+    for (const peer of peers) {
+        const name = { x: peer.x - 22, y: peer.y + peer.height + 4, width: 64.5, height: 12 };
+        const shift = placeWandererLabel(name, bounds, occupied, { x: 0, y: 0 }, peer);
+        const box = { ...name, x: name.x + shift.x, y: name.y + shift.y };
+        assert.ok(occupied.every(other => !overlaps(box, other)));
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= bounds.width && box.y + box.height <= bounds.height);
+        const dx = Math.max(peer.x - box.x - box.width, box.x - peer.x - peer.width, 0);
+        const dy = Math.max(peer.y - box.y - box.height, box.y - peer.y - peer.height, 0);
+        assert.ok(Math.hypot(dx, dy) <= peer.height * 1.2);
+        assert.deepEqual(placeWandererLabel(name, bounds, [...occupied].reverse(), shift, peer), shift);
+        occupied.push(box);
+    }
+});

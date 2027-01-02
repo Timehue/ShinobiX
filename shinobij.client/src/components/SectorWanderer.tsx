@@ -514,6 +514,8 @@ export function SectorWanderer({
     // near their owners rather than adding a second static vertical offset.
     const ofEvent = !!wanderer.figure || !!pose;
     const labelLane = routine || ofEvent ? 0 : labelLaneFor(wanderer.id);
+    const challenger = wanderer.movement === "pursue" || wanderer.verb === "attack" || wanderer.verb === "bountyHunter";
+    const subject = wanderer.roadBeastArt ? "wildlife" : challenger ? "challenger" : "resident";
     const questMarker = markerFor?.(wanderer) ?? null;
 
     return inNpcLayer(npcLayer, (
@@ -557,7 +559,9 @@ export function SectorWanderer({
                             : <WorldStandingFigure kind={standingKind} name={wanderer.name} />}
                     </span>
                 </span>
-                <span className="sector-wanderer-label" style={{ ["--label-lane"]: labelLane, borderBottomColor: wanderer.tellTint } as CSSProperties}>
+                <span className="sector-wanderer-label"
+                    data-subject={subject}
+                    style={{ ["--label-lane"]: labelLane, borderBottomColor: wanderer.tellTint } as CSSProperties}>
                     {!routine && questMarker && <NpcQuestMarker marker={questMarker} />}
                     {wanderer.name}
                 </span>

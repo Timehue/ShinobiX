@@ -1,6 +1,7 @@
-import type { JourneyArea, JourneySite } from '../../../../shared/first-pact-journey-world';
+import type { JourneyArea, JourneySite, Tile } from '../../../../shared/first-pact-journey-world';
 import { frontierArea } from '../../../../shared/first-pact-frontier';
 import type { StepGround } from '../../lib/pet-cry';
+import { facingFor, npcIdleFrame, npcStage, type PaintedNpc } from '../../lib/painted-npc';
 
 export const pennFigure = 'pilgrim';
 
@@ -47,6 +48,22 @@ export function journeyFigure(site: JourneySite): string | undefined {
     if (/netter|barge|harbor|rigger/i.test(site.name)) return 'angler';
     if (/mill|shaft|foreman|chalk|wheel|vat/i.test(site.name)) return 'rival-miner';
     return site.kind === 'battle' ? 'patrol' : 'merchant';
+}
+
+/** Keep the NPC's sightline in the still view and during the first model decode. */
+export function paintFacingNpc(c: CanvasRenderingContext2D, npc: PaintedNpc, look: Tile, x: number, y: number,
+    height: number, sheet: HTMLImageElement) {
+    const view = facingFor(...look);
+    const { firstCell, cols } = npcIdleFrame(npc, view);
+    const cell = sheet.naturalWidth / cols;
+    const scale = height / npcStage.body;
+    const size = npcStage.cell * scale;
+    c.save();
+    c.translate(x, y);
+    if (view > 4) c.scale(-1, 1);
+    c.drawImage(sheet, firstCell % cols * cell, Math.floor(firstCell / cols) * cell, cell, cell,
+        -size / 2, -npcStage.feet * scale, size, size);
+    c.restore();
 }
 
 const looks: Record<string, StepGround> = { cave:'stone', mine:'stone', ruin:'stone', house:'wood', wood:'grass', heath:'grass', marsh:'wet', fen:'wet', shore:'earth', hamlet:'earth', ridge:'snow' };

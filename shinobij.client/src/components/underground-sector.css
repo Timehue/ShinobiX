@@ -355,8 +355,16 @@
 .hg-avatar.has-sector-model > .hg-avatar-shadow { top: 100%; bottom: auto; transform: translate(-50%, -50%); }
 .hg-avatar.hg-wanderer .hg-avatar-aura { visibility: hidden; }
 .hg-wanderer.is-friendly { --npc-color: #9cd5bd; }.hg-wanderer.is-hostile { --npc-color: #e7a49c; }
-.hg-avatar-label { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 140px; background: #08111bed; border: 1px solid #7b959f5c; border-radius: 5px; padding: 4px 7px; font: 10px/1.3 system-ui; text-align: center; color: var(--npc-color); pointer-events: none; }
-.hg-avatar-label b, .hg-avatar-label small { display: block; }.hg-avatar-label small { color: #b6c3cd; font-size: 9px; margin-top: 2px; }
+.hg-avatar-label {
+    position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%);
+    display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: 4px;
+    width: max-content; max-width: 140px; padding: 0 2px;
+    text-shadow: var(--field-outline);
+    font: 600 10.5px/12px var(--font-body); text-align: center; color: var(--npc-color); pointer-events: none;
+}
+.hg-wanderer .hg-avatar-label b { font-family: var(--font-display); font-weight: 600; }
+.hg-party-figure .hg-avatar-label b { color: var(--field-traveler); font-weight: 750; }
+.hg-avatar-label small { color: #c7d4db; font-size: 9.5px; }
 .hg-avatar.hg-wanderer:focus-visible { outline: 2px solid #d9d8ff; outline-offset: 4px; border-radius: 50%; }
 .hg-event-dialog {
     box-sizing:border-box; margin:auto; width:min(520px,100vw - 24px); max-height:calc(100dvh - 32px);

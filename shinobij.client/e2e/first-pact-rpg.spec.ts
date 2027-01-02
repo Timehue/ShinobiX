@@ -110,7 +110,7 @@ test('the blue kitchen door is visible from the lane and names itself within rea
         Object.assign(window,{wickbridgePaint:paint});
         const proto=CanvasRenderingContext2D.prototype;
         proto.fillText=new Proxy(proto.fillText,{apply(fn,ctx,args){
-            if(ctx.canvas.closest('.journey-field')&&args[0]==='Open Siv’s kitchen door')paint.door=true;
+            if(ctx.canvas.closest('.journey-field')&&args[0]==='Siv’s kitchen')paint.door=true;
             return Reflect.apply(fn,ctx,args);
         }});
         proto.drawImage=new Proxy(proto.drawImage,{apply(fn,ctx,args){
@@ -150,6 +150,7 @@ test('the blue kitchen door is visible from the lane and names itself within rea
     journey.position.y=45;
     await page.reload();
     await expect.poll(painted).toEqual({house:true,door:true});
+    await expect(page.locator('.journey-field .journey-talk')).toContainText('Open Siv’s kitchen door');
     if(isMobile)await page.getByRole('button',{name:'Walk up',exact:true}).tap();
     else await page.locator('.journey-field > canvas').press('ArrowUp');
     await expect(page.getByRole('heading',{name:'Siv’s kitchen',exact:true})).toBeVisible();
@@ -1203,12 +1204,25 @@ test('Tovin spots the traveler four tiles out and starts at once, and a missing 
         localStorage.setItem('lastScreen.v1','firstPact');
         const ctx=CanvasRenderingContext2D.prototype;
         ctx.fillText=new Proxy(ctx.fillText,{apply(draw,brush,args){
-            if(brush.canvas.closest('.journey-field')&&args[0]==='Tovin · Watching west'){
-                Object.assign(window,{bridgeLabel:{x:args[1],y:args[2]}});
+            if(brush.canvas.matches('.journey-field > canvas')){
+                if(args[0]==='Tovin')Object.assign(window,{bridgeLabel:{x:args[1],y:args[2]}});
+                if(/Watching (north|east|south|west)/i.test(args[0]))Object.assign(window,{directionCaption:true});
+            }
+            return Reflect.apply(draw,brush,args);
+        }});
+        const idle='/world-figures/painted/idle/toma-reed.webp';
+        ctx.drawImage=new Proxy(ctx.drawImage,{apply(draw,brush,args){
+            if(brush.canvas.matches('.journey-field > canvas')&&args[0] instanceof HTMLImageElement&&
+                new URL(args[0].src).pathname===idle){
+                // The west pose is the reflected side view on the five-view sheet.
+                Object.assign(window,{westPose:args[1]===2*args[3]&&brush.getTransform().a<0});
             }
             return Reflect.apply(draw,brush,args);
         }});
     });
+    if(touch)await page.route('**/api/world/sector-layout',route=>json(route,{
+        obstaclesEnabled:true,playerGaitsEnabled:false,modelArtBase:'/journey-model-check',
+    }));
     const choices:JourneyChoice[]=journeyLoanChoices(),party=choices.map(p=>p.key),progress=createFirstPactProgress();
     const fresh:JourneyProgress={...newJourney(),scene:null,party,members:party.map(key=>({key,level:1}))};
     const {direction,from,lands}=stepIntoLane(fresh,'floodbell-road','stop-2');
@@ -1235,8 +1249,11 @@ test('Tovin spots the traveler four tiles out and starts at once, and a missing 
     const field=page.locator('.journey-field > canvas');
     await expect(field).toBeVisible();
     await paintedAvatarHeight(page);
-    // At five tiles the player can read his facing before taking the step that starts the battle.
+    // Before the triggering step, his pose carries the warning in both renderers.
     await page.waitForFunction(()=>Boolean((window as unknown as {bridgeLabel?:unknown}).bridgeLabel));
+    if(touch)await expect(page.locator('[data-resident="floodbell-road/stop-2"] .sector-model-figure')).toHaveAttribute('data-facing','6');
+    else await page.waitForFunction(()=>(window as Window & {westPose?:boolean}).westPose);
+    expect(await page.evaluate(()=>Boolean((window as Window & {directionCaption?:boolean}).directionCaption))).toBe(false);
     const revision=progress.journey.revision,step=page.getByRole('button',{name:'Walk '+direction,exact:true});
     const arrow='Arrow'+direction[0].toUpperCase()+direction.slice(1);
     if(touch)await step.tap();
@@ -1525,10 +1542,14 @@ for(const visitor of [
     const fight=await routeWildFight(page,{playerName:'AuditNinja',team:[own],
         enemy:createOwnedPet(visitor.id,{origin:'wild',instanceId:visitor.id+'-field'}),area,token:'bank-encounter'});
     await page.goto('/');
-    const approach=page.getByRole('button',{name:new RegExp((visitor.rare?'Rare · ':'')+visitor.name)});
-    await expect(approach).toBeVisible();
+    const approach=page.getByRole('button',{name:visitor.name});
+    // The prompt gives the name and level. Rarity stays a surprise.
+    const fieldName=approach.locator('strong'),named=new RegExp('^'+visitor.name+' · Lv \\d+( · Strong)?$');
+    await expect(fieldName).toBeVisible();
+    await expect(fieldName).toHaveText(named);
     await page.reload();
-    await expect(approach).toBeVisible();
+    await expect(fieldName).toBeVisible();
+    await expect(fieldName).toHaveText(named);
     const preview=previewRootFor(new URL(page.url()).port);
     const manifest=JSON.parse(await readFile(new URL('../'+preview+'/.vite/manifest.json',import.meta.url),'utf8'));
     const url=manifest['src/assets/first-pact/journey/'+wildSheetName(visitor.id)+'.webp'].file;

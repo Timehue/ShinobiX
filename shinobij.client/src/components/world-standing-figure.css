@@ -46,20 +46,16 @@
 .sector-peer-label {
     position: absolute;
     left: 50%;
-    top: 100%;
+    top: calc(100% + 4px);
     transform: translateX(-50%);
     max-width: 200%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.55rem;
-    font-weight: 700;
-    line-height: 1.1;
-    color: #fff;
-    background: rgba(20, 16, 28, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    padding: 1px 5px;
-    border-radius: 999px;
+    font: 700 10.5px/12px var(--font-body);
+    color: var(--field-traveler);
+    text-shadow: var(--field-outline);
+    padding: 0 2px;
     pointer-events: none;
 }
 

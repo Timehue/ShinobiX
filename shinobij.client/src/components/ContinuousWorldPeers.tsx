@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { worldFootOrder } from '../lib/world-foot-order';
+import { layoutWandererLabels } from '../lib/wanderer-label-layout';
 import { useLiveSectorPlayers } from '../lib/presence-store';
 import { loadContinuousWorld, worldMovementRequest } from '../lib/continuous-world-client';
 import { peerWorldPath, advanceTimedPeerPath, peerPoseInMotion, type PeerWaypoint } from '../lib/world-peer-motion';
@@ -129,7 +130,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
             const chunk = world.space.chunks.find(c => c.sector === sector)!;
             const tick = (now: number) => {
                 frame = 0;
-                let animating = false;
+                let animating = false, moved = false;
                 // The buffered road ends at the last server position. A slow phone frame
                 // can consume its elapsed time without predicting beyond that point.
                 const dt = (now - (last || now)) / 1000; last = now;
@@ -190,9 +191,11 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
                     publishFigureGroundPosition(element, {col:item.point.x-chunk.x-.5, row:item.point.y-chunk.y-.5});
                     element.style.zIndex = String(parent?.hasAttribute('data-foot-sort')
                         ? worldFootOrder((item.point.y - chunk.y) / 12) : Math.round(y));
+                    moved = true;
                     item.element = element; item.x = x; item.y = y;
                 }
-                for (const name of motion.keys()) if (!present.has(name)) motion.delete(name);
+                for (const name of motion.keys()) if (!present.has(name)) { motion.delete(name); moved = true; }
+                if (moved && parent) layoutWandererLabels(parent);
                 if (animating) frame = requestAnimationFrame(tick);
                 else last = 0;
             };

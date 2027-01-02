@@ -11,7 +11,7 @@ import type { DecodePriority, SheetImage, SpriteClip, SpriteView } from "../lib/
 import { sectorFetchPriority } from "../lib/sector-model-object";
 import { loadSectorModel as loadModel, sectorModelFolder, sectorModelHeight, sectorPoseSize, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
 import { peerStandingKind } from "../lib/peer-standing-kind";
-import { npcCell, npcRevision, paintedNpcKind, paintedNpcModel } from "../lib/painted-npc";
+import { facingFor, npcCell, npcRevision, paintedNpcKind, paintedNpcModel } from "../lib/painted-npc";
 import { nearestSectorGait, playerGaitPace, playerGaitTilesPerSecond } from "../../../shared/sector-gait-rates";
 import { createPosePrerequisite } from "../lib/sector-pose-prerequisite";
 import { missingSectorModelFeature, reportSectorModelUnavailable, reportSectorModelUnsupported, type SectorModelStage } from "../lib/sector-model-health";
@@ -39,7 +39,7 @@ export type SectorModelHandle = {
     /** Composite the current decoded pose at its foot anchor in a depth-sorted map. */
     paintAt?: (context:CanvasRenderingContext2D,x:number,y:number)=>boolean;
     place: (x: number, y: number, mapWidth: number, moving: boolean, gait?: MovingGait, routed?: boolean, look?: LookDirection, remainingRoadPx?: number) => void;
-    snap: (x: number, y: number, mapWidth: number) => void;
+    snap: (x: number, y: number, mapWidth: number, look?: LookDirection) => void;
     ground: GroundStride;
     /** The caller stopped driving the stride (Reduce Motion turned on mid-walk):
      *  go back to placing the figure from its positions. */
@@ -118,9 +118,9 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 latest.current = { x, y, width, moving, gait, routed, look, remainingRoadPx, now: performance.now() };
                 notify.current?.();
             },
-            snap(x, y, width) {
+            snap(x, y, width, look) {
                 if (width <= 0) return;
-                latest.current = { x, y, width, moving: false, now: performance.now(), snapped: true };
+                latest.current = { x, y, width, moving: false, look, now: performance.now(), snapped: true };
                 notify.current?.();
             },
             stop() {
@@ -382,7 +382,6 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 return paintedUrl===clip.url && Boolean(page?.width && context);
             }
 
-            const facingFor = (dx: number, dy: number) => (Math.round(Math.atan2(dx,dy)/(Math.PI/4))+8)%8;
             roadDeparture.current = (dx, dy, speed) => {
                 if (npc && model && !reducedMotion.matches && performance.now() >= retryAfter) {
                     // A road actor can wait briefly on its planted pose at takeoff.
